@@ -565,7 +565,7 @@ test('the key says which sequence a fold does not draw, at the bp it folds under
   ).toContainEqual(['thread-lane', THREAD_LANE_KEY])
 })
 
-test('the key says a node off the reference groups haplotypes by where they leave and rejoin it and by length, on any fold with such a node and on no other', () => {
+test('the key says what a node off the reference holds, every length at its place where sites are collapsed and near lengths where they are open, on any fold with such a node and on no other', () => {
   const keyed = (graph: Graph, compact: boolean) =>
     graphKey(graph, layoutModeByValue('ordered').run(graph, undefined)!, {
       marks: drawnMarks([]),
@@ -582,12 +582,20 @@ test('the key says a node off the reference groups haplotypes by where they leav
   ).graph
   expect(plain.nodes.every(node => node.stable?.rank === 0)).toBe(true)
   expect(branched.nodes.some(node => node.stable?.rank !== 0)).toBe(true)
+  const opened = foldThreads(
+    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
+    1000,
+    { sites: 'open' },
+  )
   expect(keyed(plain, false)).toEqual([])
   expect(keyed(branched, false)).toEqual([
-    'a node off chr groups the haplotypes that leave and rejoin it at the same places with sequence of similar length; that sequence is not compared, so theirs may differ inside it',
+    'a node off chr holds the haplotypes that leave and rejoin it at the same places, at every length they have there: as thick at each point as those at least that long, with a tick at each length; their sequence is not compared, so it may differ inside it',
   ])
   expect(keyed(branched, true)).toEqual([
-    'a node off the reference groups by place and length, not by sequence',
+    'a node off the reference holds every length at its place, thick as the haplotypes at least so long; not compared by sequence',
+  ])
+  expect(opened.folded && keyed(opened.graph, false)).toEqual([
+    'a node off chr groups the haplotypes that leave and rejoin it at the same places with sequence of similar length; that sequence is not compared, so theirs may differ inside it',
   ])
 })
 
