@@ -49,6 +49,8 @@ import {
   THREAD_LANE_KEY,
   threadCount,
   threadFoldKey,
+  THREAD_BRANCH_SHORT_KEY,
+  threadBranchKey,
   threadFoldShortKey,
   threadLabel,
 } from './threadKey'
@@ -1099,6 +1101,15 @@ export function graphKey(
                 compact
                   ? threadFoldShortKey(graph.threadFold)
                   : threadFoldKey(graph.threadFold, reference),
+              ),
+            ]
+          : []),
+        ...(graph.threadFold &&
+        graph.nodes.some(node => node.stable?.rank !== 0)
+          ? [
+              entry(
+                'thread-branch',
+                compact ? THREAD_BRANCH_SHORT_KEY : threadBranchKey(reference),
               ),
             ]
           : []),

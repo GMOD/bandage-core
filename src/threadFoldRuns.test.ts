@@ -1,7 +1,7 @@
 import { fragmentRuns } from '@gmod/gfa-tabix'
 
 import { drawn, orderedFigure } from '../scripts/fold-runs/drawn'
-import { hostedTables } from '../test_data/hosted/hostedTables'
+import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
 import { figureData } from './figureData'
 import { departureTable } from './gfa/departures'
 import { END_KINDS, cutEnds } from './gfa/walkRuns'
@@ -9,7 +9,7 @@ import { absentHaplotypesText } from './graphKey'
 import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
-import { foldThreads, openBranchSpan } from './threadFold'
+import { foldThreads, haplotypeOf, openBranchSpan } from './threadFold'
 import { foldThreadRuns } from './threadFoldRuns'
 import { walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
@@ -139,6 +139,42 @@ describe.each(FIXTURES)('the hosted cut %s', fixture => {
     ).not.toEqual(shown(foldThreads(graph, 236)).drawn)
   })
 })
+
+// chr16:14,932,806-14,952,805, a segmental duplication: four of these
+// records go on along GRCh38 past the read and come back, stepping nodes
+// placed on GRCh38 that the reference's own record does not step here. Where
+// a record of one piece starts is left out: the cut and the runs place the
+// start of HG00099#2's and HG00133#1's, which depart past the read, 1,012 bp
+// apart, with or without these pieces
+test.each([236, 1000])(
+  "a cut whose records step the reference outside the reference's own record folds at %d bp as its runs do, those steps no haplotype's own sequence",
+  bp => {
+    const { tables } = hostedTables('chr16-segdup')
+    const graph = loadGraph(tables, 'chr16-segdup')
+    const runs = hostedRuns('chr16-segdup')
+    const pieced = (fold: ReturnType<typeof shown>) => {
+      const records = (name: string) =>
+        fold.walks.filter(walk => walk.haplotype === haplotypeOf(name)).length
+      return {
+        ...fold,
+        drawn: {
+          ...fold.drawn,
+          paths: fold.drawn.paths.map(path =>
+            records(path.name) > 1 ? path : { ...path, start: undefined },
+          ),
+        },
+        walks: fold.walks.map(walk =>
+          records(walk.name) > 1 ? walk : { ...walk, start: undefined },
+        ),
+      }
+    }
+    const cut = pieced(shown(foldThreads(graph, bp)))
+    expect(cut.walks.filter(walk => walk.start !== undefined)).toHaveLength(8)
+    expect(
+      pieced(shown(foldThreadRuns(runs, bp, { name: 'chr16-segdup' }))),
+    ).toEqual(cut)
+  },
+)
 
 test("a cut's fold given its walks' ends no longer has a walk start or end inside the window where it carries on past it", () => {
   const graph = loadGraph(hostedTables('hla-ii-default').tables, 'hla')

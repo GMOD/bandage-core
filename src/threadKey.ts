@@ -34,6 +34,15 @@ export const threadFoldKey = (
 export const threadFoldShortKey = ({ belowBp }: { belowBp: number }) =>
   `differences under ${formatBp(belowBp)} not drawn`
 
+// What a key says one node a fold draws off the reference stands for: the
+// haplotypes that leave and rejoin the reference at the same places with
+// sequence of near lengths, which graph-fold never compares base by base
+export const threadBranchKey = (reference: string) =>
+  `a node off ${reference} groups the haplotypes that leave and rejoin it at the same places with sequence of similar length; that sequence is not compared, so theirs may differ inside it`
+
+export const THREAD_BRANCH_SHORT_KEY =
+  'a node off the reference groups by place and length, not by sequence'
+
 // What a key says a lane of a fold is
 export const THREAD_LANE_KEY =
   'a lane is the haplotypes that take one drawn route'

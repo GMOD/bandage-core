@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
 import type { GraphTables } from '../../src/gfa/graphTables'
+import type { WalkRunsTables } from '../../src/gfa/walkRuns'
 
 const isTyped = (
   value: unknown,
@@ -49,6 +50,31 @@ export function hostedTables(name: string) {
   )
   if (!isHosted(fixture)) {
     throw new Error(`${name} holds no refName and tables`)
+  }
+  return fixture
+}
+
+const isRuns = (value: unknown): value is WalkRunsTables =>
+  typeof value === 'object' &&
+  value !== null &&
+  'refName' in value &&
+  'walks' in value &&
+  'stretches' in value &&
+  'reference' in value
+
+/**
+ * The runs the hosted HPRC walk file's `getRunsForRange` read of the same
+ * window as `<name>.tables.json.gz`, saved here as `<name>.runs.json.gz`
+ */
+export function hostedRuns(name: string) {
+  const fixture: unknown = JSON.parse(
+    gunzipSync(
+      readFileSync(join(__dirname, `${name}.runs.json.gz`)),
+    ).toString(),
+    revive,
+  )
+  if (!isRuns(fixture)) {
+    throw new Error(`${name} holds no runs`)
   }
   return fixture
 }

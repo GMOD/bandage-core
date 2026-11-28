@@ -191,7 +191,11 @@ function pathEnds(paths: readonly GraphPath[], reference: string | undefined) {
 // as the node names it steps, `-` ahead of a step it reads reversed, the
 // reference's record first, what lies past each record's ends where a
 // walk-file cut states it against that reference, and how many records step
-// nothing here and are left out; or why it cannot be read so
+// nothing here and are left out; or why it cannot be read so. A record that
+// steps a node placed on the reference that the reference's own record does
+// not step here goes on along the reference past what was read, so it is cut
+// there into pieces whose ends there are unstated, and a piece with no step on
+// the reference's record is left out, as a read of its runs leaves it out
 export function threadFoldInput(graph: Graph) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const reference = graph.referencePath ?? referenceWalkName(graph)
@@ -207,6 +211,69 @@ export function threadFoldInput(graph: Graph) {
     referenceAt,
     ...walked.flatMap((_, i) => (i === referenceAt ? [] : [i])),
   ]
+  const refName = firstNode?.stable?.refName
+  const stepsReference = new Set(first?.nodeIds)
+  const elsewhere = (id: string) => {
+    const stable = byId.get(id)?.stable
+    return (
+      stable?.rank === 0 &&
+      stable.refName === refName &&
+      !stepsReference.has(id)
+    )
+  }
+  const pieced = (first ? order : []).map((i, at) => {
+    const path = walked[i]!
+    const named = steps?.[i] ?? []
+    const bounds: [number, number][] = []
+    let from = -1
+    path.nodeIds.forEach((id, k) => {
+      if (at > 0 && elsewhere(id)) {
+        if (from >= 0) {
+          bounds.push([from, k])
+        }
+        from = -1
+      } else if (from < 0) {
+        from = k
+      }
+    })
+    if (from >= 0) {
+      bounds.push([from, path.nodeIds.length])
+    }
+    const bpBefore = (k: number) =>
+      path.nodeIds
+        .slice(0, k)
+        .reduce((bp, id) => bp + (byId.get(id)?.length ?? 0), 0)
+    const whole =
+      bounds.length === 1 &&
+      bounds[0]![1] - bounds[0]![0] === path.nodeIds.length
+    return whole
+      ? [{ path, steps: named }]
+      : bounds
+          .filter(([a, b]) =>
+            path.nodeIds.slice(a, b).some(id => stepsReference.has(id)),
+          )
+          .map(([a, b]) => {
+            const start = (path.start ?? 0) + bpBefore(a)
+            const piece: GraphPath = {
+              ...path,
+              nodeIds: path.nodeIds.slice(a, b),
+              start,
+              end: start + bpBefore(b) - bpBefore(a),
+              ...(path.ends === undefined
+                ? {}
+                : {
+                    ends: {
+                      ...path.ends,
+                      before: a === 0 ? path.ends.before : UNSTATED,
+                      after:
+                        b === path.nodeIds.length ? path.ends.after : UNSTATED,
+                    },
+                  }),
+            }
+            return { path: piece, steps: named.slice(a, b) }
+          })
+  })
+  const records = pieced.flat()
   return !first || !firstNode
     ? { reason: 'the graph has no reference walk' }
     : !steps
@@ -216,12 +283,12 @@ export function threadFoldInput(graph: Graph) {
             name: node.name,
             sequenceLength: node.length,
           })),
-          tracks: order.map((i, at): ThreadTrack => ({
-            name: walked[i]!.name,
-            haplotype: haplotypeOf(walked[i]!.name),
-            start: walked[i]!.start ?? 0,
-            ...(walked[i]!.end === undefined ? {} : { end: walked[i]!.end }),
-            sequence: steps[i]!,
+          tracks: records.map(({ path, steps: sequence }, at): ThreadTrack => ({
+            name: path.name,
+            haplotype: haplotypeOf(path.name),
+            start: path.start ?? 0,
+            ...(path.end === undefined ? {} : { end: path.end }),
+            sequence,
             ...(at === 0
               ? {
                   indexOfFirstBase: firstNode.stable?.start ?? first.start ?? 0,
@@ -231,11 +298,14 @@ export function threadFoldInput(graph: Graph) {
           refName: firstNode.stable?.refName ?? pathOrigin(first.name).name,
           referencePath: reference,
           ends: pathEnds(
-            order.map(i => walked[i]!),
+            records.map(({ path }) => path),
             reference,
           ),
           referenceRevisits: referenceRevisits(graph, reference),
-          stepless: paths.length - walked.length,
+          stepless:
+            paths.length -
+            walked.length +
+            pieced.filter(pieces => pieces.length === 0).length,
         }
 }
 
@@ -316,10 +386,7 @@ function laneOrder(fold: FoldedThreads) {
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
-// however many of its walks it holds. A thread's path goes past a reference
-// node beside a branch that none of its walks walks 1 bp of, as where they
-// leave or rejoin the reference beyond a stretch under the threshold, so its
-// link runs from the branch to where they rejoin. A node's depth is the haplotypes that
+// however many of its walks it holds. A node's depth is the haplotypes that
 // walk 1 bp of it or more, of the reference in the read or of their own
 // sequence wherever it lies, and a link's passes the haplotypes that step it
 // and walk 1 bp or more of the node on each side of it, each once however
@@ -372,19 +439,9 @@ export function foldedGraph(
   const strands: number[] = []
   const starts: number[] = []
   const ends: number[] = []
-  const kindOf = new Map(fold.nodes.map(node => [node.name, node.kind]))
-  const nameOf = (step: string) =>
-    step.startsWith('-') && !index.has(step) ? step.slice(1) : step
   for (const { track, thread } of lanes) {
-    const branchAt = (i: number) =>
-      kindOf.get(nameOf(track.sequence[i] ?? '')) === 'branch'
-    const passedBy = (i: number) =>
-      kindOf.get(nameOf(track.sequence[i]!)) === 'reference' &&
-      (branchAt(i - 1) || branchAt(i + 1)) &&
-      thread.held.every(walk => walksNone[walk]?.has(i))
-    const kept = track.sequence.flatMap((_, i) => (passedBy(i) ? [] : [i]))
     let before = -1
-    for (const i of kept.length > 0 ? kept : track.sequence.keys()) {
+    for (const i of track.sequence.keys()) {
       const step = track.sequence[i]!
       const back = step.startsWith('-') && !index.has(step)
       const node = index.get(back ? step.slice(1) : step)!

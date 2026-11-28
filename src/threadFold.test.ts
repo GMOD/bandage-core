@@ -564,6 +564,32 @@ test('the key says which sequence a fold does not draw, at the bp it folds under
   ).toContainEqual(['thread-lane', THREAD_LANE_KEY])
 })
 
+test('the key says a node off the reference groups haplotypes by where they leave and rejoin it and by length, on any fold with such a node and on no other', () => {
+  const keyed = (graph: Graph, compact: boolean) =>
+    graphKey(graph, layoutModeByValue('ordered').run(graph, undefined)!, {
+      marks: drawnMarks([]),
+      referenceName: 'chr',
+      compact,
+    })
+      .flatMap(section => section.entries)
+      .filter(entry => entry.key === 'thread-branch')
+      .map(entry => entry.text)
+  const plain = folded().graph
+  const branched = folded(
+    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
+    1000,
+  ).graph
+  expect(plain.nodes.every(node => node.stable?.rank === 0)).toBe(true)
+  expect(branched.nodes.some(node => node.stable?.rank !== 0)).toBe(true)
+  expect(keyed(plain, false)).toEqual([])
+  expect(keyed(branched, false)).toEqual([
+    'a node off chr groups the haplotypes that leave and rejoin it at the same places with sequence of similar length; that sequence is not compared, so theirs may differ inside it',
+  ])
+  expect(keyed(branched, true)).toEqual([
+    'a node off the reference groups by place and length, not by sequence',
+  ])
+})
+
 test('a compact key names the lit threads by their counts alone, drops the lane note, and opens a second line on the shares and what the fold does not draw', () => {
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
@@ -1404,7 +1430,7 @@ W\th1\t1\tchr\t0\t5040\t>a>x>c>d
 W\th2\t1\tchr\t0\t5040\t>a>x>c>d
 W\th3\t1\tchr\t0\t2168\t>a>b>d`
 
-test('a node off the reference states the reference its carriers leave out, though it is under the threshold, and nothing where they differ', () => {
+test('a node off the reference states the reference its carriers leave out, though it is under the threshold, and carriers that leave out different reference are two nodes', () => {
   const { graph } = folded(
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
@@ -1423,10 +1449,14 @@ W\th4\t1\tchr\t0\t5213\t>a>y>b>c>d`,
     ),
     1000,
   ).graph
-  const both = mixed.nodes.find(n => !n.stable?.refName || n.lengthSpan)!
-  expect(both.lengthSpan).toEqual({ least: 2040, most: 2045 })
-  expect(both.replaces).toBeUndefined()
-  expect(foldedNodeTitle(mixed, both)).toBe(nodeLengthText(both))
+  expect(
+    mixed.nodes
+      .filter(n => !n.stable?.refName)
+      .map(n => [n.length, n.lengthSpan, n.replaces]),
+  ).toEqual([
+    [2040, undefined, { start: 1000, end: 1168 }],
+    [2045, undefined, { start: 1000, end: 1000 }],
+  ])
 })
 
 // chr18:20,767,325: the carriers rejoin past b, which they step after x and
