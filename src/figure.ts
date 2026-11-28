@@ -724,7 +724,7 @@ export function figureSvg(
       const walk = panel.walks[0]!
       parts.push(
         entrySvg(
-          walkKeyEntry(walk, labelOf(walk.name), walkReference, labelOf),
+          walkKeyEntry(walk, labelOf(walk.name), walkReference),
           `key${i}`,
         )(x + 6, y + 2).markup,
         `<svg x="${x}" y="${y + FACET_TITLE_PX}" width="${grid.width}" height="${grid.height}">${drawing(laidOut.views[i], grid.width, grid.height)}</svg>`,

@@ -1096,7 +1096,7 @@ const foldToy = loadGraph(
     'L\tt\t+\tc\t+\t0M',
     'W\tref\t0\tchr\t0\t4001\t>a>s>b>c',
     'W\th1\t1\tchr\t0\t4001\t>a>t>b>c',
-    'W\th2\t1\tchr\t0\t2001\t>a>s>c',
+    'W\th2\t1\tchr\t0\t2001\t>a>t>c',
     'W\th3\t1\tchr\t0\t2001\t>a>t>c',
   ].join('\n'),
   'toy',

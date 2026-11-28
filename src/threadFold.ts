@@ -1,4 +1,4 @@
-import { branchLabel, foldGraph, variationLabel } from '@jbrowse/graph-fold'
+import { bpLabel, foldGraph } from '@jbrowse/graph-fold'
 
 import { departureTable } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
@@ -7,7 +7,7 @@ import { referenceWalkName } from './layout/walkRowRuns'
 import { panSNContig, panSNFields } from './pansn'
 import { pathOrigin } from './pathAnchoring'
 import { loadGraph } from './pipeline'
-import { threadLabel } from './threadKey'
+import { threadCount, threadLabel } from './threadKey'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
@@ -21,8 +21,8 @@ import type { Branch, Folded } from '@jbrowse/graph-fold'
 // walk, and the walks that then take the same route are one path, a thread,
 // which carries how many haplotypes take it. What each thread skips or adds is
 // drawn; what that means against the reference is not written on the graph
-// (graphLabels.ts), and `threadEvents` hands a host graph-fold's words for it,
-// for a caption or a hover.
+// (graphLabels.ts), and `threadEvents` hands a host what the fold kept there,
+// as data and not as words.
 
 // A walk record a fold takes: its name as a path, its haplotype, where it
 // starts on its contig and where it ends there if the record states it
@@ -98,6 +98,35 @@ export const haplotypeOf = (name: string) => {
   const origin = pathOrigin(name).name
   const fields = panSNFields(origin)
   return fields ? `${fields.sample}#${fields.haplotype}` : origin
+}
+
+// A haplotype as a hover or key names it: `sample#hap`, and the sample alone
+// for haplotype 0, which PanSN gives a reference or a haploid assembly
+export const haplotypeName = (name: string) => {
+  const haplotype = haplotypeOf(name)
+  return haplotype.endsWith('#0') ? haplotype.slice(0, -2) : haplotype
+}
+
+// What a thread's haplotypes each differ by from its drawn route, in
+// differences under the fold's threshold, which the drawing leaves out
+export function foldedAwayAmount({ min, max }: { min: number; max: number }) {
+  const least = bpLabel(min)
+  const most = bpLabel(max)
+  return max === 0
+    ? undefined
+    : min === max
+      ? most
+      : least === most
+        ? `about ${most}`
+        : `${least} to ${most}`
+}
+
+export function foldedAwayText(
+  count: number,
+  spread: { min: number; max: number },
+) {
+  const amount = foldedAwayAmount(spread)
+  return `${threadCount({ count })}: ${amount === undefined ? 'no smaller differences' : `${amount} of smaller differences not drawn, in each`}`
 }
 
 // How many nodes the reference the fold reads passes more than once: the
@@ -250,7 +279,8 @@ function threadsOfFold(fold: FoldedThreads, tracks: readonly ThreadWalk[]) {
       end: held.length === 1 ? tracks[first]?.end : undefined,
       contig: panSNContig(pathOrigin(tracks[first]?.name ?? '').name),
       members: [...new Set(held.map(i => tracks[i]!.name))],
-      walks: held.length,
+      haplotypes: [...new Set(held.map(i => tracks[i]!.haplotype))],
+      held,
       pieces:
         held.length === 1 ? (piecesOf.get(tracks[first]!.haplotype) ?? 1) : 1,
     }
@@ -286,7 +316,10 @@ function laneOrder(fold: FoldedThreads) {
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
-// however many of its walks it holds
+// however many of its walks it holds. A node's depth is the haplotypes that
+// walk 1 bp of it or more, of the reference in the read or of their own
+// sequence wherever it lies, and a link's passes the haplotypes that step it,
+// each once however many of its walks or passes do
 export function foldedGraph(
   fold: FoldedThreads,
   {
@@ -306,6 +339,19 @@ export function foldedGraph(
   },
 ): Graph {
   const index = new Map(fold.nodes.map((node, i) => [node.name, i]))
+  const lengthOf = new Map(
+    fold.nodes.map(node => [node.name, node.sequenceLength]),
+  )
+  const walksNone = fold.walks.map(
+    walk =>
+      new Set(
+        walk.steps.flatMap(step =>
+          step.skippedBp >= (lengthOf.get(step.node) ?? Infinity)
+            ? [step.step]
+            : [],
+        ),
+      ),
+  )
   const threads = threadsOfFold(fold, tracks)
   const lanes = laneOrder(fold).map(t => ({
     track: fold.tracks[t]!,
@@ -315,7 +361,8 @@ export function foldedGraph(
   const reversed: number[] = []
   const offsets = [0]
   const linked = new Map<string, number>()
-  const linkWalks: number[] = []
+  const linkHaplotypes: Set<string>[] = []
+  const through = new Map<number, Set<string>>()
   const from: number[] = []
   const to: number[] = []
   const strands: number[] = []
@@ -340,10 +387,19 @@ export function foldedGraph(
           from.push(previous)
           to.push(node)
           strands.push(strand)
-          linkWalks.push(0)
+          linkHaplotypes.push(new Set())
         }
-        linkWalks[link]! += thread.walks
+        for (const haplotype of thread.haplotypes) {
+          linkHaplotypes[link]!.add(haplotype)
+        }
       }
+      const onNode = through.get(node) ?? new Set<string>()
+      for (const walk of thread.held) {
+        if (!walksNone[walk]?.has(i)) {
+          onNode.add(tracks[walk]!.haplotype)
+        }
+      }
+      through.set(node, onNode)
       steps.push(node)
       reversed.push(back ? 1 : 0)
     })
@@ -383,18 +439,18 @@ export function foldedGraph(
     revisited: 0,
   }
   const graph = loadGraph(tables, name, { referencePath })
-  const through = new Map<string, number>()
   const paths = (graph.paths ?? []).map((path, t): GraphPath => {
     const { track, thread } = lanes[t]!
-    for (const id of path.nodeIds) {
-      through.set(id, (through.get(id) ?? 0) + thread.walks)
-    }
     return {
       ...path,
       contig: thread.contig,
       count: track.haplotypes,
       members: thread.members,
-      variation: variationLabel(track),
+      foldedAwayBp: {
+        min: track.variation.foldedAwayBp.min,
+        max: track.variation.foldedAwayBp.max,
+      },
+      variation: foldedAwayText(track.haplotypes, track.variation.foldedAwayBp),
       ...(thread.pieces > 1 ? { pieces: thread.pieces } : {}),
     }
   })
@@ -404,7 +460,10 @@ export function foldedGraph(
       const cluster = fold.nodes[index.get(node.name) ?? -1]?.cluster
       return {
         ...node,
-        depth: through.get(node.id) ?? node.depth,
+        depth: through.get(index.get(node.name) ?? -1)?.size ?? node.depth,
+        walkedBy: [...(through.get(index.get(node.name) ?? -1) ?? [])].map(
+          haplotypeName,
+        ),
         members: fold.members[node.name] ?? [],
         ...(cluster
           ? {
@@ -418,7 +477,7 @@ export function foldedGraph(
     }),
     edges: graph.edges.map((edge, i) => ({
       ...edge,
-      passes: linkWalks[i]!,
+      passes: linkHaplotypes[i]!.size,
     })),
     paths,
     referencePath: graph.referencePath ?? referencePath,
@@ -432,11 +491,10 @@ export function foldedGraph(
   }
 }
 
-// What a fold kept, in graph-fold's words, for a caption or a hover and not for
-// the graph: each event's text, where it lies on the reference, the haplotypes
-// and the threads that carry it and the nodes it is drawn as or between
+// What a fold kept, as data and not as words: each event's kind, where it lies
+// on the reference, the haplotypes and the threads that carry it and the nodes
+// it is drawn as or between
 export interface ThreadEvent {
-  text: string
   kind: Branch['kind']
   refStart: number
   refEnd: number
@@ -462,7 +520,6 @@ export function threadEvents(
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
   const threads = threadsOfFold(fold, tracks)
   return fold.branches.map(branch => ({
-    text: branchLabel(branch, fold.haplotypes),
     kind: branch.kind,
     refStart: branch.refStart,
     refEnd: branch.refEnd,
@@ -598,7 +655,10 @@ export function threadsThrough(
         label,
         count,
         variation: path.variation,
-        line: count > 1 ? (path.variation ?? label) : `1 haplotype: ${label}`,
+        line:
+          count > 1
+            ? (path.variation ?? label)
+            : haplotypeName(path.members?.[0] ?? path.name),
       }
     })
 }
@@ -624,14 +684,3 @@ export const openBranchSpan = (
         end: Math.max(open.refEnd, open.beyond),
       }
 }
-
-export const eventsAtLink = (
-  events: readonly ThreadEvent[],
-  { from, to }: { from: string; to: string },
-) =>
-  events.filter(
-    event =>
-      event.nodeIds.length === 0 &&
-      ((event.from === from && event.to === to) ||
-        (event.from === to && event.to === from)),
-  )

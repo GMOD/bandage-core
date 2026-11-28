@@ -47,7 +47,8 @@ function drawn(graph: Graph) {
 
 // the landing review: the stack's fold of the default cut drew seven sites
 // twice as hollow loops, 63 nodes, 94 links and 9 threads where the fold of
-// the expanded cut, and the released fold, draw 54, 76 and 7
+// the expanded cut drew 54, 76 and 7; clustering only alleles of identical
+// breakpoints draws 57, 81 and 7
 test('HLA-II folds the same whether its off-reference stretches were loaded or not', () => {
   const unloaded = hlaCut('default')
   const loaded = hlaCut('expanded')
@@ -60,7 +61,7 @@ test('HLA-II folds the same whether its off-reference stretches were loaded or n
   })
   expect(a!.nodes.filter(node => node.placeholder)).toEqual([])
   expect([a!.nodes.length, a!.edges.length, a!.threads.length]).toEqual([
-    54, 76, 7,
+    57, 81, 7,
   ])
   expect(a).toEqual(b)
 })

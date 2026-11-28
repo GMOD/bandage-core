@@ -38,6 +38,9 @@ export interface GraphNode {
   // set on a node foldThreads drew for alleles of near lengths at one site:
   // the least and most of them, which its label gives in place of its length
   lengthSpan?: { least: number; most: number }
+  // set on a node foldThreads drew: the haplotypes, as sample#haplotype, that
+  // walk 1 bp of it or more, which its depth counts
+  walkedBy?: readonly string[]
 }
 
 export interface GraphEdge {
@@ -75,9 +78,10 @@ export interface GraphPath {
   members?: string[]
   // set on a thread of foldThreads: the haplotypes that take it, each once
   // however many of its records the thread holds, which its lane is as wide
-  // as, and what graph-fold's variationLabel says they differ by under the
-  // fold
+  // as, the least and most bp of differences under the fold's threshold each
+  // of them has along its route, and that in words
   count?: number
+  foldedAwayBp?: { min: number; max: number }
   variation?: string
   // set on a thread of one walk whose haplotype has more walks in the graph:
   // how many it has

@@ -206,7 +206,27 @@ test("a fold's own sequence goes unnamed in a hover, and every other node by its
   expect(nodeHoverName(undefined, branch)).toBe('open:9:right:8014:900')
 })
 
-test("a link's end is the node's name and strand, or the length of a node a fold made", () => {
+test("a link's end on a fold is where it meets the reference, or the length of a node a fold made, and never a node's name", () => {
+  const reference = {
+    id: '8~9+',
+    name: '8~9',
+    length: 10,
+    depth: 2,
+    stable: { refName: 'GRCh38#0#chr1', start: 100, rank: 0 },
+  }
+  const flank = {
+    id: '1~7+',
+    name: '1~7',
+    length: 100,
+    depth: 2,
+    stable: { refName: 'GRCh38#0#chr1', start: 0, rank: 0 },
+  }
+  const branch = {
+    id: 'open:9:right:8014:900+',
+    name: 'open:9:right:8014:900',
+    length: 8014,
+    depth: 1,
+  }
   const fold = {
     threadFold: {
       belowBp: 944,
@@ -215,19 +235,7 @@ test("a link's end is the node's name and strand, or the length of a node a fold
       stepless: 0,
       departing: [],
     },
-  }
-  const reference = {
-    id: '8~9+',
-    name: '8~9',
-    length: 10,
-    depth: 2,
-    stable: { refName: 'chr1', start: 0, rank: 0 },
-  }
-  const branch = {
-    id: 'open:9:right:8014:900+',
-    name: 'open:9:right:8014:900',
-    length: 8014,
-    depth: 1,
+    nodes: [flank, reference, branch],
   }
   const nodes = new Map([reference, branch].map(node => [node.id, node]))
   const link: GraphEdge = {
@@ -237,12 +245,15 @@ test("a link's end is the node's name and strand, or the length of a node a fold
     toStrand: '+',
   }
   expect(nodeEndLabel(fold, branch, '+')).toBe('8,014 bp')
-  expect(nodeEndLabel(fold, reference, '-')).toBe('8~9-')
+  expect(nodeEndLabel(fold, reference, '-', 'to')).toBe(
+    'GRCh38 chr1, past the right edge',
+  )
+  expect(nodeEndLabel(fold, reference, '+', 'to')).toBe('GRCh38 chr1:101')
   expect(
-    edgeHoverText(link, undefined, undefined, (id, strand) =>
-      nodeEndLabel(fold, nodes.get(id)!, strand),
+    edgeHoverText(link, undefined, undefined, (id, strand, side) =>
+      nodeEndLabel(fold, nodes.get(id)!, strand, side),
     ),
-  ).toEqual({ ends: '8~9+ → 8,014 bp' })
+  ).toEqual({ ends: 'GRCh38 chr1, past the right edge → 8,014 bp' })
   expect(edgeHoverText(link, undefined, id => nodes.get(id)!.name)).toEqual({
     ends: '8~9+ → open:9:right:8014:900+',
   })

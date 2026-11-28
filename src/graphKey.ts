@@ -42,6 +42,7 @@ import {
 import { fadeAbgr, hexAbgr, packAbgr } from './renderer/colorBits'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { passesKey } from './renderer/walkLanes'
+import { haplotypeName } from './threadFold'
 import {
   THREAD_LANE_KEY,
   threadCount,
@@ -516,9 +517,11 @@ export function absentHaplotypesText(
 }
 
 const walksUnit = (graph: Graph, n: number) =>
-  walksRevisit(graph)
-    ? counted(n, 'walk pass', 'walk passes')
-    : counted(n, 'walk', 'walks')
+  graph.threadFold
+    ? counted(n, 'haplotype', 'haplotypes')
+    : walksRevisit(graph)
+      ? counted(n, 'walk pass', 'walk passes')
+      : counted(n, 'walk', 'walks')
 
 // The most passes, half and one; the thinnest swatch says how many passes
 // the MIN_WALKS_PX floor holds
@@ -536,7 +539,9 @@ export function walkScaleEntries(
       key: `width-${n === 1 ? 1 : n === most ? 'most' : 'half'}`,
       text:
         n === 1 && floorHolds > 1
-          ? `1 to ${walksUnit(graph, floorHolds)}`
+          ? graph.threadFold
+            ? `${groupDigits(floorHolds)} or fewer haplotypes`
+            : `1 to ${walksUnit(graph, floorHolds)}`
           : walksUnit(graph, n),
       px: walksPx(n, perPass),
     }))
@@ -572,21 +577,13 @@ const keyStops = (walk: LiftedWalk) =>
     ink: abgr,
   }))
 
-// A pick's name in a thread's entry: the host's label for it, or where the
-// host has none, as for a walk the fold merged into a thread, its haplotype
-const pickLabel = (labelOf: (name: string) => string) => (name: string) => {
-  const label = labelOf(name)
-  return label === name ? (panSNHaplotype(name) ?? name) : label
-}
-
 // A lifted walk's entry: a short bar of its colour or of the scale its lane
 // shades by, its name and what its pieces leave out, and the stretch the scale
-// runs over
+// runs over. A thread names its haplotypes as sample#haplotype
 export function walkKeyEntry(
   walk: LiftedWalk,
   label: string,
   reference: { name?: string; start: number; end: number } | undefined,
-  labelOf: (name: string) => string = name => name,
 ): GraphKeyEntry {
   const key = walkKey(walk, reference)
   const stops = keyStops(walk)
@@ -596,8 +593,10 @@ export function walkKeyEntry(
     strong: thread
       ? threadLabel(
           walk,
-          walk.members?.[0] === undefined ? label : labelOf(walk.members[0]),
-          walk.picked?.map(pickLabel(labelOf)),
+          walk.members?.[0] === undefined
+            ? label
+            : haplotypeName(walk.members[0]),
+          walk.picked?.map(haplotypeName),
         )
       : label,
     text: key.gaps,
@@ -721,7 +720,7 @@ export function graphKey(
     ...(o.panels
       ? []
       : (o.lift?.walks ?? []).flatMap((w, lane) => {
-          const walkEntry = walkKeyEntry(w, label(w.name), walkReference, label)
+          const walkEntry = walkKeyEntry(w, label(w.name), walkReference)
           return [
             compact && w.count !== undefined
               ? { ...walkEntry, strong: threadLabel(w, threadCount(w)) }
@@ -772,7 +771,7 @@ export function graphKey(
   const unwalked = graph.edges.some(edge => !edge.pathIds?.length)
   const unwalkedEntry = widthEntry(
     'link-width-0',
-    counted(0, 'walk', 'walks'),
+    walksUnit(graph, 0),
     UNWALKED_PX,
     EDGE_DEFAULT_COLOR,
   )

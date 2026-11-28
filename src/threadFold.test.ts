@@ -1,6 +1,7 @@
 import { figureSvg } from './figure'
 import { figureData, walkLayers } from './figureData'
 import { FIGURE_DEFAULTS } from './figureSettings'
+import { foldedNodeLines, foldedNodeTitle } from './foldedHover'
 import { gfaTables } from './gfa/gfaTables'
 import {
   drawnMarks,
@@ -15,6 +16,7 @@ import {
   sharedNodeLengths,
   sharesKey,
 } from './graphLabels'
+import { nodeEndLabel, nodeLengthText, readEdgeSides } from './hoverText'
 import { layoutModeByValue } from './layoutModes'
 import {
   MIN_SHARE_LANE_PX,
@@ -32,7 +34,6 @@ import { buildGeometry, computeReferenceRamp } from './renderer/GeometryBuilder'
 import { abgrBlue, abgrGreen, abgrRed } from './renderer/colorBits'
 import { LANE_HEADS_AGAINST_KEY } from './renderer/laneHeads'
 import {
-  eventsAtLink,
   eventsAtNode,
   foldThreads,
   threadFoldInput,
@@ -48,7 +49,7 @@ import type { Graph, GraphNode, NodeSegment } from './types'
 import type { WalkLift } from './walkHighlight'
 
 // The reference walks a s b c. h1 takes t for s, a 1 bp difference; h2 and h3
-// skip b's 2 kb, one through s and one through t; h4 reads b reversed.
+// take t too and skip b's 2 kb; h4 reads b reversed.
 const GFA = `S\ta\t*\tLN:i:1000
 S\ts\t*\tLN:i:1
 S\tt\t*\tLN:i:1
@@ -65,7 +66,7 @@ L\ts\t+\tb\t-\t0M
 L\tb\t-\tc\t+\t0M
 W\tref\t0\tchr\t0\t4001\t>a>s>b>c
 W\th1\t1\tchr\t0\t4001\t>a>t>b>c
-W\th2\t1\tchr\t0\t2001\t>a>s>c
+W\th2\t1\tchr\t0\t2001\t>a>t>c
 W\th3\t1\tchr\t0\t2001\t>a>t>c
 W\th4\t1\tchr\t0\t4001\t>a>s<b>c`
 
@@ -124,7 +125,7 @@ test('folded nodes are segments placed on the reference at their bp', () => {
     ['c+', 1000, 3001, 0],
   ])
   expect(graph.nodes.every(n => n.stable?.refName === 'ref#0#chr')).toBe(true)
-  expect(graph.nodes[0]!.members).toEqual(['a', 't', 's'])
+  expect(graph.nodes[0]!.members).toEqual(['a', 't'])
 })
 
 test('a thread is the walks of one route, with their count and names, the ones that walk most first', () => {
@@ -138,7 +139,7 @@ test('a thread is the walks of one route, with their count and names, the ones t
     ['h2#1#chr', 2, ['h2#1#chr', 'h3#1#chr'], 'a+ c+'],
   ])
   expect(graph.paths![3]!.variation).toBe(
-    '2 haplotypes, 1 bp folded away in each',
+    '2 haplotypes: 1 bp of smaller differences not drawn, in each',
   )
   expect(graph.threadFold).toEqual({
     belowBp: 500,
@@ -149,14 +150,43 @@ test('a thread is the walks of one route, with their count and names, the ones t
   })
 })
 
-test('a node is as deep as the haplotypes of the threads through it', () => {
+test('a haplotype that skips a few bp inside a node it walks counts on it, and so does one that starts inside it', () => {
+  const small = loadGraph(
+    `S\ta\t*\tLN:i:100
+S\tb\t*\tLN:i:10
+S\tc\t*\tLN:i:100
+S\tx\t*\tLN:i:12
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\ta\t+\tx\t+\t0M
+L\tx\t+\tc\t+\t0M
+W\tref\t0\tchr\t0\t210\t>a>b>c
+W\th1\t1\tchr\t0\t212\t>a>x>c
+W\th2\t1\tchr\t100\t210\t>b>c`,
+    'small',
+    { referencePath: 'ref#0#chr' },
+  )
+  const { graph } = folded(small, 50)
+  expect(graph.nodes.map(n => [n.name, n.depth, n.walkedBy])).toEqual([
+    ['a', 2, ['ref', 'h1#1']],
+    ['b~c', 3, ['ref', 'h1#1', 'h2#1']],
+  ])
+})
+
+// h1 takes t for s, so its thread steps s and walks none of it
+test('a node is as deep as the haplotypes that walk 1 bp of it or more', () => {
   const { graph } = folded()
-  expect(graph.nodes.map(n => n.depth)).toEqual([5, 3, 3, 5])
+  expect(graph.nodes.map(n => n.depth)).toEqual([5, 2, 3, 5])
+  expect(threadsThrough(graph, 's+').map(t => t.name)).toContain('h1#1#chr')
+  expect(foldedNodeLines(graph, graph.nodes[1]!)).toEqual([
+    '2 haplotypes',
+    'h4#1, ref',
+  ])
 })
 
 // on main a link counted its threads while its nodes counted their walks, so
 // by walks a thread of two drew its link one walk wide between nodes of five
-test('by walks, a link counts the walks of the threads through it on the scale its nodes do, so the widths at a node add up', () => {
+test('by walks, a link counts the haplotypes of the threads through it on the scale its nodes do, so the widths at a node add up', () => {
   const { graph } = folded()
   const depthOf = (id: string) => graph.nodes.find(n => n.id === id)!.depth
   const into = (id: string) =>
@@ -168,7 +198,101 @@ test('by walks, a link counts the walks of the threads through it on the scale i
     linkPasses(graph.edges.find(e => e.from === 'a+' && e.to === 'c+')!),
   ).toBe(2)
   const scale = walkScaleEntries(graph, 6, true).map(e => e.text)
-  expect(scale[0]).toBe('5 walks')
+  expect(scale[0]).toBe('5 haplotypes')
+})
+
+// chr20:29,987,920-30,037,920 read 104 walk records for 101 haplotypes, and
+// depth and the width key counted records under the word walks
+test('a haplotype in two pieces on two routes counts once on a node and a link both pieces take, and the width key counts haplotypes', () => {
+  const pieces = loadGraph(
+    `${GFA}
+W\th5\t1\tchr\t0\t4001\t>a>s>b>c
+W\th5\t1\tother\t0\t2001\t>a>s>c`,
+    'pieces',
+    { referencePath: 'ref#0#chr' },
+  )
+  const { graph } = folded(pieces)
+  expect(graph.threadFold?.haplotypes).toBe(6)
+  expect(graph.nodes.map(n => [n.name, n.depth])).toEqual([
+    ['a', 6],
+    ['s', 3],
+    ['b', 4],
+    ['c', 6],
+  ])
+  const sharedLink = graph.edges.find(e => e.from === 'a+' && e.to === 's+')!
+  expect([linkPasses(sharedLink), sharedLink.pathIds?.length]).toEqual([4, 4])
+  const sameRoute = folded(
+    loadGraph(
+      `${GFA}
+W\th5\t1\tchr\t0\t2001\t>a>t>c
+W\th5\t1\tother\t0\t2001\t>a>t>c`,
+      'pieces',
+      { referencePath: 'ref#0#chr' },
+    ),
+  ).graph
+  const ends = [...sameRoute.nodes].sort(
+    (x, y) => x.stable!.start - y.stable!.start,
+  )
+  const skip = sameRoute.edges.find(
+    e => e.from === ends[0]!.id && e.to === ends.at(-1)!.id,
+  )!
+  expect([linkPasses(skip), skip.pathIds]).toEqual([3, ['h2#1#chr']])
+  expect(walkScaleEntries(graph, 6, true).map(e => e.text)[0]).toBe(
+    '6 haplotypes',
+  )
+})
+
+// chr4:100,317,555: one node was 141227952~141228227 in one read and
+// 141227257~141228227 in another
+test("a link's ends on a fold are places on the reference, past the read's edge where the node continues past it, and no node's name", () => {
+  const { graph } = folded()
+  const node = (id: string) => graph.nodes.find(n => n.id === id)!
+  expect(['a+', 'b+', 'c+'].map(id => readEdgeSides(graph, node(id)))).toEqual([
+    { start: true, end: false },
+    { start: false, end: false },
+    { start: false, end: true },
+  ])
+  expect([
+    nodeEndLabel(graph, node('a+'), '+', 'from'),
+    nodeEndLabel(graph, node('a+'), '-', 'from'),
+    nodeEndLabel(graph, node('b+'), '+', 'to'),
+    nodeEndLabel(graph, node('c+'), '+', 'from'),
+  ]).toEqual([
+    'ref chr:1,000',
+    'ref chr, past the left edge',
+    'ref chr:1,002',
+    'ref chr, past the right edge',
+  ])
+  expect(nodeEndLabel(whole, whole.nodes[0]!, '+')).toBe('a+')
+})
+
+test("a folded node's hover states its length and span, how many haplotypes walk it, those opposite to the reference and who, by sample#haplotype", () => {
+  const { graph } = folded()
+  const node = (id: string) => graph.nodes.find(n => n.id === id)!
+  expect(
+    ['a+', 'b+', 'c+'].map(id => foldedNodeTitle(graph, node(id))),
+  ).toEqual([
+    'ref chr, ends at 1,000; continues past the left edge',
+    '2,000 bp, ref chr:1,002-3,001',
+    'ref chr, starts at 3,002; continues past the right edge',
+  ])
+  expect(foldedNodeLines(graph, node('b+'))).toEqual([
+    '3 haplotypes',
+    '1 haplotype runs through this opposite to ref: h4#1',
+    'h1#1, ref',
+  ])
+  expect(foldedNodeLines(graph, node('c+'))).toEqual([
+    '5 haplotypes',
+    '2 haplotypes: 1 bp of smaller differences not drawn, in each',
+    'h1#1, h4#1, ref',
+  ])
+  expect(
+    nodeLengthText({
+      length: 74532,
+      lengthSpan: { least: 74532, most: 75207 },
+    }),
+  ).toBe('74.5–75.2 kb')
+  expect(nodeLengthText({ length: 877 })).toBe('877 bp')
 })
 
 // what every link entering a node on its left side carries, and the node's
@@ -189,7 +313,7 @@ function leftSides(graph: Graph) {
     .filter(([, into]) => into !== 0)
 }
 
-test('a walk that takes a node twice counts two passes on the node and on the links in and out, so the widths at it add up', () => {
+test('a walk that takes a node twice counts its haplotype once on the node and once on each link it takes', () => {
   const repeat = loadGraph(
     `S\ta\t*\tLN:i:1000
 S\tb\t*\tLN:i:2000
@@ -203,7 +327,7 @@ W\th1\t1\tchr\t0\t6000\t>a>b>b>c`,
     { referencePath: 'ref#0#chr' },
   )
   expect(leftSides(folded(repeat).graph)).toEqual([
-    ['b+', 3, 3],
+    ['b+', 3, 2],
     ['c+', 2, 2],
   ])
 })
@@ -230,7 +354,7 @@ test('a walk the folded graph names afresh counts on its links as it does under 
     )
   expect(passesOf(folded(renamed).graph)).toEqual(passesOf(folded().graph))
   expect(leftSides(folded().graph)).toEqual([
-    ['s+', 3, 3],
+    ['s+', 3, 2],
     ['b+', 3, 3],
     ['c+', 5, 5],
   ])
@@ -287,11 +411,10 @@ test('a thread lifted takes the links of its route, the reversed ones too', () =
   expect(lift.walks[0]!.backwards.get('b+')).toEqual([true])
 })
 
-test('what the fold kept is data in graph-fold words, not on the graph', () => {
+test('what the fold kept is data, with no words for it, and not on the graph', () => {
   const { events } = folded()
   expect(events).toEqual([
     {
-      text: 'deletion about 2 kb (cluster of 2 lengths), 2 of 5',
       kind: 'deletion',
       refStart: 1000,
       refEnd: 3001,
@@ -303,7 +426,6 @@ test('what the fold kept is data in graph-fold words, not on the graph', () => {
       anchored: true,
     },
     {
-      text: 'inversion 2 kb, 1 of 5',
       kind: 'inversion',
       refStart: 1001,
       refEnd: 3001,
@@ -328,20 +450,16 @@ test('a hover finds the threads through a node and the events drawn there', () =
     name: 'h2#1#chr',
     label: '2 haplotypes',
     count: 2,
-    variation: '2 haplotypes, 1 bp folded away in each',
-    line: '2 haplotypes, 1 bp folded away in each',
+    variation: '2 haplotypes: 1 bp of smaller differences not drawn, in each',
+    line: '2 haplotypes: 1 bp of smaller differences not drawn, in each',
   })
   expect(threadsThrough(graph, 'c+').map(t => t.line)).toEqual([
-    '1 haplotype: ref#0#chr',
-    '1 haplotype: h1#1#chr',
-    '1 haplotype: h4#1#chr',
-    '2 haplotypes, 1 bp folded away in each',
+    'ref',
+    'h1#1',
+    'h4#1',
+    '2 haplotypes: 1 bp of smaller differences not drawn, in each',
   ])
   expect(eventsAtNode(events, 'b+').map(e => e.kind)).toEqual(['inversion'])
-  expect(
-    eventsAtLink(events, { from: 'c+', to: 'a+' }).map(e => e.kind),
-  ).toEqual(['deletion'])
-  expect(eventsAtLink(events, { from: 'a+', to: 's+' })).toEqual([])
 })
 
 test('a fold that cannot be made hands the graph back with the reason', () => {
@@ -403,14 +521,14 @@ test('the key names a thread by its count and the picks it holds', () => {
     threadLayers(graph, [{ walk: 'h3#1#chr' }, { walk: 'h4#1#chr' }]),
   )!
   const [many, one] = lift.walks.map(walk =>
-    walkKeyEntry(walk, walk.name, undefined, name => name.split('#')[0]!),
+    walkKeyEntry(walk, walk.name, undefined),
   )
   expect(many).toMatchObject({
-    strong: '2 haplotypes, h3 among them',
-    hover: '2 haplotypes, 1 bp folded away in each',
+    strong: '2 haplotypes, h3#1 among them',
+    hover: '2 haplotypes: 1 bp of smaller differences not drawn, in each',
     swatch: { kind: 'width', px: countLaneWidthPx(2) },
   })
-  expect(one).toMatchObject({ strong: 'h4' })
+  expect(one).toMatchObject({ strong: 'h4#1' })
   expect(threadLabel({ count: 1, pieces: 2 }, 'HG03654#1')).toBe(
     'HG03654#1, one of its 2 pieces here',
   )
@@ -480,7 +598,7 @@ test('a compact key names the lit threads by their counts alone, drops the lane 
     key(false).flatMap(s => s.entries.map(e => e.strong ?? e.text)),
   ).toEqual(
     expect.arrayContaining([
-      '2 haplotypes, h3 among them',
+      '2 haplotypes, h3#1 among them',
       THREAD_LANE_KEY,
       sharesKey(5),
       threadFoldKey({ belowBp: 500 }, 'chr'),
@@ -556,7 +674,7 @@ test('compactKey is off by default, and on lays the figure key in two lines', ()
     [
       '%: of the 5 haplotypes drawn',
       'differences under 500 bp not drawn',
-      '1 to 5 walks',
+      '1 to 5 haplotypes',
     ],
   ])
 })
@@ -661,8 +779,8 @@ const withWalks = (...lines: string[]) =>
 test('a haplotype in two walks on one route counts once, on its thread and in each event', () => {
   const { graph, events } = folded(
     withWalks(
-      'W\th5\t1\tchr\t0\t2001\t>a>s>c',
-      'W\th5\t1\tother\t0\t2001\t>a>s>c',
+      'W\th5\t1\tchr\t0\t2001\t>a>t>c',
+      'W\th5\t1\tother\t0\t2001\t>a>t>c',
     ),
   )
   const skipping = graph.paths!.find(p => p.name === 'h2#1#chr')!
@@ -674,12 +792,12 @@ test('a haplotype in two walks on one route counts once, on its thread and in ea
     'h5#1#other',
   ])
   expect(skipping.variation).toBe(
-    '3 haplotypes, 0 bp to 2 bp folded away in each',
+    '3 haplotypes: 1 bp to 2 bp of smaller differences not drawn, in each',
   )
   expect(graph.threadFold).toMatchObject({ haplotypes: 6, walks: 7 })
-  expect(events.map(e => [e.text, e.haplotypes])).toEqual([
-    ['deletion about 2 kb (cluster of 2 lengths), 3 of 6', 3],
-    ['inversion 2 kb, 1 of 6', 1],
+  expect(events.map(e => [e.kind, e.haplotypes])).toEqual([
+    ['deletion', 3],
+    ['inversion', 1],
   ])
 })
 
@@ -695,12 +813,10 @@ test('pieces of one contig are threads of their own names, starts and ends, each
   expect(new Set(graph.paths!.map(p => p.name)).size).toBe(graph.paths!.length)
   expect(graph.threadFold).toMatchObject({ haplotypes: 6, walks: 7 })
   expect(
-    events
-      .filter(e => !e.anchored)
-      .map(e => [e.text.replace(/ \d.*/, ''), e.paths]),
+    events.filter(e => !e.anchored).map(e => [e.refStart, e.paths]),
   ).toEqual([
-    ['walk ends inside the window', ['h5#1#chr piece 1']],
-    ['walk starts inside the window', ['h5#1#chr piece 2']],
+    [1000, ['h5#1#chr piece 1']],
+    [3001, ['h5#1#chr piece 2']],
   ])
   const key = walkLift(graph, threadLayers(graph, [{ walk: 'h5#1#chr' }]))!
   expect(key.walks.map(w => w.name)).toEqual([
@@ -709,7 +825,7 @@ test('pieces of one contig are threads of their own names, starts and ends, each
   ])
   expect(
     walkKeyEntry(key.walks[0]!, key.walks[0]!.name, undefined).strong,
-  ).toBe('h5#1#chr, one of its 2 pieces here')
+  ).toBe('h5#1, one of its 2 pieces here')
   expect(key.walks.map(w => w.range)).toEqual([
     { contig: 'chr', start: 0, end: 1000 },
     { contig: 'chr', start: 3001, end: 4001 },
@@ -720,17 +836,15 @@ test('an event is carried by the threads of its tracks, whatever their walks are
   const { graph, events } = folded(
     withWalks(
       'W\th5\t1\tchr\t0\t1000\t>a',
-      'W\th5\t1\tchr\t5000\t7001\t>a>s>c',
+      'W\th5\t1\tchr\t5000\t7001\t>a>t>c',
     ),
   )
-  const ends = events.find(e => e.text.startsWith('walk ends'))!
+  const ends = events.find(e => !e.anchored)!
   expect(ends.paths).toEqual(['h5#1#chr piece 1'])
   expect(ends.haplotypes).toBe(1)
   const deletion = events.find(e => e.kind === 'deletion')!
   expect(deletion.paths).toEqual(['h2#1#chr'])
-  expect(deletion.text).toBe(
-    'deletion about 2 kb (cluster of 2 lengths), 3 of 6',
-  )
+  expect(deletion.haplotypes).toBe(3)
   expect(threadsOf(graph, 'h5#1#chr').map(t => t.name)).toEqual([
     'h2#1#chr',
     'h5#1#chr piece 1',
@@ -807,8 +921,8 @@ test("a node's share is of the haplotypes drawn, and a fold's shares are its eve
   const unfolded = labelledNodeShares(whole, true)
   expect(unfolded.of).toBe(5)
   expect(Object.fromEntries(unfolded.texts)).toEqual({
-    's+': '60%',
-    't+': '40%',
+    's+': '40%',
+    't+': '60%',
     'b+': '60%',
   })
   const { graph, events } = folded()
@@ -821,7 +935,7 @@ test("a node's share is of the haplotypes drawn, and a fold's shares are its eve
   expect(shares.texts.has('a+')).toBe(false)
   expect(shares.texts.has('c+')).toBe(false)
   const skip = graph.edges.findIndex(
-    edge => eventsAtLink([deletion], edge).length > 0,
+    edge => edge.from === deletion.from && edge.to === deletion.to,
   )
   expect(shares.links.get(skip)).toBe(
     formatShare(deletion.haplotypes, shares.of),
@@ -840,11 +954,10 @@ test("a link's share is of the haplotypes that take it, each once", () => {
     }),
   )
   expect(named).toMatchObject({
-    'a+>s+': '60%',
-    'a+>t+': '40%',
+    'a+>s+': '40%',
+    'a+>t+': '60%',
     's+>b+': '20%',
-    's+>c+': '20%',
-    't+>c+': '20%',
+    't+>c+': '40%',
   })
   expect(labelledNodeShares(whole).links.size).toBe(0)
 })

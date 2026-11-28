@@ -1,8 +1,8 @@
 import { isBackbone } from './anchoredNodes'
 import { NOT_LOADED_TEXT } from './gfa/departures'
-import { formatBp, groupDigits } from './graphLabels'
+import { formatBp, formatBpSpan, groupDigits } from './graphLabels'
 import { paddedFeet } from './layout/replacementFeet'
-import { panSNHaplotype } from './pansn'
+import { panSNContig, panSNHaplotype, panSNSample } from './pansn'
 import { weakMemo } from './util/weakMemo'
 
 import type { DeletionEdge } from './deletionEdges'
@@ -29,8 +29,10 @@ export function edgeHoverText(
   edge: GraphEdge,
   skip: DeletionEdge | PaddedFoot | undefined,
   nameOf: (id: string) => string = id => id,
-  endOf: (id: string, strand: string) => string = (id, strand) =>
-    `${nameOf(id)}${strand}`,
+  endOf: (id: string, strand: string, side: 'from' | 'to') => string = (
+    id,
+    strand,
+  ) => `${nameOf(id)}${strand}`,
 ) {
   return skip
     ? {
@@ -43,7 +45,7 @@ export function edgeHoverText(
               },
       }
     : {
-        ends: `${endOf(edge.from, edge.fromStrand ?? '')} → ${endOf(edge.to, edge.toStrand ?? '')}`,
+        ends: `${endOf(edge.from, edge.fromStrand ?? '', 'from')} → ${endOf(edge.to, edge.toStrand ?? '', 'to')}`,
       }
 }
 
@@ -57,17 +59,76 @@ export function nodeHoverName(
   return graph?.threadFold && !isBackbone(node) ? undefined : node.name
 }
 
-// A link's end as a hover states it: the node's name and strand, or the
-// length of a node that has no name a reader could look up
+const readExtentCache = weakMemo<
+  readonly GraphNode[],
+  { start: number; end: number } | undefined
+>()
+
+function readExtent(nodes: readonly GraphNode[]) {
+  return readExtentCache(nodes, [], () =>
+    nodes.reduce<{ start: number; end: number } | undefined>(
+      (extent, node) =>
+        isBackbone(node)
+          ? {
+              start: Math.min(extent?.start ?? Infinity, node.stable.start),
+              end: Math.max(
+                extent?.end ?? -Infinity,
+                node.stable.start + node.length,
+              ),
+            }
+          : extent,
+      undefined,
+    ),
+  )
+}
+
+export function readEdgeSides(
+  graph: Pick<Graph, 'threadFold' | 'nodes'> | undefined,
+  node: GraphNode,
+) {
+  const extent =
+    graph?.threadFold && isBackbone(node) ? readExtent(graph.nodes) : undefined
+  return extent && isBackbone(node)
+    ? {
+        start: node.stable.start <= extent.start,
+        end: node.stable.start + node.length >= extent.end,
+      }
+    : { start: false, end: false }
+}
+
+// A node's length as a hover states it: the range of its alleles' own lengths
+// where the node stands for several, as its label gives it
+export function nodeLengthText(node: Pick<GraphNode, 'length' | 'lengthSpan'>) {
+  return node.lengthSpan && node.lengthSpan.least < node.lengthSpan.most
+    ? formatBpSpan(node.lengthSpan.least, node.lengthSpan.most)
+    : `${groupDigits(node.length)} bp`
+}
+
+// A link's end as a hover states it: the node's name and strand; on a fold,
+// where on the reference the link meets a reference node, or past the edge of
+// the read where the node continues past it, and the length of any other node
 export function nodeEndLabel(
-  graph: Pick<Graph, 'threadFold'> | undefined,
+  graph: Pick<Graph, 'threadFold' | 'nodes'> | undefined,
   node: GraphNode,
   strand: string,
+  side: 'from' | 'to' = 'from',
 ) {
-  const name = nodeHoverName(graph, node)
-  return name === undefined
-    ? `${groupDigits(node.length)} bp`
-    : `${name}${strand}`
+  const open = readEdgeSides(graph, node)
+  const atStart = (side === 'from') === (strand === '-')
+  const where =
+    isBackbone(node) &&
+    `${panSNSample(node.stable.refName)} ${panSNContig(node.stable.refName)}`
+  return !graph?.threadFold
+    ? `${node.name}${strand}`
+    : isBackbone(node) && where
+      ? atStart
+        ? open.start
+          ? `${where}, past the left edge`
+          : `${where}:${groupDigits(node.stable.start + 1)}`
+        : open.end
+          ? `${where}, past the right edge`
+          : `${where}:${groupDigits(node.stable.start + node.length)}`
+      : nodeLengthText(node)
 }
 
 // Where on the reference an allele lies, as a hover states it: the stretch

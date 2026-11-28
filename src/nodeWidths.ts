@@ -12,7 +12,7 @@ export const NODE_WIDTHS = [
     value: 'walks',
     label: 'By walks',
     description:
-      'As thick as the passes the walks make through a node, the most passes contigThickness, on one linear scale with links by walks, so the thicknesses at a fork add up. Uniform while a walk holds nodes not loaded, and by depth in a graph without walks.',
+      'As thick as the passes the walks make through a node, or in a graph folded to threads the haplotypes that walk it, each once, the most contigThickness, on one linear scale with links by walks; unfolded, the thicknesses at a fork add up. Uniform while a walk holds nodes not loaded, and by depth in a graph without walks.',
   },
   {
     value: 'depth',
@@ -24,7 +24,7 @@ export const NODE_WIDTHS = [
     value: 'frequency',
     label: 'By frequency',
     description:
-      'As wide as the share of haplotypes that pass a node, or its AF tag: full width at 100%, half at 50%, and wider where a haplotype passes it more than once. Uniform while a walk holds nodes not loaded and no AF tag is stated.',
+      'As wide as the share of haplotypes that pass a node, or its AF tag: full width at 100%, half at 50%, and, unfolded, wider where a haplotype passes it more than once. Uniform while a walk holds nodes not loaded and no AF tag is stated.',
   },
   {
     value: 'uniform',

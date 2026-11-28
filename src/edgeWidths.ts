@@ -13,7 +13,7 @@ export const EDGE_WIDTHS = [
     value: 'walks',
     label: 'By walks',
     description:
-      'As thick as the passes the walks make along a link, on the linear scale of nodes by walks, so the thicknesses at a fork add up. Uniform while a walk holds nodes not loaded, and in a graph without walks.',
+      'As thick as the passes the walks make along a link, or in a graph folded to threads the haplotypes that take it, each once, on the linear scale of nodes by walks; unfolded, the thicknesses at a fork add up. Uniform while a walk holds nodes not loaded, and in a graph without walks.',
   },
 ] as const
 

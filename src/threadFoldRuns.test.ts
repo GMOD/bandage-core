@@ -140,39 +140,125 @@ describe.each(FIXTURES)('the hosted cut %s', fixture => {
   })
 })
 
-test("a cut's fold given its walks' ends no longer says a walk starts or ends inside the window where it carries on past it", () => {
+test("a cut's fold given its walks' ends no longer has a walk start or end inside the window where it carries on past it", () => {
   const graph = loadGraph(hostedTables('hla-ii-default').tables, 'hla')
-  const texts = (g: Graph) => {
+  const events = (g: Graph) => {
     const fold = foldThreads(g, 236)
-    return fold.folded ? fold.events.map(event => event.text) : []
+    return fold.folded ? fold.events : []
   }
-  const inside = (all: string[]) =>
-    all.filter(text => text.includes('inside the window'))
-  const past = (all: string[]) =>
-    all.filter(text => text.includes('continues past the window'))
-  const before = texts(withoutEnds(graph))
-  const after = texts(graph)
+  const inside = (all: ThreadEvent[]) =>
+    all.flatMap(event =>
+      event.anchored || event.beyond !== undefined
+        ? []
+        : [[event.kind, event.haplotypes]],
+    )
+  const past = (all: ThreadEvent[]) =>
+    all.flatMap(event =>
+      event.beyond === undefined ? [] : [[event.kind, event.haplotypes]],
+    )
+  const before = events(withoutEnds(graph))
+  const after = events(graph)
   expect([inside(before), past(before)]).toEqual([
     [
-      'walk ends inside the window 45.1 kb, 2 of 9',
-      'walk ends inside the window 252 bp, 2 of 9',
+      ['other', 2],
+      ['other', 2],
     ],
     [],
   ])
   expect([inside(after), past(after)]).toEqual([
     [],
     [
-      'deletion 86 kb, 2 of 9, continues past the window',
-      'deletion 1.8 kb, 2 of 9, continues past the window',
+      ['deletion', 2],
+      ['deletion', 2],
     ],
   ])
+})
+
+// chr18:20,761,246-20,861,246 read 2 kb, 4.1 kb and 11 kb folded away in each
+// for one thread at 1, 3 and 10 kb of context
+test("a thread's folded-away line does not grow with a piece's own bp before its first reference step, which the read's context sets", () => {
+  const { refName, tables } = hostedTables('hla-ii-default')
+  const runs = fragmentRuns(tables, refName, [])
+  const { before } = runs.walks
+  const grown = (more: number) => ({
+    ...runs,
+    walks: {
+      ...runs.walks,
+      leadBp: runs.walks.leadBp.map((bp, p) =>
+        END_KINDS[before.kinds[p]!] !== 'beyond' || before.missingBp[p]! > 0
+          ? bp + more
+          : bp,
+      ),
+    },
+  })
+  const lines = (more: number) => {
+    const fold = foldThreadRuns(grown(more), 236)
+    return fold.folded
+      ? fold.graph.paths?.map(path => path.variation)
+      : fold.reason
+  }
+  expect(lines(2000)).toEqual(lines(0))
+  expect(lines(9000)).toEqual(lines(0))
+})
+
+// chr18:20,790,049-20,930,049: a departure's own bp all past the read left
+// its open node at depth 0 when depth counted only bp inside the read
+test("an open branch's node counts the haplotypes that carry it, whose own bp lie past the read", () => {
+  const { refName, tables } = hostedTables('hla-ii-default')
+  const runs = fragmentRuns(tables, refName, [])
+  const { after } = runs.walks
+  const departing = (p: number) => {
+    const kinds = after.kinds.slice()
+    const pos = after.pos.slice()
+    const ownBp = after.ownBp.slice()
+    const missingBp = after.missingBp.slice()
+    const reversed = after.reversed.slice()
+    kinds[p] = END_KINDS.indexOf('beyond')
+    pos[p] = runs.drawn.end + 50_000
+    ownBp[p] = 5000
+    missingBp[p] = 0
+    reversed[p] = 0
+    return {
+      ...runs,
+      walks: {
+        ...runs.walks,
+        tailBp: runs.walks.tailBp.map((bp, q) => (q === p ? 0 : bp)),
+        after: { kinds, pos, ownBp, missingBp, reversed },
+      },
+    }
+  }
+  const folds = runs.walks.names.map((_, p) =>
+    foldThreadRuns(departing(p), 236),
+  )
+  const opened = folds.flatMap(fold =>
+    fold.folded
+      ? fold.events
+          .filter(e => e.beyond !== undefined && e.nodeIds.length > 0)
+          .map(e => fold.graph.nodes.find(n => n.id === e.nodeIds[0])!)
+      : [],
+  )
+  expect(opened.length).toBeGreaterThan(0)
+  const keyTexts = folds.flatMap(fold => {
+    const layout = fold.folded
+      ? layoutModeByValue('ordered').run(fold.graph, undefined)
+      : undefined
+    return fold.folded && layout
+      ? figureData(fold.graph, layout, {
+          nodeWidth: 'walks',
+          edgeWidth: 'walks',
+        }).meta.graphKey.text
+      : []
+  })
+  expect(keyTexts.length).toBeGreaterThan(0)
+  expect(keyTexts.filter(text => text.startsWith('0 '))).toEqual([])
+  expect(opened.map(node => node.depth).filter(depth => depth < 1)).toEqual([])
 })
 
 test('a branch that continues past the window states its far breakpoint, past the window edge its refStart or refEnd stops at', () => {
   const graph = loadGraph(hostedTables('hla-ii-default').tables, 'hla')
   const fold = foldThreads(graph, 236)
   const past = fold.folded
-    ? fold.events.filter(event => event.text.includes('continues past'))
+    ? fold.events.filter(event => event.beyond !== undefined)
     : []
   expect(
     past.map(({ refStart, refEnd, beyond = Number.NaN }) =>
@@ -189,7 +275,6 @@ test('a branch that continues past the window states its far breakpoint, past th
 
 test("an open branch's node spans the reference out to its far breakpoint, and any other node has no such span", () => {
   const event = (fields: Partial<ThreadEvent>): ThreadEvent => ({
-    text: '',
     kind: 'other',
     refStart: 100,
     refEnd: 500,

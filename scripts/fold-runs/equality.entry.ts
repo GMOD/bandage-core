@@ -31,6 +31,7 @@ import {
 import { drawn, firstDifference, orderedFigure } from './drawn'
 
 import type { WalkRunsTables } from '../../src/gfa/walkRuns'
+import type { ThreadEvent } from '../../src/threadFold'
 import type { Graph } from '../../src/types'
 
 const [path = '', windowList = '', ...rest] = process.argv.slice(2)
@@ -235,19 +236,15 @@ async function both(
       if (drawnDiff !== undefined || !figureEqual || !record.walksEqual) {
         failures.push(label)
       }
-      const kinds = (events: { text: string }[]) => {
+      const kinds = (events: readonly ThreadEvent[]) => {
         const counts: Record<string, number> = {}
-        for (const { text } of events) {
-          const key = text.includes('continues past the window')
-            ? 'continues past the window'
-            : text.includes('inside the window')
-              ? text.replace(
-                  /^.*?(walk (starts|ends) inside the window).*$/,
-                  '$1',
-                )
-              : text.includes('outside the window')
-                ? 'joins outside the window'
-                : 'other'
+        for (const event of events) {
+          const key =
+            event.beyond !== undefined
+              ? 'continues past the window'
+              : event.anchored
+                ? event.kind
+                : 'starts or ends inside the window'
           counts[key] = (counts[key] ?? 0) + 1
         }
         return counts
