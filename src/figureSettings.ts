@@ -38,6 +38,9 @@ export interface FigureSettings extends Partial<EngineSettings> {
   // the key in two lines where it can be: the lifted walks by their counts,
   // then the shares, the skips and what is not drawn (graphKey.ts compact)
   compactKey?: boolean
+  // false: no loop off the reference writes its length, for a host whose own
+  // rows give each size
+  loopLengths?: boolean
   // false: the key counts no haplotypes, neither a lit thread's line nor a
   // thickness, for a host whose own rows give each count (graphKey.ts counts)
   keyCounts?: boolean
@@ -63,6 +66,7 @@ export const FIGURE_DEFAULTS: Required<Omit<FigureSettings, 'colorDomain'>> = {
   nodeShares: false,
   compactKey: false,
   keyCounts: true,
+  loopLengths: true,
   smallSites: 'hidden',
 }
 

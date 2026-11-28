@@ -89,6 +89,8 @@ export interface LabelLayoutSource {
   nodeById: NodeKinds | undefined
   // the graph whose walks' loops write their lengths
   graph: Pick<Graph, 'nodes' | 'paths' | 'edges'> | undefined
+  // false: no loop writes its length (FigureSettings loopLengths)
+  loopLengths?: boolean
   // what the pane paints, which a length keeps off, read only where a length
   // asks; none writes no loop's length, and keeps other lengths off the
   // nodes at the contig thickness
@@ -449,7 +451,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     { leaders: budget, under: lengths.under },
   )
   const loops =
-    m.nodePositions && m.labelsNodeSizes && m.graph ? walkLoops(m.graph) : []
+    m.nodePositions && m.labelsNodeSizes && m.graph && (m.loopLengths ?? true)
+      ? walkLoops(m.graph)
+      : []
   const loopSizes =
     m.nodePositions && m.graph && loops.length > 0 && batch()
       ? placeSizeLabels(

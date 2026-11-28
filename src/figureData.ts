@@ -94,6 +94,7 @@ export type FigureDataOptions = Pick<
   | 'nodeShares'
   | 'compactKey'
   | 'keyCounts'
+  | 'loopLengths'
   | 'smallSites'
 >
 
@@ -805,6 +806,7 @@ export function figureData(
       graph,
       o.nodeLengths ?? FIGURE_DEFAULTS.nodeLengths,
     ),
+    loopLengths: o.loopLengths ?? FIGURE_DEFAULTS.loopLengths,
     nodeShares: nodeShares.texts,
     linkShares: nodeShares.links,
     nodeById,

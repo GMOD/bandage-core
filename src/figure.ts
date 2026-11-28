@@ -114,6 +114,8 @@ export interface FigureOptions {
   compactKey?: boolean
   // true when absent: false keys no haplotype count (FigureSettings)
   keyCounts?: boolean
+  // true when absent: false writes no loop's length (FigureSettings)
+  loopLengths?: boolean
   // 'hidden' when absent: a site too small to draw at the figure's scale is
   // not drawn; 'nodes' draws it
   smallSites?: SmallSites
@@ -603,6 +605,7 @@ export function figureSvg(
           labelsNodeSizes:
             !layout.tubeMap && (!highlight || !!graph.threadFold),
           nodeLengths,
+          loopLengths: o.loopLengths ?? FIGURE_DEFAULTS.loopLengths,
           nodeShares: nodeShares.texts,
           linkShares: nodeShares.links,
           nodeById,

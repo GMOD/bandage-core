@@ -734,6 +734,29 @@ test("a loop of loaded nodes writes its length at the loop's middle, read along 
   ])
 })
 
+test('loopLengths false writes no loop its length, and a placeholder still writes its own', () => {
+  const loaded = bigLoop()
+  const held = loopGraph([
+    { ...offReference('a', 30_000), placeholder: true as const },
+    offReference('b', 88_000),
+    offReference('c', 30_000),
+  ])
+  const sizes = (graph: typeof loaded, loopLengths?: boolean) =>
+    layoutLabels(
+      source({
+        nodePositions: loopPositions,
+        nodeById: nodesById(graph.nodes),
+        nodeLengths: labelledNodeLengths(graph, false),
+        graph,
+        drawnInk: inkOf(loopPositions),
+        ...(loopLengths === undefined ? {} : { loopLengths }),
+      }),
+    ).sizes.map(l => [l.node, l.text])
+  expect(sizes(loaded)).toEqual([['b', '148 kb']])
+  expect(sizes(loaded, false)).toEqual([])
+  expect(sizes(held, false)).toEqual([['a', '30 kb']])
+})
+
 test('a loop stepping a node not loaded writes no length of its own, and its placeholder writes its own', () => {
   const graph = loopGraph([
     { ...offReference('a', 30_000), placeholder: true as const },
