@@ -46,7 +46,33 @@ export interface GraphNode {
   // reference between, as start and end on its contig, empty where they
   // rejoin where they left
   replaces?: { start: number; end: number }
+  // set on a node foldThreads drew, with `sites: 'collapsed'`, for alleles of
+  // several lengths at one site: each length its carrying haplotypes have
+  // there, in order, with how many have it and of those how many have no
+  // longer one there, so the haplotypes at least `t` bp long are the sum of
+  // `longest` over the lengths of `t` bp or more
+  alleleLengths?: readonly SiteLength[]
+  // set on such a node: the same, for the haplotypes of each thread through
+  // it, by the thread's path name
+  threadLengths?: Readonly<Record<string, readonly SiteLength[]>>
+  // set on a node foldThreads drew off the reference that names its site:
+  // where on the reference its carriers leave it and rejoin it, which a host
+  // hands back as `openSites` to draw that site open
+  site?: { leaves: number; rejoins: number }
 }
+
+export interface SiteLength {
+  length: number
+  haplotypes: number
+  longest: number
+}
+
+// How a fold draws the alleles of one site, where its walks leave and rejoin
+// the reference: 'collapsed', one node at its longest allele's length whose
+// thickness steps down to the haplotypes at least so long, a tick at each
+// length; 'open', a node for each run of lengths within the fold's threshold
+// of each other
+export type Sites = 'open' | 'collapsed'
 
 export interface GraphEdge {
   from: string
@@ -161,6 +187,7 @@ export interface Graph {
     walks: number
     stepless: number
     departing: string[]
+    sites?: Sites
   }
   // reads aligned to the graph, which the tube map draws under its paths
   reads?: GafRecord[]

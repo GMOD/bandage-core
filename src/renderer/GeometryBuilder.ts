@@ -57,6 +57,7 @@ import { FADED_ALPHA, abgrToCssRgba, fadeAbgr, packAbgr } from './colorBits'
 import { laneHeadPlacer } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
 import { runsOnTabs } from './runsOn'
+import { siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
   THREAD_PITCH_PX,
@@ -80,7 +81,13 @@ import type {
   SmallSites,
 } from '../levelOfDetail'
 import type { NodeWidth } from '../nodeWidths'
-import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
+import type {
+  Graph,
+  GraphEdge,
+  GraphNode,
+  NodeSegment,
+  SiteLength,
+} from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
 import type { RouteStep, WalkLift } from '../walkHighlight'
@@ -118,6 +125,8 @@ const DELETION_THICKNESS_FACTOR = 2.2
 // rest, to an alpha that keeps every colour scheme's hues, only dimmer, on any
 // background.
 export const LIFT_BACKDROP_COLOR = packAbgr(160, 160, 160, 255)
+// a tick across a collapsed site at one length its carriers have
+export const SITE_TICK_COLOR = packAbgr(24, 24, 28, 255)
 export { FADED_ALPHA }
 // a moved component's stub: paler than its colour, and plainer than a fade
 const MOVED_ALPHA = 0.45
@@ -2748,6 +2757,32 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           placeholder: true,
         })
       }
+    } else if (drawable && lanes && node.alleleLengths) {
+      const band = (lengths: readonly SiteLength[], ink: number) =>
+        siteStrokes({
+          lengths,
+          longest: node.length,
+          segments,
+          yToX,
+          worldPerScreenPx,
+          color: ink,
+          widthOf: haplotypes => widthOf({ ...node, depth: haplotypes }),
+          tickColor: SITE_TICK_COLOR,
+        })
+      for (const stroke of band(node.alleleLengths, LIFT_BACKDROP_COLOR)) {
+        nodeStrokes.push({ ...stroke, faded: true })
+      }
+      liftedWalks.forEach((walk, lane) => {
+        const laneColor = walk.colors.get(nodeId)
+        const own = node.threadLengths?.[walk.name]
+        for (const stroke of laneColor !== undefined && own
+          ? band(own, laneColor)
+          : []) {
+          if (stroke.tick === undefined) {
+            nodeStrokes.push({ ...stroke, walk: lane })
+          }
+        }
+      })
     } else if (drawable && lanes) {
       for (const laned of walkWide?.strokes.get(nodeId) ??
         laneStrokesOf(nodeId, segments, width).flatMap(({ stroke, lane }) =>
@@ -2777,6 +2812,19 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           color: stripe,
           ...fadedMark,
         })
+      }
+    } else if (drawable && !faded && node.alleleLengths) {
+      for (const stroke of siteStrokes({
+        lengths: node.alleleLengths,
+        longest: node.length,
+        segments,
+        yToX,
+        worldPerScreenPx,
+        color,
+        widthOf: haplotypes => widthOf({ ...node, depth: haplotypes }),
+        tickColor: SITE_TICK_COLOR,
+      })) {
+        nodeStrokes.push(stroke)
       }
     } else if (drawable) {
       const pieces = faded ? undefined : rampedPieces(node, segments)

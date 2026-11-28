@@ -392,8 +392,9 @@ test('runs of a file that does not state its reference passes no node twice are 
 })
 
 // ref#0#chr walks a, c and d, 1 kb each. h1 adds a 5 bp insertion b, under the
-// fold, and a 200 bp insertion e, over it, so its thread is its own and drawn
-// 5 bp short. h2 and h3 add the same 300 bp insertion f and are one thread.
+// fold, and a 200 bp insertion e, over it, so with its site open its thread
+// is its own and drawn 5 bp short. h2 and h3 add the same 300 bp insertion f
+// and are one thread.
 const NODES = [
   ['a', 1000, 0],
   ['b', 5, Number.NaN],
@@ -463,8 +464,13 @@ function indelTables(): GraphTables {
 const indelFolds = () => {
   const tables = indelTables()
   return [
-    ['runs', foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 50)],
-    ['a cut', foldThreads(loadGraph(tables, 'toy'), 50)],
+    [
+      'runs',
+      foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 50, {
+        sites: 'open',
+      }),
+    ],
+    ['a cut', foldThreads(loadGraph(tables, 'toy'), 50, { sites: 'open' })],
   ] as const
 }
 

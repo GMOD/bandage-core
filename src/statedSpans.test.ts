@@ -71,8 +71,9 @@ const rangeOf = (graph: Graph, member: string) => {
   return walk && walkKey(walk).scale
 }
 
+// with the site open, so the three insertions there are three threads
 const folded = (graph: Graph) => {
-  const fold = foldThreads(graph, 50)
+  const fold = foldThreads(graph, 50, { sites: 'open' })
   if (!fold.folded) {
     throw new Error(fold.reason)
   }

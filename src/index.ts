@@ -457,6 +457,8 @@ export type {
   GraphNode,
   LayoutResult,
   NodeSegment,
+  SiteLength,
+  Sites,
 } from './types'
 
 export {

@@ -7,8 +7,8 @@ import { foldedGraph, haplotypeOf, threadEvents } from './threadFold'
 
 import type { WalkRunsTables } from './gfa/walkRuns'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
-import type { Graph } from './types'
-import type { Folded, RunsInput } from '@jbrowse/graph-fold'
+import type { Graph, Sites } from './types'
+import type { Folded, RunsInput, SiteRef } from '@jbrowse/graph-fold'
 
 // A window's walks read as runs, @gmod/gfa-tabix's `getRunsForRange`, folded as
 // foldThreads folds the same window's cut: no step is made of a run, so a
@@ -132,13 +132,20 @@ type ThreadRunsRead = ReturnType<typeof threadRunsInput>
 export interface ThreadRunsOptions {
   cluster?: boolean
   name?: string
+  sites?: Sites
+  openSites?: readonly SiteRef[]
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
 export function foldThreadRunsInput(
   read: ThreadRunsRead,
   belowBp: number,
-  { cluster = true, name }: ThreadRunsOptions = {},
+  {
+    cluster = true,
+    name,
+    sites = 'collapsed',
+    openSites = [],
+  }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
   const fold =
@@ -146,6 +153,7 @@ export function foldThreadRunsInput(
     foldRuns(ready.input, {
       threshold: belowBp,
       cluster,
+      openSites: sites === 'open' ? 'all' : [...openSites],
       referenceRevisits: 0,
     })
   const threads = (
@@ -158,6 +166,8 @@ export function foldThreadRunsInput(
       referencePath,
       tracks: walks,
       departing,
+      sites,
+      openSites,
     })
     return {
       folded: true,
