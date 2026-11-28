@@ -318,8 +318,9 @@ function laneOrder(fold: FoldedThreads) {
 // nodes make, and a path per thread that counts its haplotypes, each once
 // however many of its walks it holds. A node's depth is the haplotypes that
 // walk 1 bp of it or more, of the reference in the read or of their own
-// sequence wherever it lies, and a link's passes the haplotypes that step it,
-// each once however many of its walks or passes do
+// sequence wherever it lies, and a link's passes the haplotypes that step it
+// and walk 1 bp or more of the node on each side of it, each once however
+// many of its walks or passes do
 export function foldedGraph(
   fold: FoldedThreads,
   {
@@ -389,8 +390,10 @@ export function foldedGraph(
           strands.push(strand)
           linkHaplotypes.push(new Set())
         }
-        for (const haplotype of thread.haplotypes) {
-          linkHaplotypes[link]!.add(haplotype)
+        for (const walk of thread.held) {
+          if (!walksNone[walk]?.has(i - 1) && !walksNone[walk]?.has(i)) {
+            linkHaplotypes[link]!.add(tracks[walk]!.haplotype)
+          }
         }
       }
       const onNode = through.get(node) ?? new Set<string>()
@@ -446,10 +449,6 @@ export function foldedGraph(
       contig: thread.contig,
       count: track.haplotypes,
       members: thread.members,
-      foldedAwayBp: {
-        min: track.variation.foldedAwayBp.min,
-        max: track.variation.foldedAwayBp.max,
-      },
       variation: foldedAwayText(track.haplotypes, track.variation.foldedAwayBp),
       ...(thread.pieces > 1 ? { pieces: thread.pieces } : {}),
     }
@@ -457,7 +456,9 @@ export function foldedGraph(
   return {
     ...graph,
     nodes: graph.nodes.map(node => {
-      const cluster = fold.nodes[index.get(node.name) ?? -1]?.cluster
+      const folded = fold.nodes[index.get(node.name) ?? -1]
+      const cluster = folded?.cluster
+      const replaces = folded?.replaces
       return {
         ...node,
         depth: through.get(index.get(node.name) ?? -1)?.size ?? node.depth,
@@ -472,6 +473,9 @@ export function foldedGraph(
                 most: cluster.maxLength,
               },
             }
+          : {}),
+        ...(replaces
+          ? { replaces: { start: replaces.refStart, end: replaces.refEnd } }
           : {}),
       }
     }),

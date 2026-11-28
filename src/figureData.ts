@@ -926,6 +926,7 @@ export function figureData(
     marks: drawnMarks(batches),
     genePins: pinned,
     unlabelled: placed.unlabelled,
+    lengthLabels: o.nodeLengths ?? FIGURE_DEFAULTS.nodeLengths,
   })
 
   const passes = columns<PassRow>({

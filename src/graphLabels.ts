@@ -255,12 +255,13 @@ export const NO_SHARES: {
 // nodeShares), the share that take each link some of them leave out, by link
 // index, written on a skip's arc, and how many haplotypes each is a share
 // `of`: those with a step in the graph, each once whatever its walks, its
-// passes or the thread a fold put it on. None is stated where a walk has steps
-// the cut did not load or a node stands for nodes not shown, since a
-// haplotype may then walk a node or take a link no loaded step of its says it
-// does.
+// passes or the thread a fold put it on. On a fold, a node's are the
+// haplotypes that walk 1 bp of it or more and a link's those that walk both
+// its ends. None is stated where a walk has steps the cut did not load or a
+// node stands for nodes not shown, since a haplotype may then walk a node or
+// take a link no loaded step of its says it does.
 export function labelledNodeShares(
-  graph: Pick<Graph, 'nodes' | 'paths' | 'edges'> | undefined,
+  graph: Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold'> | undefined,
   nodeShares = false,
 ) {
   const paths = graph?.paths ?? []
@@ -285,13 +286,17 @@ export function labelledNodeShares(
       through.set(id, walkers)
     }
   }
-  const share = (walkers: ReadonlySet<string>) =>
-    walkers.size > 0 && walkers.size < all.size
-      ? formatShare(walkers.size, all.size)
+  const folded = !!graph?.threadFold
+  const share = (walkers: number) =>
+    walkers > 0 && walkers < all.size
+      ? formatShare(walkers, all.size)
       : undefined
+  const walkedBy = new Map(
+    (graph?.nodes ?? []).map(node => [node.id, node.walkedBy]),
+  )
   const texts = new Map<string, string>()
   for (const [id, walkers] of through) {
-    const text = share(walkers)
+    const text = share(folded ? (walkedBy.get(id)?.length ?? 0) : walkers.size)
     if (text) {
       texts.set(id, text)
     }
@@ -299,7 +304,9 @@ export function labelledNodeShares(
   const links = new Map<number, string>()
   for (const [i, edge] of (stated ? (graph?.edges ?? []) : []).entries()) {
     const text = share(
-      new Set(edge.pathIds?.flatMap(name => byName.get(name) ?? [])),
+      folded
+        ? (edge.passes ?? 0)
+        : new Set(edge.pathIds?.flatMap(name => byName.get(name) ?? [])).size,
     )
     if (text) {
       links.set(i, text)

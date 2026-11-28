@@ -67,6 +67,8 @@ export interface Fold {
   edges: ReadonlySet<number>
   siteOf: ReadonlyMap<string, Site>
   pxPerBp: number
+  // on a thread fold, the fold's threshold, which every folded site is under
+  belowBp?: number
   // the reference nodes lying between a folded site's attachments
   within: ReadonlyMap<string, Site>
   // the reference through each run of folded sites that overlap or touch:
@@ -597,16 +599,21 @@ function foldOf(
       const point = footPoint(curves, foot)
       return point ? [point] : []
     })
-    // small by its bp at the reference's px a bp, whatever length it is drawn
+    // small by its bp at the reference's px a bp, whatever length it is drawn;
+    // on a thread fold, by the fold's own threshold, so one number says what
+    // is drawn
     const [refName] = unit.refNames
+    const small = graph.threadFold
+      ? unit.bp < graph.threadFold.belowBp
+      : unit.bp * pxPerBp < SMALL_SITE_PX &&
+        unit.bp * deepestPxPerBp >= SMALL_SITE_PX
     if (
       refName !== undefined &&
       unit.refNames.size === 1 &&
       unit.bp > 0 &&
       feet.length === unit.feet.length &&
       unit.nodes.every(id => positions[id]?.length) &&
-      unit.bp * pxPerBp < SMALL_SITE_PX &&
-      unit.bp * deepestPxPerBp >= SMALL_SITE_PX
+      small
     ) {
       const site: Site = {
         nodes: unit.nodes,
@@ -637,6 +644,7 @@ function foldOf(
     edges,
     siteOf,
     pxPerBp,
+    ...(graph.threadFold ? { belowBp: graph.threadFold.belowBp } : {}),
     within: within(sites, references),
     through: reference.nodes,
     bridges: reference.bridges,
@@ -652,10 +660,13 @@ export const foldedUnderBp = ({
   sites,
   pxPerBp,
   shortSkips,
-}: Pick<Fold, 'sites' | 'pxPerBp' | 'shortSkips'>) =>
+  belowBp,
+}: Pick<Fold, 'sites' | 'pxPerBp' | 'shortSkips' | 'belowBp'>) =>
   Array.from(shortSkips.values()).reduce(
     (under, { bp }) => Math.max(under, bp + 1),
-    sites.length > 0 && pxPerBp > 0 ? Math.ceil(SMALL_SITE_PX / pxPerBp) : 0,
+    sites.length === 0
+      ? 0
+      : (belowBp ?? (pxPerBp > 0 ? Math.ceil(SMALL_SITE_PX / pxPerBp) : 0)),
   )
 
 // The sites too small to draw at this scale: a pure function of the graph,

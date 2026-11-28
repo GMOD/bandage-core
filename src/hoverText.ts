@@ -105,8 +105,9 @@ export function nodeLengthText(node: Pick<GraphNode, 'length' | 'lengthSpan'>) {
 }
 
 // A link's end as a hover states it: the node's name and strand; on a fold,
-// where on the reference the link meets a reference node, or past the edge of
-// the read where the node continues past it, and the length of any other node
+// where on the reference the link meets a reference node, or that it lies left
+// or right of the view where the node runs on past the read, and the length of
+// any other node
 export function nodeEndLabel(
   graph: Pick<Graph, 'threadFold' | 'nodes'> | undefined,
   node: GraphNode,
@@ -123,10 +124,10 @@ export function nodeEndLabel(
     : isBackbone(node) && where
       ? atStart
         ? open.start
-          ? `${where}, past the left edge`
+          ? `${where}, left of the view`
           : `${where}:${groupDigits(node.stable.start + 1)}`
         : open.end
-          ? `${where}, past the right edge`
+          ? `${where}, right of the view`
           : `${where}:${groupDigits(node.stable.start + node.length)}`
       : nodeLengthText(node)
 }

@@ -219,8 +219,10 @@ W\th5\t1\tother\t0\t2001\t>a>s>c`,
     ['b', 4],
     ['c', 6],
   ])
+  // h1's thread steps s and walks none of it, so the link counts ref, h4 and
+  // h5 and not h1
   const sharedLink = graph.edges.find(e => e.from === 'a+' && e.to === 's+')!
-  expect([linkPasses(sharedLink), sharedLink.pathIds?.length]).toEqual([4, 4])
+  expect([linkPasses(sharedLink), sharedLink.pathIds?.length]).toEqual([3, 4])
   const sameRoute = folded(
     loadGraph(
       `${GFA}
@@ -259,9 +261,9 @@ test("a link's ends on a fold are places on the reference, past the read's edge 
     nodeEndLabel(graph, node('c+'), '+', 'from'),
   ]).toEqual([
     'ref chr:1,000',
-    'ref chr, past the left edge',
+    'ref chr, left of the view',
     'ref chr:1,002',
-    'ref chr, past the right edge',
+    'ref chr, right of the view',
   ])
   expect(nodeEndLabel(whole, whole.nodes[0]!, '+')).toBe('a+')
 })
@@ -272,19 +274,18 @@ test("a folded node's hover states its length and span, how many haplotypes walk
   expect(
     ['a+', 'b+', 'c+'].map(id => foldedNodeTitle(graph, node(id))),
   ).toEqual([
-    'ref chr, ends at 1,000; continues past the left edge',
+    'ref chr, up to 1,000; starts left of the view',
     '2,000 bp, ref chr:1,002-3,001',
-    'ref chr, starts at 3,002; continues past the right edge',
+    'ref chr, from 3,002; ends right of the view',
   ])
   expect(foldedNodeLines(graph, node('b+'))).toEqual([
     '3 haplotypes',
     '1 haplotype runs through this opposite to ref: h4#1',
-    'h1#1, ref',
+    '2 haplotypes run through this as ref does: h1#1, ref',
   ])
   expect(foldedNodeLines(graph, node('c+'))).toEqual([
     '5 haplotypes',
-    '2 haplotypes: 1 bp of smaller differences not drawn, in each',
-    'h1#1, h4#1, ref',
+    'h1#1, h2#1, h3#1, h4#1, ref',
   ])
   expect(
     nodeLengthText({
@@ -353,9 +354,10 @@ test('a walk the folded graph names afresh counts on its links as it does under 
       e => `${e.from}${e.fromStrand} ${e.to}${e.toStrand} ${linkPasses(e)}`,
     )
   expect(passesOf(folded(renamed).graph)).toEqual(passesOf(folded().graph))
+  // h1 steps s and walks none of it, so no link into b counts it
   expect(leftSides(folded().graph)).toEqual([
-    ['s+', 3, 2],
-    ['b+', 3, 3],
+    ['s+', 2, 2],
+    ['b+', 2, 3],
     ['c+', 5, 5],
   ])
 })
@@ -983,7 +985,7 @@ test('a node with a share and no length of its own is labelled by its share alon
     shares.texts,
     graph.nodes,
   )
-  expect([...shareOnly]).toEqual(['b+'])
+  expect([...shareOnly]).toEqual(['s+', 'b+'])
   expect(lengths.get('b+')).toBe(2000)
   const written = sharedNodeLengths(
     new Map([['b+', 2000]]),
@@ -1324,3 +1326,157 @@ function hueOf(abgr: number) {
           : (r - g) / span + 4
   return sixths * 60
 }
+
+// chr1:146,989,559: the hover listed 237 haplotypes opposite to GRCh38 over
+// a node 224 walk
+test('the haplotypes a hover lists opposite to the reference are among those that walk the node', () => {
+  const { graph } = folded()
+  const b = graph.nodes.find(n => n.id === 'b+')!
+  const lines = foldedNodeLines(graph, {
+    ...b,
+    walkedBy: (b.walkedBy ?? []).filter(name => name !== 'h4#1'),
+  })
+  expect(lines).toEqual(['2 haplotypes', 'h1#1, ref'])
+  expect(lines.join('\n')).not.toContain('h4#1')
+})
+
+test('where every haplotype but the reference runs opposite to it, the reference is named on a line that says so', () => {
+  const { graph } = folded()
+  const b = graph.nodes.find(n => n.id === 'b+')!
+  expect(
+    foldedNodeLines(graph, {
+      ...b,
+      walkedBy: (b.walkedBy ?? []).filter(name => name !== 'h1#1'),
+    }),
+  ).toEqual([
+    '2 haplotypes',
+    '1 haplotype runs through this opposite to ref: h4#1',
+    '1 haplotype runs through this as ref does: ref',
+  ])
+})
+
+// chr18:20,767,157: 23 carriers of 2,040 bp left after it and rejoined at
+// 20,767,326, and the hover said "inserted after"
+const SKIPPING = `S\ta\t*\tLN:i:1000
+S\tb\t*\tLN:i:168
+S\tc\t*\tLN:i:1000
+S\td\t*\tLN:i:1000
+S\tx\t*\tLN:i:2040
+S\ty\t*\tLN:i:2045
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\tc\t+\td\t+\t0M
+L\ta\t+\tx\t+\t0M
+L\ta\t+\ty\t+\t0M
+L\tx\t+\tc\t+\t0M
+L\ty\t+\tb\t+\t0M
+L\tb\t+\td\t+\t0M
+W\tref\t0\tchr\t0\t3168\t>a>b>c>d
+W\th1\t1\tchr\t0\t5040\t>a>x>c>d
+W\th2\t1\tchr\t0\t5040\t>a>x>c>d
+W\th3\t1\tchr\t0\t2168\t>a>b>d`
+
+test('a node off the reference states the reference its carriers leave out, though it is under the threshold, and nothing where they differ', () => {
+  const { graph } = folded(
+    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
+    1000,
+  )
+  const insertion = graph.nodes.find(n => n.length === 2040)!
+  expect(insertion.replaces).toEqual({ start: 1000, end: 1168 })
+  expect(foldedNodeTitle(graph, insertion)).toBe(
+    '2,040 bp, in place of ref chr:1,001-1,168',
+  )
+  const mixed = folded(
+    loadGraph(
+      `${SKIPPING}
+W\th4\t1\tchr\t0\t5213\t>a>y>b>c>d`,
+      'mixed',
+      { referencePath: 'ref#0#chr' },
+    ),
+    1000,
+  ).graph
+  const both = mixed.nodes.find(n => !n.stable?.refName || n.lengthSpan)!
+  expect(both.lengthSpan).toEqual({ least: 2040, most: 2045 })
+  expect(both.replaces).toBeUndefined()
+  expect(foldedNodeTitle(mixed, both)).toBe(nodeLengthText(both))
+})
+
+// the carriers step b after x and walk none of it, so the link from x to b
+// is walked by no haplotype at both ends
+test('a link counts the haplotypes that walk both its ends', () => {
+  const { graph } = folded(
+    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
+    1000,
+  )
+  const byId = new Map(graph.nodes.map(n => [n.id, n]))
+  for (const edge of graph.edges) {
+    const both = (byId.get(edge.from)!.walkedBy ?? []).filter(name =>
+      (byId.get(edge.to)!.walkedBy ?? []).includes(name),
+    )
+    expect(linkPasses(edge)).toBeLessThanOrEqual(both.length)
+  }
+  const insertion = graph.nodes.find(n => n.length === 2040)!
+  const skipped = graph.nodes.find(n => n.length === 168)!
+  expect(skipped.walkedBy).toEqual(['ref', 'h3#1'])
+  const out = graph.edges.find(
+    e => e.from === insertion.id && e.to === skipped.id,
+  )!
+  expect([linkPasses(out), out.pathIds?.length]).toEqual([0, 1])
+})
+
+test("a fold's shares count the haplotypes that walk a node, and those that walk both ends of a link", () => {
+  const { graph } = folded(
+    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
+    1000,
+  )
+  const shares = labelledNodeShares(graph, true)
+  const skipped = graph.nodes.find(n => n.length === 168)!
+  expect(shares.of).toBe(4)
+  expect(shares.texts.get(skipped.id)).toBe(formatShare(2, 4))
+})
+
+// chr7 read "not drawn: ... shorter than 439 bp" and "2 skips under 916 bp
+// not drawn"
+test('a thread fold states one threshold for what it does not draw, and draws every site at or over it whatever the zoom', () => {
+  const wide = loadGraph(
+    `S\ta\t*\tLN:i:500000
+S\tb\t*\tLN:i:600
+S\tc\t*\tLN:i:500000
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\ta\t+\tc\t+\t0M
+W\tref\t0\tchr\t0\t1000600\t>a>b>c
+W\th1\t1\tchr\t0\t1000000\t>a>c`,
+    'wide',
+    { referencePath: 'ref#0#chr' },
+  )
+  const { graph } = folded(wide, 500)
+  const layout = layoutModeByValue('ordered').run(graph, undefined)!
+  const lines = figureData(graph, layout, {
+    nodeWidth: 'walks',
+    edgeWidth: 'walks',
+    width: 1000,
+  }).meta.graphKey.text
+  expect(lines.filter(line => line.includes('not drawn'))).toEqual([
+    threadFoldKey({ belowBp: 500 }, 'ref chr'),
+  ])
+})
+
+test('the key gives a link no haplotype walks both ends of as 0 haplotypes', () => {
+  const { graph } = folded()
+  const thin = {
+    ...graph,
+    edges: graph.edges.map((edge, i) =>
+      i === 0 ? { ...edge, passes: 0 } : edge,
+    ),
+  }
+  const layout = layoutModeByValue('ordered').run(thin, undefined)!
+  const key = graphKey(thin, layout, {
+    nodeWidth: 'walks',
+    edgeWidth: 'walks',
+    marks: drawnMarks([]),
+  })
+  expect(
+    key.flatMap(s => s.entries).find(e => e.key === 'link-width-0')?.text,
+  ).toBe('0 haplotypes')
+})

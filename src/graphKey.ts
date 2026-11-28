@@ -1,3 +1,4 @@
+import { isBackbone } from './anchoredNodes'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { SHORT_SKIP_KEY, deletionKey } from './deletionEdges'
@@ -10,6 +11,7 @@ import {
   MIN_WALKS_PX,
   UNWALKED_PX,
   laneWidthPx,
+  linkPasses,
   depthKey,
   drawnNodeWidth,
   frequencyKey,
@@ -274,7 +276,14 @@ export function drawnMarks(
     }
     marks.foldedUnderBp = Math.max(
       marks.foldedUnderBp,
-      foldedUnderBp({ sites, pxPerBp: collapsed?.pxPerBp ?? 0, shortSkips }),
+      foldedUnderBp({
+        sites,
+        pxPerBp: collapsed?.pxPerBp ?? 0,
+        shortSkips,
+        ...(collapsed?.belowBp === undefined
+          ? {}
+          : { belowBp: collapsed.belowBp }),
+      }),
     )
     for (const { nodes, edges } of sites) {
       for (const id of nodes) {
@@ -415,11 +424,21 @@ export interface GraphKeyOptions {
   // placeholders are drawn, for unlabelledText to fill once they are placed,
   // so no label can change the key's height
   unlabelled?: UnlabelledPlaceholders | 'reserved'
+  // the host writes lengths beside lines (labelledNodeLengths), so the key
+  // says what one measures where the graph has walks and nodes off the
+  // reference
+  lengthLabels?: boolean
   // the key in two lines where it can be: the lifted walks by their counts,
   // then the shares, the skips and what is not drawn, each entry short, and a
   // thickness only where the marks it keys vary in width
   compact?: boolean
 }
+
+// What a length written beside a line of a graph with walks measures: an
+// off-reference node's length, or a loop's, and where it stands for several,
+// their least and most (graphLabels.ts labelledNodeLengths, walkLoops)
+export const lengthLabelKey = (reference: string) =>
+  `a length beside a line: how much sequence off ${reference} its haplotypes carry; a range, the least and the most`
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
@@ -768,7 +787,7 @@ export function graphKey(
       edgeWidth === 'uniform' &&
       !!graph.paths?.length)
   const linksByWalks = edgeWidth === 'walks' && !o.marks.ribbons
-  const unwalked = graph.edges.some(edge => !edge.pathIds?.length)
+  const unwalked = graph.edges.some(edge => linkPasses(edge) === 0)
   const unwalkedEntry = widthEntry(
     'link-width-0',
     walksUnit(graph, 0),
@@ -942,6 +961,13 @@ export function graphKey(
           }),
         ]
       : []),
+    ...(o.lengthLabels &&
+    drawsNodes &&
+    !compact &&
+    !!graph.paths?.length &&
+    graph.nodes.some(node => !isBackbone(node) && !node.placeholder)
+      ? [entry('length-label', lengthLabelKey(reference))]
+      : []),
   ]
 
   const { nodes: shown, view } = o.marks
@@ -1070,7 +1096,8 @@ export function graphKey(
               ),
             ]
           : []),
-        ...(o.marks.foldedNodes.size + o.marks.foldedSkips.size > 0
+        ...(!graph.threadFold &&
+        o.marks.foldedNodes.size + o.marks.foldedSkips.size > 0
           ? [
               {
                 key: 'too-small',

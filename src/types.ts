@@ -41,6 +41,11 @@ export interface GraphNode {
   // set on a node foldThreads drew: the haplotypes, as sample#haplotype, that
   // walk 1 bp of it or more, which its depth counts
   walkedBy?: readonly string[]
+  // set on a node foldThreads drew off the reference whose every carrier
+  // leaves it at the same base and rejoins it at the same base: the
+  // reference between, as start and end on its contig, empty where they
+  // rejoin where they left
+  replaces?: { start: number; end: number }
 }
 
 export interface GraphEdge {
@@ -78,10 +83,9 @@ export interface GraphPath {
   members?: string[]
   // set on a thread of foldThreads: the haplotypes that take it, each once
   // however many of its records the thread holds, which its lane is as wide
-  // as, the least and most bp of differences under the fold's threshold each
-  // of them has along its route, and that in words
+  // as, and in words the least and most bp of differences under the fold's
+  // threshold each of them has along its route
   count?: number
-  foldedAwayBp?: { min: number; max: number }
   variation?: string
   // set on a thread of one walk whose haplotype has more walks in the graph:
   // how many it has
