@@ -1429,9 +1429,9 @@ W\th4\t1\tchr\t0\t5213\t>a>y>b>c>d`,
   expect(foldedNodeTitle(mixed, both)).toBe(nodeLengthText(both))
 })
 
-// the carriers step b after x and walk none of it, so the link from x to b
-// is walked by no haplotype at both ends
-test('a link counts the haplotypes that walk both its ends', () => {
+// chr18:20,767,325: the carriers rejoin past b, which they step after x and
+// walk none of; their link was drawn into b, which says 3, and counted 26
+test('a link counts the haplotypes that walk both its ends, and a branch links to where its carriers rejoin', () => {
   const { graph } = folded(
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
@@ -1446,10 +1446,16 @@ test('a link counts the haplotypes that walk both its ends', () => {
   const insertion = graph.nodes.find(n => n.length === 2040)!
   const skipped = graph.nodes.find(n => n.length === 168)!
   expect(skipped.walkedBy).toEqual(['ref', 'h3#1'])
-  const out = graph.edges.find(
-    e => e.from === insertion.id && e.to === skipped.id,
+  expect(
+    graph.edges.some(e => e.from === insertion.id && e.to === skipped.id),
+  ).toBe(false)
+  const rejoin = graph.edges.find(
+    e =>
+      e.from === insertion.id &&
+      graph.nodes.find(n => n.id === e.to)?.stable?.start === 1168,
   )!
-  expect([linkPasses(out), out.pathIds?.length]).toEqual([0, 1])
+  expect(linkPasses(rejoin)).toBe(2)
+  expect(graph.edges.every(e => linkPasses(e) > 0)).toBe(true)
 })
 
 test("a fold's shares count the haplotypes that walk a node, and those that walk both ends of a link", () => {

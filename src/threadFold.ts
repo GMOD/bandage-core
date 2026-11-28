@@ -316,7 +316,10 @@ function laneOrder(fold: FoldedThreads) {
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
-// however many of its walks it holds. A node's depth is the haplotypes that
+// however many of its walks it holds. A thread's path goes past a reference
+// node beside a branch that none of its walks walks 1 bp of, as where they
+// leave or rejoin the reference beyond a stretch under the threshold, so its
+// link runs from the branch to where they rejoin. A node's depth is the haplotypes that
 // walk 1 bp of it or more, of the reference in the read or of their own
 // sequence wherever it lies, and a link's passes the haplotypes that step it
 // and walk 1 bp or more of the node on each side of it, each once however
@@ -369,11 +372,23 @@ export function foldedGraph(
   const strands: number[] = []
   const starts: number[] = []
   const ends: number[] = []
+  const kindOf = new Map(fold.nodes.map(node => [node.name, node.kind]))
+  const nameOf = (step: string) =>
+    step.startsWith('-') && !index.has(step) ? step.slice(1) : step
   for (const { track, thread } of lanes) {
-    track.sequence.forEach((step, i) => {
+    const branchAt = (i: number) =>
+      kindOf.get(nameOf(track.sequence[i] ?? '')) === 'branch'
+    const passedBy = (i: number) =>
+      kindOf.get(nameOf(track.sequence[i]!)) === 'reference' &&
+      (branchAt(i - 1) || branchAt(i + 1)) &&
+      thread.held.every(walk => walksNone[walk]?.has(i))
+    const kept = track.sequence.flatMap((_, i) => (passedBy(i) ? [] : [i]))
+    let before = -1
+    for (const i of kept.length > 0 ? kept : track.sequence.keys()) {
+      const step = track.sequence[i]!
       const back = step.startsWith('-') && !index.has(step)
       const node = index.get(back ? step.slice(1) : step)!
-      if (i > 0) {
+      if (before >= 0) {
         const previous = steps.at(-1)!
         const strand = reversed.at(-1)! | (back ? 2 : 0)
         const key = linkKey(
@@ -391,7 +406,7 @@ export function foldedGraph(
           linkHaplotypes.push(new Set())
         }
         for (const walk of thread.held) {
-          if (!walksNone[walk]?.has(i - 1) && !walksNone[walk]?.has(i)) {
+          if (!walksNone[walk]?.has(before) && !walksNone[walk]?.has(i)) {
             linkHaplotypes[link]!.add(tracks[walk]!.haplotype)
           }
         }
@@ -405,7 +420,8 @@ export function foldedGraph(
       through.set(node, onNode)
       steps.push(node)
       reversed.push(back ? 1 : 0)
-    })
+      before = i
+    }
     offsets.push(steps.length)
     starts.push(thread.start)
     ends.push(thread.end ?? Number.NaN)
