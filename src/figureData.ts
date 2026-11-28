@@ -93,6 +93,7 @@ export type FigureDataOptions = Pick<
   | 'nodeLengths'
   | 'nodeShares'
   | 'compactKey'
+  | 'keyCounts'
   | 'smallSites'
 >
 
@@ -919,6 +920,7 @@ export function figureData(
     nodeWidth,
     nodeSharesOf: nodeShares.of,
     compact: o.compactKey ?? FIGURE_DEFAULTS.compactKey,
+    counts: o.keyCounts ?? FIGURE_DEFAULTS.keyCounts,
     contigThickness,
     edgeWidth: o.edgeWidth ?? FIGURE_DEFAULTS.edgeWidth,
     connectorThickness:

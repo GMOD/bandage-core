@@ -681,6 +681,34 @@ test('compactKey is off by default, and on lays the figure key in two lines', ()
   ])
 })
 
+test('keyCounts is on by default, and off keys no haplotype count, neither a lit thread nor a thickness, in the full key or the compact one', () => {
+  const { graph } = folded()
+  const layout = layoutModeByValue('ordered').run(graph, undefined)!
+  const walks = walkLayers(
+    threadLayers(graph, [{ walk: 'h3#1#chr' }, { walk: 'h4#1#chr' }]),
+  )
+  const keyTexts = (o: { compactKey: boolean; keyCounts?: boolean }) =>
+    [
+      ...figureSvg(graph, layout, {
+        walks,
+        width: 2000,
+        referenceName: 'chr',
+        ...o,
+      }).matchAll(
+        /<g transform="translate\([\d.]+ [\d.]+\)" font-family="[^"]+" font-size="11">(.*?)<\/g>/g,
+      ),
+    ].map(([, inner = '']) => inner.replaceAll(/<[^>]+>/g, ''))
+  const counted = (text: string) => /\d+ haplotypes?\b|depth/.test(text)
+  expect(FIGURE_DEFAULTS.keyCounts).toBe(true)
+  for (const compactKey of [false, true]) {
+    expect(keyTexts({ compactKey }).filter(counted).length).toBeGreaterThan(1)
+    const uncounted = keyTexts({ compactKey, keyCounts: false })
+    expect(uncounted.filter(counted)).toEqual([])
+    expect(uncounted).toContain('other haplotypes')
+    expect(uncounted.some(text => text.includes('not drawn'))).toBe(true)
+  }
+})
+
 test('a haplotype in two walks says so on the thread that is one of them', () => {
   const pieces = `${GFA}\nW\th4\t1\tother\t0\t1000\t>c`
   const { graph } = folded(

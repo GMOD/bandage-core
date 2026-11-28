@@ -112,6 +112,8 @@ export interface FigureOptions {
   nodeShares?: boolean
   // false when absent: the key in two lines where it can be (FigureSettings)
   compactKey?: boolean
+  // true when absent: false keys no haplotype count (FigureSettings)
+  keyCounts?: boolean
   // 'hidden' when absent: a site too small to draw at the figure's scale is
   // not drawn; 'nodes' draws it
   smallSites?: SmallSites
@@ -651,6 +653,7 @@ export function figureSvg(
         nodeWidth,
         nodeSharesOf: nodeShares.of,
         compact: o.compactKey ?? FIGURE_DEFAULTS.compactKey,
+        counts: o.keyCounts ?? FIGURE_DEFAULTS.keyCounts,
         contigThickness,
         edgeWidth: o.edgeWidth ?? FIGURE_DEFAULTS.edgeWidth,
         connectorThickness:

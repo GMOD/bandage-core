@@ -38,6 +38,9 @@ export interface FigureSettings extends Partial<EngineSettings> {
   // the key in two lines where it can be: the lifted walks by their counts,
   // then the shares, the skips and what is not drawn (graphKey.ts compact)
   compactKey?: boolean
+  // false: the key counts no haplotypes, neither a lit thread's line nor a
+  // thickness, for a host whose own rows give each count (graphKey.ts counts)
+  keyCounts?: boolean
   // 'hidden': a site too small to draw at the figure's scale is not drawn
   smallSites?: SmallSites
   // the interval the reference ramp spans where it is not the cut window
@@ -59,6 +62,7 @@ export const FIGURE_DEFAULTS: Required<Omit<FigureSettings, 'colorDomain'>> = {
   nodeLengths: LABEL_DEFAULTS.nodeLengths,
   nodeShares: false,
   compactKey: false,
+  keyCounts: true,
   smallSites: 'hidden',
 }
 

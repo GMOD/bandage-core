@@ -432,6 +432,9 @@ export interface GraphKeyOptions {
   // then the shares, the skips and what is not drawn, each entry short, and a
   // thickness only where the marks it keys vary in width
   compact?: boolean
+  // false: no entry counts haplotypes, neither a lifted thread's line nor a
+  // thickness, for a host whose own rows give each count
+  counts?: boolean
 }
 
 // What a length written beside a line of a graph with walks measures: an
@@ -651,6 +654,7 @@ export function graphKey(
   const ramp = o.referenceRamp
   const thickness = o.contigThickness ?? 6
   const compact = !!o.compact
+  const counts = o.counts ?? true
 
   const offReference = (key: string) =>
     entry(key, `off ${reference}`, {
@@ -740,12 +744,14 @@ export function graphKey(
       ? []
       : (o.lift?.walks ?? []).flatMap((w, lane) => {
           const walkEntry = walkKeyEntry(w, label(w.name), walkReference)
-          return [
-            compact && w.count !== undefined
-              ? { ...walkEntry, strong: threadLabel(w, threadCount(w)) }
-              : walkEntry,
-            ...passEntries(w, lane),
-          ]
+          return !counts && w.count !== undefined
+            ? []
+            : [
+                compact && w.count !== undefined
+                  ? { ...walkEntry, strong: threadLabel(w, threadCount(w)) }
+                  : walkEntry,
+                ...passEntries(w, lane),
+              ]
         })),
     ...(lifted && graph.threadFold && !compact
       ? [entry('thread-lane', THREAD_LANE_KEY)]
@@ -892,8 +898,8 @@ export function graphKey(
           ),
         ]
       : []
-  const nodeEntries = compact ? shortNodeWidth : nodeWidthEntries
-  const linkEntries = compact ? shortLinkWidth : linkWidthEntries
+  const nodeEntries = !counts ? [] : compact ? shortNodeWidth : nodeWidthEntries
+  const linkEntries = !counts ? [] : compact ? shortLinkWidth : linkWidthEntries
   const notDrawnUnder =
     drawsNodes && uncounted
       ? nodeEntries.length > 0
