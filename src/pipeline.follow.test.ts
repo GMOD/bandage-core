@@ -3,9 +3,11 @@ import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
 import {
+  countedNodes,
   cutScale,
   drawingBounds,
   followTransform,
+  oneEnded,
   referenceProfile,
   shownBounds,
 } from './pipeline'
@@ -597,4 +599,105 @@ test("a held cut's height is what its windows show, so a loop hanging from where
     minY: -900,
     h: 940,
   })
+})
+
+// a reference of three nodes along y 0, an insertion 60 units below joined
+// at both ends, and whatever hangs from b's end alone
+function hanging(
+  extra: GraphNode[],
+  edges: Graph['edges'],
+  laid: Record<string, NodeSegment[]>,
+) {
+  const drawn: Graph = {
+    name: 'hanging',
+    nodes: [
+      node('a+', 0, 1_000),
+      node('b+', 1_000, 1_000),
+      node('c+', 2_000, 1_000),
+      node('ins+', 1_000, 300, 1),
+      ...extra,
+    ],
+    edges: [
+      { from: 'a+', to: 'b+' },
+      { from: 'b+', to: 'c+' },
+      { from: 'a+', to: 'ins+' },
+      { from: 'ins+', to: 'b+' },
+      ...edges,
+    ],
+  }
+  const layout = {
+    nodePositions: {
+      'a+': [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ],
+      'b+': [
+        { x: 100, y: 0 },
+        { x: 200, y: 0 },
+      ],
+      'c+': [
+        { x: 200, y: 0 },
+        { x: 300, y: 0 },
+      ],
+      'ins+': [
+        { x: 100, y: 0 },
+        { x: 150, y: 60 },
+        { x: 100, y: 0 },
+      ],
+      ...laid,
+    },
+  }
+  return { drawn, layout }
+}
+const WHOLE = { start: 0, end: 3_000 }
+
+test('a spoke hanging from the reference by one end leaves the height alone, however long it is drawn', () => {
+  const bare = hanging([], [], {})
+  const base = shownBounds(bare.drawn, bare.layout, WHOLE)
+  expect(base).toEqual({ minY: 0, h: 60 })
+  for (const reach of [30, 900, 50_000]) {
+    const { drawn, layout } = hanging(
+      [node('spoke+', 2_000, reach * 10, 1)],
+      [{ from: 'b+', to: 'spoke+' }],
+      {
+        'spoke+': [
+          { x: 200, y: 0 },
+          { x: 250, y: -reach },
+        ],
+      },
+    )
+    expect(shownBounds(drawn, layout, WHOLE)).toEqual(base)
+    expect(countedNodes(drawn, WHOLE).has('spoke+')).toBe(false)
+  }
+})
+
+test('an insertion joined to the reference at both ends still sets the height', () => {
+  const { drawn, layout } = hanging([], [], {})
+  expect(oneEnded(drawn).has('ins+')).toBe(false)
+  expect(countedNodes(drawn, WHOLE)).toEqual(
+    new Set(['a+', 'b+', 'c+', 'ins+']),
+  )
+  expect(shownBounds(drawn, layout, WHOLE)!.h).toBe(60)
+})
+
+test('a chain that ends loose is left out whole, the nodes nearer the reference too', () => {
+  const { drawn, layout } = hanging(
+    [node('near-', 2_000, 500, 1), node('far+', 2_000, 500, 1)],
+    [
+      { from: 'b+', to: 'near-' },
+      { from: 'near-', to: 'far+' },
+    ],
+    {
+      'near-': [
+        { x: 200, y: 0 },
+        { x: 220, y: 400 },
+      ],
+      'far+': [
+        { x: 220, y: 400 },
+        { x: 240, y: 800 },
+      ],
+    },
+  )
+  expect(oneEnded(drawn)).toEqual(new Set(['near-', 'far+']))
+  expect(shownBounds(drawn, layout, WHOLE)).toEqual({ minY: 0, h: 60 })
 })

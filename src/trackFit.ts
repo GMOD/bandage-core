@@ -6,22 +6,22 @@ import type { ReferenceProfile } from './pipeline'
 import type { Graph, LayoutResult, NodeSegment } from './types'
 
 // How a drawing placed by a host's window meets the host's height, named as
-// JBrowse names a track's sizing: `grow` scales the whole cut into the most
-// the host lets the track grow to and grows the track to hold it; `fit`
-// scales the whole cut into the track's height; `fixed` scales the window's
-// own reference, never what hangs off it, into the track's height, holds
-// that reference whole and clips the rest past the top or bottom
-export const TRACK_FITS = ['grow', 'fit', 'fixed'] as const
+// JBrowse names a track's sizing: `fit` scales the cut's counted nodes
+// (countedNodes) into the track's height; `grow` scales them into the most
+// the host lets the track grow to and grows the track to hold them; `fixed`
+// scales the window's own reference into the track's height, holds that
+// reference whole and clips the rest past the top or bottom
+export const TRACK_FITS = ['fit', 'grow', 'fixed'] as const
 
 export type TrackFit = (typeof TRACK_FITS)[number]
 
-export const DEFAULT_TRACK_FIT: TrackFit = 'grow'
+export const DEFAULT_TRACK_FIT: TrackFit = 'fit'
 
 // What a host's menu calls each
 export const TRACK_FIT_LABELS: Record<TrackFit, string> = {
-  grow: 'Whole graph, track grows to fit',
-  fit: 'Whole graph in the track height',
-  fixed: 'Reference fills the track, rest clipped',
+  fit: 'Fit graph to track height',
+  grow: 'Fit graph, track grows to hold it',
+  fixed: 'Reference fills track, rest clipped',
 }
 
 export function isTrackFit(value: unknown): value is TrackFit {
@@ -34,8 +34,8 @@ export function clipsToReference(fit: TrackFit) {
 
 // The scale a drawing placed by a host's window is drawn at: under `fixed`
 // the largest that keeps the reference any view-width window takes in inside
-// `room`, otherwise the largest that keeps the whole cut inside it. Under
-// `grow`, `room` is the most the track grows to, never its grown height.
+// `room`, otherwise the largest that keeps `bounds` inside it. Under `grow`,
+// `room` is the most the track grows to, never its grown height.
 export function trackScale(
   fit: TrackFit,
   profile: ReferenceProfile,
@@ -56,10 +56,16 @@ export function trackScale(
     : cutScale(profile, cut, viewSpan, bounds, paneWidth, room, pads)
 }
 
+// Every line the drawing strokes, as runs of x0 y0 x1 y1 in layout units: each
+// node's line, each link from the end its strands name to the other node's,
+// or along the route a layout ran it. Given `only`, the lines of those nodes
+// and of the links between two of them.
 export function drawnSegments(
   graph: Pick<Graph, 'edges'>,
   layout: Pick<LayoutResult, 'nodePositions' | 'deletionRoutes'>,
+  only?: ReadonlySet<string>,
 ) {
+  const kept = (id: string) => !only || only.has(id)
   const out: number[] = []
   const line = (points: readonly NodeSegment[]) => {
     for (let i = 0; i < points.length; i++) {
@@ -70,21 +76,25 @@ export function drawnSegments(
       }
     }
   }
-  for (const points of Object.values(layout.nodePositions)) {
-    line(points)
+  for (const [id, points] of Object.entries(layout.nodePositions)) {
+    if (kept(id)) {
+      line(points)
+    }
   }
   const routes = layout.deletionRoutes ?? {}
   graph.edges.forEach((edge, i) => {
     const route = routes[i]
     const from = layout.nodePositions[edge.from]
     const to = layout.nodePositions[edge.to]
-    if (route?.length) {
-      line(route)
-    } else if (from?.length && to?.length) {
-      const sides = strandSides(edge)
-      const a = sides.from === 'end' ? from.at(-1)! : from[0]!
-      const b = sides.to === 'start' ? to[0]! : to.at(-1)!
-      out.push(a.x, a.y, b.x, b.y)
+    if (kept(edge.from) && kept(edge.to)) {
+      if (route?.length) {
+        line(route)
+      } else if (from?.length && to?.length) {
+        const sides = strandSides(edge)
+        const a = sides.from === 'end' ? from.at(-1)! : from[0]!
+        const b = sides.to === 'start' ? to[0]! : to.at(-1)!
+        out.push(a.x, a.y, b.x, b.y)
+      }
     }
   })
   return Float64Array.from(out)

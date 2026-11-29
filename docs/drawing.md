@@ -38,26 +38,30 @@ When a track loads more graph than its window shows, place the drawing with
 ### Track height (`trackFit`)
 
 ```
- grow (default)      fit       fixed
-┌─────┐             ┌─────┐   ┌─────┐
-│ ═╦═ │             │ ═╦═ │   │ ═╦═ │ ← clipped
-│  ║  │             │  ╚═ │   └─────┘   below
-│  ╚═ │ ← pane      └─────┘
-└─────┘   grows     whole     reference
- whole cut          cut fits  fills the pane
+ fit (default)   grow                fixed
+┌─────┐          ┌─────┐             ┌─────┐
+│ ═╦═ │          │ ═╦═ │             │ ═╦═ │ ← clipped
+│  ╚═ │          │  ║  │             └─────┘   below
+└─────┘          │  ╚═ │ ← pane
+ cut fits        └─────┘   grows     reference
+ the pane         cut fits the cap   fills the pane
 ```
 
-`trackScale` picks the scale for each:
+`trackScale` picks the scale for each. `fit` and `grow` fit the cut's counted
+nodes (`countedNodes`, which `shownBounds` measures): the reference over the cut
+and what hangs off it there, less departure tails and nodes that hang by one end
+(`oneEnded`). Those may run past the top or bottom, and `edgeOverruns` says
+where.
 
-- `grow` (`DEFAULT_TRACK_FIT`): the whole cut fits your cap (`cutScale` with the
-  cap as the height), and the pane grows to hold it (`grownHeight`). Nothing
-  runs past the top or bottom, and the scale never reads the grown height
-- `fit`: the whole cut fits the pane's height (`cutScale`); nothing runs past
-  the top or bottom
+- `fit` (`DEFAULT_TRACK_FIT`): the counted nodes fit the pane's height
+  (`cutScale`)
+- `grow`: they fit your cap (`cutScale` with the cap as the height), and the
+  pane grows to hold them (`grownHeight`). The scale never reads the grown
+  height, but the height follows each cut
 - `fixed`: the reference fits the pane's height (`referenceScale`).
-  `windowTranslateY` keeps the window's reference in view (`referenceReach`);
-  what hangs past the top or bottom is clipped, and `edgeOverruns` says where.
-  `clipsToReference` is true for this one only
+  `windowTranslateY` keeps the window's reference in view (`referenceReach`),
+  and what hangs past the top or bottom is clipped. `clipsToReference` is true
+  for this one only
 
 ## Links, skips and region edges
 

@@ -283,6 +283,19 @@ test('the drawn lines are every node and every link, from the end its strands na
   expect(runs).toHaveLength(5 + 5)
 })
 
+test('given only some nodes, the drawn lines are theirs and the links between two of them', () => {
+  const kept = drawnSegments(
+    graph,
+    { nodePositions: positions },
+    new Set(['a+', 'b+', 'c+']),
+  )
+  const runs = Array.from({ length: kept.length / 4 }, (_, i) =>
+    Array.from(kept.slice(4 * i, 4 * i + 4)),
+  )
+  expect(runs).toHaveLength(3 + 2)
+  expect(runs.some(run => run[1] !== 0 || run[3] !== 0)).toBe(false)
+})
+
 test('the reach over a range cuts each line where it crosses the range, and counts nothing outside it without slack', () => {
   expect(reachOver(segments, 0, 100)).toEqual({ minY: 0, maxY: 0 })
   expect(reachOver(segments, 0, 195)!.maxY).toBeCloseTo(400)
@@ -391,8 +404,8 @@ test('a pan moves the drawing up or down no faster than it moves it across', () 
   }
 })
 
-test('a track grows to hold the whole cut unless set otherwise, and only fixed clips what hangs off the reference', () => {
-  expect(DEFAULT_TRACK_FIT).toBe('grow')
+test('a track fits the cut to its height unless set otherwise, and only fixed clips what hangs off the reference', () => {
+  expect(DEFAULT_TRACK_FIT).toBe('fit')
   expect(TRACK_FITS.filter(clipsToReference)).toEqual(['fixed'])
 })
 
@@ -402,7 +415,7 @@ test("no sizing's label claims the drawing follows the view's zoom", () => {
   }
 })
 
-test('grow and fit scale the whole cut into the room they are given, fixed only the reference', () => {
+test('grow and fit scale the bounds into the room they are given, fixed only the reference', () => {
   const span = 1_000
   const room = 800
   const at = (fit: (typeof TRACK_FITS)[number]) =>

@@ -29,7 +29,7 @@ import { anchorGraph } from './pathAnchoring'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
 import { MAX_BAND_PX } from './renderer/walkLanes'
 import { canonicalEdgeOrder, canonicalNodeOrder } from './util/canonicalOrder'
-import { ownStrand } from './util/geometry'
+import { ownStrand, strandSides } from './util/geometry'
 import { clampZoom } from './zoomLimits'
 
 import type { BubbleSpread } from './bubbleSpreads'
@@ -700,28 +700,93 @@ function locatedSpans(graph: Graph) {
   return spans
 }
 
-// The height a held cut is drawn in: of what some window inside the cut
-// shows, the reference over the cut and every node off it whose place on the
-// reference lies inside the cut, with the deletion routes. A node off the
-// reference hanging from where the cut's edge runs through a reference node
-// lies inside no window, and like a departure tail it may run past the pane.
+// The nodes off the reference that hang by one end: links reach one end of
+// each or none, counting only links to nodes not already taken, so a chain
+// that ends loose is taken whole, from its loose end in
+export function oneEnded(graph: Pick<Graph, 'nodes' | 'edges'>) {
+  const ends = new Map<string, { start: Set<number>; end: Set<number> }>()
+  for (const node of graph.nodes) {
+    ends.set(node.id, { start: new Set(), end: new Set() })
+  }
+  graph.edges.forEach((edge, i) => {
+    const sides = strandSides(edge)
+    ends.get(edge.from)?.[sides.from].add(i)
+    ends.get(edge.to)?.[sides.to].add(i)
+  })
+  const hangs = (id: string) => {
+    const linked = ends.get(id)
+    return !!linked && (linked.start.size === 0 || linked.end.size === 0)
+  }
+  const taken = new Set<string>()
+  let frontier = graph.nodes
+    .filter(node => !isBackbone(node) && hangs(node.id))
+    .map(node => node.id)
+  const offReference = new Set(
+    graph.nodes.filter(node => !isBackbone(node)).map(node => node.id),
+  )
+  while (frontier.length > 0) {
+    const next: string[] = []
+    for (const id of frontier) {
+      if (!taken.has(id)) {
+        taken.add(id)
+        const linked = ends.get(id)!
+        for (const i of [...linked.start, ...linked.end]) {
+          const edge = graph.edges[i]!
+          const sides = strandSides(edge)
+          ends.get(edge.from)?.[sides.from].delete(i)
+          ends.get(edge.to)?.[sides.to].delete(i)
+          const other = edge.from === id ? edge.to : edge.from
+          if (offReference.has(other) && !taken.has(other) && hangs(other)) {
+            next.push(other)
+          }
+        }
+      }
+    }
+    frontier = next
+  }
+  return taken
+}
+
+// The nodes a held cut's height counts: the reference over the cut and every
+// node off it whose place on the reference lies inside the cut. A node off
+// the reference hanging from where the cut's edge runs through a reference
+// node lies inside no window, a departure tail runs on to a place the cut
+// does not hold, and a node hanging by one end leads nowhere the cut must
+// show, so each may run past the pane.
+export function countedNodes(
+  graph: Graph,
+  cut: { start: number; end: number },
+) {
+  const spans = locatedSpans(graph)
+  const tails = departureTails(graph)
+  const hanging = oneEnded(graph)
+  const counted = new Set<string>()
+  for (const node of graph.nodes) {
+    const span = spans.get(node.id)
+    if (
+      span !== undefined &&
+      !tails.has(node.id) &&
+      !hanging.has(node.id) &&
+      (isBackbone(node)
+        ? span.start < cut.end && span.end > cut.start
+        : span.start >= cut.start && span.end <= cut.end)
+    ) {
+      counted.add(node.id)
+    }
+  }
+  return counted
+}
+
+// The height a held cut is drawn in: its counted nodes with the deletion
+// routes
 export function shownBounds(
   graph: Graph,
   layout: LayoutResult,
   cut: { start: number; end: number },
 ) {
-  const spans = locatedSpans(graph)
-  const tails = departureTails(graph)
   let { minY, maxY } = layoutExtent(layout.deletionRoutes ?? {})
-  for (const node of graph.nodes) {
-    const span = spans.get(node.id)
-    const shown =
-      span !== undefined &&
-      !tails.has(node.id) &&
-      (isBackbone(node)
-        ? span.start < cut.end && span.end > cut.start
-        : span.start >= cut.start && span.end <= cut.end)
-    for (const p of shown ? (layout.nodePositions[node.id] ?? []) : []) {
+  for (const id of countedNodes(graph, cut)) {
+    for (const p of layout.nodePositions[id] ?? []) {
       minY = Math.min(minY, p.y)
       maxY = Math.max(maxY, p.y)
     }

@@ -94,6 +94,23 @@ test('drops a label that would land outside the canvas', () => {
   expect(labels.map(l => l.text)).toEqual(['12 bp'])
 })
 
+test('a node running far off the canvas is labelled on the stretch the canvas shows', () => {
+  const labels = graphLabels({
+    nodePositions: {
+      spoke: [
+        { x: 100, y: 200 },
+        { x: 160, y: 20_000 },
+      ],
+    },
+    nodeLengths: new Map([['spoke', 387_000]]),
+    axis: iso(),
+    ...VIEWPORT,
+  })
+  expect(labels.map(l => l.text)).toEqual(['387 kb'])
+  expect(labels[0]!.y).toBeGreaterThan(200)
+  expect(labels[0]!.y).toBeLessThan(VIEWPORT.height)
+})
+
 test('formats bp at the scale a pangenome allele lives at', () => {
   expect([formatBp(12), formatBp(1200), formatBp(2_500_000)]).toEqual([
     '12 bp',

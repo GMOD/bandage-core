@@ -8,6 +8,7 @@ export { FIT_PADDING } from './layout/fitAssumptions'
 export type { FitSize } from './layout/fitAssumptions'
 export {
   clampZoom,
+  countedNodes,
   drawingBounds,
   engineRequest,
   cutScale,
@@ -16,6 +17,7 @@ export {
   forceLayout,
   layoutExtent,
   loadGraph,
+  oneEnded,
   referenceProfile,
   referenceReach,
   referenceScale,

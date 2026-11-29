@@ -540,6 +540,58 @@ function runsOnPast(line: readonly Point[], box: Box) {
   return stretches === 1 && first >= RUNS_ON_PX && walked - last >= RUNS_ON_PX
 }
 
+// The longest stretch of a screen line inside the pane
+function shownStretch(
+  line: readonly Point[],
+  { width, height }: { width: number; height: number },
+) {
+  const pane = { x0: 0, x1: width, y0: 0, y1: height }
+  const runs: Point[][] = []
+  let open = false
+  line.forEach((b, k) => {
+    const a = line[k - 1]
+    const within = a ? segmentInBox(a, b, pane) : undefined
+    if (a && within) {
+      const [t0, t1] = within
+      const at = (t: number) => ({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+      })
+      if (open && t0 === 0) {
+        runs.at(-1)!.push(at(t1))
+      } else {
+        runs.push([at(t0), at(t1)])
+      }
+    }
+    open = !!within && within[1] === 1
+  })
+  return runs.reduce<Point[] | undefined>(
+    (best, run) =>
+      best && polylinePx(best, 1, 1) >= polylinePx(run, 1, 1) ? best : run,
+    undefined,
+  )
+}
+
+// Where on the pane a node's length may stand: LENGTH_SPOTS along the whole
+// node, or where the pane shows none of those, as on a long node running off
+// it, LENGTH_SPOTS along the longest stretch of it the pane shows
+function spotsOnPane(
+  segments: NodeSegment[],
+  screen: (p: Point) => Point,
+  pane: { width: number; height: number },
+) {
+  const whole = LENGTH_SPOTS.map(fraction =>
+    screen(polylinePointAt(segments, fraction)),
+  ).filter(p => onPane(p, pane))
+  const shown =
+    whole.length > 0 ? undefined : shownStretch(segments.map(screen), pane)
+  return shown
+    ? LENGTH_SPOTS.map(fraction => polylinePointAt(shown, fraction)).filter(p =>
+        onPane(p, pane),
+      )
+    : whole
+}
+
 export function sizeLabelCandidates({
   nodePositions,
   nodeLengths,
@@ -577,11 +629,7 @@ export function sizeLabelCandidates({
     nodeLengths,
     nodeById,
   )) {
-    const spots = barred.has(id)
-      ? []
-      : LENGTH_SPOTS.map(fraction =>
-          screen(polylinePointAt(segments, fraction)),
-        ).filter(p => onPane(p, pane))
+    const spots = barred.has(id) ? [] : spotsOnPane(segments, screen, pane)
     const bp = nodeLengths.get(id)!
     const drawn = spots.length > 0 ? polylinePx(segments, scaleX, scaleY) : 0
     const standsOff = kept || bp * pxPerBp >= SMALL_SITE_PX
