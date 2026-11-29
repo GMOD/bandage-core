@@ -128,6 +128,19 @@ test('a span of lengths is written as far apart as they are', () => {
   expect(formatBpSpan(10, 20)).toBe('10\u201320 bp')
 })
 
+test('a span rounds both its ends alike, so it never writes one length twice', () => {
+  expect(formatBpSpan(42_945, 42_955)).toBe('42.95\u201342.96 kb')
+  const twice = Array.from({ length: 17_000 }, (_, k) => 900 + 7 * k).flatMap(
+    least =>
+      Array.from({ length: 39 }, (_, k) => least + 1 + k).flatMap(most => {
+        const text = formatBpSpan(least, most)
+        const [low, high] = text.split(' ')[0]!.split('\u2013')
+        return low === high ? [text] : []
+      }),
+  )
+  expect(twice).toEqual([])
+})
+
 test('rounds up to Mb rather than to 1000 kb', () => {
   expect(formatBp(999_800)).toBe('1 Mb')
   expect(formatBp(999_400)).toBe('999 kb')
