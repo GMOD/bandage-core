@@ -53,6 +53,7 @@ import {
   SITE_STEPS_KEY,
   SITE_TICK_KEY,
   THREAD_LANE_KEY,
+  lengthLabelKey,
   siteGroupTickKey,
   siteOffKey,
   threadCount,
@@ -1075,6 +1076,18 @@ export function graphKey(
             dashed: false,
           }),
         ]
+      : []),
+    ...(o.lengthLabels &&
+    drawsNodes &&
+    !compact &&
+    !!graph.paths?.length &&
+    graph.nodes.some(
+      node =>
+        !isBackbone(node) &&
+        !node.placeholder &&
+        (!o.marks.nodes || o.marks.nodes.has(node.id)),
+    )
+      ? [entry('length-label', lengthLabelKey(reference))]
       : []),
   ]
 

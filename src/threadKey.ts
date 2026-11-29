@@ -37,13 +37,16 @@ export const threadFoldShortKey = ({ belowBp }: { belowBp: number }) =>
 // What a key says a fold's marks off the reference are, each where drawn
 export const SITE_BAND_KEY = 'band: one site, several lengths'
 export const SITE_STEPS_KEY = 'thickness: haplotypes this long or longer'
-export const SITE_PALE_KEY = 'pale: not every haplotype'
+export const SITE_PALE_KEY = 'pale: not every haplotype this long'
 export const SITE_RANGE_KEY = 'range: shortest to longest'
 export const SITE_TICK_KEY = 'tick: a length'
 export const siteGroupTickKey = (belowBp: number) =>
   `tick: a length, within ${formatBp(belowBp)}`
 export const siteOffKey = (reference: string) =>
   `off ${reference}: sequence not compared`
+// what a length written beside a line of a graph with walks measures
+export const lengthLabelKey = (reference: string) =>
+  `length: sequence off ${reference}`
 
 // What a key says a lane of a fold is
 export const THREAD_LANE_KEY =
