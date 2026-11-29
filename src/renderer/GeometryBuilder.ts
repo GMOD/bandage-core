@@ -58,7 +58,7 @@ import { FADED_ALPHA, abgrToCssRgba, fadeAbgr, packAbgr } from './colorBits'
 import { laneHeadPlacer } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
 import { runsOnTabs } from './runsOn'
-import { plainSiteStrokes, siteStrokes } from './siteMarks'
+import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
   THREAD_PITCH_PX,
@@ -120,6 +120,9 @@ const DELETION_THICKNESS_FACTOR = 2.2
 // rest, to an alpha that keeps every colour scheme's hues, only dimmer, on any
 // background.
 export const LIFT_BACKDROP_COLOR = packAbgr(160, 160, 160, 255)
+// how far inside a band's end a lit lane's tick at the band's length stands,
+// so it reads as the lane's and not the link's
+const LANE_END_TICK_INSET_PX = 1.5
 export { FADED_ALPHA }
 // a moved component's stub: paler than its colour, and plainer than a fade
 const MOVED_ALPHA = 0.45
@@ -615,6 +618,9 @@ export interface BuildOptions {
   // `contigThickness`, as drawnNodeWidth resolves it on the graph; see
   // nodeWidths.ts
   nodeWidth?: NodeWidth
+  // a tick across a collapsed site's band, and a lit lane through it, at each
+  // length; the fold's own `ticks` where absent, and none where neither says
+  ticks?: boolean
   // thicker by the walks taking a link, or every link at
   // `connectorThickness`, as drawnEdgeWidth resolves it; see edgeWidths.ts
   edgeWidth?: EdgeWidth
@@ -2668,6 +2674,10 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
   // a collapsed site as its band: in steps by the haplotypes at least so long
   // where node width counts haplotypes and the fold asks for steps, else plain
   const stepped = stepsDrawn(graph, nodeWidth)
+  const ticks =
+    (options.ticks ?? graph.threadFold?.ticks ?? false)
+      ? { worldPerScreenPx }
+      : undefined
   const bandStrokes = (node: GraphNode, segments: NodeSegment[], ink: number) =>
     stepped
       ? siteStrokes({
@@ -2677,6 +2687,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           yToX,
           color: ink,
           widthOf: haplotypes => widthOf({ ...node, depth: haplotypes }),
+          ticks,
         })
       : plainSiteStrokes({
           groups: node.siteGroups ?? [],
@@ -2685,7 +2696,40 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           yToX,
           color: ink,
           width: widthOf(node),
+          ticks,
         })
+  // where a lit lane through a band ticks: at each length its thread's
+  // haplotypes have there, or under a plain band each group holding one, and
+  // at the band's end a little inside it
+  const laneTicks = (node: GraphNode, lane: NodeStroke) => {
+    const own = node.threadLengths?.[liftedWalks[lane.walk ?? -1]?.name ?? '']
+    const marked = stepped
+      ? (own ?? [])
+      : [
+          ...new Set(
+            (own ?? []).flatMap(
+              length =>
+                node.siteGroups?.find(
+                  g => g.minLength <= length && length <= g.maxLength,
+                )?.length ?? [],
+            ),
+          ),
+        ]
+    const run = polylinePx(lane.points, scale, scale * yToX)
+    const endAt = run > 0 ? Math.max(0, 1 - LANE_END_TICK_INSET_PX / run) : 1
+    return ticks && node.length > 0
+      ? crossTicks(
+          lane.points,
+          marked.map(length => ({
+            at: length >= node.length ? endAt : length / node.length,
+            length,
+          })),
+          (lane.thickness + 1) * worldPerScreenPx,
+          yToX,
+          !stepped,
+        ).map(tick => ({ ...tick, walk: lane.walk }))
+      : []
+  }
   let thinnestStroke = Infinity
   let thickestStroke = -Infinity
   for (const [nodeId, laidOut] of Object.entries(nodePositions)) {
@@ -2777,11 +2821,18 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
         : []) {
         nodeStrokes.push({ ...stroke, faded: true })
       }
-      for (const laned of walkWide?.strokes.get(nodeId) ??
+      const laned =
+        walkWide?.strokes.get(nodeId) ??
         laneStrokesOf(nodeId, segments, width).flatMap(({ stroke, lane }) =>
           lanePieces(stroke, lane, nodeId),
-        )) {
-        nodeStrokes.push(laned)
+        )
+      for (const stroke of laned) {
+        nodeStrokes.push(stroke)
+      }
+      for (const stroke of node.alleleLengths
+        ? laned.flatMap(lane => laneTicks(node, lane))
+        : []) {
+        nodeStrokes.push(stroke)
       }
       // where walks the lift leaves out go through the node too, the node at
       // its own width under its lanes says how many

@@ -1,4 +1,4 @@
-import { polylineSlice } from '../layout/mergeRuns'
+import { polylinePointAt, polylineSlice } from '../layout/mergeRuns'
 import { mixAbgr, packAbgr } from './colorBits'
 
 import type { NodeSegment, SiteGroup, SiteLength } from '../types'
@@ -15,6 +15,9 @@ export const PALE_MIX = 0.6
 
 export const paleInk = (ink: number) => mixAbgr(ink, PAPER, PALE_MIX)
 
+// a tick across a band or a lane at one length
+export const SITE_TICK_COLOR = packAbgr(24, 24, 28, 255)
+
 // Where a collapsed site's band steps: from its start to its shortest length
 // every carrying haplotype, and past each length those at least as long as the
 // next, each stretch in bp from the site's start
@@ -29,12 +32,19 @@ export function siteSteps(lengths: readonly SiteLength[]) {
   })
 }
 
+// Ticks across a band where they are asked for: the world units a css px is,
+// so a tick reaches a fixed way past the band at any zoom
+export interface BandTicks {
+  worldPerScreenPx: number
+}
+
 interface BandLine {
   // the bp the node's polyline stands for
   longest: number
   segments: NodeSegment[]
   yToX: number
   color: number
+  ticks?: BandTicks
 }
 
 export interface SiteInk extends BandLine {
@@ -50,6 +60,13 @@ export interface PlainSiteInk extends BandLine {
   width: number
 }
 
+export interface TickAt {
+  // where along the line, 0 to 1
+  at: number
+  // the length it marks
+  length: number
+}
+
 const drawn = (points: readonly Point[], yToX: number) =>
   points.map(p => ({ x: p.x, y: p.y * yToX }))
 
@@ -57,9 +74,50 @@ const undrawn = (points: readonly Point[], yToX: number) =>
   points.map(p => ({ x: p.x, y: p.y / yToX }))
 
 /**
+ * Ticks across a polyline of world points, each `reach` world units to
+ * either side of it at its place along it; `group` where each marks a group
+ * of lengths within the fold's threshold of it
+ */
+export function crossTicks(
+  points: readonly Point[],
+  ticks: readonly TickAt[],
+  reach: number,
+  yToX: number,
+  group: boolean,
+): NodeStroke[] {
+  const line = drawn(points, yToX)
+  return line.length < 2
+    ? []
+    : ticks.map(({ at, length }): NodeStroke => {
+        const centre = polylinePointAt(line, at)
+        const before = polylinePointAt(line, Math.max(0, at - 0.001))
+        const after = polylinePointAt(line, Math.min(1, at + 0.001))
+        const dx = after.x - before.x
+        const dy = after.y - before.y
+        const norm = Math.hypot(dx, dy) || 1
+        const nx = (-dy / norm) * reach
+        const ny = (dx / norm) * reach
+        return {
+          points: undrawn(
+            [
+              { x: centre.x - nx, y: centre.y - ny },
+              { x: centre.x + nx, y: centre.y + ny },
+            ],
+            yToX,
+          ),
+          thickness: 0.75,
+          color: SITE_TICK_COLOR,
+          tick: length,
+          ...(group ? { group } : {}),
+        }
+      })
+}
+
+/**
  * A collapsed site as one band along its node's polyline, laid at the site's
  * longest length: at each point as thick as the haplotypes at least that
- * many bp long
+ * many bp long, and with `ticks` a tick across it at each length a haplotype
+ * has
  */
 export function siteStrokes({
   lengths,
@@ -68,27 +126,47 @@ export function siteStrokes({
   yToX,
   color,
   widthOf,
+  ticks,
 }: SiteInk): NodeStroke[] {
   const line = drawn(segments, yToX)
+  const steps = siteSteps(lengths)
+  const widest = steps.reduce(
+    (most, step) => Math.max(most, widthOf(step.haplotypes)),
+    0,
+  )
   return line.length < 2 || longest <= 0
     ? []
-    : siteSteps(lengths).map((step): NodeStroke => ({
-        points: undrawn(
-          polylineSlice(line, step.from / longest, step.to / longest),
-          yToX,
-        ),
-        thickness: widthOf(step.haplotypes) / 2,
-        color,
-        band: true,
-        step: step.haplotypes,
-      }))
+    : [
+        ...steps.map((step): NodeStroke => ({
+          points: undrawn(
+            polylineSlice(line, step.from / longest, step.to / longest),
+            yToX,
+          ),
+          thickness: widthOf(step.haplotypes) / 2,
+          color,
+          band: true,
+          step: step.haplotypes,
+        })),
+        ...(ticks
+          ? crossTicks(
+              segments,
+              lengths.map(({ length }) => ({
+                at: Math.min(1, length / longest),
+                length,
+              })),
+              (widest / 2 + 2) * ticks.worldPerScreenPx,
+              yToX,
+              false,
+            )
+          : []),
+      ]
 }
 
 /**
  * A collapsed site as one band of its whole width along its node's polyline,
  * laid at its longest group's length: solid to its shortest group's length,
  * which every haplotype has to within the threshold, and paler past it where
- * it has several groups
+ * it has several groups; with `ticks`, a tick at each group short of its end
  */
 export function plainSiteStrokes({
   groups,
@@ -97,6 +175,7 @@ export function plainSiteStrokes({
   yToX,
   color,
   width,
+  ticks,
 }: PlainSiteInk): NodeStroke[] {
   const line = drawn(segments, yToX)
   const solid =
@@ -115,5 +194,16 @@ export function plainSiteStrokes({
     : [
         ...(solid > 0 ? [stretch(0, solid, false)] : []),
         ...(solid < 1 ? [stretch(solid, 1, true)] : []),
+        ...(ticks
+          ? crossTicks(
+              segments,
+              groups
+                .filter(group => group.length < longest)
+                .map(({ length }) => ({ at: length / longest, length })),
+              (width / 2 + 2) * ticks.worldPerScreenPx,
+              yToX,
+              true,
+            )
+          : []),
       ]
 }

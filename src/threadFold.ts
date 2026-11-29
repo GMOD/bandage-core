@@ -427,6 +427,7 @@ export function foldedGraph(
     sites = 'collapsed',
     openSites = [],
     band = 'stepped',
+    ticks = false,
   }: {
     name: string
     refName: string
@@ -437,6 +438,7 @@ export function foldedGraph(
     sites?: Sites
     openSites?: readonly SiteRef[]
     band?: Band
+    ticks?: boolean
   },
 ): Graph {
   const index = new Map(fold.nodes.map((node, i) => [node.name, i]))
@@ -614,7 +616,14 @@ export function foldedGraph(
       ...(thread.pieces > 1 ? { pieces: thread.pieces } : {}),
     }
   })
-  const visits = new Map<string, { haplotype: string; length: number }[]>()
+  const pathNameOf = (track: number) => {
+    const thread = threads[track]?.name ?? ''
+    return panSNFields(thread) ? thread : pathOrigin(thread).name
+  }
+  const visits = new Map<
+    string,
+    { haplotype: string; thread: string; length: number }[]
+  >()
   fold.walks.forEach((walk, w) => {
     const differs = new Map(walk.steps.map(step => [step.step, step]))
     fold.tracks[walk.track]?.sequence.forEach((step, s) => {
@@ -624,6 +633,7 @@ export function foldedGraph(
       const held = visits.get(site)
       const visit = {
         haplotype: tracks[w]?.haplotype ?? '',
+        thread: pathNameOf(walk.track),
         length:
           (lengthOf.get(site) ?? 0) -
           (differ?.skippedBp ?? 0) +
@@ -634,6 +644,18 @@ export function foldedGraph(
       }
     })
   })
+  const threadLengthsOf = (site: string) => {
+    const byThread = new Map<string, Set<number>>()
+    for (const { thread, length } of visits.get(site) ?? []) {
+      byThread.set(thread, (byThread.get(thread) ?? new Set()).add(length))
+    }
+    return Object.fromEntries(
+      [...byThread].map(([thread, lengths]) => [
+        thread,
+        [...lengths].sort((a, b) => a - b),
+      ]),
+    )
+  }
   return {
     ...graph,
     nodes: graph.nodes.map(node => {
@@ -665,6 +687,7 @@ export function foldedGraph(
           ? {
               alleleLengths: siteLengthsOf(visits.get(node.name) ?? []),
               siteGroups: cluster?.groups ?? [],
+              threadLengths: threadLengthsOf(node.name),
             }
           : {}),
       }
@@ -683,6 +706,7 @@ export function foldedGraph(
       departing: [...new Set(departing)],
       sites,
       band,
+      ticks,
     },
   }
 }
@@ -743,11 +767,13 @@ export function foldThreads(
     sites = 'collapsed',
     openSites = [],
     band = 'stepped',
+    ticks = false,
   }: {
     cluster?: boolean
     sites?: Sites
     openSites?: readonly SiteRef[]
     band?: Band
+    ticks?: boolean
   } = {},
 ): ThreadFoldResult {
   const unfolded = (reason: string): ThreadFoldResult => ({
@@ -780,6 +806,7 @@ export function foldThreads(
       sites,
       openSites,
       band,
+      ticks,
     })
     return {
       folded: true,

@@ -50,7 +50,9 @@ import {
   SITE_PALE_KEY,
   SITE_RANGE_KEY,
   SITE_STEPS_KEY,
+  SITE_TICK_KEY,
   THREAD_LANE_KEY,
+  siteGroupTickKey,
   siteOffKey,
   threadCount,
   threadFoldKey,
@@ -228,6 +230,8 @@ export function drawnMarks(
     band: false,
     bandSteps: false,
     paleBand: false,
+    lengthTicks: false,
+    groupTicks: false,
     foldedNodes: new Set<string>(),
     foldedSkips: new Set<number>(),
     foldedUnderBp: 0,
@@ -310,10 +314,12 @@ export function drawnMarks(
       }
     }
     const shownStrokes = nodeStrokes.filter((_, i) => shown[i])
-    for (const { band, step, pale } of shownStrokes) {
+    for (const { band, step, pale, tick, group } of shownStrokes) {
       marks.band ||= !!band
       marks.bandSteps ||= step !== undefined
       marks.paleBand ||= !!pale
+      marks.lengthTicks ||= tick !== undefined && !group
+      marks.groupTicks ||= tick !== undefined && !!group
     }
     for (const { placeholder, walk, pass = 0, color } of shownStrokes) {
       if (placeholder) {
@@ -661,6 +667,10 @@ function siteEntries(
         ...(o.marks.band ? [entry('site-band', SITE_BAND_KEY)] : []),
         ...(o.marks.bandSteps ? [entry('site-steps', SITE_STEPS_KEY)] : []),
         ...(o.marks.paleBand ? [entry('site-pale', SITE_PALE_KEY)] : []),
+        ...(o.marks.lengthTicks ? [entry('site-tick', SITE_TICK_KEY)] : []),
+        ...(o.marks.groupTicks
+          ? [entry('site-tick', siteGroupTickKey(graph.threadFold.belowBp))]
+          : []),
         ...(off.length > 0 ? [entry('site-off', siteOffKey(reference))] : []),
         ...(o.lengthLabels &&
         off.some(

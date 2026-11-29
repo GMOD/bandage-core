@@ -135,6 +135,7 @@ export interface ThreadRunsOptions {
   sites?: Sites
   openSites?: readonly SiteRef[]
   band?: Band
+  ticks?: boolean
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
@@ -147,6 +148,7 @@ export function foldThreadRunsInput(
     sites = 'collapsed',
     openSites = [],
     band = 'stepped',
+    ticks = false,
   }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
@@ -171,6 +173,7 @@ export function foldThreadRunsInput(
       sites,
       openSites,
       band,
+      ticks,
     })
     return {
       folded: true,

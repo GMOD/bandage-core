@@ -56,6 +56,9 @@ export interface GraphNode {
   // carried length, with the least and most of the lengths it holds, all
   // within the fold's threshold of it, shortest first
   siteGroups?: readonly SiteGroup[]
+  // set on such a node: each length the haplotypes of each thread through it
+  // have there, by the thread's path name, shortest first
+  threadLengths?: Readonly<Record<string, readonly number[]>>
   // set on a node foldThreads drew off the reference that names its site:
   // where on the reference its carriers leave it and rejoin it, which a host
   // hands back as `openSites` to draw that site open
@@ -201,6 +204,9 @@ export interface Graph {
     departing: string[]
     sites?: Sites
     band?: Band
+    // a tick across a band at each length, which buildGeometry's own `ticks`
+    // overrides
+    ticks?: boolean
   }
   // reads aligned to the graph, which the tube map draws under its paths
   reads?: GafRecord[]

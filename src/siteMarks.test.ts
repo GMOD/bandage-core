@@ -11,6 +11,8 @@ import {
   SITE_PALE_KEY,
   SITE_RANGE_KEY,
   SITE_STEPS_KEY,
+  SITE_TICK_KEY,
+  siteGroupTickKey,
   siteOffKey,
 } from './threadKey'
 import { walkLift } from './walkHighlight'
@@ -82,7 +84,11 @@ const steps = (strokes: NodeStroke[]) =>
 // threads lit, and the strokes on it
 function drawSite(
   graph: Graph,
-  { nodeWidth = 'walks', lit = [] }: { nodeWidth?: NodeWidth; lit?: string[] },
+  {
+    nodeWidth = 'walks',
+    lit = [],
+    ticks,
+  }: { nodeWidth?: NodeWidth; lit?: string[]; ticks?: boolean },
 ) {
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const batch = buildGeometry({
@@ -94,6 +100,7 @@ function drawSite(
     connectorThickness: 2,
     drawPaths: false,
     nodeWidth,
+    ...(ticks === undefined ? {} : { ticks }),
     ...(lit.length > 0
       ? {
           highlight: walkLift(
@@ -370,7 +377,11 @@ test('a band off the lit thread keeps its shape, faded', () => {
   )
 })
 
-test('no band draws a tick across it, stepped or plain, at any node width, lit or not', () => {
+const ticksOn = (strokes: NodeStroke[]) =>
+  strokes.filter(stroke => stroke.tick !== undefined)
+
+test('by default no band draws a tick across it, stepped or plain, at any node width, lit or not', () => {
+  expect(foldOf().threadFold?.ticks).toBe(false)
   for (const band of ['stepped', 'plain'] as const) {
     for (const nodeWidth of ['walks', 'uniform'] as const) {
       for (const lit of [[], ['h1#1#chr'], ['h1#1#chr', 'h8#1#chr']]) {
@@ -388,6 +399,57 @@ test('no band draws a tick across it, stepped or plain, at any node width, lit o
     }
   }
 })
+
+test('with ticks on, a plain band ticks each group short of its end, a stepped band each length, and the key says what a tick is', () => {
+  const plain = drawSite(foldOf(undefined, 500, 'plain'), { ticks: true })
+  const groups = plain.site.siteGroups!
+  expect(ticksOn(plain.strokes)).toHaveLength(groups.length - 1)
+  expect(ticksOn(plain.strokes).map(stroke => stroke.tick)).toEqual([
+    1000, 2000, 2600,
+  ])
+  expect(plain.key).toContain(siteGroupTickKey(500))
+  const stepped = drawSite(foldOf(), { ticks: true })
+  expect(ticksOn(stepped.strokes).map(stroke => stroke.tick)).toEqual([
+    1000, 1010, 2000, 2600, 4000,
+  ])
+  expect(stepped.key).toContain(SITE_TICK_KEY)
+  for (const off of [
+    drawSite(foldOf(), {}),
+    drawSite(foldOf(), { ticks: false }),
+  ]) {
+    expect(off.key).not.toContain(SITE_TICK_KEY)
+  }
+  const folded = foldThreads(
+    loadGraph(SITE, 'site', { referencePath: 'ref#0#chr' }),
+    500,
+    { ticks: true },
+  )
+  const graph = folded.folded ? folded.graph : foldOf()
+  expect(graph.threadFold?.ticks).toBe(true)
+  expect(ticksOn(drawSite(graph, {}).strokes)).toHaveLength(5)
+})
+
+test.each(['stepped', 'plain'] as const)(
+  "with ticks on, a lit lane through a %s band ticks the lengths its thread's haplotypes have there, the band's end a little inside it, and a faded band keeps its ticks",
+  band => {
+    const graph = splitFold(band)
+    const { strokes, site } = drawSite(graph, {
+      lit: ['h1#1#chr', 'h8#1#chr'],
+      ticks: true,
+    })
+    const laneTicks = (walk: number) =>
+      ticksOn(strokes)
+        .filter(stroke => stroke.walk === walk)
+        .map(stroke => stroke.tick)
+    expect(laneTicks(0).length + laneTicks(1).length).toBeGreaterThan(0)
+    expect(site.threadLengths).toEqual({
+      'h1#1#chr': [1000],
+      'h4#1#chr': [1010, 2000, 2600, 4000],
+    })
+    const faded = drawSite(splitFold(band), { lit: ['ref#0#chr'], ticks: true })
+    expect(ticksOn(faded.strokes).length).toBeGreaterThan(0)
+  },
+)
 
 // a second site, between b and c: 800 bp on four haplotypes and 3,000 on four
 const TWO = [
@@ -453,11 +515,18 @@ test('the key follows the marks drawn: a band only where one is, whichever sites
 
 test("every entry of the key for a fold's sites is at most eight words, with no full stop or semicolon", () => {
   const entries = [
-    ...drawSite(foldOf(), {}).entries,
-    ...drawSite(foldOf(undefined, 500, 'plain'), {}).entries,
+    ...drawSite(foldOf(), { ticks: true }).entries,
+    ...drawSite(foldOf(undefined, 500, 'plain'), { ticks: true }).entries,
   ].filter(entry => entry.key.startsWith('site-'))
   expect(new Set(entries.map(entry => entry.key))).toEqual(
-    new Set(['site-band', 'site-steps', 'site-pale', 'site-off', 'site-range']),
+    new Set([
+      'site-band',
+      'site-steps',
+      'site-pale',
+      'site-tick',
+      'site-off',
+      'site-range',
+    ]),
   )
   for (const { text } of entries) {
     expect([text, text.split(' ').length <= 8, /[.;]/.test(text)]).toEqual([

@@ -151,10 +151,10 @@ At overview, the drawing shows structure, not every SNP.
   lists hidden sites in `sites` and the setting in `meta.smallSites`
 - Lifted lanes are never thinner than `MIN_LANE_STROKE_PX`
 
-## Sites of a folded graph (`sites`, `band`, `openSites`)
+## Sites of a folded graph (`sites`, `band`, `ticks`, `openSites`)
 
 `foldThreads` and `foldThreadRuns` draw a site, the place where haplotypes leave
-the reference and rejoin it, by three options:
+the reference and rejoin it, by four options:
 
 - `sites`: `'collapsed'` (the default) draws each site as one node, a band, for
   all its lengths; `'open'` draws a node for each group of lengths within the
@@ -164,13 +164,19 @@ the reference and rejoin it, by three options:
   where node width counts haplotypes (`nodeWidth: 'walks'`); `'plain'`, and
   `'stepped'` at any other node width, draws it at full thickness, solid up to
   the shortest group's length and pale past it, since not every haplotype
-  reaches that far. Neither draws a mark across the band
+  reaches that far
+- `ticks`, off by default: a tick across a stepped band at each length, across a
+  plain band at each group's length short of its end, and across a lit lane
+  through either at the lengths its haplotypes have there. `buildGeometry`'s own
+  `ticks` overrides the fold's, so a host can turn them on or off without
+  folding again
 - `openSites`: sites, as `{ leaves, rejoins }` from a node's `site`, drawn open
   while `sites` collapses the rest
 
 A band node carries `alleleLengths`, each length its haplotypes have with their
 count, which the hover lists, and `siteGroups`, the nodes the site would draw
-open. A lit haplotype crosses a band as a lane of one width.
+open, and `threadLengths`, the lengths each thread's haplotypes have there. A
+lit haplotype crosses a band as a lane of one width.
 
 ## The key
 
