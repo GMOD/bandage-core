@@ -44,6 +44,7 @@ import {
 import { fadeAbgr, hexAbgr, packAbgr } from './renderer/colorBits'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { passesKey } from './renderer/walkLanes'
+import { drawnSiteEncoding } from './siteEncoding'
 import { haplotypeName } from './threadFold'
 import {
   SITE_BAND_KEY,
@@ -74,6 +75,7 @@ import type { NodeWidth } from './nodeWidths'
 import type { Bounds } from './pipeline'
 import type { ReferenceRamp } from './renderer/GeometryBuilder'
 import type { RenderBatch } from './renderer/types'
+import type { GraphEncoding, SiteEncoding } from './siteEncoding'
 import type { Graph, GraphNode, LayoutResult } from './types'
 import type { BezierCurve } from './util/geometry'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
@@ -454,6 +456,8 @@ export interface GraphKeyOptions {
   // false: no entry counts haplotypes, neither a lifted thread's line nor a
   // thickness, for a host whose own rows give each count
   counts?: boolean
+  // the site encoding the drawing was given, buildGeometry's `encoding`
+  encoding?: GraphEncoding
 }
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
@@ -651,9 +655,65 @@ export function walkKeyEntry(
   }
 }
 
+// Each channel a site encoding states (siteEncoding.ts), the mark that varies
+// in it where drawn, and its entry; a channel the table lacks has no entry,
+// and the node-width section keys thickness by all the site's haplotypes
+export interface SiteChannelKey {
+  channel: 'thickness' | 'lightness' | 'ticks'
+  field: string
+  key: string
+  varies: (marks: DrawnMarks) => boolean
+  text: (graph: Graph, site: SiteEncoding) => string
+}
+
+export const SITE_CHANNEL_KEYS: readonly SiteChannelKey[] = [
+  {
+    channel: 'thickness',
+    field: 'reaching',
+    key: 'site-steps',
+    varies: marks => marks.bandSteps,
+    text: () => SITE_STEPS_KEY,
+  },
+  {
+    channel: 'lightness',
+    field: 'reaching',
+    key: 'site-pale',
+    varies: marks => marks.paleBand,
+    text: () => SITE_PALE_KEY,
+  },
+  {
+    channel: 'ticks',
+    field: 'lengths',
+    key: 'site-tick',
+    varies: marks => marks.lengthTicks || marks.groupTicks,
+    text: (graph, site) =>
+      site.thickness.field === 'reaching'
+        ? SITE_TICK_KEY
+        : siteGroupTickKey(graph.threadFold?.belowBp ?? 0),
+  },
+]
+
+// Each channel and field a site encoding states
+export const siteStatements = (site: SiteEncoding) => [
+  { channel: 'thickness', field: site.thickness.field },
+  ...(site.lightness
+    ? [{ channel: 'lightness', field: site.lightness.field }]
+    : []),
+  ...(site.ticks ? [{ channel: 'ticks', field: site.ticks.field }] : []),
+]
+
+// The site encoding a key reads: the one the drawing drew
+export const keyedSiteEncoding = (graph: Graph, o: GraphKeyOptions) =>
+  drawnSiteEncoding(
+    graph,
+    drawnNodeWidth(graph, o.nodeWidth ?? 'uniform'),
+    o.encoding,
+  )
+
 // What a fold's marks off the reference mean, each only where it is drawn:
-// a band, its steps or its pale stretch, a node whose sequence the fold does
-// not compare, and a length range written beside one
+// a band, each channel its encoding states that a drawn band varies in, a
+// node whose sequence the fold does not compare, and a length range written
+// beside one
 function siteEntries(
   graph: Graph,
   o: GraphKeyOptions,
@@ -662,15 +722,19 @@ function siteEntries(
   const shown = (node: GraphNode) =>
     !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id))
   const off = graph.nodes.filter(node => !isBackbone(node) && shown(node))
+  const site = keyedSiteEncoding(graph, o)
+  const channels = siteStatements(site).flatMap(statement =>
+    SITE_CHANNEL_KEYS.filter(
+      row =>
+        row.channel === statement.channel &&
+        row.field === statement.field &&
+        row.varies(o.marks),
+    ),
+  )
   return graph.threadFold
     ? [
         ...(o.marks.band ? [entry('site-band', SITE_BAND_KEY)] : []),
-        ...(o.marks.bandSteps ? [entry('site-steps', SITE_STEPS_KEY)] : []),
-        ...(o.marks.paleBand ? [entry('site-pale', SITE_PALE_KEY)] : []),
-        ...(o.marks.lengthTicks ? [entry('site-tick', SITE_TICK_KEY)] : []),
-        ...(o.marks.groupTicks
-          ? [entry('site-tick', siteGroupTickKey(graph.threadFold.belowBp))]
-          : []),
+        ...channels.map(row => entry(row.key, row.text(graph, site))),
         ...(off.length > 0 ? [entry('site-off', siteOffKey(reference))] : []),
         ...(o.lengthLabels &&
         off.some(

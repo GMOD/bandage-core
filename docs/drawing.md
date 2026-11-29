@@ -151,32 +151,40 @@ At overview, the drawing shows structure, not every SNP.
   lists hidden sites in `sites` and the setting in `meta.smallSites`
 - Lifted lanes are never thinner than `MIN_LANE_STROKE_PX`
 
-## Sites of a folded graph (`sites`, `band`, `ticks`, `openSites`)
+## Sites of a folded graph (`sites`, `openSites`, `encoding.site`)
 
 `foldThreads` and `foldThreadRuns` draw a site, the place where haplotypes leave
-the reference and rejoin it, by four options:
+the reference and rejoin it, by three options:
 
 - `sites`: `'collapsed'` (the default) draws each site as one node, a band, for
   all its lengths; `'open'` draws a node for each group of lengths within the
   fold's threshold of the most common length among them
-- `band`, for a collapsed site: `'stepped'` (the default) lays the band at the
-  longest length, as thick at each point as the haplotypes at least that long,
-  where node width counts haplotypes (`nodeWidth: 'walks'`); `'plain'`, and
-  `'stepped'` at any other node width, draws it at full thickness, solid up to
-  the shortest group's length and pale past it, since not every haplotype
-  reaches that far
-- `ticks`, off by default: a tick across a stepped band at each length, across a
-  plain band at each group's length short of its end, and across a lit lane
-  through either at the lengths its haplotypes have there. `buildGeometry`'s own
-  `ticks` overrides the fold's, so a host can turn them on or off without
-  folding again
 - `openSites`: sites, as `{ leaves, rejoins }` from a node's `site`, drawn open
   while `sites` collapses the rest
+- `encoding.site`, how a band is drawn, each channel naming the field it shows
+  (`siteEncoding.ts`):
+  - `thickness: { field: 'reaching' }` (the default) lays the band at its
+    longest length, as thick at each point as the haplotypes at least that long;
+    `{ field: 'haplotypes' }` lays it at its longest group's length, one
+    thickness for all its haplotypes
+  - `lightness: { field: 'reaching' }` draws the band pale past its shortest
+    group's length, since not every haplotype reaches that far
+  - `ticks: { field: 'lengths' }` draws a tick at each length, under one
+    thickness at each group's length short of the end, and across a lit lane
+    through the band at the lengths its haplotypes have there
+
+`STEPPED_SITE` and `PLAIN_SITE` are the two usual statements. Thickness by
+`reaching` draws only where node width counts haplotypes (`nodeWidth: 'walks'`);
+at any other width the band draws as `PLAIN_SITE`. Thickness and lightness are
+read by the fold, which records its statement in `graph.threadFold.encoding`.
+Ticks are read when drawing: `buildGeometry`'s own `encoding.site` sets them
+without folding again, and `graphKey` takes the same `encoding` so its entries
+follow what is drawn.
 
 A band node carries `alleleLengths`, each length its haplotypes have with their
-count, which the hover lists, and `siteGroups`, the nodes the site would draw
-open, and `threadLengths`, the lengths each thread's haplotypes have there. A
-lit haplotype crosses a band as a lane of one width.
+count, which the hover lists, `siteGroups`, the nodes the site would draw open,
+and `threadLengths`, the lengths each thread's haplotypes have there. A lit
+haplotype crosses a band as a lane of one width.
 
 ## The key
 

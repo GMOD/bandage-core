@@ -16,7 +16,6 @@ import {
   mostPasses,
   runWidthPx,
   countLanes,
-  stepsDrawn,
   walkLaneWidthPx,
   widthNorm,
 } from '../nodeWidths'
@@ -34,6 +33,7 @@ import {
   rampPieces,
 } from '../referenceRampCss'
 import { referenceMidpoints } from '../referenceSpan'
+import { drawnSiteEncoding } from '../siteEncoding'
 import {
   DELETION_DASH_PX,
   SKIP_LEVEL_PX,
@@ -82,6 +82,7 @@ import type {
   SmallSites,
 } from '../levelOfDetail'
 import type { NodeWidth } from '../nodeWidths'
+import type { GraphEncoding } from '../siteEncoding'
 import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
@@ -618,9 +619,9 @@ export interface BuildOptions {
   // `contigThickness`, as drawnNodeWidth resolves it on the graph; see
   // nodeWidths.ts
   nodeWidth?: NodeWidth
-  // a tick across a collapsed site's band, and a lit lane through it, at each
-  // length; the fold's own `ticks` where absent, and none where neither says
-  ticks?: boolean
+  // how a collapsed site's band is drawn: its `site.ticks`, stated or not,
+  // in place of the fold's (siteEncoding.ts), where a site encoding is given
+  encoding?: GraphEncoding
   // thicker by the walks taking a link, or every link at
   // `connectorThickness`, as drawnEdgeWidth resolves it; see edgeWidths.ts
   edgeWidth?: EdgeWidth
@@ -2673,11 +2674,9 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     : undefined
   // a collapsed site as its band: in steps by the haplotypes at least so long
   // where node width counts haplotypes and the fold asks for steps, else plain
-  const stepped = stepsDrawn(graph, nodeWidth)
-  const ticks =
-    (options.ticks ?? graph.threadFold?.ticks ?? false)
-      ? { worldPerScreenPx }
-      : undefined
+  const site = drawnSiteEncoding(graph, nodeWidth, options.encoding)
+  const stepped = site.thickness.field === 'reaching'
+  const ticks = site.ticks ? { worldPerScreenPx } : undefined
   const bandStrokes = (node: GraphNode, segments: NodeSegment[], ink: number) =>
     stepped
       ? siteStrokes({
@@ -2696,6 +2695,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           yToX,
           color: ink,
           width: widthOf(node),
+          lightness: !!site.lightness,
           ticks,
         })
   // where a lit lane through a band ticks: at each length its thread's

@@ -6,8 +6,9 @@ import { pathOrigin } from './pathAnchoring'
 import { foldedGraph, haplotypeOf, threadEvents } from './threadFold'
 
 import type { WalkRunsTables } from './gfa/walkRuns'
+import type { GraphEncoding } from './siteEncoding'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
-import type { Band, Graph, Sites } from './types'
+import type { Graph, Sites } from './types'
 import type { Folded, RunsInput, SiteRef } from '@jbrowse/graph-fold'
 
 // A window's walks read as runs, @gmod/gfa-tabix's `getRunsForRange`, folded as
@@ -134,8 +135,7 @@ export interface ThreadRunsOptions {
   name?: string
   sites?: Sites
   openSites?: readonly SiteRef[]
-  band?: Band
-  ticks?: boolean
+  encoding?: GraphEncoding
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
@@ -147,8 +147,7 @@ export function foldThreadRunsInput(
     name,
     sites = 'collapsed',
     openSites = [],
-    band = 'stepped',
-    ticks = false,
+    encoding,
   }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
@@ -172,8 +171,7 @@ export function foldThreadRunsInput(
       departing,
       sites,
       openSites,
-      band,
-      ticks,
+      encoding,
     })
     return {
       folded: true,

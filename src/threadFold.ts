@@ -7,12 +7,14 @@ import { referenceWalkName } from './layout/walkRowRuns'
 import { panSNContig, panSNFields } from './pansn'
 import { pathOrigin } from './pathAnchoring'
 import { loadGraph } from './pipeline'
+import { siteEncodingOf } from './siteEncoding'
 import { threadCount, threadLabel } from './threadKey'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
 import type { PathVisits } from './pathVisits'
-import type { Band, Graph, GraphPath, SiteLength, Sites } from './types'
+import type { GraphEncoding } from './siteEncoding'
+import type { Graph, GraphPath, SiteLength, Sites } from './types'
 import type { WalkLayer } from './walkEncoding'
 import type {
   Branch,
@@ -426,8 +428,7 @@ export function foldedGraph(
     departing = [],
     sites = 'collapsed',
     openSites = [],
-    band = 'stepped',
-    ticks = false,
+    encoding,
   }: {
     name: string
     refName: string
@@ -437,10 +438,11 @@ export function foldedGraph(
     departing?: readonly string[]
     sites?: Sites
     openSites?: readonly SiteRef[]
-    band?: Band
-    ticks?: boolean
+    encoding?: GraphEncoding
   },
 ): Graph {
+  const siteEncoding = siteEncodingOf(encoding?.site)
+  const plain = siteEncoding.thickness.field === 'haplotypes'
   const index = new Map(fold.nodes.map((node, i) => [node.name, i]))
   const opened = (node: FoldedNode) =>
     openSites.some(
@@ -530,7 +532,7 @@ export function foldedGraph(
       names: fold.nodes.map(node => node.name),
       lengths: Int32Array.from(fold.nodes, node =>
         banded(node) && node.cluster
-          ? band === 'plain'
+          ? plain
             ? (node.cluster.groups?.at(-1)?.length ?? node.cluster.maxLength)
             : node.cluster.maxLength
           : node.sequenceLength,
@@ -569,7 +571,7 @@ export function foldedGraph(
   const groupsAt = (node: string) =>
     fold.nodes[index.get(node) ?? -1]?.cluster?.groups ?? []
   const offGroup = (node: string, own: number) =>
-    band === 'plain'
+    plain
       ? Math.abs(
           own -
             (groupsAt(node).find(g => g.minLength <= own && own <= g.maxLength)
@@ -705,8 +707,7 @@ export function foldedGraph(
       stepless,
       departing: [...new Set(departing)],
       sites,
-      band,
-      ticks,
+      encoding: { site: siteEncoding },
     },
   }
 }
@@ -766,14 +767,12 @@ export function foldThreads(
     cluster = true,
     sites = 'collapsed',
     openSites = [],
-    band = 'stepped',
-    ticks = false,
+    encoding,
   }: {
     cluster?: boolean
     sites?: Sites
     openSites?: readonly SiteRef[]
-    band?: Band
-    ticks?: boolean
+    encoding?: GraphEncoding
   } = {},
 ): ThreadFoldResult {
   const unfolded = (reason: string): ThreadFoldResult => ({
@@ -805,8 +804,7 @@ export function foldThreads(
       departing: graph.departures?.names,
       sites,
       openSites,
-      band,
-      ticks,
+      encoding,
     })
     return {
       folded: true,

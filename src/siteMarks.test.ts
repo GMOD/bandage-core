@@ -1,10 +1,21 @@
 import { foldedNodeLines } from './foldedHover'
-import { drawnMarks, graphKey } from './graphKey'
+import {
+  SITE_CHANNEL_KEYS,
+  drawnMarks,
+  graphKey,
+  siteStatements,
+} from './graphKey'
 import { sizeLabelCandidates } from './graphLabels'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { paleInk, plainSiteStrokes, siteStrokes } from './renderer/siteMarks'
+import {
+  PLAIN_SITE,
+  STEPPED_SITE,
+  drawnSiteEncoding,
+  siteEncodingOf,
+} from './siteEncoding'
 import { foldThreads, threadLayers } from './threadFold'
 import {
   SITE_BAND_KEY,
@@ -19,7 +30,8 @@ import { walkLift } from './walkHighlight'
 
 import type { NodeWidth } from './nodeWidths'
 import type { NodeStroke } from './renderer/types'
-import type { Band, Graph, GraphNode, Sites } from './types'
+import type { SiteEncoding } from './siteEncoding'
+import type { Graph, GraphNode, Sites } from './types'
 
 // one site whose carriers' own sequence is 1,000 bp (three haplotypes), 1,010
 // bp, 2,000 bp (two), 2,600 bp and 4,000 bp, between a and b
@@ -42,13 +54,22 @@ const SITE = [
 
 const lengthsHeld = CARRIERS.map(own => OWN[own])
 
+type Band = 'stepped' | 'plain'
+
+const encodingOf = (band?: Band) =>
+  band === undefined
+    ? {}
+    : { encoding: { site: band === 'plain' ? PLAIN_SITE : STEPPED_SITE } }
+
+const TICKS: SiteEncoding['ticks'] = { field: 'lengths' }
+
 const foldOf = (sites?: Sites, belowBp = 500, band?: Band) => {
   const fold = foldThreads(
     loadGraph(SITE, 'site', { referencePath: 'ref#0#chr' }),
     belowBp,
     {
       ...(sites === undefined ? {} : { sites }),
-      ...(band === undefined ? {} : { band }),
+      ...encodingOf(band),
     },
   )
   if (!fold.folded) {
@@ -90,6 +111,12 @@ function drawSite(
     ticks,
   }: { nodeWidth?: NodeWidth; lit?: string[]; ticks?: boolean },
 ) {
+  const folded = siteEncodingOf(graph.threadFold?.encoding?.site)
+  const { ticks: _ticks, ...unticked } = folded
+  const encoding =
+    ticks === undefined
+      ? undefined
+      : { site: ticks ? { ...unticked, ticks: TICKS } : unticked }
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const batch = buildGeometry({
     graph,
@@ -100,7 +127,7 @@ function drawSite(
     connectorThickness: 2,
     drawPaths: false,
     nodeWidth,
-    ...(ticks === undefined ? {} : { ticks }),
+    ...(encoding ? { encoding } : {}),
     ...(lit.length > 0
       ? {
           highlight: walkLift(
@@ -121,6 +148,7 @@ function drawSite(
     referenceName: 'GRCh38 chr',
     lengthLabels: true,
     nodeWidth,
+    ...(encoding ? { encoding } : {}),
   }).flatMap(section => section.entries)
   return {
     layout,
@@ -129,6 +157,8 @@ function drawSite(
     strokes: batch.nodeStrokes.slice(run.start, run.start + run.count),
     entries,
     key: entries.map(entry => entry.text),
+    marks: drawnMarks([batch]),
+    drawnSite: drawnSiteEncoding(graph, nodeWidth, encoding),
   }
 }
 
@@ -152,7 +182,7 @@ test('by default a site is one node at its longest carrier, holding each length 
   const graph = foldOf()
   const site = siteOf(graph)!
   expect(graph.threadFold?.sites).toBe('collapsed')
-  expect(graph.threadFold?.band).toBe('stepped')
+  expect(graph.threadFold?.encoding).toEqual({ site: STEPPED_SITE })
   expect(site.length).toBe(4000)
   expect(site.alleleLengths).toEqual([
     { length: 1000, haplotypes: 3, longest: 3 },
@@ -206,6 +236,7 @@ test("the plain band is laid at its longest group's length, its whole width, sol
     yToX: 1,
     color: 1,
     width: 8,
+    lightness: true,
   })
   expect(
     body.map(stroke => [
@@ -230,6 +261,7 @@ test("the plain band is laid at its longest group's length, its whole width, sol
     yToX: 1,
     color: 1,
     width: 8,
+    lightness: true,
   })
   expect(one.map(stroke => !!stroke.pale)).toEqual([false])
 })
@@ -317,7 +349,7 @@ const splitFold = (band?: Band) => {
   const fold = foldThreads(
     loadGraph(SPLIT, 'split', { referencePath: 'ref#0#chr' }),
     500,
-    band === undefined ? {} : { band },
+    encodingOf(band),
   )
   if (!fold.folded) {
     throw new Error(fold.reason)
@@ -381,7 +413,7 @@ const ticksOn = (strokes: NodeStroke[]) =>
   strokes.filter(stroke => stroke.tick !== undefined)
 
 test('by default no band draws a tick across it, stepped or plain, at any node width, lit or not', () => {
-  expect(foldOf().threadFold?.ticks).toBe(false)
+  expect(foldOf().threadFold?.encoding?.site?.ticks).toBeUndefined()
   for (const band of ['stepped', 'plain'] as const) {
     for (const nodeWidth of ['walks', 'uniform'] as const) {
       for (const lit of [[], ['h1#1#chr'], ['h1#1#chr', 'h8#1#chr']]) {
@@ -422,10 +454,10 @@ test('with ticks on, a plain band ticks each group short of its end, a stepped b
   const folded = foldThreads(
     loadGraph(SITE, 'site', { referencePath: 'ref#0#chr' }),
     500,
-    { ticks: true },
+    { encoding: { site: { ...STEPPED_SITE, ticks: TICKS } } },
   )
   const graph = folded.folded ? folded.graph : foldOf()
-  expect(graph.threadFold?.ticks).toBe(true)
+  expect(graph.threadFold?.encoding?.site?.ticks).toEqual(TICKS)
   expect(ticksOn(drawSite(graph, {}).strokes)).toHaveLength(5)
 })
 
@@ -450,6 +482,52 @@ test.each(['stepped', 'plain'] as const)(
     expect(ticksOn(faded.strokes).length).toBeGreaterThan(0)
   },
 )
+
+test('every channel a drawn site encoding states, where a drawn band varies in it, has one key entry, and every such entry a statement', () => {
+  for (const band of ['stepped', 'plain'] as const) {
+    for (const nodeWidth of ['walks', 'uniform'] as const) {
+      for (const ticks of [false, true]) {
+        const drawn = drawSite(splitFold(band), { nodeWidth, ticks })
+        const stated = siteStatements(drawn.drawnSite).flatMap(statement => {
+          const row = SITE_CHANNEL_KEYS.find(
+            r => r.channel === statement.channel && r.field === statement.field,
+          )
+          return statement.channel === 'thickness' &&
+            statement.field === 'haplotypes'
+            ? []
+            : row === undefined || row.varies(drawn.marks)
+              ? [`${statement.channel}:${statement.field}`]
+              : []
+        })
+        const keyed = drawn.entries.flatMap(entry => {
+          const row = SITE_CHANNEL_KEYS.find(r => r.key === entry.key)
+          return row ? [`${row.channel}:${row.field}`] : []
+        })
+        expect([band, nodeWidth, ticks, keyed.toSorted()]).toEqual([
+          band,
+          nodeWidth,
+          ticks,
+          stated.toSorted(),
+        ])
+      }
+    }
+  }
+})
+
+test('a site encoding reads a value it does not know as unset', () => {
+  expect(
+    siteEncodingOf({
+      thickness: { field: 'width' },
+      lightness: { field: 'haplotypes' },
+      ticks: { field: 'every' },
+    }),
+  ).toEqual(STEPPED_SITE)
+  expect(siteEncodingOf('plain')).toEqual(STEPPED_SITE)
+  expect(siteEncodingOf({ ...PLAIN_SITE, ticks: TICKS })).toEqual({
+    ...PLAIN_SITE,
+    ticks: TICKS,
+  })
+})
 
 // a second site, between b and c: 800 bp on four haplotypes and 3,000 on four
 const TWO = [
@@ -595,7 +673,7 @@ test('what a thread through a band leaves out is what its haplotypes differ by f
     const fold = foldThreads(
       loadGraph(AWAY, 'away', { referencePath: 'ref#0#chr' }),
       500,
-      { band },
+      encodingOf(band),
     )
     return fold.folded
       ? fold.graph.paths?.find(path => path.count === 3)?.variation

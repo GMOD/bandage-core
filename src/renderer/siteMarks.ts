@@ -58,6 +58,8 @@ export interface PlainSiteInk extends BandLine {
   groups: readonly SiteGroup[]
   // full width in css px of the band
   width: number
+  // pale past the shortest group where the band has several
+  lightness: boolean
 }
 
 export interface TickAt {
@@ -165,8 +167,9 @@ export function siteStrokes({
 /**
  * A collapsed site as one band of its whole width along its node's polyline,
  * laid at its longest group's length: solid to its shortest group's length,
- * which every haplotype has to within the threshold, and paler past it where
- * it has several groups; with `ticks`, a tick at each group short of its end
+ * which every haplotype has to within the threshold, and with `lightness`
+ * paler past it where it has several groups; with `ticks`, a tick at each
+ * group short of its end
  */
 export function plainSiteStrokes({
   groups,
@@ -175,11 +178,12 @@ export function plainSiteStrokes({
   yToX,
   color,
   width,
+  lightness,
   ticks,
 }: PlainSiteInk): NodeStroke[] {
   const line = drawn(segments, yToX)
   const solid =
-    groups.length > 1
+    lightness && groups.length > 1
       ? Math.min(1, Math.max(0, groups[0]!.length / longest))
       : 1
   const stretch = (from: number, to: number, pale: boolean): NodeStroke => ({

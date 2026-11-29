@@ -451,8 +451,14 @@ export {
 export type { AssemblyNames, Backbone, BackboneContig } from './reference'
 export { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 
+export {
+  PLAIN_SITE,
+  STEPPED_SITE,
+  drawnSiteEncoding,
+  siteEncodingOf,
+} from './siteEncoding'
+export type { GraphEncoding, SiteEncoding } from './siteEncoding'
 export type {
-  Band,
   Graph,
   GraphEdge,
   GraphNode,

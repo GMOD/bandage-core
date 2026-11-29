@@ -5,6 +5,7 @@ import type { DepartureTable } from './gfa/graphTables'
 import type { PathEnds } from './gfa/walkRuns'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { PathVisits } from './pathVisits'
+import type { GraphEncoding } from './siteEncoding'
 
 export interface GraphNode {
   id: string
@@ -78,16 +79,10 @@ export interface SiteGroup {
 }
 
 // How a fold draws the alleles of one site, where its walks leave and rejoin
-// the reference: 'collapsed', one node, drawn as its `Band` says; 'open', a
-// node for each group of lengths within the fold's threshold of the most
-// carried among them
+// the reference: 'collapsed', one node, drawn as its site encoding says
+// (siteEncoding.ts); 'open', a node for each group of lengths within the
+// fold's threshold of the most carried among them
 export type Sites = 'open' | 'collapsed'
-
-// How a collapsed site draws: 'stepped', at its longest length, as thick at
-// each point as the haplotypes at least that long, where node width counts
-// haplotypes; 'plain', at its longest group's length and the site's whole
-// thickness, paler past its shortest group where it has several
-export type Band = 'stepped' | 'plain'
 
 export interface GraphEdge {
   from: string
@@ -203,10 +198,9 @@ export interface Graph {
     stepless: number
     departing: string[]
     sites?: Sites
-    band?: Band
-    // a tick across a band at each length, which buildGeometry's own `ticks`
-    // overrides
-    ticks?: boolean
+    // the site encoding the fold drew its bands for, ticks included, which
+    // buildGeometry's own encoding overrides for ticks (siteEncoding.ts)
+    encoding?: GraphEncoding
   }
   // reads aligned to the graph, which the tube map draws under its paths
   reads?: GafRecord[]
