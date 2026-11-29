@@ -33,7 +33,8 @@ export interface GraphEncoding {
 // a band as thick at each point as the haplotypes at least that long
 export const STEPPED_SITE: SiteEncoding = { thickness: { field: 'reaching' } }
 
-// a band of one thickness, pale where not every haplotype reaches
+// a band of one thickness, pale where not every haplotype reaches: what a
+// band is where no thickness is stated
 export const PLAIN_SITE: SiteEncoding = {
   thickness: { field: 'haplotypes' },
   lightness: { field: 'reaching' },
@@ -46,21 +47,22 @@ const fieldOf = (channel: unknown) =>
   isRecord(channel) ? channel.field : undefined
 
 // A stated site encoding as one this module draws: each channel it knows,
-// the default thickness where none is stated or known
+// and the plain band's thickness and lightness where no thickness is stated
+// or known
 export function siteEncodingOf(stated: unknown): SiteEncoding {
   const site = isRecord(stated) ? stated : {}
   const thickness = fieldOf(site.thickness)
-  return {
-    thickness: {
-      field: thickness === 'haplotypes' ? 'haplotypes' : 'reaching',
-    },
-    ...(fieldOf(site.lightness) === 'reaching'
-      ? { lightness: { field: 'reaching' } }
-      : {}),
-    ...(fieldOf(site.ticks) === 'lengths'
-      ? { ticks: { field: 'lengths' } }
-      : {}),
-  }
+  const ticks: Pick<SiteEncoding, 'ticks'> =
+    fieldOf(site.ticks) === 'lengths' ? { ticks: { field: 'lengths' } } : {}
+  return thickness === 'reaching' || thickness === 'haplotypes'
+    ? {
+        thickness: { field: thickness },
+        ...(fieldOf(site.lightness) === 'reaching'
+          ? { lightness: { field: 'reaching' } }
+          : {}),
+        ...ticks,
+      }
+    : { ...PLAIN_SITE, ...ticks }
 }
 
 // The site encoding without its draw-time channels: what a fold reads

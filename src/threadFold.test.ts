@@ -148,7 +148,12 @@ test('a thread is the walks of one route, with their count and names, the ones t
     stepless: 0,
     departing: [],
     sites: 'collapsed',
-    encoding: { site: { thickness: { field: 'reaching' } } },
+    encoding: {
+      site: {
+        thickness: { field: 'haplotypes' },
+        lightness: { field: 'reaching' },
+      },
+    },
   })
 })
 

@@ -182,7 +182,7 @@ test('by default a site is one node at its longest carrier, holding each length 
   const graph = foldOf()
   const site = siteOf(graph)!
   expect(graph.threadFold?.sites).toBe('collapsed')
-  expect(graph.threadFold?.encoding).toEqual({ site: STEPPED_SITE })
+  expect(graph.threadFold?.encoding).toEqual({ site: PLAIN_SITE })
   expect(site.length).toBe(4000)
   expect(site.alleleLengths).toEqual([
     { length: 1000, haplotypes: 3, longest: 3 },
@@ -212,7 +212,7 @@ test('open, a site is a node for each group of lengths, and no node holds length
 })
 
 test("the stepped band's thickness at each point is the haplotypes at least that long", () => {
-  const drawn = steps(strokesOf(siteOf(foldOf())!))
+  const drawn = steps(strokesOf(siteOf(foldOf(undefined, 500, 'stepped'))!))
   for (const at of [
     0.5, 999.5, 1000.5, 1009.5, 1010.5, 1999.5, 2000.5, 2599.5, 2600.5, 3999.5,
   ]) {
@@ -290,7 +290,7 @@ test('a haplotype in two pieces at the site counts once, at its longer length', 
 })
 
 test('a figure draws the stepped band in steps by the haplotypes at least so long where node width counts them', () => {
-  const { strokes, key } = drawSite(foldOf(), {})
+  const { strokes, key } = drawSite(foldOf(undefined, 500, 'stepped'), {})
   expect(steps(strokes).map(stroke => stroke.step)).toEqual([8, 5, 4, 2, 1])
   const widths = steps(strokes).map(stroke => stroke.thickness)
   expect(widths.toSorted((a, b) => b - a)).toEqual(widths)
@@ -307,7 +307,9 @@ test('a figure draws the stepped band in steps by the haplotypes at least so lon
 
 test('where node width does not count haplotypes, a stepped band draws plain, and the key has no thickness for it', () => {
   for (const nodeWidth of ['uniform', 'depth'] as const) {
-    const { strokes, key } = drawSite(foldOf(), { nodeWidth })
+    const { strokes, key } = drawSite(foldOf(undefined, 500, 'stepped'), {
+      nodeWidth,
+    })
     expect([nodeWidth, steps(strokes)]).toEqual([nodeWidth, []])
     expect(strokes.map(stroke => !!stroke.pale)).toEqual([false, true])
     expect(new Set(strokes.map(stroke => stroke.thickness)).size).toBe(1)
@@ -440,7 +442,7 @@ test('with ticks on, a plain band ticks each group short of its end, a stepped b
     1000, 2000, 2600,
   ])
   expect(plain.key).toContain(siteGroupTickKey(500))
-  const stepped = drawSite(foldOf(), { ticks: true })
+  const stepped = drawSite(foldOf(undefined, 500, 'stepped'), { ticks: true })
   expect(ticksOn(stepped.strokes).map(stroke => stroke.tick)).toEqual([
     1000, 1010, 2000, 2600, 4000,
   ])
@@ -514,6 +516,27 @@ test('every channel a drawn site encoding states, where a drawn band varies in i
   }
 })
 
+test('a site encoding with no thickness stated is the plain band, ticks kept, and a stated thickness is kept as stated', () => {
+  expect(siteEncodingOf(undefined)).toEqual(PLAIN_SITE)
+  expect(siteEncodingOf({})).toEqual(PLAIN_SITE)
+  expect(siteEncodingOf({ ticks: TICKS })).toEqual({
+    ...PLAIN_SITE,
+    ticks: TICKS,
+  })
+  expect(siteEncodingOf(STEPPED_SITE)).toEqual(STEPPED_SITE)
+  expect(siteEncodingOf({ thickness: { field: 'haplotypes' } })).toEqual({
+    thickness: { field: 'haplotypes' },
+  })
+  const unstated = drawSite(foldOf(), {})
+  const plain = drawSite(foldOf(undefined, 500, 'plain'), {})
+  expect(unstated.site.length).toBe(plain.site.length)
+  expect(unstated.strokes).toEqual(plain.strokes)
+  expect(unstated.key).toEqual(plain.key)
+  expect(
+    steps(drawSite(foldOf(undefined, 500, 'stepped'), {}).strokes),
+  ).not.toEqual([])
+})
+
 test('a site encoding reads a value it does not know as unset', () => {
   expect(
     siteEncodingOf({
@@ -521,8 +544,8 @@ test('a site encoding reads a value it does not know as unset', () => {
       lightness: { field: 'haplotypes' },
       ticks: { field: 'every' },
     }),
-  ).toEqual(STEPPED_SITE)
-  expect(siteEncodingOf('plain')).toEqual(STEPPED_SITE)
+  ).toEqual(PLAIN_SITE)
+  expect(siteEncodingOf('stepped')).toEqual(PLAIN_SITE)
   expect(siteEncodingOf({ ...PLAIN_SITE, ticks: TICKS })).toEqual({
     ...PLAIN_SITE,
     ticks: TICKS,
@@ -593,7 +616,7 @@ test('the key follows the marks drawn: a band only where one is, whichever sites
 
 test("every entry of the key for a fold's sites is at most eight words, with no full stop or semicolon", () => {
   const entries = [
-    ...drawSite(foldOf(), { ticks: true }).entries,
+    ...drawSite(foldOf(undefined, 500, 'stepped'), { ticks: true }).entries,
     ...drawSite(foldOf(undefined, 500, 'plain'), { ticks: true }).entries,
   ].filter(entry => entry.key.startsWith('site-'))
   expect(new Set(entries.map(entry => entry.key))).toEqual(

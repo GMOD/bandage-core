@@ -163,23 +163,24 @@ the reference and rejoin it, by three options:
   while `sites` collapses the rest
 - `encoding.site`, how a band is drawn, each channel naming the field it shows
   (`siteEncoding.ts`):
-  - `thickness: { field: 'reaching' }` (the default) lays the band at its
-    longest length, as thick at each point as the haplotypes at least that long;
-    `{ field: 'haplotypes' }` lays it at its longest group's length, one
-    thickness for all its haplotypes
+  - `thickness: { field: 'haplotypes' }` lays the band at its longest group's
+    length, one thickness for all its haplotypes; `{ field: 'reaching' }` lays
+    it at its longest length, as thick at each point as the haplotypes at least
+    that long
   - `lightness: { field: 'reaching' }` draws the band pale past its shortest
     group's length, since not every haplotype reaches that far
   - `ticks: { field: 'lengths' }` draws a tick at each length, under one
     thickness at each group's length short of the end, and across a lit lane
     through the band at the lengths its haplotypes have there
 
-`STEPPED_SITE` and `PLAIN_SITE` are the two usual statements. Thickness by
-`reaching` draws only where node width counts haplotypes (`nodeWidth: 'walks'`);
-at any other width the band draws as `PLAIN_SITE`. Thickness and lightness are
-read by the fold, which records its statement in `graph.threadFold.encoding`.
-Ticks are read when drawing: `buildGeometry`'s own `encoding.site` sets them
-without folding again, and `graphKey` takes the same `encoding` so its entries
-follow what is drawn.
+`PLAIN_SITE`, thickness by `haplotypes` and lightness by `reaching`, is what a
+band is where no thickness is stated; `STEPPED_SITE` is the other usual
+statement. Thickness by `reaching` draws only where node width counts haplotypes
+(`nodeWidth: 'walks'`); at any other width the band draws as `PLAIN_SITE`.
+Thickness and lightness are read by the fold, which records its statement in
+`graph.threadFold.encoding`. Ticks are read when drawing: `buildGeometry`'s own
+`encoding.site` sets them without folding again, and `graphKey` takes the same
+`encoding` so its entries follow what is drawn.
 
 A band node carries `alleleLengths`, each length its haplotypes have with their
 count, which the hover lists, `siteGroups`, the nodes the site would draw open,
