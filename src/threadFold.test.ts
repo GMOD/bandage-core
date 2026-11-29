@@ -1499,6 +1499,12 @@ W\th4\t1\tchr\t0\t5213\t>a>y>b>c>d`,
     [2040, undefined, { start: 1000, end: 1168 }],
     [2045, undefined, { start: 1000, end: 1000 }],
   ])
+  expect(
+    foldedNodeTitle(
+      mixed,
+      mixed.nodes.find(n => n.length === 2045)!,
+    ),
+  ).toBe('2,045 bp, between ref chr:1,000 and 1,001')
 })
 
 // chr18:20,767,325: the carriers rejoin past b, which they step after x and

@@ -259,11 +259,11 @@ test("a link's end on a fold is where it meets the reference, or the length of a
   })
 })
 
-test('an allele is placed by the reference stretch it replaces, or the point it is inserted after', () => {
+test('an allele is placed by the reference stretch it replaces, or the two reference bases it lies between', () => {
   expect(
     replacedStretchText('GRCh38 chr1', { start: 196892389, end: 196911638 }),
   ).toBe('in place of GRCh38 chr1:196,892,390-196,911,638')
   expect(
     replacedStretchText('GRCh38 chr1', { start: 196817006, end: 196817006 }),
-  ).toBe('inserted after GRCh38 chr1:196,817,006')
+  ).toBe('between GRCh38 chr1:196,817,006 and 196,817,007')
 })

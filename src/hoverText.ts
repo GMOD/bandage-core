@@ -133,14 +133,14 @@ export function nodeEndLabel(
 }
 
 // Where on the reference an allele lies, as a hover states it: the stretch
-// it stands in place of, or the point it is inserted at
+// it stands in place of, or the two bases it lies between
 export function replacedStretchText(
   reference: string,
   { start, end }: { start: number; end: number },
 ) {
   return end > start
     ? `in place of ${reference}:${groupDigits(start + 1)}-${groupDigits(end)}`
-    : `inserted after ${reference}:${groupDigits(start)}`
+    : `between ${reference}:${groupDigits(start)} and ${groupDigits(start + 1)}`
 }
 
 // What a hovered placeholder says in place of a node's name, length and
