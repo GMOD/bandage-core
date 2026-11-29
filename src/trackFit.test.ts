@@ -7,13 +7,18 @@ import {
   windowScale,
 } from './pipeline'
 import {
+  DEFAULT_TRACK_FIT,
   EDGE_RUN_GAP_PX,
   PAN_GLIDE,
+  TRACK_FITS,
+  TRACK_FIT_LABELS,
+  clipsToReference,
   drawnSegments,
   edgeOverruns,
   grownHeight,
   reachOver,
   referenceSegments,
+  trackScale,
   windowTranslateY,
 } from './trackFit'
 
@@ -384,6 +389,33 @@ test('a pan moves the drawing up or down no faster than it moves it across', () 
     expect(Math.abs(y - was)).toBeLessThanOrEqual(PAN_GLIDE + 1e-9)
     was = y
   }
+})
+
+test('a track grows to hold the whole cut unless set otherwise, and only fixed clips what hangs off the reference', () => {
+  expect(DEFAULT_TRACK_FIT).toBe('grow')
+  expect(TRACK_FITS.filter(clipsToReference)).toEqual(['fixed'])
+})
+
+test("no sizing's label claims the drawing follows the view's zoom", () => {
+  for (const fit of TRACK_FITS) {
+    expect(TRACK_FIT_LABELS[fit]).not.toMatch(/zoom/i)
+  }
+})
+
+test('grow and fit scale the whole cut into the room they are given, fixed only the reference', () => {
+  const span = 1_000
+  const room = 800
+  const at = (fit: (typeof TRACK_FITS)[number]) =>
+    trackScale(fit, profile, cut, span, whole, PANE.width, room, PADS)!
+  const wholeCut = cutScale(profile, cut, span, whole, PANE.width, room, PADS)!
+  expect(at('grow')).toBe(wholeCut)
+  expect(at('fit')).toBe(wholeCut)
+  expect(at('fixed')).toBe(
+    referenceScale(profile, cut, span, PANE.width, room, PADS),
+  )
+  expect(at('fixed')).toBeGreaterThan(at('grow'))
+  expect(grownHeight(whole, at('grow'), PADS)).toBeLessThanOrEqual(room)
+  expect(grownHeight(whole, at('fixed'), PADS)).toBeGreaterThan(room)
 })
 
 test('a track grown for a cut holds the cut between the pads at the scale drawn', () => {

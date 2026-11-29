@@ -1,40 +1,61 @@
 import { FIT_PADDING } from './layout/fitAssumptions'
+import { cutScale, referenceScale } from './pipeline'
 import { strandSides } from './util/geometry'
 
 import type { ReferenceProfile } from './pipeline'
 import type { Graph, LayoutResult, NodeSegment } from './types'
 
 // How a drawing placed by a host's window meets the host's height, named as
-// JBrowse names a track's sizing: `fit` scales the whole cut into the height;
-// `fixed` draws it at the window's scale, lowered only so the window's own
-// reference fits the height (referenceScale), holds that reference whole and
-// clips what hangs off it past the top or bottom; `grow` does the same in a
-// track grown to hold the cut, up to the host's cap
-export const TRACK_FITS = ['fixed', 'grow', 'fit'] as const
+// JBrowse names a track's sizing: `grow` scales the whole cut into the most
+// the host lets the track grow to and grows the track to hold it; `fit`
+// scales the whole cut into the track's height; `fixed` scales the window's
+// own reference, never what hangs off it, into the track's height, holds
+// that reference whole and clips the rest past the top or bottom
+export const TRACK_FITS = ['grow', 'fit', 'fixed'] as const
 
 export type TrackFit = (typeof TRACK_FITS)[number]
 
-export const DEFAULT_TRACK_FIT: TrackFit = 'fixed'
+export const DEFAULT_TRACK_FIT: TrackFit = 'grow'
 
-// What a host's menu calls each, the drawing's size first and the track's
-// height second, as JBrowse words its track sizing
+// What a host's menu calls each
 export const TRACK_FIT_LABELS: Record<TrackFit, string> = {
-  fixed: "Graph at the view's zoom + fixed track height",
-  grow: "Graph at the view's zoom + autogrow track height",
-  fit: 'Fit graph to track height',
+  grow: 'Whole graph, track grows to fit',
+  fit: 'Whole graph in the track height',
+  fixed: 'Reference fills the track, rest clipped',
 }
 
 export function isTrackFit(value: unknown): value is TrackFit {
   return TRACK_FITS.some(fit => fit === value)
 }
 
-export function scalesByWindow(fit: TrackFit) {
-  return fit !== 'fit'
+export function clipsToReference(fit: TrackFit) {
+  return fit === 'fixed'
 }
 
-// Every line the drawing strokes, as runs of x0 y0 x1 y1 in layout units: each
-// node's line, each link from the end its strands name to the other node's,
-// or along the route a layout ran it
+// The scale a drawing placed by a host's window is drawn at: under `fixed`
+// the largest that keeps the reference any view-width window takes in inside
+// `room`, otherwise the largest that keeps the whole cut inside it. Under
+// `grow`, `room` is the most the track grows to, never its grown height.
+export function trackScale(
+  fit: TrackFit,
+  profile: ReferenceProfile,
+  cut: { start: number; end: number },
+  viewSpan: number,
+  bounds: { h: number },
+  paneWidth: number,
+  room: number,
+  pads: {
+    padLeft?: number
+    padTop?: number
+    padRight?: number
+    padBottom?: number
+  } = {},
+) {
+  return clipsToReference(fit)
+    ? referenceScale(profile, cut, viewSpan, paneWidth, room, pads)
+    : cutScale(profile, cut, viewSpan, bounds, paneWidth, room, pads)
+}
+
 export function drawnSegments(
   graph: Pick<Graph, 'edges'>,
   layout: Pick<LayoutResult, 'nodePositions' | 'deletionRoutes'>,
@@ -122,7 +143,7 @@ function clampBetween(value: number, a: number, b: number) {
 // How fast the drawing may move up or down for each px a pan carries it across
 export const PAN_GLIDE = 1
 
-// The vertical place of a drawing drawn at the window's scale. Each cut has
+// The vertical place of a drawing `fixed` clips to its reference. Each cut has
 // one anchor: its reference centred between the pads, moved the least that
 // keeps the whole cut inside them where it fits, or fills them with it where
 // it does not. From there the drawing moves the least that fills the pads

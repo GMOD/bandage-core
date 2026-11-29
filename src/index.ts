@@ -35,6 +35,7 @@ export {
   DEFAULT_TRACK_FIT,
   TRACK_FITS,
   TRACK_FIT_LABELS,
+  clipsToReference,
   drawEdgeMarks,
   drawnSegments,
   edgeOverruns,
@@ -42,7 +43,7 @@ export {
   isTrackFit,
   reachOver,
   referenceSegments,
-  scalesByWindow,
+  trackScale,
   windowTranslateY,
 } from './trackFit'
 export type { EdgeOverruns, TrackFit } from './trackFit'

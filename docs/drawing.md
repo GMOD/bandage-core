@@ -38,22 +38,26 @@ When a track loads more graph than its window shows, place the drawing with
 ### Track height (`trackFit`)
 
 ```
- fit      fixed (default)      grow
-┌─────┐   ┌─────┐              ┌─────┐
-│ ═╦═ │   │ ═╦═ │ ← clipped    │ ═╦═ │
-│  ╚═ │   └─────┘   below      │  ║  │
-└─────┘                        │  ╚═ │ ← pane grows to cap
- whole     reference kept      └─────┘
- cut fits  in view
+ grow (default)      fit       fixed
+┌─────┐             ┌─────┐   ┌─────┐
+│ ═╦═ │             │ ═╦═ │   │ ═╦═ │ ← clipped
+│  ║  │             │  ╚═ │   └─────┘   below
+│  ╚═ │ ← pane      └─────┘
+└─────┘   grows     whole     reference
+ whole cut          cut fits  fills the pane
 ```
 
-- `fit`: the whole cut fits the height; nothing is clipped
-- `fixed` (`DEFAULT_TRACK_FIT`): draws at the window's scale, lowered only so
-  the reference fits (`referenceScale`). `windowTranslateY` keeps the reference
-  in view (`referenceReach`); what hangs past the top or bottom is clipped, and
-  `edgeOverruns` says where
-- `grow`: like `fixed`, in a pane as tall as needed (`grownHeight`), up to your
-  cap
+`trackScale` picks the scale for each:
+
+- `grow` (`DEFAULT_TRACK_FIT`): the whole cut fits your cap (`cutScale` with the
+  cap as the height), and the pane grows to hold it (`grownHeight`). Nothing
+  runs past the top or bottom, and the scale never reads the grown height
+- `fit`: the whole cut fits the pane's height (`cutScale`); nothing runs past
+  the top or bottom
+- `fixed`: the reference fits the pane's height (`referenceScale`).
+  `windowTranslateY` keeps the window's reference in view (`referenceReach`);
+  what hangs past the top or bottom is clipped, and `edgeOverruns` says where.
+  `clipsToReference` is true for this one only
 
 ## Links, skips and region edges
 
