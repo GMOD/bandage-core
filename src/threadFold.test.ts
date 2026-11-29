@@ -579,7 +579,7 @@ test('an inversion shorter than the fold folds away with the reference it invert
 
 test('the key says which sequence a fold does not draw, at the bp it folds under', () => {
   expect(threadFoldKey({ belowBp: 1889 }, 'GRCh38 chr1')).toBe(
-    'not drawn: sequence shorter than 1,889 bp that a haplotype adds to GRCh38 chr1, or skips or inverts of it, before rejoining it',
+    'not drawn: sequence under 1,889 bp that a haplotype adds, skips or inverts before rejoining GRCh38 chr1',
   )
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
@@ -593,7 +593,7 @@ test('the key says which sequence a fold does not draw, at the bp it folds under
       .map(entry => [entry.key, entry.text])
   expect(text()).toContainEqual([
     'thread-fold',
-    'not drawn: sequence shorter than 500 bp that a haplotype adds to chr, or skips or inverts of it, before rejoining it',
+    'not drawn: sequence under 500 bp that a haplotype adds, skips or inverts before rejoining chr',
   ])
   expect(text().map(([key]) => key)).not.toContain('thread-lane')
   expect(

@@ -29,7 +29,7 @@ export const threadFoldKey = (
   { belowBp }: { belowBp: number },
   reference: string,
 ) =>
-  `not drawn: sequence shorter than ${groupDigits(belowBp)} bp that a haplotype adds to ${reference}, or skips or inverts of it, before rejoining it`
+  `not drawn: sequence under ${groupDigits(belowBp)} bp that a haplotype adds, skips or inverts before rejoining ${reference}`
 
 export const threadFoldShortKey = ({ belowBp }: { belowBp: number }) =>
   `differences under ${formatBp(belowBp)} not drawn`
