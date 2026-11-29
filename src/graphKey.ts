@@ -46,11 +46,14 @@ import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { passesKey } from './renderer/walkLanes'
 import { haplotypeName } from './threadFold'
 import {
+  SITE_BAND_KEY,
+  SITE_PALE_KEY,
+  SITE_RANGE_KEY,
+  SITE_STEPS_KEY,
   THREAD_LANE_KEY,
+  siteOffKey,
   threadCount,
   threadFoldKey,
-  threadBranchKey,
-  threadBranchShortKey,
   threadFoldShortKey,
   threadLabel,
 } from './threadKey'
@@ -69,7 +72,7 @@ import type { NodeWidth } from './nodeWidths'
 import type { Bounds } from './pipeline'
 import type { ReferenceRamp } from './renderer/GeometryBuilder'
 import type { RenderBatch } from './renderer/types'
-import type { Graph, LayoutResult } from './types'
+import type { Graph, GraphNode, LayoutResult } from './types'
 import type { BezierCurve } from './util/geometry'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
 
@@ -222,6 +225,9 @@ export function drawnMarks(
     headsAlong: false,
     headsHaloed: false,
     runsOn: false,
+    band: false,
+    bandSteps: false,
+    paleBand: false,
     foldedNodes: new Set<string>(),
     foldedSkips: new Set<number>(),
     foldedUnderBp: 0,
@@ -304,6 +310,11 @@ export function drawnMarks(
       }
     }
     const shownStrokes = nodeStrokes.filter((_, i) => shown[i])
+    for (const { band, step, pale } of shownStrokes) {
+      marks.band ||= !!band
+      marks.bandSteps ||= step !== undefined
+      marks.paleBand ||= !!pale
+    }
     for (const { placeholder, walk, pass = 0, color } of shownStrokes) {
       if (placeholder) {
         marks.placeholder = true
@@ -438,12 +449,6 @@ export interface GraphKeyOptions {
   // thickness, for a host whose own rows give each count
   counts?: boolean
 }
-
-// What a length written beside a line of a graph with walks measures: an
-// off-reference node's length, or a loop's, and where it stands for several,
-// their least and most (graphLabels.ts labelledNodeLengths, walkLoops)
-export const lengthLabelKey = (reference: string) =>
-  `a length beside a line: how much sequence off ${reference} its haplotypes carry; a range, the least and the most`
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
@@ -638,6 +643,34 @@ export function walkKeyEntry(
           : { kind: 'swatch', ink: stops[0]!.ink },
     walk,
   }
+}
+
+// What a fold's marks off the reference mean, each only where it is drawn:
+// a band, its steps or its pale stretch, a node whose sequence the fold does
+// not compare, and a length range written beside one
+function siteEntries(
+  graph: Graph,
+  o: GraphKeyOptions,
+  reference: string,
+): GraphKeyEntry[] {
+  const shown = (node: GraphNode) =>
+    !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id))
+  const off = graph.nodes.filter(node => !isBackbone(node) && shown(node))
+  return graph.threadFold
+    ? [
+        ...(o.marks.band ? [entry('site-band', SITE_BAND_KEY)] : []),
+        ...(o.marks.bandSteps ? [entry('site-steps', SITE_STEPS_KEY)] : []),
+        ...(o.marks.paleBand ? [entry('site-pale', SITE_PALE_KEY)] : []),
+        ...(off.length > 0 ? [entry('site-off', siteOffKey(reference))] : []),
+        ...(o.lengthLabels &&
+        off.some(
+          node =>
+            node.lengthSpan && node.lengthSpan.least < node.lengthSpan.most,
+        )
+          ? [entry('site-range', SITE_RANGE_KEY)]
+          : []),
+      ]
+    : []
 }
 
 export function graphKey(
@@ -969,13 +1002,6 @@ export function graphKey(
           }),
         ]
       : []),
-    ...(o.lengthLabels &&
-    drawsNodes &&
-    !compact &&
-    !!graph.paths?.length &&
-    graph.nodes.some(node => !isBackbone(node) && !node.placeholder)
-      ? [entry('length-label', lengthLabelKey(reference))]
-      : []),
   ]
 
   const { nodes: shown, view } = o.marks
@@ -1104,17 +1130,7 @@ export function graphKey(
               ),
             ]
           : []),
-        ...(graph.threadFold &&
-        graph.nodes.some(node => node.stable?.rank !== 0)
-          ? [
-              entry(
-                'thread-branch',
-                compact
-                  ? threadBranchShortKey(graph.threadFold.sites)
-                  : threadBranchKey(reference, graph.threadFold.sites),
-              ),
-            ]
-          : []),
+        ...siteEntries(graph, o, reference),
         ...(!graph.threadFold &&
         o.marks.foldedNodes.size + o.marks.foldedSkips.size > 0
           ? [

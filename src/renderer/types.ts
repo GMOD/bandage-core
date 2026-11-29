@@ -66,10 +66,11 @@ export interface NodeStroke {
   offsets?: number[]
   placeholder?: true
   faded?: true
-  // on a collapsed site's stroke: the haplotypes a step of its band stands
-  // for, or the length a tick across it marks
+  // on a collapsed site's stroke: that it is the site's band, the haplotypes
+  // a step of it stands for, and that it is the band's pale stretch
+  band?: true
   step?: number
-  tick?: number
+  pale?: true
 }
 
 // One head per edge: its tip at (x, y) in layout units and its screen angle,

@@ -12,9 +12,15 @@ import { threadCount, threadLabel } from './threadKey'
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
 import type { PathVisits } from './pathVisits'
-import type { Graph, GraphPath, SiteLength, Sites } from './types'
+import type { Band, Graph, GraphPath, SiteLength, Sites } from './types'
 import type { WalkLayer } from './walkEncoding'
-import type { Branch, Folded, FoldedNode, SiteRef } from '@jbrowse/graph-fold'
+import type {
+  Branch,
+  Folded,
+  FoldedNode,
+  FoldedWalk,
+  SiteRef,
+} from '@jbrowse/graph-fold'
 
 // A graph with walks at a size no pane can show step by step: graph-fold
 // merges every difference under `belowBp` into the reference and reroutes each
@@ -420,6 +426,7 @@ export function foldedGraph(
     departing = [],
     sites = 'collapsed',
     openSites = [],
+    band = 'stepped',
   }: {
     name: string
     refName: string
@@ -429,6 +436,7 @@ export function foldedGraph(
     departing?: readonly string[]
     sites?: Sites
     openSites?: readonly SiteRef[]
+    band?: Band
   },
 ): Graph {
   const index = new Map(fold.nodes.map((node, i) => [node.name, i]))
@@ -520,7 +528,9 @@ export function foldedGraph(
       names: fold.nodes.map(node => node.name),
       lengths: Int32Array.from(fold.nodes, node =>
         banded(node) && node.cluster
-          ? node.cluster.maxLength
+          ? band === 'plain'
+            ? (node.cluster.groups?.at(-1)?.length ?? node.cluster.maxLength)
+            : node.cluster.maxLength
           : node.sequenceLength,
       ),
       refs: Int32Array.from(fold.nodes, node =>
@@ -551,6 +561,48 @@ export function foldedGraph(
     revisited: 0,
   }
   const graph = loadGraph(tables, name, { referencePath })
+  const collapsed = new Set(
+    fold.nodes.flatMap(node => (banded(node) ? [node.name] : [])),
+  )
+  const groupsAt = (node: string) =>
+    fold.nodes[index.get(node) ?? -1]?.cluster?.groups ?? []
+  const offGroup = (node: string, own: number) =>
+    band === 'plain'
+      ? Math.abs(
+          own -
+            (groupsAt(node).find(g => g.minLength <= own && own <= g.maxLength)
+              ?.length ?? own),
+        )
+      : 0
+  const awayOf = (walk: FoldedWalk) =>
+    walk.steps.reduce(
+      (bp, step) =>
+        collapsed.has(step.node)
+          ? bp -
+            step.insertedBp -
+            step.skippedBp +
+            offGroup(
+              step.node,
+              (lengthOf.get(step.node) ?? 0) - step.skippedBp + step.insertedBp,
+            )
+          : bp,
+      walk.insertedBp + walk.skippedBp,
+    )
+  const awaySpread = (held: readonly number[]) => {
+    const byHaplotype = new Map<string, number>()
+    for (const w of held) {
+      const haplotype = tracks[w]?.haplotype ?? ''
+      byHaplotype.set(
+        haplotype,
+        (byHaplotype.get(haplotype) ?? 0) + awayOf(fold.walks[w]!),
+      )
+    }
+    const amounts = [...byHaplotype.values()]
+    return {
+      min: amounts.reduce((a, b) => Math.min(a, b), Infinity),
+      max: amounts.reduce((a, b) => Math.max(a, b), 0),
+    }
+  }
   const paths = (graph.paths ?? []).map((path, t): GraphPath => {
     const { track, thread } = lanes[t]!
     return {
@@ -558,21 +610,11 @@ export function foldedGraph(
       contig: thread.contig,
       count: track.haplotypes,
       members: thread.members,
-      variation: foldedAwayText(track.haplotypes, track.variation.foldedAwayBp),
+      variation: foldedAwayText(track.haplotypes, awaySpread(thread.held)),
       ...(thread.pieces > 1 ? { pieces: thread.pieces } : {}),
     }
   })
-  const pathNameOf = (track: number) => {
-    const thread = threads[track]?.name ?? ''
-    return panSNFields(thread) ? thread : pathOrigin(thread).name
-  }
-  const collapsed = new Set(
-    fold.nodes.flatMap(node => (banded(node) ? [node.name] : [])),
-  )
-  const visits = new Map<
-    string,
-    { haplotype: string; thread: string; length: number }[]
-  >()
+  const visits = new Map<string, { haplotype: string; length: number }[]>()
   fold.walks.forEach((walk, w) => {
     const differs = new Map(walk.steps.map(step => [step.step, step]))
     fold.tracks[walk.track]?.sequence.forEach((step, s) => {
@@ -582,7 +624,6 @@ export function foldedGraph(
       const held = visits.get(site)
       const visit = {
         haplotype: tracks[w]?.haplotype ?? '',
-        thread: pathNameOf(walk.track),
         length:
           (lengthOf.get(site) ?? 0) -
           (differ?.skippedBp ?? 0) +
@@ -593,22 +634,12 @@ export function foldedGraph(
       }
     })
   })
-  const threadLengthsOf = (site: string) => {
-    const byThread = new Map<string, { haplotype: string; length: number }[]>()
-    for (const visit of visits.get(site) ?? []) {
-      byThread.set(visit.thread, [...(byThread.get(visit.thread) ?? []), visit])
-    }
-    return Object.fromEntries(
-      [...byThread].map(([thread, held]) => [thread, siteLengthsOf(held)]),
-    )
-  }
   return {
     ...graph,
     nodes: graph.nodes.map(node => {
       const folded = fold.nodes[index.get(node.name) ?? -1]
       const cluster = folded?.cluster
       const replaces = folded?.replaces
-      const band = collapsed.has(node.name)
       return {
         ...node,
         depth: through.get(index.get(node.name) ?? -1)?.size ?? node.depth,
@@ -630,10 +661,10 @@ export function foldedGraph(
         ...(folded?.site && folded.kind === 'branch'
           ? { site: { ...folded.site } }
           : {}),
-        ...(band
+        ...(collapsed.has(node.name)
           ? {
               alleleLengths: siteLengthsOf(visits.get(node.name) ?? []),
-              threadLengths: threadLengthsOf(node.name),
+              siteGroups: cluster?.groups ?? [],
             }
           : {}),
       }
@@ -651,6 +682,7 @@ export function foldedGraph(
       stepless,
       departing: [...new Set(departing)],
       sites,
+      band,
     },
   }
 }
@@ -710,10 +742,12 @@ export function foldThreads(
     cluster = true,
     sites = 'collapsed',
     openSites = [],
+    band = 'stepped',
   }: {
     cluster?: boolean
     sites?: Sites
     openSites?: readonly SiteRef[]
+    band?: Band
   } = {},
 ): ThreadFoldResult {
   const unfolded = (reason: string): ThreadFoldResult => ({
@@ -745,6 +779,7 @@ export function foldThreads(
       departing: graph.departures?.names,
       sites,
       openSites,
+      band,
     })
     return {
       folded: true,

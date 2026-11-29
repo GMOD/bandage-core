@@ -90,15 +90,12 @@ export {
 export type { NodeWidth } from './nodeWidths'
 export { countLaneWidthPx, countLanes, laneWidthPx } from './nodeWidths'
 export {
-  eventsAtNode,
   foldThreads,
   foldedGraph,
-  openBranchSpan,
   threadEvents,
   threadFoldInput,
   threadLayers,
   threadsOf,
-  threadsThrough,
 } from './threadFold'
 export type { ThreadEvent, ThreadFoldResult } from './threadFold'
 export { THREAD_LANE_KEY, threadFoldKey, threadLabel } from './threadKey'
@@ -455,11 +452,13 @@ export type { AssemblyNames, Backbone, BackboneContig } from './reference'
 export { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 
 export type {
+  Band,
   Graph,
   GraphEdge,
   GraphNode,
   LayoutResult,
   NodeSegment,
+  SiteGroup,
   SiteLength,
   Sites,
 } from './types'

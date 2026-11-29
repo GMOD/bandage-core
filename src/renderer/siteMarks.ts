@@ -1,12 +1,19 @@
-import { polylinePointAt, polylineSlice } from '../layout/mergeRuns'
+import { polylineSlice } from '../layout/mergeRuns'
+import { mixAbgr, packAbgr } from './colorBits'
 
-import type { NodeSegment, SiteLength } from '../types'
+import type { NodeSegment, SiteGroup, SiteLength } from '../types'
 import type { NodeStroke } from './types'
 
 interface Point {
   x: number
   y: number
 }
+
+const PAPER = packAbgr(255, 255, 255, 255)
+// how far a band's pale stretch is mixed from its ink toward the paper
+export const PALE_MIX = 0.6
+
+export const paleInk = (ink: number) => mixAbgr(ink, PAPER, PALE_MIX)
 
 // Where a collapsed site's band steps: from its start to its shortest length
 // every carrying haplotype, and past each length those at least as long as the
@@ -22,18 +29,25 @@ export function siteSteps(lengths: readonly SiteLength[]) {
   })
 }
 
-export interface SiteInk {
-  // each length the band's haplotypes have, in order
-  lengths: readonly SiteLength[]
-  // the bp the node's polyline stands for: the site's longest length
+interface BandLine {
+  // the bp the node's polyline stands for
   longest: number
   segments: NodeSegment[]
   yToX: number
-  worldPerScreenPx: number
   color: number
+}
+
+export interface SiteInk extends BandLine {
+  // each length the band's haplotypes have, in order
+  lengths: readonly SiteLength[]
   // full width in css px of a stretch that this many haplotypes walk
   widthOf: (haplotypes: number) => number
-  tickColor: number
+}
+
+export interface PlainSiteInk extends BandLine {
+  groups: readonly SiteGroup[]
+  // full width in css px of the band
+  width: number
 }
 
 const drawn = (points: readonly Point[], yToX: number) =>
@@ -45,59 +59,61 @@ const undrawn = (points: readonly Point[], yToX: number) =>
 /**
  * A collapsed site as one band along its node's polyline, laid at the site's
  * longest length: at each point as thick as the haplotypes at least that
- * many bp long, and a tick across it at each length a haplotype has
+ * many bp long
  */
 export function siteStrokes({
   lengths,
   longest,
   segments,
   yToX,
-  worldPerScreenPx,
   color,
   widthOf,
-  tickColor,
 }: SiteInk): NodeStroke[] {
   const line = drawn(segments, yToX)
-  const steps = siteSteps(lengths)
-  const widest = steps.reduce(
-    (most, step) => Math.max(most, widthOf(step.haplotypes)),
-    0,
-  )
+  return line.length < 2 || longest <= 0
+    ? []
+    : siteSteps(lengths).map((step): NodeStroke => ({
+        points: undrawn(
+          polylineSlice(line, step.from / longest, step.to / longest),
+          yToX,
+        ),
+        thickness: widthOf(step.haplotypes) / 2,
+        color,
+        band: true,
+        step: step.haplotypes,
+      }))
+}
+
+/**
+ * A collapsed site as one band of its whole width along its node's polyline,
+ * laid at its longest group's length: solid to its shortest group's length,
+ * which every haplotype has to within the threshold, and paler past it where
+ * it has several groups
+ */
+export function plainSiteStrokes({
+  groups,
+  longest,
+  segments,
+  yToX,
+  color,
+  width,
+}: PlainSiteInk): NodeStroke[] {
+  const line = drawn(segments, yToX)
+  const solid =
+    groups.length > 1
+      ? Math.min(1, Math.max(0, groups[0]!.length / longest))
+      : 1
+  const stretch = (from: number, to: number, pale: boolean): NodeStroke => ({
+    points: undrawn(polylineSlice(line, from, to), yToX),
+    thickness: width / 2,
+    color: pale ? paleInk(color) : color,
+    band: true,
+    ...(pale ? { pale } : {}),
+  })
   return line.length < 2 || longest <= 0
     ? []
     : [
-        ...steps.map((step): NodeStroke => ({
-          points: undrawn(
-            polylineSlice(line, step.from / longest, step.to / longest),
-            yToX,
-          ),
-          thickness: widthOf(step.haplotypes) / 2,
-          color,
-          step: step.haplotypes,
-        })),
-        ...lengths.map(({ length }): NodeStroke => {
-          const at = Math.min(1, length / longest)
-          const centre = polylinePointAt(line, at)
-          const before = polylinePointAt(line, Math.max(0, at - 0.001))
-          const after = polylinePointAt(line, Math.min(1, at + 0.001))
-          const dx = after.x - before.x
-          const dy = after.y - before.y
-          const norm = Math.hypot(dx, dy) || 1
-          const reach = (widest / 2 + 2) * worldPerScreenPx
-          const nx = (-dy / norm) * reach
-          const ny = (dx / norm) * reach
-          return {
-            points: undrawn(
-              [
-                { x: centre.x - nx, y: centre.y - ny },
-                { x: centre.x + nx, y: centre.y + ny },
-              ],
-              yToX,
-            ),
-            thickness: 0.75,
-            color: tickColor,
-            tick: length,
-          }
-        }),
+        ...(solid > 0 ? [stretch(0, solid, false)] : []),
+        ...(solid < 1 ? [stretch(solid, 1, true)] : []),
       ]
 }

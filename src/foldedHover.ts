@@ -42,7 +42,28 @@ export function foldedNodeTitle(
       : length
 }
 
-// The lines under a folded node's head: how many haplotypes walk it, then
+// Each length a collapsed site's haplotypes have, with how many have it, the
+// most carried first
+function siteLengthLines(node: GraphNode) {
+  const lengths = (node.alleleLengths ?? []).toSorted(
+    (a, b) => b.haplotypes - a.haplotypes || a.length - b.length,
+  )
+  const more = lengths.length - HOVER_NAMES
+  return [
+    ...lengths
+      .slice(0, HOVER_NAMES)
+      .map(
+        ({ length, haplotypes: n }) =>
+          `${groupDigits(length)} bp: ${haplotypes(n)}`,
+      ),
+    ...(more > 0
+      ? [`and ${groupDigits(more)} more ${more === 1 ? 'length' : 'lengths'}`]
+      : []),
+  ]
+}
+
+// The lines under a folded node's head: how many haplotypes walk it, each
+// length a collapsed site's have, then
 // who: those of them that run through it opposite to the reference, by name
 // and how many, and the rest by name, and how many more
 export function foldedNodeLines(graph: Graph, node: GraphNode) {
@@ -64,6 +85,7 @@ export function foldedNodeLines(graph: Graph, node: GraphNode) {
   const more = rest.length - HOVER_NAMES
   return [
     haplotypes(walkers.size),
+    ...siteLengthLines(node),
     ...(against.length > 0
       ? [
           `${haplotypes(against.length)} ${against.length === 1 ? 'runs' : 'run'} through this opposite to ${reference}: ${listed(against)}`,

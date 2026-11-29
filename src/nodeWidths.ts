@@ -120,6 +120,13 @@ export function drawnNodeWidth(graph: Graph, nodeWidth: NodeWidth) {
       : nodeWidth
 }
 
+// whether a fold's collapsed sites draw in steps by the haplotypes at least
+// so long: only where node width, as drawn, counts haplotypes
+export const stepsDrawn = (
+  graph: Pick<Graph, 'threadFold'>,
+  nodeWidth: NodeWidth,
+) => nodeWidth === 'walks' && graph.threadFold?.band !== 'plain'
+
 export function mostPasses(graph: Graph, nodes = true) {
   let most = 1
   for (const node of nodes ? graph.nodes : []) {

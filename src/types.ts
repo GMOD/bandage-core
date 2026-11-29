@@ -52,9 +52,10 @@ export interface GraphNode {
   // longer one there, so the haplotypes at least `t` bp long are the sum of
   // `longest` over the lengths of `t` bp or more
   alleleLengths?: readonly SiteLength[]
-  // set on such a node: the same, for the haplotypes of each thread through
-  // it, by the thread's path name
-  threadLengths?: Readonly<Record<string, readonly SiteLength[]>>
+  // set on such a node: the nodes the site draws open, each at its most
+  // carried length, with the least and most of the lengths it holds, all
+  // within the fold's threshold of it, shortest first
+  siteGroups?: readonly SiteGroup[]
   // set on a node foldThreads drew off the reference that names its site:
   // where on the reference its carriers leave it and rejoin it, which a host
   // hands back as `openSites` to draw that site open
@@ -67,12 +68,23 @@ export interface SiteLength {
   longest: number
 }
 
+export interface SiteGroup {
+  length: number
+  minLength: number
+  maxLength: number
+}
+
 // How a fold draws the alleles of one site, where its walks leave and rejoin
-// the reference: 'collapsed', one node at its longest allele's length whose
-// thickness steps down to the haplotypes at least so long, a tick at each
-// length; 'open', a node for each run of lengths within the fold's threshold
-// of each other
+// the reference: 'collapsed', one node, drawn as its `Band` says; 'open', a
+// node for each group of lengths within the fold's threshold of the most
+// carried among them
 export type Sites = 'open' | 'collapsed'
+
+// How a collapsed site draws: 'stepped', at its longest length, as thick at
+// each point as the haplotypes at least that long, where node width counts
+// haplotypes; 'plain', at its longest group's length and the site's whole
+// thickness, paler past its shortest group where it has several
+export type Band = 'stepped' | 'plain'
 
 export interface GraphEdge {
   from: string
@@ -188,6 +200,7 @@ export interface Graph {
     stepless: number
     departing: string[]
     sites?: Sites
+    band?: Band
   }
   // reads aligned to the graph, which the tube map draws under its paths
   reads?: GafRecord[]

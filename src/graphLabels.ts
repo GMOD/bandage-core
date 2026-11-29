@@ -196,8 +196,8 @@ export function formatBp(bp: number) {
 // space, while the order nodes are considered in depends only on the layout:
 // the cache keys weakly on the positions.
 
-// Node label candidates in the order they are considered, placeholders first
-// and the biggest allele first among each, two of one length by node id in
+// Node label candidates in the order they are considered, placeholders and
+// bands of several groups first and the biggest allele first among each, two of one length by node id in
 // numeric order, which depends on the sequence lengths and ids alone.
 const nodeOrderCache = weakMemo<
   Record<string, NodeSegment[]>,
@@ -215,7 +215,9 @@ function labelOrder(
       .map(([id, segments]) => ({
         id,
         segments,
-        kept: nodeById?.get(id)?.placeholder === true,
+        kept:
+          nodeById?.get(id)?.placeholder === true ||
+          (nodeById?.get(id)?.siteGroups?.length ?? 0) > 1,
       }))
       .sort((a, b) =>
         a.kept === b.kept
@@ -390,14 +392,15 @@ const LENGTH_SPOTS = Array.from({ length: 15 }, (_, k) => (k + 1) / 16).sort(
 
 export type NodeKinds = ReadonlyMap<
   string,
-  Pick<GraphNode, 'placeholder' | 'lengthSpan'>
+  Pick<GraphNode, 'placeholder' | 'lengthSpan' | 'siteGroups'>
 >
 
 interface SizeLabelArgs {
   nodePositions: Record<string, NodeSegment[]>
   // bp per node id
   nodeLengths: Map<string, number>
-  // which nodes are placeholders, whose lengths are kept
+  // which nodes are placeholders or bands of several groups, whose lengths
+  // are kept
   nodeById?: NodeKinds
   // the share written after a node's length: labelledNodeShares' texts
   nodeShares?: ReadonlyMap<string, string>

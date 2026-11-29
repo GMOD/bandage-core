@@ -148,6 +148,7 @@ test('a thread is the walks of one route, with their count and names, the ones t
     stepless: 0,
     departing: [],
     sites: 'collapsed',
+    band: 'stepped',
   })
 })
 
@@ -565,7 +566,7 @@ test('the key says which sequence a fold does not draw, at the bp it folds under
   ).toContainEqual(['thread-lane', THREAD_LANE_KEY])
 })
 
-test('the key says what a node off the reference holds, every length at its place where sites are collapsed and near lengths where they are open, on any fold with such a node and on no other', () => {
+test('the key says a node off the reference is not compared by sequence, on any fold with such a node, open or collapsed, and on no other', () => {
   const keyed = (graph: Graph, compact: boolean) =>
     graphKey(graph, layoutModeByValue('ordered').run(graph, undefined)!, {
       marks: drawnMarks([]),
@@ -573,7 +574,7 @@ test('the key says what a node off the reference holds, every length at its plac
       compact,
     })
       .flatMap(section => section.entries)
-      .filter(entry => entry.key === 'thread-branch')
+      .filter(entry => entry.key.startsWith('site-'))
       .map(entry => entry.text)
   const plain = folded().graph
   const branched = folded(
@@ -588,15 +589,12 @@ test('the key says what a node off the reference holds, every length at its plac
     { sites: 'open' },
   )
   expect(keyed(plain, false)).toEqual([])
-  expect(keyed(branched, false)).toEqual([
-    'a node off chr holds the haplotypes that leave and rejoin it at the same places, at every length they have there: as thick at each point as those at least that long, with a tick at each length; their sequence is not compared, so it may differ inside it',
-  ])
-  expect(keyed(branched, true)).toEqual([
-    'a node off the reference holds every length at its place, thick as the haplotypes at least so long; not compared by sequence',
-  ])
-  expect(opened.folded && keyed(opened.graph, false)).toEqual([
-    'a node off chr groups the haplotypes that leave and rejoin it at the same places with sequence of similar length; that sequence is not compared, so theirs may differ inside it',
-  ])
+  for (const compact of [false, true]) {
+    expect(keyed(branched, compact)).toEqual(['off chr: sequence not compared'])
+    expect(opened.folded && keyed(opened.graph, compact)).toEqual([
+      'off chr: sequence not compared',
+    ])
+  }
 })
 
 test('a compact key names the lit threads by their counts alone, drops the lane note, and opens a second line on the shares and what the fold does not draw', () => {
