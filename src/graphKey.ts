@@ -112,6 +112,8 @@ export type GraphKeySwatch =
   | { kind: 'heads'; ink: number; haloed: boolean }
   // the reference strip's tab past its edge
   | { kind: 'overhang' }
+  // a line whose end goes on past what was loaded, so marked
+  | { kind: 'looseEnd' }
   // the marks where the drawing runs past the pane's top or bottom
   | { kind: 'overrun' }
 
@@ -203,6 +205,7 @@ export function drawnMarks(
       Pick<
         RenderBatch,
         | 'arrows'
+        | 'looseEnds'
         | 'collapsed'
         | 'nodeStrokeRuns'
         | 'laneOnly'
@@ -229,7 +232,7 @@ export function drawnMarks(
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
-    runsOn: false,
+    looseEnds: false,
     band: false,
     bandSteps: false,
     paleBand: false,
@@ -344,14 +347,14 @@ export function drawnMarks(
         }
       }
     }
-    for (const { walk, against, halo, runsOn } of arrows) {
+    for (const { walk, against, halo } of arrows) {
       if (walk !== undefined) {
         marks.headsAgainst ||= !!against
         marks.headsAlong ||= !against
         marks.headsHaloed ||= !!halo
       }
-      marks.runsOn ||= !!runsOn
     }
+    marks.looseEnds ||= (batch.looseEnds?.length ?? 0) > 0
   }
   return marks
 }
@@ -463,8 +466,8 @@ export interface GraphKeyOptions {
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
-// what a tab past a node's free end says (renderer/runsOn.ts)
-export const RUNS_ON_KEY = 'graph runs on past what is drawn'
+// what a break across a line's tip says (renderer/looseEnds.ts)
+export const LOOSE_END_KEY = 'continues beyond the loaded region'
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -1038,8 +1041,8 @@ export function graphKey(
           },
         ]
       : []),
-    ...(drawsNodes && o.marks.runsOn
-      ? [entry('runs-on', RUNS_ON_KEY, { kind: 'overhang' })]
+    ...(drawsNodes && o.marks.looseEnds
+      ? [entry('loose-end', LOOSE_END_KEY, { kind: 'looseEnd' })]
       : []),
     ...(o.runsPastEdge
       ? [

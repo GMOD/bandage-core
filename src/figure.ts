@@ -122,6 +122,9 @@ export interface FigureOptions {
   // the window the graph was cut for, which the anchored layouts and the
   // reference-position ramp span
   region?: { refName: string; start: number; end: number }
+  // the length of the contig the reference lies on (buildGeometry's
+  // `contigLength`)
+  contigLength?: number
   // what the ramp and the walk keys call the reference, `hg38 chr6`, in place
   // of referenceLabel's
   referenceName?: string
@@ -263,9 +266,16 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
       return `<path d="M0,9 L8,4 L8,14 Z M18,9 L10,4 L10,14 Z" fill="${abgrHex(EDGE_DELETION_COLOR)}"/>`
     case 'overrun':
       return `<path d="M4,4 L0,13 L8,13 Z M14,14 L10,5 L18,5 Z" fill="${abgrHex(EDGE_DELETION_COLOR)}"/>`
+    case 'looseEnd':
+      return looseEndSwatchSvg()
     case 'heads':
       return headsSwatchSvg(swatch.ink, swatch.haloed)
   }
+}
+
+function looseEndSwatchSvg() {
+  const ink = abgrHex(EDGE_DELETION_COLOR)
+  return `<line y1="9" y2="9" x1="1" x2="13" stroke="${ink}" stroke-width="1.5"/><path d="M8,14 L12,4 M13,14 L17,4" stroke="${ink}" stroke-width="1.5"/>`
 }
 
 // A key entry at (x, y): its swatch, its bold name and words beside it, and

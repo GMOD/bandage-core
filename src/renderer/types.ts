@@ -92,9 +92,18 @@ export interface Arrowhead {
   node?: string
   against?: boolean
   halo?: boolean
-  // a tab past a node's free end: the graph runs on from there past what the
-  // drawing holds
-  runsOn?: true
+  faded?: true
+}
+
+// a break across a line's tip where what it draws goes on past what was
+// loaded
+export interface LooseEnd {
+  node: string
+  // toward the tip, the tip last
+  points: { x: number; y: number }[]
+  // half-width in css px
+  halfWidth: number
+  color: number
   faded?: true
 }
 
@@ -112,6 +121,7 @@ export interface RenderBatch {
   // node id -> its run of `nodeStrokes`
   nodeStrokeRuns: Map<string, Run>
   arrows: Arrowhead[]
+  looseEnds?: LooseEnd[]
   // graph edge index -> its run of `arrows`
   arrowRuns: Map<number, Run>
   edgeCurves: EdgeCurveBatch[]

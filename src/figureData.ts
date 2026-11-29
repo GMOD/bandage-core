@@ -86,6 +86,7 @@ export type FigureDataOptions = Pick<
   | 'countLaneWidth'
   | 'liftFade'
   | 'region'
+  | 'contigLength'
   | 'referenceName'
   | 'colorDomain'
   | 'fitToDrawing'
@@ -304,9 +305,21 @@ interface ArrowRow {
   faded: boolean
   // a head the canvas strokes a white halo under, LANE_HEAD_HALO_PX each side
   halo: boolean
-  // a tab past `node`'s free end, drawn without the notch: the graph runs on
-  // from there past what the drawing holds
-  runsOn: boolean
+}
+
+// a break across `node`'s line at its tip (x, y), its line coming from
+// (x0, y0): what the node draws goes on past what was loaded
+interface LooseEndRow {
+  panel: string
+  node: string
+  x0: number
+  y0: number
+  x: number
+  y: number
+  halfWidth: number
+  color: string
+  alpha: number
+  faded: boolean
 }
 
 function columns<T extends object>(out: Columns<T>) {
@@ -415,7 +428,8 @@ function graphKeyTable(sections: GraphKeySection[]) {
         swatch &&
         swatch.kind !== 'scale' &&
         swatch.kind !== 'overhang' &&
-        swatch.kind !== 'overrun'
+        swatch.kind !== 'overrun' &&
+        swatch.kind !== 'looseEnd'
           ? swatch.ink
           : undefined
       table.push({
@@ -659,7 +673,18 @@ export function figureData(
     alpha: [],
     faded: [],
     halo: [],
-    runsOn: [],
+  })
+  const looseEnds = columns<LooseEndRow>({
+    panel: [],
+    node: [],
+    x0: [],
+    y0: [],
+    x: [],
+    y: [],
+    halfWidth: [],
+    color: [],
+    alpha: [],
+    faded: [],
   })
 
   const batches: RenderBatch[] = []
@@ -746,7 +771,7 @@ export function figureData(
     }
     batch.arrows.forEach((a, i) => {
       const edge = edgeOf.get(i)
-      if (edge !== undefined || a.walk !== undefined || a.runsOn) {
+      if (edge !== undefined || a.walk !== undefined) {
         arrows.push({
           panel,
           edge: edge ?? null,
@@ -762,10 +787,26 @@ export function figureData(
           alpha: alphaOf(a.color, a.faded, lift?.fadedAlpha),
           faded: a.faded === true,
           halo: a.halo === true,
-          runsOn: a.runsOn === true,
         })
       }
     })
+    for (const end of batch.looseEnds ?? []) {
+      const [from, tip] = end.points
+      if (from && tip) {
+        looseEnds.push({
+          panel,
+          node: end.node,
+          x0: from.x,
+          y0: from.y,
+          x: tip.x,
+          y: tip.y,
+          halfWidth: end.halfWidth,
+          color: abgrHex(end.color),
+          alpha: alphaOf(end.color, end.faded, lift?.fadedAlpha),
+          faded: end.faded === true,
+        })
+      }
+    }
   }
 
   const fold =
@@ -1028,6 +1069,7 @@ export function figureData(
     nodes: nodes.out,
     edges: edges.out,
     arrows: arrows.out,
+    looseEnds: looseEnds.out,
     ...(fold
       ? {
           sites: siteTable(

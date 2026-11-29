@@ -32,6 +32,7 @@ export type FigureSceneOptions = Pick<
   | 'countLaneWidth'
   | 'liftFade'
   | 'region'
+  | 'contigLength'
   | 'referenceName'
   | 'colorDomain'
   | 'fitToDrawing'
@@ -152,6 +153,7 @@ export function figureScene(
         axis,
         referenceRamp,
         smallSites: o.smallSites ?? FIGURE_DEFAULTS.smallSites,
+        contigLength: o.contigLength,
       }),
   }
 }

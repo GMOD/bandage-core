@@ -6,10 +6,12 @@ import {
   normalizedRgbToCssRgba,
 } from './colorBits'
 import { LANE_HEAD_HALO_PX } from './laneHeads'
+import { BREAK_STROKE_PX, breakStrokes } from './looseEnds'
 
 import type {
   Arrowhead,
   EdgeCurveBatch,
+  LooseEnd,
   NodeStroke,
   RenderBatch,
   Renderer,
@@ -149,7 +151,7 @@ export class Canvas2DRenderer implements Renderer {
   }
 
   private paintGroups(
-    { links, nodes, skips, liftedNodes, arrows }: PaintedLayer,
+    { links, nodes, skips, liftedNodes, looseEnds, arrows }: PaintedLayer,
     halos: Arrowhead[],
     t: TransformUniform,
   ) {
@@ -167,6 +169,9 @@ export class Canvas2DRenderer implements Renderer {
     }
     for (const group of liftedNodes) {
       this.strokeNodes(group, t)
+    }
+    if (looseEnds.length > 0) {
+      this.paintLooseEnds(looseEnds, t)
     }
     this.haloArrows(halos, t)
     for (const { color, items } of arrows) {
@@ -244,6 +249,7 @@ export class Canvas2DRenderer implements Renderer {
         (e, k) => edgePaint(e, skipOrder[k]!),
       ),
       liftedNodes: nodes.filter(g => g.last),
+      looseEnds: batch.looseEnds ?? [],
       halos: batch.arrows.filter(a => a.halo),
       arrows: groupByPaint(batch.arrows, (a, i) => ({
         color: inRun(arrowRun, i) ? brightenAbgr(a.color, factor) : a.color,
@@ -303,6 +309,7 @@ export class Canvas2DRenderer implements Renderer {
       })),
       nodes: [],
       skips: [],
+      looseEnds: [],
       liftedNodes: widestFirst(
         groupByPaint(lifted, ([i, f]) => {
           const s = batch.nodeStrokes[i]!
@@ -457,6 +464,26 @@ export class Canvas2DRenderer implements Renderer {
     }
   }
 
+  private paintLooseEnds(ends: readonly LooseEnd[], t: TransformUniform) {
+    const ctx = this.ctx
+    ctx.lineCap = 'butt'
+    ctx.lineWidth = BREAK_STROKE_PX * t.dpr
+    for (const end of ends) {
+      const points = end.points.map(p => ({
+        x: p.x * t.scaleX + t.translateX,
+        y: p.y * t.scaleY + t.translateY,
+      }))
+      ctx.strokeStyle = abgrToCssRgba(end.color)
+      ctx.beginPath()
+      for (const { from, to } of breakStrokes(points, end.halfWidth, t.dpr)) {
+        ctx.moveTo(from.x, from.y)
+        ctx.lineTo(to.x, to.y)
+      }
+      ctx.stroke()
+    }
+    ctx.lineCap = 'round'
+  }
+
   private traceArrows(items: Arrowhead[], t: TransformUniform) {
     const ctx = this.ctx
     ctx.beginPath()
@@ -509,7 +536,7 @@ export function arrowheadOutline(a: Arrowhead, t: TransformUniform) {
   const halfWidth = a.halfWidth * t.dpr
   const backX = tipX - ux * length
   const backY = tipY - uy * length
-  const notchBack = length * (1 - (a.runsOn ? 0 : ARROW_NOTCH))
+  const notchBack = length * (1 - ARROW_NOTCH)
   return [
     { x: tipX, y: tipY },
     { x: backX - uy * halfWidth, y: backY + ux * halfWidth },
@@ -608,6 +635,7 @@ interface PaintedLayer {
   nodes: Group<NodeStroke>[]
   skips: Group<EdgeCurveBatch>[]
   liftedNodes: Group<NodeStroke>[]
+  looseEnds: LooseEnd[]
   arrows: Group<Arrowhead>[]
 }
 
@@ -632,6 +660,7 @@ function layerOf(groups: PaintedLayer, faded: boolean): PaintedLayer {
     nodes: keep(groups.nodes),
     skips: keep(groups.skips),
     liftedNodes: keep(groups.liftedNodes),
+    looseEnds: groups.looseEnds.filter(end => (end.faded === true) === faded),
     arrows: keep(groups.arrows),
   }
 }
@@ -644,6 +673,7 @@ function isEmptyLayer({
   nodes,
   skips,
   liftedNodes,
+  looseEnds,
   arrows,
 }: PaintedLayer) {
   return (
@@ -651,6 +681,7 @@ function isEmptyLayer({
       nodes.length +
       skips.length +
       liftedNodes.length +
+      looseEnds.length +
       arrows.length ===
     0
   )

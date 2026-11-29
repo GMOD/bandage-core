@@ -84,9 +84,14 @@ where.
   under the nodes, so the path its walks take, and an allele they carry, stays
   joined to the reference. The key counts it as not drawn
   ([Small sites](#small-sites))
-- Where a haplotype runs on past the cut, its loose end gets a dark tab. The key
-  calls it `graph runs on past what is drawn`; `figureData`'s `arrows` table
-  marks it `runsOn`
+- An end that goes on past what was loaded gets a break, two slashes across its
+  tip, at the end the data names: where a departure's own steps run on past the
+  cut, the end of a fold's node by which its branch's carriers leave or rejoin
+  the reference past the read (`continuesPastRead`), and each end of the
+  reference short of its contig's ends (`contigLength`; the far end goes
+  unmarked where the length is not given). A walk whose record stops inside the
+  window draws no loose end and gets none. `figureData`'s `looseEnds` table
+  lists each break; the key calls it `continues beyond the loaded region`
 
 ## Placeholders
 

@@ -64,6 +64,10 @@ export interface GraphNode {
   // where on the reference its carriers leave it and rejoin it, which a host
   // hands back as `openSites` to draw that site open
   site?: { leaves: number; rejoins: number }
+  // set on a node foldThreads drew for a branch whose carriers leave or
+  // rejoin the reference past the read (graph-fold's `beyond`): the end of its
+  // sequence the carriers' walks reach it from or leave it by, out there
+  continuesPastRead?: 'start' | 'end' | 'both'
 }
 
 export interface SiteLength {

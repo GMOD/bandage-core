@@ -159,7 +159,6 @@ function headsOnNodes(
     (head, i) =>
       !linkHeads.has(i) &&
       head.walk === undefined &&
-      !head.runsOn &&
       g.nodes.some(node => {
         const line = positions[node.id]
         const [stroke] = strokesOf(batch, node.id)

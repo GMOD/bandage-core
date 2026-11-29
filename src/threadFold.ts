@@ -409,6 +409,9 @@ function siteLengthsOf(held: readonly { haplotype: string; length: number }[]) {
     }))
 }
 
+const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
+  sides.size > 1 ? 'both' : sides.has('start') ? 'start' : 'end'
+
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
@@ -658,6 +661,24 @@ export function foldedGraph(
       ]),
     )
   }
+  const pastRead = new Set(
+    fold.branches.flatMap(branch =>
+      branch.beyond === undefined ? [] : branch.nodes,
+    ),
+  )
+  const goesOn = new Map<string, Set<'start' | 'end'>>()
+  const noteEnd = (step: string | undefined, first: boolean) => {
+    const back = !!step?.startsWith('-') && !index.has(step)
+    const node = step && (back ? step.slice(1) : step)
+    if (node && pastRead.has(node)) {
+      const sides = goesOn.get(node) ?? new Set<'start' | 'end'>()
+      goesOn.set(node, sides.add(first !== back ? 'start' : 'end'))
+    }
+  }
+  for (const { track } of lanes) {
+    noteEnd(track.sequence[0], true)
+    noteEnd(track.sequence.at(-1), false)
+  }
   return {
     ...graph,
     nodes: graph.nodes.map(node => {
@@ -684,6 +705,9 @@ export function foldedGraph(
           : {}),
         ...(folded?.site && folded.kind === 'branch'
           ? { site: { ...folded.site } }
+          : {}),
+        ...(goesOn.has(node.name)
+          ? { continuesPastRead: sideOf(goesOn.get(node.name)!) }
           : {}),
         ...(collapsed.has(node.name)
           ? {

@@ -57,7 +57,7 @@ import { linksAlongNodes } from './alongNodes'
 import { FADED_ALPHA, abgrToCssRgba, fadeAbgr, packAbgr } from './colorBits'
 import { laneHeadPlacer } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
-import { runsOnTabs } from './runsOn'
+import { breakAt, continuingEnds, drawnAtStart } from './looseEnds'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
@@ -90,6 +90,7 @@ import type { RouteStep, WalkLift } from '../walkHighlight'
 import type {
   Arrowhead,
   EdgeCurveBatch,
+  LooseEnd,
   NodeStroke,
   RenderBatch,
   Run,
@@ -187,6 +188,8 @@ export const LINK_HEAD_SPACING_PX = 120
 const ARROW_CURVE_STEPS = 12
 // Below this an edge has no length, only the rounding of sampling one.
 const ABUTTING_PX = 1e-6
+// how far past the pane a break's tip may lie and still reach into it
+const BREAK_REACH_PX = 12
 
 // Scratch for backFromEnd, reused across edges: this runs for every link a
 // run of heads is spread over and again for every head drawn, each rebuild,
@@ -659,6 +662,9 @@ export interface BuildOptions {
   version?: number
   // 'hidden' when absent: what is too small to draw at this scale is not drawn
   smallSites?: SmallSites
+  // the length of the contig the reference lies on, so its end short of the
+  // contig's last base is marked as going on; unmarked where absent
+  contigLength?: number
 }
 
 export function hslToRgb(
@@ -1296,6 +1302,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     stranded,
     hiddenEdges,
     version = 0,
+    contigLength,
   } = options
   const nodeWidth = drawnNodeWidth(graph, options.nodeWidth ?? 'uniform')
   const edgeWidth = drawnEdgeWidth(graph, options.edgeWidth ?? 'uniform')
@@ -2889,41 +2896,39 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     }
   }
 
-  if (graph.departures?.names.length) {
-    const linked = new Set<string>()
-    for (const ei of laidLinks) {
-      const { from, to } = graph.edges[ei]!
-      const curves = sharedCurves.get(ei)!
-      const first = curves[0]!
-      const last = curves.at(-1)!
-      linked.add(
-        `${from}\t${nearerStart({ x: first.x0, y: first.y0 }, nodePositions[from]!, yToX)}`,
+  const looseEnds: LooseEnd[] = []
+  const breakReachX = BREAK_REACH_PX / scale
+  const breakReachY = breakReachX / yToX
+  for (const { node: id, side } of continuingEnds(graph, contigLength)) {
+    const node = nodeById.get(id)
+    const segments = nodePositions[id]
+    const mark =
+      node &&
+      segments &&
+      !collapse.nodes.has(id) &&
+      !crossedAt(id) &&
+      breakAt(
+        id,
+        segments,
+        drawnAtStart(node, side, laidAlongReference(node)),
+        widthOf(node) / 2,
+        EDGE_DELETION_COLOR,
       )
-      linked.add(
-        `${to}\t${nearerStart({ x: last.x1, y: last.y1 }, nodePositions[to]!, yToX)}`,
+    const tip = mark ? mark.points.at(-1) : undefined
+    if (
+      mark &&
+      tip &&
+      (!viewportBounds ||
+        (tip.x >= viewportBounds.minX - breakReachX &&
+          tip.x <= viewportBounds.maxX + breakReachX &&
+          tip.y >= viewportBounds.minY - breakReachY &&
+          tip.y <= viewportBounds.maxY + breakReachY))
+    ) {
+      looseEnds.push(
+        highlight && !highlight.nodeIds.has(id)
+          ? { ...mark, faded: true }
+          : mark,
       )
-    }
-    for (const tab of runsOnTabs({
-      graph,
-      nodePositions,
-      linked,
-      drawn: id =>
-        nodeById.has(id) && !collapse.nodes.has(id) && !crossedAt(id),
-      halfWidthPx: id => {
-        const node = nodeById.get(id)
-        return (node ? widthOf(node) : contigThickness) / 2
-      },
-      scale,
-      yToX,
-      color: EDGE_DELETION_COLOR,
-    })) {
-      if (!viewportBounds || headInBounds(tab, viewportBounds, scale, yToX)) {
-        arrows.push(
-          highlight && tab.node && !highlight.nodeIds.has(tab.node)
-            ? { ...tab, faded: true }
-            : tab,
-        )
-      }
     }
   }
 
@@ -2972,6 +2977,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     nodeStrokeRuns,
     arrows,
     arrowRuns,
+    ...(looseEnds.length > 0 ? { looseEnds } : {}),
     edgeCurves,
     edgeCurveRuns,
     collapsed: collapse,
