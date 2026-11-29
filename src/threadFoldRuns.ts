@@ -6,6 +6,7 @@ import { pathOrigin } from './pathAnchoring'
 import { foldedGraph, haplotypeOf, threadEvents } from './threadFold'
 
 import type { WalkRunsTables } from './gfa/walkRuns'
+import type { OwnRows } from './siteCarriers'
 import type { GraphEncoding } from './siteEncoding'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
 import type { Graph, Sites } from './types'
@@ -136,6 +137,7 @@ export interface ThreadRunsOptions {
   sites?: Sites
   openSites?: readonly SiteRef[]
   encoding?: GraphEncoding
+  ownRuns?: OwnRows
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
@@ -148,6 +150,7 @@ export function foldThreadRunsInput(
     sites = 'collapsed',
     openSites = [],
     encoding,
+    ownRuns,
   }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
@@ -172,6 +175,7 @@ export function foldThreadRunsInput(
       sites,
       openSites,
       encoding,
+      ownRuns,
     })
     return {
       folded: true,
@@ -197,7 +201,8 @@ export function foldThreadRunsInput(
  * an end that leaves the window drawn as far as the runs say it goes; or why
  * not. `name` names the graph, the reference sequence by default. The key
  * tells a haplotype that departs across the whole window from one with no
- * walk there by the runs' `departing`.
+ * walk there by the runs' `departing`. With `ownRuns`, @gmod/gfa-tabix's
+ * `ownRuns` of the same runs, each site's node holds its `carriers`.
  */
 export function foldThreadRuns(
   runs: WalkRunsTables,

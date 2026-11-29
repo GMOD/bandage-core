@@ -64,6 +64,17 @@ export interface GraphNode {
   // where on the reference its carriers leave it and rejoin it, which a host
   // hands back as `openSites` to draw that site open
   site?: { leaves: number; rejoins: number }
+  // set on a site's node where the fold was handed its walks' own runs: each
+  // walk whose own sequence at the site lies wholly in the read, of a length
+  // the node draws, where that sequence starts on its contig and how long it
+  // is
+  carriers?: readonly SiteCarrier[]
+}
+
+export interface SiteCarrier {
+  path: string
+  start: number
+  bp: number
 }
 
 export interface SiteLength {

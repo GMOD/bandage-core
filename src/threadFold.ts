@@ -7,12 +7,14 @@ import { referenceWalkName } from './layout/walkRowRuns'
 import { panSNContig, panSNFields } from './pansn'
 import { pathOrigin } from './pathAnchoring'
 import { loadGraph } from './pipeline'
+import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
 import { threadCount, threadLabel } from './threadKey'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
 import type { PathVisits } from './pathVisits'
+import type { OwnRows } from './siteCarriers'
 import type { GraphEncoding } from './siteEncoding'
 import type { Graph, GraphPath, SiteLength, Sites } from './types'
 import type { WalkLayer } from './walkEncoding'
@@ -429,6 +431,7 @@ export function foldedGraph(
     sites = 'collapsed',
     openSites = [],
     encoding,
+    ownRuns,
   }: {
     name: string
     refName: string
@@ -439,6 +442,7 @@ export function foldedGraph(
     sites?: Sites
     openSites?: readonly SiteRef[]
     encoding?: GraphEncoding
+    ownRuns?: OwnRows
   },
 ): Graph {
   const siteEncoding = siteEncodingOf(encoding?.site)
@@ -646,6 +650,17 @@ export function foldedGraph(
       }
     })
   })
+  const bySite = ownRuns && carriersBySite(ownRuns)
+  const drawnSpan = fold.nodes.reduce(
+    (span, node) =>
+      node.kind === 'reference' && node.refStart !== undefined
+        ? {
+            start: Math.min(span.start, node.refStart),
+            end: Math.max(span.end, node.refStart + node.sequenceLength),
+          }
+        : span,
+    { start: Infinity, end: -Infinity },
+  )
   const threadLengthsOf = (site: string) => {
     const byThread = new Map<string, Set<number>>()
     for (const { thread, length } of visits.get(site) ?? []) {
@@ -683,7 +698,22 @@ export function foldedGraph(
           ? { replaces: { start: replaces.refStart, end: replaces.refEnd } }
           : {}),
         ...(folded?.site && folded.kind === 'branch'
-          ? { site: { ...folded.site } }
+          ? {
+              site: { ...folded.site },
+              ...(bySite
+                ? {
+                    carriers: siteCarriers(
+                      bySite,
+                      folded.site,
+                      {
+                        least: cluster?.minLength ?? folded.sequenceLength,
+                        most: cluster?.maxLength ?? folded.sequenceLength,
+                      },
+                      drawnSpan,
+                    ),
+                  }
+                : {}),
+            }
           : {}),
         ...(collapsed.has(node.name)
           ? {
@@ -805,6 +835,7 @@ export function foldThreads(
       sites,
       openSites,
       encoding,
+      ownRuns: graph.departures,
     })
     return {
       folded: true,

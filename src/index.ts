@@ -458,12 +458,15 @@ export {
 export type { GraphEncoding, SiteEncoding } from './siteEncoding'
 export { repeatName } from './repeatName'
 export type { RepeatName } from './repeatName'
+export { chipCarrier, siteChip, siteNameLines } from './siteCarriers'
+export type { OwnRows } from './siteCarriers'
 export type {
   Graph,
   GraphEdge,
   GraphNode,
   LayoutResult,
   NodeSegment,
+  SiteCarrier,
   SiteGroup,
   SiteLength,
   Sites,

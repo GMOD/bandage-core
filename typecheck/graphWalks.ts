@@ -13,6 +13,7 @@ import type {
   WalkEndTable,
   WalkRunsTables,
 } from '../src/gfa/walkRuns'
+import type { OwnRows } from '../src/siteCarriers'
 import type {
   DepartureKind as WalksDepartureKind,
   DepartureTable as WalksDepartureTable,
@@ -23,6 +24,7 @@ import type {
   WalkEnds as WalksWalkEnds,
   WalkRuns,
   END_KINDS as WALKS_END_KINDS,
+  ownRuns,
 } from '@gmod/gfa-tabix'
 import type { END_KINDS as FOLD_END_KINDS } from '@jbrowse/graph-fold'
 
@@ -51,4 +53,8 @@ export type EndKindsMatch = Holds<
 >
 export type FoldEndKindsMatch = Holds<
   Identical<typeof END_KINDS, typeof FOLD_END_KINDS>
+>
+// foldThreadRuns takes ownRuns' rows of the runs as its own runs
+export type OwnRunsFit = Holds<
+  ReturnType<typeof ownRuns> extends OwnRows ? true : false
 >

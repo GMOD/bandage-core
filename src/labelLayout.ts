@@ -83,6 +83,8 @@ export interface LabelLayoutSource {
   nodeLengths: Map<string, number>
   // the shares written after them: labelledNodeShares' texts
   nodeShares?: ReadonlyMap<string, string>
+  // named sites' labels by node id, siteChip's, each tried before the length
+  nodeNames?: ReadonlyMap<string, string>
   // labelledNodeShares' links
   linkShares?: ReadonlyMap<number, string>
   // the drawn nodes by id, which says which are placeholders
@@ -419,6 +421,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           nodeLengths: shared.lengths,
           nodeShares: m.nodeShares,
           shareOnly: shared.shareOnly,
+          nodeNames: m.nodeNames,
           nodeById: m.nodeById,
           alleleDeletions: m.alleleDeletions,
           pxPerBp,

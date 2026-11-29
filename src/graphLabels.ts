@@ -406,6 +406,8 @@ interface SizeLabelArgs {
   nodeShares?: ReadonlyMap<string, string>
   // nodes whose label is their share alone: sharedNodeLengths'
   shareOnly?: ReadonlySet<string>
+  // a named site's label by node id, tried before its length
+  nodeNames?: ReadonlyMap<string, string>
   // Alleles the layout drew over the reference they replace: their nodes
   // keep their lengths off the drawing, since a length written across a bar
   // drawn wider than it reads as the bar's size. See AlleleDeletion.
@@ -600,6 +602,7 @@ export function sizeLabelCandidates({
   nodeLengths,
   nodeShares,
   shareOnly,
+  nodeNames,
   nodeById,
   alleleDeletions,
   pxPerBp = 0,
@@ -641,23 +644,25 @@ export function sizeLabelCandidates({
       const span = nodeById?.get(id)?.lengthSpan
       const length = span ? formatBpSpan(span.least, span.most) : formatBp(bp)
       const share = nodeShares?.get(id)
-      const label = {
-        key: `node:${id}`,
-        node: id,
-        text: share
-          ? shareOnly?.has(id)
-            ? share
-            : `${length} · ${share}`
-          : length,
-      }
-      const halfW = labelHalfWidth(label.text)
+      const plain = share
+        ? shareOnly?.has(id)
+          ? share
+          : `${length} · ${share}`
+        : length
+      const named = nodeNames?.get(id)
+      const labels = (named === undefined ? [plain] : [named, plain]).map(
+        text => ({ key: `node:${id}`, node: id, text }),
+      )
       const line = drawn >= MIN_ALONG_PX ? segments.map(screen) : []
-      const along = spots
-        .map(({ x, y }) => ({
-          label: { ...label, x, y },
-          box: boxAt(halfW, x, y),
-        }))
-        .filter(({ box }) => insideFrame(box, pane) && runsOnPast(line, box))
+      const along = labels.flatMap(label => {
+        const halfW = labelHalfWidth(label.text)
+        return spots
+          .map(({ x, y }) => ({
+            label: { ...label, x, y },
+            box: boxAt(halfW, x, y),
+          }))
+          .filter(({ box }) => insideFrame(box, pane) && runsOnPast(line, box))
+      })
       if (along.length > 0 || standsOff) {
         candidates.push({
           id,
@@ -671,12 +676,14 @@ export function sizeLabelCandidates({
               oneSpot(middleOf(node), middleOf(id))),
           stacked: standsOff
             ? () =>
-                stackedSpots(
-                  label,
-                  halfW,
-                  middle,
-                  kept ? rowsOnPane(height) : NODE_STACK_ROWS,
-                ).filter(({ box }) => insideFrame(box, pane))
+                labels.flatMap(label =>
+                  stackedSpots(
+                    label,
+                    labelHalfWidth(label.text),
+                    middle,
+                    kept ? rowsOnPane(height) : NODE_STACK_ROWS,
+                  ).filter(({ box }) => insideFrame(box, pane)),
+                )
             : undefined,
         })
       }
