@@ -1,0 +1,20 @@
+{
+  "path": "HG00097#1#JBIRDD010000043.1",
+  "start": 101488286,
+  "end": 101489261,
+  "site": {
+    "chr": "chr6",
+    "leaves": 160849866,
+    "rejoins": 160849866
+  },
+  "features": [
+    {
+      "start": 101488291,
+      "end": 101489261,
+      "name": "LTR5_Hs#LTR/ERVK",
+      "blockSizes": "0,969,0",
+      "blockStarts": "-1,1,-1",
+      "description": "8542 2.0 0.0 0.1 JBIRDD010000043.1 101488293 101489261 (9898381) + LTR5_Hs LTR/ERVK 1 968 (0) 4108483"
+    }
+  ]
+}

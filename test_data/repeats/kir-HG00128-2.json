@@ -1,0 +1,540 @@
+{
+  "path": "HG00128#2#CM090105.1",
+  "start": 57476839,
+  "end": 57523690,
+  "site": {
+    "chr": "chr19",
+    "leaves": 54753603,
+    "rejoins": 54753603
+  },
+  "features": [
+    {
+      "start": 57475852,
+      "end": 57481976,
+      "name": "L1M5#LINE/L1",
+      "blockSizes": "1170,256,4698",
+      "blockStarts": "-1,1170,-1",
+      "description": "336 31.1 9.4 0.7 CM090105.1 57477023 57477278 (3990332) C L1M5 LINE/L1 (1170) 4976 4699 2971112"
+    },
+    {
+      "start": 57476636,
+      "end": 57476946,
+      "name": "MER2B#DNA/TcMar-Tigger",
+      "blockSizes": "0,309,0",
+      "blockStarts": "-1,1,-1",
+      "description": "1254 23.7 9.1 0.3 CM090105.1 57476638 57476946 (3990664) + MER2B DNA/TcMar-Tigger 1 336 (0) 2971110"
+    },
+    {
+      "start": 57476945,
+      "end": 57476987,
+      "name": "(AATATA)n#Simple_repeat",
+      "blockSizes": "0,41,0",
+      "blockStarts": "-1,1,-1",
+      "description": "15 20.0 0.0 8.0 CM090105.1 57476947 57476987 (3990623) + (AATATA)n Simple_repeat 1 38 (0) 2971111"
+    },
+    {
+      "start": 57477273,
+      "end": 57477585,
+      "name": "AluSx1#SINE/Alu",
+      "blockSizes": "18,265,29",
+      "blockStarts": "-1,18,-1",
+      "description": "1937 12.1 0.0 0.0 CM090105.1 57477292 57477556 (3990054) C AluSx1 SINE/Alu (18) 294 30 2971113"
+    },
+    {
+      "start": 57477611,
+      "end": 57477639,
+      "name": "GA-rich#Low_complexity",
+      "blockSizes": "0,27,0",
+      "blockStarts": "-1,1,-1",
+      "description": "12 16.6 0.0 0.0 CM090105.1 57477613 57477639 (3989971) + GA-rich Low_complexity 1 27 (0) 2971114"
+    },
+    {
+      "start": 57478854,
+      "end": 57479334,
+      "name": "MLT1D#LTR/ERVL-MaLR",
+      "blockSizes": "0,478,1",
+      "blockStarts": "-1,1,-1",
+      "description": "1202 25.4 8.4 2.8 CM090105.1 57478856 57479333 (3988277) + MLT1D LTR/ERVL-MaLR 1 504 (1) 2971115"
+    },
+    {
+      "start": 57479241,
+      "end": 57479553,
+      "name": "AluSg4#SINE/Alu",
+      "blockSizes": "132,154,25",
+      "blockStarts": "-1,133,-1",
+      "description": "1021 14.9 0.0 0.7 CM090105.1 57479375 57479528 (3988082) + AluSg4 SINE/Alu 133 285 (25) 2971116"
+    },
+    {
+      "start": 57479441,
+      "end": 57479971,
+      "name": "LTR33A_v#LTR/ERVL",
+      "blockSizes": "103,142,285",
+      "blockStarts": "-1,103,-1",
+      "description": "225 34.0 1.4 0.7 CM090105.1 57479545 57479686 (3987924) C LTR33A_v LTR/ERVL (103) 428 286 2971117"
+    },
+    {
+      "start": 57479962,
+      "end": 57479999,
+      "name": "GA-rich#Low_complexity",
+      "blockSizes": "0,36,0",
+      "blockStarts": "-1,1,-1",
+      "description": "14 18.9 2.8 0.0 CM090105.1 57479964 57479999 (3987611) + GA-rich Low_complexity 1 37 (0) 2971118"
+    },
+    {
+      "start": 57480498,
+      "end": 57486575,
+      "name": "L1MEg#LINE/L1",
+      "blockSizes": "3539,385,471,671,1064",
+      "blockStarts": "-1,3539,-1,4342,-1",
+      "description": "381 30.9 4.2 5.8 CM090105.1 57484038 57484422 (3983188) C L1MEg LINE/L1 (3539) 2607 2229 2971124,523 32.0 7.5 4.0 CM090105.1 57484841 57485511 (3982099) C L1MEg LINE/L1 (4485) 1757 1065 2971124"
+    },
+    {
+      "start": 57481323,
+      "end": 57481661,
+      "name": "(AGAT)n#Simple_repeat",
+      "blockSizes": "0,337,0",
+      "blockStarts": "-1,1,-1",
+      "description": "107 18.4 8.6 0.8 CM090105.1 57481325 57481661 (3985949) + (AGAT)n Simple_repeat 1 363 (0) 2971119"
+    },
+    {
+      "start": 57481378,
+      "end": 57488233,
+      "name": "L1PA15-16#LINE/L1",
+      "blockSizes": "6797,55,3",
+      "blockStarts": "-1,6797,-1",
+      "description": "258 20.8 0.0 3.8 CM090105.1 57488176 57488230 (3979380) C L1PA15-16 LINE/L1 (6797) 56 4 2971127"
+    },
+    {
+      "start": 57481786,
+      "end": 57481890,
+      "name": "GA-rich#Low_complexity",
+      "blockSizes": "0,103,0",
+      "blockStarts": "-1,1,-1",
+      "description": "25 29.3 4.8 0.0 CM090105.1 57481788 57481890 (3985720) + GA-rich Low_complexity 1 108 (0) 2971120"
+    },
+    {
+      "start": 57482397,
+      "end": 57482466,
+      "name": "(GACA)n#Simple_repeat",
+      "blockSizes": "0,68,0",
+      "blockStarts": "-1,1,-1",
+      "description": "22 20.1 1.5 4.5 CM090105.1 57482399 57482466 (3985144) + (GACA)n Simple_repeat 1 66 (0) 2971121"
+    },
+    {
+      "start": 57483440,
+      "end": 57486908,
+      "name": "L2a#LINE/L2",
+      "blockSizes": "4,132,0,250,3004",
+      "blockStarts": "-1,4,-1,214,-1",
+      "description": "364 34.2 12.8 3.1 CM090105.1 57483445 57483576 (3984034) C L2a LINE/L2 (4) 3422 3279 2971122,364 34.2 12.8 3.1 CM090105.1 57483655 57483904 (3983706) C L2a LINE/L2 (148) 3278 3005 2971122"
+    },
+    {
+      "start": 57483575,
+      "end": 57483654,
+      "name": "(ATGA)n#Simple_repeat",
+      "blockSizes": "0,78,0",
+      "blockStarts": "-1,1,-1",
+      "description": "54 4.2 2.6 2.6 CM090105.1 57483577 57483654 (3983956) + (ATGA)n Simple_repeat 1 78 (0) 2971123"
+    },
+    {
+      "start": 57485630,
+      "end": 57492034,
+      "name": "L1PB4#LINE/L1",
+      "blockSizes": "1,642,0,1601,3864",
+      "blockStarts": "-1,1,-1,939,-1",
+      "description": "4234 18.2 5.7 1.6 CM090105.1 57485632 57486273 (3981337) C L1PB4 LINE/L1 (1) 6155 5481 2971125,6707 20.1 1.9 0.8 CM090105.1 57486570 57488170 (3979440) C L1PB4 LINE/L1 (676) 5480 3865 2971125"
+    },
+    {
+      "start": 57485676,
+      "end": 57491879,
+      "name": "L1M4#LINE/L1",
+      "blockSizes": "5003,511,688",
+      "blockStarts": "-1,5004,-1",
+      "description": "869 19.0 12.0 3.4 CM090105.1 57490681 57491191 (3976419) + L1M4 LINE/L1 5004 5495 (688) 2971129"
+    },
+    {
+      "start": 57486262,
+      "end": 57486573,
+      "name": "AluSx3#SINE/Alu",
+      "blockSizes": "11,296,4",
+      "blockStarts": "-1,11,-1",
+      "description": "2081 13.8 0.0 0.0 CM090105.1 57486274 57486569 (3981041) C AluSx3 SINE/Alu (11) 300 5 2971126"
+    },
+    {
+      "start": 57486872,
+      "end": 57493711,
+      "name": "L1MA8#LINE/L1",
+      "blockSizes": "4298,712,0,430,0,791,33",
+      "blockStarts": "-1,4299,-1,5286,-1,6015,-1",
+      "description": "4441 19.2 4.2 1.0 CM090105.1 57491172 57491883 (3975727) + L1MA8 LINE/L1 4299 5030 (1113) 2971130,4953 18.3 3.0 2.0 CM090105.1 57492159 57492588 (3975022) + L1MA8 LINE/L1 5031 5473 (818) 2971130,4953 17.6 1.9 2.9 CM090105.1 57492888 57493678 (3973932) + L1MA8 LINE/L1 5474 6258 (33) 2971130"
+    },
+    {
+      "start": 57490350,
+      "end": 57490382,
+      "name": "(AC)n#Simple_repeat",
+      "blockSizes": "0,31,0",
+      "blockStarts": "-1,1,-1",
+      "description": "24 6.9 0.0 0.0 CM090105.1 57490352 57490382 (3977228) + (AC)n Simple_repeat 1 31 (0) 2971128"
+    },
+    {
+      "start": 57491860,
+      "end": 57492172,
+      "name": "AluSx1#SINE/Alu",
+      "blockSizes": "22,275,14",
+      "blockStarts": "-1,23,-1",
+      "description": "2054 11.6 0.4 0.0 CM090105.1 57491884 57492158 (3975452) + AluSx1 SINE/Alu 23 298 (14) 2971131"
+    },
+    {
+      "start": 57492169,
+      "end": 57498320,
+      "name": "L1P4#LINE/L1",
+      "blockSizes": "1830,698,3623",
+      "blockStarts": "-1,1830,-1",
+      "description": "3474 16.2 1.9 2.6 CM090105.1 57494000 57494697 (3972913) C L1P4 LINE/L1 (1830) 4316 3624 2971134"
+    },
+    {
+      "start": 57492585,
+      "end": 57492898,
+      "name": "AluSx#SINE/Alu",
+      "blockSizes": "2,299,11",
+      "blockStarts": "-1,3,-1",
+      "description": "2192 12.7 0.0 0.0 CM090105.1 57492589 57492887 (3974723) + AluSx SINE/Alu 3 301 (11) 2971132"
+    },
+    {
+      "start": 57493689,
+      "end": 57493999,
+      "name": "AluSq2#SINE/Alu",
+      "blockSizes": "10,300,0",
+      "blockStarts": "-1,10,-1",
+      "description": "1980 14.0 1.0 0.0 CM090105.1 57493700 57493999 (3973611) C AluSq2 SINE/Alu (10) 303 1 2971133"
+    },
+    {
+      "start": 57497100,
+      "end": 57498107,
+      "name": "LTR33A_v#LTR/ERVL",
+      "blockSizes": "57,27,0,110,339",
+      "blockStarts": "-1,57,-1,558,-1",
+      "description": "324 28.1 2.2 4.4 CM090105.1 57497158 57497184 (3970426) C LTR33A_v LTR/ERVL (57) 474 450 2971135,324 28.1 2.2 4.4 CM090105.1 57497659 57497768 (3969842) C LTR33A_v LTR/ERVL (82) 449 340 2971135"
+    },
+    {
+      "start": 57497183,
+      "end": 57497658,
+      "name": "MLT1D#LTR/ERVL-MaLR",
+      "blockSizes": "0,474,0",
+      "blockStarts": "-1,1,-1",
+      "description": "1015 24.7 10.3 3.6 CM090105.1 57497185 57497658 (3969952) + MLT1D LTR/ERVL-MaLR 1 505 (0) 2971136"
+    },
+    {
+      "start": 57497791,
+      "end": 57497821,
+      "name": "(GA)n#Simple_repeat",
+      "blockSizes": "0,29,0",
+      "blockStarts": "-1,1,-1",
+      "description": "22 7.2 0.0 0.0 CM090105.1 57497793 57497821 (3969789) + (GA)n Simple_repeat 1 29 (0) 2971137"
+    },
+    {
+      "start": 57498607,
+      "end": 57504787,
+      "name": "L1MB3#LINE/L1",
+      "blockSizes": "6,84,6090",
+      "blockStarts": "-1,6,-1",
+      "description": "242 25.0 3.6 0.0 CM090105.1 57498614 57498697 (3968913) C L1MB3 LINE/L1 (6) 6177 6091 2971138"
+    },
+    {
+      "start": 57498695,
+      "end": 57499014,
+      "name": "AluSx1#SINE/Alu",
+      "blockSizes": "1,303,14",
+      "blockStarts": "-1,2,-1",
+      "description": "1748 16.5 0.7 2.7 CM090105.1 57498698 57499000 (3968610) + AluSx1 SINE/Alu 2 298 (14) 2971139"
+    },
+    {
+      "start": 57498734,
+      "end": 57505324,
+      "name": "L1MA4#LINE/L1",
+      "blockSizes": "278,387,0,296,5325",
+      "blockStarts": "-1,278,-1,969,-1",
+      "description": "2990 17.0 6.3 4.3 CM090105.1 57499013 57499399 (3968211) C L1MA4 LINE/L1 (278) 6022 5599 2971140,2990 17.0 6.3 4.3 CM090105.1 57499704 57499999 (3967611) C L1MA4 LINE/L1 (702) 5598 5326 2971140"
+    },
+    {
+      "start": 57499178,
+      "end": 57505317,
+      "name": "L1M2#LINE/L1",
+      "blockSizes": "823,621,4695",
+      "blockStarts": "-1,823,-1",
+      "description": "2789 18.0 2.4 1.8 CM090105.1 57500002 57500622 (3966988) C L1M2 LINE/L1 (823) 5320 4696 2971142"
+    },
+    {
+      "start": 57499395,
+      "end": 57499708,
+      "name": "AluSq2#SINE/Alu",
+      "blockSizes": "4,304,5",
+      "blockStarts": "-1,4,-1",
+      "description": "2178 12.8 0.0 0.0 CM090105.1 57499400 57499703 (3967907) C AluSq2 SINE/Alu (4) 309 6 2971141"
+    },
+    {
+      "start": 57500858,
+      "end": 57501123,
+      "name": "MIRc#SINE/MIR",
+      "blockSizes": "37,110,117",
+      "blockStarts": "-1,38,-1",
+      "description": "262 34.5 3.6 0.0 CM090105.1 57500897 57501006 (3966604) + MIRc SINE/MIR 38 151 (117) 2971143"
+    },
+    {
+      "start": 57500984,
+      "end": 57503833,
+      "name": "OldhAT1#DNA/hAT-Ac",
+      "blockSizes": "303,83,2463",
+      "blockStarts": "-1,303,-1",
+      "description": "183 27.3 2.4 11.8 CM090105.1 57501288 57501370 (3966240) C OldhAT1 DNA/hAT-Ac (303) 2539 2464 2971144"
+    },
+    {
+      "start": 57501378,
+      "end": 57501948,
+      "name": "MLT1D#LTR/ERVL-MaLR",
+      "blockSizes": "8,562,0",
+      "blockStarts": "-1,8,-1",
+      "description": "1382 22.2 1.6 14.9 CM090105.1 57501387 57501948 (3965662) C MLT1D LTR/ERVL-MaLR (8) 497 1 2971145"
+    },
+    {
+      "start": 57502077,
+      "end": 57502398,
+      "name": "AluSz#SINE/Alu",
+      "blockSizes": "20,301,0",
+      "blockStarts": "-1,20,-1",
+      "description": "1756 13.9 0.7 3.8 CM090105.1 57502098 57502398 (3965212) C AluSz SINE/Alu (20) 292 1 2971146"
+    },
+    {
+      "start": 57503087,
+      "end": 57503399,
+      "name": "AluSg#SINE/Alu",
+      "blockSizes": "9,291,11",
+      "blockStarts": "-1,10,-1",
+      "description": "1879 15.1 0.3 0.7 CM090105.1 57503098 57503388 (3964222) + AluSg SINE/Alu 10 299 (11) 2971147"
+    },
+    {
+      "start": 57503310,
+      "end": 57506686,
+      "name": "L2c#LINE/L2",
+      "blockSizes": "2916,197,262",
+      "blockStarts": "-1,2917,-1",
+      "description": "322 30.5 8.1 1.9 CM090105.1 57506228 57506424 (3961186) + L2c LINE/L2 2917 3125 (262) 2971150"
+    },
+    {
+      "start": 57503992,
+      "end": 57505000,
+      "name": "MER70B#LTR/ERVL",
+      "blockSizes": "99,370,0,69,31",
+      "blockStarts": "-1,99,-1,908,-1",
+      "description": "1548 23.4 4.5 2.7 CM090105.1 57504092 57504461 (3963149) C MER70B LTR/ERVL (99) 479 96 2971148,1548 23.4 4.5 2.7 CM090105.1 57504901 57504969 (3962641) C MER70B LTR/ERVL (483) 95 32 2971148"
+    },
+    {
+      "start": 57504461,
+      "end": 57504900,
+      "name": "MSTB1#LTR/ERVL-MaLR",
+      "blockSizes": "0,439,0",
+      "blockStarts": "-1,0,-1",
+      "description": "2123 19.4 0.9 2.5 CM090105.1 57504462 57504900 (3962710) C MSTB1 LTR/ERVL-MaLR (0) 432 1 2971149"
+    },
+    {
+      "start": 57506052,
+      "end": 57512186,
+      "name": "L1M5#LINE/L1",
+      "blockSizes": "1170,255,4709",
+      "blockStarts": "-1,1170,-1",
+      "description": "286 32.0 6.7 1.9 CM090105.1 57507223 57507477 (3960133) C L1M5 LINE/L1 (1170) 4976 4710 2971152"
+    },
+    {
+      "start": 57506835,
+      "end": 57507145,
+      "name": "MER2B#DNA/TcMar-Tigger",
+      "blockSizes": "0,309,0",
+      "blockStarts": "-1,1,-1",
+      "description": "1415 21.1 9.1 0.3 CM090105.1 57506837 57507145 (3960465) + MER2B DNA/TcMar-Tigger 1 336 (0) 2971151"
+    },
+    {
+      "start": 57507491,
+      "end": 57507800,
+      "name": "AluSx1#SINE/Alu",
+      "blockSizes": "14,266,29",
+      "blockStarts": "-1,14,-1",
+      "description": "1875 12.8 1.1 0.0 CM090105.1 57507506 57507771 (3959839) C AluSx1 SINE/Alu (14) 298 30 2971153"
+    },
+    {
+      "start": 57507824,
+      "end": 57507852,
+      "name": "GA-rich#Low_complexity",
+      "blockSizes": "0,27,0",
+      "blockStarts": "-1,1,-1",
+      "description": "15 16.6 0.0 0.0 CM090105.1 57507826 57507852 (3959758) + GA-rich Low_complexity 1 27 (0) 2971154"
+    },
+    {
+      "start": 57508141,
+      "end": 57511561,
+      "name": "L2#LINE/L2",
+      "blockSizes": "1002,104,2314",
+      "blockStarts": "-1,1002,-1",
+      "description": "227 29.0 2.9 3.9 CM090105.1 57509144 57509247 (3958363) C L2 LINE/L2 (1002) 2417 2315 2971155"
+    },
+    {
+      "start": 57510715,
+      "end": 57511213,
+      "name": "MLT1D#LTR/ERVL-MaLR",
+      "blockSizes": "0,497,0",
+      "blockStarts": "-1,1,-1",
+      "description": "1349 25.9 5.2 3.6 CM090105.1 57510717 57511213 (3956397) + MLT1D LTR/ERVL-MaLR 1 505 (0) 2971156"
+    },
+    {
+      "start": 57511144,
+      "end": 57511450,
+      "name": "AluSg4#SINE/Alu",
+      "blockSizes": "133,151,21",
+      "blockStarts": "-1,134,-1",
+      "description": "891 17.9 3.3 0.0 CM090105.1 57511279 57511429 (3956181) + AluSg4 SINE/Alu 134 289 (21) 2971157"
+    },
+    {
+      "start": 57511346,
+      "end": 57511876,
+      "name": "LTR33A_v#LTR/ERVL",
+      "blockSizes": "103,142,285",
+      "blockStarts": "-1,103,-1",
+      "description": "338 29.8 1.4 0.7 CM090105.1 57511450 57511591 (3956019) C LTR33A_v LTR/ERVL (103) 428 286 2971158"
+    },
+    {
+      "start": 57513238,
+      "end": 57513611,
+      "name": "(AGAT)n#Simple_repeat",
+      "blockSizes": "0,372,0",
+      "blockStarts": "-1,1,-1",
+      "description": "146 14.9 7.5 1.3 CM090105.1 57513240 57513611 (3953999) + (AGAT)n Simple_repeat 1 395 (0) 2971159"
+    },
+    {
+      "start": 57513765,
+      "end": 57513841,
+      "name": "GA-rich#Low_complexity",
+      "blockSizes": "0,75,0",
+      "blockStarts": "-1,1,-1",
+      "description": "24 22.2 5.3 1.3 CM090105.1 57513767 57513841 (3953769) + GA-rich Low_complexity 1 78 (0) 2971160"
+    },
+    {
+      "start": 57514632,
+      "end": 57520809,
+      "name": "L1MB4#LINE/L1",
+      "blockSizes": "3,84,6090",
+      "blockStarts": "-1,3,-1",
+      "description": "231 25.0 3.6 0.0 CM090105.1 57514636 57514719 (3952891) C L1MB4 LINE/L1 (3) 6177 6091 2971161"
+    },
+    {
+      "start": 57514718,
+      "end": 57515034,
+      "name": "AluSz#SINE/Alu",
+      "blockSizes": "1,296,18",
+      "blockStarts": "-1,2,-1",
+      "description": "1738 19.3 0.0 1.0 CM090105.1 57514721 57515016 (3952594) + AluSz SINE/Alu 2 294 (18) 2971162"
+    },
+    {
+      "start": 57514747,
+      "end": 57521919,
+      "name": "L1MA4#LINE/L1",
+      "blockSizes": "280,376,0,148,0,612,0,154,4695",
+      "blockStarts": "-1,280,-1,967,-1,1414,-1,2323,-1",
+      "description": "3134 18.4 6.6 2.7 CM090105.1 57515028 57515403 (3952207) C L1MA4 LINE/L1 (280) 6020 5611 2971163,3134 18.4 6.6 2.7 CM090105.1 57515715 57515862 (3951748) C L1MA4 LINE/L1 (690) 5610 5461 2971163,3134 18.4 4.7 2.2 CM090105.1 57516162 57516773 (3950837) C L1MA4 LINE/L1 (840) 5460 4851 2971163,2848 18.5 3.6 2.0 CM090105.1 57517071 57517224 (3950386) C L1MA4 LINE/L1 (1293) 4850 4696 2971163"
+    },
+    {
+      "start": 57515399,
+      "end": 57515714,
+      "name": "AluSz#SINE/Alu",
+      "blockSizes": "4,311,0",
+      "blockStarts": "-1,4,-1",
+      "description": "1834 18.3 0.0 1.0 CM090105.1 57515404 57515714 (3951896) C AluSz SINE/Alu (4) 308 1 2971164"
+    },
+    {
+      "start": 57515862,
+      "end": 57516170,
+      "name": "AluSp#SINE/Alu",
+      "blockSizes": "0,299,9",
+      "blockStarts": "-1,0,-1",
+      "description": "2025 12.4 2.0 0.3 CM090105.1 57515863 57516161 (3951449) C AluSp SINE/Alu (0) 313 10 2971165"
+    },
+    {
+      "start": 57516772,
+      "end": 57517084,
+      "name": "AluSx1#SINE/Alu",
+      "blockSizes": "0,297,14",
+      "blockStarts": "-1,1,-1",
+      "description": "1984 16.2 0.3 0.0 CM090105.1 57516774 57517070 (3950540) + AluSx1 SINE/Alu 1 298 (14) 2971166"
+    },
+    {
+      "start": 57517459,
+      "end": 57517724,
+      "name": "MIRc#SINE/MIR",
+      "blockSizes": "44,103,117",
+      "blockStarts": "-1,45,-1",
+      "description": "197 36.9 3.9 0.0 CM090105.1 57517505 57517607 (3950003) + MIRc SINE/MIR 45 151 (117) 2971167"
+    },
+    {
+      "start": 57517979,
+      "end": 57518545,
+      "name": "MLT1D#LTR/ERVL-MaLR",
+      "blockSizes": "8,557,1",
+      "blockStarts": "-1,8,-1",
+      "description": "1393 23.1 1.4 13.9 CM090105.1 57517988 57518544 (3949066) C MLT1D LTR/ERVL-MaLR (8) 497 2 2971168"
+    },
+    {
+      "start": 57518679,
+      "end": 57518996,
+      "name": "AluSx1#SINE/Alu",
+      "blockSizes": "4,313,0",
+      "blockStarts": "-1,4,-1",
+      "description": "1888 16.3 0.0 1.6 CM090105.1 57518684 57518996 (3948614) C AluSx1 SINE/Alu (4) 308 1 2971169"
+    },
+    {
+      "start": 57519682,
+      "end": 57520018,
+      "name": "AluSg#SINE/Alu",
+      "blockSizes": "9,315,11",
+      "blockStarts": "-1,10,-1",
+      "description": "1759 13.0 0.3 9.0 CM090105.1 57519693 57520007 (3947603) + AluSg SINE/Alu 10 299 (11) 2971170"
+    },
+    {
+      "start": 57519955,
+      "end": 57523339,
+      "name": "L2c#LINE/L2",
+      "blockSizes": "2916,177,290",
+      "blockStarts": "-1,2917,-1",
+      "description": "290 32.9 4.5 2.2 CM090105.1 57522873 57523049 (3944561) + L2c LINE/L2 2917 3097 (290) 2971173"
+    },
+    {
+      "start": 57520627,
+      "end": 57521635,
+      "name": "MER70B#LTR/ERVL",
+      "blockSizes": "113,357,0,93,3",
+      "blockStarts": "-1,113,-1,912,-1",
+      "description": "1512 23.4 5.1 2.6 CM090105.1 57520741 57521097 (3946513) C MER70B LTR/ERVL (113) 465 96 2971171,1512 23.4 5.1 2.6 CM090105.1 57521540 57521632 (3945978) C MER70B LTR/ERVL (483) 95 4 2971171"
+    },
+    {
+      "start": 57521097,
+      "end": 57521539,
+      "name": "MSTB1#LTR/ERVL-MaLR",
+      "blockSizes": "0,442,0",
+      "blockStarts": "-1,0,-1",
+      "description": "2144 19.6 0.9 3.2 CM090105.1 57521098 57521539 (3946071) C MSTB1 LTR/ERVL-MaLR (0) 432 1 2971172"
+    },
+    {
+      "start": 57523475,
+      "end": 57523488,
+      "name": "(AATATA)n#Simple_repeat",
+      "blockSizes": "0,12,0",
+      "blockStarts": "-1,1,-1",
+      "description": "15 20.0 0.0 8.0 CM090105.1 57523477 57523488 (3944122) + (AATATA)n Simple_repeat 1 12 (0) 2971174"
+    },
+    {
+      "start": 57523487,
+      "end": 57523797,
+      "name": "MER2B#DNA/TcMar-Tigger",
+      "blockSizes": "0,309,0",
+      "blockStarts": "-1,1,-1",
+      "description": "1289 23.7 9.1 0.3 CM090105.1 57523489 57523797 (3943813) + MER2B DNA/TcMar-Tigger 1 336 (0) 2971175"
+    }
+  ]
+}

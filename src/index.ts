@@ -456,6 +456,8 @@ export {
   siteEncodingOf,
 } from './siteEncoding'
 export type { GraphEncoding, SiteEncoding } from './siteEncoding'
+export { repeatName } from './repeatName'
+export type { RepeatName } from './repeatName'
 export type {
   Graph,
   GraphEdge,

@@ -1,0 +1,36 @@
+{
+  "path": "HG01109#1#CM092087.1",
+  "start": 161452109,
+  "end": 161453348,
+  "site": {
+    "chr": "chr6",
+    "leaves": 160456789,
+    "rejoins": 160456789
+  },
+  "features": [
+    {
+      "start": 161450160,
+      "end": 161456215,
+      "name": "L1ME4c#LINE/L1",
+      "blockSizes": "500,231,5324",
+      "blockStarts": "-1,500,-1",
+      "description": "248 30.0 12.6 0.4 CM092087.1 161450661 161450891 (10400796) C L1ME4c LINE/L1 (500) 5583 5325 847510"
+    },
+    {
+      "start": 161451937,
+      "end": 161453509,
+      "name": "(GGTGAT)n#Simple_repeat",
+      "blockSizes": "0,20,0,9,0",
+      "blockStarts": "-1,1,-1,1563,-1",
+      "description": "641 23.6 1.3 1.6 CM092087.1 161451939 161451958 (10399729) + (GGTGAT)n Simple_repeat 1 993 (574) 847511,641 23.6 1.3 1.6 CM092087.1 161453501 161453509 (10398178) + (GGTGAT)n Simple_repeat 994 1567 (0) 847511"
+    },
+    {
+      "start": 161451957,
+      "end": 161453500,
+      "name": "(TGG)n#Simple_repeat",
+      "blockSizes": "0,1542,0",
+      "blockStarts": "-1,1,-1",
+      "description": "552 29.5 0.2 1.6 CM092087.1 161451959 161453500 (10398187) + (TGG)n Simple_repeat 1 1521 (0) 847512"
+    }
+  ]
+}
