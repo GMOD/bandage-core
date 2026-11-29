@@ -23,13 +23,13 @@ export const threadCount = ({ count = 1 }: Pick<GraphPath, 'count'>) =>
   `${groupDigits(count)} ${count === 1 ? 'haplotype' : 'haplotypes'}`
 
 // What a key says a fold leaves out: between two places a haplotype meets the
-// reference, any one stretch it has off it or skips of it shorter than
-// `belowBp`, however many such stretches add up to
+// reference, any one stretch it has off it, skips of it or inverts of it
+// shorter than `belowBp`, however many such stretches add up to
 export const threadFoldKey = (
   { belowBp }: { belowBp: number },
   reference: string,
 ) =>
-  `not drawn: sequence shorter than ${groupDigits(belowBp)} bp that a haplotype adds to ${reference} or skips of it before rejoining it`
+  `not drawn: sequence shorter than ${groupDigits(belowBp)} bp that a haplotype adds to ${reference}, or skips or inverts of it, before rejoining it`
 
 export const threadFoldShortKey = ({ belowBp }: { belowBp: number }) =>
   `differences under ${formatBp(belowBp)} not drawn`

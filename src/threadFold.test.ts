@@ -547,9 +547,39 @@ test('the key names a thread by its count and the picks it holds', () => {
 // false at SV-mul-10k-100k chr19:7061813, where HG00097#1's 527 bp allele is
 // runs of 453, 1, 1, 1, 2, 27 and 1 bp between short reference steps, each
 // under 472 bp, so it rides the reference with the haplotypes that lack it
+test('an inversion shorter than the fold folds away with the reference it inverts, and the key says a fold does not draw one', () => {
+  const inverted = foldThreads(
+    loadGraph(
+      [
+        'S\ta\t*\tLN:i:5000',
+        'S\tm\t*\tLN:i:386',
+        'S\tb\t*\tLN:i:5000',
+        'L\ta\t+\tm\t+\t0M',
+        'L\tm\t+\tb\t+\t0M',
+        'L\ta\t+\tm\t-\t0M',
+        'L\tm\t-\tb\t+\t0M',
+        'W\tref\t0\tchr\t0\t10386\t>a>m>b',
+        'W\th1\t1\tchr\t0\t10386\t>a<m>b',
+        'W\th2\t1\tchr\t0\t10386\t>a<m>b',
+      ].join('\n'),
+      'inverted',
+      { referencePath: 'ref#0#chr' },
+    ),
+    500,
+  )
+  const graph = inverted.folded ? inverted.graph : undefined
+  expect(graph?.nodes.every(node => node.stable?.rank === 0)).toBe(true)
+  const layout = layoutModeByValue('ordered').run(graph!, undefined)!
+  expect(
+    graphKey(graph!, layout, { marks: drawnMarks([]), referenceName: 'chr' })
+      .flatMap(section => section.entries)
+      .find(entry => entry.key === 'thread-fold')?.text,
+  ).toContain('inverts')
+})
+
 test('the key says which sequence a fold does not draw, at the bp it folds under', () => {
   expect(threadFoldKey({ belowBp: 1889 }, 'GRCh38 chr1')).toBe(
-    'not drawn: sequence shorter than 1,889 bp that a haplotype adds to GRCh38 chr1 or skips of it before rejoining it',
+    'not drawn: sequence shorter than 1,889 bp that a haplotype adds to GRCh38 chr1, or skips or inverts of it, before rejoining it',
   )
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
@@ -563,7 +593,7 @@ test('the key says which sequence a fold does not draw, at the bp it folds under
       .map(entry => [entry.key, entry.text])
   expect(text()).toContainEqual([
     'thread-fold',
-    'not drawn: sequence shorter than 500 bp that a haplotype adds to chr or skips of it before rejoining it',
+    'not drawn: sequence shorter than 500 bp that a haplotype adds to chr, or skips or inverts of it, before rejoining it',
   ])
   expect(text().map(([key]) => key)).not.toContain('thread-lane')
   expect(
