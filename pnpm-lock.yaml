@@ -15,8 +15,8 @@ importers:
         specifier: ^3.13.1
         version: 3.13.1
       '@jbrowse/graph-fmmm-layout':
-        specifier: ^1.0.2
-        version: 1.0.2
+        specifier: ^1.1.0
+        version: 1.1.0
       '@jbrowse/graph-fold':
         specifier: ^2.0.0
         version: 2.0.0
@@ -245,8 +245,8 @@ packages:
   '@gmod/tabix@3.13.1':
     resolution: {integrity: sha512-usyBxD1EQ/wfIzeT/wQsqJBT6aGZwgaIFG94lBYFhWdK+csHjQU7t9i/iIjDSCIcZFTFiQ1TFp3McCMf4aH/4A==}
 
-  '@jbrowse/graph-fmmm-layout@1.0.2':
-    resolution: {integrity: sha512-/wIO50DsK87me7qTlo1D6h65Onjk2LMxaWSP19jk220kJp8bic8hL6ITz1+NTi+CttKm0CyzNWJ/eDwgSayGJw==}
+  '@jbrowse/graph-fmmm-layout@1.1.0':
+    resolution: {integrity: sha512-lCrMFwpqBmolL0Tb/WDNuyvMNAUx5nUINCYdhcQUFNOZHxMEZiqIZ+XI3vVmMMu0uZxBzwnEkN/LkvWuBfBvDA==}
     engines: {node: '>=20'}
 
   '@jbrowse/graph-fold@2.0.0':
@@ -1453,7 +1453,7 @@ snapshots:
       '@jbrowse/quick-lru': 8.0.0
       generic-filehandle2: 2.5.1
 
-  '@jbrowse/graph-fmmm-layout@1.0.2': {}
+  '@jbrowse/graph-fmmm-layout@1.1.0': {}
 
   '@jbrowse/graph-fold@2.0.0': {}
 
