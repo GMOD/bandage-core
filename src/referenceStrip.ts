@@ -33,10 +33,6 @@ import type { Graph, NodeSegment } from './types'
 export const REFERENCE_STRIP_PX = 12
 // the strip, and the gap under it the fit leaves the drawing
 export const REFERENCE_STRIP_ZONE_PX = REFERENCE_STRIP_PX + 8
-// a triangle at a strip end, in a cap cleared of the strip: reference the
-// graph draws runs past that edge
-const OVERHANG_PX = 8
-const OVERHANG_CAP_PX = OVERHANG_PX + 3
 // the average width, in css px, the blocks on screen need to be staggered
 const MIN_STAGGER_PX = 12
 
@@ -165,28 +161,6 @@ function span(frame: BpFrame, bp0: number, bp1: number): [number, number] {
 
 // A SNP's block is a sliver, so the pointer gets a few px either side of one
 const HIT_SLOP_PX = 2
-
-// How much backbone the graph draws past each edge of the window, in bp
-export function stripOverhang(
-  blocks: readonly StripBlock[],
-  frame: BpFrame,
-  width: number,
-) {
-  const a = -frame.translateX / frame.scale
-  const b = (width - frame.translateX) / frame.scale
-  const lo = Math.min(a, b)
-  const hi = Math.max(a, b)
-  let below = 0
-  let above = 0
-  for (const block of blocks) {
-    below += Math.max(0, Math.min(block.bp1, lo) - block.bp0)
-    above += Math.max(0, block.bp1 - Math.max(block.bp0, hi))
-  }
-  // a reversed window puts low bp on the right
-  return frame.scale >= 0
-    ? { left: Math.round(below), right: Math.round(above) }
-    : { left: Math.round(above), right: Math.round(below) }
-}
 
 // Whether a block drawn pale on some row lies inside the window, so a key
 // names the grey only while some shows
@@ -318,28 +292,6 @@ export function stripPixels(
     : out.map(({ tier: _, ...b }) => b)
 }
 
-// A triangle the strip's height with its tip at the strip's edge, pointing
-// off it, in a cap cleared of the strip; `inward` is +1 from the left edge and
-// -1 from the right
-function drawOverhang(
-  ctx: CanvasRenderingContext2D,
-  edgeX: number,
-  inward: number,
-  ink: string,
-) {
-  const capX = inward > 0 ? edgeX : edgeX - OVERHANG_CAP_PX
-  ctx.clearRect(capX, 0, OVERHANG_CAP_PX, REFERENCE_STRIP_PX)
-  const tipX = edgeX + inward
-  const baseX = tipX + inward * OVERHANG_PX
-  ctx.beginPath()
-  ctx.moveTo(tipX, REFERENCE_STRIP_PX / 2)
-  ctx.lineTo(baseX, 0)
-  ctx.lineTo(baseX, REFERENCE_STRIP_PX)
-  ctx.closePath()
-  ctx.fillStyle = ink
-  ctx.fill()
-}
-
 // The ink the strip outlines a lit span in, and the graph its node
 export const stripInk = (darkMode?: boolean) =>
   darkMode ? '#ffffff' : '#18181c'
@@ -347,31 +299,22 @@ export const stripInk = (darkMode?: boolean) =>
 const LIT_PX = 1.5
 const LIT_MIN_PX = 3
 
-// A lit span's outline, as the polylines to stroke: over the part of it
-// between the strip's end caps, open on a side the pane cuts, so it runs on
-// past the cap there. A span wholly past an edge outlines that edge's cap, and
-// nothing where the strip draws none. `lo` and `hi` are where the caps begin.
+// A lit span's outline, as the polylines to stroke: over the part of it the
+// pane shows, open on a side the pane cuts, so it runs on past the edge there,
+// and nothing for a span wholly past an edge
 export function litOutline(
   [x0, x1]: readonly [number, number],
-  { lo, hi, width }: { lo: number; hi: number; width: number },
+  width: number,
 ) {
-  const cutLeft = x0 < lo
-  const cutRight = x1 > hi
-  const v0 = Math.max(x0, lo)
-  const v1 = Math.min(x1, hi)
+  const cutLeft = x0 < 0
+  const cutRight = x1 > width
+  const v0 = Math.max(x0, 0)
+  const v1 = Math.min(x1, width)
   const top = LIT_PX / 2
   const bottom = REFERENCE_STRIP_PX - LIT_PX / 2
   const w = Math.max(v1 - v0, LIT_MIN_PX)
   const left = cutRight ? v1 - w : cutLeft ? v0 : (v0 + v1) / 2 - w / 2
   const right = left + w
-  const capLeft = cutLeft ? lo - OVERHANG_CAP_PX : hi
-  const cap = [
-    { x: capLeft + top, y: top },
-    { x: capLeft + OVERHANG_CAP_PX - top, y: top },
-    { x: capLeft + OVERHANG_CAP_PX - top, y: bottom },
-    { x: capLeft + top, y: bottom },
-    { x: capLeft + top, y: top },
-  ]
   return v1 >= v0
     ? cutRight
       ? [
@@ -394,9 +337,7 @@ export function litOutline(
             { x: left, y: bottom },
           ],
         ]
-    : (cutLeft ? lo > 0 : hi < width)
-      ? [cap]
-      : []
+    : []
 }
 
 // Rows split the strip's height at whole device pixels, as blocks split its
@@ -442,22 +383,11 @@ export function drawReferenceStrip(
       })
     }
   }
-  const overhang = stripOverhang(blocks, frame, width)
-  if (overhang.left > 0) {
-    drawOverhang(ctx, 0, 1, ink)
-  }
-  if (overhang.right > 0) {
-    drawOverhang(ctx, width, -1, ink)
-  }
   if (lit) {
     ctx.strokeStyle = ink
     ctx.lineWidth = LIT_PX
     ctx.beginPath()
-    for (const line of litOutline(span(frame, lit.start, lit.end), {
-      lo: overhang.left > 0 ? OVERHANG_CAP_PX : 0,
-      hi: overhang.right > 0 ? width - OVERHANG_CAP_PX : width,
-      width,
-    })) {
+    for (const line of litOutline(span(frame, lit.start, lit.end), width)) {
       line.forEach(({ x, y }, i) => {
         if (i === 0) {
           ctx.moveTo(x, y)

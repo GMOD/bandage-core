@@ -6,7 +6,6 @@ import {
   referenceStripBlocks,
   stripBlockAt,
   stripFadedShown,
-  stripOverhang,
   stripPixels,
 } from './referenceStrip'
 import { computeReferenceRamp, packHsl } from './renderer/GeometryBuilder'
@@ -202,94 +201,71 @@ test('pale is shown only while a pale block is inside the window', () => {
   )
 })
 
-test('the overhang is the backbone drawn past each edge of the window', () => {
-  const blocks = referenceStripBlocks(graph, { colorScheme: 'uniform' })
-  // bp 1020 to 1180 across 80 px
-  const frame = { scale: 0.5, translateX: -510 }
-  expect(stripOverhang(blocks, frame, 80)).toEqual({ left: 20, right: 20 })
-  expect(stripOverhang(blocks, { scale: 0.5, translateX: -500 }, 100)).toEqual({
-    left: 0,
-    right: 0,
-  })
-  // reversed, low bp is on the right
-  const reversed = { scale: -0.5, translateX: 600 }
-  expect(stripOverhang(blocks, reversed, 90)).toEqual({ left: 0, right: 20 })
-})
-
 describe('a lit span is outlined as far as the strip shows it', () => {
-  const caps = { lo: 11, hi: 189, width: 200 }
   const xs = (lines: { x: number }[][]) => lines.map(line => line.map(p => p.x))
 
-  test('inside the caps, a closed box', () => {
-    expect(xs(litOutline([50, 80], caps))).toEqual([[50, 50, 80, 80, 50]])
+  test('inside the pane, a closed box', () => {
+    expect(xs(litOutline([50, 80], 200))).toEqual([[50, 50, 80, 80, 50]])
   })
 
   test('a point is a box the least width, round it', () => {
-    expect(xs(litOutline([50, 50], caps))).toEqual([
+    expect(xs(litOutline([50, 50], 200))).toEqual([
       [48.5, 48.5, 51.5, 51.5, 48.5],
     ])
   })
 
-  test('cut by the right cap, open there, its top and bottom running to the cap', () => {
-    expect(xs(litOutline([150, 260], caps))).toEqual([
-      [150, 150, 189],
-      [189, 150],
+  test('cut by the right edge, open there, its top and bottom running to the edge', () => {
+    expect(xs(litOutline([150, 260], 200))).toEqual([
+      [150, 150, 200],
+      [200, 150],
     ])
   })
 
-  test('cut by the left cap, open there', () => {
-    expect(xs(litOutline([-40, 30], caps))).toEqual([[11, 30, 30, 11]])
+  test('cut by the left edge, open there', () => {
+    expect(xs(litOutline([-40, 30], 200))).toEqual([[0, 30, 30, 0]])
   })
 
   test('cut by both, its top and bottom alone', () => {
-    expect(xs(litOutline([-40, 260], caps))).toEqual([
-      [11, 189],
-      [189, 11],
+    expect(xs(litOutline([-40, 260], 200))).toEqual([
+      [0, 200],
+      [200, 0],
     ])
   })
 
-  test('wholly past an edge, the cap on that side', () => {
-    expect(xs(litOutline([300, 400], caps))).toEqual([
-      [189.75, 199.25, 199.25, 189.75, 189.75],
-    ])
-    expect(xs(litOutline([-90, -10], caps))).toEqual([
-      [0.75, 10.25, 10.25, 0.75, 0.75],
-    ])
-  })
-
-  test('wholly past an edge with no cap, nothing', () => {
-    expect(litOutline([300, 400], { ...caps, hi: 200 })).toEqual([])
-    expect(litOutline([-90, -10], { ...caps, lo: 0 })).toEqual([])
+  test('wholly past an edge, nothing', () => {
+    expect(litOutline([300, 400], 200)).toEqual([])
+    expect(litOutline([-90, -10], 200)).toEqual([])
   })
 })
 
-describe('the strip wires its end caps to the lit outline', () => {
+describe('the strip draws its blocks and the lit outline, and nothing at its ends', () => {
   const frame = { scale: 1, translateX: 0 }
-  const strip = (bp1: number, lit: { start: number; end: number }) => {
-    const { canvas, strokes, points } = recordingCanvas()
+  const strip = (bp0: number, bp1: number, lit?: { start: number; end: number }) => {
+    const recorded = recordingCanvas()
     drawReferenceStrip(
-      canvas.getContext('2d')!,
-      [{ node: 'a', bp0: 0, bp1, colors: ['#ff0000'], faded: false }],
+      recorded.canvas.getContext('2d')!,
+      [{ node: 'a', bp0, bp1, colors: ['#ff0000'], faded: false }],
       frame,
-      { width: 200, lit },
+      { width: 200, ...(lit ? { lit } : {}) },
     )
-    return { strokes, xs: points.map(p => p.x) }
+    return recorded
   }
 
-  test('a span past the edge the graph runs on past outlines that cap, in the ink the triangle is drawn in', () => {
-    const { strokes, xs } = strip(300, { start: 250, end: 280 })
+  test('a backbone running on past both edges of the pane gets no mark at either end', () => {
+    const { fills, points, clears } = strip(-100, 300)
+    expect(fills).toEqual([])
+    expect(points).toEqual([])
+    expect(clears()).toBe(1)
+  })
+
+  test('a span cut by the edge stops at it, open there, in the strip\'s ink', () => {
+    const { strokes, points } = strip(0, 300, { start: 150, end: 280 })
     expect(strokes).toEqual(['#18181c'])
-    expect(xs.slice(-5)).toEqual([189.75, 199.25, 199.25, 189.75, 189.75])
+    expect(points.slice(-5).map(p => p.x)).toEqual([150, 150, 200, 200, 150])
   })
 
-  test('a span cut by that edge stops at its cap, open there', () => {
-    expect(strip(300, { start: 150, end: 280 }).xs.slice(-5)).toEqual([
-      150, 150, 189, 189, 150,
-    ])
-  })
-
-  test('where the graph stops inside the pane there is no cap, and a span past the edge is not outlined', () => {
-    expect(strip(150, { start: 250, end: 280 }).xs).toEqual([])
+  test('a span past the edge is not outlined', () => {
+    expect(strip(0, 300, { start: 250, end: 280 }).points).toEqual([])
   })
 })
 
