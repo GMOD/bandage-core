@@ -110,10 +110,8 @@ export type GraphKeySwatch =
   | { kind: 'threads'; ink: number }
   // heads along a lane
   | { kind: 'heads'; ink: number; haloed: boolean }
-  // the reference strip's tab past its edge
+  // a tab past a node's free end (renderer/runsOn.ts)
   | { kind: 'overhang' }
-  // the marks where the drawing runs past the pane's top or bottom
-  | { kind: 'overrun' }
 
 // An entry with no swatch is a note on the drawing
 export interface GraphKeyEntry {
@@ -139,7 +137,6 @@ export type GraphKeySectionId =
   | 'skips'
   | 'not-shown'
   | 'exon'
-  | 'overhang'
   | 'shares'
   | 'compressed'
   | 'too-small'
@@ -433,11 +430,6 @@ export interface GraphKeyOptions {
   // where the genes came from, named after their outline's entry
   genesFrom?: string
   halos?: readonly { whole: boolean }[]
-  // the reference strip has a tab past an edge
-  stripOverhangs?: boolean
-  // the drawing runs past the pane's top or bottom, marked on that edge
-  // (trackFit's edgeOverruns)
-  runsPastEdge?: boolean
   // the PanSN haplotypes or samples the cut was asked for
   haplotypes?: readonly string[]
   // the placeholders the labels left without a length: layoutLabels'
@@ -1041,13 +1033,6 @@ export function graphKey(
     ...(drawsNodes && o.marks.runsOn
       ? [entry('runs-on', RUNS_ON_KEY, { kind: 'overhang' })]
       : []),
-    ...(o.runsPastEdge
-      ? [
-          entry('runs-past', 'drawing continues above or below the pane', {
-            kind: 'overrun',
-          }),
-        ]
-      : []),
   ]
   const skipEntries: GraphKeyEntry[] = [
     ...(o.marks.archSkip
@@ -1176,18 +1161,6 @@ export function graphKey(
           : [],
     },
     {
-      id: 'overhang',
-      entries: o.stripOverhangs
-        ? [
-            {
-              key: 'overhang',
-              text: "graph's reference continues past the pane edge",
-              swatch: { kind: 'overhang' },
-            },
-          ]
-        : [],
-    },
-    {
       id: 'shares',
       entries: o.nodeSharesOf
         ? [
@@ -1250,7 +1223,6 @@ const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'links',
   'not-shown',
   'exon',
-  'overhang',
   'compressed',
 ]
 

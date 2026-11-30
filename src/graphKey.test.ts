@@ -686,7 +686,8 @@ test('a compact key opens its second line on the shares, then the skips', () => 
   expect(lines.filter(([, newLine]) => newLine)).toHaveLength(1)
 })
 
-test('a compact key keeps every entry the full key has but the thickness scales, where its mark is drawn', () => {
+// Graphs and options between them drawing every mark the key names
+function markedScenes() {
   const v1 = graph.nodes.find(n => n.name === 'v1')!.id
   const pin = {
     gene: {
@@ -719,8 +720,6 @@ test('a compact key keeps every entry the full key has but the thickness scales,
       {
         genePins: [pin],
         halos: [{ whole: false }],
-        stripOverhangs: true,
-        runsPastEdge: true,
         haplotypes: ['nobody#1'],
       },
     ],
@@ -732,6 +731,11 @@ test('a compact key keeps every entry the full key has but the thickness scales,
       { nodeWidth: 'walks', edgeWidth: 'walks' },
     ],
   ]
+  return scenes
+}
+
+test('a compact key keeps every entry the full key has but the thickness scales, where its mark is drawn', () => {
+  const scenes = markedScenes()
   const scale = (key: string) =>
     key !== 'width-not-drawn' && /^(link-)?width/.test(key)
   for (const [g, s, o] of scenes) {
@@ -742,6 +746,27 @@ test('a compact key keeps every entry the full key has but the thickness scales,
         .filter(key => !scale(key))
         .toSorted(),
     ).toEqual(full.toSorted())
+  }
+})
+
+test("no key, full or compact, has a line for the drawing going on past the pane's edges, and the tab's swatch keys only a node's free end", () => {
+  const scenes: [Graph, Scene, Partial<GraphKeyOptions>][] = [
+    ...markedScenes(),
+    [graph, {}, { marks: { ...drawnMarks([drawn(graph).batch]), runsOn: true } }],
+  ]
+  for (const [g, s, o] of scenes) {
+    for (const compact of [false, true]) {
+      const sections = keyOf(g, s, { ...o, compact })
+      const entries = sections.flatMap(section => section.entries)
+      expect(sections.map(section => section.id)).not.toContain('overhang')
+      expect(entries.map(e => e.key)).not.toContain('runs-past')
+      expect(entries.map(e => e.text)).not.toContainEqual(
+        expect.stringMatching(/pane|above or below/),
+      )
+      expect(
+        entries.filter(e => e.swatch?.kind === 'overhang').map(e => e.key),
+      ).toEqual(o.marks?.runsOn ? ['runs-on'] : [])
+    }
   }
 })
 
@@ -1178,21 +1203,9 @@ test('the key groups digits the same whatever the host locale', () => {
   }
 })
 
-test('the halo, the strip tab, the edge marks and compress are keyed where they are drawn', () => {
+test('the halo and compress are keyed where they are drawn', () => {
   expect(keys(graph, {}, { halos: [{ whole: true }] })).not.toContain('halo')
   expect(keys(graph, {}, { halos: [{ whole: false }] })).toContain('halo')
-  expect(keys(graph)).not.toContain('overhang')
-  expect(keys(graph)).not.toContain('runs-past')
-  expect(texts(graph, {}, { stripOverhangs: true })).toContain(
-    "graph's reference continues past the pane edge",
-  )
-  const pastEdge = keyOf(graph, {}, { runsPastEdge: true })
-  const runsPast = pastEdge
-    .find(s => s.id === 'not-shown')!
-    .entries.find(e => e.key === 'runs-past')!
-  expect(runsPast.text).toBe('drawing continues above or below the pane')
-  expect(runsPast.swatch).toEqual({ kind: 'overrun' })
-  expect(pastEdge.map(s => s.id)).not.toContain('overhang')
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   expect(
     keyOf(graph, { layout: { ...layout, compressed: true } })
