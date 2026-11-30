@@ -1,3 +1,14 @@
+## [17.0.0](https://github.com/GMOD/bandage-core/compare/v16.0.0...v17.0.0) (2026-11-30)
+
+### Other Changes
+
+- Take the latest published dependencies: tubemap-core 2.2.0, gbz-base 7.4.1 and bgzf-filehandle 6.8.5, and among dev tools TypeScript 7.0.2, oxlint 1.95.0, oxfmt 0.80.0, tsrs 7.1.0-beta.tsrs5, vitest 5.1.2, jsdom 31.0.1 and @types/node 26.6.11 ([9407cbf](https://github.com/GMOD/bandage-core/commit/9407cbf9f22591cdb751734efe807ed9084085cf))
+- Graph-fmmm-layout is pinned at exactly 1.0.2, so every reader resolves the same engine: 1.1.0, which ^1.0.2 admitted, folds RHD's reference into a hairpin under linearLayout ([daca617](https://github.com/GMOD/bandage-core/commit/daca617613ec28b79caab0e2f749c97db76daaac))
+- No line for the drawing going on past the pane's edges, "graph's reference continues past the pane edge" and "drawing continues above or below the pane" gone with their options (stripOverhangs, runsPastEdge), their section and the overrun swatch; a test holds every marked scene's key, full and compact, to none, and the tab's swatch to the runs-on line alone ([5eb8c36](https://github.com/GMOD/bandage-core/commit/5eb8c36193ebfbbbe3a3225b30f9bcac1eb71560))
+- Track fit: edgeOverruns and drawEdgeMarks, which placed the triangles on the pane's top and bottom edges, are gone, and drawnSegments takes no node subset, which only the counted nodes' overrun marks used ([7f8e108](https://github.com/GMOD/bandage-core/commit/7f8e1087e8ad8581185160de249673322aeabc93))
+- Reference strip: no triangle or cleared cap at an end the graph's reference runs on past (stripOverhang and drawOverhang are gone); a lit span runs to the pane's edge and is open there, and one wholly past an edge is not outlined; a test holds a strip whose backbone runs past both edges to its blocks alone ([938916a](https://github.com/GMOD/bandage-core/commit/938916a1884c8a104657f9ed87e5fac72237467f))
+- Format the key and strip changes, and the key test's lines no longer shadow its entries helper ([9918f82](https://github.com/GMOD/bandage-core/commit/9918f8283f0c24e89ea75fc13fb75300bf4976fd))
+
 ## [16.0.0](https://github.com/GMOD/bandage-core/compare/v15.1.0...v16.0.0) (2026-11-29)
 
 ### Other Changes
