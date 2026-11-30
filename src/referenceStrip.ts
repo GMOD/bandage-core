@@ -302,10 +302,7 @@ const LIT_MIN_PX = 3
 // A lit span's outline, as the polylines to stroke: over the part of it the
 // pane shows, open on a side the pane cuts, so it runs on past the edge there,
 // and nothing for a span wholly past an edge
-export function litOutline(
-  [x0, x1]: readonly [number, number],
-  width: number,
-) {
+export function litOutline([x0, x1]: readonly [number, number], width: number) {
   const cutLeft = x0 < 0
   const cutRight = x1 > width
   const v0 = Math.max(x0, 0)

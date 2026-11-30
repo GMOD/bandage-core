@@ -240,7 +240,11 @@ describe('a lit span is outlined as far as the strip shows it', () => {
 
 describe('the strip draws its blocks and the lit outline, and nothing at its ends', () => {
   const frame = { scale: 1, translateX: 0 }
-  const strip = (bp0: number, bp1: number, lit?: { start: number; end: number }) => {
+  const strip = (
+    bp0: number,
+    bp1: number,
+    lit?: { start: number; end: number },
+  ) => {
     const recorded = recordingCanvas()
     drawReferenceStrip(
       recorded.canvas.getContext('2d')!,
@@ -258,7 +262,7 @@ describe('the strip draws its blocks and the lit outline, and nothing at its end
     expect(clears()).toBe(1)
   })
 
-  test('a span cut by the edge stops at it, open there, in the strip\'s ink', () => {
+  test("a span cut by the edge stops at it, open there, in the strip's ink", () => {
     const { strokes, points } = strip(0, 300, { start: 150, end: 280 })
     expect(strokes).toEqual(['#18181c'])
     expect(points.slice(-5).map(p => p.x)).toEqual([150, 150, 200, 200, 150])
