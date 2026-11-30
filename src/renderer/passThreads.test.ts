@@ -402,6 +402,86 @@ test('heads on short nodes keep their distance along the thread', () => {
   }
 })
 
+const SPECKS = 16
+const SPECK_IDS = Array.from({ length: SPECKS }, (_, i) => `s${i}`)
+const SPECK_RADIUS = 100
+const speckAngle = (k: number) => (2 * Math.PI * k) / SPECKS
+
+// specks round a ring, each a node a fraction of a pixel long drawn
+// across the ring rather than along it, as a force-directed layout leaves a
+// node of a few bp
+const SPECK_RING = Object.fromEntries(
+  SPECK_IDS.map((id, k) => {
+    const dx = Math.cos(speckAngle(k))
+    const dy = Math.sin(speckAngle(k))
+    return [
+      `${id}+`,
+      [SPECK_RADIUS, SPECK_RADIUS + 0.25].map(r => ({ x: r * dx, y: r * dy })),
+    ]
+  }),
+)
+const ROUND = SPECK_IDS.map(id => `>${id}`).join('')
+const ROUND_BACK = SPECK_IDS.toReversed()
+  .map(id => `<${id}`)
+  .join('')
+
+function speckHeads(walks: Lifted[]) {
+  const graph = convertGFAToGraph(
+    parseGFA(
+      [
+        ...SPECK_IDS.map(id => `S\t${id}\tACGTAC`),
+        ...walks.flatMap(({ route }) => linksOf(route)),
+        ...walks.map(
+          ({ route, layer }) =>
+            `W\t${layer.walk.split('#')[0]}\t1\tctg\t0\t*\t${route}`,
+        ),
+      ].join('\n'),
+    ),
+  )
+  const batch = buildGeometry({
+    axis: { scaleX: 2, scaleY: 2 },
+    nodePositions: SPECK_RING,
+    graph,
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    colorScheme: 'uniform',
+    contigThickness: 8,
+    connectorThickness: 2,
+    drawPaths: false,
+    highlight: walkLift(
+      graph,
+      walks.map(w => w.layer),
+    )!,
+  })
+  return batch.arrows.filter(a => a.walk !== undefined)
+}
+
+interface Lifted {
+  route: string
+  layer: WalkLayer
+}
+const roundBy = (route: string): Lifted => ({ route, layer: byPass() })
+const besideIt: Lifted = { route: ROUND, layer: { walk: 'other#1#ctg' } }
+
+test.each([
+  ['a walk alone', [roundBy(ROUND)], 1],
+  ['a walk beside another', [roundBy(ROUND), besideIt], 1],
+  ['a walk round twice on threads', [roundBy(ROUND.repeat(2))], 1],
+  ['a walk reading every node against', [roundBy(ROUND_BACK)], -1],
+])(
+  'on %s, every head over nodes a fraction of a pixel long points the way the line runs there, round the ring',
+  (_, walks, way) => {
+    const heads = speckHeads(walks)
+    expect(heads.length).toBeGreaterThan(SPECKS / 2)
+    for (const head of heads) {
+      const k = SPECK_IDS.indexOf(head.node!.slice(0, -1))
+      const along = Math.cos(head.angle - speckAngle(k) - (way * Math.PI) / 2)
+      expect(along, `${head.node} at ${head.angle}`).toBeGreaterThan(
+        Math.cos(Math.PI / 6),
+      )
+    }
+  },
+)
+
 const CHAIN = 20
 const CHAIN_IDS = Array.from({ length: CHAIN }, (_, i) => `n${i}`)
 const CHAIN_UNIT = CHAIN_IDS.map(id => `>${id}`).join('')

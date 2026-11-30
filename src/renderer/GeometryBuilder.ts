@@ -55,7 +55,7 @@ import { pushTo } from '../util/groups'
 import { weakMemo } from '../util/weakMemo'
 import { linksAlongNodes } from './alongNodes'
 import { FADED_ALPHA, abgrToCssRgba, fadeAbgr, packAbgr } from './colorBits'
-import { laneHeadPlacer } from './laneHeads'
+import { LANE_HEAD_LENGTH, laneHeadPlacer, laneHeadWidth } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
 import { runsOnTabs } from './runsOn'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
@@ -1103,6 +1103,19 @@ function pathSlotsOf(graph: Graph): ReadonlyMap<string, number[]> {
   return slots
 }
 
+interface LanedStroke {
+  stroke: NodeStroke
+  lane: number
+  thread: number
+}
+interface RiddenStep {
+  id: string
+  visit: number
+  back: boolean
+}
+const ridingKey = (lane: number, nodeId: string, visit: number) =>
+  `${lane}\t${nodeId}\t${visit}`
+
 const lanesCache = weakMemo<WalkLift, ReturnType<typeof liftLanes>>()
 const stepsCache = weakMemo<WalkLift, ReturnType<typeof walkSteps>>()
 // placed over the whole walk, so a pan never moves a head
@@ -1652,6 +1665,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
   }
   const headsOn = (
     place: ReturnType<typeof laneHeadPlacer>,
+    around: ReturnType<typeof walkAround>,
     stroke: NodeStroke,
     lane: number,
     thread: number,
@@ -1665,6 +1679,12 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     return against || (along && walk?.encoding.field === 'pass')
       ? place({
           points: stroke.points,
+          ...around(
+            lane,
+            nodeId,
+            visitOf(lane, nodeId, thread),
+            laneHeadWidth(stroke.thickness) * LANE_HEAD_LENGTH,
+          ),
           halfWidth: stroke.thickness,
           color: stroke.color,
           walk: lane,
@@ -2061,7 +2081,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     width: number,
   ) => {
     const laneWidth = walkLaneWidthPx(width, liftedWalks.length)
-    const strokes: { stroke: NodeStroke; lane: number; thread: number }[] = []
+    const strokes: LanedStroke[] = []
     liftedWalks.forEach((walk, lane) => {
       const color = walk.colors.get(nodeId)
       if (color !== undefined) {
@@ -2101,6 +2121,69 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
         }))
       : [stroke]
   }
+  // where each walk's line runs either side of a step: through the lanes of
+  // the steps before and after it, each way until it has run `px` or meets a
+  // step drawn without one
+  const walkAround = (lanedOf: (nodeId: string) => LanedStroke[]) => {
+    const stepAt = new Map<string, { piece: RiddenStep[]; at: number }>()
+    liftedWalks.forEach((walk, lane) => {
+      const visits = new Map<string, number>()
+      for (const route of walk.route) {
+        const piece = route.map(id => {
+          const visit = visits.get(id) ?? 0
+          visits.set(id, visit + 1)
+          return { id, visit, back: walk.backwards.get(id)?.[visit] === true }
+        })
+        piece.forEach(({ id, visit }, at) => {
+          const key = ridingKey(lane, id, visit)
+          if (!stepAt.has(key)) {
+            stepAt.set(key, { piece, at })
+          }
+        })
+      }
+    })
+    const strokeOf = (lane: number, { id, visit }: RiddenStep) =>
+      lanedOf(id).find(
+        s =>
+          s.lane === lane &&
+          (!threaded || visitOf(lane, id, s.thread) === visit),
+      )?.stroke
+    return (lane: number, nodeId: string, visit: number, px: number) => {
+      const step = stepAt.get(ridingKey(lane, nodeId, visit))
+      // the points `way` of the step, nearest first
+      const run = (way: 1 | -1) => {
+        const laneAt = (k: number) => {
+          const next = step?.piece[k]
+          const stroke = next && strokeOf(lane, next)
+          return stroke && { points: stroke.points, back: next.back }
+        }
+        const points: NodeSegment[] = []
+        let reach = 0
+        let k = (step?.at ?? Infinity) + way
+        let next = laneAt(k)
+        while (next && reach < px) {
+          const { points: own, back } = next
+          const n = own.length
+          const reversed = way > 0 ? back : !back
+          for (let i = 0; i < n; i++) {
+            const p = own[reversed ? n - 1 - i : i]!
+            const before = points.at(-1)
+            reach += before
+              ? Math.hypot(
+                  (p.x - before.x) * scale,
+                  (p.y - before.y) * scale * yToX,
+                )
+              : 0
+            points.push(p)
+          }
+          k += way
+          next = laneAt(k)
+        }
+        return points
+      }
+      return { behind: run(-1).toReversed(), ahead: run(1) }
+    }
+  }
   const headsMayShow = (nodeId: string) =>
     liftedWalks.some(
       walk =>
@@ -2131,32 +2214,45 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           const place = laneHeadPlacer(scale, yToX)
           const heads: Arrowhead[] = []
           const strokes = new Map<string, NodeStroke[]>()
-          for (const [nodeId, segments] of Object.entries(nodePositions)) {
-            const node = nodeById.get(nodeId)
-            if (
-              node &&
-              !collapse.nodes.has(nodeId) &&
-              !crossedAt(nodeId) &&
-              headsMayShow(nodeId) &&
-              lanedAt(node, nodeId, segments)
-            ) {
-              const laned = laneStrokesOf(nodeId, segments, widthOf(node))
+          const lanedByNode = new Map<string, LanedStroke[]>()
+          const lanedOf = (nodeId: string) => {
+            let held = lanedByNode.get(nodeId)
+            if (!held) {
+              const node = nodeById.get(nodeId)
+              const segments = nodePositions[nodeId]
+              held =
+                node &&
+                segments &&
+                !collapse.nodes.has(nodeId) &&
+                !crossedAt(nodeId) &&
+                lanedAt(node, nodeId, segments)
+                  ? laneStrokesOf(nodeId, segments, widthOf(node))
+                  : []
+              lanedByNode.set(nodeId, held)
+            }
+            return held
+          }
+          const around = walkAround(lanedOf)
+          for (const nodeId of Object.keys(nodePositions)) {
+            const laned = headsMayShow(nodeId) ? lanedOf(nodeId) : []
+            if (laned.length) {
               strokes.set(
                 nodeId,
                 laned.flatMap(({ stroke, lane }) =>
                   lanePieces(stroke, lane, nodeId),
                 ),
               )
-              for (const { stroke, lane, thread } of laned) {
-                for (const head of headsOn(
-                  place,
-                  stroke,
-                  lane,
-                  thread,
-                  nodeId,
-                )) {
-                  heads.push(head)
-                }
+            }
+            for (const { stroke, lane, thread } of laned) {
+              for (const head of headsOn(
+                place,
+                around,
+                stroke,
+                lane,
+                thread,
+                nodeId,
+              )) {
+                heads.push(head)
               }
             }
           }

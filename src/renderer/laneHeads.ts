@@ -76,6 +76,11 @@ function grid(size: number) {
 export interface LaneHeadStroke {
   // layout units
   points: readonly Spot[]
+  // where the walk's line runs before the stroke and on past it, in the
+  // order it runs: a head points along the line over its own length, ending
+  // where the line ends if it ends sooner
+  behind?: readonly Spot[]
+  ahead?: readonly Spot[]
   halfWidth: number
   color: number
   walk: number
@@ -87,6 +92,16 @@ export interface LaneHeadStroke {
   // its middle one
   keepOne?: boolean
 }
+
+interface Leg {
+  a: Spot
+  b: Spot
+  from: number
+  run: number
+}
+
+export const laneHeadWidth = (halfWidth: number) =>
+  Math.max(2 * halfWidth, LANE_HEAD_MIN_PX)
 
 export function laneHeadPlacer(scale: number, yToX: number) {
   const lanes = new Map<number, ReturnType<typeof grid>>()
@@ -117,74 +132,109 @@ export function laneHeadPlacer(scale: number, yToX: number) {
       stroke
     const turn =
       LANE_HEAD_SPACING_PX * Math.min(Math.max(1, threads), LANE_HEAD_TURNS)
-    const legs: { a: Spot; b: Spot; from: number; to: number; run: number }[] =
-      []
-    let total = 0
-    let previous: Spot | undefined
-    for (const p of points) {
-      const b = { x: p.x * scale, y: p.y * scale * yToX }
-      if (previous) {
-        const run = Math.hypot(b.x - previous.x, b.y - previous.y)
-        legs.push({ a: previous, b, from: total, to: total + run, run })
-        total += run
+    const width = laneHeadWidth(halfWidth)
+    const length = width * LANE_HEAD_LENGTH
+    const behind = stroke.behind ?? []
+    const ahead = stroke.ahead ?? []
+    const n = points.length
+    const own = (i: number) => points[against ? n - 1 - i : i]!
+    // the walk's line in the way it runs, in px
+    const line = Array.from(
+      { length: behind.length + n + ahead.length },
+      (_, i) => {
+        const p =
+          i < behind.length
+            ? behind[i]!
+            : i < behind.length + n
+              ? own(i - behind.length)
+              : ahead[i - behind.length - n]!
+        return { x: p.x * scale, y: p.y * scale * yToX }
+      },
+    )
+    const arcs = [0]
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1]!
+      const b = line[i]!
+      arcs.push(arcs[i - 1]! + Math.hypot(b.x - a.x, b.y - a.y))
+    }
+    // measured from the stroke's start
+    const start = arcs[behind.length]!
+    const legs: Leg[] = arcs.slice(1).map((arc, i) => ({
+      a: line[i]!,
+      b: line[i + 1]!,
+      from: arcs[i]! - start,
+      run: arc - arcs[i]!,
+    }))
+    const lineStart = -start
+    const lineEnd = arcs.at(-1)! - start
+    const total = arcs[behind.length + n - 1]! - start
+    const ran = legs.filter(leg => leg.run > 0)
+    const pointAt = (along: number) => {
+      let lo = 0
+      let hi = ran.length - 1
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1
+        if (ran[mid]!.from <= along) {
+          lo = mid
+        } else {
+          hi = mid - 1
+        }
       }
-      previous = b
+      const leg = ran[lo]
+      const f = leg ? Math.min(1, Math.max(0, (along - leg.from) / leg.run)) : 0
+      return (
+        leg && {
+          x: leg.a.x + (leg.b.x - leg.a.x) * f,
+          y: leg.a.y + (leg.b.y - leg.a.y) * f,
+        }
+      )
     }
     const count =
       total > 0 ? Math.max(1, Math.floor(total / LANE_HEAD_SPACING_PX)) : 0
-    const width = Math.max(2 * halfWidth, LANE_HEAD_MIN_PX)
     const inside = 2 * halfWidth >= LANE_HEAD_MIN_PX
     const ink = laneHeadInk(color, inside)
     const ownThread = threadGrid(walk, thread)
     const ownLane = laneGrid(walk)
     const heads: Arrowhead[] = []
-    const legFrom = (start: number, along: number) => {
-      let index = start
-      while (index < legs.length - 1 && (legs[index]?.to ?? along) < along) {
-        index++
-      }
-      return index
-    }
-    const place = (index: number, along: number, cleared: boolean) => {
-      const leg = legs[index]
-      if (leg && leg.run > 0) {
-        const { a, b, run } = leg
-        const f = (along - leg.from) / run
-        const at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }
-        if (
-          cleared ||
-          (ownThread.clear(at, turn) && ownLane.clear(at, LANE_HEAD_SPACING_PX))
-        ) {
-          ownThread.add(at)
-          ownLane.add(at)
-          const sign = against ? -1 : 1
-          const ux = (sign * (b.x - a.x)) / run
-          const uy = (sign * (b.y - a.y)) / run
-          const length = width * LANE_HEAD_LENGTH
-          heads.push({
-            x: (at.x + (ux * length) / 2) / scale,
-            y: (at.y + (uy * length) / 2) / (scale * yToX),
-            angle: Math.atan2(uy, ux),
-            length,
-            halfWidth: width / 2,
-            color: ink,
-            walk,
-            pass: thread,
-            node,
-            against,
-            ...(inside ? {} : { halo: true }),
-          })
-        }
+    const place = (along: number, cleared: boolean) => {
+      const base = pointAt(along)
+      const upTo = Math.min(along + length, lineEnd)
+      const from = pointAt(Math.max(upTo - length, lineStart))
+      const tip = pointAt(upTo)
+      const run = from && tip && Math.hypot(tip.x - from.x, tip.y - from.y)
+      if (
+        base &&
+        from &&
+        tip &&
+        run &&
+        (cleared ||
+          (ownThread.clear(base, turn) &&
+            ownLane.clear(base, LANE_HEAD_SPACING_PX)))
+      ) {
+        ownThread.add(base)
+        ownLane.add(base)
+        const ux = (tip.x - from.x) / run
+        const uy = (tip.y - from.y) / run
+        heads.push({
+          x: (base.x + (ux * length) / 2) / scale,
+          y: (base.y + (uy * length) / 2) / (scale * yToX),
+          angle: Math.atan2(uy, ux),
+          length,
+          halfWidth: width / 2,
+          color: ink,
+          walk,
+          pass: thread,
+          node,
+          against,
+          ...(inside ? {} : { halo: true }),
+        })
       }
     }
-    let index = 0
     for (let k = 0; k < count; k++) {
-      const along = ((k + 0.5) * total) / count
-      index = legFrom(index, along)
-      place(index, along, false)
+      place(((k + 0.5) * total) / count, false)
     }
     if (stroke.keepOne && heads.length === 0 && total >= LANE_HEAD_SPACING_PX) {
-      place(legFrom(0, total / 2), total / 2, true)
+      place(total / 2, true)
     }
     return heads
   }
