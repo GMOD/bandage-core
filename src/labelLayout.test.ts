@@ -747,9 +747,7 @@ test("a named loop writes its chip at the loop's middle where it fits, and its l
       }),
     ).sizes.map(l => [l.node, l.text])
   expect(sizes('L1HS · HG002#1')).toEqual([['b', '148 kb · L1HS · HG002#1']])
-  expect(sizes(`${'L1HS'.repeat(60)} · HG002#1`)).toEqual([
-    ['b', '148 kb'],
-  ])
+  expect(sizes(`${'L1HS'.repeat(60)} · HG002#1`)).toEqual([['b', '148 kb']])
   expect(
     layoutLabels(
       source({
