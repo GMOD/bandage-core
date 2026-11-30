@@ -465,6 +465,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
             edges: m.graph.edges,
             nodePositions: m.nodePositions,
             nodeShares: m.nodeShares,
+            nodeNames: m.nodeNames,
             folded: m.folded,
             pxPerBp,
             ink: lengths,

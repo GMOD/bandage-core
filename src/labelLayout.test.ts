@@ -734,6 +734,37 @@ test("a loop of loaded nodes writes its length at the loop's middle, read along 
   ])
 })
 
+test("a named loop writes its chip at the loop's middle where it fits, and its length where the chip does not", () => {
+  const graph = bigLoop()
+  const sizes = (chip: string) =>
+    layoutLabels(
+      source({
+        nodePositions: loopPositions,
+        nodeById: nodesById(graph.nodes),
+        graph,
+        drawnInk: inkOf(loopPositions),
+        nodeNames: new Map(['a', 'b', 'c'].map(id => [id, chip])),
+      }),
+    ).sizes.map(l => [l.node, l.text])
+  expect(sizes('148 kb · L1HS · HG002#1')).toEqual([
+    ['b', '148 kb · L1HS · HG002#1'],
+  ])
+  expect(sizes(`148 kb · ${'L1HS'.repeat(60)} · HG002#1`)).toEqual([
+    ['b', '148 kb'],
+  ])
+  expect(
+    layoutLabels(
+      source({
+        nodePositions: loopPositions,
+        nodeById: nodesById(graph.nodes),
+        graph,
+        drawnInk: inkOf(loopPositions),
+        nodeNames: new Map([['b', '148 kb · L1HS · HG002#1']]),
+      }),
+    ).sizes.map(l => l.text),
+  ).toEqual(['148 kb'])
+})
+
 test('loopLengths false writes no loop its length, and a placeholder still writes its own', () => {
   const loaded = bigLoop()
   const held = loopGraph([

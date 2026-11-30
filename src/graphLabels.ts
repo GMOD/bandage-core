@@ -917,6 +917,7 @@ export function loopLabelCandidates({
   edges,
   nodePositions,
   nodeShares,
+  nodeNames,
   folded,
   pxPerBp,
   ink,
@@ -929,6 +930,7 @@ export function loopLabelCandidates({
   SizeLabelArgs,
   | 'nodePositions'
   | 'nodeShares'
+  | 'nodeNames'
   | 'axis'
   | 'translateX'
   | 'translateY'
@@ -960,6 +962,8 @@ export function loopLabelCandidates({
     // nodes of one insertion do; a loop through nodes of several has none
     const shares = new Set(loop.nodes.map(id => nodeShares?.get(id)))
     const [share] = shares.size === 1 ? shares : []
+    const names = new Set(loop.nodes.map(id => nodeNames?.get(id)))
+    const [named] = names.size === 1 ? names : []
     const length = formatBpSpan(loop.least, loop.most)
     const text = share ? `${length} · ${share}` : length
     const halfW = labelHalfWidth(text)
@@ -974,11 +978,10 @@ export function loopLabelCandidates({
       const pair = `${loop.nodes[0]}>${loop.nodes.at(-1)}`
       const copy = seen.get(pair) ?? 0
       seen.set(pair, copy + 1)
-      const label = {
-        key: `loop:${pair}${copy ? `#${copy}` : ''}`,
-        node: middleNode,
-        text,
-      }
+      const key = `loop:${pair}${copy ? `#${copy}` : ''}`
+      const labels = (named === undefined ? [text] : [named, text]).map(
+        written => ({ key, node: middleNode, text: written }),
+      )
       const { drawn } = loop
       const own = ({ node, edge }: InkOwner) =>
         node !== undefined
@@ -991,28 +994,35 @@ export function loopLabelCandidates({
       const spots = LENGTH_SPOTS.map(fraction =>
         screen(polylinePointAt(line, fraction)),
       ).filter(p => onPane(p, pane))
-      const along = spots
-        .map(({ x, y }) => ({
-          label: { ...label, x, y },
-          box: boxAt(halfW, x, y),
-        }))
-        .filter(
-          ({ box }) =>
-            insideFrame(box, pane) &&
-            runsOnPast(onScreen, box) &&
-            runsUnderOnce(onScreen, grown(box, ownHalf)),
-        )
+      const along = labels.flatMap(label =>
+        spots
+          .map(({ x, y }) => ({
+            label: { ...label, x, y },
+            box: boxAt(labelHalfWidth(label.text), x, y),
+          }))
+          .filter(
+            ({ box }) =>
+              insideFrame(box, pane) &&
+              runsOnPast(onScreen, box) &&
+              runsUnderOnce(onScreen, grown(box, ownHalf)),
+          ),
+      )
       const [middle] = spots
       if (middle) {
         candidates.push({
-          id: label.key,
+          id: key,
           kept: false,
           middle,
           along,
           own,
           stacked: () =>
-            stackedSpots(label, halfW, middle, rowsOnPane(height)).filter(
-              ({ box }) => insideFrame(box, pane),
+            labels.flatMap(label =>
+              stackedSpots(
+                label,
+                labelHalfWidth(label.text),
+                middle,
+                rowsOnPane(height),
+              ).filter(({ box }) => insideFrame(box, pane)),
             ),
         })
       }
