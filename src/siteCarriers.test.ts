@@ -4,7 +4,7 @@ import { hostedTables } from '../test_data/hosted/hostedTables'
 import svaHG00642 from '../test_data/repeats/sva-HG00642-2.json'
 import { sizeLabelCandidates } from './graphLabels'
 import { loadGraph } from './pipeline'
-import { repeatName } from './repeatName'
+import { outLineAlignments, repeatName } from './repeatName'
 import {
   carriersBySite,
   chipCarrier,
@@ -149,19 +149,19 @@ describe('a site’s carriers', () => {
 describe('a named site’s words', () => {
   const carrier = { path: svaHG00642.path, start: svaHG00642.start, bp: 2921 }
   const name = repeatName(
-    svaHG00642.features,
+    outLineAlignments(svaHG00642.features) ?? [],
     svaHG00642.start,
     svaHG00642.end,
-  )!
+  ) ?? { family: '', className: '', bp: 0, of: 0 }
 
   test('the chip leads with the carrier’s length and ends with its haplotype', () => {
     expect(siteChip(carrier, name)).toBe('2.9 kb · SVA_F · HG00642#2')
   })
 
-  test('the hover says the family and class, how much of the stretch it covers, where and in which assembly it was read, and that no other haplotype is named', () => {
+  test('the hover says the family and class, that it covers more than half the stretch, where and in which assembly it was read, and that no other haplotype is named', () => {
     expect(siteNameLines(carrier, name, 'GCA_042028155.1')).toEqual([
       'RepeatMasker: SVA_F, Retroposon/SVA',
-      '2,521 of 2,921 bp',
+      'More than half of its 2,921 bp',
       'HG00642#2#CM086618.1:26,051,785-26,054,705',
       'Assembly GCA_042028155.1',
       'Other haplotypes here are not named',

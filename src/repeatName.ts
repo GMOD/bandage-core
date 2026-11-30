@@ -5,33 +5,49 @@ export interface RepeatName {
   of: number
 }
 
-interface AlignedLine {
+/**
+ * One RepeatMasker alignment on a contig: its family and class and the
+ * 0-based half-open stretch it aligns over
+ */
+export interface RepeatAlignment {
   family: string
   className: string
   start: number
   end: number
 }
 
-// The RepeatMasker .out lines a bigBed feature's description holds, comma
-// separated: whitespace fields 5 and 6 the 1-based inclusive start and end on
-// the contig, 9 the family and 10 the class; undefined for a line that does
-// not read so
-function alignedLines(description: string) {
-  return description.split(',').map((line): AlignedLine | undefined => {
-    const fields = line.trim().split(/\s+/)
-    const start = Number(fields[5]) - 1
-    const end = Number(fields[6])
-    const family = fields[9] ?? ''
-    const className = fields[10] ?? ''
-    return Number.isInteger(start) &&
-      Number.isInteger(end) &&
-      start >= 0 &&
-      start < end &&
-      family !== '' &&
-      className !== ''
-      ? { family, className, start, end }
-      : undefined
-  })
+// A RepeatMasker .out line: whitespace fields 5 and 6 the 1-based inclusive
+// start and end on the contig, 9 the family and 10 the class
+function outLineAlignment(line: string): RepeatAlignment | undefined {
+  const fields = line.trim().split(/\s+/)
+  const start = Number(fields[5]) - 1
+  const end = Number(fields[6])
+  const family = fields[9] ?? ''
+  const className = fields[10] ?? ''
+  return Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 0 &&
+    start < end &&
+    family !== '' &&
+    className !== ''
+    ? { family, className, start, end }
+    : undefined
+}
+
+/**
+ * The alignments the .out lines of bigBed features' descriptions state,
+ * comma separated within a feature; undefined where any line does not read
+ * as one
+ */
+export function outLineAlignments(
+  features: readonly { description: string }[],
+) {
+  const alignments = features.flatMap(feature =>
+    feature.description.split(',').map(outLineAlignment),
+  )
+  return alignments.every(alignment => alignment !== undefined)
+    ? alignments
+    : undefined
 }
 
 // The bases of [start, end) that one or more of `spans` cover
@@ -59,34 +75,28 @@ function coveredBp(
 }
 
 /**
- * The RepeatMasker family whose aligned bases cover more than half of the
- * contig stretch [start, end), read from each feature's description and never
- * from its extent, with its class and the bases it covers of the stretch's;
- * undefined where no family does, where two do, or where a description does
- * not read as RepeatMasker lines
+ * The RepeatMasker family whose alignments cover more than half of the
+ * contig stretch [start, end), with its class and the bases it covers of
+ * the stretch's; undefined where no family does or where two do
  */
 export function repeatName(
-  features: readonly { description: string }[],
+  alignments: readonly RepeatAlignment[],
   start: number,
   end: number,
 ) {
-  const lines = features.flatMap(feature => alignedLines(feature.description))
-  const byFamily = new Map<string, AlignedLine[]>()
-  for (const line of lines) {
-    if (line) {
-      byFamily.set(line.family, (byFamily.get(line.family) ?? []).concat(line))
-    }
+  const byFamily = new Map<string, RepeatAlignment[]>()
+  for (const alignment of alignments) {
+    byFamily.set(
+      alignment.family,
+      (byFamily.get(alignment.family) ?? []).concat(alignment),
+    )
   }
   const of = end - start
-  const named = [...byFamily.values()]
-    .map((spans): RepeatName => ({
-      family: spans[0]!.family,
-      className: spans[0]!.className,
-      bp: coveredBp(spans, start, end),
-      of,
-    }))
-    .filter(name => 2 * name.bp > of)
-  return of > 0 && named.length === 1 && lines.every(line => line !== undefined)
-    ? named[0]
-    : undefined
+  const named = [...byFamily].flatMap(([family, spans]): RepeatName[] => {
+    const bp = coveredBp(spans, start, end)
+    return 2 * bp > of
+      ? [{ family, className: spans[0]?.className ?? '', bp, of }]
+      : []
+  })
+  return of > 0 && named.length === 1 ? named[0] : undefined
 }

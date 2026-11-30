@@ -4,19 +4,30 @@ import mixed from '../test_data/repeats/mixed-HG00097-1.json'
 import svaHG00642 from '../test_data/repeats/sva-HG00642-2.json'
 import svaHG01109 from '../test_data/repeats/sva-HG01109-1.json'
 import tgg from '../test_data/repeats/tgg-HG01109-1.json'
-import { repeatName } from './repeatName'
+import { outLineAlignments, repeatName } from './repeatName'
 
 // a RepeatMasker .out line over the 1-based inclusive [from, to]
 const outLine = (from: number, to: number, family = 'AluY') =>
   `2000 10.0 0.0 0.0 c1 ${from} ${to} (1000) + ${family} SINE/Alu 1 300 (0) 7`
 
+// an AluY alignment over the 0-based half-open [start, end)
+const aluY = (start: number, end: number) => ({
+  family: 'AluY',
+  className: 'SINE/Alu',
+  start,
+  end,
+})
+
 const named = (fixture: {
   start: number
   end: number
   features: { description: string }[]
-}) => repeatName(fixture.features, fixture.start, fixture.end)
+}) => {
+  const alignments = outLineAlignments(fixture.features)
+  return alignments && repeatName(alignments, fixture.start, fixture.end)
+}
 
-describe('repeatName', () => {
+describe('repeatName of the .out lines in bigBed descriptions', () => {
   test('both SVA carriers at chr2:25,999,420 are SVA_F by their aligned bases, though an L1ME3B feature spans more of each', () => {
     expect(named(svaHG01109)).toEqual({
       family: 'SVA_F',
@@ -52,26 +63,40 @@ describe('repeatName', () => {
     expect(named(kir)).toBeUndefined()
   })
 
-  test('an empty or malformed description names nothing, even beside a line that would', () => {
-    expect(repeatName([{ description: '' }], 0, 100)).toBeUndefined()
+  test('an empty or malformed description gives no alignments, even beside a line that reads', () => {
+    expect(outLineAlignments([{ description: '' }])).toBeUndefined()
     expect(
-      repeatName([{ description: 'not an out line' }], 0, 100),
+      outLineAlignments([{ description: 'not an out line' }]),
     ).toBeUndefined()
     expect(
-      repeatName(
-        [{ description: outLine(1, 100) }, { description: '1 2 3' }],
-        0,
-        100,
-      ),
+      outLineAlignments([
+        { description: outLine(1, 100) },
+        { description: '1 2 3' },
+      ]),
     ).toBeUndefined()
+    expect(outLineAlignments([])).toEqual([])
+  })
+
+  test('a line’s 1-based inclusive start and end are read as the 0-based half-open stretch it aligns over, each comma separated line its own alignment', () => {
+    expect(
+      outLineAlignments([
+        { description: `${outLine(901, 960)},${outLine(1, 1, 'L2a')}` },
+      ]),
+    ).toEqual([
+      aluY(900, 960),
+      { family: 'L2a', className: 'SINE/Alu', start: 0, end: 1 },
+    ])
+  })
+})
+
+describe('repeatName', () => {
+  test('names nothing of no alignments', () => {
     expect(repeatName([], 0, 100)).toBeUndefined()
   })
 
   test('a family covering exactly half the stretch is not named, and one base more is', () => {
-    expect(
-      repeatName([{ description: outLine(1, 50) }], 0, 100),
-    ).toBeUndefined()
-    expect(repeatName([{ description: outLine(1, 51) }], 0, 100)).toEqual({
+    expect(repeatName([aluY(0, 50)], 0, 100)).toBeUndefined()
+    expect(repeatName([aluY(0, 51)], 0, 100)).toEqual({
       family: 'AluY',
       className: 'SINE/Alu',
       bp: 51,
@@ -79,36 +104,32 @@ describe('repeatName', () => {
     })
   })
 
-  test("a family's overlapping lines count each base once, within one feature or across two", () => {
-    expect(
-      repeatName(
-        [{ description: `${outLine(1, 30)},${outLine(11, 40)}` }],
-        0,
-        100,
-      ),
-    ).toBeUndefined()
-    expect(
-      repeatName(
-        [{ description: outLine(1, 40) }, { description: outLine(1, 40) }],
-        0,
-        100,
-      ),
-    ).toBeUndefined()
-    expect(
-      repeatName(
-        [{ description: `${outLine(1, 30)},${outLine(21, 60)}` }],
-        0,
-        100,
-      )?.bp,
-    ).toBe(60)
+  test("a family's overlapping alignments count each base once", () => {
+    expect(repeatName([aluY(0, 30), aluY(10, 40)], 0, 100)).toBeUndefined()
+    expect(repeatName([aluY(0, 40), aluY(0, 40)], 0, 100)).toBeUndefined()
+    expect(repeatName([aluY(0, 30), aluY(20, 60)], 0, 100)?.bp).toBe(60)
   })
 
-  test('lines are clipped to the stretch, their 1-based start read as the base before it', () => {
+  test('alignments are clipped to the stretch', () => {
+    expect(repeatName([aluY(0, 1000)], 900, 1100)).toBeUndefined()
+    expect(repeatName([aluY(900, 960)], 900, 1000)).toEqual({
+      family: 'AluY',
+      className: 'SINE/Alu',
+      bp: 60,
+      of: 100,
+    })
+  })
+
+  test('two families each over half name nothing', () => {
     expect(
-      repeatName([{ description: outLine(1, 1000) }], 900, 1100),
+      repeatName(
+        [
+          aluY(0, 60),
+          { family: 'L2a', className: 'LINE/L2', start: 40, end: 100 },
+        ],
+        0,
+        100,
+      ),
     ).toBeUndefined()
-    expect(repeatName([{ description: outLine(901, 960) }], 900, 1000)).toEqual(
-      { family: 'AluY', className: 'SINE/Alu', bp: 60, of: 100 },
-    )
   })
 })

@@ -87,7 +87,7 @@ export const siteNameLines = (
   assembly: string,
 ) => [
   `RepeatMasker: ${name.family}, ${name.className}`,
-  `${groupDigits(name.bp)} of ${groupDigits(name.of)} bp`,
+  `More than half of its ${groupDigits(name.of)} bp`,
   regionLabel({
     refName: carrier.path,
     start: carrier.start,

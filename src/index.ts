@@ -456,8 +456,8 @@ export {
   siteEncodingOf,
 } from './siteEncoding'
 export type { GraphEncoding, SiteEncoding } from './siteEncoding'
-export { repeatName } from './repeatName'
-export type { RepeatName } from './repeatName'
+export { outLineAlignments, repeatName } from './repeatName'
+export type { RepeatAlignment, RepeatName } from './repeatName'
 export { chipCarrier, siteChip, siteNameLines } from './siteCarriers'
 export type { OwnRows } from './siteCarriers'
 export type {
