@@ -406,7 +406,8 @@ interface SizeLabelArgs {
   nodeShares?: ReadonlyMap<string, string>
   // nodes whose label is their share alone: sharedNodeLengths'
   shareOnly?: ReadonlySet<string>
-  // a named site's label by node id, tried before its length
+  // a named site's chip by node id, tried after its length before the
+  // length alone
   nodeNames?: ReadonlyMap<string, string>
   // Alleles the layout drew over the reference they replace: their nodes
   // keep their lengths off the drawing, since a length written across a bar
@@ -650,9 +651,9 @@ export function sizeLabelCandidates({
           : `${length} · ${share}`
         : length
       const named = nodeNames?.get(id)
-      const labels = (named === undefined ? [plain] : [named, plain]).map(
-        text => ({ key: `node:${id}`, node: id, text }),
-      )
+      const labels = (
+        named === undefined ? [plain] : [`${plain} · ${named}`, plain]
+      ).map(text => ({ key: `node:${id}`, node: id, text }))
       const line = drawn >= MIN_ALONG_PX ? segments.map(screen) : []
       const along = labels.flatMap(label => {
         const halfW = labelHalfWidth(label.text)
@@ -979,9 +980,9 @@ export function loopLabelCandidates({
       const copy = seen.get(pair) ?? 0
       seen.set(pair, copy + 1)
       const key = `loop:${pair}${copy ? `#${copy}` : ''}`
-      const labels = (named === undefined ? [text] : [named, text]).map(
-        written => ({ key, node: middleNode, text: written }),
-      )
+      const labels = (
+        named === undefined ? [text] : [`${text} · ${named}`, text]
+      ).map(written => ({ key, node: middleNode, text: written }))
       const { drawn } = loop
       const own = ({ node, edge }: InkOwner) =>
         node !== undefined

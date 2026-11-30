@@ -1,4 +1,4 @@
-import { formatBp, groupDigits } from './graphLabels'
+import { groupDigits } from './graphLabels'
 import { regionLabel } from './hoverText'
 import { panSNHaplotype } from './pansn'
 
@@ -76,9 +76,12 @@ export function chipCarrier(
   )[0]
 }
 
-/** A named site's label: the carrier's length, the family and the haplotype */
+/**
+ * A named site's chip: the family and the haplotype it was read in, written
+ * after the length the site's label states, which a range of carriers keeps
+ */
 export const siteChip = (carrier: SiteCarrier, name: RepeatName) =>
-  `${formatBp(carrier.bp)} · ${name.family} · ${haplotypeOfPath(carrier.path)}`
+  `${name.family} · ${haplotypeOfPath(carrier.path)}`
 
 /** What a named site's hover says of the name and where it was read */
 export const siteNameLines = (

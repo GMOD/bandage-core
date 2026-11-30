@@ -83,7 +83,8 @@ export interface LabelLayoutSource {
   nodeLengths: Map<string, number>
   // the shares written after them: labelledNodeShares' texts
   nodeShares?: ReadonlyMap<string, string>
-  // named sites' labels by node id, siteChip's, each tried before the length
+  // named sites' chips by node id, siteChip's, each tried after the length
+  // before the length alone
   nodeNames?: ReadonlyMap<string, string>
   // labelledNodeShares' links
   linkShares?: ReadonlyMap<number, string>

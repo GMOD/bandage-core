@@ -154,8 +154,8 @@ describe('a named site’s words', () => {
     svaHG00642.end,
   ) ?? { family: '', className: '', bp: 0, of: 0 }
 
-  test('the chip leads with the carrier’s length and ends with its haplotype', () => {
-    expect(siteChip(carrier, name)).toBe('2.9 kb · SVA_F · HG00642#2')
+  test('the chip is the family and the haplotype it was read in', () => {
+    expect(siteChip(carrier, name)).toBe('SVA_F · HG00642#2')
   })
 
   test('the hover says the family and class, how much of the stretch it covers, where and in which assembly it was read, and that no other haplotype is named', () => {
@@ -170,7 +170,7 @@ describe('a named site’s words', () => {
 })
 
 describe('a named node’s label', () => {
-  const along = (px: number) =>
+  const along = (px: number, lengthSpan?: { least: number; most: number }) =>
     sizeLabelCandidates({
       nodePositions: {
         n: [
@@ -179,7 +179,8 @@ describe('a named node’s label', () => {
         ],
       },
       nodeLengths: new Map([['n', 2921]]),
-      nodeNames: new Map([['n', '2.9 kb · SVA_F · HG00642#2']]),
+      nodeNames: new Map([['n', 'SVA_F · HG00642#2']]),
+      nodeById: new Map([['n', { lengthSpan }]]),
       axis: { scaleX: 1, scaleY: 1 },
       translateX: 0,
       translateY: 0,
@@ -195,6 +196,12 @@ describe('a named node’s label', () => {
 
   test('is the length where the chip does not fit along the node', () => {
     expect(new Set(along(100))).toEqual(new Set(['2.9 kb']))
+  })
+
+  test('keeps the range of a site whose carriers differ in length', () => {
+    const texts = along(500, { least: 2634, most: 2921 }) ?? []
+    expect(texts[0]).toBe('2.6–2.9 kb · SVA_F · HG00642#2')
+    expect(texts).toContain('2.6–2.9 kb')
   })
 })
 

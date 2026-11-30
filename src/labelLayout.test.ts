@@ -746,10 +746,8 @@ test("a named loop writes its chip at the loop's middle where it fits, and its l
         nodeNames: new Map(['a', 'b', 'c'].map(id => [id, chip])),
       }),
     ).sizes.map(l => [l.node, l.text])
-  expect(sizes('148 kb · L1HS · HG002#1')).toEqual([
-    ['b', '148 kb · L1HS · HG002#1'],
-  ])
-  expect(sizes(`148 kb · ${'L1HS'.repeat(60)} · HG002#1`)).toEqual([
+  expect(sizes('L1HS · HG002#1')).toEqual([['b', '148 kb · L1HS · HG002#1']])
+  expect(sizes(`${'L1HS'.repeat(60)} · HG002#1`)).toEqual([
     ['b', '148 kb'],
   ])
   expect(
@@ -759,7 +757,7 @@ test("a named loop writes its chip at the loop's middle where it fits, and its l
         nodeById: nodesById(graph.nodes),
         graph,
         drawnInk: inkOf(loopPositions),
-        nodeNames: new Map([['b', '148 kb · L1HS · HG002#1']]),
+        nodeNames: new Map([['b', 'L1HS · HG002#1']]),
       }),
     ).sizes.map(l => l.text),
   ).toEqual(['148 kb'])
