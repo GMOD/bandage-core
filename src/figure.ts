@@ -15,6 +15,7 @@ import {
   labelledNodeLengths,
   labelledNodeShares,
   sizeLeader,
+  writesShare,
 } from './graphLabels'
 import { geneLeader, layoutLabels } from './labelLayout'
 import { FIT_PADDING } from './layout/fitAssumptions'
@@ -652,7 +653,9 @@ export function figureSvg(
         panels: facets?.panels,
         walkLabel: labelOf,
         nodeWidth,
-        nodeSharesOf: nodeShares.of,
+        nodeSharesOf: writesShare(views.flatMap(v => (v ? v.labels.sizes : [])))
+          ? nodeShares.of
+          : 0,
         compact: o.compactKey ?? FIGURE_DEFAULTS.compactKey,
         counts: o.keyCounts ?? FIGURE_DEFAULTS.keyCounts,
         contigThickness,

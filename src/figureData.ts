@@ -5,11 +5,18 @@ import { parseRegion } from './gbzCut'
 import { EXON_COLOR } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
-import { FADED_KEY_INK, RAMP_KEY_STOPS, drawnMarks, graphKey } from './graphKey'
+import {
+  FADED_KEY_INK,
+  RAMP_KEY_STOPS,
+  drawnMarks,
+  graphKey,
+  tooSmallText,
+} from './graphKey'
 import {
   labelledNodeLengths,
   labelledNodeShares,
   sizeLeader,
+  writesShare,
 } from './graphLabels'
 import { geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
@@ -909,6 +916,14 @@ export function figureData(
     })
   }
 
+  const marks = drawnMarks(batches)
+  const tooSmall = graph.threadFold
+    ? ''
+    : tooSmallText(
+        marks.foldedNodes.size,
+        marks.foldedSkips.size,
+        marks.foldedUnderBp,
+      )
   const key = graphKey(graph, layout, {
     region: o.region,
     referenceName,
@@ -917,17 +932,16 @@ export function figureData(
     panels: facets?.panels,
     walkLabel: labelOf,
     nodeWidth,
-    nodeSharesOf: nodeShares.of,
+    nodeSharesOf: writesShare(placed.sizes) ? nodeShares.of : 0,
     compact: o.compactKey ?? FIGURE_DEFAULTS.compactKey,
     counts: o.keyCounts ?? FIGURE_DEFAULTS.keyCounts,
     contigThickness,
     edgeWidth: o.edgeWidth ?? FIGURE_DEFAULTS.edgeWidth,
     connectorThickness:
       o.connectorThickness ?? FIGURE_DEFAULTS.connectorThickness,
-    marks: drawnMarks(batches),
+    marks,
     genePins: pinned,
     unlabelled: placed.unlabelled,
-    lengthLabels: o.nodeLengths ?? FIGURE_DEFAULTS.nodeLengths,
   })
 
   const passes = columns<PassRow>({
@@ -998,6 +1012,9 @@ export function figureData(
       },
       // the graph's key, as every reader draws it (graphKey.ts)
       graphKey: graphKeyTable(key),
+      // what the drawing folds as too small to draw, which no key line names,
+      // for a host to say outside the key
+      ...(tooSmall ? { notDrawn: tooSmall } : {}),
       ...(fold
         ? {
             smallSites: {

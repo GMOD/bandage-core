@@ -96,7 +96,7 @@ export {
   threadsOf,
 } from './threadFold'
 export type { ThreadEvent, ThreadFoldResult } from './threadFold'
-export { THREAD_LANE_KEY, threadFoldKey, threadLabel } from './threadKey'
+export { threadLabel } from './threadKey'
 export { EDGE_WIDTHS, drawnEdgeWidth, linkWidthPx } from './edgeWidths'
 export type { EdgeWidth } from './edgeWidths'
 export { BUBBLE_SPREADS, COMPRESSED_KEY } from './bubbleSpreads'
@@ -214,6 +214,7 @@ export {
   RAMP_KEY_STOPS,
   drawnMarks,
   graphKey,
+  tooSmallText,
   unlabelledText,
   walkKeyEntry,
 } from './graphKey'

@@ -407,6 +407,43 @@ test('the dashed key is there only when a drawn deletion stays dashed', async ()
   expect(await keyOf(['a#1#c'])).toBeUndefined()
 })
 
+test('the key says what the shares count only where the labels write one', async () => {
+  const gfa = [
+    'S\tr1\t*\tLN:i:50000',
+    'S\tx\t*\tLN:i:20000',
+    'S\tr2\t*\tLN:i:50000',
+    ...['r1 x', 'x r2', 'r1 r2'].map(pair => {
+      const [from, to] = pair.split(' ')
+      return `L\t${from}\t+\t${to}\t+\t0M`
+    }),
+    'W\tref\t0\tchr\t0\t100000\t>r1>r2',
+    'W\th1\t1\tchr\t0\t120000\t>r1>x>r2',
+  ].join('\n')
+  const { graph, layout } = await laidOutGraph(gfa, 'shares', undefined, {
+    layout: 'auto',
+    referencePath: 'ref#0#chr',
+  })
+  const figure = (walks?: { walk: string }[]) => {
+    const d = figureData(graph, layout, { nodeShares: true, walks })
+    const svg = figureSvg(graph, layout, {
+      nodeShares: true,
+      walks,
+      width: 600,
+    })
+    return {
+      written: d.labels.text.some(text => text.includes('%')),
+      keyed: d.meta.graphKey.key.includes('shares'),
+      svg: svg.includes('%: '),
+    }
+  }
+  expect(figure()).toEqual({ written: true, keyed: true, svg: true })
+  expect(figure([{ walk: 'h1#1#chr' }])).toEqual({
+    written: false,
+    keyed: false,
+    svg: false,
+  })
+})
+
 test('the key says a layout under compress is not to scale', async () => {
   const gfa = [
     ...[100, 10, 100].map((n, id) => `S\t${id}\t${'A'.repeat(n)}`),
@@ -670,20 +707,22 @@ test('the sites table lists each folded site, its nodes and links each once and 
   expect(d.meta.smallSites?.bp).toBeGreaterThan(
     (d.sites?.bp ?? []).reduce((a, b) => Math.max(a, b), 0),
   )
-  const keyRow = d.meta.graphKey.key.indexOf('too-small')
-  expect(d.meta.graphKey.text[keyRow]).toBe(
+  expect(d.meta.graphKey.text).not.toContainEqual(
+    expect.stringMatching(/not drawn/),
+  )
+  expect(d.meta.notDrawn).toBe(
     `1 node and 1 skip under ${d.meta.smallSites?.bp} bp not drawn`,
   )
-  expect(d.meta.graphKey.swatch[keyRow]).toBe('')
   const nodes = figureData(graph, layout, { smallSites: 'nodes' })
   expect(nodes.sites).toBeUndefined()
   expect(nodes.meta.smallSites).toBeUndefined()
   expect(Object.keys(nodes)).not.toContain('sites')
   expect(Object.keys(nodes.meta)).not.toContain('smallSites')
   expect(nodes.nodes.node).toContain('a1+')
-  expect(
-    nodes.meta.graphKey.text[nodes.meta.graphKey.key.indexOf('too-small')],
-  ).toMatch(/^1 skip under [\d,]+ bp not drawn$/)
+  expect(nodes.meta.graphKey.text).not.toContainEqual(
+    expect.stringMatching(/not drawn/),
+  )
+  expect(nodes.meta.notDrawn).toMatch(/^1 skip under [\d,]+ bp not drawn$/)
 })
 
 // A 5 bp loop the cut did not load, a placeholder, between 10 kb flanks: at

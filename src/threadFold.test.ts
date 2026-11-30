@@ -41,7 +41,7 @@ import {
   threadsOf,
   threadsThrough,
 } from './threadFold'
-import { THREAD_LANE_KEY, threadFoldKey, threadLabel } from './threadKey'
+import { threadLabel } from './threadKey'
 import { encodedColor } from './walkEncoding'
 import { facetLifts, walkLift } from './walkHighlight'
 
@@ -547,7 +547,7 @@ test('the key names a thread by its count and the picks it holds', () => {
 // false at SV-mul-10k-100k chr19:7061813, where HG00097#1's 527 bp allele is
 // runs of 453, 1, 1, 1, 2, 27 and 1 bp between short reference steps, each
 // under 472 bp, so it rides the reference with the haplotypes that lack it
-test('an inversion shorter than the fold folds away with the reference it inverts, and the key says a fold does not draw one', () => {
+test('an inversion shorter than the fold folds away with the reference it inverts, and the key has no line for it', () => {
   const inverted = foldThreads(
     loadGraph(
       [
@@ -573,32 +573,8 @@ test('an inversion shorter than the fold folds away with the reference it invert
   expect(
     graphKey(graph!, layout, { marks: drawnMarks([]), referenceName: 'chr' })
       .flatMap(section => section.entries)
-      .find(entry => entry.key === 'thread-fold')?.text,
-  ).toContain('inverts')
-})
-
-test('the key says which sequence a fold does not draw, at the bp it folds under', () => {
-  expect(threadFoldKey({ belowBp: 1889 }, 'GRCh38 chr1')).toBe(
-    'not drawn: sequence under 1,889 bp that a haplotype adds, skips or inverts before rejoining GRCh38 chr1',
-  )
-  const { graph } = folded()
-  const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const text = (lift?: ReturnType<typeof walkLift>) =>
-    graphKey(graph, layout, {
-      marks: drawnMarks([]),
-      lift,
-      referenceName: 'chr',
-    })
-      .flatMap(section => section.entries)
-      .map(entry => [entry.key, entry.text])
-  expect(text()).toContainEqual([
-    'thread-fold',
-    'not drawn: sequence under 500 bp that a haplotype adds, skips or inverts before rejoining chr',
-  ])
-  expect(text().map(([key]) => key)).not.toContain('thread-lane')
-  expect(
-    text(walkLift(graph, threadLayers(graph, [{ walk: 'h3#1#chr' }]))),
-  ).toContainEqual(['thread-lane', THREAD_LANE_KEY])
+      .map(entry => entry.text),
+  ).not.toContainEqual(expect.stringMatching(/not drawn|inverts/))
 })
 
 test('the key says a node off the reference is not compared by sequence, on any fold with such a node, open or collapsed, and on no other', () => {
@@ -632,7 +608,37 @@ test('the key says a node off the reference is not compared by sequence, on any 
   }
 })
 
-test('a compact key names the lit threads by their counts alone, drops the lane note, and opens a second line on the shares and what the fold does not draw', () => {
+test('under the reference ramp the off-reference chip says the fold does not compare its sequence, and no note repeats it', () => {
+  const { graph } = folded(
+    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
+    1000,
+  )
+  const layout = layoutModeByValue('ordered').run(graph, undefined)!
+  const referenceRamp = computeReferenceRamp(graph, { start: 0, end: 100_000 })
+  const batch = buildGeometry({
+    graph,
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    nodePositions: layout.nodePositions,
+    colorScheme: 'reference-position',
+    referenceRamp,
+    contigThickness: 6,
+    connectorThickness: 2,
+    drawPaths: false,
+    axis: { scaleX: 0.1, scaleY: 0.1 },
+  })
+  expect(
+    graphKey(graph, layout, {
+      marks: drawnMarks([batch]),
+      referenceRamp,
+      referenceName: 'chr',
+    })
+      .flatMap(section => section.entries)
+      .filter(entry => entry.text.includes('not compared'))
+      .map(entry => [entry.key, entry.text, entry.swatch?.kind]),
+  ).toEqual([['off', 'off chr: sequence not compared', 'chip']])
+})
+
+test('a compact key names the lit threads by their counts alone and opens a second line on the shares and what the fold does not draw', () => {
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const lift = walkLift(
@@ -667,12 +673,7 @@ test('a compact key names the lit threads by their counts alone, drops the lane 
   expect(
     key(false).flatMap(s => s.entries.map(e => e.strong ?? e.text)),
   ).toEqual(
-    expect.arrayContaining([
-      '2 haplotypes, h3#1 among them',
-      THREAD_LANE_KEY,
-      sharesKey(5),
-      threadFoldKey({ belowBp: 500 }, 'chr'),
-    ]),
+    expect.arrayContaining(['2 haplotypes, h3#1 among them', sharesKey(5)]),
   )
   expect(lines.slice(0, 2)).toEqual([
     [
@@ -687,9 +688,9 @@ test('a compact key names the lit threads by their counts alone, drops the lane 
     ],
     ['shares', true, ['%: of the 5 haplotypes drawn']],
   ])
-  expect(lines.find(([id]) => id === 'too-small')?.[2]).toEqual([
-    'differences under 500 bp not drawn',
-  ])
+  expect(
+    key(true).flatMap(section => section.entries.map(e => e.text)),
+  ).not.toContainEqual(expect.stringMatching(/not drawn/))
   expect(lines.filter(([, newLine]) => newLine)).toHaveLength(1)
 })
 
@@ -741,11 +742,7 @@ test('compactKey is off by default, and on lays the figure key in two lines', ()
   expect(svg(false)).toBe(svg())
   expect(keyLines(svg(true))).toEqual([
     ['2 haplotypes', '1 haplotype', 'other haplotypes', LANE_HEADS_AGAINST_KEY],
-    [
-      '%: of the 5 haplotypes drawn',
-      'differences under 500 bp not drawn',
-      '1 to 5 haplotypes',
-    ],
+    ['%: of the 5 haplotypes drawn', '1 to 5 haplotypes'],
   ])
 })
 
@@ -773,7 +770,7 @@ test('keyCounts is on by default, and off keys no haplotype count, neither a lit
     const uncounted = keyTexts({ compactKey, keyCounts: false })
     expect(uncounted.filter(counted)).toEqual([])
     expect(uncounted).toContain('other haplotypes')
-    expect(uncounted.some(text => text.includes('not drawn'))).toBe(true)
+    expect(uncounted.some(text => text.includes('not drawn'))).toBe(false)
   }
 })
 
@@ -1547,9 +1544,9 @@ test("a fold's shares count the haplotypes that walk a node, and those that walk
   expect(shares.texts.get(skipped.id)).toBe(formatShare(2, 4))
 })
 
-// chr7 read "not drawn: ... shorter than 439 bp" and "2 skips under 916 bp
-// not drawn"
-test('a thread fold states one threshold for what it does not draw, and draws every site at or over it whatever the zoom', () => {
+// the owner keys no small site at overview, so a fold's key has no line for
+// the differences under its threshold
+test("a thread fold's figure key has no line for what the fold does not draw", () => {
   const wide = loadGraph(
     `S\ta\t*\tLN:i:500000
 S\tb\t*\tLN:i:600
@@ -1569,9 +1566,7 @@ W\th1\t1\tchr\t0\t1000000\t>a>c`,
     edgeWidth: 'walks',
     width: 1000,
   }).meta.graphKey.text
-  expect(lines.filter(line => line.includes('not drawn'))).toEqual([
-    threadFoldKey({ belowBp: 500 }, 'ref chr'),
-  ])
+  expect(lines.filter(line => line.includes('not drawn'))).toEqual([])
 })
 
 test('the key gives a link no haplotype walks both ends of as 0 haplotypes', () => {
@@ -1583,10 +1578,22 @@ test('the key gives a link no haplotype walks both ends of as 0 haplotypes', () 
     ),
   }
   const layout = layoutModeByValue('ordered').run(thin, undefined)!
+  const batch = buildGeometry({
+    graph: thin,
+    nodeById: new Map(thin.nodes.map(n => [n.id, n])),
+    nodePositions: layout.nodePositions,
+    colorScheme: 'uniform',
+    contigThickness: 6,
+    connectorThickness: 2,
+    drawPaths: false,
+    nodeWidth: 'walks',
+    edgeWidth: 'walks',
+    axis: { scaleX: 0.1, scaleY: 0.1 },
+  })
   const key = graphKey(thin, layout, {
     nodeWidth: 'walks',
     edgeWidth: 'walks',
-    marks: drawnMarks([]),
+    marks: drawnMarks([batch]),
   })
   expect(
     key.flatMap(s => s.entries).find(e => e.key === 'link-width-0')?.text,

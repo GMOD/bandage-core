@@ -164,6 +164,8 @@ export interface GraphLabel {
   // the node whose length it writes
   node: string
   text: string
+  // the share of haplotypes it writes, where it writes one
+  share?: string
   // screen pixels, already through the transform the canvas draws with: the
   // collision test needs them anyway, and returning layout units would have the
   // caller redo the arithmetic that decided which labels there are
@@ -173,6 +175,11 @@ export interface GraphLabel {
   // which a leader joins it to
   leader?: { x: number; y: number }
 }
+
+// whether a placed label writes a share, which the key's shares line says
+// what it counts
+export const writesShare = (labels: readonly Pick<GraphLabel, 'share'>[]) =>
+  labels.some(label => label.share !== undefined)
 
 // Locale-independent, unlike toLocaleString: a figure regenerated on a machine
 // with a different locale would otherwise differ from the committed one.
@@ -653,7 +660,12 @@ export function sizeLabelCandidates({
       const named = nodeNames?.get(id)
       const labels = (
         named === undefined ? [plain] : [`${plain} · ${named}`, plain]
-      ).map(text => ({ key: `node:${id}`, node: id, text }))
+      ).map(text => ({
+        key: `node:${id}`,
+        node: id,
+        text,
+        ...(share ? { share } : {}),
+      }))
       const line = drawn >= MIN_ALONG_PX ? segments.map(screen) : []
       const along = labels.flatMap(label => {
         const halfW = labelHalfWidth(label.text)
@@ -982,7 +994,12 @@ export function loopLabelCandidates({
       const key = `loop:${pair}${copy ? `#${copy}` : ''}`
       const labels = (
         named === undefined ? [text] : [`${text} · ${named}`, text]
-      ).map(written => ({ key, node: middleNode, text: written }))
+      ).map(written => ({
+        key,
+        node: middleNode,
+        text: written,
+        ...(share ? { share } : {}),
+      }))
       const { drawn } = loop
       const own = ({ node, edge }: InkOwner) =>
         node !== undefined
@@ -1062,7 +1079,7 @@ export function skipLabelCandidates({
     }
     if (middle && from !== undefined && onPane(middle, pane)) {
       const halfW = labelHalfWidth(text)
-      const label = { key: `skip:${edge}`, node: from, text }
+      const label = { key: `skip:${edge}`, node: from, text, share: text }
       candidates.push({
         id: label.key,
         kept: false,

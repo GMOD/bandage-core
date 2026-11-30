@@ -3,8 +3,8 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureScene } from './figureScene'
 import { parseGFA } from './gfa-core/index'
 import { convertGFAToGraph } from './gfa/gfaConverter'
-import { drawnMarks, graphKey } from './graphKey'
 import { layoutEngine } from './layoutEngines'
+import { foldedUnderBp } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
 import {
   engineSettingsOf,
@@ -19,7 +19,7 @@ import { axisScaleOf } from './viewport'
 import type { DeletionEdge } from './deletionEdges'
 import type { SmallSites } from './levelOfDetail'
 import type { RenderBatch } from './renderer/types'
-import type { Graph, LayoutResult, NodeSegment } from './types'
+import type { NodeSegment } from './types'
 
 const bases = (bp: number) => 'A'.repeat(bp)
 const FLANK = 40_000
@@ -67,22 +67,22 @@ function site(bp: number, carriers: number, bow: number) {
   return { graph, positions }
 }
 
-// each skip of a drawing as its key accounts for it: drawn as its arch over
-// the nodes, or counted in the not-drawn line, whose bp every counted skip is under
-function accountOf(
-  graph: Graph,
-  layout: Pick<LayoutResult, 'tubeMap' | 'compressed'>,
-  batch: RenderBatch,
-  skips: DeletionEdge[],
-) {
-  const marks = drawnMarks([batch])
-  const line = graphKey(graph, layout, { marks })
-    .find(section => section.id === 'too-small')
-    ?.entries.map(entry => entry.text)
-    .join(' ')
-  const under = Number(
-    /under ([\d,]+) bp/.exec(line ?? '')?.[1]?.replaceAll(',', '') ?? 0,
-  )
+// each skip of a drawing as the drawing accounts for it: drawn as its arch
+// over the nodes, or folded as too small, under the fold's threshold
+function accountOf(batch: RenderBatch, skips: DeletionEdge[]) {
+  const fold = batch.collapsed
+  const folded = new Set([
+    ...(fold?.shortSkips.keys() ?? []),
+    ...(fold?.sites ?? []).flatMap(s => (s.nodes.length === 0 ? s.edges : [])),
+  ])
+  const under = fold
+    ? foldedUnderBp({
+        sites: fold.sites,
+        pxPerBp: fold.pxPerBp,
+        shortSkips: fold.shortSkips,
+        ...(fold.belowBp === undefined ? {} : { belowBp: fold.belowBp }),
+      })
+    : 0
   return skips.map(d => {
     const run = batch.edgeCurveRuns.get(d.edgeIndex)
     const stroke = run ? batch.edgeCurves[run.start] : undefined
@@ -90,7 +90,7 @@ function accountOf(
       at: `${d.refName}:${d.start}`,
       bp: d.bp,
       arched: stroke?.skip === true && stroke.arch === true,
-      counted: marks.foldedSkips.has(d.edgeIndex),
+      counted: folded.has(d.edgeIndex),
       under,
     }
   })
@@ -103,7 +103,7 @@ function hostedWindow() {
   return loadGraph(tables, refName, { referencePath: 'GRCh38' })
 }
 
-describe('every skip is drawn as its arch over the nodes or counted in the key, never neither and never both', () => {
+describe('every skip is drawn as its arch over the nodes or folded as too small, never neither and never both', () => {
   test.each([0, 1.5, 2.5])(
     'a 475 bp skip whose skipped node bows %d px off its chord, at every span from 2 to 19 px, every share of walks and either small-sites mode',
     bowPx => {
@@ -126,7 +126,7 @@ describe('every skip is drawn as its arch over the nodes or counted in the key, 
               smallSites,
               axis: { scaleX: scale, scaleY: scale },
             })
-            const [skip] = accountOf(graph, {}, batch, drawing.shown)
+            const [skip] = accountOf(batch, drawing.shown)
             expect({
               smallSites,
               carriers,
@@ -158,12 +158,7 @@ describe('every skip is drawn as its arch over the nodes or counted in the key, 
           undefined,
           axisScaleOf(zoom * fit.scale, false),
         )
-        const skips = accountOf(
-          graph,
-          layout,
-          batch,
-          scene.drawnDeletions.shown,
-        )
+        const skips = accountOf(batch, scene.drawnDeletions.shown)
         expect(skips.filter(s => s.arched === s.counted)).toEqual([])
         expect(skips.filter(s => s.counted && s.bp >= s.under)).toEqual([])
         expect(batch.collapsed?.shortSkips.size).toBeGreaterThan(0)

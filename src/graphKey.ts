@@ -15,12 +15,11 @@ import {
   depthKey,
   drawnNodeWidth,
   frequencyKey,
-  haplotypeOf,
   mostPasses,
   walksPx,
   walksRevisit,
 } from './nodeWidths'
-import { panSNHaplotype, panSNMatchesPrefix } from './pansn'
+import { panSNMatchesPrefix } from './pansn'
 import { referenceLabel } from './reference'
 import {
   RAMP_PIECE_DEG,
@@ -43,28 +42,21 @@ import {
 } from './renderer/GeometryBuilder'
 import { fadeAbgr, hexAbgr, packAbgr } from './renderer/colorBits'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
+import { paleInk } from './renderer/siteMarks'
 import { passesKey } from './renderer/walkLanes'
 import { drawnSiteEncoding } from './siteEncoding'
 import { haplotypeName } from './threadFold'
 import {
-  SITE_BAND_KEY,
   SITE_PALE_KEY,
-  SITE_RANGE_KEY,
-  SITE_STEPS_KEY,
   SITE_TICK_KEY,
-  THREAD_LANE_KEY,
-  lengthLabelKey,
   siteGroupTickKey,
   siteOffKey,
   threadCount,
-  threadFoldKey,
-  threadFoldShortKey,
   threadLabel,
 } from './threadKey'
 import { curvePointAt } from './util/geometry'
 import { addTo } from './util/groups'
 import { segmentMeetsBox } from './util/hitDetection'
-import { weakMemo } from './util/weakMemo'
 import { encodingStops } from './walkEncoding'
 import { fadedKey } from './walkHighlight'
 import { rangeText, walkKey } from './walkKey'
@@ -72,6 +64,7 @@ import { rangeText, walkKey } from './walkKey'
 import type { EdgeWidth } from './edgeWidths'
 import type { GenePin } from './genes/genePins'
 import type { UnlabelledPlaceholders } from './graphLabels'
+import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { NodeWidth } from './nodeWidths'
 import type { Bounds } from './pipeline'
 import type { ReferenceRamp } from './renderer/GeometryBuilder'
@@ -184,8 +177,10 @@ export function lanesOverUnderlays(
 // off-reference charcoal, plain or in a lane; a lane's second thread through a
 // node; nodes of more than one thickness; each lifted walk's passes, by lane;
 // heads along a lane, pointing back along a node or either way; links drawn
-// as a ribbon per walk; the nodes and skips folded as too small to draw, and
-// the skips too short on screen to arch, drawn as their plain links. A
+// as a ribbon per walk; a band's pale stretch and its ticks; and the nodes and
+// skips folded as too small to draw, and the skips too short on screen to
+// arch, drawn as their plain links, which no key line names (tooSmallText
+// says them where a host gives them outside the key). A
 // lifted walk's lane on a skip is its walk's, keyed by the walk. Where a pane
 // shows part of the drawing, `view`, in layout units, a mark counts only where
 // a stroke of it meets the view, a folded site or short skip only where its
@@ -227,8 +222,6 @@ export function drawnMarks(
     headsAlong: false,
     headsHaloed: false,
     runsOn: false,
-    band: false,
-    bandSteps: false,
     paleBand: false,
     lengthTicks: false,
     groupTicks: false,
@@ -314,9 +307,7 @@ export function drawnMarks(
       }
     }
     const shownStrokes = nodeStrokes.filter((_, i) => shown[i])
-    for (const { band, step, pale, tick, group } of shownStrokes) {
-      marks.band ||= !!band
-      marks.bandSteps ||= step !== undefined
+    for (const { pale, tick, group } of shownStrokes) {
       marks.paleBand ||= !!pale
       marks.lengthTicks ||= tick !== undefined && !group
       marks.groupTicks ||= tick !== undefined && !!group
@@ -421,15 +412,16 @@ export interface GraphKeyOptions {
   connectorThickness?: number
   // whether the layout draws nodes, as a tube map and walk rows' bars do not
   drawsNodes?: boolean
-  // how many haplotypes the shares written after node lengths are of:
-  // labelledNodeShares' `of`, 0 or absent where none is written
+  // how many haplotypes the shares the labels write are of: labelledNodeShares'
+  // `of` where a placed label writes one (writesShare), else 0 or absent
   nodeSharesOf?: number
   // the marks the drawing holds: drawnMarks of its batches
   marks: DrawnMarks
   genePins?: readonly GenePin[]
   // where the genes came from, named after their outline's entry
   genesFrom?: string
-  halos?: readonly { whole: boolean }[]
+  // the halos drawn, each keyed where a node it rings is drawn in the view
+  halos?: readonly { whole: boolean; nodeIds: readonly string[] }[]
   // the PanSN haplotypes or samples the cut was asked for
   haplotypes?: readonly string[]
   // the placeholders the labels left without a length: layoutLabels'
@@ -438,10 +430,6 @@ export interface GraphKeyOptions {
   // placeholders are drawn, for unlabelledText to fill once they are placed,
   // so no label can change the key's height
   unlabelled?: UnlabelledPlaceholders | 'reserved'
-  // the host writes lengths beside lines (labelledNodeLengths), so the key
-  // says what one measures where the graph has walks and nodes off the
-  // reference
-  lengthLabels?: boolean
   // the key in two lines where it can be: the lifted walks by their counts,
   // then the shares, the skips and what is not drawn, each entry short, and a
   // thickness only where the marks it keys vary in width
@@ -579,27 +567,6 @@ export function walkScaleEntries(
     }))
 }
 
-const notLoadedCache = weakMemo<Graph, string>()
-
-export function notLoadedThicknessText(graph: Graph) {
-  return notLoadedCache(graph, [], () => {
-    const placeholders = graph.nodes.filter(node => node.placeholder)
-    const held = new Set(placeholders.map(node => node.id))
-    const haplotypes = new Set([
-      ...(graph.paths ?? [])
-        .filter(path => path.nodeIds.some(id => held.has(id)))
-        .map(haplotypeOf),
-      ...placeholders.flatMap(node => {
-        const walk = panSNHaplotype(node.stable?.refName ?? node.name)
-        return walk ? [walk] : []
-      }),
-    ])
-    return haplotypes.size > 0
-      ? `thickness not drawn: ${counted(haplotypes.size, 'haplotype has', 'haplotypes have')} stretches not loaded`
-      : 'thickness not drawn: stretches of the walks not loaded'
-  })
-}
-
 const roundDepth = (depth: number) =>
   depth >= 10 ? Math.round(depth) : Math.round(depth * 10) / 10
 
@@ -657,22 +624,22 @@ export interface SiteChannelKey {
   key: string
   varies: (marks: DrawnMarks) => boolean
   text: (graph: Graph, site: SiteEncoding) => string
+  // the mark drawn as it is drawn at a band's `px` thickness
+  swatch?: (px: number) => GraphKeySwatch
 }
 
 export const SITE_CHANNEL_KEYS: readonly SiteChannelKey[] = [
-  {
-    channel: 'thickness',
-    field: 'reaching',
-    key: 'site-steps',
-    varies: marks => marks.bandSteps,
-    text: () => SITE_STEPS_KEY,
-  },
   {
     channel: 'lightness',
     field: 'reaching',
     key: 'site-pale',
     varies: marks => marks.paleBand,
     text: () => SITE_PALE_KEY,
+    swatch: px => ({
+      kind: 'width',
+      ink: paleInk(REFERENCE_RAMP_ALT_COLOR),
+      px,
+    }),
   },
   {
     channel: 'ticks',
@@ -704,13 +671,13 @@ export const keyedSiteEncoding = (graph: Graph, o: GraphKeyOptions) =>
   )
 
 // What a fold's marks off the reference mean, each only where it is drawn:
-// a band, each channel its encoding states that a drawn band varies in, a
-// node whose sequence the fold does not compare, and a length range written
-// beside one
+// each channel its encoding states that a drawn band varies in, and, where no
+// off-reference chip says it, a node whose sequence the fold does not compare
 function siteEntries(
   graph: Graph,
   o: GraphKeyOptions,
   reference: string,
+  chipped: boolean,
 ): GraphKeyEntry[] {
   const shown = (node: GraphNode) =>
     !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id))
@@ -726,18 +693,30 @@ function siteEntries(
   )
   return graph.threadFold
     ? [
-        ...(o.marks.band ? [entry('site-band', SITE_BAND_KEY)] : []),
-        ...channels.map(row => entry(row.key, row.text(graph, site))),
-        ...(off.length > 0 ? [entry('site-off', siteOffKey(reference))] : []),
-        ...(o.lengthLabels &&
-        off.some(
-          node =>
-            node.lengthSpan && node.lengthSpan.least < node.lengthSpan.most,
-        )
-          ? [entry('site-range', SITE_RANGE_KEY)]
+        ...channels.map(row =>
+          entry(
+            row.key,
+            row.text(graph, site),
+            row.swatch?.(o.contigThickness ?? 6),
+          ),
+        ),
+        ...(off.length > 0 && !chipped
+          ? [entry('site-off', siteOffKey(reference))]
           : []),
       ]
     : []
+}
+
+// a box the tube map draws whose node the ramp does not place
+function tubeBoxOffRamp(
+  { layout, graph }: Pick<TubeMapDrawing, 'layout' | 'graph'>,
+  ramp: ReferenceRamp,
+) {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  return layout.nodes.some(box => {
+    const node = box.order >= 0 ? byId.get(box.name) : undefined
+    return !!node && !node.placeholder && rampFraction(node, ramp) === undefined
+  })
 }
 
 export function graphKey(
@@ -759,7 +738,7 @@ export function graphKey(
   const counts = o.counts ?? true
 
   const offReference = (key: string) =>
-    entry(key, `off ${reference}`, {
+    entry(key, graph.threadFold ? siteOffKey(reference) : `off ${reference}`, {
       kind: 'chip',
       ink: REFERENCE_RAMP_ALT_COLOR,
     })
@@ -774,9 +753,7 @@ export function graphKey(
           },
           ...((
             layout.tubeMap
-              ? graph.nodes.some(
-                  n => !n.placeholder && rampFraction(n, ramp) === undefined,
-                )
+              ? tubeBoxOffRamp(layout.tubeMap, ramp)
               : drawsNodes && o.marks.offReference
           )
             ? [offReference('off')]
@@ -855,9 +832,6 @@ export function graphKey(
                 ...passEntries(w, lane),
               ]
         })),
-    ...(lifted && graph.threadFold && !compact
-      ? [entry('thread-lane', THREAD_LANE_KEY)]
-      : []),
     ...(lifted && o.marks.offReference ? [offReference('lift-off')] : []),
     ...faded,
     ...(!o.panels && o.lift && o.marks.threads
@@ -887,13 +861,6 @@ export function graphKey(
   const edgeWidth = drawnEdgeWidth(graph, o.edgeWidth ?? 'uniform')
   const depths = depthKey(graph, thickness, o.marks.nodes)
   const walksScale = walkScaleEntries(graph, thickness, true)
-  const requested = o.nodeWidth ?? 'depth'
-  const notDrawn = entry('width-not-drawn', notLoadedThicknessText(graph))
-  const uncounted =
-    (requested !== nodeWidth && nodeWidth === 'uniform') ||
-    (o.edgeWidth === 'walks' &&
-      edgeWidth === 'uniform' &&
-      !!graph.paths?.length)
   const linksByWalks = edgeWidth === 'walks' && !o.marks.ribbons
   const unwalked = graph.edges.some(edge => linkPasses(edge) === 0)
   const unwalkedEntry = widthEntry(
@@ -912,7 +879,8 @@ export function graphKey(
     )
   const nodeWidthEntries: GraphKeyEntry[] = !drawsNodes
     ? []
-    : nodeWidth === 'walks' && (!lifted || o.marks.widthsVary)
+    : nodeWidth === 'walks' &&
+        (o.marks.widthsVary || (linksByWalks && o.marks.linkWidthsVary))
       ? [
           ...walksScale.map(({ key, text, px }) =>
             widthEntry(key, text, px, REFERENCE_RAMP_ALT_COLOR),
@@ -1002,12 +970,6 @@ export function graphKey(
       : []
   const nodeEntries = !counts ? [] : compact ? shortNodeWidth : nodeWidthEntries
   const linkEntries = !counts ? [] : compact ? shortLinkWidth : linkWidthEntries
-  const notDrawnUnder =
-    drawsNodes && uncounted
-      ? nodeEntries.length > 0
-        ? 'link-width'
-        : 'node-width'
-      : undefined
 
   const skipInk = lifted
     ? fadeAbgr(EDGE_DELETION_COLOR, fadedAlpha)
@@ -1062,18 +1024,6 @@ export function graphKey(
           }),
         ]
       : []),
-    ...(o.lengthLabels &&
-    drawsNodes &&
-    !compact &&
-    !!graph.paths?.length &&
-    graph.nodes.some(
-      node =>
-        !isBackbone(node) &&
-        !node.placeholder &&
-        (!o.marks.nodes || o.marks.nodes.has(node.id)),
-    )
-      ? [entry('length-label', lengthLabelKey(reference))]
-      : []),
   ]
 
   const { nodes: shown, view } = o.marks
@@ -1097,28 +1047,23 @@ export function graphKey(
       ...(compact
         ? {}
         : {
-            group:
-              linksWithNodes || notDrawnUnder === 'node-width'
-                ? 'Thickness'
-                : 'Node thickness',
+            group: linksWithNodes ? 'Thickness' : 'Node thickness',
           }),
-      entries: [
-        ...nodeEntries,
-        ...(notDrawnUnder === 'node-width' ? [notDrawn] : []),
-      ],
+      entries: nodeEntries,
     },
     {
       id: 'link-width',
       ...(compact ? {} : { group: 'Link thickness' }),
-      entries: [
-        ...linkEntries,
-        ...(notDrawnUnder === 'link-width' ? [notDrawn] : []),
-      ],
+      entries: linkEntries,
     },
     {
       id: 'halo',
       group: 'Marks',
-      entries: (o.halos ?? []).some(h => !h.whole)
+      entries: (o.halos ?? []).some(
+        h =>
+          !h.whole &&
+          (!o.marks.nodes || h.nodeIds.some(id => o.marks.nodes?.has(id))),
+      )
         ? [
             {
               key: 'halo',
@@ -1179,32 +1124,15 @@ export function graphKey(
     },
     {
       id: 'too-small',
-      entries: [
-        ...(graph.threadFold
-          ? [
-              entry(
-                'thread-fold',
-                compact
-                  ? threadFoldShortKey(graph.threadFold)
-                  : threadFoldKey(graph.threadFold, reference),
-              ),
-            ]
-          : []),
-        ...siteEntries(graph, o, reference),
-        ...(!graph.threadFold &&
-        o.marks.foldedNodes.size + o.marks.foldedSkips.size > 0
-          ? [
-              {
-                key: 'too-small',
-                text: tooSmallText(
-                  o.marks.foldedNodes.size,
-                  o.marks.foldedSkips.size,
-                  o.marks.foldedUnderBp,
-                ),
-              },
-            ]
-          : []),
-      ],
+      group: 'Marks',
+      entries: siteEntries(
+        graph,
+        o,
+        reference,
+        [...rampEntries, ...walkEntries].some(
+          e => e.key === 'off' || e.key === 'lift-off',
+        ),
+      ),
     },
   ]
   const keyed = sections.filter(section => section.entries.length > 0)

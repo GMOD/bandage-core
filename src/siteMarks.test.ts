@@ -8,7 +8,10 @@ import {
 import { sizeLabelCandidates } from './graphLabels'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
-import { buildGeometry } from './renderer/GeometryBuilder'
+import {
+  REFERENCE_RAMP_ALT_COLOR,
+  buildGeometry,
+} from './renderer/GeometryBuilder'
 import { paleInk, plainSiteStrokes, siteStrokes } from './renderer/siteMarks'
 import {
   PLAIN_SITE,
@@ -18,12 +21,8 @@ import {
 } from './siteEncoding'
 import { foldThreads, threadLayers } from './threadFold'
 import {
-  SITE_BAND_KEY,
   SITE_PALE_KEY,
-  SITE_RANGE_KEY,
-  SITE_STEPS_KEY,
   SITE_TICK_KEY,
-  lengthLabelKey,
   siteGroupTickKey,
   siteOffKey,
 } from './threadKey'
@@ -147,7 +146,6 @@ function drawSite(
   const entries = graphKey(graph, layout, {
     marks: drawnMarks([batch]),
     referenceName: 'GRCh38 chr',
-    lengthLabels: true,
     nodeWidth,
     ...(encoding ? { encoding } : {}),
   }).flatMap(section => section.entries)
@@ -296,13 +294,7 @@ test('a figure draws the stepped band in steps by the haplotypes at least so lon
   const widths = steps(strokes).map(stroke => stroke.thickness)
   expect(widths.toSorted((a, b) => b - a)).toEqual(widths)
   expect(new Set(widths).size).toBeGreaterThan(1)
-  expect(key).toEqual(
-    expect.arrayContaining([
-      SITE_BAND_KEY,
-      SITE_STEPS_KEY,
-      siteOffKey('GRCh38 chr'),
-    ]),
-  )
+  expect(key).toContain(siteOffKey('GRCh38 chr'))
   expect(key).not.toContain(SITE_PALE_KEY)
 })
 
@@ -314,26 +306,26 @@ test('where node width does not count haplotypes, a stepped band draws plain, an
     expect([nodeWidth, steps(strokes)]).toEqual([nodeWidth, []])
     expect(strokes.map(stroke => !!stroke.pale)).toEqual([false, true])
     expect(new Set(strokes.map(stroke => stroke.thickness)).size).toBe(1)
-    expect(key).not.toContain(SITE_STEPS_KEY)
-    expect(key).toEqual(expect.arrayContaining([SITE_BAND_KEY, SITE_PALE_KEY]))
+    expect(key).toContain(SITE_PALE_KEY)
   }
 })
 
-test('a plain band draws as two body strokes split at its shortest group, and its key says pale', () => {
-  const { strokes, line, key } = drawSite(foldOf(undefined, 500, 'plain'), {})
-  expect(key).toContain('pale: not every haplotype this long')
+test('a plain band draws as two body strokes split at its shortest group, and its key keys the pale stretch by a pale swatch', () => {
+  const { strokes, line, key, entries } = drawSite(
+    foldOf(undefined, 500, 'plain'),
+    {},
+  )
+  expect(entries.find(entry => entry.key === 'site-pale')).toEqual({
+    key: 'site-pale',
+    text: 'not every haplotype this long',
+    swatch: { kind: 'width', ink: paleInk(REFERENCE_RAMP_ALT_COLOR), px: 6 },
+  })
   expect(strokes.map(stroke => !!stroke.pale)).toEqual([false, true])
   expect(alongShare(strokes[0]!, line)).toBeCloseTo(1000 / 4000, 6)
   expect(alongShare(strokes[1]!, line)).toBeCloseTo(3000 / 4000, 6)
   expect(key).toEqual(
-    expect.arrayContaining([
-      SITE_BAND_KEY,
-      SITE_PALE_KEY,
-      SITE_RANGE_KEY,
-      siteOffKey('GRCh38 chr'),
-    ]),
+    expect.arrayContaining([SITE_PALE_KEY, siteOffKey('GRCh38 chr')]),
   )
-  expect(key).not.toContain(SITE_STEPS_KEY)
 })
 
 // the site with d, 2,000 bp, after b on the reference, which the three
@@ -496,8 +488,7 @@ test('every channel a drawn site encoding states, where a drawn band varies in i
           const row = SITE_CHANNEL_KEYS.find(
             r => r.channel === statement.channel && r.field === statement.field,
           )
-          return statement.channel === 'thickness' &&
-            statement.field === 'haplotypes'
+          return statement.channel === 'thickness'
             ? []
             : row === undefined || row.varies(drawn.marks)
               ? [`${statement.channel}:${statement.field}`]
@@ -572,7 +563,7 @@ const TWO = [
   }),
 ].join('\n')
 
-test('the key follows the marks drawn: a band only where one is, whichever sites are open', () => {
+test("the key follows the marks drawn: a band's pale stretch only where one is, whichever sites are open", () => {
   const twoSites = (openSites: { leaves: number; rejoins: number }[]) => {
     const fold = foldThreads(
       loadGraph(TWO, 'two', { referencePath: 'ref#0#chr' }),
@@ -588,9 +579,10 @@ test('the key follows the marks drawn: a band only where one is, whichever sites
     node.alleleLengths && node.site ? [node.site] : [],
   )
   expect(bands).toHaveLength(2)
-  const one = drawSite(twoSites([bands[0]!]), {}).key
-  expect(one).toEqual(
-    expect.arrayContaining([SITE_BAND_KEY, siteOffKey('GRCh38 chr')]),
+  const one = drawSite(twoSites([bands[0]!]), {})
+  expect(one.marks.paleBand).toBe(true)
+  expect(one.key).toEqual(
+    expect.arrayContaining([SITE_PALE_KEY, siteOffKey('GRCh38 chr')]),
   )
   const none = twoSites(bands)
   expect(none.nodes.some(node => node.alleleLengths)).toBe(false)
@@ -609,61 +601,9 @@ test('the key follows the marks drawn: a band only where one is, whichever sites
   const key = graphKey(none, layout, {
     marks: drawnMarks([batch]),
     referenceName: 'GRCh38 chr',
-    lengthLabels: true,
   }).flatMap(section => section.entries)
   expect(key.map(entry => entry.text)).toContain(siteOffKey('GRCh38 chr'))
-  expect(key.map(entry => entry.text)).not.toContain(SITE_BAND_KEY)
-  expect(key.map(entry => entry.text)).not.toContain(SITE_STEPS_KEY)
-})
-
-test('a graph with walks that writes lengths beside its lines says what a length is, folded or not, and not where it writes none or draws only the reference', () => {
-  const keyText = (graph: Graph, lengthLabels: boolean) => {
-    const layout = layoutModeByValue('ordered').run(graph, undefined)!
-    const batch = buildGeometry({
-      graph,
-      nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-      nodePositions: layout.nodePositions,
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness: 2,
-      drawPaths: false,
-      nodeWidth: 'walks',
-      axis: { scaleX: 0.1, scaleY: 0.1 },
-    })
-    return graphKey(graph, layout, {
-      marks: drawnMarks([batch]),
-      referenceName: 'GRCh38 chr',
-      lengthLabels,
-    }).flatMap(section => section.entries.map(entry => entry.text))
-  }
-  const length = 'length: sequence off GRCh38 chr'
-  expect(lengthLabelKey('GRCh38 chr')).toBe(length)
-  const unfolded = loadGraph(SITE, 'site', { referencePath: 'ref#0#chr' })
-  for (const [name, graph] of [
-    ['plain', foldOf()],
-    ['stepped', foldOf(undefined, 500, 'stepped')],
-    ['open', foldOf('open')],
-    ['unfolded', unfolded],
-  ] as const) {
-    expect([name, keyText(graph, true).includes(length)]).toEqual([name, true])
-    expect([name, keyText(graph, false).includes(length)]).toEqual([
-      name,
-      false,
-    ])
-  }
-  expect(keyText(foldOf(), true)).toContain(SITE_RANGE_KEY)
-  const referenceOnly = loadGraph(
-    [
-      'S\ta\t*\tLN:i:5000',
-      'S\tb\t*\tLN:i:5000',
-      'L\ta\t+\tb\t+\t0M',
-      'W\tref\t0\tchr\t0\t10000\t>a>b',
-      'W\th1\t1\tchr\t0\t10000\t>a>b',
-    ].join('\n'),
-    'reference only',
-    { referencePath: 'ref#0#chr' },
-  )
-  expect(keyText(referenceOnly, true)).not.toContain(length)
+  expect(key.map(entry => entry.text)).not.toContain(SITE_PALE_KEY)
 })
 
 test("every entry of the key for a fold's sites is at most eight words, with no full stop or semicolon", () => {
@@ -672,14 +612,7 @@ test("every entry of the key for a fold's sites is at most eight words, with no 
     ...drawSite(foldOf(undefined, 500, 'plain'), { ticks: true }).entries,
   ].filter(entry => entry.key.startsWith('site-'))
   expect(new Set(entries.map(entry => entry.key))).toEqual(
-    new Set([
-      'site-band',
-      'site-steps',
-      'site-pale',
-      'site-tick',
-      'site-off',
-      'site-range',
-    ]),
+    new Set(['site-pale', 'site-tick', 'site-off']),
   )
   for (const { text } of entries) {
     expect([text, text.split(' ').length <= 8, /[.;]/.test(text)]).toEqual([

@@ -8,8 +8,8 @@ import {
   absentHaplotypesText,
   drawnMarks,
   graphKey,
-  lanesOverUnderlays,
   tooSmallText,
+  lanesOverUnderlays,
   unlabelledText,
 } from './graphKey'
 import { nodeLabelBudget } from './graphLabels'
@@ -26,6 +26,7 @@ import {
   REFERENCE_RAMP_ALT_COLOR,
   buildGeometry,
   computeReferenceRamp,
+  rampFraction,
 } from './renderer/GeometryBuilder'
 import { FADED_ALPHA, fadeAbgr } from './renderer/colorBits'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
@@ -146,6 +147,36 @@ test("the ramp names the reference and its span, the region's contig after the b
   expect(
     entries(graph, { referenceRamp }, { referenceName: 'hg38 chr6' })[0]!.text,
   ).toBe('position on hg38 chr6')
+})
+
+test('a tube map keys the off-reference chip only where a box it draws is off the ramp, whatever its graph holds', () => {
+  const referenceRamp = computeReferenceRamp(graph, { start: 0, end: 9 })
+  const layout = layoutModeByValue('tubemap').run(graph, undefined)!
+  const tubeMap = layout.tubeMap!
+  const off = new Set(
+    tubeMap.graph.nodes.flatMap(n =>
+      rampFraction(n, referenceRamp) === undefined ? n.id : [],
+    ),
+  )
+  const keyed = (drawing: typeof tubeMap) =>
+    graphKey(
+      graph,
+      { ...layout, tubeMap: drawing },
+      { referenceRamp, marks: drawnMarks([]) },
+    )
+      .flatMap(section => section.entries)
+      .map(entry => entry.key)
+  expect(off.size).toBeGreaterThan(0)
+  expect(keyed(tubeMap)).toContain('off')
+  expect(
+    keyed({
+      ...tubeMap,
+      layout: {
+        ...tubeMap.layout,
+        nodes: tubeMap.layout.nodes.filter(box => !off.has(box.name)),
+      },
+    }),
+  ).not.toContain('off')
 })
 
 test('the off-reference chip is there only where a node is drawn in the charcoal', () => {
@@ -719,7 +750,12 @@ function markedScenes() {
       {},
       {
         genePins: [pin],
-        halos: [{ whole: false }],
+        halos: [
+          {
+            whole: false,
+            nodeIds: graph.nodes.flatMap(n => (n.name === 'a1' ? n.id : [])),
+          },
+        ],
         haplotypes: ['nobody#1'],
       },
     ],
@@ -736,8 +772,7 @@ function markedScenes() {
 
 test('a compact key keeps every entry the full key has but the thickness scales, where its mark is drawn', () => {
   const scenes = markedScenes()
-  const scale = (key: string) =>
-    key !== 'width-not-drawn' && /^(link-)?width/.test(key)
+  const scale = (key: string) => /^(link-)?width/.test(key)
   for (const [g, s, o] of scenes) {
     const full = keys(g, s, o).filter(key => !scale(key))
     expect(full.length).toBeGreaterThan(0)
@@ -815,6 +850,25 @@ test('nodes and links by walks key one thickness: the most passes at contigThick
   )
 })
 
+test('a walks thickness scale is keyed only where the drawn nodes vary in thickness', () => {
+  const even = load(
+    [
+      'S\tv1\tAAAA',
+      'S\tv2\tCC',
+      'L\tv1\t+\tv2\t+\t0M',
+      'W\tGRCh38\t0\tchr6\t0\t6\t>v1>v2',
+      'W\talt\t1\tchr6\t0\t6\t>v1>v2',
+    ].join('\n'),
+    'GRCh38',
+  )
+  const widths = (g: Graph) =>
+    entries(g, { nodeWidth: 'walks' }, { nodeWidth: 'walks' }).filter(
+      e => e.swatch?.kind === 'width',
+    )
+  expect(widths(even)).toEqual([])
+  expect(widths(graph).length).toBeGreaterThan(0)
+})
+
 test('the thinnest walks swatch says how many walks its 1 px floor holds', () => {
   expect(scaleOf(thicknessKey(load(NINE, 'GRCh38'), {}, 3))).toEqual([
     ['9 walks', 3],
@@ -849,16 +903,11 @@ test('a walk stepping a node twice keys passes, not walks', () => {
   ])
 })
 
-test('walks with nodes not loaded draw no thickness, and the key says whose stretches are missing', () => {
+test('walks with nodes not loaded draw no thickness, and the key keys none', () => {
   const held = withNodes(load(NINE, 'GRCh38'), name =>
     name === 'a1' ? { placeholder: true } : {},
   )
-  expect(thicknessKey(held)?.entries).toEqual([
-    {
-      key: 'width-not-drawn',
-      text: 'thickness not drawn: 1 haplotype has stretches not loaded',
-    },
-  ])
+  expect(thicknessKey(held)).toBeUndefined()
 })
 
 // frequency is depth over the haplotypes, so a node every haplotype passes
@@ -869,44 +918,14 @@ test('by frequency with nodes not loaded and no AF tag draws no thickness, as de
   )
   expect(drawnNodeWidth(held, 'frequency')).toBe('uniform')
   expect(
-    keyOf(held, {}, { nodeWidth: 'frequency' }).find(s => s.id === 'node-width')
-      ?.entries,
-  ).toEqual([
-    {
-      key: 'width-not-drawn',
-      text: 'thickness not drawn: 1 haplotype has stretches not loaded',
-    },
-  ])
+    keyOf(held, {}, { nodeWidth: 'frequency' }).find(
+      s => s.id === 'node-width',
+    ),
+  ).toBeUndefined()
   const tagged = withFrequencies(held, { v2: 0.875 })
   expect(drawnNodeWidth(tagged, 'frequency')).toBe('frequency')
 })
 
-// review 3: by depth with links by walks, both drawn uniform beside a
-// placeholder, the note sat under "Node thickness"
-test('the note that thickness is not drawn heads "Thickness" when neither nodes nor links draw it, and sits with the links when the nodes keep an AF scale', () => {
-  const held = withNodes(load(NINE, 'GRCh38'), name =>
-    name === 'a1' ? { placeholder: true } : {},
-  )
-  const placed = (g: Graph, nodeWidth: 'depth' | 'frequency') =>
-    keyOf(
-      g,
-      { nodeWidth, edgeWidth: 'walks' },
-      { nodeWidth, edgeWidth: 'walks' },
-    )
-      .filter(s => s.entries.length > 0)
-      .flatMap(s =>
-        s.entries.map(e => [s.group ?? s.id, e.key === 'width-not-drawn']),
-      )
-      .filter(([, note]) => note)
-      .map(([group]) => group)
-  expect(placed(held, 'depth')).toEqual(['Thickness'])
-  expect(placed(withFrequencies(held, { v2: 0.875 }), 'frequency')).toEqual([
-    'Link thickness',
-  ])
-})
-
-// A segment no walk steps counted as one walk, its depth floored at 1, so
-// thickness by walks drew it as one walk's pass
 test('a node no walk steps has no pass, draws as a hairline by walks and keys as 0 walks', () => {
   const stray = load(`${GFA}\nS\tu1\tAAA\nL\tv3\t+\tu1\t+\t0M`, 'GRCh38')
   const u1 = stray.nodes.find(n => n.name === 'u1')!
@@ -1208,8 +1227,20 @@ test('the key groups digits the same whatever the host locale', () => {
 })
 
 test('the halo and compress are keyed where they are drawn', () => {
-  expect(keys(graph, {}, { halos: [{ whole: true }] })).not.toContain('halo')
-  expect(keys(graph, {}, { halos: [{ whole: false }] })).toContain('halo')
+  const { layout: laid, batch } = drawn(graph)
+  const a1 = graph.nodes.find(n => n.name === 'a1')!.id
+  const v3 = graph.nodes.find(n => n.name === 'v3')!.id
+  const halo = (whole: boolean, view?: Bounds) =>
+    graphKey(graph, laid, {
+      marks: drawnMarks([batch], view),
+      halos: [{ whole, nodeIds: [a1] }],
+    })
+      .flatMap(section => section.entries)
+      .map(entry => entry.key)
+  expect(halo(true)).not.toContain('halo')
+  expect(halo(false)).toContain('halo')
+  expect(halo(false, middleOf(laid, a1))).toContain('halo')
+  expect(halo(false, middleOf(laid, v3))).not.toContain('halo')
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   expect(
     keyOf(graph, { layout: { ...layout, compressed: true } })
@@ -1270,14 +1301,7 @@ function thicknessesKeyed(batch: RenderBatch) {
 
 // The census: each key entry of a drawn mark's class against the marks of
 // that class in the batch, which it classes by the strokes' own fields
-// A cut with placeholders draws no thickness by walks or depth, and says why,
-// wherever its placeholders lie
-function census(
-  sections: GraphKeySection[],
-  batch: RenderBatch,
-  s: Scene,
-  g?: Graph,
-) {
+function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
   const plain = batch.nodeStrokes.filter(
     n => n.walk === undefined && !n.placeholder,
   )
@@ -1320,12 +1344,6 @@ function census(
     ...(skips.some(e => !e.dashed && !e.arch) ? ['short-skip'] : []),
     ...(batch.nodeStrokes.some(n => n.placeholder) ? ['not-shown'] : []),
     ...(widths.size > 1 ? ['width-thickest', 'width-thinnest'] : []),
-    ...(g?.paths?.length && g.nodes.some(n => n.placeholder)
-      ? ['width-not-drawn']
-      : []),
-    ...(batch.collapsed?.sites.length || batch.collapsed?.shortSkips.size
-      ? ['too-small']
-      : []),
   ])
   const keyed = new Set(
     sections.flatMap(section => section.entries.map(entry => entry.key)),
@@ -1558,7 +1576,7 @@ test.each(CUTS)(
       referenceRamp: s.referenceRamp,
       marks: drawnMarks([batch]),
     })
-    expect(census(sections, batch, s, g)).toEqual({ extra: [], missing: [] })
+    expect(census(sections, batch, s)).toEqual({ extra: [], missing: [] })
   },
 )
 
@@ -1596,13 +1614,35 @@ test('the census fails on a planted extra entry and on a planted missing one', (
   expect(census(dropped, batch, s).missing).toEqual(['deletion'])
 })
 
-test('the key says how many nodes and skips are too small to draw, in one line with no swatch, last, and with every node drawn still counts a skip too short to arch', () => {
+// the owner keys no small site at overview: what a drawing folds as too small
+// to draw has no line, folded or drawn whole
+test('the key has no line for the nodes and skips a drawing folds as too small to draw, nor for a skip too short to arch', () => {
+  const { layout, batch } = drawn(SMALL, smallSites())
+  expect(batch.collapsed?.sites.map(s => s.nodes)).toEqual([['a1+'], []])
+  const keyed = graphKey(SMALL, layout, { marks: drawnMarks([batch]) })
+  expect(keyed.flatMap(s => s.entries.map(e => e.text))).not.toContainEqual(
+    expect.stringMatching(/not drawn|too small/),
+  )
+  expect(
+    texts(SMALL, { ...smallSites(), smallSites: 'nodes' }),
+  ).not.toContainEqual(expect.stringMatching(/not drawn|too small/))
+  expect(census(keyed, batch, smallSites())).toEqual({ extra: [], missing: [] })
+})
+
+// what a host says outside the key of the nodes and skips a drawing folds
+const said = (marks: ReturnType<typeof drawnMarks>) =>
+  tooSmallText(
+    marks.foldedNodes.size,
+    marks.foldedSkips.size,
+    marks.foldedUnderBp,
+  )
+
+test('tooSmallText says how many nodes and skips are too small to draw, and under what bp', () => {
   expect(
     [
       [1, 0],
       [2, 0],
       [0, 1],
-      [0, 2],
       [1, 1],
       [3, 2],
       [1234, 0],
@@ -1611,7 +1651,6 @@ test('the key says how many nodes and skips are too small to draw, in one line w
     '1 node too small to draw',
     '2 nodes too small to draw',
     '1 skip too small to draw',
-    '2 skips too small to draw',
     '1 node and 1 skip too small to draw',
     '3 nodes and 2 skips too small to draw',
     '1,234 nodes too small to draw',
@@ -1619,40 +1658,7 @@ test('the key says how many nodes and skips are too small to draw, in one line w
   expect(tooSmallText(38, 4, 19)).toBe(
     '38 nodes and 4 skips under 19 bp not drawn',
   )
-  expect(tooSmallText(1, 0, 1)).toBe('1 node under 1 bp not drawn')
   expect(tooSmallText(0, 0)).toBe('')
-  expect(tooSmallText(0, 2, 1250)).toBe('2 skips under 1,250 bp not drawn')
-  const { layout, batch } = drawn(SMALL, smallSites())
-  expect(batch.collapsed?.sites.map(s => s.nodes)).toEqual([['a1+'], []])
-  for (const { bp } of batch.collapsed?.sites ?? []) {
-    expect(bp).toBeLessThan(3)
-  }
-  const sections = graphKey(SMALL, layout, { marks: drawnMarks([batch]) })
-  const last = sections.at(-1)
-  const under = Math.ceil(3 / batch.collapsed!.pxPerBp)
-  for (const { bp } of batch.collapsed?.sites ?? []) {
-    expect(bp).toBeLessThan(under)
-  }
-  expect(last).toEqual({
-    id: 'too-small',
-    entries: [
-      {
-        key: 'too-small',
-        text: `1 node and 1 skip under ${under} bp not drawn`,
-      },
-    ],
-  })
-  // drawn whole, the 1 bp skip r3-r5 is too short on screen to arch
-  expect(
-    entries(SMALL, { ...smallSites(), smallSites: 'nodes' }).find(
-      e => e.key === 'too-small',
-    )?.text,
-  ).toBe('1 skip under 2 bp not drawn')
-  expect(keys(SMALL, { ...smallSites(), width: 60_000 })).not.toContain(
-    'too-small',
-  )
-  const dropped = sections.filter(s => s.id !== 'too-small')
-  expect(census(dropped, batch, smallSites()).missing).toEqual(['too-small'])
 })
 
 const site = (nodes: string[], edges: number[], bp = 2): Site => ({
@@ -1681,7 +1687,7 @@ const foldOf = (sites: Site[], pxPerBp = 1): Fold => ({
   shortSkips: new Map(),
 })
 
-test("the key's counts are the folded nodes and skip links, each once, however many sites or panels hold them", () => {
+test("the drawing's counts of what it folds are its folded nodes and skip links, each once, however many sites or panels hold them, and no key line says them", () => {
   const fold = foldOf([
     site(['a1', 'a2'], [1, 2, 3]),
     site(['a3'], [4, 5]),
@@ -1691,14 +1697,12 @@ test("the key's counts are the folded nodes and skip links, each once, however m
   const panel = { edgeCurves: [], nodeStrokes: [], collapsed: fold }
   const marks = drawnMarks([panel, panel])
   expect([marks.foldedNodes.size, marks.foldedSkips.size]).toEqual([3, 2])
-  const text = graphKey(SMALL, {}, { marks }).at(-1)?.entries[0]?.text
-  expect(text).toBe('3 nodes and 2 skips under 3 bp not drawn')
+  expect(said(marks)).toBe('3 nodes and 2 skips under 3 bp not drawn')
   const skipsOnly = drawnMarks([
     { ...panel, collapsed: foldOf([site([], [7])]) },
   ])
-  expect(graphKey(SMALL, {}, { marks: skipsOnly }).at(-1)?.entries).toEqual([
-    { key: 'too-small', text: '1 skip under 3 bp not drawn' },
-  ])
+  expect(said(skipsOnly)).toBe('1 skip under 3 bp not drawn')
+  expect(graphKey(SMALL, {}, { marks }).flatMap(s => s.entries)).toEqual([])
   // the N is the fold's threshold, SMALL_SITE_PX at the reference's px a bp
   const at18 = drawnMarks([
     {
@@ -1708,14 +1712,12 @@ test("the key's counts are the folded nodes and skip links, each once, however m
     { ...panel, collapsed: foldOf([site(['a3'], [4], 6)], 3 / 19) },
   ])
   expect(at18.foldedUnderBp).toBe(19)
-  expect(graphKey(SMALL, {}, { marks: at18 }).at(-1)?.entries[0]?.text).toBe(
-    '2 nodes and 1 skip under 19 bp not drawn',
-  )
+  expect(said(at18)).toBe('2 nodes and 1 skip under 19 bp not drawn')
 })
 
 // L6-amy zoomed in said "233 nodes under 4 bp not drawn" with none of them
 // on the pane
-test("the not-drawn line counts the sites folded where the view lies, under the fold's threshold", () => {
+test("what a drawing says it does not draw counts the sites folded where the view lies, under the fold's threshold", () => {
   const at = (x: number, nodes: string[], edges: number[], bp: number) => ({
     ...site(nodes, edges, bp),
     x,
@@ -1733,10 +1735,7 @@ test("the not-drawn line counts the sites folded where the view lies, under the 
       3 / 41,
     ),
   }
-  const line = (view?: Bounds) =>
-    graphKey(SMALL, {}, { marks: drawnMarks([panel], view) }).find(
-      section => section.id === 'too-small',
-    )?.entries[0]?.text
+  const line = (view?: Bounds) => said(drawnMarks([panel], view)) || undefined
   expect(line()).toBe('3 nodes and 2 skips under 41 bp not drawn')
   expect(line({ minX: -1, maxX: 1, minY: -1, maxY: 1 })).toBe(
     '1 node and 1 skip under 41 bp not drawn',

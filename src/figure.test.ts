@@ -633,7 +633,7 @@ test.each([
   },
 )
 
-test('by default a figure folds its small sites, draws the allele, and says how many it folded in a last key line', () => {
+test('by default a figure folds its small sites and draws the allele, with no key line for what it folded', () => {
   // the 1 bp allele and the 2 bp insertion laid beside the reference, so
   // they are drawn small
   const beside = {
@@ -645,15 +645,9 @@ test('by default a figure folds its small sites, draws the allele, and says how 
   }
   const folded = figureSvg(sites, beside)
   const drawn = figureSvg(sites, beside, { smallSites: 'nodes' })
-  const line =
-    /<text y="13">2 nodes and 1 skip under (\d+) bp not drawn<\/text>/.exec(
-      folded,
-    )?.[0]
-  expect(line).toBeDefined()
-  expect(drawn).toMatch(/<text y="13">1 skip under \d+ bp not drawn<\/text>/)
-  expect(drawn).not.toMatch(/nodes? (and \d+ skips? )?under \d+ bp not drawn/)
-  const key = folded.slice(0, folded.indexOf(line!))
-  expect(key).not.toMatch(/Tick/)
+  expect(folded).not.toMatch(/not drawn|too small/)
+  expect(drawn).not.toMatch(/not drawn|too small/)
+  expect(folded).not.toMatch(/Tick/)
   const strokes = (svg: string) =>
     svg
       .match(/ d="[^"]*"/g)
@@ -707,7 +701,6 @@ test('a figure writes no length for a placeholder it folded, and writes it with 
     lengths(figureSvg(loop, smallLoopLayout, { smallSites: 'nodes' })),
   ).toEqual(['5 bp'])
   const folded = figureSvg(loop, smallLoopLayout)
-  expect(folded).toContain('1 node')
   expect(lengths(folded)).toEqual([])
 })
 
