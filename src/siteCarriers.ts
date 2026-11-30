@@ -90,7 +90,7 @@ export const siteNameLines = (
   assembly: string,
 ) => [
   `RepeatMasker: ${name.family}, ${name.className}`,
-  `${groupDigits(name.bp)} of ${groupDigits(name.of)} bp`,
+  `${groupDigits(name.bp)} of ${haplotypeOfPath(carrier.path)}'s ${groupDigits(name.of)} bp`,
   regionLabel({
     refName: carrier.path,
     start: carrier.start,

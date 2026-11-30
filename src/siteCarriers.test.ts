@@ -161,7 +161,7 @@ describe('a named site’s words', () => {
   test('the hover says the family and class, how much of the stretch it covers, where and in which assembly it was read, and that no other haplotype is named', () => {
     expect(siteNameLines(carrier, name, 'GCA_042028155.1')).toEqual([
       'RepeatMasker: SVA_F, Retroposon/SVA',
-      '2,521 of 2,921 bp',
+      "2,521 of HG00642#2's 2,921 bp",
       'HG00642#2#CM086618.1:26,051,785-26,054,705',
       'Assembly GCA_042028155.1',
       'Other haplotypes here are not named',
