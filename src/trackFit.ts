@@ -58,14 +58,11 @@ export function trackScale(
 
 // Every line the drawing strokes, as runs of x0 y0 x1 y1 in layout units: each
 // node's line, each link from the end its strands name to the other node's,
-// or along the route a layout ran it. Given `only`, the lines of those nodes
-// and of the links between two of them.
+// or along the route a layout ran it
 export function drawnSegments(
   graph: Pick<Graph, 'edges'>,
   layout: Pick<LayoutResult, 'nodePositions' | 'deletionRoutes'>,
-  only?: ReadonlySet<string>,
 ) {
-  const kept = (id: string) => !only || only.has(id)
   const out: number[] = []
   const line = (points: readonly NodeSegment[]) => {
     for (let i = 0; i < points.length; i++) {
@@ -76,25 +73,21 @@ export function drawnSegments(
       }
     }
   }
-  for (const [id, points] of Object.entries(layout.nodePositions)) {
-    if (kept(id)) {
-      line(points)
-    }
+  for (const points of Object.values(layout.nodePositions)) {
+    line(points)
   }
   const routes = layout.deletionRoutes ?? {}
   graph.edges.forEach((edge, i) => {
     const route = routes[i]
     const from = layout.nodePositions[edge.from]
     const to = layout.nodePositions[edge.to]
-    if (kept(edge.from) && kept(edge.to)) {
-      if (route?.length) {
-        line(route)
-      } else if (from?.length && to?.length) {
-        const sides = strandSides(edge)
-        const a = sides.from === 'end' ? from.at(-1)! : from[0]!
-        const b = sides.to === 'start' ? to[0]! : to.at(-1)!
-        out.push(a.x, a.y, b.x, b.y)
-      }
+    if (route?.length) {
+      line(route)
+    } else if (from?.length && to?.length) {
+      const sides = strandSides(edge)
+      const a = sides.from === 'end' ? from.at(-1)! : from[0]!
+      const b = sides.to === 'start' ? to[0]! : to.at(-1)!
+      out.push(a.x, a.y, b.x, b.y)
     }
   })
   return Float64Array.from(out)
@@ -212,100 +205,4 @@ export function grownHeight(
   { padTop = FIT_PADDING, padBottom = FIT_PADDING } = {},
 ) {
   return Math.ceil(padTop + padBottom + bounds.h * scale)
-}
-
-export interface EdgeRun {
-  x0: number
-  x1: number
-}
-
-// Runs closer than this along an edge are marked as one
-export const EDGE_RUN_GAP_PX = 16
-
-function mergedRuns(runs: EdgeRun[]) {
-  runs.sort((a, b) => a.x0 - b.x0)
-  const out: EdgeRun[] = []
-  for (const run of runs) {
-    const last = out.at(-1)
-    if (last && run.x0 - last.x1 <= EDGE_RUN_GAP_PX) {
-      last.x1 = Math.max(last.x1, run.x1)
-    } else {
-      out.push({ ...run })
-    }
-  }
-  return out
-}
-
-// Where the drawing crosses the pane's top and bottom edges on its way past
-// them, in screen px inside the width, crossings closer than EDGE_RUN_GAP_PX
-// taken as one run. The top edge sits under whatever the host lays over the
-// pane's top.
-export function edgeOverruns(
-  segments: Float64Array,
-  transform: { scale: number; translateX: number; translateY: number },
-  paneWidth: number,
-  edges: { top: number; bottom: number },
-) {
-  const { scale, translateX, translateY } = transform
-  const top: EdgeRun[] = []
-  const bottom: EdgeRun[] = []
-  const crossing = (
-    ax: number,
-    ay: number,
-    bx: number,
-    by: number,
-    edge: number,
-    runs: EdgeRun[],
-  ) => {
-    if ((ay - edge) * (by - edge) < 0) {
-      const x = ax + ((bx - ax) * (edge - ay)) / (by - ay)
-      if (x >= 0 && x <= paneWidth) {
-        runs.push({ x0: x, x1: x })
-      }
-    }
-  }
-  for (let i = 0; i + 3 < segments.length; i += 4) {
-    const ax = segments[i]! * scale + translateX
-    const ay = segments[i + 1]! * scale + translateY
-    const bx = segments[i + 2]! * scale + translateX
-    const by = segments[i + 3]! * scale + translateY
-    crossing(ax, ay, bx, by, edges.top, top)
-    crossing(ax, ay, bx, by, edges.bottom, bottom)
-  }
-  return { top: mergedRuns(top), bottom: mergedRuns(bottom) }
-}
-
-export type EdgeOverruns = ReturnType<typeof edgeOverruns>
-
-export const EDGE_MARK_PX = 8
-
-// A triangle at the middle of each run of crossings, its tip on the edge and
-// pointing off it, as long as the strip's tabs past its sides, haloed in paper so it reads
-// over the strokes it sits on
-export function drawEdgeMarks(
-  ctx: CanvasRenderingContext2D,
-  { top, bottom }: EdgeOverruns,
-  edges: { top: number; bottom: number },
-  { ink, paper }: { ink: string; paper: string },
-) {
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = 3
-  ctx.strokeStyle = paper
-  ctx.fillStyle = ink
-  for (const [runs, edgeY, inward] of [
-    [top, edges.top, 1],
-    [bottom, edges.bottom, -1],
-  ] as const) {
-    for (const { x0, x1 } of runs) {
-      const x = (x0 + x1) / 2
-      const baseY = edgeY + inward * (EDGE_MARK_PX + 1)
-      ctx.beginPath()
-      ctx.moveTo(x, edgeY + inward)
-      ctx.lineTo(x - EDGE_MARK_PX * 0.75, baseY)
-      ctx.lineTo(x + EDGE_MARK_PX * 0.75, baseY)
-      ctx.closePath()
-      ctx.stroke()
-      ctx.fill()
-    }
-  }
 }

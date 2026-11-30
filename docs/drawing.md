@@ -50,8 +50,7 @@ When a track loads more graph than its window shows, place the drawing with
 `trackScale` picks the scale for each. `fit` and `grow` fit the cut's counted
 nodes (`countedNodes`, which `shownBounds` measures): the reference over the cut
 and what hangs off it there, less departure tails and nodes that hang by one end
-(`oneEnded`). Those may run past the top or bottom, and `edgeOverruns` says
-where.
+(`oneEnded`). Those may run past the top or bottom.
 
 - `fit` (`DEFAULT_TRACK_FIT`): the counted nodes fit the pane's height
   (`cutScale`)

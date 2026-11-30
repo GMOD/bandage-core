@@ -8,13 +8,11 @@ import {
 } from './pipeline'
 import {
   DEFAULT_TRACK_FIT,
-  EDGE_RUN_GAP_PX,
   PAN_GLIDE,
   TRACK_FITS,
   TRACK_FIT_LABELS,
   clipsToReference,
   drawnSegments,
-  edgeOverruns,
   grownHeight,
   reachOver,
   referenceSegments,
@@ -283,19 +281,6 @@ test('the drawn lines are every node and every link, from the end its strands na
   expect(runs).toHaveLength(5 + 5)
 })
 
-test('given only some nodes, the drawn lines are theirs and the links between two of them', () => {
-  const kept = drawnSegments(
-    graph,
-    { nodePositions: positions },
-    new Set(['a+', 'b+', 'c+']),
-  )
-  const runs = Array.from({ length: kept.length / 4 }, (_, i) =>
-    Array.from(kept.slice(4 * i, 4 * i + 4)),
-  )
-  expect(runs).toHaveLength(3 + 2)
-  expect(runs.some(run => run[1] !== 0 || run[3] !== 0)).toBe(false)
-})
-
 test('the reach over a range cuts each line where it crosses the range, and counts nothing outside it without slack', () => {
   expect(reachOver(segments, 0, 100)).toEqual({ minY: 0, maxY: 0 })
   expect(reachOver(segments, 0, 195)!.maxY).toBeCloseTo(400)
@@ -433,59 +418,4 @@ test('grow and fit scale the bounds into the room they are given, fixed only the
 
 test('a track grown for a cut holds the cut between the pads at the scale drawn', () => {
   expect(grownHeight(whole, 0.5, PADS)).toBe(60 + 40 + 200)
-})
-
-test("where the drawing crosses the top or bottom on its way past it the edge is marked, a loop's two legs as one mark, and nowhere else", () => {
-  const runs = edgeOverruns(
-    segments,
-    { scale: 1, translateX: 0, translateY: 100 },
-    PANE.width,
-    { top: 8, bottom: PANE.height },
-  )
-  expect(runs.top).toEqual([])
-  expect(runs.bottom).toHaveLength(1)
-  expect(runs.bottom[0]!.x0).toBeCloseTo(200 - (10 * 200) / 380)
-  expect(runs.bottom[0]!.x1).toBeCloseTo(210 - (10 * 180) / 380)
-  const inside = edgeOverruns(
-    segments,
-    { scale: 0.5, translateX: 0, translateY: 40 },
-    PANE.width,
-    { top: 8, bottom: PANE.height },
-  )
-  expect(inside).toEqual({ top: [], bottom: [] })
-  const above = edgeOverruns(
-    segments,
-    { scale: 1, translateX: 0, translateY: -300 },
-    PANE.width,
-    { top: 8, bottom: PANE.height },
-  )
-  expect(above.top.length).toBeGreaterThan(0)
-  expect(above.bottom).toEqual([])
-})
-
-test('runs past an edge closer than the gap are one mark, and runs further apart two', () => {
-  const twoLoops = Float64Array.from([
-    0,
-    0,
-    0,
-    500,
-    2 * EDGE_RUN_GAP_PX,
-    0,
-    2 * EDGE_RUN_GAP_PX,
-    500,
-  ])
-  const close = Float64Array.from([
-    0,
-    0,
-    0,
-    500,
-    EDGE_RUN_GAP_PX,
-    0,
-    EDGE_RUN_GAP_PX,
-    500,
-  ])
-  const at = { scale: 1, translateX: 10, translateY: 0 }
-  const edges = { top: 0, bottom: 300 }
-  expect(edgeOverruns(twoLoops, at, 1000, edges).bottom).toHaveLength(2)
-  expect(edgeOverruns(close, at, 1000, edges).bottom).toHaveLength(1)
 })

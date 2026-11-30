@@ -38,9 +38,7 @@ export {
   TRACK_FITS,
   TRACK_FIT_LABELS,
   clipsToReference,
-  drawEdgeMarks,
   drawnSegments,
-  edgeOverruns,
   grownHeight,
   isTrackFit,
   reachOver,
@@ -48,7 +46,7 @@ export {
   trackScale,
   windowTranslateY,
 } from './trackFit'
-export type { EdgeOverruns, TrackFit } from './trackFit'
+export type { TrackFit } from './trackFit'
 export { createForceLayoutCache } from './layout/forceCache'
 export { cutsWholeWalks, walkStripApplies } from './layout/walkStrip'
 export type { ForceLayoutCache } from './layout/forceCache'
