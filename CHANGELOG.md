@@ -1,3 +1,17 @@
+## [17.1.0](https://github.com/GMOD/bandage-core/compare/v17.0.0...v17.1.0) (2026-11-30)
+
+### Other Changes
+
+- RepeatName names the RepeatMasker family whose aligned bases cover more than half of a contig stretch, read from each bigBed feature's description lines and never from the feature's extent, with its class and the bases it covers; it names nothing where no family or two do, or where a description does not read as RepeatMasker lines ([a8e9c0a](https://github.com/GMOD/bandage-core/commit/a8e9c0ad23add84d6dbd432fb9b2ea7ba76e1cfc))
+- A fold handed its walks' own runs gives each site's node its carriers, the rows leaving and rejoining the reference there with all their own bp read, of a length the node draws, and none at a site touching an edge of the drawn reference (foldThreads hands it the cut's departures, foldThreadRuns takes @gmod/gfa-tabix's ownRuns as ownRuns); chipCarrier picks a carrier with an annotation at most a given length, of the most carried length and first by path name; siteChip reads "2.9 kb · SVA_F · HG00642#2" and siteNameLines the hover's family, class, bp, contig interval and assembly, with "Other haplotypes here are not named"; size labels take nodeNames and try a node's name before its length ([0957f31](https://github.com/GMOD/bandage-core/commit/0957f318aaebe0f990e0c324099a13631a4fa7fa))
+- RepeatName takes RepeatMasker alignments, each a family, its class and the 0-based half-open stretch it aligns over, and names the family covering more than half of a contig stretch; outLineAlignments makes them from the .out lines of bigBed descriptions, or none where a line does not read as one, so a host whose bigBed adapter keeps only each feature's first line can hand its own; the hover says the family covers more than half of the carrier's bp rather than how many, which a reader of first lines alone does not know ([ea39d0e](https://github.com/GMOD/bandage-core/commit/ea39d0ea28b55f543800098722b54b0409c5f777))
+- A loop's length label tries the chip its nodes are named by in nodeNames before its length, as a node's does, where every node of the loop has that one name, so a collapsed insertion drawn as a loop off the reference can carry its name ([e2d1d66](https://github.com/GMOD/bandage-core/commit/e2d1d665ec10a069d3f5cd73a996a8951e29bb50))
+- The hover states how many of the carrier's bp the family covers, since a reader that hands repeatName every alignment of the stretch gives the exact count ([91ad3eb](https://github.com/GMOD/bandage-core/commit/91ad3ebb9fc05caef2d44f8afe17ec5963720601))
+- A chip is the family and the haplotype it was read in, written after the length the site's label states, so a site whose carriers differ in length keeps its range (chr2:25,999,420 read 2.9 kb, one carrier's, for 2,634-2,921 bp over seven) ([16efd2d](https://github.com/GMOD/bandage-core/commit/16efd2d46f755a186cf4c629f1701b8defae4a17))
+- Format the named loop test ([79ba9fc](https://github.com/GMOD/bandage-core/commit/79ba9fc5aabec906a468979e214ed77e3cbecdd9))
+- The hover's covered bp say whose length they are of, the carrier's, since the site's label may state a range ([9af6e4a](https://github.com/GMOD/bandage-core/commit/9af6e4ad9c68dc7bef441844550d2347201f4631))
+- The core takes the published @gmod/gfa-tabix 10.2.0, whose ownRuns the site carriers are read from ([0d24ff9](https://github.com/GMOD/bandage-core/commit/0d24ff9e0024aa8b01f4afbfd3098a18e5d59e3c))
+
 ## [17.0.0](https://github.com/GMOD/bandage-core/compare/v16.0.0...v17.0.0) (2026-11-30)
 
 ### Other Changes
