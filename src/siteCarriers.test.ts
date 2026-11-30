@@ -158,10 +158,10 @@ describe('a named site’s words', () => {
     expect(siteChip(carrier, name)).toBe('2.9 kb · SVA_F · HG00642#2')
   })
 
-  test('the hover says the family and class, that it covers more than half the stretch, where and in which assembly it was read, and that no other haplotype is named', () => {
+  test('the hover says the family and class, how much of the stretch it covers, where and in which assembly it was read, and that no other haplotype is named', () => {
     expect(siteNameLines(carrier, name, 'GCA_042028155.1')).toEqual([
       'RepeatMasker: SVA_F, Retroposon/SVA',
-      'More than half of its 2,921 bp',
+      '2,521 of 2,921 bp',
       'HG00642#2#CM086618.1:26,051,785-26,054,705',
       'Assembly GCA_042028155.1',
       'Other haplotypes here are not named',
