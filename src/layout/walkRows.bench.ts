@@ -2,6 +2,8 @@ import { describe, test } from 'vitest'
 
 import { departureTable } from '../gfa/departures'
 import { graphFromTables } from '../gfa/graphTables'
+import { loadGraph } from '../pipeline'
+import { walkRowLinks } from './walkRowLinks'
 import { walkRowRuns } from './walkRowRuns'
 import { walkRows } from './walkRows'
 
@@ -88,6 +90,46 @@ describe(`${tables.walks.steps.length} steps`, () => {
   test('graphFromTables', async ({ bench }) => {
     await bench('graphFromTables', () => {
       graphFromTables(tables)
+    }).run()
+  })
+})
+
+// A tandem repeat the graph collapses to one copy: 40 copies of a 200-node
+// unit, each of 10 rows walking 37 to 40 of them, so every node has some 40
+// visits in each row for the ribbons to pair
+function collapsedRepeat(copies: number, nodes: number, rows: number) {
+  const lines = ['H\tVN:Z:1.1', 'S\tL\t*\tLN:i:50', 'S\tR\t*\tLN:i:50']
+  for (let i = 0; i < nodes; i++) {
+    lines.push(`S\tu${i}\t*\tLN:i:20`, `S\tv${i}\t*\tLN:i:20`)
+  }
+  const unit = (alt: number) =>
+    Array.from(
+      { length: nodes },
+      (_, i) => `>${i % 37 === alt ? 'v' : 'u'}${i}`,
+    ).join('')
+  const walk = (n: number, alt: number) =>
+    `>L${Array.from({ length: n }, (_, c) => unit(c % 5 === 0 ? alt : -1)).join('')}>R`
+  const bp = (n: number) => 100 + n * nodes * 20
+  lines.push(`W\tREF\t0\tchr1\t0\t${bp(copies)}\t${walk(copies, -1)}`)
+  for (let w = 0; w < rows; w++) {
+    const n = copies - (w % 4)
+    lines.push(`W\tS${w}\t1\tctg\t0\t${bp(n)}\t${walk(n, w % 7)}`)
+  }
+  const drawn = walkRows(
+    loadGraph(lines.join('\n'), 'repeat'),
+    undefined,
+    undefined,
+    { visits: true },
+  )!
+  return [drawn.reference, ...drawn.rows]
+}
+
+const repeatRows = collapsedRepeat(40, 200, 10)
+
+describe('40 copies of a collapsed 200-node repeat', () => {
+  test('walkRowLinks', async ({ bench }) => {
+    await bench('walkRowLinks', () => {
+      walkRowLinks(repeatRows)
     }).run()
   })
 })

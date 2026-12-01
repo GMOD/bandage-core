@@ -24,7 +24,8 @@ export interface WalkRowBlock {
 
 interface Bar {
   visits: WalkVisit[]
-  // each node's offsets along the bar, one per visit
+  // each node's offsets along the bar, one per visit, ascending as the bar's
+  // visits are
   offsets: Map<string, number[]>
   lengths: Map<string, number>
 }
@@ -144,51 +145,121 @@ interface Run {
   step: number
 }
 
+// Where a run's lower end lies for a visit before it to carry it on
+const low = (run: Run) => (run.dir === 0 ? run.b0 : run.b1)
+
 // Whether a lower-row visit at `b` carries a run on, and which way
 function continues(run: Run, b: number, len: number, join: number) {
-  const low = run.dir === 0 ? run.b0 : run.b1
   if (run.dir >= 0 && b >= run.b1 && b - run.b1 <= join) {
     return 1
   }
-  if (run.dir <= 0 && b + len <= low && low - b - len <= join) {
+  if (run.dir <= 0 && b + len <= low(run) && low(run) - b - len <= join) {
     return -1
   }
   return 0
 }
 
+// The first of a node's ascending offsets that a run ending at `end` reaches
+// back from, or with `end` undefined the first at or past `start`
+function firstReached(
+  offsets: number[],
+  start: number,
+  end: number | undefined,
+  len: number,
+  join: number,
+) {
+  let lo = 0
+  let hi = offsets.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    const b = offsets[mid]!
+    if (end === undefined ? b >= start : end - b - len <= join) {
+      hi = mid
+    } else {
+      lo = mid + 1
+    }
+  }
+  return lo
+}
+
+// The open runs each lower visit could carry on, as lists in the runs' order:
+// `first[j]` is offset j's first entry, `next` each entry's successor and
+// `owner` its run's index in `open`, -1 ending a list. A run's visits lie in
+// one or two windows of the node's ascending offsets.
+function claimants(open: Run[], offsets: number[], len: number, join: number) {
+  const first = offsets.map(() => -1)
+  const next: number[] = []
+  const owner: number[] = []
+  const claim = (i: number, j: number) => {
+    next.push(first[j]!)
+    first[j] = owner.push(i) - 1
+  }
+  for (let i = open.length - 1; i >= 0; i--) {
+    const run = open[i]!
+    if (run.dir <= 0) {
+      const end = low(run)
+      for (
+        let j = firstReached(offsets, 0, end, len, join);
+        j < offsets.length && offsets[j]! + len <= end;
+        j++
+      ) {
+        claim(i, j)
+      }
+    }
+    if (run.dir >= 0) {
+      for (
+        let j = firstReached(offsets, run.b1, undefined, len, join);
+        j < offsets.length && offsets[j]! - run.b1 <= join;
+        j++
+      ) {
+        claim(i, j)
+      }
+    }
+  }
+  return { first, next, owner }
+}
+
 // Every stretch two rows share, each a run of nodes both walk in step, joined
-// across unshared stretches of `join` bp or less in both
-function sharedRuns(upper: Bar, lower: Bar, join: number) {
+// across unshared stretches of `join` bp or less in both. Each lower visit
+// carries on the first open run it can that no visit of this step has.
+export function sharedRuns(upper: Bar, lower: Bar, join: number) {
   const runs: Run[] = []
   let open: Run[] = []
   upper.visits.forEach(({ node, start: a, bp: len }, k) => {
-    const visits = lower.offsets.get(node)
-    if (!visits || len === 0) {
-      return
-    }
-    open = open.filter(run => a - run.a1 <= join)
-    for (const b of visits) {
-      let dir = 0
-      const run = open.find(
-        r => r.step !== k && (dir = continues(r, b, len, join)) !== 0,
-      )
-      if (!run) {
-        const fresh = {
-          a0: a,
-          a1: a + len,
-          b0: b,
-          b1: b + len,
-          dir: 0,
-          step: k,
+    const offsets = lower.offsets.get(node)
+    if (offsets && len !== 0) {
+      open = open.filter(run => a - run.a1 <= join)
+      const { first, next, owner } = claimants(open, offsets, len, join)
+      offsets.forEach((b, j) => {
+        let e = first[j]!
+        while (e >= 0 && open[owner[e]!]!.step === k) {
+          e = next[e]!
         }
-        runs.push(fresh)
-        open.push(fresh)
-      } else if (dir > 0) {
-        Object.assign(run, { a1: a + len, b1: b + len, dir, step: k })
-      } else {
-        const high = run.dir === 0 ? run.b1 : run.b0
-        Object.assign(run, { a1: a + len, b0: high, b1: b, dir, step: k })
-      }
+        const run = e >= 0 ? open[owner[e]!] : undefined
+        if (!run) {
+          const fresh = {
+            a0: a,
+            a1: a + len,
+            b0: b,
+            b1: b + len,
+            dir: 0,
+            step: k,
+          }
+          runs.push(fresh)
+          open.push(fresh)
+        } else if (continues(run, b, len, join) > 0) {
+          run.a1 = a + len
+          run.b1 = b + len
+          run.dir = 1
+          run.step = k
+        } else {
+          run.b0 = run.dir === 0 ? run.b1 : run.b0
+          run.a1 = a + len
+          run.b1 = b
+          run.dir = -1
+          run.step = k
+        }
+      })
     }
   })
   return runs

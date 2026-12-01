@@ -1,6 +1,11 @@
 import { departureTable } from '../gfa/departures'
 import { loadGraph } from '../pipeline'
-import { sharedRowOrder, walkRowBlocks, walkRowLinks } from './walkRowLinks'
+import {
+  sharedRowOrder,
+  sharedRuns,
+  walkRowBlocks,
+  walkRowLinks,
+} from './walkRowLinks'
 import { walkRowRuns, walkRowsOf } from './walkRowRuns'
 import { walkRows } from './walkRows'
 
@@ -249,4 +254,103 @@ test('a stretch off the reference that several rows walk is one block in each', 
     { row: 2, start: 0, bp: 1000, block: 0 },
     { row: 4, start: 0, bp: 1000, block: 0 },
   ])
+})
+
+// The runs testing every open run against each lower visit finds, as
+// sharedRuns did before it looked up the visits each run could reach
+function runsTestingEveryRun(
+  upper: WalkVisit[],
+  lower: WalkVisit[],
+  join: number,
+) {
+  const continues = (r: (typeof runs)[number], b: number, len: number) => {
+    const low = r.dir === 0 ? r.b0 : r.b1
+    return r.dir >= 0 && b >= r.b1 && b - r.b1 <= join
+      ? 1
+      : r.dir <= 0 && b + len <= low && low - b - len <= join
+        ? -1
+        : 0
+  }
+  const runs: {
+    a0: number
+    a1: number
+    b0: number
+    b1: number
+    dir: number
+    step: number
+  }[] = []
+  let open: typeof runs = []
+  upper.forEach(({ node, start: a, bp: len }, k) => {
+    const visits = lower.filter(v => v.node === node).map(v => v.start)
+    if (visits.length > 0 && len !== 0) {
+      open = open.filter(run => a - run.a1 <= join)
+      for (const b of visits) {
+        let dir = 0
+        const run = open.find(
+          r => r.step !== k && (dir = continues(r, b, len)) !== 0,
+        )
+        if (!run) {
+          const fresh = {
+            a0: a,
+            a1: a + len,
+            b0: b,
+            b1: b + len,
+            dir: 0,
+            step: k,
+          }
+          runs.push(fresh)
+          open.push(fresh)
+        } else if (dir > 0) {
+          Object.assign(run, { a1: a + len, b1: b + len, dir, step: k })
+        } else {
+          const high = run.dir === 0 ? run.b1 : run.b0
+          Object.assign(run, { a1: a + len, b0: high, b1: b, dir, step: k })
+        }
+      }
+    }
+  })
+  return runs
+}
+
+test('the runs two rows share pair each lower visit with the first open run it carries on, over repeats copied, reversed and dropped', () => {
+  let seed = 11
+  const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
+  const pick = (n: number) => Math.floor(rand() * n)
+  const bar = (row: WalkRow) => {
+    const offsets = new Map<string, number[]>()
+    const lengths = new Map<string, number>()
+    for (const { node, start, bp } of row.visits!) {
+      offsets.set(node, [...(offsets.get(node) ?? []), start])
+      lengths.set(node, bp)
+    }
+    return { visits: row.visits!, offsets, lengths }
+  }
+  const changed = (nodes: number[]) => {
+    const out = [...nodes]
+    for (let n = pick(5); n > 0; n--) {
+      const i = pick(out.length + 1)
+      const piece = out.slice(i, i + 1 + pick(6))
+      const r = rand()
+      out.splice(
+        i,
+        r < 0.5 ? piece.length : 0,
+        ...(r < 0.25 ? [] : r < 0.5 ? piece.reverse() : [...piece, ...piece]),
+      )
+    }
+    return out
+  }
+  for (let t = 0; t < 300; t++) {
+    const sizes = Array.from({ length: 2 + pick(12) }, () => 1 + pick(60))
+    const unit = Array.from(
+      { length: 1 + pick(8) },
+      () => sizes[pick(sizes.length)]!,
+    )
+    const base = Array.from({ length: 1 + pick(6) }, () => unit).flat()
+    const [upper, lower] = [walking(changed(base)), walking(changed(base))]
+    for (const join of [0, pick(40), 1e9]) {
+      expect(sharedRuns(bar(upper), bar(lower), join)).toEqual(
+        runsTestingEveryRun(upper.visits!, lower.visits!, join),
+      )
+    }
+  }
 })
