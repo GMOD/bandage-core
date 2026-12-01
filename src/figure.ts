@@ -805,6 +805,7 @@ export function figureSvg(
         genes: stripGeneGaps(frame, strip.rowGenes, strip.rowGeneGaps),
         annotation: o.rowAnnotation,
         markUnloaded: true,
+        pitch: frame,
       }),
       6,
       height + frame.height,

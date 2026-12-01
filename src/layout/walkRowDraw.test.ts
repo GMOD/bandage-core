@@ -16,6 +16,8 @@ import {
   rowGeneBoxes,
   rowPitch,
   coalesceRuns,
+  drawsOnPathStrip,
+  onPathStripText,
   reversedStretches,
   rowSpan,
   scaleBarTree,
@@ -1627,6 +1629,24 @@ describe('rows in the lifted walks colours', () => {
     expect(lifted).not.toContain(`on ${reference}'s path`)
     expect(lifted.some(l => l.startsWith(`off ${reference}`))).toBe(false)
     expect(walkRowsKey(bars).map(e => e.label)).not.toContain(strip)
+  })
+
+  test('the key names the strip only at a pitch the rows draw it at', () => {
+    const strip = onPathStripText(bars.reference.label)
+    const dense = { ...frame, rowPx: 8, barPx: 5 }
+    expect(serializeEl(walkRowsTree(bars, dense, { inks }))).not.toContain(
+      'graph-walk-on-path',
+    )
+    expect(
+      walkRowsKey(bars, { inks, pitch: dense }).map(e => e.label),
+    ).not.toContain(strip)
+    expect(serializeEl(walkRowsTree(bars, frame, { inks }))).toContain(
+      'graph-walk-on-path',
+    )
+    expect(
+      walkRowsKey(bars, { inks, pitch: frame }).map(e => e.label),
+    ).toContain(strip)
+    expect(drawsOnPathStrip({})).toBe(true)
   })
 
   test('a walk lifted in one colour paints its row in it flat', () => {

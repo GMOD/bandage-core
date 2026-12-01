@@ -66,6 +66,15 @@ export const MISSING_PX = 1
 export const ON_PATH_STRIP_INK = '#8c8c8c'
 export const ON_PATH_STRIP_PX = 2
 const ON_PATH_STRIP_GAP_PX = 1
+
+// Whether rows at this pitch leave room above a bar for the on-path strip.
+// Closer rows draw none, so their key names none.
+export function drawsOnPathStrip(pitch: { rowPx?: number; barPx?: number }) {
+  return (
+    ((pitch.rowPx ?? ROW_HEIGHT_PX) - (pitch.barPx ?? BAR_PX)) / 2 >=
+    ON_PATH_STRIP_GAP_PX + ON_PATH_STRIP_PX
+  )
+}
 // rows thinner than this go unlabelled, their names and readouts on hover
 export const LABELLED_ROW_PX = 12
 // a unit separator over a thinner bar would cut it into dashes
@@ -990,6 +999,9 @@ export function walkRowsKey(
     inks?: readonly RowInk[]
     // set where the rows sit under a ruler of the reference's bp
     ruler?: boolean
+    // the drawn rows' pitch, which leaves out the on-path strip where rows
+    // are too close to draw it; without it the key names the strip
+    pitch?: { rowPx?: number; barPx?: number }
   } = {},
 ): KeyEntry[] {
   const noun = o.annotation ?? 'gene'
@@ -1022,6 +1034,7 @@ export function walkRowsKey(
         ]
       : []
   if (
+    (!o.pitch || drawsOnPathStrip(o.pitch)) &&
     inked.some(
       row =>
         row !== bars.reference &&
@@ -1564,8 +1577,7 @@ export function walkRowsTree(
   const X = (bp: number) => bp * frame.scaleX + frame.translateX
   const rowPx = frame.rowPx ?? ROW_HEIGHT_PX
   const barPx = frame.barPx ?? BAR_PX
-  const stripRoom =
-    (rowPx - barPx) / 2 >= ON_PATH_STRIP_GAP_PX + ON_PATH_STRIP_PX
+  const stripRoom = drawsOnPathStrip(frame)
   const overhang = Math.min(3, Math.max(0, (rowPx - barPx) / 2))
   const Y = (row: number) => row * rowPx * frame.scaleY + frame.translateY
   const { origin, unit, reference, rows } = bars
