@@ -291,7 +291,8 @@ export function coarsenTubeMap(
         depth: 0,
         stable: {
           refName: backbone[0]!.stable.refName,
-          start: Number.isFinite(gap.a) ? gap.a : gap.b,
+          start:
+            [gap.a, gap.b].find(Number.isFinite) ?? backbone[0]!.stable.start,
           rank: 1,
           strand: '+',
         },
@@ -352,7 +353,13 @@ export function coarsenTubeMap(
     }
     runs.forEach((run, i) => {
       const gap = gaps[i]!
-      if (isSmall(gap, sigma) && !strictlyInside(sortedCuts, gap.a, gap.b)) {
+      const skipsMergedNode =
+        gap.b > gap.a && cuts.has(gap.a) && cuts.has(gap.b)
+      if (
+        isSmall(gap, sigma) &&
+        !skipsMergedNode &&
+        !strictlyInside(sortedCuts, gap.a, gap.b)
+      ) {
         fold(gap)
       } else {
         structural(gap)

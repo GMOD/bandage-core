@@ -156,6 +156,37 @@ test("a small deletion across another walk's cut is cut too, so no walk skips a 
   expect(names(coarse.graph, 'del')).toEqual(['0-100+', '111-412+'])
 })
 
+test("a small variant over an allele another walk's cuts end is its own node, not a skip", () => {
+  const replaced = conserved(
+    gfa(
+      {
+        small: 'b0+,x+,b1+,ya+,b2+,z+,b3+',
+        big: 'b0+,x+,b1+,ins+,b2+,z+,b3+',
+      },
+      { y: 30, ya: 30, ins: 1000 },
+    ),
+    50,
+  )
+  expect(replaced.deviations.get('small')).toEqual([])
+  expect(names(replaced.graph, 'small')).toHaveLength(3)
+  const deleted = conserved(
+    gfa(
+      { del: 'b0+,x+,b1+,b2+,z+,b3+', big: 'b0+,x+,b1+,ins+,b2+,z+,b3+' },
+      { y: 30, ins: 1000 },
+    ),
+    50,
+  )
+  expect(deleted.deviations.get('del')).toEqual([])
+  expect(names(deleted.graph, 'del')).toHaveLength(2)
+})
+
+test('a walk off the reference has its node at a finite position', () => {
+  const coarse = coarsenTubeMap(gfa({ off: 'q+,r+' }, { q: 500, r: 500 }), 50)!
+  expect(coarse.graph.nodes.every(n => Number.isFinite(n.stable!.start))).toBe(
+    true,
+  )
+})
+
 test('lengths survive coarsening on a real cut, at every sigma', () => {
   const text = fs.readFileSync(
     path.join(__dirname, '../../test_data/cactus/cactus_240_280.gfa'),
