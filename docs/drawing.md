@@ -82,9 +82,6 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,
   under the nodes, so the path its walks take, and an allele they carry, stays
   joined to the reference ([Small sites](#small-sites))
-- Where a haplotype runs on past the cut, its loose end gets a dark tab. The key
-  calls it `graph runs on past what is drawn`; `figureData`'s `arrows` table
-  marks it `runsOn`
 
 ## Placeholders
 

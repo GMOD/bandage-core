@@ -311,9 +311,6 @@ interface ArrowRow {
   faded: boolean
   // a head the canvas strokes a white halo under, LANE_HEAD_HALO_PX each side
   halo: boolean
-  // a tab past `node`'s free end, drawn without the notch: the graph runs on
-  // from there past what the drawing holds
-  runsOn: boolean
 }
 
 function columns<T extends object>(out: Columns<T>) {
@@ -418,10 +415,7 @@ function graphKeyTable(sections: GraphKeySection[]) {
   for (const { id, group, entries } of sections) {
     for (const entry of entries) {
       const swatch = entry.swatch
-      const ink =
-        swatch && swatch.kind !== 'scale' && swatch.kind !== 'overhang'
-          ? swatch.ink
-          : undefined
+      const ink = swatch && swatch.kind !== 'scale' ? swatch.ink : undefined
       table.push({
         section: id,
         group: group ?? '',
@@ -663,7 +657,6 @@ export function figureData(
     alpha: [],
     faded: [],
     halo: [],
-    runsOn: [],
   })
 
   const batches: RenderBatch[] = []
@@ -750,7 +743,7 @@ export function figureData(
     }
     batch.arrows.forEach((a, i) => {
       const edge = edgeOf.get(i)
-      if (edge !== undefined || a.walk !== undefined || a.runsOn) {
+      if (edge !== undefined || a.walk !== undefined) {
         arrows.push({
           panel,
           edge: edge ?? null,
@@ -766,7 +759,6 @@ export function figureData(
           alpha: alphaOf(a.color, a.faded, lift?.fadedAlpha),
           faded: a.faded === true,
           halo: a.halo === true,
-          runsOn: a.runsOn === true,
         })
       }
     })

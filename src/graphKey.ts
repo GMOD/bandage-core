@@ -101,8 +101,6 @@ export type GraphKeySwatch =
   | { kind: 'threads'; ink: number }
   // heads along a lane
   | { kind: 'heads'; ink: number; haloed: boolean }
-  // a tab past a node's free end (renderer/runsOn.ts)
-  | { kind: 'overhang' }
 
 // An entry with no swatch is a note on the drawing
 export interface GraphKeyEntry {
@@ -219,7 +217,6 @@ export function drawnMarks(
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
-    runsOn: false,
     paleBand: undefined as { ink: number; px: number } | undefined,
     lengthTicks: false,
     groupTicks: false,
@@ -333,13 +330,12 @@ export function drawnMarks(
         }
       }
     }
-    for (const { walk, against, halo, runsOn } of arrows) {
+    for (const { walk, against, halo } of arrows) {
       if (walk !== undefined) {
         marks.headsAgainst ||= !!against
         marks.headsAlong ||= !against
         marks.headsHaloed ||= !!halo
       }
-      marks.runsOn ||= !!runsOn
     }
   }
   return marks
@@ -444,8 +440,6 @@ export interface GraphKeyOptions {
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
-// what a tab past a node's free end says (renderer/runsOn.ts)
-export const RUNS_ON_KEY = 'graph runs on past what is drawn'
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -952,8 +946,8 @@ export function graphKey(
   const skipInk = lifted
     ? fadeAbgr(EDGE_DELETION_COLOR, fadedAlpha)
     : EDGE_DELETION_COLOR
-  const notShownEntries: GraphKeyEntry[] = [
-    ...(drawsNodes && o.marks.placeholder
+  const notShownEntries: GraphKeyEntry[] =
+    drawsNodes && o.marks.placeholder
       ? [
           {
             ...entry('not-shown', NOT_LOADED_TEXT, {
@@ -969,11 +963,7 @@ export function graphKey(
                 : {}),
           },
         ]
-      : []),
-    ...(drawsNodes && o.marks.runsOn
-      ? [entry('runs-on', RUNS_ON_KEY, { kind: 'overhang' })]
-      : []),
-  ]
+      : []
   const skipEntries: GraphKeyEntry[] = [
     ...(o.marks.archSkip
       ? [

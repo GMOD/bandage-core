@@ -38,7 +38,6 @@ import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { fitTransform } from './pipeline'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
-import { EDGE_DELETION_COLOR } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
 import {
   LANE_HEAD_HALO_PX,
@@ -260,8 +259,6 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
             `<line y1="${ly}" y2="${ly}" x2="${SWATCH_PX}" ${inkAttrs('stroke', swatch.ink)} stroke-width="${THREAD_PX}"/>`,
         )
         .join('')
-    case 'overhang':
-      return `<path d="M0,9 L8,4 L8,14 Z M18,9 L10,4 L10,14 Z" fill="${abgrHex(EDGE_DELETION_COLOR)}"/>`
     case 'heads':
       return headsSwatchSvg(swatch.ink, swatch.haloed)
   }

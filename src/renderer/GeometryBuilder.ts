@@ -57,7 +57,6 @@ import { linksAlongNodes } from './alongNodes'
 import { FADED_ALPHA, abgrToCssRgba, fadeAbgr, packAbgr } from './colorBits'
 import { LANE_HEAD_LENGTH, laneHeadPlacer, laneHeadWidth } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
-import { runsOnTabs } from './runsOn'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
@@ -3055,44 +3054,6 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
   for (const head of walkWide?.heads ?? []) {
     if (!viewportBounds || headInBounds(head, viewportBounds, scale, yToX)) {
       arrows.push(head)
-    }
-  }
-
-  if (graph.departures?.names.length) {
-    const linked = new Set<string>()
-    for (const ei of laidLinks) {
-      const { from, to } = graph.edges[ei]!
-      const curves = sharedCurves.get(ei)!
-      const first = curves[0]!
-      const last = curves.at(-1)!
-      linked.add(
-        `${from}\t${nearerStart({ x: first.x0, y: first.y0 }, nodePositions[from]!, yToX)}`,
-      )
-      linked.add(
-        `${to}\t${nearerStart({ x: last.x1, y: last.y1 }, nodePositions[to]!, yToX)}`,
-      )
-    }
-    for (const tab of runsOnTabs({
-      graph,
-      nodePositions,
-      linked,
-      drawn: id =>
-        nodeById.has(id) && !collapse.nodes.has(id) && !crossedAt(id),
-      halfWidthPx: id => {
-        const node = nodeById.get(id)
-        return (node ? widthOf(node) : contigThickness) / 2
-      },
-      scale,
-      yToX,
-      color: EDGE_DELETION_COLOR,
-    })) {
-      if (!viewportBounds || headInBounds(tab, viewportBounds, scale, yToX)) {
-        arrows.push(
-          highlight && tab.node && !highlight.nodeIds.has(tab.node)
-            ? { ...tab, faded: true }
-            : tab,
-        )
-      }
     }
   }
 

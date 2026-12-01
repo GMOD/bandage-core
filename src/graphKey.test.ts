@@ -784,27 +784,16 @@ test('a compact key keeps every entry the full key has but the thickness scales,
   }
 })
 
-test("no key, full or compact, has a line for the drawing going on past the pane's edges, and the tab's swatch keys only a node's free end", () => {
-  const scenes: [Graph, Scene, Partial<GraphKeyOptions>][] = [
-    ...markedScenes(),
-    [
-      graph,
-      {},
-      { marks: { ...drawnMarks([drawn(graph).batch]), runsOn: true } },
-    ],
-  ]
-  for (const [g, s, o] of scenes) {
+test("no key, full or compact, has a line for the drawing going on past the pane's edges or past what is drawn", () => {
+  for (const [g, s, o] of markedScenes()) {
     for (const compact of [false, true]) {
-      const sections = keyOf(g, s, { ...o, compact })
-      const lines = sections.flatMap(section => section.entries)
-      expect(sections.map(section => section.id)).not.toContain('overhang')
+      const lines = keyOf(g, s, { ...o, compact }).flatMap(
+        section => section.entries,
+      )
       expect(lines.map(e => e.key)).not.toContain('runs-past')
       expect(lines.map(e => e.text)).not.toContainEqual(
-        expect.stringMatching(/pane|above or below/),
+        expect.stringMatching(/pane|above or below|runs on past/),
       )
-      expect(
-        lines.filter(e => e.swatch?.kind === 'overhang').map(e => e.key),
-      ).toEqual(o.marks?.runsOn ? ['runs-on'] : [])
     }
   }
 })
