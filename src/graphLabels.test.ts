@@ -1,4 +1,10 @@
-import { formatBp, formatBpSpan, graphLabels, rowLabelBox } from './graphLabels'
+import {
+  formatBp,
+  formatBpSpan,
+  graphLabels,
+  rowLabelBox,
+  sharedNodeLengths,
+} from './graphLabels'
 
 // isotropic: one scale for both axes, which is every layout but the row ones
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
@@ -269,4 +275,17 @@ test("a node's label sits halfway along its polyline", () => {
   expect(labels).toHaveLength(1)
   expect(labels[0]!.x).toBe(100)
   expect(labels[0]!.y).toBe(20)
+})
+
+test('the lengths the size labels are placed from are one map while their inputs are, so the label order cached on it holds across frames', () => {
+  const lengths = new Map([['a', 5]])
+  const shares = new Map([['b', '40%']])
+  const nodes = [{ id: 'b', name: 'b', length: 9, depth: 1 }]
+  const first = sharedNodeLengths(lengths, shares, nodes)
+  expect(sharedNodeLengths(lengths, shares, nodes)).toBe(first)
+  expect([...first.lengths]).toEqual([
+    ['a', 5],
+    ['b', 9],
+  ])
+  expect(sharedNodeLengths(lengths, new Map(shares), nodes)).not.toBe(first)
 })

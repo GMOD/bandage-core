@@ -338,8 +338,25 @@ export const sharesShortKey = (of: number) =>
 // graph with walks, joins them, and its label is its share alone. So the
 // stretch of the reference a deletion skips says how many still walk it. A
 // run of the reference's nodes with one share is labelled once, on its
-// longest: CFH's deletion skips six, and "70%" six times said no more.
+// longest: CFH's deletion skips six, and "70%" six times said no more. The
+// same lengths, shares and nodes give the same map back, which the label
+// order is cached on.
 export function sharedNodeLengths(
+  nodeLengths: Map<string, number>,
+  nodeShares: ReadonlyMap<string, string> | undefined,
+  nodes: readonly GraphNode[] | undefined,
+) {
+  return sharedLengthsCache(nodeLengths, [nodeShares, nodes], () =>
+    lengthsWithShares(nodeLengths, nodeShares, nodes),
+  )
+}
+
+const sharedLengthsCache = weakMemo<
+  Map<string, number>,
+  ReturnType<typeof lengthsWithShares>
+>()
+
+function lengthsWithShares(
   nodeLengths: Map<string, number>,
   nodeShares: ReadonlyMap<string, string> | undefined,
   nodes: readonly GraphNode[] | undefined,
