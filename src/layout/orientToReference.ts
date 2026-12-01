@@ -29,6 +29,7 @@ export function orientToReference(graph: Graph, positions: Positions) {
     return segments.map((p, i) => {
       const along = last === 0 ? 0.5 : i / last
       return {
+        refName: node.stable.refName,
         x: p.x,
         y: p.y,
         r: node.stable.start + node.length * (forwards ? along : 1 - along),
@@ -42,13 +43,29 @@ export function orientToReference(graph: Graph, positions: Positions) {
   }
   const cx = points.reduce((sum, p) => sum + p.x * p.w, 0) / weight
   const cy = points.reduce((sum, p) => sum + p.y * p.w, 0) / weight
-  const cr = points.reduce((sum, p) => sum + p.r * p.w, 0) / weight
-  // cross-covariance of (x, y) against (r, 0); only the first row is non-zero
+  // cross-covariance of (x, y) against (r, 0); only the first row is non-zero.
+  // Each sequence's points are measured from that sequence's own means, since
+  // where the engine set one sequence beside another says nothing of the way
+  // either reads
+  const sums = new Map<string, { w: number; x: number; y: number; r: number }>()
+  for (const p of points) {
+    const sum = sums.get(p.refName) ?? { w: 0, x: 0, y: 0, r: 0 }
+    sums.set(p.refName, {
+      w: sum.w + p.w,
+      x: sum.x + p.x * p.w,
+      y: sum.y + p.y * p.w,
+      r: sum.r + p.r * p.w,
+    })
+  }
   let sxr = 0
   let syr = 0
   for (const p of points) {
-    sxr += p.w * (p.x - cx) * (p.r - cr)
-    syr += p.w * (p.y - cy) * (p.r - cr)
+    const sum = sums.get(p.refName)!
+    if (sum.w > 0) {
+      const r = p.r - sum.r / sum.w
+      sxr += p.w * (p.x - sum.x / sum.w) * r
+      syr += p.w * (p.y - sum.y / sum.w) * r
+    }
   }
   if (sxr === 0 && syr === 0) {
     return positions

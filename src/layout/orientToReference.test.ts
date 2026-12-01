@@ -195,3 +195,45 @@ test('a backbone of 0 bp nodes leaves the drawing alone', () => {
   }
   expect(orientToReference(empty, oriented)).toBe(oriented)
 })
+
+test('two reference sequences that each read left to right stay as drawn, wherever one is set beside the other', () => {
+  const node = (id: string, refName: string, start: number) => ({
+    id,
+    name: id,
+    length: 100,
+    depth: 1,
+    stable: { refName, start, rank: 0 },
+  })
+  const two: Graph = {
+    name: 'two',
+    nodes: [
+      node('a1+', 'chrA', 0),
+      node('a2+', 'chrA', 100),
+      node('b1+', 'chrB', 5_000_000),
+      node('b2+', 'chrB', 5_000_100),
+    ],
+    edges: [],
+  }
+  const line = (x: number, y: number): NodeSegment[] => [
+    { x, y },
+    { x: x + 100, y },
+  ]
+  for (const [bx, by] of [
+    [0, 500],
+    [-1000, 0],
+  ] as const) {
+    const positions = {
+      'a1+': line(0, 0),
+      'a2+': line(100, 0),
+      'b1+': line(bx, by),
+      'b2+': line(bx + 100, by),
+    }
+    const out = orientToReference(two, positions)
+    for (const [id, segments] of Object.entries(positions)) {
+      segments.forEach((p, i) => {
+        expect(out[id]![i]!.x).toBeCloseTo(p.x, 9)
+        expect(out[id]![i]!.y).toBeCloseTo(p.y, 9)
+      })
+    }
+  }
+})
