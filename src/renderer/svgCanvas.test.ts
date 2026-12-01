@@ -46,6 +46,23 @@ test('a move with nothing drawn from it writes nothing as a dot', () => {
   ).toBe('M10 10L40 10')
 })
 
+test('a call given a coordinate that is not finite draws nothing, as on a canvas', () => {
+  expect(
+    strokeOf('butt', ctx => {
+      ctx.moveTo(1, 1)
+      ctx.lineTo(Number.NaN, 5)
+      ctx.lineTo(9, 9)
+      ctx.bezierCurveTo(9, Number.POSITIVE_INFINITY, 9, 9, 9, 9)
+      ctx.moveTo(Number.NEGATIVE_INFINITY, 0)
+      ctx.moveTo(2, 2)
+      ctx.lineTo(8, 2)
+    }),
+  ).toBe('M1 1L9 9M2 2L8 2')
+  const { canvas, markup } = svgCanvas(10, 10)
+  canvas.getContext('2d')!.fillRect(0, 0, Number.NaN, 1)
+  expect(markup()).toBe('')
+})
+
 test('a transparent clear drops what was drawn rather than throwing', () => {
   const { canvas, markup } = svgCanvas(100, 100)
   const renderer = new Canvas2DRenderer(canvas)

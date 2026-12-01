@@ -4,6 +4,9 @@
 
 const n = (v: number) => +v.toFixed(1)
 const alpha = (v: number) => +v.toFixed(3)
+// Canvas2D ignores a path or rect call given a coordinate that is not finite,
+// where a NaN or Infinity in path data ends the whole path at it
+const finite = (...vs: number[]) => vs.every(v => Number.isFinite(v))
 
 // `rgba(r, g, b, a)` as SVG 1.1 paint, which has no alpha channel of its own
 function paint(css: string) {
@@ -88,10 +91,14 @@ export function svgCanvas(width: number, height: number) {
       subpaths = []
     },
     moveTo(x: number, y: number) {
-      start(x, y)
+      if (finite(x, y)) {
+        start(x, y)
+      }
     },
     lineTo(x: number, y: number) {
-      reach([x, y]).d += `L${n(x)} ${n(y)}`
+      if (finite(x, y)) {
+        reach([x, y]).d += `L${n(x)} ${n(y)}`
+      }
     },
     bezierCurveTo(
       cx0: number,
@@ -101,14 +108,16 @@ export function svgCanvas(width: number, height: number) {
       x: number,
       y: number,
     ) {
-      reach([
-        cx0,
-        cy0,
-        cx1,
-        cy1,
-        x,
-        y,
-      ]).d += `C${n(cx0)} ${n(cy0)} ${n(cx1)} ${n(cy1)} ${n(x)} ${n(y)}`
+      if (finite(cx0, cy0, cx1, cy1, x, y)) {
+        reach([
+          cx0,
+          cy0,
+          cx1,
+          cy1,
+          x,
+          y,
+        ]).d += `C${n(cx0)} ${n(cy0)} ${n(cx1)} ${n(cy1)} ${n(x)} ${n(y)}`
+      }
     },
     closePath() {
       const s = subpaths.at(-1)
@@ -143,9 +152,11 @@ export function svgCanvas(width: number, height: number) {
       out.length = 0
     },
     fillRect(x: number, y: number, w: number, h: number) {
-      out.push(
-        `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ${paintAttrs('fill', ctx.fillStyle)}/>`,
-      )
+      if (finite(x, y, w, h)) {
+        out.push(
+          `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ${paintAttrs('fill', ctx.fillStyle)}/>`,
+        )
+      }
     },
   }
   const canvas = {
