@@ -81,8 +81,7 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,
   under the nodes, so the path its walks take, and an allele they carry, stays
-  joined to the reference. The key counts it as not drawn
-  ([Small sites](#small-sites))
+  joined to the reference ([Small sites](#small-sites))
 - Where a haplotype runs on past the cut, its loose end gets a dark tab. The key
   calls it `graph runs on past what is drawn`; `figureData`'s `arrows` table
   marks it `runsOn`
@@ -138,12 +137,13 @@ At overview, the drawing shows structure, not every SNP.
   plain lane
 - Hiding depends only on layout and scale, so each node changes state at most
   once during a zoom
-- The key adds `N nodes and M skips under B bp not drawn` when anything in view
-  is hidden or a skip in view is too short on screen to arch, in either mode
-  (`collapsed.shortSkips`). With walks, each skip is drawn as its arch or
-  counted there, never both or neither. Everything counted is under B bp, and
-  every site and skip of B bp or more is drawn. Hidden nodes get no labels and
-  push none aside
+- `figureData`'s `meta.notDrawn` says `N nodes and M skips under B bp not drawn`
+  when anything in view is hidden or a skip in view is too short on screen to
+  arch, in either mode (`collapsed.shortSkips`), and no key line does. A host
+  gets the same text from `drawnMarks` and `tooSmallText`. With walks, each skip
+  is drawn as its arch or counted there, never both or neither. Everything
+  counted is under B bp, and every site and skip of B bp or more is drawn. Hidden
+  nodes get no labels and push none aside
 - Pass the batch's `collapsed` to `findHoveredNode` and `findHoveredEdge`, and
   its nodes to `layoutLabels` as `folded`. `exonStretches` takes
   `nodesNotDrawn(batch)` so exons aren't outlined on hidden nodes. `figureData`
