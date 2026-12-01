@@ -364,3 +364,24 @@ test("a graph anchored on a path other than its first counts that path's own nod
     revisited: 1,
   })
 })
+
+test("a graph anchored by tags on a walk that is not its first counts the first's own once anchored on it", () => {
+  const tagged = loadGraph(
+    [
+      'S\t1\t*\tLN:i:4\tSN:Z:B#0#chr1\tSO:i:0\tSR:i:0',
+      'S\t2\t*\tLN:i:4\tSN:Z:B#0#chr1\tSO:i:4\tSR:i:0',
+      'S\t3\t*\tLN:i:4\tSN:Z:B#0#chr1\tSO:i:12\tSR:i:0',
+      'L\t1\t+\t2\t+\t0M',
+      'L\t2\t+\t3\t+\t0M',
+      'L\t2\t+\t2\t+\t0M',
+      'W\tA\t0\tchr1\t0\t12\t>1>2>3',
+      'W\tB\t0\tchr1\t0\t16\t>1>2>2>3',
+    ].join('\n'),
+    'g',
+  )
+  expect(tagged).toMatchObject({ anchoredBy: 'tags', revisited: 1 })
+  expect(anchorFromPaths(tagged, 'A')).toMatchObject({
+    referencePath: 'A#0#chr1',
+    revisited: 0,
+  })
+})
