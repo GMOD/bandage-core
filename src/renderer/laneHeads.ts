@@ -78,7 +78,9 @@ export interface LaneHeadStroke {
   points: readonly Spot[]
   // where the walk's line runs before the stroke and on past it, in the
   // order it runs: a head points along the line over its own length, ending
-  // where the line ends if it ends sooner
+  // where the line ends if it ends sooner, except that on a stroke at least as
+  // long as it is wide a head the line would turn against the stroke points
+  // along the stroke
   behind?: readonly Spot[]
   ahead?: readonly Spot[]
   halfWidth: number
@@ -196,29 +198,40 @@ export function laneHeadPlacer(scale: number, yToX: number) {
     const ownThread = threadGrid(walk, thread)
     const ownLane = laneGrid(walk)
     const heads: Arrowhead[] = []
-    const place = (along: number, cleared: boolean) => {
-      const base = pointAt(along)
-      const upTo = Math.min(along + length, lineEnd)
-      const from = pointAt(Math.max(upTo - length, lineStart))
+    const heading = (along: number, first: number, last: number) => {
+      const upTo = Math.min(along + length, last)
+      const from = pointAt(Math.max(upTo - length, first))
       const tip = pointAt(upTo)
       const run = from && tip && Math.hypot(tip.x - from.x, tip.y - from.y)
+      return run
+        ? { x: (tip.x - from.x) / run, y: (tip.y - from.y) / run }
+        : undefined
+    }
+    const headingAt = (along: number) => {
+      const byLine = heading(along, lineStart, lineEnd)
+      const byNode =
+        total >= 2 * halfWidth ? heading(along, 0, total) : undefined
+      return byNode &&
+        (!byLine || byLine.x * byNode.x + byLine.y * byNode.y < 0)
+        ? byNode
+        : byLine
+    }
+    const place = (along: number, cleared: boolean) => {
+      const base = pointAt(along)
+      const way = headingAt(along)
       if (
         base &&
-        from &&
-        tip &&
-        run &&
+        way &&
         (cleared ||
           (ownThread.clear(base, turn) &&
             ownLane.clear(base, LANE_HEAD_SPACING_PX)))
       ) {
         ownThread.add(base)
         ownLane.add(base)
-        const ux = (tip.x - from.x) / run
-        const uy = (tip.y - from.y) / run
         heads.push({
-          x: (base.x + (ux * length) / 2) / scale,
-          y: (base.y + (uy * length) / 2) / (scale * yToX),
-          angle: Math.atan2(uy, ux),
+          x: (base.x + (way.x * length) / 2) / scale,
+          y: (base.y + (way.y * length) / 2) / (scale * yToX),
+          angle: Math.atan2(way.y, way.x),
           length,
           halfWidth: width / 2,
           color: ink,
