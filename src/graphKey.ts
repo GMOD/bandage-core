@@ -533,8 +533,8 @@ export function absentHaplotypesText(
   return absent.length === 0
     ? undefined
     : departing > 0 && walkless > 0
-      ? `${of}, ${departing} ${have(departing)} ${noStep} and ${walkless} ${have(walkless)} ${noWalk}`
-      : `${absent.length} ${of} ${have(absent.length)} ${departing > 0 ? noStep : noWalk}`
+      ? `${of}, ${groupDigits(departing)} ${have(departing)} ${noStep} and ${groupDigits(walkless)} ${have(walkless)} ${noWalk}`
+      : `${groupDigits(absent.length)} ${of} ${have(absent.length)} ${departing > 0 ? noStep : noWalk}`
 }
 
 const walksUnit = (graph: Graph, n: number) =>
