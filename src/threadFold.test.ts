@@ -1186,7 +1186,8 @@ test('the fold is gated on the revisits of the reference it folds against', () =
     GFA.replace('>a>s>b>c\n', '>a>s>b>c>b\n') + '\nL\tc\t+\tb\t+\t0M'
   const onRef = loadGraph(looped, 'toy', { referencePath: 'ref#0#chr' })
   const onH1 = loadGraph(looped, 'toy', { referencePath: 'h1#1#chr' })
-  expect(onH1.revisited).toBe(1)
+  expect(onRef.revisited).toBe(1)
+  expect(onH1.revisited).toBe(0)
   expect(foldThreads(onRef, 500).folded).toBe(false)
   expect(foldThreads(onH1, 500).folded).toBe(true)
   const stated = foldThreads({ ...whole, revisited: 3 }, 500)

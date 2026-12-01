@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 
 import { parseGFA } from './gfa-core/index'
 import { convertGFAToGraph } from './gfa/gfaConverter'
+import { walkRows } from './layout/walkRows'
 import {
   anchorFromPaths,
   anchorGraph,
@@ -9,6 +10,7 @@ import {
   pathOrigin,
   pathRecord,
 } from './pathAnchoring'
+import { loadGraph } from './pipeline'
 
 import type { Graph } from './types'
 
@@ -326,4 +328,39 @@ P\tSakai#1#chr\t1+\t*`),
     'K12',
     'Sakai',
   ])
+})
+
+test("a graph anchored on a path other than its first counts that path's own nodes passed more than once", () => {
+  const gfa = (header: string) =>
+    [
+      header,
+      'S\t1\t*\tLN:i:4',
+      'S\t2\t*\tLN:i:4',
+      'S\t3\t*\tLN:i:4',
+      'L\t1\t+\t2\t+\t0M',
+      'L\t2\t+\t3\t+\t0M',
+      'L\t2\t+\t2\t+\t0M',
+      'W\tA\t0\tchr1\t0\t12\t>1>2>3',
+      'W\tB\t0\tchr1\t0\t16\t>1>2>2>3',
+    ].join('\n')
+  const whole = gfa('H\tVN:Z:1.1')
+  expect(loadGraph(whole, 'g').revisited).toBe(0)
+  const onB = loadGraph(whole, 'g', { referencePath: 'B' })
+  expect(onB).toMatchObject({ referencePath: 'B#0#chr1', revisited: 1 })
+  expect(anchorFromPaths(onB, 'B')).toMatchObject({ revisited: 1 })
+  expect(anchorFromPaths(onB, 'A')).toMatchObject({
+    referencePath: 'A#0#chr1',
+    revisited: 0,
+  })
+  const text = convertGFAToGraph(parseGFA(`${whole}\nP\tC\t1+,3+\t*`), 'g')
+  expect(anchorGraph(text, 'B').revisited).toBe(1)
+  // a cut states no count for any path
+  expect(
+    loadGraph(gfa('H\tVN:Z:1.1\trv:Z:*'), 'g', { referencePath: 'B' })
+      .revisited,
+  ).toBeNaN()
+  expect(walkRows(onB)?.reference).toMatchObject({
+    name: 'B#0#chr1',
+    revisited: 1,
+  })
 })

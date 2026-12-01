@@ -81,6 +81,23 @@ export class PathVisits {
     return -1
   }
 
+  // how many segments path `p` visits more than once
+  revisitedBy(p: number) {
+    let segments = 0
+    for (let slot = 0; slot < this.segments.length; slot++) {
+      let visits = 0
+      for (
+        let i = this.offsets[slot]!;
+        i < this.offsets[slot + 1]! && visits < 2;
+        i++
+      ) {
+        visits += this.path[i] === p ? 1 : 0
+      }
+      segments += visits === 2 ? 1 : 0
+    }
+    return segments
+  }
+
   startingAt(slot: number, p: number, start: number) {
     let found = -1
     for (

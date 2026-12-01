@@ -262,9 +262,12 @@ function sampleSorter(visits: PathVisits) {
 
 // Re-runnable against a different reference path at no parsing cost, which is
 // what the picker needs: the walk is already recorded in `pathVisits`, and only
-// which path counts as rank 0 changes.
+// which path counts as rank 0 changes. The graph's `revisited` is a count for
+// the path it was anchored on, or its first before it is anchored, so another
+// path's is counted from its own visits; a source that states no count has
+// none for any path.
 export function anchorFromPaths(graph: Graph, preferred: string | undefined) {
-  const { anchorPaths, pathVisits } = graph
+  const { anchorPaths, pathVisits, revisited } = graph
   const reference =
     anchorPaths && pathVisits
       ? chooseReferencePath(anchorPaths, preferred)
@@ -274,6 +277,12 @@ export function anchorFromPaths(graph: Graph, preferred: string | undefined) {
   }
   const samplesOf = sampleSorter(pathVisits)
   const referenceIndex = pathVisits.pathIndex(reference.name)
+  const counted = graph.referencePath ?? anchorPaths[0]?.name
+  const recount =
+    revisited !== undefined &&
+    !Number.isNaN(revisited) &&
+    counted !== undefined &&
+    pathOrigin(counted).name !== pathOrigin(reference.name).name
   return {
     ...graph,
     nodes: graph.nodes.map(node =>
@@ -281,6 +290,7 @@ export function anchorFromPaths(graph: Graph, preferred: string | undefined) {
     ),
     anchoredBy: 'paths',
     referencePath: reference.name,
+    ...(recount ? { revisited: pathVisits.revisitedBy(referenceIndex) } : {}),
   } satisfies Graph
 }
 
