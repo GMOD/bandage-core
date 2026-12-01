@@ -1,6 +1,7 @@
+import { parseTags } from '../gfa-core/gfaParser'
 import { Column } from '../pathVisits'
 import { departureTable } from './departures'
-import { revisitedCount } from './graphTables'
+import { REVISITED_TAG, revisitedCount, statedRevisited } from './graphTables'
 
 import type { GraphTables } from './graphTables'
 
@@ -166,6 +167,7 @@ export function gfaTables(text: string): GraphTables | undefined {
   const ranks: number[] = []
   const refNames: string[] = []
   const refIndex = new Map<string, number>()
+  let revisited: string | number | undefined
   // every S line first, so declared segments take the first indexes whatever
   // order the file writes its records in
   for (const raw of lines) {
@@ -190,6 +192,8 @@ export function gfaTables(text: string): GraphTables | undefined {
       refs.push(ref)
       starts.push(s.stable?.start ?? 0)
       ranks.push(s.stable?.rank ?? 0)
+    } else if (raw.startsWith('H\t')) {
+      revisited ??= parseTags(trimCR(raw).split('\t').slice(1))[REVISITED_TAG]
     }
   }
 
@@ -269,12 +273,14 @@ export function gfaTables(text: string): GraphTables | undefined {
       reversed: steps.reversed.data.slice(0, steps.reversed.length),
     },
     departures: departureTable(),
-    revisited: revisitedCount(
-      names.map((name, p) => ({
-        name,
-        segments: walkSteps.subarray(offsets[p], offsets[p + 1]),
-      })),
-      rankZero,
+    revisited: statedRevisited(revisited, () =>
+      revisitedCount(
+        names.map((name, p) => ({
+          name,
+          segments: walkSteps.subarray(offsets[p], offsets[p + 1]),
+        })),
+        rankZero,
+      ),
     ),
   }
 }

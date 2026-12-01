@@ -69,13 +69,11 @@ function tables({
   }
 }
 
-// The tables' count is the source's, which the GFA of a cut cannot state; the
-// text counts its own walks as the tables written from it do
 function expectSameGraph(t: GraphTables) {
   const text = graphTablesGFA(t)
   const fromText = convertGFAToGraph(parseGFA(text), 'cut')
   const fromTables = graphFromTables(t, 'cut')
-  expect(fromTables).toStrictEqual({ ...fromText, revisited: t.revisited })
+  expect(fromTables).toStrictEqual(fromText)
   expect(gfaTables(text)?.revisited ?? fromText.revisited).toBe(
     fromText.revisited,
   )
@@ -116,7 +114,7 @@ test('the tables write the GFA they stand for', () => {
     ],
   })
   expect(graphTablesGFA(t).split('\n')).toEqual([
-    'H\tVN:Z:1.1',
+    'H\tVN:Z:1.1\trv:i:0',
     'S\t1\t*\tLN:i:10\tSN:Z:chr1\tSO:i:0\tSR:i:0',
     'S\t2\t*\tLN:i:11\tSN:Z:chr1\tSO:i:10\tSR:i:0',
     'S\t3\t*\tLN:i:12\tSN:Z:HG002#1#c\tSO:i:4\tSR:i:1',
@@ -128,6 +126,44 @@ test('the tables write the GFA they stand for', () => {
 })
 
 // pggb names a path `chm13#chr1`, which gfa-to-tabix passes through
+test("the GFA of tables states their count of nodes the reference passes more than once, which reading it back takes over a count of the text's walks", () => {
+  const walked = tables({
+    names: ['1', '2'],
+    links: [[0, 1, 0]],
+    walks: [
+      {
+        name: 'GRCh38#0#chr1',
+        start: 0,
+        steps: [
+          [0, false],
+          [1, false],
+        ],
+      },
+    ],
+  })
+  for (const revisited of [Number.NaN, 0, 3]) {
+    const text = graphTablesGFA({ ...walked, revisited })
+    expect(gfaTables(text)!.revisited).toBe(revisited)
+    expect(convertGFAToGraph(parseGFA(text)).revisited).toBe(revisited)
+    expect(loadGraph(text, 'cut').revisited).toBe(revisited)
+    // a P line takes the text off the tables' route
+    expect(loadGraph(`${text}\nP\tHG1#1#c\t1+,2+,2+\t*`, 'cut').revisited).toBe(
+      revisited,
+    )
+  }
+  const { nodes, links, walks } = walked
+  const unstated = graphTablesGFA({ nodes, links, walks })
+  expect(unstated.split('\n')[0]).toBe('H\tVN:Z:1.1')
+  expect(graphTablesGFA({ ...walked, revisited: Number.NaN })).toBe(
+    unstated.replace('VN:Z:1.1', 'VN:Z:1.1\trv:Z:*'),
+  )
+  const twice = `${unstated}\nW\tGRCh38\t0\tchr1\t30\t40\t>1`
+  expect(loadGraph(twice, 'whole').revisited).toBe(1)
+  expect(
+    loadGraph(twice.replace('VN:Z:1.1', 'VN:Z:1.1\trv:Z:3'), 'cut').revisited,
+  ).toBeNaN()
+})
+
 test('a two-part walk name keeps its name and writes a P line', () => {
   const twoPart = (start: number) =>
     tables({

@@ -113,3 +113,9 @@ these haplotypes out of them and ends the text beside their bars with
 - Load every part before writing a GFA for another tool. `graphTablesGFA` tags a
   part loaded as a length only with `nl:i:1` on its S line, which other tools
   ignore, so they would read it as a real segment
+- `graphTablesGFA` writes the walk file's count of nodes the reference passes
+  more than once in the GFA header, as `rv:i:3`. A region cut from a gbz-base
+  database writes `rv:Z:*`, because the cut cannot count the reference's passes
+  outside it, so its rows read `off GRCh38's path` whether it is loaded as
+  tables or as GFA. `loadGraph` reads the tag. It counts the walks of a GFA with
+  no tag, which it takes for a whole graph

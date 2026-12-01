@@ -21,7 +21,7 @@ function parseTag(tag: string, tags: Record<string, string | number>) {
   }
 }
 
-function parseTags(fields: string[]) {
+export function parseTags(fields: string[]) {
   const tags: Record<string, string | number> = {}
   for (const field of fields) {
     parseTag(field, tags)

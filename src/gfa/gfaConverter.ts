@@ -2,7 +2,7 @@ import { REFERENCE_RANK } from '../anchoredNodes'
 import { stableCoordinate } from '../gfa-core/index'
 import { panSNContig } from '../pansn'
 import { pathRecord, stateStrands, surveyPaths } from '../pathAnchoring'
-import { revisitedCount } from './graphTables'
+import { REVISITED_TAG, revisitedCount, statedRevisited } from './graphTables'
 import { linkKey } from './linkKey'
 import {
   FORWARD,
@@ -383,20 +383,28 @@ export function convertGFAToGraph(stated: GFAGraph, name = 'Imported GFA') {
     // rGFA's own tags win wherever they are present; pathAnchoring only ever
     // fills in for a graph that carries none.
     anchoredBy: nodes.some(n => n.stable) ? 'tags' : undefined,
-    revisited: revisitedCount(
-      [
-        ...gfaGraph.paths.map(({ name: pathName }, i) => ({
-          name: pathName,
-          segments: pathSteps[i]!.steps.map(step => step.id),
-        })),
-        ...walkSteps.map(({ name: walkName, steps }) => ({
-          name: walkName,
-          segments: steps.map(step => step.id),
-        })),
-      ],
-      new Set(
-        nodes.flatMap(n => (n.stable?.rank === 0 ? [n.stable.refName] : [])),
-      ),
+    revisited: statedRevisited(
+      gfaGraph.header
+        .map(tags => tags[REVISITED_TAG])
+        .find(tag => tag !== undefined),
+      () =>
+        revisitedCount(
+          [
+            ...gfaGraph.paths.map(({ name: pathName }, i) => ({
+              name: pathName,
+              segments: pathSteps[i]!.steps.map(step => step.id),
+            })),
+            ...walkSteps.map(({ name: walkName, steps }) => ({
+              name: walkName,
+              segments: steps.map(step => step.id),
+            })),
+          ],
+          new Set(
+            nodes.flatMap(n =>
+              n.stable?.rank === 0 ? [n.stable.refName] : [],
+            ),
+          ),
+        ),
     ),
     ...(depthStated ? { depthStated } : {}),
   } satisfies Graph

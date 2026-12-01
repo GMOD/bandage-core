@@ -184,6 +184,29 @@ export interface DepartureTable {
 
 export const NOT_LOADED_TAG = 'nl:i:1'
 
+// The header tag a GFA written from tables states their `revisited` in,
+// which a reader takes over a count of the text's own walks: a cut's walks
+// are no count of the reference's passes past it. `rv:i:3` is a count and
+// `rv:Z:*` a source that states none
+export const REVISITED_TAG = 'rv'
+
+export const revisitedTag = (revisited: number) =>
+  Number.isNaN(revisited)
+    ? `${REVISITED_TAG}:Z:*`
+    : `${REVISITED_TAG}:i:${revisited}`
+
+// The `revisited` a header's parsed tag states, NaN for a value that is no
+// count, or with no tag the count of the text's own walks
+export const statedRevisited = (
+  tag: string | number | undefined,
+  count: () => number,
+) =>
+  tag === undefined
+    ? count()
+    : typeof tag === 'number' && tag >= 0
+      ? tag
+      : Number.NaN
+
 // A P line states a walk's start only as a range on its name
 function pLineName(name: string, start: number, end: number) {
   return start === 0 || !(end >= start) ? name : `${name}:${start}-${end}`
@@ -357,14 +380,13 @@ export function tableNodeIds(
  * The Graph `convertGFAToGraph` builds from `graphTablesGFA(tables)`, deep
  * equal, built by index: a step costs a few array reads and its visit, where
  * the text costs a string and several map lookups. GFA has no line for a
- * departure, a trimmed walk's bp, the source's count of nodes the reference
- * passes more than once or the strand the reference steps a node on where no
- * walk of the text reaches it, so only this Graph keeps the tables'
- * `departures`, each walk's trimmed bp, `revisited` and such a node's strand
- * from `nodes.reversed`, and counts into node depth, as each
- * node's `departureVisits`, and into the walks on links each walk's
- * departures' own steps no fragment of it holds (departures.ts ownStepRuns);
- * the text counts its own walks.
+ * departure, a trimmed walk's bp or the strand the reference steps a node on
+ * where no walk of the text reaches it, so only this Graph keeps the tables'
+ * `departures`, each walk's trimmed bp and such a node's strand from
+ * `nodes.reversed`, and counts into node depth, as each node's
+ * `departureVisits`, and into the walks on links each walk's departures' own
+ * steps no fragment of it holds (departures.ts ownStepRuns); the text counts
+ * its own walks. The text's header states the tables' `revisited`.
  */
 export function graphFromTables(
   { nodes: n, links, walks: w, departures, revisited, gaps }: GraphTables,
@@ -667,17 +689,24 @@ function graphGaps(t: GapTable, ids: ArrayLike<string>) {
 }
 
 /**
- * The tables as GFA text: S lines in table order, a placeholder's tagged
- * `nl:i:1`, then L lines, then a W line per walk, or a P line for a walk
- * whose name has fewer than three PanSN parts
+ * The tables as GFA text: a header that states their `revisited` where they
+ * have one, S lines in table order, a placeholder's tagged `nl:i:1`, then L
+ * lines, then a W line per walk, or a P line for a walk whose name has fewer
+ * than three PanSN parts
  */
 export function graphTablesGFA({
   nodes,
   links,
   walks,
-}: Pick<GraphTables, 'nodes' | 'links' | 'walks'>) {
+  revisited,
+}: Pick<GraphTables, 'nodes' | 'links' | 'walks'> &
+  Partial<Pick<GraphTables, 'revisited'>>) {
   const { names } = nodes
-  const lines = ['H\tVN:Z:1.1']
+  const lines = [
+    revisited === undefined
+      ? 'H\tVN:Z:1.1'
+      : `H\tVN:Z:1.1\t${revisitedTag(revisited)}`,
+  ]
   for (let i = 0; i < nodes.lengths.length; i++) {
     const ref = nodes.refs[i]!
     const stable =

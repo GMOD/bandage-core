@@ -3,6 +3,7 @@ import { isReverse, nodeId } from '@gmod/gbz-base'
 import { joinCuts } from './gbzJoin.ts'
 import { departureTable } from './gfa/departures'
 import { gfaTables } from './gfa/gfaTables'
+import { revisitedTag } from './gfa/graphTables'
 import { panSNMatchesPrefix, panSNSample } from './pansn.ts'
 import { wellKnownSample } from './reference.ts'
 
@@ -180,18 +181,33 @@ async function windowCuts(
     })
 }
 
+// A cut's walks are no count of the reference's passes past the window, which
+// the text's header states, so reading it back counts none from them
+function statedAsCut(gfa: string) {
+  const tag = revisitedTag(Number.NaN)
+  const lineEnd = gfa.indexOf('\n')
+  const end = lineEnd === -1 ? gfa.length : lineEnd
+  return gfa === ''
+    ? gfa
+    : gfa.startsWith('H\t')
+      ? `${gfa.slice(0, end)}\t${tag}${gfa.slice(end)}`
+      : `H\tVN:Z:1.1\t${tag}\n${gfa}`
+}
+
 async function joinedGFA(db: GBZBase, subgraphs: Subgraph[]) {
   const paths = await db.paths()
-  return joinCuts(
-    await Promise.all(subgraphs.map(subgraph => subgraph.toGFA())),
-    (sample, haplotype, contig, at) =>
-      paths.some(
-        ({ name }) =>
-          name.sample === sample &&
-          name.haplotype === haplotype &&
-          name.contig === contig &&
-          name.fragment === at,
-      ),
+  return statedAsCut(
+    joinCuts(
+      await Promise.all(subgraphs.map(subgraph => subgraph.toGFA())),
+      (sample, haplotype, contig, at) =>
+        paths.some(
+          ({ name }) =>
+            name.sample === sample &&
+            name.haplotype === haplotype &&
+            name.contig === contig &&
+            name.fragment === at,
+        ),
+    ),
   )
 }
 
@@ -232,9 +248,7 @@ export async function cutWindowTables(
     return compactTables(subgraphs[0]!.toCompactSubgraph())
   }
   const text = await joinedGFA(db, subgraphs)
-  const tables = text === '' ? undefined : gfaTables(text)
-  // a cut's walks are no count of the reference's passes past the window
-  return tables ? { ...tables, revisited: Number.NaN } : text
+  return (text === '' ? undefined : gfaTables(text)) ?? text
 }
 
 // A GBWT handle's index into `names`, which a handle to a node the cut does
