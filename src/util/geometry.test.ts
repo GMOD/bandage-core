@@ -296,6 +296,28 @@ describe('computeEdgeCurves', () => {
     expect(atStart[0]).toMatchObject({ x0: 0, y0: 0 })
     expect(atStart[0]!.x1).toBeLessThan(0)
   })
+
+  test('a self link off an end its node repeats leaves along the node, and off a node of one point along +x', () => {
+    const bent = [
+      { x: 0, y: 0 },
+      { x: 0, y: 50 },
+    ]
+    const repeated = [...bent, { x: 0, y: 50 }]
+    for (const join of ['end', true] as const) {
+      expect(computeEdgeCurves(repeated, repeated, join, iso())).toEqual(
+        computeEdgeCurves(bent, bent, join, iso()),
+      )
+    }
+    const dot = [
+      { x: 5, y: 5 },
+      { x: 5, y: 5 },
+    ]
+    const point = [{ x: 5, y: 5 }]
+    const hairpin = computeEdgeCurves(dot, dot, 'end', iso())
+    expect(hairpin).toEqual(computeEdgeCurves(point, point, 'end', iso()))
+    expect(hairpin[0]!.x1).toBeGreaterThan(5)
+    expect(hairpin[0]!.y1).toBe(5)
+  })
 })
 
 // A row layout hands this function two axes in different units — x in reference

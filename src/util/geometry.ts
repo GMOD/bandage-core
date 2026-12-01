@@ -435,14 +435,17 @@ export function translateCurves(
 
 type Side = 'start' | 'end'
 
-// The attachment point, and the point just inside the node from it — which is
-// what gives the outward tangent, so a curve leaves along the node it leaves
-// rather than straight at its partner.
+// The attachment point, and the first point inside the node from it that is
+// not on it — which is what gives the outward tangent, so a curve leaves along
+// the node it leaves rather than straight at its partner. A zero-weight run's
+// slice repeats its end point, which would give no direction at all.
 function attachment(segments: NodeSegment[], side: Side) {
-  const last = segments.length - 1
-  return side === 'end'
-    ? { at: segments[last]!, inward: segments[last - 1] }
-    : { at: segments[0]!, inward: segments[1] }
+  const at = side === 'end' ? segments[segments.length - 1]! : segments[0]!
+  const apart = (p: NodeSegment) => p.x !== at.x || p.y !== at.y
+  return {
+    at,
+    inward: side === 'end' ? segments.findLast(apart) : segments.find(apart),
+  }
 }
 
 // Ceilings on how far a control point runs along its own node's direction: a
