@@ -1046,14 +1046,17 @@ export function walkRowsKey(
     })
   }
   const region = bars.unit ? 'repeat' : 'window'
-  const labels = new Set<string>()
+  // each kind of gap drawn, keyed once by its words with the swatch of a
+  // cause that is drawn: two causes may share words and differ in height
+  const causes = new Set<GapCause | undefined>()
   for (const row of rows) {
     for (const run of row.runs) {
       if (run.gap) {
-        labels.add(gapStyle(run.cause, ownGap, region).label)
+        causes.add(run.cause)
       }
     }
   }
+  const keyed = new Set<string>()
   for (const cause of [
     undefined,
     'missing',
@@ -1064,9 +1067,9 @@ export function walkRowsKey(
     'unread',
   ] as const) {
     const { fill, px, label } = gapStyle(cause, ownGap, region)
-    if (labels.has(label)) {
+    if (causes.has(cause) && !keyed.has(label)) {
       entries.push({ swatch: { kind: 'gap', fill, px }, label })
-      labels.delete(label)
+      keyed.add(label)
     }
   }
   const leftOut = o.comparing ? rowsNeedingRoutes(bars.rows) : 0

@@ -1764,3 +1764,36 @@ describe('the row of a walk lifted by pass', () => {
     expect(at(3000)).toBe(own)
   })
 })
+
+test("the key's gap swatch is as tall as the gap drawn where two causes share its words", () => {
+  const gap = (cause?: 'unread') => ({
+    start: 10,
+    bp: 10,
+    onReference: false,
+    gap: true as const,
+    ...(cause ? { cause } : {}),
+  })
+  const row = (name: string, gaps: ReturnType<typeof gap>[]) => ({
+    name,
+    label: name,
+    sample: name,
+    bp: 30,
+    offReferenceBp: 0,
+    gapBp: 10,
+    complete: true,
+    runs: [
+      { start: 0, bp: 10, onReference: true, referenceStart: 0 },
+      ...gaps,
+      { start: 20, bp: 10, onReference: true, referenceStart: 20 },
+    ],
+  })
+  const gapsKeyed = (cause?: 'unread') =>
+    walkRowsKey({
+      origin: 0,
+      reference: row('ref', []),
+      rows: [row('h', [gap(cause)])],
+    }).flatMap(entry => (entry.swatch.kind === 'gap' ? [entry.swatch.px] : []))
+  expect(gapsKeyed('unread')).toEqual([gapStyle('unread').px])
+  expect(gapsKeyed()).toEqual([gapStyle(undefined).px])
+  expect(gapStyle('unread').px).not.toBe(gapStyle(undefined).px)
+})
