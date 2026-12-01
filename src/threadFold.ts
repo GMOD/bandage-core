@@ -10,6 +10,7 @@ import { loadGraph } from './pipeline'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
 import { threadCount, threadLabel } from './threadKey'
+import { pushTo } from './util/groups'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
@@ -632,21 +633,21 @@ export function foldedGraph(
   >()
   fold.walks.forEach((walk, w) => {
     const differs = new Map(walk.steps.map(step => [step.step, step]))
+    const haplotype = tracks[w]?.haplotype ?? ''
+    const thread = pathNameOf(walk.track)
     fold.tracks[walk.track]?.sequence.forEach((step, s) => {
       const site =
         step.startsWith('-') && !index.has(step) ? step.slice(1) : step
-      const differ = differs.get(s)
-      const held = visits.get(site)
-      const visit = {
-        haplotype: tracks[w]?.haplotype ?? '',
-        thread: pathNameOf(walk.track),
-        length:
-          (lengthOf.get(site) ?? 0) -
-          (differ?.skippedBp ?? 0) +
-          (differ?.insertedBp ?? 0),
-      }
       if (collapsed.has(site)) {
-        visits.set(site, [...(held ?? []), visit])
+        const differ = differs.get(s)
+        pushTo(visits, site, {
+          haplotype,
+          thread,
+          length:
+            (lengthOf.get(site) ?? 0) -
+            (differ?.skippedBp ?? 0) +
+            (differ?.insertedBp ?? 0),
+        })
       }
     })
   })
