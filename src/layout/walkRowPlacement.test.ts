@@ -339,6 +339,73 @@ describe("a lane takes the pass a walk file's tables state for a step", () => {
   })
 })
 
+describe('a lane takes the place a node is tagged with', () => {
+  const tagged = (...walks: string[]) =>
+    loadGraph(
+      [
+        'H\tVN:Z:1.1',
+        ...['a', 'b', 'c', 'd'].map(
+          (id, i) =>
+            `S\t${id}\t*\tLN:i:100\tSN:Z:chr1\tSO:i:${1000 + 100 * i}\tSR:i:0`,
+        ),
+        'S\tx\t*\tLN:i:50',
+        ...walks,
+      ].join('\n'),
+      'tagged',
+    )
+  const HAPLOTYPES = [
+    'W\tHG1\t1\tctg\t0\t250\t>b>x>d',
+    'W\tHG2\t1\tctg\t0\t400\t>a>b>c>d',
+  ]
+  const expectLanesOnTags = (graph: Graph) => {
+    const ramp = computeReferenceRamp(graph, { start: 1000, end: 1400 })
+    const tags = new Map(
+      graph.nodes.flatMap(n => (n.stable ? [[n.id, n.stable.start]] : [])),
+    )
+    for (const { name } of graph.paths!) {
+      const [lane] = walkLift(
+        graph,
+        [{ walk: name, color: { field: 'reference', scheme: 'rainbow' } }],
+        ramp,
+      )!.walks
+      const inkAt = (start: number | undefined) =>
+        abgrHex(
+          encodedColor(
+            lane!.encoding,
+            start === undefined ? undefined : (start - 950) / 400,
+          ),
+        )
+      for (const [id, inks] of lane!.passColors) {
+        expect([name, id, ...inks.map(abgrHex)]).toEqual([
+          name,
+          id,
+          inkAt(tags.get(id)),
+        ])
+      }
+    }
+  }
+
+  test('where no walk is the one the tags name', () => {
+    expectLanesOnTags(tagged(...HAPLOTYPES))
+    expectLanesOnTags(
+      tagged(...HAPLOTYPES, 'W\tGRCh38\t0\tchr1\t1000\t1400\t>a>b>c>d'),
+    )
+  })
+
+  test('where the reference walk states another start', () => {
+    expectLanesOnTags(
+      tagged('P\tchr1\ta+,b+,c+,d+\t*', 'P\tHG2#1#ctg\ta+,b+,x+,d+\t*'),
+    )
+  })
+
+  test("past the end of the cut's reference walk", () => {
+    expectLanesOnTags(
+      tagged('W\tchr1\t0\tchr1\t1100\t1300\t>b>c', ...HAPLOTYPES),
+    )
+    expectLanesOnTags(tagged('P\tchr1:1100-1300\tb+,c+\t*', ...HAPLOTYPES))
+  })
+})
+
 function random(seed: number) {
   let s = seed >>> 0
   const next = () => {

@@ -558,37 +558,50 @@ const placements = new WeakMap<Graph, ReturnType<typeof graphPlacement>>()
 // What places a walk's steps on a graph's reference as its walk rows do
 // (pathAnchoring.ts placeOnReference): the reference's copies off its records
 // in contig order, its nodes each by an index and every node off it by one
-// more, a record by its steps, and whether the records state each step's pass
+// more, a record by its steps, and whether the records state each step's pass.
+// A node the records do not step lies where it is tagged, as does every node
+// where the records and the tags disagree.
 function graphPlacement(graph: Graph, byId: Map<string, GraphNode>) {
   const paths = graph.paths ?? []
   const reference = referenceWalkName(graph)
   const records = paths
     .filter(path => pathOrigin(path.name).name === reference)
     .sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
-  const index = new Map<string, number>()
-  const nodes: (GraphNode | undefined)[] = []
-  for (const id of records.flatMap(record => record.nodeIds)) {
-    if (!index.has(id)) {
-      index.set(id, nodes.length)
-      nodes.push(byId.get(id))
-    }
-  }
-  const off = nodes.length
-  const nodeOf = (id: string) => index.get(id) ?? off
-  const bp = (node: number) => nodes[node]?.length ?? 0
-  const copies = referenceCopies(off + 1)
+  const backbone = graph.nodes.filter(isBackbone)
+  const startsOf = new Map<string, number[]>()
   for (const record of records) {
     let pos = record.start ?? 0
     for (const id of record.nodeIds) {
-      copies.visit(nodeOf(id), pos)
-      pos += bp(nodeOf(id))
+      pushTo(startsOf, id, pos)
+      pos += byId.get(id)?.length ?? 0
+    }
+  }
+  const stepped = backbone.filter(node => startsOf.has(node.id))
+  const onRecords =
+    stepped.length > 0 &&
+    stepped.every(node => startsOf.get(node.id)!.includes(node.stable.start))
+  const sequences = new Set(stepped.map(node => node.stable.refName))
+  const placed = new Map(onRecords ? startsOf : [])
+  for (const { id, stable } of backbone) {
+    if (!placed.has(id) && (!onRecords || sequences.has(stable.refName))) {
+      placed.set(id, [stable.start])
+    }
+  }
+  const nodes = [...placed.keys()].map(id => byId.get(id))
+  const index = new Map([...placed.keys()].map((id, i) => [id, i]))
+  const off = nodes.length
+  const nodeOf = (id: string) => index.get(id) ?? off
+  const copies = referenceCopies(off + 1)
+  for (const [id, starts] of placed) {
+    for (const start of starts) {
+      copies.visit(nodeOf(id), start)
     }
   }
   return {
-    reference,
+    reference: onRecords ? reference : undefined,
     copies,
     nodeOf,
-    bp,
+    bp: (node: number) => nodes[node]?.length ?? 0,
     unloaded: (node: number) => nodes[node]?.placeholder === true,
     recordOf: new Map<readonly string[], GraphPath>(
       paths.map(path => [path.nodeIds, path]),
