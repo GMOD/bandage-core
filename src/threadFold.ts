@@ -9,12 +9,12 @@ import { pathOrigin } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
+import { stepVisits } from './stepVisits'
 import { threadCount, threadLabel } from './threadKey'
 import { pushTo } from './util/groups'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
-import type { PathVisits } from './pathVisits'
 import type { OwnRows } from './siteCarriers'
 import type { GraphEncoding } from './siteEncoding'
 import type { Graph, GraphPath, SiteLength, Sites } from './types'
@@ -49,24 +49,13 @@ export interface ThreadTrack extends ThreadWalk {
   indexOfFirstBase?: number
 }
 
-function inOrder(stated: PathVisits) {
-  const cursor = stated.offsets.slice()
-  return (slot: number, walk: number) => {
-    const at = cursor[slot]!++
-    return at < stated.offsets[slot + 1]! && stated.path[at] === walk ? at : -1
-  }
-}
-
 const stepped = (steps: (string | undefined)[]): steps is string[] =>
   steps.every(step => step !== undefined)
 
 // Each walk record's steps as graph-fold names them, or undefined where the
 // graph does not say which way a record reads one of its steps: a node's id
-// carries the way it is drawn, not the way a walk reads it. A graph's visits
-// are filed under each node in the order its records step it, so reading the
-// records in that order takes each node's visits one after the next; where a
-// visit met that way is another walk's, the visits are in some other order and
-// `replay` finds each step's instead, searching the node's visits each time
+// carries the way it is drawn, not the way a walk reads it, which the step's
+// own visit states (stepVisits.ts)
 function recordSteps(graph: Graph, walked: readonly GraphPath[]) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const visits = graph.pathVisits
@@ -79,28 +68,21 @@ function recordSteps(graph: Graph, walked: readonly GraphPath[]) {
     }
     return reversed
   }
-  const read = (
-    stated: PathVisits,
-    visitOf: (slot: number, walk: number) => number,
-  ) => {
-    const steps = walked.map(path => {
-      const walk = stated.pathIndex(pathOrigin(path.name).name)
-      return path.nodeIds.map(id => {
+  const visited = visits && stepVisits(visits, walked, id => byId.get(id)?.name)
+  const steps =
+    visits &&
+    walked.map((path, p) =>
+      path.nodeIds.map((id, i) => {
         const node = byId.get(id)
-        const slot = node ? stated.slot(node.name) : -1
-        const at = slot >= 0 && walk >= 0 ? visitOf(slot, walk) : -1
+        const at = visited?.[p]?.[i] ?? -1
         return node && at >= 0
-          ? stated.strand(at) === '-'
+          ? visits.reversed[at]
             ? reversedName(node.name)
             : node.name
           : undefined
-      })
-    })
-    return steps.every(stepped) ? steps : undefined
-  }
-  return visits
-    ? (read(visits, inOrder(visits)) ?? read(visits, visits.replay()))
-    : undefined
+      }),
+    )
+  return steps?.every(stepped) ? steps : undefined
 }
 
 // The haplotype a walk record is of: `sample#hap` of a PanSN name, else the

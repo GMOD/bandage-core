@@ -1,6 +1,7 @@
 import { isBackbone, overlapsWindow } from '../anchoredNodes'
 import { pathOrigin, stretchSpan, trimOrigins } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
+import { stepVisits } from '../stepVisits'
 
 import type { PathVisits } from '../pathVisits'
 import type { Graph, GraphPath } from '../types'
@@ -96,27 +97,26 @@ export function trimToWindow(
   }
 }
 
-// Visits are keyed by segment name and listed in walk order, and a walk in
-// several pieces lists its pieces in the order the paths are, so replaying
-// every path's steps consumes the visits one for one; a visit is kept when its
-// step lies in the kept stretch.
+// A visit is kept when its step lies in the kept stretch. The kept ones are
+// filed in the order of the paths, as a graph's are, each step's own found by
+// stepVisits.
 function trimVisits(
   visits: PathVisits,
   paths: GraphPath[],
   spans: ({ first: number; last: number } | undefined)[],
   nameOf: Map<string, string>,
 ) {
-  const next = visits.replay()
+  const segmentOf = (id: string) => nameOf.get(id) ?? id
+  const visited = stepVisits(visits, paths, segmentOf)
   const out = new PathVisitsBuilder()
   paths.forEach((path, p) => {
     const origin = visits.pathIndex(pathOrigin(path.name).name)
     const span = spans[p]
     path.nodeIds.forEach((id, i) => {
-      const segment = nameOf.get(id) ?? id
-      const at = next(visits.slot(segment), origin)
+      const at = visited[p]?.[i] ?? -1
       if (at >= 0 && span && i >= span.first && i <= span.last) {
         out.add(
-          segment,
+          segmentOf(id),
           visits.paths[origin]!,
           visits.samples[origin]!,
           visits.start[at]!,

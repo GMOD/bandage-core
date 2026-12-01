@@ -1,6 +1,7 @@
 import { isLoadedBackbone, readsAsReference } from '../anchoredNodes'
 import { linkKey } from '../gfa/linkKey'
-import { pathOrigin, referenceVisits } from '../pathAnchoring'
+import { referenceVisits } from '../pathAnchoring'
+import { stepVisits } from '../stepVisits'
 import { ownStrand } from '../util/geometry'
 import { addTo } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
@@ -106,13 +107,11 @@ export function paddedFeet(cut: Graph) {
     links: number[]
   })[] = []
   const replacing = new Map<number, number>()
-  const next = visits?.replay()
-  for (const { name, nodeIds } of collapsed ? [] : (graph.paths ?? [])) {
-    const walk = visits?.pathIndex(pathOrigin(name).name) ?? -1
-    const strands = nodeIds.map(id => {
-      const node = byId.get(id)
-      const at =
-        visits && next && node ? next(visits.slot(node.name), walk) : -1
+  const paths = collapsed ? [] : (graph.paths ?? [])
+  const visited = visits && stepVisits(visits, paths, id => byId.get(id)?.name)
+  paths.forEach(({ nodeIds }, p) => {
+    const strands = nodeIds.map((id, i) => {
+      const at = visited?.[p]?.[i] ?? -1
       return at >= 0 && visits ? visits.strand(at) : ownStrand(id)
     })
     const links = nodeIds.map((id, i) =>
@@ -167,7 +166,7 @@ export function paddedFeet(cut: Graph) {
     if (last < nodeIds.length - 1) {
       close(nodeIds.length)
     }
-  }
+  })
   const stretches = new Map<number, Set<string>>()
   for (const { links, refName, start, end } of runs) {
     for (const link of links) {

@@ -10,6 +10,7 @@ import {
 import { referenceOf, tableNodeIds, tablePath } from '../gfa/graphTables'
 import { panSNContig, panSNFields, panSNHaplotype, panSNSample } from '../pansn'
 import { pathOrigin, spanStated } from '../pathAnchoring'
+import { stepVisits } from '../stepVisits'
 import { compareIds } from '../util/canonicalOrder'
 import { groupBy, pushTo } from '../util/groups'
 
@@ -226,19 +227,15 @@ function graphPieces(graph: Graph): Pieces {
   const steps: number[] = []
   const reversed: number[] = []
   const visits = graph.pathVisits
-  const next = visits?.replay()
+  const visited =
+    visits && stepVisits(visits, heads, id => segmentNames.get(id))
   heads.forEach((path, p) => {
     from[p] = steps.length
-    const walk = visits?.pathIndex(pathOrigin(path.name).name) ?? -1
-    for (const id of path.nodeIds) {
+    path.nodeIds.forEach((id, i) => {
       steps.push(indexOf(id))
-      const segment = segmentNames.get(id)
-      const at =
-        visits && next && segment !== undefined
-          ? next(visits.slot(segment), walk)
-          : -1
-      reversed.push(at < 0 || !visits ? -1 : visits.strand(at) === '-' ? 1 : 0)
-    }
+      const at = visited?.[p]?.[i] ?? -1
+      reversed.push(at < 0 || !visits ? -1 : visits.reversed[at] ? 1 : 0)
+    })
     to[p] = steps.length
   })
   for (const path of heads) {

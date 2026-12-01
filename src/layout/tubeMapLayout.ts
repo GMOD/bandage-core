@@ -3,6 +3,7 @@ import { forward, isReverse, layoutTubeMap } from '@jbrowse/tubemap-core'
 import { isBackbone } from '../anchoredNodes'
 import { pathOrigin } from '../pathAnchoring'
 import { pathCssColor, pathGreyCssColor } from '../pathColors'
+import { stepVisits } from '../stepVisits'
 import { stepName, tubeMapReads } from '../tubeMap/reads'
 import { ownStrand, strandSides } from '../util/geometry'
 import { addTo, groupBy } from '../util/groups'
@@ -61,29 +62,31 @@ export interface PathStep {
   strand: '+' | '-'
 }
 
-// Each path's steps, with the strand it reads each segment on. A segment's
-// visits are listed in walk order and name the walk without the range suffix
-// `odgi extract` appends (pathOrigin), and a walk cut into pieces lists its
-// pieces in the order of the paths. So replaying the paths in that order, with
-// one count per walk and segment that its pieces share, reads each step's own
-// visit, as trimToWindow's trimVisits does.
+// Each path's steps, with the strand it reads each segment on: its visit's
+// (stepVisits.ts), which a walk cut into pieces reads across its pieces in the
+// order of the paths, as trimToWindow's trimVisits does, and the node's own
+// strand where no visit is filed.
 export function pathSteps(graph: Graph): PathStep[][] {
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
   const visits = graph.pathVisits
-  const next = visits?.replay()
-  return (graph.paths ?? []).map(path => {
-    const walk = visits?.pathIndex(pathOrigin(path.name).name) ?? -1
-    return path.nodeIds.flatMap(id => {
+  const paths = graph.paths ?? []
+  const visited =
+    visits && stepVisits(visits, paths, id => nodeById.get(id)?.name)
+  return paths.map((path, p) =>
+    path.nodeIds.flatMap((id, i) => {
       const node = nodeById.get(id)
-      if (!node) {
-        return []
-      }
-      const at = visits && next ? next(visits.slot(node.name), walk) : -1
-      return [
-        { node, strand: at >= 0 ? visits!.strand(at) : ownStrand(node.id) },
-      ]
-    })
-  })
+      const at = visited?.[p]?.[i] ?? -1
+      return node
+        ? [
+            {
+              node,
+              strand:
+                at >= 0 && visits ? visits.strand(at) : ownStrand(node.id),
+            },
+          ]
+        : []
+    }),
+  )
 }
 
 // A tube map track per path, the reference first: the layout straightens
