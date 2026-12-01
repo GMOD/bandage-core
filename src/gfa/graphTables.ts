@@ -3,7 +3,6 @@ import { panSNContig, panSNFields, panSNSample } from '../pansn'
 import { pathOrigin, stateStrands } from '../pathAnchoring'
 import { PathVisits } from '../pathVisits'
 import { ownStepRuns, stretchSegments } from './departures'
-import { linkKey } from './linkKey'
 import {
   FORWARD,
   REVERSED,
@@ -310,18 +309,18 @@ function tableOrientation(
 }
 
 // The links with each one's first statement only, either way round, as
-// convertGFAToGraph keeps them (linkKey.ts)
-function distinctLinks(l: GraphTables['links']) {
-  const linked = new Set<string>()
+// convertGFAToGraph keeps them (linkKey.ts). A link is the two node ends it
+// joins, whichever way round it is spelled: the end it leaves its first node
+// by and the end it enters its second by
+function distinctLinks(l: GraphTables['links'], nodeCount: number) {
+  const ends = 2 * nodeCount
+  const linked = new Set<number>()
   const kept: number[] = []
   for (let i = 0; i < l.from.length; i++) {
     const strands = l.strands[i]!
-    const key = linkKey(
-      `${l.from[i]}`,
-      strands & 1 ? '-' : '+',
-      `${l.to[i]}`,
-      strands & 2 ? '-' : '+',
-    )
+    const leaves = 2 * l.from[i]! + (strands & 1)
+    const enters = 2 * l.to[i]! + (strands & 2 ? 0 : 1)
+    const key = Math.min(leaves, enters) * ends + Math.max(leaves, enters)
     if (!linked.has(key)) {
       linked.add(key)
       kept.push(i)
@@ -347,7 +346,10 @@ export function tableNodeIds(
 ) {
   return nodeIdsOf(
     tables.nodes.names,
-    tableOrientation({ ...tables, links: distinctLinks(tables.links) }),
+    tableOrientation({
+      ...tables,
+      links: distinctLinks(tables.links, tables.nodes.names.length),
+    }),
   )
 }
 
@@ -368,8 +370,8 @@ export function graphFromTables(
   { nodes: n, links, walks: w, departures, revisited, gaps }: GraphTables,
   name = 'Imported GFA',
 ): Graph {
-  const l = distinctLinks(links)
   const count = n.names.length
+  const l = distinctLinks(links, count)
   const declared = n.lengths.length
   const drawnWalks: number[] = []
   for (let p = 0; p < w.names.length; p++) {
