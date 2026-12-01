@@ -317,6 +317,7 @@ test('two copies on one stretch of nodes are each named in full', () => {
   expect(copyNames(['RBMY1E', 'RBMY1D'])).toBe('RBMY1D, RBMY1E')
   expect(copyNames(['SMN2', 'SMN1', 'SMN1'])).toBe('SMN1, SMN2')
   expect(copyNames(['CYP21A1P', 'CYP21A2'])).toBe('CYP21A1P, CYP21A2')
+  expect(copyNames(['TSPY10', 'TSPY2'])).toBe('TSPY2, TSPY10')
 })
 
 test('three or more copies that differ only in a number at the end are named as how many they are', () => {
@@ -327,6 +328,10 @@ test('three or more copies that differ only in a number at the end are named as 
     copyNames(['FAM197Y8', ...[2, 3, 4, 5, 6, 7].map(n => `FAM197Y${n}`)]),
   ).toBe('7 FAM197Y genes')
   expect(copyNames(['C4A', 'C4B', 'C4C'])).toBe('C4A, C4B, C4C')
+  expect(copyNames(['SNORD116-1', 'SNORD116-2', 'SNORD116-3'])).toBe(
+    '3 SNORD116 genes',
+  )
+  expect(copyNames(['AC1.1', 'AC1.2', 'AC1.3'])).toBe('3 AC1 genes')
   expect(copyNames(['TSPY4', 'TSPY1', 'TSPY3', 'RBMY1A1', 'VCY'])).toBe(
     'RBMY1A1, 3 TSPY genes, VCY',
   )

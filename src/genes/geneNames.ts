@@ -1,5 +1,6 @@
 import { panSNHaplotype, panSNSample } from '../pansn'
 import { pathOrigin } from '../pathAnchoring'
+import { compareIds } from '../util/canonicalOrder'
 import { heldOnOwnNodes } from './genePins'
 
 import type { GenePin } from './genePins'
@@ -99,12 +100,12 @@ const NUMBERED = /^(.*\D)\d+$/
 
 // The names of the copies one stretch of nodes holds, as one name: each in
 // full, in order, but three or more that differ only in a number at the end
-// as how many they are: "C4A, C4B", "SMN1, SMN2", "6 TSPY genes"
+// as how many they are: "C4A, C4B", "SMN1, SMN2", "6 TSPY genes". The order
+// is compareIds', which reads a number as one without the locale data a V8
+// built without ICU, as R's is, lacks
 export function copyNames(names: readonly string[]) {
   const families: { stem?: string; names: string[] }[] = []
-  for (const name of [...new Set(names)].toSorted((a, b) =>
-    a.localeCompare(b, 'en', { numeric: true }),
-  )) {
+  for (const name of [...new Set(names)].toSorted(compareIds)) {
     const stem = NUMBERED.exec(name)?.[1]
     const family = families.at(-1)
     if (stem !== undefined && family?.stem === stem) {
@@ -116,7 +117,9 @@ export function copyNames(names: readonly string[]) {
   return families
     .flatMap(family =>
       family.names.length > 2
-        ? [`${family.names.length} ${family.stem} genes`]
+        ? [
+            `${family.names.length} ${family.stem?.replace(/[-._]+$/, '')} genes`,
+          ]
         : family.names,
     )
     .join(', ')
