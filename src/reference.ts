@@ -59,6 +59,14 @@ function sampleOf(refName: string) {
   return sample === undefined || isGenericSample(sample) ? undefined : sample
 }
 
+// A sequence as a hover or a key names it: its contig after its sample, or
+// alone where its name states no sample or a generic one
+export function sampleContigLabel(refName: string) {
+  const sample = sampleOf(refName)
+  const contig = panSNContig(refName)
+  return sample ? `${sample} ${contig}` : contig
+}
+
 // `HG002#1`, or the sample of a two-part name, which states no haplotype
 function haplotypeOf(refName: string) {
   return panSNHaplotype(refName) ?? panSNSample(refName)

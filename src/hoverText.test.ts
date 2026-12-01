@@ -249,6 +249,11 @@ test("a link's end on a fold is where it meets the reference, or the length of a
     'GRCh38 chr1, right of the view',
   )
   expect(nodeEndLabel(fold, reference, '+', 'to')).toBe('GRCh38 chr1:101')
+  const bare = {
+    ...reference,
+    stable: { ...reference.stable, refName: 'chr1' },
+  }
+  expect(nodeEndLabel(fold, bare, '+', 'to')).toBe('chr1:101')
   expect(
     edgeHoverText(link, undefined, undefined, (id, strand, side) =>
       nodeEndLabel(fold, nodes.get(id)!, strand, side),

@@ -2,7 +2,8 @@ import { isBackbone } from './anchoredNodes'
 import { NOT_LOADED_TEXT } from './gfa/departures'
 import { formatBp, formatBpSpan, groupDigits } from './graphLabels'
 import { paddedFeet } from './layout/replacementFeet'
-import { panSNContig, panSNHaplotype, panSNSample } from './pansn'
+import { panSNHaplotype } from './pansn'
+import { sampleContigLabel } from './reference'
 import { weakMemo } from './util/weakMemo'
 
 import type { DeletionEdge } from './deletionEdges'
@@ -116,9 +117,7 @@ export function nodeEndLabel(
 ) {
   const open = readEdgeSides(graph, node)
   const atStart = (side === 'from') === (strand === '-')
-  const where =
-    isBackbone(node) &&
-    `${panSNSample(node.stable.refName)} ${panSNContig(node.stable.refName)}`
+  const where = isBackbone(node) && sampleContigLabel(node.stable.refName)
   return !graph?.threadFold
     ? `${node.name}${strand}`
     : isBackbone(node) && where
