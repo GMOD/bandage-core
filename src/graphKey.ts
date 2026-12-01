@@ -1,4 +1,3 @@
-import { isBackbone } from './anchoredNodes'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { SHORT_SKIP_KEY, deletionKey } from './deletionEdges'
@@ -42,7 +41,6 @@ import {
 } from './renderer/GeometryBuilder'
 import { fadeAbgr, hexAbgr, packAbgr } from './renderer/colorBits'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
-import { paleInk } from './renderer/siteMarks'
 import { passesKey } from './renderer/walkLanes'
 import { drawnSiteEncoding } from './siteEncoding'
 import { haplotypeName } from './threadFold'
@@ -70,7 +68,7 @@ import type { Bounds } from './pipeline'
 import type { ReferenceRamp } from './renderer/GeometryBuilder'
 import type { RenderBatch } from './renderer/types'
 import type { GraphEncoding, SiteEncoding } from './siteEncoding'
-import type { Graph, GraphNode, LayoutResult } from './types'
+import type { Graph, LayoutResult } from './types'
 import type { BezierCurve } from './util/geometry'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
 
@@ -222,7 +220,7 @@ export function drawnMarks(
     headsAlong: false,
     headsHaloed: false,
     runsOn: false,
-    paleBand: false,
+    paleBand: undefined as { ink: number; px: number } | undefined,
     lengthTicks: false,
     groupTicks: false,
     foldedNodes: new Set<string>(),
@@ -307,8 +305,11 @@ export function drawnMarks(
       }
     }
     const shownStrokes = nodeStrokes.filter((_, i) => shown[i])
-    for (const { pale, tick, group } of shownStrokes) {
-      marks.paleBand ||= !!pale
+    for (const { pale, tick, group, color, thickness } of shownStrokes) {
+      const px = 2 * thickness
+      if (pale && px > (marks.paleBand?.px ?? 0)) {
+        marks.paleBand = { ink: color, px }
+      }
       marks.lengthTicks ||= tick !== undefined && !group
       marks.groupTicks ||= tick !== undefined && !!group
     }
@@ -624,8 +625,7 @@ export interface SiteChannelKey {
   key: string
   varies: (marks: DrawnMarks) => boolean
   text: (graph: Graph, site: SiteEncoding) => string
-  // the mark drawn as it is drawn at a band's `px` thickness
-  swatch?: (px: number) => GraphKeySwatch
+  swatch?: (marks: DrawnMarks) => GraphKeySwatch | undefined
 }
 
 export const SITE_CHANNEL_KEYS: readonly SiteChannelKey[] = [
@@ -633,13 +633,10 @@ export const SITE_CHANNEL_KEYS: readonly SiteChannelKey[] = [
     channel: 'lightness',
     field: 'reaching',
     key: 'site-pale',
-    varies: marks => marks.paleBand,
+    varies: marks => marks.paleBand !== undefined,
     text: () => SITE_PALE_KEY,
-    swatch: px => ({
-      kind: 'width',
-      ink: paleInk(REFERENCE_RAMP_ALT_COLOR),
-      px,
-    }),
+    // the thickest pale stretch in view, as it is drawn
+    swatch: ({ paleBand }) => paleBand && { kind: 'width', ...paleBand },
   },
   {
     channel: 'ticks',
@@ -670,18 +667,8 @@ export const keyedSiteEncoding = (graph: Graph, o: GraphKeyOptions) =>
     o.encoding,
   )
 
-// What a fold's marks off the reference mean, each only where it is drawn:
-// each channel its encoding states that a drawn band varies in, and, where no
-// off-reference chip says it, a node whose sequence the fold does not compare
-function siteEntries(
-  graph: Graph,
-  o: GraphKeyOptions,
-  reference: string,
-  chipped: boolean,
-): GraphKeyEntry[] {
-  const shown = (node: GraphNode) =>
-    !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id))
-  const off = graph.nodes.filter(node => !isBackbone(node) && shown(node))
+// Each channel a fold's site encoding states that a drawn band varies in
+function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
   const site = keyedSiteEncoding(graph, o)
   const channels = siteStatements(site).flatMap(statement =>
     SITE_CHANNEL_KEYS.filter(
@@ -692,18 +679,9 @@ function siteEntries(
     ),
   )
   return graph.threadFold
-    ? [
-        ...channels.map(row =>
-          entry(
-            row.key,
-            row.text(graph, site),
-            row.swatch?.(o.contigThickness ?? 6),
-          ),
-        ),
-        ...(off.length > 0 && !chipped
-          ? [entry('site-off', siteOffKey(reference))]
-          : []),
-      ]
+    ? channels.map(row =>
+        entry(row.key, row.text(graph, site), row.swatch?.(o.marks)),
+      )
     : []
 }
 
@@ -1125,14 +1103,7 @@ export function graphKey(
     {
       id: 'too-small',
       group: 'Marks',
-      entries: siteEntries(
-        graph,
-        o,
-        reference,
-        [...rampEntries, ...walkEntries].some(
-          e => e.key === 'off' || e.key === 'lift-off',
-        ),
-      ),
+      entries: siteEntries(graph, o),
     },
   ]
   const keyed = sections.filter(section => section.entries.length > 0)

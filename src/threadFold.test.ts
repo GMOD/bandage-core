@@ -577,38 +577,7 @@ test('an inversion shorter than the fold folds away with the reference it invert
   ).not.toContainEqual(expect.stringMatching(/not drawn|inverts/))
 })
 
-test('the key says a node off the reference is not compared by sequence, on any fold with such a node, open or collapsed, and on no other', () => {
-  const keyed = (graph: Graph, compact: boolean) =>
-    graphKey(graph, layoutModeByValue('ordered').run(graph, undefined)!, {
-      marks: drawnMarks([]),
-      referenceName: 'chr',
-      compact,
-    })
-      .flatMap(section => section.entries)
-      .filter(entry => entry.key.startsWith('site-'))
-      .map(entry => entry.text)
-  const plain = folded().graph
-  const branched = folded(
-    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
-    1000,
-  ).graph
-  expect(plain.nodes.every(node => node.stable?.rank === 0)).toBe(true)
-  expect(branched.nodes.some(node => node.stable?.rank !== 0)).toBe(true)
-  const opened = foldThreads(
-    loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
-    1000,
-    { sites: 'open' },
-  )
-  expect(keyed(plain, false)).toEqual([])
-  for (const compact of [false, true]) {
-    expect(keyed(branched, compact)).toEqual(['off chr: sequence not compared'])
-    expect(opened.folded && keyed(opened.graph, compact)).toEqual([
-      'off chr: sequence not compared',
-    ])
-  }
-})
-
-test('under the reference ramp the off-reference chip says the fold does not compare its sequence, and no note repeats it', () => {
+test('under the reference ramp the off-reference chip says the fold does not compare its sequence, and without the ramp no swatchless note does', () => {
   const { graph } = folded(
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
@@ -636,6 +605,17 @@ test('under the reference ramp the off-reference chip says the fold does not com
       .filter(entry => entry.text.includes('not compared'))
       .map(entry => [entry.key, entry.text, entry.swatch?.kind]),
   ).toEqual([['off', 'off chr: sequence not compared', 'chip']])
+  for (const compact of [false, true]) {
+    expect(
+      graphKey(graph, layout, {
+        marks: drawnMarks([batch]),
+        referenceName: 'chr',
+        compact,
+      })
+        .flatMap(section => section.entries)
+        .filter(entry => entry.text.includes('not compared')),
+    ).toEqual([])
+  }
 })
 
 test('a compact key names the lit threads by their counts alone and opens a second line on the shares and what the fold does not draw', () => {
