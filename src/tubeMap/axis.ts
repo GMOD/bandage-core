@@ -60,10 +60,15 @@ export type ReferenceBoxes = ReturnType<typeof referenceBoxes>
 // to the one before for the end of a span, so a span stays off the curves
 // between.
 export function tubeX(boxes: readonly Box[], bp: number, isEnd = false) {
-  const i = partitionPoint(boxes.length - 1, j =>
-    isEnd ? boxes[j]!.bp1 < bp : boxes[j]!.bp1 <= bp,
-  )
-  return boxX(boxes[i]!, bp)
+  return boxX(boxAt(boxes, bp, isEnd), bp)
+}
+
+function boxAt(boxes: readonly Box[], bp: number, isEnd = false) {
+  return boxes[
+    partitionPoint(boxes.length - 1, j =>
+      isEnd ? boxes[j]!.bp1 < bp : boxes[j]!.bp1 <= bp,
+    )
+  ]!
 }
 
 // `bp`'s x within `box`, clamped to it; a 0 bp box is all at its left edge
@@ -137,7 +142,8 @@ interface RulerMarks {
 }
 
 // On the reference axis the boxes sit on their bp, so one scale runs across
-// the ruler and its ticks fall on round positions.
+// the ruler and its ticks fall on round positions, none on a stretch of
+// reference no box draws.
 function scaleMarks(
   boxes: readonly Box[],
   x: (tx: number) => number,
@@ -155,7 +161,7 @@ function scaleMarks(
   if (to <= from || bpSpan <= 0) {
     return undefined
   }
-  const step = niceStep((bpSpan / (to - from)) * TARGET_TICK_PX)
+  const step = Math.max(1, niceStep((bpSpan / (to - from)) * TARGET_TICK_PX))
   const ticks: number[] = []
   const positions: Label[] = []
   for (
@@ -163,8 +169,9 @@ function scaleMarks(
     bp <= last.bp1;
     bp += step
   ) {
-    const sx = Math.round(x(tubeX(boxes, bp))) + 0.5
-    if (sx >= 0 && sx <= width) {
+    const box = boxAt(boxes, bp)
+    const sx = Math.round(x(boxX(box, bp))) + 0.5
+    if (bp >= box.bp0 && sx >= 0 && sx <= width) {
       ticks.push(sx)
       const text = bp.toLocaleString('en-US')
       positions.push({ text, at: sx, width: measure(text) })

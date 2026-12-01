@@ -82,6 +82,30 @@ test('on the reference axis the ruler is one line with ticks at round positions'
   }
 })
 
+test('the reference-axis ruler ticks no position in a hole between boxes', () => {
+  const boxes = [
+    { bp0: 0, bp1: 100, x0: 0, x1: 100 },
+    { bp0: 1000, bp1: 1100, x0: 1000, x1: 1100 },
+  ]
+  const marks = rulerMarks(boxes, identity, 1200, measure, true)!
+  expect(marks.labels).toEqual([
+    { text: '0', at: 0.5 },
+    { text: '1,000', at: 1000.5 },
+  ])
+  expect(marks.ticks).toEqual([0.5, 1000.5])
+})
+
+test('past a tick a bp the reference-axis ruler still steps whole bp', () => {
+  const boxes = [{ bp0: 1000, bp1: 1003, x0: 0, x1: 3000 }]
+  const marks = rulerMarks(boxes, identity, 3001, measure, true)!
+  expect(marks.labels.map(l => l.text)).toEqual([
+    '1,000',
+    '1,001',
+    '1,002',
+    '1,003',
+  ])
+})
+
 test('a bp maps into its box linearly, and a 0 bp box maps to its left edge', () => {
   const box = { bp0: 100, bp1: 200, x0: 10, x1: 30 }
   expect(boxX(box, 150)).toBe(20)
