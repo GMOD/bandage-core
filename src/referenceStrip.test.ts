@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { RAMP_PIECE_DEG } from './referenceRampCss'
 import {
   drawReferenceStrip,

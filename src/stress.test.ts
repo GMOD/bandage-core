@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { parseGFA } from './gfa-core/index'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import {

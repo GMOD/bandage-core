@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { FACET_TITLE_PX } from './facetGrid'
 import { figureSvg } from './figure'
