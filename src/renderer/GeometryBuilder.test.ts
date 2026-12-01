@@ -6,6 +6,7 @@ import {
   EDGE_DEFAULT_COLOR,
   REFERENCE_RAMP_MAX_HUE,
   buildGeometry,
+  geometryFold,
   computeReferenceRamp,
   endTangent,
   hslToRgb,
@@ -1400,4 +1401,44 @@ test('a stub of a moved component draws paler than the same node unmoved', () =>
   expect(alpha(nodeColor(stub, 'B+'))).toBeLessThan(
     alpha(nodeColor(plain, 'B+')),
   )
+})
+
+test('a link hidden after a build with every site drawn is no longer a short skip', () => {
+  const graph: Graph = {
+    name: 'test',
+    nodes: [
+      { id: 'A+', name: 'A', length: 100, depth: 1 },
+      { id: 'B+', name: 'B', length: 200, depth: 2 },
+    ],
+    edges: [{ from: 'A+', to: 'B+' }],
+    paths: [{ name: 'a#1#c', nodeIds: ['A+', 'B+'] }],
+  }
+  const options = {
+    nodePositions: {
+      'A+': [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      'B+': [
+        { x: 20, y: 0 },
+        { x: 30, y: 0 },
+      ],
+    },
+    graph,
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    colorScheme: 'uniform' as const,
+    contigThickness: 6,
+    connectorThickness: 2,
+    drawPaths: false,
+    axis: { scaleX: 0.005, scaleY: 0.005 },
+    deletions: new Map([[0, []]]),
+    smallSites: 'nodes' as const,
+  }
+  expect([...geometryFold(options).shortSkips.keys()]).toEqual([0])
+  expect([
+    ...geometryFold({
+      ...options,
+      hiddenEdges: new Set([0]),
+    }).shortSkips.keys(),
+  ]).toEqual([])
 })

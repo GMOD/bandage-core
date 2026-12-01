@@ -1200,6 +1200,7 @@ function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
     curves,
     [
       fold,
+      hiddenEdges,
       highlight?.walks.length ? highlight.edgeIndexes : undefined,
       drawPaths,
       contigThickness,
