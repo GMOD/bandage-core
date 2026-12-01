@@ -259,14 +259,21 @@ export function filterSamples<R extends NamedRow & { label: string }>(
   rows: R[],
   samples: string[] | undefined,
 ) {
-  const named = (r: R) => {
-    const at = samples?.indexOf(rowHaplotype(r)) ?? -1
-    return at >= 0 ? at : (samples?.indexOf(r.sample) ?? -1)
-  }
+  const firstAt = new Map<string, number>()
+  samples?.forEach((sample, i) => {
+    if (!firstAt.has(sample)) {
+      firstAt.set(sample, i)
+    }
+  })
   return samples
     ? rows
-        .filter(r => named(r) >= 0)
-        .sort((a, b) => named(a) - named(b) || compareIds(a.label, b.label))
+        .map(row => ({
+          row,
+          at: firstAt.get(rowHaplotype(row)) ?? firstAt.get(row.sample) ?? -1,
+        }))
+        .filter(({ at }) => at >= 0)
+        .sort((a, b) => a.at - b.at || compareIds(a.row.label, b.row.label))
+        .map(({ row }) => row)
     : rows
 }
 
