@@ -119,11 +119,17 @@ export function orientSegments(
   }
   spread(seeds)
 
-  const byName = Array.from({ length: count }, (_, i) => i).sort((a, b) =>
+  const unreached: number[] = []
+  for (let i = 0; i < count; i++) {
+    if (orient[i] === 0 && degree[i + 1]! > degree[i]!) {
+      unreached.push(i)
+    }
+  }
+  unreached.sort((a, b) =>
     names[a]! < names[b]! ? -1 : names[a]! > names[b]! ? 1 : 0,
   )
-  for (const i of byName) {
-    if (orient[i] === 0 && degree[i + 1]! > degree[i]!) {
+  for (const i of unreached) {
+    if (orient[i] === 0) {
       orient[i] = FORWARD
       spread([i])
     }

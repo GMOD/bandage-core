@@ -8,6 +8,7 @@ import { buildGeometry } from '../renderer/GeometryBuilder'
 import { convertGFAToGraph } from './gfaConverter'
 import { gfaTables } from './gfaTables'
 import { graphFromTables } from './graphTables'
+import { orientSegments } from './segmentOrientation'
 
 import type { EngineRequest } from '../pipeline'
 
@@ -234,5 +235,50 @@ test("its links' arrowheads point the way the reference reads", () => {
   expect(arrows).toHaveLength(4)
   for (const head of arrows) {
     expect(Math.cos(head.angle)).toBeGreaterThan(0)
+  }
+})
+
+test('every segment reads the same however the segments are numbered, in parts the backbone reaches and parts it does not', () => {
+  let seed = 9
+  const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
+  const pick = (n: number) => Math.floor(rand() * n)
+  for (let t = 0; t < 300; t++) {
+    const count = 1 + pick(40)
+    const share = [0, 0.05, 0.5][pick(3)]!
+    const backbone = Array.from({ length: count }, () =>
+      rand() < share ? 1 + pick(2) : 0,
+    )
+    const parts = 1 + pick(4)
+    const ends = Array.from({ length: pick(2 * count) }, () => {
+      const from = pick(count)
+      return [from, from - (from % parts) + (pick(count) % parts)] as const
+    }).filter(([, to]) => to < count)
+    const strands = ends.map(() => pick(4))
+    const walkReversals = Array.from({ length: count }, () => pick(3) - 1)
+    const numbering = Array.from({ length: count }, (_, i) => i).sort(
+      () => rand() - 0.5,
+    )
+    const reading = (at: readonly number[]) => {
+      const names: string[] = []
+      const back: number[] = []
+      const reversals: number[] = []
+      at.forEach((n, i) => {
+        names[n] = `s${i}`
+        back[n] = backbone[i]!
+        reversals[n] = walkReversals[i]!
+      })
+      const orient = orientSegments(
+        names,
+        back,
+        {
+          from: ends.map(([from]) => at[from]!),
+          to: ends.map(([, to]) => at[to]!),
+          strands,
+        },
+        reversals,
+      )
+      return at.map(n => orient[n])
+    }
+    expect(reading(numbering)).toEqual(reading(numbering.map((_, i) => i)))
   }
 })
