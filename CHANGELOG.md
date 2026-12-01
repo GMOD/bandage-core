@@ -1,3 +1,13 @@
+## [18.0.0](https://github.com/GMOD/bandage-core/compare/v17.1.0...v18.0.0) (2026-12-01)
+
+### Other Changes
+
+- No line explains a label or a picture that reads on its own, and every line left is keyed from a drawn mark. Gone: the length line, the range line, the lane line, "band: one site, several lengths", "thickness: haplotypes this long or longer", "thickness not drawn: …", and what a drawing folds as too small or a thread fold does not draw, which the owner keys at no overview (drawnMarks still counts it, tooSmallText says it, and figureData gives it as meta.notDrawn for a host to say outside the key). A band's pale stretch is keyed by a pale swatch, "not every haplotype this long", in the Marks group; a fold's off-reference chip says "off <reference>: sequence not compared", with the note only where no chip is drawn. The shares line is keyed where a placed label writes a share, the walks thickness scale where the drawn nodes, or the links drawn with them, vary in thickness, a halo where a node it rings is drawn in the view, and a tube map's off-reference chip where a box it draws is off the ramp ([b7c7b7d](https://github.com/GMOD/bandage-core/commit/b7c7b7d5459d26e09e9a1f2fc6f6d29763bd5575))
+- A walk's lane head points along the walk's drawn line over the head's own length ([cee2190](https://github.com/GMOD/bandage-core/commit/cee2190fdf4e2f14a7ced24d291ca8147edbcf54))
+- What a drawing leaves out as too small is in meta.notDrawn and no key line ([9658070](https://github.com/GMOD/bandage-core/commit/9658070b1fa3782417541a585c7e627b304d9347))
+- A lane head on a node at least as long as its lane is wide points along that node where the line past it would turn the head back ([94cd31e](https://github.com/GMOD/bandage-core/commit/94cd31e5f631dd3567c469ea9f9f551481ad5258))
+- The pale swatch is the thickest pale stretch in view, as drawn, and no swatchless note says a fold does not compare sequence ([97c6ccd](https://github.com/GMOD/bandage-core/commit/97c6ccd4434db8296df88d0f4d435ee4c4338766))
+
 ## [17.1.0](https://github.com/GMOD/bandage-core/compare/v17.0.0...v17.1.0) (2026-11-30)
 
 ### Other Changes
