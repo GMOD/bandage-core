@@ -9,7 +9,12 @@ import {
 } from '../gfa/departures'
 import { referenceOf, tableNodeIds, tablePath } from '../gfa/graphTables'
 import { panSNContig, panSNFields, panSNHaplotype, panSNSample } from '../pansn'
-import { pathOrigin, spanStated } from '../pathAnchoring'
+import {
+  pathOrigin,
+  placeOnReference,
+  referenceCopies,
+  spanStated,
+} from '../pathAnchoring'
 import { stepVisits } from '../stepVisits'
 import { compareIds } from '../util/canonicalOrder'
 import { groupBy, pushTo } from '../util/groups'
@@ -604,12 +609,7 @@ export function walkRowRuns(
   // a cut hands a walk back as one record per piece inside its nodes
   const walks = groupBy(others, nameOf)
 
-  // where each node starts on the reference's first visit, NaN where it never
-  // visits
-  const spanStart = new Float64Array(names.length).fill(Number.NaN)
-  // every visit's start for a node the reference walks more than once, as a
-  // collapsed repeat makes it
-  const revisits = new Map<number, number[]>()
+  const copies = referenceCopies(names.length)
   // 1 where the reference steps a node reversed: as the source states it, or
   // else as its walk steps it first
   const nodeReversed = new Uint8Array(names.length)
@@ -627,25 +627,17 @@ export function walkRowRuns(
     for (let s = from[piece]!, stop = to[piece]!; s < stop; s++) {
       const node = all[s]!
       const len = lengthOf(node)
-      if (!Number.isNaN(spanStart[node]!)) {
-        if (
-          allReversed[s]! >= 0 &&
-          allReversed[s] !== firstPassReversed[node]
-        ) {
-          nodeReversed[node] = BOTH_WAYS
-        }
-        const starts = revisits.get(node)
-        if (starts) {
-          starts.push(pos)
-        } else {
-          revisits.set(node, [spanStart[node]!, pos])
-        }
-      } else {
-        spanStart[node] = pos
+      if (Number.isNaN(copies.first[node]!)) {
         firstPassReversed[node] = allReversed[s]!
         nodeReversed[node] =
           (referenceReversed(node) ?? allReversed[s] === 1) ? 1 : 0
+      } else if (
+        allReversed[s]! >= 0 &&
+        allReversed[s] !== firstPassReversed[node]
+      ) {
+        nodeReversed[node] = BOTH_WAYS
       }
+      copies.visit(node, pos)
       referenceLo = Math.min(referenceLo, pos)
       referenceHi = Math.max(referenceHi, pos + len)
       if (cut) {
@@ -662,40 +654,6 @@ export function walkRowRuns(
   // a cut that stops at the window carries no flanking reference for anyone
   const flanked =
     cut === undefined || (flankEnd > -Infinity && flankStart < Infinity)
-  // A node the reference walks more than once takes the visit nearest
-  // `cursor`, where the walk left the reference, so a copy of a collapsed
-  // repeat follows the reference copy it continues; the first visit where
-  // nothing precedes it
-  const placeNear = (
-    id: number,
-    cursor: number,
-    abutting?: 'start' | 'end',
-  ) => {
-    const starts = revisits.get(id)
-    if (!starts || Number.isNaN(cursor)) {
-      return spanStart[id]!
-    }
-    const len = lengthOf(id)
-    let best = starts[0]!
-    let bestGap = Infinity
-    for (const start of starts) {
-      const gap = Math.min(
-        Math.abs(start - cursor),
-        Math.abs(start + len - cursor),
-      )
-      const abuts =
-        abutting !== undefined &&
-        (abutting === 'start' ? start : start + len) === cursor
-      if (gap < bestGap || (gap === bestGap && abuts)) {
-        best = start
-        bestGap = gap
-      }
-    }
-    return best
-  }
-  const referenceHolds = (id: number, start: number) =>
-    spanStart[id] === start || revisits.get(id)?.includes(start) === true
-
   const runs = new Columns(7)
   const visits = o.visits ? new VisitColumns() : undefined
   // the walk's steps, each gap between its pieces a step of -bp; reused
@@ -1003,52 +961,18 @@ export function walkRowRuns(
     }
     // a gap's parts sit on a step of -bp
     const placeable = (i: number) => steps[i]! >= 0 && !placeholder(steps[i]!)
-    const passedOnce = (i: number) =>
-      placeable(i) &&
-      !Number.isNaN(spanStart[steps[i]!]!) &&
-      !revisits.has(steps[i]!)
-    const placeOutward = (origin: number, toward: 1 | -1) => {
-      let cursor = Number.NaN
-      let abutting: 'start' | 'end' | undefined
-      let neighbour = Number.NaN
-      for (let i = origin; i >= 0 && i < length; i += toward) {
-        const id = steps[i]!
-        const place = placeable(i)
-          ? placeNear(id, cursor, abutting)
-          : Number.NaN
-        stepPlace[i] = place
-        if (!Number.isNaN(place)) {
-          const placeEnd = place + lengthOf(id)
-          const turned =
-            toward > 0 ? placeEnd === neighbour : place === neighbour
-          const leftward = toward > 0 === turned
-          cursor = leftward ? place : placeEnd
-          abutting = leftward ? 'end' : 'start'
-          neighbour = toward > 0 ? place : placeEnd
-        }
-      }
-    }
-    if (walkName === reference) {
-      for (let i = 0; i < length; i++) {
-        stepPlace[i] = placeable(i) ? stepStart[i]! : Number.NaN
-      }
-    } else if (stated) {
-      for (let i = 0; i < length; i++) {
-        const at = stepStated[i]!
-        stepPlace[i] =
-          !Number.isNaN(at) && placeable(i) && referenceHolds(steps[i]!, at)
-            ? at
-            : Number.NaN
-      }
-    } else {
-      let firstPassedOnce = 0
-      while (firstPassedOnce < length && !passedOnce(firstPassedOnce)) {
-        firstPassedOnce++
-      }
-      const anchor = firstPassedOnce < length ? firstPassedOnce : 0
-      placeOutward(anchor, 1)
-      placeOutward(anchor, -1)
-    }
+    placeOnReference(
+      copies,
+      {
+        steps: length,
+        nodes: steps,
+        bp: lengthOf,
+        unloaded: placeholder,
+        own: walkName === reference ? stepStart : undefined,
+        stated: stated && stepStated,
+      },
+      stepPlace,
+    )
     const placeStart = (i: number) => stepPlace[i]!
     const abutsBelow = (i: number, j: number) =>
       j >= 0 &&

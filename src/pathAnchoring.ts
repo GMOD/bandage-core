@@ -396,3 +396,135 @@ export function referenceVisitStarts(graph: Graph) {
   const visitsOf = referenceVisits(graph)
   return (node: AnchoredNode) => visitsOf(node).map(v => v.start)
 }
+
+// Where the reference's walk starts each visit to a node, by the node's index:
+// `first` at its first visit, NaN for a node it never visits, and `again`
+// every visit's start for a node it visits more than once, as a collapsed
+// repeat makes it. Its records are visited in the order they lie on its
+// contig.
+export function referenceCopies(nodes: number) {
+  const first = new Float64Array(nodes).fill(Number.NaN)
+  const again = new Map<number, number[]>()
+  return {
+    first,
+    again,
+    visit: (node: number, start: number) => {
+      const starts = again.get(node)
+      if (starts) {
+        starts.push(start)
+      } else if (Number.isNaN(first[node]!)) {
+        first[node] = start
+      } else {
+        again.set(node, [first[node]!, start])
+      }
+    },
+  }
+}
+
+export type ReferenceCopies = Pick<
+  ReturnType<typeof referenceCopies>,
+  'first' | 'again'
+>
+
+// A walk's steps in the order it takes them, its pieces one after another in
+// contig order
+export interface PlacedSteps {
+  steps: number
+  // each step's node, negative for a gap between two pieces
+  nodes: Int32Array
+  bp: (node: number) => number
+  // whether a node is a stretch not loaded, which nothing places
+  unloaded: (node: number) => boolean
+  // where the walk's records have each step on its own contig, for the
+  // reference's walk
+  own?: Float64Array | undefined
+  // where the source states each step lies on the reference, NaN off it
+  stated?: Float64Array | undefined
+}
+
+/**
+ * Where each step of a walk lies on the reference, NaN off it, into `places`:
+ * the one placement a walk's row and its lane under the reference ramp read.
+ *
+ * The reference's own steps lie where its records have them. A walk whose
+ * source states each step's pass, as a walk file's tables do, takes it where
+ * the cut's reference holds that pass. Any other is placed outward from its
+ * first step on a node the reference passes once, or from its first step with
+ * none: a step on a node the reference passes more than once takes the pass
+ * nearest where the step beside it left the reference, so a copy of a
+ * collapsed repeat follows the reference copy it continues, and of two passes
+ * as near, the one that abuts it. The first step placed takes its node's
+ * first pass.
+ */
+export function placeOnReference(
+  { first, again }: ReferenceCopies,
+  { steps, nodes, bp, unloaded, own, stated }: PlacedSteps,
+  places: Float64Array,
+) {
+  const placeable = (i: number) => nodes[i]! >= 0 && !unloaded(nodes[i]!)
+  const nearest = (id: number, cursor: number, abutting?: 'start' | 'end') => {
+    const starts = again.get(id)
+    let best = first[id]!
+    if (starts && !Number.isNaN(cursor)) {
+      const len = bp(id)
+      let bestGap = Infinity
+      for (const start of starts) {
+        const gap = Math.min(
+          Math.abs(start - cursor),
+          Math.abs(start + len - cursor),
+        )
+        const abuts =
+          abutting !== undefined &&
+          (abutting === 'start' ? start : start + len) === cursor
+        if (gap < bestGap || (gap === bestGap && abuts)) {
+          best = start
+          bestGap = gap
+        }
+      }
+    }
+    return best
+  }
+  const outward = (origin: number, toward: 1 | -1) => {
+    let cursor = Number.NaN
+    let abutting: 'start' | 'end' | undefined
+    let neighbour = Number.NaN
+    for (let i = origin; i >= 0 && i < steps; i += toward) {
+      const id = nodes[i]!
+      const place = placeable(i) ? nearest(id, cursor, abutting) : Number.NaN
+      places[i] = place
+      if (!Number.isNaN(place)) {
+        const placeEnd = place + bp(id)
+        const turned = toward > 0 ? placeEnd === neighbour : place === neighbour
+        const leftward = toward > 0 === turned
+        cursor = leftward ? place : placeEnd
+        abutting = leftward ? 'end' : 'start'
+        neighbour = toward > 0 ? place : placeEnd
+      }
+    }
+  }
+  const holds = (id: number, start: number) =>
+    first[id] === start || again.get(id)?.includes(start) === true
+  const passedOnce = (i: number) =>
+    placeable(i) && !Number.isNaN(first[nodes[i]!]!) && !again.has(nodes[i]!)
+  if (own) {
+    for (let i = 0; i < steps; i++) {
+      places[i] = placeable(i) ? own[i]! : Number.NaN
+    }
+  } else if (stated) {
+    for (let i = 0; i < steps; i++) {
+      const at = stated[i]!
+      places[i] =
+        !Number.isNaN(at) && placeable(i) && holds(nodes[i]!, at)
+          ? at
+          : Number.NaN
+    }
+  } else {
+    let anchor = 0
+    while (anchor < steps && !passedOnce(anchor)) {
+      anchor++
+    }
+    const origin = anchor < steps ? anchor : 0
+    outward(origin, 1)
+    outward(origin, -1)
+  }
+}

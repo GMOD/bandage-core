@@ -1,10 +1,16 @@
 import { isBackbone, isLoadedBackbone } from './anchoredNodes'
 import { departureAt, gapParts } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
+import { referenceWalkName } from './layout/walkRowRuns'
 import { countLaneWidthPx, shareLaneWidthPx } from './nodeWidths'
 import { onOtherWalks } from './otherWalks'
 import { panSNContig } from './pansn'
-import { pathOrigin, referenceVisitStarts, spanStated } from './pathAnchoring'
+import {
+  pathOrigin,
+  placeOnReference,
+  referenceCopies,
+  spanStated,
+} from './pathAnchoring'
 import { rampPieces } from './referenceRampCss'
 import { NOT_LOADED_COLOR, rampFraction } from './renderer/GeometryBuilder'
 import { abgrHex } from './renderer/colorBits'
@@ -547,48 +553,108 @@ function laneColors(
   }
 }
 
-// Each visit's fraction along the ramp, in the order the walk makes them. A
-// node the reference walks more than once takes the copy nearest where the
-// walk last left the reference, as walk rows place it, so each pass through a
-// collapsed repeat takes its own copy's hue
+const placements = new WeakMap<Graph, ReturnType<typeof graphPlacement>>()
+
+// What places a walk's steps on a graph's reference as its walk rows do
+// (pathAnchoring.ts placeOnReference): the reference's copies off its records
+// in contig order, its nodes each by an index and every node off it by one
+// more, a record by its steps, and whether the records state each step's pass
+function graphPlacement(graph: Graph, byId: Map<string, GraphNode>) {
+  const paths = graph.paths ?? []
+  const reference = referenceWalkName(graph)
+  const records = paths
+    .filter(path => pathOrigin(path.name).name === reference)
+    .sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
+  const index = new Map<string, number>()
+  const nodes: (GraphNode | undefined)[] = []
+  for (const id of records.flatMap(record => record.nodeIds)) {
+    if (!index.has(id)) {
+      index.set(id, nodes.length)
+      nodes.push(byId.get(id))
+    }
+  }
+  const off = nodes.length
+  const nodeOf = (id: string) => index.get(id) ?? off
+  const bp = (node: number) => nodes[node]?.length ?? 0
+  const copies = referenceCopies(off + 1)
+  for (const record of records) {
+    let pos = record.start ?? 0
+    for (const id of record.nodeIds) {
+      copies.visit(nodeOf(id), pos)
+      pos += bp(nodeOf(id))
+    }
+  }
+  return {
+    reference,
+    copies,
+    nodeOf,
+    bp,
+    unloaded: (node: number) => nodes[node]?.placeholder === true,
+    recordOf: new Map<readonly string[], GraphPath>(
+      paths.map(path => [path.nodeIds, path]),
+    ),
+    stated: paths.every(path => path.refStarts),
+  }
+}
+
+// Each visit's fraction along the ramp, in the order the walk makes them,
+// where its walk row places the step on the reference and undefined off it. A
+// node the reference walks more than once takes the copy the row gives the
+// step, so each pass through a collapsed repeat takes its own copy's hue, the
+// hue its row's bar has there.
 function referencePlaces(
   graph: Graph,
   byId: Map<string, GraphNode>,
   walk: WalkHighlight,
   ramp: ReferenceRamp,
 ) {
-  const startsOf = referenceVisitStarts(graph)
+  const placing = placements.get(graph) ?? graphPlacement(graph, byId)
+  placements.set(graph, placing)
+  const ids = walk.route.flat()
+  const own = new Float64Array(ids.length)
+  const stated = new Float64Array(ids.length).fill(Number.NaN)
+  let at = 0
+  walk.route.forEach((piece, p) => {
+    // a route's piece is a record's own steps, or a stretch attached between
+    // two, which lies where the walk reaches it
+    const record = placing.recordOf.get(piece)
+    let pos = record
+      ? (record.start ?? 0)
+      : (walk.extent?.start ?? 0) + (walk.routeSteps[p]?.[0]?.start ?? 0)
+    piece.forEach((id, k) => {
+      own[at] = pos
+      stated[at++] = record?.refStarts?.[k] ?? Number.NaN
+      pos += byId.get(id)?.length ?? 0
+    })
+  })
+  const placed = new Float64Array(ids.length)
+  placeOnReference(
+    placing.copies,
+    {
+      steps: ids.length,
+      nodes: Int32Array.from(ids, placing.nodeOf),
+      bp: placing.bp,
+      unloaded: placing.unloaded,
+      own: pathOrigin(walk.name).name === placing.reference ? own : undefined,
+      stated: placing.stated ? stated : undefined,
+    },
+    placed,
+  )
   const places = new Map<string, (number | undefined)[]>()
-  for (const piece of walk.route) {
-    let cursor = Number.NaN
-    let last = Number.NaN
-    for (const id of piece) {
-      const node = byId.get(id)
-      let t = node && rampFraction(node, ramp)
-      if (node && t !== undefined && isBackbone(node)) {
-        const starts = startsOf(node)
-        const len = node.length
-        let at = starts[0]!
-        if (starts.length > 1 && !Number.isNaN(cursor)) {
-          let gap = Infinity
-          for (const start of starts) {
-            const g = Math.min(
-              Math.abs(start - cursor),
-              Math.abs(start + len - cursor),
-            )
-            if (g < gap) {
-              at = start
-              gap = g
-            }
-          }
-          t = (at + len / 2 - ramp.start) / ramp.span
-        }
-        cursor = at + len === last ? at : at + len
-        last = at
-      }
-      pushTo(places, id, t)
-    }
-  }
+  ids.forEach((id, i) => {
+    const node = byId.get(id)
+    const drawn = node && rampFraction(node, ramp)
+    const start = placed[i]!
+    pushTo(
+      places,
+      id,
+      node && isBackbone(node) && drawn !== undefined && !Number.isNaN(start)
+        ? start === node.stable.start
+          ? drawn
+          : (start + node.length / 2 - ramp.start) / ramp.span
+        : undefined,
+    )
+  })
   return places
 }
 
