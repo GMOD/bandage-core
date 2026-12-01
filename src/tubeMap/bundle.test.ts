@@ -4,6 +4,8 @@ import { tubeMapReferenceLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
 import { bundleRoutes } from './bundle'
 
+import type { Graph } from '../types'
+
 // A's two haplotypes and C's first take the insertion; B and C's second skip
 // segment 3; the reference walks neither
 const GFA = [
@@ -78,4 +80,30 @@ test('unmerged, every walk keeps its tube, ordered route by route', () => {
     'C#2#c',
   ])
   expect(ordered.paths!.every(p => !p.members)).toBe(true)
+})
+
+test('a tag-anchored graph keeps its reference a tube of its own', () => {
+  const tagged: Graph = {
+    name: 'tagged',
+    nodes: ['1', '2', '3'].map((id, i) => ({
+      id,
+      name: id,
+      length: 4,
+      depth: 1,
+      stable: { refName: 'ref#1#chr', start: i * 4, rank: i === 2 ? 1 : 0 },
+    })),
+    edges: [],
+    paths: [
+      { name: 'alt#1#chr', nodeIds: ['1', '2'] },
+      { name: 'ref#1#chr:0-8', nodeIds: ['1', '2'] },
+      { name: 'other#1#chr', nodeIds: ['1', '3', '2'] },
+    ],
+  }
+  expect(
+    bundleRoutes(tagged).paths!.map(p => [p.name, p.members ?? [p.name]]),
+  ).toEqual([
+    ['alt#1#chr', ['alt#1#chr']],
+    ['ref#1#chr:0-8', ['ref#1#chr:0-8']],
+    ['other#1#chr', ['other#1#chr']],
+  ])
 })

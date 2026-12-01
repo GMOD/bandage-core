@@ -1,4 +1,5 @@
 import { pathSteps } from '../layout/tubeMapLayout'
+import { referenceWalkName } from '../layout/walkRows'
 import { pathOrigin } from '../pathAnchoring'
 import { compareIds } from '../util/canonicalOrder'
 import { pushTo } from '../util/groups'
@@ -26,6 +27,7 @@ export function bundleRoutes(
   const routeOf = (i: number) =>
     steps[i]!.map(s => `${s.node.id}${s.strand}`).join(',')
   const recordsOf = (walk: string) => piecesOf.get(walk)!.map(i => paths[i]!)
+  const reference = referenceWalkName(graph)
   const routeRank = new Map<string, number>()
   const bundles = new Map<
     string,
@@ -33,7 +35,7 @@ export function bundleRoutes(
   >()
   for (const [walk, pieces] of piecesOf) {
     const route =
-      walk === graph.referencePath ? `\0${walk}` : pieces.map(routeOf).join('|')
+      walk === reference ? `\0${walk}` : pieces.map(routeOf).join('|')
     const group = groupOf(walk)
     const rank = routeRank.get(route) ?? routeRank.size
     routeRank.set(route, rank)
