@@ -17,6 +17,19 @@ import type {
   TransformUniform,
 } from './types'
 
+function sameFactors(
+  a: ReadonlyMap<string, number>,
+  b: ReadonlyMap<string, number>,
+) {
+  let same = a.size === b.size
+  if (same && a !== b) {
+    for (const [id, factor] of a) {
+      same &&= b.get(id) === factor
+    }
+  }
+  return same
+}
+
 // Everything is drawn as a handful of paths, one per distinct (colour, weight),
 // rather than one path per thing. A drawing is mostly runs of one colour, and
 // Canvas2D's cost is per path verb and per fill or stroke, not per pixel: a
@@ -87,15 +100,21 @@ export class Canvas2DRenderer implements Renderer {
     this.painted = null
   }
 
+  // A host sets its highlights before every paint, mostly to what they
+  // already are, which keeps the paint groups
   setNodeHighlights(factors: ReadonlyMap<string, number>) {
+    if (!sameFactors(factors, this.nodeHighlights)) {
+      this.painted = null
+    }
     this.nodeHighlights = factors
-    this.painted = null
   }
 
   setEdgeHighlight(edgeIndex: number | null, factor: number) {
+    if (edgeIndex !== this.highlightedEdge || factor !== this.highlightFactor) {
+      this.painted = null
+    }
     this.highlightedEdge = edgeIndex
     this.highlightFactor = factor
-    this.painted = null
   }
 
   updateTransform(transform: TransformUniform) {

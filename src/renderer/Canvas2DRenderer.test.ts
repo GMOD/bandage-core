@@ -170,6 +170,24 @@ test('a highlighted node is stroked brighter, last, and survives a rebuild', () 
   expect(strokes).toHaveLength(3)
 })
 
+test('highlights set again as they are paint the same picture, and a changed factor or node repaints', () => {
+  const { renderer, strokes, points } = makeRenderer()
+  renderer.uploadGeometry(batchOf2Edges())
+  renderer.updateTransform(TRANSFORM)
+  const painted = (factors: [string, number][]) => {
+    strokes.length = 0
+    points.length = 0
+    renderer.setNodeHighlights(new Map(factors))
+    renderer.render([1, 1, 1, 1])
+    return { strokes: [...strokes], points: [...points] }
+  }
+  const lit = painted([['B+', 1.4]])
+  expect(painted([['B+', 1.4]])).toEqual(lit)
+  expect(painted([['B+', 1.8]])).not.toEqual(lit)
+  expect(painted([['C+', 1.4]])).not.toEqual(lit)
+  expect(painted([['B+', 1.4]])).toEqual(lit)
+})
+
 // A hover layer over a canvas that drew the batch without the hover strokes
 // the hovered things alone, in the colours a full render lifts them to
 test('renderHighlights strokes only what is lit, over a clear', () => {
