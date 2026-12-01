@@ -520,3 +520,59 @@ test('an mv tag marks the node a stub of a moved component', () => {
   )
   expect(graph.nodes.map(n => n.moved)).toEqual([undefined, true])
 })
+
+test('walks named for haplotypes that are not numbers stay apart, as from tables', () => {
+  const graph = convertGFAToGraph(
+    parseGFA(
+      [
+        'S\t1\tACGT\tdp:f:3',
+        'S\t2\tGG',
+        'L\t1\t+\t2\t+\t0M',
+        'W\tHG002\tmat\tchr1\t0\t6\t>1>2',
+        'W\tHG002\tpat\tchr1\t0\t4\t>1',
+      ].join('\n'),
+    ),
+    'named',
+  )
+  expect(graph.paths).toEqual([
+    {
+      name: 'HG002#mat#chr1',
+      nodeIds: ['1+', '2+'],
+      start: 0,
+      end: 6,
+      contig: 'chr1',
+    },
+    {
+      name: 'HG002#pat#chr1',
+      nodeIds: ['1+'],
+      start: 0,
+      end: 4,
+      contig: 'chr1',
+    },
+  ])
+  expect(graph.pathVisits?.get('2')?.map(visit => visit.path)).toEqual([
+    'HG002#mat#chr1',
+  ])
+})
+
+test('a path steps what its body names: across a jump, and nothing where it is *', () => {
+  const graph = convertGFAToGraph(
+    parseGFA(
+      ['S\ta\tACGT', 'S\tb\tGG', 'P\tjumped\ta+;b+\t*', 'P\tempty\t*\t*'].join(
+        '\n',
+      ),
+    ),
+    'paths',
+  )
+  expect(graph.paths?.map(path => [path.name, path.nodeIds])).toEqual([
+    ['jumped', ['a+', 'b+']],
+    ['empty', []],
+  ])
+  expect(graph.nodes.map(node => node.id)).toEqual(['a+', 'b+'])
+})
+
+test('a line cut short states nothing: an S line with no name, and a walk body before its first step', () => {
+  const parsed = parseGFA('S\nS\ta\tACGT\nW\ts\t0\tc\t0\t4\tx>a')
+  expect(parsed.nodes.map(node => node.id)).toEqual(['a'])
+  expect(parsed.walks[0]!.segments).toEqual([{ id: 'a', strand: '+' }])
+})

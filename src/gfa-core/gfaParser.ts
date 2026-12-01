@@ -79,7 +79,9 @@ export interface GFAWalkSegment {
 
 export interface GFAWalk {
   sample: string
+  // NaN where the line names its haplotype in words, as `mat` and `pat`
   haplotype: number
+  haplotypeName: string
   contig: string
   start: number
   end: number
@@ -101,7 +103,8 @@ const LT = 60 // '<'
 function parseWalkBody(body: string) {
   const segments: GFAWalkSegment[] = []
   let strand: '+' | '-' = '+'
-  let start = 0
+  // text before the first delimiter names no step
+  let start = body.length
   // An empty run — a leading delimiter, or two in a row — names no segment.
   function push(end: number) {
     if (end > start) {
@@ -182,7 +185,10 @@ export function parseGFA(file: string) {
       if (gfa1 && 'LN' in tags) {
         len = +tags.LN
       }
-      graph.nodes.push({ id: name!, length: len, sequence: seq, tags })
+      // a segment line cut off before its name states no segment
+      if (name) {
+        graph.nodes.push({ id: name, length: len, sequence: seq, tags })
+      }
     } else if (type === 'E') {
       // From here down, a record cut off before the fields that make it a
       // link, walk or path states nothing drawable and is dropped; the file
@@ -217,7 +223,8 @@ export function parseGFA(file: string) {
       if (sample && hap && contig && start && end && body) {
         graph.walks.push({
           sample,
-          haplotype: +hap,
+          haplotype: /^\d+$/.test(hap) ? +hap : Number.NaN,
+          haplotypeName: hap,
           contig,
           start: start === '*' ? -1 : +start,
           end: end === '*' ? -1 : +end,

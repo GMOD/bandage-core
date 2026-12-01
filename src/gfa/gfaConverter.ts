@@ -103,14 +103,18 @@ const walkStart = (w: GFAWalk) => (w.start === -1 ? 0 : w.start)
 const strandsOf = (from: string | undefined, to: string | undefined) =>
   (from === '-' ? 1 : 0) | (to === '-' ? 2 : 0)
 
-// A P body is a comma-joined `<id><strand>` list whose start offset lives in
-// the record's name, read as gfa-to-tabix reads it from the bp of its steps;
-// a W record arrives split into steps with its start as a field
+// A P body is a list of `<id><strand>` joined by commas, or by semicolons
+// where GFA 1.2 states a jump, and `*` where it states no steps. Its start
+// offset lives in the record's name, read as gfa-to-tabix reads it from the bp
+// of its steps; a W record arrives split into steps with its start as a field
 function stepsOfPath(p: GFAPath, bpOf: (id: string) => number) {
-  const steps = p.path.split(',').map(segment => ({
-    id: segment.slice(0, -1),
-    strand: segment.endsWith('-') ? ('-' as const) : ('+' as const),
-  }))
+  const steps = p.path
+    .split(/[,;]/)
+    .filter(segment => segment !== '' && segment !== '*')
+    .map(segment => ({
+      id: segment.slice(0, -1),
+      strand: segment.endsWith('-') ? ('-' as const) : ('+' as const),
+    }))
   const record = pathRecord(
     p.name,
     steps.reduce((bp, step) => bp + bpOf(step.id), 0),
@@ -131,7 +135,7 @@ function stepsOfPath(p: GFAPath, bpOf: (id: string) => number) {
 // is labelled exactly as before and only a colliding one widens.
 function stepsOfWalk(w: GFAWalk) {
   return {
-    name: `${w.sample}#${w.haplotype}#${w.contig}`,
+    name: `${w.sample}#${w.haplotypeName}#${w.contig}`,
     start: walkStart(w),
     steps: w.segments,
   }
@@ -343,8 +347,9 @@ export function convertGFAToGraph(stated: GFAGraph, name = 'Imported GFA') {
       ...(walk.start === -1
         ? {}
         : { end: walk.end === -1 ? start + ownBp(walk.segments) : walk.end }),
-      sample: walk.sample,
-      haplotype: walk.haplotype,
+      ...(Number.isNaN(walk.haplotype)
+        ? {}
+        : { sample: walk.sample, haplotype: walk.haplotype }),
       contig: walk.contig,
     } satisfies GraphPath)
     recordPathEdges(nodeIds, walk.segments, walkName)
