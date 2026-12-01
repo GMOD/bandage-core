@@ -9,7 +9,8 @@ type Positions = Record<string, NodeSegment[]>
 // coordinate (a one-dimensional orthogonal Procrustes fit, each segment
 // weighted by its length), then a reflection so the off-reference mass sits
 // below the axis. A rigid transform, so the drawing FMMM made is unchanged;
-// only its frame moves.
+// only its frame moves. A backbone on several sequences is fitted sequence by
+// sequence, and an allele is above or below the sequence drawn nearest it.
 //
 // Every point of a segment's line counts, at its share of the segment's span.
 // One midpoint per segment left a long segment no say in the angle, which the
@@ -84,17 +85,25 @@ export function orientToReference(graph: Graph, positions: Positions) {
     })
   }
 
+  // each sequence's level once turned, which an allele is above or below: the
+  // one nearest it, since sequences the engine stacked each have their own
+  const levels = [...sums.values()].flatMap(sum =>
+    sum.w > 0 ? [cy + s * (sum.x / sum.w - cx) + c * (sum.y / sum.w - cy)] : [],
+  )
+  const levelNear = (y: number) =>
+    levels.reduce((near, level) =>
+      Math.abs(y - level) < Math.abs(y - near) ? level : near,
+    )
   let below = 0
   let above = 0
   for (const node of graph.nodes) {
-    if (isBackbone(node)) {
-      continue
-    }
-    for (const p of out[node.id] ?? []) {
-      if (p.y > cy) {
-        below++
-      } else {
-        above++
+    if (!isBackbone(node)) {
+      for (const p of out[node.id] ?? []) {
+        if (p.y > levelNear(p.y)) {
+          below++
+        } else {
+          above++
+        }
       }
     }
   }

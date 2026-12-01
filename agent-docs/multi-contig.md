@@ -10,8 +10,10 @@ someone loads a file that needs it.
 - The layouts that use reference bp as x (`auto`, `samplerows`, `walkrows`,
   `tubemapref`) place a backbone node at x = offset, whatever its contig. So
   chr1 and chr2 are drawn over the same x.
-- The reference strip, the position ramp and `orientToReference` read the same
-  single bp axis, so they have the same bug.
+- The reference strip and the position ramp read the same single bp axis, so
+  they have the same bug. `orientToReference` had it until 2026-12-01: it now
+  fits the turn sequence by sequence, so the force layout such a graph falls
+  through to reads level.
 
 ## The branch
 

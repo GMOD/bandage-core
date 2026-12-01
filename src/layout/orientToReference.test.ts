@@ -237,3 +237,44 @@ test('two reference sequences that each read left to right stay as drawn, wherev
     }
   }
 })
+
+test('alleles above two stacked reference sequences are reflected below each', () => {
+  const node = (id: string, refName: string, start: number, rank: number) => ({
+    id,
+    name: id,
+    length: 100,
+    depth: 1,
+    stable: { refName, start, rank },
+  })
+  const stacked: Graph = {
+    name: 'stacked',
+    nodes: [
+      node('a1+', 'chrA', 0, 0),
+      node('a2+', 'chrA', 100, 0),
+      node('b1+', 'chrB', 0, 0),
+      node('b2+', 'chrB', 100, 0),
+      node('x+', 'alt', 0, 1),
+      node('y+', 'alt', 0, 1),
+      node('z+', 'alt', 0, 1),
+    ],
+    edges: [],
+  }
+  const line = (x: number, y: number): NodeSegment[] => [
+    { x, y },
+    { x: x + 100, y },
+  ]
+  // y grows downward: chrA on y = 0 with one allele above it, chrB on y = 500
+  // with two above it, which a count against one level would call below
+  const out = orientToReference(stacked, {
+    'a1+': line(0, 0),
+    'a2+': line(100, 0),
+    'b1+': line(0, 500),
+    'b2+': line(100, 500),
+    'x+': line(50, -30),
+    'y+': line(20, 470),
+    'z+': line(120, 470),
+  })
+  expect(out['x+']![0]!.y).toBeGreaterThan(out['a1+']![0]!.y)
+  expect(out['y+']![0]!.y).toBeGreaterThan(out['b1+']![0]!.y)
+  expect(slope(out['a1+']!)).toBeCloseTo(0, 9)
+})
