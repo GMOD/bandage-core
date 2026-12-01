@@ -606,3 +606,50 @@ test("a lifted walk's departure takes the links its steps read their nodes on, w
     linksOf(departed, walkHighlight(departed, 'A#1#a')!.edgeIndexes),
   ).toEqual(['1+ 8-', '3- 8+'])
 })
+
+test('a walk named by two of its pieces is lifted once, and a piece name finds the walk departures', () => {
+  const segment = (id: string) => `S\t${id}\t${'A'.repeat(10)}`
+  const pieced = anchorGraph(
+    convertGFAToGraph(
+      parseGFA(
+        [
+          ...['a', 'b', 'c', 'd'].map(segment),
+          'L\ta\t+\tb\t+\t0M',
+          'L\tb\t+\tc\t+\t0M',
+          'L\tc\t+\td\t+\t0M',
+          'P\tREF#0#chr1\ta+,b+,c+,d+\t*',
+          'P\tHG1#1#ctg:0-10\ta+\t*',
+          'P\tHG1#1#ctg:30-40\td+\t*',
+        ].join('\n'),
+      ),
+    ),
+    'REF#0#chr1',
+  )
+  const lift = walkLift(pieced, [
+    { walk: 'HG1#1#ctg:0-10' },
+    { walk: 'HG1#1#ctg:30-40' },
+  ])!
+  expect(lift.walks.map(walk => [...walk.nodeIds])).toEqual([['a+', 'd+']])
+  const departing = {
+    ...pieced,
+    departures: departureTable([
+      {
+        name: 'HG1#1#ctg',
+        hapStart: 10,
+        ownBp: 20,
+        missingBp: 5,
+        leavePos: 10,
+        leaveReversed: false,
+        leavePasses: 1,
+        rejoinPos: 30,
+        rejoinReversed: false,
+        rejoinPasses: 1,
+        fromSteps: false,
+      },
+    ]),
+  }
+  expect(walkHighlight(departing, 'HG1#1#ctg:0-10')).toMatchObject({
+    missingBp: 5,
+    ownBp: 15,
+  })
+})

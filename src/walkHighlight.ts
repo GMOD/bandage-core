@@ -367,7 +367,7 @@ function highlightOf(
     })
     previous = piece
   }
-  const departures = departuresOf(graph, name)
+  const departures = departuresOf(graph, origin)
   let missingBp = 0
   let ownBp = 0
   let readBp = 0
@@ -454,13 +454,13 @@ function highlightOf(
   }
 }
 
-// A walk's departures over a walk-file cut
-function departuresOf(graph: Graph, name: string) {
+// The departures over a walk-file cut of the walk `origin` names
+function departuresOf(graph: Graph, origin: string) {
   const table = graph.departures
   const out = []
   if (table) {
     for (let k = 0; k < table.names.length; k++) {
-      if (pathOrigin(table.names[k]!).name === name) {
+      if (pathOrigin(table.names[k]!).name === origin) {
         out.push(departureAt(table, k))
       }
     }
@@ -614,9 +614,13 @@ export function walkLift(
         countLaneWidthPx(count)
       : countLaneScale
   const index = graphIndex(graph)
+  // a walk named by two of its pieces is lifted once
   const seen = new Set<string>()
   const lifted = layers
-    .filter(layer => !seen.has(layer.walk) && seen.add(layer.walk))
+    .filter(layer => {
+      const origin = pathOrigin(layer.walk).name
+      return !seen.has(origin) && seen.add(origin)
+    })
     .flatMap(layer => {
       const walk = highlightOf(graph, layer.walk, index)
       return walk ? [{ walk, layer }] : []
