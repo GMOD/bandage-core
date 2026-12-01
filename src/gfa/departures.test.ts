@@ -648,3 +648,21 @@ test("a departure's broken own steps take the links either side of the break, no
     ['2+', '6+', ['HG002#1#chr1']],
   ])
 })
+
+test('a bp count takes its unit from its rounded value', () => {
+  expect([999, 1000, 1450, 9949, 9950, 9999, 10_000].map(bpText)).toEqual([
+    '999 bp',
+    '1.0 kb',
+    '1.5 kb',
+    '9.9 kb',
+    '10 kb',
+    '10 kb',
+    '10 kb',
+  ])
+  expect([5_632_000, 9_999_499, 9_999_500, 10_000_000].map(bpText)).toEqual([
+    '5632 kb',
+    '9999 kb',
+    '10.0 Mb',
+    '10.0 Mb',
+  ])
+})

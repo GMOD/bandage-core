@@ -120,13 +120,18 @@ export function departureSpan(d: Pick<Departure, 'leavePos' | 'rejoinPos'>) {
 
 // Two significant figures, as JBrowse's synteny lane header states a stretch
 // bp in words, rounded one way wherever a row states them: whole bp under a
-// kb, tenths of a kb under 10 kb, whole kb under 10 Mb, then tenths of a Mb
+// kb, tenths of a kb under 10 kb, whole kb under 10 Mb, then tenths of a Mb,
+// the unit chosen from the rounded value so 9,999 bp reads 10 kb
 export function bpText(bp: number) {
+  const tenthsOfKb = Math.round(bp / 100)
+  const kb = Math.round(bp / 1000)
   return bp < 1000
     ? `${bp} bp`
-    : bp < 10_000_000
-      ? `${(bp / 1000).toFixed(bp < 10_000 ? 1 : 0)} kb`
-      : `${(bp / 1_000_000).toFixed(1)} Mb`
+    : tenthsOfKb < 100
+      ? `${(tenthsOfKb / 10).toFixed(1)} kb`
+      : kb < 10_000
+        ? `${kb} kb`
+        : `${(bp / 1_000_000).toFixed(1)} Mb`
 }
 
 /**
@@ -204,7 +209,7 @@ export const ownAmount = (
     ? `${amount} of its own`
     : `${amount} ${offPathText(reference)}`
 
-// A departure's own bp and the part of them the graph lacks: `5.6 Mb left out
+// A departure's own bp and the part of them the graph lacks: `5632 kb left out
 // of graph`, `350 kb of its own, 180 kb of it left out of graph`; nothing for
 // a jump with no bp of its own
 export const departureOwnText = (
