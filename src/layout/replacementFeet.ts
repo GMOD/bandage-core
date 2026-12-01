@@ -110,29 +110,30 @@ export function paddedFeet(cut: Graph) {
   const paths = collapsed ? [] : (graph.paths ?? [])
   const visited = visits && stepVisits(visits, paths, id => byId.get(id)?.name)
   paths.forEach(({ nodeIds }, p) => {
-    const strands = nodeIds.map((id, i) => {
+    const strandOf = (i: number) => {
       const at = visited?.[p]?.[i] ?? -1
-      return at >= 0 && visits ? visits.strand(at) : ownStrand(id)
-    })
-    const links = nodeIds.map((id, i) =>
-      i > 0
-        ? linkAt.get(linkKey(nodeIds[i - 1]!, strands[i - 1], id, strands[i]))
-        : undefined,
-    )
+      return at >= 0 && visits ? visits.strand(at) : ownStrand(nodeIds[i] ?? '')
+    }
     let last = -1
     const close = (to: number) => {
       const leave = byId.get(nodeIds[last] ?? '')
       const rejoin = byId.get(nodeIds[to] ?? '')
       const own = nodeIds.slice(last + 1, to)
-      const runLinks = links
-        .slice(Math.max(last, 0) + 1, to + 1)
-        .flatMap(link => (link === undefined ? [] : [link]))
+      const runLinks: number[] = []
+      for (let i = Math.max(last, 0) + 1; i <= to && i < nodeIds.length; i++) {
+        const link = linkAt.get(
+          linkKey(nodeIds[i - 1]!, strandOf(i - 1), nodeIds[i]!, strandOf(i)),
+        )
+        if (link !== undefined) {
+          runLinks.push(link)
+        }
+      }
       const skipped =
         isLoadedBackbone(leave) &&
         isLoadedBackbone(rejoin) &&
         own.every(id => !byId.get(id)?.placeholder) &&
         new Set(own).size === own.length
-          ? forwardSkip(leave, strands[last]!, rejoin, strands[to]!, passesOf)
+          ? forwardSkip(leave, strandOf(last), rejoin, strandOf(to), passesOf)
           : undefined
       const replacedBp = skipped ? loadedBetween(skipped) : 0
       const ownBp = own.reduce(

@@ -109,6 +109,16 @@ test('a skip forward on one pass is padded, and a tandem duplication, an inversi
   )
 })
 
+test('a walk that reads the reference in reverse is padded, whichever order the graph lists its records in', () => {
+  const graph = fiveWith('<r5<r4<j<r1')
+  const feet = [
+    ['r1', 'j', 2000],
+    ['j', 'r4', 2000],
+  ]
+  expect(named(graph)).toEqual(feet)
+  expect(named({ ...graph, paths: graph.paths?.toReversed() })).toEqual(feet)
+})
+
 test('a graph without walks pads nothing', () => {
   const rgfa = convertGFAToGraph(
     parseGFA(
