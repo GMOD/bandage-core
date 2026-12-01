@@ -1,11 +1,14 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
-import { deletionDrawing, deletionEdges } from './deletionEdges'
+import { closableLinks, deletionDrawing, deletionEdges } from './deletionEdges'
 import { parseGFA } from './gfa-core/index'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { anchorGraph } from './pathAnchoring'
+import { canonicalEdgeOrder } from './util/canonicalOrder'
 import { computeEdgeCurves, curvePointAt } from './util/geometry'
+
+import type { Graph } from './types'
 
 // isotropic: one scale for both axes, which is every layout but the row ones
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
@@ -344,4 +347,67 @@ test('with deletion edges off, which of two bridging deletions is drawn does not
   }
   expect(drawn(lines)).toHaveLength(1)
   expect(drawn(lines.toReversed())).toEqual(drawn(lines))
+})
+
+// The closable links by search: in the canonical order, a candidate whose ends
+// the links not left out and the candidates kept so far already join
+function closableBySearch(graph: Graph, candidates: number[]) {
+  const linked = new Map<string, string[]>()
+  const link = (a: string, b: string) => {
+    linked.set(a, [...(linked.get(a) ?? []), b])
+    linked.set(b, [...(linked.get(b) ?? []), a])
+  }
+  const joined = (a: string, b: string) => {
+    const seen = new Set([a])
+    const stack = [a]
+    while (stack.length > 0) {
+      for (const next of linked.get(stack.pop()!) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next)
+          stack.push(next)
+        }
+      }
+    }
+    return seen.has(b)
+  }
+  graph.edges.forEach((e, ei) => {
+    if (!candidates.includes(ei)) {
+      link(e.from, e.to)
+    }
+  })
+  const closable = new Set<number>()
+  for (const { from, to, ei } of canonicalEdgeOrder(
+    candidates.map(c => ({ ...graph.edges[c]!, ei: c })),
+  )) {
+    if (joined(from, to)) {
+      closable.add(ei)
+    } else {
+      link(from, to)
+    }
+  }
+  return closable
+}
+
+test('the closable links are the candidates a search finds already joined', () => {
+  let seed = 5
+  const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
+  const pick = (n: number) => Math.floor(rand() * n)
+  for (let t = 0; t < 300; t++) {
+    const n = 1 + pick(30)
+    const nodes = Array.from({ length: n }, (_, i) => ({
+      id: `n${i}+`,
+      name: `n${i}`,
+      length: 10,
+      depth: 1,
+    }))
+    const edges = Array.from({ length: pick(2 * n) }, () => ({
+      from: nodes[pick(n)]!.id,
+      to: nodes[pick(n)]!.id,
+    }))
+    const graph: Graph = { name: 'g', nodes, edges }
+    const candidates = edges.map((_, i) => i).filter(() => rand() < 0.4)
+    expect(closableLinks(graph, candidates)).toEqual(
+      closableBySearch(graph, candidates),
+    )
+  }
 })

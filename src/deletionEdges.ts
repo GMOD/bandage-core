@@ -2,6 +2,7 @@ import { firstNodeAtOrAfter, isBackbone } from './anchoredNodes'
 import { unclipped } from './layout/trimToWindow'
 import { referenceVisits } from './pathAnchoring'
 import { canonicalEdgeOrder } from './util/canonicalOrder'
+import { disjointSets } from './util/disjointSets'
 import {
   computeEdgeCurves,
   edgeJoinOf,
@@ -455,24 +456,7 @@ export function deletionEdges(cut: Graph): DeletionEdge[] {
 // lose a link in the reference between them, and dropping that deletion would
 // split the graph.
 export function closableLinks(graph: Graph, edgeIndexes: number[]) {
-  const parent = new Map<string, string>()
-  const root = (id: string) => {
-    let r = id
-    while (parent.has(r)) {
-      r = parent.get(r)!
-    }
-    if (r !== id) {
-      parent.set(id, r)
-    }
-    return r
-  }
-  const join = (a: string, b: string) => {
-    const [ra, rb] = [root(a), root(b)]
-    if (ra !== rb) {
-      parent.set(ra, rb)
-    }
-    return ra !== rb
-  }
+  const { join } = disjointSets<string>()
   const candidates = new Set(edgeIndexes)
   graph.edges.forEach((e, ei) => {
     if (!candidates.has(ei)) {
