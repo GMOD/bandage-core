@@ -1844,6 +1844,43 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
         : undefined
   }
   const singleLane = liftedWalks.length === 1 && !threaded
+  // the path a lane takes across a run: the straight line between the run
+  // path's ends where every point of it lies within a quarter of the reach
+  // the lanes' normals are smoothed over, half a band of threads, and so
+  // nearer that line than a thread runs off its own node; a run bent
+  // further is crossed as it is laid
+  const lanePaths = new WeakMap<
+    readonly Point[],
+    { path: Point[]; along: number[] }
+  >()
+  const lanePathOf = (run: FoldRun) => {
+    const traced = runPathOf(run)
+    const known = traced && lanePaths.get(traced.path)
+    const first = traced?.path[0]
+    const last = traced?.path.at(-1)
+    const straight =
+      !known &&
+      traced &&
+      first &&
+      last &&
+      traced.path.length > 2 &&
+      traced.path.every(
+        p =>
+          screenPx(p, nearestOn(first, last, p)) <=
+          Math.max(SMALL_SITE_PX, (lines?.turn ?? 0) / 4 / worldPerScreenPx),
+      )
+        ? [first, last]
+        : undefined
+    const laned =
+      known ??
+      (straight
+        ? { path: straight, along: arcLengths(straight, yToX) }
+        : traced)
+    if (traced && laned) {
+      lanePaths.set(traced.path, laned)
+    }
+    return laned
+  }
   // a run's path turns as the lanes beside it do: its normal at each point
   // is smoothed over the reach the lanes' own are (laneLines), so a lane
   // keeps the side and distance its thread has at the node it leaves however
@@ -1979,7 +2016,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
       let i = 0
       while (i < steps.length) {
         const run = laneRunOf(steps[i]!.id)
-        const traced = run && runPathOf(run)
+        const traced = run && lanePathOf(run)
         let j = i
         if (traced) {
           while (j + 1 < steps.length && laneRunOf(steps[j + 1]!.id) === run) {
@@ -2663,7 +2700,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           const skipped =
             !fromRun && !toRun && collapsed ? siteAt.get(ei) : undefined
           const skipRun = skipped && collapse.runOf.get(skipped)
-          const skipPath = skipRun && runPathOf(skipRun)
+          const skipPath = skipRun && lanePathOf(skipRun)
           const skipPassage = skipPath && {
             ...skipPath,
             into: meetingAt(
