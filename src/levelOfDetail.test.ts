@@ -1153,6 +1153,72 @@ test("with walks lifted, each lane across a folded site leaves it as far to the 
   expect(out?.[0]?.y0).toBeCloseTo(side, 1)
 })
 
+test('with walks lifted, a lane across a folded site whose reference is laid askew of the lanes keeps the side and distance it has on the nodes either side', () => {
+  const { graph, positions } = snp(1, 1, [
+    'W\talt\t1\tchr\t0\t*\t>r1>a1>r3',
+    'W\tw\t2\tchr\t0\t*\t>r1>r2>r3',
+    'W\tw\t3\tchr\t0\t*\t>r1>r2>r3',
+  ])
+  const askew = {
+    ...positions,
+    'r2+': [
+      { x: 1000, y: 0 },
+      { x: 1000.7, y: 0.7 },
+    ],
+    'r3+': [
+      { x: 1000.7, y: 0.7 },
+      { x: 2000.7, y: 0.7 },
+    ],
+  }
+  const highlight = walkLift(graph, [
+    { walk: 'ref#0#chr' },
+    { walk: 'alt#1#chr' },
+    { walk: 'w#2#chr' },
+    { walk: 'w#3#chr' },
+  ])
+  const batch = build(graph, askew, 0.5, { highlight, contigThickness: 24 })
+  expect(folded(batch)).toEqual(['a1+'])
+  const onNode = (id: string, walk: number) => {
+    const run = batch.nodeStrokeRuns.get(id)!
+    return batch.nodeStrokes
+      .slice(run.start, run.start + run.count)
+      .find(s => s.walk === walk)!.points
+  }
+  const lanes = (from: string, to: string, walk: number) => {
+    const run = batch.edgeCurveRuns.get(edgeIndex(graph, from, to))
+    return run
+      ? batch.edgeCurves
+          .slice(run.start, run.start + run.count)
+          .filter(c => c.walk === walk)
+          .flatMap(c => c.curves)
+      : []
+  }
+  for (const [walk, into, out] of [
+    [0, ['r1+', 'r2+'], ['r2+', 'r3+']],
+    [1, ['r1+', 'a1+'], ['a1+', 'r3+']],
+  ] as const) {
+    const before = onNode('r1+', walk).at(-1)!
+    const after = onNode('r3+', walk)[0]!
+    expect(Math.abs(before.y)).toBeGreaterThan(2)
+    const across = [
+      ...lanes(into[0], into[1], walk),
+      ...lanes(out[0], out[1], walk),
+    ]
+    expect(across.length).toBeGreaterThan(0)
+    for (const c of across) {
+      for (const [x, y] of [
+        [c.x0, c.y0],
+        [c.x1, c.y1],
+      ] as const) {
+        expect(x).toBeGreaterThan(before.x - 0.5)
+        expect(x).toBeLessThan(after.x + 0.5)
+        expect(Math.min(before.y, after.y) - 0.5).toBeLessThan(y)
+        expect(y).toBeLessThan(Math.max(before.y, after.y) + 0.5)
+      }
+    }
+  }
+})
+
 test('the heads along a lift follow the fold on one graph, layout and lift', () => {
   const { graph, positions } = snp(1, 1, undefined, 20)
   const highlight = walkLift(graph, [

@@ -318,7 +318,7 @@ function ownedWindows(
   return windows
 }
 
-function smoothedNormals(
+export function smoothedNormals(
   run: readonly { x: number; y: number }[],
   reach: number,
 ) {
@@ -695,7 +695,7 @@ export function laneLines(
     arcs.push(s)
     radii.push(turningRadii(line, band / 2))
   })
-  return { frames, arcs, stepFrames, radii }
+  return { frames, arcs, stepFrames, radii, turn }
 }
 
 function windowed(s: ArrayLike<number>, v: readonly number[], half: number) {

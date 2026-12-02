@@ -66,6 +66,7 @@ import {
   bandWidthPx,
   liftLanes,
   slotCentres,
+  smoothedNormals,
   threadHalfWidthPx,
   threadsPasses,
   walkSteps,
@@ -376,11 +377,13 @@ function normal(a: Point | undefined, b: Point | undefined) {
 }
 
 // Where a lifted walk's lane meets a run of folded sites from a link it
-// takes into or out of the run: how far along the run's path, the lane's
-// offset from it in x units, signed by the path's normal, and its shift
+// takes into or out of the run: how far along the run's path, how far the
+// lane lies off it in x units, across the path's smoothed normal there and
+// ahead along it, and its shift
 interface RunMeeting {
   s: number
-  offset: number
+  across: number
+  ahead: number
   dx: number
   dy: number
 }
@@ -1841,6 +1844,43 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
         : undefined
   }
   const singleLane = liftedWalks.length === 1 && !threaded
+  // a run's path turns as the lanes beside it do: its normal at each point
+  // is smoothed over the reach the lanes' own are (laneLines), so a lane
+  // keeps the side and distance its thread has at the node it leaves however
+  // a short run happens to be laid
+  const runNormals = new WeakMap<readonly Point[], (Normal | undefined)[]>()
+  const runNormalAt = (
+    path: readonly Point[],
+    along: readonly number[],
+    s: number,
+  ) => {
+    let normals = runNormals.get(path)
+    if (!normals) {
+      normals = smoothedNormals(
+        path.map(p => ({ x: p.x, y: p.y * yToX })),
+        lines?.turn ?? 0,
+      )
+      runNormals.set(path, normals)
+    }
+    const i = Math.max(
+      1,
+      Math.min(
+        path.length - 1,
+        along.findIndex(at => at >= s),
+      ),
+    )
+    const span = along[i]! - along[i - 1]!
+    const t =
+      span > 0 ? Math.max(0, Math.min(1, (s - along[i - 1]!) / span)) : 0
+    const a = normals[i - 1]
+    const b = normals[i]
+    const nx = (a?.nx ?? 0) * (1 - t) + (b?.nx ?? 0) * t
+    const ny = (a?.ny ?? 0) * (1 - t) + (b?.ny ?? 0) * t
+    const length = Math.hypot(nx, ny)
+    return a && b && length > 1e-6
+      ? { nx: nx / length, ny: ny / length }
+      : normalAlong(path, along, s, yToX)
+  }
   // where a lane ending at a node, as `end` gives it, meets a run's path at
   // the point of it nearest `at`
   const meetingAt = (
@@ -1850,12 +1890,13 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     end: { normal: Normal; offset: number; shift: { dx: number; dy: number } },
   ): RunMeeting => {
     const s = nearestAlong(path, along, at, yToX)
-    const n = normalAlong(path, along, s, yToX)
-    const facing = end.normal.nx * n.nx + end.normal.ny * n.ny < 0 ? -1 : 1
+    const n = runNormalAt(path, along, s)
+    const by = singleLane ? 0 : end.offset * worldPerScreenPx
     const shift = threaded ? end.shift : NO_SHIFT
     return {
       s,
-      offset: singleLane ? 0 : facing * end.offset * worldPerScreenPx,
+      across: by * (end.normal.nx * n.nx + end.normal.ny * n.ny),
+      ahead: by * (end.normal.nx * n.ny - end.normal.ny * n.nx),
       dx: singleLane ? 0 : shift.dx,
       dy: singleLane ? 0 : shift.dy,
     }
@@ -1988,27 +2029,21 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
       const b = out ?? into
       return a && b
         ? {
-            offset: a.offset + (b.offset - a.offset) * t,
+            across: a.across + (b.across - a.across) * t,
+            ahead: a.ahead + (b.ahead - a.ahead) * t,
             dx: a.dx + (b.dx - a.dx) * t,
             dy: a.dy + (b.dy - a.dy) * t,
           }
-        : { offset: 0, dx: 0, dy: 0 }
+        : { across: 0, ahead: 0, dx: 0, dy: 0 }
     }
-    const stretch = stretchAlong(path, along, from, to)
-    const ordered = from <= to ? stretch : stretch.toReversed()
-    const normals = pointNormalsOf(
-      ordered.map(p => p.point),
-      yToX,
-    )
-    const placed = ordered.map(({ point, s }, k) => {
-      const n = normals[k]!
+    return stretchAlong(path, along, from, to).map(({ point, s }) => {
+      const n = runNormalAt(path, along, s)
       const slot = at(s)
       return {
-        x: point.x + n.nx * slot.offset + slot.dx,
-        y: point.y + (n.ny * slot.offset) / yToX + slot.dy,
+        x: point.x + n.nx * slot.across + n.ny * slot.ahead + slot.dx,
+        y: point.y + (n.ny * slot.across - n.nx * slot.ahead) / yToX + slot.dy,
       }
     })
-    return from <= to ? placed : placed.toReversed()
   }
   const passageMiddle = ({ into, out }: RunPassage) =>
     into && out ? (into.s + out.s) / 2 : ((into ?? out)?.s ?? 0)
