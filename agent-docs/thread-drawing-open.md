@@ -12,6 +12,9 @@ Status on 2026-12-02, after 18.2.0. None of these is being worked on.
 - Not tried: crossing minimisation over the whole lifted graph, as in metro-line
   layout, choosing every stretch's order together and placing each forced swap
   at a junction.
+- ggbandage's `syng_copies` gallery figure (C4 syng graph, five walks lifted,
+  19.0.0) shows it where the ring's bands meet the two tails: orange threads cut
+  across green, purple and blue, with sharp hooks in several threads.
 
 ## Threads bunch round a loop under about 10 px across
 
@@ -21,6 +24,13 @@ Status on 2026-12-02, after 18.2.0. None of these is being worked on.
 - Shortening the normals' reach round small loops turned them with the loop but
   made threads on the C4 syng graph fold back on their walks. Decision 4's
   options section has the numbers.
+
+## The innermost thread round a narrow loop closes to a point
+
+- In the same `syng_copies` figure, seven threads go round the 22 px HERV-K
+  loop. The innermost, HG00438#2's green, does not follow the loop: its two
+  limbs close to a point inside the purple thread, and on the way out it crosses
+  the two purple threads that pass the loop by.
 
 ## Rings of a few long nodes draw as polygons
 
