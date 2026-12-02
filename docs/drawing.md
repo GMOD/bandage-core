@@ -223,6 +223,10 @@ trip.
   `passBarTree` draw a bar marking each pass's stretches
 - Arrowheads show walk direction on reversed nodes and on every pass thread,
   black or white for contrast, or haloed when wider than the lane
+- [figures/c4_copies.json](../figures/c4_copies.json) lifts five haplotypes with
+  one, two and three C4 copies on impg's syng graph of C4, eleven threads round
+  its ring, and [figures/c4_passes.json](../figures/c4_passes.json) colors
+  HG01978#2's three trips round it by pass
 - Round a loop narrower than the band of threads, the band moves to the loop's
   outside, so the threads go round the loop and none crosses its middle
   ([decision 4](adr/0004-bands-make-room-where-a-walk-doubles-back.md)). A loop

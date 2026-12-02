@@ -1,0 +1,12 @@
+{
+  "gfa": "../test_data/syng/c4.syng.gfa.gz",
+  "layout": "force",
+  "walks": [
+    {
+      "walk": "HG01978#2#JAGYVR010000046.1:2470802-2587140",
+      "color": { "field": "pass" }
+    }
+  ],
+  "width": 750,
+  "height": 550
+}
