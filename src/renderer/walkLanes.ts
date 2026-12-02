@@ -14,6 +14,22 @@ export const THREAD_TAPER_PX = 24
 export const MAX_BAND_PX = 48
 export const MIN_LANE_STROKE_PX = 1
 export const PASSES_KEY = 'a thread per pass through a node'
+// bandShifts: how far apart it samples a run, the reach either side a
+// sample's heading is taken over, how much further along the run than across
+// the page two stretches must lie to be two, how far against each other they
+// must head (the cosine), and how nearly square to its heading one must lie
+// of the other (the sine)
+const BAND_SAMPLE_PX = 2
+const BAND_TANGENT_PX = 8
+const BAND_DETOUR = 1.2
+const BAND_TURNED = [0.2, 0.7] as const
+const BAND_BESIDE = [0.6, 0.9] as const
+
+const BAND_GRID = 1 << 20
+const NO_EXTENT = { lo: 0, hi: 0 }
+
+const ramp = (value: number, from: number, to: number) =>
+  Math.max(0, Math.min(1, (value - from) / (to - from)))
 
 export const threadsPasses = (
   walks: readonly { mostPasses: number; encoding?: { field: string } }[],
@@ -399,6 +415,9 @@ function turningRadii(
   const s = arcOf(line)
   const end = s[n - 1] ?? 0
   const radii = new Float64Array(n).fill(Infinity)
+  // which side of the line, as it runs, the circle's middle lies: 1 on its
+  // left, the side of (-dy, dx), and -1 on its right
+  const sides = new Int8Array(n)
   const along = (j: number, at: number) => {
     const a = line[j]!
     const b = line[j + 1] ?? a
@@ -419,31 +438,34 @@ function turningRadii(
       const p = line[i]!
       const a = along(lo, s[i]! - reach)
       const b = along(hi, s[i]! + reach)
-      const twice = Math.abs(
-        (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x),
-      )
+      const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+      const twice = Math.abs(cross)
       if (twice > 0) {
         radii[i] = (gapOf(a, b) * gapOf(a, p) * gapOf(p, b)) / (2 * twice)
+        sides[i] = cross < 0 ? 1 : -1
       }
     }
   }
-  return radii
+  return { radii, sides }
 }
 
 // The share of its offset each point's threads keep: all of it where the line
-// turns no tighter than `halfBand`, the furthest a thread runs from it, and
-// the turning radius over `halfBand` where it does, held over `half` either
-// side and eased, so the inner thread rounds a tight loop or hairpin on the
-// node rather than folding back on itself
+// turns no tighter than `inner`, how far the band's threads there run off it
+// on the side it turns to, and the turning radius over `inner` where it does,
+// held over `half` either side and eased, so the inner thread rounds a tight
+// loop or hairpin on the node rather than folding back on itself
 function spreadAlong(
   s: ArrayLike<number>,
   radii: ArrayLike<number>,
-  halfBand: number,
+  inner: (p: number) => number,
   half: number,
 ) {
   const tightest = windowed(
     s,
-    Array.from(radii, r => -Math.min(1, r / halfBand)),
+    Array.from(radii, (r, p) => {
+      const within = inner(p)
+      return within > 0 ? -Math.min(1, r / within) : -1
+    }),
     half,
   )
   return windowMean(
@@ -538,6 +560,7 @@ export function laneLines(
   >()
   const arcs: Float64Array[] = []
   const radii: Float64Array[] = []
+  const sides: Int8Array[] = []
   const stepFrames: VisitFrame[][] = []
   const newFrame = (length: number): VisitFrame => ({
     normals: new Array<Normal | undefined>(length),
@@ -693,9 +716,11 @@ export function laneLines(
       s[p] = p ? s[p - 1]! + gapOf(line[p - 1]!, line[p]!) : 0
     }
     arcs.push(s)
-    radii.push(turningRadii(line, band / 2))
+    const turning = turningRadii(line, band / 2)
+    radii.push(turning.radii)
+    sides.push(turning.sides)
   })
-  return { frames, arcs, stepFrames, radii, turn }
+  return { frames, arcs, stepFrames, radii, sides, turn }
 }
 
 function windowed(s: ArrayLike<number>, v: readonly number[], half: number) {
@@ -983,18 +1008,243 @@ export function bandSpans(
   return out
 }
 
+function groupPush<K>(groups: Map<K, number[]>, key: K, value: number) {
+  const held = groups.get(key)
+  if (held) {
+    held.push(value)
+  } else {
+    groups.set(key, [value])
+  }
+}
+
+// A run's points taken every `spacing` along it, with how far along each
+// lies and the way the run heads there, over `tangent` either side
+function runSamples(run: LaneRun, spacing: number, tangent: number) {
+  const { xs, ys } = run
+  const n = xs.length
+  const s = new Float64Array(n)
+  for (let p = 1; p < n; p++) {
+    s[p] = s[p - 1]! + Math.hypot(xs[p]! - xs[p - 1]!, ys[p]! - ys[p - 1]!)
+  }
+  const points: number[] = []
+  for (let p = 0; p < n; p++) {
+    if (
+      points.length === 0 ||
+      p === n - 1 ||
+      s[p]! - s[points.at(-1)!]! >= spacing
+    ) {
+      points.push(p)
+    }
+  }
+  const count = points.length
+  const tx = new Float64Array(count)
+  const ty = new Float64Array(count)
+  let back = 0
+  let ahead = 0
+  for (let k = 0; k < count; k++) {
+    const at = s[points[k]!]!
+    while (at - s[points[back]!]! > tangent) {
+      back++
+    }
+    while (ahead + 1 < count && s[points[ahead + 1]!]! - at <= tangent) {
+      ahead++
+    }
+    const a = points[Math.min(back, Math.max(0, k - 1))]!
+    const b = points[Math.max(ahead, Math.min(count - 1, k + 1))]!
+    const length = Math.hypot(xs[b]! - xs[a]!, ys[b]! - ys[a]!)
+    tx[k] = length > 0 ? (xs[b]! - xs[a]!) / length : 0
+    ty[k] = length > 0 ? (ys[b]! - ys[a]!) / length : 0
+  }
+  return { s, points, tx, ty }
+}
+
+// How far one run's bands must move off their nodes at each of its samples,
+// in px of the band along the frame's normal, to leave the stretches it
+// doubles back beside room for their threads
+function runShifts(
+  run: LaneRun,
+  frames: readonly VisitFrame[],
+  extentAt: (id: string) => { lo: number; hi: number },
+  worldPerBandPx: number,
+) {
+  const { xs, ys, stepOf, ids, starts } = run
+  const spacing = BAND_SAMPLE_PX * worldPerBandPx
+  const room = (THREAD_PX + SLOT_GAP_PX) / 2
+  const extents = ids.map(extentAt)
+  // how far a stretch may lie from each step's node and still be in the way
+  // of its band's threads on one side
+  const within = extents.map(
+    ({ lo, hi }) => 2 * (Math.max(hi, -lo) + room) * worldPerBandPx,
+  )
+  const reach = within.reduce((a, b) => Math.max(a, b), 0)
+  const { s, points, tx, ty } = runSamples(
+    run,
+    spacing,
+    BAND_TANGENT_PX * worldPerBandPx,
+  )
+  const count = points.length
+  const moved = new Float64Array(count)
+  if (count >= 4 && reach > 2 * room * worldPerBandPx) {
+    const column = (x: number) => Math.floor(x / reach)
+    const cell = (gx: number, gy: number) => gx * BAND_GRID + gy
+    const grid = new Map<number, number[]>()
+    points.forEach((p, k) => {
+      groupPush(grid, cell(column(xs[p]!), column(ys[p]!)), k)
+    })
+    const stepsOf = new Map<string, number[]>()
+    ids.forEach((id, i) => {
+      groupPush(stepsOf, id, i)
+    })
+    // whether the run, within `window` of the point `q` along it, steps the
+    // node of the step `i`, or of the step before or after it, again
+    const stepsAgain = (i: number, q: number, window: number) =>
+      [i - 1, i, i + 1].some(near =>
+        (stepsOf.get(ids[near] ?? '') ?? []).some(
+          again =>
+            Math.abs(again - i) > 1 &&
+            s[starts[again]!]! - s[q]! <= window &&
+            s[q]! - s[starts[again + 1]! - 1]! <= window,
+        ),
+      )
+    const oneStretch = (p: number, q: number) => {
+      const window = Math.max(
+        spacing,
+        Math.min(reach, Math.abs(s[q]! - s[p]!) / 4),
+      )
+      return (
+        stepsAgain(stepOf[p]!, q, window) || stepsAgain(stepOf[q]!, p, window)
+      )
+    }
+    for (let k = 0; k < count; k++) {
+      const p = points[k]!
+      const i = stepOf[p]!
+      const frame = frames[i]?.normals[pointIndex(run, p)]
+      const near = within[i]!
+      if (frame && (tx[k] !== 0 || ty[k] !== 0)) {
+        // the frame's normal against the heading's own left side
+        const facing = frame.nx * -ty[k]! + frame.ny * tx[k]! < 0 ? -1 : 1
+        const { lo, hi } = extents[i]!
+        const lacking = [0, 0]
+        const gx = column(xs[p]!)
+        const gy = column(ys[p]!)
+        for (let cx = gx - 1; cx <= gx + 1; cx++) {
+          for (let cy = gy - 1; cy <= gy + 1; cy++) {
+            for (const j of grid.get(cell(cx, cy)) ?? []) {
+              const q = points[j]!
+              const dx = xs[q]! - xs[p]!
+              const dy = ys[q]! - ys[p]!
+              const against = -(tx[j]! * tx[k]! + ty[j]! * ty[k]!)
+              if (
+                against > BAND_TURNED[0] &&
+                Math.abs(dx) <= near &&
+                Math.abs(dy) <= near
+              ) {
+                const apart = Math.hypot(dx, dy)
+                const sideways = dx * -ty[k]! + dy * tx[k]!
+                const side = sideways * facing < 0 ? 0 : 1
+                const lack =
+                  apart > spacing / 2
+                    ? Math.max(
+                        0,
+                        (side ? hi : -lo) + room - apart / worldPerBandPx / 2,
+                      ) *
+                      ramp(against, BAND_TURNED[0], BAND_TURNED[1]) *
+                      ramp(
+                        Math.abs(sideways) / apart,
+                        BAND_BESIDE[0],
+                        BAND_BESIDE[1],
+                      )
+                    : 0
+                if (
+                  lack > lacking[side]! &&
+                  Math.abs(s[q]! - s[p]!) >= BAND_DETOUR * apart &&
+                  (stepOf[q] === i || ids[stepOf[q]!] !== ids[i]) &&
+                  !oneStretch(p, q)
+                ) {
+                  lacking[side] = lack
+                }
+              }
+            }
+          }
+        }
+        moved[k] = lacking[0]! - lacking[1]!
+      }
+    }
+  }
+  return {
+    s,
+    points,
+    moved: moved.some(shift => shift !== 0)
+      ? windowMean(
+          points.map(p => s[p]!),
+          moved,
+          reach / 4,
+        )
+      : undefined,
+  }
+}
+
+// How far a band moves off its node's line at each of the node's points, in
+// px of the band along the node's own normals, where a walk doubles back
+// beside itself nearer than its bands are wide: round a loop narrower than
+// the band, or a hairpin whose arms lie on nodes of their own. Each stretch
+// keeps half the room between the two and moves its band away from the
+// other by what its threads on that side lack, so the threads go round the
+// loop instead of over it. A stretch the walk steps again, as a palindrome's
+// arm, is one band and makes no room for itself. Every walk on a node moves
+// with its band, by the most any run asks of the node.
+export function bandShifts(
+  runs: readonly LaneRun[],
+  stepFrames: readonly (readonly VisitFrame[])[],
+  extentAt: (id: string) => { lo: number; hi: number },
+  worldPerBandPx: number,
+) {
+  const shifts = new Map<string, Float64Array>()
+  runs.forEach((run, r) => {
+    const { stepOf, ids, starts } = run
+    const { s, points, moved } = runShifts(
+      run,
+      stepFrames[r]!,
+      extentAt,
+      worldPerBandPx,
+    )
+    const eased = moved ?? []
+    const count = moved ? s.length : 0
+    let k = 0
+    for (let p = 0; p < count; p++) {
+      while (k + 1 < points.length - 1 && points[k + 1]! <= p) {
+        k++
+      }
+      const a = points[k]!
+      const b = points[k + 1]!
+      const f = s[b]! > s[a]! ? (s[p]! - s[a]!) / (s[b]! - s[a]!) : 0
+      const shift = eased[k]! + (eased[k + 1]! - eased[k]!) * f
+      if (shift !== 0) {
+        const i = stepOf[p]!
+        const own =
+          shifts.get(ids[i]!) ?? new Float64Array(starts[i + 1]! - starts[i]!)
+        shifts.set(ids[i]!, own)
+        const at = pointIndex(run, p)
+        own[at] = Math.abs(shift) > Math.abs(own[at]!) ? shift : own[at]!
+      }
+    }
+  })
+  return shifts
+}
+
 // How far each walk's visit runs its thread from the band's middle at each
 // of its points, eased along the walk's own route so a thread slides over
 // smoothly where the band gains or loses a walk or the thread changes place,
 // rather than stepping sideways at whichever node boundary the change falls on
 function easeOffsets(
   runs: readonly LaneRun[],
-  { stepFrames, arcs, radii }: ReturnType<typeof laneLines>,
+  { stepFrames, arcs, radii, sides }: ReturnType<typeof laneLines>,
   spans: ReadonlyMap<string, { slot: number[]; held: number[] }>,
   passes: readonly number[],
   threads: readonly WalkThreads[],
   half: number,
   halfBand: number,
+  worldPerBandPx: number,
 ) {
   const plain = slotCentres(passes, passes)
   const byNode = new Map<string, number[]>()
@@ -1007,7 +1257,7 @@ function easeOffsets(
     }
     return centres
   }
-  runs.forEach((run, r) => {
+  const placed = runs.map(run => {
     const { walk, ids, visits, starts } = run
     const { threadPasses, threadAt } = threads[walk]!
     const raw = new Float64Array(run.xs.length)
@@ -1020,8 +1270,72 @@ function easeOffsets(
         starts[i + 1],
       )
     })
-    const spread = spreadAlong(arcs[r]!, radii[r]!, halfBand, half)
-    const eased = windowMean(arcs[r]!, raw, half).map((o, p) => o * spread[p]!)
+    return raw
+  })
+  const extents = new Map<string, { lo: number; hi: number }>()
+  runs.forEach((run, r) => {
+    run.ids.forEach((id, i) => {
+      const at = placed[r]![run.starts[i]!]!
+      const extent = extents.get(id)
+      if (extent) {
+        extent.lo = Math.min(extent.lo, at)
+        extent.hi = Math.max(extent.hi, at)
+      } else {
+        extents.set(id, { lo: at, hi: at })
+      }
+    })
+  })
+  const moved = bandShifts(
+    runs,
+    stepFrames,
+    id => extents.get(id) ?? NO_EXTENT,
+    worldPerBandPx,
+  )
+  runs.forEach((run, r) => {
+    const { starts } = run
+    const raw = placed[r]!
+    const shift = new Float64Array(raw.length)
+    if (moved.size > 0) {
+      run.ids.forEach((id, i) => {
+        const own = moved.get(id)
+        if (own) {
+          for (let p = starts[i]!; p < starts[i + 1]!; p++) {
+            shift[p] = own[pointIndex(run, p)]!
+          }
+        }
+      })
+    }
+    const shifted =
+      moved.size > 0
+        ? windowMean(arcs[r]!, shift, Math.max(half, halfBand))
+        : shift
+    // how far the band's threads run off the line on the side it turns to,
+    // in the line's own units
+    const inner = (p: number) => {
+      const i = run.stepOf[p]!
+      const normal = stepFrames[r]![i]?.normals[pointIndex(run, p)]
+      const a = Math.max(0, p - 1)
+      const b = Math.min(raw.length - 1, p + 1)
+      const facing =
+        normal &&
+        normal.nx * -(run.ys[b]! - run.ys[a]!) +
+          normal.ny * (run.xs[b]! - run.xs[a]!) <
+          0
+          ? -1
+          : 1
+      const extent = extents.get(run.ids[i]!) ?? NO_EXTENT
+      return (
+        ((sides[r]![p]! * facing > 0
+          ? extent.hi + shifted[p]!
+          : -(extent.lo + shifted[p]!)) +
+          THREAD_PX / 2) *
+        worldPerBandPx
+      )
+    }
+    const spread = spreadAlong(arcs[r]!, radii[r]!, inner, half)
+    const eased = windowMean(arcs[r]!, raw, half).map(
+      (o, p) => (o + shifted[p]!) * spread[p]!,
+    )
     stepFrames[r]!.forEach((frame, i) => {
       const from = starts[i]!
       const to = starts[i + 1]!
@@ -1094,6 +1408,7 @@ export function liftLanes(
       threads,
       (THREAD_TAPER_PX / 2) * worldPerScreenPx,
       band / 2,
+      bandScale(passes) * worldPerScreenPx,
     )
   }
   const furthestShift = { dx: 0, dy: 0 }

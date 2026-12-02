@@ -425,6 +425,67 @@ test.each(LOOPS.filter(l => l.across * l.scale >= bandWidthPx([1, 2])))(
   },
 )
 
+// How far inside a loop's outline a thread's point lies, as a share of the way
+// from the outline to the loop's middle: 0 on it or outside it
+const insideLoop = (p: { x: number; y: number }, across: number, out: number) =>
+  Math.max(
+    0,
+    1 - Math.hypot((p.x - 16) / (across / 2), (p.y - out / 2) / (out / 2)),
+  )
+
+test.each([
+  { across: 6, out: 24, scale: 1 },
+  { across: 6, out: 24, scale: 1.5 },
+  { across: 12, out: 36, scale: 0.75 },
+])(
+  'the threads of a $across by $out loop narrower than the band, drawn at $scale px a unit, run round its sides and none along its middle',
+  ({ across, out, scale }) => {
+    expect(across * scale).toBeLessThan(bandWidthPx([1, 2]))
+    const { strokes, loopIds } = loopDrawn(across, out, scale)
+    const deepest = Math.max(
+      ...loopIds.slice(8, -8).flatMap(id =>
+        strokes(id)
+          .filter(t => t.walk !== undefined)
+          .flatMap(t => t.points.map(p => insideLoop(p, across, out))),
+      ),
+    )
+    expect(deepest).toBeLessThan(0.5)
+  },
+)
+
+test('a walk that steps a stretch out and back again keeps its band on the nodes, making no room for itself', () => {
+  const ids = Array.from({ length: 24 }, (_, i) => i)
+  const gfa = [
+    ...ids.map(i => `S\tc${i}\tA`),
+    ...ids.slice(1).map(i => `L\tc${i - 1}\t+\tc${i}\t+\t0M`),
+    'L\tc23\t+\tc23\t-\t0M',
+    walk('a', ids.map(i => `>c${i}`).join('')),
+    walk(
+      'b',
+      [...ids.map(i => `>c${i}`), ...ids.toReversed().map(i => `<c${i}`)].join(
+        '',
+      ),
+    ),
+  ].join('\n')
+  const at = Object.fromEntries(
+    ids.map(i => [
+      `c${i}+`,
+      [
+        { x: i * 4, y: 0 },
+        { x: i * 4 + 4, y: 0 },
+      ],
+    ]),
+  )
+  const { strokes } = drawn(gfa, ['a#1#chr', 'b#1#chr'], at)
+  for (const i of ids.slice(2, 14)) {
+    const threads = strokes(`c${i}+`)
+      .filter(t => t.walk !== undefined)
+      .map(t => t.points[0]!.y)
+    expect(threads).toHaveLength(3)
+    expect(Math.min(...threads) + Math.max(...threads)).toBeCloseTo(0, 5)
+  }
+})
+
 test("lanes keep to a loop wide enough for the band's inner thread", () => {
   const centre = curlCentres(10)
   expect(centre('c20+').y).toBeGreaterThan(15)
