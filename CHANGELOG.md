@@ -1,3 +1,9 @@
+## [18.1.1](https://github.com/GMOD/bandage-core/compare/v18.1.0...v18.1.1) (2026-12-02)
+
+### Other Changes
+
+- A lifted walk's lane under the reference ramp takes a node's tag where the reference's records do not step it, and every node's where records and tags disagree: 18.1.0 read the records alone, so on the hosted chr16 segdup cut 281 reference nodes left of the record were inked as off the reference, and a graph tagged with no walk of that name was inked by another walk's own coordinates ([2842ea6](https://github.com/GMOD/bandage-core/commit/2842ea631c0889a3d82d794ff8d9010c3e046a6d))
+
 ## [18.1.0](https://github.com/GMOD/bandage-core/compare/v18.0.0...v18.1.0) (2026-12-01)
 
 ### Bug Fixes
