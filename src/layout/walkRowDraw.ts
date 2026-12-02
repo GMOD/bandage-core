@@ -997,8 +997,6 @@ export function walkRowsKey(
     markUnloaded?: boolean
     // the lifted walks' colours, which the rows they name take
     inks?: readonly RowInk[]
-    // set where the rows sit under a ruler of the reference's bp
-    ruler?: boolean
     // the drawn rows' pitch, which leaves out the on-path strip where rows
     // are too close to draw it; without it the key names the strip
     pitch?: { rowPx?: number; barPx?: number }
@@ -1096,13 +1094,6 @@ export function walkRowsKey(
       note: true,
     })
   }
-  if (o.ruler) {
-    entries.push({
-      swatch: { kind: 'gene' },
-      label: OWN_SCALE_TEXT,
-      note: true,
-    })
-  }
   if (o.genes?.crowded) {
     entries.push({
       swatch: { kind: 'gene' },
@@ -1167,9 +1158,6 @@ function breakTree(x: number, y: number, barPx: number) {
     edge(w / 2),
   ])
 }
-
-export const OWN_SCALE_TEXT =
-  "each row is that haplotype's own sequence, not on the ruler's scale"
 
 // A scale bar of a round length about `px` wide at `scaleX` px a bp, its
 // left end at (x, y): a line with end ticks and its length above it

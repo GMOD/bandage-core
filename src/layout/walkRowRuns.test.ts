@@ -264,12 +264,6 @@ test('a row whose walk starts inside the window starts at the left, and its gene
       ]),
     ).get('G#1#g'),
   ).toEqual([{ name: 'X', start: 500, end: 700, exons: [] }])
-  expect(walkRowsKey(rows, { ruler: true }).at(-1)).toEqual({
-    swatch: { kind: 'gene' },
-    label:
-      "each row is that haplotype's own sequence, not on the ruler's scale",
-    note: true,
-  })
 })
 
 // R1M-06 of the HPRC v2.1 audit: rows crossing a 1 Mb window twice hold 3.9
