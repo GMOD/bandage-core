@@ -122,6 +122,10 @@ export function threadRunsInput(runs: WalkRunsTables) {
             refName: runs.refName,
             referencePath,
             departing: runs.departing.names,
+            referenceGoesOn: {
+              start: walks.trimmedBefore[backbone]! > 0,
+              end: walks.trimmedAfter[backbone]! > 0,
+            },
           }
 }
 
@@ -164,7 +168,13 @@ export function foldThreadRunsInput(
     })
   const threads = (
     kept: Folded<ThreadWalk>,
-    { walks, refName, referencePath, departing }: NonNullable<typeof ready>,
+    {
+      walks,
+      refName,
+      referencePath,
+      departing,
+      referenceGoesOn,
+    }: NonNullable<typeof ready>,
   ): ThreadRunsFoldResult => {
     const graph = foldedGraph(kept, {
       name: name ?? refName,
@@ -176,6 +186,7 @@ export function foldThreadRunsInput(
       openSites,
       encoding,
       ownRuns,
+      referenceGoesOn,
     })
     return {
       folded: true,

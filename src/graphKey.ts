@@ -101,6 +101,9 @@ export type GraphKeySwatch =
   | { kind: 'threads'; ink: number }
   // heads along a lane
   | { kind: 'heads'; ink: number; haloed: boolean }
+  // the mark past a line's end that leads on outside the loaded region
+  // (renderer/looseEnds.ts)
+  | { kind: 'lineEnd'; ink: number }
 
 // An entry with no swatch is a note on the drawing
 export interface GraphKeyEntry {
@@ -125,6 +128,7 @@ export type GraphKeySectionId =
   | 'links'
   | 'skips'
   | 'not-shown'
+  | 'line-ends'
   | 'exon'
   | 'shares'
   | 'compressed'
@@ -191,6 +195,8 @@ export function drawnMarks(
       Pick<
         RenderBatch,
         | 'arrows'
+        | 'looseEnds'
+        | 'lineEnds'
         | 'collapsed'
         | 'nodeStrokeRuns'
         | 'laneOnly'
@@ -217,6 +223,7 @@ export function drawnMarks(
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
+    lineEnds: false,
     paleBand: undefined as { ink: number; px: number } | undefined,
     lengthTicks: false,
     groupTicks: false,
@@ -337,6 +344,9 @@ export function drawnMarks(
         marks.headsHaloed ||= !!halo
       }
     }
+    marks.lineEnds ||=
+      batch.lineEnds === 'tip' &&
+      !!batch.looseEnds?.some(end => inView([end.tip]))
   }
   return marks
 }
@@ -440,6 +450,7 @@ export interface GraphKeyOptions {
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
+export const LINE_END_KEY = 'leads to sequence outside the loaded region'
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -964,6 +975,10 @@ export function graphKey(
           },
         ]
       : []
+  const lineEndEntries: GraphKeyEntry[] =
+    drawsNodes && o.marks.lineEnds
+      ? [entry('line-end', LINE_END_KEY, { kind: 'lineEnd', ink: THREAD_INK })]
+      : []
   const skipEntries: GraphKeyEntry[] = [
     ...(o.marks.archSkip
       ? [
@@ -1057,6 +1072,7 @@ export function graphKey(
     },
     { id: 'skips', group: 'Marks', entries: skipEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },
+    { id: 'line-ends', group: 'Marks', entries: lineEndEntries },
     {
       id: 'exon',
       group: 'Marks',
@@ -1111,6 +1127,7 @@ const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'halo',
   'links',
   'not-shown',
+  'line-ends',
   'exon',
   'compressed',
 ]

@@ -1,3 +1,4 @@
+import { tipArms, tipStroke } from './renderer/looseEnds'
 import { curveBounds } from './util/geometry'
 import { segmentMeetsBox } from './util/hitDetection'
 import { flattenedPx } from './util/strokeCover'
@@ -13,7 +14,8 @@ import type { AxisScale } from './util/geometry'
 export type InkBatch = Pick<
   RenderBatch,
   'nodeStrokes' | 'nodeStrokeRuns' | 'edgeCurves' | 'edgeCurveRuns'
->
+> &
+  Partial<Pick<RenderBatch, 'looseEnds'>>
 
 export interface InkOwner {
   node?: string
@@ -110,6 +112,17 @@ function piecesOf(batch: InkBatch, f: Frame) {
       }
     }
   })
+  for (const end of batch.looseEnds ?? []) {
+    const arms = tipArms(screen(end.inward), screen(end.tip), end.halfWidth, 1)
+    if (arms) {
+      const [left, apex, right] = arms
+      const halfWidth = tipStroke(end.halfWidth) / 2
+      pieces.push(
+        { a: left, b: apex, halfWidth },
+        { a: apex, b: right, halfWidth },
+      )
+    }
+  }
   return pieces
 }
 
@@ -186,6 +199,7 @@ function piecesAt(batch: InkBatch, f: Frame) {
     batch.nodeStrokes,
     [
       batch.edgeCurves,
+      batch.looseEnds,
       f.scaleX,
       f.scaleY,
       f.translateX,

@@ -295,6 +295,10 @@ export function threadFoldInput(graph: Graph) {
             reference,
           ),
           referenceRevisits: referenceRevisits(graph, reference),
+          referenceGoesOn: {
+            start: (first.trimmedBefore ?? 0) > 0,
+            end: (first.trimmedAfter ?? 0) > 0,
+          },
           stepless:
             paths.length -
             walked.length +
@@ -303,6 +307,13 @@ export function threadFoldInput(graph: Graph) {
 }
 
 type FoldedThreads = Folded<ThreadWalk>
+
+// whether the reference's sequence leads on past the first and the last base
+// of the stretch a fold drew of it, which the read holds steps of
+export interface ReferenceGoesOn {
+  start: boolean
+  end: boolean
+}
 
 // Each folded track as a thread: its name, the start and contig of its first
 // record, its end where it is that one record and the record states it, and
@@ -394,6 +405,9 @@ function siteLengthsOf(held: readonly { haplotype: string; length: number }[]) {
     }))
 }
 
+const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
+  sides.size > 1 ? 'both' : sides.has('start') ? 'start' : 'end'
+
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
@@ -415,6 +429,7 @@ export function foldedGraph(
     openSites = [],
     encoding,
     ownRuns,
+    referenceGoesOn,
   }: {
     name: string
     refName: string
@@ -426,6 +441,9 @@ export function foldedGraph(
     openSites?: readonly SiteRef[]
     encoding?: GraphEncoding
     ownRuns?: OwnRows
+    // the sides on which the read holds the reference's steps past the
+    // stretch it drew, so its sequence leads on outside the loaded region
+    referenceGoesOn?: ReferenceGoesOn
   },
 ): Graph {
   const siteEncoding = siteEncodingOf(encoding?.site)
@@ -656,6 +674,39 @@ export function foldedGraph(
       ]),
     )
   }
+  const pastRead = new Set(
+    fold.branches.flatMap(branch =>
+      branch.beyond === undefined ? [] : branch.nodes,
+    ),
+  )
+  const goesOn = new Map<string, Set<'start' | 'end'>>()
+  const noteEnd = (step: string | undefined, first: boolean) => {
+    const back = !!step?.startsWith('-') && !index.has(step)
+    const node = step && (back ? step.slice(1) : step)
+    if (node && pastRead.has(node)) {
+      const sides = goesOn.get(node) ?? new Set<'start' | 'end'>()
+      goesOn.set(node, sides.add(first !== back ? 'start' : 'end'))
+    }
+  }
+  for (const { track } of lanes) {
+    noteEnd(track.sequence[0], true)
+    noteEnd(track.sequence.at(-1), false)
+  }
+  for (const node of fold.nodes) {
+    const start = node.kind === 'reference' ? node.refStart : undefined
+    if (start !== undefined) {
+      const sides = goesOn.get(node.name) ?? new Set<'start' | 'end'>()
+      if (referenceGoesOn?.start && start === drawnSpan.start) {
+        goesOn.set(node.name, sides.add('start'))
+      }
+      if (
+        referenceGoesOn?.end &&
+        start + node.sequenceLength === drawnSpan.end
+      ) {
+        goesOn.set(node.name, sides.add('end'))
+      }
+    }
+  }
   return {
     ...graph,
     nodes: graph.nodes.map(node => {
@@ -697,6 +748,9 @@ export function foldedGraph(
                   }
                 : {}),
             }
+          : {}),
+        ...(goesOn.has(node.name)
+          ? { continuesPastRead: sideOf(goesOn.get(node.name)!) }
           : {}),
         ...(collapsed.has(node.name)
           ? {
@@ -806,7 +860,13 @@ export function foldThreads(
     })
   const threads = (
     kept: FoldedThreads,
-    { tracks, refName, referencePath, stepless }: NonNullable<typeof read>,
+    {
+      tracks,
+      refName,
+      referencePath,
+      stepless,
+      referenceGoesOn,
+    }: NonNullable<typeof read>,
   ): ThreadFoldResult => {
     const folded = foldedGraph(kept, {
       name: graph.name,
@@ -819,6 +879,7 @@ export function foldThreads(
       openSites,
       encoding,
       ownRuns: graph.departures,
+      referenceGoesOn,
     })
     return {
       folded: true,

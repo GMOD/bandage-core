@@ -8,6 +8,7 @@ import type { EdgeWidth } from './edgeWidths'
 import type { SmallSites } from './levelOfDetail'
 import type { CountLaneWidth, NodeWidth } from './nodeWidths'
 import type { EngineSettings } from './pipeline'
+import type { LineEnds } from './renderer/looseEnds'
 
 // Every setting a figure spec carries that is neither the graph, the layout
 // mode nor the walks: what the engine reads, and what the renderer does.
@@ -46,6 +47,9 @@ export interface FigureSettings extends Partial<EngineSettings> {
   keyCounts?: boolean
   // 'hidden': a site too small to draw at the figure's scale is not drawn
   smallSites?: SmallSites
+  // 'tip': a line whose sequence leads on outside the loaded region ends in
+  // a small arrow tip; 'stop': it just stops
+  lineEnds?: LineEnds
   // the interval the reference ramp spans where it is not the cut window
   colorDomain?: { start: number; end: number }
 }
@@ -68,6 +72,7 @@ export const FIGURE_DEFAULTS: Required<Omit<FigureSettings, 'colorDomain'>> = {
   keyCounts: true,
   loopLengths: true,
   smallSites: 'hidden',
+  lineEnds: 'tip',
 }
 
 // The pane a figure fits its drawing into, which its force layout is sized for

@@ -209,8 +209,15 @@ export {
   threadsPasses,
 } from './renderer/walkLanes'
 export {
+  LINE_ENDS,
+  LINE_END_SWATCH_HALF_WIDTH,
+  lineEndSwatch,
+} from './renderer/looseEnds'
+export type { LineEnds } from './renderer/looseEnds'
+export {
   EXON_INK,
   FADED_KEY_INK,
+  LINE_END_KEY,
   RAMP_KEY_STOPS,
   drawnMarks,
   graphKey,

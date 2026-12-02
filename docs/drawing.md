@@ -83,6 +83,15 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   under the nodes, so the path its walks take, and an allele they carry, stays
   joined to the reference ([Small sites](#small-sites))
 
+## Line ends
+
+A line whose sequence goes on outside the loaded region ends in a small open
+arrow tip in the line's own colour, keyed
+`leads to sequence outside the loaded region`. It is drawn only where the loaded
+data shows the sequence goes on: a haplotype that leaves or rejoins the
+reference outside the region, or the reference itself where the file holds more
+of it. Other line ends just stop. `lineEnds: 'stop'` turns the tips off.
+
 ## Placeholders
 
 A placeholder stands for walk sequence not loaded with the region.

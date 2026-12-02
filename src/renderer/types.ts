@@ -1,5 +1,6 @@
 import type { Fold } from '../levelOfDetail'
 import type { BezierCurve } from '../util/geometry'
+import type { LineEnds } from './looseEnds'
 
 // Everything the renderer draws is a stroke or a triangle stated in layout
 // units plus a screen-px weight, and the renderer projects it at draw time.
@@ -95,6 +96,20 @@ export interface Arrowhead {
   faded?: true
 }
 
+// a line's end whose sequence leads on outside the loaded region, its line
+// coming to `tip` from `inward`
+export interface LooseEnd {
+  node: string
+  inward: { x: number; y: number }
+  tip: { x: number; y: number }
+  // the screen angle the line runs out to its tip at, as an arrowhead's
+  angle: number
+  // css px
+  halfWidth: number
+  color: number
+  faded?: true
+}
+
 // A contiguous run of one batch array.
 export interface Run {
   start: number
@@ -109,6 +124,10 @@ export interface RenderBatch {
   // node id -> its run of `nodeStrokes`
   nodeStrokeRuns: Map<string, Run>
   arrows: Arrowhead[]
+  looseEnds?: LooseEnd[]
+  lineEnds?: LineEnds
+  // the ends that go on past what was loaded but a drawn link meets
+  linkedLooseEnds?: number
   // graph edge index -> its run of `arrows`
   arrowRuns: Map<number, Run>
   edgeCurves: EdgeCurveBatch[]

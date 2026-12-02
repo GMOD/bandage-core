@@ -57,6 +57,12 @@ import { linksAlongNodes } from './alongNodes'
 import { FADED_ALPHA, abgrToCssRgba, fadeAbgr, packAbgr } from './colorBits'
 import { LANE_HEAD_LENGTH, laneHeadPlacer, laneHeadWidth } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
+import {
+  LOOSE_END_REACH_PX,
+  continuingEnds,
+  drawnAtStart,
+  looseEndAt,
+} from './looseEnds'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
@@ -87,9 +93,11 @@ import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
 import type { RouteStep, WalkLift } from '../walkHighlight'
+import type { LineEnds } from './looseEnds'
 import type {
   Arrowhead,
   EdgeCurveBatch,
+  LooseEnd,
   NodeStroke,
   RenderBatch,
   Run,
@@ -661,6 +669,9 @@ export interface BuildOptions {
   version?: number
   // 'hidden' when absent: what is too small to draw at this scale is not drawn
   smallSites?: SmallSites
+  // 'tip' when absent: how a line ends whose sequence leads on outside the
+  // loaded region (looseEnds.ts)
+  lineEnds?: LineEnds
 }
 
 export function hslToRgb(
@@ -1312,6 +1323,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     stranded,
     hiddenEdges,
     version = 0,
+    lineEnds = 'tip',
   } = options
   const nodeWidth = drawnNodeWidth(graph, options.nodeWidth ?? 'uniform')
   const edgeWidth = drawnEdgeWidth(graph, options.edgeWidth ?? 'uniform')
@@ -3057,6 +3069,64 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     }
   }
 
+  const looseEnds: LooseEnd[] = []
+  let linkedLooseEnds = 0
+  if (lineEnds === 'tip') {
+    // Each node's ends as the drawn links meet them: which tips a link is
+    // drawn to, and whether the line runs the way its id reads, from the first
+    // link laid to it
+    const linkedTips = new Map<string, Set<boolean>>()
+    const idForwardOf = new Map<string, boolean>()
+    const meet = (id: string, side: 'start' | 'end', atFirst: boolean) => {
+      linkedTips.set(
+        id,
+        (linkedTips.get(id) ?? new Set<boolean>()).add(atFirst),
+      )
+      if (!idForwardOf.has(id)) {
+        idForwardOf.set(id, (side === 'start') === atFirst)
+      }
+    }
+    for (const ei of edgeCurveRuns.keys()) {
+      const laid = linkSides(ei)
+      if (laid) {
+        const sides = strandSides(laid.edge)
+        meet(laid.edge.from, sides.from, laid.fromAtStart)
+        meet(laid.edge.to, sides.to, laid.toAtStart)
+      }
+    }
+    const reachX = LOOSE_END_REACH_PX / scale
+    const reachY = reachX / yToX
+    const inBounds = ({ x, y }: Point) =>
+      !viewportBounds ||
+      (x >= viewportBounds.minX - reachX &&
+        x <= viewportBounds.maxX + reachX &&
+        y >= viewportBounds.minY - reachY &&
+        y <= viewportBounds.maxY + reachY)
+    for (const { node: id, side } of continuingEnds(graph)) {
+      const node = nodeById.get(id)
+      const segments = nodePositions[id]
+      if (node && segments && !collapse.nodes.has(id) && !crossedAt(id)) {
+        const atStart = drawnAtStart(node, side, idForwardOf.get(id) ?? true)
+        if (linkedTips.get(id)?.has(atStart)) {
+          linkedLooseEnds += 1
+        } else {
+          const run = nodeStrokeRuns.get(id) ?? { start: 0, count: 0 }
+          const strokes = nodeStrokes.slice(run.start, run.start + run.count)
+          const end = looseEndAt(id, segments, atStart, strokes)
+          if (end && inBounds(end.tip)) {
+            looseEnds.push({
+              ...end,
+              angle: Math.atan2(
+                (end.tip.y - end.inward.y) * yToX,
+                end.tip.x - end.inward.x,
+              ),
+            })
+          }
+        }
+      }
+    }
+  }
+
   const onScreen = (p: { x: number; y: number }) => ({
     x: p.x * scale,
     y: p.y * scale * yToX,
@@ -3102,6 +3172,8 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     nodeStrokeRuns,
     arrows,
     arrowRuns,
+    ...(looseEnds.length > 0 ? { looseEnds, lineEnds } : {}),
+    ...(linkedLooseEnds > 0 ? { linkedLooseEnds } : {}),
     edgeCurves,
     edgeCurveRuns,
     collapsed: collapse,

@@ -52,6 +52,7 @@ import {
   REFERENCE_RAMP_ALT_COLOR,
 } from './renderer/GeometryBuilder'
 import { FADED_ALPHA, abgrAlpha, abgrHex, fadeAbgr } from './renderer/colorBits'
+import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
 import { version } from './version'
 import { axisScaleOf } from './viewport'
@@ -103,6 +104,7 @@ export type FigureDataOptions = Pick<
   | 'keyCounts'
   | 'loopLengths'
   | 'smallSites'
+  | 'lineEnds'
 >
 
 type Columns<T> = { [K in keyof T]: T[K][] }
@@ -293,6 +295,23 @@ interface SiteRow {
   // are drawn only by the lanes crossing it
   laneNodes: string
   laneLinks: string
+}
+
+// A line end's tip, its apex at (x, y) on the line's tip in layout units, the
+// line running out to it at the screen angle `angle`, its arms `back` css px
+// back along the line and `side` out from it, stroked `width` css px
+interface TipRow {
+  panel: string
+  node: string
+  x: number
+  y: number
+  angle: number
+  back: number
+  side: number
+  width: number
+  color: string
+  alpha: number
+  faded: boolean
 }
 
 interface ArrowRow {
@@ -642,6 +661,19 @@ export function figureData(
     ny1: [],
     offset1: [],
   })
+  const tips = columns<TipRow>({
+    panel: [],
+    node: [],
+    x: [],
+    y: [],
+    angle: [],
+    back: [],
+    side: [],
+    width: [],
+    color: [],
+    alpha: [],
+    faded: [],
+  })
   const arrows = columns<ArrowRow>({
     panel: [],
     edge: [],
@@ -740,6 +772,22 @@ export function figureData(
       for (let i = run.start; i < run.start + run.count; i++) {
         edgeOf.set(i, edge)
       }
+    }
+    for (const end of batch.looseEnds ?? []) {
+      const { back, side } = tipSize(end.halfWidth)
+      tips.push({
+        panel,
+        node: end.node,
+        x: end.tip.x,
+        y: end.tip.y,
+        angle: end.angle,
+        back,
+        side,
+        width: tipStroke(end.halfWidth),
+        color: abgrHex(end.color),
+        alpha: alphaOf(end.color, end.faded, lift?.fadedAlpha),
+        faded: end.faded === true,
+      })
     }
     batch.arrows.forEach((a, i) => {
       const edge = edgeOf.get(i)
@@ -1034,6 +1082,7 @@ export function figureData(
     nodes: nodes.out,
     edges: edges.out,
     arrows: arrows.out,
+    tips: tips.out,
     ...(fold
       ? {
           sites: siteTable(

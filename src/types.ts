@@ -69,6 +69,7 @@ export interface GraphNode {
   // the node draws, where that sequence starts on its contig and how long it
   // is
   carriers?: readonly SiteCarrier[]
+  continuesPastRead?: 'start' | 'end' | 'both'
 }
 
 export interface SiteCarrier {

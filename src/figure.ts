@@ -45,6 +45,7 @@ import {
   LANE_HEAD_MIN_PX,
   laneHeadInk,
 } from './renderer/laneHeads'
+import { LINE_END_SWATCH_HALF_WIDTH, lineEndSwatch } from './renderer/looseEnds'
 import { svgCanvas } from './renderer/svgCanvas'
 import { THREAD_PX } from './renderer/walkLanes'
 import { version } from './version'
@@ -67,6 +68,7 @@ import type { WalkRows } from './layout/walkRows'
 import type { SmallSites } from './levelOfDetail'
 import type { CountLaneWidth, NodeWidth } from './nodeWidths'
 import type { Bounds } from './pipeline'
+import type { LineEnds } from './renderer/looseEnds'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
 import type { WalkLayer } from './walkEncoding'
@@ -119,6 +121,9 @@ export interface FigureOptions {
   // 'hidden' when absent: a site too small to draw at the figure's scale is
   // not drawn; 'nodes' draws it
   smallSites?: SmallSites
+  // 'tip' when absent: how a line ends whose sequence leads on outside the
+  // loaded region (renderer/looseEnds.ts)
+  lineEnds?: LineEnds
   // the window the graph was cut for, which the anchored layouts and the
   // reference-position ramp span
   region?: { refName: string; start: number; end: number }
@@ -259,6 +264,10 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
             `<line y1="${ly}" y2="${ly}" x2="${SWATCH_PX}" ${inkAttrs('stroke', swatch.ink)} stroke-width="${THREAD_PX}"/>`,
         )
         .join('')
+    case 'lineEnd': {
+      const mark = lineEndSwatch(LINE_END_SWATCH_HALF_WIDTH)
+      return `<g transform="translate(0 9)" fill="none" stroke-linecap="round" ${inkAttrs('stroke', swatch.ink)}><path d="${mark.line}" stroke-width="${mark.lineWidth}"/><path d="${mark.tip}" stroke-width="${mark.tipWidth}" stroke-linejoin="round"/></g>`
+    }
     case 'heads':
       return headsSwatchSvg(swatch.ink, swatch.haloed)
   }

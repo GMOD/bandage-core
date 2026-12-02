@@ -38,6 +38,7 @@ export type FigureSceneOptions = Pick<
   | 'walkRows'
   | 'walkRowPitch'
   | 'smallSites'
+  | 'lineEnds'
 >
 
 // What figureSvg and figureData both draw from: the fit's bounds, the colors,
@@ -152,6 +153,7 @@ export function figureScene(
         axis,
         referenceRamp,
         smallSites: o.smallSites ?? FIGURE_DEFAULTS.smallSites,
+        lineEnds: o.lineEnds,
       }),
   }
 }
