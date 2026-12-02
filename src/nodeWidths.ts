@@ -260,8 +260,8 @@ export function walkLaneWidthPx(width: number, lanes: number) {
 // A lane that states how many haplotypes it stands for, as a thread of a
 // folded graph does (threadFold.ts), is as wide as that count says, on a log
 // scale as the tube map's tubes are, so a thread of one haplotype and a thread
-// of hundreds both show
-export const COUNT_LANE_PX = 3
+// of hundreds both show, a lone haplotype as thick as Bandage draws a node
+export const COUNT_LANE_PX = 9
 export const COUNT_LANE_LOG_PX = 2
 
 export function countLaneWidthPx(count: number) {

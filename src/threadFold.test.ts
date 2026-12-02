@@ -21,6 +21,8 @@ import { layoutModeByValue } from './layoutModes'
 import {
   MIN_SHARE_LANE_PX,
   SHARE_LANE_PX,
+  COUNT_LANE_LOG_PX,
+  COUNT_LANE_PX,
   countLaneWidthPx,
   countLanes,
   drawnNodeWidth,
@@ -771,12 +773,13 @@ test('a haplotype in two walks says so on the thread that is one of them', () =>
 test('count lanes widen by the log of the count and keep their places', () => {
   expect(countLanes([{}, {}])).toBeUndefined()
   const lanes = countLanes([{ count: 1 }, { count: 173 }, {}])!
-  expect(lanes.widths[0]).toBe(3)
-  expect(lanes.widths[1]).toBeCloseTo(3 + 2 * Math.log(173))
-  expect(lanes.widths[2]).toBe(3)
-  expect(lanes.band).toBeCloseTo(9 + 2 * Math.log(173))
-  expect(lanes.offsets[0]).toBeCloseTo(-lanes.band / 2 + 1.5)
-  expect(lanes.offsets[2]).toBeCloseTo(lanes.band / 2 - 1.5)
+  const one = COUNT_LANE_PX
+  expect(lanes.widths[0]).toBe(one)
+  expect(lanes.widths[1]).toBeCloseTo(one + COUNT_LANE_LOG_PX * Math.log(173))
+  expect(lanes.widths[2]).toBe(one)
+  expect(lanes.band).toBeCloseTo(3 * one + COUNT_LANE_LOG_PX * Math.log(173))
+  expect(lanes.offsets[0]).toBeCloseTo(-lanes.band / 2 + one / 2)
+  expect(lanes.offsets[2]).toBeCloseTo(lanes.band / 2 - one / 2)
 })
 
 function lanesOf(graph: Graph, contigThickness: number) {
@@ -836,7 +839,7 @@ test('a thread is as wide as its count on every node, and runs straight', () => 
 })
 
 test('lanes of walks with no count split their node as before', () => {
-  const { batch, lanes } = lanesOf(whole, 40)
+  const { batch, lanes } = lanesOf(whole, 80)
   expect(batch.countedLanes).toBeUndefined()
   const a = lanes('a+')
   const width = a[0]!.thickness * 2
