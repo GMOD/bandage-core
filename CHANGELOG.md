@@ -1,3 +1,14 @@
+## [19.1.0](https://github.com/GMOD/bandage-core/compare/v19.0.1...v19.1.0) (2026-12-02)
+
+### Documentation
+
+- The ADRs keep to what was decided: decision 2's plan to revisit slot order as crossing minimisation and the superseded decision 1's condition for revisiting it are gone, decision 3 is marked amended by 4, and the open thread-drawing problems (walks crossing where a band splits, threads bunched round loops under about 10 px, rings of a few long nodes drawn as polygons) are listed in agent-docs/thread-drawing-open.md ([392fcf8](https://github.com/GMOD/bandage-core/commit/392fcf80058125f6724b0d7ab2967db7785e84fa))
+- The open thread-drawing problems cite ggbandage's syng_copies figure on 19.0.0, whose bands cross where the C4 ring meets its tails, and whose innermost thread round the 22 px HERV-K loop closes to a point ([ac49ebb](https://github.com/GMOD/bandage-core/commit/ac49ebb336ae82fb138b9373b92207da7f89db0e))
+
+### Other Changes
+
+- A line whose sequence leads outside the loaded region ends in a small open arrow tip in its own colour, keyed 'leads to sequence outside the loaded region', drawn only where the loaded data proves the sequence goes on, the reference's own ends included; lineEnds 'stop' turns it off ([5cc9af2](https://github.com/GMOD/bandage-core/commit/5cc9af23dba243f89eda3c2164f1cfb518dcb180))
+
 ## [19.0.1](https://github.com/GMOD/bandage-core/compare/v19.0.0...v19.0.1) (2026-12-02)
 
 ### Other Changes
