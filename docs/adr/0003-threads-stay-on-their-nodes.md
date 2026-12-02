@@ -1,6 +1,7 @@
 # 3. Threads stay on their nodes
 
-**Status:** accepted, 2026-11-20
+**Status:** accepted, 2026-11-20; amended by
+[4](0004-bands-make-room-where-a-walk-doubles-back.md), 2026-12-01
 
 ## Context
 

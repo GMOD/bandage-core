@@ -39,5 +39,3 @@
 ## Consequences
 
 - Lanes at a hairpin stop short of the node cluster by about half the band.
-- Revisit this decision only if the core also spaces opposing hairpins apart,
-  for example by giving each hairpin's band its own side of a shared node.

@@ -53,6 +53,3 @@
 
 - Threads of different walks cross where a band splits towards the other walk's
   side.
-- Revisit as crossing minimisation over the whole lifted graph (as in metro-line
-  layout), which chooses every stretch's order together and places each forced
-  swap at a junction.
