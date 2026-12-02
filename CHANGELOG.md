@@ -1,3 +1,10 @@
+## [19.0.0](https://github.com/GMOD/bandage-core/compare/v18.2.0...v19.0.0) (2026-12-02)
+
+### Other Changes
+
+- The runs-on tab past a departure tail's free end is gone, with its key line and figureData's arrows.runsOn: it said only that the graph goes on past what is drawn ([344f2e2](https://github.com/GMOD/bandage-core/commit/344f2e2938e110f3ce4cb9e42a62d87b8d88dfac))
+- The walk rows key's grey note row "each row is that haplotype's own sequence, not on the ruler's scale" is gone with its space, and walkRowsKey's ruler option that asked for it: the note explained the scale in words rather than marks ([f1b2aff](https://github.com/GMOD/bandage-core/commit/f1b2aff2d94cc7feb140c4b12e98dc772beff58a))
+
 ## [18.2.0](https://github.com/GMOD/bandage-core/compare/v18.1.1...v18.2.0) (2026-12-02)
 
 ### Bug Fixes
