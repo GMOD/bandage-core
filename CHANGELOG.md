@@ -1,3 +1,18 @@
+## [18.2.0](https://github.com/GMOD/bandage-core/compare/v18.1.1...v18.2.0) (2026-12-02)
+
+### Bug Fixes
+
+- A lifted lane across a run of folded sites keeps the side and distance its thread has at the nodes either side: its offset is laid across the run's path as that path turns over the reach the lanes' own normals are smoothed over, and keeps what lies ahead along it, where it was laid across the path's own segment, so a thread 22 px off a run 1 px long laid at 45 degrees to the lanes swung 17 px sideways and back, a stub at every junction of the C4 and RHD syng graphs drawn with small sites hidden ([5fba691](https://github.com/GMOD/bandage-core/commit/5fba691472c1cc72d5ae113664d3e843eceaa90f))
+- A lifted lane crosses a run of folded sites on the straight line between the run's ends where the run is laid within half a band of that line, a quarter of the reach the lanes' normals are smoothed over, and as the run is laid where it bends further; it followed any run laid over SMALL_SITE_PX off the line, so every thread jogged 3.6 px sideways at a hidden 1 bp bubble whose reference allele the layout had pushed that far, and both threads of HG01106#1 spiked on the RHD loop of the syng graph ([de74be8](https://github.com/GMOD/bandage-core/commit/de74be83522c32ce08b344a441099b71acb6e7a0))
+
+### Documentation
+
+- Two figure specs lift walks that repeat on impg's syng graph of C4, the graph threadsFollowInk tests: c4_copies draws five haplotypes of one, two and three copies as eleven threads round the ring, and c4_passes colours HG01978#2's three trips by pass. Their images wait for the release that draws them, since a figure is stamped with the version that drew it ([0ce286e](https://github.com/GMOD/bandage-core/commit/0ce286e4cb42ed1961683b574bfbdafbb02e8f4e))
+
+### Features
+
+- A band of threads moves off its node where its walk doubles back beside itself nearer than its bands are wide, each stretch keeping half the room between them, so the threads go round a loop narrower than the band and none runs along its middle: on the C4 syng graph with five walks lifted the seven threads round the 22 px HERV-K loop are drawn apart under a 47 px band, where HG00438#2's crossed itself inside the loop and HG01978#2's three drew as one stroke. A stretch the walk steps again, as a palindrome's arm, makes no room for itself, and a loop under about 10 px across is drawn as it was (docs/adr/0004) ([a90d0eb](https://github.com/GMOD/bandage-core/commit/a90d0ebf70a0edc877b7d4b18b464bbc2d2e7a7b))
+
 ## [18.1.1](https://github.com/GMOD/bandage-core/compare/v18.1.0...v18.1.1) (2026-12-02)
 
 ### Other Changes
