@@ -1,3 +1,9 @@
+## [19.0.1](https://github.com/GMOD/bandage-core/compare/v19.0.0...v19.0.1) (2026-12-02)
+
+### Other Changes
+
+- On a repeat pick a walk row's line beside its bar again gives its bp in repeat units and the allele a TRGT call gives it, as "3.5 kb ≈ 70 units (+500 bp) · called 2.0 kb", and a row with no step in the repeat reads its call alone, every line without a repeat pick unchanged and the bars fitted to leave room for the longer line ([1996ef8](https://github.com/GMOD/bandage-core/commit/1996ef824cdf610d55b2174c3cd3841a36ca92bc))
+
 ## [19.0.0](https://github.com/GMOD/bandage-core/compare/v18.2.0...v19.0.0) (2026-12-02)
 
 ### Other Changes
