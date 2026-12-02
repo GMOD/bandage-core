@@ -1,6 +1,6 @@
 import { CURVE_PIECES, smoothPositions } from './smoothPositions'
 
-import type { Graph, GraphEdge, NodeSegment } from './types'
+import type { Graph, GraphEdge, NodeSegment } from '../types'
 
 const graphOf = (ids: string[], edges: GraphEdge[]) =>
   ({

@@ -1,4 +1,4 @@
-import type { Graph, GraphEdge, NodeSegment } from './types'
+import type { Graph, GraphEdge, NodeSegment } from '../types'
 
 type Side = 'start' | 'end'
 

@@ -193,6 +193,15 @@ test('a node is as deep as the haplotypes that walk 1 bp of it or more', () => {
   ])
 })
 
+test('a node of the graph drawn unfolded hovers as a folded node does, the haplotypes whose walks step it in place of a node id, depth or rank', () => {
+  const t = whole.nodes.find(n => n.name === 't')!
+  expect(foldedNodeTitle(whole, t)).toBe('1 bp')
+  expect(foldedNodeLines(whole, t)).toEqual([
+    '3 haplotypes',
+    'h1#1, h2#1, h3#1',
+  ])
+})
+
 // on main a link counted its threads while its nodes counted their walks, so
 // by walks a thread of two drew its link one walk wide between nodes of five
 test('by walks, a link counts the haplotypes of the threads through it on the scale its nodes do, so the widths at a node add up', () => {

@@ -25,6 +25,7 @@ import { clearOfReference } from './layout/referenceClearance'
 import { seededNodes } from './layout/referenceSeeds'
 import { footRoutes, paddedFeet } from './layout/replacementFeet'
 import { smoothChain } from './layout/smoothChains'
+import { smoothPositions } from './layout/smoothPositions'
 import { anchorGraph } from './pathAnchoring'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
 import { MAX_BAND_PX } from './renderer/walkLanes'
@@ -342,7 +343,7 @@ export async function forceLayout(
   const { deletionRoutes } = routedPositions
   const tails = departureTails(given)
   const referenceStraight = engineSettingsOf(settings).engine === 'stress'
-  const nodePositions = referenceStraight
+  const placed = referenceStraight
     ? clearOfReference(
         graph,
         routedPositions.nodePositions,
@@ -350,6 +351,10 @@ export async function forceLayout(
         sized,
       )
     : routedPositions.nodePositions
+  // haplotype threads are drawn as curves through the points placed
+  const nodePositions = graph.threadFold
+    ? smoothPositions(graph, placed)
+    : placed
   return {
     result: {
       ...result,

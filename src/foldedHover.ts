@@ -5,7 +5,7 @@ import { nodeLengthText, readEdgeSides, replacedStretchText } from './hoverText'
 import { panSNContig, panSNSample } from './pansn'
 import { haplotypeName } from './threadFold'
 
-import type { Graph, GraphNode } from './types'
+import type { Graph, GraphNode, GraphPath } from './types'
 
 // the most names a hover lists in a line
 const HOVER_NAMES = 8
@@ -62,12 +62,40 @@ function siteLengthLines(node: GraphNode) {
   ]
 }
 
+const walkersByNode = new WeakMap<
+  readonly GraphPath[],
+  Map<string, Set<string>>
+>()
+
+// The haplotypes that walk a node: those a fold names on it, or on a graph
+// drawn unfolded those whose walks step it, so its hover reads as a fold's
+function walkersOf(graph: Graph, node: GraphNode): ReadonlySet<string> {
+  if (node.walkedBy) {
+    return new Set(node.walkedBy)
+  }
+  const paths = graph.paths ?? []
+  let byNode = walkersByNode.get(paths)
+  if (!byNode) {
+    byNode = new Map()
+    for (const path of paths) {
+      const name = haplotypeName(path.name)
+      for (const id of path.nodeIds) {
+        const names = byNode.get(id) ?? new Set<string>()
+        names.add(name)
+        byNode.set(id, names)
+      }
+    }
+    walkersByNode.set(paths, byNode)
+  }
+  return byNode.get(node.id) ?? new Set()
+}
+
 // The lines under a folded node's head: how many haplotypes walk it, each
 // length a collapsed site's have, then
 // who: those of them that run through it opposite to the reference, by name
 // and how many, and the rest by name, and how many more
 export function foldedNodeLines(graph: Graph, node: GraphNode) {
-  const walkers = new Set(node.walkedBy ?? [])
+  const walkers = walkersOf(graph, node)
   const reference = graph.referencePath
     ? haplotypeName(graph.referencePath)
     : 'the reference'

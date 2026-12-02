@@ -5,6 +5,7 @@ import { spreadFor } from './bubbleSpreads'
 import { departureTable } from './gfa/departures'
 import { drawnLengthFor, layoutScaling, loopsOf } from './layout/drawnScale'
 import { ASSUMED_FIT } from './layout/fitAssumptions'
+import { CURVE_PIECES } from './layout/smoothPositions'
 import { layoutEngine } from './layoutEngines'
 import {
   drawingBounds,
@@ -109,6 +110,46 @@ test('a force layout draws its nodes start to end', async () => {
     }),
   )
   expect(result.stranded).toBe(true)
+})
+
+test('a force layout of a graph folded to threads draws each node as a curve through the points placed, and any other graph as placed', async () => {
+  const laid = (g: Graph) =>
+    forceLayout(g, engine, () =>
+      Promise.resolve({
+        result: {
+          nodePositions: {
+            a: [
+              { x: 0, y: 0 },
+              { x: 10, y: 0 },
+            ],
+            b: [
+              { x: 20, y: 5 },
+              { x: 30, y: 15 },
+            ],
+          },
+        },
+        duration: 0,
+      }),
+    )
+  const folded = await laid({
+    ...graph,
+    threadFold: {
+      belowBp: 50,
+      haplotypes: 1,
+      walks: 1,
+      stepless: 0,
+      departing: [],
+    },
+  })
+  const plain = await laid(graph)
+  const lengths = (positions: Record<string, NodeSegment[]>) =>
+    Object.values(positions).map(line => line.length)
+  expect(
+    lengths(folded.result.nodePositions).every(
+      n => n > 2 && (n - 1) % CURVE_PIECES === 0,
+    ),
+  ).toBe(true)
+  expect(lengths(plain.result.nodePositions).some(n => n <= 2)).toBe(true)
 })
 
 const anchored: Graph = {
