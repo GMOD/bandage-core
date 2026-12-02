@@ -118,13 +118,16 @@ const endText = (stop: WalkStop, refName: string | undefined, region: string) =>
 
 /**
  * The text drawn beside a row's bar, on one line: the bp the bar shows, `≥`
- * where its contig runs on, with its change against the reference where it
- * crosses the window, and `//` and the bp its breaks stand for.
+ * where its contig runs on, in repeat units on a repeat pick, with its change
+ * against the reference where it crosses the window, `//` and the bp its
+ * breaks stand for, and the allele a repeat call gives it.
  * walkRowReadout's text is the rest, on hover.
  */
 export function walkRowLine(
   row: Parameters<typeof walkRowReadout>[0],
   reference: Parameters<typeof walkRowReadout>[1],
+  unit?: number,
+  call?: ReadoutCall,
 ) {
   const hidden = (row.runs ?? []).reduce(
     (sum, run) => sum + (run.heldBp ?? 0),
@@ -146,14 +149,17 @@ export function walkRowLine(
     row.complete && hidden === 0 && row.replacedBp === undefined
       ? shown - of
       : 0
+  const called = call ? [`called ${bpText(call.bp)}`] : []
   const parts = [
-    `${exact ? '' : '≥ '}${bpText(shown)}${delta === 0 ? '' : ` (${signedLength(delta)})`}`,
+    `${exact ? '' : '≥ '}${bpText(shown)}${units(shown, unit)}${delta === 0 ? '' : ` (${signedLength(delta)})`}`,
     ...(hidden > 0 ? [`// ${bpText(hidden)}`] : []),
+    ...called,
   ]
+  const length = row.windowBp ?? row.bp
   return !reference
-    ? bpText(row.windowBp ?? row.bp)
+    ? `${bpText(length)}${units(length, unit)}`
     : row.stepless || row.bp === 0
-      ? ''
+      ? called.join('')
       : parts.join(' · ')
 }
 
@@ -513,7 +519,7 @@ export function walkRowReadoutParts(
 ) {
   const row = i === 0 ? bars.reference : bars.rows[i - 1]!
   const reference = i === 0 ? undefined : bars.reference
-  const base = walkRowLine(row, reference)
+  const base = walkRowLine(row, reference, bars.unit, row.call)
   const full = walkRowReadout(row, reference, bars.unit, row.call)
   const suffix =
     comparing && i > 0 && rowsNeedingRoutes([row]) > 0

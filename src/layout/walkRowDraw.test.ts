@@ -1245,6 +1245,32 @@ describe('the line beside a bar', () => {
       ),
     ).toBe('≥ 3.5 kb')
   })
+  test('on a repeat pick a row gives its bp in units and the allele its call gives', () => {
+    const call = { bp: 2000, spanningReads: 0 }
+    expect(walkRowLine(row({ windowBp: 3500 }), reference, 50, call)).toBe(
+      '3.5 kb ≈ 70 units (+500 bp) · called 2.0 kb',
+    )
+    expect(walkRowLine(reference, undefined, 50)).toBe('3.0 kb ≈ 60 units')
+    expect(walkRowLine(row({ bp: 0, runs: [] }), reference, 50, call)).toBe(
+      'called 2.0 kb',
+    )
+    expect(walkRowLine(row({ bp: 0, runs: [] }), reference, 50)).toBe('')
+  })
+  test('a repeat pick draws the units and the call beside the bar', () => {
+    const bars = repeatPick(pggbRows())
+    expect(walkRowReadoutAt(bars, 0, wide).text).toMatch(/ ≈ \d+ units$/)
+    expect(walkRowReadoutAt(bars, 1, wide).text).toMatch(
+      / ≈ \d+ units.* · called 1\.0 kb$/,
+    )
+  })
+})
+
+const wide = { scaleX: 1e-3, translateX: 0, width: 4000, rowPx: 20 }
+
+const repeatPick = (bars: WalkRowsWithCalls): WalkRowsWithCalls => ({
+  ...bars,
+  unit: 50,
+  rows: bars.rows.map(row => ({ ...row, call: { bp: 1000 } })),
 })
 
 // longRow's readout ran to a hundred characters, wrapped onto two lines or
@@ -1363,7 +1389,12 @@ test("every line of a readout ends before the pane's right edge and starts past 
 // the fit left a fixed share of the width past the longest bar
 test('bars fitted to a width with its readouts leave every readout whole beside its bar', () => {
   const pad = 80
-  for (const fixture of [pggbRows(), longRow(), rows()]) {
+  for (const fixture of [
+    pggbRows(),
+    repeatPick(pggbRows()),
+    longRow(),
+    rows(),
+  ]) {
     for (let width = 1000; width <= 1400; width += 50) {
       for (const rowPx of [16, 20]) {
         const widthPx = width - pad - 10
