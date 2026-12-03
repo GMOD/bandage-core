@@ -5,12 +5,6 @@ import { ownStrand } from '../util/geometry'
 import type { Graph, GraphNode, NodeSegment } from '../types'
 import type { LooseEnd, NodeStroke } from './types'
 
-// how a line ends whose sequence leads on outside the loaded region: in a
-// small open arrow tip, its apex on the line's tip, or it just stops
-export type LineEnds = 'tip' | 'stop'
-
-export const LINE_ENDS: readonly LineEnds[] = ['tip', 'stop']
-
 // css px of each arm of a tip on a thin line
 const TIP_ARM_PX = 5
 

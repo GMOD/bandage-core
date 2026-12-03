@@ -570,18 +570,21 @@ test("the key's tip swatch ends a stub as long as the key's other lines in the t
   expect(swatch.tipWidth).toBe(1.5)
 })
 
-test('a drawing with line ends stopped marks none', () => {
+test('a drawing with ends hidden marks none, and a batch names its ends by the tips it holds alone, in no tip or stop of its own', () => {
   const { graph, layout } = folded('beyond', p)!
-  expect(
+  const batchOf = (show: boolean) =>
     buildGeometry({
       axis: { scaleX: 1, scaleY: 1 },
       nodePositions: layout.nodePositions,
       graph,
       nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-      spec: drawnSpec(graph, { ends: { show: false } }),
+      spec: drawnSpec(graph, { ends: { show } }),
       drawPaths: false,
-    }).looseEnds,
-  ).toBeUndefined()
+    })
+  expect(batchOf(false).looseEnds).toBeUndefined()
+  const shown = batchOf(true)
+  expect(shown.looseEnds?.length).toBeGreaterThan(0)
+  expect(Object.keys(shown)).not.toContain('lineEnds')
 })
 
 test("the figure's data lists each drawn tip, its apex on the line's tip, and none with line ends stopped", () => {

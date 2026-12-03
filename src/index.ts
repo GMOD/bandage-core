@@ -79,13 +79,8 @@ export {
   nodeInk,
   rampFraction,
   rampOver,
-  widthKindOf,
 } from './renderer/graphPaint'
-export type {
-  GraphPaint,
-  ReferenceRamp,
-  WidthKind,
-} from './renderer/graphPaint'
+export type { GraphPaint, ReferenceRamp } from './renderer/graphPaint'
 export {
   THREAD_CONTIG_THICKNESS,
   countLaneWidthPx,
@@ -223,12 +218,7 @@ export {
   threadsFuse,
   threadsPasses,
 } from './renderer/walkLanes'
-export {
-  LINE_ENDS,
-  LINE_END_SWATCH_HALF_WIDTH,
-  lineEndSwatch,
-} from './renderer/looseEnds'
-export type { LineEnds } from './renderer/looseEnds'
+export { LINE_END_SWATCH_HALF_WIDTH, lineEndSwatch } from './renderer/looseEnds'
 export {
   EXON_INK,
   FADED_KEY_INK,

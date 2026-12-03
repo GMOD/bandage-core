@@ -10,6 +10,7 @@ import {
   endTangent,
 } from './GeometryBuilder'
 import { hslToRgb, packAbgr } from './colorBits'
+import { graphPaint } from './graphPaint'
 import { drawnSpec } from './specFixtures'
 import { svgCanvas } from './svgCanvas'
 
@@ -1547,4 +1548,15 @@ describe('links and nodes take the colour and opacity the spec encodes', () => {
       expect(alpha(nodeColor(faded, id))).toBe(77)
     }
   })
+})
+
+test("the paint a drawing compiles leaves widths to the channel's field and scale, with no kind of its own", () => {
+  const graph: Graph = {
+    name: 'test',
+    nodes: [{ id: 'A+', name: 'A', length: 100, depth: 1 }],
+    edges: [],
+  }
+  const paint = graphPaint(drawnSpec(graph), graph)
+  expect(paint).not.toHaveProperty('widthKind')
+  expect(paint).not.toHaveProperty('linkKind')
 })

@@ -1,10 +1,5 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
-import {
-  DELETION_SPREAD,
-  LINK_PX,
-  isDepthLinear,
-  nodeThickness,
-} from '../grammar/channels'
+import { DELETION_SPREAD, LINK_PX, nodeThickness } from '../grammar/channels'
 import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from '../grammar/fields'
 import {
   compileColorScale,
@@ -60,23 +55,10 @@ export function rampFraction(node: GraphNode, ramp: ReferenceRamp) {
     : undefined
 }
 
-export type WidthKind = 'walks' | 'depth' | 'frequency' | 'uniform' | 'field'
-
 const contexts = weakMemo<Graph, FieldContext>()
 
 export const graphFields = (graph: Graph) =>
   contexts(graph, [], () => fieldContext(graph))
-
-export const widthKindOf = (channel: NumberChannel | undefined): WidthKind =>
-  channel?.field === undefined
-    ? 'uniform'
-    : isDepthLinear(channel)
-      ? 'walks'
-      : channel.field === 'depth' && channel.scale?.type === 'sqrt'
-        ? 'depth'
-        : channel.field === 'frequency'
-          ? 'frequency'
-          : 'field'
 
 function numberPainter(channel: NumberChannel | undefined, fallback: number) {
   const px = compileWidthScale(channel?.scale)
@@ -200,12 +182,10 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
         : [],
     width: widthOf,
     widthAt: widthPx,
-    widthKind: widthKindOf(widthChannel),
     thickness,
     widest:
       widthChannel?.value ?? widthChannel?.scale?.range?.at(-1) ?? thickness,
     linkWidth: linkWidthOf,
-    linkKind: widthKindOf(linkChannel),
     connector,
     // a link's ink, its own colour and opacity where the spec states them
     // over `fallback`, the ink the drawing gives a link it does not encode

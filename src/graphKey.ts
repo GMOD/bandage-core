@@ -3,6 +3,7 @@ import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { SHORT_SKIP_KEY, deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { NOT_LOADED_TEXT } from './gfa/departures'
+import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS } from './grammar/fields'
 import { compileWidthScale, cssAbgr } from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
@@ -208,7 +209,6 @@ export function drawnMarks(
         RenderBatch,
         | 'arrows'
         | 'looseEnds'
-        | 'lineEnds'
         | 'collapsed'
         | 'nodeStrokeRuns'
         | 'laneOnly'
@@ -235,7 +235,7 @@ export function drawnMarks(
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
-    lineEnds: false,
+    ends: false,
     paleBand: undefined as { ink: number; px: number } | undefined,
     lengthTicks: false,
     groupTicks: false,
@@ -356,9 +356,7 @@ export function drawnMarks(
         marks.headsHaloed ||= !!halo
       }
     }
-    marks.lineEnds ||=
-      batch.lineEnds === 'tip' &&
-      !!batch.looseEnds?.some(end => inView([end.tip]))
+    marks.ends ||= !!batch.looseEnds?.some(end => inView([end.tip]))
   }
   return marks
 }
@@ -931,9 +929,12 @@ export function graphKey(
   // under a lift, the marks a thickness keys are drawn in the faded backdrop
   const widthEntry = (key: string, text: string, px: number, ink: number) =>
     entry(key, text, { kind: 'width', ink: lifted ? fadedInk : ink, px })
-  const nodeWidth = paint.widthKind
   const nodeChannel = o.spec.nodes?.encoding?.strokeWidth ?? {}
   const linkChannel = o.spec.links?.encoding?.strokeWidth ?? {}
+  const linearDepth = isDepthLinear(nodeChannel)
+  const sqrtDepth =
+    nodeChannel.field === 'depth' && nodeChannel.scale?.type === 'sqrt'
+  const byFrequency = nodeChannel.field === 'frequency'
   const depths = depthEnds(graph, o.marks.nodes).map(depth => ({
     depth,
     widthPx: paint.widthAt(depth),
@@ -943,7 +944,7 @@ export function graphKey(
     widthPx: paint.widthAt(f),
   }))
   const walksScale = walkScaleEntries(graph, nodeChannel)
-  const linksByWalks = paint.linkKind === 'walks' && !o.marks.ribbons
+  const linksByWalks = isDepthLinear(linkChannel) && !o.marks.ribbons
   const unwalked = graph.edges.some(edge => linkPasses(edge) === 0)
   const unwalkedEntry = widthEntry(
     'link-width-0',
@@ -961,7 +962,7 @@ export function graphKey(
     )
   const nodeWidthEntries: GraphKeyEntry[] = !drawsNodes
     ? []
-    : nodeWidth === 'walks' &&
+    : linearDepth &&
         (o.marks.widthsVary || (linksByWalks && o.marks.linkWidthsVary))
       ? [
           ...walksScale.map(({ key, text, px }) =>
@@ -971,7 +972,7 @@ export function graphKey(
         ]
       : !o.marks.widthsVary
         ? []
-        : nodeWidth === 'frequency'
+        : byFrequency
           ? frequencies.map(({ label: share, widthPx }) =>
               widthEntry(
                 `width-${share}`,
@@ -982,7 +983,7 @@ export function graphKey(
                 REFERENCE_RAMP_ALT_COLOR,
               ),
             )
-          : nodeWidth === 'depth'
+          : sqrtDepth
             ? depths.map(({ depth, widthPx }, i) =>
                 widthEntry(
                   i === 0 ? 'width-thickest' : 'width-thinnest',
@@ -992,7 +993,7 @@ export function graphKey(
                 ),
               )
             : []
-  const linksWithNodes = drawsNodes && nodeWidth === 'walks' && linksByWalks
+  const linksWithNodes = drawsNodes && linearDepth && linksByWalks
   const linkWidthEntries: GraphKeyEntry[] = !drawsNodes
     ? []
     : linksByWalks && !linksWithNodes
@@ -1005,25 +1006,24 @@ export function graphKey(
       : []
   const walksRange = (channel: NumberChannel, zero: boolean) =>
     `${zero ? 0 : 1} to ${walksUnit(graph, channel.scale?.domainMax ?? 1)}`
-  const nodeRange =
-    nodeWidth === 'walks'
-      ? { px: walksScale[0]!.px, text: walksRange(nodeChannel, zeroWalks) }
-      : nodeWidth === 'frequency'
+  const nodeRange = linearDepth
+    ? { px: walksScale[0]!.px, text: walksRange(nodeChannel, zeroWalks) }
+    : byFrequency
+      ? {
+          px: frequencies[0]!.widthPx,
+          text: graph.nodes.some(n => n.frequency !== undefined)
+            ? `AF ${frequencies.at(-1)!.label} to ${frequencies[0]!.label}`
+            : `${frequencies.at(-1)!.label} to ${frequencies[0]!.label} of haplotypes`,
+        }
+      : sqrtDepth && depths[0]
         ? {
-            px: frequencies[0]!.widthPx,
-            text: graph.nodes.some(n => n.frequency !== undefined)
-              ? `AF ${frequencies.at(-1)!.label} to ${frequencies[0]!.label}`
-              : `${frequencies.at(-1)!.label} to ${frequencies[0]!.label} of haplotypes`,
+            px: depths[0].widthPx,
+            text: `depth ${depths
+              .map(({ depth }) => groupDigits(roundDepth(depth)))
+              .toReversed()
+              .join(' to ')}`,
           }
-        : nodeWidth === 'depth' && depths[0]
-          ? {
-              px: depths[0].widthPx,
-              text: `depth ${depths
-                .map(({ depth }) => groupDigits(roundDepth(depth)))
-                .toReversed()
-                .join(' to ')}`,
-            }
-          : undefined
+        : undefined
   const shortNodeWidth =
     drawsNodes &&
     nodeRange &&
@@ -1177,7 +1177,7 @@ export function graphKey(
         ]
       : []
   const lineEndEntries: GraphKeyEntry[] =
-    drawsNodes && o.marks.lineEnds
+    drawsNodes && o.marks.ends
       ? [entry('line-end', LINE_END_KEY, { kind: 'lineEnd', ink: THREAD_INK })]
       : []
   const skipEntries: GraphKeyEntry[] = [

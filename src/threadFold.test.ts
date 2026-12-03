@@ -2,6 +2,7 @@ import { figureSvg } from './figure'
 import { figureData } from './figureData'
 import { foldedNodeLines, foldedNodeTitle } from './foldedHover'
 import { gfaTables } from './gfa/gfaTables'
+import { isDepthLinear } from './grammar/channels'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { walkSpecOf } from './grammar/resolve'
 import {
@@ -1363,7 +1364,9 @@ test('a stretch not loaded folds as the loaded allele of its length at its site:
       .filter(node => node.stable?.rank !== 0)
       .map(node => [node.length, node.depth]),
   ).toEqual([[2950, 2]])
-  expect(graphPaint(drawnSpec(graph, BY_WALKS), graph).widthKind).toBe('walks')
+  expect(
+    isDepthLinear(drawnSpec(graph, BY_WALKS).nodes?.encoding?.strokeWidth),
+  ).toBe(true)
 })
 
 test('a stretch not loaded under the fold rides the reference with the rest of its run', () => {

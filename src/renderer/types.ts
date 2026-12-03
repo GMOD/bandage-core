@@ -1,6 +1,5 @@
 import type { Fold } from '../levelOfDetail'
 import type { BezierCurve } from '../util/geometry'
-import type { LineEnds } from './looseEnds'
 
 // Everything the renderer draws is a stroke or a triangle stated in layout
 // units plus a screen-px weight, and the renderer projects it at draw time.
@@ -138,7 +137,6 @@ export interface RenderBatch {
   nodeStrokeRuns: Map<string, Run>
   arrows: Arrowhead[]
   looseEnds?: LooseEnd[]
-  lineEnds?: LineEnds
   // the ends that go on past what was loaded but a drawn link meets
   linkedLooseEnds?: number
   // graph edge index -> its run of `arrows`

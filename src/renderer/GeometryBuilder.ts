@@ -963,7 +963,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
   const contigThickness = paint.thickness
   const connectorThickness = paint.connector
   const linearLayout = spec.layout?.linear
-  const lineEnds = spec.ends?.show === false ? 'stop' : 'tip'
+  const endsShown = spec.ends?.show !== false
   const walked = !!graph.paths?.length
   const scale = axis.scaleX
   const worldPerScreenPx = 1 / Math.max(scale, MIN_SCALE_FOR_OFFSET)
@@ -2680,7 +2680,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
 
   const looseEnds: LooseEnd[] = []
   let linkedLooseEnds = 0
-  if (lineEnds === 'tip') {
+  if (endsShown) {
     // Each node's ends as the drawn links meet them: which tips a link is
     // drawn to, and whether the line runs the way its id reads, from the first
     // link laid to it
@@ -2781,7 +2781,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     nodeStrokeRuns,
     arrows,
     arrowRuns,
-    ...(looseEnds.length > 0 ? { looseEnds, lineEnds } : {}),
+    ...(looseEnds.length > 0 ? { looseEnds } : {}),
     ...(linkedLooseEnds > 0 ? { linkedLooseEnds } : {}),
     edgeCurves,
     edgeCurveRuns,
