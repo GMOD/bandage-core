@@ -11,6 +11,9 @@ importers:
       '@gmod/gbz-base':
         specifier: ^7.4.1
         version: 7.4.1
+      '@gmod/gfa-tabix':
+        specifier: ^10.2.0
+        version: 10.2.0
       '@gmod/tabix':
         specifier: ^3.13.1
         version: 3.13.1
@@ -27,9 +30,6 @@ importers:
         specifier: ^2.2.0
         version: 2.2.0
     devDependencies:
-      '@gmod/gfa-tabix':
-        specifier: ^10.2.0
-        version: 10.2.0
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

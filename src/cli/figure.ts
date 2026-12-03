@@ -13,12 +13,12 @@ import {
   gbzLocations,
   haplotypeIndexBeside,
   openGbz,
-  parseRegion,
 } from '../gbzCut'
 import { backboneGenes } from '../genes/backboneGenes'
 import { graphSpecOf } from '../grammar/read'
 import { specFigureInputs } from '../specFigure'
 import { decodeText } from './decodeText'
+import { dataFormat, isUrl, readWalkFile } from './graphData'
 
 import type { GeneModel } from '../genes/genePins'
 import type { GeneData, GraphData, GraphSpec } from '../grammar/spec'
@@ -28,15 +28,13 @@ import type { ByteSource } from '@gmod/gbz-base'
 // bandage-figure: a pangenome graph figure from a graph spec
 // (agent-docs/graph-grammar.md), as SVG, with no browser. The spec's `data`
 // names the graph (a GFA file or url, or a window cut from a gbz-base
-// database), its `genes.data` the genes to pin on its backbone, and the rest
-// the layout, the walks to lift and how to facet them, so the figure can be
-// made again from the spec alone; the SVG carries its spec and the version
-// that drew it. A key the grammar does not have is refused with every problem
-// named.
+// database or a gfa-to-tabix walk file), its `genes.data` the genes to pin on
+// its backbone, and the rest the layout, the walks to lift and how to facet
+// them, so the figure can be made again from the spec alone; the SVG carries
+// its spec and the version that drew it. A key the grammar does not have is
+// refused with every problem named.
 //
 //   bandage-figure mapt.json -o mapt.svg
-
-const isUrl = (s: string) => /^https?:\/\//.test(s)
 
 // a file or url read by range, which is all gbz-base asks of one
 function byteSource(location: string): ByteSource {
@@ -152,57 +150,55 @@ function warnUnmatchedWalks(unmatched: string[], graph: Graph, name: string) {
   }
 }
 
-const GBZ_DB = /\.gbz\.db$/i
-
-// gbz where the format says so, or the url is a gbz-base database or `hprc`
-const isGbz = (data: GraphData) =>
-  data.format?.type === 'gbz' ||
-  (data.format === undefined &&
-    !!data.url &&
-    (data.url === 'hprc' || GBZ_DB.test(data.url)))
+const refuse = (message: string): never => {
+  throw new Error(message)
+}
 
 async function readSource(spec: GraphSpec, base: string) {
   const resolve = (location: string) =>
     isUrl(location) ? location : path.resolve(base, location)
   const data = spec.data ?? {}
-  const url = data.url
-  if (!url) {
-    throw new Error('a spec names its graph as data.url')
-  }
-  if (isGbz(data)) {
-    const region = data.region
-    if (!region) {
-      throw new Error('a gbz graph is cut for a data.region')
-    }
-    const { db, index } = gbzLocations({ db: url, index: data.index })
-    const indexLocation = index
-      ? resolve(index)
-      : await siblingIndex(resolve(db))
-    const cut = await cutGbzRegion(
-      await openGbz(
-        byteSource(resolve(db)),
-        indexLocation ? byteSource(indexLocation) : undefined,
-      ),
-      {
-        region,
-        referenceSample: data.reference,
-        haplotypes: data.haplotypes ? [...data.haplotypes] : undefined,
-        context: data.context,
-        // the strip measures whole walks, which a cut only follows when asked
-        snarls: data.snarls ?? (spec.rows?.show ? 'overlapping' : undefined),
-      },
-    )
-    return {
-      text: cut.text,
-      name: `${cut.sample} ${region}`,
-      region: parseRegion(region),
-    }
-  }
-  return {
-    text: await text(resolve(url)),
-    name: path.basename(url),
-    region: data.region ? parseRegion(data.region) : undefined,
-  }
+  const url = data.url ?? refuse('a spec names its graph as data.url')
+  const format = dataFormat(data)
+  const cut = () => ({
+    ...data,
+    url,
+    region: data.region ?? refuse(`a ${format} graph is cut for a data.region`),
+  })
+  return format === 'gfa'
+    ? { source: await text(resolve(url)), name: path.basename(url) }
+    : format === 'walks'
+      ? readWalkFile(cut(), resolve).then(({ tables, name }) => ({
+          source: tables,
+          name,
+        }))
+      : format === 'gbz'
+        ? readGbz(spec, cut(), resolve)
+        : refuse(`bandage-figure reads no ${format} graph`)
+}
+
+async function readGbz(
+  spec: GraphSpec,
+  data: GraphData & { url: string; region: string },
+  resolve: (location: string) => string,
+) {
+  const { db, index } = gbzLocations({ db: data.url, index: data.index })
+  const indexLocation = index ? resolve(index) : await siblingIndex(resolve(db))
+  const cut = await cutGbzRegion(
+    await openGbz(
+      byteSource(resolve(db)),
+      indexLocation ? byteSource(indexLocation) : undefined,
+    ),
+    {
+      region: data.region,
+      referenceSample: data.reference,
+      haplotypes: data.haplotypes ? [...data.haplotypes] : undefined,
+      context: data.context,
+      // the strip measures whole walks, which a cut only follows when asked
+      snarls: data.snarls ?? (spec.rows?.show ? 'overlapping' : undefined),
+    },
+  )
+  return { source: cut.text, name: `${cut.sample} ${data.region}` }
 }
 
 async function renderSpec(spec: GraphSpec, base: string) {
@@ -211,7 +207,7 @@ async function renderSpec(spec: GraphSpec, base: string) {
   const source = await readSource(spec, base)
   const geneData = spec.genes?.data
   const { graph, layout, options } = await specFigureInputs(
-    source.text,
+    source.source,
     source.name,
     spec,
     async laid =>
