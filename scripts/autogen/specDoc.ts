@@ -9,7 +9,12 @@ import {
 } from '../../src/grammar/descriptions.ts'
 import { specPaths } from '../../src/grammar/read.ts'
 import { HOST_DRAWN } from '../../src/grammar/spec.ts'
-import { code, markdownTable, sourceHeader, writeBlocks } from './lib.ts'
+import {
+  code,
+  markdownTable,
+  sourceHeader,
+  writeBlocks,
+} from '@jbrowse/autogen'
 
 import type { SpecPath } from '../../src/grammar/read.ts'
 
