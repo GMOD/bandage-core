@@ -338,7 +338,9 @@ into its spelling rulings once GGV's schema is checked against them.
   `blocks` are the rows' own parts
 - **`facet`** splits by `walk` or `sample` under a node layout, each panel its
   own layout, and sections walk rows by a sample table column under a row
-  layout. `columns` is the graph's, as `facet_wrap(ncol =)`
+  layout, which a host draws: core's figure refuses a column where it draws
+  nodes, and `haplotype` is no facet. `columns` is the graph's, as
+  `facet_wrap(ncol =)`
 - **Parts have no `mark`.** A part's keys are `show`, `encoding` and, where it
   reads its own, `data`. A plain link is always a cubic Bézier and a deletion
   always an arch, so a key with one value that changes nothing is refused as any

@@ -33,6 +33,7 @@ export const LANE_FIELDS = [
 export const SITE_FIELDS = ['reaching', 'haplotypes', 'count', 'total'] as const
 export const THREAD_FIELDS = ['count'] as const
 export const ROW_FIELDS = ['walk', 'sample', 'haplotype'] as const
+export const FACET_BY = ['walk', 'sample'] as const
 export const TUBE_FIELDS = [...ROW_FIELDS, 'count'] as const
 
 export type NodeField = (typeof NODE_FIELDS)[number]

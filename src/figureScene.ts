@@ -8,6 +8,7 @@ import {
   walkNamesMatched,
   walkSpecOf,
 } from './grammar/resolve'
+import { FACET_BY } from './grammar/spec'
 import { walkRowsExtent } from './layout/walkRowLayout'
 import { pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds } from './pipeline'
@@ -70,16 +71,30 @@ export function figureScene(
         walks: walkNamesMatched(threaded.walks, graph).walks,
       }
     : threaded
-  const spec =
-    stated.frame === 'view' && !o.view
-      ? refused([
+  const facetField = stated.facet?.field
+  const problems = [
+    ...(stated.frame === 'view' && !o.view
+      ? [
           {
             path: 'frame',
             message:
               "'view' frames a host's pane: a figure draws it only at the host's view transform, passed beside the spec as `view`",
           },
-        ])
-      : resolvedSpecOf(stated, graph)
+        ]
+      : []),
+    ...(facetField !== undefined &&
+    !o.walkRows &&
+    !FACET_BY.some(field => field === facetField)
+      ? [
+          {
+            path: 'facet.field',
+            message: `takes walk or sample in a figure that draws nodes: a sample table column, ${JSON.stringify(facetField)}, sections a host's walk rows`,
+          },
+        ]
+      : []),
+  ]
+  const spec =
+    problems.length > 0 ? refused(problems) : resolvedSpecOf(stated, graph)
   const region = figureRegion(spec)
   const rows = o.walkRows
   const bounds = drawingBounds(layout, {

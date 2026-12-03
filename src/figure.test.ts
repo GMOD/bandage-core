@@ -914,3 +914,16 @@ describe('a figure draws each part its spec shows, and leaves out each it hides'
     ).toMatch(/<svg y="\d+(\.\d+)?" width="600" height="300">/)
   })
 })
+
+test('a figure that draws nodes facets by walk or sample, and refuses a sample table column, which sections a host’s walk rows, rather than draw one panel', () => {
+  expect(() =>
+    figureSvg(graph, layout, {
+      spec: {
+        width: 600,
+        walks,
+        data: { samples: { url: 'samples.tsv' } },
+        facet: { field: 'superpopulation' },
+      },
+    }),
+  ).toThrow(/facet\.field takes walk or sample/)
+})

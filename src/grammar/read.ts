@@ -18,7 +18,7 @@ import {
   NODE_NUMBER_FIELDS,
   REFERENCE_LABEL_FIELDS,
   RESOLUTIONS,
-  ROW_FIELDS,
+  FACET_BY,
   ROW_SORTS,
   SCALE_TYPES,
   SCHEMES,
@@ -666,9 +666,9 @@ function sampleFieldProblems(read: GraphSpec) {
   const known = (fields: readonly string[], field: string | undefined) =>
     field === undefined || sampled || fields.includes(field)
   return [
-    ...(known(ROW_FIELDS, read.facet?.field)
+    ...(known(FACET_BY, read.facet?.field)
       ? []
-      : [{ path: 'facet.field', message: sampleFieldMessage(ROW_FIELDS) }]),
+      : [{ path: 'facet.field', message: sampleFieldMessage(FACET_BY) }]),
     ...(known(TUBE_FIELDS, read.tubes?.encoding?.color?.field)
       ? []
       : [

@@ -387,3 +387,10 @@ test("specPaths lists every path the reader accepts, from the reader's own guard
   expect(paths.has('transform[].sites[].leaves')).toBe(true)
   expect(paths.has('nodes')).toBe(false)
 })
+
+test("a facet splits by walk or sample, or by a sample table column, and haplotype is no facet a figure draws", () => {
+  expect(problemsOf({ facet: { field: 'sample' } })).toEqual([])
+  expect(problemsOf({ facet: { field: 'haplotype' } })[0]?.path).toBe(
+    'facet.field',
+  )
+})
