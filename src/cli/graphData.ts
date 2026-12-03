@@ -1,12 +1,29 @@
 import { CUT_PRESETS, WalkFile } from '@gmod/gfa-tabix'
 
 import { parseRegion } from '../gbzCut'
+import { HOST_DRAWN } from '../grammar/spec'
 import { panSNSample } from '../pansn'
 
 import type { Problem } from '../grammar/read'
 import type { GraphData, GraphSpec } from '../grammar/spec'
 
 export const isUrl = (s: string) => /^https?:\/\//.test(s)
+
+const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isList = (value: unknown): value is readonly unknown[] =>
+  Array.isArray(value)
+
+const stepInto = (value: unknown, key: string) =>
+  isList(value) ? value[Number(key)] : isPlain(value) ? value[key] : undefined
+
+// whether the spec states a key, as `walks[2].name`
+export const states = (spec: GraphSpec, at: string) =>
+  at
+    .split(/[.[\]]/)
+    .filter(key => key !== '')
+    .reduce<unknown>(stepInto, spec) !== undefined
 
 // The format data.format names, or else the one its url does: a gbz-base
 // database, `hprc`, or a walk file; any other url is GFA text
@@ -147,8 +164,42 @@ export function cliRefusals(spec: GraphSpec): Problem[] {
         .map(({ path, message }) => ({ path, message }))
 }
 
+const CLI_READS = new Set([
+  'data.url',
+  'data.index',
+  'data.format.type',
+  'data.expand',
+  'data.context',
+  'data.snarls',
+  'data.links',
+  'data.limits',
+  'data.resolution',
+  'data.samples.url',
+  'genes.data.url',
+  'genes.data.index',
+  'genes.data.format.type',
+  'genes.data.contigs',
+])
+
+// The host-drawn keys a spec states that bandage-figure neither reads nor
+// draws, and why
+export function hostRefusals(spec: GraphSpec): Problem[] {
+  const genesRead =
+    spec.genes?.data?.url === undefined
+      ? 'bandage-figure reads genes from genes.data.url alone, which the spec does not name, so no genes draw'
+      : 'bandage-figure reads genes from genes.data.url alone'
+  return Object.entries(HOST_DRAWN)
+    .filter(([key]) => !CLI_READS.has(key) && states(spec, key))
+    .map(([key, why]) => ({
+      path: key,
+      message: key.startsWith('genes.data.')
+        ? `names ${why}, and ${genesRead}`
+        : `is a host's to draw (${why}), and bandage-figure draws no pane`,
+    }))
+}
+
 export function checkHonoured(spec: GraphSpec) {
-  const refusals = cliRefusals(spec)
+  const refusals = [...cliRefusals(spec), ...hostRefusals(spec)]
   if (refusals.length > 0) {
     throw new Error(
       `the spec asks what bandage-figure cannot honour: ${refusals.map(p => `${p.path} ${p.message}`).join('; ')}`,

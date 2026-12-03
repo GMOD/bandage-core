@@ -134,8 +134,16 @@ walk file, not a coarse and a fine tier, and no sample table.
 | `data.limits.bp`                  | refused                                                      | a longer region refused | a longer region refused |
 | `data.resolution`, `data.samples` | refused                                                      | refused                 | refused                 |
 
+It stops as well on a key a host draws and a figure has no part of: `hover`,
+`extent`, `heightMode`, `growMaxHeight`, `strip.show`, `labels.repeats.show` and
+`repeats`, and `genes.data`'s `hubs`, `assembly` and `track`, since it reads
+genes from `genes.data.url` alone.
+
 - `bandage-figure` warns about a name under `walks` that no walk in the graph
   has, and draws the figure without it
+- It warns of each fallback it takes on a key the spec states, such as a fold
+  step that folds nothing or `paths.show` with more paths than colors tell
+  apart, naming the key and what it drew instead
 - In walk rows, the figure outlines the spec's genes on the reference row only,
   since the gene positions are on the reference, and the key marks the other
   rows "no gene track"

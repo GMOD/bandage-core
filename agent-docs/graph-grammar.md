@@ -402,8 +402,10 @@ into its spelling rulings once GGV's schema is checked against them.
   `data.index`, `data.format.type`, `data.expand`, `data.context`,
   `data.snarls`, `data.links`, `data.resolution`, `data.samples.url`,
   `data.limits` and `genes.data`'s `url`, `index`, `format.type`, `contigs`,
-  `hubs`, `assembly` and `track` before core is handed a graph; the CLI refuses
-  what it cannot read (docs/cli.md). Every other key core draws
+  `hubs`, `assembly` and `track` before core is handed a graph. The CLI refuses
+  every host-drawn key it neither reads nor draws, the pane's keys and
+  `genes.data`'s `hubs`, `assembly` and `track` among them (hostRefusals,
+  docs/cli.md). Every other key core draws
 - **A figure's key** follows `legend`: `show: false` draws none, the walk
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing

@@ -6,6 +6,7 @@ import {
   checkHonoured,
   cliRefusals,
   dataFormat,
+  hostRefusals,
   readWalkFile,
 } from './graphData'
 
@@ -248,4 +249,24 @@ test('the CLI throws before any read, naming each key it cannot honour and why',
   expect(() => {
     checkHonoured({ data: GFA })
   }).not.toThrow()
+})
+
+test('bandage-figure refuses the host-drawn keys a spec states, and says why no genes draw from hubs alone', () => {
+  expect(
+    hostRefusals({
+      hover: 'nodes',
+      strip: { show: true },
+      repeats: { show: false },
+      genes: { data: { hubs: ['hub.txt'], contigs: { chr6: 'NC_000006.12' } } },
+    }).map(p => p.path),
+  ).toEqual(['hover', 'strip.show', 'repeats', 'genes.data.hubs'])
+  expect(
+    hostRefusals({ genes: { data: { hubs: ['hub.txt'] } } })[0]?.message,
+  ).toMatch(/so no genes draw$/)
+  expect(
+    hostRefusals({
+      genes: { data: { url: 'genes.gff3', contigs: { chr6: 'NC_000006.12' } } },
+      labels: { lengths: { show: false } },
+    }),
+  ).toEqual([])
 })

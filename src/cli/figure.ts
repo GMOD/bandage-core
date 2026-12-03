@@ -18,7 +18,13 @@ import { backboneGenes } from '../genes/backboneGenes'
 import { graphSpecOf } from '../grammar/read'
 import { specFigureInputs } from '../specFigure'
 import { decodeText } from './decodeText'
-import { checkHonoured, dataFormat, isUrl, readWalkFile } from './graphData'
+import {
+  checkHonoured,
+  dataFormat,
+  isUrl,
+  readWalkFile,
+  states,
+} from './graphData'
 
 import type { GeneModel } from '../genes/genePins'
 import type { Fallback } from '../grammar/resolve'
@@ -151,22 +157,6 @@ function warnUnmatchedWalks(unmatched: string[], graph: Graph, name: string) {
     )
   }
 }
-
-const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const isList = (value: unknown): value is readonly unknown[] =>
-  Array.isArray(value)
-
-const stepInto = (value: unknown, key: string) =>
-  isList(value) ? value[Number(key)] : isPlain(value) ? value[key] : undefined
-
-// whether the spec states the key a fallback names, as `walks[2].name`
-const states = (spec: GraphSpec, at: string) =>
-  at
-    .split(/[.[\]]/)
-    .filter(key => key !== '')
-    .reduce<unknown>(stepInto, spec) !== undefined
 
 // Each fallback the resolver took on a key the spec states: one on a key left
 // unset only names the default the graph took
