@@ -17,8 +17,9 @@ plugin and BandageJS, so a figure matches what those viewers show. Running the
 same spec twice writes the same file.
 
 The spec is a graph spec, the grammar every host that draws through the core
-speaks ([agent-docs/graph-grammar.md](../agent-docs/graph-grammar.md)). Its
-`data.url` names one of three kinds of graph:
+speaks: [spec.md](spec.md) lists its keys, and
+[agent-docs/graph-grammar.md](../agent-docs/graph-grammar.md) records its
+design. Its `data.url` names one of three kinds of graph:
 
 - a GFA file, plain or gzipped, read whole
 - a [gbz-base](https://github.com/GMOD/gbz-base-js) database, which
@@ -68,6 +69,8 @@ passes through both (+116 kb).
 
 Every key is optional. A key the grammar does not have, such as one of the flat
 fields earlier versions read, stops `bandage-figure` with every problem named.
+[spec.md](spec.md) lists every key with its values and default; the table below
+says what each key the CLI uses does in a figure.
 
 | Key                                                | What it sets                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

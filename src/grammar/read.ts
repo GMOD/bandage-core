@@ -52,7 +52,12 @@ type Guard<T> = (
 type Leaf = 'bool' | 'text' | 'number' | 'color' | 'pair' | 'keyed'
 
 type Described =
-  | { kind: 'leaf'; leaf: Leaf; values?: readonly (string | number)[] }
+  | {
+      kind: 'leaf'
+      leaf: Leaf
+      wants: string
+      values?: readonly (string | number)[]
+    }
   | {
       kind: 'shape'
       fields: Readonly<Record<string, Guard<unknown>>>
@@ -66,6 +71,17 @@ const descriptions = new WeakMap<Guard<unknown>, Described>()
 function described<G extends Guard<unknown>>(guard: G, description: Described) {
   descriptions.set(guard, description)
   return guard
+}
+
+function wantsOf(guard: Guard<unknown>): string {
+  const d = descriptions.get(guard)
+  return d?.kind === 'leaf'
+    ? d.wants
+    : d?.kind === 'list'
+      ? `a list, each ${wantsOf(d.item)}`
+      : d?.kind === 'either'
+        ? [...new Set(d.branches.map(wantsOf))].join(' or ')
+        : 'an object'
 }
 
 const through = <G extends Guard<unknown>>(guard: G, inner: Guard<unknown>) =>
@@ -102,7 +118,7 @@ function primitive<T>(
     (value, path, problems): value is T =>
       test(value) ||
       fail(problems, path, `takes ${wants}, not ${shown(value)}`),
-    { kind: 'leaf', leaf },
+    { kind: 'leaf', leaf, wants },
   )
 }
 
@@ -152,15 +168,12 @@ const color = primitive(
 function oneOf<const T extends string | number>(
   values: readonly T[],
 ): Guard<T> {
+  const wants = `one of ${values.map(v => shown(v)).join(', ')}`
   return described(
     (value, path, problems): value is T =>
       values.some(v => v === value) ||
-      fail(
-        problems,
-        path,
-        `takes one of ${values.map(v => shown(v)).join(', ')}, not ${shown(value)}`,
-      ),
-    { kind: 'leaf', leaf: 'text', values },
+      fail(problems, path, `takes ${wants}, not ${shown(value)}`),
+    { kind: 'leaf', leaf: 'text', wants, values },
   )
 }
 
@@ -184,7 +197,7 @@ function pair<T>(guard: Guard<T>): Guard<readonly [T, T]> {
             .map((item, i) => guard(item, `${path}[${i}]`, problems))
             .every(Boolean)
         : fail(problems, path, `takes two values, not ${shown(value)}`),
-    { kind: 'leaf', leaf: 'pair' },
+    { kind: 'leaf', leaf: 'pair', wants: `two values, each ${wantsOf(guard)}` },
   )
 }
 
@@ -196,7 +209,11 @@ function keyed<T>(guard: Guard<T>): Guard<Readonly<Record<string, T>>> {
             .map(([key, item]) => guard(item, at(path, key), problems))
             .every(Boolean)
         : fail(problems, path, `takes an object, not ${shown(value)}`),
-    { kind: 'leaf', leaf: 'keyed' },
+    {
+      kind: 'leaf',
+      leaf: 'keyed',
+      wants: `an object whose values are each ${wantsOf(guard)}`,
+    },
   )
 }
 
@@ -688,6 +705,8 @@ export interface SpecPath {
   path: string
   leaf: Leaf | 'list'
   values?: readonly (string | number)[]
+  // what it takes where no table of values says, as the reader's problems word it
+  wants: readonly string[]
   // the keys that must stand beside it, one list for each shape that takes it
   required: readonly (readonly string[])[]
 }
@@ -704,7 +723,15 @@ function pathsOf(
 ): SpecPath[] {
   const d = descriptions.get(guard)
   return d?.kind === 'leaf'
-    ? [{ path, leaf: d.leaf, values: d.values, required: [required] }]
+    ? [
+        {
+          path,
+          leaf: d.leaf,
+          values: d.values,
+          wants: d.values ? [] : [d.wants],
+          required: [required],
+        },
+      ]
     : d?.kind === 'shape'
       ? Object.entries(d.fields).flatMap(([key, field]) =>
           pathsOf(field, at(path, key), [
@@ -714,7 +741,14 @@ function pathsOf(
         )
       : d?.kind === 'list'
         ? leafy(d.item)
-          ? [{ path, leaf: 'list', required: [required] }]
+          ? [
+              {
+                path,
+                leaf: 'list',
+                wants: [wantsOf(guard)],
+                required: [required],
+              },
+            ]
           : pathsOf(d.item, `${path}[]`, required)
         : (d?.branches ?? []).flatMap(branch => pathsOf(branch, path, required))
 }
@@ -724,6 +758,7 @@ const merged = (paths: SpecPath[]) =>
     path,
     leaf: same[0]!.leaf,
     values: same.flatMap(p => p.values ?? []),
+    wants: [...new Set(same.flatMap(p => p.wants))],
     required: [
       ...new Map(
         same.flatMap(p => p.required).map(r => [r.join(), r] as const),

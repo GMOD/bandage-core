@@ -1,0 +1,249 @@
+// docs/spec.md's key tables, from the reader's own shapes (specPaths), what
+// each key does (descriptions.ts), GRAPH_DEFAULTS and HOST_DRAWN
+
+import { GRAPH_DEFAULTS } from '../../src/grammar/defaults.ts'
+import {
+  CHANNEL_KEYS,
+  SPEC_KEYS,
+  channelOf,
+} from '../../src/grammar/descriptions.ts'
+import { specPaths } from '../../src/grammar/read.ts'
+import { HOST_DRAWN } from '../../src/grammar/spec.ts'
+import { code, markdownTable, sourceHeader, writeBlocks } from './lib.ts'
+
+import type { SpecPath } from '../../src/grammar/read.ts'
+
+export const GENERATOR = 'scripts/autogen/specDoc.ts'
+const FILE = 'docs/spec.md'
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const defaultAt = (path: string) =>
+  path.includes('[]')
+    ? undefined
+    : path
+        .split('.')
+        .reduce<unknown>(
+          (at, key) => (isRecord(at) ? at[key] : undefined),
+          GRAPH_DEFAULTS,
+        )
+
+const isHost = (path: string) =>
+  Object.keys(HOST_DRAWN).some(
+    key => path === key || path.startsWith(`${key}.`),
+  )
+
+const isRequired = (p: SpecPath) =>
+  p.required.length > 0 && p.required.every(keys => keys.includes(p.path))
+
+function takes(p: SpecPath, paths: readonly SpecPath[]) {
+  const nested = paths.some(o => o.path.startsWith(`${p.path}[]`))
+    ? 'a list of the keys below'
+    : paths.some(o => o.path.startsWith(`${p.path}.`))
+      ? 'an object of the keys below'
+      : undefined
+  const ways = [
+    (p.values ?? []).map(v => code(v)).join(', '),
+    ...p.wants,
+    ...(nested ? [nested] : []),
+  ].filter(Boolean)
+  return `${ways.join(', or ')}${isRequired(p) ? '; required' : ''}`
+}
+
+const described = (path: string, description = '') =>
+  `${isHost(path) ? '**Host:** ' : ''}${description}`
+
+const shownDefault = (path: string) => {
+  const value = defaultAt(path)
+  return value === undefined ? '' : code(value)
+}
+
+// a row per key, a channel's own keys standing as one row for the channel
+function partRows(paths: readonly SpecPath[]) {
+  const rows = new Map<string, SpecPath | undefined>()
+  for (const p of paths) {
+    const channel = channelOf(p.path)?.channel
+    rows.set(channel ?? p.path, channel ? undefined : p)
+  }
+  return [...rows].map(([path, spec]) => [
+    code(path),
+    spec ? takes(spec, paths) : 'a channel; see [Channels](#channels)',
+    shownDefault(path),
+    described(path, SPEC_KEYS[path]),
+  ])
+}
+
+const groupOf = (path: string) => {
+  const head = path.split(/[.[]/)[0] ?? path
+  return head === path ? 'Top level' : head
+}
+
+// consecutive parts of one key each share a table, headed by their names
+function sections(paths: readonly SpecPath[]) {
+  const groups = [...Map.groupBy(paths, p => groupOf(p.path))]
+  return groups.reduce<
+    { names: string[]; members: SpecPath[]; single: boolean }[]
+  >((out, [name, members]) => {
+    const last = out.at(-1)
+    const single = members.length === 1 && name !== 'Top level'
+    return last?.single && single
+      ? [
+          ...out.slice(0, -1),
+          {
+            names: [...last.names, name],
+            members: [...last.members, ...members],
+            single,
+          },
+        ]
+      : [...out, { names: [name], members, single }]
+  }, [])
+}
+
+function keysBlock(paths: readonly SpecPath[]) {
+  return [
+    sourceHeader({
+      what: "the spec reader's shapes, their descriptions and `GRAPH_DEFAULTS`",
+      path: 'src/grammar',
+      url: 'https://github.com/GMOD/bandage-core/tree/main/src/grammar',
+    }),
+    ...sections(paths).map(({ names, members }) =>
+      [
+        `### ${names.map(n => (n === 'Top level' ? n : code(n))).join(', ')}`,
+        markdownTable(
+          ['Key', 'Takes', 'Default', 'What it does'],
+          partRows(members),
+        ),
+      ].join('\n\n'),
+    ),
+  ].join('\n\n')
+}
+
+function channelMembers(paths: readonly SpecPath[]) {
+  return Map.groupBy(
+    paths.flatMap(p => {
+      const inside = channelOf(p.path)
+      return inside ? [{ ...inside, spec: p }] : []
+    }),
+    member => member.channel,
+  )
+}
+
+const valuesOf = (p: SpecPath) => (p.values ?? []).map(String).join()
+
+function channelsBlock(paths: readonly SpecPath[]) {
+  const members = channelMembers(paths)
+  const all = [...members.values()].flat()
+  const widest = (key: string) =>
+    all
+      .filter(m => m.key === key)
+      .map(m => valuesOf(m.spec))
+      .toSorted((a, b) => b.length - a.length)[0]
+  const keysUnder = (
+    own: readonly { key: string; spec: SpecPath }[],
+    part: string,
+  ) =>
+    own
+      .filter(
+        m => m.key.startsWith(`${part}.`) && m.key.split('.').length === 2,
+      )
+      .map(({ key, spec }) => {
+        const name = code(key.slice(part.length + 1))
+        return spec.values?.length && valuesOf(spec) !== widest(key)
+          ? `${name} (${spec.values.map(v => code(v)).join(', ')})`
+          : name
+      })
+      .join(', ')
+  const own = (
+    list: readonly { key: string; spec: SpecPath }[],
+    key: string,
+  ) => {
+    const spec = list.find(m => m.key === key)?.spec
+    return spec ? takes(spec, []) : ''
+  }
+  return markdownTable(
+    ['Channel', '`field`', '`value`', '`scale`', '`legend`'],
+    [...members].map(([channel, list]) => [
+      code(channel),
+      own(list, 'field'),
+      own(list, 'value'),
+      keysUnder(list, 'scale'),
+      keysUnder(list, 'legend'),
+    ]),
+  )
+}
+
+function channelKeysBlock(paths: readonly SpecPath[]) {
+  const all = [...channelMembers(paths).values()].flat()
+  const keys = [...new Set(all.map(m => m.key))].toSorted(
+    (a, b) =>
+      Object.keys(CHANNEL_KEYS).indexOf(a) -
+      Object.keys(CHANNEL_KEYS).indexOf(b),
+  )
+  return markdownTable(
+    ['Key', 'Takes', 'What it does'],
+    keys.map(key => {
+      const specs = all.filter(m => m.key === key).map(m => m.spec)
+      const values = [...new Set(specs.flatMap(s => s.values ?? []))]
+      const wants = [...new Set(specs.flatMap(s => s.wants))]
+      const nested = all.some(m => m.key.startsWith(`${key}.`))
+        ? ['an object of the keys below']
+        : []
+      return [
+        code(key),
+        [values.map(v => code(v)).join(', '), ...wants, ...nested]
+          .filter(Boolean)
+          .join(', or '),
+        CHANNEL_KEYS[key] ?? '',
+      ]
+    }),
+  )
+}
+
+function outlineValue(p: SpecPath) {
+  const ways = [
+    ...(p.values ?? []).map(v => JSON.stringify(v)),
+    ...p.wants,
+  ].join(' | ')
+  const value = defaultAt(p.path)
+  return `${ways}${isRequired(p) ? ' (required)' : ''}${value === undefined ? '' : ` = ${JSON.stringify(value)}`}`
+}
+
+function outlineBlock(paths: readonly SpecPath[]) {
+  const lines: string[] = []
+  const opened = new Set<string>()
+  for (const p of paths) {
+    const inside = channelOf(p.path)
+    const path = inside ? inside.channel : p.path
+    const parts = path.split('.')
+    parts.forEach((part, depth) => {
+      const prefix = parts.slice(0, depth + 1).join('.')
+      if (!opened.has(prefix)) {
+        opened.add(prefix)
+        const pad = '  '.repeat(depth)
+        const value =
+          depth < parts.length - 1
+            ? ''
+            : inside
+              ? ` channel${defaultAt(path) === undefined ? '' : ` = ${JSON.stringify(defaultAt(path))}`}`
+              : ` ${outlineValue(p)}`
+        lines.push(`${pad}${part}:${value}`)
+      }
+    })
+  }
+  return ['```text', ...lines, '```'].join('\n')
+}
+
+export function specDocBlocks() {
+  const paths = specPaths()
+  return [
+    { file: FILE, name: 'outline', content: outlineBlock(paths) },
+    { file: FILE, name: 'keys', content: keysBlock(paths) },
+    { file: FILE, name: 'channels', content: channelsBlock(paths) },
+    { file: FILE, name: 'channel keys', content: channelKeysBlock(paths) },
+  ]
+}
+
+if (import.meta.main) {
+  writeBlocks(specDocBlocks(), GENERATOR)
+}

@@ -47,6 +47,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench": "vitest bench --run",
+    "autogen": "node scripts/autogen.ts",
     "prepack": "pnpm build",
     "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "version": "node scripts/version.mjs",

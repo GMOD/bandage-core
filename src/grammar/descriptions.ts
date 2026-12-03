@@ -1,0 +1,206 @@
+// One line on what each key the reader accepts does, which docs/spec.md is
+// generated from (scripts/autogen/specDoc.ts). A channel's own keys, `field`,
+// `value`, `scale.*` and `legend.*`, are described once in CHANNEL_KEYS; every
+// other path, and each channel as a whole, in SPEC_KEYS.
+
+const CHANNEL_PATH = /^(.*\.encoding\.[A-Za-z]+)\.(.+)$/
+
+// A path inside a channel, split into the channel and its own key
+export function channelOf(path: string) {
+  const [, channel, key] = CHANNEL_PATH.exec(path) ?? []
+  return channel && key ? { channel, key } : undefined
+}
+
+export const SPEC_KEYS: Readonly<Record<string, string>> = {
+  width: "the figure's width in px",
+  height: "the figure's maximum height in px; a host's pane or track height",
+  heightMode:
+    "how a drawing placed by a host's window meets the pane's height: `fit` scales the cut's nodes into it, `grow` scales them into `growMaxHeight` and grows the pane to hold them, `fixed` fits the window's reference alone and clips the rest",
+  growMaxHeight: 'the tallest `grow` makes the pane, in px',
+  'data.url':
+    'the graph: a GFA file, a gbz-base database (`.gbz.db`, or `hprc`) or a gfa-to-tabix walk file (`.walks.gz`), as a path or URL',
+  'data.index':
+    "a gbz-base database's haplotype index, or a walk file's `.idx` directory; by default the one beside `data.url`",
+  'data.format.type':
+    "the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses",
+  'data.region':
+    'the reference region the graph covers: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over. `bandage-figure` reads it 0-based and half-open, as BED; BandageJS reads it 1-based, as JBrowse writes a locus',
+  'data.reference':
+    'the path the graph is drawn along; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample',
+  'data.haplotypes':
+    'the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order',
+  'data.expand':
+    'walks a walk-file cut reads whole, by full name, where it would abridge them to placeholders',
+  'data.context':
+    "the bp a cut keeps past the region's ends; 1000 in `bandage-figure`",
+  'data.snarls':
+    'which snarls a gbz-base cut keeps whole; `contained` by default, `overlapping` with `rows.show`',
+  'data.links':
+    'the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept',
+  'data.resolution':
+    "which tier of a walk file a host's adapter reads; by default the host picks by zoom",
+  'data.frequencies':
+    'each segment\'s share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks\' counts',
+  'data.samples.url':
+    'a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name',
+  'data.limits.nodes':
+    'the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default',
+  'data.limits.bp': 'the longest `data.region` a spec may ask for',
+  'transform[].type':
+    'the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`',
+  'transform[].threshold':
+    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, and refused under a tube map",
+  'transform[].sites':
+    "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span",
+  'transform[].sites[].leaves':
+    'the reference position where a site left open leaves the reference',
+  'transform[].sites[].rejoins':
+    'the reference position where it rejoins the reference',
+  'layout.mode':
+    "the layout: `force`, force-directed; `auto`, anchored, x reference bp; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
+  'layout.engine':
+    "the force engine: Bandage's FMMM, or stress, which holds the reference straight",
+  'layout.quality': "FMMM's iteration budget, fastest to best",
+  'layout.spread':
+    'how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` and `wide` give every allele a drawn length, `compress` pulls node lengths toward the mean',
+  'layout.spacing': 'the length of links, as a multiple of the default',
+  'layout.separation':
+    'the gap between disconnected parts of the graph, as a multiple of the default',
+  'layout.along':
+    'the walk an anchored layout draws along, for a graph anchored by walks',
+  'layout.linear': 'passes the force engine its linear-layout option',
+  'resolve.scale.strokeWidth':
+    'whether nodes and links by walks share one width scale',
+  'resolve.scale.color':
+    '`independent` gives each lifted walk a colour family of its own; `shared` puts every lifted walk on one scale, by `walk` where several are lifted and `progress` where one is',
+  'nodes.encoding.color':
+    "the nodes' colour; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
+  'nodes.encoding.strokeWidth':
+    "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Refused under `tubemap` and `tubemapref`",
+  'nodes.encoding.width':
+    "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Refused under every other mode",
+  'nodes.encoding.opacity':
+    'fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least',
+  'links.show': 'draws the links',
+  'links.encoding.color': "the links' colour; grey unset",
+  'links.encoding.strokeWidth':
+    "a link's width, as wide as the walks that take it by default, on the nodes' scale under `resolve.scale.strokeWidth: shared`",
+  'links.encoding.opacity':
+    'fades links by a field, or all to a `value`; full ink unset',
+  'deletions.show':
+    'draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends',
+  'deletions.encoding.strokeWidth':
+    "a deletion's width; unset, 2.2 links wide where dashed and as wide as a link of its walks where arched",
+  'bubbles.show': 'marks each bubble with a halo over its nodes and a name',
+  'paths.show': 'draws each path in a colour of its own, for up to 16 paths',
+  'ends.show':
+    "an arrow tip where a line's sequence goes on outside the loaded region",
+  'strip.show': 'the reference strip over a drawing in a linear view',
+  'axis.show':
+    'a scale bar at the lower right, on a layout whose x is reference bp',
+  'genes.show': 'draws the genes `genes.data` names',
+  'genes.data.url': 'a GFF3 or BED file or URL, plain or bgzipped',
+  'genes.data.index': 'its `.tbi` or `.csi`',
+  'genes.data.format.type':
+    "the file's format, where its name or contents do not show it",
+  'genes.data.names': 'the genes drawn, every one by default',
+  'genes.data.hubs': 'JBrowse `config.json` URLs a host reads genes from',
+  'genes.data.assembly': 'the assembly a host reads genes for',
+  'genes.data.contigs':
+    'the gene source\'s name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }`',
+  'genes.data.track': 'the track a host reads genes from',
+  'repeats.show': "GGV's repeat part",
+  'repeats.data.track':
+    "the tandem repeat track GGV's walk rows measure between",
+  'repeats.key': "the repeat array GGV's walk rows tile by",
+  'repeats.names': 'repeat names; read and kept, drawn by no host at present',
+  'sites.small.show':
+    "draws every site however small; by default a site too small to see at the figure's scale is left out",
+  'sites.encoding.strokeWidth':
+    "a folded site's band: by `haplotypes`, as thick as every haplotype through it, or by `reaching`, as thick at each point as the haplotypes at least that long",
+  'sites.encoding.lightness':
+    'pales a band past its shortest haplotypes; `legend.title` names the pale stretch in the key',
+  'sites.ticks.show': "a tick across a band at each haplotype's length",
+  'threads.encoding.strokeWidth':
+    "a thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph",
+  'tubes.stat':
+    "`identity` draws a tube per walk, `route` one per route, split by the tubes' colour field",
+  'tubes.sort': 'orders tubes by route without merging them',
+  'tubes.arrows.show':
+    'arrowheads along each stretch a walk runs right to left through a box',
+  'tubes.encoding.color':
+    "the tubes' colour, by `walk`, `sample`, `haplotype`, `count` or a `data.samples` column; the walks' colours unset",
+  'tubes.encoding.strokeWidth':
+    "a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for",
+  'walks[].name':
+    "the walk lifted, in full or by the start of one walk's name up to a `#`, as `HG00097#1`; a name that begins several walks, or none, lifts nothing and is warned of",
+  'walks[].encoding.color':
+    "the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone",
+  'walks[].passes[].pass':
+    'a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once',
+  'walks[].passes[].name': "the pass's name",
+  'walks[].passes[].start':
+    'the start of a pass named by its span, for a graph whose repeat copies are nodes of their own',
+  'walks[].passes[].end': 'its end',
+  'rows.show': 'walk rows under a node layout, one bar per haplotype',
+  'rows.kept':
+    "the samples or `sample#haplotype`s the rows show, in order; `lifted` stands for the lifted walks' haplotypes",
+  'rows.sort': 'stacks each row under the one it shares the most sequence with',
+  'rows.ribbons.show':
+    'joins each row to the next where they walk the same nodes, lavender where backwards',
+  'rows.blocks.show':
+    'letters the blocks of nodes off the reference that two or more rows walk',
+  'labels.lengths.show':
+    "writes every node's length on it; `false` writes only a placeholder's",
+  'labels.repeats.show': "GGV's names over collapsed sites, by repeat family",
+  'labels.shares.show':
+    'writes the share of the drawn haplotypes that walk a node or loop some of them leave out',
+  'labels.loops.show': 'writes each loop off the reference its length',
+  'labels.reference.field':
+    'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`',
+  'labels.reference.value':
+    "the reference's name in the key, such as `hg38 chr6`",
+  'facet.field':
+    'a panel per `walk` or `sample` under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
+  'facet.columns': 'panels across; fitted unset',
+  'facet.sort': 'the panels to put first, in order',
+  'legend.show': 'draws the key',
+  'legend.placement':
+    "lines the key above the drawing, or lays it over the drawing's top left",
+  'legend.compact': 'lays the key in two lines where it can',
+  'legend.counts':
+    "keys counts of haplotypes: a lifted thread's count line and the width entry",
+  hover:
+    'what the pointer lights: `nodes` a hovered node, `everything` its links too',
+  frame:
+    "what the drawing is fitted to: `cut`, the region read; `drawing`, what is drawn; `view`, a host's pane, which a figure draws only at the transform a host passes as `view`",
+  extent:
+    "how much of the cut a host's pane draws: the whole stretch `fetched`, or only what branches inside the `view`",
+}
+
+export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
+  field:
+    "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+  value: 'one colour or amount for every mark',
+  'scale.type':
+    'unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names',
+  'scale.domain': "an ordinal scale's values, or a threshold scale's cuts",
+  'scale.domainMin':
+    "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`",
+  'scale.domainMax': "a continuous domain's top",
+  'scale.domainMid': "the value a ramp's middle stop sits at",
+  'scale.reverse': 'turns the range round',
+  'scale.names': "names the domain's values in order, in the key",
+  'scale.scheme':
+    "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+  'scale.scheme.name': 'the scheme, where it is stated as an object',
+  'scale.scheme.extent': 'the part of the scheme taken, from 0 to 1',
+  'scale.range':
+    'what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`',
+  'scale.unknown': 'a value outside the domain',
+  'scale.invalid':
+    'a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency',
+  'scale.clamp': 'holds a value past the domain at its end',
+  'legend.title': "names the channel's one key entry, or heads its several",
+  'legend.descending': "lists the key's entries highest first",
+}

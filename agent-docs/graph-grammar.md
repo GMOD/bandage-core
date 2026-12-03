@@ -465,6 +465,8 @@ Under `src/grammar/`:
   filled, walk families assigned and each fallback named (by-depth widths
   without walks, uniform widths where placeholders hide passes, `auto` colour by
   the graph's anchoring)
+- `descriptions.ts`: one line on each key the reader accepts, from which
+  `pnpm autogen` writes docs/spec.md's tables beside the reader's own shapes
 - `presets.ts`: the menu entries, each a label and a channel, and the reverse
   lookup the dropdowns check against
 

@@ -89,6 +89,8 @@ trip round a repeat; see [Threading by pass](docs/drawing.md#threading-by-pass).
   reference, what the text beside each walk row means, and what a host app does
 - [Drawing reference](docs/drawing.md): fitting a drawing to a pane, labels,
   small sites and threading by pass, for an app that draws with bandage-core
+- [Graph spec reference](docs/spec.md): every key a graph spec takes, with its
+  values, default and what it does, generated from the reader
 - [Command-line tools](docs/cli.md): `bandage-figure` draws a figure from a JSON
   graph spec, and `bandage-fold` merges small variants into the reference for
   viewing zoomed out
