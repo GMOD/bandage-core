@@ -109,6 +109,8 @@ test('a spec folding walks to threads draws its nodes up to 14 px where it state
   expect(range(fold, folded)).toEqual([MIN_WALKS_PX, THREAD_CONTIG_THICKNESS])
   expect(range({}, hbb)).toEqual([MIN_WALKS_PX, NODE_PX])
   expect(range(fold, hbb)).toEqual([MIN_WALKS_PX, THREAD_CONTIG_THICKNESS])
+  const tagged = { ...hbb, depthStated: true }
+  expect(range(fold, tagged)).toEqual(range({}, tagged))
   expect(range(fold, { ...hbb, foldRefusal: 'it carries reads' })).toEqual([
     MIN_WALKS_PX,
     NODE_PX,

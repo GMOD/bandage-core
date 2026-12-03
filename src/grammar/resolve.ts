@@ -835,11 +835,13 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   // a spec drawing walks as threads draws its nodes as thick as a lone thread
   // and more, where it states no width and there are walks to count, whether
   // or not this cut folds anything, so zooming in past the fold keeps the
-  // threads' thickness; a fold the graph refused draws the walks unfolded
+  // threads' thickness; a fold the graph refused draws the walks unfolded,
+  // and a graph whose depth its tags state keeps its widths by depth
   const threaded =
     fold >= 0 &&
     graph.foldRefusal === undefined &&
     !!graph.paths?.length &&
+    !graph.depthStated &&
     spec.nodes?.encoding?.strokeWidth === undefined
   const nodeChannel =
     threaded && encoding.strokeWidth
