@@ -4,8 +4,8 @@ One spelling of how a genome graph is drawn, held by bandage-core and spoken by
 GraphGenomeViewer's track config and view, BandageJS's settings, links and
 storage, bandage-figure specs, ggbandage, and tubemap-core and ggtubemap where
 they draw the same things. Its words are jbrowse-components' (ADR-238, 240, 241,
-243, 257): a part is a key of its own with `show`, `mark`, `encoding` and, where
-it reads its own, `data`; a channel is `{ field, value, scale, legend }`. What
+243, 257): a part is a key of its own with `show`, `encoding` and, where it
+reads its own, `data`; a channel is `{ field, value, scale, legend }`. What
 jbrowse has no word for is ruled on in jbrowse-components' ADR-299, which
 records the [Rulings](#rulings) here.
 
@@ -46,7 +46,7 @@ spelling is refused with the new one named, never read quietly as unset.
       opacity: { field: 'lifted', scale: { range: [0.3, 1] } },
     },
   },
-  links: { show: true, mark: { interpolate: 'arc' }, encoding: { strokeWidth: { field: 'depth' } } },
+  links: { show: true, encoding: { strokeWidth: { field: 'depth' } } },
   deletions: { show: true },
   bubbles: { show: false },
   paths: { show: false },
@@ -184,7 +184,7 @@ so the word a config names in `encoding` is the word an R user maps with
 | facet as walk-row sections                                                              | GGV                            | `facet.field`, a sample table column, under a row layout                                                                                   |
 | `hover`                                                                                 | GGV                            | `hover`                                                                                                                                    |
 | `fitToDrawing`                                                                          | core                           | `frame: 'drawing'`                                                                                                                         |
-| `frame`, `extent`, `heightMode`, `growMaxHeight`, `paneHeight`                          | GGV                            | as they are; `paneHeight` is `height`                                                                                                      |
+| `frame`, `extent`, `heightMode`, `growMaxHeight`, `paneHeight`                          | GGV                            | as they are, `frame` one of `view`, `cut` and core's `drawing`; `paneHeight` is `height`                                                   |
 | `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec                                                                                                                 |
 | tubemap-core `facetBy`, `haplotype_sample`                                              | tubemap-core                   | `facet.field`, `sample`; its read field `sample_name` stays a read's                                                                       |
 | tubemap-core `trackWidth`, `freqWidth`                                                  | tubemap-core                   | `tubes.encoding.strokeWidth`: its `value`, and `{ field: 'frequency', scale }`                                                             |
@@ -266,6 +266,9 @@ into its spelling rulings once GGV's schema is checked against them.
 - **`facet`** splits by `walk` or `sample` under a node layout, each panel its
   own layout, and sections walk rows by a sample table column under a row
   layout. `columns` is the graph's, as `facet_wrap(ncol =)`
+- **Links have no `mark`.** A plain link is always a cubic Bézier and a deletion
+  always an arch, so a key with one value that changes nothing is refused as any
+  unknown key is
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
 

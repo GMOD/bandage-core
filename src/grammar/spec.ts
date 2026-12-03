@@ -125,10 +125,9 @@ export const TRANSFORM_STEPS = ['fold', 'merge', 'unstrand'] as const
 export const STATS = ['identity', 'band', 'route'] as const
 export const TUBE_SORTS = ['route'] as const
 export const ROW_SORTS = ['shared'] as const
-export const INTERPOLATIONS = ['arc'] as const
 export const LEGEND_PLACEMENTS = ['column', 'overlay'] as const
 export const HOVERS = ['off', 'nodes', 'everything'] as const
-export const FRAMES = ['cut', 'drawing'] as const
+export const FRAMES = ['view', 'cut', 'drawing'] as const
 export const EXTENTS = ['fetched', 'view'] as const
 export const REFERENCE_LABEL_FIELDS = ['assembly', 'walk'] as const
 
@@ -289,7 +288,6 @@ export interface GraphSpec {
   nodes?: { encoding?: NodeEncoding }
   links?: {
     show?: boolean
-    mark?: { interpolate?: (typeof INTERPOLATIONS)[number] }
     encoding?: LinkEncoding
   }
   deletions?: Shown

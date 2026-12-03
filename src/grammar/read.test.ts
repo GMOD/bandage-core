@@ -54,7 +54,6 @@ const shape = {
   },
   links: {
     show: true,
-    mark: { interpolate: 'arc' },
     encoding: { strokeWidth: { field: 'depth' } },
   },
   deletions: { show: true },
@@ -256,6 +255,22 @@ test.each([
   const [problem] = problemsOf(spec)
   expect(problem?.path).toBe(path)
   expect(problem?.message).toContain(named)
+})
+
+test("a frame is GGV's view or cut, or core's drawing", () => {
+  for (const frame of ['view', 'cut', 'drawing'] as const) {
+    expect(problemsOf({ frame })).toEqual([])
+  }
+  expect(problemsOf({ frame: 'fit' })[0]?.path).toBe('frame')
+})
+
+test('links take no mark, since every link is drawn one way', () => {
+  expect(problemsOf({ links: { mark: { interpolate: 'arc' } } })).toEqual([
+    {
+      path: 'links.mark',
+      message: 'is no key here: links takes show, encoding',
+    },
+  ])
 })
 
 test('a channel holds a field or a value, never both', () => {

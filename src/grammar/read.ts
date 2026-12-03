@@ -8,7 +8,6 @@ import {
   FRAMES,
   GENE_FORMATS,
   HOVERS,
-  INTERPOLATIONS,
   LANE_FIELDS,
   LAYOUT_TABLES,
   LEGEND_PLACEMENTS,
@@ -453,7 +452,6 @@ const nodes = shape(
 
 const links = shape({
   show: bool,
-  mark: shape({ interpolate: oneOf(INTERPOLATIONS) }),
   encoding: shape(
     {
       color: colorChannel(LINK_FIELDS),
