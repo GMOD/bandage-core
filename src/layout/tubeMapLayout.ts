@@ -3,6 +3,7 @@ import { forward, isReverse, layoutTubeMap } from '@jbrowse/tubemap-core'
 import { isBackbone } from '../anchoredNodes'
 import { rowValue } from '../grammar/fields'
 import { compileColorScale } from '../grammar/scale'
+import { statesStep } from '../grammar/spec'
 import { pathOrigin } from '../pathAnchoring'
 import { pathCssColor, pathGreyCssColor } from '../pathColors'
 import { abgrToCssRgba } from '../renderer/colorBits'
@@ -492,7 +493,9 @@ function runTubeMap(given: Graph, spec: GraphSpec, o: TubeMapOptions) {
   const bundled = paths.some(p => p.members)
   const walks = paths.reduce((n, p) => n + (p.members?.length ?? 1), 0)
   const layout = layoutTubeMap(tubeMapNodes(graph), tracks, reads, {
-    mergeNodes: !mergesPlaceholder(graph, [...tracks, ...reads]),
+    mergeNodes:
+      statesStep(spec, 'merge') &&
+      !mergesPlaceholder(graph, [...tracks, ...reads]),
     nodeWidthOption: nodeWidthOption(spec.nodes?.encoding?.width),
     ...trackWidths(
       spec.tubes?.encoding?.strokeWidth,

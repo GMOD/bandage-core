@@ -432,3 +432,6 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'genes.data.contigs': "the hub's names for the graph's contigs",
   'genes.data.track': 'the track a host reads genes from',
 }
+
+export const statesStep = (spec: GraphSpec, type: TransformStep['type']) =>
+  (spec.transform ?? []).some(step => step.type === type)

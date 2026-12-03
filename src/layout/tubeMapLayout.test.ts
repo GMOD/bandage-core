@@ -157,12 +157,14 @@ P\talt#1#chr:0-41\t${alt}\t*`
 
 // 1 2 3 run straight through on every path, then a SNP 4|5 and 6. `alt` is
 // given forwards or backwards.
+const MERGED: GraphSpec = { transform: [{ type: 'merge' }] }
+
 function snp(alt: string, extra = '') {
   return walks('1+,2+,3+,4+,6+', alt, `${LINKS}${extra}`)
 }
 
 function boxOf(graph: Graph, id: string) {
-  const { graph: drawn } = tubeMapLayout(graph)!.tubeMap!
+  const { graph: drawn } = tubeMapLayout(graph, MERGED)!.tubeMap!
   return nodeReferenceSpan({
     nodeId: id,
     nodeById: new Map(drawn.nodes.map(n => [n.id, n])),
@@ -171,7 +173,10 @@ function boxOf(graph: Graph, id: string) {
 }
 
 test('a merged run is one node of the drawn graph, as long as its members', () => {
-  const { tubeMap, nodePositions } = tubeMapLayout(snp('1+,2+,3+,5+,6+'))!
+  const { tubeMap, nodePositions } = tubeMapLayout(
+    snp('1+,2+,3+,5+,6+'),
+    MERGED,
+  )!
   expect(tubeMap!.members).toEqual(new Map([['1+', ['1+', '2+', '3+']]]))
   expect(Object.keys(nodePositions).sort()).toEqual(['1+', '4+', '5+', '6+'])
   const { nodes, edges, paths } = tubeMap!.graph
@@ -197,13 +202,16 @@ test('a merged run is one node of the drawn graph, as long as its members', () =
 
 test('a walk through merged boxes states no pass for its steps', () => {
   const graph = snp('1+,2+,3+,5+,6+')
-  const { tubeMap } = tubeMapLayout({
-    ...graph,
-    paths: graph.paths!.map(stated => ({
-      ...stated,
-      refStarts: new Float64Array(stated.nodeIds.length),
-    })),
-  })!
+  const { tubeMap } = tubeMapLayout(
+    {
+      ...graph,
+      paths: graph.paths!.map(stated => ({
+        ...stated,
+        refStarts: new Float64Array(stated.nodeIds.length),
+      })),
+    },
+    MERGED,
+  )!
   expect(tubeMap!.graph.paths!.map(boxed => boxed.refStarts)).toEqual([
     undefined,
     undefined,
@@ -211,21 +219,21 @@ test('a walk through merged boxes states no pass for its steps', () => {
 })
 
 test('a run walked backwards merges into the same box', () => {
-  const { tubeMap } = tubeMapLayout(snp('6-,5-,3-,2-,1-'))!
+  const { tubeMap } = tubeMapLayout(snp('6-,5-,3-,2-,1-'), MERGED)!
   expect(tubeMap!.members).toEqual(new Map([['1+', ['1+', '2+', '3+']]]))
   expect(tubeMap!.graph.paths![1]!.nodeIds).toEqual(['6+', '5+', '1+'])
 })
 
 test('a link looping back over a run stays, as a loop on its box', () => {
   const graph = snp('1+,2+,3+,1+,2+,3+,5+,6+', 'L\t3\t+\t1\t+\t0M\n')
-  const { tubeMap } = tubeMapLayout(graph)!
+  const { tubeMap } = tubeMapLayout(graph, MERGED)!
   expect(tubeMap!.members.get('1+')).toEqual(['1+', '2+', '3+'])
   expect(tubeMap!.graph.edges.map(e => `${e.from}>${e.to}`)).toContain('1+>1+')
 })
 
 test('a reference read backwards merges its run as the layout turns it', () => {
   const graph = walks('6-,4-,3-,2-,1-', '6-,5-,3-,2-,1-')
-  const { members } = tubeMapLayout(graph)!.tubeMap!
+  const { members } = tubeMapLayout(graph, MERGED)!.tubeMap!
   expect(members).toEqual(new Map([['3+', ['3+', '2+', '1+']]]))
   expect(boxOf(graph, '3+')).toEqual({ start: 11, end: 41 })
 })
@@ -239,7 +247,7 @@ test('the links inside a run read each node against its own strand', () => {
       'L\t2\t-\t3\t+',
     ),
   )
-  const { members, graph: drawn } = tubeMapLayout(graph)!.tubeMap!
+  const { members, graph: drawn } = tubeMapLayout(graph, MERGED)!.tubeMap!
   expect([...members.values()].map(run => run.length)).toEqual([3])
   expect(drawn.edges.filter(e => e.from === e.to)).toEqual([])
 })
@@ -250,7 +258,10 @@ test('a secondary read, which the layout drops, merges nothing', () => {
     'r\t11\t0\t11\t+\t>5>2\t11\t0\t11\t11\t11\t0\ttp:A:S',
   )!
   expect(read.secondary).toBe(true)
-  const { members } = tubeMapLayout({ ...graph, reads: [read] })!.tubeMap!
+  const { members } = tubeMapLayout(
+    { ...graph, reads: [read] },
+    MERGED,
+  )!.tubeMap!
   expect(members).toEqual(new Map([['1+', ['1+', '2+', '3+']]]))
 })
 
@@ -275,7 +286,7 @@ test('every merged box in the fixtures is accounted for', () => {
     ),
   )
   for (const graph of [pggb(), cactus, { ...cactus, reads }]) {
-    const { layout, graph: drawn } = tubeMapLayout(graph)!.tubeMap!
+    const { layout, graph: drawn } = tubeMapLayout(graph, MERGED)!.tubeMap!
     const lengthOf = new Map(drawn.nodes.map(n => [n.id, n.length]))
     layout.nodes.forEach(node => {
       expect(Math.max(1, lengthOf.get(node.name)!)).toBe(node.sequenceLength)
@@ -289,7 +300,7 @@ test("a box's reference bp are its members', not the layout's 1 bp floor", () =>
     ...graph,
     nodes: graph.nodes.map(n => (n.name === '2' ? { ...n, length: 0 } : n)),
   }
-  const drawing = tubeMapLayout(empty)!.tubeMap!
+  const drawing = tubeMapLayout(empty, MERGED)!.tubeMap!
   const [box] = rulerBoxes(referenceBoxes(drawing))!
   expect(box).toMatchObject({ name: '1+', bp0: 0, bp1: 20 })
 })

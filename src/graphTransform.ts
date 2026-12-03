@@ -39,7 +39,7 @@ export function autoFoldBp(graph: Graph, spec: GraphSpec) {
 function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
   const threshold =
     step.threshold === 'auto' ? autoFoldBp(graph, spec) : step.threshold
-  return BOX_MODES.some(mode => mode === spec.layout?.mode)
+  return drawsBoxes(spec)
     ? (specTubeMapFold(graph, spec)?.graph ?? graph)
     : foldedCut(graph, graph.reads ? 0 : threshold, {
         region: spec.data?.region ? parseRegion(spec.data.region) : undefined,
@@ -361,11 +361,18 @@ function turnedPath(path: GraphPath): GraphPath {
   }
 }
 
+const drawsBoxes = (spec: GraphSpec) =>
+  BOX_MODES.some(mode => mode === spec.layout?.mode)
+
+// A tube map merges at layout, where tubemap-core keeps an edge only a read
+// takes, so its merge step leaves the graph as it is here
 const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
   step.type === 'fold'
     ? folded(graph, spec, step)
     : step.type === 'merge'
-      ? mergedChains(graph)
+      ? drawsBoxes(spec)
+        ? graph
+        : mergedChains(graph)
       : unstranded(graph)
 
 export const transformedGraph = (graph: Graph, spec: GraphSpec) =>

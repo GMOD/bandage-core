@@ -11,6 +11,7 @@ import { writeRgfa } from './gfa/writeRgfa'
 import { placeholderHoverText } from './hoverText'
 import { ROW_HEIGHT_PX } from './layout/rowSpacing'
 import { sampleRowLayout } from './layout/sampleRowLayout'
+import { tubeMapLayout } from './layout/tubeMapLayout'
 import {
   OFF_REFERENCE,
   coalesceRuns,
@@ -655,11 +656,11 @@ function besideTables(placeholders = Uint8Array.of(0, 0, 0, 0, 1)) {
 
 test('the tube map merges no placeholder with a loaded node, and keeps its box not loaded', () => {
   const boxes = (graph: ReturnType<typeof besideTables>) =>
-    layoutModeByValue('tubemap')
-      .run(graph, undefined)!
-      .tubeMap!.graph.nodes.map(
-        node => `${node.name}:${node.length}${node.placeholder ? '?' : ''}`,
-      )
+    tubeMapLayout(graph, {
+      transform: [{ type: 'merge' }],
+    })!.tubeMap!.graph.nodes.map(
+      node => `${node.name}:${node.length}${node.placeholder ? '?' : ''}`,
+    )
   expect(boxes(besideTables())).toContain('3:500')
   expect(boxes(besideTables())).toContain('E#1#e:1500-1800:300?')
   expect(boxes(besideTables(new Uint8Array(5)))).toContain('3:800')
