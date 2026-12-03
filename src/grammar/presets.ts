@@ -25,10 +25,8 @@ const labelOf = (
   value: string,
 ) => table.find(entry => entry.value === value)?.label ?? value
 
-// Auto is no colour of its own: unset, the resolver colours an anchored graph
-// by position, which a linear track beside it can be painted with too, and
-// any other graph one colour, since there a ramp would be a hue nothing
-// earned
+// Auto is unset: the resolver colours an anchored graph by position and any
+// other one colour
 export const NODE_COLOR_PRESETS: readonly Preset<ColorChannel<NodeField>>[] = [
   { value: 'auto', label: 'Auto', channel: undefined },
   { value: 'uniform', label: 'Uniform', channel: { value: UNIFORM_COLOR } },

@@ -423,10 +423,6 @@ const SCALES: readonly Plain[] = [
   { domainMin: 1, domainMax: 4 },
 ]
 
-// Each value a key takes, with what it needs to mean anything: the keys that
-// must stand beside it, or none of them, and for a channel's scale or legend a
-// field of the channel and a scale type. Each comes with that setting alone,
-// which the value is drawn against.
 // The keys that must stand beside a key, at their first values, one set for
 // each shape that takes it, which give way to a scene's own
 function fillersOf(p: SpecPath) {

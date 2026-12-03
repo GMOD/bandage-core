@@ -280,8 +280,6 @@ function continuousColor(scale: ColorScale) {
   }
 }
 
-// A hue hashed from each value, and `unknown` for a value outside a stated
-// domain
 function randomColor(scale: ColorScale) {
   const stated = new Set((scale.domain ?? []).map(keyOf))
   const unknown =
@@ -294,9 +292,6 @@ function randomColor(scale: ColorScale) {
       : hashAbgr(keyOf(value))
 }
 
-// A colour scale compiled once to each value's packed abgr. A value the
-// field has none for paints `invalid`; under an ordinal scale with a stated
-// domain, a value it leaves out paints `unknown`.
 export function compileColorScale(scale: ColorScale = {}) {
   const invalid = colorOr(scale.invalid, MISSING_COLOR)
   const type = scale.type ?? 'linear'
@@ -366,16 +361,11 @@ function compileNumbers(scale: NumberScale, width: boolean) {
       : numberOf(value)
 }
 
-// A width scale compiled once to each value's px. Linear and sqrt widths are
-// proportional from the domain's low end, which is zero unless stated: the
-// domain's top draws at the range's top, nothing draws thinner than the
-// range's bottom but a zero, which is a hairline beneath it. A log width
-// runs between the range's ends.
+// Linear and sqrt widths run from zero, drawn as a hairline beneath the range;
+// a log width runs between the range's ends
 export const compileWidthScale = (scale: NumberScale = {}) =>
   compileNumbers(scale, true)
 
-// An opacity or lightness scale compiled once to each value's share, the
-// domain's ends drawn at the range's
 export const compileUnitScale = (scale: NumberScale = {}) =>
   compileNumbers(scale, false)
 

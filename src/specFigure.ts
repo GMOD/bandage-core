@@ -29,10 +29,9 @@ function sharedOrder<R extends WalkRow>(reference: R, rows: readonly R[]) {
   return sharedRowOrder(all).flatMap(i => (i > 0 ? [all[i]!] : []))
 }
 
-// What bandage-figure hands figureSvg for a spec once its graph and genes are
-// read: the graph laid out as the spec asks, and the walk rows its rows.show
-// draws in a strip under the drawing, the reference row boxing the genes
-// `genesOf` reads for the laid-out graph
+// What bandage-figure hands figureSvg for a spec: the graph laid out, and the
+// walk rows rows.show draws under it, the reference row boxing the genes
+// `genesOf` reads
 export async function specFigureInputs(
   source: string | GraphTables,
   name: string,

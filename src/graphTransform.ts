@@ -368,8 +368,7 @@ function turnedPath(path: GraphPath): GraphPath {
 const drawsBoxes = (spec: GraphSpec) =>
   BOX_MODES.some(mode => mode === spec.layout?.mode)
 
-// A tube map merges at layout, where tubemap-core keeps an edge only a read
-// takes, so its merge step leaves the graph as it is here
+// a tube map merges at layout, in tubemap-core
 const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
   step.type === 'fold'
     ? folded(graph, spec, step)

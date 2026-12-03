@@ -217,19 +217,14 @@ export type GraphPaint = ReturnType<typeof compilePaint>
 
 const paints = weakMemo<ResolvedGraphSpec, GraphPaint>()
 
-// The resolved spec compiled once against a graph: each node's colour and
-// width, each link's width, a thread's width by its count, and the widths a
-// drawing falls back to where a node or link is not at hand
+// The resolved spec compiled once against a graph
 export const graphPaint = (spec: ResolvedGraphSpec, graph: Graph) =>
   paints(spec, [graph], () => compilePaint(spec, graph))
 
-// How far each node's ink reaches from its centreline, for the hit test: the
-// widths the geometry draws with, from the same compiled scale. With `lanes`
-// lifted walks, their number or the walks themselves where they may state
-// counts, the node draws as that many side-by-side lanes, which can reach
-// further than the node's own width. A reference node inside a run of folded
-// sites, `through` the batch's collapsed.through, reaches as far as the run
-// is drawn.
+// How far each node's ink reaches from its centreline, for the hit test. With
+// `lanes` lifted walks, their number or the walks where they state counts, it
+// draws as that many lanes side by side; a reference node `through` a run of
+// folded sites reaches as far as the run
 export function nodeInk(
   graph: Graph,
   nodeById: ReadonlyMap<string, GraphNode> | undefined,

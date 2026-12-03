@@ -203,8 +203,6 @@ export interface NumberChannel<F extends string = string> {
   legend?: ChannelLegend
 }
 
-// a site's band channel: the field the fold draws it by, and its key's title
-// where it has a key
 export interface SiteChannel<F extends string> {
   field?: F
   legend?: { title?: string }
@@ -255,7 +253,6 @@ export interface LayoutSpec {
   linear?: boolean
 }
 
-// a tube's width: a value in px, or by the walks it stands for
 export interface TubeWidth {
   field?: (typeof TUBE_WIDTH_FIELDS)[number]
   value?: number
@@ -274,7 +271,7 @@ export interface ThreadWidth {
   }
 }
 
-// a tube map's box's length along the map, over its node's length
+// a tube map box's length along the map
 export interface BoxWidth {
   scale?: { type?: (typeof BOX_WIDTH_SCALES)[number] }
 }
@@ -337,9 +334,7 @@ export interface WalkSpec<S extends string = WalkScheme> {
 export interface GraphSpec<S extends string = WalkScheme> {
   width?: number
   height?: number
-  // host-drawn: a host's pane fits its height to the drawing; a figure is height
   heightMode?: TrackFit
-  // host-drawn, with heightMode
   growMaxHeight?: number
   data?: GraphData
   transform?: readonly TransformStep[]
@@ -364,7 +359,6 @@ export interface GraphSpec<S extends string = WalkScheme> {
   bubbles?: Shown
   paths?: Shown
   ends?: Shown
-  // host-drawn: the reference strip over a drawing in a linear view
   strip?: Shown
   axis?: Shown
   genes?: { show?: boolean; data?: GeneData }
@@ -408,7 +402,6 @@ export interface GraphSpec<S extends string = WalkScheme> {
   }
   labels?: {
     lengths?: Shown
-    // host-drawn: GGV's names over repeats
     repeats?: Shown
     shares?: Shown
     loops?: Shown
@@ -424,19 +417,12 @@ export interface GraphSpec<S extends string = WalkScheme> {
     compact?: boolean
     counts?: boolean
   }
-  // host-drawn: what the pointer lights
   hover?: (typeof HOVERS)[number]
-  // 'view' is host-drawn, at the view transform a host passes beside the spec
   frame?: (typeof FRAMES)[number]
-  // host-drawn: how much of the cut a host's pane scrolls over
   extent?: (typeof EXTENTS)[number]
 }
 
-// The keys a host draws or reads rather than core, each with why: what a
-// host's pane does, and what a host's adapter or the CLI reads before core is
-// handed a graph. Every other key the reader accepts changes what core's
-// figure, its tables or its tube map draw (everyKeyDrawn.test.ts), and
-// agent-docs/graph-grammar.md lists these as host-drawn
+// The keys a host draws, or reads before core is handed a graph, each with why
 export const HOST_DRAWN: Readonly<Record<string, string>> = {
   heightMode: "a host's pane fits its height to the drawing",
   growMaxHeight: "a host's pane grows to it, under heightMode",

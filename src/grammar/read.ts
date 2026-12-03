@@ -212,7 +212,6 @@ function either<A, B>(
   )
 }
 
-// A guard that first refuses a value its rule names a reason against
 function refusing<T>(
   guard: Guard<T>,
   refusal: (value: unknown) => string | undefined,
@@ -309,7 +308,6 @@ const linkScaleOf = (amount: Guard<number>) =>
     clamp: bool,
   })
 
-// A channel's field: one of its fields, a field with a reason refused for it
 function fieldOf<const F extends string>(
   fields: readonly F[],
   reasons: Readonly<Record<string, string>>,
@@ -320,8 +318,6 @@ function fieldOf<const F extends string>(
   )
 }
 
-// A written field paints and a value beside it would go unread (jbrowse's
-// ADR-241), so a channel holds one or the other
 function oneState<T extends { field?: unknown; value?: unknown }>(
   guard: Guard<T>,
 ): Guard<T> {
@@ -388,8 +384,6 @@ function linkChannel<const F extends string>(
   )
 }
 
-// a site's band is drawn by its field, set when the graph folds; its pale
-// stretch has a key the legend titles, and its width none
 const siteWidth = shape({ field: oneOf(SITE_WIDTH_FIELDS) })
 const siteLightness = shape({
   field: oneOf(SITE_LIGHTNESS_FIELDS),
@@ -736,9 +730,8 @@ const merged = (paths: SpecPath[]) =>
     ],
   }))
 
-// Every path the reader accepts, a list item's keys under `[]`, each with the
-// kind of value it takes, the values its table allows, and the keys that must
-// stand beside it, from the reader's own guards
+// Every path the reader accepts, a list item's keys under `[]`, read off the
+// reader's own guards
 export function specPaths() {
   return merged(pathsOf(spec, '', []))
 }
@@ -781,9 +774,6 @@ function sampleFieldProblems(read: GraphSpec) {
   ]
 }
 
-// A spec as the grammar reads it, or what is wrong with it: a key the
-// grammar does not have, old spellings included, and a value outside its
-// table. Nothing is read quietly as unset.
 export function readGraphSpec(value: unknown) {
   const problems: Problem[] = []
   const read: GraphSpec | undefined = spec(value, '', problems)

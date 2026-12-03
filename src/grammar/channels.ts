@@ -9,9 +9,7 @@ export const DELETION_SPREAD = 2.2
 const LEAST_DEPTH = 0.3
 const LEAST_FREQUENCY = 0.05
 
-// The sqrt scale a by-depth width takes, centred on the length-weighted mean
-// depth `mean`: the mean draws at `thickness`, nine times it at three times
-// that, and the shallowest at three tenths
+// centred so the length-weighted mean depth `mean` draws at `thickness`
 export const depthSqrtScale = (mean: number, thickness: number) =>
   ({
     domainMin: 0,
@@ -42,9 +40,8 @@ export function widthAt<F extends string>(
 export const isDepthLinear = (channel: NumberChannel | undefined) =>
   channel?.field === 'depth' && (channel.scale?.type ?? 'linear') === 'linear'
 
-// The width a node is drawn at where widths take one value: the channel's
-// value, or its range's top, which a by-depth or by-frequency scale runs to
-// three times that width
+// the channel's value, or its range's top, which by sqrt depth or by frequency
+// is three times it
 export function nodeThickness(channel: NumberChannel | undefined) {
   const top = channel?.scale?.range?.at(-1)
   const spread =

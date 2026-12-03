@@ -1,5 +1,4 @@
-// The layout modes by value, apart from the table that runs them, so the
-// grammar's tables read them without loading every layout
+// apart from layoutModes, so the grammar's tables load no layout
 export const LAYOUT_MODE_VALUES = [
   'auto',
   'samplerows',

@@ -118,16 +118,13 @@ function differs(stated: unknown, defaults: unknown, path: string[]): unknown {
       : stated
 }
 
-// The spec with every key it leaves unset at its default. A channel, a part's
-// `data` and a list are stated whole, so a channel stated with a field of its
-// own takes none of the default channel's scale.
+// A channel, a part's `data` and a list are stated whole, so a channel stated
+// with a field of its own takes none of the default channel's scale
 export function withDefaults(spec: GraphSpec) {
   return graphSpecOf(merged(spec, GRAPH_DEFAULTS, []))
 }
 
-// The spec as written down: only what differs from the defaults, so a link
-// stays short and reads as what was changed, and a setting left alone cannot
-// drift from core's own default for it
+// only what differs from the defaults
 export function statedSpec(spec: GraphSpec) {
   return graphSpecOf(differs(spec, GRAPH_DEFAULTS, []) ?? {})
 }

@@ -390,8 +390,6 @@ function linkColor(
       }
 }
 
-// An opacity by `lifted` runs over 0 and 1; by another field, from the
-// fade at the field's least to full ink at its most
 function opacity<F extends string>(
   channel: NumberChannel<F> | undefined,
   values: (field: F) => readonly FieldValue[],
@@ -497,7 +495,6 @@ const LANE_FIELD_OF: Readonly<Record<WalkEncoding['field'], WalkColorField>> = {
   reference: 'position',
 }
 
-// The grammar's lane field for walkEncoding's
 export const laneFieldOf = (field: WalkEncoding['field']) =>
   LANE_FIELD_OF[field]
 
@@ -507,8 +504,6 @@ const isSpan = (pass: NamedPass | NumberedPass): pass is NamedPass =>
 const isNumbered = (pass: NamedPass | NumberedPass): pass is NumberedPass =>
   'pass' in pass
 
-// A walks[] entry as the walk layer walkLift draws, and back: the one
-// mapping between the grammar's lane fields and walkEncoding's
 export function walkLayerOf(walk: WalkSpec<Scheme>): WalkLayer {
   const color = walk.encoding?.color
   const scheme = color?.scale?.scheme
@@ -626,10 +621,7 @@ function laneChannel(
         }
 }
 
-// The one scale every lifted lane takes where resolve.scale.color is shared,
-// as ggplot2 takes one colour scale a plot: the first walk's field, by walk
-// when several are lifted and along the walk when one is, over one domain and
-// one scheme, a hue per walk by walk
+// The one scale every lifted lane takes under resolve.scale.color 'shared'
 function sharedLaneChannel(
   names: readonly string[],
   stated: ColorChannel<WalkColorField> | undefined,
@@ -714,9 +706,6 @@ export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
   return { walks: matched, fallbacks }
 }
 
-// Each lifted walk's colour, assigned across the list as walkLift assigns
-// it: one walk alone shades along itself, walks together take a family each
-// and the reference grey, and ramps sharing a family split it
 function walkColors(walks: readonly WalkSpec[], context: Context) {
   const { graph } = context
   const seen = new Set<string>()
@@ -811,9 +800,8 @@ function modeProblems(spec: GraphSpec, mode: string) {
   return { boxes, problems }
 }
 
-// The spec as drawn on this graph: every default filled, each domain left
-// to the data measured, the walk lanes' colours assigned across the list,
-// and each fallback core takes named
+// The spec as drawn on this graph: defaults filled, domains measured, walk
+// colours assigned and each fallback named
 export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   const full = withDefaults(spec)
   const mode = full.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
@@ -886,8 +874,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     : { spec: resolved, fallbacks: context.fallbacks }
 }
 
-// A spec as a figure or host hands it, read and resolved on this graph, or an
-// error listing every problem the reader or the resolver found
+// Read and resolved on this graph, or an error listing every problem
 export function resolvedSpecOf(value: unknown, graph: Graph) {
   const { spec, problems = [] } = resolveGraphSpec(graphSpecOf(value), graph)
   return spec ?? refused(problems)

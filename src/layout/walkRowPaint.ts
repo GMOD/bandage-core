@@ -8,9 +8,8 @@ import type { WalkRowsFrame } from './walkRowDraw'
 import type { WalkRowBlock, WalkRowLink } from './walkRowLinks'
 import type { WalkRow } from './walkRows'
 
-// Ribbons between walk rows and lettered blocks over their bars, as ggbandage
-// draws them, computed once as shapes and drawn either on a canvas or as an
-// element tree for SVG, so GGV and BandageJS draw them alike.
+// Ribbons between walk rows and lettered blocks over their bars, as shapes
+// drawn on a canvas or as an element tree for SVG
 
 const RIBBON_FORWARD = '160, 196, 232'
 const RIBBON_REVERSED = '160, 140, 220'
