@@ -1,13 +1,17 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 
 import { figureSvg } from '../figure'
 import { figureData } from '../figureData'
+import { figureRegion } from '../figureScene'
 import { transformedGraph } from '../graphTransform'
 import { tubeMapLayout, tubeMapReferenceLayout } from '../layout/tubeMapLayout'
+import { layoutModeByValue } from '../layoutModes'
 import { loadGraph } from '../pipeline'
 import { specFigureInputs } from '../specFigure'
+import { GRAPH_DEFAULTS } from './defaults'
 import { readGraphSpec, specPaths } from './read'
 import { resolvedSpecOf } from './resolve'
 import { HOST_DRAWN } from './spec'
@@ -19,9 +23,11 @@ import type { GraphSpec } from './spec'
 
 // Every key the reader accepts draws: for some value, beside what it needs to
 // mean anything, it changes what core's figure, its tables or its tube map
-// draw in one of the scenes below, or it is on HOST_DRAWN. The paths come from
-// the reader's own guards, so a key added to the grammar fails here until
-// something draws it.
+// draw in one of the scenes below, or it is on HOST_DRAWN. Every value of a
+// key's table draws too: apart from each other value of the table, and from
+// the key left unset unless it is the default. The paths come from the
+// reader's own guards, so a key or value added to the grammar fails here
+// until something draws it.
 
 // The reference walks a s b e c; h1#1 takes t for s and skips e, h2 and
 // h1#2 skip b and e, h4 reads b reversed
@@ -131,6 +137,17 @@ const unloaded = sourceOf(
   { reference: 'R#0#chr', region: 'chr:9000-18000' },
 )
 
+const loose = sourceOf(
+  'loose',
+  () =>
+    Promise.resolve(
+      TOY.split('\n')
+        .filter(line => !line.startsWith('W'))
+        .join('\n'),
+    ),
+  {},
+)
+
 const sites = sourceOf('sites', () => Promise.resolve(SITES), {
   reference: 'ref#0#chr',
   region: 'chr:0-10000',
@@ -161,6 +178,7 @@ const ENCODED: GraphSpec = {
 // fields, the force engines and the tube maps
 const SCENES = {
   toy: [toy, toy.base],
+  loose: [loose, loose.base],
   lifted: [toy, { ...toy.base, walks: lift(TOY_WALKS.slice(0, 2)) }],
   one: [toy, { ...toy.base, walks: lift(TOY_WALKS.slice(0, 1)) }],
   sites: [toy, { ...toy.base, transform: FOLD_500 }],
@@ -238,6 +256,7 @@ type Scene = keyof typeof SCENES
 
 const DRAWN: readonly Scene[] = [
   'toy',
+  'loose',
   'lifted',
   'encoded',
   'hbb',
@@ -401,6 +420,7 @@ const SCALES: readonly Plain[] = [
   { type: 'threshold', domain: [2, 1000] },
   { type: 'log' },
   { domainMin: 0, domainMax: 1 },
+  { domainMin: 1, domainMax: 4 },
 ]
 
 // Each value a key takes, with what it needs to mean anything: the keys that
@@ -487,41 +507,67 @@ function merged(a: unknown, b: unknown): unknown {
         : b
 }
 
+const VIEW = { scaleX: 0.5, scaleY: 0.5, translateX: 20, translateY: 20 }
+
+const digest = (drawing: string) =>
+  createHash('sha1').update(drawing).digest('hex')
+
 async function draw(source: Source, spec: GraphSpec) {
   const graph = await source.graph()
   const mode = spec.layout?.mode
-  if (mode === 'tubemap' || mode === 'tubemapref') {
-    const loaded = transformedGraph(
+  const loaded = () =>
+    transformedGraph(
       loadGraph(graph, source.name, {
         referencePath: spec.layout?.along ?? spec.data?.reference,
       }),
       spec,
     )
-    const tubes = (
+  if (mode === 'tubemap' || mode === 'tubemapref') {
+    const boxes = loaded()
+    const laid = (
       mode === 'tubemapref' ? tubeMapReferenceLayout : tubeMapLayout
-    )(loaded, resolvedSpecOf(spec, loaded))?.tubeMap
-    return JSON.stringify(
-      tubes && {
-        layout: tubes.layout,
-        colors: tubes.pathColors,
-        paths: tubes.graph.paths?.map(path => path.name),
-      },
+    )(boxes, resolvedSpecOf(spec, boxes))
+    const tubes = laid?.tubeMap
+    return digest(
+      JSON.stringify(
+        tubes && {
+          layout: tubes.layout,
+          colors: tubes.pathColors,
+          paths: tubes.graph.paths?.map(path => path.name),
+          nodePositions: laid.nodePositions,
+          columns: tubes.columns,
+        },
+      ),
+    )
+  }
+  if (mode === 'walkrows') {
+    const rows = loaded()
+    return digest(
+      JSON.stringify(
+        layoutModeByValue(mode).run(rows, figureRegion(spec), {
+          spec: resolvedSpecOf(spec, rows),
+        }),
+      ),
     )
   }
   const inputs = await specFigureInputs(graph, source.name, spec, () =>
     Promise.resolve(GENES),
   )
-  const svg = figureSvg(inputs.graph, inputs.layout, inputs.options).replace(
+  const options = {
+    ...inputs.options,
+    ...(spec.frame === 'view' ? { view: VIEW } : {}),
+  }
+  const svg = figureSvg(inputs.graph, inputs.layout, options).replace(
     /<metadata>.*?<\/metadata>/,
     '',
   )
-  const { meta, ...tables } = figureData(
-    inputs.graph,
-    inputs.layout,
-    inputs.options,
-  )
+  const {
+    meta,
+    fallbacks: __,
+    ...tables
+  } = figureData(inputs.graph, inputs.layout, options)
   const { spec: _, ...drawnMeta } = meta
-  return svg + JSON.stringify({ drawnMeta, tables })
+  return digest(svg + JSON.stringify({ drawnMeta, tables }))
 }
 
 const drawings = new Map<string, Promise<string | undefined>>()
@@ -572,4 +618,112 @@ test.each(PATHS.filter(p => !hostDrawn(p.path)).map(p => [p.path, p] as const))(
     expect(await drawsSomething(p)).toBe(true)
   },
   300_000,
+)
+
+const defaultAt = (path: string) =>
+  stepsOf(path).reduce<unknown>(
+    (at, step) => (isPlain(at) ? at[step] : undefined),
+    GRAPH_DEFAULTS,
+  )
+
+// The settings a value of a table is drawn in, each with the value left unset:
+// the keys that must stand beside it, and for a channel's scale or legend a
+// field of the channel and a scale type
+function contextsOf(p: SpecPath) {
+  const channel = channelOf(p.path)
+  const fields = channel ? fieldsOf(channel) : [undefined]
+  const scales = channel && p.path.includes('.scale.') ? SCALES : [undefined]
+  const bases = fields.flatMap(field =>
+    scales.map(scale => {
+      const withField =
+        channel && field !== undefined
+          ? setAt({}, stepsOf(`${channel}.field`), field)
+          : {}
+      return channel && scale
+        ? setAt(withField, stepsOf(`${channel}.scale`), scale)
+        : withField
+    }),
+  )
+  return fillersOf(p).flatMap(fillers => bases.map(base => ({ fillers, base })))
+}
+
+const pairKey = (a: number, b: number) => `${a}|${b}`
+
+// The values of a key's table that no scene draws, the pairs no scene draws
+// apart, and those not the default that no scene draws apart from the key
+// left unset, the search stopping once every one is found
+async function valuesApart(p: SpecPath) {
+  const values = [...new Set(p.values)]
+  const fallback = defaultAt(p.path)
+  const unread = new Set(values.map((_, i) => i))
+  const together = new Set(
+    values.flatMap((_, i) =>
+      values.slice(i + 1).map((__, j) => pairKey(i, i + 1 + j)),
+    ),
+  )
+  const inert = new Set(
+    values.flatMap((value, i) => (value === fallback ? [] : [i])),
+  )
+  const coRead = new Set<string>()
+  const settled = () =>
+    unread.size === 0 && together.size === 0 && inert.size === 0
+  for (const [source, scene] of scenesOf(p.path)) {
+    for (const { fillers, base } of settled() ? [] : contextsOf(p)) {
+      const unsetSpec = readable(scene, fillers, base)
+      const unset = unsetSpec && (await drawn(source, unsetSpec))
+      const byValue = await Promise.all(
+        values.map(async value => {
+          const spec = readable(
+            scene,
+            fillers,
+            setAt(base, stepsOf(p.path), value),
+          )
+          return spec && drawn(source, spec)
+        }),
+      )
+      byValue.forEach((drawing, i) => {
+        if (drawing !== undefined) {
+          unread.delete(i)
+          if (unset === undefined || drawing !== unset) {
+            inert.delete(i)
+          }
+          byValue.forEach((other, j) => {
+            if (j > i && other !== undefined) {
+              coRead.add(pairKey(i, j))
+              if (other !== drawing) {
+                together.delete(pairKey(i, j))
+              }
+            }
+          })
+        }
+      })
+    }
+  }
+  const named = (i: number) => String(values[i])
+  return {
+    unread: [...unread].map(named),
+    together: [...together]
+      .filter(key => coRead.has(key))
+      .map(key =>
+        key
+          .split('|')
+          .map(i => named(Number(i)))
+          .join(' and '),
+      ),
+    inert: [...inert].map(named),
+  }
+}
+
+const TABLES = PATHS.filter(p => !hostDrawn(p.path) && p.values.length > 0)
+
+test.each(TABLES.map(p => [p.path, p] as const))(
+  "%s: each value draws apart from the table's others, and from unset unless it is the default",
+  async (_, p) => {
+    expect(await valuesApart(p)).toEqual({
+      unread: [],
+      together: [],
+      inert: [],
+    })
+  },
+  600_000,
 )
