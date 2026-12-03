@@ -11,15 +11,16 @@ import type { GraphSpec } from './grammar/spec'
 import type { WalkRow } from './layout/walkRows'
 import type { Graph } from './types'
 
-// The samples or sample#haplotypes the rows keep: rows.kept's, the lifted
-// walks' haplotypes where it lists `lifted`, and else data.haplotypes'
+// rows.kept's samples or sample#haplotypes in its order, `lifted` standing
+// for the lifted walks' haplotypes, and else data.haplotypes'
 function keptRows(spec: GraphSpec) {
   const kept = spec.rows?.kept ?? []
-  return kept.includes('lifted')
-    ? (spec.walks ?? []).map(walk => walk.name.split('#').slice(0, 2).join('#'))
-    : kept.length > 0
-      ? [...kept]
-      : spec.data?.haplotypes && [...spec.data.haplotypes]
+  const lifted = (spec.walks ?? []).map(walk =>
+    walk.name.split('#').slice(0, 2).join('#'),
+  )
+  return kept.length > 0
+    ? kept.flatMap(name => (name === 'lifted' ? lifted : [name]))
+    : spec.data?.haplotypes && [...spec.data.haplotypes]
 }
 
 // rows.sort shared: each row under the one it shares the most sequence with

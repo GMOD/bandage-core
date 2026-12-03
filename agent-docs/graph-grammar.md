@@ -277,11 +277,11 @@ into its spelling rulings once GGV's schema is checked against them.
   its `field`, and `lightness` its `field` and a `legend.title` for the pale
   stretch's key. A thread's width takes a `field`, a `value` and a scale's
   `type`, `log` (the default) or `linear` (a share of the haplotypes), and
-  `range`. A link has a value for every link field, so a link or
-  deletion scale takes no `invalid`. A tube map has no key in core, so a tube
-  channel takes no `legend` nor `scale.names`. `legend.title` names a channel's
-  one key entry or heads its several, `legend.descending` lists them highest
-  first, and `scale.names` names the domain's values in order
+  `range`. A link has a value for every link field, so a link or deletion scale
+  takes no `invalid`. A tube map has no key in core, so a tube channel takes no
+  `legend` nor `scale.names`. `legend.title` names a channel's one key entry or
+  heads its several, `legend.descending` lists them highest first, and
+  `scale.names` names the domain's values in order
 - **`resolve`** is Vega-Lite's: `strokeWidth` is `shared` across nodes and links
   by default, as core draws them on one scale; `color` is `independent` by
   default, so each lifted walk takes a family of its own. `color: 'shared'` puts
@@ -354,10 +354,11 @@ into its spelling rulings once GGV's schema is checked against them.
   key's. In R: `guides_bandage(compact, counts)` and `theme(legend.position)`
 - **`hover`** stays GGV's word: jbrowse has none, and ADR-238 refused
   `condition`
-- **`rows`** follows ADR-257: `kept` takes `lifted` beside names, `sort` takes
-  `shared`, and `show` draws walk rows as a panel under a node layout. Under the
-  `walkrows` and `samplerows` modes the rows are the drawing. `ribbons` and
-  `blocks` are the rows' own parts
+- **`rows`** follows ADR-257: `kept` lists samples or `sample#haplotype`s in the
+  order the rows take, and `lifted` among them stands in its place for the
+  lifted walks' haplotypes; `sort` takes `shared`, and `show` draws walk rows as
+  a panel under a node layout. Under the `walkrows` and `samplerows` modes the
+  rows are the drawing. `ribbons` and `blocks` are the rows' own parts
 - **`facet`** splits by `walk` or `sample` under a node layout, each panel its
   own layout, and sections walk rows by a sample table column under a row
   layout, which a host draws: core's figure refuses a column where it draws

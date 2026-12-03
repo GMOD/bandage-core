@@ -26,6 +26,11 @@ test('the strip keeps the rows rows.kept names, the lifted walks under lifted, a
   expect(
     await rowsOf({ show: true, kept: ['lifted'] }, [{ name: 'HG00099#1' }]),
   ).toEqual(['HG00099#1'])
+  expect(
+    await rowsOf({ show: true, kept: ['HG00128', 'lifted'] }, [
+      { name: 'HG00099#1' },
+    ]),
+  ).toEqual(['HG00128#1', 'HG00099#1'])
   const shared = await rowsOf({ show: true, sort: 'shared' })
   expect(new Set(shared)).toEqual(new Set(all))
   expect(shared).not.toEqual(all)
