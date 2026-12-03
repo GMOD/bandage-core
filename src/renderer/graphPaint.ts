@@ -115,23 +115,26 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
   const opacityField = opacity?.field
   const nodeAlpha = compileUnitScale(opacity?.scale)
   const linkEncoding = spec.links?.encoding
+  const linkColorAt = compileColorScale(linkEncoding?.color?.scale)
   const linkColor = linkPainter(
     linkEncoding?.color,
-    compileColorScale(linkEncoding?.color?.scale),
+    linkColorAt,
     fields,
     flatColor(linkEncoding?.color),
   )
+  const linkAlphaAt = compileUnitScale(linkEncoding?.opacity?.scale)
   const linkAlpha = linkPainter(
     linkEncoding?.opacity,
-    compileUnitScale(linkEncoding?.opacity?.scale),
+    linkAlphaAt,
     fields,
     linkEncoding?.opacity?.value,
   )
   const connector = linkChannel?.value ?? LINK_PX
   const deletionChannel = spec.deletions?.encoding?.strokeWidth
+  const deletionWidthAt = compileWidthScale(deletionChannel?.scale)
   const deletionWidth = linkPainter(
     deletionChannel,
-    compileWidthScale(deletionChannel?.scale),
+    deletionWidthAt,
     fields,
     deletionChannel?.value,
   )
@@ -205,6 +208,15 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
     linkInk: (edge: GraphEdge, index: number, fallback: number) => {
       const ink = linkColor(edge, index) ?? fallback
       const alpha = linkAlpha(edge, index)
+      return alpha === undefined ? ink : fadeAbgr(ink, alpha)
+    },
+    linkColorAt,
+    linkAlphaAt,
+    nodeAlphaAt: nodeAlpha,
+    deletionWidthAt,
+    flatLinkInk: (fallback: number) => {
+      const alpha = linkEncoding?.opacity?.value
+      const ink = flatColor(linkEncoding?.color) ?? fallback
       return alpha === undefined ? ink : fadeAbgr(ink, alpha)
     },
     deletionWidth: (edge: GraphEdge, index: number, dashed: boolean) =>

@@ -1,9 +1,10 @@
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { SHORT_SKIP_KEY, deletionKey } from './deletionEdges'
+import { SHORT_SKIP_KEY, deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { NOT_LOADED_TEXT } from './gfa/departures'
-import { compileWidthScale } from './grammar/scale'
+import { LINK_ACCESSORS } from './grammar/fields'
+import { compileWidthScale, cssAbgr } from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import {
@@ -33,8 +34,10 @@ import {
   NOT_LOADED_FILL_COLOR,
   NOT_LOADED_RIM_PX,
   REFERENCE_RAMP_ALT_COLOR,
+  abgrAlpha,
   fadeAbgr,
   hexAbgr,
+  mixAbgr,
   packAbgr,
   packHsl,
 } from './renderer/colorBits'
@@ -59,7 +62,15 @@ import { fadedKey } from './walkHighlight'
 import { rangeText, walkKey } from './walkKey'
 
 import type { GenePin } from './genes/genePins'
-import type { GraphSpec, NumberChannel } from './grammar/spec'
+import type { FieldValue } from './grammar/scale'
+import type {
+  ColorScale,
+  GraphSpec,
+  LinkField,
+  NodeField,
+  NumberChannel,
+  NumberScale,
+} from './grammar/spec'
 import type { UnlabelledPlaceholders } from './graphLabels'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { Bounds } from './pipeline'
@@ -119,9 +130,11 @@ export interface GraphKeyEntry {
 
 export type GraphKeySectionId =
   | 'ramp'
+  | 'link-color'
   | 'walks'
   | 'node-width'
   | 'link-width'
+  | 'opacity'
   | 'halo'
   | 'links'
   | 'skips'
@@ -142,6 +155,7 @@ export interface GraphKeySection {
     | 'Thickness'
     | 'Node thickness'
     | 'Link thickness'
+    | 'Opacity'
     | 'Marks'
   entries: GraphKeyEntry[]
   // a reader starts the section on a line of its own
@@ -564,6 +578,80 @@ export function walkScaleEntries(graph: Graph, channel: NumberChannel) {
     }))
 }
 
+const KEY_SAMPLES = 9
+const PAPER = packAbgr(255, 255, 255, 255)
+
+const FIELD_WORDS: Record<LinkField | NodeField, string> = {
+  node: 'node',
+  order: 'load order',
+  depth: 'depth',
+  length: 'length',
+  rank: 'rank',
+  position: 'position',
+  frequency: 'frequency',
+  lifted: 'lifted',
+  from: 'node left',
+  to: 'node entered',
+  skipped: 'bp skipped',
+}
+
+const fieldValueText = (field: LinkField | NodeField, value: number) =>
+  field === 'length' || field === 'skipped'
+    ? formatBp(value)
+    : groupDigits(roundDepth(value))
+
+function keyValues(
+  scale: ColorScale | NumberScale | undefined,
+  values: () => readonly FieldValue[],
+) {
+  const min = scale?.domainMin
+  const max = scale?.domainMax
+  return min !== undefined && max !== undefined
+    ? Array.from(
+        { length: KEY_SAMPLES },
+        (_, i) => min + ((max - min) * i) / (KEY_SAMPLES - 1),
+      )
+    : [...new Set(scale?.domain ?? values())]
+        .filter(value => value !== '')
+        .slice(0, KEY_SAMPLES)
+}
+
+const keyRange = (
+  field: LinkField | NodeField,
+  scale: ColorScale | NumberScale | undefined,
+) =>
+  scale?.domainMin === undefined || scale.domainMax === undefined
+    ? undefined
+    : scale.domainMin === scale.domainMax
+      ? fieldValueText(field, scale.domainMin)
+      : `${fieldValueText(field, scale.domainMin)} to ${fieldValueText(field, scale.domainMax)}`
+
+const onPaper = (ink: number) => mixAbgr(ink, PAPER, 1 - abgrAlpha(ink) / 255)
+
+function channelEntry(
+  key: string,
+  text: string,
+  field: LinkField | NodeField,
+  scale: ColorScale | NumberScale | undefined,
+  values: () => readonly FieldValue[],
+  inkAt: (value: FieldValue) => number,
+): GraphKeyEntry {
+  const sampled = keyValues(scale, values)
+  const under = keyRange(field, scale)
+  return {
+    key,
+    text,
+    ...(under ? { under } : {}),
+    swatch: {
+      kind: 'scale',
+      stops: sampled.map((value, i) => ({
+        offset: sampled.length > 1 ? i / (sampled.length - 1) : 0,
+        ink: onPaper(inkAt(value)),
+      })),
+    },
+  }
+}
+
 // The deepest and shallowest of the `shown` nodes, or every node, deepest
 // first; one where they share a depth, none where there are none
 function depthEnds(graph: Graph, shown?: ReadonlySet<string>) {
@@ -963,6 +1051,110 @@ export function graphKey(
   const nodeEntries = !counts ? [] : compact ? shortNodeWidth : nodeWidthEntries
   const linkEntries = !counts ? [] : compact ? shortLinkWidth : linkWidthEntries
 
+  const links = o.spec.links?.encoding
+  const linkValues = (field: LinkField) => () =>
+    graph.edges.map((edge, i) => LINK_ACCESSORS[field](edge, i, paint.fields))
+  const linksDrawn = drawsNodes && !lifted && o.marks.plainLink
+  const linkColorField = links?.color?.field
+  const linkColorEntries: GraphKeyEntry[] =
+    linksDrawn && linkColorField
+      ? [
+          channelEntry(
+            'link-color',
+            `links by ${FIELD_WORDS[linkColorField]}`,
+            linkColorField,
+            links.color?.scale,
+            linkValues(linkColorField),
+            value => paint.linkColorAt(value),
+          ),
+        ]
+      : []
+  const linkOpacityField = links?.opacity?.field
+  const linkOpacityEntries: GraphKeyEntry[] =
+    linksDrawn && linkOpacityField
+      ? [
+          channelEntry(
+            'link-opacity',
+            `link opacity by ${FIELD_WORDS[linkOpacityField]}`,
+            linkOpacityField,
+            links.opacity?.scale,
+            linkValues(linkOpacityField),
+            value =>
+              fadeAbgr(
+                paint.flatLinkInk(EDGE_DEFAULT_COLOR),
+                paint.linkAlphaAt(value),
+              ),
+          ),
+        ]
+      : []
+  const nodeOpacity = o.spec.nodes?.encoding?.opacity
+  const nodeOpacityField = nodeOpacity?.field
+  const nodeOpacityEntries: GraphKeyEntry[] =
+    drawsNodes &&
+    !lifted &&
+    o.marks.plainNode &&
+    nodeOpacityField &&
+    nodeOpacityField !== 'lifted'
+      ? [
+          channelEntry(
+            'node-opacity',
+            `node opacity by ${FIELD_WORDS[nodeOpacityField]}`,
+            nodeOpacityField,
+            nodeOpacity.scale,
+            () => [],
+            value =>
+              fadeAbgr(
+                cssAbgr(o.spec.nodes?.encoding?.color?.value ?? '') ??
+                  REFERENCE_RAMP_ALT_COLOR,
+                paint.nodeAlphaAt(value),
+              ),
+          ),
+        ]
+      : []
+  const deletionField = o.spec.deletions?.encoding?.strokeWidth?.field
+  const deletionValues =
+    deletionField && drawsNodes && (o.marks.archSkip || o.marks.dashedSkip)
+      ? deletionEdges(graph)
+          .map(d =>
+            Number(
+              LINK_ACCESSORS[deletionField](
+                graph.edges[d.edgeIndex]!,
+                d.edgeIndex,
+                paint.fields,
+              ),
+            ),
+          )
+          .filter(Number.isFinite)
+      : []
+  const deletionEnds = deletionValues.length
+    ? [...new Set([Math.max(...deletionValues), Math.min(...deletionValues)])]
+    : []
+  const deletionInk = o.marks.archSkip
+    ? EDGE_DEFAULT_COLOR
+    : EDGE_DELETION_COLOR
+  const deletionText = (values: readonly number[]) =>
+    `${deletionField === 'skipped' ? 'skips' : 'skip depth'} ${values
+      .map(value => fieldValueText(deletionField ?? 'depth', value))
+      .join(' to ')}`
+  const deletionWidthEntries: GraphKeyEntry[] =
+    compact && deletionEnds.length > 0
+      ? [
+          widthEntry(
+            'deletion-width',
+            deletionText(deletionEnds.toReversed()),
+            paint.deletionWidthAt(deletionEnds[0]),
+            deletionInk,
+          ),
+        ]
+      : deletionEnds.map((value, i) =>
+          widthEntry(
+            i === 0 ? 'deletion-width-thickest' : 'deletion-width-thinnest',
+            deletionText([value]),
+            paint.deletionWidthAt(value),
+            deletionInk,
+          ),
+        )
+
   const skipInk = lifted
     ? fadeAbgr(EDGE_DELETION_COLOR, fadedAlpha)
     : EDGE_DELETION_COLOR
@@ -1033,6 +1225,7 @@ export function graphKey(
 
   const sections: GraphKeySection[] = [
     { id: 'ramp', group: 'Color', entries: rampEntries },
+    { id: 'link-color', group: 'Color', entries: linkColorEntries },
     { id: 'walks', group: 'Walks', entries: walkEntries },
     {
       id: 'node-width',
@@ -1046,7 +1239,12 @@ export function graphKey(
     {
       id: 'link-width',
       ...(compact ? {} : { group: 'Link thickness' }),
-      entries: linkEntries,
+      entries: [...linkEntries, ...deletionWidthEntries],
+    },
+    {
+      id: 'opacity',
+      group: 'Opacity',
+      entries: [...nodeOpacityEntries, ...linkOpacityEntries],
     },
     {
       id: 'halo',
@@ -1069,11 +1267,11 @@ export function graphKey(
       id: 'links',
       group: 'Marks',
       entries:
-        !lifted && o.marks.plainLink
+        !lifted && o.marks.plainLink && !linkColorField
           ? [
               entry('link', 'link', {
                 kind: 'line',
-                ink: EDGE_DEFAULT_COLOR,
+                ink: paint.flatLinkInk(EDGE_DEFAULT_COLOR),
                 dashed: false,
               }),
             ]
@@ -1127,12 +1325,14 @@ export function graphKey(
 
 const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'ramp',
+  'link-color',
   'walks',
   'shares',
   'skips',
   'too-small',
   'node-width',
   'link-width',
+  'opacity',
   'halo',
   'links',
   'not-shown',

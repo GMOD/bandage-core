@@ -3,6 +3,7 @@ import { join } from 'path'
 
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
+import { figureSvg } from './figure'
 import { parseGFA } from './gfa-core/index'
 import { NOT_LOADED_TEXT, departureTable } from './gfa/departures'
 import { convertGFAToGraph } from './gfa/gfaConverter'
@@ -29,7 +30,10 @@ import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import {
   FADED_ALPHA,
   REFERENCE_RAMP_ALT_COLOR,
+  abgrAlpha,
   fadeAbgr,
+  mixAbgr,
+  packAbgr,
 } from './renderer/colorBits'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { rampFraction, rampOver } from './renderer/graphPaint'
@@ -40,7 +44,11 @@ import { axisScaleOf, keyedView } from './viewport'
 import { walkLift } from './walkHighlight'
 
 import type { GraphSpec } from './grammar/spec'
-import type { GraphKeyOptions, GraphKeySection } from './graphKey'
+import type {
+  GraphKeyEntry,
+  GraphKeyOptions,
+  GraphKeySection,
+} from './graphKey'
 import type { Fold, Site } from './levelOfDetail'
 import type { Bounds } from './pipeline'
 import type { BuildOptions } from './renderer/GeometryBuilder'
@@ -1911,4 +1919,130 @@ test('a pass the view leaves undrawn has no key entry', () => {
     'pass-part#1#chr-0',
     'pass-part#1#chr-1',
   ])
+})
+
+// links of depth 1, 2 and 4, and two skips, of 2 bp and 5 bp
+const DEEP = load(
+  `S\tv1\tAAAA
+S\tv2\tCC
+S\tv3\tGGG
+S\tv4\tTTTTT
+S\ta1\tTTTTTT
+L\tv1\t+\tv2\t+\t0M
+L\tv2\t+\tv3\t+\t0M
+L\tv3\t+\tv4\t+\t0M
+L\tv1\t+\ta1\t+\t0M
+L\ta1\t+\tv3\t+\t0M
+L\tv1\t+\tv3\t+\t0M
+L\tv1\t+\tv4\t+\t0M
+W\tGRCh38\t0\tchr6\t0\t14\t>v1>v2>v3>v4
+W\talt\t1\tchr6\t0\t18\t>v1>a1>v3>v4
+W\th2\t1\tchr6\t0\t14\t>v1>v2>v3>v4
+W\tdel\t1\tchr6\t0\t12\t>v1>v3>v4
+W\tdel2\t1\tchr6\t0\t9\t>v1>v4`,
+  'GRCh38',
+)
+
+const onPaper = (ink: number) =>
+  mixAbgr(ink, packAbgr(255, 255, 255, 255), 1 - abgrAlpha(ink) / 255)
+
+const sectionOf = (spec: GraphSpec, id: string, o?: Partial<GraphKeyOptions>) =>
+  keyOf(DEEP, { spec }, o).find(section => section.id === id)
+
+const stopInks = (entry?: GraphKeyEntry) =>
+  entry?.swatch?.kind === 'scale' ? entry.swatch.stops.map(s => s.ink) : []
+
+const plainLinks = (spec: GraphSpec) =>
+  drawn(DEEP, { spec }).batch.edgeCurves.filter(
+    curve => curve.walk === undefined && !curve.skip,
+  )
+
+test('links coloured by a field key the bar their compiled scale paints, over the values drawn, in place of the plain link', () => {
+  const spec: GraphSpec = { links: { encoding: { color: { field: 'depth' } } } }
+  const [entry] = sectionOf(spec, 'link-color')!.entries
+  expect(entry).toMatchObject({ text: 'links by depth', under: '1 to 4' })
+  const inks = stopInks(entry)
+  expect(inks[0]).not.toBe(inks.at(-1))
+  const drawnInks = plainLinks(spec).map(curve => curve.color)
+  expect(drawnInks).toContain(inks[0])
+  expect(drawnInks).toContain(inks.at(-1))
+  expect(keys(DEEP, { spec })).not.toContain('link')
+  const layout = layoutModeByValue('ordered').run(DEEP, undefined)!
+  expect(figureSvg(DEEP, layout, { spec })).toContain('links by depth')
+})
+
+test('a link colour stated as a value keys the plain link in that colour', () => {
+  const spec: GraphSpec = {
+    links: {
+      encoding: { color: { value: '#ff0000' }, opacity: { value: 0.5 } },
+    },
+  }
+  const link = entries(DEEP, { spec }).find(e => e.key === 'link')
+  expect(link?.swatch).toEqual({
+    kind: 'line',
+    ink: plainLinks(spec)[0]!.color,
+    dashed: false,
+  })
+})
+
+test('link opacity by a field keys a bar of link ink faded as the links are drawn', () => {
+  const spec: GraphSpec = {
+    links: { encoding: { opacity: { field: 'depth' } } },
+  }
+  const [entry] = sectionOf(spec, 'opacity')!.entries
+  expect(entry).toMatchObject({
+    key: 'link-opacity',
+    text: 'link opacity by depth',
+    under: '1 to 4',
+  })
+  const inks = stopInks(entry)
+  const drawnInks = plainLinks(spec).map(curve => onPaper(curve.color))
+  expect(drawnInks).toContain(inks[0])
+  expect(drawnInks).toContain(inks.at(-1))
+  expect(inks.at(-1)).toBe(onPaper(EDGE_DEFAULT_COLOR))
+})
+
+test('node opacity by a field keys a bar of node ink faded as the nodes are drawn, and by lifted keys none', () => {
+  const spec: GraphSpec = {
+    nodes: { encoding: { opacity: { field: 'length' } } },
+  }
+  const [entry] = sectionOf(spec, 'opacity')!.entries
+  expect(entry).toMatchObject({
+    key: 'node-opacity',
+    text: 'node opacity by length',
+    under: '2 bp to 6 bp',
+  })
+  const inks = stopInks(entry)
+  const { batch } = drawn(DEEP, { spec })
+  const strokeOf = (name: string) =>
+    batch.nodeStrokes[batch.nodeStrokeRuns.get(`${name}+`)!.start]!.color
+  expect(inks[0]).toBe(onPaper(strokeOf('v2')))
+  expect(inks.at(-1)).toBe(onPaper(strokeOf('a1')))
+  expect(
+    sectionOf(
+      { nodes: { encoding: { opacity: { field: 'lifted' } } } },
+      'opacity',
+    ),
+  ).toBeUndefined()
+})
+
+test("a deletion's width by a field keys the thickest and thinnest skips drawn, as wide as they are stroked", () => {
+  const spec: GraphSpec = {
+    deletions: { encoding: { strokeWidth: { field: 'skipped' } } },
+  }
+  const widths = sectionOf(spec, 'link-width')!.entries.filter(e =>
+    e.key.startsWith('deletion-width'),
+  )
+  const skips = drawn(DEEP, { spec }).batch.edgeCurves.filter(c => c.skip)
+  const px = skips.map(c => 2 * c.thickness)
+  expect(widths.map(e => [e.key, e.text])).toEqual([
+    ['deletion-width-thickest', 'skips 5 bp'],
+    ['deletion-width-thinnest', 'skips 2 bp'],
+  ])
+  expect(
+    widths.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : 0)),
+  ).toEqual([Math.max(...px), Math.min(...px)])
+  expect(Math.max(...px)).toBeGreaterThan(Math.min(...px))
+  const compact = sectionOf(spec, 'link-width', { compact: true })!.entries
+  expect(compact.map(e => e.text)).toEqual(['skips 2 bp to 5 bp'])
 })
