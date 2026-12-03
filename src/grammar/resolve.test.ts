@@ -317,3 +317,20 @@ test("a walk named by a PanSN prefix at a '#' takes the one walk it begins, and 
     { path: 'walks[2].name', reason: 'names no walk in the graph: not lifted' },
   ])
 })
+
+test('a colour stating only a scale is unset, by position on an anchored graph over the domain it states, and one colour on a graph with no anchor', () => {
+  const scale = { domainMin: 5225500, domainMax: 5226000 }
+  const { spec, fallbacks } = resolved(
+    { nodes: { encoding: { color: { scale } } } },
+    hbb,
+  )
+  expect(spec.nodes?.encoding?.color).toMatchObject({
+    field: 'position',
+    scale: { ...scale, type: 'linear', scheme: 'rainbow' },
+  })
+  expect(fallbacks.map(f => f.path)).toContain('nodes.encoding.color')
+  expect(
+    resolved({ nodes: { encoding: { color: { scale } } } }, unanchored).spec
+      .nodes?.encoding?.color,
+  ).toEqual({ value: UNIFORM_COLOR })
+})

@@ -273,6 +273,10 @@ into its spelling rulings once GGV's schema is checked against them.
   off-reference nodes charcoal under `position`, unranked grey under `rank`, a
   node without a frequency at full width. `unknown` is a value outside the
   domain
+- **A node colour stating only a `scale`** is unset, and takes the unset colour
+  with its scale kept: `{ scale: { domainMin, domainMax } }` is the position
+  ramp over that domain on an anchored graph, one colour on a graph with no
+  anchor
 - **`position` is an interval field**, painted along a node from its start to
   its end
 - **`lightness`** is a graph channel: a colour mixed toward the paper, opaque,

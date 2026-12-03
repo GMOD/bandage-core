@@ -146,18 +146,20 @@ function nodeColor(
   const implied: ColorChannel<NodeField> = anchored
     ? { field: 'position' }
     : { value: UNIFORM_COLOR }
+  const unset = channel?.field === undefined && channel?.value === undefined
   const stated =
-    channel ??
-    named(
-      context,
-      'nodes.encoding.color',
-      anchored
-        ? 'unset: the graph is anchored, so by position on the reference'
-        : boxes
-          ? "unset: a tube map's tubes take the walks' colours, so its boxes one"
-          : 'unset: the graph is not anchored, so one colour',
-      implied,
-    )
+    channel && !unset
+      ? channel
+      : named(
+          context,
+          'nodes.encoding.color',
+          anchored
+            ? 'unset: the graph is anchored, so by position on the reference'
+            : boxes
+              ? "unset: a tube map's tubes take the walks' colours, so its boxes one"
+              : 'unset: the graph is not anchored, so one colour',
+          anchored ? { ...channel, ...implied } : implied,
+        )
   const field = stated.field
   const scale = stated.scale ?? {}
   const type = scale.type ?? (field ? typeOf(field) : 'linear')
