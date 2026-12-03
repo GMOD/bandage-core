@@ -202,6 +202,31 @@ test('a node of the graph drawn unfolded hovers as a folded node does, the haplo
   ])
 })
 
+test('a node drawn unfolded counts every haplotype that passes it: a walk stepping it, each walk a bundled route stands for, and a walk reaching it only through a departure', () => {
+  const node = {
+    id: 'n',
+    name: 'n',
+    length: 10,
+    depth: 4,
+    departureVisits: [
+      { path: 'B#1#chr', sample: 'B', start: 0, strand: '+' as const },
+    ],
+  }
+  const graph = {
+    name: 'probe',
+    nodes: [node],
+    edges: [],
+    paths: [
+      { name: 'A#1#chr', nodeIds: ['n'] },
+      { name: 'bundle', nodeIds: ['n'], members: ['C#1#chr', 'D#1#chr'] },
+    ],
+  } as unknown as Graph
+  expect(foldedNodeLines(graph, node)).toEqual([
+    '4 haplotypes',
+    'A#1, B#1, C#1, D#1',
+  ])
+})
+
 // on main a link counted its threads while its nodes counted their walks, so
 // by walks a thread of two drew its link one walk wide between nodes of five
 test('by walks, a link counts the haplotypes of the threads through it on the scale its nodes do, so the widths at a node add up', () => {

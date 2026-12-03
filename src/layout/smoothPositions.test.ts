@@ -95,3 +95,25 @@ test('at a fork a line heads for the neighbour most haplotypes take', () => {
   expect(lastStep(5, 1)).toBeGreaterThan(0)
   expect(lastStep(1, 5)).toBeLessThan(0)
 })
+
+test('a link into a node whose id reads it reversed joins the end the layout drew first, as the id and the link strands together say', () => {
+  const smooth = smoothPositions(
+    graphOf(
+      ['w+', 'x-'],
+      [{ from: 'w+', to: 'x-', fromStrand: '+', toStrand: '-' }],
+    ),
+    {
+      'w+': [
+        { x: 0, y: 0 },
+        { x: 50, y: 0 },
+        { x: 100, y: 0 },
+      ],
+      'x-': [
+        { x: 110, y: 0 },
+        { x: 160, y: 40 },
+        { x: 200, y: 80 },
+      ],
+    },
+  )
+  expect(smooth['w+']!.every(p => Math.abs(p.y) < 1e-9)).toBe(true)
+})

@@ -1,3 +1,5 @@
+import { strandSides } from '../util/geometry'
+
 import type { Graph, GraphEdge, NodeSegment } from '../types'
 
 type Side = 'start' | 'end'
@@ -13,12 +15,13 @@ export const CURVE_PIECES = 6
 
 const sideKey = (id: string, side: Side) => `${side}:${id}`
 
-// The two node ends a link joins: it leaves `from` at its end read forward,
-// at its start read backward, and arrives at `to` at its start read forward
+// The two node ends a link joins, read as the layout draws each node, start
+// to end in its id's own strand
 function linkSides(edge: GraphEdge) {
+  const sides = strandSides(edge)
   return [
-    { id: edge.from, side: edge.fromStrand === '-' ? 'start' : 'end' },
-    { id: edge.to, side: edge.toStrand === '-' ? 'end' : 'start' },
+    { id: edge.from, side: sides.from },
+    { id: edge.to, side: sides.to },
   ] as const
 }
 

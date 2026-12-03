@@ -4,8 +4,9 @@ import { groupDigits } from './graphLabels'
 import { nodeLengthText, readEdgeSides, replacedStretchText } from './hoverText'
 import { panSNContig, panSNSample } from './pansn'
 import { haplotypeName } from './threadFold'
+import { walksThrough } from './walksThrough'
 
-import type { Graph, GraphNode, GraphPath } from './types'
+import type { Graph, GraphNode } from './types'
 
 // the most names a hover lists in a line
 const HOVER_NAMES = 8
@@ -62,32 +63,19 @@ function siteLengthLines(node: GraphNode) {
   ]
 }
 
-const walkersByNode = new WeakMap<
-  readonly GraphPath[],
-  Map<string, Set<string>>
->()
-
 // The haplotypes that walk a node: those a fold names on it, or on a graph
-// drawn unfolded those whose walks step it, so its hover reads as a fold's
+// drawn unfolded every walk walksThrough finds there, its fragments' steps
+// and its departures' own, a bundled route counted as the walks it stands for
 function walkersOf(graph: Graph, node: GraphNode): ReadonlySet<string> {
   if (node.walkedBy) {
     return new Set(node.walkedBy)
   }
-  const paths = graph.paths ?? []
-  let byNode = walkersByNode.get(paths)
-  if (!byNode) {
-    byNode = new Map()
-    for (const path of paths) {
-      const name = haplotypeName(path.name)
-      for (const id of path.nodeIds) {
-        const names = byNode.get(id) ?? new Set<string>()
-        names.add(name)
-        byNode.set(id, names)
-      }
-    }
-    walkersByNode.set(paths, byNode)
-  }
-  return byNode.get(node.id) ?? new Set()
+  const byName = new Map((graph.paths ?? []).map(path => [path.name, path]))
+  return new Set(
+    walksThrough(graph, node).flatMap(({ name }) =>
+      (byName.get(name)?.members ?? [name]).map(haplotypeName),
+    ),
+  )
 }
 
 // The lines under a folded node's head: how many haplotypes walk it, each
