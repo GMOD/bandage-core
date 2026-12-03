@@ -173,7 +173,7 @@ A design record of where each key came from; no reader reads the old column.
 | `showDeletionEdges`, `deletions=`, `layers.deletions`                                   | core, BandageJS, GGV           | `deletions.show`                                                                                                                           |
 | `showBubbles`, `drawPaths`, `paths=` and their `layers` keys                            | BandageJS, GGV                 | `bubbles.show`, `paths.show`                                                                                                               |
 | `showGenes`, `genes=`, `layers.genes`                                                   | BandageJS, GGV                 | `genes.show`                                                                                                                               |
-| CLI `genes: { file, index, format, refNames }`, `gene_names`                            | CLI, ggbandage                 | `genes.data: { url, index, format, refnames, names }`                                                                                      |
+| CLI `genes: { file, index, format, refNames }`, `gene_names`                            | CLI, ggbandage                 | `genes.data: { url, index, format: { type }, contigs, names }`                                                                             |
 | `hub`, `assembly`, `contigs`, `geneTrackId`                                             | BandageJS, GGV                 | `genes.data: { hubs, assembly, contigs, track }`, `hubs` a list since a link can name several                                              |
 | `repeatTrackId`, `repeatKey`, `repeatNames`                                             | GGV                            | `repeats.data.track`, `repeats.key`, `repeats.names`                                                                                       |
 | `lineEnds: 'tip' \| 'stop'`                                                             | GGV, core, BandageJS           | `ends.show`                                                                                                                                |
@@ -358,6 +358,12 @@ into its spelling rulings once GGV's schema is checked against them.
 - **Genes a figure pins** are those `genes.data.names` lists, or all where it
   lists none, and none under `genes.show: false`, in figureSvg and figureData
   alike (figureScene's shownGenes)
+- **`genes.data.contigs`** names the gene source's sequence for each of the
+  graph's contigs, `{ chr6: 'NC_000006.12' }`, whether the source is a file
+  under `url` or a hub's assembly under `hubs` and `assembly`. The file's map
+  was `refnames` and the hub's `contigs`, two keys for one map, and `refnames`
+  read as a lowercased camelCase word. `genes.data.format` is `{ type }`, as
+  `data.format` is
 - **`legend.placement`** adds `column`; `compact` and `counts` are the graph
   key's. In R: `guides_bandage(compact, counts)` and `theme(legend.position)`
 - **`hover`** stays GGV's word: jbrowse has none, and ADR-238 refused
@@ -389,9 +395,9 @@ into its spelling rulings once GGV's schema is checked against them.
   refusing it without one. A host's adapter or the CLI reads `data.url`,
   `data.index`, `data.format.type`, `data.expand`, `data.context`,
   `data.snarls`, `data.links`, `data.resolution`, `data.samples.url`,
-  `data.limits` and `genes.data`'s `url`, `index`, `format`, `refnames`, `hubs`,
-  `assembly`, `contigs` and `track` before core is handed a graph; the CLI
-  refuses what it cannot read (docs/cli.md). Every other key core draws
+  `data.limits` and `genes.data`'s `url`, `index`, `format.type`, `contigs`,
+  `hubs`, `assembly` and `track` before core is handed a graph; the CLI refuses
+  what it cannot read (docs/cli.md). Every other key core draws
 - **A figure's key** follows `legend`: `show: false` draws none, the walk
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing

@@ -483,8 +483,7 @@ const genes = shape({
   data: shape({
     url: text,
     index: text,
-    format: oneOf(GENE_FORMATS),
-    refnames: keyed(text),
+    format: shape({ type: oneOf(GENE_FORMATS) }, { required: ['type'] }),
     names: list(text),
     hubs: list(text),
     assembly: text,

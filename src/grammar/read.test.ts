@@ -515,3 +515,24 @@ test('a walk takes the rainbow beside field position', () => {
     }),
   ).toEqual([])
 })
+
+test("genes read a format as data.format does, and name the source's contigs under contigs", () => {
+  expect(
+    problemsOf({
+      genes: {
+        data: {
+          url: 'genes.bed',
+          format: { type: 'bed' },
+          contigs: { chr6: 'NC_000006.12' },
+        },
+      },
+    }),
+  ).toEqual([])
+  expect(problemsOf({ genes: { data: { format: 'bed' } } })[0]?.path).toBe(
+    'genes.data.format',
+  )
+  expect(
+    problemsOf({ genes: { data: { refnames: { chr6: 'NC_000006.12' } } } })[0]
+      ?.path,
+  ).toBe('genes.data.refnames')
+})

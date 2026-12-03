@@ -309,8 +309,7 @@ export interface LinkEncoding {
 export interface GeneData {
   url?: string
   index?: string
-  format?: (typeof GENE_FORMATS)[number]
-  refnames?: Readonly<Record<string, string>>
+  format?: { type: (typeof GENE_FORMATS)[number] }
   names?: readonly string[]
   hubs?: readonly string[]
   assembly?: string
@@ -458,11 +457,11 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'data.limits': "how much a host's adapter or the CLI reads before it stops",
   'genes.data.url': 'the genes a host or the CLI reads',
   'genes.data.index': 'their index, which a host or the CLI reads',
-  'genes.data.format': 'how a host or the CLI reads them',
-  'genes.data.refnames': "the file's names for the graph's contigs",
+  'genes.data.format.type': 'how a host or the CLI reads them',
   'genes.data.hubs': 'the track hubs a host reads genes from',
   'genes.data.assembly': 'the assembly a host reads genes for',
-  'genes.data.contigs': "the hub's names for the graph's contigs",
+  'genes.data.contigs':
+    "the gene source's names for the graph's contigs, which a host or the CLI reads",
   'genes.data.track': 'the track a host reads genes from',
 }
 

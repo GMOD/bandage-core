@@ -91,10 +91,11 @@ async function readGenes(
       ? {
           indexed: tabixFile(file, resolve(genes.index)),
           format:
-            genes.format ?? (/\.bed(\.gz)?$/i.test(genes.url) ? 'bed' : 'gff3'),
+            genes.format?.type ??
+            (/\.bed(\.gz)?$/i.test(genes.url) ? 'bed' : 'gff3'),
         }
-      : { text: await text(file), format: genes.format }),
-    refNames: genes.refnames,
+      : { text: await text(file), format: genes.format?.type }),
+    refNames: genes.contigs,
   })
   if (read.unbound) {
     const { names, contigs } = read.unbound
@@ -104,7 +105,7 @@ async function readGenes(
         (names.length
           ? `; it has ${shown}${names.length > 4 ? ', …' : ''}`
           : '') +
-        `. Give the file's name under genes.data.refnames, as { "chr6": "NC_000006.12" }`,
+        `. Give the file's name under genes.data.contigs, as { "chr6": "NC_000006.12" }`,
     )
   }
   return read.genes
