@@ -6,6 +6,7 @@ import { barEnd, boxesGenes, rowPitch, rowSpan } from './walkRowDraw'
 import { READOUT_ROOM, longestBar } from './walkRowLayout'
 import { alongRow, contigAlong } from './walkRows'
 
+import type { GraphSpec } from '../grammar/spec'
 import type { LayoutMode } from '../layoutModes'
 import type { Graph, GraphNode } from '../types'
 import type { GeneGaps, RowGene, WalkRowsFrame } from './walkRowDraw'
@@ -19,13 +20,13 @@ export { LABELLED_ROW_PX } from './walkRowDraw'
 // the reference's path, so the strip shows every row and sizes them to fit,
 // down to a dense overview, rather than asking which to show.
 
-// Whether the strip of walk rows sits under the drawing: asked for, under a
-// layout that draws nodes, not while a tube map or walk rows are already on
-// screen, for a graph with walks, and not while a bubble is popped — the
-// popped graph is a few segments of one bubble, which no walk reads as a row.
-// A hosted view has no room under the drawing for it.
+// Whether the strip of walk rows sits under the drawing: asked for by the
+// spec's rows.show, under a layout that draws nodes, not while a tube map or
+// walk rows are already on screen, for a graph with walks, and not while a
+// bubble is popped — the popped graph is a few segments of one bubble, which
+// no walk reads as a row. A hosted view has no room under the drawing for it.
 export function walkStripApplies(o: {
-  walkStrip: boolean
+  rows: GraphSpec['rows']
   mode: Pick<LayoutMode, 'drawsNodes'>
   // a tube map or walk rows already drawing in place of nodes
   drawsPicture?: boolean
@@ -35,7 +36,7 @@ export function walkStripApplies(o: {
   host?: boolean
 }) {
   return (
-    o.walkStrip &&
+    o.rows?.show === true &&
     o.mode.drawsNodes &&
     !o.drawsPicture &&
     !o.popped &&
@@ -58,9 +59,9 @@ export function walkStripApplies(o: {
 // what this saves is the re-cut, not the nodes.
 export function cutsWholeWalks(
   mode: Pick<LayoutMode, 'wholeWalks'>,
-  o: { walkStrip: boolean; host?: boolean },
+  o: { rows: GraphSpec['rows']; host?: boolean },
 ) {
-  return mode.wholeWalks || (o.walkStrip && !o.host)
+  return mode.wholeWalks || (o.rows?.show === true && !o.host)
 }
 
 const PAD_PX = 6
