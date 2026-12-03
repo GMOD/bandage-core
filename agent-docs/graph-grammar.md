@@ -336,12 +336,12 @@ into its spelling rulings once GGV's schema is checked against them.
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
 - **Host-drawn keys.** `hover`, `extent`, `heightMode`, `growMaxHeight`,
-  `strip`, `labels.repeats` (GGV's names over repeats, beside `repeats.names`,
-  the list of names) and `frame: 'view'` are drawn by a host's pane (GGV,
-  BandageJS), not by core: a figure has no pointer, no scroll, no pane to fit
-  and no linear view, and draws `frame: 'view'` only at the view transform a
-  host passes beside the spec, refusing it without one. Every other key core
-  draws, in buildGeometry and in the figure
+  `strip`, `labels.repeats` (GGV's names over repeats, off unless stated as
+  GGV's are, beside `repeats.names`, the list of names) and `frame: 'view'` are
+  drawn by a host's pane (GGV, BandageJS), not by core: a figure has no pointer,
+  no scroll, no pane to fit and no linear view, and draws `frame: 'view'` only
+  at the view transform a host passes beside the spec, refusing it without one.
+  Every other key core draws, in buildGeometry and in the figure
 - **A figure's key** follows `legend`: `show: false` draws none, the walk
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing

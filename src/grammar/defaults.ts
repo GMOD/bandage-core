@@ -67,7 +67,7 @@ export const GRAPH_DEFAULTS = {
   rows: { show: false, ribbons: { show: false }, blocks: { show: false } },
   labels: {
     lengths: { show: true },
-    repeats: { show: true },
+    repeats: { show: false },
     shares: { show: false },
     loops: { show: true },
   },
