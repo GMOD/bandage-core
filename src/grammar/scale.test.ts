@@ -371,3 +371,17 @@ describe('compiled scales', () => {
     expect(unclamped(8)).toBe(16)
   })
 })
+
+test('a random scale paints a value outside its stated domain in unknown, as an ordinal scale does', () => {
+  const random = compileColorScale({
+    type: 'ordinal',
+    scheme: 'random',
+    domain: ['a', 'b'],
+    unknown: '#000000',
+  })
+  expect(random('c')).toBe(cssAbgr('#000000'))
+  expect(random('a')).not.toBe(cssAbgr('#000000'))
+  expect(
+    compileColorScale({ scheme: 'random', unknown: '#000000' })('c'),
+  ).not.toBe(cssAbgr('#000000'))
+})

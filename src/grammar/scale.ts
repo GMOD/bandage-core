@@ -279,6 +279,20 @@ function continuousColor(scale: ColorScale) {
   }
 }
 
+// A hue hashed from each value, and `unknown` for a value outside a stated
+// domain
+function randomColor(scale: ColorScale) {
+  const stated = new Set((scale.domain ?? []).map(keyOf))
+  const unknown =
+    scale.unknown === undefined || stated.size === 0
+      ? undefined
+      : colorOr(scale.unknown, MISSING_COLOR)
+  return (value: FieldValue) =>
+    unknown !== undefined && !stated.has(keyOf(value))
+      ? unknown
+      : hashAbgr(keyOf(value))
+}
+
 // A colour scale compiled once to each value's packed abgr. A value the
 // field has none for paints `invalid`; under an ordinal scale with a stated
 // domain, a value it leaves out paints `unknown`.
@@ -287,7 +301,7 @@ export function compileColorScale(scale: ColorScale = {}) {
   const type = scale.type ?? 'linear'
   const colorOf =
     schemeName(scale.scheme) === 'random'
-      ? (value: FieldValue) => hashAbgr(keyOf(value))
+      ? randomColor(scale)
       : type === 'ordinal'
         ? ordinalColor(scale)
         : type === 'identity'
