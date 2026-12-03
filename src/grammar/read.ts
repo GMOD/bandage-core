@@ -252,13 +252,14 @@ const colorScale = shape({
   invalid: color,
 })
 
-const numberScale = shape({
-  ...scaleCommon,
-  range: list(atLeast(0)),
-  unknown: atLeast(0),
-  invalid: atLeast(0),
-  clamp: bool,
-})
+const numberScaleOf = (amount: Guard<number>) =>
+  shape({
+    ...scaleCommon,
+    range: list(amount),
+    unknown: amount,
+    invalid: amount,
+    clamp: bool,
+  })
 
 // A written field paints and a value beside it would go unread (jbrowse's
 // ADR-241), so a channel holds one or the other
@@ -298,6 +299,7 @@ function colorChannel<const F extends string>(
 function numberChannel<const F extends string>(
   fields: readonly F[],
   retired: Readonly<Record<string, string>> = {},
+  amount: Guard<number> = atLeast(0),
 ) {
   return oneState(
     shape(
@@ -305,8 +307,8 @@ function numberChannel<const F extends string>(
         field: refusing(oneOf(fields), value =>
           typeof value === 'string' ? retired[value] : undefined,
         ),
-        value: atLeast(0),
-        scale: numberScale,
+        value: amount,
+        scale: numberScaleOf(amount),
         legend,
       },
       { retired: CHANNEL_RETIRED },
@@ -390,7 +392,7 @@ const nodes = shape({
     color: colorChannel(NODE_FIELDS, ONLY_FADED),
     strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
     width: numberChannel(BOX_WIDTH_FIELDS),
-    opacity: numberChannel(NODE_NUMBER_FIELDS),
+    opacity: numberChannel(NODE_NUMBER_FIELDS, {}, unit),
   }),
 })
 
@@ -399,7 +401,7 @@ const links = shape({
   encoding: shape({
     color: colorChannel(LINK_FIELDS, ONLY_FADED),
     strokeWidth: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
-    opacity: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
+    opacity: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED, unit),
   }),
 })
 

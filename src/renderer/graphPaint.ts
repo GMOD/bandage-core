@@ -20,7 +20,7 @@ import {
 } from '../nodeWidths'
 import { rampPieces } from '../referenceRampCss'
 import { weakMemo } from '../util/weakMemo'
-import { FADED_ALPHA, NOT_LOADED_COLOR, fadeAbgr } from './colorBits'
+import { NOT_LOADED_COLOR, fadeAbgr } from './colorBits'
 
 import type { FieldContext } from '../grammar/fields'
 import type { FieldValue } from '../grammar/scale'
@@ -148,9 +148,13 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
       ? { start: scale.domainMin, end: scale.domainMax }
       : undefined
   const faded = (node: GraphNode, ink: number) =>
-    opacityField === undefined || opacityField === 'lifted'
-      ? ink
-      : fadeAbgr(ink, nodeAlpha(NODE_ACCESSORS[opacityField](node, fields)))
+    opacityField === undefined
+      ? opacity?.value === undefined
+        ? ink
+        : fadeAbgr(ink, opacity.value)
+      : opacityField === 'lifted'
+        ? ink
+        : fadeAbgr(ink, nodeAlpha(NODE_ACCESSORS[opacityField](node, fields)))
   const colorOf = (node: GraphNode) =>
     node.placeholder
       ? NOT_LOADED_COLOR
@@ -225,9 +229,7 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
     threadWidth: (count: number) =>
       threadPx(threadChannel?.field === undefined ? undefined : count),
     fadedAlpha:
-      opacity?.field === 'lifted'
-        ? compileUnitScale(opacity.scale)(0)
-        : (opacity?.value ?? FADED_ALPHA),
+      opacity?.field === 'lifted' ? compileUnitScale(opacity.scale)(0) : 1,
   }
 }
 

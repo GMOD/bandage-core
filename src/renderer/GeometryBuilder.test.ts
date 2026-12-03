@@ -1540,4 +1540,11 @@ describe('links and nodes take the colour and opacity the spec encodes', () => {
     )
     expect(alpha(nodeColor(build({}), 'A+'))).toBe(255)
   })
+
+  test("a node opacity stated as a value fades every node, as a link's does, with no walk lifted", () => {
+    const faded = build({ nodes: { encoding: { opacity: { value: 0.3 } } } })
+    for (const id of ['A+', 'B+', 'C+']) {
+      expect(alpha(nodeColor(faded, id))).toBe(77)
+    }
+  })
 })

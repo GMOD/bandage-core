@@ -289,9 +289,12 @@ into its spelling rulings once GGV's schema is checked against them.
 - **`position` is an interval field**, painted along a node from its start to
   its end
 - **`lightness`** is a graph channel: a colour mixed toward the paper, opaque,
-  as a site pales past its shortest haplotypes. `opacity` by `lifted` is the
-  fade of what no lifted walk takes; by another field it fades each node or link
-  by its value, from the fade at the field's least to full ink
+  as a site pales past its shortest haplotypes. `opacity` is a share of full
+  ink, from 0 to 1, with one meaning for nodes and links: a `value` fades every
+  node or link to it, and a field fades each by its value, from the bottom of
+  `scale.range` at the field's least to its top. By `lifted` it is the fade of
+  what no lifted walk takes, `{ field: 'lifted', scale: { range: [fade, 1] } }`,
+  and only by `lifted` does a lift fade anything
 - **`lifted` is drawn only as `nodes.encoding.opacity`.** Under a lift the
   lifted nodes and links draw as their walks' lanes and the rest fade, so a
   colour or width by `lifted` would draw nothing, and is refused

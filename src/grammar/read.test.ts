@@ -411,3 +411,22 @@ test('labels.repeats turns the names over repeats on and off, beside the list re
     'labels.repeats',
   )
 })
+
+test('an opacity is a share of full ink, from 0 to 1, for nodes and links alike', () => {
+  for (const part of ['nodes', 'links']) {
+    expect(
+      problemsOf({ [part]: { encoding: { opacity: { value: 0.3 } } } }),
+    ).toEqual([])
+    expect(
+      problemsOf({ [part]: { encoding: { opacity: { value: 1.5 } } } })[0]
+        ?.path,
+    ).toBe(`${part}.encoding.opacity.value`)
+    expect(
+      problemsOf({
+        [part]: {
+          encoding: { opacity: { field: 'depth', scale: { range: [0.2, 2] } } },
+        },
+      })[0]?.path,
+    ).toBe(`${part}.encoding.opacity.scale.range[1]`)
+  }
+})
