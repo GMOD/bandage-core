@@ -194,17 +194,8 @@ test.each([
   ['gfa', 'a.gfa', 'data.url'],
   ['walkStrip', true, 'rows.show'],
   ['walkRowSamples', [], 'data.haplotypes'],
-  ['drawing', 'threads', "transform: [{ type: 'fold', threshold: 'auto' }]"],
-  ['tubeMapFold', 50, "transform: [{ type: 'fold', threshold }]"],
-  ['tubeMapRoutes', 'bundled', "tubes.stat: 'route'"],
-  ['openSites', [], "the fold step's sites"],
-  ['mergeNodes', true, "transform: [{ type: 'merge' }]"],
-  ['ignoreStrand', true, "transform: [{ type: 'unstrand' }]"],
   ['walkLayers', [], 'walks[].name'],
-  ['facetColumns', 2, 'facet.columns'],
-  ['key', 'overlay', 'legend.placement'],
-  ['paneHeight', 400, 'height'],
-  ['encoding', {}, 'nodes.encoding'],
+  ['encoding', {}, 'sites.encoding'],
 ])('- %s, as %j, is refused naming %s', (key, value, path) => {
   const [problem] = problemsOf({ [key]: value })
   expect(problem?.path).toBe(key)
@@ -212,11 +203,8 @@ test.each([
 })
 
 test.each([
-  [{ sites: { collapsed: true } }, 'sites.collapsed', "the fold step's sites"],
-  [{ sites: { open: [] } }, 'sites.open', "the fold step's sites"],
-  [{ sites: 'collapsed' }, 'sites', "the fold step's sites"],
-  [{ tubes: { fold: 50 } }, 'tubes.fold', 'transform'],
   [{ layout: 'force' }, 'layout', 'layout.mode'],
+  [{ frame: { scaleX: 1 } }, 'frame', 'view state'],
   [{ facet: 'walk' }, 'facet', '{ field: "walk" }'],
   [{ walks: ['GRCh38'] }, 'walks[0]', '{ name: "GRCh38" }'],
   [{ walks: [{ walk: 'GRCh38' }] }, 'walks[0].walk', 'walks[].name'],
@@ -231,31 +219,11 @@ test.each([
     'scale.scheme',
   ],
   [
-    { nodes: { encoding: { color: { value: 'grey' } } } },
-    'nodes.encoding.color.value',
-    '"#a0a0a0"',
-  ],
-  [
     { nodes: { encoding: { color: { scale: { scheme: 'stable-rank' } } } } },
     'nodes.encoding.color.scale.scheme',
     '"rank"',
   ],
-  [{ nodes: { encoding: { size: {} } } }, 'nodes.encoding.size', 'strokeWidth'],
-  [
-    { data: { resolution: 'threads' } },
-    'data.resolution',
-    "{ type: 'fold', threshold: 'auto' }",
-  ],
-  [{ tubes: { stat: 'coarsen' } }, 'tubes.stat', "'band'"],
-  [{ transform: [{ type: 'coarsen' }] }, 'transform[0]', 'a fold step'],
   [{ genes: { file: 'g.gff' } }, 'genes.file', 'genes.data.url'],
-  [
-    { genes: { data: { refNames: {} } } },
-    'genes.data.refNames',
-    'genes.data.refnames',
-  ],
-  [{ rows: { order: 'shared' } }, 'rows.order', 'rows.sort'],
-  [{ legend: { placement: 'hidden' } }, 'legend.placement', 'legend.show'],
 ])('- %j is refused at %s, naming %s', (spec, path, named) => {
   const [problem] = problemsOf(spec)
   expect(problem?.path).toBe(path)
@@ -269,20 +237,32 @@ test("a frame is GGV's view or cut, or core's drawing", () => {
   expect(problemsOf({ frame: 'fit' })[0]?.path).toBe('frame')
 })
 
-test('genes name their hubs as a list, and a lone hub is refused', () => {
+test('genes name their hubs as a list', () => {
   expect(
     problemsOf({ genes: { data: { hubs: ['a/hub.txt', 'b/hub.txt'] } } }),
   ).toEqual([])
-  expect(problemsOf({ genes: { data: { hub: 'a/hub.txt' } } })).toEqual([
-    {
-      path: 'genes.data.hub',
-      message: 'is retired: use genes.data.hubs, a list',
-    },
-  ])
-  expect(problemsOf({ hub: 'a/hub.txt' })[0]?.message).toContain(
-    'genes.data.hubs',
-  )
 })
+
+test.each([
+  [{ haps: ['HG00097'] }, 'haps'],
+  [{ loc: 'chr1:1-2' }, 'loc'],
+  [{ tubeMapRoutes: 'bundled' }, 'tubeMapRoutes'],
+  [{ mergeNodes: true }, 'mergeNodes'],
+  [{ showPerf: true }, 'showPerf'],
+  [{ gene_names: ['LPA'] }, 'gene_names'],
+  [{ hub: 'a/hub.txt' }, 'hub'],
+  [{ genes: { data: { hub: 'a/hub.txt' } } }, 'genes.data.hub'],
+  [{ legend: { position: 'top' } }, 'legend.position'],
+  [{ rows: { order: 'shared' } }, 'rows.order'],
+  [{ nodes: { encoding: { size: {} } } }, 'nodes.encoding.size'],
+])(
+  "- another host's old spelling, %j, is an unknown key, which that host refuses or lifts",
+  (spec, path) => {
+    const [problem] = problemsOf(spec)
+    expect(problem?.path).toBe(path)
+    expect(problem?.message).toMatch(/^is no key here/)
+  },
+)
 
 test('links take no mark, since every link is drawn one way', () => {
   expect(problemsOf({ links: { mark: { interpolate: 'arc' } } })).toEqual([

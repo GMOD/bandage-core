@@ -215,10 +215,7 @@ function shape<F extends Fields, R extends keyof F = never>(
 
 const isString = (value: unknown) => typeof value === 'string'
 
-const CHANNEL_RETIRED = {
-  scheme: 'scale.scheme',
-  thickness: 'strokeWidth',
-}
+const CHANNEL_RETIRED = { scheme: 'scale.scheme' }
 
 const legend = shape({ title: text, descending: bool })
 
@@ -263,16 +260,6 @@ const numberScale = shape({
   clamp: bool,
 })
 
-const RETIRED_COLORS: Readonly<Record<string, string>> = {
-  grey: '#a0a0a0',
-  uniform: '#3498db',
-}
-
-const colorValue = refusing(color, value => {
-  const css = typeof value === 'string' ? RETIRED_COLORS[value] : undefined
-  return css === undefined ? undefined : `is retired: use ${shown(css)}`
-})
-
 // A written field paints and a value beside it would go unread (jbrowse's
 // ADR-241), so a channel holds one or the other
 function oneState<T extends { field?: unknown; value?: unknown }>(
@@ -299,7 +286,7 @@ function colorChannel<const F extends string>(
         field: refusing(oneOf(fields), value =>
           typeof value === 'string' ? retired[value] : undefined,
         ),
-        value: colorValue,
+        value: color,
         scale: colorScale,
         legend,
       },
@@ -329,18 +316,12 @@ function numberChannel<const F extends string>(
 
 const freeColorChannel = oneState(
   shape(
-    { field: text, value: colorValue, scale: colorScale, legend },
+    { field: text, value: color, scale: colorScale, legend },
     { retired: CHANNEL_RETIRED },
   ),
 )
 
 const shownPart = shape({ show: bool })
-
-const ENCODING_RETIRED = {
-  size: 'strokeWidth, the width of a line (ADR-240)',
-  thickness: 'strokeWidth',
-  site: 'sites.encoding',
-}
 
 const span = shape(
   { leaves: num, rejoins: num },
@@ -361,141 +342,81 @@ const bareStep = shape(
   { required: ['type'] },
 )
 
-const transformStep = refusing(
-  either(value => isPlain(value) && value.type === 'fold', foldStep, bareStep),
-  value =>
-    isPlain(value) && value.type === 'coarsen'
-      ? "is retired: core's coarsening is a fold step, { type: 'fold', threshold }"
-      : undefined,
+const transformStep = either(
+  value => isPlain(value) && value.type === 'fold',
+  foldStep,
+  bareStep,
 )
 
-const SITES_OPTION =
-  "the fold step's sites: transform: [{ type: 'fold', threshold, sites }]"
+const data = shape({
+  url: text,
+  index: text,
+  format: shape({ type: oneOf(DATA_FORMATS) }, { required: ['type'] }),
+  region: primitive(
+    (value): value is string =>
+      typeof value === 'string' && /^\s*\S+?:[\d,]+-[\d,]+\s*$/.test(value),
+    'a region like chr6:160,614,797-160,647,758',
+  ),
+  reference: text,
+  haplotypes: list(text),
+  expand: list(text),
+  context: atLeast(0),
+  snarls: oneOf(SNARLS),
+  links: oneOf(DATA_LINKS),
+  resolution: oneOf(DATA_RESOLUTIONS),
+  frequencies: keyed(atLeast(0)),
+  samples: shape({ url: text }, { required: ['url'] }),
+  limits: shape({ nodes: atLeast(1, true), bp: atLeast(1, true) }),
+})
 
-const data = shape(
-  {
-    url: text,
-    index: text,
-    format: shape({ type: oneOf(DATA_FORMATS) }, { required: ['type'] }),
-    region: primitive(
-      (value): value is string =>
-        typeof value === 'string' && /^\s*\S+?:[\d,]+-[\d,]+\s*$/.test(value),
-      'a region like chr6:160,614,797-160,647,758',
-    ),
-    reference: text,
-    haplotypes: list(text),
-    expand: list(text),
-    context: atLeast(0),
-    snarls: oneOf(SNARLS),
-    links: oneOf(DATA_LINKS),
-    resolution: refusing(oneOf(DATA_RESOLUTIONS), value =>
-      value === 'threads' || value === 'bandage'
-        ? "is retired: threads are a fold step, transform: [{ type: 'fold', threshold: 'auto' }], and bandage no fold step"
-        : undefined,
-    ),
-    frequencies: keyed(atLeast(0)),
-    samples: shape({ url: text }, { required: ['url'] }),
-    limits: shape({ nodes: atLeast(1, true), bp: atLeast(1, true) }),
-  },
-  {
-    retired: {
-      referencePath: 'data.reference',
-      referenceSample: 'data.reference',
-      subgraphHaplotypes: 'data.haplotypes',
-      walkRowSamples: 'data.haplotypes',
-      expandedWalks: 'data.expand',
-      subgraphContext: 'data.context',
-      drawing: "transform: [{ type: 'fold', threshold: 'auto' }]",
-      maxGraphNodes: 'data.limits.nodes',
-      maxNodes: 'data.limits.nodes',
-      maxRegionBp: 'data.limits.bp',
-    },
-  },
-)
-
-const layout = shape(
-  {
-    mode: oneOf(LAYOUT_TABLES.mode),
-    engine: oneOf(LAYOUT_TABLES.engine),
-    quality: oneOf(LAYOUT_TABLES.quality),
-    spread: oneOf(LAYOUT_TABLES.spread),
-    spacing: positive,
-    separation: positive,
-    along: text,
-    linear: bool,
-  },
-  {
-    retired: {
-      layoutMode: 'layout.mode',
-      layoutEngine: 'layout.engine',
-      layoutQuality: 'layout.quality',
-      bubbleSpread: 'layout.spread',
-      componentSeparation: 'layout.separation',
-      linearLayout: 'layout.linear',
-    },
-  },
-)
+const layout = shape({
+  mode: oneOf(LAYOUT_TABLES.mode),
+  engine: oneOf(LAYOUT_TABLES.engine),
+  quality: oneOf(LAYOUT_TABLES.quality),
+  spread: oneOf(LAYOUT_TABLES.spread),
+  spacing: positive,
+  separation: positive,
+  along: text,
+  linear: bool,
+})
 
 const ONLY_FADED = {
   lifted:
     'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
 }
 
-const nodes = shape(
-  {
-    encoding: shape(
-      {
-        color: colorChannel(NODE_FIELDS, ONLY_FADED),
-        strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
-        width: numberChannel(BOX_WIDTH_FIELDS),
-        opacity: numberChannel(NODE_NUMBER_FIELDS),
-      },
-      { retired: ENCODING_RETIRED },
-    ),
-  },
-  {
-    retired: {
-      color: 'nodes.encoding.color',
-      strokeWidth: 'nodes.encoding.strokeWidth',
-    },
-  },
-)
+const nodes = shape({
+  encoding: shape({
+    color: colorChannel(NODE_FIELDS, ONLY_FADED),
+    strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
+    width: numberChannel(BOX_WIDTH_FIELDS),
+    opacity: numberChannel(NODE_NUMBER_FIELDS),
+  }),
+})
 
 const links = shape({
   show: bool,
-  encoding: shape(
-    {
-      color: colorChannel(LINK_FIELDS, ONLY_FADED),
-      strokeWidth: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
-      opacity: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
-    },
-    { retired: { ...ENCODING_RETIRED, width: 'strokeWidth' } },
-  ),
+  encoding: shape({
+    color: colorChannel(LINK_FIELDS, ONLY_FADED),
+    strokeWidth: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
+    opacity: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
+  }),
 })
 
 const genes = shape(
   {
     show: bool,
-    data: shape(
-      {
-        url: text,
-        index: text,
-        format: oneOf(GENE_FORMATS),
-        refnames: keyed(text),
-        names: list(text),
-        hubs: list(text),
-        assembly: text,
-        contigs: keyed(text),
-        track: text,
-      },
-      {
-        retired: {
-          file: 'genes.data.url',
-          refNames: 'genes.data.refnames',
-          hub: 'genes.data.hubs, a list',
-        },
-      },
-    ),
+    data: shape({
+      url: text,
+      index: text,
+      format: oneOf(GENE_FORMATS),
+      refnames: keyed(text),
+      names: list(text),
+      hubs: list(text),
+      assembly: text,
+      contigs: keyed(text),
+      track: text,
+    }),
   },
   {
     retired: {
@@ -503,7 +424,6 @@ const genes = shape(
       index: 'genes.data.index',
       format: 'genes.data.format',
       refNames: 'genes.data.refnames',
-      names: 'genes.data.names',
     },
   },
 )
@@ -515,65 +435,27 @@ const repeats = shape({
   names: list(text),
 })
 
-const sites = shape(
-  {
-    small: shownPart,
-    encoding: shape(
-      {
-        strokeWidth: numberChannel(SITE_WIDTH_FIELDS),
-        lightness: numberChannel(SITE_LIGHTNESS_FIELDS),
-      },
-      {
-        retired: {
-          thickness: 'sites.encoding.strokeWidth',
-          ticks: 'sites.ticks.show',
-        },
-      },
-    ),
-    ticks: shownPart,
-  },
-  {
-    retired: {
-      collapsed: SITES_OPTION,
-      open: SITES_OPTION,
-      thickness: 'sites.encoding.strokeWidth',
-      lightness: 'sites.encoding.lightness',
-    },
-  },
-)
-
-const threads = shape({
-  encoding: shape(
-    { strokeWidth: numberChannel(THREAD_FIELDS) },
-    { retired: ENCODING_RETIRED },
-  ),
+const sites = shape({
+  small: shownPart,
+  encoding: shape({
+    strokeWidth: numberChannel(SITE_WIDTH_FIELDS),
+    lightness: numberChannel(SITE_LIGHTNESS_FIELDS),
+  }),
+  ticks: shownPart,
 })
 
-const tubes = shape(
-  {
-    stat: refusing(oneOf(STATS), value =>
-      value === 'coarsen'
-        ? "is retired: the stat is 'band', and the fold a transform step"
-        : undefined,
-    ),
-    sort: oneOf(TUBE_SORTS),
-    encoding: shape(
-      {
-        color: freeColorChannel,
-        strokeWidth: numberChannel(TUBE_WIDTH_FIELDS),
-      },
-      { retired: ENCODING_RETIRED },
-    ),
-  },
-  {
-    retired: {
-      fold: "transform: [{ type: 'fold', threshold }]",
-      routes:
-        "tubes.stat: 'route' for bundled, tubes.sort: 'route' for grouped",
-      colorBy: 'tubes.encoding.color.field',
-    },
-  },
-)
+const threads = shape({
+  encoding: shape({ strokeWidth: numberChannel(THREAD_FIELDS) }),
+})
+
+const tubes = shape({
+  stat: oneOf(STATS),
+  sort: oneOf(TUBE_SORTS),
+  encoding: shape({
+    color: freeColorChannel,
+    strokeWidth: numberChannel(TUBE_WIDTH_FIELDS),
+  }),
+})
 
 const passNumbers = (value: unknown) =>
   Array.isArray(value)
@@ -632,16 +514,13 @@ const walk = refusing(
       : undefined,
 )
 
-const rows = shape(
-  {
-    show: bool,
-    kept: list(text),
-    sort: oneOf(ROW_SORTS),
-    ribbons: shownPart,
-    blocks: shownPart,
-  },
-  { retired: { order: 'rows.sort' } },
-)
+const rows = shape({
+  show: bool,
+  kept: list(text),
+  sort: oneOf(ROW_SORTS),
+  ribbons: shownPart,
+  blocks: shownPart,
+})
 
 const labels = shape({
   lengths: shownPart,
@@ -654,151 +533,71 @@ const labels = shape({
 })
 
 const facet = refusing(
-  shape(
-    { field: text, columns: atLeast(1, true), sort: list(text) },
-    { retired: { ncol: 'facet.columns', by: 'facet.field' } },
-  ),
+  shape({ field: text, columns: atLeast(1, true), sort: list(text) }),
   value =>
     typeof value === 'string'
       ? `is retired: use { field: ${shown(value)} }`
       : undefined,
 )
 
-const legendPart = shape(
-  {
-    show: bool,
-    placement: refusing(oneOf(LEGEND_PLACEMENTS), value =>
-      value === 'hidden' ? 'is retired: use legend.show: false' : undefined,
-    ),
-    compact: bool,
-    counts: bool,
-  },
-  { retired: { position: 'legend.placement' } },
-)
+const legendPart = shape({
+  show: bool,
+  placement: oneOf(LEGEND_PLACEMENTS),
+  compact: bool,
+  counts: bool,
+})
 
-const VIEW_STATE = 'view state, carried beside the spec as { spec, view }'
-
+// Core's own old spellings, of a figure spec and the API: each host refuses
+// or lifts its own
 const RETIRED: Readonly<Record<string, string>> = {
   gfa: "data.url, with data.format: { type: 'gfa' }",
-  gbz: "data.url, with data.format: { type: 'gbz' }",
-  index: 'data.index',
-  loc: 'data.region',
+  gbz: "data.url, with data.format: { type: 'gbz' }, and data.region, data.haplotypes, data.reference, data.context and data.snarls",
   region: 'data.region',
-  ref: 'data.reference',
   referencePath: 'data.reference',
-  referenceSample: 'data.reference',
-  haps: 'data.haplotypes',
-  subgraphHaplotypes: 'data.haplotypes',
   walkRowSamples: 'data.haplotypes',
-  expand: 'data.expand',
-  expandedWalks: 'data.expand',
-  context: 'data.context',
-  subgraphContext: 'data.context',
-  snarls: 'data.snarls',
-  drawing:
-    "transform: [{ type: 'fold', threshold: 'auto' }] for threads, and no fold step for bandage",
   frequencies: 'data.frequencies',
-  maxGraphNodes: 'data.limits.nodes',
-  maxNodes: 'data.limits.nodes',
-  maxRegionBp: 'data.limits.bp',
-  layoutMode: 'layout.mode',
-  mode: 'layout.mode',
-  layoutEngine: 'layout.engine',
   engine: 'layout.engine',
-  layoutQuality: 'layout.quality',
   quality: 'layout.quality',
   bubbleSpread: 'layout.spread',
-  spread: 'layout.spread',
   spacing: 'layout.spacing',
   componentSeparation: 'layout.separation',
-  along: 'layout.along',
   linearLayout: 'layout.linear',
   colorScheme: 'nodes.encoding.color',
-  color: 'nodes.encoding.color',
   colorDomain: 'nodes.encoding.color.scale.domainMin and domainMax',
-  keptDomain: 'nodes.encoding.color.scale.domainMin and domainMax',
   nodeWidth: 'nodes.encoding.strokeWidth',
   contigThickness:
     'nodes.encoding.strokeWidth.value, or the top of its scale.range',
-  nodeThickness:
-    'nodes.encoding.strokeWidth.value, or the top of its scale.range',
-  thickness: 'nodes.encoding.strokeWidth.value, or the top of its scale.range',
   edgeWidth: 'links.encoding.strokeWidth',
-  size: 'links.encoding.strokeWidth',
   connectorThickness: 'links.encoding.strokeWidth.value',
-  liftFade: 'nodes.encoding.opacity, by lifted',
+  liftFade:
+    "nodes.encoding.opacity: { field: 'lifted', scale: { range: [fade, 1] } }",
   showDeletionEdges: 'deletions.show',
-  showBubbles: 'bubbles.show',
-  drawPaths: 'paths.show',
-  showGenes: 'genes.show',
-  hub: 'genes.data.hubs, a list',
-  assembly: 'genes.data.assembly',
-  contigs: 'genes.data.contigs',
-  geneTrackId: 'genes.data.track',
-  gene_names: 'genes.data.names',
-  repeatTrackId: 'repeats.data.track',
-  repeatKey: 'repeats.key',
-  repeatNames: 'repeats.names',
   lineEnds: 'ends.show',
-  layers:
-    "each layer's part: deletions.show, bubbles.show, paths.show, genes.show, strip.show, rows.show, rows.ribbons.show, rows.blocks.show, sites.small.show, labels.lengths.show",
   scaleBar: 'axis.show',
   referenceName: 'labels.reference.value',
   walkStrip: 'rows.show',
-  bars: 'rows.show',
   smallSites: 'sites.small.show',
-  smallsites: 'sites.small.show',
-  small_sites: 'sites.small.show',
-  openSites: SITES_OPTION,
-  encoding: 'nodes.encoding, and sites.encoding for encoding.site',
+  encoding: 'sites.encoding for encoding.site',
   countLaneWidth: 'threads.encoding.strokeWidth.scale.type',
   countLaneScale: 'threads.encoding.strokeWidth.scale.range',
-  tubeMapRoutes:
-    "tubes.stat: 'route' for bundled, tubes.sort: 'route' for grouped",
-  tubeMapFold: "transform: [{ type: 'fold', threshold }]",
-  tubeMapColorBy: 'tubes.encoding.color.field',
-  nodeLengthLabels: 'labels.lengths.show',
-  lengths: 'labels.lengths.show',
   nodeLengths: 'labels.lengths.show',
   nodeShares: 'labels.shares.show',
   loopLengths: 'labels.loops.show',
-  key: 'legend.placement, and legend.show: false for hidden',
   compactKey: 'legend.compact',
   keyCounts: 'legend.counts',
   walkLayers: 'walks[].name',
-  walk: 'walks[].name',
-  facetColumns: 'facet.columns',
-  columns: 'facet.columns',
-  facetBy: 'facet.field',
   fitToDrawing: "frame: 'drawing'",
-  paneHeight: 'height',
-  view: VIEW_STATE,
-  node: VIEW_STATE,
-  scale: VIEW_STATE,
-  translateX: VIEW_STATE,
-  translateY: VIEW_STATE,
-  picked: VIEW_STATE,
-  nodeWidthOption: 'nodes.encoding.width.scale.type',
-  freqWidth: "tubes.encoding.strokeWidth: { field: 'frequency' }",
-  trackWidth: 'tubes.encoding.strokeWidth.value',
-  mergeNodes: "transform: [{ type: 'merge' }]",
-  ignoreStrand: "transform: [{ type: 'unstrand' }]",
-  stat: 'a part’s stat, as tubes.stat',
-  showPerf: "nothing: it is GGV's own debugging switch, not part of a drawing",
 }
 
 const RETIRED_VALUES: Readonly<Record<string, (value: unknown) => boolean>> = {
   layout: isString,
-  links: isString,
-  sites: isString,
-  genes: value => typeof value === 'boolean',
+  frame: isPlain,
 }
 
 const RETIRED_VALUE_PATHS: Readonly<Record<string, string>> = {
   layout: 'layout.mode',
-  links: 'data.links',
-  sites: SITES_OPTION,
-  genes: 'genes.show',
+  frame:
+    'view state, beside the spec: figureSvg takes the transform as its `view`',
 }
 
 const retiredShape = <T>(key: string, guard: Guard<T>) =>
@@ -824,22 +623,19 @@ const spec = shape(
       }),
     }),
     nodes,
-    links: retiredShape('links', links),
+    links,
     deletions: shape({
       show: bool,
-      encoding: shape(
-        { strokeWidth: numberChannel(DELETION_WIDTH_FIELDS) },
-        { retired: ENCODING_RETIRED },
-      ),
+      encoding: shape({ strokeWidth: numberChannel(DELETION_WIDTH_FIELDS) }),
     }),
     bubbles: shownPart,
     paths: shownPart,
     ends: shownPart,
     strip: shownPart,
     axis: shownPart,
-    genes: retiredShape('genes', genes),
+    genes,
     repeats,
-    sites: retiredShape('sites', sites),
+    sites,
     threads,
     tubes,
     walks: list(walk),
@@ -848,7 +644,7 @@ const spec = shape(
     facet,
     legend: legendPart,
     hover: oneOf(HOVERS),
-    frame: oneOf(FRAMES),
+    frame: retiredShape('frame', oneOf(FRAMES)),
     extent: oneOf(EXTENTS),
   },
   { retired: RETIRED },
