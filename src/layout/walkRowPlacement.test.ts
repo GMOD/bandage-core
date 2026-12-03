@@ -1,10 +1,8 @@
 import { gfaTables } from '../gfa/gfaTables'
 import { loadGraph } from '../pipeline'
-import {
-  NOT_LOADED_COLOR,
-  computeReferenceRamp,
-} from '../renderer/GeometryBuilder'
-import { abgrHex } from '../renderer/colorBits'
+import { NOT_LOADED_COLOR, abgrHex } from '../renderer/colorBits'
+import { rampOver } from '../renderer/graphPaint'
+import { drawnSpec } from '../renderer/specFixtures'
 import { encodedColor } from '../walkEncoding'
 import { walkLift } from '../walkHighlight'
 import { walkRowRuns, walkRowsOf } from './walkRowRuns'
@@ -165,6 +163,26 @@ function rowPlaces(row: WalkRow) {
   return places
 }
 
+const rainbowLane = (
+  graph: Graph,
+  name: string,
+  domain: { start: number; end: number },
+) =>
+  walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [
+        {
+          name,
+          encoding: {
+            color: { field: 'position', scale: { scheme: 'rainbow' } },
+          },
+        },
+      ],
+      data: { region: `chr:${domain.start}-${domain.end}` },
+    }),
+  )!.walks[0]!
+
 // The ink a walk's lane under the reference ramp takes at each visit, beside
 // the ink of where its row has that step
 function laneAndRow(
@@ -172,21 +190,15 @@ function laneAndRow(
   rows = walkRows(graph, undefined, 1, VISITS)!,
 ) {
   const bp = new Map(graph.nodes.map(node => [node.id, node.length]))
-  const ramp = computeReferenceRamp(graph, {
-    start: rows.origin,
-    end: rows.origin + rows.reference.bp,
-  })
+  const domain = { start: rows.origin, end: rows.origin + rows.reference.bp }
+  const ramp = rampOver(graph, domain)
   return [rows.reference, ...rows.rows].map(row => {
-    const [walk] = walkLift(
-      graph,
-      [{ walk: row.name, color: { field: 'reference', scheme: 'rainbow' } }],
-      ramp,
-    )!.walks
+    const walk = rainbowLane(graph, row.name, domain)
     const inks = (colors: Iterable<[string, number[]]>) =>
       Object.fromEntries([...colors].map(([id, c]) => [id, c.map(abgrHex)]))
     return {
       walk: row.name,
-      lane: inks(walk!.passColors),
+      lane: inks(walk.passColors),
       row: inks(
         [...rowPlaces(row)].map(([id, places]) => [
           id,
@@ -194,7 +206,7 @@ function laneAndRow(
             place === 'unloaded'
               ? NOT_LOADED_COLOR
               : encodedColor(
-                  walk!.encoding,
+                  walk.encoding,
                   place === undefined
                     ? undefined
                     : (place + bp.get(id)! / 2 - ramp.start) / ramp.span,
@@ -217,17 +229,11 @@ function expectLanesOnRows(graph: Graph) {
 describe("a walk's lane under the reference ramp takes the pass its row places each step on", () => {
   // the hue of the reference's bp `mid` on a ramp over chr:0-400
   const hueAt = (graph: Graph, mid: number) => {
-    const [walk] = walkLift(graph, [REFERENCE_LANE])!.walks
-    return abgrHex(encodedColor(walk!.encoding, mid / 400))
+    const walk = rainbowLane(graph, 'hap#1#c', CHR)
+    return abgrHex(encodedColor(walk.encoding, mid / 400))
   }
-  const REFERENCE_LANE = {
-    walk: 'hap#1#c',
-    color: { field: 'reference', scheme: 'rainbow' },
-  } as const
   const inkOf = (graph: Graph, id: string) =>
-    walkLift(graph, [REFERENCE_LANE], computeReferenceRamp(graph, CHR))!
-      .walks[0]!.passColors.get(id)!
-      .map(abgrHex)
+    rainbowLane(graph, 'hap#1#c', CHR).passColors.get(id)!.map(abgrHex)
   const CHR = { start: 0, end: 400 }
 
   test('where the walk starts on a node passed twice', () => {
@@ -308,14 +314,10 @@ describe("a lane takes the pass a walk file's tables state for a step", () => {
   }
   const lane = (t: GraphTables) => {
     const graph = loadGraph(t, 'stated')
-    const [walk] = walkLift(
-      graph,
-      [{ walk: 'hap#1#c', color: { field: 'reference', scheme: 'rainbow' } }],
-      computeReferenceRamp(graph, { start: 0, end: 400 }),
-    )!.walks
+    const walk = rainbowLane(graph, 'hap#1#c', { start: 0, end: 400 })
     const hue = (mid?: number) =>
-      abgrHex(encodedColor(walk!.encoding, mid === undefined ? mid : mid / 400))
-    return { ink: abgrHex(walk!.passColors.get('r+')![0]!), hue, graph }
+      abgrHex(encodedColor(walk.encoding, mid === undefined ? mid : mid / 400))
+    return { ink: abgrHex(walk.passColors.get('r+')![0]!), hue, graph }
   }
 
   test('the second, though the first is nearer', () => {
@@ -358,24 +360,20 @@ describe('a lane takes the place a node is tagged with', () => {
     'W\tHG2\t1\tctg\t0\t400\t>a>b>c>d',
   ]
   const expectLanesOnTags = (graph: Graph) => {
-    const ramp = computeReferenceRamp(graph, { start: 1000, end: 1400 })
+    const domain = { start: 1000, end: 1400 }
     const tags = new Map(
       graph.nodes.flatMap(n => (n.stable ? [[n.id, n.stable.start]] : [])),
     )
     for (const { name } of graph.paths!) {
-      const [lane] = walkLift(
-        graph,
-        [{ walk: name, color: { field: 'reference', scheme: 'rainbow' } }],
-        ramp,
-      )!.walks
+      const lane = rainbowLane(graph, name, domain)
       const inkAt = (start: number | undefined) =>
         abgrHex(
           encodedColor(
-            lane!.encoding,
+            lane.encoding,
             start === undefined ? undefined : (start - 950) / 400,
           ),
         )
-      for (const [id, inks] of lane!.passColors) {
+      for (const [id, inks] of lane.passColors) {
         expect([name, id, ...inks.map(abgrHex)]).toEqual([
           name,
           id,

@@ -11,16 +11,24 @@ import {
   passesUncounted,
 } from '../nodeWidths'
 import { pathOrigin } from '../pathAnchoring'
-import { REFERENCE_RAMP_ALT_CSS } from '../renderer/GeometryBuilder'
-import { abgrHex } from '../renderer/colorBits'
+import { REFERENCE_RAMP_ALT_CSS, abgrHex } from '../renderer/colorBits'
 import {
   WALK_SCHEMES,
   oklab,
   resolveEncoding,
   splitFamilies,
 } from '../walkEncoding'
-import { GRAPH_DEFAULTS, LINK_PX, NODE_PX, withDefaults } from './defaults'
+import {
+  DEPTH_SPREAD,
+  LINK_PX,
+  NODE_PX,
+  depthSqrtScale,
+  isDepthLinear,
+  nodeThickness,
+} from './channels'
+import { GRAPH_DEFAULTS, withDefaults } from './defaults'
 import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from './fields'
+import { graphSpecOf, refused } from './read'
 import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
 import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 
@@ -51,8 +59,6 @@ export interface Fallback {
 
 export const OFF_REFERENCE_COLOR = abgrHex(cssAbgr(REFERENCE_RAMP_ALT_CSS) ?? 0)
 
-const DEPTH_SPREAD = 3
-const LEAST_DEPTH = 0.3
 const LEAST_FREQUENCY = 0.05
 
 interface Context {
@@ -161,21 +167,6 @@ function nodeColor(
       }
 }
 
-const isDepthLinear = (channel: NumberChannel | undefined) =>
-  channel?.field === 'depth' && (channel.scale?.type ?? 'linear') === 'linear'
-
-// The width a node is drawn at where widths take one value: the channel's
-// value, or its range's top, which a by-depth or by-frequency scale runs to
-// three times that width
-function nodeThickness(channel: NumberChannel | undefined) {
-  const top = channel?.scale?.range?.at(-1)
-  const spread =
-    channel?.field === 'frequency' || channel?.scale?.type === 'sqrt'
-      ? DEPTH_SPREAD
-      : 1
-  return channel?.value ?? (top === undefined ? NODE_PX : top / spread)
-}
-
 function named<T>(context: Context, path: string, reason: string, value: T) {
   context.fallbacks.push({ path, reason })
   return value
@@ -201,13 +192,7 @@ function depthSqrt(
   return mean > 0
     ? {
         ...channel,
-        scale: {
-          domainMin: 0,
-          domainMax: DEPTH_SPREAD * DEPTH_SPREAD * mean,
-          range: [thickness * LEAST_DEPTH, thickness * DEPTH_SPREAD],
-          ...scale,
-          type: 'sqrt',
-        },
+        scale: { ...depthSqrtScale(mean, thickness), ...scale, type: 'sqrt' },
       }
     : uniform(
         context,
@@ -410,6 +395,10 @@ const LANE_FIELD_OF: Readonly<Record<WalkEncoding['field'], LaneField>> = {
   reference: 'position',
 }
 
+// The grammar's lane field for walkEncoding's
+export const laneFieldOf = (field: WalkEncoding['field']) =>
+  LANE_FIELD_OF[field]
+
 // A walks[] entry as the walk layer walkLift draws, and back: the one
 // mapping between the grammar's lane fields and walkEncoding's
 export function walkLayerOf(walk: WalkSpec): WalkLayer {
@@ -580,7 +569,7 @@ function siteWidth(
 function modeProblems(spec: GraphSpec, mode: string) {
   const boxes = BOX_MODES.some(m => m === mode)
   const encoding = spec.nodes?.encoding
-  const refused = boxes
+  const undrawn = boxes
     ? encoding?.strokeWidth && {
         path: 'nodes.encoding.strokeWidth',
         message: `is not drawn under layout.mode '${mode}': a tube map's node is a box, as long as nodes.encoding.width says`,
@@ -589,7 +578,7 @@ function modeProblems(spec: GraphSpec, mode: string) {
         path: 'nodes.encoding.width',
         message: `is not drawn under layout.mode '${mode}': its nodes are lines, as wide as nodes.encoding.strokeWidth says`,
       }
-  const problems: Problem[] = refused ? [refused] : []
+  const problems: Problem[] = undrawn ? [undrawn] : []
   return { boxes, problems }
 }
 
@@ -663,4 +652,11 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   return problems.length > 0
     ? { problems }
     : { spec: resolved, fallbacks: context.fallbacks }
+}
+
+// A spec as a figure or host hands it, read and resolved on this graph, or an
+// error listing every problem the reader or the resolver found
+export function resolvedSpecOf(value: unknown, graph: Graph) {
+  const { spec, problems = [] } = resolveGraphSpec(graphSpecOf(value), graph)
+  return spec ?? refused(problems)
 }

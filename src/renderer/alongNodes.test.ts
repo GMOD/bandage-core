@@ -9,6 +9,21 @@ import { buildGeometry } from './GeometryBuilder'
 import { linksAlongNodes } from './alongNodes'
 import { abgrToCssRgba } from './colorBits'
 import { recordingCanvas } from './recordingCanvas'
+import { drawnSpec } from './specFixtures'
+
+import type { Graph } from '../types'
+
+const specOf = (
+  drawn: Graph,
+  nodePx: number,
+  linkPx: number,
+  walks: string[] = [],
+) =>
+  drawnSpec(drawn, {
+    nodes: { encoding: { strokeWidth: { value: nodePx } } },
+    links: { encoding: { strokeWidth: { value: linkPx } } },
+    walks: walks.map(name => ({ name })),
+  })
 
 const row = (x0: number, x1: number, y = 0) => [
   { x: x0, y },
@@ -131,13 +146,13 @@ const batchOf = (lifted: boolean) =>
     nodePositions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec: specOf(graph, 10, 4),
     drawPaths: false,
     axis: { scaleX: 1, scaleY: 1 },
     stranded: true,
-    ...(lifted ? { highlight: walkLift(graph, [{ walk: 'alt#1#chr' }]) } : {}),
+    ...(lifted
+      ? { highlight: walkLift(graph, specOf(graph, 10, 4, ['alt#1#chr'])) }
+      : {}),
   })
 const named = (ei: number) => {
   const { from, to } = graph.edges[ei]!
@@ -189,13 +204,14 @@ test("a lane is judged where it is drawn: lifted beside the other walk's lane on
     nodePositions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec: specOf(graph, 10, 4),
     drawPaths: false,
     axis: { scaleX: 1, scaleY: 1 },
     stranded: true,
-    highlight: walkLift(graph, [{ walk: 'alt#1#chr' }, { walk: 'ins#1#chr' }]),
+    highlight: walkLift(
+      graph,
+      specOf(graph, 10, 4, ['alt#1#chr', 'ins#1#chr']),
+    ),
   })
   const lanes = strokesOf(batch, 'XZ')
   expect(lanes.map(lane => lane.walk)).toEqual([0])
@@ -237,16 +253,14 @@ test("a lane's link that another walk's lane, on a node laid across it, would co
       },
       graph: crossed,
       nodeById: new Map(crossed.nodes.map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 10,
-      connectorThickness: 4,
+      spec: specOf(crossed, 10, 4),
       drawPaths: false,
       axis: { scaleX: 1, scaleY: 1 },
       stranded: true,
-      highlight: walkLift(crossed, [
-        { walk: 'alt#1#chr' },
-        { walk: 'cross#1#chr' },
-      ]),
+      highlight: walkLift(
+        crossed,
+        specOf(crossed, 10, 4, ['alt#1#chr', 'cross#1#chr']),
+      ),
     })
     const ei = crossed.edges.findIndex(e => e.from === 'X+' && e.to === 'Z+')
     const run = batch.edgeCurveRuns.get(ei)

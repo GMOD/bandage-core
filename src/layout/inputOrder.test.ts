@@ -101,7 +101,7 @@ async function laidOut(
   const requests: EngineRequest[] = []
   const { result } = await forceLayout(
     graph,
-    { quality: 1, linearLayout: false, bubbleSpread, engine },
+    { layout: { quality: 1, linear: false, spread: bubbleSpread, engine } },
     request => {
       requests.push(request)
       return layoutEngine(request)
@@ -240,9 +240,7 @@ test('backbone nodes that tie on their start are seeded the same whatever order 
 
 test('engineRequest, asked directly, hands the engine one request whatever order the graph lists its nodes', () => {
   const settings: EngineSettings = {
-    quality: 1,
-    linearLayout: false,
-    bubbleSpread: 'auto',
+    layout: { quality: 1, linear: false, spread: 'auto' },
   }
   const requestFor = (text: string) => {
     const graph = loadGraph(text, 'cut')

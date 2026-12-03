@@ -9,6 +9,7 @@ import { absentHaplotypesText } from './graphKey'
 import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
+import { drawnSpec } from './renderer/specFixtures'
 import { foldThreads, haplotypeOf, openBranchSpan } from './threadFold'
 import { foldThreadRuns } from './threadFoldRuns'
 import { walkLift } from './walkHighlight'
@@ -280,8 +281,18 @@ test("an open branch's node counts the haplotypes that carry it, whose own bp li
       : undefined
     return fold.folded && layout
       ? figureData(fold.graph, layout, {
-          nodeWidth: 'walks',
-          edgeWidth: 'walks',
+          spec: {
+            nodes: {
+              encoding: {
+                strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+              },
+            },
+            links: {
+              encoding: {
+                strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+              },
+            },
+          },
         }).meta.graphKey.text
       : []
   })
@@ -478,8 +489,14 @@ const liftedThread = (graph: Graph, member: string) => {
   const path = graph.paths?.find(p => p.members?.includes(member))
   return (
     path &&
-    walkLift(graph, [{ walk: path.name, color: { field: 'progress' } }])
-      ?.walks[0]
+    walkLift(
+      graph,
+      drawnSpec(graph, {
+        walks: [
+          { name: path.name, encoding: { color: { field: 'progress' } } },
+        ],
+      }),
+    )?.walks[0]
   )
 }
 
@@ -542,7 +559,14 @@ test.each(indelFolds())(
     const { keys } =
       graph && layout && thread
         ? figureData(graph, layout, {
-            walks: [{ walk: thread.name, color: { field: 'progress' } }],
+            spec: {
+              walks: [
+                {
+                  name: thread.name,
+                  encoding: { color: { field: 'progress' } },
+                },
+              ],
+            },
           })
         : { keys: undefined }
     const k = keys?.name.indexOf(thread?.name ?? '') ?? -1
@@ -569,9 +593,18 @@ const SPANS = [
 
 test("unfolded, pass spans stated in a walk's own bp take each node by where it lies on the walk", () => {
   const graph = loadGraph(indelTables(), 'toy')
-  const walk = walkLift(graph, [
-    { walk: 'h1#1#ctg1', color: { field: 'pass' }, passes: SPANS },
-  ])?.walks[0]
+  const walk = walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [
+        {
+          name: 'h1#1#ctg1',
+          encoding: { color: { field: 'pass' } },
+          passes: SPANS,
+        },
+      ],
+    }),
+  )?.walks[0]
   const e = graph.nodes.find(node => node.name === 'e')
   expect(e && walk?.walkPasses?.visitPass.get(e.id)).toEqual([1])
 })
@@ -584,9 +617,18 @@ test.each(indelFolds())(
     const walk =
       graph &&
       thread &&
-      walkLift(graph, [
-        { walk: thread.name, color: { field: 'pass' }, passes: SPANS },
-      ])?.walks[0]
+      walkLift(
+        graph,
+        drawnSpec(graph, {
+          walks: [
+            {
+              name: thread.name,
+              encoding: { color: { field: 'pass' } },
+              passes: SPANS,
+            },
+          ],
+        }),
+      )?.walks[0]
     expect(walk?.ownLengths).toBe(false)
     expect(walk?.walkPasses?.passes).toEqual([])
   },

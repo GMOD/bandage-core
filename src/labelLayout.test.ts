@@ -175,7 +175,12 @@ test('a node writes its length unless the host turns lengths off, a placeholder 
             { x: 300, y: 300 },
           ],
         },
-        nodeLengths: labelledNodeLengths({ nodes }, nodeLengths),
+        nodeLengths: labelledNodeLengths(
+          { nodes },
+          nodeLengths === undefined
+            ? undefined
+            : { lengths: { show: nodeLengths } },
+        ),
         nodeById: new Map(nodes.map(n => [n.id, n])),
       }),
     ).sizes.map(l => l.text)
@@ -773,10 +778,12 @@ test('loopLengths false writes no loop its length, and a placeholder still write
       source({
         nodePositions: loopPositions,
         nodeById: nodesById(graph.nodes),
-        nodeLengths: labelledNodeLengths(graph, false),
+        nodeLengths: labelledNodeLengths(graph, { lengths: { show: false } }),
         graph,
         drawnInk: inkOf(loopPositions),
-        ...(loopLengths === undefined ? {} : { loopLengths }),
+        ...(loopLengths === undefined
+          ? {}
+          : { labels: { loops: { show: loopLengths } } }),
       }),
     ).sizes.map(l => [l.node, l.text])
   expect(sizes(loaded)).toEqual([['b', '148 kb']])
@@ -794,7 +801,7 @@ test('a loop stepping a node not loaded writes no length of its own, and its pla
     source({
       nodePositions: loopPositions,
       nodeById: nodesById(graph.nodes),
-      nodeLengths: labelledNodeLengths(graph, false),
+      nodeLengths: labelledNodeLengths(graph, { lengths: { show: false } }),
       graph,
       drawnInk: inkOf(loopPositions),
     }),

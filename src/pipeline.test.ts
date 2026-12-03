@@ -40,18 +40,14 @@ const graph: Graph = {
   ],
   edges: [{ from: 'a', to: 'b' }],
 }
-const engine = {
-  quality: 2,
-  linearLayout: false,
-  bubbleSpread: 'auto' as const,
+const engine: EngineSettings = {
+  layout: { quality: 2, linear: false, spread: 'auto' },
 }
 
 test('spacing and component separation scale what the engine is handed', () => {
   const plain = engineRequest(graph, layoutScaling(graph), engine).options
   const spaced = engineRequest(graph, layoutScaling(graph), {
-    ...engine,
-    spacing: 3,
-    componentSeparation: 2,
+    layout: { ...engine.layout, spacing: 3, separation: 2 },
   }).options
   expect(spaced.edgeLength).toBe((plain.edgeLength as number) * 3)
   expect(spaced.componentSeparation).toBe(
@@ -60,25 +56,27 @@ test('spacing and component separation scale what the engine is handed', () => {
 })
 
 test('a layout at another spacing is cached apart', () => {
-  expect(engineKey(graph, { ...engine, spacing: 2 })).not.toBe(
+  const keyed = (settings: EngineSettings) =>
+    engineKey(graph, { ...engine, ...settings })
+  expect(keyed({ layout: { ...engine.layout, spacing: 2 } })).not.toBe(
     engineKey(graph, engine),
   )
-  expect(engineKey(graph, { ...engine, spacing: 1 })).toBe(
+  expect(keyed({ layout: { ...engine.layout, spacing: 1 } })).toBe(
     engineKey(graph, engine),
   )
-  expect(engineKey(graph, { ...engine, componentSeparation: 2 })).not.toBe(
+  expect(keyed({ layout: { ...engine.layout, separation: 2 } })).not.toBe(
     engineKey(graph, engine),
   )
-  expect(engineKey(graph, { ...engine, showDeletionEdges: false })).not.toBe(
+  expect(keyed({ deletions: { show: false } })).not.toBe(
     engineKey(graph, engine),
   )
-  expect(engineKey(graph, { ...engine, showDeletionEdges: true })).toBe(
-    engineKey(graph, engine),
-  )
+  expect(keyed({ deletions: { show: true } })).toBe(engineKey(graph, engine))
 })
 
 test('a stress layout sized for another fit is cached apart, and one with none is the assumed fit', () => {
-  const stress = { ...engine, engine: 'stress' as const }
+  const stress: EngineSettings = {
+    layout: { ...engine.layout, engine: 'stress' },
+  }
   expect(engineKey(graph, stress, { width: 900, height: 280 })).not.toBe(
     engineKey(graph, stress),
   )
@@ -173,8 +171,7 @@ const anchored: Graph = {
 test('an anchored graph seeds FMMM four times as far out as stress', () => {
   const seeds = (e: 'fmmm' | 'stress') =>
     engineRequest(anchored, layoutScaling(anchored), {
-      ...engine,
-      engine: e,
+      layout: { ...engine.layout, engine: e },
     }).graph.nodes.map(n => [n.x, n.y])
   const stress = seeds('stress')
   expect(stress.some(([x]) => x! > 0)).toBe(true)
@@ -183,15 +180,17 @@ test('an anchored graph seeds FMMM four times as far out as stress', () => {
 
 test('an engine no build has is the default engine to the seeds, the request and the cache key alike', () => {
   const written = JSON.parse(
-    '{ "engine": "Stress" }',
-  ) as Partial<EngineSettings>
+    '{ "layout": { "engine": "Stress" } }',
+  ) as EngineSettings
   expect(engineSettingsOf(written).engine).toBe('fmmm')
-  const request = (settings: Partial<EngineSettings>) =>
-    engineRequest(anchored, layoutScaling(anchored), { ...engine, ...settings })
-  expect(request(written)).toEqual(request({ engine: 'fmmm' }))
-  expect(engineKey(anchored, { ...engine, ...written })).toBe(
-    engineKey(anchored, { ...engine, engine: 'fmmm' }),
-  )
+  const request = (settings: EngineSettings) =>
+    engineRequest(anchored, layoutScaling(anchored), settings)
+  const fmmm: EngineSettings = { layout: { ...engine.layout, engine: 'fmmm' } }
+  const unknown: EngineSettings = {
+    layout: { ...engine.layout, ...written.layout },
+  }
+  expect(request(unknown)).toEqual(request(fmmm))
+  expect(engineKey(anchored, unknown)).toBe(engineKey(anchored, fmmm))
 })
 
 // Seeded at drawn length, FMMM bent the 571 bp gap's reference into waves
@@ -204,7 +203,7 @@ test('FMMM draws a seeded reference close to straight', async () => {
   )
   const { result } = await forceLayout(
     gap571,
-    engineSettingsOf({ engine: 'fmmm' }),
+    { layout: { engine: 'fmmm' } },
     layoutEngine,
   )
   const line = gap571.nodes
@@ -287,7 +286,7 @@ function tailedGraph(
 async function stressBounds(tailed: Graph) {
   const { result } = await forceLayout(
     tailed,
-    engineSettingsOf({ engine: 'stress' }),
+    { layout: { engine: 'stress' } },
     layoutEngine,
   )
   const reference = Object.fromEntries(
@@ -393,7 +392,7 @@ async function ownDrawn(
 ) {
   const { result } = await forceLayout(
     g,
-    engineSettingsOf({ bubbleSpread }),
+    { layout: { spread: bubbleSpread } },
     layoutEngine,
     fit,
   )
@@ -435,12 +434,7 @@ test('under compress a run off the reference draws at least the loop floor of th
 test('a force layout with no fit is the one at the assumed fit', async () => {
   const g = looped(true)
   const laidOut = (fit?: FitSize) =>
-    forceLayout(
-      g,
-      engineSettingsOf({ bubbleSpread: 'compress' }),
-      layoutEngine,
-      fit,
-    )
+    forceLayout(g, { layout: { spread: 'compress' } }, layoutEngine, fit)
   expect((await laidOut()).result.nodePositions).toEqual(
     (await laidOut(ASSUMED_FIT)).result.nodePositions,
   )
@@ -449,7 +443,7 @@ test('a force layout with no fit is the one at the assumed fit', async () => {
 test('a layout under compress says its lengths are compressed, and one under a proportional spread does not', async () => {
   const g = looped(true)
   const laidOut = (bubbleSpread: BubbleSpread) =>
-    forceLayout(g, engineSettingsOf({ bubbleSpread }), layoutEngine)
+    forceLayout(g, { layout: { spread: bubbleSpread } }, layoutEngine)
   expect((await laidOut('compress')).result.compressed).toBe(true)
   for (const spread of ['auto', 'open', 'wide'] as const) {
     expect((await laidOut(spread)).result.compressed).toBeUndefined()
@@ -522,7 +516,7 @@ const requestedOf = (g: Graph, ids: string[]) =>
 test('under compress a 99.8 kb loop of one run draws longer than a 22 kb loop of three', async () => {
   const { result } = await forceLayout(
     loops(),
-    engineSettingsOf({ bubbleSpread: 'compress' }),
+    { layout: { spread: 'compress' } },
     layoutEngine,
   )
   const drawnOf = (ids: string[]) =>
@@ -533,7 +527,7 @@ test('under compress a 99.8 kb loop of one run draws longer than a 22 kb loop of
 test('under compress the nodes of a run in a loop split its line by bp', async () => {
   const { result } = await forceLayout(
     loops(),
-    engineSettingsOf({ bubbleSpread: 'compress' }),
+    { layout: { spread: 'compress' } },
     layoutEngine,
   )
   expect(
@@ -568,7 +562,7 @@ test("under compress a 1 bp node in a run of a loop takes its drawn length's sha
   const g = ledByOneBp()
   const { result } = await forceLayout(
     g,
-    engineSettingsOf({ bubbleSpread: 'compress' }),
+    { layout: { spread: 'compress' } },
     layoutEngine,
   )
   const drawn = (id: string) => arcLength(result.nodePositions[id])

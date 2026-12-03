@@ -4,6 +4,9 @@ import { anchorGraph } from '../pathAnchoring'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
 import { FADED_ALPHA, abgrAlpha } from './colorBits'
+import { drawnSpec } from './specFixtures'
+
+import type { Graph } from '../types'
 
 // the alpha a stroke shows with, its faded layer's included
 const shown = (stroke: { color: number; faded?: true }) =>
@@ -42,11 +45,19 @@ const positions = {
   ],
 }
 
-const lift = (...walks: string[]) =>
-  walkLift(
-    graph,
-    walks.map(walk => ({ walk })),
-  )
+const specOf = (
+  drawn: Graph,
+  nodePx: number,
+  linkPx: number,
+  walks: string[] = [],
+) =>
+  drawnSpec(drawn, {
+    nodes: { encoding: { strokeWidth: { value: nodePx } } },
+    links: { encoding: { strokeWidth: { value: linkPx } } },
+    walks: walks.map(name => ({ name })),
+  })
+
+const lift = (...walks: string[]) => walkLift(graph, specOf(graph, 5, 2, walks))
 
 function build(highlight?: ReturnType<typeof walkLift>, drawPaths = false) {
   return buildGeometry({
@@ -54,9 +65,7 @@ function build(highlight?: ReturnType<typeof walkLift>, drawPaths = false) {
     nodePositions: positions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 2,
+    spec: specOf(graph, 5, 2),
     drawPaths,
     highlight,
   })
@@ -155,18 +164,16 @@ W\tinv\t1\tchr\t0\t9\t<v3<v2<v1`
 
 test('a walk running against the reference draws a whole lane beside it', () => {
   const anchored = anchorGraph(convertGFAToGraph(parseGFA(INVERTED)), 'ref')
-  const both = walkLift(anchored, [
-    { walk: 'ref#0#chr' },
-    { walk: 'inv#1#chr' },
-  ])!
+  const both = walkLift(
+    anchored,
+    specOf(anchored, 5, 2, ['ref#0#chr', 'inv#1#chr']),
+  )!
   const batch = buildGeometry({
     axis: { scaleX: 1, scaleY: 1 },
     nodePositions: positions,
     graph: anchored,
     nodeById: new Map(anchored.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 2,
+    spec: specOf(anchored, 5, 2),
     drawPaths: false,
     highlight: both,
   })
@@ -194,9 +201,7 @@ test("a lifted walk's link fans out across the end it leaves from", () => {
     nodePositions: bent,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 2,
+    spec: specOf(graph, 5, 2),
     drawPaths: false,
     highlight: lift('ref#0#chr', 'alt#1#chr'),
   })
@@ -218,12 +223,10 @@ W\tdel\t1\tchr\t0\t7\t>v1>v3`),
     nodePositions: positions,
     graph: skip,
     nodeById: new Map(skip.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 2,
+    spec: specOf(skip, 5, 2),
     drawPaths: false,
     deletions: new Map([[deletion, ['v2+']]]),
-    highlight: walkLift(skip, [{ walk: 'del#1#chr' }]),
+    highlight: walkLift(skip, specOf(skip, 5, 2, ['del#1#chr'])),
   })
   expect(batch.edgeCurveRuns.get(deletion)!.count).toBe(1)
   expect(batch.arrowRuns.get(deletion)?.count).toBe(1)
@@ -235,9 +238,7 @@ test('a lifted walk leaving a one-point node draws its link', () => {
     nodePositions: { ...positions, 'v1+': [{ x: 10, y: 0 }] },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 2,
+    spec: specOf(graph, 5, 2),
     highlight: lift('alt#1#chr'),
     drawPaths: false,
   })
@@ -259,9 +260,7 @@ test("a lifted walk's link joins its own lane at both nodes", () => {
     nodePositions: upright,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 20,
-    connectorThickness: 2,
+    spec: specOf(graph, 20, 2),
     drawPaths: false,
     highlight: both,
   })
@@ -295,14 +294,12 @@ test("a lifted walk's link ends on the line of a node drawn without lanes", () =
     },
     graph: unloaded,
     nodeById: new Map(unloaded.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 20,
-    connectorThickness: 2,
+    spec: specOf(unloaded, 20, 2),
     drawPaths: false,
-    highlight: walkLift(unloaded, [
-      { walk: 'ref#0#chr' },
-      { walk: 'alt#1#chr' },
-    ]),
+    highlight: walkLift(
+      unloaded,
+      specOf(unloaded, 20, 2, ['ref#0#chr', 'alt#1#chr']),
+    ),
   })
   const last =
     batch.edgeCurves[batch.edgeCurveRuns.get(0)!.start]!.curves.at(-1)!
@@ -315,9 +312,7 @@ test("a lifted walk's link ends on the point of a node drawn as one point", () =
     nodePositions: { ...positions, 'v2+': [{ x: 20, y: 0 }] },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 20,
-    connectorThickness: 2,
+    spec: specOf(graph, 20, 2),
     drawPaths: false,
     highlight: lift('ref#0#chr', 'alt#1#chr'),
   })

@@ -3,6 +3,7 @@ import { LABEL_CHAR_PX } from '../overlayLabels'
 import { passBars } from '../passBar'
 import { loadGraph } from '../pipeline'
 import { abgrHex } from '../renderer/colorBits'
+import { drawnSpec } from '../renderer/specFixtures'
 import { walkLift } from '../walkHighlight'
 import { liftedRowInks, rowInkAt, rowInkOf } from './rowInks'
 import {
@@ -1552,10 +1553,15 @@ test("a stepless row's bar ends past its stretch, since it has no bp", () => {
 describe('rows in the lifted walks colours', () => {
   const graph = loadGraph(GFA, 'test')
   const bars = walkRows(graph, region)!
-  const lift = walkLift(graph, [
-    { walk: 'GRCh38#0#chr1', color: { field: 'progress' } },
-    { walk: 'HG1#1#ctg1', color: { field: 'progress' } },
-  ])!
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [
+        { name: 'GRCh38#0#chr1', encoding: { color: { field: 'progress' } } },
+        { name: 'HG1#1#ctg1', encoding: { color: { field: 'progress' } } },
+      ],
+    }),
+  )!
   const inks = liftedRowInks(lift.walks)
   const frame = {
     scaleX: 10,
@@ -1682,8 +1688,12 @@ describe('rows in the lifted walks colours', () => {
 
   test('a walk lifted in one colour paints its row in it flat', () => {
     const flat = liftedRowInks(
-      walkLift(graph, [{ walk: 'GRCh38#0#chr1' }, { walk: 'HG1#1#ctg1' }])!
-        .walks,
+      walkLift(
+        graph,
+        drawnSpec(graph, {
+          walks: [{ name: 'GRCh38#0#chr1' }, { name: 'HG1#1#ctg1' }],
+        }),
+      )!.walks,
     )
     const ink = rowInkOf(hg1, flat)!
     expect(ink.stops).toHaveLength(1)
@@ -1720,7 +1730,12 @@ describe('the row of a walk lifted by pass', () => {
       gfa(typeof walk === 'string' ? [`P\thap#1#ctg\t${walk}\t*`] : walk),
       'test',
     )
-    const lift = walkLift(graph, [{ walk: name, color: { field: 'pass' } }])!
+    const lift = walkLift(
+      graph,
+      drawnSpec(graph, {
+        walks: [{ name, encoding: { color: { field: 'pass' } } }],
+      }),
+    )!
     const bars = walkRows(graph, cut)!
     const row = bars.rows.find(r => r.name.startsWith('hap#1#ctg'))!
     const ink = rowInkOf(row, liftedRowInks(lift.walks))!

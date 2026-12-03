@@ -12,10 +12,11 @@ import {
 } from '../pipeline'
 import { buildGeometry } from '../renderer/GeometryBuilder'
 import { layoutGeometryInputs } from '../renderer/geometryInputs'
+import { drawnSpec } from '../renderer/specFixtures'
 import { curvePointAt } from '../util/geometry'
 import { paddedFeet } from './replacementFeet'
 
-import type { LayoutEngine } from '../pipeline'
+import type { EngineSettings, LayoutEngine } from '../pipeline'
 import type { Graph, NodeSegment } from '../types'
 
 const bases = (bp: number) => 'A'.repeat(bp)
@@ -47,10 +48,8 @@ const engine: LayoutEngine = async request => {
   }
 }
 
-const settings = {
-  quality: 1,
-  linearLayout: false,
-  bubbleSpread: 'auto' as const,
+const settings: EngineSettings = {
+  layout: { quality: 1, linear: false, spread: 'auto' },
 }
 
 const length = (points: NodeSegment[]) =>
@@ -166,9 +165,7 @@ test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, and its fee
     ),
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: drawnSpec(graph),
     drawPaths: false,
     axis: { scaleX: 1, scaleY: 1 },
   })
@@ -342,12 +339,19 @@ test('at the fit, a padded arm and a skip over folded skips each draw within the
     ),
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: drawnSpec(graph, {
+      nodes: {
+        encoding: {
+          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+        },
+      },
+      links: {
+        encoding: {
+          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+        },
+      },
+    }),
     drawPaths: false,
-    nodeWidth: 'walks',
-    edgeWidth: 'walks',
     axis,
   })
   const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
@@ -482,12 +486,19 @@ async function drawnAtFit(graph: Graph) {
     ),
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: drawnSpec(graph, {
+      nodes: {
+        encoding: {
+          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+        },
+      },
+      links: {
+        encoding: {
+          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+        },
+      },
+    }),
     drawPaths: false,
-    nodeWidth: 'walks',
-    edgeWidth: 'walks',
     axis: { scaleX: fit.scale, scaleY: fit.scale },
   })
   return { result, fit, batch }

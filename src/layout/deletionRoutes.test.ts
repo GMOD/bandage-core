@@ -7,7 +7,7 @@ import { forceLayout } from '../pipeline'
 import { routeNodes, withDeletionRoutes } from './deletionRoutes'
 import { mergeRuns } from './mergeRuns'
 
-import type { EngineRequest, LayoutEngine } from '../pipeline'
+import type { EngineRequest, EngineSettings, LayoutEngine } from '../pipeline'
 
 // 2 is 20 kb of reference that 1 -> 3 skips; 4 is an allele beside 2.
 const RGFA = [
@@ -32,10 +32,8 @@ const engine: LayoutEngine = async request => {
   }
 }
 
-const settings = {
-  quality: 1,
-  linearLayout: false,
-  bubbleSpread: 'auto' as const,
+const settings: EngineSettings = {
+  layout: { quality: 1, linear: false, spread: 'auto' },
 }
 
 function length(points: { x: number; y: number }[]) {
@@ -145,7 +143,7 @@ test('a force layout without deletion edges closes the bubble', async () => {
   }
   const { result } = await forceLayout(
     convertGFAToGraph(parseGFA(LONG_ALLELE)),
-    { ...settings, showDeletionEdges: false },
+    { ...settings, deletions: { show: false } },
     recording,
   )
   expect(result.deletionRoutes).toBeUndefined()
@@ -166,7 +164,7 @@ test('a deletion whose skipped reference the cut lost keeps its link', async () 
   const [deletion] = deletionEdges(cut)
   const { result } = await forceLayout(
     cut,
-    { ...settings, showDeletionEdges: false },
+    { ...settings, deletions: { show: false } },
     engine,
   )
   expect(result.deletionRoutes?.[deletion!.edgeIndex]).toBeDefined()

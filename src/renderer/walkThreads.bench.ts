@@ -4,6 +4,7 @@ import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
+import { drawnSpec } from './specFixtures'
 
 import type { NodeSegment } from '../types'
 
@@ -32,19 +33,19 @@ function liftedChain(nodes: number, walks: number, repeating: boolean) {
     lines.push(`W\tw${w}\t1\tchr\t0\t${nodes * 10}\t${steps.join('')}`)
   }
   const graph = convertGFAToGraph(parseGFA(lines.join('\n')))
+  const spec = drawnSpec(graph, {
+    nodes: { encoding: { strokeWidth: { value: 5 } } },
+    links: { encoding: { strokeWidth: { value: 2 } } },
+    walks: Array.from({ length: walks }, (_, w) => ({ name: `w${w}#1#chr` })),
+  })
   return {
     axis: { scaleX: 1, scaleY: 1 },
     nodePositions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform' as const,
-    contigThickness: 5,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
-    highlight: walkLift(
-      graph,
-      Array.from({ length: walks }, (_, w) => ({ walk: `w${w}#1#chr` })),
-    ),
+    highlight: walkLift(graph, spec),
   }
 }
 

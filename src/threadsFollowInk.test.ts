@@ -9,8 +9,8 @@ import { bandScale, bandWidthPx } from './renderer/walkLanes'
 import { curvePointAt } from './util/geometry'
 import { axisScaleOf } from './viewport'
 
+import type { WalkSpec } from './grammar/spec'
 import type { AxisScale, BezierCurve } from './util/geometry'
-import type { WalkLayer } from './walkEncoding'
 
 interface Point {
   x: number
@@ -45,16 +45,19 @@ const layouts = new Map<string, ReturnType<typeof laidOutGraph>>()
 async function drawnAt(width: number, height: number, zoom: number) {
   const spec = { width, height }
   const key = `${width}x${height}`
-  const laid = layouts.get(key) ?? laidOutGraph(SYNG, 'c4', undefined, spec)
+  const laid = layouts.get(key) ?? laidOutGraph(SYNG, 'c4', spec)
   layouts.set(key, laid)
   const { graph, layout } = await laid
   const names = [...new Set((graph.paths ?? []).map(p => p.name))]
   const walks = WALKS.flatMap(prefix =>
     names
       .filter(name => name === prefix || name.startsWith(`${prefix}#`))
-      .map((walk): WalkLayer => ({ walk, color: { field: 'progress' } })),
+      .map((name): WalkSpec => ({
+        name,
+        encoding: { color: { field: 'progress' } },
+      })),
   )
-  const scene = figureScene(graph, layout, { ...spec, walks })
+  const scene = figureScene(graph, layout, { spec: { ...spec, walks } })
   const fit = fitTransform(scene.bounds, width, height, false)
   const axis = axisScaleOf((fit?.scale ?? 0) * zoom, false)
   const lift = scene.lift

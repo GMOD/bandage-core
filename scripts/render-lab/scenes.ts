@@ -4,10 +4,8 @@ import { gunzipSync } from 'node:zlib'
 import { deletionEdges } from '../../src/deletionEdges'
 import { laidOutGraph } from '../../src/figureData'
 import { figureScene } from '../../src/figureScene'
-import {
-  buildGeometry,
-  computeReferenceRamp,
-} from '../../src/renderer/GeometryBuilder'
+import { resolvedSpecOf } from '../../src/grammar/resolve'
+import { buildGeometry } from '../../src/renderer/GeometryBuilder'
 import { makeGraph } from './graphgen'
 
 import type { RenderBatch } from '../../src/renderer/types'
@@ -44,12 +42,15 @@ function gfaText(path: string) {
 }
 
 async function forceScene(name: string, text: string) {
-  const { graph, layout } = await laidOutGraph(text, name, undefined, {
-    engine: 'fmmm',
+  const { graph, layout } = await laidOutGraph(text, name, {
+    layout: { engine: 'fmmm' },
   })
   const scene = figureScene(graph, layout, {
-    colorScheme: 'auto',
-    nodeWidth: 'depth',
+    spec: {
+      nodes: {
+        encoding: { strokeWidth: { field: 'depth', scale: { type: 'sqrt' } } },
+      },
+    },
   })
   const { bounds } = scene
   const scale = Math.min((W - 40) / bounds.w, (H - 40) / bounds.h)
@@ -123,12 +124,21 @@ function benchScene(name: string, backbone: number) {
     nodePositions,
     graph,
     nodeById: new Map(nodes.map(n => [n.id, n])),
-    colorScheme: 'reference-position',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec: resolvedSpecOf(
+      {
+        data: { region: `chr:0-${at}` },
+        nodes: {
+          encoding: {
+            color: { field: 'position' },
+            strokeWidth: { value: 10 },
+          },
+        },
+        links: { encoding: { strokeWidth: { value: 4 } } },
+      },
+      graph,
+    ),
     drawPaths: false,
     axis: { scaleX: scale, scaleY: 1 },
-    referenceRamp: computeReferenceRamp(graph, { start: 0, end: at }),
     deletions: new Map(
       deletionEdges(graph).map(d => [d.edgeIndex, d.bypassed]),
     ),

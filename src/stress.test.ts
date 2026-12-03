@@ -9,8 +9,10 @@ import {
 } from './renderer/Canvas2DRenderer'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { recordingCanvas } from './renderer/recordingCanvas'
+import { drawnSpec } from './renderer/specFixtures'
 
-import type { GraphNode, NodeSegment } from './types'
+import type { GraphSpec } from './grammar/spec'
+import type { Graph, GraphNode, NodeSegment } from './types'
 
 // isotropic: one scale for both axes, which is every layout but the row ones
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
@@ -94,6 +96,15 @@ test('parse + convert scales to a few thousand bubbles', () => {
   expect(elapsed).toBeLessThan(5000)
 })
 
+const specOf = (graph: Graph, spec: GraphSpec = {}) =>
+  drawnSpec(graph, {
+    ...spec,
+    nodes: {
+      encoding: { strokeWidth: { value: 10 }, ...spec.nodes?.encoding },
+    },
+    links: { encoding: { strokeWidth: { value: 4 } } },
+  })
+
 test('buildGeometry scales to a few thousand nodes', () => {
   const { gfa, totalNodes } = generateBubbleGFA(2000)
   const graph = convertGFAToGraph(parseGFA(gfa), 'stress')
@@ -105,9 +116,7 @@ test('buildGeometry scales to a few thousand nodes', () => {
     nodePositions,
     graph,
     nodeById,
-    colorScheme: 'depth',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec: specOf(graph, { nodes: { encoding: { color: { field: 'depth' } } } }),
     drawPaths: true,
     axis: iso(),
   })
@@ -131,9 +140,7 @@ test('buildGeometry scaling is roughly linear, not quadratic', () => {
       nodePositions,
       graph,
       nodeById,
-      colorScheme: 'uniform' as const,
-      contigThickness: 10,
-      connectorThickness: 4,
+      spec: specOf(graph),
       drawPaths: false,
       axis: iso(),
     }
@@ -163,9 +170,7 @@ test('viewport culling drops the vast majority of off-screen nodes', () => {
     nodePositions,
     graph,
     nodeById,
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec: specOf(graph),
     drawPaths: false,
     axis: iso(),
     viewportBounds: { minX: 0, minY: -50, maxX: 500, maxY: 50 },
@@ -205,9 +210,7 @@ function uniformBatch(bubbleCount: number) {
     nodePositions: syntheticPositions(graph.nodes),
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec: specOf(graph),
     drawPaths: false,
     // zoomed until a 2-unit link is long enough to carry a head
     axis: iso(20),
@@ -243,11 +246,17 @@ test('draw calls per frame do not grow with the graph under depth widths', () =>
       nodePositions: syntheticPositions(nodes),
       graph,
       nodeById: new Map(nodes.map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 10,
-      connectorThickness: 4,
+      spec: specOf(graph, {
+        nodes: {
+          encoding: {
+            strokeWidth: {
+              field: 'depth',
+              scale: { type: 'sqrt', range: [3, 30] },
+            },
+          },
+        },
+      }),
       drawPaths: false,
-      nodeWidth: 'depth',
       axis: iso(20),
     })
     return {

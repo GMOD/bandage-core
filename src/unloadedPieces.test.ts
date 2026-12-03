@@ -3,7 +3,6 @@ import { WalkFile } from '@gmod/gfa-tabix'
 import { isOffReference } from './anchoredNodes'
 import { bubbleLabel } from './bubbles/bubbleLabel'
 import { graphBubbles } from './bubbles/superbubbles'
-import { COLOR_SCHEMES } from './colorSchemes'
 import { serializeEl } from './el'
 import { figureSvg } from './figure'
 import { NOT_LOADED_TEXT, departureTable } from './gfa/departures'
@@ -32,25 +31,26 @@ import { walkRows } from './layout/walkRows'
 import { layoutModeByValue } from './layoutModes'
 import { LABEL_CHAR_PX } from './overlayLabels'
 import { loadGraph } from './pipeline'
+import { buildGeometry } from './renderer/GeometryBuilder'
 import {
   NOT_LOADED_COLOR,
   NOT_LOADED_CSS,
   NOT_LOADED_FILL_COLOR,
   NOT_LOADED_FILL_CSS,
   REFERENCE_RAMP_ALT_CSS,
-  buildGeometry,
-  computeColorSchemeRange,
-  getNodeColor,
-} from './renderer/GeometryBuilder'
-import { abgrHex } from './renderer/colorBits'
+  abgrHex,
+} from './renderer/colorBits'
+import { graphPaint } from './renderer/graphPaint'
+import { drawnSpec } from './renderer/specFixtures'
 import { foldThreads } from './threadFold'
-import { coarsenTubeMap } from './tubeMap/coarsen'
 import { drawTubeMap, notShownCaption, tubeMapPicture } from './tubeMap/draw'
+import { foldTubeMap } from './tubeMap/fold'
 import { tubeMapNodeColors } from './tubeMap/nodeColors'
 import { walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
 import type { GraphTables } from './gfa/graphTables'
+import type { GraphSpec } from './grammar/spec'
 import type { WalkRow, WalkRows, WalkRun } from './layout/walkRows'
 import type { TubeMapContext } from './tubeMap/draw'
 
@@ -287,8 +287,7 @@ test('a walk-rows figure gives the row names a gutter of their own', async () =>
   const { tables, region, rows } = await cut('blocks', 'c', 60, 120)
   const graph = loadGraph(tables, 'cut')
   const svg = figureSvg(graph, walkRowLayoutOf(graph, rows, region)!, {
-    width: 900,
-    region: { refName: 'c', ...region },
+    spec: { width: 900, data: { region: `c:${region.start}-${region.end}` } },
     walkRows: rows,
   })
   const longest = [rows.reference, ...rows.rows].reduce(
@@ -311,8 +310,7 @@ test('a row name in a figure sits on a backing of its own, over whatever the dra
   const graph = loadGraph(tables, 'cut', { referencePath: 'R#0#c' })
   const layout = layoutModeByValue('auto').run(graph, region)!
   const svg = figureSvg(graph, layout, {
-    width: 900,
-    region: { refName: 'c', ...region },
+    spec: { width: 900, data: { region: `c:${region.start}-${region.end}` } },
   })
   const label = layout.rowLabels![0]!.label
   expect(svg).toMatch(
@@ -667,14 +665,14 @@ test('the tube map merges no placeholder with a loaded node, and keeps its box n
   expect(boxes(besideTables(new Uint8Array(5)))).toContain('3:800')
 })
 
-test('a coarse tube map route through a placeholder is not loaded, and one through loaded nodes is', () => {
+test('a folded tube map route through a placeholder is not loaded, and one through loaded nodes is', () => {
   const tables = twinTables()
   tables.nodes.refs[3] = 3
   tables.nodes.refNames.push('C#1#c')
   const graph = loadGraph(tables, 'cut', { referencePath: 'GRCh38#0#chr1' })
-  const coarse = coarsenTubeMap(graph, 50)!
+  const folded = foldTubeMap(graph, 50)!
   const route = (id: string) =>
-    coarse.graph.nodes.find(node => node.id === coarse.coarseOf.get(id))!
+    folded.graph.nodes.find(node => node.id === folded.foldedInto.get(id))!
   for (const node of graph.nodes.filter(n => n.placeholder)) {
     expect(route(node.id)).toMatchObject({ placeholder: true, length: 500 })
   }
@@ -687,7 +685,19 @@ test('a tube map box of steps not loaded is untinted and dashed, and says its no
     undefined,
   )!.tubeMap!
   const placeholder = drawing.graph.nodes.find(node => node.placeholder)!
-  const tints = tubeMapNodeColors(drawing.graph, 'random')!
+  const tints = tubeMapNodeColors(
+    drawing.graph,
+    drawnSpec(drawing.graph, {
+      nodes: {
+        encoding: {
+          color: {
+            field: 'node',
+            scale: { type: 'ordinal', scheme: 'random' },
+          },
+        },
+      },
+    }),
+  )!
   expect(tints.has(placeholder.id)).toBe(false)
   expect(tints.size).toBe(drawing.graph.nodes.length - 1)
   const picture = tubeMapPicture(drawing)
@@ -754,16 +764,46 @@ test('a placeholder is untinted grey, apart from the exon outline and the off-re
 
 test('a node layout draws a placeholder as a hollow node of its bp under every scheme, outside the colour ranges', () => {
   const graph = loadGraph(twinTables(), 'cut')
-  const range = computeColorSchemeRange(graph)
   const placeholders = graph.nodes.filter(node => node.placeholder)
   const loadedOff = graph.nodes.find(node => node.name === '3')!
   expect(placeholders).toHaveLength(2)
-  for (const { value } of COLOR_SCHEMES) {
-    const scheme = value === 'auto' ? 'reference-position' : value
+  const colorSpecs: GraphSpec[] = [
+    {},
+    { nodes: { encoding: { color: undefined } } },
+    { nodes: { encoding: { color: { field: 'position' } } } },
+    {
+      nodes: {
+        encoding: {
+          color: {
+            field: 'node',
+            scale: { type: 'ordinal', scheme: 'random' },
+          },
+        },
+      },
+    },
+    {
+      nodes: {
+        encoding: { color: { field: 'order', scale: { scheme: 'wheel' } } },
+      },
+    },
+    { nodes: { encoding: { color: { field: 'depth' } } } },
+    { nodes: { encoding: { color: { field: 'length' } } } },
+    {
+      nodes: {
+        encoding: { color: { field: 'rank', scale: { scheme: 'rank' } } },
+      },
+    },
+    { nodes: { encoding: { color: { value: '#a0a0a0' } } } },
+  ]
+  for (const colorSpec of colorSpecs) {
+    const paint = graphPaint(drawnSpec(graph, colorSpec), graph)
     for (const node of placeholders) {
-      expect(getNodeColor(node, 0, scheme, range)).toBe(NOT_LOADED_COLOR)
+      expect([colorSpec, paint.color(node)]).toEqual([
+        colorSpec,
+        NOT_LOADED_COLOR,
+      ])
     }
-    expect(getNodeColor(loadedOff, 0, scheme, range)).not.toBe(NOT_LOADED_COLOR)
+    expect(paint.color(loadedOff)).not.toBe(NOT_LOADED_COLOR)
   }
   const stretched = {
     ...graph,
@@ -771,7 +811,14 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
       node.placeholder ? { ...node, length: 9_000_000 } : node,
     ),
   }
-  expect(computeColorSchemeRange(stretched).maxLength).toBe(1000)
+  const lengthSpec: GraphSpec = {
+    nodes: { encoding: { color: { field: 'length' } } },
+  }
+  const stretchedPaint = graphPaint(drawnSpec(stretched, lengthSpec), stretched)
+  const paint = graphPaint(drawnSpec(graph, lengthSpec), graph)
+  for (const node of graph.nodes.filter(n => !n.placeholder)) {
+    expect(stretchedPaint.color(node)).toBe(paint.color(node))
+  }
   const layout = layoutModeByValue('auto').run(graph, undefined)!
   for (const node of placeholders) {
     const [from, to] = layout.nodePositions[node.id]!
@@ -781,10 +828,17 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
     graph,
     nodeById: new Map(graph.nodes.map(node => [node.id, node])),
     nodePositions: layout.nodePositions,
-    colorScheme: 'random',
+    spec: drawnSpec(graph, {
+      nodes: {
+        encoding: {
+          color: {
+            field: 'node',
+            scale: { type: 'ordinal', scheme: 'random' },
+          },
+        },
+      },
+    }),
     axis: { scaleX: 1, scaleY: 1 },
-    contigThickness: 6,
-    connectorThickness: 2,
     drawPaths: false,
   })
   const strokesOf = (id: string) => {
@@ -798,7 +852,7 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
     expect(fill!.thickness).toBe(rim!.thickness - 1.5)
   }
   expect(strokesOf(loadedOff.id)).toHaveLength(1)
-  const svg = figureSvg(graph, layout, { width: 600 })
+  const svg = figureSvg(graph, layout, { spec: { width: 600 } })
   expect(svg).toContain(
     `fill="${abgrHex(NOT_LOADED_FILL_COLOR)}" stroke="${abgrHex(NOT_LOADED_COLOR)}"`,
   )
@@ -812,7 +866,7 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
   )
   expect(
     figureSvg(allLoaded, layoutModeByValue('auto').run(allLoaded, undefined)!, {
-      width: 600,
+      spec: { width: 600 },
     }),
   ).not.toContain('nodes not shown')
 })
@@ -848,7 +902,10 @@ test('a lifted walk keeps a run not loaded in its own colour, counts its bp apar
   const graph = loadGraph(twinTables(), 'cut', {
     referencePath: 'GRCh38#0#chr1',
   })
-  const lift = walkLift(graph, [{ walk: 'A#1#a' }, { walk: 'C#1#c' }])!
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, { walks: [{ name: 'A#1#a' }, { name: 'C#1#c' }] }),
+  )!
   const [a, c] = lift.walks
   const placeholder = graph.nodes.find(node => node.placeholder)!
   expect(a!.colors.get(placeholder.id)).toBe(NOT_LOADED_COLOR)
@@ -866,8 +923,7 @@ test('a walk-rows figure of an unloaded cut is the figure of the loaded cut', as
     })
     const graph = loadGraph(tables, 'cut')
     return figureSvg(graph, walkRowLayoutOf(graph, rows, region)!, {
-      width: 900,
-      region: { refName: 'c', ...region },
+      spec: { width: 900, data: { region: `c:${region.start}-${region.end}` } },
       walkRows: rows,
     })
   }

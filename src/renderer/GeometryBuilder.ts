@@ -1,38 +1,15 @@
 import {
   drawnAlongStable,
   isBackbone,
-  isLoadedBackbone,
   readsAsReference,
 } from '../anchoredNodes'
 import { edgeCurvesOf } from '../deletionEdges'
-import { drawnEdgeWidth, linkWidthPx } from '../edgeWidths'
 import { linkKey } from '../gfa/linkKey'
 import { polylineSlice } from '../layout/mergeRuns'
 import { NO_FOLD, SMALL_SITE_PX, foldedSites, skipBpOf } from '../levelOfDetail'
-import {
-  drawnNodeWidth,
-  nodeWidthPx,
-  linkPasses,
-  mostPasses,
-  runWidthPx,
-  countLanes,
-  walkLaneWidthPx,
-  widthNorm,
-} from '../nodeWidths'
+import { runWidthPx, countLanes, walkLaneWidthPx } from '../nodeWidths'
 import { onOtherWalks } from '../otherWalks'
-import {
-  PATH_LIGHTNESS,
-  PATH_SATURATION,
-  nameHue,
-  pathHueAt,
-} from '../pathColors'
-import {
-  REFERENCE_RAMP_LIGHTNESS,
-  REFERENCE_RAMP_SATURATION,
-  rampHueAt,
-  rampPieces,
-} from '../referenceRampCss'
-import { referenceMidpoints } from '../referenceSpan'
+import { PATH_LIGHTNESS, PATH_SATURATION, pathHueAt } from '../pathColors'
 import { drawnSiteEncoding } from '../siteEncoding'
 import {
   DELETION_DASH_PX,
@@ -54,7 +31,16 @@ import {
 import { pushTo } from '../util/groups'
 import { weakMemo } from '../util/weakMemo'
 import { linksAlongNodes } from './alongNodes'
-import { FADED_ALPHA, abgrToCssRgba, fadeAbgr, packAbgr } from './colorBits'
+import {
+  FADED_ALPHA,
+  NOT_LOADED_FILL_COLOR,
+  NOT_LOADED_RIM_PX,
+  abgrToCssRgba,
+  fadeAbgr,
+  packAbgr,
+  packHsl,
+} from './colorBits'
+import { graphPaint } from './graphPaint'
 import { LANE_HEAD_LENGTH, laneHeadPlacer, laneHeadWidth } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
 import {
@@ -77,23 +63,13 @@ import {
   walkSteps,
 } from './walkLanes'
 
-import type { ResolvedColorScheme } from '../colorSchemes'
-import type { EdgeWidth } from '../edgeWidths'
+import type { GraphSpec } from '../grammar/spec'
 import type { DeletionRoutes } from '../layout/deletionRoutes'
-import type {
-  Fold,
-  Run as FoldRun,
-  ShortSkip,
-  Site,
-  SmallSites,
-} from '../levelOfDetail'
-import type { NodeWidth } from '../nodeWidths'
-import type { GraphEncoding } from '../siteEncoding'
+import type { Fold, Run as FoldRun, ShortSkip, Site } from '../levelOfDetail'
 import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
 import type { RouteStep, WalkLift } from '../walkHighlight'
-import type { LineEnds } from './looseEnds'
 import type {
   Arrowhead,
   EdgeCurveBatch,
@@ -616,25 +592,15 @@ export interface BuildOptions {
   nodePositions: Record<string, NodeSegment[]>
   graph: Graph
   nodeById: Map<string, GraphNode>
-  colorScheme: ResolvedColorScheme
-  contigThickness: number
-  connectorThickness: number
-  // Whether to paint per path — the RESOLVED answer, not the raw view prop.
-  // Past MAX_PATH_COLORS a graph's paths are not drawable as colours at all and
-  // the model hands over `false`, which is the one place that decides it for
-  // the stripes, the ribbons and the key together. Same contract as
-  // `colorScheme` above, which arrives with 'auto' already resolved.
+  // the spec as resolveGraphSpec resolved it on this graph: node colour and
+  // width, link width, thread width, the fade, sites, line ends and
+  // whether small sites fold all come from it
+  spec: GraphSpec
+  // Whether to paint per path — the RESOLVED answer, not the spec's
+  // `paths.show`. Past MAX_PATH_COLORS a graph's paths are not drawable as
+  // colours at all and the model hands over `false`, which is the one place
+  // that decides it for the stripes, the ribbons and the key together.
   drawPaths: boolean
-  // thicker by walks, depth or frequency, or every node at
-  // `contigThickness`, as drawnNodeWidth resolves it on the graph; see
-  // nodeWidths.ts
-  nodeWidth?: NodeWidth
-  // how a collapsed site's band is drawn: its `site.ticks`, stated or not,
-  // in place of the fold's (siteEncoding.ts), where a site encoding is given
-  encoding?: GraphEncoding
-  // thicker by the walks taking a link, or every link at
-  // `connectorThickness`, as drawnEdgeWidth resolves it; see edgeWidths.ts
-  edgeWidth?: EdgeWidth
   // walks lifted out: each draws a lane of its own along the nodes it visits,
   // their links draw dark and heavy, and everything else fades to a fraction
   // of its alpha
@@ -645,15 +611,7 @@ export interface BuildOptions {
   // keeps a caller from supplying an x scale and defaulting y, which draws a
   // wrong picture and reports nothing. See AxisScale.
   axis: AxisScale
-  linearLayout?: boolean
   viewportBounds?: { minX: number; minY: number; maxX: number; maxY: number }
-  // What the 'reference-position' scheme paints from: each node's midpoint on
-  // the reference, and the interval the hue spans. Unused by every other
-  // scheme, and passed in rather than derived here for the reason `deletions`
-  // below is — it costs a neighbour walk per node, it is a fact about the
-  // graph, and this function runs on every pan. `computeReferenceRamp` is what
-  // builds one.
-  referenceRamp?: ReferenceRamp
   // links that skip reference sequence (deletionEdges()), keyed by their index
   // into graph.edges and carrying the backbone node ids they bypass. Passed in
   // rather than derived here because the model can hold it against the graph,
@@ -667,308 +625,9 @@ export interface BuildOptions {
   // Bumped when a drag moves the positions in place, which their identity
   // cannot report. Only the shared curve cache reads it; see baseEdgeCurves.
   version?: number
-  // 'hidden' when absent: what is too small to draw at this scale is not drawn
-  smallSites?: SmallSites
-  // 'tip' when absent: how a line ends whose sequence leads on outside the
-  // loaded region (looseEnds.ts)
-  lineEnds?: LineEnds
-}
-
-export function hslToRgb(
-  h: number,
-  s: number,
-  l: number,
-): [number, number, number] {
-  const c = (1 - Math.abs(2 * l - 1)) * s
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
-  const m = l - c / 2
-  let r = 0
-  let g = 0
-  let b = 0
-  if (h < 60) {
-    r = c
-    g = x
-  } else if (h < 120) {
-    r = x
-    g = c
-  } else if (h < 180) {
-    g = c
-    b = x
-  } else if (h < 240) {
-    g = x
-    b = c
-  } else if (h < 300) {
-    r = x
-    b = c
-  } else {
-    r = c
-    b = x
-  }
-  return [r + m, g + m, b + m]
-}
-
-export function packHsl(h: number, s: number, l: number, a = 1) {
-  const [r, g, b] = hslToRgb(h, s, l)
-  return packAbgr(
-    Math.round(r * 255),
-    Math.round(g * 255),
-    Math.round(b * 255),
-    Math.round(a * 255),
-  )
-}
-
-// Evenly-spaced RGB gradient stops (0-255 per channel).
-const DEPTH_GRADIENT = [
-  [68, 1, 84],
-  [59, 82, 139],
-  [33, 145, 140],
-  [94, 201, 98],
-  [253, 231, 37],
-] as const
-
-// ranks >= 1, i.e. everything off the reference backbone
-const STABLE_RANK_GRADIENT = [
-  [237, 137, 44],
-  [158, 42, 122],
-] as const
-
-const NODE_LENGTH_GRADIENT = [
-  [220, 50, 50],
-  [50, 120, 220],
-] as const
-
-// Sample a piecewise-linear RGB gradient; t is clamped to [0,1].
-function sampleGradient(
-  stops: readonly (readonly [number, number, number])[],
-  t: number,
-) {
-  const pos = Math.max(0, Math.min(1, t)) * (stops.length - 1)
-  const i = Math.min(stops.length - 2, Math.floor(pos))
-  const f = pos - i
-  const a = stops[i]!
-  const b = stops[i + 1]!
-  return packAbgr(
-    Math.round(a[0] + (b[0] - a[0]) * f),
-    Math.round(a[1] + (b[1] - a[1]) * f),
-    Math.round(a[2] + (b[2] - a[2]) * f),
-    255,
-  )
-}
-
-// Deterministic color from a string (djb2-style hash → HSL hue), for the
-// `random` node scheme. The path ribbons do NOT use this — see pathHueAt.
-function hashColor(str: string, alpha: number) {
-  return packHsl(nameHue(str), PATH_SATURATION, PATH_LIGHTNESS, alpha)
 }
 
 export { REFERENCE_RAMP_MAX_HUE } from '../referenceRampCss'
-
-// Off-reference segments come off the ramp entirely and paint one flat charcoal.
-//
-// They used to keep the hue of the reference they replace, paler and softer, on
-// the argument that the correspondence is the whole scheme. Two rounds of docs
-// review say otherwise: a pale hue is still a hue on the ramp, so an alternative
-// allele reads as reference sequence at that position rather than as sequence
-// the reference does not have — "non-backbone parts of the bandage graph could
-// be coloured in a non-spectrum colouring". Nothing is lost by dropping the hue,
-// because in both anchored layouts an allele's x already states which reference
-// position it attaches to, and in the force layout its position states nothing
-// to begin with.
-//
-// Every node off the backbone takes it, however far it sits from the reference,
-// so the colour states one fact a reader can check: the reference path does not
-// visit this node.
-const REFERENCE_RAMP_ALT_RGB = [60, 65, 72] as const
-export const REFERENCE_RAMP_ALT_COLOR = packAbgr(...REFERENCE_RAMP_ALT_RGB, 255)
-export const REFERENCE_RAMP_ALT_CSS = `rgb(${REFERENCE_RAMP_ALT_RGB.join(', ')})`
-// A stretch whose nodes a cut didn't load is no sequence on the ramp, no exon
-// and no allele off the reference, so it is drawn hollow in an untinted grey
-// lighter than the off-reference charcoal
-const NOT_LOADED_RGB = [128, 128, 128] as const
-const NOT_LOADED_FILL_RGB = [244, 244, 244] as const
-export const NOT_LOADED_COLOR = packAbgr(...NOT_LOADED_RGB, 255)
-export const NOT_LOADED_CSS = `rgb(${NOT_LOADED_RGB.join(', ')})`
-export const NOT_LOADED_FILL_COLOR = packAbgr(...NOT_LOADED_FILL_RGB, 255)
-export const NOT_LOADED_FILL_CSS = `rgb(${NOT_LOADED_FILL_RGB.join(', ')})`
-export const NOT_LOADED_RIM_PX = 1.5
-
-export interface ReferenceRamp {
-  start: number
-  span: number
-  midpoints: Map<string, number>
-}
-
-// How far along the ramp a node sits, for a backbone node only: everything
-// off the backbone is charcoal, wherever it branches
-export function rampFraction(node: GraphNode, ramp: ReferenceRamp) {
-  const mid = ramp.midpoints.get(node.id)
-  return isBackbone(node) && mid !== undefined
-    ? (mid - ramp.start) / ramp.span
-    : undefined
-}
-
-export interface ColorSchemeRange {
-  minDepth: number
-  maxDepth: number
-  minLength: number
-  maxLength: number
-  maxRank: number
-  nodeCount: number
-  referenceRamp?: ReferenceRamp
-}
-
-// The domain is stated by the caller — the region the subgraph was cut from —
-// rather than measured off the nodes, because a linear view has no way to know
-// what the cut reached: segments overrun the region at both edges, so a
-// measured domain would shift the hue of every node by an amount the other
-// panel cannot compute. With no region (a whole-file import) the drawn extent
-// is all there is, and the ramp is then only comparable to itself.
-export function computeReferenceRamp(
-  graph: Graph,
-  domain: { start: number; end: number } | undefined,
-): ReferenceRamp {
-  const midpoints = referenceMidpoints(graph)
-  if (domain && domain.end > domain.start) {
-    return {
-      start: domain.start,
-      span: domain.end - domain.start,
-      midpoints,
-    }
-  }
-  let min = Infinity
-  let max = -Infinity
-  for (const mid of midpoints.values()) {
-    min = Math.min(min, mid)
-    max = Math.max(max, mid)
-  }
-  return {
-    start: min === Infinity ? 0 : min,
-    span: max > min ? max - min : 1,
-    midpoints,
-  }
-}
-
-export function computeColorSchemeRange(
-  graph: Graph,
-  referenceRamp?: ReferenceRamp,
-) {
-  let minDepth = Infinity
-  let maxDepth = -Infinity
-  let minLength = Infinity
-  let maxLength = -Infinity
-  let maxRank = 0
-  for (const n of graph.nodes) {
-    if (!n.placeholder) {
-      if (n.stable !== undefined && n.stable.rank > maxRank) {
-        maxRank = n.stable.rank
-      }
-      if (n.depth < minDepth) {
-        minDepth = n.depth
-      }
-      if (n.depth > maxDepth) {
-        maxDepth = n.depth
-      }
-      if (n.length < minLength) {
-        minLength = n.length
-      }
-      if (n.length > maxLength) {
-        maxLength = n.length
-      }
-    }
-  }
-  return {
-    minDepth,
-    maxDepth,
-    minLength,
-    maxLength,
-    maxRank,
-    nodeCount: graph.nodes.length,
-    referenceRamp,
-  } satisfies ColorSchemeRange
-}
-
-export function getNodeColor(
-  node: GraphNode,
-  nodeIndex: number,
-  colorScheme: ResolvedColorScheme,
-  range: ColorSchemeRange,
-) {
-  return node.placeholder
-    ? NOT_LOADED_COLOR
-    : schemeColor(node, nodeIndex, colorScheme, range)
-}
-
-function schemeColor(
-  node: GraphNode,
-  nodeIndex: number,
-  colorScheme: ResolvedColorScheme,
-  range: ColorSchemeRange,
-) {
-  switch (colorScheme) {
-    case 'random':
-      return hashColor(node.id, 1)
-
-    case 'depth':
-      return sampleGradient(
-        DEPTH_GRADIENT,
-        range.maxDepth > range.minDepth
-          ? (node.depth - range.minDepth) / (range.maxDepth - range.minDepth)
-          : 0.5,
-      )
-
-    case 'node-length':
-      return sampleGradient(
-        NODE_LENGTH_GRADIENT,
-        range.maxLength > range.minLength
-          ? (node.length - range.minLength) /
-              (range.maxLength - range.minLength)
-          : 0.5,
-      )
-
-    // rGFA states the backbone rather than leaving it to be inferred: rank 0 is
-    // the reference, higher ranks are the sequence that diverges from it. A
-    // graph with no SR tags draws every node as unranked.
-    case 'stable-rank':
-      return node.stable === undefined
-        ? packAbgr(160, 160, 160, 255)
-        : node.stable.rank === 0
-          ? packAbgr(52, 152, 219, 255)
-          : sampleGradient(
-              STABLE_RANK_GRADIENT,
-              range.maxRank > 1
-                ? (node.stable.rank - 1) / (range.maxRank - 1)
-                : 0,
-            )
-
-    // Position on the reference, the one quantity both panels of a
-    // graph-over-linear figure can state, so only the backbone takes a hue
-    case 'reference-position': {
-      const ramp = range.referenceRamp
-      if (ramp === undefined) {
-        return packAbgr(160, 160, 160, 255)
-      }
-      const t = rampFraction(node, ramp)
-      return t === undefined
-        ? REFERENCE_RAMP_ALT_COLOR
-        : packHsl(
-            rampHueAt(t),
-            REFERENCE_RAMP_SATURATION,
-            REFERENCE_RAMP_LIGHTNESS,
-          )
-    }
-
-    case 'grey':
-      return packAbgr(160, 160, 160, 255)
-
-    case 'rainbow': {
-      const hue = range.nodeCount > 1 ? (nodeIndex / range.nodeCount) * 360 : 0
-      return packHsl(hue, 0.75, 0.5)
-    }
-
-    default:
-      return packAbgr(52, 152, 219, 255)
-  }
-}
 
 // The SCREEN angle an arrowhead points: a cubic's tangent at t=1, which runs
 // from its last control point to its endpoint, so no tessellation is needed.
@@ -1178,17 +837,10 @@ const sharedCurvesOf = ({
   )
 
 const sitesFold = (
-  {
-    graph,
-    nodePositions,
-    axis,
-    deletions,
-    hiddenEdges,
-    smallSites = 'hidden',
-  }: BuildOptions,
+  { graph, nodePositions, axis, deletions, hiddenEdges, spec }: BuildOptions,
   curves: EdgeCurves,
 ) =>
-  smallSites === 'hidden'
+  !spec.sites?.small?.show
     ? foldedSites(graph, nodePositions, axis, curves, deletions, hiddenEdges)
     : NO_FOLD
 
@@ -1206,8 +858,7 @@ function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
     hiddenEdges,
     highlight,
     drawPaths,
-    contigThickness,
-    connectorThickness,
+    spec,
   } = options
   return archlessCache(
     curves,
@@ -1216,18 +867,11 @@ function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
       hiddenEdges,
       highlight?.walks.length ? highlight.edgeIndexes : undefined,
       drawPaths,
-      contigThickness,
-      connectorThickness,
-      options.nodeWidth,
-      options.edgeWidth,
+      spec,
+      graph,
     ],
     () => {
-      const nodeWidth = drawnNodeWidth(graph, options.nodeWidth ?? 'uniform')
-      const edgeWidth = drawnEdgeWidth(graph, options.edgeWidth ?? 'uniform')
-      const perPass =
-        edgeWidth === 'walks'
-          ? contigThickness / mostPasses(graph, nodeWidth === 'walks')
-          : 0
+      const paint = graphPaint(spec, graph)
       const short = new Set<number>()
       graph.edges.forEach((edge, ei) => {
         const arc = curves.get(ei)
@@ -1245,12 +889,7 @@ function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
           !fold.edges.has(ei) &&
           !hiddenEdges?.has(ei)
         ) {
-          const width = linkWidthPx(
-            linkPasses(edge),
-            perPass,
-            edgeWidth,
-            connectorThickness,
-          )
+          const width = paint.linkWidth(edge, ei)
           if (
             !curves.arcs.has(ei) ||
             spanPx(arc, axis) < Math.max(SKIP_LEVEL_PX, 3 * width)
@@ -1310,31 +949,22 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     nodePositions,
     graph,
     nodeById,
-    colorScheme,
-    contigThickness,
-    connectorThickness,
+    spec,
     drawPaths,
     highlight,
     axis,
-    linearLayout,
     viewportBounds,
-    referenceRamp,
     deletions,
     stranded,
     hiddenEdges,
     version = 0,
-    lineEnds = 'tip',
   } = options
-  const nodeWidth = drawnNodeWidth(graph, options.nodeWidth ?? 'uniform')
-  const edgeWidth = drawnEdgeWidth(graph, options.edgeWidth ?? 'uniform')
+  const paint = graphPaint(spec, graph)
+  const contigThickness = paint.thickness
+  const connectorThickness = paint.connector
+  const linearLayout = spec.layout?.linear
+  const lineEnds = spec.ends?.show === false ? 'stop' : 'tip'
   const walked = !!graph.paths?.length
-  const widthScale = widthNorm(graph, nodeWidth)
-  const perPass =
-    edgeWidth === 'walks'
-      ? contigThickness / mostPasses(graph, nodeWidth === 'walks')
-      : 0
-  const linkPx = (walks: number) =>
-    linkWidthPx(walks, perPass, edgeWidth, connectorThickness)
   const scale = axis.scaleX
   const worldPerScreenPx = 1 / Math.max(scale, MIN_SCALE_FOR_OFFSET)
   const yToX = yToXOf(axis)
@@ -1389,26 +1019,8 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
   const edgeCurves: EdgeCurveBatch[] = []
   const edgeCurveRuns = new Map<number, Run>()
 
-  const colorRange = computeColorSchemeRange(graph, referenceRamp)
-
-  const nodeIndexMap = new Map<string, number>()
-  if (colorScheme === 'rainbow') {
-    for (let i = 0; i < graph.nodes.length; i++) {
-      nodeIndexMap.set(graph.nodes[i]!.id, i)
-    }
-  }
-  const nodeInk = (node: GraphNode) =>
-    movedInk(
-      node,
-      getNodeColor(
-        node,
-        nodeIndexMap.get(node.id) ?? 0,
-        colorScheme,
-        colorRange,
-      ),
-    )
-  const widthOf = (node: GraphNode) =>
-    nodeWidthPx(node, contigThickness, nodeWidth, widthScale)
+  const nodeInk = (node: GraphNode) => movedInk(node, paint.color(node))
+  const widthOf = paint.width
   const runWidth = (run: FoldRun, alone: GraphNode) =>
     runWidthPx(run, widthOf(alone), id => {
       const end = nodeById.get(id)
@@ -1420,32 +1032,14 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
   // in the hue of its middle, cut along the node the way it is drawn along the
   // reference; undefined where the node takes one colour
   const rampedPieces = (node: GraphNode, points: NodeSegment[]) => {
-    const pieces =
-      referenceRamp &&
-      colorScheme === 'reference-position' &&
-      isLoadedBackbone(node)
-        ? rampPieces(
-            { start: node.stable.start, bp: node.length },
-            {
-              start: referenceRamp.start,
-              end: referenceRamp.start + referenceRamp.span,
-            },
-          )
-        : []
+    const pieces = paint.pieces(node)
     const along = laidAlongReference(node)
     return pieces.length > 1
-      ? pieces.map(({ from, to, t }) => ({
+      ? pieces.map(({ from, to, color }) => ({
           points: along
             ? polylineSlice(points, from, to)
             : polylineSlice(points, 1 - to, 1 - from),
-          color: movedInk(
-            node,
-            packHsl(
-              rampHueAt(t),
-              REFERENCE_RAMP_SATURATION,
-              REFERENCE_RAMP_LIGHTNESS,
-            ),
-          ),
+          color: movedInk(node, color),
         }))
       : undefined
   }
@@ -2289,8 +1883,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           axis.scaleY,
           graph,
           nodeById,
-          contigThickness,
-          nodeWidth,
+          spec,
           drawPaths,
           collapse,
         ],
@@ -2398,10 +1991,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
           deletions,
           hiddenEdges,
           collapse,
-          connectorThickness,
-          contigThickness,
-          nodeWidth,
-          edgeWidth,
+          spec,
           drawPaths,
         ],
         () => {
@@ -2436,7 +2026,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
                     edgeHalfWidth:
                       (drawPaths && numPaths > 0
                         ? connectorThickness
-                        : linkPx(linkPasses(edge))) / 2,
+                        : paint.linkWidth(edge, ei)) / 2,
                     nodeHalfWidth:
                       (toNode ? widthOf(toNode) : contigThickness) / 2,
                     scale,
@@ -2541,7 +2131,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     const edgeThickness =
       (dashed
         ? connectorThickness * DELETION_THICKNESS_FACTOR
-        : linkPx(linkPasses(edge))) / 2
+        : paint.linkWidth(edge, ei)) / 2
     const skips = isDeletion || (!plainLink && !!deletions?.has(ei))
 
     // An arrowhead states which way a LINK is read, which is a property of the
@@ -2854,8 +2444,8 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     : undefined
   // a collapsed site as its band: in steps by the haplotypes at least so long
   // where node width counts haplotypes and the fold asks for steps, else plain
-  const site = drawnSiteEncoding(graph, nodeWidth, options.encoding)
-  const stepped = site.thickness.field === 'reaching'
+  const site = drawnSiteEncoding(graph, spec)
+  const stepped = site.strokeWidth?.field === 'reaching'
   const ticks = site.ticks ? { worldPerScreenPx } : undefined
   const bandStrokes = (node: GraphNode, segments: NodeSegment[], ink: number) =>
     stepped

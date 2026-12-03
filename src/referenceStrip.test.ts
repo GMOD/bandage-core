@@ -10,9 +10,9 @@ import {
   stripFadedShown,
   stripPixels,
 } from './referenceStrip'
-import { computeReferenceRamp, packHsl } from './renderer/GeometryBuilder'
-import { abgrToCssRgba, packAbgr } from './renderer/colorBits'
+import { abgrToCssRgba, packAbgr, packHsl } from './renderer/colorBits'
 import { recordingCanvas } from './renderer/recordingCanvas'
+import { drawnSpec } from './renderer/specFixtures'
 
 import type { Graph, GraphNode } from './types'
 
@@ -43,12 +43,14 @@ const graph: Graph = {
   ],
 }
 
+const plain = drawnSpec(graph)
+const byPosition = drawnSpec(graph, {
+  nodes: { encoding: { color: { field: 'position' } } },
+  data: { region: 'chr1:1000-1200' },
+})
+
 test('the strip is the backbone in bp order, painted the hue of its node', () => {
-  const ramp = computeReferenceRamp(graph, { start: 1000, end: 1200 })
-  const blocks = referenceStripBlocks(graph, {
-    colorScheme: 'reference-position',
-    referenceRamp: ramp,
-  })
+  const blocks = referenceStripBlocks(graph, { spec: byPosition })
   expect(blocks.map(b => [b.node, b.bp0, b.bp1])).toEqual([
     ['a', 1000, 1100],
     ['b', 1100, 1150],
@@ -62,11 +64,7 @@ test('the strip is the backbone in bp order, painted the hue of its node', () =>
 // A reference node the window's ramp spans drew as one block in the hue of
 // its middle, as the graph drew it
 test('a block the ramp spans is painted in pieces, each the hue of its own middle, in whole pixels that abut', () => {
-  const ramp = computeReferenceRamp(graph, { start: 1000, end: 1200 })
-  const blocks = referenceStripBlocks(graph, {
-    colorScheme: 'reference-position',
-    referenceRamp: ramp,
-  })
+  const blocks = referenceStripBlocks(graph, { spec: byPosition })
   const a = blocks[0]!
   expect(a.pieces).toHaveLength(150 / RAMP_PIECE_DEG)
   a.pieces!.forEach((piece, k) => {
@@ -93,7 +91,7 @@ test('a lane coloured by reference position cuts its row of a block where the la
     { from: 0.5, to: 1, color: packAbgr(4, 5, 6, 255) },
   ]
   const [a] = referenceStripBlocks(graph, {
-    colorScheme: 'reference-position',
+    spec: byPosition,
     walks: [
       { colors: new Map([['a', lane]]), rampColors: new Map([['a', cut]]) },
       { colors: new Map([['a', other]]) },
@@ -117,7 +115,7 @@ test('under lifted walks a block is a row per walk in its lane, pale where the w
   const ref = packAbgr(10, 20, 30, 255)
   const hap = packAbgr(40, 50, 60, 255)
   const blocks = referenceStripBlocks(graph, {
-    colorScheme: 'uniform',
+    spec: plain,
     walks: [
       { colors: new Map(['a', 'b', 'c'].map(id => [id, ref])) },
       { colors: new Map(['a', 'x', 'c'].map(id => [id, hap])) },
@@ -172,7 +170,7 @@ test('blocks wide enough to read one by one alternate tiers where they touch', (
 })
 
 test('a block is hit where the linear view places its bp', () => {
-  const blocks = referenceStripBlocks(graph, { colorScheme: 'uniform' })
+  const blocks = referenceStripBlocks(graph, { spec: plain })
   const frame = { scale: 0.5, translateX: -500 }
   expect(stripBlockAt(blocks, frame, 25, 4)).toBe('a')
   expect(stripBlockAt(blocks, frame, 60, 4)).toBe('b')
@@ -184,7 +182,7 @@ test('a block is hit where the linear view places its bp', () => {
 
 test('pale is shown only while a pale block is inside the window', () => {
   const blocks = referenceStripBlocks(graph, {
-    colorScheme: 'uniform',
+    spec: plain,
     walks: [{ colors: new Map(['a', 'c'].map(id => [id, 0])) }],
   })
   // bp 1000 to 1100, which a fills, with b starting on its right edge

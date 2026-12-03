@@ -11,8 +11,8 @@ import { gfaTables } from '../gfa/gfaTables'
 import { graphFromTables } from '../gfa/graphTables'
 import { writeRgfa } from '../gfa/writeRgfa'
 import { layoutEngine } from '../layoutEngines'
-import { engineSettingsOf, forceLayout, loadGraph } from '../pipeline'
-import { coarsenTubeMap } from '../tubeMap/coarsen'
+import { forceLayout, loadGraph } from '../pipeline'
+import { foldTubeMap } from '../tubeMap/fold'
 import { ownStrand, strandSides } from '../util/geometry'
 import { readAlongReference } from './referenceReading'
 
@@ -105,7 +105,7 @@ const skips = (graph: Graph) =>
 async function drawn(graph: Graph, engine: LayoutEngineKind) {
   const { result } = await forceLayout(
     graph,
-    engineSettingsOf({ engine }),
+    { layout: { engine } },
     layoutEngine,
     { width: 1000, height: 700 },
   )
@@ -272,10 +272,10 @@ test('the link that skips reference a run steps backwards is found under tags', 
 test.each(Object.entries(ANCHORINGS))(
   "the tube map's fold reads a walk along a reference stepped backwards as no inversion, anchored by %s",
   (_by, tagged) => {
-    const coarse = coarsenTubeMap(load(ALL_BACKWARDS, tagged), 50)!
-    expect([...coarse.cuts.values()]).not.toContain('inversion')
+    const folded = foldTubeMap(load(ALL_BACKWARDS, tagged), 50)!
+    expect([...folded.cuts.values()]).not.toContain('inversion')
     expect(
-      [...coarse.graph.pathVisits!].map(([segment, visits]) => [
+      [...folded.graph.pathVisits!].map(([segment, visits]) => [
         segment,
         ...visits.map(v => `${v.path}${v.strand}`),
       ]),
@@ -351,7 +351,7 @@ async function backwardsByPaths() {
   const graph = load(ALL_BACKWARDS, false)
   const { result } = await forceLayout(
     graph,
-    engineSettingsOf({ engine: 'stress' }),
+    { layout: { engine: 'stress' } },
     layoutEngine,
     { width: 1000, height: 700 },
   )
@@ -375,7 +375,10 @@ test("figureData places an exon at the end of its node the reference reads it fr
 
 test("figureSvg outlines an exon at the end of its node the reference reads it from, on a path-anchored node drawn against the reference's reading", async () => {
   const { graph, layout } = await backwardsByPaths()
-  const svg = figureSvg(graph, layout, { width: 600, genes: FIRST_EXON })
+  const svg = figureSvg(graph, layout, {
+    spec: { width: 600 },
+    genes: FIRST_EXON,
+  })
   const xsOf = (within: string) =>
     [...within.matchAll(/<path d="([^"]+)"/g)].flatMap(path =>
       [...path[1]!.matchAll(/[ML](-?[\d.]+)[ ,]/g)].map(point => +point[1]!),
@@ -393,7 +396,7 @@ test('FMMM is handed a request as it is given and its lines come back as it laid
   const requests: EngineRequest[] = []
   await forceLayout(
     load(ALL_BACKWARDS, false),
-    engineSettingsOf({ engine: 'fmmm' }),
+    { layout: { engine: 'fmmm' } },
     request => {
       requests.push(request)
       return layoutEngine(request)

@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { TabixIndexedFile } from '@gmod/tabix'
 
 import { figureSvg } from '../figure'
-import { laidOutGraph, walkLayers } from '../figureData'
+import { laidOutGraph } from '../figureData'
 import { figureScene } from '../figureScene'
 import {
   cutGbzRegion,
@@ -17,48 +17,27 @@ import {
   parseRegion,
 } from '../gbzCut'
 import { backboneGenes } from '../genes/backboneGenes'
+import { graphSpecOf } from '../grammar/read'
 import { genesOnRow, placeRowGenes } from '../layout/walkRowDraw'
 import { filterSamples, walkRows } from '../layout/walkRows'
 import { decodeText } from './decodeText'
 
 import type { FigureOptions } from '../figure'
-import type { GfaFigureSpec } from '../figureData'
-import type { GbzSource } from '../gbzCut'
-import type { GeneFormat } from '../genes/geneFiles'
 import type { GeneModel } from '../genes/genePins'
+import type { GeneData, GraphData, GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
 import type { ByteSource } from '@gmod/gbz-base'
 
-// bandage-figure: a pangenome graph figure from a spec, as SVG, with no browser.
-// The spec names the graph (a GFA file or url, or a window cut from a gbz-base
-// database), the genes to pin on its backbone, the layout, the walks to lift
-// and how to facet them, so the figure can be made again from the spec alone;
-// the SVG carries its spec and the version that drew it.
+// bandage-figure: a pangenome graph figure from a graph spec
+// (agent-docs/graph-grammar.md), as SVG, with no browser. The spec's `data`
+// names the graph (a GFA file or url, or a window cut from a gbz-base
+// database), its `genes.data` the genes to pin on its backbone, and the rest
+// the layout, the walks to lift and how to facet them, so the figure can be
+// made again from the spec alone; the SVG carries its spec and the version
+// that drew it. A key the grammar does not have is refused with every problem
+// named.
 //
 //   bandage-figure mapt.json -o mapt.svg
-
-export interface FigureSpec
-  extends
-    GfaFigureSpec,
-    Omit<FigureOptions, 'walks' | 'region' | 'genes' | 'spec' | 'walkStrip'> {
-  gfa?: string
-  // `db` is a gbz-base database, or `hprc` for the HPRC release 2 graph
-  gbz?: GbzSource
-  // walk rows in a strip under a layout that draws nodes
-  walkStrip?: boolean
-  // the samples the strip keeps, in the order it draws them
-  walkRowSamples?: string[]
-  // a GFF3 or BED file or url, read by range through `index` (.tbi or .csi)
-  // where there is one, for the genes on the backbone's contigs. A file that
-  // names a contig other than as the graph does, with or without `chr`, says
-  // how under `refNames`: `{ "chr6": "NC_000006.12" }`
-  genes?: {
-    file: string
-    index?: string
-    format?: GeneFormat
-    refNames?: Record<string, string>
-  }
-}
 
 const isUrl = (s: string) => /^https?:\/\//.test(s)
 
@@ -107,31 +86,30 @@ async function text(location: string) {
 }
 
 async function readGenes(
-  genes: NonNullable<FigureSpec['genes']>,
+  genes: GeneData & { url: string },
   graph: Graph,
   resolve: (location: string) => string,
 ): Promise<GeneModel[]> {
-  const file = resolve(genes.file)
+  const file = resolve(genes.url)
   const read = await backboneGenes(graph, {
     ...(genes.index
       ? {
           indexed: tabixFile(file, resolve(genes.index)),
           format:
-            genes.format ??
-            (/\.bed(\.gz)?$/i.test(genes.file) ? 'bed' : 'gff3'),
+            genes.format ?? (/\.bed(\.gz)?$/i.test(genes.url) ? 'bed' : 'gff3'),
         }
       : { text: await text(file), format: genes.format }),
-    refNames: genes.refNames,
+    refNames: genes.refnames,
   })
   if (read.unbound) {
     const { names, contigs } = read.unbound
     const shown = names.slice(0, 4).join(', ')
     console.warn(
-      `bandage-figure: no sequence in ${genes.file} names ${contigs.join(', ')}` +
+      `bandage-figure: no sequence in ${genes.url} names ${contigs.join(', ')}` +
         (names.length
           ? `; it has ${shown}${names.length > 4 ? ', …' : ''}`
           : '') +
-        `. Give the file's name under genes.refNames, as { "chr6": "NC_000006.12" }`,
+        `. Give the file's name under genes.data.refnames, as { "chr6": "NC_000006.12" }`,
     )
   }
   return read.genes
@@ -177,16 +155,29 @@ function warnUnmatchedWalks(unmatched: string[], graph: Graph, name: string) {
   }
 }
 
-async function renderSpec(spec: FigureSpec, base: string) {
+const GBZ_DB = /\.gbz\.db$/i
+
+// gbz where the format says so, or the url is a gbz-base database or `hprc`
+const isGbz = (data: GraphData) =>
+  data.format?.type === 'gbz' ||
+  (data.format === undefined &&
+    !!data.url &&
+    (data.url === 'hprc' || GBZ_DB.test(data.url)))
+
+async function readSource(spec: GraphSpec, base: string) {
   const resolve = (location: string) =>
     isUrl(location) ? location : path.resolve(base, location)
-  let source: {
-    text: string
-    name: string
-    region?: ReturnType<typeof parseRegion>
+  const data = spec.data ?? {}
+  const url = data.url
+  if (!url) {
+    throw new Error('a spec names its graph as data.url')
   }
-  if (spec.gbz) {
-    const { db, index } = gbzLocations(spec.gbz)
+  if (isGbz(data)) {
+    const region = data.region
+    if (!region) {
+      throw new Error('a gbz graph is cut for a data.region')
+    }
+    const { db, index } = gbzLocations({ db: url, index: data.index })
     const indexLocation = index
       ? resolve(index)
       : await siblingIndex(resolve(db))
@@ -195,33 +186,46 @@ async function renderSpec(spec: FigureSpec, base: string) {
         byteSource(resolve(db)),
         indexLocation ? byteSource(indexLocation) : undefined,
       ),
-      // the strip measures whole walks, which a cut only follows when asked
-      spec.walkStrip ? { snarls: 'overlapping', ...spec.gbz } : spec.gbz,
+      {
+        region,
+        referenceSample: data.reference,
+        haplotypes: data.haplotypes ? [...data.haplotypes] : undefined,
+        context: data.context,
+        // the strip measures whole walks, which a cut only follows when asked
+        snarls: data.snarls ?? (spec.rows?.show ? 'overlapping' : undefined),
+      },
     )
-    source = { ...cut, name: `${cut.sample} ${spec.gbz.region}` }
-  } else if (spec.gfa) {
-    source = {
-      text: await text(resolve(spec.gfa)),
-      name: path.basename(spec.gfa),
-      region: spec.region ? parseRegion(spec.region) : undefined,
+    return {
+      text: cut.text,
+      name: `${cut.sample} ${region}`,
+      region: parseRegion(region),
     }
-  } else {
-    throw new Error('a spec names its graph as `gfa` or `gbz`')
   }
-  const { graph, layout } = await laidOutGraph(
-    source.text,
-    source.name,
-    source.region,
-    spec,
-  )
-  const bars = spec.walkStrip ? walkRows(graph, source.region) : undefined
+  return {
+    text: await text(resolve(url)),
+    name: path.basename(url),
+    region: data.region ? parseRegion(data.region) : undefined,
+  }
+}
+
+async function renderSpec(spec: GraphSpec, base: string) {
+  const resolve = (location: string) =>
+    isUrl(location) ? location : path.resolve(base, location)
+  const source = await readSource(spec, base)
+  const { graph, layout } = await laidOutGraph(source.text, source.name, spec)
+  const bars = spec.rows?.show ? walkRows(graph, source.region) : undefined
   const stripRows = bars && {
     ...bars,
-    rows: filterSamples(bars.rows, spec.walkRowSamples),
+    rows: filterSamples(
+      bars.rows,
+      spec.data?.haplotypes ? [...spec.data.haplotypes] : undefined,
+    ),
   }
-  const genes = spec.genes
-    ? await readGenes(spec.genes, graph, resolve)
-    : undefined
+  const geneData = spec.genes?.data
+  const genes =
+    spec.genes?.show !== false && geneData?.url
+      ? await readGenes({ ...geneData, url: geneData.url }, graph, resolve)
+      : undefined
   // a spec names only the backbone's genes, which box the reference row alone
   const reference = stripRows?.reference
   const rowGenes =
@@ -232,7 +236,7 @@ async function renderSpec(spec: FigureSpec, base: string) {
         )
       : undefined
   const options: FigureOptions = {
-    ...spec,
+    spec,
     walkStrip: stripRows && {
       rows: stripRows,
       rowGenes,
@@ -241,10 +245,7 @@ async function renderSpec(spec: FigureSpec, base: string) {
         unread: 0,
       },
     },
-    walks: walkLayers(spec.walks),
-    region: source.region,
     genes,
-    spec,
   }
   warnUnmatchedWalks(
     figureScene(graph, layout, options).unmatchedWalks,
@@ -255,9 +256,6 @@ async function renderSpec(spec: FigureSpec, base: string) {
 }
 
 const USAGE = 'usage: bandage-figure <spec.json> [-o figure.svg]'
-
-const isSpec = (value: unknown): value is FigureSpec =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function args() {
   try {
@@ -285,11 +283,7 @@ async function main() {
     console.error(USAGE)
     process.exit(2)
   }
-  const spec: unknown = JSON.parse(await readFile(file, 'utf8'))
-  if (!isSpec(spec)) {
-    console.error(`${file} does not hold a JSON object`)
-    process.exit(2)
-  }
+  const spec = graphSpecOf(JSON.parse(await readFile(file, 'utf8')))
   const svg = await renderSpec(spec, path.dirname(file))
   if (values.out) {
     await writeFile(values.out, svg)

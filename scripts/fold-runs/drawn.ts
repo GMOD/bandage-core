@@ -69,7 +69,7 @@ export function drawn(graph: Graph, events: readonly ThreadEvent[]) {
 // The figure of a fold under the ordered layout
 export function orderedFigure(graph: Graph) {
   const layout = layoutModeByValue('ordered').run(graph, undefined)
-  return layout ? figureSvg(graph, layout, { width: 1600 }) : ''
+  return layout ? figureSvg(graph, layout, { spec: { width: 1600 } }) : ''
 }
 
 // The first place two values differ, as a path into them and each side

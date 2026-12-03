@@ -1,8 +1,5 @@
-import { COLOR_SCHEMES } from '../colorSchemes'
-import { EDGE_WIDTHS } from '../edgeWidths'
-import { NODE_WIDTHS } from '../nodeWidths'
 import { WALK_FIELDS } from '../walkEncoding'
-import { LINK_PX, NODE_PX } from './defaults'
+import { LINK_PX, NODE_PX } from './channels'
 import { MISSING_COLOR, UNIFORM_COLOR } from './scale'
 import { NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 
@@ -19,6 +16,7 @@ import type {
 export interface Preset<C> {
   value: string
   label: string
+  description?: string
   channel: C | undefined
 }
 
@@ -27,71 +25,66 @@ const labelOf = (
   value: string,
 ) => table.find(entry => entry.value === value)?.label ?? value
 
-const colorLabel = (value: string) => labelOf(COLOR_SCHEMES, value)
-
+// Auto is no colour of its own: unset, the resolver colours an anchored graph
+// by position, which a linear track beside it can be painted with too, and
+// any other graph one colour, since there a ramp would be a hue nothing
+// earned
 export const NODE_COLOR_PRESETS: readonly Preset<ColorChannel<NodeField>>[] = [
-  { value: 'auto', label: colorLabel('auto'), channel: undefined },
-  {
-    value: 'uniform',
-    label: colorLabel('uniform'),
-    channel: { value: UNIFORM_COLOR },
-  },
+  { value: 'auto', label: 'Auto', channel: undefined },
+  { value: 'uniform', label: 'Uniform', channel: { value: UNIFORM_COLOR } },
   {
     value: 'random',
-    label: colorLabel('random'),
+    label: 'Random',
     channel: { field: 'node', scale: { type: 'ordinal', scheme: 'random' } },
   },
   {
     value: 'rainbow',
-    label: colorLabel('rainbow'),
+    label: 'Rainbow',
     channel: { field: 'order', scale: { scheme: 'wheel' } },
   },
-  { value: 'depth', label: colorLabel('depth'), channel: { field: 'depth' } },
-  {
-    value: 'length',
-    label: colorLabel('node-length'),
-    channel: { field: 'length' },
-  },
+  { value: 'depth', label: 'Depth', channel: { field: 'depth' } },
+  { value: 'length', label: 'Node length', channel: { field: 'length' } },
   {
     value: 'rank',
-    label: colorLabel('stable-rank'),
+    label: 'Stable rank',
     channel: { field: 'rank', scale: { scheme: 'rank' } },
   },
   {
     value: 'position',
-    label: colorLabel('reference-position'),
+    label: 'Reference position',
     channel: { field: 'position', scale: { scheme: 'rainbow' } },
   },
-  {
-    value: 'grey',
-    label: colorLabel('grey'),
-    channel: { value: MISSING_COLOR },
-  },
+  { value: 'grey', label: 'Grey', channel: { value: MISSING_COLOR } },
 ]
-
-const nodeWidthLabel = (value: string) => labelOf(NODE_WIDTHS, value)
 
 export const NODE_WIDTH_PRESETS: readonly Preset<
   NumberChannel<NodeNumberField>
 >[] = [
   {
     value: 'walks',
-    label: nodeWidthLabel('walks'),
+    label: 'By walks',
+    description:
+      'As wide as the passes the walks make through a node, or in a graph folded to threads the haplotypes that walk it, each once, on one linear scale with links by walks; unfolded, the widths at a fork add up. One width while a walk holds nodes not loaded, and by depth in a graph without walks.',
     channel: { field: 'depth', scale: { type: 'linear' } },
   },
   {
     value: 'depth',
-    label: nodeWidthLabel('depth'),
+    label: 'By depth',
+    description:
+      'Wider the more paths carry a node, on the square root of its depth against the mean. A graph with one depth everywhere draws one width, and so does one whose walks hold nodes not loaded.',
     channel: { field: 'depth', scale: { type: 'sqrt' } },
   },
   {
     value: 'frequency',
-    label: nodeWidthLabel('frequency'),
+    label: 'By frequency',
+    description:
+      'As wide as the share of haplotypes that pass a node, or its AF tag: full width at 100%, half at 50%, and, unfolded, wider where a haplotype passes it more than once. One width while a walk holds nodes not loaded and no AF tag is stated.',
     channel: { field: 'frequency' },
   },
   {
     value: 'uniform',
-    label: nodeWidthLabel('uniform'),
+    label: 'Uniform',
+    description: 'Every node the same width.',
     channel: { value: NODE_PX },
   },
 ]
@@ -101,12 +94,15 @@ export const LINK_WIDTH_PRESETS: readonly Preset<
 >[] = [
   {
     value: 'uniform',
-    label: labelOf(EDGE_WIDTHS, 'uniform'),
+    label: 'Uniform',
+    description: 'Every link the same width.',
     channel: { value: LINK_PX },
   },
   {
     value: 'walks',
-    label: labelOf(EDGE_WIDTHS, 'walks'),
+    label: 'By walks',
+    description:
+      'As wide as the passes the walks make along a link, or in a graph folded to threads the haplotypes that take it, each once, on the linear scale of nodes by walks; unfolded, the widths at a fork add up. One width while a walk holds nodes not loaded, and in a graph without walks.',
     channel: { field: 'depth', scale: { type: 'linear' } },
   },
 ]

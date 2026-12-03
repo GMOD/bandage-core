@@ -1,22 +1,7 @@
 import { readFileSync } from 'node:fs'
 
-import { resolveColorScheme } from '../colorSchemes'
-import { drawnEdgeWidth, linkWidthPx } from '../edgeWidths'
-import {
-  countLaneWidthPx,
-  drawnNodeWidth,
-  linkPasses,
-  mostPasses,
-  nodeWidthPx,
-  shareLaneWidthPx,
-  widthNorm,
-} from '../nodeWidths'
+import { countLaneWidthPx, linkPasses, mostPasses } from '../nodeWidths'
 import { loadGraph } from '../pipeline'
-import {
-  computeColorSchemeRange,
-  computeReferenceRamp,
-  getNodeColor,
-} from '../renderer/GeometryBuilder'
 import {
   NO_VALUE_COLOR,
   encodedColor,
@@ -31,15 +16,26 @@ import {
 } from './presets'
 import { resolveGraphSpec } from './resolve'
 import {
+  computeColorSchemeRange,
+  computeReferenceRamp,
+  drawnEdgeWidth,
+  drawnNodeWidth,
+  getNodeColor,
+  linkWidthPx,
+  nodeWidthPx,
+  resolveColorScheme,
+  shareLaneWidthPx,
+  widthNorm,
+} from './retiredPainters'
+import {
   compileColorScale,
   compileUnitScale,
   compileWidthScale,
   cssAbgr,
 } from './scale'
 
-import type { ColorScheme } from '../colorSchemes'
-import type { NodeWidth } from '../nodeWidths'
 import type { Graph } from '../types'
+import type { ColorScheme, NodeWidth } from './retiredPainters'
 import type { ColorChannel, GraphSpec, NodeField, NumberChannel } from './spec'
 
 const graphs = [

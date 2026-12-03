@@ -6,9 +6,10 @@ import {
   facetGrid,
 } from './facetGrid'
 import { figureScene } from './figureScene'
-import { FIGURE_DEFAULTS } from './figureSettings'
 import { EXON_COLOR, exonOutlineTree, exonStretches } from './genes/exonOutline'
 import { genePins } from './genes/genePins'
+import { GRAPH_DEFAULTS } from './grammar/defaults'
+import { graphSpecOf } from './grammar/read'
 import { drawnMarks, graphKey, walkKeyEntry } from './graphKey'
 import {
   formatBp,
@@ -32,13 +33,14 @@ import {
   walkStripLabelsTree,
 } from './layout/walkStrip'
 import { nodesNotDrawn } from './levelOfDetail'
-import { countLanes, nodeInk } from './nodeWidths'
+import { countLanes } from './nodeWidths'
 import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { fitTransform } from './pipeline'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
+import { nodeInk } from './renderer/graphPaint'
 import {
   LANE_HEAD_HALO_PX,
   LANE_HEAD_LENGTH,
@@ -51,10 +53,8 @@ import { THREAD_PX } from './renderer/walkLanes'
 import { version } from './version'
 import { axisScaleOf, viewportOf } from './viewport'
 
-import type { ColorScheme } from './colorSchemes'
-import type { EdgeWidth } from './edgeWidths'
-import type { FacetInput } from './facetGrid'
 import type { GeneModel, GenePin } from './genes/genePins'
+import type { GraphSpec } from './grammar/spec'
 import type { GraphKeyEntry, GraphKeySection, GraphKeySwatch } from './graphKey'
 import type { UnlabelledPlaceholders } from './graphLabels'
 import type { LabelLayout } from './labelLayout'
@@ -65,13 +65,9 @@ import type {
   WalkRowsWithCalls,
 } from './layout/walkRowDraw'
 import type { WalkRows } from './layout/walkRows'
-import type { SmallSites } from './levelOfDetail'
-import type { CountLaneWidth, NodeWidth } from './nodeWidths'
 import type { Bounds } from './pipeline'
-import type { LineEnds } from './renderer/looseEnds'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
-import type { WalkLayer } from './walkEncoding'
 import type { WalkLift } from './walkHighlight'
 
 // A graph drawn to a standalone SVG, the way the plugin and BandageJS draw it
@@ -81,78 +77,25 @@ import type { WalkLift } from './walkHighlight'
 // it again; the SVG names the version that drew it and the spec it drew.
 
 export interface FigureOptions {
-  width?: number
-  // the most the figure may take; it takes less where the drawing needs less
-  height?: number
-  walks?: WalkLayer[]
-  // the field the panels split on, bare, or the whole setting with an order
-  // and a column count
-  facet?: FacetInput
-  colorScheme?: ColorScheme
-  nodeWidth?: NodeWidth
-  edgeWidth?: EdgeWidth
-  // true when absent, as for the layout
-  showDeletionEdges?: boolean
-  // the layout was laid out for a linear view, which draws strand arrows only
-  // from a higher zoom (EngineSettings)
-  linearLayout?: boolean
-  contigThickness?: number
-  connectorThickness?: number
-  // 1 when absent: how wide a thread of a folded graph draws against its
-  // count's own width (FigureSettings)
-  countLaneScale?: number
-  // 'log' when absent; 'share' draws a thread as wide as its share of the
-  // haplotypes (FigureSettings)
-  countLaneWidth?: CountLaneWidth
-  // 0.3 when absent: the alpha of the ink off the lifted walks
-  // (FigureSettings)
-  liftFade?: number
-  // every node's length written on it, not only a placeholder's
-  nodeLengths?: boolean
-  // false when absent: after a node's length, the share of the drawn
-  // haplotypes that walk it
-  nodeShares?: boolean
-  // false when absent: the key in two lines where it can be (FigureSettings)
-  compactKey?: boolean
-  // true when absent: false keys no haplotype count (FigureSettings)
-  keyCounts?: boolean
-  // true when absent: false writes no loop's length (FigureSettings)
-  loopLengths?: boolean
-  // 'hidden' when absent: a site too small to draw at the figure's scale is
-  // not drawn; 'nodes' draws it
-  smallSites?: SmallSites
-  // 'tip' when absent: how a line ends whose sequence leads on outside the
-  // loaded region (renderer/looseEnds.ts)
-  lineEnds?: LineEnds
-  // the window the graph was cut for, which the anchored layouts and the
-  // reference-position ramp span
-  region?: { refName: string; start: number; end: number }
-  // what the ramp and the walk keys call the reference, `hg38 chr6`, in place
-  // of referenceLabel's
-  referenceName?: string
-  // the interval the ramp spans where it is not `region`, as a view's
-  // `colorDomain` states it
-  colorDomain?: { start: number; end: number }
-  // fit what was drawn rather than the window, as a popped bubble does
-  fitToDrawing?: boolean
-  // the transform a host shows its drawing at, layout units to px of its
-  // `width` x `height` pane: the figure draws at it, the drawing cut at the
-  // pane's edges as the host cuts it, and keys what that pane shows, where it
-  // would otherwise fit the whole drawing. Facet panels fit their own
-  frame?: {
+  // the graph spec (agent-docs/graph-grammar.md), read through readGraphSpec
+  // and resolved on the graph: a key the grammar does not have throws with
+  // every problem the reader found
+  spec?: GraphSpec
+  // the transform a host shows its drawing at, layout units to px of the
+  // spec's `width` x `height` pane: the figure draws at it, the drawing cut
+  // at the pane's edges as the host cuts it, and keys what that pane shows,
+  // where it would otherwise fit the whole drawing. View state beside the
+  // spec, not grammar. Facet panels fit their own
+  view?: {
     scaleX: number
     scaleY: number
     translateX: number
     translateY: number
   }
-  // a bar of a round length of reference at the pane's lower right, on a
-  // layout whose x is reference bp
-  scaleBar?: boolean
   // genes on the backbone's refNames (featuresOnBackbone), outlined on the
-  // nodes that carry their exons and named under them
+  // nodes that carry their exons and named under them, as the host read
+  // them from the spec's genes.data
   genes?: GeneModel[]
-  // how the figure was made, kept in the SVG beside the version that drew it
-  spec?: unknown
   // the walk rows a host draws, after its repeat pick and sample filter, for a
   // walk-rows layout; the figure draws their bars, readouts and key in place
   // of nodes
@@ -165,7 +108,8 @@ export interface FigureOptions {
   rowGeneGaps?: GeneGaps
   // what the rows' boxes are, singular, for the key: 'gene' unless named
   rowAnnotation?: string
-  // walk rows in a strip under a layout that draws nodes, with their genes
+  // the walk rows a host read for the spec's rows.show, in a strip under a
+  // layout that draws nodes, with their genes
   walkStrip?: {
     rows: WalkRows
     rowGenes?: Map<string, RowGene[]>
@@ -387,8 +331,9 @@ export function figureSvg(
   layout: LayoutResult,
   o: FigureOptions = {},
 ) {
-  const width = o.width ?? FIGURE_DEFAULTS.width
-  const room = o.height ?? FIGURE_DEFAULTS.height
+  const stated = graphSpecOf(o.spec ?? {})
+  const width = stated.width ?? GRAPH_DEFAULTS.width
+  const room = stated.height ?? GRAPH_DEFAULTS.height
   const rows = o.walkRows
   const rowLabels = walkRowLabels(rows, layout, o.walkRowPitch)
   const nameGutter = rowLabels.reduce(
@@ -397,39 +342,31 @@ export function figureSvg(
     FIT_PADDING,
   )
   const {
+    spec,
+    region,
+    paint,
     bounds,
     nodeById,
-    referenceRamp,
-    layers,
+    walkNames,
     lift,
     facet,
     facets,
     labelOf,
     referenceName,
     walkReference,
-    contigThickness,
-    nodeWidth,
     geometry,
   } = figureScene(graph, layout, o, {
     widthPx: width - nameGutter - FIT_PADDING,
   })
+  const contigThickness = paint.thickness
   const pixelRows = layout.pixelRows ?? false
-  const rampInterval = referenceRamp && {
-    start: referenceRamp.start,
-    end: referenceRamp.start + referenceRamp.span,
-  }
+  const rampInterval = paint.positionDomain
   const pins: GenePin[] =
     o.genes?.length && !layout.tubeMap && !rows
       ? genePins(graph, o.genes, layout.nodePositions, layout.stranded)
       : []
-  const nodeLengths = labelledNodeLengths(
-    graph,
-    o.nodeLengths ?? FIGURE_DEFAULTS.nodeLengths,
-  )
-  const nodeShares = labelledNodeShares(
-    graph,
-    o.nodeShares ?? FIGURE_DEFAULTS.nodeShares,
-  )
+  const nodeLengths = labelledNodeLengths(graph, spec.labels)
+  const nodeShares = labelledNodeShares(graph, spec.labels)
   // how far a band of lanes as wide as their counts reaches past the pads a
   // node's own width fits in
   const laneReach = Math.max(
@@ -458,8 +395,7 @@ export function figureSvg(
     const drawnInk = nodeInk(
       graph,
       nodeById,
-      contigThickness,
-      nodeWidth,
+      spec,
       highlight?.walks ?? 0,
       batch.collapsed?.through,
     )
@@ -525,7 +461,7 @@ export function figureSvg(
         ),
       )
     }
-    if (o.scaleBar && layout.referenceAxis) {
+    if (spec.axis?.show && layout.referenceAxis) {
       const bp = scaleBarBp(SCALE_BAR_PX / t.scaleX)
       const y = h - SCALE_BAR_INSET_PX
       const x2 = w - SCALE_BAR_INSET_PX
@@ -553,7 +489,7 @@ export function figureSvg(
     highlight: WalkLift | undefined,
     w: number,
     h: number,
-    frame?: FigureOptions['frame'],
+    frame?: FigureOptions['view'],
   ) {
     const fit = frame
       ? {
@@ -610,7 +546,7 @@ export function figureSvg(
           labelsNodeSizes:
             !layout.tubeMap && (!highlight || !!graph.threadFold),
           nodeLengths,
-          loopLengths: o.loopLengths ?? FIGURE_DEFAULTS.loopLengths,
+          labels: spec.labels,
           nodeShares: nodeShares.texts,
           linkShares: nodeShares.links,
           nodeById,
@@ -652,22 +588,17 @@ export function figureSvg(
   ) => {
     const keys = graphKeySvg(
       graphKey(graph, layout, {
-        region: o.region,
+        region,
         referenceName,
-        referenceRamp,
+        spec,
         lift,
         panels: facets?.panels,
         walkLabel: labelOf,
-        nodeWidth,
         nodeSharesOf: writesShare(views.flatMap(v => (v ? v.labels.sizes : [])))
           ? nodeShares.of
           : 0,
-        compact: o.compactKey ?? FIGURE_DEFAULTS.compactKey,
-        counts: o.keyCounts ?? FIGURE_DEFAULTS.keyCounts,
-        contigThickness,
-        edgeWidth: o.edgeWidth ?? FIGURE_DEFAULTS.edgeWidth,
-        connectorThickness:
-          o.connectorThickness ?? FIGURE_DEFAULTS.connectorThickness,
+        compact: !!spec.legend?.compact,
+        counts: spec.legend?.counts !== false,
         drawsNodes: !rows && !layout.tubeMap,
         marks: drawnMarks(
           views.flatMap(v => (v ? [v.batch] : [])),
@@ -748,7 +679,7 @@ export function figureSvg(
     const usable = width - 2 * FIT_PADDING
     const drawn =
       pixelRows || !(bounds.w > 0) ? bounds.h : (bounds.h * usable) / bounds.w
-    const frame = o.frame
+    const frame = o.view
     const hAt = (header: number) =>
       frame
         ? room
@@ -828,11 +759,7 @@ export function figureSvg(
           markUnloaded: true,
         }),
       )}${serializeEl(
-        walkStripLabelsTree(
-          strip.rows,
-          frame,
-          new Set(layers.map(l => l.walk)),
-        ),
+        walkStripLabelsTree(strip.rows, frame, new Set(walkNames)),
       )}</svg>`,
       serializeEl(key.tree),
     )

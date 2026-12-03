@@ -1,5 +1,6 @@
 import { walkRows } from './layout/walkRows'
 import { loadGraph } from './pipeline'
+import { drawnSpec } from './renderer/specFixtures'
 import { walkHighlight, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
@@ -49,7 +50,10 @@ test("a lifted walk's key states what all its pieces carry", () => {
   const graph = loadGraph(leavesAndReturns, 'cut', {
     referencePath: 'GRCh38#0#chr1',
   })
-  const lift = walkLift(graph, [{ walk: 'HG002#1#chr1' }])!
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, { walks: [{ name: 'HG002#1#chr1' }] }),
+  )!
   const key = walkKey(lift.walks[0]!)
   expect(key.gaps).toBe(', 1 kb out of view')
 })

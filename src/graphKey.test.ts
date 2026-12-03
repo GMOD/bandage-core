@@ -17,30 +17,29 @@ import { keyColumnBox } from './keyColumn'
 import { layoutLabels } from './labelLayout'
 import { polylinePointAt } from './layout/mergeRuns'
 import { layoutModeByValue } from './layoutModes'
-import { drawnNodeWidth, withFrequencies } from './nodeWidths'
+import { withFrequencies } from './nodeWidths'
 import { anchorGraph } from './pathAnchoring'
 import { drawingBounds, fitTransform, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
+import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import {
-  EDGE_DEFAULT_COLOR,
+  FADED_ALPHA,
   REFERENCE_RAMP_ALT_COLOR,
-  buildGeometry,
-  computeReferenceRamp,
-  rampFraction,
-} from './renderer/GeometryBuilder'
-import { FADED_ALPHA, fadeAbgr } from './renderer/colorBits'
+  fadeAbgr,
+} from './renderer/colorBits'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
+import { rampFraction, rampOver } from './renderer/graphPaint'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
+import { drawnSpec } from './renderer/specFixtures'
 import { foldThreads } from './threadFold'
 import { axisScaleOf, keyedView } from './viewport'
 import { walkLift } from './walkHighlight'
 
-import type { EdgeWidth } from './edgeWidths'
+import type { GraphSpec } from './grammar/spec'
 import type { GraphKeyOptions, GraphKeySection } from './graphKey'
-import type { Fold, Site, SmallSites } from './levelOfDetail'
-import type { NodeWidth } from './nodeWidths'
+import type { Fold, Site } from './levelOfDetail'
 import type { Bounds } from './pipeline'
-import type { BuildOptions, ReferenceRamp } from './renderer/GeometryBuilder'
+import type { BuildOptions } from './renderer/GeometryBuilder'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
 import type { WalkLift } from './walkHighlight'
@@ -72,14 +71,44 @@ const withNodes = (g: Graph, change: (name: string) => object) => ({
 interface Scene {
   layout?: LayoutResult
   lift?: WalkLift
-  referenceRamp?: ReferenceRamp
+  spec?: GraphSpec
   width?: number
   bounds?: BuildOptions['viewportBounds']
-  smallSites?: SmallSites
   drawPaths?: boolean
-  edgeWidth?: EdgeWidth
-  nodeWidth?: NodeWidth
 }
+
+const BY_POSITION: GraphSpec = {
+  nodes: { encoding: { color: { field: 'position' } } },
+  data: { region: 'chr6:0-9' },
+}
+const NODES_BY_DEPTH: GraphSpec = {
+  nodes: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'sqrt' } } },
+  },
+}
+const NODES_BY_WALKS: GraphSpec = {
+  nodes: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'linear' } } },
+  },
+}
+const LINKS_BY_WALKS: GraphSpec = {
+  links: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'linear' } } },
+  },
+}
+const BY_WALKS: GraphSpec = { ...NODES_BY_WALKS, ...LINKS_BY_WALKS }
+const SMALL_NODES: GraphSpec = { sites: { small: { show: true } } }
+
+const sceneSpec = (g: Graph, s: Scene = {}) =>
+  drawnSpec(g, {
+    ...s.spec,
+    nodes: {
+      encoding: {
+        ...NODES_BY_DEPTH.nodes?.encoding,
+        ...s.spec?.nodes?.encoding,
+      },
+    },
+  })
 
 // The drawing a host would paint at a `width` px fit: the batch the key's
 // marks are read off
@@ -96,17 +125,11 @@ function drawn(g: Graph, s: Scene = {}) {
     ...layoutGeometryInputs(layout, deletionDrawing(g, deletionEdges(g), true)),
     graph: g,
     nodeById: new Map(g.nodes.map(n => [n.id, n])),
-    colorScheme: s.referenceRamp ? 'reference-position' : 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: sceneSpec(g, s),
     drawPaths: s.drawPaths ?? false,
-    nodeWidth: s.nodeWidth ?? 'depth',
-    ...(s.edgeWidth ? { edgeWidth: s.edgeWidth } : {}),
     highlight: s.lift,
     axis: axisScaleOf(fit.scale, pixelRows),
-    referenceRamp: s.referenceRamp,
     ...(s.bounds ? { viewportBounds: s.bounds } : {}),
-    ...(s.smallSites ? { smallSites: s.smallSites } : {}),
   })
   return { layout, batch, fit, pixelRows }
 }
@@ -115,7 +138,7 @@ function keyOf(g: Graph, s: Scene = {}, o: Partial<GraphKeyOptions> = {}) {
   const { layout, batch } = drawn(g, s)
   return graphKey(g, layout, {
     lift: s.lift,
-    referenceRamp: s.referenceRamp,
+    spec: sceneSpec(g, s),
     marks: drawnMarks([batch]),
     ...o,
   })
@@ -127,16 +150,12 @@ const texts = (g: Graph, s?: Scene, o?: Partial<GraphKeyOptions>) =>
 const keys = (g: Graph, s?: Scene, o?: Partial<GraphKeyOptions>) =>
   entries(g, s, o).map(entry => entry.key)
 const lifting = (g: Graph, walks: string[]) =>
-  walkLift(
-    g,
-    walks.map(walk => ({ walk })),
-  )
+  walkLift(g, drawnSpec(g, { walks: walks.map(name => ({ name })) }))
 
 test("the ramp names the reference and its span, the region's contig after the backbone's sample", () => {
-  const referenceRamp = computeReferenceRamp(graph, { start: 0, end: 9 })
   const [ramp] = entries(
     graph,
-    { referenceRamp },
+    { spec: BY_POSITION },
     { region: { refName: 'chr6' } },
   )
   expect(ramp!.text).toBe(
@@ -145,24 +164,25 @@ test("the ramp names the reference and its span, the region's contig after the b
   expect(ramp!.under).toBe('1-9 (9 bp)')
   expect(ramp!.swatch?.kind).toBe('scale')
   expect(
-    entries(graph, { referenceRamp }, { referenceName: 'hg38 chr6' })[0]!.text,
+    entries(graph, { spec: BY_POSITION }, { referenceName: 'hg38 chr6' })[0]!
+      .text,
   ).toBe('position on hg38 chr6')
 })
 
 test('a tube map keys the off-reference chip only where a box it draws is off the ramp, whatever its graph holds', () => {
-  const referenceRamp = computeReferenceRamp(graph, { start: 0, end: 9 })
+  const ramp = rampOver(graph, { start: 0, end: 9 })
   const layout = layoutModeByValue('tubemap').run(graph, undefined)!
   const tubeMap = layout.tubeMap!
   const off = new Set(
     tubeMap.graph.nodes.flatMap(n =>
-      rampFraction(n, referenceRamp) === undefined ? n.id : [],
+      rampFraction(n, ramp) === undefined ? n.id : [],
     ),
   )
   const keyed = (drawing: typeof tubeMap) =>
     graphKey(
       graph,
       { ...layout, tubeMap: drawing },
-      { referenceRamp, marks: drawnMarks([]) },
+      { spec: sceneSpec(graph, { spec: BY_POSITION }), marks: drawnMarks([]) },
     )
       .flatMap(section => section.entries)
       .map(entry => entry.key)
@@ -180,17 +200,15 @@ test('a tube map keys the off-reference chip only where a box it draws is off th
 })
 
 test('the off-reference chip is there only where a node is drawn in the charcoal', () => {
-  const referenceRamp = computeReferenceRamp(graph, { start: 0, end: 9 })
-  expect(keys(graph, { referenceRamp })).toContain('off')
+  expect(keys(graph, { spec: BY_POSITION })).toContain('off')
   const hollow = withNodes(graph, name =>
     name === 'a1' ? { placeholder: true } : {},
   )
-  expect(keys(hollow, { referenceRamp })).not.toContain('off')
+  expect(keys(hollow, { spec: BY_POSITION })).not.toContain('off')
 })
 
 test('no ramp is keyed while walks are lifted, each lifted walk is', () => {
-  const referenceRamp = computeReferenceRamp(graph, { start: 0, end: 9 })
-  const key = entries(graph, { referenceRamp, lift: lifting(graph, [ALT]) })
+  const key = entries(graph, { spec: BY_POSITION, lift: lifting(graph, [ALT]) })
   expect(key.map(e => e.key)).not.toContain('ramp')
   expect(key[0]!.strong).toBe(ALT)
 })
@@ -301,6 +319,7 @@ test('under a lift each skip row shows the ink its skips are stroked in', () => 
     const { layout, batch } = drawn(SKIPPED, s)
     const skipRows = graphKey(SKIPPED, layout, {
       lift: s.lift,
+      spec: sceneSpec(SKIPPED, s),
       marks: drawnMarks([batch]),
     })
       .filter(section => section.id === 'skips')
@@ -522,6 +541,7 @@ test('an exon is keyed only where its outline meets the view the pane shows', ()
   }
   const keyed = (view?: Bounds) =>
     graphKey(graph, layout, {
+      spec: sceneSpec(graph),
       marks: drawnMarks([batch], view),
       genePins: [pin],
     })
@@ -568,7 +588,10 @@ test('a mark drawn under the key is keyed', () => {
     axisScaleOf(fit.scale, pixelRows),
     frame,
   )
-  const skips = graphKey(SKIPPED, layout, { marks: drawnMarks([batch], view) })
+  const skips = graphKey(SKIPPED, layout, {
+    spec: sceneSpec(SKIPPED),
+    marks: drawnMarks([batch], view),
+  })
     .filter(section => section.id === 'skips')
     .flatMap(section => section.entries.map(entry => entry.text))
   expect(skips).toEqual(['skips GRCh38 chr6 sequence'])
@@ -581,7 +604,10 @@ test('the node thicknesses keyed are the thickest and thinnest the view shows', 
   const { layout, batch } = drawn(graph)
   const idOf = (name: string) => graph.nodes.find(n => n.name === name)!.id
   const thicknesses = (view?: Bounds) =>
-    graphKey(graph, layout, { marks: drawnMarks([batch], view) })
+    graphKey(graph, layout, {
+      spec: sceneSpec(graph),
+      marks: drawnMarks([batch], view),
+    })
       .find(section => section.id === 'node-width')
       ?.entries.map(entry => entry.text)
   expect(thicknesses()).toEqual(['depth 2', 'depth 1'])
@@ -598,7 +624,10 @@ test("the nodes vary in thickness by the whole drawing, not by a viewport's cull
   const { batch } = drawn(graph, { bounds: view })
   expect([...batch.nodeStrokeRuns.keys()]).toEqual([idOf('v1')])
   expect(
-    graphKey(graph, layout, { marks: drawnMarks([batch], view) })
+    graphKey(graph, layout, {
+      spec: sceneSpec(graph),
+      marks: drawnMarks([batch], view),
+    })
       .find(section => section.id === 'node-width')
       ?.entries.map(entry => entry.text),
   ).toEqual(['depth 2'])
@@ -608,15 +637,18 @@ test("the thickness keys give the scale's two ends, links only where they widen 
   const thick = keyOf(graph).find(s => s.id === 'node-width')!
   expect(thick.group).toBe('Node thickness')
   expect(thick.entries.map(e => e.text)).toEqual(['depth 2', 'depth 1'])
-  const ids = (g: Graph, o?: Partial<GraphKeyOptions>) =>
-    keyOf(g, {}, o).map(section => section.id)
-  expect(ids(graph, { nodeWidth: 'uniform' })).not.toContain('node-width')
+  const ids = (g: Graph) => keyOf(g).map(section => section.id)
+  expect(
+    keyOf(graph, {
+      spec: { nodes: { encoding: { strokeWidth: { value: 6 } } } },
+    }).map(section => section.id),
+  ).not.toContain('node-width')
   expect(ids(withNodes(graph, () => ({ depth: 1 })))).not.toContain(
     'node-width',
   )
   expect(ids(graph)).not.toContain('link-width')
   expect(
-    keyOf(graph, {}, { edgeWidth: 'walks' })
+    keyOf(graph, { spec: LINKS_BY_WALKS })
       .find(s => s.id === 'link-width')!
       .entries.map(e => e.text),
   ).toEqual(['1 walk'])
@@ -624,11 +656,21 @@ test("the thickness keys give the scale's two ends, links only where they widen 
 
 test('under a lift the node and link thickness swatches are in the ink and fade the unlit nodes and links are drawn in', () => {
   for (const liftFade of [FADED_ALPHA, 0.6]) {
-    const lift = walkLift(graph, [{ walk: ALT }], undefined, { liftFade })
-    const { layout, batch } = drawn(graph, { lift, edgeWidth: 'walks' })
+    const spec: GraphSpec = {
+      ...LINKS_BY_WALKS,
+      nodes: {
+        encoding: {
+          opacity: { field: 'lifted', scale: { range: [liftFade, 1] } },
+        },
+      },
+      walks: [{ name: ALT }],
+    }
+    const lift = walkLift(graph, sceneSpec(graph, { spec }))
+    const scene: Scene = { lift, spec }
+    const { layout, batch } = drawn(graph, scene)
     const key = graphKey(graph, layout, {
       lift,
-      edgeWidth: 'walks',
+      spec: sceneSpec(graph, scene),
       marks: drawnMarks([batch]),
     })
     const drawnInks = new Set(
@@ -652,14 +694,14 @@ test('under a lift the node and link thickness swatches are in the ink and fade 
 })
 
 const widthRows = (g: Graph, s: Scene, o: Partial<GraphKeyOptions> = {}) =>
-  keyOf(g, s, { edgeWidth: s.edgeWidth, ...o })
+  keyOf(g, s, o)
     .filter(
       section => section.id === 'node-width' || section.id === 'link-width',
     )
     .flatMap(section => section.entries)
 
 test('a compact key keys the nodes in one thickness entry, in the ink the unlit nodes are drawn in, where they vary in width, and none where they do not', () => {
-  const s: Scene = { lift: lifting(graph, [ALT]), edgeWidth: 'walks' }
+  const s: Scene = { lift: lifting(graph, [ALT]), spec: LINKS_BY_WALKS }
   const faded = drawn(graph, s).batch.nodeStrokes.find(n => n.faded)!
   const full = widthRows(graph, s)
   expect(full.map(e => e.text)).toEqual(['depth 2', 'depth 1', '1 walk'])
@@ -683,8 +725,8 @@ const UNEVEN = load(
 )
 
 test('a compact key keys the links in one thickness entry where the unlit links vary in width', () => {
-  const even: Scene = { lift: lifting(graph, [ALT]), edgeWidth: 'walks' }
-  const uneven: Scene = { lift: lifting(UNEVEN, [ALT]), edgeWidth: 'walks' }
+  const even: Scene = { lift: lifting(graph, [ALT]), spec: LINKS_BY_WALKS }
+  const uneven: Scene = { lift: lifting(UNEVEN, [ALT]), spec: LINKS_BY_WALKS }
   const { batch } = drawn(UNEVEN, uneven)
   expect(drawnMarks([drawn(graph, even).batch]).linkWidthsVary).toBe(false)
   expect(drawnMarks([batch]).linkWidthsVary).toBe(true)
@@ -761,11 +803,7 @@ function markedScenes() {
     ],
     [graph, { layout: { ...layout, compressed: true } }, {}],
     [SKIPPED, { lift: lifting(SKIPPED, [REF]), width: 120 }, {}],
-    [
-      held,
-      { nodeWidth: 'walks', edgeWidth: 'walks' },
-      { nodeWidth: 'walks', edgeWidth: 'walks' },
-    ],
+    [held, { spec: BY_WALKS }, {}],
   ]
   return scenes
 }
@@ -807,14 +845,25 @@ const NINE = [
 
 const thicknessKey = (
   g: Graph,
-  o: Partial<GraphKeyOptions> = {},
+  links: GraphSpec = LINKS_BY_WALKS,
   contigThickness = 6,
 ) =>
-  keyOf(
-    g,
-    {},
-    { nodeWidth: 'walks', edgeWidth: 'walks', contigThickness, ...o },
-  ).find(s => s.id === 'node-width')
+  keyOf(g, {
+    spec: {
+      ...links,
+      nodes: {
+        encoding: {
+          strokeWidth: {
+            field: 'depth',
+            scale: {
+              type: 'linear',
+              ...(contigThickness === 6 ? {} : { range: [1, contigThickness] }),
+            },
+          },
+        },
+      },
+    },
+  }).find(s => s.id === 'node-width')
 
 const scaleOf = (section?: GraphKeySection) =>
   section?.entries.map(e => [
@@ -831,12 +880,10 @@ test('nodes and links by walks key one thickness: the most passes at contigThick
     ['5 walks', 3.33],
     ['1 walk', 1],
   ])
-  expect(
-    keyOf(nine, {}, { nodeWidth: 'walks', edgeWidth: 'walks' }).map(s => s.id),
-  ).not.toContain('link-width')
-  expect(thicknessKey(nine, { edgeWidth: 'uniform' })?.group).toBe(
-    'Node thickness',
+  expect(keyOf(nine, { spec: BY_WALKS }).map(s => s.id)).not.toContain(
+    'link-width',
   )
+  expect(thicknessKey(nine, {})?.group).toBe('Node thickness')
 })
 
 test('a walks thickness scale is keyed only where the drawn nodes vary in thickness', () => {
@@ -851,9 +898,7 @@ test('a walks thickness scale is keyed only where the drawn nodes vary in thickn
     'GRCh38',
   )
   const widths = (g: Graph) =>
-    entries(g, { nodeWidth: 'walks' }, { nodeWidth: 'walks' }).filter(
-      e => e.swatch?.kind === 'width',
-    )
+    entries(g, { spec: NODES_BY_WALKS }).filter(e => e.swatch?.kind === 'width')
   expect(widths(even)).toEqual([])
   expect(widths(graph).length).toBeGreaterThan(0)
 })
@@ -905,14 +950,16 @@ test('by frequency with nodes not loaded and no AF tag draws no thickness, as de
   const held = withNodes(load(NINE, 'GRCh38'), name =>
     name === 'a1' ? { placeholder: true } : {},
   )
-  expect(drawnNodeWidth(held, 'frequency')).toBe('uniform')
+  const byFrequency: GraphSpec = {
+    nodes: { encoding: { strokeWidth: { field: 'frequency' } } },
+  }
   expect(
-    keyOf(held, {}, { nodeWidth: 'frequency' }).find(
-      s => s.id === 'node-width',
-    ),
+    keyOf(held, { spec: byFrequency }).find(s => s.id === 'node-width'),
   ).toBeUndefined()
   const tagged = withFrequencies(held, { v2: 0.875 })
-  expect(drawnNodeWidth(tagged, 'frequency')).toBe('frequency')
+  expect(
+    keyOf(tagged, { spec: byFrequency }).find(s => s.id === 'node-width'),
+  ).toBeDefined()
 })
 
 test('a node no walk steps has no pass, draws as a hairline by walks and keys as 0 walks', () => {
@@ -926,12 +973,8 @@ test('a node no walk steps has no pass, draws as a hairline by walks and keys as
     ),
     graph: stray,
     nodeById: new Map(stray.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: sceneSpec(stray, { spec: BY_WALKS }),
     drawPaths: false,
-    nodeWidth: 'walks',
-    edgeWidth: 'walks',
     axis: axisScaleOf(1, false),
   })
   const run = rebuilt.nodeStrokeRuns.get(u1.id)!
@@ -947,7 +990,7 @@ test('a node no walk steps has no pass, draws as a hairline by walks and keys as
 // from v1 to v3, which draws at the floor of the walk thickness scale
 test('a link no drawn walk takes keys its own row under link thickness, below the thinnest walked one', () => {
   const skipped = load(`${GFA}\nL\tv1\t+\tv3\t+\t0M`, 'GRCh38')
-  const rows = keyOf(skipped, {}, { edgeWidth: 'walks' }).find(
+  const rows = keyOf(skipped, { spec: LINKS_BY_WALKS }).find(
     s => s.id === 'link-width',
   )!.entries
   const px = rows.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : NaN))
@@ -970,7 +1013,7 @@ W\tref\t0\tchr1\t0\t9\t>a>b>c`
 test('an inversion link no walk takes keys the "0 walks" row beside the link the walk takes', () => {
   const inversions = load(INVERSIONS, 'ref')
   expect(
-    keyOf(inversions, {}, { edgeWidth: 'walks' })
+    keyOf(inversions, { spec: LINKS_BY_WALKS })
       .find(s => s.id === 'link-width')!
       .entries.map(e => e.text),
   ).toEqual(['1 walk', '0 walks'])
@@ -978,7 +1021,7 @@ test('an inversion link no walk takes keys the "0 walks" row beside the link the
 
 test('an inversion link no walk takes draws at the floor, under the link the walk takes', () => {
   const inversions = load(INVERSIONS, 'ref')
-  const { batch } = drawn(inversions, { edgeWidth: 'walks' })
+  const { batch } = drawn(inversions, { spec: LINKS_BY_WALKS })
   const thickness = (edge: number) =>
     batch.edgeCurves[batch.edgeCurveRuns.get(edge)!.start]!.thickness
   expect([0, 1, 2, 3].map(thickness)).toEqual([3, 0.25, 3, 0.25])
@@ -1004,7 +1047,7 @@ test("an inversion link no walk takes draws as a plain link, not in the walk's r
 test('link thickness is not keyed where a ribbon per walk draws the links', () => {
   const shared = load(`${GFA}\nW\tb\t1\tchr6\t0\t9\t>v1>v2>v3`, 'GRCh38')
   const linkWidths = (drawPaths: boolean) =>
-    keyOf(shared, { drawPaths, edgeWidth: 'walks' }, { edgeWidth: 'walks' })
+    keyOf(shared, { drawPaths, spec: LINKS_BY_WALKS })
       .find(s => s.id === 'link-width')
       ?.entries.map(e => e.text)
   expect(linkWidths(false)).toEqual(['2 walks', '1 walk'])
@@ -1221,6 +1264,7 @@ test('the halo and compress are keyed where they are drawn', () => {
   const v3 = graph.nodes.find(n => n.name === 'v3')!.id
   const halo = (whole: boolean, view?: Bounds) =>
     graphKey(graph, laid, {
+      spec: sceneSpec(graph),
       marks: drawnMarks([batch], view),
       halos: [{ whole, nodeIds: [a1] }],
     })
@@ -1301,7 +1345,11 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
     n => n.color === REFERENCE_RAMP_ALT_COLOR,
   )
   const classes = new Set([
-    ...(s.referenceRamp && !s.lift && plain.length > 0 ? ['ramp'] : []),
+    ...(s.spec?.nodes?.encoding?.color?.field === 'position' &&
+    !s.lift &&
+    plain.length > 0
+      ? ['ramp']
+      : []),
     ...(charcoal ? [s.lift ? 'lift-off' : 'off'] : []),
     ...[...lanes].map(k => `walk-${s.lift?.walks[k]?.name}`),
     ...(s.lift && plain.length > 0 ? ['faded'] : []),
@@ -1368,10 +1416,14 @@ function unarced(g: Graph): Scene {
 const byPass = (g: Graph, walks: string[]) =>
   walkLift(
     g,
-    walks.map(walk => ({
-      walk,
-      ...(walk === 'ref#0#chr' ? {} : { color: { field: 'pass' as const } }),
-    })),
+    drawnSpec(g, {
+      walks: walks.map(name => ({
+        name,
+        ...(name === 'ref#0#chr'
+          ? {}
+          : { encoding: { color: { field: 'pass' as const } } }),
+      })),
+    }),
   )
 
 const MANY = load(
@@ -1458,12 +1510,12 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
   [
     'small sites drawn as nodes',
     SMALL,
-    () => ({ ...smallSites(), smallSites: 'nodes' }),
+    () => ({ ...smallSites(), spec: SMALL_NODES }),
   ],
   [
     'a skip too short on screen to arc, drawn as nodes',
     SKIPPED,
-    g => ({ ...unarced(g), smallSites: 'nodes' }),
+    g => ({ ...unarced(g), spec: SMALL_NODES }),
   ],
   [
     "a repeat's walk lifted alone and coloured by pass",
@@ -1500,7 +1552,10 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
     'a cut with a placeholder',
     UNLOADED,
     g => ({
-      referenceRamp: computeReferenceRamp(g, { start: 0, end: 75_000 }),
+      spec: {
+        ...BY_POSITION,
+        data: { region: 'chr:0-75000' },
+      },
       layout: layoutModeByValue('auto').run(g, undefined)!,
     }),
   ],
@@ -1508,17 +1563,16 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
   [
     'a walk lifted by reference position',
     graph,
-    g => {
-      const referenceRamp = computeReferenceRamp(g, { start: 0, end: 9 })
-      return {
-        referenceRamp,
-        lift: walkLift(
-          g,
-          [{ walk: ALT, color: { field: 'reference' } }],
-          referenceRamp,
-        ),
-      }
-    },
+    g => ({
+      spec: BY_POSITION,
+      lift: walkLift(
+        g,
+        drawnSpec(g, {
+          ...BY_POSITION,
+          walks: [{ name: ALT, encoding: { color: { field: 'position' } } }],
+        }),
+      ),
+    }),
   ],
   [
     'every haplotype lifted',
@@ -1548,11 +1602,7 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
       layout: layoutModeByValue('auto').run(g, undefined)!,
     }),
   ],
-  [
-    'a dashed skip under the ramp',
-    SKIPPED,
-    g => ({ referenceRamp: computeReferenceRamp(g, { start: 0, end: 9 }) }),
-  ],
+  ['a dashed skip under the ramp', SKIPPED, () => ({ spec: BY_POSITION })],
 ]
 
 test.each(CUTS)(
@@ -1562,7 +1612,7 @@ test.each(CUTS)(
     const { layout, batch } = drawn(g, s)
     const sections = graphKey(g, layout, {
       lift: s.lift,
-      referenceRamp: s.referenceRamp,
+      spec: sceneSpec(g, s),
       marks: drawnMarks([batch]),
     })
     expect(census(sections, batch, s)).toEqual({ extra: [], missing: [] })
@@ -1590,7 +1640,10 @@ test.each(CUTS)(
 test('the census fails on a planted extra entry and on a planted missing one', () => {
   const s = { width: 120 }
   const { layout, batch } = drawn(SKIPPED, s)
-  const sections = graphKey(SKIPPED, layout, { marks: drawnMarks([batch]) })
+  const sections = graphKey(SKIPPED, layout, {
+    spec: sceneSpec(SKIPPED, s),
+    marks: drawnMarks([batch]),
+  })
   const planted: GraphKeySection[] = [
     ...sections,
     {
@@ -1608,12 +1661,15 @@ test('the census fails on a planted extra entry and on a planted missing one', (
 test('the key has no line for the nodes and skips a drawing folds as too small to draw, nor for a skip too short to arch', () => {
   const { layout, batch } = drawn(SMALL, smallSites())
   expect(batch.collapsed?.sites.map(s => s.nodes)).toEqual([['a1+'], []])
-  const keyed = graphKey(SMALL, layout, { marks: drawnMarks([batch]) })
+  const keyed = graphKey(SMALL, layout, {
+    spec: sceneSpec(SMALL),
+    marks: drawnMarks([batch]),
+  })
   expect(keyed.flatMap(s => s.entries.map(e => e.text))).not.toContainEqual(
     expect.stringMatching(/not drawn|too small/),
   )
   expect(
-    texts(SMALL, { ...smallSites(), smallSites: 'nodes' }),
+    texts(SMALL, { ...smallSites(), spec: SMALL_NODES }),
   ).not.toContainEqual(expect.stringMatching(/not drawn|too small/))
   expect(census(keyed, batch, smallSites())).toEqual({ extra: [], missing: [] })
 })
@@ -1691,7 +1747,11 @@ test("the drawing's counts of what it folds are its folded nodes and skip links,
     { ...panel, collapsed: foldOf([site([], [7])]) },
   ])
   expect(said(skipsOnly)).toBe('1 skip under 3 bp not drawn')
-  expect(graphKey(SMALL, {}, { marks }).flatMap(s => s.entries)).toEqual([])
+  expect(
+    graphKey(SMALL, {}, { spec: sceneSpec(SMALL), marks }).flatMap(
+      s => s.entries,
+    ),
+  ).toEqual([])
   // the N is the fold's threshold, SMALL_SITE_PX at the reference's px a bp
   const at18 = drawnMarks([
     {
@@ -1740,6 +1800,7 @@ test('a walk coloured by pass keys each pass by its name, a bundle by its count,
     const { layout, batch } = drawn(g, s)
     const sections = graphKey(g, layout, {
       lift: s.lift,
+      spec: sceneSpec(g, s),
       marks: drawnMarks([batch]),
     })
     return {

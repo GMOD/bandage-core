@@ -88,18 +88,18 @@ bubbles from the graph alone, off the layered order, the prototype of
 walks, and `collapse.mjs` merges runs of nodes with equal haplotype counts and
 draws each run's thickness by that count.
 
-## Coarsen a tube map
+## Fold a tube map
 
 ```
 node scripts/layout-lab/cut-gbz.mjs cuts/ micb=chr6:31492000-31514000
-node_modules/.bin/esbuild scripts/layout-lab/coarsen-tubemap.entry.ts \
-  --bundle --format=esm --platform=node --outfile=/tmp/coarsen-tubemap.mjs
-node /tmp/coarsen-tubemap.mjs cuts/micb.gfa:31492000-31514000 --sigma 3,10,50
+node_modules/.bin/esbuild scripts/layout-lab/fold-tubemap.entry.ts \
+  --bundle --format=esm --platform=node --outfile=/tmp/fold-tubemap.mjs
+node /tmp/fold-tubemap.mjs cuts/micb.gfa:31492000-31514000 --sigma 3,10,50
 ```
 
 `cut-gbz.mjs` saves the GFA the hosted HPRC demo's gbz-base track cuts for a
 window, walks included, which the rGFA pair above lacks and a tube map needs.
-`coarsen-tubemap.entry.ts` runs `src/tubeMap/coarsen.ts` at each σ and reports
+`fold-tubemap.entry.ts` runs `src/tubeMap/fold.ts` at each σ and reports
 columns, whether the own axis fits 1388 px at 5 px tubes, the share of the pane
 the reference axis's curve gaps take, the time, the cuts by cause, and any walk
 whose length the fold did not conserve. On 2026-09-27:

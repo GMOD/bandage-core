@@ -7,11 +7,11 @@ import { layoutModeByValue } from './layoutModes'
 import { forceLayout, loadGraph } from './pipeline'
 import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
+import { drawnSpec } from './renderer/specFixtures'
 import { foldThreads } from './threadFold'
 import { distanceToSegment } from './util/geometry'
 import { walkLift } from './walkHighlight'
 
-import type { NodeWidth } from './nodeWidths'
 import type { LayoutEngine } from './pipeline'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult, NodeSegment } from './types'
@@ -42,29 +42,31 @@ function drawn(
   g: Graph,
   lifted?: string[],
   scale = 20,
-  nodeWidth: NodeWidth = 'uniform',
+  nodeWidth: 'walks' | 'uniform' = 'uniform',
   layout: Pick<LayoutResult, 'nodePositions' | 'stranded'> = layoutModeByValue(
     'ordered',
   ).run(g, undefined)!,
 ) {
+  const spec = drawnSpec(g, {
+    ...(nodeWidth === 'walks'
+      ? {
+          nodes: {
+            encoding: {
+              strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+            },
+          },
+        }
+      : {}),
+    walks: lifted?.map(name => ({ name })),
+  })
   return buildGeometry({
     ...layoutGeometryInputs(layout, deletionDrawing(g, deletionEdges(g))),
     graph: g,
     nodeById: new Map(g.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
-    nodeWidth,
     axis: { scaleX: scale, scaleY: scale },
-    ...(lifted
-      ? {
-          highlight: walkLift(
-            g,
-            lifted.map(walk => ({ walk })),
-          ),
-        }
-      : {}),
+    ...(lifted ? { highlight: walkLift(g, spec) } : {}),
   })
 }
 
@@ -208,6 +210,7 @@ test('a node read against the reference draws at its full depth, by walks and un
 test('the key keys no mark for walks read against the reference, since none is drawn', () => {
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const keys = graphKey(graph, layout, {
+    spec: drawnSpec(graph),
     referenceName: 'GRCh38',
     marks: drawnMarks([drawn(graph)]),
   })
@@ -256,7 +259,7 @@ test('a force layout of a 100-node inversion at an overview fit puts no head on 
   }
   const { result: layout } = await forceLayout(
     wide,
-    { quality: 1, linearLayout: false, bubbleSpread: 'auto' },
+    { layout: { quality: 1, linear: false, spread: 'auto' } },
     engine,
     { width: 1200, height: 400 },
   )

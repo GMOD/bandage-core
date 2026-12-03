@@ -15,6 +15,8 @@ import * as geometryBuilder from './renderer/GeometryBuilder'
 import { LANE_HEADS_AGAINST_KEY } from './renderer/laneHeads'
 import { version } from './version'
 
+import type { GraphSpec } from './grammar/spec'
+
 const GFA = `S\tv1\tAAAA
 S\tv2\tCC
 S\tv3\tGGG
@@ -30,13 +32,13 @@ W\talt\t2\tchr\t0\t9\t<v3<v2<v1`
 const graph = anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
 const layout = layoutModeByValue('ordered').run(graph, undefined)!
 const walks = [
-  { walk: 'ref#0#chr' },
-  { walk: 'alt#1#chr' },
-  { walk: 'alt#2#chr' },
+  { name: 'ref#0#chr' },
+  { name: 'alt#1#chr' },
+  { name: 'alt#2#chr' },
 ]
 
 test('a figure is one standalone SVG of the drawing', () => {
-  const svg = figureSvg(graph, layout, { width: 600 })
+  const svg = figureSvg(graph, layout, { spec: { width: 600 } })
   expect(svg).toMatch(
     /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="600"/,
   )
@@ -45,23 +47,25 @@ test('a figure is one standalone SVG of the drawing', () => {
 })
 
 test('lifted walks are keyed above the drawing, one short entry each', () => {
-  const svg = figureSvg(graph, layout, { width: 600, walks: walks.slice(0, 2) })
+  const svg = figureSvg(graph, layout, {
+    spec: { width: 600, walks: walks.slice(0, 2) },
+  })
   expect(svg).toMatch(/<tspan font-weight="bold">ref[^<]*<\/tspan>/)
 })
 
 test('the faded key calls the faded nodes other haplotypes, or no walk where a path visits none of some', () => {
-  const ref = [{ walk: 'ref#0#chr' }]
-  expect(figureSvg(graph, layout, { width: 600, walks: ref })).toContain(
-    'other haplotypes',
-  )
+  const ref = [{ name: 'ref#0#chr' }]
+  expect(
+    figureSvg(graph, layout, { spec: { width: 600, walks: ref } }),
+  ).toContain('other haplotypes')
   const loose = anchorGraph(
     convertGFAToGraph(parseGFA(`${GFA}\nS\tx1\tA\nL\tv3\t+\tx1\t+\t0M`)),
     'ref',
   )
   const looseLayout = layoutModeByValue('ordered').run(loose, undefined)!
-  expect(figureSvg(loose, looseLayout, { width: 600, walks: ref })).toContain(
-    'other haplotypes, or no walk',
-  )
+  expect(
+    figureSvg(loose, looseLayout, { spec: { width: 600, walks: ref } }),
+  ).toContain('other haplotypes, or no walk')
 })
 
 test("a lifted walk's scale is keyed by a gradient whose id holds none of its name, so a name with a quote still writes an SVG that parses", () => {
@@ -72,7 +76,7 @@ test("a lifted walk's scale is keyed by a gradient whose id holds none of its na
   const svg = figureSvg(
     quoted,
     layoutModeByValue('ordered').run(quoted, undefined)!,
-    { width: 600, walks: [{ walk: 'a"b' }] },
+    { spec: { width: 600, walks: [{ name: 'a"b' }] } },
   )
   const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
   expect(parsed.querySelector('parsererror')).toBeNull()
@@ -95,16 +99,17 @@ test('a figure lays its drawing out once where the key leaves its pane as it was
       height: Number(/ height="(\d+)"/.exec(svg)?.[1]),
     }
   }
-  expect(builds(layout, { width: 600 }).builds).toBe(1)
+  expect(builds(layout, { spec: { width: 600 } }).builds).toBe(1)
   expect(
     builds(layout, {
-      width: 600,
-      frame: { scaleX: 1, scaleY: 1, translateX: 0, translateY: 0 },
+      spec: { width: 600 },
+      view: { scaleX: 1, scaleY: 1, translateX: 0, translateY: 0 },
     }).builds,
   ).toBe(1)
-  expect(builds(layout, { width: 600, walks, facet: 'walk' }).builds).toBe(
-    walks.length,
-  )
+  expect(
+    builds(layout, { spec: { width: 600, walks, facet: { field: 'walk' } } })
+      .builds,
+  ).toBe(walks.length)
   const square = {
     nodePositions: {
       'v1+': [
@@ -125,7 +130,7 @@ test('a figure lays its drawing out once where the key leaves its pane as it was
       ],
     },
   }
-  expect(builds(square, { width: 600, height: 400 })).toEqual({
+  expect(builds(square, { spec: { width: 600, height: 400 } })).toEqual({
     builds: 2,
     height: 400,
   })
@@ -134,26 +139,22 @@ test('a figure lays its drawing out once where the key leaves its pane as it was
 
 test('a scene names the walks it was asked to lift that the graph holds none of, each once', () => {
   const asked = [
-    { walk: 'ref#0#chr' },
-    { walk: 'alt#1#chrTYPO' },
-    { walk: 'alt#1#chrTYPO' },
-    { walk: 'alt#2#chr' },
-    { walk: 'HG002#1#chr' },
+    { name: 'ref#0#chr' },
+    { name: 'alt#1#chrTYPO' },
+    { name: 'alt#1#chrTYPO' },
+    { name: 'alt#2#chr' },
+    { name: 'HG002#1#chr' },
   ]
-  expect(figureScene(graph, layout, { walks: asked }).unmatchedWalks).toEqual([
-    'alt#1#chrTYPO',
-    'HG002#1#chr',
-  ])
-  expect(figureScene(graph, layout, { walks }).unmatchedWalks).toEqual([])
-  expect(figureScene(graph, layout, {}).unmatchedWalks).toEqual([])
-  expect(
-    figureScene(graph, layout, { walks: [{ walk: 'none#0#chr' }] })
-      .unmatchedWalks,
-  ).toEqual(['none#0#chr'])
+  const unmatched = (spec: GraphSpec) =>
+    figureScene(graph, layout, { spec }).unmatchedWalks
+  expect(unmatched({ walks: asked })).toEqual(['alt#1#chrTYPO', 'HG002#1#chr'])
+  expect(unmatched({ walks })).toEqual([])
+  expect(unmatched({})).toEqual([])
+  expect(unmatched({ walks: [{ name: 'none#0#chr' }] })).toEqual(['none#0#chr'])
 })
 
 test('a key too wide for the figure wraps onto more lines above the drawing', () => {
-  const svg = figureSvg(graph, layout, { width: 200, walks })
+  const svg = figureSvg(graph, layout, { spec: { width: 200, walks } })
   const header = svg.slice(0, svg.indexOf('<svg y="'))
   const keys = [
     ...header.matchAll(/<g transform="translate\(([\d.]+) ([\d.]+)\)"/g),
@@ -168,9 +169,7 @@ test('a key too wide for the figure wraps onto more lines above the drawing', ()
 
 test('by sample, a sample takes a row and its haplotypes the columns', () => {
   const svg = figureSvg(graph, layout, {
-    width: 600,
-    walks,
-    facet: 'sample',
+    spec: { width: 600, walks, facet: { field: 'sample' } },
   })
   const panels = [...svg.matchAll(/<svg x="(\d+)" y="(\d+)"/g)].map(m => [
     Number(m[1]),
@@ -215,56 +214,68 @@ test('fitted to the drawing, a figure ignores how wide the window was', () => {
   const region = { refName: 'chr', start: 0, end: 900 }
   const anchored = layoutModeByValue('auto').run(graph, region)!
   expect(anchored.referenceAxis).toBe(true)
-  const windowed = figureSvg(graph, anchored, { width: 600, region })
+  const data = { region: 'chr:0-900' }
+  const windowed = figureSvg(graph, anchored, { spec: { width: 600, data } })
   const fitted = figureSvg(graph, anchored, {
-    width: 600,
-    region,
-    fitToDrawing: true,
+    spec: { width: 600, data, frame: 'drawing' },
   })
   expect(inkSpan(fitted)).toBeGreaterThan(3 * inkSpan(windowed))
 })
 
 test("the ramp spans a view's colour domain where it states one", () => {
-  const options = {
+  const spec: GraphSpec = {
     width: 600,
-    colorScheme: 'reference-position' as const,
-    region: { refName: 'chr', start: 0, end: 9 },
+    data: { region: 'chr:0-9' },
+    nodes: { encoding: { color: { field: 'position' } } },
   }
   expect(
     figureSvg(graph, layout, {
-      ...options,
-      colorDomain: { start: 0, end: 900 },
+      spec: {
+        ...spec,
+        nodes: {
+          encoding: {
+            color: {
+              field: 'position',
+              scale: { domainMin: 0, domainMax: 900 },
+            },
+          },
+        },
+      },
     }),
-  ).not.toBe(figureSvg(graph, layout, options))
+  ).not.toBe(figureSvg(graph, layout, { spec }))
 })
 
 test('the ramp key names the sample and contig, or what the host says, over the span it runs', () => {
-  const options = {
+  const spec: GraphSpec = {
     width: 600,
-    colorScheme: 'reference-position' as const,
-    region: { refName: 'ref#0#chr', start: 0, end: 9 },
+    data: { region: 'ref#0#chr:0-9' },
+    nodes: { encoding: { color: { field: 'position' } } },
   }
-  const svg = figureSvg(graph, layout, options)
+  const svg = figureSvg(graph, layout, { spec })
   expect(svg).toContain('position on ref chr')
   expect(svg).toContain('<text y="28">1-9 (9 bp)</text>')
   expect(
-    figureSvg(graph, layout, { ...options, referenceName: 'hg38 chr6' }),
+    figureSvg(graph, layout, {
+      spec: { ...spec, labels: { reference: { value: 'hg38 chr6' } } },
+    }),
   ).toContain('position on hg38 chr6')
 })
 
 test('genes outline their exons, are named under their pins and keyed', () => {
-  const svg = figureSvg(graph, layout, { width: 600, genes })
+  const svg = figureSvg(graph, layout, { spec: { width: 600 }, genes })
   expect(svg).toContain('mask="url(#exons0)"')
   expect(svg).toContain(
     '<tspan font-style="italic" font-weight="600">GENE1</tspan>',
   )
   expect(svg).toContain('>exon</text>')
-  expect(figureSvg(graph, layout, { width: 600 })).not.toContain('>exon<')
+  expect(figureSvg(graph, layout, { spec: { width: 600 } })).not.toContain(
+    '>exon<',
+  )
 })
 
 test('a walk-rows key too wide for the figure wraps entry by entry', () => {
   const svg = figureSvg(graph, layout, {
-    width: 200,
+    spec: { width: 200 },
     walkRows: walkRows(graph, undefined)!,
   })
   const header = svg.slice(0, svg.indexOf('<svg y="'))
@@ -277,11 +288,10 @@ test('a walk-rows key too wide for the figure wraps entry by entry', () => {
 })
 
 test('walk rows in a strip sit under the drawing, labelled and keyed', () => {
-  const plain = figureSvg(graph, layout, { width: 600 })
+  const plain = figureSvg(graph, layout, { spec: { width: 600 } })
   const rows = walkRows(graph, undefined)!
   const svg = figureSvg(graph, layout, {
-    width: 600,
-    walks: [{ walk: 'alt#1#chr' }],
+    spec: { width: 600, walks: [{ name: 'alt#1#chr' }] },
     walkStrip: {
       rows,
       rowGenes: new Map([
@@ -307,7 +317,7 @@ test('walk rows in a strip sit under the drawing, labelled and keyed', () => {
 test('the walk-rows key names the boxes by the annotation given', () => {
   const rows = walkRows(graph, undefined)!
   const svg = figureSvg(graph, layout, {
-    width: 600,
+    spec: { width: 600 },
     walkRows: rows,
     rowGenes: new Map([
       [rows.rows[0]!.name, [{ name: 'ALTTE', start: 0, end: 6, exons: [] }]],
@@ -320,8 +330,12 @@ test('the walk-rows key names the boxes by the annotation given', () => {
 })
 
 test('the SVG names the version that drew it and the spec it drew', () => {
-  const spec = { gfa: 'walks.gfa', layout: 'ordered' }
-  const svg = figureSvg(graph, layout, { width: 600, spec })
+  const spec: GraphSpec = {
+    width: 600,
+    data: { url: 'walks.gfa' },
+    layout: { mode: 'ordered' },
+  }
+  const svg = figureSvg(graph, layout, { spec })
   const metadata = /<metadata>(.*?)<\/metadata>/.exec(svg)![1]!
   expect(JSON.parse(metadata.replaceAll('&quot;', '"'))).toEqual({
     generator: `@jbrowse/bandage-core@${version}`,
@@ -333,11 +347,8 @@ test('the SVG names the version that drew it and the spec it drew', () => {
 // to be accepted with `vitest -u` when it is meant
 test('one figure draws as it did', async () => {
   const svg = figureSvg(graph, layout, {
-    width: 600,
-    walks,
-    facet: 'sample',
+    spec: { width: 600, walks, facet: { field: 'sample' } },
     genes,
-    spec: { fixture: 'walks' },
   })
   await expect(
     svg.replace(/bandage-core@[^&]+/, 'bandage-core@VERSION'),
@@ -357,14 +368,14 @@ test('a figure keys the arches it draws as skipped reference sequence, however s
   )
   const skippedLayout = layoutModeByValue('ordered').run(skipped, undefined)!
   for (const width of [600, 120]) {
-    const svg = figureSvg(skipped, skippedLayout, { width })
+    const svg = figureSvg(skipped, skippedLayout, { spec: { width } })
     expect(svg).toMatch(
       /<path d="M2,13 Q9,1 16,13" fill="none"[^>]*\/><text[^>]*>skips .+? sequence</,
     )
     expect(svg).not.toContain('stroke-dasharray')
     expect(svg).not.toContain('short skip')
   }
-  const plain = figureSvg(graph, layout, { width: 600 })
+  const plain = figureSvg(graph, layout, { spec: { width: 600 } })
   expect(plain).not.toMatch(/skips .+? sequence/)
 })
 
@@ -378,9 +389,8 @@ test("at a host's frame a figure draws that pane: its height, the drawing where 
   const skippedLayout = layoutModeByValue('ordered').run(skipped, undefined)!
   const frame = { scaleX: 3, scaleY: 3, translateX: 40, translateY: 120 }
   const framed = figureSvg(skipped, skippedLayout, {
-    width: 600,
-    height: 300,
-    frame,
+    spec: { width: 600, height: 300 },
+    view: frame,
   })
   expect(framed).toMatch(/<svg y="\d+(\.\d+)?" width="600" height="300">/)
   const [first] = skippedLayout.nodePositions['v1+']!
@@ -389,12 +399,11 @@ test("at a host's frame a figure draws that pane: its height, the drawing where 
   )
   expect(framed).toMatch(/skips .+? sequence/)
   const past = figureSvg(skipped, skippedLayout, {
-    width: 600,
-    height: 300,
-    frame: { ...frame, translateX: -10_000 },
+    spec: { width: 600, height: 300 },
+    view: { ...frame, translateX: -10_000 },
   })
   expect(past).not.toMatch(/skips .+? sequence/)
-  expect(figureSvg(skipped, skippedLayout, { width: 600 })).toMatch(
+  expect(figureSvg(skipped, skippedLayout, { spec: { width: 600 } })).toMatch(
     /skips .+? sequence/,
   )
 })
@@ -403,17 +412,25 @@ test('a figure keys a layout whose lengths are compressed as not to scale, once'
   const compressed = figureSvg(
     graph,
     { ...layout, compressed: true },
-    { width: 600 },
+    { spec: { width: 600 } },
   )
   expect(compressed).toMatch(
     new RegExp(`<text y="13">${COMPRESSED_KEY}</text>`),
   )
   expect(compressed.split(COMPRESSED_KEY)).toHaveLength(2)
-  expect(figureSvg(graph, layout, { width: 600 })).not.toContain(COMPRESSED_KEY)
+  expect(figureSvg(graph, layout, { spec: { width: 600 } })).not.toContain(
+    COMPRESSED_KEY,
+  )
   const panels = figureSvg(
     graph,
     { ...layout, compressed: true },
-    { width: 600, walks: walks.slice(0, 2), facet: 'sample' },
+    {
+      spec: {
+        width: 600,
+        walks: walks.slice(0, 2),
+        facet: { field: 'sample' },
+      },
+    },
   )
   expect(panels.split(COMPRESSED_KEY)).toHaveLength(2)
   expect(panels.indexOf(COMPRESSED_KEY)).toBeLessThan(
@@ -432,9 +449,11 @@ test('a figure split into panels keys the skips once, above the grid, only when 
   )
   const skippedLayout = layoutModeByValue('ordered').run(skipped, undefined)!
   const svg = figureSvg(skipped, skippedLayout, {
-    width: 600,
-    walks: [{ walk: 'ref#0#chr' }, { walk: 'del#1#chr' }],
-    facet: 'sample',
+    spec: {
+      width: 600,
+      walks: [{ name: 'ref#0#chr' }, { name: 'del#1#chr' }],
+      facet: { field: 'sample' },
+    },
   })
   expect(svg.match(/skips .+? sequence/g)).toHaveLength(1)
   const keyAt = svg.search(/skips .+? sequence/)
@@ -446,14 +465,18 @@ test('a figure split into panels keys the skips once, above the grid, only when 
   ).toBeGreaterThan(FACET_TITLE_PX)
 
   const allTake = figureSvg(skipped, skippedLayout, {
-    width: 600,
-    walks: [{ walk: 'del#1#chr' }, { walk: 'del#2#chr' }],
-    facet: 'walk',
+    spec: {
+      width: 600,
+      walks: [{ name: 'del#1#chr' }, { name: 'del#2#chr' }],
+      facet: { field: 'walk' },
+    },
   })
   expect(allTake).toContain('<svg x="')
   expect(allTake).not.toMatch(/skips .+? sequence/)
   expect(
-    figureSvg(graph, layout, { width: 600, walks, facet: 'sample' }),
+    figureSvg(graph, layout, {
+      spec: { width: 600, walks, facet: { field: 'sample' } },
+    }),
   ).not.toMatch(/skips .+? sequence/)
 })
 
@@ -481,8 +504,12 @@ test("a figure writes the length of every node but the reference's by default, a
   const written = (nodeLengths?: boolean) =>
     [
       ...figureSvg(unloaded, unloadedLayout, {
-        width: 900,
-        nodeLengths,
+        spec: {
+          width: 900,
+          ...(nodeLengths === undefined
+            ? {}
+            : { labels: { lengths: { show: nodeLengths } } }),
+        },
       }).matchAll(/>(\d+ kb)<\/text>/g),
     ].map(m => m[1])
   expect(written()).toEqual(['75 kb'])
@@ -549,8 +576,11 @@ test("a lifted walk's own copy of a gene is named with its haplotype, and a gene
     gene('LOC100130417', 'ref#0#chr', 2, 5),
     gene('OWNG', 'alt#1#chr', 4, 10),
   ]
-  const lifted = { genes: drawn, walks: [{ walk: 'alt#1#chr' }] }
-  const svg = figureSvg(graph, layout, { width: 600, ...lifted })
+  const lifted = { genes: drawn, spec: { walks: [{ name: 'alt#1#chr' }] } }
+  const svg = figureSvg(graph, layout, {
+    ...lifted,
+    spec: { ...lifted.spec, width: 600 },
+  })
   expect(svg).toContain('>OWNG · alt#1</tspan>')
   expect(svg).toContain('>REFG</tspan>')
   expect(svg).not.toContain('>LOC100130417</tspan>')
@@ -619,15 +649,17 @@ test.each([
   ['bare', undefined, '__snapshots__/figure_lod_off.svg'],
   [
     'with two walks lifted',
-    [{ walk: 'w#1#chr' }, { walk: 'w#2#chr' }],
+    [{ name: 'w#1#chr' }, { name: 'w#2#chr' }],
     '__snapshots__/figure_lod_off_lifted.svg',
   ],
 ])(
   'with small sites drawn as nodes, a figure %s draws every node',
   async (_, lifted, file) => {
     const svg = figureSvg(sites, sitesLayout, {
-      walks: lifted,
-      smallSites: 'nodes',
+      spec: {
+        ...(lifted ? { walks: lifted } : {}),
+        sites: { small: { show: true } },
+      },
     })
     await expect(
       svg.replace(/bandage-core@[^&]+/, 'bandage-core@VERSION'),
@@ -646,7 +678,9 @@ test('by default a figure folds its small sites and draws the allele, with no ke
     },
   }
   const folded = figureSvg(sites, beside)
-  const drawn = figureSvg(sites, beside, { smallSites: 'nodes' })
+  const drawn = figureSvg(sites, beside, {
+    spec: { sites: { small: { show: true } } },
+  })
   expect(folded).not.toMatch(/not drawn|too small/)
   expect(drawn).not.toMatch(/not drawn|too small/)
   expect(folded).not.toMatch(/Tick/)
@@ -700,7 +734,11 @@ test('a figure writes no length for a placeholder it folded, and writes it with 
   const lengths = (svg: string) =>
     [...svg.matchAll(/>(\d+ bp)<\/text>/g)].map(m => m[1])
   expect(
-    lengths(figureSvg(loop, smallLoopLayout, { smallSites: 'nodes' })),
+    lengths(
+      figureSvg(loop, smallLoopLayout, {
+        spec: { sites: { small: { show: true } } },
+      }),
+    ),
   ).toEqual(['5 bp'])
   const folded = figureSvg(loop, smallLoopLayout)
   expect(lengths(folded)).toEqual([])
@@ -746,7 +784,12 @@ test('a figure outlines no exon on a node it folded, and outlines it with small 
   ]
   const masks = (svg: string) => svg.match(/<mask /g)?.length ?? 0
   expect(
-    masks(figureSvg(allele, laid, { genes: onAllele, smallSites: 'nodes' })),
+    masks(
+      figureSvg(allele, laid, {
+        genes: onAllele,
+        spec: { sites: { small: { show: true } } },
+      }),
+    ),
   ).toBe(1)
   expect(masks(figureSvg(allele, laid, { genes: onAllele }))).toBe(0)
 })

@@ -1,13 +1,15 @@
-import { resolveColorScheme } from './colorSchemes'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { facetCells, facetSettingOf } from './facetGrid'
-import { FIGURE_DEFAULTS } from './figureSettings'
+import { parseRegion } from './gbzCut'
+import { graphSpecOf } from './grammar/read'
+import { resolvedSpecOf } from './grammar/resolve'
 import { walkRowsExtent } from './layout/walkRowLayout'
 import { pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds } from './pipeline'
 import { referenceLabel } from './reference'
-import { buildGeometry, computeReferenceRamp } from './renderer/GeometryBuilder'
+import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
+import { graphPaint } from './renderer/graphPaint'
 import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
@@ -19,81 +21,50 @@ import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 export type FigureSceneOptions = Pick<
   FigureOptions,
-  | 'walks'
-  | 'facet'
-  | 'colorScheme'
-  | 'nodeWidth'
-  | 'edgeWidth'
-  | 'showDeletionEdges'
-  | 'linearLayout'
-  | 'contigThickness'
-  | 'connectorThickness'
-  | 'countLaneScale'
-  | 'countLaneWidth'
-  | 'liftFade'
-  | 'region'
-  | 'referenceName'
-  | 'colorDomain'
-  | 'fitToDrawing'
-  | 'walkRows'
-  | 'walkRowPitch'
-  | 'smallSites'
-  | 'lineEnds'
+  'spec' | 'walkRows' | 'walkRowPitch'
 >
 
-// What figureSvg and figureData both draw from: the fit's bounds, the colors,
-// the lifted walks and their facet panels, and the geometry of one panel
+// The window a spec's data was cut for, which the anchored layouts and the
+// position ramp span
+export const figureRegion = (spec: { data?: { region?: string } }) =>
+  spec.data?.region ? parseRegion(spec.data.region) : undefined
+
+// What figureSvg and figureData both draw from: the spec as resolved on the
+// graph, the fit's bounds, the lifted walks and their facet panels, and the
+// geometry of one panel
 export function figureScene(
   graph: Graph,
   layout: LayoutResult,
   o: FigureSceneOptions,
   rowsFit?: ReadoutFit,
 ) {
-  const region = o.region
-  const rampDomain = o.colorDomain ?? region
+  const stated = graphSpecOf(o.spec ?? {})
+  const spec = resolvedSpecOf(stated, graph)
+  const region = figureRegion(spec)
   const rows = o.walkRows
   const bounds = drawingBounds(layout, {
-    region: o.fitToDrawing ? undefined : region,
+    region: spec.frame === 'drawing' ? undefined : region,
     extent:
       rows && layout.extent
         ? walkRowsExtent(rows, o.walkRowPitch, rowsFit)
         : undefined,
   })
   const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
-  const colorScheme = resolveColorScheme(
-    o.colorScheme ?? FIGURE_DEFAULTS.colorScheme,
-    graph,
-  )
-  const referenceRamp =
-    colorScheme === 'reference-position' && !layout.tubeMap
-      ? computeReferenceRamp(graph, rampDomain)
-      : undefined
+  const paint = graphPaint(spec, graph)
   const drawnDeletions = deletionDrawing(
     graph,
     layout.tubeMap ? [] : deletionEdges(graph),
-    o.showDeletionEdges,
+    spec.deletions?.show,
   )
-  const layers = o.walks ?? []
-  const walkRamp = layers.some(l => l.color?.field === 'reference')
-    ? (referenceRamp ?? computeReferenceRamp(graph, rampDomain))
-    : undefined
-  const lift =
-    layers.length > 0 && !layout.tubeMap
-      ? walkLift(graph, layers, walkRamp, {
-          countLaneScale: o.countLaneScale,
-          countLaneWidth: o.countLaneWidth,
-          liftFade: o.liftFade,
-        })
-      : undefined
+  const walkNames = (spec.walks ?? []).map(w => w.name)
+  const lift = layout.tubeMap ? undefined : walkLift(graph, spec)
   const unmatchedWalks = layout.tubeMap
     ? []
-    : [...new Set(layers.map(l => l.walk))].filter(
-        name => !lift?.names.has(name),
-      )
-  const facet = facetSettingOf(o.facet)
+    : [...new Set(walkNames)].filter(name => !lift?.names.has(name))
+  const facet = facetSettingOf(spec.facet)
   const panels =
     facet.field && lift && lift.walks.length > 1
-      ? facetLifts(graph, lift, layers, walkRamp)
+      ? facetLifts(graph, lift, stated)
       : undefined
   const facets =
     facet.field && panels
@@ -109,20 +80,20 @@ export function figureScene(
   const labels = walkLabelsOf(
     graph.paths?.length ? pathLegend(graph.paths) : [],
   )
-  const referenceName = o.referenceName ?? referenceLabel(graph, region)
-  const contigThickness = o.contigThickness ?? FIGURE_DEFAULTS.contigThickness
-  const nodeWidth = o.nodeWidth ?? FIGURE_DEFAULTS.nodeWidth
+  const referenceName =
+    spec.labels?.reference?.value ?? referenceLabel(graph, region)
   const reference = lift?.referenceDomain && {
     ...lift.referenceDomain,
     name: referenceName,
   }
   return {
+    spec,
+    region,
+    paint,
     bounds,
     nodeById,
-    colorScheme,
-    referenceRamp,
     drawnDeletions,
-    layers,
+    walkNames,
     lift,
     unmatchedWalks,
     facet,
@@ -134,26 +105,15 @@ export function figureScene(
       const key = walkKey(walk, reference)
       return { note: key.gaps, scale: key.scale }
     },
-    contigThickness,
-    nodeWidth,
     geometry: (highlight: WalkLift | undefined, axis: AxisScale) =>
       buildGeometry({
         ...layoutGeometryInputs(layout, drawnDeletions, { drawsRows: !!rows }),
         graph,
         nodeById,
-        colorScheme,
-        contigThickness,
-        connectorThickness:
-          o.connectorThickness ?? FIGURE_DEFAULTS.connectorThickness,
+        spec,
         drawPaths: false,
-        nodeWidth,
-        edgeWidth: o.edgeWidth ?? FIGURE_DEFAULTS.edgeWidth,
-        linearLayout: o.linearLayout,
         highlight,
         axis,
-        referenceRamp,
-        smallSites: o.smallSites ?? FIGURE_DEFAULTS.smallSites,
-        lineEnds: o.lineEnds,
       }),
   }
 }

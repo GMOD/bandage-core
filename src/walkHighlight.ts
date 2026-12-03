@@ -1,8 +1,10 @@
 import { isBackbone, isLoadedBackbone } from './anchoredNodes'
 import { departureAt, gapParts } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
+import { resolveGraphSpec, walkLayerOf, walkSpecOf } from './grammar/resolve'
+import { compileColorScale, cssAbgr } from './grammar/scale'
 import { referenceWalkName } from './layout/walkRowRuns'
-import { countLaneWidthPx, shareLaneWidthPx } from './nodeWidths'
+import { countLaneWidthPx } from './nodeWidths'
 import { onOtherWalks } from './otherWalks'
 import { panSNContig } from './pansn'
 import {
@@ -12,21 +14,15 @@ import {
   spanStated,
 } from './pathAnchoring'
 import { rampPieces } from './referenceRampCss'
-import { NOT_LOADED_COLOR, rampFraction } from './renderer/GeometryBuilder'
-import { abgrHex } from './renderer/colorBits'
+import { FADED_ALPHA, NOT_LOADED_COLOR, abgrHex } from './renderer/colorBits'
+import { graphFields, graphPaint } from './renderer/graphPaint'
 import { ownStrand } from './util/geometry'
 import { pushTo } from './util/groups'
-import {
-  encodedColor,
-  encodingStops,
-  resolveEncoding,
-  splitFamilies,
-} from './walkEncoding'
+import { encodingStops, resolveEncoding, splitFamilies } from './walkEncoding'
 import { liftedPasses, passInk, walkPassesOf } from './walkPasses'
 
 import type { GraphGap } from './gfa/departures'
-import type { CountLaneWidth } from './nodeWidths'
-import type { ReferenceRamp } from './renderer/GeometryBuilder'
+import type { ColorChannel, GraphSpec, LaneField } from './grammar/spec'
 import type { Graph, GraphNode, GraphPath } from './types'
 import type { WalkEncoding, WalkLayer } from './walkEncoding'
 import type { LiftedPasses } from './walkPasses'
@@ -89,8 +85,9 @@ export interface WalkHighlight {
   members?: readonly string[]
   variation?: string
   pieces?: number
-  // the figure's `countLaneScale` where it is not 1, which a lane stating a
-  // count is drawn that much thinner or wider by (nodeWidths.ts laneWidthPx)
+  // where the spec's thread width is not core's own: how much thinner or
+  // wider than countLaneWidthPx a lane stating a count is drawn
+  // (nodeWidths.ts laneWidthPx)
   laneScale?: number
 }
 
@@ -120,8 +117,8 @@ export interface WalkLift {
   nodeIds: Set<string>
   edgeIndexes: Set<number>
   names: Set<string>
-  // a figure's `liftFade` where it states one: the alpha the ink off the
-  // lift is laid down at, in place of FADED_ALPHA
+  // where the spec's nodes.encoding.opacity fades the ink off the lift to
+  // other than FADED_ALPHA: the alpha it is laid down at
   fadedAlpha?: number
 }
 
@@ -474,22 +471,40 @@ function departuresOf(graph: Graph, origin: string) {
   return out
 }
 
-// Each visit's value for the walk's field, through its scheme; a run of steps
-// not loaded keeps its own ink
+const NO_LANE_CHANNEL: ColorChannel<LaneField> = {}
+
+// A lane's colour channel compiled once: the colour at each value of its
+// field, the walk's own where it is one colour
+function laneColorOf(channel: ColorChannel<LaneField>) {
+  const flat = channel.value === undefined ? undefined : cssAbgr(channel.value)
+  const colorOf = compileColorScale(channel.scale)
+  return (value: number | string | undefined) => flat ?? colorOf(value)
+}
+
+// The position domain a lane channel spans, where it colours by position
+const positionDomainOf = (channel: ColorChannel<LaneField> | undefined) => {
+  const scale = channel?.field === 'position' ? channel.scale : undefined
+  return scale?.domainMin !== undefined && scale.domainMax !== undefined
+    ? { start: scale.domainMin, end: scale.domainMax }
+    : undefined
+}
+
+// Each visit's value for the walk's field, through its compiled scale; a run
+// of steps not loaded keeps its own ink
 function laneColors(
   graph: Graph,
   byId: Map<string, GraphNode>,
   walk: WalkHighlight,
   encoding: WalkEncoding,
-  ramp: ReferenceRamp | undefined,
+  channel: ColorChannel<LaneField>,
   layer: WalkLayer | undefined,
   lanes: readonly string[] = [],
   taken: readonly string[] = [],
 ) {
-  const places =
-    encoding.field !== 'reference' || !ramp
-      ? undefined
-      : referencePlaces(graph, byId, walk, ramp)
+  const colorAt = laneColorOf(channel)
+  const domain = positionDomainOf(channel)
+  const places = domain ? referencePlaces(graph, byId, walk) : undefined
+  const midpoints = graphFields(graph).midpoints
   const walkPasses =
     encoding.field === 'pass'
       ? liftedPasses(
@@ -498,13 +513,19 @@ function laneColors(
             id => byId.get(id)?.length ?? 0,
             walk.ownLengths ? layer?.passes : undefined,
           ),
-          encodedColor(encoding),
+          colorAt(walk.name),
           walk.ownLengths,
           layer?.passNames,
           lanes,
           taken,
         )
       : undefined
+  const valueAt = (t: number, place: number | undefined) =>
+    channel.field === 'progress'
+      ? t
+      : channel.field === 'position'
+        ? place
+        : walk.name
   const colors = new Map<string, number>()
   const passColors = new Map<string, number[]>()
   const rampColors = new Map<
@@ -514,33 +535,30 @@ function laneColors(
   for (const [id, progress] of walk.passProgress) {
     const node = byId.get(id)
     const pieces =
-      ramp &&
+      domain &&
       progress.length === 1 &&
       isLoadedBackbone(node) &&
-      places?.get(id)?.[0] === rampFraction(node, ramp)
-        ? rampPieces(
-            { start: node.stable.start, bp: node.length },
-            { start: ramp.start, end: ramp.start + ramp.span },
-          )
+      places?.get(id)?.[0] === midpoints.get(id)
+        ? rampPieces({ start: node.stable.start, bp: node.length }, domain)
         : []
-    if (pieces.length > 1) {
+    if (node && pieces.length > 1) {
       rampColors.set(
         id,
-        pieces.map(({ from, to, t }) => ({
+        pieces.map(({ from, to }) => ({
           from,
           to,
-          color: encodedColor(encoding, t),
+          color: colorAt(node.stable!.start + (node.length * (from + to)) / 2),
         })),
       )
     }
     const at = places?.get(id)
     const passed = walkPasses?.visitPass.get(id)
     const each = progress.map((t, visit) =>
-      byId.get(id)?.placeholder
+      node?.placeholder
         ? NOT_LOADED_COLOR
         : walkPasses
           ? passInk(walkPasses, passed?.[visit] ?? -1)
-          : encodedColor(encoding, places ? at?.[visit] : t),
+          : colorAt(valueAt(t, at?.[visit])),
     )
     colors.set(id, each[0]!)
     passColors.set(id, each)
@@ -610,8 +628,9 @@ function graphPlacement(graph: Graph, byId: Map<string, GraphNode>) {
   }
 }
 
-// Each visit's fraction along the ramp, in the order the walk makes them,
-// where its walk row places the step on the reference and undefined off it. A
+// Each visit's position on the reference, in the order the walk makes them,
+// where its walk row places the step on the reference and undefined off it:
+// the node's midpoint where the row places it at the node's own start. A
 // node the reference walks more than once takes the copy the row gives the
 // step, so each pass through a collapsed repeat takes its own copy's hue, the
 // hue its row's bar has there.
@@ -619,8 +638,8 @@ function referencePlaces(
   graph: Graph,
   byId: Map<string, GraphNode>,
   walk: WalkHighlight,
-  ramp: ReferenceRamp,
 ) {
+  const midpoints = graphFields(graph).midpoints
   const placing = placements.get(graph) ?? graphPlacement(graph, byId)
   placements.set(graph, placing)
   const ids = walk.route.flat()
@@ -656,7 +675,7 @@ function referencePlaces(
   const places = new Map<string, (number | undefined)[]>()
   ids.forEach((id, i) => {
     const node = byId.get(id)
-    const drawn = node && rampFraction(node, ramp)
+    const drawn = midpoints.get(id)
     const start = placed[i]!
     pushTo(
       places,
@@ -664,38 +683,35 @@ function referencePlaces(
       node && isBackbone(node) && drawn !== undefined && !Number.isNaN(start)
         ? start === node.stable.start
           ? drawn
-          : (start + node.length / 2 - ramp.start) / ramp.span
+          : start + node.length / 2
         : undefined,
     )
   })
   return places
 }
 
+// The resolved spec's walks lifted together, each lane in the colour its
+// channel compiles to, a thread as wide as the spec's thread width says and
+// what no lifted walk takes faded as its node opacity says. On a folded
+// graph `picks` is view state beside the spec: by thread name, the walks a
+// host picked that the thread holds (threadPicks)
 export function walkLift(
   graph: Graph,
-  layers: readonly WalkLayer[],
-  ramp?: ReferenceRamp,
-  {
-    countLaneScale = 1,
-    countLaneWidth = 'log',
-    liftFade,
-  }: {
-    countLaneScale?: number
-    countLaneWidth?: CountLaneWidth
-    liftFade?: number
-  } = {},
+  spec: GraphSpec,
+  picks?: ReadonlyMap<string, readonly string[]>,
 ): WalkLift | undefined {
-  const haplotypes = graph.threadFold?.haplotypes
+  const paint = graphPaint(spec, graph)
+  const channels = new Map(
+    (spec.walks ?? []).map(w => [w.name, w.encoding?.color] as const),
+  )
   // what a lane of `count` is drawn at against its count's own log width
   const laneScaleOf = (count: number) =>
-    countLaneWidth === 'share' && haplotypes
-      ? (countLaneScale * shareLaneWidthPx(count, haplotypes)) /
-        countLaneWidthPx(count)
-      : countLaneScale
+    paint.threadWidth(count) / countLaneWidthPx(count)
   const index = graphIndex(graph)
   // a walk named by two of its pieces is lifted once
   const seen = new Set<string>()
-  const lifted = layers
+  const lifted = (spec.walks ?? [])
+    .map(walkLayerOf)
     .filter(layer => {
       const origin = pathOrigin(layer.walk).name
       return !seen.has(origin) && seen.add(origin)
@@ -725,12 +741,13 @@ export function walkLift(
   const taken: string[] = []
   const walks = lifted.map(({ walk, layer }, i) => {
     const encoding = encodings[i]!
+    const laneScale = walk.count === undefined ? 1 : laneScaleOf(walk.count)
     const colored = laneColors(
       graph,
       index.byId,
       walk,
       encoding,
-      ramp,
+      channels.get(layer.walk) ?? NO_LANE_CHANNEL,
       layer,
       laneInks.filter((_, j) => j !== i).flat(),
       taken,
@@ -742,50 +759,42 @@ export function walkLift(
       ...walk,
       encoding,
       ...colored,
-      ...(layer.picked ? { picked: layer.picked } : {}),
-      ...(walk.count === undefined || laneScaleOf(walk.count) === 1
-        ? {}
-        : { laneScale: laneScaleOf(walk.count) }),
+      ...(picks?.has(layer.walk) ? { picked: picks.get(layer.walk) } : {}),
+      ...(Math.abs(laneScale - 1) < 1e-9 ? {} : { laneScale }),
     }
   })
-  return liftOf(walks, ramp, liftFade)
+  return liftOf(
+    walks,
+    [...channels.values()].map(positionDomainOf).find(d => d !== undefined),
+    paint.fadedAlpha,
+  )
 }
 
 // The scale every facet panel shares, as a faceted plot shares its axes
 const FACET_COLOR: Partial<WalkEncoding> = { field: 'progress', scheme: 'red' }
 
 // A lift split into one lift per walk, each walk alone on the scale the panels
-// share, unless its layer states a colour of its own
-export function facetLifts(
-  graph: Graph,
-  lift: WalkLift,
-  layers: readonly WalkLayer[],
-  ramp?: ReferenceRamp,
-) {
+// share, unless its walks[] entry in the spec as stated, before the resolver
+// fills each lane's colour, states a colour of its own
+export function facetLifts(graph: Graph, lift: WalkLift, stated: GraphSpec) {
   const byId = nodesById(graph)
+  const layers = (stated.walks ?? []).map(walkLayerOf)
   return lift.walks.map(walk => {
-    const stated = layers.find(l => l.walk === walk.name)?.color
-    const encoding = resolveEncoding(
-      { walk: walk.name, color: { ...FACET_COLOR, ...stated } },
-      walk.reference,
-      0,
-    )
+    const layer = layers.find(l => l.walk === walk.name)
+    const own = { walk: walk.name, color: { ...FACET_COLOR, ...layer?.color } }
+    const encoding = resolveEncoding(own, walk.reference, 0)
+    const channel =
+      resolveGraphSpec({ data: stated.data, walks: [walkSpecOf(own)] }, graph)
+        .spec?.walks?.[0]?.encoding?.color ?? NO_LANE_CHANNEL
     return liftOf(
       [
         {
           ...walk,
           encoding,
-          ...laneColors(
-            graph,
-            byId,
-            walk,
-            encoding,
-            ramp,
-            layers.find(l => l.walk === walk.name),
-          ),
+          ...laneColors(graph, byId, walk, encoding, channel, layer),
         },
       ],
-      ramp,
+      positionDomainOf(channel),
       lift.fadedAlpha,
     )
   })
@@ -793,15 +802,15 @@ export function facetLifts(
 
 function liftOf(
   walks: LiftedWalk[],
-  ramp?: ReferenceRamp,
+  referenceDomain: { start: number; end: number } | undefined,
   fadedAlpha?: number,
 ): WalkLift {
   return {
-    ...(fadedAlpha === undefined ? {} : { fadedAlpha }),
+    ...(fadedAlpha === undefined || fadedAlpha === FADED_ALPHA
+      ? {}
+      : { fadedAlpha }),
     walks,
-    referenceDomain: ramp
-      ? { start: ramp.start, end: ramp.start + ramp.span }
-      : undefined,
+    referenceDomain,
     nodeIds: new Set(walks.flatMap(w => [...w.nodeIds])),
     edgeIndexes: new Set(walks.flatMap(w => [...w.edgeIndexes])),
     names: new Set(walks.map(w => w.name)),

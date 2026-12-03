@@ -1,10 +1,12 @@
 import { isBackbone } from './anchoredNodes'
-import { figureScene } from './figureScene'
-import { FIGURE_DEFAULTS, figureFit } from './figureSettings'
-import { parseRegion } from './gbzCut'
+import { figureRegion, figureScene } from './figureScene'
 import { EXON_COLOR } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
+import { GRAPH_DEFAULTS } from './grammar/defaults'
+import { NODE_ACCESSORS } from './grammar/fields'
+import { graphSpecOf } from './grammar/read'
+import { laneFieldOf } from './grammar/resolve'
 import {
   FADED_KEY_INK,
   RAMP_KEY_STOPS,
@@ -20,11 +22,7 @@ import {
 } from './graphLabels'
 import { geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
-import {
-  LAYOUT_ENGINE_VALUES,
-  isLayoutEngineKind,
-  layoutEngine,
-} from './layoutEngines'
+import { layoutEngine } from './layoutEngines'
 import { LAYOUT_MODES, layoutModeByValue } from './layoutModes'
 import {
   NO_FOLD,
@@ -32,43 +30,39 @@ import {
   foldedUnderBp,
   nodesNotDrawn,
 } from './levelOfDetail'
-import { haplotypeCount, nodeFrequency, withFrequencies } from './nodeWidths'
+import { withFrequencies } from './nodeWidths'
 import { LABEL_PX } from './overlayLabels'
 import { passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { referenceVisitStarts } from './pathAnchoring'
-import {
-  engineSettingsOf,
-  fitTransform,
-  forceLayout,
-  loadGraph,
-} from './pipeline'
-import { referencePositions } from './referenceSpan'
+import { fitTransform, forceLayout, loadGraph } from './pipeline'
 import {
   EDGE_DELETION_COLOR,
   LIFT_BACKDROP_COLOR,
+} from './renderer/GeometryBuilder'
+import {
+  FADED_ALPHA,
   NOT_LOADED_COLOR,
   NOT_LOADED_FILL_COLOR,
   REFERENCE_RAMP_ALT_COLOR,
-} from './renderer/GeometryBuilder'
-import { FADED_ALPHA, abgrAlpha, abgrHex, fadeAbgr } from './renderer/colorBits'
+  abgrAlpha,
+  abgrHex,
+  fadeAbgr,
+} from './renderer/colorBits'
+import { graphFields } from './renderer/graphPaint'
 import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
 import { version } from './version'
 import { axisScaleOf } from './viewport'
 import { encodingStops } from './walkEncoding'
 
-import type { BubbleSpread } from './bubbleSpreads'
 import type { FigureOptions } from './figure'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphKeySection } from './graphKey'
 import type { RowInk } from './layout/rowInks'
-import type { LayoutEngineKind } from './layoutEngines'
-import type { LayoutModeValue } from './layoutModes'
 import type { Fold } from './levelOfDetail'
 import type { LaneSlide, RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
-import type { WalkLayer } from './walkEncoding'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 // A figure as tables rather than ink: what figureSvg would paint, in layout
@@ -77,35 +71,7 @@ import type { LiftedWalk, WalkLift } from './walkHighlight'
 // Widths are css px, which a host draws at an absolute size, as the canvas
 // does; y grows downward, as on screen.
 
-export type FigureDataOptions = Pick<
-  FigureOptions,
-  | 'width'
-  | 'height'
-  | 'walks'
-  | 'facet'
-  | 'colorScheme'
-  | 'nodeWidth'
-  | 'edgeWidth'
-  | 'showDeletionEdges'
-  | 'linearLayout'
-  | 'contigThickness'
-  | 'connectorThickness'
-  | 'countLaneScale'
-  | 'countLaneWidth'
-  | 'liftFade'
-  | 'region'
-  | 'referenceName'
-  | 'colorDomain'
-  | 'fitToDrawing'
-  | 'genes'
-  | 'nodeLengths'
-  | 'nodeShares'
-  | 'compactKey'
-  | 'keyCounts'
-  | 'loopLengths'
-  | 'smallSites'
-  | 'lineEnds'
->
+export type FigureDataOptions = Pick<FigureOptions, 'spec' | 'genes'>
 
 type Columns<T> = { [K in keyof T]: T[K][] }
 
@@ -117,12 +83,16 @@ interface NodeRow {
   y: number
   color: string
   alpha: number
-  faded: boolean
+  // on a lifted walk, or drawn where no walk is lifted; false where faded
+  lifted: boolean
   width: number
-  walk: number | null
-  // pass is a slot across the band, not a visit; walkPass -1 for none
+  // the lifted walk the stroke is a lane of, by name and by its key row
+  walk: string | null
+  lane: number | null
+  // the trip round repeated nodes, -1 for none; the slot is the place across
+  // a band, not a visit
   pass: number | null
-  walkPass: number | null
+  slot: number | null
   visit: number | null
   nx: number
   ny: number
@@ -132,6 +102,8 @@ interface NodeRow {
 interface EdgeRow {
   panel: string
   edge: number
+  from: string
+  to: string
   curve: number
   x0: number
   y0: number
@@ -143,7 +115,7 @@ interface EdgeRow {
   y1: number
   color: string
   alpha: number
-  faded: boolean
+  lifted: boolean
   width: number
   deletion: boolean
   // a skip drawn as one solid arch, as a graph with walks draws them
@@ -154,10 +126,11 @@ interface EdgeRow {
   // a plain link the nodes would hide, its ends laid apart along them, which
   // the canvas paints over them, as a skip
   along: boolean
-  walk: number | null
+  walk: string | null
+  lane: number | null
   // at the node the link leaves
   pass: number | null
-  walkPass: number | null
+  slot: number | null
   visit: number | null
   nx: number
   ny: number
@@ -311,13 +284,14 @@ interface TipRow {
   width: number
   color: string
   alpha: number
-  faded: boolean
+  lifted: boolean
 }
 
 interface ArrowRow {
   panel: string
   edge: number | null
-  walk: number | null
+  walk: string | null
+  lane: number | null
   node: string | null
   against: boolean
   x: number
@@ -327,7 +301,7 @@ interface ArrowRow {
   halfWidth: number
   color: string
   alpha: number
-  faded: boolean
+  lifted: boolean
   // a head the canvas strokes a white halo under, LANE_HEAD_HALO_PX each side
   halo: boolean
 }
@@ -343,7 +317,8 @@ function columns<T extends object>(out: Columns<T>) {
   }
 }
 
-// a faded row's alpha is the one it shows with, alone, and `faded` says it is
+// a faded row's alpha is the one it shows with, alone, and `lifted` false says
+// it is faded
 // laid down as one layer with the rest
 const alphaOf = (c: number, faded?: true, fadedAlpha = FADED_ALPHA) =>
   (abgrAlpha(c) / 255) * (faded ? fadedAlpha : 1)
@@ -468,24 +443,24 @@ export function figureData(
   if (layout.tubeMap) {
     throw new Error('figure data has no tables for a tube map yet')
   }
-  const width = o.width ?? FIGURE_DEFAULTS.width
-  const height = o.height ?? FIGURE_DEFAULTS.height
   const pixelRows = layout.pixelRows ?? false
   const {
+    spec,
+    region,
+    paint,
     bounds,
-    colorScheme,
-    referenceRamp,
     drawnDeletions,
     lift,
     facets,
     labelOf,
     referenceName,
     keyText,
-    contigThickness,
-    nodeWidth,
     nodeById,
     geometry,
   } = figureScene(graph, layout, o)
+  const width = spec.width ?? GRAPH_DEFAULTS.width
+  const height = spec.height ?? GRAPH_DEFAULTS.height
+  const contigThickness = paint.thickness
   const fit = fitTransform(bounds, width, height, pixelRows)
   if (!fit) {
     throw new Error('the layout drew nothing to fit')
@@ -525,7 +500,7 @@ export function figureData(
       note: key.note,
       scale: key.scale ?? '',
       stops: stops.join(','),
-      field: walk.encoding.field,
+      field: laneFieldOf(walk.encoding.field),
       contig: walk.range?.contig ?? null,
       start: walk.range?.start ?? null,
       end: walk.range?.end ?? null,
@@ -620,11 +595,12 @@ export function figureData(
     y: [],
     color: [],
     alpha: [],
-    faded: [],
+    lifted: [],
     width: [],
     walk: [],
+    lane: [],
     pass: [],
-    walkPass: [],
+    slot: [],
     visit: [],
     nx: [],
     ny: [],
@@ -633,6 +609,8 @@ export function figureData(
   const edges = columns<EdgeRow>({
     panel: [],
     edge: [],
+    from: [],
+    to: [],
     curve: [],
     x0: [],
     y0: [],
@@ -644,15 +622,16 @@ export function figureData(
     y1: [],
     color: [],
     alpha: [],
-    faded: [],
+    lifted: [],
     width: [],
     deletion: [],
     arch: [],
     turn: [],
     along: [],
     walk: [],
+    lane: [],
     pass: [],
-    walkPass: [],
+    slot: [],
     visit: [],
     nx: [],
     ny: [],
@@ -672,12 +651,13 @@ export function figureData(
     width: [],
     color: [],
     alpha: [],
-    faded: [],
+    lifted: [],
   })
   const arrows = columns<ArrowRow>({
     panel: [],
     edge: [],
     walk: [],
+    lane: [],
     node: [],
     against: [],
     x: [],
@@ -687,7 +667,7 @@ export function figureData(
     halfWidth: [],
     color: [],
     alpha: [],
-    faded: [],
+    lifted: [],
     halo: [],
   })
 
@@ -697,6 +677,8 @@ export function figureData(
     batches.push(batch)
     const keyRowOf = (walk?: number) =>
       walk === undefined ? null : firstKeyRow + walk
+    const walkNameOf = (walk?: number) =>
+      walk === undefined ? null : (highlight?.walks[walk]?.name ?? null)
     const screen = ({ normal, offsetX }: LaneSlide) => ({
       nx: normal.nx,
       ny: normal.ny,
@@ -714,11 +696,12 @@ export function figureData(
             y: p.y,
             color: abgrHex(s.color),
             alpha: alphaOf(s.color, s.faded, lift?.fadedAlpha),
-            faded: s.faded === true,
+            lifted: s.faded !== true,
             width: s.thickness * 2,
-            walk: keyRowOf(s.walk),
-            pass: s.pass ?? null,
-            walkPass: s.walkPass ?? null,
+            walk: walkNameOf(s.walk),
+            lane: keyRowOf(s.walk),
+            pass: s.walkPass ?? null,
+            slot: s.pass ?? null,
             visit: s.visit ?? null,
             nx: s.normals?.[k]?.nx ?? 0,
             ny: s.normals?.[k]?.ny ?? 0,
@@ -745,19 +728,22 @@ export function figureData(
           edges.push({
             panel,
             edge,
+            from: graph.edges[edge]?.from ?? '',
+            to: graph.edges[edge]?.to ?? '',
             curve: i,
             ...c,
             color: abgrHex(b.color),
             alpha: alphaOf(b.color, b.faded, lift?.fadedAlpha),
-            faded: b.faded === true,
+            lifted: b.faded !== true,
             width: b.thickness * 2,
             deletion: b.skip === true,
             arch: b.arch === true,
             turn: b.turn === true,
             along: b.along === true,
-            walk: keyRowOf(b.walk),
-            pass: b.pass ?? null,
-            walkPass: b.walkPass ?? null,
+            walk: walkNameOf(b.walk),
+            lane: keyRowOf(b.walk),
+            pass: b.walkPass ?? null,
+            slot: b.pass ?? null,
             visit: b.visit ?? null,
             ...slideAlong(k / n),
             nx1: end.nx,
@@ -786,7 +772,7 @@ export function figureData(
         width: tipStroke(end.halfWidth),
         color: abgrHex(end.color),
         alpha: alphaOf(end.color, end.faded, lift?.fadedAlpha),
-        faded: end.faded === true,
+        lifted: end.faded !== true,
       })
     }
     batch.arrows.forEach((a, i) => {
@@ -795,7 +781,8 @@ export function figureData(
         arrows.push({
           panel,
           edge: edge ?? null,
-          walk: keyRowOf(a.walk),
+          walk: walkNameOf(a.walk),
+          lane: keyRowOf(a.walk),
           node: a.node ?? null,
           against: !!a.against,
           x: a.x,
@@ -805,17 +792,16 @@ export function figureData(
           halfWidth: a.halfWidth,
           color: abgrHex(a.color),
           alpha: alphaOf(a.color, a.faded, lift?.fadedAlpha),
-          faded: a.faded === true,
+          lifted: a.faded !== true,
           halo: a.halo === true,
         })
       }
     })
   }
 
-  const fold =
-    (o.smallSites ?? FIGURE_DEFAULTS.smallSites) === 'hidden'
-      ? (batches[0]?.collapsed ?? NO_FOLD)
-      : undefined
+  const fold = spec.sites?.small?.show
+    ? undefined
+    : (batches[0]?.collapsed ?? NO_FOLD)
   const notDrawn = new Set<string>()
   for (const batch of batches) {
     for (const id of nodesNotDrawn(batch)) {
@@ -828,10 +814,7 @@ export function figureData(
     }
   }
 
-  const nodeShares = labelledNodeShares(
-    graph,
-    o.nodeShares ?? FIGURE_DEFAULTS.nodeShares,
-  )
+  const nodeShares = labelledNodeShares(graph, spec.labels)
   const placed = layoutLabels({
     paneWidth: width,
     canvasHeight: height,
@@ -846,11 +829,8 @@ export function figureData(
     liftedWalks: lift?.walks.map(w => w.name),
     nodePositions: layout.nodePositions,
     labelsNodeSizes: !lift,
-    nodeLengths: labelledNodeLengths(
-      graph,
-      o.nodeLengths ?? FIGURE_DEFAULTS.nodeLengths,
-    ),
-    loopLengths: o.loopLengths ?? FIGURE_DEFAULTS.loopLengths,
+    nodeLengths: labelledNodeLengths(graph, spec.labels),
+    labels: spec.labels,
     nodeShares: nodeShares.texts,
     linkShares: nodeShares.links,
     nodeById,
@@ -965,20 +945,15 @@ export function figureData(
         marks.foldedUnderBp,
       )
   const key = graphKey(graph, layout, {
-    region: o.region,
+    region,
     referenceName,
-    referenceRamp,
+    spec,
     lift,
     panels: facets?.panels,
     walkLabel: labelOf,
-    nodeWidth,
     nodeSharesOf: writesShare(placed.sizes) ? nodeShares.of : 0,
-    compact: o.compactKey ?? FIGURE_DEFAULTS.compactKey,
-    counts: o.keyCounts ?? FIGURE_DEFAULTS.keyCounts,
-    contigThickness,
-    edgeWidth: o.edgeWidth ?? FIGURE_DEFAULTS.edgeWidth,
-    connectorThickness:
-      o.connectorThickness ?? FIGURE_DEFAULTS.connectorThickness,
+    compact: !!spec.legend?.compact,
+    counts: spec.legend?.counts !== false,
     marks,
     genePins: pinned,
     unlabelled: placed.unlabelled,
@@ -1016,8 +991,9 @@ export function figureData(
   }
 
   const startsOf = referenceVisitStarts(graph)
-  const positions = referencePositions(graph)
-  const haplotypes = haplotypeCount(graph)
+  const fields = graphFields(graph)
+  const column = (field: keyof typeof NODE_ACCESSORS) =>
+    graph.nodes.map(n => NODE_ACCESSORS[field](n, fields) ?? null)
   return {
     meta: {
       generator: `@jbrowse/bandage-core@${version}`,
@@ -1026,15 +1002,12 @@ export function figureData(
       scaleY: axis.scaleY,
       pixelRows,
       referenceAxis: layout.referenceAxis ?? false,
-      colorScheme,
+      // the spec as resolved on the graph, every default filled and each
+      // domain measured, which the tables' columns are mapped through
+      spec,
       referenceName: referenceName ?? null,
       // the reference bp the position hues run between, hue 0 to 300
-      referenceRamp: referenceRamp
-        ? {
-            start: referenceRamp.start,
-            end: referenceRamp.start + referenceRamp.span,
-          }
-        : null,
+      referenceRamp: paint.positionDomain ?? null,
       deletions: drawnDeletions.shown.length,
       // the inks the drawing paints what the key names with
       inks: {
@@ -1092,17 +1065,23 @@ export function figureData(
           ),
         }
       : {}),
+    // one row per node, its grammar fields beside its name, whether it is on
+    // the reference and how often the reference visits it. `position` is
+    // empty off the reference, as the grammar's field is
     nodeInfo: {
-      node: graph.nodes.map(n => n.id),
+      node: column('node'),
       name: graph.nodes.map(n => n.name),
-      length: graph.nodes.map(n => n.length),
-      depth: graph.nodes.map(n => n.depth),
-      frequency: graph.nodes.map(n => nodeFrequency(n, haplotypes) ?? null),
+      order: column('order'),
+      length: column('length'),
+      depth: column('depth'),
+      rank: column('rank'),
+      position: column('position'),
+      frequency: column('frequency'),
+      lifted: graph.nodes.map(n => !lift || lift.nodeIds.has(n.id)),
       backbone: graph.nodes.map(n => isBackbone(n)),
       referenceVisits: graph.nodes.map(n =>
         isBackbone(n) ? startsOf(n).length : 0,
       ),
-      position: graph.nodes.map(n => positions.get(n.id) ?? null),
     },
     rowLabels: {
       label: (layout.rowLabels ?? []).map(r => r.label),
@@ -1177,7 +1156,7 @@ export function walkRowInks(
           : [],
       ),
     }
-    return ink && keys.field[inks.indexOf(ink)] !== 'reference'
+    return ink && keys.field[inks.indexOf(ink)] !== 'position'
       ? rowInkAlong(ink, {
           bp: rows.bp[r]!,
           along,
@@ -1194,76 +1173,43 @@ export function walkRowInks(
   }
 }
 
-export interface GfaFigureSpec extends Omit<
-  FigureDataOptions,
-  'region' | 'walks' | 'genes'
-> {
-  // the reference window the GFA was cut for
-  region?: string
-  walks?: (string | WalkLayer)[]
-  layout?: LayoutModeValue
-  referencePath?: string
-  quality?: number
-  bubbleSpread?: BubbleSpread
-  // which force engine, Bandage's FMMM when absent
-  engine?: LayoutEngineKind
-  spacing?: number
-  componentSeparation?: number
-  // passes per haplotype by segment name, which override an AF tag and what
-  // the walks give; `nodeWidth: 'frequency'` draws them
-  frequencies?: Record<string, number>
-}
-
 const FIGURE_LAYOUTS: string[] = LAYOUT_MODES.filter(m => m.drawsNodes).map(
   m => m.value,
 )
 
-function checkLayout(layout: string | undefined) {
-  if (layout !== undefined && !FIGURE_LAYOUTS.includes(layout)) {
+function checkLayout(mode: string) {
+  if (!FIGURE_LAYOUTS.includes(mode)) {
     throw new Error(
-      `a figure draws no "${layout}" layout: one of ${FIGURE_LAYOUTS.join(', ')}`,
-    )
-  }
-}
-
-function checkEngine(engine: string | undefined) {
-  if (engine !== undefined && !isLayoutEngineKind(engine)) {
-    throw new Error(
-      `no "${engine}" layout engine: one of ${LAYOUT_ENGINE_VALUES.join(', ')}`,
+      `a figure draws no "${mode}" layout: one of ${FIGURE_LAYOUTS.join(', ')}`,
     )
   }
 }
 
 // A graph laid out as a spec asks: by its layout mode, or by the force engine
 // where the mode leaves the layout to it. The graph is GFA text, or a region
-// read from a walk file as tables.
+// read from a walk file as tables. The spec is read here, and refused with
+// every problem the reader finds.
 export async function laidOutGraph(
   source: string | GraphTables,
   name: string,
-  region: FigureOptions['region'],
-  spec: GfaFigureSpec,
+  given: unknown,
 ) {
-  checkLayout(spec.layout)
-  checkEngine(spec.engine)
+  const spec = graphSpecOf(given)
+  const mode = spec.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
+  checkLayout(mode)
   const graph = withFrequencies(
-    loadGraph(source, name, { referencePath: spec.referencePath }),
-    spec.frequencies,
+    loadGraph(source, name, { referencePath: spec.data?.reference }),
+    spec.data?.frequencies,
   )
   const layout =
-    layoutModeByValue(spec.layout ?? 'force').run(graph, region) ??
+    layoutModeByValue(mode).run(graph, figureRegion(spec)) ??
     (
-      await forceLayout(
-        graph,
-        engineSettingsOf(spec),
-        layoutEngine,
-        figureFit(spec),
-      )
+      await forceLayout(graph, spec, layoutEngine, {
+        width: spec.width ?? GRAPH_DEFAULTS.width,
+        height: spec.height ?? GRAPH_DEFAULTS.height,
+      })
     ).result
   return { graph, layout }
-}
-
-export function walkLayers(walks: GfaFigureSpec['walks']) {
-  return walks?.map(w => (typeof w === 'string' ? { walk: w } : w))
 }
 
 // GFA text to tables, the whole way, for a host that holds the text and a
@@ -1272,13 +1218,9 @@ export function walkLayers(walks: GfaFigureSpec['walks']) {
 export async function gfaFigureData(
   text: string,
   name: string,
-  spec: GfaFigureSpec = {},
+  given: unknown = {},
 ) {
-  const region = spec.region ? parseRegion(spec.region) : undefined
-  const { graph, layout } = await laidOutGraph(text, name, region, spec)
-  return figureData(graph, layout, {
-    ...spec,
-    region,
-    walks: walkLayers(spec.walks),
-  })
+  const spec = graphSpecOf(given)
+  const { graph, layout } = await laidOutGraph(text, name, spec)
+  return figureData(graph, layout, { spec })
 }

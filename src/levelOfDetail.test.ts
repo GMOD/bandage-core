@@ -4,15 +4,18 @@ import { parseGFA } from './gfa-core/index'
 import { departureTable, departureTails } from './gfa/departures'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { SMALL_SITE_PX, foldedSites, foldedUnderBp } from './levelOfDetail'
-import { haplotypeCount, nodeInk } from './nodeWidths'
+import { haplotypeCount } from './nodeWidths'
 import { anchorGraph } from './pathAnchoring'
 import { buildGeometry, geometryFold } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
+import { nodeInk } from './renderer/graphPaint'
+import { drawnSpec } from './renderer/specFixtures'
 import { baseEdgeCurves } from './util/edgeCurves'
 import { findHoveredEdge, findHoveredNode } from './util/hitDetection'
 import { walkLift } from './walkHighlight'
 import { MAX_ZOOM } from './zoomLimits'
 
+import type { GraphSpec, WalkSpec } from './grammar/spec'
 import type { BuildOptions } from './renderer/GeometryBuilder'
 import type { Graph, NodeSegment, PathVisit } from './types'
 
@@ -36,11 +39,16 @@ const drawingOf = (graph: Graph, show = true) => {
   return drawing
 }
 
+type Drawn = Omit<Partial<BuildOptions>, 'spec'> & { spec?: GraphSpec }
+
+const lifted = (graph: Graph, walks: WalkSpec[]) =>
+  walkLift(graph, drawnSpec(graph, { walks }))
+
 function build(
   graph: Graph,
   positions: Record<string, NodeSegment[]>,
   scale = 1,
-  more: Partial<BuildOptions> = {},
+  { spec, ...more }: Drawn = {},
   show = true,
 ) {
   return buildGeometry({
@@ -50,9 +58,7 @@ function build(
     ),
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: drawnSpec(graph, spec),
     drawPaths: false,
     axis: { scaleX: scale, scaleY: scale },
     ...more,
@@ -61,7 +67,28 @@ function build(
 
 // a reference stroke too thin to lie over a piece laid off its line, for
 // tests of how long a piece is drawn
-const hairline = { contigThickness: 0.02 }
+const hairline: GraphSpec = {
+  nodes: { encoding: { strokeWidth: { value: 0.02 } } },
+}
+
+const SMALL_SITES: GraphSpec = { sites: { small: { show: true } } }
+
+const DEPTH: GraphSpec = {
+  nodes: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'sqrt' } } },
+  },
+}
+
+const DEPTH_AT_24: GraphSpec = {
+  nodes: {
+    encoding: {
+      strokeWidth: {
+        field: 'depth',
+        scale: { type: 'sqrt', range: [7.2, 72] },
+      },
+    },
+  },
+}
 
 const folded = (batch: ReturnType<typeof build>) =>
   [...(batch.collapsed?.nodes ?? [])].toSorted()
@@ -148,7 +175,7 @@ describe("a piece folds by its bp at the reference's px a bp, under SMALL_SITE_P
     'a %i bp allele in place of %i bp, at %f px a bp, folds: %s',
     (altBp, refBp, scale, isFolded) => {
       const { graph, positions } = snp(altBp, refBp, undefined, 0)
-      const batch = build(graph, positions, scale, hairline)
+      const batch = build(graph, positions, scale, { spec: hairline })
       expect(folded(batch)).toEqual(isFolded ? ['a1+'] : [])
       expect(drawnNodes(batch).has('a1+')).toBe(!isFolded)
       expect(batch.collapsed?.edges.size).toBe(isFolded ? 2 : 0)
@@ -165,9 +192,9 @@ describe("a piece folds by its bp at the reference's px a bp, under SMALL_SITE_P
       [1.6, false],
     ] as const) {
       for (const { graph, positions } of [near, far]) {
-        expect(folded(build(graph, positions, scale, hairline))).toEqual(
-          isFolded ? ['a1+'] : [],
-        )
+        expect(
+          folded(build(graph, positions, scale, { spec: hairline })),
+        ).toEqual(isFolded ? ['a1+'] : [])
       }
     }
   })
@@ -244,16 +271,19 @@ test('geometryFold is the fold the build makes, ahead of it and kept for it', ()
     ...layoutGeometryInputs({ nodePositions: positions }, drawingOf(graph)),
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform' as const,
-    contigThickness: 0.02,
-    connectorThickness: 2,
+    spec: drawnSpec(graph, hairline),
     drawPaths: false,
     axis: { scaleX: 1.3, scaleY: 1.3 },
   }
   const fold = geometryFold(options)
   expect([...fold.nodes]).toEqual(['a1+'])
   expect(buildGeometry(options).collapsed).toBe(fold)
-  expect(geometryFold({ ...options, smallSites: 'nodes' }).sites).toEqual([])
+  expect(
+    geometryFold({
+      ...options,
+      spec: drawnSpec(graph, { ...hairline, ...SMALL_SITES }),
+    }).sites,
+  ).toEqual([])
 })
 
 // A curl the force layout drew of a site a few bp long, at overview, larger
@@ -261,10 +291,12 @@ test('geometryFold is the fold the build makes, ahead of it and kept for it', ()
 test('a site drawn longer than SMALL_SITE_PX folds while its bp comes to less, and comes back at the deepest zoom', () => {
   const { graph, positions: laid } = snp(1, 1)
   const positions = { ...laid, 'a1+': at(1000, 1100, 30) }
-  const batch = build(graph, positions, 0.2, hairline)
+  const batch = build(graph, positions, 0.2, { spec: hairline })
   expect(polylineLength(positions['a1+']) * 0.2).toBeGreaterThan(SMALL_SITE_PX)
   expect(folded(batch)).toEqual(['a1+'])
-  expect(folded(build(graph, positions, MAX_ZOOM, hairline))).toEqual([])
+  expect(folded(build(graph, positions, MAX_ZOOM, { spec: hairline }))).toEqual(
+    [],
+  )
 })
 
 const polylineLength = (line: NodeSegment[]) =>
@@ -1047,9 +1079,9 @@ describe('a site counts the shown haplotypes stepping it once each, of all of th
 
 test('with walks lifted, a lane stepping a folded site runs straight along the reference there, with no head and no arrow on what was folded', () => {
   const { graph, positions } = snp(1, 1, undefined, 20)
-  const highlight = walkLift(graph, [
-    { walk: 'ref#0#chr' },
-    { walk: 'alt#1#chr', color: { field: 'pass' } },
+  const highlight = lifted(graph, [
+    { name: 'ref#0#chr' },
+    { name: 'alt#1#chr', encoding: { color: { field: 'pass' } } },
   ])
   const wide = Object.fromEntries(
     Object.entries(positions).map(([id, line]) => [
@@ -1105,7 +1137,7 @@ test('with walks lifted, no lane is drawn on a link inside a folded piece', () =
     'a1+': at(1000, 1001, 0.5),
     'a2+': at(1001, 1002, 0.5),
   }
-  const highlight = walkLift(graph, [{ walk: 'alt#1#chr' }])
+  const highlight = lifted(graph, [{ name: 'alt#1#chr' }])
   const batch = build(graph, positions, 0.5, { highlight })
   expect(folded(batch)).toEqual(['a1+', 'a2+'])
   expect(batch.edgeCurveRuns.has(edgeIndex(graph, 'a1+', 'a2+'))).toBe(false)
@@ -1120,14 +1152,10 @@ test("with walks lifted, each lane across a folded site leaves it as far to the 
     'W\tw\t3\tchr\t0\t*\t>r1>r2>r3',
     'W\tw\t4\tchr\t0\t*\t>r1>r2>r3',
   ])
-  const highlight = walkLift(graph, [
-    { walk: 'alt#1#chr' },
-    { walk: 'w#2#chr' },
-  ])
+  const highlight = lifted(graph, [{ name: 'alt#1#chr' }, { name: 'w#2#chr' }])
   const batch = build(graph, positions, 0.5, {
     highlight,
-    nodeWidth: 'depth',
-    contigThickness: 24,
+    spec: DEPTH_AT_24,
   })
   expect(folded(batch)).toEqual(['a1+'])
   const laneOn = (from: string, to: string) => {
@@ -1159,16 +1187,19 @@ describe('with walks lifted, a lane across a folded site', () => {
     'W\tw\t2\tchr\t0\t*\t>r1>r2>r3',
     'W\tw\t3\tchr\t0\t*\t>r1>r2>r3',
   ])
-  const highlight = walkLift(graph, [
-    { walk: 'ref#0#chr' },
-    { walk: 'alt#1#chr' },
-    { walk: 'w#2#chr' },
-    { walk: 'w#3#chr' },
+  const highlight = lifted(graph, [
+    { name: 'ref#0#chr' },
+    { name: 'alt#1#chr' },
+    { name: 'w#2#chr' },
+    { name: 'w#3#chr' },
   ])
   // the reference's lane and the allele's: where each leaves r1 and enters
   // r3, and the ends of every curve it draws between
   const crossings = (laid: Record<string, NodeSegment[]>) => {
-    const batch = build(graph, laid, 0.5, { highlight, contigThickness: 24 })
+    const batch = build(graph, laid, 0.5, {
+      highlight,
+      spec: { nodes: { encoding: { strokeWidth: { value: 24 } } } },
+    })
     expect(folded(batch)).toEqual(['a1+'])
     const onNode = (id: string, walk: number) => {
       const run = batch.nodeStrokeRuns.get(id)!
@@ -1255,9 +1286,9 @@ describe('with walks lifted, a lane across a folded site', () => {
 
 test('the heads along a lift follow the fold on one graph, layout and lift', () => {
   const { graph, positions } = snp(1, 1, undefined, 20)
-  const highlight = walkLift(graph, [
-    { walk: 'ref#0#chr' },
-    { walk: 'alt#1#chr', color: { field: 'pass' } },
+  const highlight = lifted(graph, [
+    { name: 'ref#0#chr' },
+    { name: 'alt#1#chr', encoding: { color: { field: 'pass' } } },
   ])
   const wide = Object.fromEntries(
     Object.entries(positions).map(([id, line]) => [
@@ -1323,14 +1354,12 @@ describe('the drawing through a folded site', () => {
     'b1+': at(1001, 1002, -2),
     'c1+': at(1032, 1033, 2),
   }
-  const depth = { nodeWidth: 'depth' as const }
   const thickness = (batch: ReturnType<typeof build>, id: string) =>
     strokesOf(batch, id)[0]?.thickness
 
   test('the reference through a run of folded sites is one even stroke at the thinner of the drawn nodes at its outer ends, each node in its own colour', () => {
     const drawn = build(graph, positions, 0.1, {
-      ...depth,
-      smallSites: 'nodes',
+      spec: { ...DEPTH, ...SMALL_SITES },
     })
     const own = Object.fromEntries(
       ['r1+', 'r2+', 'r3+', 'r4+', 'r5+', 'r6+'].map(id => [
@@ -1339,7 +1368,7 @@ describe('the drawing through a folded site', () => {
       ]),
     )
     expect(new Set(Object.values(own)).size).toBeGreaterThan(2)
-    const batch = build(graph, positions, 0.1, depth)
+    const batch = build(graph, positions, 0.1, { spec: DEPTH })
     expect(folded(batch)).toEqual(['a1+', 'b1+', 'c1+'])
     const first = Math.min(own['r1+']!, own['r4+']!)
     const second = Math.min(own['r4+']!, own['r6+']!)
@@ -1372,7 +1401,7 @@ describe('the drawing through a folded site', () => {
   })
 
   test('with walks lifted, a link between two reference nodes of touching sites is stated as drawn only by the lanes', () => {
-    const highlight = walkLift(graph, [{ walk: 'w#3#chr' }])
+    const highlight = lifted(graph, [{ name: 'w#3#chr' }])
     const batch = build(graph, positions, 0.1, { highlight })
     expect(folded(batch)).toEqual(['a1+', 'b1+', 'c1+'])
     expect(batch.laneOnly?.nodes).toEqual(new Set(['r2+', 'r3+']))
@@ -1448,7 +1477,7 @@ describe('the drawing through a folded site', () => {
         { x: 1001.8, y: 2 },
       ],
     }
-    const batch = build(graph, jogged, 0.1, depth)
+    const batch = build(graph, jogged, 0.1, { spec: DEPTH })
     expect(folded(batch)).toEqual(['a1+', 'b1+', 'c1+'])
     expect(strokesOf(batch, 'r2+')[0]?.points).toEqual([
       { x: 1000.2, y: 0 },
@@ -1464,7 +1493,9 @@ describe('the drawing through a folded site', () => {
         expect([curve.y0, curve.cy0, curve.cy1, curve.y1]).toEqual([0, 0, 0, 0])
       }
     }
-    const drawn = build(graph, jogged, 0.1, { ...depth, smallSites: 'nodes' })
+    const drawn = build(graph, jogged, 0.1, {
+      spec: { ...DEPTH, ...SMALL_SITES },
+    })
     expect(strokesOf(drawn, 'r2+')[0]?.points).toEqual(jogged['r2+'])
   })
 
@@ -1506,7 +1537,7 @@ describe('the drawing through a folded site', () => {
     expect(end).toEqual({ x: 1001, y: 0 })
     const [first] = lanesOf(batch, out)[0]?.curves ?? []
     expect({ x: first?.x0, y: first?.y0 }).toEqual(end)
-    const drawn = build(skipping, laid, 0.1, { smallSites: 'nodes' })
+    const drawn = build(skipping, laid, 0.1, { spec: SMALL_SITES })
     const [own] = lanesOf(drawn, out)[0]?.curves ?? []
     expect({ x: own?.x0, y: own?.y0 }).toEqual(laid['r2+'][1])
   })
@@ -1578,17 +1609,11 @@ describe('the drawing through a folded site', () => {
   })
 
   test('the hit test reaches as far as a reference node inside a run is drawn', () => {
-    const batch = build(graph, positions, 0.1, depth)
+    const batch = build(graph, positions, 0.1, { spec: DEPTH })
     const byId = new Map(graph.nodes.map(n => [n.id, n]))
-    const own = nodeInk(graph, byId, 6, 'depth')
-    const drawnAs = nodeInk(
-      graph,
-      byId,
-      6,
-      'depth',
-      0,
-      batch.collapsed?.through,
-    )
+    const depthSpec = drawnSpec(graph, DEPTH)
+    const own = nodeInk(graph, byId, depthSpec)
+    const drawnAs = nodeInk(graph, byId, depthSpec, 0, batch.collapsed?.through)
     expect(drawnAs.halfWidthPx('r2+')).toBe(
       strokesOf(batch, 'r2+')[0]?.thickness,
     )
@@ -1597,8 +1622,10 @@ describe('the drawing through a folded site', () => {
   })
 
   test('zoomed in past the fold every reference node and link is drawn at its own thickness', () => {
-    const drawn = build(graph, positions, 50, { ...depth, smallSites: 'nodes' })
-    const batch = build(graph, positions, 50, depth)
+    const drawn = build(graph, positions, 50, {
+      spec: { ...DEPTH, ...SMALL_SITES },
+    })
+    const batch = build(graph, positions, 50, { spec: DEPTH })
     expect(folded(batch)).toEqual([])
     expect(batch.collapsed?.through.size).toBe(0)
     expect(batch.collapsed?.bridges.size).toBe(0)
@@ -1632,7 +1659,7 @@ describe('the drawing through a folded site', () => {
     }
     const skipEdge = edgeIndex(skipping, 'r1+', 'r4+')
     const before = lanesOf(
-      build(skipping, laid, 0.5, { smallSites: 'nodes' }),
+      build(skipping, laid, 0.5, { spec: SMALL_SITES }),
       skipEdge,
     )
     const batch = build(skipping, laid, 0.5)
@@ -1649,13 +1676,13 @@ describe('the drawing through a folded site', () => {
 
   test('every lifted walk crossing a folded site runs straight between its attachments whichever route it takes, and the reference inside it is drawn only by those lanes', () => {
     const { graph: snpGraph, positions: snpAt } = snp(1, 1)
-    const highlight = walkLift(snpGraph, [
-      { walk: 'ref#0#chr' },
-      { walk: 'alt#1#chr' },
+    const highlight = lifted(snpGraph, [
+      { name: 'ref#0#chr' },
+      { name: 'alt#1#chr' },
     ])
     const crossing = build(snpGraph, snpAt, 0.5, {
       highlight,
-      smallSites: 'nodes',
+      spec: SMALL_SITES,
     })
     expect(crossing.nodeStrokeRuns.has('r2+')).toBe(true)
     const batch = build(snpGraph, snpAt, 0.5, { highlight })
@@ -1690,9 +1717,9 @@ describe('the drawing through a folded site', () => {
       'W\talt\t1\tchr\t0\t*\t>r1>a1>r3',
       'W\talt\t2\tchr\t0\t*\t>r1>r2>r3',
     ])
-    const highlight = walkLift(snpGraph, [
-      { walk: 'alt#1#chr' },
-      { walk: 'alt#2#chr' },
+    const highlight = lifted(snpGraph, [
+      { name: 'alt#1#chr' },
+      { name: 'alt#2#chr' },
     ])
     const batch = build(snpGraph, snpAt, 0.5, { highlight })
     expect(folded(batch)).toEqual(['a1+'])
@@ -1722,18 +1749,14 @@ describe('the drawing through a folded site', () => {
       'W\tw\t3\tchr\t0\t*\t>r1>r2>r3',
       'W\tw\t4\tchr\t0\t*\t>r1>r2>r3',
     ])
-    const highlight = walkLift(snpGraph, [
-      { walk: 'alt#1#chr' },
-      { walk: 'w#2#chr' },
+    const highlight = lifted(snpGraph, [
+      { name: 'alt#1#chr' },
+      { name: 'w#2#chr' },
     ])
-    const options = {
-      highlight,
-      nodeWidth: 'depth' as const,
-      contigThickness: 24,
-    }
+    const options = { highlight, spec: DEPTH_AT_24 }
     const drawn = build(snpGraph, snpAt, 0.5, {
       ...options,
-      smallSites: 'nodes',
+      spec: { ...DEPTH_AT_24, ...SMALL_SITES },
     })
     const onAllele = strokesOf(drawn, 'a1+').find(s => s.walk === 0)
     const onReference = strokesOf(drawn, 'r1+').find(s => s.walk === 0)
@@ -1754,7 +1777,7 @@ describe('the drawing through a folded site', () => {
 
   // walk 1 takes a1 for r2, then r3, inside b1's site, which touches a1's
   const laneThrough = (laid: Record<string, NodeSegment[]>) => {
-    const highlight = walkLift(graph, [{ walk: 'w#1#chr' }])
+    const highlight = lifted(graph, [{ name: 'w#1#chr' }])
     const batch = build(graph, laid, 0.1, { highlight })
     const points = (from: string, to: string) =>
       lanesOf(batch, edgeIndex(graph, from, to))
@@ -1806,7 +1829,7 @@ describe('the drawing through a folded site', () => {
       'x+': at(2001, 0, 400),
     }
     const batch = build(twice, laid, 0.1, {
-      highlight: walkLift(twice, [{ walk: 'ref#0#chr' }, { walk: 'w#1#chr' }]),
+      highlight: lifted(twice, [{ name: 'ref#0#chr' }, { name: 'w#1#chr' }]),
     })
     expect(folded(batch)).toEqual(['a1+'])
     const ends = (from: string, to: string, atEnd: boolean) =>
@@ -1903,7 +1926,7 @@ describe('the drawing through a folded site', () => {
   })
 
   test('a lifted lane crossing a run the layout bent follows the run as it is drawn, through its nodes as they are laid', () => {
-    const highlight = walkLift(arc.graph, [{ walk: 'odd#1#chr' }])
+    const highlight = lifted(arc.graph, [{ name: 'odd#1#chr' }])
     const batch = build(arc.graph, arc.laid, 0.8, { highlight })
     expect(folded(batch)).toHaveLength(12)
     const into = lanePointsOn(batch, 'r0+', 'a1+')
@@ -1925,7 +1948,7 @@ describe('the drawing through a folded site', () => {
   })
 
   test('a lifted lane taking a folded skip into the run follows the run from where the skip leaves the node before it', () => {
-    const highlight = walkLift(arc.graph, [{ walk: 'skip#1#chr' }])
+    const highlight = lifted(arc.graph, [{ name: 'skip#1#chr' }])
     const batch = build(arc.graph, arc.laid, 0.8, { highlight })
     expect(batch.collapsed?.edges.has(edgeIndex(arc.graph, 'r0+', 's2+'))).toBe(
       true,
@@ -1940,7 +1963,7 @@ describe('the drawing through a folded site', () => {
       'W\talt\t1\tchr\t0\t*\t>r1>a1>r3',
       'W\tpart\t1\tchr\t0\t1000\t>r1',
     ])
-    const highlight = walkLift(snpGraph, [{ walk: 'part#1#chr' }])
+    const highlight = lifted(snpGraph, [{ name: 'part#1#chr' }])
     const batch = build(snpGraph, snpAt, 0.5, { highlight })
     expect(folded(batch)).toEqual(['a1+'])
     expect(batch.nodeStrokeRuns.has('r2+')).toBe(true)
@@ -1949,7 +1972,7 @@ describe('the drawing through a folded site', () => {
 
 test('with small sites drawn as nodes, nothing is folded and every node and link draws', () => {
   const { graph, straight } = snpRun(10)
-  const batch = build(graph, straight, 0.01, { smallSites: 'nodes' })
+  const batch = build(graph, straight, 0.01, { spec: SMALL_SITES })
   expect(batch.collapsed?.sites).toEqual([])
   expect(drawnNodes(batch)).toEqual(new Set(Object.keys(straight)))
   expect(batch.edgeCurveRuns.size).toBe(graph.edges.length)

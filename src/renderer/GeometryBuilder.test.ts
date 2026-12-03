@@ -7,13 +7,13 @@ import {
   REFERENCE_RAMP_MAX_HUE,
   buildGeometry,
   geometryFold,
-  computeReferenceRamp,
   endTangent,
-  hslToRgb,
 } from './GeometryBuilder'
-import { packAbgr } from './colorBits'
+import { hslToRgb, packAbgr } from './colorBits'
+import { drawnSpec } from './specFixtures'
 import { svgCanvas } from './svgCanvas'
 
+import type { GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
 import type { RenderBatch } from './types'
 
@@ -21,6 +21,22 @@ import type { RenderBatch } from './types'
 function nodeColor(batch: RenderBatch, id: string) {
   return batch.nodeStrokes[batch.nodeStrokeRuns.get(id)!.start]!.color
 }
+
+const specOf = (
+  graph: Graph,
+  nodePx: number,
+  linkPx: number,
+  spec: GraphSpec = {},
+) =>
+  drawnSpec(graph, {
+    ...spec,
+    nodes: {
+      encoding: { strokeWidth: { value: nodePx }, ...spec.nodes?.encoding },
+    },
+    links: {
+      encoding: { strokeWidth: { value: linkPx }, ...spec.links?.encoding },
+    },
+  })
 
 // isotropic: one scale for both axes, which is every layout but the row ones
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
@@ -53,9 +69,7 @@ test('produces non-empty geometry for simple graph', () => {
     nodePositions: simplePositions,
     graph: simpleGraph,
     nodeById: simpleNodeById,
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(simpleGraph, 5, 1.5),
     drawPaths: false,
   })
 
@@ -71,17 +85,20 @@ test('produces different geometry for different color schemes', () => {
     nodePositions: simplePositions,
     graph: simpleGraph,
     nodeById: simpleNodeById,
-    contigThickness: 5,
-    connectorThickness: 1.5,
     drawPaths: false,
     axis: iso(),
   }
 
   const uniformBatch = buildGeometry({
     ...opts,
-    colorScheme: 'uniform' as const,
+    spec: specOf(simpleGraph, 5, 1.5),
   })
-  const depthBatch = buildGeometry({ ...opts, colorScheme: 'depth' as const })
+  const depthBatch = buildGeometry({
+    ...opts,
+    spec: specOf(simpleGraph, 5, 1.5, {
+      nodes: { encoding: { color: { field: 'depth' } } },
+    }),
+  })
 
   expect(uniformBatch.nodeStrokes).toHaveLength(depthBatch.nodeStrokes.length)
   expect(nodeColor(uniformBatch, 'B+')).not.toBe(nodeColor(depthBatch, 'B+'))
@@ -92,10 +109,8 @@ test('keys the strokes by node and by edge', () => {
     nodePositions: simplePositions,
     graph: simpleGraph,
     nodeById: simpleNodeById,
-    colorScheme: 'uniform',
     axis: iso(),
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(simpleGraph, 5, 1.5),
     drawPaths: false,
   })
 
@@ -143,14 +158,27 @@ function forkDrawing(
     },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
     // A to C spans 40 px, long enough to dash
     axis: iso(4),
-    contigThickness: 9,
-    connectorThickness: 2,
+    spec: specOf(graph, 9, 2, {
+      nodes: {
+        encoding: {
+          strokeWidth:
+            nodeWidth === 'walks'
+              ? { field: 'depth', scale: { type: 'linear', range: [1, 9] } }
+              : { field: 'depth', scale: { type: 'sqrt', range: [2.7, 27] } },
+        },
+      },
+      links: {
+        encoding: {
+          strokeWidth:
+            edgeWidth === 'walks'
+              ? { field: 'depth', scale: { type: 'linear' } }
+              : { value: 2 },
+        },
+      },
+    }),
     drawPaths: false,
-    nodeWidth,
-    edgeWidth,
     deletions: new Map([[2, ['B']]]),
   })
 }
@@ -225,13 +253,20 @@ test('a walk taking a link twice counts twice, so node and link widths add up at
     },
     graph: g,
     nodeById: new Map(g.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
     axis: iso(),
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: specOf(g, 6, 2, {
+      nodes: {
+        encoding: {
+          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+        },
+      },
+      links: {
+        encoding: {
+          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+        },
+      },
+    }),
     drawPaths: false,
-    nodeWidth: 'walks',
-    edgeWidth: 'walks',
   })
   expect(g.edges.map(e => e.passes)).toEqual([3, 1, 2])
   expect(nodeWidth(batch, id('b'))).toBe(6)
@@ -281,9 +316,7 @@ test('handles empty node positions gracefully', () => {
     axis: iso(),
     graph: simpleGraph,
     nodeById: simpleNodeById,
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(simpleGraph, 5, 1.5),
     drawPaths: false,
   })
 
@@ -303,9 +336,7 @@ test('handles graph with paths and drawPaths', () => {
     axis: iso(),
     graph: graphWithPaths,
     nodeById: simpleNodeById,
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(graphWithPaths, 5, 1.5),
     drawPaths: true,
   })
 
@@ -332,9 +363,7 @@ const carriageOpts = {
   axis: iso(),
   graph: carriageGraph,
   nodeById: simpleNodeById,
-  colorScheme: 'uniform' as const,
-  contigThickness: 12,
-  connectorThickness: 1.5,
+  spec: specOf(carriageGraph, 12, 1.5),
 }
 
 // distinct colors across a node's strokes
@@ -378,7 +407,7 @@ test('a node keeps its scheme color when a stripe would be sub-pixel', () => {
   // one-px stripe each: aliasing between neighbours rather than three colors
   const thin = buildGeometry({
     ...carriageOpts,
-    contigThickness: 3,
+    spec: specOf(carriageGraph, 3, 1.5),
     drawPaths: true,
   })
   expect(nodeColors(thin, 'A+').size).toBe(1)
@@ -426,9 +455,7 @@ test('viewport culling skips off-screen nodes', () => {
     nodePositions: simplePositions,
     graph: simpleGraph,
     nodeById: simpleNodeById,
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(simpleGraph, 5, 1.5),
     drawPaths: false,
     viewportBounds: { minX: -5, minY: -5, maxX: 15, maxY: 5 },
   })
@@ -444,6 +471,7 @@ test('viewport culling keeps a node spanning the whole viewport', () => {
   const nodes = [
     { id: 'backbone+', name: 'backbone', length: 50_000, depth: 1 },
   ]
+  const graph = { name: 'test', nodes, edges: [] }
   const batch = buildGeometry({
     nodePositions: {
       'backbone+': [
@@ -451,12 +479,10 @@ test('viewport culling keeps a node spanning the whole viewport', () => {
         { x: 50_000, y: 0 },
       ],
     },
-    graph: { name: 'test', nodes, edges: [] },
+    graph,
     nodeById: new Map(nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
     axis: iso(),
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(graph, 5, 1.5),
     drawPaths: false,
     viewportBounds: { minX: 20_000, minY: -100, maxX: 21_000, maxY: 100 },
   })
@@ -486,10 +512,10 @@ test('node-length color scheme produces distinct colors for different lengths', 
     nodePositions: positions,
     graph,
     nodeById,
-    colorScheme: 'node-length',
     axis: iso(),
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(graph, 5, 1.5, {
+      nodes: { encoding: { color: { field: 'length' } } },
+    }),
     drawPaths: false,
   })
 
@@ -523,10 +549,12 @@ test('rainbow color scheme produces distinct colors for nodes at different indic
     nodePositions: positions,
     graph,
     nodeById,
-    colorScheme: 'rainbow',
     axis: iso(),
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(graph, 5, 1.5, {
+      nodes: {
+        encoding: { color: { field: 'order', scale: { scheme: 'wheel' } } },
+      },
+    }),
     drawPaths: false,
   })
 
@@ -549,9 +577,7 @@ test('builds geometry for a self-loop edge', () => {
     },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(graph, 5, 1.5),
     drawPaths: false,
     axis: iso(),
   })
@@ -576,9 +602,7 @@ test('skips edges that reference missing node positions', () => {
     },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(graph, 5, 1.5),
     drawPaths: false,
     axis: iso(),
   })
@@ -655,6 +679,12 @@ describe('endTangent', () => {
   })
 })
 
+const positionSpec = (graph: Graph, region?: { start: number; end: number }) =>
+  specOf(graph, 5, 1.5, {
+    ...(region && { data: { region: `chr:${region.start}-${region.end}` } }),
+    nodes: { encoding: { color: { field: 'position' } } },
+  })
+
 describe('the reference-position ramp', () => {
   // Two backbone segments at either end of a 1000 bp window and one allele
   // bridging them, which is the shape every graph-over-linear figure has.
@@ -715,12 +745,8 @@ describe('the reference-position ramp', () => {
       nodePositions: positions,
       graph,
       nodeById: new Map(nodes.map(n => [n.id, n])),
-      colorScheme: 'reference-position',
-      // what the model holds against the graph and hands over; see BuildOptions
-      referenceRamp: computeReferenceRamp(graph, colorDomain),
       axis: iso(),
-      contigThickness: 5,
-      connectorThickness: 1.5,
+      spec: positionSpec(graph, colorDomain),
       drawPaths: false,
     })
     return Object.fromEntries(nodes.map(n => [n.id, nodeColor(batch, n.id)]))
@@ -747,11 +773,8 @@ describe('the reference-position ramp', () => {
       nodePositions: positions,
       graph,
       nodeById: new Map(nodes.map(n => [n.id, n])),
-      colorScheme: 'reference-position',
-      referenceRamp: computeReferenceRamp(graph, colorDomain),
       axis: iso(),
-      contigThickness: 5,
-      connectorThickness: 1.5,
+      spec: positionSpec(graph, colorDomain),
       drawPaths: false,
     })
     return (id: string) => {
@@ -831,11 +854,8 @@ describe('the reference-position ramp', () => {
       ),
       graph: deepGraph,
       nodeById: new Map(deepNodes.map(n => [n.id, n])),
-      colorScheme: 'reference-position',
-      referenceRamp: computeReferenceRamp(deepGraph, { start: 0, end: 1000 }),
       axis: iso(),
-      contigThickness: 5,
-      connectorThickness: 1.5,
+      spec: positionSpec(deepGraph, { start: 0, end: 1000 }),
       drawPaths: false,
     })
     expect(nodeColor(batch, 'deep7+')).toBe(nodeColor(batch, 'deep0+'))
@@ -879,11 +899,8 @@ describe('a reference node the ramp spans', () => {
       },
       graph,
       nodeById: new Map([[node.id, node]]),
-      colorScheme: 'reference-position',
-      referenceRamp: computeReferenceRamp(graph, { start: 0, end: 1000 }),
       axis: iso(),
-      contigThickness: 5,
-      connectorThickness: 1.5,
+      spec: positionSpec(graph, { start: 0, end: 1000 }),
       drawPaths: false,
     })
   }
@@ -1000,9 +1017,7 @@ describe('abutting nodes under drawPaths', () => {
       nodePositions: positions,
       graph: abutting,
       nodeById,
-      colorScheme: 'uniform',
-      contigThickness: 10,
-      connectorThickness: 4,
+      spec: specOf(abutting, 10, 4),
       drawPaths,
     })
   }
@@ -1061,9 +1076,7 @@ describe('one arrowhead per edge, whatever crosses it', () => {
       nodePositions: positions,
       graph,
       nodeById,
-      colorScheme: 'uniform',
-      contigThickness: 10,
-      connectorThickness: 4,
+      spec: specOf(graph, 10, 4),
       drawPaths,
     })
   }
@@ -1088,16 +1101,14 @@ describe('arrowhead placement', () => {
   function headOf(
     positions: Record<string, { x: number; y: number }[]>,
     scale: number,
-    connectorThickness = 2,
+    linkPx = 2,
     deletions?: Map<number, string[]>,
   ) {
     return buildGeometry({
       nodePositions: positions,
       graph: simpleGraph,
       nodeById: simpleNodeById,
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness,
+      spec: specOf(simpleGraph, 6, linkPx),
       drawPaths: false,
       axis: iso(scale),
       deletions,
@@ -1163,9 +1174,7 @@ describe('arrowhead placement', () => {
       },
       graph,
       nodeById: simpleNodeById,
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness: 2,
+      spec: specOf(graph, 6, 2),
       drawPaths: false,
       axis: iso(scale),
       deletions: bypassed && new Map([[0, bypassed]]),
@@ -1272,9 +1281,7 @@ describe('arrowhead placement', () => {
         nodePositions: simplePositions,
         graph: walked,
         nodeById: simpleNodeById,
-        colorScheme: 'uniform',
-        contigThickness: 6,
-        connectorThickness: thickness,
+        spec: specOf(walked, 6, thickness),
         drawPaths: false,
         axis,
         deletions,
@@ -1381,9 +1388,7 @@ test('a stub of a moved component draws paler than the same node unmoved', () =>
   const opts = {
     axis: iso(),
     nodePositions: simplePositions,
-    colorScheme: 'uniform' as const,
-    contigThickness: 5,
-    connectorThickness: 1.5,
+    spec: specOf(simpleGraph, 5, 1.5),
     drawPaths: false,
   }
   const plain = buildGeometry({
@@ -1426,13 +1431,10 @@ test('a link hidden after a build with every site drawn is no longer a short ski
     },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform' as const,
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: specOf(graph, 6, 2, { sites: { small: { show: true } } }),
     drawPaths: false,
     axis: { scaleX: 0.005, scaleY: 0.005 },
     deletions: new Map([[0, []]]),
-    smallSites: 'nodes' as const,
   }
   expect([...geometryFold(options).shortSkips.keys()]).toEqual([0])
   expect([

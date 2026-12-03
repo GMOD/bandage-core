@@ -1,10 +1,10 @@
-// What coarsenTubeMap does to a cut: columns, width, the reference axis's lost
+// What foldTubeMap does to a cut: columns, width, the reference axis's lost
 // px, time, and whether every walk's length survives. Cuts come from
 // cut-gbz.mjs.
 //
-//   node_modules/.bin/esbuild scripts/layout-lab/coarsen-tubemap.entry.ts \
-//     --bundle --format=esm --platform=node --outfile=/tmp/coarsen-tubemap.mjs
-//   node /tmp/coarsen-tubemap.mjs micb.gfa:31492000-31514000 --sigma 50,200
+//   node_modules/.bin/esbuild scripts/layout-lab/fold-tubemap.entry.ts \
+//     --bundle --format=esm --platform=node --outfile=/tmp/fold-tubemap.mjs
+//   node /tmp/fold-tubemap.mjs micb.gfa:31492000-31514000 --sigma 50,200
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -13,7 +13,7 @@ import {
   tubeMapReferenceLayout,
 } from '../../src/layout/tubeMapLayout'
 import { loadGraph } from '../../src/pipeline'
-import { coarsenTubeMap } from '../../src/tubeMap/coarsen'
+import { foldTubeMap } from '../../src/tubeMap/fold'
 import { referenceKnots } from '../../src/tubeMap/warp'
 
 import type { Graph } from '../../src/types'
@@ -100,15 +100,15 @@ for (const arg of cuts) {
   )
   const before = walkBp(graph)
   for (const sigma of sigmas) {
-    const { result: coarse, ms } = time(() => coarsenTubeMap(graph, sigma))
-    if (!coarse) {
-      console.log(`  σ=${sigma}: nothing to coarsen`)
+    const { result: folded, ms } = time(() => foldTubeMap(graph, sigma))
+    if (!folded) {
+      console.log(`  σ=${sigma}: nothing to fold`)
       continue
     }
-    const after = walkBp(coarse.graph)
+    const after = walkBp(folded.graph)
     const broken: string[] = []
     for (const [name, bp] of before) {
-      const delta = (coarse.deviations.get(name) ?? []).reduce(
+      const delta = (folded.deviations.get(name) ?? []).reduce(
         (sum, d) => sum + d.bp - (d.end - d.start),
         0,
       )
@@ -117,19 +117,19 @@ for (const arg of cuts) {
       }
     }
     const causes: Record<string, number> = {}
-    for (const cause of coarse.cuts.values()) {
+    for (const cause of folded.cuts.values()) {
       causes[cause] = (causes[cause] ?? 0) + 1
     }
-    const devs = [...coarse.deviations.values()].map(d => d.length)
-    const routes = coarse.graph.nodes.filter(n => n.stable?.rank !== 0).length
+    const devs = [...folded.deviations.values()].map(d => d.length)
+    const routes = folded.graph.nodes.filter(n => n.stable?.rank !== 0).length
     console.log(
       `  σ=${sigma}`,
       JSON.stringify({
-        coarsenMs: ms,
-        nodes: coarse.graph.nodes.length,
+        foldMs: ms,
+        nodes: folded.graph.nodes.length,
         routes,
-        ...ownAxis(coarse.graph),
-        refLossPct: referenceLoss(coarse.graph, start, end),
+        ...ownAxis(folded.graph),
+        refLossPct: referenceLoss(folded.graph, start, end),
         cuts: causes,
         deviationsPerWalk: `${Math.min(...devs)}-${Math.max(...devs)}`,
       }),

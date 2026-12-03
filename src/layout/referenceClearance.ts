@@ -1,5 +1,7 @@
 import { isBackbone } from '../anchoredNodes'
-import { meanDepth, nodeWidthPx } from '../nodeWidths'
+import { NODE_PX, depthSqrtScale } from '../grammar/channels'
+import { compileWidthScale } from '../grammar/scale'
+import { meanDepth } from '../nodeWidths'
 import { pushTo } from '../util/groups'
 import { ASSUMED_FIT, fitRoom } from './fitAssumptions'
 
@@ -25,8 +27,6 @@ interface Segment {
   b: Point
 }
 
-const SHIPPED_THICKNESS = 6
-
 const GAP_PX = 2
 
 // in clearances; above 1, so the push keeps what lies further out in order
@@ -38,16 +38,21 @@ function isReference(node: GraphNode) {
   return isBackbone(node) && !node.placeholder
 }
 
-function halfWidthPx(node: GraphNode, norm: number) {
-  return nodeWidthPx(node, SHIPPED_THICKNESS, 'depth', norm) / 2
+// The width a node of each depth draws at by depth, the sqrt scale the
+// resolver gives a by-depth width at the node width core ships, or that
+// width where no node has a depth
+function depthWidthPx(graph: Graph) {
+  const mean = meanDepth(graph)
+  const px = compileWidthScale(depthSqrtScale(mean, NODE_PX))
+  return (node: GraphNode) => (mean > 0 ? px(node.depth) : NODE_PX)
 }
 
-function widest(nodes: GraphNode[], norm: number) {
-  let px = 0
+function widest(nodes: GraphNode[], px: (node: GraphNode) => number) {
+  let most = 0
   for (const node of nodes) {
-    px = Math.max(px, halfWidthPx(node, norm))
+    most = Math.max(most, px(node) / 2)
   }
-  return px
+  return most
 }
 
 function fitScale(extent: Extent, fit: FitSize) {
@@ -169,10 +174,9 @@ export function clearOfReference(
   const drawn = graph.nodes.filter(n => (positions[n.id]?.length ?? 0) > 0)
   const reference = drawn.filter(isReference)
   const off = drawn.filter(n => !isReference(n))
-  const norm = meanDepth(graph)
+  const px = depthWidthPx(graph)
   const scale = fitScale(extent, fit)
-  const clearance =
-    (widest(reference, norm) + widest(off, norm) + GAP_PX) / scale
+  const clearance = (widest(reference, px) + widest(off, px) + GAP_PX) / scale
   const reach = clearance * (1 + FADE)
   const landing = clearance * (1 - 1e-6)
   const pushed: Positions = { ...positions }

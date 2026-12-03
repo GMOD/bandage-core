@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs'
 import { foldVariants } from '../../src/foldVariants'
 import { clipToWindow } from '../../src/layout/trimToWindow'
 import { layoutEngine } from '../../src/layoutEngines'
-import { engineSettingsOf, forceLayout, loadGraph } from '../../src/pipeline'
+import { forceLayout, loadGraph } from '../../src/pipeline'
 // @ts-expect-error untyped lab module
 import { montage, renderSvg } from './render.mjs'
 
@@ -133,7 +133,7 @@ for (const order of ['in', 'out']) {
       const graph = graphs.get(width)!
       const { result, duration } = await forceLayout(
         graph,
-        engineSettingsOf({ engine }),
+        { layout: { engine } },
         layoutEngine,
       )
       ms += duration

@@ -15,10 +15,12 @@ import { layoutModeByValue } from './layoutModes'
 import { panSNContig } from './pansn'
 import { passBars } from './passBar'
 import { loadGraph } from './pipeline'
+import { drawnSpec } from './renderer/specFixtures'
 import { foldThreads } from './threadFold'
 import { walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
 
+import type { WalkSpec } from './grammar/spec'
 import type { WalkRows } from './layout/walkRows'
 import type { Graph } from './types'
 
@@ -61,8 +63,14 @@ const lifted = (graph: Graph, member: string) => {
     p => p.name === member || p.members?.includes(member),
   )
   return path
-    ? walkLift(graph, [{ walk: path.name, color: { field: 'progress' } }])
-        ?.walks[0]
+    ? walkLift(
+        graph,
+        drawnSpec(graph, {
+          walks: [
+            { name: path.name, encoding: { color: { field: 'progress' } } },
+          ],
+        }),
+      )?.walks[0]
     : undefined
 }
 
@@ -168,11 +176,11 @@ const REPEAT = [
   'W\thap\t1\tctg\t0\t5010\t>a>b>s>a>b>c',
 ].join('\n')
 
-const byPass = (graph: Graph) => {
+const byPass = (graph: Graph): WalkSpec[] => {
   const path = graph.paths!.find(
     p => p.members?.includes('hap#1#ctg') ?? p.name === 'hap#1#ctg',
   )!
-  return [{ walk: path.name, color: { field: 'pass' as const } }]
+  return [{ name: path.name, encoding: { color: { field: 'pass' } } }]
 }
 
 test.each([
@@ -185,9 +193,9 @@ test.each([
       referencePath: 'ref#0#chr',
     })
     const graph = own ? unfolded : folded(unfolded)
-    const layers = byPass(graph)
-    const lift = walkLift(graph, layers)!
-    const walk = lift.walks.find(w => w.name === layers[0]!.walk)!
+    const walks = byPass(graph)
+    const lift = walkLift(graph, drawnSpec(graph, { walks }))!
+    const walk = lift.walks.find(w => w.name === walks[0]!.name)!
     expect(walk.walkPasses?.passes.length).toBe(2)
     expect(walk.range).toEqual({ contig: 'ctg', start: 0, end: 5010 })
     expect(liftedRowInks([walk])[0]?.passes !== undefined).toBe(own)
@@ -195,7 +203,7 @@ test.each([
       [drawnBp, own],
     ])
     const layout = layoutModeByValue('ordered').run(graph, undefined)!
-    const tables = figureData(graph, layout, { walks: layers })
+    const tables = figureData(graph, layout, { spec: { walks } })
     const { keys, passRuns } = tables
     expect(keys.ownLengths).toEqual([own])
     expect(tables.passBars).toEqual({

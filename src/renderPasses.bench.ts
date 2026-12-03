@@ -3,7 +3,9 @@ import { describe, expect, test } from 'vitest'
 import { deletionEdges } from './deletionEdges'
 import { labelledNodeLengths } from './graphLabels'
 import { layoutLabels } from './labelLayout'
-import { buildGeometry, computeReferenceRamp } from './renderer/GeometryBuilder'
+import { buildGeometry } from './renderer/GeometryBuilder'
+import { rampOver } from './renderer/graphPaint'
+import { drawnSpec } from './renderer/specFixtures'
 import { EdgeSpatialIndex, SpatialIndex } from './util/SpatialIndex'
 
 import type { LabelLayoutSource } from './labelLayout'
@@ -94,12 +96,15 @@ for (const backbone of [1000, 5000]) {
   const graph = benchGraph(backbone)
   const nodePositions = benchLayout(graph)
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
-  const nodeLengths = labelledNodeLengths(graph, true)
+  const nodeLengths = labelledNodeLengths(graph, { lengths: { show: true } })
   const deletions = deletionEdges(graph)
   const bypassed = new Map(deletions.map(d => [d.edgeIndex, d.bypassed]))
-  const referenceRamp = computeReferenceRamp(graph, {
-    start: 0,
-    end: pos(graph),
+  const spec = drawnSpec(graph, {
+    data: { region: `chr:0-${pos(graph)}` },
+    nodes: {
+      encoding: { color: { field: 'position' }, strokeWidth: { value: 10 } },
+    },
+    links: { encoding: { strokeWidth: { value: 4 } } },
   })
 
   describe(`${graph.nodes.length} nodes / ${graph.edges.length} edges`, () => {
@@ -147,21 +152,18 @@ for (const backbone of [1000, 5000]) {
           nodePositions,
           graph,
           nodeById,
-          colorScheme: 'reference-position',
-          contigThickness: 10,
-          connectorThickness: 4,
+          spec,
           drawPaths: false,
           axis: AXIS,
-          referenceRamp,
           deletions: bypassed,
         })
       }).run()
     })
 
     // Once per graph, feeding the pass above.
-    test('computeReferenceRamp', async ({ bench }) => {
-      await bench('computeReferenceRamp', () => {
-        computeReferenceRamp(graph, { start: 0, end: pos(graph) })
+    test('rampOver', async ({ bench }) => {
+      await bench('rampOver', () => {
+        rampOver(graph, { start: 0, end: pos(graph) })
       }).run()
     })
 

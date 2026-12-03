@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { ASSUMED_FIT } from './fitAssumptions'
 import { createForceLayoutCache } from './forceCache'
 
+import type { LayoutQuality } from '../layoutQualities'
 import type { EngineSettings, LayoutEngine } from '../pipeline'
 import type { Graph } from '../types'
 
@@ -16,9 +17,7 @@ const GRAPH = {
 } as unknown as Graph
 
 const SETTINGS: EngineSettings = {
-  quality: 2,
-  linearLayout: false,
-  bubbleSpread: 'auto',
+  layout: { quality: 2, linear: false, spread: 'auto' },
 }
 
 function countingEngine(): LayoutEngine & { calls: () => number } {
@@ -58,14 +57,20 @@ test('a layout is not ready until it lands, and other settings run again', async
   const run = cache.layout(GRAPH, SETTINGS, engine)
   expect(cache.ready(GRAPH, SETTINGS)).toBeUndefined()
   await run
-  await cache.layout(GRAPH, { ...SETTINGS, quality: 4 }, engine)
+  await cache.layout(
+    GRAPH,
+    { layout: { ...SETTINGS.layout, quality: 4 } },
+    engine,
+  )
   expect(engine.calls()).toBe(2)
 })
 
 test('a stress layout for another fit runs again, and one for no fit is the assumed fit', async () => {
   const cache = createForceLayoutCache()
   const engine = countingEngine()
-  const stress: EngineSettings = { ...SETTINGS, engine: 'stress' }
+  const stress: EngineSettings = {
+    layout: { ...SETTINGS.layout, engine: 'stress' },
+  }
   const narrow = { width: 900, height: 280 }
   const assumed = await cache.layout(GRAPH, stress, engine)
   await cache.layout(GRAPH, stress, engine, ASSUMED_FIT)
@@ -94,10 +99,14 @@ test('a layout runs again only for a fit it reads: FMMM under a proportional spr
   const short = { width: 1400, height: 500 }
   const narrow = { width: 1000, height: 500 }
   expect(await runsAt(SETTINGS, [wide, short, narrow])).toBe(1)
-  const compress: EngineSettings = { ...SETTINGS, bubbleSpread: 'compress' }
+  const compress: EngineSettings = {
+    layout: { ...SETTINGS.layout, spread: 'compress' },
+  }
   expect(await runsAt(compress, [wide, short])).toBe(1)
   expect(await runsAt(compress, [short, narrow])).toBe(2)
-  const stress: EngineSettings = { ...SETTINGS, engine: 'stress' }
+  const stress: EngineSettings = {
+    layout: { ...SETTINGS.layout, engine: 'stress' },
+  }
   expect(await runsAt(stress, [wide, short])).toBe(2)
   expect(await runsAt(stress, [short, narrow])).toBe(2)
 })
@@ -105,11 +114,19 @@ test('a layout runs again only for a fit it reads: FMMM under a proportional spr
 test('the oldest goes once the cache is full', async () => {
   const cache = createForceLayoutCache(2)
   const engine = countingEngine()
-  for (const quality of [0, 1, 2]) {
-    await cache.layout(GRAPH, { ...SETTINGS, quality }, engine)
+  for (const quality of [0, 1, 2] satisfies LayoutQuality[]) {
+    await cache.layout(
+      GRAPH,
+      { layout: { ...SETTINGS.layout, quality } },
+      engine,
+    )
   }
-  expect(cache.ready(GRAPH, { ...SETTINGS, quality: 0 })).toBeUndefined()
-  expect(cache.ready(GRAPH, { ...SETTINGS, quality: 2 })).toBeDefined()
+  expect(
+    cache.ready(GRAPH, { layout: { ...SETTINGS.layout, quality: 0 } }),
+  ).toBeUndefined()
+  expect(
+    cache.ready(GRAPH, { layout: { ...SETTINGS.layout, quality: 2 } }),
+  ).toBeDefined()
 })
 
 test.each(['layout', 'ready'])(
@@ -117,7 +134,9 @@ test.each(['layout', 'ready'])(
   async how => {
     const cache = createForceLayoutCache(2)
     const engine = countingEngine()
-    const at = (quality: number) => ({ ...SETTINGS, quality })
+    const at = (quality: LayoutQuality): EngineSettings => ({
+      layout: { ...SETTINGS.layout, quality },
+    })
     await cache.layout(GRAPH, at(0), engine)
     await cache.layout(GRAPH, at(1), engine)
     const again =
@@ -154,7 +173,11 @@ test('an evicted run that throws late keeps the run that replaced it', async () 
     })
   const stale = cache.layout(GRAPH, SETTINGS, slow as unknown as LayoutEngine)
   const engine = countingEngine()
-  await cache.layout(GRAPH, { ...SETTINGS, quality: 4 }, engine)
+  await cache.layout(
+    GRAPH,
+    { layout: { ...SETTINGS.layout, quality: 4 } },
+    engine,
+  )
   const { result } = await cache.layout(GRAPH, SETTINGS, engine)
   fail(new Error('late'))
   await expect(stale).rejects.toThrow('late')

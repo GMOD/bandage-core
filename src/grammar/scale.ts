@@ -4,8 +4,7 @@ import {
   REFERENCE_RAMP_SATURATION,
   rampHueAt,
 } from '../referenceRampCss'
-import { packHsl } from '../renderer/GeometryBuilder'
-import { packAbgr } from '../renderer/colorBits'
+import { packAbgr, packHsl } from '../renderer/colorBits'
 import { schemeColor } from '../walkEncoding'
 import { WALK_FAMILIES } from './spec'
 

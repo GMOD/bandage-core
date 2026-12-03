@@ -57,8 +57,6 @@ export {
   skipAt,
 } from './hoverText'
 export { layoutGeometryInputs } from './renderer/geometryInputs'
-export { FIGURE_DEFAULTS, figureSpecSettings } from './figureSettings'
-export type { FigureSettings } from './figureSettings'
 
 export {
   FORCE_LAYOUT_LABEL,
@@ -67,25 +65,27 @@ export {
   modeUsesLayoutEngine,
 } from './layoutModes'
 export type { LayoutModeValue } from './layoutModes'
-export { COLOR_SCHEMES, resolveColorScheme } from './colorSchemes'
-export type { ColorScheme, ResolvedColorScheme } from './colorSchemes'
 export {
-  NODE_WIDTHS,
-  depthKey,
-  drawnNodeWidth,
-  frequencyKey,
   haplotypeCount,
-  maxNodeWidthPx,
   meanDepth,
   nodeFrequency,
-  nodeInk,
-  nodeWidthPx,
   linkPasses,
   mostPasses,
-  widthNorm,
   withFrequencies,
 } from './nodeWidths'
-export type { NodeWidth } from './nodeWidths'
+export {
+  graphFields,
+  graphPaint,
+  nodeInk,
+  rampFraction,
+  rampOver,
+  widthKindOf,
+} from './renderer/graphPaint'
+export type {
+  GraphPaint,
+  ReferenceRamp,
+  WidthKind,
+} from './renderer/graphPaint'
 export {
   THREAD_CONTIG_THICKNESS,
   countLaneWidthPx,
@@ -98,12 +98,11 @@ export {
   threadEvents,
   threadFoldInput,
   threadLayers,
+  threadPicks,
   threadsOf,
 } from './threadFold'
 export type { ThreadEvent, ThreadFoldResult } from './threadFold'
 export { threadLabel } from './threadKey'
-export { EDGE_WIDTHS, drawnEdgeWidth, linkWidthPx } from './edgeWidths'
-export type { EdgeWidth } from './edgeWidths'
 export { BUBBLE_SPREADS, COMPRESSED_KEY } from './bubbleSpreads'
 export { LAYOUT_QUALITIES } from './layoutQualities'
 export type { LayoutQuality } from './layoutQualities'
@@ -113,14 +112,15 @@ export { LAYOUT_ENGINES, layoutEngine } from './layoutEngines'
 export type { LayoutEngineKind } from './layoutEngines'
 
 export {
+  REFERENCE_RAMP_MAX_HUE,
+  buildGeometry,
+  geometryFold,
+} from './renderer/GeometryBuilder'
+export {
   NOT_LOADED_CSS,
   NOT_LOADED_FILL_CSS,
   NOT_LOADED_RIM_PX,
-  REFERENCE_RAMP_MAX_HUE,
-  buildGeometry,
-  computeReferenceRamp,
-  geometryFold,
-} from './renderer/GeometryBuilder'
+} from './renderer/colorBits'
 export { Canvas2DRenderer } from './renderer/Canvas2DRenderer'
 // the ratio the renderer sizes its backing store with, which the transform
 // handed to it has to be multiplied by
@@ -177,6 +177,8 @@ export {
 } from './tubeMap/connectors'
 export type { Connector } from './tubeMap/connectors'
 export { bundleRoutes } from './tubeMap/bundle'
+export { foldTubeMap, specTubeMapFold } from './tubeMap/fold'
+export type { Deviation, TubeMapFold } from './tubeMap/fold'
 export type { TubeMapColumn, TubeMapDrawing } from './layout/tubeMapLayout'
 
 export {
@@ -249,7 +251,7 @@ export {
   laidOutGraph,
   walkRowInks,
 } from './figureData'
-export type { FigureDataOptions, GfaFigureSpec } from './figureData'
+export type { FigureDataOptions } from './figureData'
 export {
   genesFromBed,
   genesFromGff3Lines,
@@ -468,7 +470,7 @@ export {
   drawnSiteEncoding,
   siteEncodingOf,
 } from './siteEncoding'
-export type { GraphEncoding, SiteEncoding } from './siteEncoding'
+export type { DrawnSite, SiteEncoding } from './siteEncoding'
 export { outLineAlignments, repeatName } from './repeatName'
 export type { RepeatAlignment, RepeatName } from './repeatName'
 export { chipCarrier, siteChip, siteNameLines } from './siteCarriers'
@@ -611,16 +613,21 @@ export type {
   NamedPass,
   WalkSpec,
 } from './grammar/spec'
-export { readGraphSpec } from './grammar/read'
+export { graphSpecOf, readGraphSpec } from './grammar/read'
 export type { Problem } from './grammar/read'
 export {
   GRAPH_DEFAULTS,
   GROW_MAX_HEIGHT,
-  LINK_PX,
-  NODE_PX,
   statedSpec,
   withDefaults,
 } from './grammar/defaults'
+export {
+  LINK_PX,
+  NODE_PX,
+  depthSqrtScale,
+  isDepthLinear,
+  nodeThickness,
+} from './grammar/channels'
 export {
   HAIRLINE_PX,
   MISSING_COLOR,
@@ -651,7 +658,9 @@ export type {
 } from './grammar/fields'
 export {
   OFF_REFERENCE_COLOR,
+  laneFieldOf,
   resolveGraphSpec,
+  resolvedSpecOf,
   walkLayerOf,
   walkSpecOf,
 } from './grammar/resolve'

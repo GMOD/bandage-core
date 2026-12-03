@@ -1,4 +1,5 @@
 import { buildGeometry } from '../renderer/GeometryBuilder'
+import { drawnSpec } from '../renderer/specFixtures'
 import { EdgeSpatialIndex } from './SpatialIndex'
 import { SKIP_LEVEL_PX, baseEdgeCurves, runsAlong } from './edgeCurves'
 import { curvePointAt, distanceToSegment } from './geometry'
@@ -79,9 +80,10 @@ test('the drawing and the hit index draw from the same curve objects', () => {
     nodePositions: positions,
     graph,
     nodeById: new Map(nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec: drawnSpec(graph, {
+      nodes: { encoding: { strokeWidth: { value: 10 } } },
+      links: { encoding: { strokeWidth: { value: 4 } } },
+    }),
     drawPaths: false,
     axis: iso,
   })

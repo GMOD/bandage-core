@@ -3,13 +3,11 @@ import { MIN_WALKS_PX } from '../nodeWidths'
 import { ENGINE_DEFAULTS } from '../pipeline'
 import { FADED_ALPHA } from '../renderer/colorBits'
 import { DEFAULT_TRACK_FIT } from '../trackFit'
-import { readGraphSpec } from './read'
+import { NODE_PX } from './channels'
+import { graphSpecOf } from './read'
 
-import type { Problem } from './read'
 import type { GraphSpec } from './spec'
 
-export const NODE_PX = 6
-export const LINK_PX = 2
 export const GROW_MAX_HEIGHT = 800
 
 export const GRAPH_DEFAULTS = {
@@ -21,11 +19,11 @@ export const GRAPH_DEFAULTS = {
   layout: {
     mode: 'force',
     engine: ENGINE_DEFAULTS.engine,
-    quality: 2,
-    spread: ENGINE_DEFAULTS.bubbleSpread,
+    quality: ENGINE_DEFAULTS.quality,
+    spread: ENGINE_DEFAULTS.spread,
     spacing: ENGINE_DEFAULTS.spacing,
-    separation: ENGINE_DEFAULTS.componentSeparation,
-    linear: ENGINE_DEFAULTS.linearLayout,
+    separation: ENGINE_DEFAULTS.separation,
+    linear: ENGINE_DEFAULTS.linear,
   },
   resolve: { scale: { strokeWidth: 'shared', color: 'independent' } },
   nodes: {
@@ -46,7 +44,7 @@ export const GRAPH_DEFAULTS = {
       },
     },
   },
-  deletions: { show: ENGINE_DEFAULTS.showDeletionEdges },
+  deletions: { show: ENGINE_DEFAULTS.deletions },
   bubbles: { show: false },
   paths: { show: false },
   ends: { show: true },
@@ -122,21 +120,12 @@ function differs(stated: unknown, defaults: unknown, path: string[]): unknown {
 // `data` and a list are stated whole, so a channel stated with a field of its
 // own takes none of the default channel's scale.
 export function withDefaults(spec: GraphSpec) {
-  return checked(merged(spec, GRAPH_DEFAULTS, []))
+  return graphSpecOf(merged(spec, GRAPH_DEFAULTS, []))
 }
 
 // The spec as written down: only what differs from the defaults, so a link
 // stays short and reads as what was changed, and a setting left alone cannot
 // drift from core's own default for it
 export function statedSpec(spec: GraphSpec) {
-  return checked(differs(spec, GRAPH_DEFAULTS, []) ?? {})
-}
-
-function refused(problems: readonly Problem[]): never {
-  throw new Error(problems.map(p => `${p.path}: ${p.message}`).join('; '))
-}
-
-function checked(value: unknown) {
-  const { spec, problems = [] } = readGraphSpec(value)
-  return spec ?? refused(problems)
+  return graphSpecOf(differs(spec, GRAPH_DEFAULTS, []) ?? {})
 }

@@ -1,16 +1,18 @@
 import { isBackbone } from '../anchoredNodes'
+import { BOX_MODES } from '../grammar/spec'
 import { pathSteps } from '../layout/tubeMapLayout'
 import { pathOrigin } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
 import { partitionPoint } from '../util/partitionPoint'
 
 import type { AnchoredNode } from '../anchoredNodes'
+import type { GraphSpec } from '../grammar/spec'
 import type { PathStep } from '../layout/tubeMapLayout'
 import type { Graph, GraphEdge, GraphNode, GraphPath } from '../types'
 
 // A tube map of a human window is mostly SNP bubbles: MICB's 22 kb cut draws
 // 475 columns for 238 bubbles, one of them 50 bp or more. This folds every
-// variant under `sigma` into the reference, as svSTM does (van den Brandt et
+// variant under `threshold` into the reference, as svSTM does (van den Brandt et
 // al., EuroVis 2025), so the reference between two structural variants is one
 // node and each walk keeps what it carries there as deviations at their bp.
 //
@@ -37,12 +39,12 @@ type CutCause =
   | 'overlap'
   | 'reference-gap'
 
-export interface Coarsened {
+export interface TubeMapFold {
   graph: Graph
-  // coarse node id to the original node ids it stands for
+  // folded node id to the original node ids it stands for
   members: Map<string, string[]>
-  // original node id to the coarse node that draws it
-  coarseOf: Map<string, string>
+  // original node id to the folded node that draws it
+  foldedInto: Map<string, string>
   // by path name, the variants folded into the merged nodes it visits
   deviations: Map<string, Deviation[]>
   cuts: Map<number, CutCause>
@@ -105,12 +107,12 @@ function readWalk(path: GraphPath, steps: readonly PathStep[]): Walk {
   return { path, runs, gaps }
 }
 
-function isSmall(gap: Gap, sigma: number) {
+function isSmall(gap: Gap, threshold: number) {
   return (
     Number.isFinite(gap.a) &&
     Number.isFinite(gap.b) &&
     gap.b >= gap.a &&
-    Math.max(gap.b - gap.a, gap.bp) < sigma
+    Math.max(gap.b - gap.a, gap.bp) < threshold
   )
 }
 
@@ -139,7 +141,7 @@ function referenceGaps(backbone: readonly AnchoredNode[]) {
 // would skip a whole merged node, so it is cut too, until nothing changes.
 function findCuts(
   walks: readonly Walk[],
-  sigma: number,
+  threshold: number,
   cuts: Map<number, CutCause>,
 ) {
   const cut = (bp: number, cause: CutCause) => {
@@ -155,7 +157,7 @@ function findCuts(
       cut(last.end, 'walk-end')
     }
     for (const run of runs) {
-      if (run.inverted && run.end - run.start >= sigma) {
+      if (run.inverted && run.end - run.start >= threshold) {
         cut(run.start, 'inversion')
         cut(run.end, 'inversion')
       }
@@ -164,16 +166,16 @@ function findCuts(
       if (gap.b < gap.a) {
         cut(gap.a, 'backward')
         cut(gap.b, 'backward')
-      } else if (!isSmall(gap, sigma)) {
+      } else if (!isSmall(gap, threshold)) {
         cut(gap.a, 'variant')
         cut(gap.b, 'variant')
       }
     }
   }
   const spans = walks.flatMap(({ runs, gaps }) => [
-    ...gaps.filter(g => isSmall(g, sigma)).map(g => [g.a, g.b] as const),
+    ...gaps.filter(g => isSmall(g, threshold)).map(g => [g.a, g.b] as const),
     ...runs
-      .filter(r => r.inverted && r.end - r.start < sigma)
+      .filter(r => r.inverted && r.end - r.start < threshold)
       .map(r => [r.start, r.end] as const),
   ])
   for (let changed = true; changed;) {
@@ -245,10 +247,10 @@ export function lastAtMost<T>(
   return Math.max(0, partitionPoint(items.length, i => key(items[i]!) <= x) - 1)
 }
 
-export function coarsenTubeMap(
+export function foldTubeMap(
   graph: Graph,
-  sigma: number,
-): Coarsened | undefined {
+  threshold: number,
+): TubeMapFold | undefined {
   const backbone = graph.nodes
     .filter(isBackbone)
     .sort((a, b) => a.stable.start - b.stable.start)
@@ -258,21 +260,21 @@ export function coarsenTubeMap(
   }
   const stepsOf = pathSteps(graph)
   const walks = paths.map((p, i) => readWalk(p, stepsOf[i]!))
-  const cuts = findCuts(walks, sigma, referenceGaps(backbone))
+  const cuts = findCuts(walks, threshold, referenceGaps(backbone))
   const sortedCuts = [...cuts.keys()].sort((x, y) => x - y)
   const merged = mergeReference(backbone, cuts)
   const mergedAt = (bp: number) =>
     lastAtMost(merged, m => m.node.stable!.start, bp)
 
   const members = new Map<string, string[]>()
-  const coarseOf = new Map<string, string>()
+  const foldedInto = new Map<string, string>()
   for (const m of merged) {
     members.set(
       m.node.id,
       m.members.map(n => n.id),
     )
     for (const n of m.members) {
-      coarseOf.set(n.id, m.node.id)
+      foldedInto.set(n.id, m.node.id)
     }
   }
 
@@ -306,8 +308,8 @@ export function coarsenTubeMap(
         gap.detour.map(s => s.node.id),
       )
       for (const s of gap.detour) {
-        if (!coarseOf.has(s.node.id)) {
-          coarseOf.set(s.node.id, node.id)
+        if (!foldedInto.has(s.node.id)) {
+          foldedInto.set(s.node.id, node.id)
         }
       }
     }
@@ -315,7 +317,7 @@ export function coarsenTubeMap(
   }
 
   const deviations = new Map<string, Deviation[]>()
-  const coarsePaths: GraphPath[] = []
+  const foldedPaths: GraphPath[] = []
   const pathVisits = new PathVisitsBuilder()
   const edges = new Map<string, GraphEdge>()
   const depth = new Map<string, number>()
@@ -345,8 +347,8 @@ export function coarsenTubeMap(
       }
       const home = merged[mergedAt(gap.b > gap.a ? gap.a : gap.a - 1)]!
       for (const s of gap.detour) {
-        if (!coarseOf.has(s.node.id)) {
-          coarseOf.set(s.node.id, home.node.id)
+        if (!foldedInto.has(s.node.id)) {
+          foldedInto.set(s.node.id, home.node.id)
           members.get(home.node.id)!.push(s.node.id)
         }
       }
@@ -356,7 +358,7 @@ export function coarsenTubeMap(
       const skipsMergedNode =
         gap.b > gap.a && cuts.has(gap.a) && cuts.has(gap.b)
       if (
-        isSmall(gap, sigma) &&
+        isSmall(gap, threshold) &&
         !skipsMergedNode &&
         !strictlyInside(sortedCuts, gap.a, gap.b)
       ) {
@@ -366,7 +368,7 @@ export function coarsenTubeMap(
       }
       const i0 = mergedAt(run.start)
       const i1 = mergedAt(run.end - 1)
-      const small = run.end - run.start < sigma
+      const small = run.end - run.start < threshold
       if (run.inverted && !small) {
         continuing = false
         for (let j = i1; j >= i0; j--) {
@@ -418,7 +420,7 @@ export function coarsenTubeMap(
         }
       }
     })
-    coarsePaths.push({
+    foldedPaths.push({
       ...path,
       nodeIds: steps.map(s => s.node.id),
       refStarts: undefined,
@@ -434,13 +436,30 @@ export function coarsenTubeMap(
       ...graph,
       nodes,
       edges: [...edges.values()],
-      paths: coarsePaths,
+      paths: foldedPaths,
       pathVisits: pathVisits.build(),
       reads: undefined,
     },
     members,
-    coarseOf,
+    foldedInto,
     deviations,
     cuts,
   }
+}
+
+// The fold a spec's transform asks of a tube map: its fold step, under a
+// tube-map layout mode, at a threshold in bp. A threshold left to the zoom
+// (`auto`) is the threads drawing's, which a tube map has no zoom to read,
+// and a graph with reads aligned draws each read's own steps unfolded.
+export function specTubeMapFold(graph: Graph, spec: GraphSpec) {
+  const step = spec.transform?.find(s => s.type === 'fold')
+  const threshold =
+    step?.type === 'fold' && typeof step.threshold === 'number'
+      ? step.threshold
+      : 0
+  return BOX_MODES.some(mode => mode === spec.layout?.mode) &&
+    threshold > 0 &&
+    !graph.reads
+    ? foldTubeMap(graph, threshold)
+    : undefined
 }

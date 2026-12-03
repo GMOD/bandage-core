@@ -1,17 +1,17 @@
 import { pathOrigin } from '../pathAnchoring'
 import { pushTo } from '../util/groups'
 import { boxX, referenceBoxes } from './axis'
-import { lastAtMost } from './coarsen'
+import { lastAtMost } from './fold'
 
 import type { TubeMapDrawing } from '../layout/tubeMapLayout'
 import type { Graph } from '../types'
 import type { ReferenceBox } from './axis'
-import type { Deviation } from './coarsen'
 import type { TubeMapFrame } from './draw'
+import type { Deviation } from './fold'
 
 // A folded variant on the tube of the walk that carries it, in tube
 // coordinates. Placed by bp through the box that holds it, since tubemap-core
-// may merge the coarsened nodes again and a box can stand for several.
+// may merge the folded nodes again and a box can stand for several.
 interface DeviationMark {
   x0: number
   x1: number

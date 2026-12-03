@@ -6,7 +6,7 @@ import { convertGFAToGraph } from '../gfa/gfaConverter'
 import { engineRequest, forceLayout } from '../pipeline'
 import { layoutScaling } from './drawnScale'
 
-import type { EngineRequest } from '../pipeline'
+import type { EngineRequest, EngineSettings } from '../pipeline'
 
 // chr1 as five backbone nodes with a SNP bubble (a1 beside v3) and an
 // insertion (a2 between v4 and v5)
@@ -27,11 +27,13 @@ L\tv4\t+\ta2\t+\t0M
 L\ta2\t+\tv5\t+\t0M`
 
 const graph = convertGFAToGraph(parseGFA(GFA))
-const settings = {
-  quality: 2,
-  linearLayout: false,
-  bubbleSpread: 'auto' as const,
-  engine: 'stress' as const,
+const settings: EngineSettings = {
+  layout: {
+    quality: 2,
+    linear: false,
+    spread: 'auto',
+    engine: 'stress',
+  },
 }
 const request = engineRequest(graph, layoutScaling(graph), settings)
 

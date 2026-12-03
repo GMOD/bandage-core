@@ -1,20 +1,9 @@
 import { isBackbone } from './anchoredNodes'
-import {
-  REFERENCE_RAMP_LIGHTNESS,
-  REFERENCE_RAMP_SATURATION,
-  rampHueAt,
-  rampPieces,
-} from './referenceRampCss'
-import {
-  LIFT_BACKDROP_CSS,
-  computeColorSchemeRange,
-  getNodeColor,
-  packHsl,
-} from './renderer/GeometryBuilder'
+import { LIFT_BACKDROP_CSS } from './renderer/GeometryBuilder'
 import { abgrToCssRgba } from './renderer/colorBits'
+import { graphPaint } from './renderer/graphPaint'
 
-import type { ResolvedColorScheme } from './colorSchemes'
-import type { ReferenceRamp } from './renderer/GeometryBuilder'
+import type { GraphSpec } from './grammar/spec'
 import type { Graph, NodeSegment } from './types'
 
 // A force or ordered drawing inside a linear view has no bp axis, so a strip
@@ -58,12 +47,11 @@ export interface StripPiece {
 export function referenceStripBlocks(
   graph: Graph,
   {
-    colorScheme,
-    referenceRamp,
+    spec,
     walks,
   }: {
-    colorScheme: ResolvedColorScheme
-    referenceRamp?: ReferenceRamp
+    // the resolved spec the graph below is drawn with
+    spec: GraphSpec
     // the lifted walks' lane colours at the nodes each visits, and along a
     // reference node where a lane takes more than one
     walks?: readonly {
@@ -72,41 +60,23 @@ export function referenceStripBlocks(
     }[]
   },
 ) {
-  const range = computeColorSchemeRange(graph, referenceRamp)
+  const paint = graphPaint(spec, graph)
   const out: StripBlock[] = []
-  graph.nodes.forEach((node, index) => {
+  graph.nodes.forEach(node => {
     if (isBackbone(node)) {
       const colors = walks
         ? walks.map(w => {
             const lane = w.colors.get(node.id)
             return lane === undefined ? LIFT_BACKDROP_CSS : abgrToCssRgba(lane)
           })
-        : [abgrToCssRgba(getNodeColor(node, index, colorScheme, range))]
+        : [abgrToCssRgba(paint.color(node))]
       const pieces = walks
         ? laneRampPieces(node.id, walks, colors)
-        : referenceRamp &&
-            colorScheme === 'reference-position' &&
-            !node.placeholder
-          ? rampPieces(
-              { start: node.stable.start, bp: node.length },
-              {
-                start: referenceRamp.start,
-                end: referenceRamp.start + referenceRamp.span,
-              },
-            ).map(({ from, to, t }) => ({
-              from,
-              to,
-              colors: [
-                abgrToCssRgba(
-                  packHsl(
-                    rampHueAt(t),
-                    REFERENCE_RAMP_SATURATION,
-                    REFERENCE_RAMP_LIGHTNESS,
-                  ),
-                ),
-              ],
-            }))
-          : []
+        : paint.pieces(node).map(({ from, to, color }) => ({
+            from,
+            to,
+            colors: [abgrToCssRgba(color)],
+          }))
       out.push({
         node: node.id,
         bp0: node.stable.start,

@@ -18,6 +18,7 @@ import {
 import { walkRowRuns, walkRowsOf } from '../layout/walkRowRuns'
 import { walkRows } from '../layout/walkRows'
 import { loadGraph } from '../pipeline'
+import { drawnSpec } from '../renderer/specFixtures'
 import { walkLift } from '../walkHighlight'
 import { walkKey } from '../walkKey'
 import { walksThrough } from '../walksThrough'
@@ -452,7 +453,10 @@ test('a lifted walk states the bp its departures say the graph lacks, and its bp
       'cut',
       { referencePath: REFERENCE },
     )
-    const [walk] = walkLift(graph, [{ walk: 'HG002#1#chr1' }])!.walks
+    const [walk] = walkLift(
+      graph,
+      drawnSpec(graph, { walks: [{ name: 'HG002#1#chr1' }] }),
+    )!.walks
     expect(walk).toMatchObject({ missingBp: 300, ownBp: 300 })
     return walkKey(walk!).gaps
   }

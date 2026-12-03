@@ -2,6 +2,7 @@ import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
+import { drawnSpec } from './specFixtures'
 import {
   MAX_BAND_PX,
   MIN_LANE_STROKE_PX,
@@ -12,7 +13,14 @@ import {
   threadsPasses,
 } from './walkLanes'
 
-import type { NodeSegment } from '../types'
+import type { Graph, NodeSegment } from '../types'
+
+const specOf = (graph: Graph, walks: string[]) =>
+  drawnSpec(graph, {
+    nodes: { encoding: { strokeWidth: { value: 5 } } },
+    links: { encoding: { strokeWidth: { value: 2 } } },
+    walks: walks.map(name => ({ name })),
+  })
 
 const LINE = `S\tv1\tAAAA
 S\tv2\tCC
@@ -53,18 +61,14 @@ function drawn(
   } = {},
 ) {
   const graph = convertGFAToGraph(parseGFA(gfa))
-  const highlight = walkLift(
-    graph,
-    walks.map(walk => ({ walk })),
-  )!
+  const spec = specOf(graph, walks)
+  const highlight = walkLift(graph, spec)!
   const batch = buildGeometry({
     axis: { scaleX: scale, scaleY: scale },
     nodePositions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 5,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
     highlight,
     deletions: deletions && new Map(deletions.map(e => [e, ['v2+']])),
@@ -530,8 +534,8 @@ test('a viewport only a thread reaches still draws that thread, as an unculled b
 
 test('a drag that moves a node in place redraws its threads once the version changes', () => {
   const graph = convertGFAToGraph(parseGFA(DUP))
-  const lift = () =>
-    walkLift(graph, [{ walk: 'ref#0#chr' }, { walk: 'dup#1#chr' }])!
+  const spec = specOf(graph, ['ref#0#chr', 'dup#1#chr'])
+  const lift = () => walkLift(graph, spec)!
   const highlight = lift()
   const nodePositions = structuredClone(flat)
   const build = (version: number, fresh = false) =>
@@ -540,9 +544,7 @@ test('a drag that moves a node in place redraws its threads once the version cha
       nodePositions,
       graph,
       nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 5,
-      connectorThickness: 2,
+      spec,
       drawPaths: false,
       highlight: fresh ? lift() : highlight,
       version,
@@ -689,10 +691,7 @@ test('a thread steps along a node no more than twice as far as the node does', (
 test('every visit a walk makes to a node gets a frame at every point', () => {
   const { gfa, at } = duplicatedBox(60, 50, 2, 9)
   const graph = convertGFAToGraph(parseGFA(gfa))
-  const { walks } = walkLift(graph, [
-    { walk: 'dup#1#chr' },
-    { walk: 'ref#1#chr' },
-  ])!
+  const { walks } = walkLift(graph, specOf(graph, ['dup#1#chr', 'ref#1#chr']))!
   const { lines } = liftLanes(walks, at, 1, 1)
   walks.forEach((lifted, w) => {
     for (const [id, passes] of lifted.passes) {
@@ -746,11 +745,7 @@ function joinFromBelow() {
 test('a walk joining from another side frames the shared nodes as it would alone, at any zoom', () => {
   const { gfa, at } = joinFromBelow()
   const graph = convertGFAToGraph(parseGFA(gfa))
-  const lift = (names: string[]) =>
-    walkLift(
-      graph,
-      names.map(name => ({ walk: name })),
-    )!.walks
+  const lift = (names: string[]) => walkLift(graph, specOf(graph, names))!.walks
   for (const worldPerPx of [1, 0.25, 1 / 16]) {
     const joint = liftLanes(lift(['a#1#chr', 'b#1#chr']), at, 1, worldPerPx)
     const alone = liftLanes(lift(['b#1#chr', 'a#1#chr']), at, 1, worldPerPx)

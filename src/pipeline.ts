@@ -35,11 +35,13 @@ import { clampZoom } from './zoomLimits'
 
 import type { BubbleSpread } from './bubbleSpreads'
 import type { GraphTables } from './gfa/graphTables'
+import type { GraphSpec } from './grammar/spec'
 import type { LayoutScaling } from './layout/drawnScale'
 import type { FitSize } from './layout/fitAssumptions'
 import type { LayoutNode } from './layout/referenceSeeds'
 import type { PaddedFoot } from './layout/replacementFeet'
 import type { LayoutEngineKind } from './layoutEngines'
+import type { LayoutQuality } from './layoutQualities'
 import type { ReferenceSpan } from './referenceSpan'
 import type { Graph, LayoutResult, NodeSegment } from './types'
 
@@ -102,48 +104,44 @@ export type LayoutEngine = (
   request: EngineRequest,
 ) => Promise<{ result: LayoutResult; duration: number }>
 
-export interface EngineSettings {
-  quality: number
-  linearLayout: boolean
-  bubbleSpread: BubbleSpread
-  // multipliers on the engine's link length and on the gap it leaves between
-  // the graph's components; 1 when absent
-  spacing?: number
-  componentSeparation?: number
-  // false lays the graph out without the deletion edges it can close
-  showDeletionEdges?: boolean
-  // which engine draws it; Bandage's FMMM when absent (LAYOUT_ENGINES)
-  engine?: LayoutEngineKind
-}
+// What the engine reads of a graph spec: its layout, and whether deletions
+// are shown, since a shown deletion is laid out and moves nodes
+export type EngineSettings = Pick<GraphSpec, 'layout' | 'deletions'>
 
 // What every setting means when a caller leaves it out, so a spec, a view and
 // the CLI lay the same graph out the same way.
-export const ENGINE_DEFAULTS: Required<EngineSettings> = {
+export const ENGINE_DEFAULTS = {
   engine: 'fmmm',
   quality: 2,
-  linearLayout: false,
-  bubbleSpread: 'auto',
+  linear: false,
+  spread: 'auto',
   spacing: 1,
-  componentSeparation: 1,
-  showDeletionEdges: true,
+  separation: 1,
+  deletions: true,
+} as const satisfies {
+  engine: LayoutEngineKind
+  quality: LayoutQuality
+  linear: boolean
+  spread: BubbleSpread
+  spacing: number
+  separation: number
+  deletions: boolean
 }
 
 // Settings from a partial set, which is what a figure spec and a host's own
 // settings both are. An explicit `undefined` reads as absent, so spreading a
 // spec in cannot turn a default off, and an engine no build has reads as the
 // default, so the seeds, the cache key and the run agree on which engine.
-export function engineSettingsOf(
-  s: Partial<EngineSettings> = {},
-): Required<EngineSettings> {
+export function engineSettingsOf(s: EngineSettings = {}) {
+  const layout = s.layout ?? {}
   return {
-    engine: s.engine === 'stress' ? s.engine : ENGINE_DEFAULTS.engine,
-    quality: s.quality ?? ENGINE_DEFAULTS.quality,
-    linearLayout: s.linearLayout ?? ENGINE_DEFAULTS.linearLayout,
-    bubbleSpread: s.bubbleSpread ?? ENGINE_DEFAULTS.bubbleSpread,
-    spacing: s.spacing ?? ENGINE_DEFAULTS.spacing,
-    componentSeparation:
-      s.componentSeparation ?? ENGINE_DEFAULTS.componentSeparation,
-    showDeletionEdges: s.showDeletionEdges ?? ENGINE_DEFAULTS.showDeletionEdges,
+    engine: layout.engine === 'stress' ? layout.engine : ENGINE_DEFAULTS.engine,
+    quality: layout.quality ?? ENGINE_DEFAULTS.quality,
+    linear: layout.linear ?? ENGINE_DEFAULTS.linear,
+    spread: layout.spread ?? ENGINE_DEFAULTS.spread,
+    spacing: layout.spacing ?? ENGINE_DEFAULTS.spacing,
+    separation: layout.separation ?? ENGINE_DEFAULTS.separation,
+    deletions: s.deletions?.show ?? ENGINE_DEFAULTS.deletions,
   }
 }
 
@@ -198,9 +196,9 @@ export function engineRequest(
     },
     options: {
       quality: s.quality,
-      linearLayout: s.linearLayout,
+      linearLayout: s.linear,
       ...spaced.opts,
-      componentSeparation: COMPONENT_SEPARATION * s.componentSeparation,
+      componentSeparation: COMPONENT_SEPARATION * s.separation,
       ...(anchored ? { rotateComponents: false } : {}),
       engine: s.engine,
     },
@@ -225,7 +223,7 @@ export function engineKey(
     graph.referencePath ?? '',
     ...(s.engine === 'stress'
       ? [width, height]
-      : isProportional(spreadFor(s.bubbleSpread).law)
+      : isProportional(spreadFor(s.spread).law)
         ? []
         : [width]),
   ].join('|')
@@ -258,11 +256,12 @@ export async function forceLayout(
     departures: undefined,
   }
   const sized = fitOrAssumed(fit)
-  const spread = spreadFor(settings.bubbleSpread)
+  const s = engineSettingsOf(settings)
+  const spread = spreadFor(s.spread)
   const { shown: deletions, hidden: dropped } = deletionDrawing(
     graph,
     deletionEdges(graph),
-    settings.showDeletionEdges !== false,
+    s.deletions,
   )
   const routedWith = (feet: readonly PaddedFoot[]) => {
     const routed = withDeletionRoutes(graph, [...deletions, ...feet], dropped)
@@ -342,7 +341,7 @@ export async function forceLayout(
   )
   const { deletionRoutes } = routedPositions
   const tails = departureTails(given)
-  const referenceStraight = engineSettingsOf(settings).engine === 'stress'
+  const referenceStraight = s.engine === 'stress'
   const placed = referenceStraight
     ? clearOfReference(
         graph,

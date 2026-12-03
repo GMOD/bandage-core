@@ -55,7 +55,7 @@ test('every link joins the ends the engine joined', async () => {
   expect(flipped).toHaveLength(2)
   const { result } = await forceLayout(
     graph,
-    { quality: 1, linearLayout: false, bubbleSpread: 'auto' },
+    { layout: { quality: 1, linear: false, spread: 'auto' } },
     engine,
   )
   expect(result.stranded).toBe(true)

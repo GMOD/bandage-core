@@ -864,3 +864,15 @@ export function readGraphSpec(value: unknown) {
   ]
   return read && all.length === 0 ? { spec: read } : { problems: all }
 }
+
+export function refused(problems: readonly Problem[]): never {
+  throw new Error(
+    `the spec does not read: ${problems.map(p => `${p.path || 'the spec'} ${p.message}`).join('; ')}`,
+  )
+}
+
+// A spec read, or an error listing every problem the reader found
+export function graphSpecOf(value: unknown) {
+  const read = readGraphSpec(value)
+  return read.spec ?? refused(read.problems)
+}

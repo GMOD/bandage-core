@@ -1,9 +1,9 @@
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { SHORT_SKIP_KEY, deletionKey } from './deletionEdges'
-import { drawnEdgeWidth } from './edgeWidths'
 import { EXON_COLOR } from './genes/exonOutline'
 import { NOT_LOADED_TEXT } from './gfa/departures'
+import { compileWidthScale } from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import {
@@ -11,11 +11,6 @@ import {
   UNWALKED_PX,
   laneWidthPx,
   linkPasses,
-  depthKey,
-  drawnNodeWidth,
-  frequencyKey,
-  mostPasses,
-  walksPx,
   walksRevisit,
 } from './nodeWidths'
 import { panSNMatchesPrefix } from './pansn'
@@ -32,14 +27,18 @@ import {
   EDGE_DELETION_COLOR,
   FADED_ALPHA,
   LIFT_BACKDROP_COLOR,
+} from './renderer/GeometryBuilder'
+import {
   NOT_LOADED_COLOR,
   NOT_LOADED_FILL_COLOR,
   NOT_LOADED_RIM_PX,
   REFERENCE_RAMP_ALT_COLOR,
+  fadeAbgr,
+  hexAbgr,
+  packAbgr,
   packHsl,
-  rampFraction,
-} from './renderer/GeometryBuilder'
-import { fadeAbgr, hexAbgr, packAbgr } from './renderer/colorBits'
+} from './renderer/colorBits'
+import { graphPaint, rampFraction } from './renderer/graphPaint'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { passesKey } from './renderer/walkLanes'
 import { drawnSiteEncoding } from './siteEncoding'
@@ -59,15 +58,14 @@ import { encodingStops } from './walkEncoding'
 import { fadedKey } from './walkHighlight'
 import { rangeText, walkKey } from './walkKey'
 
-import type { EdgeWidth } from './edgeWidths'
 import type { GenePin } from './genes/genePins'
+import type { GraphSpec, NumberChannel } from './grammar/spec'
 import type { UnlabelledPlaceholders } from './graphLabels'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
-import type { NodeWidth } from './nodeWidths'
 import type { Bounds } from './pipeline'
-import type { ReferenceRamp } from './renderer/GeometryBuilder'
+import type { ReferenceRamp } from './renderer/graphPaint'
 import type { RenderBatch } from './renderer/types'
-import type { GraphEncoding, SiteEncoding } from './siteEncoding'
+import type { DrawnSite } from './siteEncoding'
 import type { Graph, LayoutResult } from './types'
 import type { BezierCurve } from './util/geometry'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
@@ -407,16 +405,13 @@ export interface GraphKeyOptions {
   region?: { refName: string }
   // what the key calls the reference, referenceLabel's where absent
   referenceName?: string
-  // the ramp the drawing paints nodes by reference position with
-  referenceRamp?: ReferenceRamp
+  // the resolved spec the drawing was drawn with: the position ramp, the
+  // node and link widths and the site encoding the key names
+  spec: GraphSpec
   lift?: WalkLift
   // a lift per facet panel, whose titles key their walks
   panels?: readonly WalkLift[]
   walkLabel?: (name: string) => string
-  nodeWidth?: NodeWidth
-  contigThickness?: number
-  edgeWidth?: EdgeWidth
-  connectorThickness?: number
   // whether the layout draws nodes, as a tube map and walk rows' bars do not
   drawsNodes?: boolean
   // how many haplotypes the shares the labels write are of: labelledNodeShares'
@@ -444,8 +439,6 @@ export interface GraphKeyOptions {
   // false: no entry counts haplotypes, neither a lifted thread's line nor a
   // thickness, for a host whose own rows give each count
   counts?: boolean
-  // the site encoding the drawing was given, buildGeometry's `encoding`
-  encoding?: GraphEncoding
 }
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
@@ -549,15 +542,13 @@ const walksUnit = (graph: Graph, n: number) =>
       ? counted(n, 'walk pass', 'walk passes')
       : counted(n, 'walk', 'walks')
 
-// The most passes, half and one; the thinnest swatch says how many passes
-// the MIN_WALKS_PX floor holds
-export function walkScaleEntries(
-  graph: Graph,
-  contigThickness: number,
-  nodes: boolean,
-) {
-  const most = mostPasses(graph, nodes)
-  const perPass = contigThickness / most
+// The most passes a width by walks spans, half and one, each as wide as
+// the channel draws it; the thinnest swatch says how many passes the
+// MIN_WALKS_PX floor holds
+export function walkScaleEntries(graph: Graph, channel: NumberChannel) {
+  const most = channel.scale?.domainMax ?? 1
+  const px = compileWidthScale(channel.scale)
+  const perPass = px(most) / most
   const floorHolds = Math.max(1, Math.floor(MIN_WALKS_PX / perPass + 1e-9))
   return [most, Math.round(most / 2), 1]
     .filter((n, i, ns) => ns.indexOf(n) === i && (n === 1 || n > floorHolds))
@@ -569,9 +560,25 @@ export function walkScaleEntries(
             ? `${groupDigits(floorHolds)} or fewer haplotypes`
             : `1 to ${walksUnit(graph, floorHolds)}`
           : walksUnit(graph, n),
-      px: walksPx(n, perPass),
+      px: px(n),
     }))
 }
+
+// The deepest and shallowest of the `shown` nodes, or every node, deepest
+// first; one where they share a depth, none where there are none
+function depthEnds(graph: Graph, shown?: ReadonlySet<string>) {
+  let min = Infinity
+  let max = -Infinity
+  for (const { id, depth } of graph.nodes) {
+    if (!shown || shown.has(id)) {
+      min = Math.min(min, depth)
+      max = Math.max(max, depth)
+    }
+  }
+  return min < max ? [max, min] : min === max ? [max] : []
+}
+
+const FREQUENCY_SHARES = [1, 0.5, 0.1]
 
 const roundDepth = (depth: number) =>
   depth >= 10 ? Math.round(depth) : Math.round(depth * 10) / 10
@@ -625,11 +632,11 @@ export function walkKeyEntry(
 // in it where drawn, and its entry; a channel the table lacks has no entry,
 // and the node-width section keys thickness by all the site's haplotypes
 export interface SiteChannelKey {
-  channel: 'thickness' | 'lightness' | 'ticks'
+  channel: 'strokeWidth' | 'lightness' | 'ticks'
   field: string
   key: string
   varies: (marks: DrawnMarks) => boolean
-  text: (graph: Graph, site: SiteEncoding) => string
+  text: (graph: Graph, site: DrawnSite) => string
   swatch?: (marks: DrawnMarks) => GraphKeySwatch | undefined
 }
 
@@ -649,28 +656,24 @@ export const SITE_CHANNEL_KEYS: readonly SiteChannelKey[] = [
     key: 'site-tick',
     varies: marks => marks.lengthTicks || marks.groupTicks,
     text: (graph, site) =>
-      site.thickness.field === 'reaching'
+      site.strokeWidth?.field === 'reaching'
         ? SITE_TICK_KEY
         : siteGroupTickKey(graph.threadFold?.belowBp ?? 0),
   },
 ]
 
 // Each channel and field a site encoding states
-export const siteStatements = (site: SiteEncoding) => [
-  { channel: 'thickness', field: site.thickness.field },
+export const siteStatements = (site: DrawnSite) => [
+  { channel: 'strokeWidth', field: site.strokeWidth?.field },
   ...(site.lightness
     ? [{ channel: 'lightness', field: site.lightness.field }]
     : []),
-  ...(site.ticks ? [{ channel: 'ticks', field: site.ticks.field }] : []),
+  ...(site.ticks ? [{ channel: 'ticks', field: 'lengths' }] : []),
 ]
 
 // The site encoding a key reads: the one the drawing drew
 export const keyedSiteEncoding = (graph: Graph, o: GraphKeyOptions) =>
-  drawnSiteEncoding(
-    graph,
-    drawnNodeWidth(graph, o.nodeWidth ?? 'uniform'),
-    o.encoding,
-  )
+  drawnSiteEncoding(graph, o.spec)
 
 // Each channel a fold's site encoding states that a drawn band varies in
 function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
@@ -715,8 +718,8 @@ export function graphKey(
   const lifted = lifts.length > 0
   const fadedAlpha = lifts[0]?.fadedAlpha ?? FADED_ALPHA
   const fadedInk = fadeAbgr(LIFT_BACKDROP_COLOR, fadedAlpha)
-  const ramp = o.referenceRamp
-  const thickness = o.contigThickness ?? 6
+  const paint = graphPaint(o.spec, graph)
+  const ramp = paint.ramp
   const compact = !!o.compact
   const counts = o.counts ?? true
 
@@ -840,11 +843,19 @@ export function graphKey(
   // under a lift, the marks a thickness keys are drawn in the faded backdrop
   const widthEntry = (key: string, text: string, px: number, ink: number) =>
     entry(key, text, { kind: 'width', ink: lifted ? fadedInk : ink, px })
-  const nodeWidth = drawnNodeWidth(graph, o.nodeWidth ?? 'depth')
-  const edgeWidth = drawnEdgeWidth(graph, o.edgeWidth ?? 'uniform')
-  const depths = depthKey(graph, thickness, o.marks.nodes)
-  const walksScale = walkScaleEntries(graph, thickness, true)
-  const linksByWalks = edgeWidth === 'walks' && !o.marks.ribbons
+  const nodeWidth = paint.widthKind
+  const nodeChannel = o.spec.nodes?.encoding?.strokeWidth ?? {}
+  const linkChannel = o.spec.links?.encoding?.strokeWidth ?? {}
+  const depths = depthEnds(graph, o.marks.nodes).map(depth => ({
+    depth,
+    widthPx: paint.widthAt(depth),
+  }))
+  const frequencies = FREQUENCY_SHARES.map(f => ({
+    label: `${f * 100}%`,
+    widthPx: paint.widthAt(f),
+  }))
+  const walksScale = walkScaleEntries(graph, nodeChannel)
+  const linksByWalks = paint.linkKind === 'walks' && !o.marks.ribbons
   const unwalked = graph.edges.some(edge => linkPasses(edge) === 0)
   const unwalkedEntry = widthEntry(
     'link-width-0',
@@ -873,7 +884,7 @@ export function graphKey(
       : !o.marks.widthsVary
         ? []
         : nodeWidth === 'frequency'
-          ? frequencyKey(thickness).map(({ label: share, widthPx }) =>
+          ? frequencies.map(({ label: share, widthPx }) =>
               widthEntry(
                 `width-${share}`,
                 graph.nodes.some(n => n.frequency !== undefined)
@@ -898,19 +909,17 @@ export function graphKey(
     ? []
     : linksByWalks && !linksWithNodes
       ? [
-          ...walkScaleEntries(graph, thickness, false).map(
-            ({ key, text, px }) =>
-              widthEntry(`link-${key}`, text, px, EDGE_DEFAULT_COLOR),
+          ...walkScaleEntries(graph, linkChannel).map(({ key, text, px }) =>
+            widthEntry(`link-${key}`, text, px, EDGE_DEFAULT_COLOR),
           ),
           ...(unwalked ? [unwalkedEntry] : []),
         ]
       : []
-  const walksRange = (nodes: boolean, zero: boolean) =>
-    `${zero ? 0 : 1} to ${walksUnit(graph, mostPasses(graph, nodes))}`
-  const frequencies = frequencyKey(thickness)
+  const walksRange = (channel: NumberChannel, zero: boolean) =>
+    `${zero ? 0 : 1} to ${walksUnit(graph, channel.scale?.domainMax ?? 1)}`
   const nodeRange =
     nodeWidth === 'walks'
-      ? { px: walksScale[0]!.px, text: walksRange(true, zeroWalks) }
+      ? { px: walksScale[0]!.px, text: walksRange(nodeChannel, zeroWalks) }
       : nodeWidth === 'frequency'
         ? {
             px: frequencies[0]!.widthPx,
@@ -945,8 +954,8 @@ export function graphKey(
       ? [
           widthEntry(
             'link-width',
-            `links ${walksRange(false, unwalked)}`,
-            walkScaleEntries(graph, thickness, false)[0]!.px,
+            `links ${walksRange(linkChannel, unwalked)}`,
+            walkScaleEntries(graph, linkChannel)[0]!.px,
             EDGE_DEFAULT_COLOR,
           ),
         ]

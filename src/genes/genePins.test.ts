@@ -175,7 +175,7 @@ test("a haplotype's gene is held only where its walk's records lie, not between 
   expect(pin!.walks).toBe(1)
 })
 
-// tubeMap/coarsen builds a route as a rank 1 node on the reference's refName
+// tubeMap/fold builds a route as a rank 1 node on the reference's refName
 test('a refName is the reference where any of its nodes is rank 0, whichever comes first', () => {
   const graph: Graph = {
     name: 'g',

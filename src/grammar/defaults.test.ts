@@ -1,5 +1,8 @@
-import { FIGURE_DEFAULTS } from '../figureSettings'
+import { LABEL_DEFAULTS } from '../graphLabels'
+import { FIGURE_WIDTH_PX } from '../layout/fitAssumptions'
 import { COUNT_LANE_PX } from '../nodeWidths'
+import { ENGINE_DEFAULTS } from '../pipeline'
+import { FADED_ALPHA } from '../renderer/colorBits'
 import { GRAPH_DEFAULTS, statedSpec, withDefaults } from './defaults'
 import { readGraphSpec } from './read'
 
@@ -7,36 +10,30 @@ test('the defaults read as a spec', () => {
   expect(readGraphSpec(GRAPH_DEFAULTS)).toEqual({ spec: GRAPH_DEFAULTS })
 })
 
-test('the defaults are what a figure draws when its spec says nothing', () => {
-  expect(GRAPH_DEFAULTS.width).toBe(FIGURE_DEFAULTS.width)
-  expect(GRAPH_DEFAULTS.height).toBe(FIGURE_DEFAULTS.height)
+test('the defaults are what a figure drew when its spec said nothing', () => {
+  expect(GRAPH_DEFAULTS.width).toBe(FIGURE_WIDTH_PX)
+  expect(GRAPH_DEFAULTS.height).toBe(800)
   expect(GRAPH_DEFAULTS.layout).toEqual({
     mode: 'force',
-    engine: FIGURE_DEFAULTS.engine,
-    quality: FIGURE_DEFAULTS.quality,
-    spread: FIGURE_DEFAULTS.bubbleSpread,
-    spacing: FIGURE_DEFAULTS.spacing,
-    separation: FIGURE_DEFAULTS.componentSeparation,
-    linear: FIGURE_DEFAULTS.linearLayout,
+    engine: ENGINE_DEFAULTS.engine,
+    quality: ENGINE_DEFAULTS.quality,
+    spread: ENGINE_DEFAULTS.spread,
+    spacing: ENGINE_DEFAULTS.spacing,
+    separation: ENGINE_DEFAULTS.separation,
+    linear: ENGINE_DEFAULTS.linear,
   })
-  expect(GRAPH_DEFAULTS.deletions.show).toBe(FIGURE_DEFAULTS.showDeletionEdges)
-  expect(GRAPH_DEFAULTS.nodes.encoding.strokeWidth.scale.range.at(-1)).toBe(
-    FIGURE_DEFAULTS.contigThickness,
-  )
-  expect(GRAPH_DEFAULTS.nodes.encoding.opacity.scale.range[0]).toBe(
-    FIGURE_DEFAULTS.liftFade,
-  )
+  expect(GRAPH_DEFAULTS.deletions.show).toBe(ENGINE_DEFAULTS.deletions)
+  expect(GRAPH_DEFAULTS.nodes.encoding.strokeWidth.scale.range.at(-1)).toBe(6)
+  expect(GRAPH_DEFAULTS.nodes.encoding.opacity.scale.range[0]).toBe(FADED_ALPHA)
   expect(GRAPH_DEFAULTS.labels).toEqual({
-    lengths: { show: FIGURE_DEFAULTS.nodeLengths },
-    shares: { show: FIGURE_DEFAULTS.nodeShares },
-    loops: { show: FIGURE_DEFAULTS.loopLengths },
+    lengths: { show: LABEL_DEFAULTS.nodeLengths },
+    shares: { show: false },
+    loops: { show: true },
   })
-  expect(GRAPH_DEFAULTS.legend.compact).toBe(FIGURE_DEFAULTS.compactKey)
-  expect(GRAPH_DEFAULTS.legend.counts).toBe(FIGURE_DEFAULTS.keyCounts)
-  expect(GRAPH_DEFAULTS.sites.small.show).toBe(
-    FIGURE_DEFAULTS.smallSites === 'nodes',
-  )
-  expect(GRAPH_DEFAULTS.ends.show).toBe(FIGURE_DEFAULTS.lineEnds === 'tip')
+  expect(GRAPH_DEFAULTS.legend.compact).toBe(false)
+  expect(GRAPH_DEFAULTS.legend.counts).toBe(true)
+  expect(GRAPH_DEFAULTS.sites.small.show).toBe(false)
+  expect(GRAPH_DEFAULTS.ends.show).toBe(true)
   expect(COUNT_LANE_PX).toBe(9)
 })
 

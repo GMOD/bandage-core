@@ -4,8 +4,8 @@ import path from 'path'
 import { tubeMapLayout } from '../layout/tubeMapLayout'
 import { loadGraph } from '../pipeline'
 import { bundleRoutes } from './bundle'
-import { coarsenTubeMap } from './coarsen'
 import { deviationMarks } from './deviations'
+import { foldTubeMap } from './fold'
 
 import type { Graph } from '../types'
 
@@ -50,14 +50,14 @@ function walkBp(graph: Graph, name: string) {
 }
 
 function conserved(graph: Graph, sigma: number) {
-  const coarse = coarsenTubeMap(graph, sigma)!
+  const folded = foldTubeMap(graph, sigma)!
   for (const p of graph.paths!) {
-    const delta = coarse.deviations
+    const delta = folded.deviations
       .get(p.name)!
       .reduce((sum, d) => sum + d.bp - (d.end - d.start), 0)
-    expect(walkBp(coarse.graph, p.name) + delta).toBe(walkBp(graph, p.name))
+    expect(walkBp(folded.graph, p.name) + delta).toBe(walkBp(graph, p.name))
   }
-  return coarse
+  return folded
 }
 
 const names = (graph: Graph, walk: string) =>
@@ -65,19 +65,19 @@ const names = (graph: Graph, walk: string) =>
 
 test('SNPs fold into one node of the whole reference, each at its bp', () => {
   const graph = gfa({ alt: 'b0+,xa+,b1+,y+,b2+,za+,b3+' }, { xa: 1, za: 1 })
-  const coarse = conserved(graph, 50)
-  expect(coarse.graph.nodes.map(n => n.id)).toEqual(['0-502+'])
-  expect(coarse.deviations.get('alt')).toEqual([
+  const folded = conserved(graph, 50)
+  expect(folded.graph.nodes.map(n => n.id)).toEqual(['0-502+'])
+  expect(folded.deviations.get('alt')).toEqual([
     { start: 100, end: 101, bp: 1 },
     { start: 401, end: 402, bp: 1 },
   ])
-  expect(coarse.deviations.get('ref')).toEqual([])
-  expect(coarse.coarseOf.get('xa+')).toBe('0-502+')
+  expect(folded.deviations.get('ref')).toEqual([])
+  expect(folded.foldedInto.get('xa+')).toBe('0-502+')
 })
 
-test('a coarsened walk states no pass for its steps', () => {
+test('a folded walk states no pass for its steps', () => {
   const graph = gfa({ alt: 'b0+,xa+,b1+,y+,b2+,za+,b3+' }, { xa: 1, za: 1 })
-  const coarse = coarsenTubeMap(
+  const folded = foldTubeMap(
     {
       ...graph,
       paths: graph.paths!.map(stated => ({
@@ -87,17 +87,17 @@ test('a coarsened walk states no pass for its steps', () => {
     },
     50,
   )!
-  expect(coarse.graph.paths!.map(coarsened => coarsened.refStarts)).toEqual([
+  expect(folded.graph.paths!.map(walk => walk.refStarts)).toEqual([
     undefined,
     undefined,
   ])
 })
 
 test('a deletion of sigma or more keeps its reference allele, which the deleting walk bypasses', () => {
-  const coarse = conserved(gfa({ del: 'b0+,x+,b1+,b2+,z+,b3+' }), 50)
-  expect(names(coarse.graph, 'ref')).toEqual(['0-201+', '201-301+', '301-502+'])
-  expect(names(coarse.graph, 'del')).toEqual(['0-201+', '301-502+'])
-  expect(coarse.cuts.get(201)).toBe('variant')
+  const folded = conserved(gfa({ del: 'b0+,x+,b1+,b2+,z+,b3+' }), 50)
+  expect(names(folded.graph, 'ref')).toEqual(['0-201+', '201-301+', '301-502+'])
+  expect(names(folded.graph, 'del')).toEqual(['0-201+', '301-502+'])
+  expect(folded.cuts.get(201)).toBe('variant')
 })
 
 test('an insertion of sigma or more is one node for the walks that carry the same sequence', () => {
@@ -108,19 +108,19 @@ test('an insertion of sigma or more is one node for the walks that carry the sam
     },
     { big: 300 },
   )
-  const coarse = conserved(graph, 50)
-  const route = coarse.graph.nodes.find(n => n.stable?.rank === 1)!
+  const folded = conserved(graph, 50)
+  const route = folded.graph.nodes.find(n => n.stable?.rank === 1)!
   expect(route.length).toBe(300)
   expect(route.depth).toBe(2)
-  expect(names(coarse.graph, 'ins1')).toEqual(['0-201+', route.id, '201-502+'])
-  expect(coarse.members.get(route.id)).toEqual(['big+'])
+  expect(names(folded.graph, 'ins1')).toEqual(['0-201+', route.id, '201-502+'])
+  expect(folded.members.get(route.id)).toEqual(['big+'])
 })
 
 test('an inversion of sigma or more is its reference node read backwards', () => {
-  const coarse = conserved(gfa({ inv: 'b0+,x+,b1+,y-,b2+,z+,b3+' }), 50)
-  const inv = coarse.graph.paths!.find(p => p.name === 'inv')!
+  const folded = conserved(gfa({ inv: 'b0+,x+,b1+,y-,b2+,z+,b3+' }), 50)
+  const inv = folded.graph.paths!.find(p => p.name === 'inv')!
   expect(inv.nodeIds).toEqual(['0-201+', '201-301+', '301-502+'])
-  const visits = coarse.graph.pathVisits!.get('201-301')!
+  const visits = folded.graph.pathVisits!.get('201-301')!
   expect(visits.map(v => [v.path, v.strand])).toEqual([
     ['ref', '+'],
     ['inv', '-'],
@@ -128,17 +128,17 @@ test('an inversion of sigma or more is its reference node read backwards', () =>
 })
 
 test('a smaller inversion folds, marked as one', () => {
-  const coarse = conserved(gfa({ inv: 'b0+,x-,b1+,y+,b2+,z+,b3+' }), 50)
-  expect(coarse.graph.nodes).toHaveLength(1)
-  expect(coarse.deviations.get('inv')).toEqual([
+  const folded = conserved(gfa({ inv: 'b0+,x-,b1+,y+,b2+,z+,b3+' }), 50)
+  expect(folded.graph.nodes).toHaveLength(1)
+  expect(folded.deviations.get('inv')).toEqual([
     { start: 100, end: 101, bp: 1, inverted: true },
   ])
 })
 
 test('a walk that stops short cuts the reference where it stops', () => {
-  const coarse = conserved(gfa({ short: 'b0+,x+,b1+' }), 50)
-  expect(coarse.cuts.get(201)).toBe('walk-end')
-  expect(names(coarse.graph, 'short')).toEqual(['0-201+'])
+  const folded = conserved(gfa({ short: 'b0+,x+,b1+' }), 50)
+  expect(folded.cuts.get(201)).toBe('walk-end')
+  expect(names(folded.graph, 'short')).toEqual(['0-201+'])
 })
 
 test("a small deletion across another walk's cut is cut too, so no walk skips a merged node", () => {
@@ -149,11 +149,11 @@ test("a small deletion across another walk's cut is cut too, so no walk skips a 
     },
     { b1: 10, big: 300 },
   )
-  const coarse = conserved(graph, 50)
-  expect(coarse.cuts.get(101)).toBe('variant')
-  expect(coarse.cuts.get(100)).toBe('overlap')
-  expect(coarse.cuts.get(111)).toBe('overlap')
-  expect(names(coarse.graph, 'del')).toEqual(['0-100+', '111-412+'])
+  const folded = conserved(graph, 50)
+  expect(folded.cuts.get(101)).toBe('variant')
+  expect(folded.cuts.get(100)).toBe('overlap')
+  expect(folded.cuts.get(111)).toBe('overlap')
+  expect(names(folded.graph, 'del')).toEqual(['0-100+', '111-412+'])
 })
 
 test("a small variant over an allele another walk's cuts end is its own node, not a skip", () => {
@@ -181,33 +181,33 @@ test("a small variant over an allele another walk's cuts end is its own node, no
 })
 
 test('a walk off the reference has its node at a finite position', () => {
-  const coarse = coarsenTubeMap(gfa({ off: 'q+,r+' }, { q: 500, r: 500 }), 50)!
-  expect(coarse.graph.nodes.every(n => Number.isFinite(n.stable!.start))).toBe(
+  const folded = foldTubeMap(gfa({ off: 'q+,r+' }, { q: 500, r: 500 }), 50)!
+  expect(folded.graph.nodes.every(n => Number.isFinite(n.stable!.start))).toBe(
     true,
   )
 })
 
-test('lengths survive coarsening on a real cut, at every sigma', () => {
+test('lengths survive folding on a real cut, at every sigma', () => {
   const text = fs.readFileSync(
     path.join(__dirname, '../../test_data/cactus/cactus_240_280.gfa'),
     'utf8',
   )
   const graph = loadGraph(text, 'cactus', { referencePath: 'ref' })
   for (const sigma of [1, 2, 5, 50, 1000]) {
-    const coarse = conserved(graph, sigma)
-    expect(tubeMapLayout(coarse.graph)?.tubeMap).toBeDefined()
+    const folded = conserved(graph, sigma)
+    expect(tubeMapLayout(folded.graph)?.tubeMap).toBeDefined()
   }
 })
 
 test("a folded variant marks its walk's tube at its bp through the box", () => {
   const graph = gfa({ alt: 'b0+,xa+,b1+,y+,b2+,za+,b3+' }, { xa: 1, za: 1 })
-  const coarse = coarsenTubeMap(graph, 50)!
-  const drawing = tubeMapLayout(coarse.graph)!.tubeMap!
+  const folded = foldTubeMap(graph, 50)!
+  const drawing = tubeMapLayout(folded.graph)!.tubeMap!
   const { layout } = drawing
   const box = layout.nodes[layout.nodeMap.get('0-502+')!]!
   const alt = layout.tracks.find(t => t.name === 'alt')!
   const at = (bp: number) => box.x + (bp / 502) * box.pixelWidth
-  const marks = deviationMarks(drawing, coarse.deviations)
+  const marks = deviationMarks(drawing, folded.deviations)
   expect(marks).toHaveLength(2)
   for (const [i, bp] of [100, 401].entries()) {
     expect(marks[i]!.x0).toBeCloseTo(at(bp))
@@ -226,8 +226,8 @@ test('a bundled tube marks the variants of every walk it stands for, once each',
     },
     { xa: 1, za: 1 },
   )
-  const coarse = coarsenTubeMap(graph, 50)!
-  const bundled = bundleRoutes(coarse.graph)
+  const folded = foldTubeMap(graph, 50)!
+  const bundled = bundleRoutes(folded.graph)
   expect(bundled.paths!.find(p => p.name === 'a')!.members).toEqual([
     'a',
     'c',
@@ -235,7 +235,7 @@ test('a bundled tube marks the variants of every walk it stands for, once each',
   ])
   const drawing = tubeMapLayout(bundled)!.tubeMap!
   const tube = drawing.layout.tracks.find(t => t.name === 'a')!
-  const marks = deviationMarks(drawing, coarse.deviations)
+  const marks = deviationMarks(drawing, folded.deviations)
   expect(marks).toHaveLength(2)
   expect(
     marks.every(m => m.y === tube.path.find(s => s.node !== null)!.y),

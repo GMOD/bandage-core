@@ -28,7 +28,7 @@ import {
   NOT_LOADED_FILL_CSS,
   NOT_LOADED_RIM_PX,
   REFERENCE_RAMP_ALT_CSS,
-} from '../renderer/GeometryBuilder'
+} from '../renderer/colorBits'
 import { rowInkOf, rowInkStops } from './rowInks'
 import { ROW_HEIGHT_PX } from './rowSpacing'
 import { rowsNeedingRoutes } from './walkRowLinks'

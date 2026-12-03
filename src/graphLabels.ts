@@ -11,6 +11,7 @@ import { segmentInBox } from './util/hitDetection'
 import { weakMemo } from './util/weakMemo'
 
 import type { InkOwner } from './drawnInk'
+import type { GraphSpec } from './grammar/spec'
 import type { Box, TakeBox } from './overlayLabels'
 import type {
   AlleleDeletion,
@@ -66,16 +67,19 @@ interface Point {
 // Collision is measured in SCREEN pixels, because that is where the text has its
 // size: the same two labels clear each other zoomed in and collide zoomed out,
 // so a wide view sheds labels on its own. A node's length is written unless
-// a host turns lengths off (LABEL_DEFAULTS.nodeLengths) or, with walks, it
-// is the reference's, which read as the variants'; a placeholder's always
-// is: nothing else says how much sequence the steps it stands in for hold.
+// the spec's labels.lengths.show turns lengths off or, with walks, it is the
+// reference's, which read as the variants'; a placeholder's always is:
+// nothing else says how much sequence the steps it stands in for hold.
 
 export const LABEL_DEFAULTS = { nodeLengths: true }
 
+type Labels = GraphSpec['labels']
+
 export function labelledNodeLengths(
   graph: Pick<Graph, 'nodes' | 'paths'> | undefined,
-  nodeLengths = LABEL_DEFAULTS.nodeLengths,
+  labels?: Labels,
 ) {
+  const nodeLengths = labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths
   const lengths = new Map<string, number>()
   const walked = !!graph?.paths?.length
   for (const node of graph?.nodes ?? []) {
@@ -260,8 +264,8 @@ export const NO_SHARES: {
 }
 
 // The share of the graph's haplotypes that walk each node some of them leave
-// out, written beside its length where a host asks (FigureSettings
-// nodeShares), the share that take each link some of them leave out, by link
+// out, written beside its length where the spec's labels.shares.show asks,
+// the share that take each link some of them leave out, by link
 // index, written on a skip's arc, and how many haplotypes each is a share
 // `of`: those with a step in the graph, each once whatever its walks, its
 // passes or the thread a fold put it on. On a fold, a node's are the
@@ -271,11 +275,11 @@ export const NO_SHARES: {
 // take a link no loaded step of its says it does.
 export function labelledNodeShares(
   graph: Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold'> | undefined,
-  nodeShares = false,
+  labels?: Labels,
 ) {
   const paths = graph?.paths ?? []
   const stated =
-    nodeShares &&
+    !!labels?.shares?.show &&
     !paths.some(path => path.abridgedSteps) &&
     !graph?.nodes.some(node => node.placeholder)
   const all = new Set<string>()

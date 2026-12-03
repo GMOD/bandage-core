@@ -1,11 +1,13 @@
-import { figureFit } from '../figureSettings'
-import { meanDepth, nodeWidthPx } from '../nodeWidths'
-import { engineSettingsOf, forceLayout } from '../pipeline'
+import { GRAPH_DEFAULTS } from '../grammar/defaults'
+import { forceLayout } from '../pipeline'
+import { graphPaint } from '../renderer/graphPaint'
+import { drawnSpec } from '../renderer/specFixtures'
 import { ASSUMED_FIT, fitRoom } from './fitAssumptions'
 import { createForceLayoutCache } from './forceCache'
 import { clearOfReference } from './referenceClearance'
 
 import type { LayoutEngineKind } from '../layoutEngines'
+import type { EngineSettings } from '../pipeline'
 import type { Graph, GraphNode, NodeSegment } from '../types'
 
 const stable = (start: number, rank: number) => ({
@@ -60,8 +62,13 @@ function extentOf(positions: Record<string, NodeSegment[]>) {
 // how far the reference's ink and a node's must stay apart, in layout units
 // at the fit the clearance is sized for, with a drawing `width` units wide
 function inkReach(graph: Graph, node: GraphNode, width: number) {
-  const norm = meanDepth(graph)
-  const half = (n: GraphNode) => nodeWidthPx(n, 6, 'depth', norm) / 2
+  const spec = drawnSpec(graph, {
+    nodes: {
+      encoding: { strokeWidth: { field: 'depth', scale: { type: 'sqrt' } } },
+    },
+  })
+  const paint = graphPaint(spec, graph)
+  const half = (n: GraphNode) => paint.width(n) / 2
   const reference = graph.nodes.filter(n => n.stable?.rank === 0)
   const widestReference = reference.reduce((w, n) => Math.max(w, half(n)), 0)
   return ((widestReference + half(node)) * width) / fitRoom(ASSUMED_FIT).width
@@ -179,10 +186,8 @@ async function laidBy(engine: LayoutEngineKind) {
   const a = allele(0, 1050)
   const graph: Graph = { name: 'g', nodes: [...nodes, a], edges: [] }
   const laid = { ...positions, [a.id]: flat(1050, 1051, 0.3) }
-  const { result } = await forceLayout(
-    graph,
-    engineSettingsOf({ engine }),
-    () => Promise.resolve({ result: { nodePositions: laid }, duration: 0 }),
+  const { result } = await forceLayout(graph, { layout: { engine } }, () =>
+    Promise.resolve({ result: { nodePositions: laid }, duration: 0 }),
   )
   return { graph, a, laid, out: result.nodePositions }
 }
@@ -251,15 +256,13 @@ async function laidAt(
 
 test('a host that names no engine gets FMMM, and every node left where it was laid', async () => {
   const { laid, out } = await laidAt({
-    quality: 2,
-    linearLayout: false,
-    bubbleSpread: 'auto',
+    layout: { quality: 2, linear: false, spread: 'auto' },
   })
   expect(out).toEqual(laid)
 })
 
 test('the stress engine lays an allele clear of the reference at the fit forceLayout is given: further in layout units for a narrower pane, the same in px', async () => {
-  const stress = engineSettingsOf({ engine: 'stress' })
+  const stress: EngineSettings = { layout: { engine: 'stress' } }
   const narrow = (await laidAt(stress, { width: 900, height: 280 })).pushed
   const assumed = (await laidAt(stress)).pushed
   expect(narrow).toBeGreaterThan(assumed)
@@ -290,8 +293,8 @@ test("a figure that states no size is laid out for its own 1200 by 800 pane, whi
   const tall = { minX: 0, maxX: 3000, minY: 0, maxY: 1500 }
   const pushed = (fit: { width: number; height: number }) =>
     clearOfReference(graph, laid, tall, fit)[a.id]![0]!.y
-  expect(pushed(figureFit({}))).toBe(pushed({ width: 1200, height: 800 }))
-  expect(pushed(figureFit({}))).not.toBe(pushed({ width: 1200, height: 280 }))
+  expect(pushed(GRAPH_DEFAULTS)).toBe(pushed({ width: 1200, height: 800 }))
+  expect(pushed(GRAPH_DEFAULTS)).not.toBe(pushed({ width: 1200, height: 280 }))
 })
 
 test("through the cache a stress layout is forceLayout's at the fit it is asked for", async () => {
@@ -301,7 +304,7 @@ test("through the cache a stress layout is forceLayout's at the fit it is asked 
   const laid = { ...positions, [a.id]: flat(1050, 1051, 0.3) }
   const engine = () =>
     Promise.resolve({ result: { nodePositions: laid }, duration: 0 })
-  const stress = engineSettingsOf({ engine: 'stress' })
+  const stress: EngineSettings = { layout: { engine: 'stress' } }
   const narrow = { width: 900, height: 280 }
   const cached = await createForceLayoutCache().layout(
     graph,

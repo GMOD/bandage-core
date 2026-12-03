@@ -28,6 +28,7 @@ import {
   laneHeadInk,
   laneHeadPlacer,
 } from './laneHeads'
+import { drawnSpec } from './specFixtures'
 import { svgCanvas } from './svgCanvas'
 import {
   MAX_BAND_PX,
@@ -39,10 +40,17 @@ import {
   threadsFuse,
 } from './walkLanes'
 
-import type { NodeSegment } from '../types'
-import type { WalkLayer } from '../walkEncoding'
+import type { WalkSpec } from '../grammar/spec'
+import type { Graph, NodeSegment } from '../types'
 import type { BuildOptions } from './GeometryBuilder'
 import type { Arrowhead, EdgeCurveBatch, NodeStroke } from './types'
+
+const specOf = (graph: Graph, walks: WalkSpec[]) =>
+  drawnSpec(graph, {
+    nodes: { encoding: { strokeWidth: { value: 8 } } },
+    links: { encoding: { strokeWidth: { value: 2 } } },
+    walks,
+  })
 
 // the reference's nodes carry its stable coordinates, so each is drawn the
 // way the reference reads it
@@ -115,7 +123,7 @@ const RING: Record<string, NodeSegment[]> = {
 
 function drawn(
   walk: string,
-  layers: WalkLayer[],
+  walks: WalkSpec[],
   positions: Record<string, NodeSegment[]> = STRAIGHT,
   scale = 2,
 ) {
@@ -132,15 +140,14 @@ function drawn(
     ),
     'ref',
   )
-  const highlight = walkLift(graph, layers)!
+  const spec = specOf(graph, walks)
+  const highlight = walkLift(graph, spec)!
   const batch = buildGeometry({
     axis: { scaleX: scale, scaleY: scale },
     nodePositions: positions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 8,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
     highlight,
   })
@@ -157,7 +164,10 @@ function drawn(
   return { graph, highlight, batch, strokes, laneHeads, scale }
 }
 
-const byPass = (walk = HAP): WalkLayer => ({ walk, color: { field: 'pass' } })
+const byPass = (name = HAP): WalkSpec => ({
+  name,
+  encoding: { color: { field: 'pass' } },
+})
 
 const ends = (stroke: NodeStroke) => [stroke.points[0]!, stroke.points.at(-1)!]
 
@@ -175,7 +185,7 @@ test('a walk lifted alone and coloured by pass draws as many threads at a node a
     )
   }
   expect(strokes('f1+').map(s => s.walkPass)).toEqual([-1])
-  const plain = drawn(`>f1${UNIT.repeat(3)}>f2`, [{ walk: HAP }])
+  const plain = drawn(`>f1${UNIT.repeat(3)}>f2`, [{ name: HAP }])
   expect(plain.strokes('a+')).toHaveLength(1)
 })
 
@@ -217,7 +227,7 @@ test.each([
   (_, positions) => {
     const { batch, highlight, strokes } = drawn(
       '>f1>a>b>c>d>a>c>d>a>b>c>d>x>f2',
-      [{ walk: REF }, byPass()],
+      [{ name: REF }, byPass()],
       positions,
       0.2,
     )
@@ -320,8 +330,8 @@ const pointsAlongX = (heads: Arrowhead[]) => heads.map(h => Math.cos(h.angle))
 
 test('a lane that reads nodes against the way they are drawn carries heads pointing back along them, and the reference none', () => {
   const { laneHeads, highlight } = drawn('>f1<d<c<b<a>f2', [
-    { walk: REF },
-    { walk: HAP },
+    { name: REF },
+    { name: HAP },
   ])
   const hap = highlight.walks.findIndex(w => w.name === HAP)
   expect(laneHeads.length).toBeGreaterThan(0)
@@ -337,7 +347,7 @@ test('a lane that reads nodes against the way they are drawn carries heads point
 
 test('a lane coloured by pass carries heads along it both ways it runs, at least LANE_HEAD_MIN_PX wide and LANE_HEAD_SPACING_PX apart along the lane', () => {
   const { laneHeads, scale } = drawn('>f1<d<c<b<a>f2', [
-    { walk: REF },
+    { name: REF },
     byPass(),
   ])
   const forward = laneHeads.filter(h => !h.against)
@@ -433,34 +443,33 @@ function speckHeads(walks: Lifted[]) {
         ...walks.flatMap(({ route }) => linksOf(route)),
         ...walks.map(
           ({ route, layer }) =>
-            `W\t${layer.walk.split('#')[0]}\t1\tctg\t0\t*\t${route}`,
+            `W\t${layer.name.split('#')[0]}\t1\tctg\t0\t*\t${route}`,
         ),
       ].join('\n'),
     ),
+  )
+  const spec = specOf(
+    graph,
+    walks.map(w => w.layer),
   )
   const batch = buildGeometry({
     axis: { scaleX: 2, scaleY: 2 },
     nodePositions: SPECK_RING,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 8,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
-    highlight: walkLift(
-      graph,
-      walks.map(w => w.layer),
-    )!,
+    highlight: walkLift(graph, spec)!,
   })
   return batch.arrows.filter(a => a.walk !== undefined)
 }
 
 interface Lifted {
   route: string
-  layer: WalkLayer
+  layer: WalkSpec
 }
 const roundBy = (route: string): Lifted => ({ route, layer: byPass() })
-const besideIt: Lifted = { route: ROUND, layer: { walk: 'other#1#ctg' } }
+const besideIt: Lifted = { route: ROUND, layer: { name: 'other#1#ctg' } }
 
 test.each([
   ['a walk alone', [roundBy(ROUND)], 1],
@@ -501,16 +510,15 @@ function chain(viewportBounds?: BuildOptions['viewportBounds']) {
   const positions = Object.fromEntries(
     CHAIN_IDS.map((id, i) => [`${id}+`, line(i * 35, i * 35 + 30)]),
   )
+  const spec = specOf(graph, [byPass()])
   const batch = buildGeometry({
     axis: { scaleX: 1, scaleY: 1 },
     nodePositions: positions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 8,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
-    highlight: walkLift(graph, [byPass()]),
+    highlight: walkLift(graph, spec),
     ...(viewportBounds ? { viewportBounds } : {}),
   })
   return batch.arrows.filter(a => a.walk !== undefined)
@@ -542,7 +550,7 @@ test('a head wider than its lane stands on a white halo drawn beneath every head
     expect(head.halfWidth * 2).toBeGreaterThan(THREAD_PX)
     expect(head.halo).toBe(true)
   }
-  const wide = drawn('>f1<d<c<b<a>f2', [{ walk: HAP }])
+  const wide = drawn('>f1<d<c<b<a>f2', [{ name: HAP }])
   expect(wide.laneHeads.length).toBeGreaterThan(0)
   expect(wide.laneHeads.some(h => h.halo)).toBe(false)
 
@@ -619,7 +627,7 @@ const SKIPPING = '>f1>a>b>c>d>a>c>d>a>b>c>d>x>f2'
 test('each thread takes the ink of the pass of the visit it draws, not of its slot', () => {
   const { batch, highlight } = drawn(
     SKIPPING,
-    [{ walk: REF }, byPass()],
+    [{ name: REF }, byPass()],
     STRAIGHT,
     0.2,
   )
@@ -642,7 +650,7 @@ test('each thread takes the ink of the pass of the visit it draws, not of its sl
 test('a head points the way the visit its thread draws reads the node, not the visit of its slot', () => {
   const { highlight, laneHeads, strokes } = drawn(
     '>f1>a>b>c>d>a>c>d>a<b>c>d>x>f2',
-    [{ walk: REF }, byPass()],
+    [{ name: REF }, byPass()],
     STRAIGHT,
     0.5,
   )

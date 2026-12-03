@@ -9,7 +9,7 @@ import { ownStrand, strandSides } from '../util/geometry'
 import { addTo, groupBy } from '../util/groups'
 import { referenceWalkName } from './walkRows'
 
-import type { Coarsened } from '../tubeMap/coarsen'
+import type { TubeMapFold } from '../tubeMap/fold'
 import type { Graph, GraphNode, LayoutResult, NodeSegment } from '../types'
 import type {
   InputNode,
@@ -48,9 +48,9 @@ export interface TubeMapDrawing {
   yOffset: number
   // set on the reference axis, sorted by order
   columns?: TubeMapColumn[]
-  // set when the cut was folded before layout (coarsen.ts): the drawing's node
-  // ids are the coarse graph's, not the cut's
-  coarse?: Coarsened
+  // set when the cut was folded before layout (fold.ts): the drawing's node
+  // ids are the folded graph's, not the cut's
+  fold?: TubeMapFold
   // the graph the boxes address: the one laid out, each merged run one node
   graph: Graph
   // box to the nodes it stands for, in run order, where that is more than one

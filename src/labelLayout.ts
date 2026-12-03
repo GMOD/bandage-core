@@ -36,6 +36,7 @@ import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { Frame, InkBatch, Piece } from './drawnInk'
 import type { NamedGenePin } from './genes/geneNames'
 import type { GenePin } from './genes/genePins'
+import type { GraphSpec } from './grammar/spec'
 import type {
   GraphLabel,
   LengthInk,
@@ -92,8 +93,8 @@ export interface LabelLayoutSource {
   nodeById: NodeKinds | undefined
   // the graph whose walks' loops write their lengths
   graph: Pick<Graph, 'nodes' | 'paths' | 'edges'> | undefined
-  // false: no loop writes its length (FigureSettings loopLengths)
-  loopLengths?: boolean
+  // the spec's labels: labels.loops.show false writes no loop's length
+  labels?: GraphSpec['labels']
   // what the pane paints, which a length keeps off, read only where a length
   // asks; none writes no loop's length, and keeps other lengths off the
   // nodes at the contig thickness
@@ -455,7 +456,10 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     { leaders: budget, under: lengths.under },
   )
   const loops =
-    m.nodePositions && m.labelsNodeSizes && m.graph && (m.loopLengths ?? true)
+    m.nodePositions &&
+    m.labelsNodeSizes &&
+    m.graph &&
+    m.labels?.loops?.show !== false
       ? walkLoops(m.graph)
       : []
   const loopSizes =

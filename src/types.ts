@@ -5,7 +5,7 @@ import type { DepartureTable } from './gfa/graphTables'
 import type { PathEnds } from './gfa/walkRuns'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { PathVisits } from './pathVisits'
-import type { GraphEncoding } from './siteEncoding'
+import type { SiteEncoding } from './siteEncoding'
 
 export interface GraphNode {
   id: string
@@ -210,9 +210,8 @@ export interface Graph {
     stepless: number
     departing: string[]
     sites?: Sites
-    // the site encoding the fold drew its bands for, ticks included, which
-    // buildGeometry's own encoding overrides for ticks (siteEncoding.ts)
-    encoding?: GraphEncoding
+    // the site encoding the fold drew its bands for (siteEncoding.ts)
+    encoding?: SiteEncoding
   }
   // reads aligned to the graph, which the tube map draws under its paths
   reads?: GafRecord[]

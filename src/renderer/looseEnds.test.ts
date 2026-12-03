@@ -8,6 +8,7 @@ import { layoutModeByValue } from '../layoutModes'
 import { foldThreadRuns } from '../threadFoldRuns'
 import { buildGeometry } from './GeometryBuilder'
 import { lineEndSwatch, tipArms, tipStroke } from './looseEnds'
+import { drawnSpec } from './specFixtures'
 
 import type { EndKind } from '../gfa/walkRuns'
 import type { Graph, GraphNode, NodeSegment } from '../types'
@@ -29,9 +30,7 @@ const drawing = (
     nodePositions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: drawnSpec(graph),
     drawPaths: false,
     ...more,
   })
@@ -579,25 +578,25 @@ test('a drawing with line ends stopped marks none', () => {
       nodePositions: layout.nodePositions,
       graph,
       nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness: 2,
+      spec: drawnSpec(graph, { ends: { show: false } }),
       drawPaths: false,
-      lineEnds: 'stop',
     }).looseEnds,
   ).toBeUndefined()
 })
 
 test("the figure's data lists each drawn tip, its apex on the line's tip, and none with line ends stopped", () => {
   const { graph, layout } = folded('beyond', p)!
-  const tipped = figureData(graph, layout, { width: 800, height: 600 })
+  const tipped = figureData(graph, layout, {
+    spec: { width: 800, height: 600 },
+  })
   expect(tipped.tips.node.length).toBeGreaterThan(0)
   expect(
     tipped.tips.width.every(w => w >= 1 && w <= 2) &&
       tipped.tips.side.every(s => s > 0),
   ).toBe(true)
   expect(
-    figureData(graph, layout, { width: 800, height: 600, lineEnds: 'stop' })
-      .tips.node,
+    figureData(graph, layout, {
+      spec: { width: 800, height: 600, ends: { show: false } },
+    }).tips.node,
   ).toEqual([])
 })

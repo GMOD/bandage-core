@@ -3,8 +3,11 @@ import {
   REFERENCE_RAMP_SATURATION,
   rampHueAt,
 } from './referenceRampCss'
-import { REFERENCE_RAMP_ALT_COLOR, hslToRgb } from './renderer/GeometryBuilder'
-import { packAbgr } from './renderer/colorBits'
+import {
+  REFERENCE_RAMP_ALT_COLOR,
+  hslToRgb,
+  packAbgr,
+} from './renderer/colorBits'
 
 // How a lifted walk colours its lane, stated the way a grammar of graphics
 // states an encoding: a field, the quantity the walk has at each node it

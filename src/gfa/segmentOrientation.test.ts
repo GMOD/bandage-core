@@ -5,12 +5,13 @@ import { parseGFA } from '../gfa-core/index'
 import { layoutModeByValue } from '../layoutModes'
 import { forceLayout, loadGraph } from '../pipeline'
 import { buildGeometry } from '../renderer/GeometryBuilder'
+import { drawnSpec } from '../renderer/specFixtures'
 import { convertGFAToGraph } from './gfaConverter'
 import { gfaTables } from './gfaTables'
 import { graphFromTables } from './graphTables'
 import { orientSegments } from './segmentOrientation'
 
-import type { EngineRequest } from '../pipeline'
+import type { EngineRequest, EngineSettings } from '../pipeline'
 
 // chr runs r1..r4. x is an insertion between r1 and r2 that the file first
 // names from r2's side, spelled backwards; v is an allele read reversed in
@@ -144,10 +145,8 @@ const fmmm = async (request: EngineRequest) => {
     duration: 0,
   }
 }
-const settings = {
-  quality: 1,
-  linearLayout: false,
-  bubbleSpread: 'auto' as const,
+const settings: EngineSettings = {
+  layout: { quality: 1, linear: false, spread: 'auto' },
 }
 
 test('the order and spelling of the L lines change no layout', async () => {
@@ -156,7 +155,11 @@ test('the order and spelling of the L lines change no layout', async () => {
     graphs.map(async graph => ({
       anchored: layoutModeByValue('auto').run(graph, undefined)!.nodePositions,
       stress: (
-        await forceLayout(graph, { ...settings, engine: 'stress' }, stress)
+        await forceLayout(
+          graph,
+          { layout: { ...settings.layout, engine: 'stress' } },
+          stress,
+        )
       ).result.nodePositions,
       fmmm: (await forceLayout(graph, settings, fmmm)).result.nodePositions,
     })),
@@ -225,9 +228,7 @@ test("its links' arrowheads point the way the reference reads", () => {
     },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec: drawnSpec(graph),
     drawPaths: false,
     axis: { scaleX: 4, scaleY: 4 },
     stranded: true,

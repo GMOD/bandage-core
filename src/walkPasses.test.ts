@@ -2,6 +2,7 @@ import { parseGFA } from './gfa-core/index'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { anchorGraph } from './pathAnchoring'
 import { abgrHex } from './renderer/colorBits'
+import { drawnSpec } from './renderer/specFixtures'
 import { threadsPasses } from './renderer/walkLanes'
 import {
   PASS_FROM_PASS,
@@ -21,7 +22,7 @@ import {
   walkPassesOf,
 } from './walkPasses'
 
-import type { WalkLayer } from './walkEncoding'
+import type { WalkSpec } from './grammar/spec'
 import type { WalkHighlight } from './walkHighlight'
 import type { WalkPasses } from './walkPasses'
 
@@ -278,7 +279,7 @@ test("a walk's pass colours keep PASS_FROM_WALK from its own colour and PASS_FRO
   expect(oklabGap('#D55E00', '#E69F00')).toBeLessThan(PASS_FROM_PASS)
 })
 
-function liftedTogether(layers: WalkLayer[]) {
+function liftedTogether(walks: WalkSpec[]) {
   const graph = anchorGraph(
     convertGFAToGraph(
       parseGFA(
@@ -292,7 +293,7 @@ function liftedTogether(layers: WalkLayer[]) {
     ),
     'ref',
   )
-  const lift = walkLift(graph, layers)!
+  const lift = walkLift(graph, drawnSpec(graph, { walks }))!
   const inksOf = (name: string) =>
     (lift.walks.find(w => w.name === name)?.walkPasses?.passes ?? []).map(p =>
       abgrHex(p.ink),
@@ -306,9 +307,9 @@ function liftedTogether(layers: WalkLayer[]) {
 
 test("a walk's pass colours keep PASS_FROM_WALK from every other lifted walk's lane colour", () => {
   const { inksOf, lanesBut } = liftedTogether([
-    { walk: 'ref#0#chr' },
-    { walk: HAP, color: { field: 'pass' } },
-    { walk: 'kin#3#ctg' },
+    { name: 'ref#0#chr' },
+    { name: HAP, encoding: { color: { field: 'pass' } } },
+    { name: 'kin#3#ctg' },
   ])
   expect(inksOf(HAP)).toHaveLength(MOST_PASS_THREADS)
   expect(apart(inksOf(HAP), lanesBut(HAP), PASS_FROM_WALK)).toEqual([])
@@ -316,9 +317,9 @@ test("a walk's pass colours keep PASS_FROM_WALK from every other lifted walk's l
 
 test('two walks coloured by pass take pass colours PASS_FROM_PASS apart, and each keeps PASS_FROM_WALK from the lanes of the rest', () => {
   const { inksOf, lanesBut } = liftedTogether([
-    { walk: 'ref#0#chr' },
-    { walk: 'sib#2#ctg', color: { field: 'pass' } },
-    { walk: 'kin#3#ctg', color: { field: 'pass' } },
+    { name: 'ref#0#chr' },
+    { name: 'sib#2#ctg', encoding: { color: { field: 'pass' } } },
+    { name: 'kin#3#ctg', encoding: { color: { field: 'pass' } } },
   ])
   const first = inksOf('sib#2#ctg')
   const second = inksOf('kin#3#ctg')
@@ -345,7 +346,12 @@ test('where no hue left keeps both distances, a pass takes the one that breaks t
 
 test('a walk lifted alone and coloured by pass threads, each visit in its pass colour and the rest in its own', () => {
   const graph = graphOf('>f1>a>b>c>d>a>b>c>d>f2')
-  const lift = walkLift(graph, [{ walk: HAP, color: { field: 'pass' } }])!
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [{ name: HAP, encoding: { color: { field: 'pass' } } }],
+    }),
+  )!
   const walk = lift.walks[0]!
   const drawn = walk.walkPasses!
   expect(threadsPasses(lift.walks)).toBe(true)
@@ -355,14 +361,27 @@ test('a walk lifted alone and coloured by pass threads, each visit in its pass c
   expect(walk.passColors.get('f1+')).toEqual([drawn.ownInk])
   expect(drawn.passes.map(p => p.label)).toEqual(['pass 1', 'pass 2'])
   expect(inks).not.toContain(drawn.ownInk)
-  expect(threadsPasses(walkLift(graph, [{ walk: HAP }])!.walks)).toBe(false)
+  expect(
+    threadsPasses(
+      walkLift(graph, drawnSpec(graph, { walks: [{ name: HAP }] }))!.walks,
+    ),
+  ).toBe(false)
 })
 
 test('passes take the names a layer gives them, and a reversed pass is marked in data, not in its name', () => {
   const graph = graphOf('>f1>a>b>c>d>x<d<c<b<a>f2')
-  const lift = walkLift(graph, [
-    { walk: HAP, color: { field: 'pass' }, passNames: ['copy A'] },
-  ])!
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [
+        {
+          name: HAP,
+          encoding: { color: { field: 'pass' } },
+          passes: [{ start: 0, end: 0, name: 'copy A' }],
+        },
+      ],
+    }),
+  )!
   const drawn = lift.walks[0]!.walkPasses!
   expect(drawn.passes.map(p => p.label)).toEqual(['copy A', 'pass 2'])
   expect(drawn.passes.map(p => [p.reversed, p.againBp, p.reversedBp])).toEqual([

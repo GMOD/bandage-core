@@ -99,3 +99,75 @@ export function mixAbgr(c: number, to: number, t: number) {
     255,
   )
 }
+
+export function hslToRgb(
+  h: number,
+  s: number,
+  l: number,
+): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = l - c / 2
+  let r = 0
+  let g = 0
+  let b = 0
+  if (h < 60) {
+    r = c
+    g = x
+  } else if (h < 120) {
+    r = x
+    g = c
+  } else if (h < 180) {
+    g = c
+    b = x
+  } else if (h < 240) {
+    g = x
+    b = c
+  } else if (h < 300) {
+    r = x
+    b = c
+  } else {
+    r = c
+    b = x
+  }
+  return [r + m, g + m, b + m]
+}
+
+export function packHsl(h: number, s: number, l: number, a = 1) {
+  const [r, g, b] = hslToRgb(h, s, l)
+  return packAbgr(
+    Math.round(r * 255),
+    Math.round(g * 255),
+    Math.round(b * 255),
+    Math.round(a * 255),
+  )
+}
+
+// Off-reference segments come off the ramp entirely and paint one flat charcoal.
+//
+// They used to keep the hue of the reference they replace, paler and softer, on
+// the argument that the correspondence is the whole scheme. Two rounds of docs
+// review say otherwise: a pale hue is still a hue on the ramp, so an alternative
+// allele reads as reference sequence at that position rather than as sequence
+// the reference does not have — "non-backbone parts of the bandage graph could
+// be coloured in a non-spectrum colouring". Nothing is lost by dropping the hue,
+// because in both anchored layouts an allele's x already states which reference
+// position it attaches to, and in the force layout its position states nothing
+// to begin with.
+//
+// Every node off the backbone takes it, however far it sits from the reference,
+// so the colour states one fact a reader can check: the reference path does not
+// visit this node.
+const REFERENCE_RAMP_ALT_RGB = [60, 65, 72] as const
+export const REFERENCE_RAMP_ALT_COLOR = packAbgr(...REFERENCE_RAMP_ALT_RGB, 255)
+export const REFERENCE_RAMP_ALT_CSS = `rgb(${REFERENCE_RAMP_ALT_RGB.join(', ')})`
+// A stretch whose nodes a cut didn't load is no sequence on the ramp, no exon
+// and no allele off the reference, so it is drawn hollow in an untinted grey
+// lighter than the off-reference charcoal
+const NOT_LOADED_RGB = [128, 128, 128] as const
+const NOT_LOADED_FILL_RGB = [244, 244, 244] as const
+export const NOT_LOADED_COLOR = packAbgr(...NOT_LOADED_RGB, 255)
+export const NOT_LOADED_CSS = `rgb(${NOT_LOADED_RGB.join(', ')})`
+export const NOT_LOADED_FILL_COLOR = packAbgr(...NOT_LOADED_FILL_RGB, 255)
+export const NOT_LOADED_FILL_CSS = `rgb(${NOT_LOADED_FILL_RGB.join(', ')})`
+export const NOT_LOADED_RIM_PX = 1.5

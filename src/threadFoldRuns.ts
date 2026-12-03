@@ -7,7 +7,7 @@ import { foldedGraph, haplotypeOf, threadEvents } from './threadFold'
 
 import type { WalkRunsTables } from './gfa/walkRuns'
 import type { OwnRows } from './siteCarriers'
-import type { GraphEncoding } from './siteEncoding'
+import type { SiteEncoding } from './siteEncoding'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
 import type { Graph, Sites } from './types'
 import type { Folded, RunsInput, SiteRef } from '@jbrowse/graph-fold'
@@ -140,7 +140,7 @@ export interface ThreadRunsOptions {
   name?: string
   sites?: Sites
   openSites?: readonly SiteRef[]
-  encoding?: GraphEncoding
+  encoding?: SiteEncoding
   ownRuns?: OwnRows
 }
 

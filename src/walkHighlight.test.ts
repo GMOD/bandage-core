@@ -4,7 +4,7 @@ import { convertGFAToGraph } from './gfa/gfaConverter'
 import { gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
 import { anchorGraph } from './pathAnchoring'
-import { computeReferenceRamp } from './renderer/GeometryBuilder'
+import { drawnSpec } from './renderer/specFixtures'
 import {
   NO_VALUE_COLOR,
   encodedColor,
@@ -16,6 +16,7 @@ import { facetLifts, walkHighlight, walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
 
 import type { GraphGap } from './gfa/departures'
+import type { GraphSpec } from './grammar/spec'
 import type { Graph } from './types'
 
 // ref walks v1 v2 v3; alt walks v1 a1 v3, taking a1 in place of v2. The a1->v3
@@ -100,13 +101,18 @@ W\talt\t1\tchr\t0\t13\t>v1>a1>v3
 W\tinv\t1\tchr\t0\t9\t<v3<v2<v1`
 
 const walks = anchorGraph(convertGFAToGraph(parseGFA(WALKS)), 'ref')
-const ramp = computeReferenceRamp(walks, { start: 0, end: 9 })
 
 test('walks lifted together each take one flat colour, the reference grey', () => {
   const lift = walkLift(
     walks,
-    [{ walk: 'alt#1#chr' }, { walk: 'ref#0#chr' }, { walk: 'inv#1#chr' }],
-    ramp,
+    drawnSpec(walks, {
+      walks: [
+        { name: 'alt#1#chr' },
+        { name: 'ref#0#chr' },
+        { name: 'inv#1#chr' },
+      ],
+      data: { region: 'chr:0-9' },
+    }),
   )!
   expect(lift.walks.map(w => [w.name, w.encoding])).toEqual([
     ['ref#0#chr', { field: 'walk', scheme: 'grey' }],
@@ -119,12 +125,24 @@ test('walks lifted together each take one flat colour, the reference grey', () =
 })
 
 test('a walk lifted alone shades light to dark along itself', () => {
-  const [ref] = walkLift(walks, [{ walk: 'ref#0#chr' }], ramp)!.walks
+  const [ref] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [{ name: 'ref#0#chr' }],
+      data: { region: 'chr:0-9' },
+    }),
+  )!.walks
   expect(ref!.encoding).toEqual({ field: 'progress', scheme: 'grey' })
   expect(ref!.colors.get('v1+')).toBe(schemeColor('grey', 2 / 9))
   expect(ref!.colors.get('v3+')).toBe(schemeColor('grey', 7.5 / 9))
   // inv crosses the same nodes from v3, so it shades the other way
-  const [inv] = walkLift(walks, [{ walk: 'inv#1#chr' }], ramp)!.walks
+  const [inv] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [{ name: 'inv#1#chr' }],
+      data: { region: 'chr:0-9' },
+    }),
+  )!.walks
   expect(inv!.colors.get('v3+')).toBe(schemeColor('blue', 1.5 / 9))
   expect(inv!.colors.get('v1+')).toBe(schemeColor('blue', 7 / 9))
 })
@@ -132,12 +150,14 @@ test('a walk lifted alone shades light to dark along itself', () => {
 test('a stated value paints a walk that colour, the reference too, and its key', () => {
   const lift = walkLift(
     walks,
-    [
-      { walk: 'ref#0#chr', color: { value: '#5c5c5c' } },
-      { walk: 'alt#1#chr', color: { value: '#2a9fd0', field: 'progress' } },
-      { walk: 'inv#1#chr', color: { value: 'teal' } },
-    ],
-    ramp,
+    drawnSpec(walks, {
+      walks: [
+        { name: 'ref#0#chr', encoding: { color: { value: '#5c5c5c' } } },
+        { name: 'alt#1#chr', encoding: { color: { value: '#2a9fd0' } } },
+        { name: 'inv#1#chr' },
+      ],
+      data: { region: 'chr:0-9' },
+    }),
   )!
   expect(lift.walks.map(w => [w.name, w.encoding])).toEqual([
     ['ref#0#chr', { field: 'walk', scheme: 'grey', value: '#5c5c5c' }],
@@ -163,8 +183,10 @@ test('a stated value paints a walk that colour, the reference too, and its key',
 test('a walk lifted alone with a stated value is that one colour', () => {
   const [ref] = walkLift(
     walks,
-    [{ walk: 'ref#0#chr', color: { value: '#abc' } }],
-    ramp,
+    drawnSpec(walks, {
+      walks: [{ name: 'ref#0#chr', encoding: { color: { value: '#abc' } } }],
+      data: { region: 'chr:0-9' },
+    }),
   )!.walks
   expect(ref!.encoding).toEqual({
     field: 'walk',
@@ -175,7 +197,15 @@ test('a walk lifted alone with a stated value is that one colour', () => {
 })
 
 test('a walk states where its stretch sits on its own contig, from its record', () => {
-  const lift = walkLift(walks, [{ walk: 'alt#1#chr' }], ramp)!
+  const lift = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [
+        { name: 'alt#1#chr', encoding: { color: { field: 'position' } } },
+      ],
+      data: { region: 'chr:0-9' },
+    }),
+  )!
   expect(lift.walks[0]!.range).toEqual({ contig: 'chr', start: 0, end: 13 })
   expect(lift.referenceDomain).toEqual({ start: 0, end: 9 })
 })
@@ -186,7 +216,13 @@ W\tref\t0\tchr\t0\t9\t>v1>v2>v3
 W\tsplit\t1\tchr\t4\t10\t>a1
 W\tsplit\t1\tchr\t0\t13\t>v1>a1>v3`
   const g = anchorGraph(convertGFAToGraph(parseGFA(listedLateFirst)), 'ref')
-  const lift = walkLift(g, [{ walk: 'split#1#chr' }], ramp)!
+  const lift = walkLift(
+    g,
+    drawnSpec(g, {
+      walks: [{ name: 'split#1#chr' }],
+      data: { region: 'chr:0-9' },
+    }),
+  )!
   expect(lift.walks[0]!.range).toEqual({ contig: 'chr', start: 0, end: 13 })
 })
 
@@ -214,14 +250,23 @@ W\tlate\t1\tchr\t4\t13\t>a1>v3`),
       { name: 'late#1#chr', edge: 1, start: 0, end: 4, segments: [stretch] },
     ],
   }
-  const lift = walkLift(g, [{ walk: 'late#1#chr' }], ramp)!
+  const lift = walkLift(
+    g,
+    drawnSpec(g, {
+      walks: [{ name: 'late#1#chr' }],
+      data: { region: 'chr:0-9' },
+    }),
+  )!
   expect(lift.walks[0]!.range).toEqual({ contig: 'chr', start: 0, end: 13 })
 })
 
 test('one colour for the walk paints it flat', () => {
-  const [alt] = walkLift(walks, [
-    { walk: 'alt#1#chr', color: { field: 'walk' } },
-  ])!.walks
+  const [alt] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [{ name: 'alt#1#chr', encoding: { color: { field: 'walk' } } }],
+    }),
+  )!.walks
   const blue = encodedColor({ field: 'walk', scheme: 'blue' })
   expect(new Set(alt!.colors.values())).toEqual(new Set([blue]))
 })
@@ -241,41 +286,78 @@ test('flat lanes past the four families take each one deeper, then paler', () =>
 })
 
 test('progress runs pale to deep along the walk', () => {
-  const [alt] = walkLift(walks, [
-    { walk: 'alt#1#chr', color: { field: 'progress', scheme: 'green' } },
-  ])!.walks
+  const [alt] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [
+        {
+          name: 'alt#1#chr',
+          encoding: {
+            color: { field: 'progress', scale: { scheme: 'green' } },
+          },
+        },
+      ],
+    }),
+  )!.walks
   // a1 is 4 + 3 bp into alt's 13
   expect(alt!.progress.get('a1+')).toBeCloseTo(7 / 13)
   expect(alt!.colors.get('a1+')).toBe(schemeColor('green', 7 / 13))
 })
 
-test('a stranger lifts nothing, a repeat lifts once, and what this build lacks reads as unset', () => {
-  const lift = walkLift(walks, [
-    { walk: 'nobody' },
-    { walk: 'alt#1#chr', color: { field: 'visits', scheme: 'greys' } },
-    { walk: 'alt#1#chr', color: { scheme: 'purple' } },
-  ] as never)!
+test('a stranger lifts nothing, and a repeat lifts once', () => {
+  const lift = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [
+        { name: 'nobody' },
+        { name: 'alt#1#chr' },
+        {
+          name: 'alt#1#chr',
+          encoding: { color: { scale: { scheme: 'purple' } } },
+        },
+      ],
+    }),
+  )!
   expect(lift.walks.map(w => w.encoding)).toEqual([
     { field: 'progress', scheme: 'blue' },
   ])
-  expect(walkLift(walks, [{ walk: 'nobody' }])).toBeUndefined()
+  expect(
+    walkLift(walks, drawnSpec(walks, { walks: [{ name: 'nobody' }] })),
+  ).toBeUndefined()
 })
 
 test('the rainbow is only for reference position', () => {
-  const [alt] = walkLift(walks, [
-    { walk: 'alt#1#chr', color: { field: 'progress', scheme: 'rainbow' } },
-  ])!.walks
+  const [alt] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [
+        {
+          name: 'alt#1#chr',
+          encoding: {
+            color: { field: 'progress', scale: { scheme: 'rainbow' } },
+          },
+        },
+      ],
+    }),
+  )!.walks
   expect(alt!.encoding).toEqual({ field: 'progress', scheme: 'blue' })
 })
 
 test('reference position is charcoal off the reference, and may take the rainbow', () => {
   const [alt, inv] = walkLift(
     walks,
-    [
-      { walk: 'alt#1#chr', color: { field: 'reference' } },
-      { walk: 'inv#1#chr', color: { field: 'reference', scheme: 'rainbow' } },
-    ],
-    ramp,
+    drawnSpec(walks, {
+      walks: [
+        { name: 'alt#1#chr', encoding: { color: { field: 'position' } } },
+        {
+          name: 'inv#1#chr',
+          encoding: {
+            color: { field: 'position', scale: { scheme: 'rainbow' } },
+          },
+        },
+      ],
+      data: { region: 'chr:0-9' },
+    }),
   )!.walks
   expect(alt!.encoding.scheme).toBe('blue')
   expect(alt!.colors.get('a1+')).toBe(NO_VALUE_COLOR)
@@ -283,11 +365,20 @@ test('reference position is charcoal off the reference, and may take the rainbow
 })
 
 test('a facet lifts each walk alone on the shared scale, unless its layer states its own', () => {
-  const layers = [
-    { walk: 'ref#0#chr' },
-    { walk: 'alt#1#chr', color: { scheme: 'green' as const } },
-  ]
-  const [ref, alt] = facetLifts(walks, walkLift(walks, layers)!, layers)
+  const stated: GraphSpec = {
+    walks: [
+      { name: 'ref#0#chr' },
+      {
+        name: 'alt#1#chr',
+        encoding: { color: { scale: { scheme: 'green' } } },
+      },
+    ],
+  }
+  const [ref, alt] = facetLifts(
+    walks,
+    walkLift(walks, drawnSpec(walks, stated))!,
+    stated,
+  )
   expect(ref!.walks.map(w => w.encoding)).toEqual([
     { field: 'progress', scheme: 'red' },
   ])
@@ -300,16 +391,25 @@ test('a facet lifts each walk alone on the shared scale, unless its layer states
 })
 
 test('a walk key states no length against the reference and no reversed bp, writes the stretch a shading lane runs over, and leaves a flat one to hover', () => {
-  const [inv] = walkLift(walks, [{ walk: 'inv#1#chr' }], ramp)!.walks
+  const [inv] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [{ name: 'inv#1#chr' }],
+      data: { region: 'chr:0-9' },
+    }),
+  )!.walks
   expect(walkKey(inv!)).toEqual({
     gaps: '',
     shades: true,
     scale: 'chr:1-9 (9 bp)',
     hover: undefined,
   })
-  const [alt] = walkLift(walks, [
-    { walk: 'alt#1#chr', color: { field: 'walk' } },
-  ])!.walks
+  const [alt] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [{ name: 'alt#1#chr', encoding: { color: { field: 'walk' } } }],
+    }),
+  )!.walks
   expect(walkKey(alt!)).toEqual({
     gaps: '',
     shades: false,
@@ -318,8 +418,12 @@ test('a walk key states no length against the reference and no reversed bp, writ
   })
   const [onReference] = walkLift(
     walks,
-    [{ walk: 'alt#1#chr', color: { field: 'reference' } }],
-    ramp,
+    drawnSpec(walks, {
+      walks: [
+        { name: 'alt#1#chr', encoding: { color: { field: 'position' } } },
+      ],
+      data: { region: 'chr:0-9' },
+    }),
   )!.walks
   expect(walkKey(onReference!, { name: 'chr1', start: 0, end: 9 }).scale).toBe(
     'chr1:1-9 (9 bp)',
@@ -327,10 +431,10 @@ test('a walk key states no length against the reference and no reversed bp, writ
 })
 
 test("a node's position on a walk is its stretch on the walk's own contig", () => {
-  const [alt, inv] = walkLift(walks, [
-    { walk: 'alt#1#chr' },
-    { walk: 'inv#1#chr' },
-  ])!.walks
+  const [alt, inv] = walkLift(
+    walks,
+    drawnSpec(walks, { walks: [{ name: 'alt#1#chr' }, { name: 'inv#1#chr' }] }),
+  )!.walks
   expect(walkPosition(alt!, 'a1+', 6)).toEqual({ onWalk: true, at: 'chr:5-10' })
   expect(walkPosition(inv!, 'v1+', 4)).toEqual({ onWalk: true, at: 'chr:6-9' })
   expect(walkPosition(inv!, 'a1+', 6)).toEqual({
@@ -383,10 +487,20 @@ test('a walk counts its passes through each node over all its pieces', () => {
 
 test('a repeat shades each pass at its own place along the walk', () => {
   const repeat = anchorGraph(convertGFAToGraph(parseGFA(REPEAT)), 'ref')
-  const [, dup] = walkLift(repeat, [
-    { walk: 'ref#0#chr' },
-    { walk: 'dup#1#chr', color: { field: 'progress', scheme: 'orange' } },
-  ])!.walks
+  const [, dup] = walkLift(
+    repeat,
+    drawnSpec(repeat, {
+      walks: [
+        { name: 'ref#0#chr' },
+        {
+          name: 'dup#1#chr',
+          encoding: {
+            color: { field: 'progress', scale: { scheme: 'orange' } },
+          },
+        },
+      ],
+    }),
+  )!.walks
   const passes = dup!.passProgress.get('v1+')!
   expect(passes.map(t => t * 23)).toEqual([2, 8, 18])
   expect(dup!.passColors.get('v1+')).toEqual(
@@ -407,14 +521,25 @@ W\ttail\t1\tchr\t0\t9\t>v2>v1>v3`
 
 test('each pass through a collapsed repeat takes its own copy on the reference', () => {
   const copies = anchorGraph(convertGFAToGraph(parseGFA(COPIES)), 'ref')
-  const copyRamp = computeReferenceRamp(copies, { start: 0, end: 13 })
   const [ref, tail] = walkLift(
     copies,
-    [
-      { walk: 'ref#0#chr', color: { field: 'reference', scheme: 'rainbow' } },
-      { walk: 'tail#1#chr', color: { field: 'reference', scheme: 'rainbow' } },
-    ],
-    copyRamp,
+    drawnSpec(copies, {
+      walks: [
+        {
+          name: 'ref#0#chr',
+          encoding: {
+            color: { field: 'position', scale: { scheme: 'rainbow' } },
+          },
+        },
+        {
+          name: 'tail#1#chr',
+          encoding: {
+            color: { field: 'position', scale: { scheme: 'rainbow' } },
+          },
+        },
+      ],
+      data: { region: 'chr:0-13' },
+    }),
   )!.walks
   const at = (w: typeof ref, mids: number[]) =>
     mids.map(mid => encodedColor(w!.encoding, mid / 13))
@@ -423,11 +548,19 @@ test('each pass through a collapsed repeat takes its own copy on the reference',
 })
 
 test('walks lifted together shade no darker than mid-lightness, alone they do', () => {
-  const [, alt] = walkLift(graph, [
-    { walk: 'ref#0#chr', color: { field: 'progress' } },
-    { walk: 'alt#1#chr', color: { field: 'progress' } },
-  ])!.walks
-  const [alone] = walkLift(graph, [{ walk: 'alt#1#chr' }])!.walks
+  const [, alt] = walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [
+        { name: 'ref#0#chr', encoding: { color: { field: 'progress' } } },
+        { name: 'alt#1#chr', encoding: { color: { field: 'progress' } } },
+      ],
+    }),
+  )!.walks
+  const [alone] = walkLift(
+    graph,
+    drawnSpec(graph, { walks: [{ name: 'alt#1#chr' }] }),
+  )!.walks
   expect(alt!.encoding.darkest).toBeGreaterThan(0.5)
   expect(alone!.encoding.darkest).toBeUndefined()
   const luma = (c: number) =>
@@ -458,9 +591,11 @@ test('ramps past the fourth walk split their family, the first taking the pale e
   const lifted = (n: number) =>
     walkLift(
       five,
-      haplotypes
-        .slice(0, n)
-        .map(walk => ({ walk, color: { field: 'progress' as const } })),
+      drawnSpec(five, {
+        walks: haplotypes
+          .slice(0, n)
+          .map(name => ({ name, encoding: { color: { field: 'progress' } } })),
+      }),
     )!.walks
   expect(lifted(4).every(w => w.encoding.stretch === undefined)).toBe(true)
   const [first, , , , fifth] = lifted(5)
@@ -517,10 +652,12 @@ const linksOf = (g: Graph, edges: Set<number>) =>
 
 test("a lifted walk's lane lies on the links it steps, not on another orientation's between the same nodes", () => {
   const selfies = anchorGraph(convertGFAToGraph(parseGFA(SELFIES)), 'GRCh38')
-  const [reference, inverted] = walkLift(selfies, [
-    { walk: 'GRCh38#0#chrS' },
-    { walk: 'HAPA#1#ctgA' },
-  ])!.walks
+  const [reference, inverted] = walkLift(
+    selfies,
+    drawnSpec(selfies, {
+      walks: [{ name: 'GRCh38#0#chrS' }, { name: 'HAPA#1#ctgA' }],
+    }),
+  )!.walks
   const referenceLinks = linksOf(selfies, reference!.edgeIndexes)
   expect(referenceLinks).toEqual(expect.arrayContaining(['r4+ r5+', 'r5+ r6+']))
   expect(referenceLinks).not.toContain('r4+ r5-')
@@ -545,11 +682,16 @@ test('two links between one pair of nodes each carry the walks that step them', 
   const both = anchorGraph(convertGFAToGraph(parseGFA(BOTH_WAYS)), 'up')
   const forward = both.edges.findIndex(e => e.from === 'a+' && e.to === 'b+')
   const back = both.edges.findIndex(e => e.from === 'b+' && e.to === 'a+')
-  const lift = walkLift(both, [
-    { walk: 'up#0#chr' },
-    { walk: 'down#1#chr' },
-    { walk: 'round#2#chr' },
-  ])!
+  const lift = walkLift(
+    both,
+    drawnSpec(both, {
+      walks: [
+        { name: 'up#0#chr' },
+        { name: 'down#1#chr' },
+        { name: 'round#2#chr' },
+      ],
+    }),
+  )!
   expect(lift.walks.map(w => [...w.edgeIndexes])).toEqual([
     [forward],
     [forward],
@@ -625,10 +767,12 @@ test('a walk named by two of its pieces is lifted once, and a piece name finds t
     ),
     'REF#0#chr1',
   )
-  const lift = walkLift(pieced, [
-    { walk: 'HG1#1#ctg:0-10' },
-    { walk: 'HG1#1#ctg:30-40' },
-  ])!
+  const lift = walkLift(
+    pieced,
+    drawnSpec(pieced, {
+      walks: [{ name: 'HG1#1#ctg:0-10' }, { name: 'HG1#1#ctg:30-40' }],
+    }),
+  )!
   expect(lift.walks.map(walk => [...walk.nodeIds])).toEqual([['a+', 'd+']])
   const departing = {
     ...pieced,

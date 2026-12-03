@@ -6,20 +6,26 @@ import { convertGFAToGraph } from './gfa/gfaConverter'
 import { layoutEngine } from './layoutEngines'
 import { foldedUnderBp } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
-import {
-  engineSettingsOf,
-  fitTransform,
-  forceLayout,
-  loadGraph,
-} from './pipeline'
+import { fitTransform, forceLayout, loadGraph } from './pipeline'
 import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
+import { drawnSpec } from './renderer/specFixtures'
 import { axisScaleOf } from './viewport'
 
 import type { DeletionEdge } from './deletionEdges'
+import type { GraphSpec } from './grammar/spec'
 import type { SmallSites } from './levelOfDetail'
 import type { RenderBatch } from './renderer/types'
 import type { NodeSegment } from './types'
+
+const byWalks: GraphSpec = {
+  nodes: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'linear' } } },
+  },
+  links: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'linear' } } },
+  },
+}
 
 const bases = (bp: number) => 'A'.repeat(bp)
 const FLANK = 40_000
@@ -117,13 +123,11 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
               ...layoutGeometryInputs({ nodePositions: positions }, drawing),
               graph,
               nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-              colorScheme: 'uniform',
-              contigThickness: 6,
-              connectorThickness: 2,
+              spec: drawnSpec(graph, {
+                ...byWalks,
+                sites: { small: { show: smallSites === 'nodes' } },
+              }),
               drawPaths: false,
-              nodeWidth: 'walks',
-              edgeWidth: 'walks',
-              smallSites,
               axis: { scaleX: scale, scaleY: scale },
             })
             const [skip] = accountOf(batch, drawing.shown)
@@ -145,12 +149,14 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
     const pane = { width: 1090, height: 329 }
     const { result: layout } = await forceLayout(
       graph,
-      engineSettingsOf({ engine: 'fmmm' }),
+      { layout: { engine: 'fmmm' } },
       layoutEngine,
       pane,
     )
     for (const smallSites of MODES) {
-      const scene = figureScene(graph, layout, { smallSites })
+      const scene = figureScene(graph, layout, {
+        spec: { sites: { small: { show: smallSites === 'nodes' } } },
+      })
       const fit = fitTransform(scene.bounds, pane.width, pane.height, false)!
       expect(scene.drawnDeletions.shown).toHaveLength(32)
       for (const zoom of [1, 2, 4]) {
@@ -185,12 +191,8 @@ test.each([12, 60])(
       ...layoutGeometryInputs({ nodePositions: positions }, drawing),
       graph,
       nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness: 2,
+      spec: drawnSpec(graph, byWalks),
       drawPaths: false,
-      nodeWidth: 'walks',
-      edgeWidth: 'walks',
       axis: { scaleX: scale, scaleY: scale },
     })
     const [skip] = drawing.shown

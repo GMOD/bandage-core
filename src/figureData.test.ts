@@ -13,6 +13,7 @@ import { EXON_COLOR } from './genes/exonOutline'
 import { genesOverNode } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { gfaTables } from './gfa/gfaTables'
+import { laneFieldOf } from './grammar/resolve'
 import { RAMP_KEY_STOPS } from './graphKey'
 import { labelledNodeLengths } from './graphLabels'
 import { layoutLabels } from './labelLayout'
@@ -22,22 +23,16 @@ import { layoutEngine } from './layoutEngines'
 import { layoutModeByValue } from './layoutModes'
 import { SMALL_SITE_PX } from './levelOfDetail'
 import { LABEL_PX } from './overlayLabels'
-import {
-  drawingBounds,
-  engineSettingsOf,
-  fitTransform,
-  forceLayout,
-  loadGraph,
-} from './pipeline'
+import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
 import { abgrHex } from './renderer/colorBits'
+import { drawnSpec } from './renderer/specFixtures'
 import { axisScaleOf } from './viewport'
 import { encodingStops } from './walkEncoding'
 import { walkLift } from './walkHighlight'
 
 import type { BubbleSpread } from './bubbleSpreads'
-import type { GfaFigureSpec } from './figureData'
-import type { WalkLayer } from './walkEncoding'
+import type { WalkSpec } from './grammar/spec'
 
 const read = (name: string) =>
   readFileSync(join(__dirname, '..', 'test_data', name), 'utf8')
@@ -51,7 +46,7 @@ function lengths(table: Record<string, unknown[]>) {
 
 test('every column of a table is one row long per row', async () => {
   const d = await gfaFigureData(read('ecoli_rgfa_slice.gfa'), 'ecoli', {
-    layout: 'auto',
+    layout: { mode: 'auto' },
   })
   for (const table of [
     d.nodes,
@@ -68,7 +63,7 @@ test('every column of a table is one row long per row', async () => {
 
 test('an anchored layout states its reference axis and its rows', async () => {
   const d = await gfaFigureData(read('ecoli_rgfa_slice.gfa'), 'ecoli', {
-    layout: 'auto',
+    layout: { mode: 'auto' },
   })
   expect(d.meta.referenceAxis).toBe(true)
   expect(d.meta.pixelRows).toBe(true)
@@ -80,16 +75,19 @@ const listed = (column: string[] | undefined) =>
 
 test('every node of the node table is drawn or listed as folded, never both, and with small sites drawn as nodes every one is drawn', async () => {
   const gfa = read('ecoli_pggb_subgraph.gfa')
-  const d = await gfaFigureData(gfa, 'ecoli', { engine: 'fmmm', width: 160 })
+  const d = await gfaFigureData(gfa, 'ecoli', {
+    layout: { engine: 'fmmm' },
+    width: 160,
+  })
   const folded = listed(d.sites?.nodes)
   const drawn = new Set(d.nodes.node)
   expect(folded.length).toBeGreaterThan(0)
   expect(folded.filter(id => drawn.has(id))).toEqual([])
   expect(new Set([...drawn, ...folded])).toEqual(new Set(d.nodeInfo.node))
   const all = await gfaFigureData(gfa, 'ecoli', {
-    engine: 'fmmm',
+    layout: { engine: 'fmmm' },
     width: 160,
-    smallSites: 'nodes',
+    sites: { small: { show: true } },
   })
   expect(new Set(all.nodes.node)).toEqual(new Set(all.nodeInfo.node))
   expect(all.sites).toBeUndefined()
@@ -105,7 +103,7 @@ test('the node table counts how often the reference walks each node', async () =
       return `L\t${from}\t+\t${to}\t+\t0M`
     }),
   ].join('\n')
-  const d = await gfaFigureData(gfa, 'repeat', { engine: 'stress' })
+  const d = await gfaFigureData(gfa, 'repeat', { layout: { engine: 'stress' } })
   const visits = Object.fromEntries(
     d.nodeInfo.name.map((name, i) => [name, d.nodeInfo.referenceVisits[i]]),
   )
@@ -114,7 +112,7 @@ test('the node table counts how often the reference walks each node', async () =
   expect(d.meta.deletions).toBe(1)
 })
 
-test('the node table places each node on the reference, alleles by their flanks', async () => {
+test('the node table places each reference node on the reference, and no node off it', async () => {
   const chain = Array.from({ length: 12 }, (_, i) => `c${i}`)
   const gfa = [
     ...[100, 10, 20, 100].map((n, id) => `S\t${id}\t${'A'.repeat(n)}`),
@@ -129,23 +127,23 @@ test('the node table places each node on the reference, alleles by their flanks'
     }),
     ...chain.slice(1).map((id, i) => `L\t${chain[i]}\t+\t${id}\t+\t0M`),
   ].join('\n')
-  const d = await gfaFigureData(gfa, 'bubble', { engine: 'stress' })
+  const d = await gfaFigureData(gfa, 'bubble', { layout: { engine: 'stress' } })
   const positions = Object.fromEntries(
     d.nodeInfo.name.map((name, i) => [name, d.nodeInfo.position[i]]),
   )
-  expect(positions).toMatchObject({ 0: 1050, 1: 1105, 2: 1105, 3: 1160 })
+  expect(positions).toMatchObject({ 0: 1050, 1: 1105, 3: 1160 })
+  expect(positions[2]).toBeNull()
   expect(positions.lone).toBeNull()
   for (const id of chain) {
-    expect(positions[id]).toBeGreaterThanOrEqual(1050)
-    expect(positions[id]).toBeLessThanOrEqual(1160)
+    expect(positions[id]).toBeNull()
   }
 })
 
 test('a panel per walk, its walk lifted and the rest faded', async () => {
   const d = await gfaFigureData(read('ecoli_pggb_subgraph.gfa'), 'ecoli', {
-    engine: 'stress',
-    walks: [K12, IAI39],
-    facet: 'walk',
+    layout: { engine: 'stress' },
+    walks: [{ name: K12 }, { name: IAI39 }],
+    facet: { field: 'walk' },
   })
   expect(d.panels.panel).toEqual(['K12', 'IAI39'])
   expect(d.panels.key[1]).not.toMatch(/reversed/)
@@ -158,8 +156,8 @@ test('a panel per walk, its walk lifted and the rest faded', async () => {
 test('each lifted walk is keyed with its colour stops as hex', async () => {
   const gfa = read('ecoli_pggb_subgraph.gfa')
   const d = await gfaFigureData(gfa, 'ecoli', {
-    engine: 'stress',
-    walks: [K12, IAI39],
+    layout: { engine: 'stress' },
+    walks: [{ name: K12 }, { name: IAI39 }],
   })
   expect(d.keys.walk).toEqual(['K12', 'IAI39'])
   expect(d.keys.panel).toEqual(['', ''])
@@ -171,8 +169,8 @@ test('each lifted walk is keyed with its colour stops as hex', async () => {
   expect(d.keys.color).toEqual(d.keys.stops)
   expect(d.keys.field).toEqual(['walk', 'walk'])
   const ramped = await gfaFigureData(gfa, 'ecoli', {
-    engine: 'stress',
-    walks: [{ walk: K12, color: { field: 'progress' } }],
+    layout: { engine: 'stress' },
+    walks: [{ name: K12, encoding: { color: { field: 'progress' } } }],
   })
   expect(ramped.keys.field).toEqual(['progress'])
   expect(ramped.keys.color).toEqual([''])
@@ -180,24 +178,24 @@ test('each lifted walk is keyed with its colour stops as hex', async () => {
   expect(ramped.keys.start).toEqual([1004500])
   expect(ramped.keys.end).toEqual([1004961])
   expect(d.threadKeys.note).toEqual([])
-  const lifted = d.nodes.walk.filter(w => w !== null)
+  const lifted = d.nodes.lane.filter(w => w !== null)
   expect(new Set(lifted)).toEqual(new Set([0, 1]))
   expect(d.nodes.offset.some(o => o !== 0)).toBe(true)
   const faceted = await gfaFigureData(gfa, 'ecoli', {
-    engine: 'stress',
-    walks: [K12, IAI39],
-    facet: 'walk',
+    layout: { engine: 'stress' },
+    walks: [{ name: K12 }, { name: IAI39 }],
+    facet: { field: 'walk' },
   })
   expect(faceted.keys.panel).toEqual(faceted.panels.panel)
-  const walked = [...faceted.nodes.walk.keys()].filter(
-    i => faceted.nodes.walk[i] !== null,
+  const walked = [...faceted.nodes.lane.keys()].filter(
+    i => faceted.nodes.lane[i] !== null,
   )
   for (const i of walked) {
-    expect(faceted.keys.panel[faceted.nodes.walk[i]!]).toBe(
+    expect(faceted.keys.panel[faceted.nodes.lane[i]!]).toBe(
       faceted.nodes.panel[i],
     )
   }
-  expect(new Set(faceted.nodes.walk.filter(w => w !== null))).toEqual(
+  expect(new Set(faceted.nodes.lane.filter(w => w !== null))).toEqual(
     new Set([0, 1]),
   )
 })
@@ -208,15 +206,15 @@ test("a figure's force layout is sized for the figure's own width and height, an
     (
       await forceLayout(
         loadGraph(text, 'ecoli'),
-        engineSettingsOf({ engine: 'stress' }),
+        { layout: { engine: 'stress' } },
         layoutEngine,
         fit,
       )
     ).result.nodePositions
   const laid = async (size: { width?: number; height?: number }) =>
     (
-      await laidOutGraph(text, 'ecoli', undefined, {
-        engine: 'stress',
+      await laidOutGraph(text, 'ecoli', {
+        layout: { engine: 'stress' },
         ...size,
       })
     ).layout.nodePositions
@@ -230,8 +228,7 @@ test('a gene is pinned, its exons polylines along the nodes under them', async (
   const { graph, layout } = await laidOutGraph(
     read('ecoli_rgfa_slice.gfa'),
     'ecoli',
-    undefined,
-    { engine: 'stress' },
+    { layout: { engine: 'stress' } },
   )
   const { refName, start, end } = graphBackbone(graph)!.contigs[0]!
   const mid = Math.round((start + end) / 2)
@@ -260,7 +257,7 @@ test('a gene is pinned, its exons polylines along the nodes under them', async (
 
 test('colours are css hex', async () => {
   const d = await gfaFigureData(read('ecoli_pggb_subgraph.gfa'), 'ecoli', {
-    engine: 'stress',
+    layout: { engine: 'stress' },
   })
   for (const color of [...d.nodes.color, ...d.edges.color]) {
     expect(color).toMatch(/^#[0-9a-f]{6}$/)
@@ -276,23 +273,24 @@ test('a tube map has no tables yet', () => {
 
 test('a spec is refused its layout where no mode of that name draws nodes, and its engine where no build has it', async () => {
   const text = read('ecoli_pggb_subgraph.gfa')
-  const laid = (spec: string) =>
-    gfaFigureData(text, 'ecoli', JSON.parse(spec) as GfaFigureSpec)
+  const laid = (spec: string) => gfaFigureData(text, 'ecoli', JSON.parse(spec))
   const noLayout = (layout: string) =>
     `a figure draws no "${layout}" layout: one of auto, samplerows, ordered, force`
-  await expect(laid('{ "layout": "spiral" }')).rejects.toThrow(
-    noLayout('spiral'),
+  await expect(laid('{ "layout": { "mode": "spiral" } }')).rejects.toThrow(
+    'layout.mode takes one of',
   )
-  await expect(laid('{ "layout": "walkrows" }')).rejects.toThrow(
+  await expect(laid('{ "layout": { "mode": "walkrows" } }')).rejects.toThrow(
     noLayout('walkrows'),
   )
-  await expect(laid('{ "layout": "tubemap" }')).rejects.toThrow(
+  await expect(laid('{ "layout": { "mode": "tubemap" } }')).rejects.toThrow(
     noLayout('tubemap'),
   )
-  await expect(laid('{ "engine": "Stress" }')).rejects.toThrow(
-    'no "Stress" layout engine: one of fmmm, stress',
+  await expect(laid('{ "layout": { "engine": "Stress" } }')).rejects.toThrow(
+    'layout.engine takes one of "fmmm", "stress", not "Stress"',
   )
-  const drawn = await laid('{ "layout": "ordered", "engine": "stress" }')
+  const drawn = await laid(
+    '{ "layout": { "mode": "ordered", "engine": "stress" } }',
+  )
   expect(drawn.nodes.x.length).toBeGreaterThan(0)
 })
 
@@ -300,8 +298,11 @@ test('a region read from a walk file is laid out from its tables as its GFA text
   const tables = gfaTables(DUP)
   expect(tables).toBeDefined()
   const laid = async (source: Parameters<typeof laidOutGraph>[0]) =>
-    (await laidOutGraph(source, 'dup', undefined, { engine: 'stress' })).layout
-      .nodePositions
+    (
+      await laidOutGraph(source, 'dup', {
+        layout: { engine: 'stress' },
+      })
+    ).layout.nodePositions
   const fromTables = await laid(tables!)
   expect(Object.keys(fromTables)).toHaveLength(3)
   expect(fromTables).toEqual(await laid(DUP))
@@ -319,11 +320,13 @@ const DUP = [
 ].join('\n')
 
 test("a pass's name is as tall in the labels table as the figure writes it", async () => {
-  const walks: WalkLayer[] = [{ walk: 'dup#1#chr', color: { field: 'pass' } }]
-  const { graph, layout } = await laidOutGraph(DUP, 'dup', undefined, {
-    engine: 'stress',
+  const walks: WalkSpec[] = [
+    { name: 'dup#1#chr', encoding: { color: { field: 'pass' } } },
+  ]
+  const { graph, layout } = await laidOutGraph(DUP, 'dup', {
+    layout: { engine: 'stress' },
   })
-  const d = figureData(graph, layout, { walks })
+  const d = figureData(graph, layout, { spec: { walks } })
   const passes = d.labels.kind.flatMap((kind, i) =>
     kind === 'pass' ? [{ text: d.labels.text[i], size: d.labels.size[i] }] : [],
   )
@@ -331,25 +334,25 @@ test("a pass's name is as tall in the labels table as the figure writes it", asy
     { text: 'pass 1', size: LABEL_PX },
     { text: 'pass 2', size: LABEL_PX },
   ])
-  expect(figureSvg(graph, layout, { walks })).toContain(
+  expect(figureSvg(graph, layout, { spec: { walks } })).toContain(
     `font-size="${LABEL_PX}" font-weight="bold" fill="${d.labels.color[d.labels.kind.indexOf('pass')]}" text-anchor="middle">pass 1<`,
   )
 })
 
 test('walks lifted together where one repeats key a thread per pass, apart from the walks', async () => {
   const d = await gfaFigureData(DUP, 'dup', {
-    engine: 'stress',
-    walks: ['ref#0#chr', 'dup#1#chr'],
+    layout: { engine: 'stress' },
+    walks: [{ name: 'ref#0#chr' }, { name: 'dup#1#chr' }],
   })
   expect(d.keys.walk).toHaveLength(2)
   expect(d.threadKeys).toEqual({
     panel: [''],
     note: ['a thread per pass through a node'],
   })
-  const passes = d.nodes.pass.filter((_, i) => d.nodes.walk[i] === 1)
+  const passes = d.nodes.slot.filter((_, i) => d.nodes.lane[i] === 1)
   expect(new Set(passes)).toEqual(new Set([0, 1]))
   const e = d.edges
-  const lane = e.walk.findIndex(w => w === 0)
+  const lane = e.lane.findIndex(w => w === 0)
   const slide = (nx: number, ny: number, offset: number) => [
     nx * offset,
     ny * offset,
@@ -364,8 +367,8 @@ test('walks lifted together where one repeats key a thread per pass, apart from 
 
 test('the node table gives each node its share of the haplotypes', async () => {
   const d = await gfaFigureData(read('ecoli_pggb_subgraph.gfa'), 'ecoli', {
-    layout: 'auto',
-    nodeWidth: 'frequency',
+    layout: { mode: 'auto' },
+    nodes: { encoding: { strokeWidth: { field: 'frequency' } } },
   })
   const frequency = d.nodeInfo.frequency as number[]
   expect(frequency.every(f => f > 0)).toBe(true)
@@ -380,8 +383,8 @@ test('a frequency table names segments over what the walks give', async () => {
     .find(l => l.startsWith('S\t'))!
     .split('\t')[1]!
   const d = await gfaFigureData(text, 'ecoli', {
-    layout: 'auto',
-    frequencies: { [name]: 0.125 },
+    layout: { mode: 'auto' },
+    data: { frequencies: { [name]: 0.125 } },
   })
   expect(d.nodeInfo.frequency[d.nodeInfo.name.indexOf(name)]).toBe(0.125)
 })
@@ -398,7 +401,10 @@ test('the dashed key is there only when a drawn deletion stays dashed', async ()
   ].join('\n')
   const keyOf = async (walks?: string[]) => {
     const { graphKey } = (
-      await gfaFigureData(gfa, 'skip', { engine: 'stress', walks })
+      await gfaFigureData(gfa, 'skip', {
+        layout: { engine: 'stress' },
+        walks: walks?.map(name => ({ name })),
+      })
     ).meta
     return graphKey.text.find((_, i) => graphKey.key[i] === 'deletion')
   }
@@ -419,17 +425,14 @@ test('the key says what the shares count only where the labels write one', async
     'W\tref\t0\tchr\t0\t100000\t>r1>r2',
     'W\th1\t1\tchr\t0\t120000\t>r1>x>r2',
   ].join('\n')
-  const { graph, layout } = await laidOutGraph(gfa, 'shares', undefined, {
-    layout: 'auto',
-    referencePath: 'ref#0#chr',
+  const { graph, layout } = await laidOutGraph(gfa, 'shares', {
+    layout: { mode: 'auto' },
+    data: { reference: 'ref#0#chr' },
   })
-  const figure = (walks?: { walk: string }[]) => {
-    const d = figureData(graph, layout, { nodeShares: true, walks })
-    const svg = figureSvg(graph, layout, {
-      nodeShares: true,
-      walks,
-      width: 600,
-    })
+  const figure = (walks?: WalkSpec[]) => {
+    const spec = { labels: { shares: { show: true } }, walks }
+    const d = figureData(graph, layout, { spec })
+    const svg = figureSvg(graph, layout, { spec: { ...spec, width: 600 } })
     return {
       written: d.labels.text.some(text => text.includes('%')),
       keyed: d.meta.graphKey.key.includes('shares'),
@@ -437,7 +440,7 @@ test('the key says what the shares count only where the labels write one', async
     }
   }
   expect(figure()).toEqual({ written: true, keyed: true, svg: true })
-  expect(figure([{ walk: 'h1#1#chr' }])).toEqual({
+  expect(figure([{ name: 'h1#1#chr' }])).toEqual({
     written: false,
     keyed: false,
     svg: false,
@@ -453,9 +456,12 @@ test('the key says a layout under compress is not to scale', async () => {
       return `L\t${from}\t+\t${to}\t+\t0M`
     }),
   ].join('\n')
-  const keyOf = async (bubbleSpread: BubbleSpread) =>
-    (await gfaFigureData(gfa, 'chain', { engine: 'stress', bubbleSpread })).meta
-      .graphKey.text
+  const keyOf = async (spread: BubbleSpread) =>
+    (
+      await gfaFigureData(gfa, 'chain', {
+        layout: { engine: 'stress', spread },
+      })
+    ).meta.graphKey.text
   expect(await keyOf('compress')).toContain(COMPRESSED_KEY)
   expect(await keyOf('auto')).not.toContain(COMPRESSED_KEY)
 })
@@ -471,10 +477,15 @@ test("walk row tiles take their lifted walk's colours as walk rows draw them", (
     'W\tHG2\t1\tctg2\t0\t25\t<c<x<a',
   ].join('\n')
   const graph = loadGraph(gfa, 'test')
-  const lift = walkLift(graph, [
-    { walk: 'HG1#1#ctg1', color: { field: 'progress' } },
-    { walk: 'GRCh38#0#chr1', color: { field: 'reference' } },
-  ])!
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [
+        { name: 'HG1#1#ctg1', encoding: { color: { field: 'progress' } } },
+        { name: 'GRCh38#0#chr1', encoding: { color: { field: 'position' } } },
+      ],
+    }),
+  )!
   const keys = {
     name: lift.walks.map(w => w.name),
     stops: lift.walks.map(w =>
@@ -482,7 +493,7 @@ test("walk row tiles take their lifted walk's colours as walk rows draw them", (
         .map(s => abgrHex(s.abgr))
         .join(','),
     ),
-    field: lift.walks.map(w => w.encoding.field),
+    field: lift.walks.map(w => laneFieldOf(w.encoding.field)),
     contig: lift.walks.map(w => w.range?.contig ?? null),
     start: lift.walks.map(w => w.range?.start ?? null),
     end: lift.walks.map(w => w.range?.end ?? null),
@@ -537,18 +548,15 @@ W\tR\t0\tchr\t0\t75000\t>r1>r2>r3
 W\tA\t1\tchr\t0\t120000\t>r1>p1>r3`
 
 test("the labels table places the canvas's labels: a placeholder's length always, every node's with lengths on", async () => {
-  const { graph, layout } = await laidOutGraph(
-    UNLOADED,
-    'unloaded',
-    undefined,
-    {
-      layout: 'auto',
-      referencePath: 'R',
-    },
-  )
+  const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
+    layout: { mode: 'auto' },
+    data: { reference: 'R' },
+  })
   const width = 900
   const height = 600
-  const d = figureData(graph, layout, { width, height, nodeLengths: true })
+  const d = figureData(graph, layout, {
+    spec: { width, height, labels: { lengths: { show: true } } },
+  })
   const fit = fitTransform(drawingBounds(layout, {}), width, height, true)!
   const axis = axisScaleOf(fit.scale, true)
   const placed = layoutLabels({
@@ -564,7 +572,7 @@ test("the labels table places the canvas's labels: a placeholder's length always
     genePins: [],
     nodePositions: layout.nodePositions,
     labelsNodeSizes: true,
-    nodeLengths: labelledNodeLengths(graph, true),
+    nodeLengths: labelledNodeLengths(graph, { lengths: { show: true } }),
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     graph,
     drawnInk: undefined,
@@ -583,9 +591,7 @@ test("the labels table places the canvas's labels: a placeholder's length always
     )
   })
   const plain = figureData(graph, layout, {
-    width,
-    height,
-    nodeLengths: false,
+    spec: { width, height, labels: { lengths: { show: false } } },
   })
   expect(plain.labels.text).toEqual(['75 kb'])
   const hollow = plain.meta.graphKey.key.indexOf('not-shown')
@@ -600,8 +606,7 @@ test("a gene's name is labelled with its leader to its pin, and the inks are the
   const { graph, layout } = await laidOutGraph(
     read('ecoli_rgfa_slice.gfa'),
     'ecoli',
-    undefined,
-    { layout: 'auto' },
+    { layout: { mode: 'auto' } },
   )
   const { refName, start, end } = graphBackbone(graph)!.contigs[0]!
   const d = figureData(graph, layout, {
@@ -686,7 +691,7 @@ test('the sites table lists each folded site, its nodes and links each once and 
     laneLinks: ['', ''],
   })
   const lifted = figureData(graph, layout, {
-    walks: [{ walk: 'w#1#chr' }, { walk: 'w#2#chr' }],
+    spec: { walks: [{ name: 'w#1#chr' }, { name: 'w#2#chr' }] },
   })
   expect(lifted.sites?.laneNodes).toEqual(['r2+', 'r4+'])
   expect(lifted.sites?.laneLinks).toEqual(['', ''])
@@ -713,7 +718,9 @@ test('the sites table lists each folded site, its nodes and links each once and 
   expect(d.meta.notDrawn).toBe(
     `1 node and 1 skip under ${d.meta.smallSites?.bp} bp not drawn`,
   )
-  const nodes = figureData(graph, layout, { smallSites: 'nodes' })
+  const nodes = figureData(graph, layout, {
+    spec: { sites: { small: { show: true } } },
+  })
   expect(nodes.sites).toBeUndefined()
   expect(nodes.meta.smallSites).toBeUndefined()
   expect(Object.keys(nodes)).not.toContain('sites')
@@ -763,12 +770,16 @@ const smallLoopLayout = {
 test('the labels table holds no length for a placeholder the figure folded, and holds it with small sites drawn as nodes', () => {
   const loop = loadGraph(SMALL_LOOP, 'loop', { referencePath: 'R' })
   const drawn = figureData(loop, smallLoopLayout, {
-    smallSites: 'nodes',
-    nodeLengths: false,
+    spec: {
+      sites: { small: { show: true } },
+      labels: { lengths: { show: false } },
+    },
   })
   expect(drawn.labels.text).toEqual(['5 bp'])
   expect(drawn.labels.item).toEqual(['p1+'])
-  const folded = figureData(loop, smallLoopLayout, { nodeLengths: false })
+  const folded = figureData(loop, smallLoopLayout, {
+    spec: { labels: { lengths: { show: false } } },
+  })
   expect(listed(folded.sites?.nodes)).toEqual(['p1+'])
   expect(folded.labels.text).toEqual([])
 })
@@ -812,8 +823,8 @@ test('a gene on a folded allele is still pinned and listed over its node, with n
       exons: [{ start: 10_000, end: 10_001 }],
     },
   ]
-  const walks = [{ walk: 'A#1#chr' }]
-  const d = figureData(graph, layout, { genes, walks })
+  const walks = [{ name: 'A#1#chr' }]
+  const d = figureData(graph, layout, { genes, spec: { walks } })
   expect(listed(d.sites?.nodes)).toContain('a1+')
   expect(d.nodes.node).not.toContain('a1+')
   expect(d.pins.gene).toEqual(['ONA1'])
@@ -822,8 +833,7 @@ test('a gene on a folded allele is still pinned and listed over its node, with n
   expect(genesOverNode(pins, 'a1+')).toEqual(['ONA1 · A#1'])
   const drawn = figureData(graph, layout, {
     genes,
-    walks,
-    smallSites: 'nodes',
+    spec: { walks, sites: { small: { show: true } } },
   })
   expect(drawn.pins).toEqual(d.pins)
   expect(drawn.exons.node).toContain('a1+')
@@ -860,8 +870,10 @@ test('a link turning strand against the reference is marked turn on its rows, as
     e => [named(e.from), named(e.to)].sort().join() === 'A,C',
   )
   expect(turning).toBeGreaterThanOrEqual(0)
-  for (const walks of [undefined, [{ walk: 'R#0#chr' }]]) {
-    const d = figureData(graph, layout, { walks, smallSites: 'nodes' })
+  for (const walks of [undefined, [{ name: 'R#0#chr' }]]) {
+    const d = figureData(graph, layout, {
+      spec: { walks, sites: { small: { show: true } } },
+    })
     expect(d.edges.turn).toHaveLength(d.edges.edge.length)
     const turned = new Set(d.edges.edge.filter((_, i) => d.edges.turn[i]))
     expect([...turned]).toEqual([turning])
@@ -915,8 +927,10 @@ test('a plain link whose ends lie apart along a node is marked along on its rows
     e => named(e.from) === 'X' && named(e.to) === 'Z',
   )
   expect(skipping).toBeGreaterThanOrEqual(0)
-  for (const walks of [undefined, [{ walk: 'T#1#chr' }]]) {
-    const d = figureData(graph, layout, { walks, smallSites: 'nodes' })
+  for (const walks of [undefined, [{ name: 'T#1#chr' }]]) {
+    const d = figureData(graph, layout, {
+      spec: { walks, sites: { small: { show: true } } },
+    })
     expect(d.edges.along).toHaveLength(d.edges.edge.length)
     const along = new Set(d.edges.edge.filter((_, i) => d.edges.along[i]))
     expect([...along]).toEqual([skipping])
@@ -959,22 +973,24 @@ test('with walks lifted across a folded site, a gene over a reference node the l
       exons: [{ start: 9_990, end: 10_011 }],
     },
   ]
-  const walks = [{ walk: 'R#0#chr' }, { walk: 'A#1#chr' }]
-  const d = figureData(graph, layout, { genes, walks })
+  const walks = [{ name: 'R#0#chr' }, { name: 'A#1#chr' }]
+  const d = figureData(graph, layout, { genes, spec: { walks } })
   expect(listed(d.sites?.laneNodes)).toEqual(['r2+'])
   expect(d.nodes.node).not.toContain('r2+')
   expect(d.pins.gene).toEqual(['ONR2'])
   expect(new Set(d.exons.node)).toEqual(new Set(['r1+', 'r3+']))
   const drawn = figureData(graph, layout, {
     genes,
-    walks,
-    smallSites: 'nodes',
+    spec: { walks, sites: { small: { show: true } } },
   })
   expect(new Set(drawn.exons.node)).toEqual(new Set(['r1+', 'r2+', 'r3+']))
   const outlined = (smallSites: 'hidden' | 'nodes') =>
     (
       /<mask[\s\S]*?<\/mask>/.exec(
-        figureSvg(graph, layout, { genes, walks, smallSites }),
+        figureSvg(graph, layout, {
+          genes,
+          spec: { walks, sites: { small: { show: smallSites === 'nodes' } } },
+        }),
       )?.[0] ?? ''
     ).match(/<path /g)?.length
   expect(outlined('nodes')).toBe(2 * 3)

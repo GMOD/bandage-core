@@ -19,17 +19,19 @@ import {
   LANE_HEAD_HALO_PX,
   laneHeadInk,
 } from './renderer/laneHeads'
+import { drawnSpec } from './renderer/specFixtures'
 import { axisScaleOf } from './viewport'
 import { walkLift } from './walkHighlight'
 import { liftedPasses, walkPassesOf } from './walkPasses'
 
 import type { El } from './el'
 import type { GenePin } from './genes/genePins'
+import type { GraphSpec } from './grammar/spec'
 import type { LabelLayoutSource } from './labelLayout'
 import type { LabelCandidate } from './overlayLabels'
 import type { PassBar } from './passBar'
 import type { PassLabelItem } from './passLabels'
-import type { WalkLayer } from './walkEncoding'
+import type { Graph } from './types'
 
 const SEGMENTS = [
   'S\tf1\tAAAAAAAAAA',
@@ -62,10 +64,13 @@ function graphOf(walk: string) {
   )
 }
 
-const byPass: WalkLayer[] = [
-  { walk: 'ref#0#chr' },
-  { walk: HAP, color: { field: 'pass' } },
+const byPass: NonNullable<GraphSpec['walks']> = [
+  { name: 'ref#0#chr' },
+  { name: HAP, encoding: { color: { field: 'pass' } } },
 ]
+
+const liftOf = (graph: Graph, walks = byPass) =>
+  walkLift(graph, drawnSpec(graph, { walks }))
 
 function data(walk: string, walks = byPass) {
   const graph = graphOf(walk)
@@ -73,7 +78,9 @@ function data(walk: string, walks = byPass) {
   return {
     graph,
     layout,
-    tables: figureData(graph, layout, { width: 600, height: 300, walks }),
+    tables: figureData(graph, layout, {
+      spec: { width: 600, height: 300, walks },
+    }),
   }
 }
 
@@ -85,8 +92,8 @@ test('a walk with no passes draws no bar and names no pass', () => {
   expect(passLabelTexts(tables)).toEqual([])
   expect(tables.passes.walk).toEqual([])
   expect(tables.passRuns.walk).toEqual([])
-  expect(passBars(walkLift(graph, byPass))).toEqual([])
-  const svg = figureSvg(graph, layout, { width: 600, walks: byPass })
+  expect(passBars(liftOf(graph))).toEqual([])
+  const svg = figureSvg(graph, layout, { spec: { width: 600, walks: byPass } })
   expect(svg).not.toContain('along its length')
   expect(svg).not.toContain('pass 1')
 })
@@ -104,7 +111,7 @@ test('each pass is named once on the graph by its name alone, and once along the
     'pass 3 · 16 bp',
   ])
   expect(tables.passes.start).toEqual([10, 26, 42])
-  const svg = figureSvg(graph, layout, { width: 600, walks: byPass })
+  const svg = figureSvg(graph, layout, { spec: { width: 600, walks: byPass } })
   expect(svg).toContain('along its length')
   for (const name of ['pass 1', 'pass 2', 'pass 3']) {
     expect(svg.split(`>${name}</text>`)).toHaveLength(2)
@@ -115,7 +122,7 @@ test('each pass is named once on the graph by its name alone, and once along the
 // The second pass reads 400 bp of its own between b and c
 test('the bar colours only the stretches a pass steps again, however far the pass runs', () => {
   const { graph, tables } = data('>f1>a>b>c>d>a>b>p>c>d>a>b>c>d>f2')
-  const bar = passBars(walkLift(graph, byPass))[0]!
+  const bar = passBars(liftOf(graph))[0]!
   const { passes, passRuns } = tables
   expect(passes.start.map((s, i) => [s, passes.end[i]])).toEqual([
     [10, 26],
@@ -158,10 +165,7 @@ test("a host's walk rows take each pass's colour from the figure's pass runs, as
     own,
     passRuns.color[3],
   ])
-  const ink = rowInkOf(
-    all[hap]!,
-    liftedRowInks(walkLift(graph, byPass)!.walks),
-  )!
+  const ink = rowInkOf(all[hap]!, liftedRowInks(liftOf(graph)!.walks))!
   expect(offsets.map(o => rowInkAt(ink, all[hap]!, o))).toEqual(inks.color)
 })
 
@@ -169,8 +173,7 @@ test("a strip that draws the walk's row carries its passes, so the figure draws 
   const { graph, layout, tables } = data('>f1>a>b>c>d>a>b>p>c>d>a>b>c>d>f2')
   const rows = walkRows(graph)!
   const svg = figureSvg(graph, layout, {
-    width: 600,
-    walks: byPass,
+    spec: { width: 600, walks: byPass },
     walkStrip: { rows },
   })
   expect(svg).not.toContain('along its length')
@@ -184,8 +187,7 @@ test("a strip that draws the walk's row carries its passes, so the figure draws 
     expect(hap).toContain(`stop-color="${color}"`)
   }
   const elsewhere = figureSvg(graph, layout, {
-    width: 600,
-    walks: byPass,
+    spec: { width: 600, walks: byPass },
     walkStrip: {
       rows: { ...rows, rows: rows.rows.filter(r => !r.name.startsWith(HAP)) },
     },
@@ -207,18 +209,20 @@ test('the reference walk lifted by pass gets no pass bar while the strip draws i
     'ref',
   )
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const walks: WalkLayer[] = [{ walk: 'ref#0#chr', color: { field: 'pass' } }]
+  const walks: NonNullable<GraphSpec['walks']> = [
+    { name: 'ref#0#chr', encoding: { color: { field: 'pass' } } },
+  ]
   const rows = walkRows(graph)!
-  expect(figureSvg(graph, layout, { width: 600, walks })).toContain(
+  expect(figureSvg(graph, layout, { spec: { width: 600, walks } })).toContain(
     'along its length',
   )
   const svg = figureSvg(graph, layout, {
-    width: 600,
-    walks,
+    spec: { width: 600, walks },
     walkStrip: { rows },
   })
   expect(svg).not.toContain('along its length')
-  const passes = walkLift(graph, walks)!.walks[0]!.walkPasses!.passes
+  const passes = walkLift(graph, drawnSpec(graph, { walks }))!.walks[0]!
+    .walkPasses!.passes
   for (const pass of passes) {
     expect(svg).toContain(`stop-color="${abgrHex(pass.ink)}"`)
   }
@@ -230,17 +234,15 @@ test("each thread's rows say its slot, its visit and its walk's pass, and a slot
   const graph = graphOf('>f1>a>b>c>d>a>c>d>a>b>c>d>f2')
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const { nodes, keys } = figureData(graph, layout, {
-    width: 120,
-    height: 300,
-    walks: byPass,
+    spec: { width: 120, height: 300, walks: byPass },
   })
   const lane = keys.name.indexOf(HAP)
-  const lift = walkLift(graph, byPass)!
+  const lift = liftOf(graph)!
   const visitPass = lift.walks.find(w => w.name === HAP)!.walkPasses!.visitPass
   const threads = nodes.node.flatMap((node, i) => {
     const visit = nodes.visit[i] ?? null
-    return nodes.walk[i] === lane && visit !== null
-      ? [{ node, visit, slot: nodes.pass[i], walkPass: nodes.walkPass[i] }]
+    return nodes.lane[i] === lane && visit !== null
+      ? [{ node, visit, slot: nodes.slot[i], walkPass: nodes.pass[i] }]
       : []
   })
   expect(
@@ -249,9 +251,9 @@ test("each thread's rows say its slot, its visit and its walk's pass, and a slot
   const slotIsNotVisit = threads.some(t => t.slot !== t.visit)
   expect(slotIsNotVisit).toBe(true)
   const plain = nodes.node.findIndex(
-    (node, i) => node === 'f1+' && nodes.walk[i] === lane,
+    (node, i) => node === 'f1+' && nodes.lane[i] === lane,
   )
-  expect([nodes.visit[plain], nodes.walkPass[plain]]).toEqual([0, -1])
+  expect([nodes.visit[plain], nodes.pass[plain]]).toEqual([0, -1])
 })
 
 function pin(at: { x: number; y: number }): GenePin {
@@ -367,7 +369,7 @@ test("the key's heads swatch draws a head of the size, ink and halo the threads'
         ],
   )
   expect(drawn.length).toBeGreaterThan(0)
-  const svg = figureSvg(graph, layout, { width: 600, walks: byPass })
+  const svg = figureSvg(graph, layout, { spec: { width: 600, walks: byPass } })
   const entry = svg
     .split('<g ')
     .find(g => g.includes(`>${LANE_HEADS_KEY}</text>`))!
@@ -392,7 +394,7 @@ test("figureData's arrows table marks the heads the canvas strokes a white halo 
   const { graph, layout, tables } = data(walk)
   const { arrows } = tables
   expect(arrows.halo).toHaveLength(arrows.x.length)
-  const scene = figureScene(graph, layout, { walks: byPass })
+  const scene = figureScene(graph, layout, { spec: { walks: byPass } })
   const pixelRows = layout.pixelRows ?? false
   const fit = fitTransform(scene.bounds, 600, 300, pixelRows)!
   const batch = scene.geometry(scene.lift, axisScaleOf(fit.scale, pixelRows))
@@ -405,7 +407,7 @@ test("figureData's arrows table marks the heads the canvas strokes a white halo 
       arrows.halo[i] ? [`${x.toFixed(3)} ${arrows.y[i]!.toFixed(3)}`] : [],
     ),
   ).toEqual(haloed)
-  const plain = data(walk, [{ walk: 'ref#0#chr' }, { walk: HAP }]).tables
+  const plain = data(walk, [{ name: 'ref#0#chr' }, { name: HAP }]).tables
   expect(plain.arrows.halo.some(Boolean)).toBe(false)
 })
 
@@ -509,7 +511,7 @@ test("figureData's passes say how much of each pass reads again what the walk re
 test("each pass's name stands beside a point of its own pass's thread, in its own pass's ink", () => {
   const graph = graphOf('>f1>a>b>c>d>a>b>c>d>a>b>c>d>f2')
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const scene = figureScene(graph, layout, { walks: byPass })
+  const scene = figureScene(graph, layout, { spec: { walks: byPass } })
   const fit = fitTransform(scene.bounds, 600, 300, false)!
   const axis = { scaleX: fit.scale, scaleY: fit.scale }
   const batch = scene.geometry(scene.lift, axis)
@@ -542,12 +544,18 @@ test('a faceted figure names no pass and draws no bar, in figureSvg as in figure
   const walk = '>f1>a>b>c>d>a>b>c>d>a>b>c>d>f2'
   const graph = graphOf(walk)
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const faceted = { width: 600, walks: byPass, facet: 'walk' as const }
-  const svg = figureSvg(graph, layout, faceted)
+  const faceted: GraphSpec = {
+    width: 600,
+    walks: byPass,
+    facet: { field: 'walk' },
+  }
+  const svg = figureSvg(graph, layout, { spec: faceted })
   expect(svg).not.toContain('along its length')
   expect(svg).not.toMatch(/>pass \d/)
-  const tables = figureData(graph, layout, { ...faceted, height: 300 })
-  expect(tables.nodes.walkPass.some(p => p !== null && p >= 0)).toBe(true)
+  const tables = figureData(graph, layout, {
+    spec: { ...faceted, height: 300 },
+  })
+  expect(tables.nodes.pass.some(p => p !== null && p >= 0)).toBe(true)
   expect(passLabelTexts(tables)).toEqual([])
   expect(tables.passes.walk).toEqual([])
   expect(tables.passRuns.walk).toEqual([])
@@ -563,10 +571,9 @@ test('a walk not drawn at its own lengths, as a thread of a fold, has a bar alon
   const drawn = texts({ ...BAR, ownLengths: false })
   expect(drawn).toContain(`${HAP} along its drawn route`)
   expect(drawn.some(t => /^\d/.test(t))).toBe(false)
-  const walk = walkLift(
-    graphOf('>f1>a>b>c>d>a>c>d>a>b>c>d>f2'),
-    byPass,
-  )!.walks.find(w => w.name === HAP)!
+  const walk = liftOf(graphOf('>f1>a>b>c>d>a>c>d>a>b>c>d>f2'))!.walks.find(
+    w => w.name === HAP,
+  )!
   const found = walkPassesOf(walk, () => 1000, undefined)
   const titles = (ownLengths: boolean) =>
     liftedPasses(found, 0, ownLengths).passes.map(p => p.title)

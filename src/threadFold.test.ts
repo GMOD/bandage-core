@@ -1,8 +1,9 @@
 import { figureSvg } from './figure'
-import { figureData, walkLayers } from './figureData'
-import { FIGURE_DEFAULTS } from './figureSettings'
+import { figureData } from './figureData'
 import { foldedNodeLines, foldedNodeTitle } from './foldedHover'
 import { gfaTables } from './gfa/gfaTables'
+import { GRAPH_DEFAULTS } from './grammar/defaults'
+import { walkSpecOf } from './grammar/resolve'
 import {
   drawnMarks,
   graphKey,
@@ -25,21 +26,21 @@ import {
   COUNT_LANE_PX,
   countLaneWidthPx,
   countLanes,
-  drawnNodeWidth,
   linkPasses,
-  nodeInk,
-  shareLaneWidthPx,
 } from './nodeWidths'
 import { loadGraph } from './pipeline'
 import { RAMP_PIECE_DEG, REFERENCE_RAMP_MAX_HUE } from './referenceRampCss'
-import { buildGeometry, computeReferenceRamp } from './renderer/GeometryBuilder'
+import { buildGeometry } from './renderer/GeometryBuilder'
 import { abgrBlue, abgrGreen, abgrRed } from './renderer/colorBits'
+import { graphPaint, nodeInk } from './renderer/graphPaint'
 import { LANE_HEADS_AGAINST_KEY } from './renderer/laneHeads'
+import { drawnSpec } from './renderer/specFixtures'
 import {
   eventsAtNode,
   foldThreads,
   threadFoldInput,
   threadLayers,
+  threadPicks,
   threadsOf,
   threadsThrough,
 } from './threadFold'
@@ -47,6 +48,7 @@ import { threadLabel } from './threadKey'
 import { encodedColor } from './walkEncoding'
 import { facetLifts, walkLift } from './walkHighlight'
 
+import type { GraphSpec, WalkSpec } from './grammar/spec'
 import type { Graph, GraphNode, NodeSegment } from './types'
 import type { WalkLift } from './walkHighlight'
 
@@ -89,6 +91,56 @@ function folded(graph = whole, belowBp = 500) {
   }
   return result
 }
+
+const SHARES: GraphSpec['labels'] = { shares: { show: true } }
+
+const BY_WALKS: GraphSpec = {
+  nodes: {
+    encoding: {
+      strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+    },
+  },
+  links: {
+    encoding: {
+      strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+    },
+  },
+}
+
+const depthAt = (thickness: number): GraphSpec => ({
+  nodes: {
+    encoding: {
+      strokeWidth: {
+        field: 'depth',
+        scale: { type: 'sqrt', range: [0.3 * thickness, 3 * thickness] },
+      },
+    },
+  },
+})
+
+const lifted = (graph: Graph, walks: WalkSpec[], spec?: GraphSpec) =>
+  walkLift(graph, drawnSpec(graph, { ...spec, walks }))
+
+const threadWalks = (graph: Graph, picks: string[]) =>
+  threadLayers(
+    graph,
+    picks.map(walk => ({ walk })),
+  ).map(walkSpecOf)
+
+const threadLift = (graph: Graph, picks: string[]) => {
+  const layers = threadLayers(
+    graph,
+    picks.map(walk => ({ walk })),
+  )
+  return walkLift(
+    graph,
+    drawnSpec(graph, { walks: layers.map(walkSpecOf) }),
+    threadPicks(layers),
+  )
+}
+
+const allWalks = (graph: Graph): WalkSpec[] =>
+  graph.paths!.map(p => ({ name: p.name }))
 
 test('the input is the reference first, a reversed step behind a dash', () => {
   const input = inputOf(whole)
@@ -151,10 +203,8 @@ test('a thread is the walks of one route, with their count and names, the ones t
     departing: [],
     sites: 'collapsed',
     encoding: {
-      site: {
-        thickness: { field: 'haplotypes' },
-        lightness: { field: 'reaching' },
-      },
+      strokeWidth: { field: 'haplotypes' },
+      lightness: { field: 'reaching' },
     },
   })
 })
@@ -240,7 +290,10 @@ test('by walks, a link counts the haplotypes of the threads through it on the sc
   expect(
     linkPasses(graph.edges.find(e => e.from === 'a+' && e.to === 'c+')!),
   ).toBe(2)
-  const scale = walkScaleEntries(graph, 6, true).map(e => e.text)
+  const scale = walkScaleEntries(
+    graph,
+    drawnSpec(graph, BY_WALKS).nodes?.encoding?.strokeWidth ?? {},
+  ).map(e => e.text)
   expect(scale[0]).toBe('5 haplotypes')
 })
 
@@ -282,9 +335,12 @@ W\th5\t1\tother\t0\t2001\t>a>t>c`,
     e => e.from === ends[0]!.id && e.to === ends.at(-1)!.id,
   )!
   expect([linkPasses(skip), skip.pathIds]).toEqual([3, ['h2#1#chr']])
-  expect(walkScaleEntries(graph, 6, true).map(e => e.text)[0]).toBe(
-    '6 haplotypes',
-  )
+  expect(
+    walkScaleEntries(
+      graph,
+      drawnSpec(graph, BY_WALKS).nodes?.encoding?.strokeWidth ?? {},
+    ).map(e => e.text)[0],
+  ).toBe('6 haplotypes')
 })
 
 // chr4:100,317,555: one node was 141227952~141228227 in one read and
@@ -449,7 +505,7 @@ test('links come from consecutive steps, with the strands they read', () => {
 
 test('a thread lifted takes the links of its route, the reversed ones too', () => {
   const { graph } = folded()
-  const lift = walkLift(graph, [{ walk: 'h4#1#chr' }])!
+  const lift = lifted(graph, [{ name: 'h4#1#chr' }])!
   expect([...lift.walks[0]!.edgeIndexes].sort((a, b) => a - b)).toEqual([
     0, 3, 4,
   ])
@@ -561,10 +617,7 @@ test('a picked walk lights the thread that holds it', () => {
 
 test('the key names a thread by its count and the picks it holds', () => {
   const { graph } = folded()
-  const lift = walkLift(
-    graph,
-    threadLayers(graph, [{ walk: 'h3#1#chr' }, { walk: 'h4#1#chr' }]),
-  )!
+  const lift = threadLift(graph, ['h3#1#chr', 'h4#1#chr'])!
   const [many, one] = lift.walks.map(walk =>
     walkKeyEntry(walk, walk.name, undefined),
   )
@@ -607,7 +660,11 @@ test('an inversion shorter than the fold folds away with the reference it invert
   expect(graph?.nodes.every(node => node.stable?.rank === 0)).toBe(true)
   const layout = layoutModeByValue('ordered').run(graph!, undefined)!
   expect(
-    graphKey(graph!, layout, { marks: drawnMarks([]), referenceName: 'chr' })
+    graphKey(graph!, layout, {
+      marks: drawnMarks([]),
+      referenceName: 'chr',
+      spec: drawnSpec(graph!),
+    })
       .flatMap(section => section.entries)
       .map(entry => entry.text),
   ).not.toContainEqual(expect.stringMatching(/not drawn|inverts/))
@@ -619,22 +676,22 @@ test('under the reference ramp the off-reference chip says the fold does not com
     1000,
   )
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const referenceRamp = computeReferenceRamp(graph, { start: 0, end: 100_000 })
+  const spec = drawnSpec(graph, {
+    data: { region: 'chr:0-100000' },
+    nodes: { encoding: { color: { field: 'position' } } },
+  })
   const batch = buildGeometry({
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
-    colorScheme: 'reference-position',
-    referenceRamp,
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
     axis: { scaleX: 0.1, scaleY: 0.1 },
   })
   expect(
     graphKey(graph, layout, {
       marks: drawnMarks([batch]),
-      referenceRamp,
+      spec,
       referenceName: 'chr',
     })
       .flatMap(section => section.entries)
@@ -645,6 +702,7 @@ test('under the reference ramp the off-reference chip says the fold does not com
     expect(
       graphKey(graph, layout, {
         marks: drawnMarks([batch]),
+        spec: drawnSpec(graph),
         referenceName: 'chr',
         compact,
       })
@@ -657,17 +715,13 @@ test('under the reference ramp the off-reference chip says the fold does not com
 test('a compact key names the lit threads by their counts alone and opens a second line on the shares and what the fold does not draw', () => {
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const lift = walkLift(
-    graph,
-    threadLayers(graph, [{ walk: 'h3#1#chr' }, { walk: 'h4#1#chr' }]),
-  )!
+  const lift = threadLift(graph, ['h3#1#chr', 'h4#1#chr'])!
+  const spec = drawnSpec(graph)
   const batch = buildGeometry({
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
     highlight: lift,
     axis: { scaleX: 0.1, scaleY: 0.1 },
@@ -675,6 +729,7 @@ test('a compact key names the lit threads by their counts alone and opens a seco
   const key = (compact: boolean) =>
     graphKey(graph, layout, {
       lift,
+      spec,
       marks: drawnMarks([batch]),
       referenceName: 'chr',
       nodeSharesOf: 5,
@@ -717,12 +772,14 @@ test('a compact key keeps the piece count on a haplotype in pieces, so its piece
     }),
   )
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const lift = walkLift(
-    graph,
-    threadLayers(graph, [{ walk: 'h4#1#chr' }, { walk: 'h4#1#other' }]),
-  )!
+  const lift = threadLift(graph, ['h4#1#chr', 'h4#1#other'])!
   expect(
-    graphKey(graph, layout, { lift, marks: drawnMarks([]), compact: true })
+    graphKey(graph, layout, {
+      lift,
+      spec: drawnSpec(graph),
+      marks: drawnMarks([]),
+      compact: true,
+    })
       .flatMap(section => section.entries)
       .flatMap(entry => entry.strong ?? []),
   ).toEqual([
@@ -731,20 +788,21 @@ test('a compact key keeps the piece count on a haplotype in pieces, so its piece
   ])
 })
 
-test('compactKey is off by default, and on lays the figure key in two lines', () => {
+test('legend.compact is off by default, and on lays the figure key in two lines', () => {
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const walks = walkLayers(
-    threadLayers(graph, [{ walk: 'h3#1#chr' }, { walk: 'h4#1#chr' }]),
-  )
-  const svg = (compactKey?: boolean) =>
+  const walks = threadWalks(graph, ['h3#1#chr', 'h4#1#chr'])
+  const svg = (compact?: boolean) =>
     figureSvg(graph, layout, {
-      walks,
-      nodeShares: true,
-      width: 2000,
-      referenceName: 'chr',
-      ...(compactKey === undefined ? {} : { compactKey }),
+      spec: {
+        walks,
+        labels: { shares: { show: true }, reference: { value: 'chr' } },
+        width: 2000,
+        ...(compact === undefined ? {} : { legend: { compact } }),
+      },
     })
+  const withoutMetadata = (markup: string) =>
+    markup.replace(/<metadata>.*?<\/metadata>/, '')
   const keyLines = (markup: string) => {
     const lines = new Map<string, string[]>()
     for (const [, y = '', inner = ''] of markup.matchAll(
@@ -754,36 +812,36 @@ test('compactKey is off by default, and on lays the figure key in two lines', ()
     }
     return [...lines.values()]
   }
-  expect(FIGURE_DEFAULTS.compactKey).toBe(false)
-  expect(svg(false)).toBe(svg())
+  expect(GRAPH_DEFAULTS.legend.compact).toBe(false)
+  expect(withoutMetadata(svg(false))).toBe(withoutMetadata(svg()))
   expect(keyLines(svg(true))).toEqual([
     ['2 haplotypes', '1 haplotype', 'other haplotypes', LANE_HEADS_AGAINST_KEY],
     ['%: of the 5 haplotypes drawn', '1 to 5 haplotypes'],
   ])
 })
 
-test('keyCounts is on by default, and off keys no haplotype count, neither a lit thread nor a thickness, in the full key or the compact one', () => {
+test('legend.counts is on by default, and off keys no haplotype count, neither a lit thread nor a thickness, in the full key or the compact one', () => {
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const walks = walkLayers(
-    threadLayers(graph, [{ walk: 'h3#1#chr' }, { walk: 'h4#1#chr' }]),
-  )
-  const keyTexts = (o: { compactKey: boolean; keyCounts?: boolean }) =>
+  const walks = threadWalks(graph, ['h3#1#chr', 'h4#1#chr'])
+  const keyTexts = (legend: { compact: boolean; counts?: boolean }) =>
     [
       ...figureSvg(graph, layout, {
-        walks,
-        width: 2000,
-        referenceName: 'chr',
-        ...o,
+        spec: {
+          walks,
+          width: 2000,
+          labels: { reference: { value: 'chr' } },
+          legend,
+        },
       }).matchAll(
         /<g transform="translate\([\d.]+ [\d.]+\)" font-family="[^"]+" font-size="11">(.*?)<\/g>/g,
       ),
     ].map(([, inner = '']) => inner.replaceAll(/<[^>]+>/g, ''))
   const counted = (text: string) => /\d+ haplotypes?\b|depth/.test(text)
-  expect(FIGURE_DEFAULTS.keyCounts).toBe(true)
-  for (const compactKey of [false, true]) {
-    expect(keyTexts({ compactKey }).filter(counted).length).toBeGreaterThan(1)
-    const uncounted = keyTexts({ compactKey, keyCounts: false })
+  expect(GRAPH_DEFAULTS.legend.counts).toBe(true)
+  for (const compact of [false, true]) {
+    expect(keyTexts({ compact }).filter(counted).length).toBeGreaterThan(1)
+    const uncounted = keyTexts({ compact, counts: false })
     expect(uncounted.filter(counted)).toEqual([])
     expect(uncounted).toContain('other haplotypes')
     expect(uncounted.some(text => text.includes('not drawn'))).toBe(false)
@@ -831,16 +889,12 @@ function lanesOf(graph: Graph, contigThickness: number) {
     nodePositions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness,
-    connectorThickness: 2,
+    spec: drawnSpec(graph, {
+      ...depthAt(contigThickness),
+      sites: { small: { show: true } },
+    }),
     drawPaths: false,
-    nodeWidth: 'depth',
-    smallSites: 'nodes',
-    highlight: walkLift(
-      graph,
-      graph.paths!.map(p => ({ walk: p.name })),
-    ),
+    highlight: lifted(graph, allWalks(graph)),
   })
   return {
     batch,
@@ -930,7 +984,7 @@ test('pieces of one contig are threads of their own names, starts and ends, each
     [1000, ['h5#1#chr piece 1']],
     [3001, ['h5#1#chr piece 2']],
   ])
-  const key = walkLift(graph, threadLayers(graph, [{ walk: 'h5#1#chr' }]))!
+  const key = threadLift(graph, ['h5#1#chr'])!
   expect(key.walks.map(w => w.name)).toEqual([
     'h5#1#chr piece 1',
     'h5#1#chr piece 2',
@@ -1006,12 +1060,23 @@ test('a walk with no steps here is left out of the threads and counted', () => {
 
 test('countLaneScale thins every count lane, its key swatch and its reach alike', () => {
   const { graph } = folded()
-  const layers = threadLayers(graph, [
-    { walk: 'h3#1#chr' },
-    { walk: 'h4#1#chr' },
-  ])
-  const own = walkLift(graph, layers)!
-  const thin = walkLift(graph, layers, undefined, { countLaneScale: 0.4 })!
+  const walks = threadWalks(graph, ['h3#1#chr', 'h4#1#chr'])
+  const own = lifted(graph, walks)!
+  const thin = lifted(graph, walks, {
+    threads: {
+      encoding: {
+        strokeWidth: {
+          field: 'count',
+          scale: {
+            range: [
+              0.4 * COUNT_LANE_PX,
+              0.4 * (COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(5)),
+            ],
+          },
+        },
+      },
+    },
+  })!
   expect(own.walks.map(walk => walk.laneScale)).toEqual([undefined, undefined])
   expect(countLanes(thin.walks)!.widths).toEqual(
     countLanes(own.walks)!.widths.map(width => 0.4 * width),
@@ -1024,13 +1089,18 @@ test('countLaneScale thins every count lane, its key swatch and its reach alike'
   })
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
   expect(
-    nodeInk(graph, nodeById, 1, 'uniform', thin.walks).halfWidthPx('a+'),
+    nodeInk(
+      graph,
+      nodeById,
+      drawnSpec(graph, { nodes: { encoding: { strokeWidth: { value: 1 } } } }),
+      thin.walks,
+    ).halfWidthPx('a+'),
   ).toBeCloseTo(countLanes(thin.walks)!.band / 2)
 })
 
 test("a node's share is of the haplotypes drawn, and a fold's shares are its events' counts", () => {
   expect(labelledNodeShares(whole)).toBe(NO_SHARES)
-  const unfolded = labelledNodeShares(whole, true)
+  const unfolded = labelledNodeShares(whole, SHARES)
   expect(unfolded.of).toBe(5)
   expect(Object.fromEntries(unfolded.texts)).toEqual({
     's+': '40%',
@@ -1038,7 +1108,7 @@ test("a node's share is of the haplotypes drawn, and a fold's shares are its eve
     'b+': '60%',
   })
   const { graph, events } = folded()
-  const shares = labelledNodeShares(graph, true)
+  const shares = labelledNodeShares(graph, SHARES)
   const deletion = events.find(event => event.kind === 'deletion')!
   expect(shares.of).toBe(graph.threadFold!.haplotypes)
   expect(shares.texts.get('b+')).toBe(
@@ -1058,7 +1128,7 @@ test("a node's share is of the haplotypes drawn, and a fold's shares are its eve
 })
 
 test("a link's share is of the haplotypes that take it, each once", () => {
-  const { links } = labelledNodeShares(whole, true)
+  const { links } = labelledNodeShares(whole, SHARES)
   const named = Object.fromEntries(
     [...links].map(([i, text]) => {
       const { from, to } = whole.edges[i]!
@@ -1078,9 +1148,10 @@ test("a skip's share is written on its arc, and no other link's", () => {
   const { graph, events } = folded()
   const deletion = events.find(event => event.kind === 'deletion')!
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const shown = (nodeShares: boolean) =>
-    figureData(graph, layout, { width: 600, height: 300, nodeShares }).labels
-      .text
+  const shown = (show: boolean) =>
+    figureData(graph, layout, {
+      spec: { width: 600, height: 300, labels: { shares: { show } } },
+    }).labels.text
   const share = formatShare(deletion.haplotypes, 5)
   expect(shown(true)).toContain(share)
   expect(shown(true)).not.toContain('20%')
@@ -1089,7 +1160,7 @@ test("a skip's share is written on its arc, and no other link's", () => {
 
 test('a node with a share and no length of its own is labelled by its share alone', () => {
   const { graph } = folded()
-  const shares = labelledNodeShares(graph, true)
+  const shares = labelledNodeShares(graph, SHARES)
   const { lengths, shareOnly } = sharedNodeLengths(
     new Map(),
     shares.texts,
@@ -1146,14 +1217,14 @@ test('no share is stated where a walk has steps not loaded or a node stands for 
       i === 1 ? { ...path, abridgedSteps: 3 } : path,
     ),
   }
-  expect(labelledNodeShares(abridged, true)).toBe(NO_SHARES)
+  expect(labelledNodeShares(abridged, SHARES)).toBe(NO_SHARES)
   const held: Graph = {
     ...whole,
     nodes: whole.nodes.map(node =>
       node.id === 't+' ? { ...node, placeholder: true } : node,
     ),
   }
-  expect(labelledNodeShares(held, true)).toBe(NO_SHARES)
+  expect(labelledNodeShares(held, SHARES)).toBe(NO_SHARES)
 })
 
 test('a share never reads 0% or 100%', () => {
@@ -1164,23 +1235,35 @@ test('a share never reads 0% or 100%', () => {
 
 test("countLaneWidth 'share' draws each thread as wide as its share of the fold's haplotypes", () => {
   const { graph } = folded()
-  const layers = graph.paths!.map(p => ({ walk: p.name }))
-  const lift = walkLift(graph, layers, undefined, { countLaneWidth: 'share' })!
+  const share: GraphSpec = {
+    threads: {
+      encoding: { strokeWidth: { field: 'count', scale: { type: 'linear' } } },
+    },
+  }
+  const lift = lifted(graph, allWalks(graph), share)!
   const of = graph.threadFold!.haplotypes
   const widths = countLanes(lift.walks)!.widths
+  const paint = graphPaint(drawnSpec(graph, share), graph)
   lift.walks.forEach((walk, i) => {
-    expect(widths[i]).toBeCloseTo(shareLaneWidthPx(walk.count!, of))
+    expect(widths[i]).toBeCloseTo(paint.threadWidth(walk.count!))
   })
   const counts = lift.walks.map(walk => walk.count!)
   const widest = counts.indexOf(Math.max(...counts))
   expect(countLanes(lift.walks)!.widths[widest]).toBeCloseTo(
     (SHARE_LANE_PX * counts[widest]!) / of,
   )
-  expect(shareLaneWidthPx(1, 464)).toBe(MIN_SHARE_LANE_PX)
-  expect(shareLaneWidthPx(137, 464)).toBeCloseTo(3.54, 2)
-  const halved = walkLift(graph, layers, undefined, {
-    countLaneWidth: 'share',
-    countLaneScale: 0.5,
+  const halved = lifted(graph, allWalks(graph), {
+    threads: {
+      encoding: {
+        strokeWidth: {
+          field: 'count',
+          scale: {
+            type: 'linear',
+            range: [0.5 * MIN_SHARE_LANE_PX, 0.5 * SHARE_LANE_PX],
+          },
+        },
+      },
+    },
   })!
   expect(countLanes(halved.walks)!.band).toBeCloseTo(
     countLanes(lift.walks)!.band / 2,
@@ -1189,32 +1272,42 @@ test("countLaneWidth 'share' draws each thread as wide as its share of the fold'
 
 test("liftFade rides on the lift to the batch, the facet panels and the key's faded ink", () => {
   const { graph } = folded()
-  const layers = threadLayers(graph, [{ walk: 'h3#1#chr' }])
-  const plain = walkLift(graph, layers)!
-  const strong = walkLift(graph, layers, undefined, { liftFade: 0.6 })!
+  const walks = threadWalks(graph, ['h3#1#chr'])
+  const plain = lifted(graph, walks)!
+  const fade: GraphSpec = {
+    nodes: {
+      encoding: { opacity: { field: 'lifted', scale: { range: [0.6, 1] } } },
+    },
+  }
+  const strong = lifted(graph, walks, fade)!
   expect(plain.fadedAlpha).toBeUndefined()
   expect('fadedAlpha' in plain).toBe(false)
   expect(strong.fadedAlpha).toBe(0.6)
   expect(
-    facetLifts(graph, strong, layers).map(panel => panel.fadedAlpha),
+    facetLifts(graph, strong, drawnSpec(graph, { ...fade, walks })).map(
+      panel => panel.fadedAlpha,
+    ),
   ).toEqual(strong.walks.map(() => 0.6))
 })
 
 test('a node under count lanes is hit as far as the lanes reach', () => {
   const { graph } = folded()
-  const lift = walkLift(
-    graph,
-    graph.paths!.map(p => ({ walk: p.name })),
-  )!
+  const lift = lifted(graph, allWalks(graph))!
   const band = countLanes(lift.walks)!.band
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
-  const ink = nodeInk(graph, nodeById, 2, 'depth', lift.walks)
+  const thin = drawnSpec(graph, depthAt(2))
+  const ink = nodeInk(graph, nodeById, thin, lift.walks)
   expect(ink.halfWidthPx('a+')).toBeCloseTo(band / 2)
+  expect(nodeInk(graph, nodeById, thin, 0).halfWidthPx('a+')).toBeLessThan(
+    band / 2,
+  )
   expect(
-    nodeInk(graph, nodeById, 2, 'depth', 0).halfWidthPx('a+'),
-  ).toBeLessThan(band / 2)
-  expect(
-    nodeInk(graph, nodeById, 80, 'depth', lift.walks).halfWidthPx('a+'),
+    nodeInk(
+      graph,
+      nodeById,
+      drawnSpec(graph, depthAt(80)),
+      lift.walks,
+    ).halfWidthPx('a+'),
   ).toBeGreaterThan(band / 2)
 })
 
@@ -1270,7 +1363,7 @@ test('a stretch not loaded folds as the loaded allele of its length at its site:
       .filter(node => node.stable?.rank !== 0)
       .map(node => [node.length, node.depth]),
   ).toEqual([[2950, 2]])
-  expect(drawnNodeWidth(graph, 'walks')).toBe('walks')
+  expect(graphPaint(drawnSpec(graph, BY_WALKS), graph).widthKind).toBe('walks')
 })
 
 test('a stretch not loaded under the fold rides the reference with the rest of its run', () => {
@@ -1334,7 +1427,8 @@ W\th2\t1\tchr\t0\t5000\t>a>y>c`,
   expect(clustered?.lengthSpan).toEqual({ least: 2900, most: 3000 })
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   expect(
-    figureData(graph, layout, { width: 600, height: 300 }).labels.text,
+    figureData(graph, layout, { spec: { width: 600, height: 300 } }).labels
+      .text,
   ).toContain('2.9\u20133 kb')
 })
 
@@ -1352,6 +1446,14 @@ const CHAIN = loadGraph(
   { referencePath: 'ref#0#chr' },
 )
 
+const ON_RAMP: GraphSpec = {
+  data: { region: 'chr:0-20000' },
+  nodes: {
+    encoding: { color: { field: 'position' }, strokeWidth: { value: 5 } },
+  },
+  links: { encoding: { strokeWidth: { value: 1.5 } } },
+}
+
 // a graph's nodes laid at 1 px per 100 bp, painted by reference position
 // over 0-20 kb
 function drawnOnRamp(graph: Graph, highlight?: WalkLift) {
@@ -1368,11 +1470,8 @@ function drawnOnRamp(graph: Graph, highlight?: WalkLift) {
     nodePositions,
     graph,
     nodeById: new Map(graph.nodes.map(node => [node.id, node])),
-    colorScheme: 'reference-position',
-    referenceRamp: computeReferenceRamp(graph, { start: 0, end: 20_000 }),
+    spec: drawnSpec(graph, ON_RAMP),
     axis: { scaleX: 1, scaleY: 1 },
-    contigThickness: 5,
-    connectorThickness: 1.5,
     drawPaths: false,
     highlight,
   })
@@ -1404,13 +1503,12 @@ test('a fold of a chain of reference nodes takes the hue the chain has at each p
 
 test('a lane coloured by reference position runs through its colours along a folded reference node', () => {
   const { graph: fold } = folded(CHAIN, 5000)
-  const ramp = computeReferenceRamp(fold, { start: 0, end: 20_000 })
-  const lift = walkLift(
+  const lift = lifted(
     fold,
     threadLayers(fold, [
       { walk: 'h1#1#chr', color: { field: 'reference', scheme: 'rainbow' } },
-    ]),
-    ramp,
+    ]).map(walkSpecOf),
+    ON_RAMP,
   )!
   const [walk] = lift.walks
   const lane = drawnOnRamp(fold, lift).nodeStrokes.filter(s => s.walk === 0)
@@ -1556,7 +1654,7 @@ test("a fold's shares count the haplotypes that walk a node, and those that walk
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
   )
-  const shares = labelledNodeShares(graph, true)
+  const shares = labelledNodeShares(graph, SHARES)
   const skipped = graph.nodes.find(n => n.length === 168)!
   expect(shares.of).toBe(4)
   expect(shares.texts.get(skipped.id)).toBe(formatShare(2, 4))
@@ -1580,9 +1678,7 @@ W\th1\t1\tchr\t0\t1000000\t>a>c`,
   const { graph } = folded(wide, 500)
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const lines = figureData(graph, layout, {
-    nodeWidth: 'walks',
-    edgeWidth: 'walks',
-    width: 1000,
+    spec: { ...BY_WALKS, width: 1000 },
   }).meta.graphKey.text
   expect(lines.filter(line => line.includes('not drawn'))).toEqual([])
 })
@@ -1596,21 +1692,17 @@ test('the key gives a link no haplotype walks both ends of as 0 haplotypes', () 
     ),
   }
   const layout = layoutModeByValue('ordered').run(thin, undefined)!
+  const spec = drawnSpec(thin, BY_WALKS)
   const batch = buildGeometry({
     graph: thin,
     nodeById: new Map(thin.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    spec,
     drawPaths: false,
-    nodeWidth: 'walks',
-    edgeWidth: 'walks',
     axis: { scaleX: 0.1, scaleY: 0.1 },
   })
   const key = graphKey(thin, layout, {
-    nodeWidth: 'walks',
-    edgeWidth: 'walks',
+    spec,
     marks: drawnMarks([batch]),
   })
   expect(

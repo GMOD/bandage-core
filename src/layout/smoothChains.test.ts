@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 
 import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
-import { engineSettingsOf, forceLayout } from '../pipeline'
+import { forceLayout } from '../pipeline'
 import { smoothChain } from './smoothChains'
 
 import type { LayoutEngine } from '../pipeline'
@@ -50,6 +50,6 @@ test('a force layout draws what its engine bent as a curve', async () => {
       result: { nodePositions: { '1+': corner } },
       duration: 0,
     })
-  const { result } = await forceLayout(graph, engineSettingsOf(), engine)
+  const { result } = await forceLayout(graph, {}, engine)
   expect(Math.max(...turns(result.nodePositions['1+']!))).toBeLessThan(20)
 })

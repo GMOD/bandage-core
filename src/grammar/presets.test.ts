@@ -1,5 +1,3 @@
-import { COLOR_SCHEMES } from '../colorSchemes'
-import { NODE_WIDTHS } from '../nodeWidths'
 import {
   LANE_COLOR_PRESETS,
   NODE_COLOR_PRESETS,
@@ -8,13 +6,24 @@ import {
 } from './presets'
 import { readGraphSpec } from './read'
 
-test('every colour and width menu entry today has a preset', () => {
-  expect(NODE_COLOR_PRESETS.map(p => p.label)).toEqual(
-    COLOR_SCHEMES.map(s => s.label),
-  )
-  expect(NODE_WIDTH_PRESETS.map(p => p.label)).toEqual(
-    NODE_WIDTHS.map(w => w.label),
-  )
+test('every colour and width menu entry the flat settings had has a preset', () => {
+  expect(NODE_COLOR_PRESETS.map(p => p.label)).toEqual([
+    'Auto',
+    'Uniform',
+    'Random',
+    'Rainbow',
+    'Depth',
+    'Node length',
+    'Stable rank',
+    'Reference position',
+    'Grey',
+  ])
+  expect(NODE_WIDTH_PRESETS.map(p => p.label)).toEqual([
+    'By walks',
+    'By depth',
+    'By frequency',
+    'Uniform',
+  ])
 })
 
 test('every preset reads as a spec', () => {

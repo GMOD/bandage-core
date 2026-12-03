@@ -1,11 +1,31 @@
 import { LINK_HEAD_SPACING_PX, buildGeometry } from './GeometryBuilder'
 import { directedRuns, spreadHeads } from './linkRuns'
+import { drawnSpec } from './specFixtures'
 
-import type { GraphEdge } from '../types'
+import type { GraphSpec } from '../grammar/spec'
+import type { Graph, GraphEdge } from '../types'
 import type { BuildOptions } from './GeometryBuilder'
 
 // every export still runs as written, and its calls are counted
 vi.mock(import('./linkRuns'), { spy: true })
+
+const specOf = (
+  graph: Graph,
+  nodePx: number,
+  linkPx: number,
+  spec: GraphSpec = {},
+) =>
+  drawnSpec(graph, {
+    ...spec,
+    nodes: {
+      encoding: { strokeWidth: { value: nodePx }, ...spec.nodes?.encoding },
+    },
+    links: {
+      encoding: { strokeWidth: { value: linkPx }, ...spec.links?.encoding },
+    },
+  })
+
+const shownSmall: GraphSpec = { sites: { small: { show: true } } }
 
 const chain = (n: number) =>
   Array.from({ length: n - 1 }, (_, i) => ({ from: `N${i}`, to: `N${i + 1}` }))
@@ -126,9 +146,7 @@ describe('heads along a run of joints', () => {
       },
       graph: g,
       nodeById: new Map(g.nodes.map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness: 2,
+      spec: specOf(g, 6, 2),
       drawPaths: false,
     })
 
@@ -192,11 +210,8 @@ describe('the heads spread along runs, kept from one build to the next', () => {
       ),
       graph,
       nodeById: new Map(nodes.map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness: 2,
+      spec: specOf(graph, 6, 2, shownSmall),
       drawPaths: false,
-      smallSites: 'nodes',
     }
   }
   // the same build with nothing any earlier build could have kept
@@ -282,11 +297,40 @@ describe('the heads spread along runs, kept from one build to the next', () => {
     ['strands naming the ends links join', () => ({ stranded: true })],
     ['the skips', () => ({ deletions: new Map([[9, []]]) })],
     ['the hidden links', () => ({ hiddenEdges: new Set([9]) })],
-    ['what is folded', () => ({ smallSites: 'hidden' })],
-    ['the link thickness', () => ({ connectorThickness: 8 })],
-    ['the node thickness', () => ({ contigThickness: 24 })],
-    ['node width by depth', () => ({ nodeWidth: 'depth' })],
-    ['link width by walks', () => ({ edgeWidth: 'walks' })],
+    [
+      'what is folded',
+      o => ({
+        spec: specOf(o.graph, 6, 2, { sites: { small: { show: false } } }),
+      }),
+    ],
+    ['the link thickness', o => ({ spec: specOf(o.graph, 6, 8, shownSmall) })],
+    ['the node thickness', o => ({ spec: specOf(o.graph, 24, 2, shownSmall) })],
+    [
+      'node width by depth',
+      o => ({
+        spec: specOf(o.graph, 6, 2, {
+          ...shownSmall,
+          nodes: {
+            encoding: {
+              strokeWidth: { field: 'depth', scale: { type: 'sqrt' } },
+            },
+          },
+        }),
+      }),
+    ],
+    [
+      'link width by walks',
+      o => ({
+        spec: specOf(o.graph, 6, 2, {
+          ...shownSmall,
+          links: {
+            encoding: {
+              strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+            },
+          },
+        }),
+      }),
+    ],
     ['path ribbons', () => ({ drawPaths: true })],
   ])(
     'a build that changes %s spreads them again, as a build with nothing kept does',

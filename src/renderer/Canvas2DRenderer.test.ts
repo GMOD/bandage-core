@@ -14,9 +14,47 @@ import {
 import { buildGeometry } from './GeometryBuilder'
 import { FADED_ALPHA, abgrToCssRgba, packAbgr } from './colorBits'
 import { recordingCanvas } from './recordingCanvas'
+import { drawnSpec } from './specFixtures'
 import { svgCanvas } from './svgCanvas'
 
+import type { GraphSpec } from '../grammar/spec'
+import type { Graph } from '../types'
 import type { TransformUniform } from './types'
+
+const specOf = (
+  graph: Graph,
+  nodePx: number,
+  linkPx: number,
+  spec: GraphSpec = {},
+) =>
+  drawnSpec(graph, {
+    ...spec,
+    nodes: {
+      encoding: { strokeWidth: { value: nodePx }, ...spec.nodes?.encoding },
+    },
+    links: {
+      encoding: { strokeWidth: { value: linkPx }, ...spec.links?.encoding },
+    },
+  })
+
+const withSpec = (
+  graph: Graph,
+  nodePx: number,
+  linkPx: number,
+  spec?: GraphSpec,
+) => ({ graph, spec: specOf(graph, nodePx, linkPx, spec) })
+
+const byDepth: GraphSpec = {
+  nodes: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'sqrt' } } },
+  },
+}
+
+const linksByWalks: GraphSpec = {
+  links: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'linear' } } },
+  },
+}
 
 // isotropic: one scale for both axes, which is every layout but the row ones
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
@@ -58,18 +96,19 @@ function batchOf2Edges() {
         { x: 90, y: 0 },
       ],
     },
-    graph: {
-      name: 'test',
-      nodes,
-      edges: [
-        { from: 'A+', to: 'B+' },
-        { from: 'B+', to: 'C+' },
-      ],
-    },
     nodeById: new Map(nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    ...withSpec(
+      {
+        name: 'test',
+        nodes,
+        edges: [
+          { from: 'A+', to: 'B+' },
+          { from: 'B+', to: 'C+' },
+        ],
+      },
+      10,
+      4,
+    ),
     drawPaths: false,
     axis: iso(),
   })
@@ -248,13 +287,14 @@ test('a thin shallow node over a wide deep one is painted after it', () => {
           { x: 10, y: 0 },
         ],
       },
-      graph: { name: 'test', nodes: [shallow, deep], edges: [] },
       nodeById: new Map([shallow, deep].map(n => [n.id, n])),
-      colorScheme: 'uniform',
-      contigThickness: 6,
-      connectorThickness: 2,
+      ...withSpec(
+        { name: 'test', nodes: [shallow, deep], edges: [] },
+        6,
+        2,
+        byDepth,
+      ),
       drawPaths: false,
-      nodeWidth: 'depth',
       axis: iso(),
     }),
   )
@@ -285,13 +325,9 @@ function depthBatch(
         ],
       ]),
     ),
-    graph: { name: 'test', nodes: drawn, edges: [] },
     nodeById: new Map(drawn.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    ...withSpec({ name: 'test', nodes: drawn, edges: [] }, 6, 2, byDepth),
     drawPaths: false,
-    nodeWidth: 'depth',
     axis: iso(),
   })
 }
@@ -394,11 +430,8 @@ function rowOfNodes(count: number, at: (i: number) => number, length: number) {
         ],
       ]),
     ),
-    graph: { name: 'test', nodes: row, edges: [] },
     nodeById: new Map(row.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 6,
-    connectorThickness: 2,
+    ...withSpec({ name: 'test', nodes: row, edges: [] }, 6, 2),
     drawPaths: false,
     axis: iso(),
   })
@@ -471,11 +504,8 @@ test('a hairline under the width step is drawn at its own width', () => {
           { x: 10, y: 0 },
         ],
       },
-      graph: { name: 'test', nodes: [hair], edges: [] },
       nodeById: new Map([[hair.id, hair]]),
-      colorScheme: 'uniform',
-      contigThickness: 0.1,
-      connectorThickness: 2,
+      ...withSpec({ name: 'test', nodes: [hair], edges: [] }, 0.1, 2),
       drawPaths: false,
       axis: iso(),
     }),
@@ -502,19 +532,20 @@ function skipBatch(scale: number) {
         { x: 90, y: 0 },
       ],
     },
-    graph: {
-      name: 'test',
-      nodes,
-      edges: [
-        { from: 'A+', to: 'B+' },
-        { from: 'B+', to: 'C+' },
-        { from: 'A+', to: 'C+' },
-      ],
-    },
     nodeById: new Map(nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    ...withSpec(
+      {
+        name: 'test',
+        nodes,
+        edges: [
+          { from: 'A+', to: 'B+' },
+          { from: 'B+', to: 'C+' },
+          { from: 'A+', to: 'C+' },
+        ],
+      },
+      10,
+      4,
+    ),
     drawPaths: false,
     axis: iso(scale),
     deletions: new Map([[2, ['B+']]]),
@@ -591,19 +622,20 @@ describe('a link turning strand against the reference is painted over the nodes 
         { x: 70, y: 0 },
       ],
     },
-    graph: {
-      name: 'test',
-      nodes: anchored,
-      edges: [
-        { from: 'A+', to: 'B+', fromStrand: '+', toStrand: '-' },
-        { from: 'B+', to: 'C+', fromStrand: '-', toStrand: '+' },
-        { from: 'A+', to: 'C+', fromStrand: '+', toStrand: '-' },
-      ],
-    },
     nodeById: new Map(anchored.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    ...withSpec(
+      {
+        name: 'test',
+        nodes: anchored,
+        edges: [
+          { from: 'A+', to: 'B+', fromStrand: '+', toStrand: '-' },
+          { from: 'B+', to: 'C+', fromStrand: '-', toStrand: '+' },
+          { from: 'A+', to: 'C+', fromStrand: '+', toStrand: '-' },
+        ],
+      },
+      10,
+      4,
+    ),
     drawPaths: false,
     axis: iso(),
     stranded: true,
@@ -646,6 +678,7 @@ test("a lifted walk's lane on a link turning strand against the reference is a t
     ),
     'ref',
   )
+  const spec = specOf(graph, 10, 4, { walks: [{ name: 'alt#1#chr' }] })
   const batch = buildGeometry({
     nodePositions: {
       'r1+': [
@@ -663,13 +696,11 @@ test("a lifted walk's lane on a link turning strand against the reference is a t
     },
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    spec,
     drawPaths: false,
     axis: iso(),
     stranded: true,
-    highlight: walkLift(graph, [{ walk: 'alt#1#chr' }]),
+    highlight: walkLift(graph, spec),
   })
   const turning = graph.edges.flatMap((e, i) =>
     e.fromStrand !== e.toStrand ? [i] : [],
@@ -703,24 +734,25 @@ test('a short skip is painted after a long one it crosses', () => {
         { x: 110, y: 0 },
       ],
     },
-    graph: {
-      name: 'test',
-      nodes: four,
-      edges: [
-        { from: 'A+', to: 'B+' },
-        { from: 'B+', to: 'C+' },
-        { from: 'C+', to: 'D+' },
-        { from: 'A+', to: 'C+', pathIds: ['one'] },
-        { from: 'A+', to: 'D+', pathIds: ['two', 'three', 'four'] },
-      ],
-      // the skips are as thick as their walks, so their strokes tell apart
-      paths: [{ name: 'one#1#c', nodeIds: ['A+', 'C+'] }],
-    },
-    edgeWidth: 'walks',
     nodeById: new Map(four.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    ...withSpec(
+      {
+        name: 'test',
+        nodes: four,
+        edges: [
+          { from: 'A+', to: 'B+' },
+          { from: 'B+', to: 'C+' },
+          { from: 'C+', to: 'D+' },
+          { from: 'A+', to: 'C+', pathIds: ['one'] },
+          { from: 'A+', to: 'D+', pathIds: ['two', 'three', 'four'] },
+        ],
+        // the skips are as thick as their walks, so their strokes tell apart
+        paths: [{ name: 'one#1#c', nodeIds: ['A+', 'C+'] }],
+      },
+      10,
+      4,
+      linksByWalks,
+    ),
     drawPaths: false,
     axis: iso(),
     deletions: new Map([
@@ -762,22 +794,23 @@ test('in a graph without walks, a skip drawn as its plain link is painted after 
         { x: 110, y: 0 },
       ],
     },
-    graph: {
-      name: 'test',
-      nodes: four,
-      edges: [
-        { from: 'A+', to: 'B+' },
-        { from: 'B+', to: 'C+' },
-        { from: 'C+', to: 'D+' },
-        { from: 'A+', to: 'C+', pathIds: ['one'] },
-        { from: 'A+', to: 'D+', pathIds: ['two', 'three', 'four'] },
-      ],
-    },
-    edgeWidth: 'walks',
     nodeById: new Map(four.map(n => [n.id, n])),
-    colorScheme: 'uniform',
-    contigThickness: 10,
-    connectorThickness: 4,
+    ...withSpec(
+      {
+        name: 'test',
+        nodes: four,
+        edges: [
+          { from: 'A+', to: 'B+' },
+          { from: 'B+', to: 'C+' },
+          { from: 'C+', to: 'D+' },
+          { from: 'A+', to: 'C+', pathIds: ['one'] },
+          { from: 'A+', to: 'D+', pathIds: ['two', 'three', 'four'] },
+        ],
+      },
+      10,
+      4,
+      linksByWalks,
+    ),
     drawPaths: false,
     axis: iso(),
     deletions: new Map([

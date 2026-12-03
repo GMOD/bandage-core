@@ -16,7 +16,7 @@ import { pushTo } from './util/groups'
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
 import type { OwnRows } from './siteCarriers'
-import type { GraphEncoding } from './siteEncoding'
+import type { SiteEncoding } from './siteEncoding'
 import type { Graph, GraphPath, SiteLength, Sites } from './types'
 import type { WalkLayer } from './walkEncoding'
 import type {
@@ -439,15 +439,15 @@ export function foldedGraph(
     departing?: readonly string[]
     sites?: Sites
     openSites?: readonly SiteRef[]
-    encoding?: GraphEncoding
+    encoding?: SiteEncoding
     ownRuns?: OwnRows
     // the sides on which the read holds the reference's steps past the
     // stretch it drew, so its sequence leads on outside the loaded region
     referenceGoesOn?: ReferenceGoesOn
   },
 ): Graph {
-  const siteEncoding = siteEncodingOf(encoding?.site)
-  const plain = siteEncoding.thickness.field === 'haplotypes'
+  const siteEncoding = siteEncodingOf(encoding)
+  const plain = siteEncoding.strokeWidth?.field === 'haplotypes'
   const index = new Map(fold.nodes.map((node, i) => [node.name, i]))
   const opened = (node: FoldedNode) =>
     openSites.some(
@@ -774,7 +774,7 @@ export function foldedGraph(
       stepless,
       departing: [...new Set(departing)],
       sites,
-      encoding: { site: siteEncoding },
+      encoding: siteEncoding,
     },
   }
 }
@@ -839,7 +839,7 @@ export function foldThreads(
     cluster?: boolean
     sites?: Sites
     openSites?: readonly SiteRef[]
-    encoding?: GraphEncoding
+    encoding?: SiteEncoding
   } = {},
 ): ThreadFoldResult {
   const unfolded = (reason: string): ThreadFoldResult => ({
@@ -945,6 +945,12 @@ export function threadLayers(
   }
   return [...byThread.values(), ...loose]
 }
+
+// What threadLayers' layers picked, by thread, for walkLift
+export const threadPicks = (layers: readonly WalkLayer[]) =>
+  new Map(
+    layers.flatMap(layer => (layer.picked ? [[layer.walk, layer.picked]] : [])),
+  )
 
 // The threads through a node, for a hover: what a key calls each, what its
 // haplotypes differ by under the fold, and the line a hover writes for it,
