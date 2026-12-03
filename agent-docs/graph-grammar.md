@@ -218,7 +218,13 @@ into its spelling rulings once GGV's schema is checked against them.
   `auto`; a tube map's fold of short variants is the same step. ADR-299 refuses
   a display's transform of feature records, not this one, which runs on the
   graph. `coarsen` names nothing: core's tube-map fold is foldTubeMap, which a
-  tube-map mode reaches through the fold step (specTubeMapFold)
+  tube-map mode reaches through the fold step (specTubeMapFold). Core runs them
+  in transformedGraph, which laidOutGraph calls: the fold is foldedCut
+  (foldThreads over graph-fold, `auto` at FOLD_PX of the figure's px over
+  `data.region`), the merge is mergeRuns' chains with the walks stepping each
+  once a pass, and unstrand reads every walk forward, turning round one that
+  reads most of its bp reversed, and joins every link end to start, so two links
+  that differed by strand alone are one band
 - **`stat`** is ggplot2's, on a part: `identity` draws each walk; `band` draws
   one band per edge, its count and share stat variables (`after_stat`); `route`
   draws one tube per route. `sort: 'route'` orders tubes by route without

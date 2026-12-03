@@ -20,6 +20,7 @@ import {
   sizeLeader,
   writesShare,
 } from './graphLabels'
+import { transformedGraph } from './graphTransform'
 import { geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
 import { layoutEngine } from './layoutEngines'
@@ -1185,10 +1186,11 @@ function checkLayout(mode: string) {
   }
 }
 
-// A graph laid out as a spec asks: by its layout mode, or by the force engine
-// where the mode leaves the layout to it. The graph is GFA text, or a region
-// read from a walk file as tables. The spec is read here, and refused with
-// every problem the reader finds.
+// A graph laid out as a spec asks: its transform's steps run on it, then
+// laid out by its layout mode, or by the force engine where the mode leaves
+// the layout to it. The graph is GFA text, or a region read from a walk file
+// as tables. The spec is read here, and refused with every problem the reader
+// finds.
 export async function laidOutGraph(
   source: string | GraphTables,
   name: string,
@@ -1197,9 +1199,12 @@ export async function laidOutGraph(
   const spec = graphSpecOf(given)
   const mode = spec.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
   checkLayout(mode)
-  const graph = withFrequencies(
-    loadGraph(source, name, { referencePath: spec.data?.reference }),
-    spec.data?.frequencies,
+  const graph = transformedGraph(
+    withFrequencies(
+      loadGraph(source, name, { referencePath: spec.data?.reference }),
+      spec.data?.frequencies,
+    ),
+    spec,
   )
   const layout =
     layoutModeByValue(mode).run(graph, figureRegion(spec)) ??

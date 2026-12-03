@@ -2,7 +2,7 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { facetCells, facetSettingOf } from './facetGrid'
 import { parseRegion } from './gbzCut'
 import { graphSpecOf, refused } from './grammar/read'
-import { resolvedSpecOf } from './grammar/resolve'
+import { resolvedSpecOf, walkLayerOf, walkSpecOf } from './grammar/resolve'
 import { walkRowsExtent } from './layout/walkRowLayout'
 import { pathColorsLegible, pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds } from './pipeline'
@@ -10,6 +10,7 @@ import { referenceNameOf } from './reference'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { graphPaint } from './renderer/graphPaint'
+import { threadLayers, threadPicks } from './threadFold'
 import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
@@ -38,7 +39,11 @@ export function figureScene(
   o: FigureSceneOptions,
   rowsFit?: ReadoutFit,
 ) {
-  const stated = graphSpecOf(o.spec ?? {})
+  const given = graphSpecOf(o.spec ?? {})
+  const threads = graph.threadFold
+    ? threadLayers(graph, (given.walks ?? []).map(walkLayerOf))
+    : undefined
+  const stated = threads ? { ...given, walks: threads.map(walkSpecOf) } : given
   const spec =
     stated.frame === 'view' && !o.view
       ? refused([
@@ -66,7 +71,9 @@ export function figureScene(
     spec.deletions?.show,
   )
   const walkNames = (spec.walks ?? []).map(w => w.name)
-  const lift = layout.tubeMap ? undefined : walkLift(graph, spec)
+  const lift = layout.tubeMap
+    ? undefined
+    : walkLift(graph, spec, threads && threadPicks(threads))
   const unmatchedWalks = layout.tubeMap
     ? []
     : [...new Set(walkNames)].filter(name => !lift?.names.has(name))

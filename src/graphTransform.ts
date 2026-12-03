@@ -1,0 +1,375 @@
+import { isBackbone } from './anchoredNodes'
+import { FOLD_PX, foldedCut } from './foldedCut'
+import { parseRegion } from './gbzCut'
+import { linkKey } from './gfa/linkKey'
+import { GRAPH_DEFAULTS } from './grammar/defaults'
+import { BOX_MODES } from './grammar/spec'
+import { mergeRuns } from './layout/mergeRuns'
+import { pathOrigin } from './pathAnchoring'
+import { PathVisits, PathVisitsBuilder } from './pathVisits'
+import { siteEncodingOf } from './siteEncoding'
+import { stepVisits } from './stepVisits'
+import { specTubeMapFold } from './tubeMap/fold'
+import { ownStrand, strandSides } from './util/geometry'
+
+import type { GraphGap } from './gfa/departures'
+import type { FoldStep, GraphSpec, TransformStep } from './grammar/spec'
+import type { Graph, GraphEdge, GraphPath } from './types'
+
+type Strand = '+' | '-'
+
+const flip = (strand: Strand): Strand => (strand === '+' ? '-' : '+')
+
+const statedStrands = (edge: GraphEdge) => ({
+  from: edge.fromStrand ?? ownStrand(edge.from),
+  to: edge.toStrand ?? ownStrand(edge.to),
+})
+
+export function autoFoldBp(graph: Graph, spec: GraphSpec) {
+  const region = spec.data?.region ? parseRegion(spec.data.region) : undefined
+  const backbone = graph.nodes.filter(isBackbone)
+  const reference = backbone.length
+    ? Math.max(...backbone.map(n => n.stable.start + n.length)) -
+      Math.min(...backbone.map(n => n.stable.start))
+    : graph.nodes.reduce((bp, n) => bp + n.length, 0)
+  const span = region ? region.end - region.start : reference
+  return Math.round((FOLD_PX * span) / (spec.width ?? GRAPH_DEFAULTS.width))
+}
+
+function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
+  const threshold =
+    step.threshold === 'auto' ? autoFoldBp(graph, spec) : step.threshold
+  return BOX_MODES.some(mode => mode === spec.layout?.mode)
+    ? (specTubeMapFold(graph, spec)?.graph ?? graph)
+    : foldedCut(graph, graph.reads ? 0 : threshold, {
+        region: spec.data?.region ? parseRegion(spec.data.region) : undefined,
+        sites: step.sites === 'open' ? 'open' : 'collapsed',
+        openSites: step.sites === 'open' ? [] : (step.sites ?? []),
+        encoding: siteEncodingOf(spec.sites?.encoding),
+      }).graph
+}
+
+function stepStrands(graph: Graph) {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const paths = graph.paths ?? []
+  const visits = graph.pathVisits
+  const at = visits
+    ? stepVisits(visits, paths, id => byId.get(id)?.name)
+    : undefined
+  return paths.map((path, p) =>
+    path.nodeIds.map((id, i): Strand => {
+      const visit = at?.[p]?.[i] ?? -1
+      return visits && visit >= 0 ? visits.strand(visit) : ownStrand(id)
+    }),
+  )
+}
+
+function joinedLinks(held: GraphEdge, edge: GraphEdge): GraphEdge {
+  const pathIds = [
+    ...new Set([...(held.pathIds ?? []), ...(edge.pathIds ?? [])]),
+  ]
+  return {
+    ...held,
+    ...(pathIds.length ? { pathIds } : {}),
+    ...(held.passes !== undefined || edge.passes !== undefined
+      ? { passes: (held.passes ?? 0) + (edge.passes ?? 0) }
+      : {}),
+  }
+}
+
+function passStarts(
+  ids: readonly string[],
+  strandAt: (i: number) => Strand,
+  runOf: ReadonlyMap<string, { head: string; index: number }>,
+) {
+  return ids.flatMap((id, i) => {
+    const run = runOf.get(id)
+    const before = i > 0 ? runOf.get(ids[i - 1]!) : undefined
+    const along = strandAt(i) === ownStrand(id) ? 1 : -1
+    return run &&
+      before?.head === run.head &&
+      run.index - before.index === along
+      ? []
+      : [i]
+  })
+}
+
+// The merge step: each of mergeRuns' chains one node, stepped once a pass
+export function mergedChains(graph: Graph): Graph {
+  const placeholders = new Set(
+    graph.nodes.filter(node => node.placeholder).map(node => node.id),
+  )
+  const { graph: merged, runs } = mergeRuns(graph, placeholders)
+  const runOf = new Map(
+    [...runs].flatMap(([head, members]) =>
+      members.map((id, index) => [id, { head, index }] as const),
+    ),
+  )
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const nodes = merged.nodes.map(node =>
+    runs.has(node.id) ? { ...byId.get(node.id), ...node } : byId.get(node.id)!,
+  )
+  const sides = graph.edges.map(strandSides)
+  const edges = new Map<string, GraphEdge>()
+  graph.edges.forEach((edge, i) => {
+    const side = sides[i]!
+    const a = runOf.get(edge.from)
+    const b = runOf.get(edge.to)
+    const join =
+      !!a &&
+      a.head === b?.head &&
+      b.index === a.index + 1 &&
+      side.from === 'end' &&
+      side.to === 'start'
+    const from = a?.head ?? edge.from
+    const to = b?.head ?? edge.to
+    const key = `${from}|${side.from}>${to}|${side.to}`
+    const held = edges.get(key)
+    if (!join) {
+      edges.set(
+        key,
+        held
+          ? joinedLinks(held, edge)
+          : {
+              ...edge,
+              from,
+              to,
+              fromStrand:
+                side.from === 'start' ? flip(ownStrand(from)) : ownStrand(from),
+              toStrand: side.to === 'end' ? flip(ownStrand(to)) : ownStrand(to),
+            },
+      )
+    }
+  })
+  const strands = stepStrands(graph)
+  const visits = graph.pathVisits
+  const at = visits
+    ? stepVisits(visits, graph.paths ?? [], id => byId.get(id)?.name)
+    : undefined
+  const headOf = (id: string) => runOf.get(id)?.head ?? id
+  const kept = (graph.paths ?? []).map((path, p) =>
+    passStarts(path.nodeIds, i => strands[p]![i]!, runOf),
+  )
+  const paths = (graph.paths ?? []).map((path, p): GraphPath => {
+    const steps = kept[p]!
+    const refStarts = path.refStarts
+    return {
+      ...path,
+      nodeIds: steps.map(i => headOf(path.nodeIds[i]!)),
+      ...(refStarts
+        ? { refStarts: Float64Array.from(steps, i => refStarts[i]!) }
+        : {}),
+    }
+  })
+  const pathVisits =
+    visits && at && mergedVisits(visits, graph, kept, at, runOf)
+  const gaps = graph.gaps?.map((gap): GraphGap => ({
+    ...gap,
+    segments: gap.segments.map(segment => {
+      const steps = passStarts(
+        segment.nodes,
+        i =>
+          segment.reversed[i]
+            ? flip(ownStrand(segment.nodes[i]!))
+            : ownStrand(segment.nodes[i]!),
+        runOf,
+      )
+      return {
+        ...segment,
+        nodes: steps.map(i => headOf(segment.nodes[i]!)),
+        reversed: steps.map(i => segment.reversed[i]!),
+      }
+    }),
+  }))
+  return runs.size === 0
+    ? graph
+    : {
+        ...graph,
+        nodes,
+        edges: [...edges.values()],
+        ...(graph.paths ? { paths } : {}),
+        ...(pathVisits ? { pathVisits } : {}),
+        ...(gaps ? { gaps } : {}),
+      }
+}
+
+function mergedVisits(
+  visits: PathVisits,
+  graph: Graph,
+  kept: readonly number[][],
+  at: readonly Int32Array[],
+  runOf: ReadonlyMap<string, { head: string; index: number }>,
+) {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const inRun = new Set(
+    [...runOf.keys()].flatMap(id => byId.get(id)?.name ?? []),
+  )
+  const builder = new PathVisitsBuilder()
+  visits.segments.forEach((segment, s) => {
+    if (!inRun.has(segment)) {
+      const slot = builder.declare(segment)
+      for (let i = visits.offsets[s]!; i < visits.offsets[s + 1]!; i++) {
+        const p = visits.path[i]!
+        builder.addAt(
+          slot,
+          builder.pathOf(visits.paths[p]!, visits.samples[p]!),
+          visits.start[i]!,
+          visits.reversed[i] === 1,
+        )
+      }
+    }
+  })
+  ;(graph.paths ?? []).forEach((path, p) => {
+    for (const i of kept[p]!) {
+      const id = path.nodeIds[i]!
+      const run = runOf.get(id)
+      const visit = at[p]![i]!
+      if (run && visit >= 0) {
+        const along = visits.strand(visit) === ownStrand(id)
+        const head = byId.get(run.head)!
+        const strand = along ? ownStrand(head.id) : flip(ownStrand(head.id))
+        builder.add(
+          head.name,
+          visits.paths[visits.path[visit]!]!,
+          visits.samples[visits.path[visit]!]!,
+          visits.start[visit]!,
+          strand === '-',
+        )
+      }
+    }
+  })
+  return builder.build()
+}
+
+// The unstrand step: walks read forward, one reading most of its bp reversed
+// turned round, and links joined end to start in the order the first walk
+// takes them, so links that differed by strand alone are one
+export function unstranded(graph: Graph): Graph {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const lengthOf = (id: string) => byId.get(id)?.length ?? 0
+  const paths = graph.paths ?? []
+  const strands = stepStrands(graph)
+  const turned = paths.map(
+    (path, p) =>
+      path.nodeIds.reduce(
+        (bp, id, i) =>
+          bp + (strands[p]![i] === ownStrand(id) ? -1 : 1) * lengthOf(id),
+        0,
+      ) > 0,
+  )
+  const linkAt = new Map(
+    graph.edges.map((edge, i) => {
+      const stated = statedStrands(edge)
+      return [linkKey(edge.from, stated.from, edge.to, stated.to), i] as const
+    }),
+  )
+  const walkedWay = new Map<number, { from: string; to: string }>()
+  paths.forEach((path, p) => {
+    path.nodeIds.forEach((to, i) => {
+      const from = path.nodeIds[i - 1]
+      const ei =
+        from === undefined
+          ? undefined
+          : linkAt.get(linkKey(from, strands[p]![i - 1], to, strands[p]![i]))
+      if (ei !== undefined && !walkedWay.has(ei)) {
+        walkedWay.set(
+          ei,
+          turned[p] ? { from: to, to: from! } : { from: from!, to },
+        )
+      }
+    })
+  })
+  const edges = new Map<string, GraphEdge>()
+  graph.edges.forEach((edge, i) => {
+    const stated = statedStrands(edge)
+    const reversed =
+      stated.from !== ownStrand(edge.from) && stated.to !== ownStrand(edge.to)
+    const way =
+      walkedWay.get(i) ??
+      (reversed
+        ? { from: edge.to, to: edge.from }
+        : { from: edge.from, to: edge.to })
+    const key = linkKey(
+      way.from,
+      ownStrand(way.from),
+      way.to,
+      ownStrand(way.to),
+    )
+    const held = edges.get(key)
+    edges.set(
+      key,
+      held
+        ? joinedLinks(held, edge)
+        : {
+            ...edge,
+            ...way,
+            fromStrand: ownStrand(way.from),
+            toStrand: ownStrand(way.to),
+          },
+    )
+  })
+  const turnedWalks = new Set(
+    paths.flatMap((path, p) => (turned[p] ? [pathOrigin(path.name).name] : [])),
+  )
+  const visits = graph.pathVisits
+  return {
+    ...graph,
+    edges: [...edges.values()],
+    ...(graph.paths
+      ? {
+          paths: paths.map((path, p) => (turned[p] ? turnedPath(path) : path)),
+        }
+      : {}),
+    ...(visits
+      ? {
+          pathVisits: new PathVisits({
+            segments: visits.segments,
+            offsets: visits.offsets,
+            path: visits.path,
+            start: visits.start,
+            reversed: new Uint8Array(visits.reversed.length),
+            paths: visits.paths,
+            samples: visits.samples,
+          }),
+        }
+      : {}),
+    ...(graph.gaps
+      ? {
+          gaps: graph.gaps.map(gap => ({
+            ...gap,
+            segments: gap.segments.map(segment => ({
+              ...segment,
+              nodes: turnedWalks.has(pathOrigin(gap.name).name)
+                ? segment.nodes.toReversed()
+                : segment.nodes,
+              reversed: segment.reversed.map(() => false),
+            })),
+          })),
+        }
+      : {}),
+  }
+}
+
+function turnedPath(path: GraphPath): GraphPath {
+  const { nodeIds, refStarts, trimmedBefore, trimmedAfter, ...rest } = path
+  return {
+    ...rest,
+    nodeIds: nodeIds.toReversed(),
+    ...(refStarts ? { refStarts: refStarts.slice().reverse() } : {}),
+    ...(trimmedAfter === undefined ? {} : { trimmedBefore: trimmedAfter }),
+    ...(trimmedBefore === undefined ? {} : { trimmedAfter: trimmedBefore }),
+  }
+}
+
+const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
+  step.type === 'fold'
+    ? folded(graph, spec, step)
+    : step.type === 'merge'
+      ? mergedChains(graph)
+      : unstranded(graph)
+
+export const transformedGraph = (graph: Graph, spec: GraphSpec) =>
+  (spec.transform ?? []).reduce<Graph>(
+    (drawn, step) => stepOf(drawn, spec, step),
+    graph,
+  )
