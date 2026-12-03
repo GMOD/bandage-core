@@ -1,13 +1,32 @@
 import { laidOutGraph } from './figureData'
 import { figureRegion } from './figureScene'
 import { genesOnRow, placeRowGenes } from './layout/walkRowDraw'
+import { sharedRowOrder } from './layout/walkRowLinks'
 import { filterSamples, walkRows } from './layout/walkRows'
 
 import type { FigureOptions } from './figure'
 import type { GeneModel } from './genes/genePins'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
+import type { WalkRow } from './layout/walkRows'
 import type { Graph } from './types'
+
+// The samples or sample#haplotypes the rows keep: rows.kept's, the lifted
+// walks' haplotypes where it lists `lifted`, and else data.haplotypes'
+function keptRows(spec: GraphSpec) {
+  const kept = spec.rows?.kept ?? []
+  return kept.includes('lifted')
+    ? (spec.walks ?? []).map(walk => walk.name.split('#').slice(0, 2).join('#'))
+    : kept.length > 0
+      ? [...kept]
+      : spec.data?.haplotypes && [...spec.data.haplotypes]
+}
+
+// rows.sort shared: each row under the one it shares the most sequence with
+function sharedOrder<R extends WalkRow>(reference: R, rows: readonly R[]) {
+  const all = [reference, ...rows]
+  return sharedRowOrder(all).flatMap(i => (i > 0 ? [all[i]!] : []))
+}
 
 // What bandage-figure hands figureSvg for a spec once its graph and genes are
 // read: the graph laid out as the spec asks, and the walk rows its rows.show
@@ -22,9 +41,12 @@ export async function specFigureInputs(
 ) {
   const { graph, layout } = await laidOutGraph(source, name, spec)
   const genes = await genesOf(graph)
+  const rowSpec = spec.rows
   const compared =
-    spec.rows?.ribbons?.show === true || spec.rows?.blocks?.show === true
-  const bars = spec.rows?.show
+    rowSpec?.ribbons?.show === true ||
+    rowSpec?.blocks?.show === true ||
+    rowSpec?.sort === 'shared'
+  const bars = rowSpec?.show
     ? walkRows(
         graph,
         figureRegion(spec),
@@ -32,13 +54,13 @@ export async function specFigureInputs(
         compared ? { visits: true } : {},
       )
     : undefined
-  const stripRows = bars && {
-    ...bars,
-    rows: filterSamples(
-      bars.rows,
-      spec.data?.haplotypes ? [...spec.data.haplotypes] : undefined,
-    ),
-  }
+  const kept = bars && filterSamples(bars.rows, keptRows(spec))
+  const stripRows = bars &&
+    kept && {
+      ...bars,
+      rows:
+        rowSpec?.sort === 'shared' ? sharedOrder(bars.reference, kept) : kept,
+    }
   const reference = stripRows?.reference
   const rowGenes =
     reference && genes?.length
