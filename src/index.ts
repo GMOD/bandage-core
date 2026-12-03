@@ -330,6 +330,25 @@ export {
   walkRowLinks,
 } from './layout/walkRowLinks'
 export type { WalkRowBlock, WalkRowLink } from './layout/walkRowLinks'
+export {
+  COLORED_BLOCKS,
+  blockFill,
+  blockLetter,
+  walkRowBlockShapes,
+  walkRowBlocksTree,
+  paintWalkRowBlocks,
+  paintWalkRowRibbons,
+  walkRowRibbonShapes,
+  walkRowRibbonsTree,
+  walkRowShapes,
+} from './layout/walkRowPaint'
+export type {
+  WalkRowBlockShape,
+  WalkRowRibbonShape,
+  WalkRowCanvas,
+  WalkRowParts,
+  WalkRowPlace,
+} from './layout/walkRowPaint'
 export type {
   WalkAlong,
   WalkAxis,
