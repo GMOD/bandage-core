@@ -1,11 +1,18 @@
 import { readFileSync } from 'node:fs'
 
 import { loadGraph } from '../pipeline'
-import { OFF_REFERENCE_COLOR, resolveGraphSpec } from './resolve'
+import { readGraphSpec } from './read'
+import {
+  OFF_REFERENCE_COLOR,
+  resolveGraphSpec,
+  walkLayerOf,
+  walkSpecOf,
+} from './resolve'
 import { UNIFORM_COLOR } from './scale'
 
 import type { Graph } from '../types'
-import type { GraphSpec } from './spec'
+import type { WalkLayer } from '../walkEncoding'
+import type { GraphSpec, WalkSpec } from './spec'
 
 const hbb = loadGraph(readFileSync('test_data/hprc_hbb.gfa', 'utf8'), 'hbb', {
   referencePath: 'GRCh38',
@@ -201,4 +208,46 @@ test('a walk the graph does not hold is left as stated', () => {
   expect(
     resolved({ walks: [{ name: 'nowhere#1#x' }] }, hbb).spec.walks,
   ).toEqual([{ name: 'nowhere#1#x' }])
+})
+
+const walkSpecs: WalkSpec[] = [
+  { name: 'GRCh38#0#chr6' },
+  {
+    name: 'HG00133#1#CM090050.1',
+    encoding: { color: { field: 'progress', scale: { scheme: 'purple' } } },
+  },
+  { name: 'a', encoding: { color: { field: 'position' } } },
+  { name: 'b', encoding: { color: { field: 'pass' } } },
+  { name: 'c', encoding: { color: { value: '#d62728' } } },
+  {
+    name: 'd',
+    passes: [
+      { start: 1, end: 9, name: 'first' },
+      { start: 9, end: 20, name: 'second' },
+    ],
+  },
+  { name: 'e', passes: [{ start: 1, end: 9 }] },
+]
+
+test.each(walkSpecs.map(walk => [walk.name, walk] as const))(
+  '- walks[] %s reads, and comes back from its walk layer as it was',
+  (_name, walk) => {
+    expect(readGraphSpec({ walks: [walk] }).problems).toBeUndefined()
+    expect(walkSpecOf(walkLayerOf(walk))).toEqual(walk)
+  },
+)
+
+test('a walk layer maps reference to position, and its scheme under scale', () => {
+  const layer: WalkLayer = {
+    walk: 'w',
+    color: { field: 'reference', scheme: 'blue' },
+    passes: [{ start: 0, end: 5 }],
+    passNames: ['one'],
+  }
+  expect(walkSpecOf(layer)).toEqual({
+    name: 'w',
+    encoding: { color: { field: 'position', scale: { scheme: 'blue' } } },
+    passes: [{ start: 0, end: 5, name: 'one' }],
+  })
+  expect(walkLayerOf(walkSpecOf(layer))).toEqual(layer)
 })

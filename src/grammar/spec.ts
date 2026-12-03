@@ -253,7 +253,7 @@ export interface GeneData {
   format?: (typeof GENE_FORMATS)[number]
   refnames?: Readonly<Record<string, string>>
   names?: readonly string[]
-  hub?: string
+  hubs?: readonly string[]
   assembly?: string
   contigs?: Readonly<Record<string, string>>
   track?: string

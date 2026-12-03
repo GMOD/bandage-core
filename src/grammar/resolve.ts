@@ -403,11 +403,21 @@ const isWalkScheme = (
 const isWalkField = (name: string): name is WalkEncoding['field'] =>
   ['progress', 'walk', 'reference', 'pass'].includes(name)
 
-function layerOf(walk: WalkSpec): WalkLayer {
+const LANE_FIELD_OF: Readonly<Record<WalkEncoding['field'], LaneField>> = {
+  walk: 'walk',
+  pass: 'pass',
+  progress: 'progress',
+  reference: 'position',
+}
+
+// A walks[] entry as the walk layer walkLift draws, and back: the one
+// mapping between the grammar's lane fields and walkEncoding's
+export function walkLayerOf(walk: WalkSpec): WalkLayer {
   const color = walk.encoding?.color
   const scheme = color?.scale?.scheme
   const name = typeof scheme === 'object' ? scheme.name : scheme
   const field = color?.field ? WALK_FIELD_OF[color.field] : undefined
+  const passes = walk.passes ?? []
   return {
     walk: walk.name,
     color: {
@@ -415,6 +425,33 @@ function layerOf(walk: WalkSpec): WalkLayer {
       ...(isWalkScheme(name) ? { scheme: name } : {}),
       ...(color?.value ? { value: color.value } : {}),
     },
+    ...(passes.length > 0
+      ? {
+          passes: passes.map(({ start, end }) => ({ start, end })),
+          ...(passes.some(pass => pass.name !== undefined)
+            ? { passNames: passes.map(pass => pass.name ?? '') }
+            : {}),
+        }
+      : {}),
+  }
+}
+
+export function walkSpecOf(layer: WalkLayer): WalkSpec {
+  const { field, scheme, value } = layer.color ?? {}
+  const color: ColorChannel<LaneField> = value
+    ? { value }
+    : {
+        ...(field ? { field: LANE_FIELD_OF[field] } : {}),
+        ...(scheme ? { scale: { scheme } } : {}),
+      }
+  const passes = layer.passes?.map((pass, i) => {
+    const name = layer.passNames?.[i]
+    return name ? { ...pass, name } : pass
+  })
+  return {
+    name: layer.walk,
+    ...(Object.keys(color).length > 0 ? { encoding: { color } } : {}),
+    ...(passes?.length ? { passes } : {}),
   }
 }
 
@@ -500,7 +537,7 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
   const encodings = splitFamilies(
     lifted.map(({ walk, reference }) =>
       resolveEncoding(
-        layerOf(walk),
+        walkLayerOf(walk),
         reference,
         reference ? 0 : picked++,
         lifted.length === 1,

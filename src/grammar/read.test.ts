@@ -264,6 +264,21 @@ test("a frame is GGV's view or cut, or core's drawing", () => {
   expect(problemsOf({ frame: 'fit' })[0]?.path).toBe('frame')
 })
 
+test('genes name their hubs as a list, and a lone hub is refused', () => {
+  expect(
+    problemsOf({ genes: { data: { hubs: ['a/hub.txt', 'b/hub.txt'] } } }),
+  ).toEqual([])
+  expect(problemsOf({ genes: { data: { hub: 'a/hub.txt' } } })).toEqual([
+    {
+      path: 'genes.data.hub',
+      message: 'is retired: use genes.data.hubs, a list',
+    },
+  ])
+  expect(problemsOf({ hub: 'a/hub.txt' })[0]?.message).toContain(
+    'genes.data.hubs',
+  )
+})
+
 test('links take no mark, since every link is drawn one way', () => {
   expect(problemsOf({ links: { mark: { interpolate: 'arc' } } })).toEqual([
     {

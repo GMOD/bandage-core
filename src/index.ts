@@ -649,7 +649,12 @@ export type {
   SampleTable,
   SiteRow,
 } from './grammar/fields'
-export { OFF_REFERENCE_COLOR, resolveGraphSpec } from './grammar/resolve'
+export {
+  OFF_REFERENCE_COLOR,
+  resolveGraphSpec,
+  walkLayerOf,
+  walkSpecOf,
+} from './grammar/resolve'
 export type { Fallback } from './grammar/resolve'
 export {
   LANE_COLOR_PRESETS,
