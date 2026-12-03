@@ -5,7 +5,7 @@ import {
   brightenAbgr,
   normalizedRgbToCssRgba,
 } from './colorBits'
-import { LANE_HEAD_HALO_PX } from './laneHeads'
+import { ARROW_NOTCH, LANE_HEAD_HALO_PX } from './laneHeads'
 import { tipArms, tipStroke } from './looseEnds'
 
 import type {
@@ -547,11 +547,6 @@ export class Canvas2DRenderer implements Renderer {
     releaseScratch()
   }
 }
-
-// How far the back of the head is cut in toward the tip, as a fraction of its
-// length. The notch leaves the edge showing through the back of the head, so
-// the head reads as the end of the edge rather than a triangle laid over it.
-const ARROW_NOTCH = 0.25
 
 // Tip, left barb, notch and right barb in backing-store px.
 export function arrowheadOutline(a: Arrowhead, t: TransformUniform) {

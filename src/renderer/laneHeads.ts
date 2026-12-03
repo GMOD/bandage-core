@@ -11,6 +11,11 @@ export const LANE_HEAD_SPACING_PX = 40
 export const LANE_HEAD_TURNS = 6
 export const LANE_HEAD_LENGTH = 1.4
 export const LANE_HEAD_HALO_PX = 1.5
+
+// How far the back of the head is cut in toward the tip, as a fraction of its
+// length. The notch leaves the edge showing through the back of the head, so
+// the head reads as the end of the edge rather than a triangle laid over it.
+export const ARROW_NOTCH = 0.25
 export const HEAD_CONTRAST = 3
 
 const BLACK = packAbgr(0, 0, 0, 255)

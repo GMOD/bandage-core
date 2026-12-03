@@ -136,8 +136,10 @@ export {
 export type { StripBlock } from './referenceStrip'
 // the tube map layouts draw their own shapes rather than the batch above
 export {
+  backwardsHeadInk,
   drawTubeMap,
   drawTubeMapHighlight,
+  drawsBackwardsHeads,
   tubeMapMismatchAt,
   tubeMapPicture,
   tubeMapTrackAt,

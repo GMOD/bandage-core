@@ -10,6 +10,19 @@ import { NOT_LOADED_TEXT } from '../gfa/departures'
 import { formatBp } from '../graphLabels'
 import { referenceWalkName } from '../layout/walkRows'
 import { pathOrigin } from '../pathAnchoring'
+import {
+  abgrAlpha,
+  abgrToCssRgba,
+  cssAbgr,
+  fadeAbgr,
+} from '../renderer/colorBits'
+import {
+  ARROW_NOTCH,
+  LANE_HEAD_LENGTH,
+  LANE_HEAD_MIN_PX,
+  LANE_HEAD_SPACING_PX,
+  laneHeadInk,
+} from '../renderer/laneHeads'
 import { groupBy } from '../util/groups'
 import { weakMemo } from '../util/weakMemo'
 import { NODE_BOX_PAD } from './frame'
@@ -93,9 +106,17 @@ interface Filled {
   x1: number
 }
 
+interface Span {
+  x0: number
+  x1: number
+}
+
 interface Rect extends Filled {
   y0: number
   y1: number
+  // where a haplotype runs a node's box right to left; a lane running back
+  // under the boxes, as a repeat's does, runs none
+  backwards: Span[]
 }
 
 interface Shape extends Filled {
@@ -172,12 +193,39 @@ export function trackColors(
   )
 }
 
+interface Box extends Span {
+  y0: number
+  y1: number
+}
+
+function boxesOf(layout: TubeMapLayout): Box[] {
+  return layout.nodes
+    .filter(node => node.order >= 0)
+    .map(node => ({
+      x0: node.x,
+      x1: node.x + node.pixelWidth,
+      y0: node.y - NODE_BOX_PAD,
+      y1: node.y + node.contentHeight + NODE_BOX_PAD,
+    }))
+}
+
+function inBoxes(
+  rect: { x0: number; x1: number; y0: number; y1: number },
+  boxes: readonly Box[],
+) {
+  const y = (rect.y0 + rect.y1) / 2
+  return boxes
+    .filter(b => b.y0 <= y && y <= b.y1 && b.x0 < rect.x1 && rect.x0 < b.x1)
+    .map(b => ({ x0: Math.max(b.x0, rect.x0), x1: Math.min(b.x1, rect.x1) }))
+}
+
 function layerOf(
   layout: TubeMapLayout,
   type: TrackType,
   colors: ReadonlyMap<number, string>,
   referenceIds: ReadonlySet<number>,
   gapWidth: number | undefined,
+  boxes: readonly Box[],
 ): Layer {
   const { shapes } = layout
   const haplotype = type === 'haplotype'
@@ -185,16 +233,22 @@ function layerOf(
   const isReference = (s: { id: number }) => haplotype && referenceIds.has(s.id)
   const rects = [...shapes.rectangles, ...shapes.verticalRectangles]
     .filter(r => r.type === type)
-    .map(r => ({
-      color: colorOf(r),
-      id: r.id,
-      haplotype,
-      reference: isReference(r),
-      x0: r.xStart,
-      x1: r.xEnd + 1,
-      y0: r.yStart,
-      y1: r.yEnd + 1,
-    }))
+    .map(r => {
+      const rect = {
+        color: colorOf(r),
+        id: r.id,
+        haplotype,
+        reference: isReference(r),
+        x0: r.xStart,
+        x1: r.xEnd + 1,
+        y0: r.yStart,
+        y1: r.yEnd + 1,
+      }
+      return {
+        ...rect,
+        backwards: haplotype && r.reverse === true ? inBoxes(rect, boxes) : [],
+      }
+    })
   const curves = curvePaths(shapes.curves, type, { gapWidth }).map(c =>
     shapeOf(c.path!, colorOf(c), c.id, haplotype, isReference(c)),
   )
@@ -239,6 +293,7 @@ export function tubeMapPicture({
     ),
   )
   const nodes: TubeMapPicture['nodes'] = []
+  const boxes = boxesOf(layout)
   layout.nodes.forEach(node => {
     if (node.order >= 0) {
       const commands = parsePath(nodeOutlinePath(node))
@@ -266,8 +321,8 @@ export function tubeMapPicture({
   return {
     bounds: layout.bounds,
     layers: [
-      layerOf(layout, 'haplotype', colors, referenceIds, gapWidth),
-      layerOf(layout, 'read', colors, referenceIds, gapWidth),
+      layerOf(layout, 'haplotype', colors, referenceIds, gapWidth, boxes),
+      layerOf(layout, 'read', colors, referenceIds, gapWidth, boxes),
     ],
     nodes,
     mismatches: tubeMapMismatches(layout),
@@ -539,9 +594,105 @@ export function drawTubeMap(
       ctx.globalAlpha = 1
     }
   }
+  for (const layer of picture.layers) {
+    drawBackwardsHeads(ctx, layer.rects, frame, colorOf)
+  }
   drawCaptions(ctx, picture, frame)
   drawTubeMapHighlight(ctx, picture, frame)
   drawMismatches(ctx, picture.mismatches, frame)
+}
+
+// Without heads, a walk running a node backwards reads as a detour round it.
+// They go over the boxes, whose wash would grey them, in black or white
+// against their tube, faded as it is.
+export function backwardsHeadInk(tube: string) {
+  const ink = cssAbgr(tube)
+  return ink === undefined
+    ? 'rgba(0,0,0,0.6)'
+    : abgrToCssRgba(fadeAbgr(laneHeadInk(ink, true), abgrAlpha(ink) / 255))
+}
+
+// Only the heads that land in the pane are made, so a long inversion zoomed
+// deep costs what the pane shows.
+export function backwardsHeads(
+  rect: { x0: number; x1: number; y0: number; y1: number },
+  { x, y, width }: Pick<TubeMapFrame, 'x' | 'y' | 'width'>,
+) {
+  const left = x(rect.x0)
+  const right = x(rect.x1)
+  const top = y(rect.y0)
+  const bottom = y(rect.y1)
+  const halfWidth = Math.min(bottom - top, LANE_HEAD_MIN_PX * 2) * 0.35
+  const length = 2 * halfWidth * LANE_HEAD_LENGTH
+  const run = right - left
+  const count =
+    bottom - top >= LANE_HEAD_MIN_PX && run >= 2 * length
+      ? Math.max(1, Math.floor(run / LANE_HEAD_SPACING_PX))
+      : 0
+  const step = count > 0 ? run / count : Infinity
+  const first = Math.max(0, Math.ceil((-length / 2 - left) / step - 0.5))
+  const last = Math.min(
+    count - 1,
+    Math.floor((width + length / 2 - left) / step - 0.5),
+  )
+  const cy = (top + bottom) / 2
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => {
+    const tip = left + (first + i + 0.5) * step - length / 2
+    return [
+      { x: tip, y: cy },
+      { x: tip + length, y: cy - halfWidth },
+      { x: tip + length * (1 - ARROW_NOTCH), y: cy },
+      { x: tip + length, y: cy + halfWidth },
+    ]
+  })
+}
+
+// Whether the frame shows a head, for a key that names only what is drawn
+export function drawsBackwardsHeads(
+  picture: TubeMapPicture,
+  frame: Pick<TubeMapFrame, 'x' | 'y' | 'width'>,
+) {
+  return picture.layers.some(layer =>
+    layer.rects.some(rect =>
+      rect.backwards.some(
+        span => backwardsHeads({ ...rect, ...span }, frame).length > 0,
+      ),
+    ),
+  )
+}
+
+function drawBackwardsHeads(
+  ctx: TubeMapContext,
+  rects: readonly Rect[],
+  frame: TubeMapFrame,
+  colorOf: (item: Filled) => string,
+) {
+  const byInk = groupBy(
+    rects.flatMap(rect =>
+      rect.backwards.flatMap(span =>
+        backwardsHeads({ ...rect, ...span }, frame).map(head => ({
+          ink: backwardsHeadInk(colorOf(rect)),
+          head,
+        })),
+      ),
+    ),
+    h => h.ink,
+  )
+  for (const [ink, heads] of byInk) {
+    ctx.fillStyle = ink
+    ctx.beginPath()
+    for (const { head } of heads) {
+      head.forEach((p, i) => {
+        if (i === 0) {
+          ctx.moveTo(p.x, p.y)
+        } else {
+          ctx.lineTo(p.x, p.y)
+        }
+      })
+      ctx.closePath()
+    }
+    ctx.fill()
+  }
 }
 
 function outlineWidth(frame: TubeMapFrame) {
