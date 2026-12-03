@@ -415,17 +415,15 @@ function statedTubeColors(
 }
 
 // The resolved spec as tubemap-core's: the merge and unstrand steps, a box's
-// width, and a tube's, by `count` tubemap-core's `frequency`, the range's top
-// one walk's width. Unstated, a tube is as wide as the walks allow and a
-// bundle as wide as its walks.
+// width, and a tube's, a value or by `count`, tubemap-core's `frequency`, the
+// range's top one walk's width, unstated as wide as the walks allow
 function tubeMapSpecOf(
   spec: ResolvedGraphSpec,
-  { merge, px, bundled }: { merge: boolean; px: number; bundled: boolean },
+  { merge, px }: { merge: boolean; px: number },
 ) {
   const box = spec.nodes?.encoding?.width?.scale?.type
   const tube = spec.tubes?.encoding?.strokeWidth
   const walkPx = tube?.scale?.range?.at(-1) ?? px
-  const byCount = tube?.field === 'count' || (tube === undefined && bundled)
   const coreSpec: TubeMapSpec = {
     transform: (spec.transform ?? []).flatMap(step =>
       step.type === 'unstrand' || (step.type === 'merge' && merge)
@@ -453,18 +451,12 @@ function tubeMapSpecOf(
         strokeWidth:
           tube?.value !== undefined
             ? { value: tube.value }
-            : byCount && tube?.scale?.type === 'log'
+            : tube?.scale?.type === 'log'
               ? { field: 'frequency', scale: { type: 'log', invalid: walkPx } }
-              : byCount
-                ? {
-                    field: 'frequency',
-                    scale: {
-                      type: 'linear',
-                      domain: [0, 1],
-                      range: [0, walkPx],
-                    },
-                  }
-                : { value: px },
+              : {
+                  field: 'frequency',
+                  scale: { type: 'linear', domain: [0, 1], range: [0, walkPx] },
+                },
       },
     },
   }
@@ -517,7 +509,6 @@ function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
     tubeMapSpecOf(spec, {
       merge: !mergesPlaceholder(graph, [...tracks, ...reads]),
       px: tubeWidth(bundled ? walks : tracks.length),
-      bundled,
     }),
   )
   if (!layout) {

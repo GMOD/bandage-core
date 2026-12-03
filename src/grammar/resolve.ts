@@ -45,7 +45,6 @@ import type { FieldContext } from './fields'
 import type { Problem } from './read'
 import type { FieldValue } from './scale'
 import type {
-  BoxWidth,
   ColorChannel,
   ColorScale,
   GraphSpec,
@@ -812,9 +811,6 @@ function modeProblems(spec: GraphSpec, mode: string) {
   return { boxes, problems }
 }
 
-const boxWidth = (channel: BoxWidth | undefined) =>
-  channel ?? ({ scale: { type: 'log' } } satisfies BoxWidth)
-
 // The spec as drawn on this graph: every default filled, each domain left
 // to the data measured, the walk lanes' colours assigned across the list,
 // and each fallback core takes named
@@ -854,8 +850,8 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     ...encoding,
     color,
     ...(boxes
-      ? { strokeWidth: undefined, width: boxWidth(encoding.width) }
-      : { strokeWidth }),
+      ? { strokeWidth: undefined, width: encoding.width }
+      : { strokeWidth, width: undefined }),
     opacity: opacity(encoding.opacity, field => nodeValues(field, context)),
   }
   const linkChannel = full.links?.encoding?.strokeWidth
