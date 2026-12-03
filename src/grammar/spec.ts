@@ -344,6 +344,8 @@ export interface GraphSpec {
   }
   labels?: {
     lengths?: Shown
+    // host-drawn: GGV's names over repeats
+    repeats?: Shown
     shares?: Shown
     loops?: Shown
     reference?: {

@@ -67,7 +67,7 @@ spelling is refused with the new one named, never read quietly as unset.
     { name: 'HG00133#1#CM090050.1', encoding: { color: { field: 'progress', scale: { scheme: 'purple' } } } },
   ],
   rows: { show: true, kept: ['HG00097'], sort: 'shared', ribbons: { show: false }, blocks: { show: false } },
-  labels: { lengths: { show: true }, shares: { show: false }, loops: { show: true }, reference: { field: 'assembly' } },
+  labels: { lengths: { show: true }, repeats: { show: true }, shares: { show: false }, loops: { show: true }, reference: { field: 'assembly' } },
   facet: { field: 'walk', columns: 2, sort: ['GRCh38#0#chr6'] },
   legend: { show: true, placement: 'column', compact: false, counts: true },
   hover: 'nodes',
@@ -325,12 +325,13 @@ into its spelling rulings once GGV's schema is checked against them.
   unknown key is
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
-- **Host-drawn keys.** `hover`, `extent`, `heightMode`, `growMaxHeight`, `strip`
-  and `frame: 'view'` are drawn by a host's pane (GGV, BandageJS), not by core:
-  a figure has no pointer, no scroll, no pane to fit and no linear view, and
-  draws `frame: 'view'` only at the view transform a host passes beside the
-  spec, refusing it without one. Every other key core draws, in buildGeometry
-  and in the figure
+- **Host-drawn keys.** `hover`, `extent`, `heightMode`, `growMaxHeight`,
+  `strip`, `labels.repeats` (GGV's names over repeats, beside `repeats.names`,
+  the list of names) and `frame: 'view'` are drawn by a host's pane (GGV,
+  BandageJS), not by core: a figure has no pointer, no scroll, no pane to fit
+  and no linear view, and draws `frame: 'view'` only at the view transform a
+  host passes beside the spec, refusing it without one. Every other key core
+  draws, in buildGeometry and in the figure
 - **A figure's key** follows `legend`: `show: false` draws none, the walk
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing

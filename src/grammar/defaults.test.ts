@@ -27,6 +27,7 @@ test('the defaults are what a figure drew when its spec said nothing', () => {
   expect(GRAPH_DEFAULTS.nodes.encoding.opacity.scale.range[0]).toBe(FADED_ALPHA)
   expect(GRAPH_DEFAULTS.labels).toEqual({
     lengths: { show: LABEL_DEFAULTS.nodeLengths },
+    repeats: { show: true },
     shares: { show: false },
     loops: { show: true },
   })

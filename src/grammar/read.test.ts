@@ -108,6 +108,7 @@ const shape = {
   },
   labels: {
     lengths: { show: true },
+    repeats: { show: true },
     shares: { show: false },
     loops: { show: true },
     reference: { field: 'assembly' },
@@ -416,5 +417,17 @@ test("a graph's format is GFA, a gfa-to-tabix walk file or node and link index, 
   }
   expect(problemsOf({ data: { format: { type: 'segments' } } })[0]?.path).toBe(
     'data.format.type',
+  )
+})
+
+test('labels.repeats turns the names over repeats on and off, beside the list repeats.names gives', () => {
+  expect(
+    problemsOf({
+      labels: { repeats: { show: false } },
+      repeats: { names: ['L1'] },
+    }),
+  ).toEqual([])
+  expect(problemsOf({ labels: { repeats: false } })[0]?.path).toBe(
+    'labels.repeats',
   )
 })

@@ -645,6 +645,7 @@ const rows = shape(
 
 const labels = shape({
   lengths: shownPart,
+  repeats: shownPart,
   shares: shownPart,
   loops: shownPart,
   reference: oneState(
