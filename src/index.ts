@@ -540,3 +540,124 @@ export {
 export type { PaneTransform } from './viewport'
 export { loadFmmm as loadBandage } from '@jbrowse/graph-fmmm-layout'
 export { panSNContig, panSNHaplotype, panSNSample } from './pansn'
+
+export {
+  BOX_MODES,
+  BOX_WIDTH_FIELDS,
+  DATA_FORMATS,
+  DATA_LINKS,
+  DATA_RESOLUTIONS,
+  EXTENTS,
+  FRAMES,
+  GENE_FORMATS,
+  HOVERS,
+  INTERPOLATIONS,
+  LANE_FIELDS,
+  LAYOUT_TABLES,
+  LEGEND_PLACEMENTS,
+  LINK_FIELDS,
+  LINK_NUMBER_FIELDS,
+  NODE_DEFAULT_SCHEMES,
+  NODE_FIELDS,
+  NODE_NUMBER_FIELDS,
+  NODE_SCHEMES,
+  NOMINAL_FIELDS,
+  REFERENCE_LABEL_FIELDS,
+  RESOLUTIONS,
+  ROW_FIELDS,
+  ROW_SORTS,
+  SCALE_TYPES,
+  SCHEMES,
+  SITE_FIELDS,
+  SITE_LIGHTNESS_FIELDS,
+  SITE_WIDTH_FIELDS,
+  SNARLS,
+  STATS,
+  THREAD_FIELDS,
+  TRANSFORM_STEPS,
+  TUBE_FIELDS,
+  TUBE_SORTS,
+  TUBE_WIDTH_FIELDS,
+  WALK_FAMILIES,
+} from './grammar/spec'
+export type {
+  ChannelLegend,
+  ColorChannel,
+  ColorScale,
+  FoldStep,
+  GeneData,
+  GraphData,
+  GraphSpec,
+  LaneField,
+  LayoutSpec,
+  LinkEncoding,
+  LinkField,
+  LinkNumberField,
+  NodeEncoding,
+  NodeField,
+  NodeNumberField,
+  NumberChannel,
+  NumberScale,
+  RowField,
+  ScaleType,
+  Scheme,
+  SchemeExtent,
+  Shown,
+  SiteField,
+  SiteSpan,
+  ThreadField,
+  TransformStep,
+  TubeField,
+  WalkFamily,
+  NamedPass,
+  WalkSpec,
+} from './grammar/spec'
+export { readGraphSpec } from './grammar/read'
+export type { Problem } from './grammar/read'
+export {
+  GRAPH_DEFAULTS,
+  GROW_MAX_HEIGHT,
+  LINK_PX,
+  NODE_PX,
+  statedSpec,
+  withDefaults,
+} from './grammar/defaults'
+export {
+  HAIRLINE_PX,
+  MISSING_COLOR,
+  UNIFORM_COLOR,
+  compileColorScale,
+  compileUnitScale,
+  compileWidthScale,
+  cssAbgr,
+  isCssColor,
+} from './grammar/scale'
+export type { ColorOf, FieldValue, NumberOf } from './grammar/scale'
+export {
+  LANE_ACCESSORS,
+  LINK_ACCESSORS,
+  NODE_ACCESSORS,
+  ROW_ACCESSORS,
+  SITE_ACCESSORS,
+  THREAD_ACCESSORS,
+  fieldContext,
+  nodePositionSpan,
+  rowValue,
+} from './grammar/fields'
+export type {
+  FieldContext,
+  LaneRow,
+  SampleTable,
+  SiteRow,
+} from './grammar/fields'
+export { OFF_REFERENCE_COLOR, resolveGraphSpec } from './grammar/resolve'
+export type { Fallback } from './grammar/resolve'
+export {
+  LANE_COLOR_PRESETS,
+  LINK_WIDTH_PRESETS,
+  NODE_COLOR_PRESETS,
+  NODE_WIDTH_PRESETS,
+  THREAD_WIDTH_PRESETS,
+  presetOf,
+} from './grammar/presets'
+export type { Preset } from './grammar/presets'

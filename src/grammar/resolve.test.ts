@@ -1,0 +1,204 @@
+import { readFileSync } from 'node:fs'
+
+import { loadGraph } from '../pipeline'
+import { OFF_REFERENCE_COLOR, resolveGraphSpec } from './resolve'
+import { UNIFORM_COLOR } from './scale'
+
+import type { Graph } from '../types'
+import type { GraphSpec } from './spec'
+
+const hbb = loadGraph(readFileSync('test_data/hprc_hbb.gfa', 'utf8'), 'hbb', {
+  referencePath: 'GRCh38',
+})
+
+const unanchored: Graph = {
+  name: 'plain',
+  nodes: [
+    { id: 'a+', name: 'a', length: 10, depth: 2 },
+    { id: 'b+', name: 'b', length: 20, depth: 4 },
+  ],
+  edges: [{ from: 'a+', to: 'b+' }],
+}
+
+const withPlaceholder: Graph = {
+  ...hbb,
+  nodes: [
+    ...hbb.nodes,
+    { id: 'p+', name: 'p', length: 100, depth: 0, placeholder: true },
+  ],
+}
+
+function resolved(spec: GraphSpec, graph: Graph) {
+  const out = resolveGraphSpec(spec, graph)
+  if (!out.spec) {
+    throw new Error(JSON.stringify(out.problems))
+  }
+  return out
+}
+
+test('an unset colour is by position on an anchored graph, named', () => {
+  const { spec, fallbacks } = resolved({}, hbb)
+  expect(spec.nodes?.encoding?.color).toMatchObject({
+    field: 'position',
+    scale: { type: 'linear', scheme: 'rainbow', invalid: OFF_REFERENCE_COLOR },
+  })
+  expect(fallbacks.map(f => f.path)).toContain('nodes.encoding.color')
+})
+
+test('an unset colour is one colour on a graph with no anchor', () => {
+  expect(resolved({}, unanchored).spec.nodes?.encoding?.color).toEqual({
+    value: UNIFORM_COLOR,
+  })
+})
+
+test('a position domain is the region the cut was made for', () => {
+  const { spec } = resolved(
+    { data: { region: 'chr11:5,225,000-5,229,000' } },
+    hbb,
+  )
+  expect(spec.nodes?.encoding?.color?.scale).toMatchObject({
+    domainMin: 5225000,
+    domainMax: 5229000,
+  })
+})
+
+test('a stated domain stays as stated', () => {
+  const { spec } = resolved(
+    {
+      nodes: {
+        encoding: {
+          color: { field: 'position', scale: { domainMin: 1, domainMax: 2 } },
+        },
+      },
+    },
+    hbb,
+  )
+  expect(spec.nodes?.encoding?.color?.scale).toMatchObject({
+    domainMin: 1,
+    domainMax: 2,
+  })
+})
+
+test('widths by walks in a graph without walks are by depth, named', () => {
+  const { spec, fallbacks } = resolved({}, unanchored)
+  expect(spec.nodes?.encoding?.strokeWidth?.scale?.type).toBe('sqrt')
+  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: 2 })
+  expect(fallbacks.map(f => f.path)).toEqual([
+    'nodes.encoding.color',
+    'nodes.encoding.strokeWidth',
+    'links.encoding.strokeWidth',
+  ])
+})
+
+test('widths are one width where placeholders hide passes, named', () => {
+  const { spec, fallbacks } = resolved({}, withPlaceholder)
+  expect(spec.nodes?.encoding?.strokeWidth).toEqual({ value: 6 })
+  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: 2 })
+  expect(fallbacks.map(f => f.reason)).toContain(
+    'a walk holds nodes not loaded, which hide its passes: one width',
+  )
+})
+
+test('links share the nodes’ width scale unless resolve keeps them apart', () => {
+  const shared = resolved({}, hbb).spec
+  expect(shared.links?.encoding?.strokeWidth?.scale).toEqual(
+    shared.nodes?.encoding?.strokeWidth?.scale,
+  )
+  const apart = resolved(
+    { resolve: { scale: { strokeWidth: 'independent' } } },
+    hbb,
+  ).spec
+  expect(apart.links?.encoding?.strokeWidth?.scale?.domainMax).toBe(
+    Math.max(1, ...hbb.edges.map(e => e.pathIds?.length ?? 0)),
+  )
+})
+
+test('sites widened by reaching are one width where nodes count no haplotypes', () => {
+  const { spec, fallbacks } = resolved(
+    {
+      nodes: { encoding: { strokeWidth: { value: 4 } } },
+      sites: { encoding: { strokeWidth: { field: 'reaching' } } },
+    },
+    hbb,
+  )
+  expect(spec.sites?.encoding?.strokeWidth).toEqual({ field: 'haplotypes' })
+  expect(fallbacks.map(f => f.path)).toContain('sites.encoding.strokeWidth')
+})
+
+test("a tube map's nodes are boxes, as long as their width says", () => {
+  const { spec } = resolved({ layout: { mode: 'tubemap' } }, hbb)
+  expect(spec.nodes?.encoding?.strokeWidth).toBeUndefined()
+  expect(spec.nodes?.encoding?.width).toMatchObject({
+    field: 'length',
+    scale: { type: 'log' },
+  })
+})
+
+test('the channel a layout mode does not draw is refused, naming the mode', () => {
+  expect(
+    resolveGraphSpec(
+      {
+        layout: { mode: 'tubemap' },
+        nodes: { encoding: { strokeWidth: { value: 3 } } },
+      },
+      hbb,
+    ).problems,
+  ).toEqual([
+    {
+      path: 'nodes.encoding.strokeWidth',
+      message:
+        "is not drawn under layout.mode 'tubemap': a tube map's node is a box, as long as nodes.encoding.width says",
+    },
+  ])
+  expect(
+    resolveGraphSpec(
+      { nodes: { encoding: { width: { field: 'length' } } } },
+      hbb,
+    ).problems?.[0]?.path,
+  ).toBe('nodes.encoding.width')
+})
+
+test('one walk alone shades along itself, walks together take a family each', () => {
+  const [reference, a, b] = hbb.paths!.map(p => p.name)
+  const alone = resolved({ walks: [{ name: a! }] }, hbb).spec.walks
+  expect(alone?.[0]?.encoding?.color).toEqual({
+    field: 'progress',
+    scale: {
+      domainMin: 0,
+      domainMax: 1,
+      type: 'linear',
+      scheme: { name: 'blue', extent: [0, 1] },
+    },
+  })
+  const together = resolved(
+    { walks: [{ name: a! }, { name: b! }, { name: reference! }] },
+    hbb,
+  ).spec.walks
+  expect(
+    together?.map(w => {
+      const scheme = w.encoding?.color?.scale?.scheme
+      return typeof scheme === 'object' ? scheme.name : scheme
+    }),
+  ).toEqual(['blue', 'red', 'grey'])
+  expect(together?.map(w => w.encoding?.color?.field)).toEqual([
+    'walk',
+    'walk',
+    'walk',
+  ])
+})
+
+test('a walk stating its own colour keeps it', () => {
+  const [, a] = hbb.paths!.map(p => p.name)
+  expect(
+    resolved(
+      { walks: [{ name: a!, encoding: { color: { value: '#2a9fd0' } } }] },
+      hbb,
+    ).spec.walks?.[0]?.encoding?.color,
+  ).toEqual({ value: '#2a9fd0' })
+})
+
+test('a walk the graph does not hold is left as stated', () => {
+  expect(
+    resolved({ walks: [{ name: 'nowhere#1#x' }] }, hbb).spec.walks,
+  ).toEqual([{ name: 'nowhere#1#x' }])
+})

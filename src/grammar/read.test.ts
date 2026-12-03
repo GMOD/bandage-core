@@ -1,0 +1,301 @@
+import { readGraphSpec } from './read'
+
+const shape = {
+  width: 1600,
+  height: 800,
+  data: {
+    url: 'https://example.org/hprc.GRCh38.walks.gz',
+    format: { type: 'walks' },
+    region: 'chr6:160,614,798-160,647,758',
+    reference: 'GRCh38#0#chr6',
+    haplotypes: ['HG00097', 'HG00133#2'],
+    expand: ['HG00133#2#CM090050.1'],
+    context: 2000,
+    links: 'walked',
+    resolution: 'coarse',
+    frequencies: { s12: 0.4 },
+    samples: { url: 'https://example.org/samples.tsv' },
+    limits: { nodes: 20000, bp: 5000000 },
+  },
+  transform: [
+    {
+      type: 'fold',
+      threshold: 'auto',
+      sites: [{ leaves: 160620100, rejoins: 160631900 }],
+    },
+    { type: 'merge' },
+    { type: 'unstrand' },
+  ],
+  layout: {
+    mode: 'force',
+    engine: 'fmmm',
+    quality: 2,
+    spread: 'auto',
+    spacing: 1,
+    separation: 1,
+    along: 'GRCh38#0#chr6',
+    linear: false,
+  },
+  resolve: { scale: { strokeWidth: 'shared', color: 'independent' } },
+  nodes: {
+    encoding: {
+      color: {
+        field: 'position',
+        scale: {
+          scheme: 'rainbow',
+          domainMin: 160614798,
+          domainMax: 160647758,
+          invalid: '#333333',
+        },
+      },
+      strokeWidth: { field: 'depth', scale: { type: 'linear', range: [1, 6] } },
+      opacity: { field: 'lifted', scale: { range: [0.3, 1] } },
+    },
+  },
+  links: {
+    show: true,
+    mark: { interpolate: 'arc' },
+    encoding: { strokeWidth: { field: 'depth' } },
+  },
+  deletions: { show: true },
+  bubbles: { show: false },
+  paths: { show: false },
+  ends: { show: true },
+  strip: { show: true },
+  axis: { show: true },
+  genes: {
+    show: true,
+    data: { url: 'genes.gff3.gz', index: 'genes.gff3.gz.tbi', names: ['LPA'] },
+  },
+  repeats: { show: true, data: { track: 'rmsk' } },
+  sites: {
+    small: { show: false },
+    encoding: {
+      strokeWidth: { field: 'reaching' },
+      lightness: { field: 'reaching' },
+    },
+    ticks: { show: true },
+  },
+  threads: {
+    encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } },
+  },
+  tubes: {
+    stat: 'route',
+    sort: 'route',
+    encoding: {
+      color: { field: 'superpopulation' },
+      strokeWidth: { field: 'frequency' },
+    },
+  },
+  walks: [
+    { name: 'GRCh38#0#chr6' },
+    {
+      name: 'HG00133#1#CM090050.1',
+      encoding: {
+        color: { field: 'progress', scale: { scheme: 'purple' } },
+      },
+    },
+  ],
+  rows: {
+    show: true,
+    kept: ['HG00097'],
+    sort: 'shared',
+    ribbons: { show: false },
+    blocks: { show: false },
+  },
+  labels: {
+    lengths: { show: true },
+    shares: { show: false },
+    loops: { show: true },
+    reference: { field: 'assembly' },
+  },
+  facet: { field: 'walk', columns: 2, sort: ['GRCh38#0#chr6'] },
+  legend: { show: true, placement: 'column', compact: false, counts: true },
+  hover: 'nodes',
+  frame: 'cut',
+  extent: 'fetched',
+}
+
+const problemsOf = (value: unknown) => readGraphSpec(value).problems ?? []
+
+test("the note's whole shape reads as it is written", () => {
+  expect(readGraphSpec(shape)).toEqual({ spec: shape })
+})
+
+test('an empty spec reads, every key taking its default', () => {
+  expect(readGraphSpec({})).toEqual({ spec: {} })
+})
+
+test('a spec that is no object is refused', () => {
+  expect(problemsOf('force')).toEqual([
+    { path: '', message: 'takes an object, not "force"' },
+  ])
+})
+
+test('a key the grammar does not have is refused, never read as unset', () => {
+  expect(problemsOf({ nodes: { encoding: { colour: {} } } })).toEqual([
+    {
+      path: 'nodes.encoding.colour',
+      message:
+        'is no key here: nodes.encoding takes color, strokeWidth, width, opacity',
+    },
+  ])
+})
+
+test('a value outside its table is refused', () => {
+  expect(problemsOf({ layout: { mode: 'circle' } })[0]?.path).toBe(
+    'layout.mode',
+  )
+  expect(problemsOf({ hover: 'all' })[0]?.path).toBe('hover')
+  expect(
+    problemsOf({ nodes: { encoding: { color: { field: 'colour' } } } })[0]
+      ?.path,
+  ).toBe('nodes.encoding.color.field')
+  expect(
+    problemsOf({
+      nodes: { encoding: { color: { scale: { scheme: 'viridis' } } } },
+    })[0]?.path,
+  ).toBe('nodes.encoding.color.scale.scheme')
+})
+
+test.each([
+  ['colorScheme', 'rainbow', 'nodes.encoding.color'],
+  ['colorDomain', {}, 'nodes.encoding.color.scale.domainMin and domainMax'],
+  ['nodeWidth', 'walks', 'nodes.encoding.strokeWidth'],
+  ['contigThickness', 6, 'nodes.encoding.strokeWidth.value'],
+  ['edgeWidth', 'walks', 'links.encoding.strokeWidth'],
+  ['connectorThickness', 2, 'links.encoding.strokeWidth.value'],
+  ['liftFade', 0.3, 'nodes.encoding.opacity'],
+  ['showDeletionEdges', true, 'deletions.show'],
+  ['smallSites', 'nodes', 'sites.small.show'],
+  ['lineEnds', 'stop', 'ends.show'],
+  ['scaleBar', true, 'axis.show'],
+  ['referenceName', 'hg38', 'labels.reference.value'],
+  ['nodeLengths', true, 'labels.lengths.show'],
+  ['nodeShares', true, 'labels.shares.show'],
+  ['loopLengths', false, 'labels.loops.show'],
+  ['compactKey', true, 'legend.compact'],
+  ['keyCounts', false, 'legend.counts'],
+  ['countLaneWidth', 'share', 'threads.encoding.strokeWidth.scale.type'],
+  ['countLaneScale', 0.4, 'threads.encoding.strokeWidth.scale.range'],
+  ['fitToDrawing', true, "frame: 'drawing'"],
+  ['bubbleSpread', 'open', 'layout.spread'],
+  ['componentSeparation', 2, 'layout.separation'],
+  ['linearLayout', true, 'layout.linear'],
+  ['quality', 2, 'layout.quality'],
+  ['engine', 'stress', 'layout.engine'],
+  ['referencePath', 'GRCh38', 'data.reference'],
+  ['region', 'chr1:1-2', 'data.region'],
+  ['frequencies', {}, 'data.frequencies'],
+  ['gfa', 'a.gfa', 'data.url'],
+  ['walkStrip', true, 'rows.show'],
+  ['walkRowSamples', [], 'data.haplotypes'],
+  ['drawing', 'threads', "transform: [{ type: 'fold', threshold: 'auto' }]"],
+  ['tubeMapFold', 50, "transform: [{ type: 'fold', threshold }]"],
+  ['tubeMapRoutes', 'bundled', "tubes.stat: 'route'"],
+  ['openSites', [], "the fold step's sites"],
+  ['mergeNodes', true, "transform: [{ type: 'merge' }]"],
+  ['ignoreStrand', true, "transform: [{ type: 'unstrand' }]"],
+  ['walkLayers', [], 'walks[].name'],
+  ['facetColumns', 2, 'facet.columns'],
+  ['key', 'overlay', 'legend.placement'],
+  ['paneHeight', 400, 'height'],
+  ['encoding', {}, 'nodes.encoding'],
+])('- %s, as %j, is refused naming %s', (key, value, path) => {
+  const [problem] = problemsOf({ [key]: value })
+  expect(problem?.path).toBe(key)
+  expect(problem?.message).toContain(`is retired: use ${path}`)
+})
+
+test.each([
+  [{ sites: { collapsed: true } }, 'sites.collapsed', "the fold step's sites"],
+  [{ sites: { open: [] } }, 'sites.open', "the fold step's sites"],
+  [{ sites: 'collapsed' }, 'sites', "the fold step's sites"],
+  [{ tubes: { fold: 50 } }, 'tubes.fold', 'transform'],
+  [{ layout: 'force' }, 'layout', 'layout.mode'],
+  [{ facet: 'walk' }, 'facet', '{ field: "walk" }'],
+  [{ walks: ['GRCh38'] }, 'walks[0]', '{ name: "GRCh38" }'],
+  [{ walks: [{ walk: 'GRCh38' }] }, 'walks[0].walk', 'walks[].name'],
+  [
+    { walks: [{ name: 'a', encoding: { color: { field: 'reference' } } }] },
+    'walks[0].encoding.color.field',
+    "'position'",
+  ],
+  [
+    { walks: [{ name: 'a', encoding: { color: { scheme: 'red' } } }] },
+    'walks[0].encoding.color.scheme',
+    'scale.scheme',
+  ],
+  [
+    { nodes: { encoding: { color: { value: 'grey' } } } },
+    'nodes.encoding.color.value',
+    '"#a0a0a0"',
+  ],
+  [
+    { nodes: { encoding: { color: { scale: { scheme: 'stable-rank' } } } } },
+    'nodes.encoding.color.scale.scheme',
+    '"rank"',
+  ],
+  [{ nodes: { encoding: { size: {} } } }, 'nodes.encoding.size', 'strokeWidth'],
+  [
+    { data: { resolution: 'threads' } },
+    'data.resolution',
+    "{ type: 'fold', threshold: 'auto' }",
+  ],
+  [{ tubes: { stat: 'coarsen' } }, 'tubes.stat', "'band'"],
+  [{ transform: [{ type: 'coarsen' }] }, 'transform[0]', 'a fold step'],
+  [{ genes: { file: 'g.gff' } }, 'genes.file', 'genes.data.url'],
+  [
+    { genes: { data: { refNames: {} } } },
+    'genes.data.refNames',
+    'genes.data.refnames',
+  ],
+  [{ rows: { order: 'shared' } }, 'rows.order', 'rows.sort'],
+  [{ legend: { placement: 'hidden' } }, 'legend.placement', 'legend.show'],
+])('- %j is refused at %s, naming %s', (spec, path, named) => {
+  const [problem] = problemsOf(spec)
+  expect(problem?.path).toBe(path)
+  expect(problem?.message).toContain(named)
+})
+
+test('a channel holds a field or a value, never both', () => {
+  expect(
+    problemsOf({
+      nodes: { encoding: { color: { field: 'depth', value: '#ffffff' } } },
+    })[0]?.path,
+  ).toBe('nodes.encoding.color')
+})
+
+test('transform steps run once each, in the order fold, merge, unstrand', () => {
+  expect(
+    problemsOf({
+      transform: [{ type: 'merge' }, { type: 'fold', threshold: 50 }],
+    }),
+  ).toEqual([
+    {
+      path: 'transform[1]',
+      message: 'runs once, in the order fold, merge, unstrand',
+    },
+  ])
+  expect(problemsOf({ transform: [{ type: 'fold' }] })[0]?.path).toBe(
+    'transform[0].threshold',
+  )
+})
+
+test('a facet or tube field outside the row fields needs a sample table', () => {
+  expect(problemsOf({ facet: { field: 'superpopulation' } })[0]?.path).toBe(
+    'facet.field',
+  )
+  expect(
+    problemsOf({
+      data: { samples: { url: 's.tsv' } },
+      facet: { field: 'superpopulation' },
+    }),
+  ).toEqual([])
+})
+
+test('every problem in a spec is listed, not only the first', () => {
+  expect(
+    problemsOf({ colorScheme: 'rainbow', nodeWidth: 'walks', hover: 'all' }),
+  ).toHaveLength(3)
+})

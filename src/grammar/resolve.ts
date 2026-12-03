@@ -1,0 +1,629 @@
+import { parseRegion } from '../gbzCut'
+import {
+  COUNT_LANE_LOG_PX,
+  COUNT_LANE_PX,
+  MIN_SHARE_LANE_PX,
+  MIN_WALKS_PX,
+  SHARE_LANE_PX,
+  haplotypeCount,
+  meanDepth,
+  mostPasses,
+  passesUncounted,
+} from '../nodeWidths'
+import { pathOrigin } from '../pathAnchoring'
+import { REFERENCE_RAMP_ALT_CSS } from '../renderer/GeometryBuilder'
+import { abgrHex } from '../renderer/colorBits'
+import {
+  WALK_SCHEMES,
+  oklab,
+  resolveEncoding,
+  splitFamilies,
+} from '../walkEncoding'
+import { GRAPH_DEFAULTS, LINK_PX, NODE_PX, withDefaults } from './defaults'
+import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from './fields'
+import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
+import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
+
+import type { Graph, GraphPath } from '../types'
+import type { WalkEncoding, WalkLayer } from '../walkEncoding'
+import type { FieldContext } from './fields'
+import type { Problem } from './read'
+import type {
+  ColorChannel,
+  ColorScale,
+  GraphSpec,
+  LaneField,
+  LinkEncoding,
+  NodeEncoding,
+  NodeField,
+  LinkNumberField,
+  NodeNumberField,
+  NumberChannel,
+  NumberScale,
+  ThreadField,
+  WalkSpec,
+} from './spec'
+
+export interface Fallback {
+  path: string
+  reason: string
+}
+
+export const OFF_REFERENCE_COLOR = abgrHex(cssAbgr(REFERENCE_RAMP_ALT_CSS) ?? 0)
+
+const DEPTH_SPREAD = 3
+const LEAST_DEPTH = 0.3
+const LEAST_FREQUENCY = 0.05
+
+interface Context {
+  graph: Graph
+  fields: FieldContext
+  region?: { start: number; end: number }
+  shared: boolean
+  fallbacks: Fallback[]
+}
+
+const loaded = (graph: Graph) => graph.nodes.filter(node => !node.placeholder)
+
+function extent(values: readonly (number | string | undefined)[]) {
+  const numbers = values.flatMap(v =>
+    typeof v === 'number' && Number.isFinite(v) ? [v] : [],
+  )
+  return numbers.length > 0
+    ? { min: Math.min(...numbers), max: Math.max(...numbers) }
+    : { min: 0, max: 1 }
+}
+
+const nodeValues = (field: NodeField, context: Context) =>
+  loaded(context.graph).map(node => NODE_ACCESSORS[field](node, context.fields))
+
+function positionDomain(context: Context) {
+  const { region, fields } = context
+  const mids = extent([...fields.midpoints.values()])
+  const measured = fields.midpoints.size > 0
+  return region && region.end > region.start
+    ? { domainMin: region.start, domainMax: region.end }
+    : {
+        domainMin: measured ? mids.min : 0,
+        domainMax: measured && mids.max > mids.min ? mids.max : mids.min + 1,
+      }
+}
+
+const maxRank = (graph: Graph) =>
+  loaded(graph).reduce(
+    (most, node) => Math.max(most, node.stable?.rank ?? 0),
+    0,
+  )
+
+const defaultScheme = (field: NodeField) =>
+  NODE_DEFAULT_SCHEMES.find(([f]) => f === field)?.[1]
+
+const typeOf = (field: string) =>
+  NOMINAL_FIELDS.includes(field) ? 'ordinal' : 'linear'
+
+function colorDomain(field: NodeField, context: Context) {
+  const { min, max } = extent(nodeValues(field, context))
+  return field === 'position'
+    ? positionDomain(context)
+    : field === 'order'
+      ? { domainMin: 0, domainMax: context.graph.nodes.length }
+      : field === 'rank'
+        ? { domainMin: 1, domainMax: maxRank(context.graph) }
+        : { domainMin: min, domainMax: max }
+}
+
+const INVALID_COLORS: Partial<Record<NodeField, string>> = {
+  position: OFF_REFERENCE_COLOR,
+  rank: MISSING_COLOR,
+}
+
+const hasDomain = (scale: ColorScale | NumberScale) =>
+  scale.domain !== undefined ||
+  (scale.domainMin !== undefined && scale.domainMax !== undefined)
+
+function nodeColor(
+  channel: ColorChannel<NodeField> | undefined,
+  context: Context,
+): ColorChannel<NodeField> {
+  const anchored = !!context.graph.anchoredBy
+  const implied: ColorChannel<NodeField> = anchored
+    ? { field: 'position' }
+    : { value: UNIFORM_COLOR }
+  const stated =
+    channel ??
+    named(
+      context,
+      'nodes.encoding.color',
+      anchored
+        ? 'unset: the graph is anchored, so by position on the reference'
+        : 'unset: the graph is not anchored, so one colour',
+      implied,
+    )
+  const field = stated.field
+  const scale = stated.scale ?? {}
+  const type = scale.type ?? (field ? typeOf(field) : 'linear')
+  const continuous = type === 'linear' || type === 'log' || type === 'sqrt'
+  return field === undefined
+    ? stated
+    : {
+        ...stated,
+        scale: {
+          ...(continuous && !hasDomain(scale)
+            ? colorDomain(field, context)
+            : {}),
+          type,
+          ...(defaultScheme(field) && !scale.range
+            ? { scheme: defaultScheme(field) }
+            : {}),
+          ...(INVALID_COLORS[field] ? { invalid: INVALID_COLORS[field] } : {}),
+          ...scale,
+        },
+      }
+}
+
+const isDepthLinear = (channel: NumberChannel | undefined) =>
+  channel?.field === 'depth' && (channel.scale?.type ?? 'linear') === 'linear'
+
+// The width a node is drawn at where widths take one value: the channel's
+// value, or its range's top, which a by-depth or by-frequency scale runs to
+// three times that width
+function nodeThickness(channel: NumberChannel | undefined) {
+  const top = channel?.scale?.range?.at(-1)
+  const spread =
+    channel?.field === 'frequency' || channel?.scale?.type === 'sqrt'
+      ? DEPTH_SPREAD
+      : 1
+  return channel?.value ?? (top === undefined ? NODE_PX : top / spread)
+}
+
+function named<T>(context: Context, path: string, reason: string, value: T) {
+  context.fallbacks.push({ path, reason })
+  return value
+}
+
+const uniform = <F extends string>(
+  context: Context,
+  path: string,
+  reason: string,
+  value: number,
+): NumberChannel<F> => named(context, path, reason, { value })
+
+const mostNodePasses = (graph: Graph) =>
+  loaded(graph).reduce((most, node) => Math.max(most, node.depth), 1)
+
+function depthSqrt(
+  channel: NumberChannel<NodeNumberField>,
+  context: Context,
+  thickness: number,
+): NumberChannel<NodeNumberField> {
+  const mean = meanDepth(context.graph)
+  const scale = channel.scale ?? {}
+  return mean > 0
+    ? {
+        ...channel,
+        scale: {
+          domainMin: 0,
+          domainMax: DEPTH_SPREAD * DEPTH_SPREAD * mean,
+          range: [thickness * LEAST_DEPTH, thickness * DEPTH_SPREAD],
+          ...scale,
+          type: 'sqrt',
+        },
+      }
+    : uniform(
+        context,
+        'nodes.encoding.strokeWidth',
+        'by depth where no node has any: one width',
+        thickness,
+      )
+}
+
+function nodeWidth(
+  channel: NumberChannel<NodeNumberField>,
+  context: Context,
+): NumberChannel<NodeNumberField> {
+  const { graph } = context
+  const path = 'nodes.encoding.strokeWidth'
+  const counted = !!graph.paths?.length && !graph.depthStated
+  const thickness = nodeThickness(channel)
+  const countsPasses =
+    channel.field === 'frequency'
+      ? !graph.nodes.some(node => node.frequency !== undefined)
+      : channel.field !== undefined
+  const hidden = counted && countsPasses && passesUncounted(graph)
+  const scale = channel.scale ?? {}
+  const linear = isDepthLinear(channel)
+  return channel.field === undefined
+    ? channel
+    : linear && !counted
+      ? named(
+          context,
+          path,
+          'by walks in a graph without walks: by depth',
+          depthSqrt({ field: 'depth' }, context, thickness),
+        )
+      : hidden
+        ? uniform(
+            context,
+            path,
+            'a walk holds nodes not loaded, which hide its passes: one width',
+            thickness,
+          )
+        : linear
+          ? {
+              ...channel,
+              scale: {
+                domainMin: 0,
+                domainMax: context.shared
+                  ? mostPasses(graph)
+                  : mostNodePasses(graph),
+                range: [MIN_WALKS_PX, NODE_PX],
+                ...scale,
+                type: 'linear',
+              },
+            }
+          : channel.field === 'depth' && scale.type === 'sqrt'
+            ? depthSqrt(channel, context, thickness)
+            : channel.field === 'frequency'
+              ? {
+                  ...channel,
+                  scale: {
+                    domainMin: 0,
+                    domainMax: DEPTH_SPREAD,
+                    range: [
+                      thickness * LEAST_FREQUENCY,
+                      thickness * DEPTH_SPREAD,
+                    ],
+                    invalid: thickness,
+                    ...scale,
+                  },
+                }
+              : {
+                  ...channel,
+                  scale: {
+                    ...(hasDomain(scale)
+                      ? {}
+                      : {
+                          domainMin: 0,
+                          domainMax: extent(nodeValues(channel.field, context))
+                            .max,
+                        }),
+                    range: [MIN_WALKS_PX, thickness],
+                    ...scale,
+                  },
+                }
+}
+
+function linkWidth(
+  channel: NonNullable<LinkEncoding['strokeWidth']>,
+  nodes: NumberChannel | undefined,
+  context: Context,
+): NumberChannel<LinkNumberField> {
+  const { graph } = context
+  const scale = channel.scale ?? {}
+  const shareNodes = context.shared && isDepthLinear(nodes) && nodes?.scale
+  return channel.field === undefined
+    ? channel
+    : isDepthLinear(channel) && (!graph.paths?.length || passesUncounted(graph))
+      ? uniform(
+          context,
+          'links.encoding.strokeWidth',
+          graph.paths?.length
+            ? 'a walk holds nodes not loaded, which hide its passes: one width'
+            : 'by walks in a graph without walks: one width',
+          LINK_PX,
+        )
+      : isDepthLinear(channel) && shareNodes
+        ? { ...channel, scale: { ...shareNodes, ...scale } }
+        : {
+            ...channel,
+            scale: {
+              domainMin: 0,
+              domainMax: isDepthLinear(channel)
+                ? mostPasses(graph, false)
+                : extent(
+                    graph.edges.map((edge, i) =>
+                      LINK_ACCESSORS[channel.field ?? 'depth'](
+                        edge,
+                        i,
+                        context.fields,
+                      ),
+                    ),
+                  ).max,
+              range: [MIN_WALKS_PX, nodeThickness(nodes)],
+              ...scale,
+            },
+          }
+}
+
+function opacity<F extends string>(channel: NumberChannel<F> | undefined) {
+  return channel?.field === undefined
+    ? channel
+    : {
+        ...channel,
+        scale: { domainMin: 0, domainMax: 1, ...channel.scale },
+      }
+}
+
+function threadWidth(
+  channel: NumberChannel<ThreadField> | undefined,
+  context: Context,
+): NumberChannel<ThreadField> | undefined {
+  const folded = context.graph.threadFold?.haplotypes
+  const haplotypes = Math.max(1, folded ?? haplotypeCount(context.graph))
+  const scale = channel?.scale ?? {}
+  const share = scale.type === 'linear'
+  const log: NumberChannel<ThreadField> = {
+    ...channel,
+    scale: {
+      domainMin: 1,
+      domainMax: haplotypes,
+      range: [
+        COUNT_LANE_PX,
+        COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(haplotypes),
+      ],
+      ...scale,
+      type: 'log',
+    },
+  }
+  return channel?.field === undefined
+    ? channel
+    : share && !folded
+      ? named(
+          context,
+          'threads.encoding.strokeWidth',
+          'a share of the haplotypes in a graph not folded: by log',
+          log,
+        )
+      : share
+        ? {
+            ...channel,
+            scale: {
+              domainMin: 0,
+              domainMax: haplotypes,
+              range: [MIN_SHARE_LANE_PX, SHARE_LANE_PX],
+              ...scale,
+            },
+          }
+        : log
+}
+
+const WALK_FIELD_OF: Readonly<Record<LaneField, string>> = {
+  walk: 'walk',
+  lane: 'walk',
+  pass: 'pass',
+  slot: 'walk',
+  progress: 'progress',
+  position: 'reference',
+}
+
+const isWalkScheme = (
+  name: string | undefined,
+): name is WalkEncoding['scheme'] => WALK_SCHEMES.some(s => s.value === name)
+
+const isWalkField = (name: string): name is WalkEncoding['field'] =>
+  ['progress', 'walk', 'reference', 'pass'].includes(name)
+
+function layerOf(walk: WalkSpec): WalkLayer {
+  const color = walk.encoding?.color
+  const scheme = color?.scale?.scheme
+  const name = typeof scheme === 'object' ? scheme.name : scheme
+  const field = color?.field ? WALK_FIELD_OF[color.field] : undefined
+  return {
+    walk: walk.name,
+    color: {
+      ...(field && isWalkField(field) ? { field } : {}),
+      ...(isWalkScheme(name) ? { scheme: name } : {}),
+      ...(color?.value ? { value: color.value } : {}),
+    },
+  }
+}
+
+// How far along a family a ramp may run before it passes `darkest` in
+// oklab lightness
+function reachOf(scheme: WalkEncoding['scheme'], darkest = 0) {
+  const family = WALK_SCHEMES.find(s => s.value === scheme)
+  const ends = family && 'ends' in family ? family.ends.map(oklab) : undefined
+  const light = ends?.[0]?.[0] ?? 1
+  const dark = ends?.[1]?.[0] ?? 0
+  return dark < darkest && light > darkest
+    ? (light - darkest) / (light - dark)
+    : 1
+}
+
+function laneChannel(
+  encoding: WalkEncoding,
+  stated: ColorChannel<LaneField> | undefined,
+  context: Context,
+): ColorChannel<LaneField> {
+  const reach = reachOf(encoding.scheme, encoding.darkest)
+  const [from, to] = encoding.stretch ?? [0, 1]
+  const flat = encoding.field === 'walk' || encoding.field === 'pass'
+  const shade = encoding.shade ?? 0.5
+  const field: LaneField =
+    encoding.field === 'reference'
+      ? 'position'
+      : stated?.field && WALK_FIELD_OF[stated.field] === encoding.field
+        ? stated.field
+        : encoding.field
+  const scale = stated?.scale ?? {}
+  return encoding.value
+    ? { value: encoding.value }
+    : flat
+      ? {
+          field,
+          scale: {
+            ...scale,
+            type: 'ordinal',
+            scheme: { name: encoding.scheme, extent: [shade, shade] },
+          },
+        }
+      : {
+          field,
+          scale: {
+            ...(field === 'position'
+              ? { ...positionDomain(context), invalid: OFF_REFERENCE_COLOR }
+              : { domainMin: 0, domainMax: 1 }),
+            ...scale,
+            type: 'linear',
+            scheme:
+              encoding.scheme === 'rainbow'
+                ? 'rainbow'
+                : { name: encoding.scheme, extent: [from * reach, to * reach] },
+          },
+        }
+}
+
+const isReferenceWalk = (graph: Graph, name: string) =>
+  !!graph.referencePath && pathOrigin(name).name === graph.referencePath
+
+const holds = (paths: readonly GraphPath[] | undefined, name: string) =>
+  (paths ?? []).some(
+    path => pathOrigin(path.name).name === pathOrigin(name).name,
+  )
+
+// Each lifted walk's colour, assigned across the list as walkLift assigns
+// it: one walk alone shades along itself, walks together take a family each
+// and the reference grey, and ramps sharing a family split it
+function walkColors(walks: readonly WalkSpec[], context: Context) {
+  const { graph } = context
+  const seen = new Set<string>()
+  const lifted = walks
+    .filter(walk => {
+      const origin = pathOrigin(walk.name).name
+      return (
+        holds(graph.paths, walk.name) && !seen.has(origin) && seen.add(origin)
+      )
+    })
+    .map(walk => ({ walk, reference: isReferenceWalk(graph, walk.name) }))
+    .toSorted((a, b) => Number(b.reference) - Number(a.reference))
+  let picked = 0
+  const encodings = splitFamilies(
+    lifted.map(({ walk, reference }) =>
+      resolveEncoding(
+        layerOf(walk),
+        reference,
+        reference ? 0 : picked++,
+        lifted.length === 1,
+      ),
+    ),
+  )
+  const colors = new Map(
+    lifted.map(({ walk }, i) => [
+      walk.name,
+      laneChannel(encodings[i]!, walk.encoding?.color, context),
+    ]),
+  )
+  return walks.map((walk): WalkSpec => {
+    const color = colors.get(walk.name)
+    return color ? { ...walk, encoding: { ...walk.encoding, color } } : walk
+  })
+}
+
+const byHaplotypes: NumberChannel<'haplotypes'> = { field: 'haplotypes' }
+
+function siteWidth(
+  sites: GraphSpec['sites'],
+  nodes: NumberChannel | undefined,
+  context: Context,
+) {
+  return sites?.encoding?.strokeWidth?.field === 'reaching' &&
+    !isDepthLinear(nodes)
+    ? named(
+        context,
+        'sites.encoding.strokeWidth',
+        'reaching, where node widths count no haplotypes: by haplotypes',
+        {
+          ...sites,
+          encoding: { ...sites.encoding, strokeWidth: byHaplotypes },
+        },
+      )
+    : sites
+}
+
+function modeProblems(spec: GraphSpec, mode: string) {
+  const boxes = BOX_MODES.some(m => m === mode)
+  const encoding = spec.nodes?.encoding
+  const refused = boxes
+    ? encoding?.strokeWidth && {
+        path: 'nodes.encoding.strokeWidth',
+        message: `is not drawn under layout.mode '${mode}': a tube map's node is a box, as long as nodes.encoding.width says`,
+      }
+    : encoding?.width && {
+        path: 'nodes.encoding.width',
+        message: `is not drawn under layout.mode '${mode}': its nodes are lines, as wide as nodes.encoding.strokeWidth says`,
+      }
+  const problems: Problem[] = refused ? [refused] : []
+  return { boxes, problems }
+}
+
+function boxWidth(
+  channel: NumberChannel<'length'> | undefined,
+  context: Context,
+) {
+  const stated: NumberChannel<'length'> = channel ?? {
+    field: 'length',
+    scale: { type: 'log' },
+  }
+  const { min, max } = extent(nodeValues('length', context))
+  return stated.field === undefined || hasDomain(stated.scale ?? {})
+    ? stated
+    : {
+        ...stated,
+        scale: { domainMin: Math.max(1, min), domainMax: max, ...stated.scale },
+      }
+}
+
+// The spec as drawn on this graph: every default filled, each domain left
+// to the data measured, the walk lanes' colours assigned across the list,
+// and each fallback core takes named
+export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
+  const full = withDefaults(spec)
+  const mode = full.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
+  const { boxes, problems } = modeProblems(spec, mode)
+  const region = full.data?.region ? parseRegion(full.data.region) : undefined
+  const context: Context = {
+    graph,
+    fields: fieldContext(graph),
+    region,
+    shared: full.resolve?.scale?.strokeWidth !== 'independent',
+    fallbacks: [],
+  }
+  const encoding = full.nodes?.encoding ?? {}
+  const color = nodeColor(spec.nodes?.encoding?.color, context)
+  const strokeWidth =
+    boxes || !encoding.strokeWidth
+      ? undefined
+      : nodeWidth(encoding.strokeWidth, context)
+  const nodes: NodeEncoding = {
+    ...encoding,
+    color,
+    ...(boxes
+      ? { strokeWidth: undefined, width: boxWidth(encoding.width, context) }
+      : { strokeWidth }),
+    opacity: opacity(encoding.opacity),
+  }
+  const linkChannel = full.links?.encoding?.strokeWidth
+  const resolved: GraphSpec = {
+    ...full,
+    nodes: { ...full.nodes, encoding: nodes },
+    links: {
+      ...full.links,
+      encoding: {
+        ...full.links?.encoding,
+        strokeWidth:
+          linkChannel && linkWidth(linkChannel, strokeWidth, context),
+      },
+    },
+    sites: siteWidth(full.sites, strokeWidth, context),
+    threads: {
+      ...full.threads,
+      encoding: {
+        strokeWidth: threadWidth(full.threads?.encoding?.strokeWidth, context),
+      },
+    },
+    walks: walkColors(full.walks ?? [], context),
+  }
+  return problems.length > 0
+    ? { problems }
+    : { spec: resolved, fallbacks: context.fallbacks }
+}

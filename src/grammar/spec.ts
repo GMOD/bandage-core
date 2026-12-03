@@ -1,0 +1,352 @@
+import { BUBBLE_SPREAD_VALUES } from '../bubbleSpreads'
+import { LAYOUT_ENGINE_VALUES } from '../layoutEngines'
+import { LAYOUT_MODE_VALUES } from '../layoutModes'
+import { LAYOUT_QUALITIES } from '../layoutQualities'
+import { TRACK_FITS } from '../trackFit'
+import { WALK_SCHEMES } from '../walkEncoding'
+
+import type { BubbleSpread } from '../bubbleSpreads'
+import type { LayoutEngineKind } from '../layoutEngines'
+import type { LayoutModeValue } from '../layoutModes'
+import type { LayoutQuality } from '../layoutQualities'
+import type { TrackFit } from '../trackFit'
+
+export const NODE_FIELDS = [
+  'node',
+  'order',
+  'depth',
+  'length',
+  'rank',
+  'position',
+  'frequency',
+  'lifted',
+] as const
+export const LINK_FIELDS = ['from', 'to', 'depth', 'skipped', 'lifted'] as const
+export const LANE_FIELDS = [
+  'walk',
+  'lane',
+  'pass',
+  'slot',
+  'progress',
+  'position',
+] as const
+export const SITE_FIELDS = ['reaching', 'haplotypes', 'count', 'total'] as const
+export const THREAD_FIELDS = ['count'] as const
+export const ROW_FIELDS = ['walk', 'sample', 'haplotype'] as const
+export const TUBE_FIELDS = [
+  ...ROW_FIELDS,
+  'frequency',
+  'count',
+  'share',
+] as const
+
+export type NodeField = (typeof NODE_FIELDS)[number]
+export type LinkField = (typeof LINK_FIELDS)[number]
+export type LaneField = (typeof LANE_FIELDS)[number]
+export type SiteField = (typeof SITE_FIELDS)[number]
+export type ThreadField = (typeof THREAD_FIELDS)[number]
+export type RowField = (typeof ROW_FIELDS)[number]
+export type TubeField = (typeof TUBE_FIELDS)[number]
+
+export const NOMINAL_FIELDS: readonly string[] = [
+  'node',
+  'from',
+  'to',
+  'walk',
+  'sample',
+  'haplotype',
+]
+
+export const NODE_NUMBER_FIELDS = [
+  'order',
+  'depth',
+  'length',
+  'rank',
+  'frequency',
+  'lifted',
+] as const
+export const LINK_NUMBER_FIELDS = ['depth', 'skipped', 'lifted'] as const
+export const SITE_WIDTH_FIELDS = ['reaching', 'haplotypes'] as const
+export const SITE_LIGHTNESS_FIELDS = ['reaching'] as const
+export const TUBE_WIDTH_FIELDS = ['frequency', 'count', 'share'] as const
+export const BOX_WIDTH_FIELDS = ['length'] as const
+
+export type NodeNumberField = (typeof NODE_NUMBER_FIELDS)[number]
+export type LinkNumberField = (typeof LINK_NUMBER_FIELDS)[number]
+
+export const SCALE_TYPES = [
+  'ordinal',
+  'linear',
+  'log',
+  'sqrt',
+  'threshold',
+  'identity',
+] as const
+export type ScaleType = (typeof SCALE_TYPES)[number]
+
+export const NODE_SCHEMES = [
+  { value: 'rainbow', label: 'Rainbow, red to magenta' },
+  { value: 'wheel', label: 'The whole colour wheel' },
+  { value: 'random', label: 'A hue hashed from each value' },
+  { value: 'rank', label: 'Rank 0 blue, then orange to plum' },
+  { value: 'depth', label: 'Purple through teal to yellow' },
+  { value: 'length', label: 'Red to blue' },
+] as const
+
+export const WALK_FAMILIES = WALK_SCHEMES.flatMap(scheme =>
+  'ends' in scheme ? [scheme.value] : [],
+)
+
+export type WalkFamily = (typeof WALK_FAMILIES)[number]
+
+export const SCHEMES = [
+  ...NODE_SCHEMES.map(scheme => scheme.value),
+  ...WALK_FAMILIES,
+]
+
+export type Scheme = (typeof SCHEMES)[number]
+
+export const NODE_DEFAULT_SCHEMES: readonly (readonly [NodeField, Scheme])[] = [
+  ['node', 'random'],
+  ['order', 'wheel'],
+  ['depth', 'depth'],
+  ['rank', 'rank'],
+  ['length', 'length'],
+  ['position', 'rainbow'],
+]
+
+export const RESOLUTIONS = ['shared', 'independent'] as const
+export const DATA_FORMATS = ['gfa', 'walks', 'gbz'] as const
+export const DATA_LINKS = ['walked', 'between'] as const
+export const DATA_RESOLUTIONS = ['coarse', 'fine'] as const
+export const SNARLS = ['none', 'contained', 'overlapping'] as const
+export const GENE_FORMATS = ['gff3', 'bed'] as const
+export const TRANSFORM_STEPS = ['fold', 'merge', 'unstrand'] as const
+export const STATS = ['identity', 'band', 'route'] as const
+export const TUBE_SORTS = ['route'] as const
+export const ROW_SORTS = ['shared'] as const
+export const INTERPOLATIONS = ['arc'] as const
+export const LEGEND_PLACEMENTS = ['column', 'overlay'] as const
+export const HOVERS = ['off', 'nodes', 'everything'] as const
+export const FRAMES = ['cut', 'drawing'] as const
+export const EXTENTS = ['fetched', 'view'] as const
+export const REFERENCE_LABEL_FIELDS = ['assembly', 'walk'] as const
+
+export const LAYOUT_TABLES = {
+  mode: LAYOUT_MODE_VALUES,
+  engine: LAYOUT_ENGINE_VALUES,
+  quality: LAYOUT_QUALITIES.map(q => q.value),
+  spread: BUBBLE_SPREAD_VALUES,
+  heightMode: TRACK_FITS,
+}
+
+export const BOX_MODES: readonly LayoutModeValue[] = ['tubemap', 'tubemapref']
+
+export interface ChannelLegend {
+  title?: string
+  descending?: boolean
+}
+
+export interface SchemeExtent {
+  name: Scheme
+  extent?: readonly [number, number]
+}
+
+interface ScaleCommon {
+  type?: ScaleType
+  domain?: readonly (string | number)[]
+  domainMin?: number
+  domainMax?: number
+  domainMid?: number
+  reverse?: boolean
+  names?: readonly string[]
+}
+
+export interface ColorScale extends ScaleCommon {
+  scheme?: Scheme | SchemeExtent
+  range?: readonly string[]
+  unknown?: string
+  invalid?: string
+}
+
+export interface NumberScale extends ScaleCommon {
+  range?: readonly number[]
+  unknown?: number
+  invalid?: number
+  clamp?: boolean
+}
+
+export interface ColorChannel<F extends string = string> {
+  field?: F
+  value?: string
+  scale?: ColorScale
+  legend?: ChannelLegend
+}
+
+export interface NumberChannel<F extends string = string> {
+  field?: F
+  value?: number
+  scale?: NumberScale
+  legend?: ChannelLegend
+}
+
+export interface Shown {
+  show?: boolean
+}
+
+export interface SiteSpan {
+  leaves: number
+  rejoins: number
+}
+
+export interface FoldStep {
+  type: 'fold'
+  threshold: number | 'auto'
+  sites?: 'open' | readonly SiteSpan[]
+}
+
+export type TransformStep = FoldStep | { type: 'merge' } | { type: 'unstrand' }
+
+export interface GraphData {
+  url?: string
+  index?: string
+  format?: { type: (typeof DATA_FORMATS)[number] }
+  region?: string
+  reference?: string
+  haplotypes?: readonly string[]
+  expand?: readonly string[]
+  context?: number
+  snarls?: (typeof SNARLS)[number]
+  links?: (typeof DATA_LINKS)[number]
+  resolution?: (typeof DATA_RESOLUTIONS)[number]
+  frequencies?: Readonly<Record<string, number>>
+  samples?: { url: string }
+  limits?: { nodes?: number; bp?: number }
+}
+
+export interface LayoutSpec {
+  mode?: LayoutModeValue
+  engine?: LayoutEngineKind
+  quality?: LayoutQuality
+  spread?: BubbleSpread
+  spacing?: number
+  separation?: number
+  along?: string
+  linear?: boolean
+}
+
+export interface NodeEncoding {
+  color?: ColorChannel<NodeField>
+  strokeWidth?: NumberChannel<NodeNumberField>
+  width?: NumberChannel<(typeof BOX_WIDTH_FIELDS)[number]>
+  opacity?: NumberChannel<NodeNumberField>
+}
+
+export interface LinkEncoding {
+  color?: ColorChannel<LinkField>
+  strokeWidth?: NumberChannel<LinkNumberField>
+  opacity?: NumberChannel<LinkNumberField>
+}
+
+export interface GeneData {
+  url?: string
+  index?: string
+  format?: (typeof GENE_FORMATS)[number]
+  refnames?: Readonly<Record<string, string>>
+  names?: readonly string[]
+  hub?: string
+  assembly?: string
+  contigs?: Readonly<Record<string, string>>
+  track?: string
+}
+
+export interface NamedPass {
+  start: number
+  end: number
+  name?: string
+}
+
+export interface WalkSpec {
+  name: string
+  encoding?: { color?: ColorChannel<LaneField> }
+  passes?: readonly NamedPass[]
+}
+
+export interface GraphSpec {
+  width?: number
+  height?: number
+  heightMode?: TrackFit
+  growMaxHeight?: number
+  data?: GraphData
+  transform?: readonly TransformStep[]
+  layout?: LayoutSpec
+  resolve?: {
+    scale?: {
+      strokeWidth?: (typeof RESOLUTIONS)[number]
+      color?: (typeof RESOLUTIONS)[number]
+    }
+  }
+  nodes?: { encoding?: NodeEncoding }
+  links?: {
+    show?: boolean
+    mark?: { interpolate?: (typeof INTERPOLATIONS)[number] }
+    encoding?: LinkEncoding
+  }
+  deletions?: Shown
+  bubbles?: Shown
+  paths?: Shown
+  ends?: Shown
+  strip?: Shown
+  axis?: Shown
+  genes?: { show?: boolean; data?: GeneData }
+  repeats?: {
+    show?: boolean
+    data?: { track?: string }
+    key?: string
+    names?: readonly string[]
+  }
+  sites?: {
+    small?: Shown
+    encoding?: {
+      strokeWidth?: NumberChannel<(typeof SITE_WIDTH_FIELDS)[number]>
+      lightness?: NumberChannel<(typeof SITE_LIGHTNESS_FIELDS)[number]>
+    }
+    ticks?: Shown
+  }
+  threads?: { encoding?: { strokeWidth?: NumberChannel<ThreadField> } }
+  tubes?: {
+    stat?: (typeof STATS)[number]
+    sort?: (typeof TUBE_SORTS)[number]
+    encoding?: {
+      color?: ColorChannel
+      strokeWidth?: NumberChannel<(typeof TUBE_WIDTH_FIELDS)[number]>
+    }
+  }
+  walks?: readonly WalkSpec[]
+  rows?: {
+    show?: boolean
+    kept?: readonly string[]
+    sort?: (typeof ROW_SORTS)[number]
+    ribbons?: Shown
+    blocks?: Shown
+  }
+  labels?: {
+    lengths?: Shown
+    shares?: Shown
+    loops?: Shown
+    reference?: {
+      field?: (typeof REFERENCE_LABEL_FIELDS)[number]
+      value?: string
+    }
+  }
+  facet?: { field?: string; columns?: number; sort?: readonly string[] }
+  legend?: {
+    show?: boolean
+    placement?: (typeof LEGEND_PLACEMENTS)[number]
+    compact?: boolean
+    counts?: boolean
+  }
+  hover?: (typeof HOVERS)[number]
+  frame?: (typeof FRAMES)[number]
+  extent?: (typeof EXTENTS)[number]
+}

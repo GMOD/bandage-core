@@ -188,7 +188,7 @@ const toGamma = (c: number) =>
 
 // sRGB hex to OKLab, where a straight line between two colours changes
 // lightness evenly, so a family's steps read alike from end to end
-function oklab(hex: string) {
+export function oklab(hex: string) {
   const channel = (i: number) =>
     toLinear(Number.parseInt(hex.slice(i, i + 2), 16) / 255)
   const r = channel(1)
