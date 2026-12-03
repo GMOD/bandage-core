@@ -165,6 +165,37 @@ test('the channel a layout mode does not draw is refused, naming the mode', () =
   ).toBe('nodes.encoding.width')
 })
 
+test("a tube map's fold takes a threshold in bp, since 'auto' is set by a zoom it has none of", () => {
+  expect(
+    resolveGraphSpec(
+      {
+        layout: { mode: 'tubemapref' },
+        transform: [{ type: 'fold', threshold: 'auto' }],
+      },
+      hbb,
+    ).problems,
+  ).toEqual([
+    {
+      path: 'transform[0].threshold',
+      message:
+        "takes a number of bp under layout.mode 'tubemapref': 'auto' is set by the zoom, which a tube map has none of",
+    },
+  ])
+  expect(
+    resolveGraphSpec(
+      {
+        layout: { mode: 'tubemap' },
+        transform: [{ type: 'fold', threshold: 50 }],
+      },
+      hbb,
+    ).problems,
+  ).toBeUndefined()
+  expect(
+    resolveGraphSpec({ transform: [{ type: 'fold', threshold: 'auto' }] }, hbb)
+      .problems,
+  ).toBeUndefined()
+})
+
 test('one walk alone shades along itself, walks together take a family each', () => {
   const [reference, a, b] = hbb.paths!.map(p => p.name)
   const alone = resolved({ walks: [{ name: a! }] }, hbb).spec.walks

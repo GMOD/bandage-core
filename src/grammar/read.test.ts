@@ -54,9 +54,13 @@ const shape = {
   },
   links: {
     show: true,
-    encoding: { strokeWidth: { field: 'depth' } },
+    encoding: {
+      color: { field: 'skipped' },
+      strokeWidth: { field: 'depth' },
+      opacity: { field: 'depth' },
+    },
   },
-  deletions: { show: true },
+  deletions: { show: true, encoding: { strokeWidth: { value: 4 } } },
   bubbles: { show: false },
   paths: { show: false },
   ends: { show: true },
@@ -322,6 +326,41 @@ test('a facet or tube field outside the row fields needs a sample table', () => 
       facet: { field: 'superpopulation' },
     }),
   ).toEqual([])
+})
+
+test.each([
+  ['nodes.encoding.color'],
+  ['nodes.encoding.strokeWidth'],
+  ['links.encoding.color'],
+  ['links.encoding.strokeWidth'],
+  ['links.encoding.opacity'],
+])('%s is not drawn by lifted, so the field is refused', path => {
+  const [part, , channel] = path.split('.')
+  expect(
+    problemsOf({ [part!]: { encoding: { [channel!]: { field: 'lifted' } } } }),
+  ).toEqual([
+    {
+      path: `${path}.field`,
+      message:
+        'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
+    },
+  ])
+  expect(
+    problemsOf({ nodes: { encoding: { opacity: { field: 'lifted' } } } }),
+  ).toEqual([])
+})
+
+test("a deletion's width is a channel of its own, by depth or skipped bp", () => {
+  expect(
+    problemsOf({
+      deletions: { encoding: { strokeWidth: { field: 'skipped' } } },
+    }),
+  ).toEqual([])
+  expect(
+    problemsOf({
+      deletions: { encoding: { strokeWidth: { field: 'from' } } },
+    })[0]?.path,
+  ).toBe('deletions.encoding.strokeWidth.field')
 })
 
 test('every problem in a spec is listed, not only the first', () => {

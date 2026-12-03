@@ -1,5 +1,10 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
-import { LINK_PX, isDepthLinear, nodeThickness } from '../grammar/channels'
+import {
+  DELETION_SPREAD,
+  LINK_PX,
+  isDepthLinear,
+  nodeThickness,
+} from '../grammar/channels'
 import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from '../grammar/fields'
 import {
   compileColorScale,
@@ -15,10 +20,16 @@ import {
 } from '../nodeWidths'
 import { rampPieces } from '../referenceRampCss'
 import { weakMemo } from '../util/weakMemo'
-import { FADED_ALPHA, NOT_LOADED_COLOR } from './colorBits'
+import { FADED_ALPHA, NOT_LOADED_COLOR, fadeAbgr } from './colorBits'
 
 import type { FieldContext } from '../grammar/fields'
-import type { GraphSpec, NumberChannel } from '../grammar/spec'
+import type { FieldValue } from '../grammar/scale'
+import type {
+  ColorChannel,
+  GraphSpec,
+  LinkField,
+  NumberChannel,
+} from '../grammar/spec'
 import type { Run } from '../levelOfDetail'
 import type { CountedLane } from '../nodeWidths'
 import type { Graph, GraphEdge, GraphNode } from '../types'
@@ -72,6 +83,22 @@ function numberPainter(channel: NumberChannel | undefined, fallback: number) {
   return channel?.field === undefined ? () => channel?.value ?? fallback : px
 }
 
+function linkPainter<T>(
+  channel: { field?: LinkField } | undefined,
+  scale: (value: FieldValue) => T,
+  fields: FieldContext,
+  stated: T | undefined,
+) {
+  const field = channel?.field
+  return field === undefined
+    ? () => stated
+    : (edge: GraphEdge, index: number) =>
+        scale(LINK_ACCESSORS[field](edge, index, fields))
+}
+
+const flatColor = (channel: ColorChannel | undefined) =>
+  channel?.value === undefined ? undefined : cssAbgr(channel.value)
+
 function compilePaint(spec: GraphSpec, graph: Graph) {
   const fields = graphFields(graph)
   const encoding = spec.nodes?.encoding
@@ -85,6 +112,29 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
   const linkChannel = spec.links?.encoding?.strokeWidth
   const linkPx = numberPainter(linkChannel, LINK_PX)
   const opacity = encoding?.opacity
+  const opacityField = opacity?.field
+  const nodeAlpha = compileUnitScale(opacity?.scale)
+  const linkEncoding = spec.links?.encoding
+  const linkColor = linkPainter(
+    linkEncoding?.color,
+    compileColorScale(linkEncoding?.color?.scale),
+    fields,
+    flatColor(linkEncoding?.color),
+  )
+  const linkAlpha = linkPainter(
+    linkEncoding?.opacity,
+    compileUnitScale(linkEncoding?.opacity?.scale),
+    fields,
+    linkEncoding?.opacity?.value,
+  )
+  const connector = linkChannel?.value ?? LINK_PX
+  const deletionChannel = spec.deletions?.encoding?.strokeWidth
+  const deletionWidth = linkPainter(
+    deletionChannel,
+    compileWidthScale(deletionChannel?.scale),
+    fields,
+    deletionChannel?.value,
+  )
   const threadChannel = spec.threads?.encoding?.strokeWidth
   const threadPx = numberPainter(threadChannel, countLaneWidthPx(1))
   const scale = color?.scale
@@ -94,17 +144,30 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
     scale.domainMax !== undefined
       ? { start: scale.domainMin, end: scale.domainMax }
       : undefined
+  const faded = (node: GraphNode, ink: number) =>
+    opacityField === undefined || opacityField === 'lifted'
+      ? ink
+      : fadeAbgr(ink, nodeAlpha(NODE_ACCESSORS[opacityField](node, fields)))
   const colorOf = (node: GraphNode) =>
     node.placeholder
       ? NOT_LOADED_COLOR
-      : colorField === undefined
-        ? flat
-        : colorScale(NODE_ACCESSORS[colorField](node, fields))
+      : faded(
+          node,
+          colorField === undefined
+            ? flat
+            : colorScale(NODE_ACCESSORS[colorField](node, fields)),
+        )
   const widthOf = (node: GraphNode) =>
     widthPx(
       widthChannel?.field === undefined
         ? undefined
         : NODE_ACCESSORS[widthChannel.field](node, fields),
+    )
+  const linkWidthOf = (edge: GraphEdge, index: number) =>
+    linkPx(
+      linkChannel?.field === undefined
+        ? undefined
+        : LINK_ACCESSORS[linkChannel.field](edge, index, fields),
     )
   return {
     fields,
@@ -122,8 +185,9 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
           ).map(({ from, to }) => ({
             from,
             to,
-            color: colorScale(
-              node.stable.start + (node.length * (from + to)) / 2,
+            color: faded(
+              node,
+              colorScale(node.stable.start + (node.length * (from + to)) / 2),
             ),
           }))
         : [],
@@ -133,14 +197,19 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
     thickness,
     widest:
       widthChannel?.value ?? widthChannel?.scale?.range?.at(-1) ?? thickness,
-    linkWidth: (edge: GraphEdge, index: number) =>
-      linkPx(
-        linkChannel?.field === undefined
-          ? undefined
-          : LINK_ACCESSORS[linkChannel.field](edge, index, fields),
-      ),
+    linkWidth: linkWidthOf,
     linkKind: widthKindOf(linkChannel),
-    connector: linkChannel?.value ?? LINK_PX,
+    connector,
+    // a link's ink, its own colour and opacity where the spec states them
+    // over `fallback`, the ink the drawing gives a link it does not encode
+    linkInk: (edge: GraphEdge, index: number, fallback: number) => {
+      const ink = linkColor(edge, index) ?? fallback
+      const alpha = linkAlpha(edge, index)
+      return alpha === undefined ? ink : fadeAbgr(ink, alpha)
+    },
+    deletionWidth: (edge: GraphEdge, index: number, dashed: boolean) =>
+      deletionWidth(edge, index) ??
+      (dashed ? connector * DELETION_SPREAD : linkWidthOf(edge, index)),
     threadWidth: (count: number) =>
       threadPx(threadChannel?.field === undefined ? undefined : count),
     fadedAlpha:

@@ -1,9 +1,13 @@
+import { readFileSync } from 'fs'
+import { join } from 'path'
+
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { parseGFA } from './gfa-core/index'
 import { NOT_LOADED_TEXT, departureTable } from './gfa/departures'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { gfaTables } from './gfa/gfaTables'
+import { resolvedSpecOf } from './grammar/resolve'
 import {
   absentHaplotypesText,
   drawnMarks,
@@ -197,6 +201,31 @@ test('a tube map keys the off-reference chip only where a box it draws is off th
       },
     }),
   ).not.toContain('off')
+})
+
+test("a tube map's boxes take one colour unless the spec colours them, so an anchored graph keys no ramp under it, and walk rows keep theirs", () => {
+  const ecoli = loadGraph(
+    readFileSync(
+      join(__dirname, '..', 'test_data', 'ecoli_pggb_subgraph.gfa'),
+      'utf8',
+    ),
+    'ecoli',
+  )
+  const walks = [{ name: ecoli.paths![0]!.name }]
+  const keyed = (mode: 'tubemap' | 'walkrows') => {
+    const layout = layoutModeByValue(mode).run(ecoli, undefined)!
+    const spec = resolvedSpecOf({ layout: { mode }, walks }, ecoli)
+    return graphKey(ecoli, layout, {
+      spec,
+      drawsNodes: false,
+      marks: drawnMarks([]),
+    })
+      .flatMap(section => section.entries)
+      .map(entry => entry.key)
+  }
+  expect(ecoli.anchoredBy).toBeDefined()
+  expect(keyed('tubemap')).not.toContain('ramp')
+  expect(keyed('walkrows')).toContain('ramp')
 })
 
 test('the off-reference chip is there only where a node is drawn in the charcoal', () => {

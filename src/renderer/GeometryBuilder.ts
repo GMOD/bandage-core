@@ -100,7 +100,6 @@ const EDGE_PATH_FALLBACK_COLOR = packAbgr(136, 136, 136, 217) // ~0.533, alpha 0
 // darkness carry it instead of a hue, which is what keeps hue meaning reference
 // position and only that.
 export const EDGE_DELETION_COLOR = packAbgr(24, 24, 28, 240)
-const DELETION_THICKNESS_FACTOR = 2.2
 // The builder draws a lifted walk's links in its lanes' colours and fades the
 // rest, to an alpha that keeps every colour scheme's hues, only dimmer, on any
 // background.
@@ -2129,8 +2128,8 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     // link drawn alone widens by its walks
     const ribbonThickness = connectorThickness / 2
     const edgeThickness =
-      (dashed
-        ? connectorThickness * DELETION_THICKNESS_FACTOR
+      (dashed || arched
+        ? paint.deletionWidth(edge, ei, dashed)
         : paint.linkWidth(edge, ei)) / 2
     const skips = isDeletion || (!plainLink && !!deletions?.has(ei))
 
@@ -2146,13 +2145,13 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     // So one head per edge, in the edge's own colour rather than a ribbon's,
     // since choosing a ribbon's would privilege one haplotype for a fact that
     // belongs to none of them. `undefined` means this call draws no head.
-    const plainEdgeColor =
-      skips && !walked ? EDGE_DELETION_COLOR : EDGE_DEFAULT_COLOR
+    const deletionInk = skips && !walked
     const edgeFaded = !!highlight && !onWalk
+    const plainEdgeColor = deletionInk
+      ? EDGE_DELETION_COLOR
+      : paint.linkInk(edge, ei, EDGE_DEFAULT_COLOR)
     const edgeColor =
-      edgeFaded && plainEdgeColor === EDGE_DEFAULT_COLOR
-        ? LIFT_BACKDROP_COLOR
-        : plainEdgeColor
+      edgeFaded && !deletionInk ? LIFT_BACKDROP_COLOR : plainEdgeColor
     const fadedMark = edgeFaded ? { faded: true as const } : {}
     const toNode = nodeById.get(edge.to)
     const intoHalfWidth = (toNode ? widthOf(toNode) : contigThickness) / 2

@@ -448,9 +448,9 @@ export function foldTubeMap(
 }
 
 // The fold a spec's transform asks of a tube map: its fold step, under a
-// tube-map layout mode, at a threshold in bp. A threshold left to the zoom
-// (`auto`) is the threads drawing's, which a tube map has no zoom to read,
-// and a graph with reads aligned draws each read's own steps unfolded.
+// tube-map layout mode, at a threshold in bp, which the resolver requires
+// there since a tube map has no zoom to set `auto` from. A graph with reads
+// aligned draws each read's own steps unfolded.
 export function specTubeMapFold(graph: Graph, spec: GraphSpec) {
   const step = spec.transform?.find(s => s.type === 'fold')
   const threshold =

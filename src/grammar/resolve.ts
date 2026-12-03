@@ -11,7 +11,11 @@ import {
   passesUncounted,
 } from '../nodeWidths'
 import { pathOrigin } from '../pathAnchoring'
-import { REFERENCE_RAMP_ALT_CSS, abgrHex } from '../renderer/colorBits'
+import {
+  FADED_ALPHA,
+  REFERENCE_RAMP_ALT_CSS,
+  abgrHex,
+} from '../renderer/colorBits'
 import {
   WALK_SCHEMES,
   oklab,
@@ -19,6 +23,7 @@ import {
   splitFamilies,
 } from '../walkEncoding'
 import {
+  DELETION_SPREAD,
   DEPTH_SPREAD,
   LINK_PX,
   NODE_PX,
@@ -36,18 +41,21 @@ import type { Graph, GraphPath } from '../types'
 import type { WalkEncoding, WalkLayer } from '../walkEncoding'
 import type { FieldContext } from './fields'
 import type { Problem } from './read'
+import type { FieldValue } from './scale'
 import type {
   ColorChannel,
   ColorScale,
   GraphSpec,
   LaneField,
   LinkEncoding,
+  LinkField,
   NodeEncoding,
   NodeField,
   LinkNumberField,
   NodeNumberField,
   NumberChannel,
   NumberScale,
+  Scheme,
   ThreadField,
   WalkSpec,
 } from './spec'
@@ -130,8 +138,9 @@ const hasDomain = (scale: ColorScale | NumberScale) =>
 function nodeColor(
   channel: ColorChannel<NodeField> | undefined,
   context: Context,
+  boxes: boolean,
 ): ColorChannel<NodeField> {
-  const anchored = !!context.graph.anchoredBy
+  const anchored = !!context.graph.anchoredBy && !boxes
   const implied: ColorChannel<NodeField> = anchored
     ? { field: 'position' }
     : { value: UNIFORM_COLOR }
@@ -142,7 +151,9 @@ function nodeColor(
       'nodes.encoding.color',
       anchored
         ? 'unset: the graph is anchored, so by position on the reference'
-        : 'unset: the graph is not anchored, so one colour',
+        : boxes
+          ? "unset: a tube map's tubes take the walks' colours, so its boxes one"
+          : 'unset: the graph is not anchored, so one colour',
       implied,
     )
   const field = stated.field
@@ -320,12 +331,89 @@ function linkWidth(
           }
 }
 
-function opacity<F extends string>(channel: NumberChannel<F> | undefined) {
-  return channel?.field === undefined
+const linkValues = (field: LinkField, context: Context) =>
+  context.graph.edges.map((edge, i) =>
+    LINK_ACCESSORS[field](edge, i, context.fields),
+  )
+
+const LINK_DEFAULT_SCHEMES: Partial<Record<LinkField, Scheme>> = {
+  depth: 'depth',
+  skipped: 'length',
+}
+
+function linkColor(
+  channel: ColorChannel<LinkField> | undefined,
+  context: Context,
+): ColorChannel<LinkField> | undefined {
+  const field = channel?.field
+  const scale = channel?.scale ?? {}
+  const type = scale.type ?? (field ? typeOf(field) : 'linear')
+  const continuous = type === 'linear' || type === 'log' || type === 'sqrt'
+  const { min, max } = extent(field ? linkValues(field, context) : [])
+  const scheme = field ? LINK_DEFAULT_SCHEMES[field] : undefined
+  return field === undefined
     ? channel
     : {
         ...channel,
-        scale: { domainMin: 0, domainMax: 1, ...channel.scale },
+        scale: {
+          ...(continuous && !hasDomain(scale)
+            ? { domainMin: min, domainMax: max }
+            : {}),
+          type,
+          ...(scale.range
+            ? {}
+            : { scheme: type === 'ordinal' ? 'random' : (scheme ?? 'depth') }),
+          ...scale,
+        },
+      }
+}
+
+// An opacity by `lifted` runs over 0 and 1; by another field, from the
+// fade at the field's least to full ink at its most
+function opacity<F extends string>(
+  channel: NumberChannel<F> | undefined,
+  values: (field: F) => readonly FieldValue[],
+) {
+  const field = channel?.field
+  const { min, max } = extent(field === undefined ? [] : values(field))
+  return !channel || field === undefined
+    ? channel
+    : field === 'lifted'
+      ? { ...channel, scale: { domainMin: 0, domainMax: 1, ...channel.scale } }
+      : {
+          ...channel,
+          scale: {
+            domainMin: min,
+            domainMax: max,
+            range: [FADED_ALPHA, 1],
+            ...channel.scale,
+          },
+        }
+}
+
+function deletionWidth(
+  deletions: GraphSpec['deletions'],
+  links: NumberChannel | undefined,
+  context: Context,
+): GraphSpec['deletions'] {
+  const channel = deletions?.encoding?.strokeWidth
+  const field = channel?.field
+  const connector = links?.value ?? LINK_PX
+  return field === undefined || !channel || hasDomain(channel.scale ?? {})
+    ? deletions
+    : {
+        ...deletions,
+        encoding: {
+          strokeWidth: {
+            ...channel,
+            scale: {
+              domainMin: 0,
+              domainMax: extent(linkValues(field, context)).max,
+              range: [connector, connector * DELETION_SPREAD],
+              ...channel.scale,
+            },
+          },
+        },
       }
 }
 
@@ -578,7 +666,20 @@ function modeProblems(spec: GraphSpec, mode: string) {
         path: 'nodes.encoding.width',
         message: `is not drawn under layout.mode '${mode}': its nodes are lines, as wide as nodes.encoding.strokeWidth says`,
       }
-  const problems: Problem[] = undrawn ? [undrawn] : []
+  const autoFold = spec.transform?.findIndex(
+    step => step.type === 'fold' && step.threshold === 'auto',
+  )
+  const zoomless =
+    boxes && autoFold !== undefined && autoFold >= 0
+      ? {
+          path: `transform[${autoFold}].threshold`,
+          message: `takes a number of bp under layout.mode '${mode}': 'auto' is set by the zoom, which a tube map has none of`,
+        }
+      : undefined
+  const problems: Problem[] = [
+    ...(undrawn ? [undrawn] : []),
+    ...(zoomless ? [zoomless] : []),
+  ]
   return { boxes, problems }
 }
 
@@ -615,7 +716,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     fallbacks: [],
   }
   const encoding = full.nodes?.encoding ?? {}
-  const color = nodeColor(spec.nodes?.encoding?.color, context)
+  const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
   const strokeWidth =
     boxes || !encoding.strokeWidth
       ? undefined
@@ -626,7 +727,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     ...(boxes
       ? { strokeWidth: undefined, width: boxWidth(encoding.width, context) }
       : { strokeWidth }),
-    opacity: opacity(encoding.opacity),
+    opacity: opacity(encoding.opacity, field => nodeValues(field, context)),
   }
   const linkChannel = full.links?.encoding?.strokeWidth
   const resolved: GraphSpec = {
@@ -636,10 +737,15 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
       ...full.links,
       encoding: {
         ...full.links?.encoding,
+        color: linkColor(full.links?.encoding?.color, context),
         strokeWidth:
           linkChannel && linkWidth(linkChannel, strokeWidth, context),
+        opacity: opacity(full.links?.encoding?.opacity, field =>
+          linkValues(field, context),
+        ),
       },
     },
+    deletions: deletionWidth(full.deletions, linkChannel, context),
     sites: siteWidth(full.sites, strokeWidth, context),
     threads: {
       ...full.threads,

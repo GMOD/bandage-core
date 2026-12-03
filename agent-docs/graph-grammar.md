@@ -46,8 +46,8 @@ spelling is refused with the new one named, never read quietly as unset.
       opacity: { field: 'lifted', scale: { range: [0.3, 1] } },
     },
   },
-  links: { show: true, encoding: { strokeWidth: { field: 'depth' } } },
-  deletions: { show: true },
+  links: { show: true, encoding: { color: { field: 'skipped' }, strokeWidth: { field: 'depth' }, opacity: { field: 'depth' } } },
+  deletions: { show: true, encoding: { strokeWidth: { field: 'skipped' } } },
   bubbles: { show: false },
   paths: { show: false },
   ends: { show: true },
@@ -251,8 +251,20 @@ into its spelling rulings once GGV's schema is checked against them.
 - **`position` is an interval field**, painted along a node from its start to
   its end
 - **`lightness`** is a graph channel: a colour mixed toward the paper, opaque,
-  as a site pales past its shortest haplotypes. `opacity` is the fade of what no
-  lifted walk takes, by `lifted`
+  as a site pales past its shortest haplotypes. `opacity` by `lifted` is the
+  fade of what no lifted walk takes; by another field it fades each node or link
+  by its value, from the fade at the field's least to full ink
+- **`lifted` is drawn only as `nodes.encoding.opacity`.** Under a lift the
+  lifted nodes and links draw as their walks' lanes and the rest fade, so a
+  colour or width by `lifted` would draw nothing, and is refused
+- **A deletion's width is `deletions.encoding.strokeWidth`**, by `depth` or
+  `skipped`, or a value. Unset, a dashed deletion is 2.2 times a link's width,
+  `LINK_PX` where links are by a field, and an arched one as wide as a link of
+  its walks
+- **A tube map's boxes take one colour unless the spec colours them**: its tubes
+  carry the walks' colours, so an anchored graph's position ramp is not the
+  unset colour there as it is for nodes and walk rows. A tube map's fold takes a
+  threshold in bp: `auto` is set by a zoom it has none of
 - **Walk families are assigned across the list**, so the resolver fills each
   `walks[]` entry's colour from the others, as one walk alone shades along
   itself and walks together take a family each

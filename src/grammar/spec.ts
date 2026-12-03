@@ -66,6 +66,7 @@ export const NODE_NUMBER_FIELDS = [
   'lifted',
 ] as const
 export const LINK_NUMBER_FIELDS = ['depth', 'skipped', 'lifted'] as const
+export const DELETION_WIDTH_FIELDS = ['depth', 'skipped'] as const
 export const SITE_WIDTH_FIELDS = ['reaching', 'haplotypes'] as const
 export const SITE_LIGHTNESS_FIELDS = ['reaching'] as const
 export const TUBE_WIDTH_FIELDS = ['frequency', 'count', 'share'] as const
@@ -274,7 +275,9 @@ export interface WalkSpec {
 export interface GraphSpec {
   width?: number
   height?: number
+  // host-drawn: a host's pane fits its height to the drawing; a figure is height
   heightMode?: TrackFit
+  // host-drawn, with heightMode
   growMaxHeight?: number
   data?: GraphData
   transform?: readonly TransformStep[]
@@ -290,10 +293,16 @@ export interface GraphSpec {
     show?: boolean
     encoding?: LinkEncoding
   }
-  deletions?: Shown
+  deletions?: {
+    show?: boolean
+    encoding?: {
+      strokeWidth?: NumberChannel<(typeof DELETION_WIDTH_FIELDS)[number]>
+    }
+  }
   bubbles?: Shown
   paths?: Shown
   ends?: Shown
+  // host-drawn: the reference strip over a drawing in a linear view
   strip?: Shown
   axis?: Shown
   genes?: { show?: boolean; data?: GeneData }
@@ -344,7 +353,10 @@ export interface GraphSpec {
     compact?: boolean
     counts?: boolean
   }
+  // host-drawn: what the pointer lights
   hover?: (typeof HOVERS)[number]
+  // 'view' is host-drawn, at the view transform a host passes beside the spec
   frame?: (typeof FRAMES)[number]
+  // host-drawn: how much of the cut a host's pane scrolls over
   extent?: (typeof EXTENTS)[number]
 }

@@ -1163,7 +1163,12 @@ describe('arrowhead placement', () => {
     ...simpleGraph,
     paths: [{ name: 'a#1#c', nodeIds: ['A+', 'B+'] }],
   }
-  const skipAt = (scale: number, bypassed?: string[], graph = walked) => {
+  const skipAt = (
+    scale: number,
+    bypassed?: string[],
+    graph = walked,
+    spec: GraphSpec = {},
+  ) => {
     const batch = buildGeometry({
       nodePositions: {
         ...simplePositions,
@@ -1174,7 +1179,7 @@ describe('arrowhead placement', () => {
       },
       graph,
       nodeById: simpleNodeById,
-      spec: specOf(graph, 6, 2),
+      spec: specOf(graph, 6, 2, spec),
       drawPaths: false,
       axis: iso(scale),
       deletions: bypassed && new Map([[0, bypassed]]),
@@ -1223,6 +1228,19 @@ describe('arrowhead placement', () => {
     const { strokes } = skipAt(4, [], simpleGraph)
     expect(strokes.length).toBeGreaterThanOrEqual(2)
     expect(strokes.every(s => s.thickness === 2.2 && s.dashed)).toBe(true)
+  })
+
+  test('deletions.encoding.strokeWidth sets how thick a deletion is drawn, dashed or arched', () => {
+    const wide: GraphSpec = {
+      deletions: { encoding: { strokeWidth: { value: 3 } } },
+    }
+    const dashed = skipAt(4, [], simpleGraph, wide).strokes
+    expect(dashed.length).toBeGreaterThanOrEqual(2)
+    expect(dashed.every(s => s.thickness === 1.5 && s.dashed)).toBe(true)
+    expect(skipAt(4, [], walked, wide).strokes[0]).toMatchObject({
+      thickness: 1.5,
+      arch: true,
+    })
   })
 
   test('a bowed skip takes its head by the span it jumps, not its length along the bow', () => {
@@ -1443,4 +1461,82 @@ test('a link hidden after a build with every site drawn is no longer a short ski
       hiddenEdges: new Set([0]),
     }).shortSkips.keys(),
   ]).toEqual([])
+})
+
+describe('links and nodes take the colour and opacity the spec encodes', () => {
+  const twoLinks: Graph = {
+    name: 'test',
+    nodes: [
+      { id: 'A+', name: 'A', length: 100, depth: 1 },
+      { id: 'B+', name: 'B', length: 200, depth: 3 },
+      { id: 'C+', name: 'C', length: 100, depth: 2 },
+    ],
+    edges: [
+      { from: 'A+', to: 'B+', pathIds: ['a#1#c'] },
+      { from: 'B+', to: 'C+', pathIds: ['a#1#c', 'b#1#c'] },
+    ],
+    paths: [
+      { name: 'a#1#c', nodeIds: ['A+', 'B+', 'C+'] },
+      { name: 'b#1#c', nodeIds: ['B+', 'C+'] },
+    ],
+  }
+  const build = (spec: GraphSpec) =>
+    buildGeometry({
+      axis: iso(),
+      nodePositions: {
+        ...simplePositions,
+        'C+': [
+          { x: 40, y: 0 },
+          { x: 50, y: 0 },
+        ],
+      },
+      graph: twoLinks,
+      nodeById: new Map(twoLinks.nodes.map(n => [n.id, n])),
+      spec: specOf(twoLinks, 5, 1.5, spec),
+      drawPaths: false,
+    })
+  const linkColor = (batch: RenderBatch, edge: number) =>
+    batch.edgeCurves[batch.edgeCurveRuns.get(edge)!.start]!.color
+  const alpha = (color: number) => color >>> 24
+
+  test('a link colour stated as a value draws every link in it, and an opacity fades it', () => {
+    const red = build({ links: { encoding: { color: { value: '#ff0000' } } } })
+    expect(linkColor(red, 0)).toBe(packAbgr(255, 0, 0, 255))
+    expect(linkColor(red, 1)).toBe(packAbgr(255, 0, 0, 255))
+    const faded = build({
+      links: {
+        encoding: { color: { value: '#ff0000' }, opacity: { value: 0.5 } },
+      },
+    })
+    expect(alpha(linkColor(faded, 0))).toBe(128)
+    expect(alpha(linkColor(build({}), 0))).toBe(alpha(EDGE_DEFAULT_COLOR))
+  })
+
+  test('a link coloured and faded by its depth draws links of other depths apart', () => {
+    const byDepth = build({
+      links: {
+        encoding: {
+          color: { field: 'depth' },
+          opacity: { field: 'depth' },
+        },
+      },
+    })
+    expect(linkColor(byDepth, 0)).not.toBe(linkColor(byDepth, 1))
+    expect(alpha(linkColor(byDepth, 0))).toBeLessThan(
+      alpha(linkColor(byDepth, 1)),
+    )
+  })
+
+  test("a node's opacity by a field other than lifted fades each node by it", () => {
+    const byDepth = build({
+      nodes: { encoding: { opacity: { field: 'depth' } } },
+    })
+    expect(alpha(nodeColor(byDepth, 'A+'))).toBeLessThan(
+      alpha(nodeColor(byDepth, 'C+')),
+    )
+    expect(alpha(nodeColor(byDepth, 'C+'))).toBeLessThan(
+      alpha(nodeColor(byDepth, 'B+')),
+    )
+    expect(alpha(nodeColor(build({}), 'A+'))).toBe(255)
+  })
 })

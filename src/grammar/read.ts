@@ -4,6 +4,7 @@ import {
   DATA_FORMATS,
   DATA_LINKS,
   DATA_RESOLUTIONS,
+  DELETION_WIDTH_FIELDS,
   EXTENTS,
   FRAMES,
   GENE_FORMATS,
@@ -307,11 +308,16 @@ function colorChannel<const F extends string>(
   )
 }
 
-function numberChannel<const F extends string>(fields: readonly F[]) {
+function numberChannel<const F extends string>(
+  fields: readonly F[],
+  retired: Readonly<Record<string, string>> = {},
+) {
   return oneState(
     shape(
       {
-        field: oneOf(fields),
+        field: refusing(oneOf(fields), value =>
+          typeof value === 'string' ? retired[value] : undefined,
+        ),
         value: atLeast(0),
         scale: numberScale,
         legend,
@@ -430,12 +436,17 @@ const layout = shape(
   },
 )
 
+const ONLY_FADED = {
+  lifted:
+    'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
+}
+
 const nodes = shape(
   {
     encoding: shape(
       {
-        color: colorChannel(NODE_FIELDS),
-        strokeWidth: numberChannel(NODE_NUMBER_FIELDS),
+        color: colorChannel(NODE_FIELDS, ONLY_FADED),
+        strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
         width: numberChannel(BOX_WIDTH_FIELDS),
         opacity: numberChannel(NODE_NUMBER_FIELDS),
       },
@@ -454,9 +465,9 @@ const links = shape({
   show: bool,
   encoding: shape(
     {
-      color: colorChannel(LINK_FIELDS),
-      strokeWidth: numberChannel(LINK_NUMBER_FIELDS),
-      opacity: numberChannel(LINK_NUMBER_FIELDS),
+      color: colorChannel(LINK_FIELDS, ONLY_FADED),
+      strokeWidth: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
+      opacity: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
     },
     { retired: { ...ENCODING_RETIRED, width: 'strokeWidth' } },
   ),
@@ -787,7 +798,13 @@ const spec = shape(
     }),
     nodes,
     links: retiredShape('links', links),
-    deletions: shownPart,
+    deletions: shape({
+      show: bool,
+      encoding: shape(
+        { strokeWidth: numberChannel(DELETION_WIDTH_FIELDS) },
+        { retired: ENCODING_RETIRED },
+      ),
+    }),
     bubbles: shownPart,
     paths: shownPart,
     ends: shownPart,

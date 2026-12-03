@@ -3,6 +3,7 @@ import type { NumberChannel, NumberScale } from './spec'
 export const NODE_PX = 6
 export const LINK_PX = 2
 export const DEPTH_SPREAD = 3
+export const DELETION_SPREAD = 2.2
 const LEAST_DEPTH = 0.3
 
 // The sqrt scale a by-depth width takes, centred on the length-weighted mean
