@@ -373,7 +373,13 @@ test('under a lift each skip row shows the ink its skips are stroked in', () => 
 })
 
 test('drawn marks read a skip stroked as its arch as arched, one stroked dashed as dashed and one stroked plain as short, leaving lanes to their walks', () => {
-  const curve = (o: object) => ({ curves: [], thickness: 1, color: 0, ...o })
+  const curve = (o: object) => ({
+    curves: [],
+    mark: 'deletion' as const,
+    thickness: 1,
+    color: 0,
+    ...o,
+  })
   const marks = (edgeCurves: RenderBatch['edgeCurves']) =>
     drawnMarks([{ edgeCurves, nodeStrokes: [] }])
   for (const span of [200, 5]) {
@@ -406,6 +412,7 @@ test('drawn marks read a skip stroked as its arch as arched, one stroked dashed 
 test("a hollow node's thickness is not a thickness the nodes vary by", () => {
   const stroke = (thickness: number, placeholder?: true) => ({
     points: [],
+    mark: placeholder ? ('placeholder' as const) : ('node' as const),
     thickness,
     color: 0,
     ...(placeholder ? { placeholder } : {}),

@@ -1263,6 +1263,7 @@ describe('arrowhead placement', () => {
         {
           ...link.strokes[0]!,
           color: skipAt(0.2, [], simpleGraph).strokes[0]!.color,
+          mark: 'deletion',
           skip: true,
           span: 0,
         },

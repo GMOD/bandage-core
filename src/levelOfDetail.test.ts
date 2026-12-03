@@ -1377,6 +1377,10 @@ describe('the drawing through a folded site', () => {
     expect(thickness(batch, 'r5+')).toBe(second)
     for (const id of ['r1+', 'r4+', 'r6+']) {
       expect(thickness(batch, id)).toBe(own[id])
+      expect(strokesOf(batch, id)[0]?.mark).toBe('node')
+    }
+    for (const id of ['r2+', 'r3+', 'r5+']) {
+      expect(strokesOf(batch, id)[0]?.mark).toBe('run')
     }
     const links = [
       ['r1+', 'r2+', first],
@@ -1391,6 +1395,7 @@ describe('the drawing through a folded site', () => {
     for (const [from, to, width] of links) {
       const [link] = lanesOf(batch, edgeIndex(graph, from, to))
       expect(link?.thickness).toBe(width)
+      expect(link?.mark).toBe('run')
       expect(link?.color).toBe(strokesOf(batch, from)[0]?.color)
     }
     for (const id of ['r2+', 'r3+', 'r5+']) {

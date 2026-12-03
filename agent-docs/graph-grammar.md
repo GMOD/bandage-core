@@ -99,13 +99,24 @@ so the word a config names in `encoding` is the word an R user maps with
   walks make, each haplotype once in a fold to threads), `length`, `rank` (NA
   without SR tags), `position` (NA off the reference; an interval painted along
   the node, from `start` to `end`), `frequency` (an AF tag, else depth over
-  haplotypes), `lifted`
+  haplotypes), `lifted`. The `nodes` table's rows carry `start`, `end` and
+  `position`: a reference node a position ramp paints in pieces has rows per
+  piece, each with its own `start` and `end` and `position` its middle
 - **Links**: `from`, `to`, `depth`, `skipped` (reference bp a deletion skips),
-  `lifted`
-- **Lanes**, one row per lifted walk's pass through a node: `walk` (its name),
-  `lane` (today's numeric `walk` column), `pass` (the trip round repeated nodes,
-  today's `walkPass`), `slot` (the place across a band, today's `pass`),
-  `progress`, `position`
+  `lifted`, on every row of the `edges` table
+- **Lanes**, the rows of the `nodes` and `edges` tables a lifted walk's lane
+  draws, one per pass through a node: `walk` (its name), `lane` (its key row),
+  `pass` (the trip round repeated nodes, from 0), `slot` (the place across a
+  band), and `progress` and `position` at that visit, the values its colour
+  scale reads; an edge row's at the node the link leaves. A lane's `position` is
+  where its walk row places the visit on the reference, and its `start` and
+  `end` the node's length around it, or a ramp piece's own
+- **Marks**: every drawn row's `mark` names what painted it. Nodes: `node` (the
+  nodes' encoding), `run` (a node in a run through folded sites, at the run's
+  width), `placeholder` (sequence not loaded), `lane`, `site` (a folded site's
+  band), `tick` (across a band or lane) and `stripe` (a path's, under
+  `paths.show`). Edges: `link`, `run`, `deletion`, `lane` and `stripe`. Arrows:
+  `link` and `lane`. Tips: `tip`
 - **Sites**: `reaching`, `haplotypes`, `count`, `total`
 - **Threads**: `count`
 - **Rows and facets**: `walk`, `sample` (PanSN's sample), `haplotype`

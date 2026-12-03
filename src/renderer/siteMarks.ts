@@ -107,6 +107,7 @@ export function crossTicks(
             ],
             yToX,
           ),
+          mark: 'tick',
           thickness: 0.75,
           color: SITE_TICK_COLOR,
           tick: length,
@@ -144,6 +145,7 @@ export function siteStrokes({
             polylineSlice(line, step.from / longest, step.to / longest),
             yToX,
           ),
+          mark: 'site',
           thickness: widthOf(step.haplotypes) / 2,
           color,
           band: true,
@@ -188,6 +190,7 @@ export function plainSiteStrokes({
       : 1
   const stretch = (from: number, to: number, pale: boolean): NodeStroke => ({
     points: undrawn(polylineSlice(line, from, to), yToX),
+    mark: 'site',
     thickness: width / 2,
     color: pale ? paleInk(color) : color,
     band: true,

@@ -669,13 +669,19 @@ const inkOf = (
 ): InkBatch => ({
   nodeStrokes: Object.values(positions).map(points => ({
     points,
+    mark: 'node' as const,
     thickness: 3,
     color: 0,
   })),
   nodeStrokeRuns: new Map(
     Object.keys(positions).map((id, i) => [id, { start: i, count: 1 }]),
   ),
-  edgeCurves: links.map(curve => ({ curves: [curve], thickness: 1, color: 0 })),
+  edgeCurves: links.map(curve => ({
+    curves: [curve],
+    mark: 'link' as const,
+    thickness: 1,
+    color: 0,
+  })),
   edgeCurveRuns: new Map(links.map((_, i) => [i, { start: i, count: 1 }])),
 })
 

@@ -13,6 +13,7 @@ import { EXON_COLOR } from './genes/exonOutline'
 import { genesOverNode } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { gfaTables } from './gfa/gfaTables'
+import { LINK_ACCESSORS } from './grammar/fields'
 import { laneFieldOf } from './grammar/resolve'
 import { RAMP_KEY_STOPS } from './graphKey'
 import { labelledNodeLengths } from './graphLabels'
@@ -26,6 +27,7 @@ import { LABEL_PX } from './overlayLabels'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
 import { abgrHex } from './renderer/colorBits'
+import { graphFields } from './renderer/graphPaint'
 import { drawnSpec } from './renderer/specFixtures'
 import { axisScaleOf } from './viewport'
 import { encodingStops } from './walkEncoding'
@@ -995,4 +997,98 @@ test('with walks lifted across a folded site, a gene over a reference node the l
     ).match(/<path /g)?.length
   expect(outlined('nodes')).toBe(2 * 3)
   expect(outlined('hidden')).toBe(2 * 2)
+})
+
+const rowsWhere =
+  (keep: (i: number) => boolean) =>
+  <V>(column: readonly V[]) =>
+    column.filter((_, i) => keep(i))
+
+test('each row names the painter that drew it, and a position ramp draws a reference node as pieces each with its own interval', async () => {
+  const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
+    layout: { mode: 'auto' },
+    data: { reference: 'R' },
+  })
+  const plain = figureData(graph, layout)
+  expect(new Set(plain.nodes.mark)).toEqual(new Set(['node', 'placeholder']))
+  expect(new Set(plain.edges.mark)).toEqual(new Set(['link']))
+  expect(new Set(plain.tips.mark)).toEqual(
+    new Set(plain.tips.node.length ? ['tip'] : []),
+  )
+  const r1 = rowsWhere(i => plain.nodes.node[i] === 'r1+')
+  const strokes = r1(plain.nodes.stroke)
+  const pieces = [...new Set(strokes)].map(stroke => {
+    const i = strokes.indexOf(stroke)
+    return [
+      r1(plain.nodes.start)[i],
+      r1(plain.nodes.end)[i],
+      r1(plain.nodes.position)[i],
+    ]
+  })
+  expect(pieces.length).toBeGreaterThan(1)
+  expect(pieces[0]![0]).toBe(0)
+  expect(pieces.at(-1)![1]).toBe(20000)
+  pieces.forEach(([start, end, position], k) => {
+    expect(position).toBe((Number(start) + Number(end)) / 2)
+    expect(k === 0 || pieces[k - 1]![1] === start).toBe(true)
+  })
+  const hollow = plain.nodes.mark.indexOf('placeholder')
+  expect(plain.nodes.position[hollow]).toBeNull()
+  expect(plain.nodes.start[hollow]).toBeNull()
+
+  const striped = figureData(graph, layout, { spec: { paths: { show: true } } })
+  expect(new Set(striped.nodes.mark)).toEqual(
+    new Set(['stripe', 'placeholder']),
+  )
+  expect(new Set(striped.edges.mark)).toEqual(new Set(['stripe']))
+})
+
+test("a lane row carries the progress and position its lane's colour reads at that visit, and an edge row its link's depth and skipped bp", async () => {
+  const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
+    layout: { mode: 'auto' },
+    data: { reference: 'R' },
+  })
+  const d = figureData(graph, layout, {
+    spec: { walks: [{ name: 'R#0#chr' }, { name: 'A#1#chr' }] },
+  })
+  const a = rowsWhere(i => d.nodes.walk[i] === 'A#1#chr')
+  expect(new Set(a(d.nodes.mark))).toEqual(new Set(['lane']))
+  const at = (node: string) => a(d.nodes.node).indexOf(node)
+  expect(a(d.nodes.progress)[at('r1+')]).toBeCloseTo(10000 / 120000)
+  expect(a(d.nodes.position)[at('r1+')]).toBe(10000)
+  expect([a(d.nodes.start)[at('r3+')], a(d.nodes.end)[at('r3+')]]).toEqual([
+    50000, 75000,
+  ])
+  expect(a(d.nodes.progress)[at('r3+')]).toBeCloseTo(107500 / 120000)
+  const unlifted = d.nodes.walk.indexOf(null)
+  expect(d.nodes.progress[unlifted]).toBeNull()
+  const r = rowsWhere(i => d.edges.walk[i] === 'R#0#chr')
+  expect(new Set(r(d.edges.mark))).toEqual(new Set(['lane']))
+  expect(r(d.edges.position)[r(d.edges.from).indexOf('r2+')]).toBe(35000)
+
+  const fields = graphFields(graph)
+  d.edges.edge.forEach((edge, i) => {
+    const link = graph.edges[edge]!
+    expect(d.edges.depth[i]).toBe(LINK_ACCESSORS.depth(link, edge, fields))
+    expect(d.edges.skipped[i]).toBe(LINK_ACCESSORS.skipped(link, edge, fields))
+  })
+})
+
+test('a skip is drawn as a deletion, its rows carrying the reference bp it skips', async () => {
+  const gfa = [
+    ...[100, 10, 100].map((n, id) => `S\t${id}\t${'A'.repeat(n)}`),
+    'P\tref#0#chr\t0+,1+,2+\t*',
+    'P\ta#1#c\t0+,2+\t*',
+    ...['0 1', '1 2', '0 2'].map(pair => {
+      const [from, to] = pair.split(' ')
+      return `L\t${from}\t+\t${to}\t+\t0M`
+    }),
+  ].join('\n')
+  const d = await gfaFigureData(gfa, 'skip', { layout: { engine: 'stress' } })
+  const skips = rowsWhere(i => d.edges.mark[i] === 'deletion')
+  expect(new Set(skips(d.edges.from))).toEqual(new Set(['0+']))
+  expect(new Set(skips(d.edges.to))).toEqual(new Set(['2+']))
+  expect(new Set(skips(d.edges.skipped))).toEqual(new Set([10]))
+  const links = rowsWhere(i => d.edges.mark[i] === 'link')
+  expect(new Set(links(d.edges.skipped))).toEqual(new Set([0]))
 })

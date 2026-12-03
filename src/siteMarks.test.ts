@@ -435,6 +435,11 @@ test('with ticks on, a plain band ticks each group short of its end, a stepped b
   expect(ticksOn(stepped.strokes).map(stroke => stroke.tick)).toEqual([
     1000, 1010, 2000, 2600, 4000,
   ])
+  for (const { strokes } of [plain, stepped]) {
+    expect(strokes.map(stroke => stroke.mark)).toEqual(
+      strokes.map(stroke => (stroke.tick === undefined ? 'site' : 'tick')),
+    )
+  }
   expect(stepped.key).toContain(SITE_TICK_KEY)
   for (const off of [
     drawSite(foldOf(), {}),

@@ -947,9 +947,15 @@ test('faded strokes paint opaque in one layer under the rest, laid down once', (
   renderer.updateTransform(TRANSFORM)
   renderer.uploadGeometry({
     nodeStrokes: [
-      { points: line(0), thickness: 3, color: blue },
-      { points: line(5), thickness: 2, color: grey, faded: true },
-      { points: line(10), thickness: 4, color: grey, faded: true },
+      { mark: 'node', points: line(0), thickness: 3, color: blue },
+      { mark: 'node', points: line(5), thickness: 2, color: grey, faded: true },
+      {
+        mark: 'node',
+        points: line(10),
+        thickness: 4,
+        color: grey,
+        faded: true,
+      },
     ],
     nodeStrokeRuns: new Map(),
     edgeCurves: [],
@@ -974,6 +980,7 @@ test("a batch's fadedAlpha is the opacity its faded layer is laid down at", () =
     fadedAlpha: 0.6,
     nodeStrokes: [
       {
+        mark: 'node',
         points: [
           { x: 0, y: 0 },
           { x: 10, y: 0 },
@@ -1052,6 +1059,7 @@ test('a screen canvas lays its faded layer down from a scratch canvas its own si
     renderer.uploadGeometry({
       nodeStrokes: [
         {
+          mark: 'node',
           points: [
             { x: 0, y: 0 },
             { x: 10, y: 0 },

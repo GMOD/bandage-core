@@ -13,9 +13,20 @@ import type { LineEnds } from './looseEnds'
 // (jbrowse-plugin-graphgenomeviewer's
 // agent-docs/reference/GRAPH_SCALE_AND_LOD.md).
 
+export type NodeMark =
+  | 'node'
+  | 'run'
+  | 'placeholder'
+  | 'lane'
+  | 'site'
+  | 'tick'
+  | 'stripe'
+export type LinkMark = 'link' | 'run' | 'deletion' | 'lane' | 'stripe'
+
 // One stroke per edge, or one per path crossing it when drawPaths is on.
 export interface EdgeCurveBatch {
   curves: BezierCurve[]
+  mark: LinkMark
   // half-width in css px
   thickness: number
   color: number
@@ -53,6 +64,8 @@ export interface LaneSlide {
 // A node's polyline, or one lengthwise stripe of it under drawPaths.
 export interface NodeStroke {
   points: { x: number; y: number }[]
+  mark: NodeMark
+  piece?: { from: number; to: number }
   // half-width in css px
   thickness: number
   color: number

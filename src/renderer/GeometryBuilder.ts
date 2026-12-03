@@ -73,6 +73,7 @@ import type { RouteStep, WalkLift } from '../walkHighlight'
 import type {
   Arrowhead,
   EdgeCurveBatch,
+  LinkMark,
   LooseEnd,
   NodeStroke,
   RenderBatch,
@@ -1039,6 +1040,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
             ? polylineSlice(points, from, to)
             : polylineSlice(points, 1 - to, 1 - from),
           color: movedInk(node, color),
+          piece: { from, to },
         }))
       : undefined
   }
@@ -1746,6 +1748,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     ...(singleLane
       ? { points: segments }
       : offsetLane(nodeId, segments, laneWidth, lane, thread)),
+    mark: 'lane',
     thickness: laneHalfWidth(laneWidth, lane),
     color: threadColor(lane, nodeId, thread) ?? color,
     walk: lane,
@@ -1795,6 +1798,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
             ? polylineSlice(stroke.points, from, to)
             : polylineSlice(stroke.points, 1 - to, 1 - from),
           color,
+          piece: { from, to },
         }))
       : [stroke]
   }
@@ -2166,17 +2170,24 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     const turnMark = turnsAgainstReference(edge) ? { turn: true } : {}
     const stroke = (
       curves: BezierCurve[],
+      mark: LinkMark,
       thickness: number,
       color: number,
       faded = edgeFaded,
     ) => {
       const marks = { ...skipMark, ...turnMark, ...(faded && { faded }) }
       if (!dashed) {
-        edgeCurves.push({ curves, thickness, color, ...marks })
+        edgeCurves.push({ curves, mark, thickness, color, ...marks })
         return
       }
       for (const dash of dashesOf(curves)) {
-        edgeCurves.push({ curves: dash.curves, thickness, color, ...marks })
+        edgeCurves.push({
+          curves: dash.curves,
+          mark,
+          thickness,
+          color,
+          ...marks,
+        })
       }
     }
     const laneStroke = (
@@ -2193,6 +2204,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     ) => {
       edgeCurves.push({
         curves,
+        mark: 'lane',
         thickness,
         color,
         walk,
@@ -2380,12 +2392,13 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
         bridgeStrokes.add(edgeCurves.length)
         stroke(
           curvesAlongRun(bridge.run, baseCurves),
+          'run',
           runWidth(bridge.run, fromNode) / 2,
           edgeFaded ? LIFT_BACKDROP_COLOR : nodeInk(fromNode),
         )
       } else {
         const drawn = meetingDrawnNodes(baseCurves, edge.from, edge.to)
-        stroke(drawn, edgeThickness, edgeColor)
+        stroke(drawn, skips ? 'deletion' : 'link', edgeThickness, edgeColor)
         arrowOn(drawn)
       }
     } else {
@@ -2410,6 +2423,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
         }
         stroke(
           curves,
+          'stripe',
           ribbonThickness,
           pathColorByName(edge.pathIds![pathIdx]!),
           !!highlight &&
@@ -2572,6 +2586,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     if (drawable && node.placeholder && !faded) {
       nodeStrokes.push({
         points: segments,
+        mark: 'placeholder',
         thickness: nodeThickness,
         color,
         placeholder: true,
@@ -2579,6 +2594,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
       if (nodeThickness > NOT_LOADED_RIM_PX) {
         nodeStrokes.push({
           points: segments,
+          mark: 'placeholder',
           thickness: nodeThickness - NOT_LOADED_RIM_PX,
           color: NOT_LOADED_FILL_COLOR,
           placeholder: true,
@@ -2608,6 +2624,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
       if (sharedWithOthers?.has(nodeId) && !node.alleleLengths) {
         nodeStrokes.push({
           points: segments,
+          mark: 'node',
           thickness: nodeThickness,
           color: LIFT_BACKDROP_COLOR,
           faded: true,
@@ -2621,6 +2638,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
         const stripe = pathColorByIndex[slot] ?? EDGE_PATH_FALLBACK_COLOR
         nodeStrokes.push({
           points: offsetPolyline(segments, normals, offset, yToX),
+          mark: 'stripe',
           thickness: slotWidth / 2,
           color: stripe,
           ...fadedMark,
@@ -2632,14 +2650,16 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
       }
     } else if (drawable) {
       const pieces = faded ? undefined : rampedPieces(node, segments)
+      const mark = run ? 'run' : 'node'
       if (pieces) {
         piecedLines.set(nodeId, segments)
         for (const piece of pieces) {
-          nodeStrokes.push({ ...piece, thickness: nodeThickness })
+          nodeStrokes.push({ ...piece, mark, thickness: nodeThickness })
         }
       } else {
         nodeStrokes.push({
           points: segments,
+          mark,
           thickness: nodeThickness,
           color,
           ...fadedMark,

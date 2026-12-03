@@ -25,6 +25,7 @@ const none = () => false
 const batch: InkBatch = {
   nodeStrokes: [
     {
+      mark: 'node',
       points: [
         { x: 0, y: 50 },
         { x: 100, y: 50 },
@@ -36,6 +37,7 @@ const batch: InkBatch = {
   nodeStrokeRuns: new Map([['n', { start: 0, count: 1 }]]),
   edgeCurves: [
     {
+      mark: 'link',
       curves: [
         {
           x0: 0,
@@ -106,7 +108,12 @@ test('ink off the pane does not make two batches paint differently on it', () =>
     ...moved(0),
     nodeStrokes: [
       ...batch.nodeStrokes,
-      { points: [{ x: 1000, y: 1000 }], thickness: 4, color: 0 },
+      {
+        points: [{ x: 1000, y: 1000 }],
+        mark: 'node' as const,
+        thickness: 4,
+        color: 0,
+      },
     ],
   }
   expect(sameInkOnPane(batch, far, frame)).toBe(true)
@@ -157,6 +164,7 @@ test("a skip's middle is the top of its arch as drawn, to the half px the arch i
 test("a skip's middle is halfway along on screen, not in layout units", () => {
   const bent = skipBatch([
     {
+      mark: 'deletion',
       curves: [line(0, 0, 10, 0), line(10, 0, 10, 10)],
       thickness: 1,
       color: 0,
@@ -170,6 +178,7 @@ test("a skip's middle is halfway along on screen, not in layout units", () => {
 test("a dashed skip's middle counts the gaps between its dashes", () => {
   const dashed = skipBatch([
     {
+      mark: 'deletion',
       curves: [line(0, 0, 10, 0)],
       thickness: 1,
       color: 0,
@@ -177,6 +186,7 @@ test("a dashed skip's middle counts the gaps between its dashes", () => {
       dashed: true,
     },
     {
+      mark: 'deletion',
       curves: [line(20, 0, 30, 0)],
       thickness: 1,
       color: 0,
@@ -184,6 +194,7 @@ test("a dashed skip's middle counts the gaps between its dashes", () => {
       dashed: true,
     },
     {
+      mark: 'deletion',
       curves: [line(70, 0, 80, 0)],
       thickness: 1,
       color: 0,
@@ -197,6 +208,7 @@ test("a dashed skip's middle counts the gaps between its dashes", () => {
 test('a skip drawn only by lanes has its middle in the middle of the band', () => {
   const lanes = skipBatch([
     {
+      mark: 'lane',
       curves: [line(0, 0, 100, 0)],
       thickness: 1,
       color: 0,
@@ -205,6 +217,7 @@ test('a skip drawn only by lanes has its middle in the middle of the band', () =
       skip: true,
     },
     {
+      mark: 'lane',
       curves: [line(0, 4, 100, 4)],
       thickness: 1,
       color: 0,
@@ -218,8 +231,15 @@ test('a skip drawn only by lanes has its middle in the middle of the band', () =
 
 test('a skip drawn plainly is placed on that stroke, not between it and a lane', () => {
   const both = skipBatch([
-    { curves: [line(0, 0, 100, 0)], thickness: 1, color: 0, skip: true },
     {
+      mark: 'deletion',
+      curves: [line(0, 0, 100, 0)],
+      thickness: 1,
+      color: 0,
+      skip: true,
+    },
+    {
+      mark: 'lane',
       curves: [line(0, 8, 100, 8)],
       thickness: 1,
       color: 0,

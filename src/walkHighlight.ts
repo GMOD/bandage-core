@@ -634,7 +634,7 @@ function graphPlacement(graph: Graph, byId: Map<string, GraphNode>) {
 // node the reference walks more than once takes the copy the row gives the
 // step, so each pass through a collapsed repeat takes its own copy's hue, the
 // hue its row's bar has there.
-function referencePlaces(
+export function referencePlaces(
   graph: Graph,
   byId: Map<string, GraphNode>,
   walk: WalkHighlight,

@@ -4,7 +4,7 @@ import { EXON_COLOR } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
-import { NODE_ACCESSORS } from './grammar/fields'
+import { LINK_ACCESSORS, NODE_ACCESSORS } from './grammar/fields'
 import { graphSpecOf } from './grammar/read'
 import { laneFieldOf } from './grammar/resolve'
 import {
@@ -56,14 +56,20 @@ import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
 import { version } from './version'
 import { axisScaleOf } from './viewport'
 import { encodingStops } from './walkEncoding'
+import { referencePlaces } from './walkHighlight'
 
 import type { FigureOptions } from './figure'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphKeySection } from './graphKey'
 import type { RowInk } from './layout/rowInks'
 import type { Fold } from './levelOfDetail'
-import type { LaneSlide, RenderBatch } from './renderer/types'
-import type { Graph, LayoutResult } from './types'
+import type {
+  LaneSlide,
+  LinkMark,
+  NodeMark,
+  RenderBatch,
+} from './renderer/types'
+import type { Graph, GraphNode, LayoutResult } from './types'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 // A figure as tables rather than ink: what figureSvg would paint, in layout
@@ -80,6 +86,7 @@ interface NodeRow {
   panel: string
   node: string
   stroke: number
+  mark: NodeMark
   x: number
   y: number
   color: string
@@ -95,6 +102,10 @@ interface NodeRow {
   pass: number | null
   slot: number | null
   visit: number | null
+  progress: number | null
+  position: number | null
+  start: number | null
+  end: number | null
   nx: number
   ny: number
   offset: number
@@ -106,6 +117,7 @@ interface EdgeRow {
   from: string
   to: string
   curve: number
+  mark: LinkMark
   x0: number
   y0: number
   cx0: number
@@ -118,6 +130,8 @@ interface EdgeRow {
   alpha: number
   lifted: boolean
   width: number
+  depth: number
+  skipped: number
   deletion: boolean
   // a skip drawn as one solid arch, as a graph with walks draws them
   arch: boolean
@@ -133,6 +147,8 @@ interface EdgeRow {
   pass: number | null
   slot: number | null
   visit: number | null
+  progress: number | null
+  position: number | null
   nx: number
   ny: number
   offset: number
@@ -277,6 +293,7 @@ interface SiteRow {
 interface TipRow {
   panel: string
   node: string
+  mark: 'tip'
   x: number
   y: number
   angle: number
@@ -290,6 +307,7 @@ interface TipRow {
 
 interface ArrowRow {
   panel: string
+  mark: 'link' | 'lane'
   edge: number | null
   walk: string | null
   lane: number | null
@@ -388,6 +406,30 @@ function siteTable(
   })
   return sites.out
 }
+
+interface Interval {
+  start: number
+  end: number
+}
+
+const backboneSpan = (node: GraphNode, from = 0, to = 1) =>
+  isBackbone(node)
+    ? {
+        start: node.stable.start + node.length * from,
+        end: node.stable.start + node.length * to,
+      }
+    : undefined
+
+const centredOn = (node: GraphNode, place: number | undefined) =>
+  place === undefined
+    ? undefined
+    : { start: place - node.length / 2, end: place + node.length / 2 }
+
+const intervalColumns = (span: Interval | undefined) => ({
+  position: span ? (span.start + span.end) / 2 : null,
+  start: span?.start ?? null,
+  end: span?.end ?? null,
+})
 
 function graphKeyTable(sections: GraphKeySection[]) {
   const table = columns<GraphKeyRow>({
@@ -592,6 +634,7 @@ export function figureData(
     panel: [],
     node: [],
     stroke: [],
+    mark: [],
     x: [],
     y: [],
     color: [],
@@ -603,6 +646,10 @@ export function figureData(
     pass: [],
     slot: [],
     visit: [],
+    progress: [],
+    position: [],
+    start: [],
+    end: [],
     nx: [],
     ny: [],
     offset: [],
@@ -613,6 +660,7 @@ export function figureData(
     from: [],
     to: [],
     curve: [],
+    mark: [],
     x0: [],
     y0: [],
     cx0: [],
@@ -625,6 +673,8 @@ export function figureData(
     alpha: [],
     lifted: [],
     width: [],
+    depth: [],
+    skipped: [],
     deletion: [],
     arch: [],
     turn: [],
@@ -634,6 +684,8 @@ export function figureData(
     pass: [],
     slot: [],
     visit: [],
+    progress: [],
+    position: [],
     nx: [],
     ny: [],
     offset: [],
@@ -644,6 +696,7 @@ export function figureData(
   const tips = columns<TipRow>({
     panel: [],
     node: [],
+    mark: [],
     x: [],
     y: [],
     angle: [],
@@ -656,6 +709,7 @@ export function figureData(
   })
   const arrows = columns<ArrowRow>({
     panel: [],
+    mark: [],
     edge: [],
     walk: [],
     lane: [],
@@ -672,6 +726,24 @@ export function figureData(
     halo: [],
   })
 
+  const fields = graphFields(graph)
+  const placesOf = new Map<LiftedWalk, ReturnType<typeof referencePlaces>>()
+  const placeOn = (walk: LiftedWalk, id: string, visit: number) => {
+    const places = placesOf.get(walk) ?? referencePlaces(graph, nodeById, walk)
+    placesOf.set(walk, places)
+    return places.get(id)?.[visit]
+  }
+  const laneAt = (walk: LiftedWalk | undefined, id: string, visit: number) =>
+    walk && {
+      progress: walk.passProgress.get(id)?.[visit],
+      place: placeOn(walk, id, visit),
+    }
+  const linkNumber = (field: 'depth' | 'skipped', index: number) => {
+    const link = graph.edges[index]
+    const value = link && LINK_ACCESSORS[field](link, index, fields)
+    return typeof value === 'number' ? value : 0
+  }
+
   const batches: RenderBatch[] = []
   for (const { highlight, name: panel, firstKeyRow } of panels) {
     const batch = geometry(highlight, axis)
@@ -686,13 +758,24 @@ export function figureData(
       offset: offsetX * axis.scaleX,
     })
     for (const [node, run] of batch.nodeStrokeRuns) {
+      const drawn = nodeById.get(node)
       for (let i = run.start; i < run.start + run.count; i++) {
         const s = batch.nodeStrokes[i]!
+        const walk = s.walk === undefined ? undefined : highlight?.walks[s.walk]
+        const atLane = laneAt(walk, node, s.visit ?? 0)
+        const span =
+          drawn &&
+          (s.piece
+            ? backboneSpan(drawn, s.piece.from, s.piece.to)
+            : walk
+              ? centredOn(drawn, atLane?.place)
+              : backboneSpan(drawn))
         s.points.forEach((p, k) => {
           nodes.push({
             panel,
             node,
             stroke: i,
+            mark: s.mark,
             x: p.x,
             y: p.y,
             color: abgrHex(s.color),
@@ -704,6 +787,8 @@ export function figureData(
             pass: s.walkPass ?? null,
             slot: s.pass ?? null,
             visit: s.visit ?? null,
+            progress: atLane?.progress ?? null,
+            ...intervalColumns(span),
             nx: s.normals?.[k]?.nx ?? 0,
             ny: s.normals?.[k]?.ny ?? 0,
             offset: (s.offsets?.[k] ?? s.offsetX ?? 0) * axis.scaleX,
@@ -715,6 +800,9 @@ export function figureData(
       for (let i = run.start; i < run.start + run.count; i++) {
         const b = batch.edgeCurves[i]!
         const n = b.curves.length
+        const link = graph.edges[edge]
+        const walk = b.walk === undefined ? undefined : highlight?.walks[b.walk]
+        const atLane = link && laneAt(walk, link.from, b.visit ?? 0)
         const start = b.normal && { normal: b.normal, offsetX: b.offsetX ?? 0 }
         const finish = b.endNormal && {
           normal: b.endNormal,
@@ -729,14 +817,17 @@ export function figureData(
           edges.push({
             panel,
             edge,
-            from: graph.edges[edge]?.from ?? '',
-            to: graph.edges[edge]?.to ?? '',
+            from: link?.from ?? '',
+            to: link?.to ?? '',
             curve: i,
+            mark: b.mark,
             ...c,
             color: abgrHex(b.color),
             alpha: alphaOf(b.color, b.faded, lift?.fadedAlpha),
             lifted: b.faded !== true,
             width: b.thickness * 2,
+            depth: linkNumber('depth', edge),
+            skipped: linkNumber('skipped', edge),
             deletion: b.skip === true,
             arch: b.arch === true,
             turn: b.turn === true,
@@ -746,6 +837,8 @@ export function figureData(
             pass: b.walkPass ?? null,
             slot: b.pass ?? null,
             visit: b.visit ?? null,
+            progress: atLane?.progress ?? null,
+            position: atLane?.place ?? null,
             ...slideAlong(k / n),
             nx1: end.nx,
             ny1: end.ny,
@@ -765,6 +858,7 @@ export function figureData(
       tips.push({
         panel,
         node: end.node,
+        mark: 'tip',
         x: end.tip.x,
         y: end.tip.y,
         angle: end.angle,
@@ -781,6 +875,7 @@ export function figureData(
       if (edge !== undefined || a.walk !== undefined) {
         arrows.push({
           panel,
+          mark: a.walk === undefined ? 'link' : 'lane',
           edge: edge ?? null,
           walk: walkNameOf(a.walk),
           lane: keyRowOf(a.walk),
@@ -992,7 +1087,6 @@ export function figureData(
   }
 
   const startsOf = referenceVisitStarts(graph)
-  const fields = graphFields(graph)
   const column = (field: keyof typeof NODE_ACCESSORS) =>
     graph.nodes.map(n => NODE_ACCESSORS[field](n, fields) ?? null)
   return {

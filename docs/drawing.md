@@ -242,11 +242,12 @@ trip.
   them with a layer's `passes`
 - Pass count is not copy number: it depends on which nodes the graph shares
   between copies
-- `figureData` adds `pass` (the trip round), `slot` (the place across a band)
-  and `visit` to lane rows, plus `passes`, `passRuns`, `passBars` and `pass`
-  labels (not for faceted figures). A pass bar's `bp` and its runs run along the
-  walk where `ownLengths` is true, and along the route drawn on a graph folded
-  to threads, where its runs colour no walk row
+- `figureData` adds `pass` (the trip round, from 0), `slot` (the place across a
+  band), `visit`, and the `progress` and `position` the lane's colour reads to
+  lane rows, plus `passes`, `passRuns`, `passBars` and `pass` labels (not for
+  faceted figures). A pass bar's `bp` and its runs run along the walk where
+  `ownLengths` is true, and along the route drawn on a graph folded to threads,
+  where its runs colour no walk row
 
 ## Exporting what a pane shows
 
