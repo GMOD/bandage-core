@@ -187,6 +187,13 @@ export interface NumberChannel<F extends string = string> {
   legend?: ChannelLegend
 }
 
+// a site's band channel: the field the fold draws it by, and its key's title
+// where it has a key
+export interface SiteChannel<F extends string> {
+  field?: F
+  legend?: { title?: string }
+}
+
 export interface Shown {
   show?: boolean
 }
@@ -322,17 +329,30 @@ export interface GraphSpec {
   sites?: {
     small?: Shown
     encoding?: {
-      strokeWidth?: NumberChannel<(typeof SITE_WIDTH_FIELDS)[number]>
-      lightness?: NumberChannel<(typeof SITE_LIGHTNESS_FIELDS)[number]>
+      strokeWidth?: Omit<
+        SiteChannel<(typeof SITE_WIDTH_FIELDS)[number]>,
+        'legend'
+      >
+      lightness?: SiteChannel<(typeof SITE_LIGHTNESS_FIELDS)[number]>
     }
     ticks?: Shown
   }
-  threads?: { encoding?: { strokeWidth?: NumberChannel<ThreadField> } }
+  threads?: {
+    encoding?: {
+      strokeWidth?: {
+        field?: ThreadField
+        value?: number
+        scale?: { type?: ScaleType; range?: readonly number[] }
+      }
+    }
+  }
   tubes?: {
     stat?: (typeof STATS)[number]
     sort?: (typeof TUBE_SORTS)[number]
     encoding?: {
-      color?: Omit<ColorChannel, 'legend'>
+      color?: Omit<ColorChannel, 'legend' | 'scale'> & {
+        scale?: Omit<ColorScale, 'names'>
+      }
       strokeWidth?: {
         field?: (typeof TUBE_WIDTH_FIELDS)[number]
         value?: number

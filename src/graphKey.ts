@@ -827,9 +827,9 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
     ? channels.flatMap(row =>
         legended(
           [entry(row.key, row.text(graph, site), row.swatch?.(o.marks))],
-          row.channel === 'ticks'
-            ? undefined
-            : o.spec.sites?.encoding?.[row.channel],
+          row.channel === 'lightness'
+            ? o.spec.sites?.encoding?.lightness
+            : undefined,
           row.key,
         ),
       )
@@ -970,16 +970,12 @@ export function graphKey(
     ...(lifted && o.marks.offReference ? [offReference('lift-off')] : []),
     ...faded,
     ...(!o.panels && o.lift && o.marks.threads
-      ? legended(
-          [
-            entry('walk-passes', passesKey(o.lift.walks), {
-              kind: 'threads',
-              ink: THREAD_INK,
-            }),
-          ],
-          o.spec.threads?.encoding?.strokeWidth,
-          'walk-passes',
-        )
+      ? [
+          entry('walk-passes', passesKey(o.lift.walks), {
+            kind: 'threads',
+            ink: THREAD_INK,
+          }),
+        ]
       : []),
     ...(lifted && (o.marks.headsAlong || o.marks.headsAgainst)
       ? [

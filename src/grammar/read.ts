@@ -271,13 +271,15 @@ const scaleCommon = {
 
 const scheme = oneOf(SCHEMES)
 
+const colorScheme = either(
+  isString,
+  scheme,
+  shape({ name: scheme, extent: pair(unit) }, { required: ['name'] }),
+)
+
 const colorScale = shape({
   ...scaleCommon,
-  scheme: either(
-    isString,
-    scheme,
-    shape({ name: scheme, extent: pair(unit) }, { required: ['name'] }),
-  ),
+  scheme: colorScheme,
   range: list(color),
   unknown: color,
   invalid: color,
@@ -289,6 +291,15 @@ const numberScaleOf = (amount: Guard<number>) =>
     range: list(amount),
     unknown: amount,
     invalid: amount,
+    clamp: bool,
+  })
+
+// a link has a value for every link field, so its scale paints no invalid
+const linkScaleOf = (amount: Guard<number>) =>
+  shape({
+    ...scaleCommon,
+    range: list(amount),
+    unknown: amount,
     clamp: bool,
   })
 
@@ -343,6 +354,35 @@ function numberChannel<const F extends string>(
     }),
   )
 }
+
+const ONLY_FADED: Readonly<Record<string, string>> = {
+  lifted:
+    'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
+}
+
+function linkChannel<const F extends string>(
+  fields: readonly F[],
+  amount: Guard<number> = atLeast(0),
+) {
+  return oneState(
+    shape({
+      field: refusing(oneOf(fields), value =>
+        typeof value === 'string' ? ONLY_FADED[value] : undefined,
+      ),
+      value: amount,
+      scale: linkScaleOf(amount),
+      legend,
+    }),
+  )
+}
+
+// a site's band is drawn by its field, set when the graph folds; its pale
+// stretch has a key the legend titles, and its width none
+const siteWidth = shape({ field: oneOf(SITE_WIDTH_FIELDS) })
+const siteLightness = shape({
+  field: oneOf(SITE_LIGHTNESS_FIELDS),
+  legend: shape({ title: text }),
+})
 
 const shownPart = shape({ show: bool })
 
@@ -404,11 +444,6 @@ const layout = shape({
   linear: bool,
 })
 
-const ONLY_FADED = {
-  lifted:
-    'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
-}
-
 const nodes = shape({
   encoding: shape({
     color: colorChannel(NODE_FIELDS, ONLY_FADED),
@@ -422,8 +457,8 @@ const links = shape({
   show: bool,
   encoding: shape({
     color: colorChannel(LINK_FIELDS, ONLY_FADED),
-    strokeWidth: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED),
-    opacity: numberChannel(LINK_NUMBER_FIELDS, ONLY_FADED, unit),
+    strokeWidth: linkChannel(LINK_NUMBER_FIELDS),
+    opacity: linkChannel(LINK_NUMBER_FIELDS, unit),
   }),
 })
 
@@ -452,21 +487,46 @@ const repeats = shape({
 const sites = shape({
   small: shownPart,
   encoding: shape({
-    strokeWidth: numberChannel(SITE_WIDTH_FIELDS),
-    lightness: numberChannel(SITE_LIGHTNESS_FIELDS),
+    strokeWidth: siteWidth,
+    lightness: siteLightness,
   }),
   ticks: shownPart,
 })
 
 const threads = shape({
-  encoding: shape({ strokeWidth: numberChannel(THREAD_FIELDS) }),
+  encoding: shape({
+    strokeWidth: oneState(
+      shape({
+        field: oneOf(THREAD_FIELDS),
+        value: atLeast(0),
+        scale: shape({ type: oneOf(SCALE_TYPES), range: list(atLeast(0)) }),
+      }),
+    ),
+  }),
 })
 
 const tubes = shape({
   stat: oneOf(STATS),
   sort: oneOf(TUBE_SORTS),
   encoding: shape({
-    color: oneState(shape({ field: text, value: color, scale: colorScale })),
+    color: oneState(
+      shape({
+        field: text,
+        value: color,
+        scale: shape({
+          type: oneOf(SCALE_TYPES),
+          domain: list(either(isString, text, num)),
+          domainMin: num,
+          domainMax: num,
+          domainMid: num,
+          reverse: bool,
+          scheme: colorScheme,
+          range: list(color),
+          unknown: color,
+          invalid: color,
+        }),
+      }),
+    ),
     strokeWidth: oneState(
       shape({
         field: oneOf(TUBE_WIDTH_FIELDS),
@@ -571,7 +631,7 @@ const spec = shape({
   links,
   deletions: shape({
     show: bool,
-    encoding: shape({ strokeWidth: numberChannel(DELETION_WIDTH_FIELDS) }),
+    encoding: shape({ strokeWidth: linkChannel(DELETION_WIDTH_FIELDS) }),
   }),
   bubbles: shownPart,
   paths: shownPart,

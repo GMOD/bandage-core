@@ -271,6 +271,15 @@ into its spelling rulings once GGV's schema is checked against them.
 - **Sites keep their own words.** sitesDrawn.ts's `Band = 'stepped' | 'plain'`
   is the site encoding's `strokeWidth` field (`reaching` or `haplotypes`), so
   "band" names only the stat
+- **A channel takes only the keys something draws.** A site's band is drawn by
+  its fields, set when the graph folds: `sites.encoding.strokeWidth` takes only
+  its `field`, and `lightness` its `field` and a `legend.title` for the pale
+  stretch's key. A thread's width takes a `field`, a `value` and a scale's
+  `type` and `range`. A link has a value for every link field, so a link or
+  deletion scale takes no `invalid`. A tube map has no key in core, so a tube
+  channel takes no `legend` nor `scale.names`. `legend.title` names a channel's
+  one key entry or heads its several, `legend.descending` lists them highest
+  first, and `scale.names` names the domain's values in order
 - **`resolve`** is Vega-Lite's: `strokeWidth` is `shared` across nodes and links
   by default, as core draws them on one scale; `color` is `independent` by
   default, so each lifted walk takes a family of its own. `color: 'shared'` puts

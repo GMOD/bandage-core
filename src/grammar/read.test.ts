@@ -398,3 +398,46 @@ test('a facet splits by walk or sample, or by a sample table column, and haploty
     'facet.field',
   )
 })
+
+test.each([
+  [
+    { sites: { encoding: { strokeWidth: { value: 3 } } } },
+    'sites.encoding.strokeWidth.value',
+  ],
+  [
+    { sites: { encoding: { strokeWidth: { legend: { title: 'Band' } } } } },
+    'sites.encoding.strokeWidth.legend',
+  ],
+  [
+    { sites: { encoding: { lightness: { scale: { range: [0, 1] } } } } },
+    'sites.encoding.lightness.scale',
+  ],
+  [
+    {
+      threads: { encoding: { strokeWidth: { legend: { title: 'Threads' } } } },
+    },
+    'threads.encoding.strokeWidth.legend',
+  ],
+  [
+    { threads: { encoding: { strokeWidth: { scale: { domainMax: 9 } } } } },
+    'threads.encoding.strokeWidth.scale.domainMax',
+  ],
+  [
+    {
+      links: {
+        encoding: { strokeWidth: { field: 'depth', scale: { invalid: 1 } } },
+      },
+    },
+    'links.encoding.strokeWidth.scale.invalid',
+  ],
+  [
+    { deletions: { encoding: { strokeWidth: { scale: { invalid: 1 } } } } },
+    'deletions.encoding.strokeWidth.scale.invalid',
+  ],
+  [
+    { tubes: { encoding: { color: { scale: { names: ['a'] } } } } },
+    'tubes.encoding.color.scale.names',
+  ],
+])('- %j is refused: nothing draws %s', (spec, path) => {
+  expect(problemsOf(spec)[0]?.path).toBe(path)
+})
