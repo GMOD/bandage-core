@@ -65,6 +65,7 @@ import { rangeText, walkKey } from './walkKey'
 import type { GenePin } from './genes/genePins'
 import type { FieldValue } from './grammar/scale'
 import type {
+  ChannelLegend,
   ColorScale,
   GraphSpec,
   LinkField,
@@ -481,6 +482,56 @@ const entry = (
   swatch?: GraphKeySwatch,
 ): GraphKeyEntry => (swatch ? { key, text, swatch } : { key, text })
 
+interface Legended {
+  legend?: ChannelLegend
+  scale?: { names?: readonly string[] }
+}
+
+const reversedUnder = (under: string) =>
+  under.split(' to ').toReversed().join(' to ')
+
+const descendingEntry = (e: GraphKeyEntry): GraphKeyEntry => ({
+  ...e,
+  ...(e.under ? { under: reversedUnder(e.under) } : {}),
+  ...(e.swatch?.kind === 'scale'
+    ? {
+        swatch: {
+          ...e.swatch,
+          stops: e.swatch.stops
+            .toReversed()
+            .map(stop => ({ ...stop, offset: 1 - stop.offset })),
+        },
+      }
+    : {}),
+})
+
+// A channel's entries as its legend and scale state them: its domain's
+// values under the scale's names, highest first where descending, and under
+// the legend's title, which heads them where they are several
+export function legended(
+  entries: readonly GraphKeyEntry[],
+  channel: Legended | undefined,
+  key: string,
+): GraphKeyEntry[] {
+  const names = channel?.scale?.names ?? []
+  const title = channel?.legend?.title
+  const named =
+    names.length === 0
+      ? entries
+      : entries.length === 1
+        ? entries.map(e => ({ ...e, under: names.join(' to ') }))
+        : entries.map((e, i) => ({ ...e, text: names[i] ?? e.text }))
+  const ordered =
+    channel?.legend?.descending === true
+      ? named.toReversed().map(descendingEntry)
+      : [...named]
+  return title === undefined || ordered.length === 0
+    ? ordered
+    : ordered.length === 1
+      ? [{ ...ordered[0]!, text: title }]
+      : [{ key: `${key}-title`, text: '', strong: title }, ...ordered]
+}
+
 const counted = (n: number, one: string, many: string) =>
   `${groupDigits(n)} ${n === 1 ? one : many}`
 
@@ -773,8 +824,14 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
     ),
   )
   return graph.threadFold
-    ? channels.map(row =>
-        entry(row.key, row.text(graph, site), row.swatch?.(o.marks)),
+    ? channels.flatMap(row =>
+        legended(
+          [entry(row.key, row.text(graph, site), row.swatch?.(o.marks))],
+          row.channel === 'ticks'
+            ? undefined
+            : o.spec.sites?.encoding?.[row.channel],
+          row.key,
+        ),
       )
     : []
 }
@@ -894,7 +951,13 @@ export function graphKey(
     ...(o.panels
       ? []
       : (o.lift?.walks ?? []).flatMap((w, lane) => {
-          const walkEntry = walkKeyEntry(w, label(w.name), walkReference)
+          const own = walkKeyEntry(w, label(w.name), walkReference)
+          const walkEntry =
+            legended(
+              [own],
+              o.spec.walks?.find(walk => walk.name === w.name)?.encoding?.color,
+              `walk-${w.name}`,
+            )[0] ?? own
           return !counts && w.count !== undefined
             ? []
             : [
@@ -907,12 +970,16 @@ export function graphKey(
     ...(lifted && o.marks.offReference ? [offReference('lift-off')] : []),
     ...faded,
     ...(!o.panels && o.lift && o.marks.threads
-      ? [
-          entry('walk-passes', passesKey(o.lift.walks), {
-            kind: 'threads',
-            ink: THREAD_INK,
-          }),
-        ]
+      ? legended(
+          [
+            entry('walk-passes', passesKey(o.lift.walks), {
+              kind: 'threads',
+              ink: THREAD_INK,
+            }),
+          ],
+          o.spec.threads?.encoding?.strokeWidth,
+          'walk-passes',
+        )
       : []),
     ...(lifted && (o.marks.headsAlong || o.marks.headsAgainst)
       ? [
@@ -1048,8 +1115,16 @@ export function graphKey(
           ),
         ]
       : []
-  const nodeEntries = !counts ? [] : compact ? shortNodeWidth : nodeWidthEntries
-  const linkEntries = !counts ? [] : compact ? shortLinkWidth : linkWidthEntries
+  const nodeEntries = legended(
+    !counts ? [] : compact ? shortNodeWidth : nodeWidthEntries,
+    o.spec.nodes?.encoding?.strokeWidth,
+    'node-width',
+  )
+  const linkEntries = legended(
+    !counts ? [] : compact ? shortLinkWidth : linkWidthEntries,
+    o.spec.links?.encoding?.strokeWidth,
+    'link-width',
+  )
 
   const links = o.spec.links?.encoding
   const linkValues = (field: LinkField) => () =>
@@ -1224,8 +1299,27 @@ export function graphKey(
   const outlined = wholeGenes ? 'gene' : 'exon'
 
   const sections: GraphKeySection[] = [
-    { id: 'ramp', group: 'Color', entries: rampEntries },
-    { id: 'link-color', group: 'Color', entries: linkColorEntries },
+    {
+      id: 'ramp',
+      group: 'Color',
+      entries: [
+        ...legended(
+          rampEntries.slice(0, 1),
+          o.spec.nodes?.encoding?.color,
+          'ramp',
+        ),
+        ...rampEntries.slice(1),
+      ],
+    },
+    {
+      id: 'link-color',
+      group: 'Color',
+      entries: legended(
+        linkColorEntries,
+        o.spec.links?.encoding?.color,
+        'link-color',
+      ),
+    },
     { id: 'walks', group: 'Walks', entries: walkEntries },
     {
       id: 'node-width',
@@ -1239,12 +1333,30 @@ export function graphKey(
     {
       id: 'link-width',
       ...(compact ? {} : { group: 'Link thickness' }),
-      entries: [...linkEntries, ...deletionWidthEntries],
+      entries: [
+        ...linkEntries,
+        ...legended(
+          deletionWidthEntries,
+          o.spec.deletions?.encoding?.strokeWidth,
+          'deletion-width',
+        ),
+      ],
     },
     {
       id: 'opacity',
       group: 'Opacity',
-      entries: [...nodeOpacityEntries, ...linkOpacityEntries],
+      entries: [
+        ...legended(
+          nodeOpacityEntries,
+          o.spec.nodes?.encoding?.opacity,
+          'node-opacity',
+        ),
+        ...legended(
+          linkOpacityEntries,
+          o.spec.links?.encoding?.opacity,
+          'link-opacity',
+        ),
+      ],
     },
     {
       id: 'halo',

@@ -2052,3 +2052,35 @@ test("a deletion's width by a field keys the thickest and thinnest skips drawn, 
   const compact = sectionOf(spec, 'link-width', { compact: true })!.entries
   expect(compact.map(e => e.text)).toEqual(['skips 2 bp to 5 bp'])
 })
+
+test("a channel's legend titles its key, its descending order reverses it, and its scale's names name its domain's values", () => {
+  const opacityOf = (opacity: GraphSpec['links']) =>
+    sectionOf({ links: opacity }, 'opacity')!.entries
+  const [plain] = opacityOf({ encoding: { opacity: { field: 'depth' } } })
+  const [titled] = opacityOf({
+    encoding: { opacity: { field: 'depth', legend: { title: 'Walks' } } },
+  })
+  expect(titled?.text).toBe('Walks')
+  const [descending] = opacityOf({
+    encoding: { opacity: { field: 'depth', legend: { descending: true } } },
+  })
+  expect(descending?.under).toBe('4 to 1')
+  expect(stopInks(descending)).toEqual(stopInks(plain).toReversed())
+  const [named] = opacityOf({
+    encoding: {
+      opacity: { field: 'depth', scale: { names: ['rare', 'common'] } },
+    },
+  })
+  expect(named?.under).toBe('rare to common')
+  const widths = sectionOf(
+    {
+      deletions: {
+        encoding: {
+          strokeWidth: { field: 'skipped', legend: { title: 'Skips' } },
+        },
+      },
+    },
+    'link-width',
+  )!.entries
+  expect(widths[0]).toMatchObject({ text: '', strong: 'Skips' })
+})
