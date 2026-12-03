@@ -143,24 +143,6 @@ export function packHsl(h: number, s: number, l: number, a = 1) {
   )
 }
 
-// A colour as a host or path palette writes it: #rgb, #rrggbb, rgb(), rgba()
-// or hsl(); anything else is undefined
-export function cssAbgr(css: string) {
-  const text = css.trim().toLowerCase()
-  const [a = 0, b = 0, c = 0, alpha = 1] = (text.match(/-?[\d.]+/g) ?? []).map(
-    Number,
-  )
-  return /^#[\da-f]{6}$/.test(text)
-    ? hexAbgr(text)
-    : /^#[\da-f]{3}$/.test(text)
-      ? hexAbgr(text.replace(/[\da-f]/g, d => d + d))
-      : text.startsWith('rgb')
-        ? packAbgr(a, b, c, Math.round(alpha * 255))
-        : text.startsWith('hsl')
-          ? packHsl(((a % 360) + 360) % 360, b / 100, c / 100, alpha)
-          : undefined
-}
-
 // Off-reference segments come off the ramp entirely and paint one flat charcoal.
 //
 // They used to keep the hue of the reference they replace, paler and softer, on

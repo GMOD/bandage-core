@@ -6,7 +6,6 @@ import {
   abgrGreen,
   abgrRed,
   brightenAbgr,
-  cssAbgr,
   packAbgr,
 } from './colorBits'
 
@@ -36,14 +35,4 @@ describe('brightenAbgr', () => {
     expect(rgb(c)).toEqual([128, 178, 255])
     expect(abgrAlpha(c)).toBe(128)
   })
-})
-
-test('a css colour as a palette writes it reads back as its packed colour, and anything else as undefined', () => {
-  expect(cssAbgr('#5b8cc4')).toBe(packAbgr(0x5b, 0x8c, 0xc4, 255))
-  expect(cssAbgr('#7AD')).toBe(packAbgr(0x77, 0xaa, 0xdd, 255))
-  expect(cssAbgr('rgba(10,20,30,0.5)')).toBe(packAbgr(10, 20, 30, 128))
-  expect(cssAbgr('rgb(10, 20, 30)')).toBe(packAbgr(10, 20, 30, 255))
-  expect(cssAbgr('hsl(0, 0%, 25%)')).toBe(packAbgr(64, 64, 64, 255))
-  expect(cssAbgr('hsl(240, 100%, 50%)')).toBe(packAbgr(0, 0, 255, 255))
-  expect(cssAbgr('steelblue')).toBeUndefined()
 })

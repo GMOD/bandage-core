@@ -7,15 +7,11 @@ import {
 
 import { isOffReference } from '../anchoredNodes'
 import { NOT_LOADED_TEXT } from '../gfa/departures'
+import { cssAbgr } from '../grammar/scale'
 import { formatBp } from '../graphLabels'
 import { referenceWalkName } from '../layout/walkRows'
 import { pathOrigin } from '../pathAnchoring'
-import {
-  abgrAlpha,
-  abgrToCssRgba,
-  cssAbgr,
-  fadeAbgr,
-} from '../renderer/colorBits'
+import { abgrAlpha, abgrToCssRgba, fadeAbgr } from '../renderer/colorBits'
 import {
   ARROW_NOTCH,
   LANE_HEAD_LENGTH,

@@ -832,8 +832,10 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   )
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
-  // a graph folded to threads draws its nodes as thick as a lone thread and
-  // more, where the spec states no width and there are walks to count
+  // a spec drawing walks as threads draws its nodes as thick as a lone thread
+  // and more, where it states no width and there are walks to count, whether
+  // or not this cut folds anything, so zooming in past the fold keeps the
+  // threads' thickness; a fold the graph refused draws the walks unfolded
   const threaded =
     fold >= 0 &&
     graph.foldRefusal === undefined &&
