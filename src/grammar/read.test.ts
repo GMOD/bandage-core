@@ -381,14 +381,18 @@ test('an opacity is a share of full ink, from 0 to 1, for nodes and links alike'
 test("specPaths lists every path the reader accepts, from the reader's own guards, with its table's values and the keys that must stand beside it", () => {
   const paths = new Map(specPaths().map(p => [p.path, p]))
   expect(paths.get('layout.mode')?.values).toEqual([...LAYOUT_TABLES.mode])
-  expect(paths.get('walks[].name')?.required).toEqual(['walks[].name'])
+  expect(paths.get('walks[].name')?.required).toEqual([['walks[].name']])
+  expect(paths.get('walks[].passes[].name')?.required).toEqual([
+    ['walks[].name', 'walks[].passes[].pass', 'walks[].passes[].name'],
+    ['walks[].name', 'walks[].passes[].start', 'walks[].passes[].end'],
+  ])
   expect(paths.get('nodes.encoding.opacity.value')?.leaf).toBe('number')
   expect(paths.get('rows.kept')?.leaf).toBe('list')
   expect(paths.has('transform[].sites[].leaves')).toBe(true)
   expect(paths.has('nodes')).toBe(false)
 })
 
-test("a facet splits by walk or sample, or by a sample table column, and haplotype is no facet a figure draws", () => {
+test('a facet splits by walk or sample, or by a sample table column, and haplotype is no facet a figure draws', () => {
   expect(problemsOf({ facet: { field: 'sample' } })).toEqual([])
   expect(problemsOf({ facet: { field: 'haplotype' } })[0]?.path).toBe(
     'facet.field',

@@ -597,7 +597,8 @@ export interface SpecPath {
   path: string
   leaf: Leaf | 'list'
   values?: readonly (string | number)[]
-  required: readonly string[]
+  // the keys that must stand beside it, one list for each shape that takes it
+  required: readonly (readonly string[])[]
 }
 
 const leafy = (guard: Guard<unknown>): boolean => {
@@ -612,7 +613,7 @@ function pathsOf(
 ): SpecPath[] {
   const d = descriptions.get(guard)
   return d?.kind === 'leaf'
-    ? [{ path, leaf: d.leaf, values: d.values, required }]
+    ? [{ path, leaf: d.leaf, values: d.values, required: [required] }]
     : d?.kind === 'shape'
       ? Object.entries(d.fields).flatMap(([key, field]) =>
           pathsOf(field, at(path, key), [
@@ -622,7 +623,7 @@ function pathsOf(
         )
       : d?.kind === 'list'
         ? leafy(d.item)
-          ? [{ path, leaf: 'list', required }]
+          ? [{ path, leaf: 'list', required: [required] }]
           : pathsOf(d.item, `${path}[]`, required)
         : (d?.branches ?? []).flatMap(branch => pathsOf(branch, path, required))
 }
@@ -632,7 +633,11 @@ const merged = (paths: SpecPath[]) =>
     path,
     leaf: same[0]!.leaf,
     values: same.flatMap(p => p.values ?? []),
-    required: [...new Set(same.flatMap(p => p.required))],
+    required: [
+      ...new Map(
+        same.flatMap(p => p.required).map(r => [r.join(), r] as const),
+      ).values(),
+    ],
   }))
 
 // Every path the reader accepts, a list item's keys under `[]`, each with the
