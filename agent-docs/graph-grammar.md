@@ -271,11 +271,20 @@ into its spelling rulings once GGV's schema is checked against them.
   `frequency`. A tube map has no key in core, so its channels take no `legend`
 - **Nodes are a part.** A top-level `encoding` is inherited by every layer in
   Vega-Lite and in ggplot2, so the nodes' channels sit in `nodes.encoding`
-- **A graph folded to threads draws its nodes thick**: where the spec states no
-  `nodes.encoding.strokeWidth` and the graph has walks to count, the resolver
-  widens the default by-walks scale's range to 1 to 14 px
-  (`THREAD_CONTIG_THICKNESS`), as thick as a lone thread and more, for every
-  host alike. A graph without walks keeps 6 px by depth
+- **A spec folding walks to threads draws its nodes thick**: where it states a
+  fold step and no `nodes.encoding.strokeWidth`, and the graph has walks and no
+  depth tags, the resolver widens the default by-walks scale's range to 1 to 14
+  px, as thick as a lone thread and more, for every host alike. It does so
+  whether or not this cut folds anything, so zooming in past the fold keeps the
+  threads' thickness; a fold the graph refused, a graph without walks and one
+  whose tags state its depth keep their 6 px widths
+- **haplotubemap's own words**: its x is the reference position, shared by every
+  layer, so its marked positions are the one top-level channel,
+  `encoding.x.rules: [{ value, label }]`, as jbrowse spells a value axis's rules
+  under `encoding.y`. A loaded file's palettes are its own `encoding.color`,
+  keyed by `strand` on reads and by `reference` on paths, a boolean saying
+  whether a path is the reference: not the walk colour field `reference` retired
+  for `position` above
 - **Every line's width is `strokeWidth`.** Nodes, links, sites, threads and
   tubes are drawn as lines, which ADR-240 widens by `strokeWidth`, and ggplot2
   by `linewidth`. `range` is in px; R divides by `.pt`. A tube map's node is a
