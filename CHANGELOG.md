@@ -1,3 +1,11 @@
+## [19.2.0](https://github.com/GMOD/bandage-core/compare/v19.1.0...v19.2.0) (2026-12-03)
+
+### Other Changes
+
+- Haplotype threads drawn thick, a lone haplotype 9 px wide, and smoothPositions, which draws a force layout's node lines as centripetal Catmull-Rom curves through every point it placed ([eef7fe1](https://github.com/GMOD/bandage-core/commit/eef7fe1a727f661e5659657a9260b59f28f49d16))
+- Haplotype threads are curved in forceLayout itself, so every reader draws the same curves, and a node of a graph drawn unfolded hovers as a folded node does ([dcbcc0a](https://github.com/GMOD/bandage-core/commit/dcbcc0a49216abaa8cdce7fb780b9d8f83f4476b))
+- A hover counts every haplotype that passes a node drawn unfolded, the curves join a reversed node at the end the layout drew, and THREAD_CONTIG_THICKNESS is exported from the index ([f88056e](https://github.com/GMOD/bandage-core/commit/f88056e69fe1566c849fdd489233e355c045c9fd))
+
 ## [19.1.0](https://github.com/GMOD/bandage-core/compare/v19.0.1...v19.1.0) (2026-12-02)
 
 ### Documentation
