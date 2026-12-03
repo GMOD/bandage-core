@@ -1,5 +1,5 @@
 import { isBackbone } from './anchoredNodes'
-import { figureRegion, figureScene } from './figureScene'
+import { figureRegion, figureScene, shownGenes } from './figureScene'
 import { EXON_COLOR } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
@@ -602,8 +602,9 @@ export function figureData(
   })
   let stretch = 0
   const exonRows: ExonRow[] = []
-  const pinned = o.genes?.length
-    ? genePins(graph, o.genes, layout.nodePositions, layout.stranded)
+  const genes = shownGenes(o.genes, spec)
+  const pinned = genes.length
+    ? genePins(graph, genes, layout.nodePositions, layout.stranded)
     : []
   const names = new Map(
     namedGenePins(

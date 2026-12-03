@@ -293,6 +293,9 @@ into its spelling rulings once GGV's schema is checked against them.
 - **Walk families are assigned across the list**, so the resolver fills each
   `walks[]` entry's colour from the others, as one walk alone shades along
   itself and walks together take a family each
+- **Genes a figure pins** are those `genes.data.names` lists, or all where it
+  lists none, and none under `genes.show: false`, in figureSvg and figureData
+  alike (figureScene's shownGenes)
 - **`legend.placement`** adds `column`; `compact` and `counts` are the graph
   key's. In R: `guides_bandage(compact, counts)` and `theme(legend.position)`
 - **`hover`** stays GGV's word: jbrowse has none, and ADR-238 refused

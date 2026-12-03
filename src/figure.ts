@@ -8,7 +8,7 @@ import {
   FACET_TITLE_PX,
   facetGrid,
 } from './facetGrid'
-import { figureScene } from './figureScene'
+import { figureScene, shownGenes } from './figureScene'
 import { EXON_COLOR, exonOutlineTree, exonStretches } from './genes/exonOutline'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
@@ -391,9 +391,10 @@ export function figureSvg(
   const genesShown = spec.genes?.show !== false
   const rowGenes = genesShown ? o.rowGenes : undefined
   const stripGenes = genesShown ? o.walkStrip?.rowGenes : undefined
+  const genes = shownGenes(o.genes, spec)
   const pins: GenePin[] =
-    genesShown && o.genes?.length && !layout.tubeMap && !rows
-      ? genePins(graph, o.genes, layout.nodePositions, layout.stranded)
+    genes.length && !layout.tubeMap && !rows
+      ? genePins(graph, genes, layout.nodePositions, layout.stranded)
       : []
   const halos: BubbleHalo[] =
     spec.bubbles?.show && !layout.tubeMap && !rows

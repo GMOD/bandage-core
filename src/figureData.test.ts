@@ -34,7 +34,7 @@ import { encodingStops } from './walkEncoding'
 import { walkLift } from './walkHighlight'
 
 import type { BubbleSpread } from './bubbleSpreads'
-import type { WalkSpec } from './grammar/spec'
+import type { GraphSpec, WalkSpec } from './grammar/spec'
 
 const read = (name: string) =>
   readFileSync(join(__dirname, '..', 'test_data', name), 'utf8')
@@ -1103,4 +1103,35 @@ test('a walk named by its sample and haplotype is lifted as the walk it begins, 
   })
   expect(d.keys.name).toEqual(['A#1#chr'])
   expect(d.unmatchedWalks).toEqual(['B#1'])
+})
+
+test('the genes pinned are those genes.data.names lists, and none where genes.show is false', async () => {
+  const { graph, layout } = await laidOutGraph(
+    read('ecoli_rgfa_slice.gfa'),
+    'ecoli',
+    { layout: { engine: 'stress' } },
+  )
+  const { refName, start, end } = graphBackbone(graph)!.contigs[0]!
+  const mid = Math.round((start + end) / 2)
+  const gene = (name: string, from: number, to: number) => ({
+    name,
+    refName,
+    start: from,
+    end: to,
+    strand: 1,
+    exons: [{ start: from, end: to }],
+  })
+  const genes = [gene('geneA', start, mid), gene('geneB', mid, end)]
+  const pinned = (spec: GraphSpec) =>
+    figureData(graph, layout, { genes, spec }).pins.gene
+  expect(pinned({})).toEqual(['geneA', 'geneB'])
+  expect(pinned({ genes: { data: { names: ['geneB'] } } })).toEqual(['geneB'])
+  expect(pinned({ genes: { show: false } })).toEqual([])
+  expect(figureSvg(graph, layout, { genes })).toContain('geneA')
+  expect(
+    figureSvg(graph, layout, {
+      genes,
+      spec: { genes: { data: { names: ['geneB'] } } },
+    }),
+  ).not.toContain('geneA')
 })

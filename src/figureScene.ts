@@ -20,6 +20,7 @@ import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
 import type { FigureOptions } from './figure'
+import type { GraphSpec } from './grammar/spec'
 import type { ReadoutFit } from './layout/walkRowLayout'
 import type { Graph, LayoutResult } from './types'
 import type { AxisScale } from './util/geometry'
@@ -34,6 +35,18 @@ export type FigureSceneOptions = Pick<
 // position ramp span
 export const figureRegion = (spec: { data?: { region?: string } }) =>
   spec.data?.region ? parseRegion(spec.data.region) : undefined
+
+export function shownGenes<G extends { name: string }>(
+  genes: readonly G[] | undefined,
+  spec: GraphSpec,
+) {
+  const names = spec.genes?.data?.names
+  return spec.genes?.show === false || !genes
+    ? []
+    : names
+      ? genes.filter(gene => names.includes(gene.name))
+      : [...genes]
+}
 
 // What figureSvg and figureData both draw from: the spec as resolved on the
 // graph, the fit's bounds, the lifted walks and their facet panels, and the
