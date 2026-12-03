@@ -2,7 +2,7 @@ import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 import {
   MAX_BAND_PX,
   MIN_LANE_STROKE_PX,

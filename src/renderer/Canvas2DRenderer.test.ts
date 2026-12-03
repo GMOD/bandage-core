@@ -14,7 +14,7 @@ import {
 import { buildGeometry } from './GeometryBuilder'
 import { FADED_ALPHA, abgrToCssRgba, packAbgr } from './colorBits'
 import { recordingCanvas } from './recordingCanvas'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 import { svgCanvas } from './svgCanvas'
 
 import type { GraphSpec } from '../grammar/spec'

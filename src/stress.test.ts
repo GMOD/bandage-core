@@ -9,7 +9,7 @@ import {
 } from './renderer/Canvas2DRenderer'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { recordingCanvas } from './renderer/recordingCanvas'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 
 import type { GraphSpec } from './grammar/spec'
 import type { Graph, GraphNode, NodeSegment } from './types'

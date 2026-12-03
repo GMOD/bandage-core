@@ -4,7 +4,7 @@ import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 
 import type { NodeSegment } from '../types'
 

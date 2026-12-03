@@ -1,7 +1,7 @@
 import { haplotypeCount, walkLaneWidthPx, withFrequencies } from './nodeWidths'
 import { loadGraph } from './pipeline'
 import { graphPaint, nodeInk } from './renderer/graphPaint'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
 
 import type { GraphSpec } from './grammar/spec'

@@ -12,7 +12,7 @@ import {
 } from '../pipeline'
 import { buildGeometry } from '../renderer/GeometryBuilder'
 import { layoutGeometryInputs } from '../renderer/geometryInputs'
-import { drawnSpec } from '../renderer/specFixtures'
+import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { curvePointAt } from '../util/geometry'
 import { paddedFeet } from './replacementFeet'
 

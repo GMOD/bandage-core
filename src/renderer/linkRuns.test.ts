@@ -1,6 +1,6 @@
 import { LINK_HEAD_SPACING_PX, buildGeometry } from './GeometryBuilder'
 import { directedRuns, spreadHeads } from './linkRuns'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 
 import type { GraphSpec } from '../grammar/spec'
 import type { Graph, GraphEdge } from '../types'

@@ -11,7 +11,7 @@ import {
 } from './GeometryBuilder'
 import { hslToRgb, packAbgr } from './colorBits'
 import { graphPaint } from './graphPaint'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 import { svgCanvas } from './svgCanvas'
 
 import type { GraphSpec } from '../grammar/spec'

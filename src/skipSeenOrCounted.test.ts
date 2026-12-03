@@ -9,7 +9,7 @@ import { anchorGraph } from './pathAnchoring'
 import { fitTransform, forceLayout, loadGraph } from './pipeline'
 import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { axisScaleOf } from './viewport'
 
 import type { DeletionEdge } from './deletionEdges'

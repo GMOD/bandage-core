@@ -35,7 +35,7 @@ import { buildGeometry } from './renderer/GeometryBuilder'
 import { abgrBlue, abgrGreen, abgrRed } from './renderer/colorBits'
 import { graphPaint, nodeInk } from './renderer/graphPaint'
 import { LANE_HEADS_AGAINST_KEY } from './renderer/laneHeads'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
   eventsAtNode,
   foldThreads,

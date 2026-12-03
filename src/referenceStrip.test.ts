@@ -12,7 +12,7 @@ import {
 } from './referenceStrip'
 import { abgrToCssRgba, packAbgr, packHsl } from './renderer/colorBits'
 import { recordingCanvas } from './renderer/recordingCanvas'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 
 import type { Graph, GraphNode } from './types'
 

@@ -5,7 +5,7 @@ import { labelledNodeLengths } from './graphLabels'
 import { layoutLabels } from './labelLayout'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { rampOver } from './renderer/graphPaint'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { EdgeSpatialIndex, SpatialIndex } from './util/SpatialIndex'
 
 import type { LabelLayoutSource } from './labelLayout'

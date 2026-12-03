@@ -4,7 +4,7 @@ import { convertGFAToGraph } from './gfa/gfaConverter'
 import { gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
 import { anchorGraph } from './pathAnchoring'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
   NO_VALUE_COLOR,
   encodedColor,

@@ -1,6 +1,6 @@
 import { walkRows } from './layout/walkRows'
 import { loadGraph } from './pipeline'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { walkHighlight, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 

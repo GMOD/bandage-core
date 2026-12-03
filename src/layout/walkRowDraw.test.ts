@@ -3,7 +3,7 @@ import { LABEL_CHAR_PX } from '../overlayLabels'
 import { passBars } from '../passBar'
 import { loadGraph } from '../pipeline'
 import { abgrHex } from '../renderer/colorBits'
-import { drawnSpec } from '../renderer/specFixtures'
+import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { walkLift } from '../walkHighlight'
 import { liftedRowInks, rowInkAt, rowInkOf } from './rowInks'
 import {

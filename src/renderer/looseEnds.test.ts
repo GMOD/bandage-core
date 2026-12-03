@@ -8,7 +8,7 @@ import { layoutModeByValue } from '../layoutModes'
 import { foldThreadRuns } from '../threadFoldRuns'
 import { buildGeometry } from './GeometryBuilder'
 import { lineEndSwatch, tipArms, tipStroke } from './looseEnds'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 
 import type { EndKind } from '../gfa/walkRuns'
 import type { Graph, GraphNode, NodeSegment } from '../types'

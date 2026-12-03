@@ -28,7 +28,7 @@ import {
   laneHeadInk,
   laneHeadPlacer,
 } from './laneHeads'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 import { svgCanvas } from './svgCanvas'
 import {
   MAX_BAND_PX,

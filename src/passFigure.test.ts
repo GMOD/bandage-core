@@ -19,7 +19,7 @@ import {
   LANE_HEAD_HALO_PX,
   laneHeadInk,
 } from './renderer/laneHeads'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { axisScaleOf } from './viewport'
 import { walkLift } from './walkHighlight'
 import { liftedPasses, walkPassesOf } from './walkPasses'

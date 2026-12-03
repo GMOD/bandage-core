@@ -9,7 +9,7 @@ import { buildGeometry } from './GeometryBuilder'
 import { linksAlongNodes } from './alongNodes'
 import { abgrToCssRgba } from './colorBits'
 import { recordingCanvas } from './recordingCanvas'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 
 import type { Graph } from '../types'
 

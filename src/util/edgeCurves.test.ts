@@ -1,5 +1,5 @@
 import { buildGeometry } from '../renderer/GeometryBuilder'
-import { drawnSpec } from '../renderer/specFixtures'
+import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { EdgeSpatialIndex } from './SpatialIndex'
 import { SKIP_LEVEL_PX, baseEdgeCurves, runsAlong } from './edgeCurves'
 import { curvePointAt, distanceToSegment } from './geometry'

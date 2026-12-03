@@ -38,7 +38,7 @@ import {
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { rampFraction, rampOver } from './renderer/graphPaint'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
 import { axisScaleOf, keyedView } from './viewport'
 import { walkLift } from './walkHighlight'

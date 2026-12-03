@@ -42,7 +42,7 @@ import {
   abgrHex,
 } from './renderer/colorBits'
 import { graphPaint } from './renderer/graphPaint'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
 import { drawTubeMap, notShownCaption, tubeMapPicture } from './tubeMap/draw'
 import { foldTubeMap } from './tubeMap/fold'

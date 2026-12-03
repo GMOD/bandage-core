@@ -2,7 +2,7 @@ import { parseGFA } from './gfa-core/index'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { anchorGraph } from './pathAnchoring'
 import { abgrHex } from './renderer/colorBits'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import { threadsPasses } from './renderer/walkLanes'
 import {
   PASS_FROM_PASS,

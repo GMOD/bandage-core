@@ -4,7 +4,7 @@ import { anchorGraph } from '../pathAnchoring'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
 import { FADED_ALPHA, abgrAlpha } from './colorBits'
-import { drawnSpec } from './specFixtures'
+import { drawnSpec } from './specFixtures.fixture'
 
 import type { Graph } from '../types'
 

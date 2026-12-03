@@ -1,7 +1,7 @@
 import { GRAPH_DEFAULTS } from '../grammar/defaults'
 import { forceLayout } from '../pipeline'
 import { graphPaint } from '../renderer/graphPaint'
-import { drawnSpec } from '../renderer/specFixtures'
+import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { ASSUMED_FIT, fitRoom } from './fitAssumptions'
 import { createForceLayoutCache } from './forceCache'
 import { clearOfReference } from './referenceClearance'

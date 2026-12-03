@@ -12,7 +12,7 @@ import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { paleInk, plainSiteStrokes, siteStrokes } from './renderer/siteMarks'
-import { drawnSpec } from './renderer/specFixtures'
+import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
   PLAIN_SITE,
   STEPPED_SITE,
