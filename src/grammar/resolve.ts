@@ -601,16 +601,21 @@ function laneChannel(
         ? stated.field
         : encoding.field
   const scale = stated?.scale ?? {}
+  const legend = stated?.legend ? { legend: stated.legend } : {}
   return encoding.value
-    ? { value: encoding.value }
+    ? { value: encoding.value, ...legend }
     : flat
       ? {
           field,
           scale: {
             ...scale,
-            type: 'ordinal',
-            scheme: { name: encoding.scheme, extent: [shade, shade] },
+            type: scale.type ?? 'ordinal',
+            scheme:
+              typeof scale.scheme === 'object'
+                ? scale.scheme
+                : { name: encoding.scheme, extent: [shade, shade] },
           },
+          ...legend,
         }
       : {
           field,
@@ -619,12 +624,18 @@ function laneChannel(
               ? { ...positionDomain(context), invalid: OFF_REFERENCE_COLOR }
               : { domainMin: 0, domainMax: 1 }),
             ...scale,
-            type: 'linear',
+            type: scale.type ?? 'linear',
             scheme:
-              encoding.scheme === 'rainbow'
-                ? 'rainbow'
-                : { name: encoding.scheme, extent: [from * reach, to * reach] },
+              typeof scale.scheme === 'object'
+                ? scale.scheme
+                : encoding.scheme === 'rainbow'
+                  ? 'rainbow'
+                  : {
+                      name: encoding.scheme,
+                      extent: [from * reach, to * reach],
+                    },
           },
+          ...legend,
         }
 }
 

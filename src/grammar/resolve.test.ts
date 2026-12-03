@@ -375,3 +375,37 @@ test('paths shown are coloured only where a drawing can tell them apart: past MA
   const none = resolved({ paths: { show: true } }, unanchored)
   expect(none.spec.paths).toEqual({ show: false })
 })
+
+test("a lifted walk's stated scale type, domain and scheme extent, and its legend, outlast the colour the resolver fills", () => {
+  const [, walk] =
+    resolved(
+      {
+        walks: [
+          { name: 'GRCh38#0#chr11' },
+          {
+            name: 'HG00097#1',
+            encoding: {
+              color: {
+                field: 'progress',
+                scale: {
+                  type: 'log',
+                  domainMax: 0.5,
+                  scheme: { name: 'red', extent: [0.1, 0.4] },
+                },
+                legend: { title: 'Along HG00097' },
+              },
+            },
+          },
+        ],
+      },
+      hbb,
+    ).spec.walks ?? []
+  expect(walk?.encoding?.color).toMatchObject({
+    scale: {
+      type: 'log',
+      domainMax: 0.5,
+      scheme: { name: 'red', extent: [0.1, 0.4] },
+    },
+    legend: { title: 'Along HG00097' },
+  })
+})
