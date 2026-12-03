@@ -7,7 +7,6 @@ import { parseArgs } from 'node:util'
 import { TabixIndexedFile } from '@gmod/tabix'
 
 import { figureSvg } from '../figure'
-import { laidOutGraph } from '../figureData'
 import { figureScene } from '../figureScene'
 import {
   cutGbzRegion,
@@ -18,11 +17,9 @@ import {
 } from '../gbzCut'
 import { backboneGenes } from '../genes/backboneGenes'
 import { graphSpecOf } from '../grammar/read'
-import { genesOnRow, placeRowGenes } from '../layout/walkRowDraw'
-import { filterSamples, walkRows } from '../layout/walkRows'
+import { specFigureInputs } from '../specFigure'
 import { decodeText } from './decodeText'
 
-import type { FigureOptions } from '../figure'
 import type { GeneModel } from '../genes/genePins'
 import type { GeneData, GraphData, GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
@@ -212,50 +209,16 @@ async function renderSpec(spec: GraphSpec, base: string) {
   const resolve = (location: string) =>
     isUrl(location) ? location : path.resolve(base, location)
   const source = await readSource(spec, base)
-  const { graph, layout } = await laidOutGraph(source.text, source.name, spec)
-  const compared =
-    spec.rows?.ribbons?.show === true || spec.rows?.blocks?.show === true
-  const bars = spec.rows?.show
-    ? walkRows(
-        graph,
-        source.region,
-        undefined,
-        compared ? { visits: true } : {},
-      )
-    : undefined
-  const stripRows = bars && {
-    ...bars,
-    rows: filterSamples(
-      bars.rows,
-      spec.data?.haplotypes ? [...spec.data.haplotypes] : undefined,
-    ),
-  }
   const geneData = spec.genes?.data
-  const genes =
-    spec.genes?.show !== false && geneData?.url
-      ? await readGenes({ ...geneData, url: geneData.url }, graph, resolve)
-      : undefined
-  // a spec names only the backbone's genes, which box the reference row alone
-  const reference = stripRows?.reference
-  const rowGenes =
-    reference && genes?.length
-      ? placeRowGenes(
-          [reference],
-          new Map([[reference.name, genesOnRow(reference, genes)]]),
-        )
-      : undefined
-  const options: FigureOptions = {
+  const { graph, layout, options } = await specFigureInputs(
+    source.text,
+    source.name,
     spec,
-    walkStrip: stripRows && {
-      rows: stripRows,
-      rowGenes,
-      rowGeneGaps: rowGenes && {
-        untracked: stripRows.rows.length,
-        unread: 0,
-      },
-    },
-    genes,
-  }
+    async laid =>
+      spec.genes?.show !== false && geneData?.url
+        ? readGenes({ ...geneData, url: geneData.url }, laid, resolve)
+        : undefined,
+  )
   warnUnmatchedWalks(
     figureScene(graph, layout, options).unmatchedWalks,
     graph,
