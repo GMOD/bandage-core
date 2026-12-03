@@ -324,12 +324,12 @@ function oneState<T extends { field?: unknown; value?: unknown }>(
 
 function colorChannel<const F extends string>(
   fields: readonly F[],
-  refused: Readonly<Record<string, string>> = {},
+  reasons: Readonly<Record<string, string>> = {},
 ) {
   return oneState(
     shape({
       field: refusing(oneOf(fields), value =>
-        typeof value === 'string' ? refused[value] : undefined,
+        typeof value === 'string' ? reasons[value] : undefined,
       ),
       value: color,
       scale: colorScale,
@@ -340,13 +340,13 @@ function colorChannel<const F extends string>(
 
 function numberChannel<const F extends string>(
   fields: readonly F[],
-  refused: Readonly<Record<string, string>> = {},
+  reasons: Readonly<Record<string, string>> = {},
   amount: Guard<number> = atLeast(0),
 ) {
   return oneState(
     shape({
       field: refusing(oneOf(fields), value =>
-        typeof value === 'string' ? refused[value] : undefined,
+        typeof value === 'string' ? reasons[value] : undefined,
       ),
       value: amount,
       scale: numberScaleOf(amount),

@@ -949,11 +949,16 @@ function linksShown(options: BuildOptions): BuildOptions {
   return spec.links?.show === false
     ? {
         ...options,
-        hiddenEdges: hiddenLinksCache(graph, [deletions, hiddenEdges], () => {
-          const kept = (ei: number) =>
-            !!deletions?.has(ei) && !hiddenEdges?.has(ei)
-          return new Set(graph.edges.flatMap((_, ei) => (kept(ei) ? [] : [ei])))
-        }),
+        hiddenEdges: hiddenLinksCache(
+          graph,
+          [deletions, hiddenEdges],
+          () =>
+            new Set(
+              graph.edges.flatMap((_, ei) =>
+                deletions?.has(ei) && !hiddenEdges?.has(ei) ? [] : [ei],
+              ),
+            ),
+        ),
       }
     : options
 }
