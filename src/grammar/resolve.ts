@@ -832,7 +832,18 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     fallbacks: [],
   }
   const matched = walkNamesMatched(full.walks ?? [], graph)
-  context.fallbacks.push(...matched.fallbacks)
+  const fold = (full.transform ?? []).findIndex(step => step.type === 'fold')
+  context.fallbacks.push(
+    ...matched.fallbacks,
+    ...(graph.foldRefusal !== undefined && fold >= 0
+      ? [
+          {
+            path: `transform[${fold}]`,
+            reason: `folds nothing: ${graph.foldRefusal}, so the walks draw unfolded`,
+          },
+        ]
+      : []),
+  )
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
   const strokeWidth =

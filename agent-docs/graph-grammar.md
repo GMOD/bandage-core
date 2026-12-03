@@ -341,6 +341,12 @@ into its spelling rulings once GGV's schema is checked against them.
   expands to that walk's name. A prefix several walks begin, or none, is left as
   stated, lifts nothing and is named as a fallback; `figureData` returns every
   name that lifted no walk as `unmatchedWalks`, for a host to warn of
+- **Fallbacks reach the reader.** `figureData` returns every fallback the
+  resolver took as `fallbacks`, `{ path, reason }`, beside `unmatchedWalks`, and
+  `bandage-figure` prints each one on a key the spec states as a warning; a
+  fallback on a key left unset only names the default the graph took. A fold
+  step that folds nothing records why on the graph as `foldRefusal`
+  (foldedCut's), and the resolver names it at the step's `transform[i]`
 - **`walks[].passes[]`** names passes by span, `{ start, end, name }`, the trips
   of a walk whose repeat copies are nodes of their own, or by number,
   `{ pass, name }`, the trips core finds, numbered from 0 as the lane rows'

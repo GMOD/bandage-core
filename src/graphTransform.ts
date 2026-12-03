@@ -39,13 +39,18 @@ export function autoFoldBp(graph: Graph, spec: GraphSpec) {
 function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
   const threshold =
     step.threshold === 'auto' ? autoFoldBp(graph, spec) : step.threshold
-  return drawsBoxes(spec)
-    ? (specTubeMapFold(graph, spec)?.graph ?? graph)
+  const cut = drawsBoxes(spec)
+    ? undefined
     : foldedCut(graph, graph.reads ? 0 : threshold, {
         region: spec.data?.region ? parseRegion(spec.data.region) : undefined,
         sites: step.sites,
         encoding: siteEncodingOf(spec.sites?.encoding),
-      }).graph
+      })
+  return !cut
+    ? (specTubeMapFold(graph, spec)?.graph ?? graph)
+    : cut.foldRefusal === undefined
+      ? cut.graph
+      : { ...cut.graph, foldRefusal: cut.foldRefusal }
 }
 
 function stepStrands(graph: Graph) {

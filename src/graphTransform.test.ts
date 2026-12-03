@@ -200,3 +200,28 @@ test('a figure folded to threads lifts the thread a walk it names rides, as a ho
     [2, ['h3#1#chr']],
   ])
 })
+
+test("a fold that folds nothing leaves the graph its reason, which figureData names among the resolver's fallbacks", async () => {
+  const unfolded = run({ ...sites, referencePath: 'nobody#0#chr' }, [
+    { type: 'fold', threshold: 500 },
+  ])
+  expect(unfolded.threadFold).toBeUndefined()
+  expect(unfolded.foldRefusal).toBe('the graph has no reference walk')
+  const spec: GraphSpec = {
+    layout: { mode: 'force', engine: 'stress' },
+    transform: [{ type: 'fold', threshold: 500 }],
+    walks: [{ name: 'nobody' }],
+  }
+  const { layout } = await laidOutGraph(SITES, 'sites', {
+    layout: spec.layout,
+  })
+  expect(figureData(unfolded, layout, { spec }).fallbacks).toEqual([
+    { path: 'walks[0].name', reason: 'names no walk in the graph: not lifted' },
+    {
+      path: 'transform[0]',
+      reason:
+        'folds nothing: the graph has no reference walk, so the walks draw unfolded',
+    },
+    expect.objectContaining({ path: 'nodes.encoding.color' }),
+  ])
+})

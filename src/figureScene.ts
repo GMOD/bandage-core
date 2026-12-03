@@ -3,7 +3,7 @@ import { facetCells, facetSettingOf } from './facetGrid'
 import { parseRegion } from './gbzCut'
 import { graphSpecOf, refused } from './grammar/read'
 import {
-  resolvedSpecOf,
+  resolveGraphSpec,
   walkLayerOf,
   walkNamesMatched,
   walkSpecOf,
@@ -93,8 +93,10 @@ export function figureScene(
         ]
       : []),
   ]
-  const spec =
-    problems.length > 0 ? refused(problems) : resolvedSpecOf(stated, graph)
+  const resolved =
+    problems.length > 0 ? refused(problems) : resolveGraphSpec(stated, graph)
+  const spec = resolved.spec ?? refused(resolved.problems)
+  const fallbacks = resolved.fallbacks ?? []
   const region = figureRegion(spec)
   const rows = o.walkRows
   const bounds = drawingBounds(layout, {
@@ -158,6 +160,7 @@ export function figureScene(
     lift,
     drawPaths,
     unmatchedWalks,
+    fallbacks,
     facet,
     facets,
     labelOf: (name: string) => labels.get(name) ?? name,

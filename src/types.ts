@@ -198,6 +198,8 @@ export interface Graph {
   // threads stand for, a haplotype in pieces being one haplotype and several
   // records, the records left out for stepping nothing here, and the walks
   // the unfolded graph's departures name, which the fold keeps no table of
+  // why a fold step left the walks unfolded (foldedCut's foldRefusal)
+  foldRefusal?: string
   threadFold?: {
     belowBp: number
     haplotypes: number
