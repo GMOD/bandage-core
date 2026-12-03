@@ -1,4 +1,5 @@
-import { readGraphSpec } from './read'
+import { readGraphSpec, specPaths } from './read'
+import { LAYOUT_TABLES } from './spec'
 
 const shape = {
   width: 1600,
@@ -429,4 +430,14 @@ test('an opacity is a share of full ink, from 0 to 1, for nodes and links alike'
       })[0]?.path,
     ).toBe(`${part}.encoding.opacity.scale.range[1]`)
   }
+})
+
+test("specPaths lists every path the reader accepts, from the reader's own guards, with its table's values and the keys that must stand beside it", () => {
+  const paths = new Map(specPaths().map(p => [p.path, p]))
+  expect(paths.get('layout.mode')?.values).toEqual([...LAYOUT_TABLES.mode])
+  expect(paths.get('walks[].name')?.required).toEqual(['walks[].name'])
+  expect(paths.get('nodes.encoding.opacity.value')?.leaf).toBe('number')
+  expect(paths.get('rows.kept')?.leaf).toBe('list')
+  expect(paths.has('transform[].sites[].leaves')).toBe(true)
+  expect(paths.has('nodes')).toBe(false)
 })

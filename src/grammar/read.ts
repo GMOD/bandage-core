@@ -46,6 +46,28 @@ type Guard<T> = (
   problems: Problem[],
 ) => value is T
 
+type Leaf = 'bool' | 'text' | 'number' | 'color' | 'pair' | 'keyed'
+
+type Described =
+  | { kind: 'leaf'; leaf: Leaf; values?: readonly (string | number)[] }
+  | {
+      kind: 'shape'
+      fields: Readonly<Record<string, Guard<unknown>>>
+      required: readonly string[]
+    }
+  | { kind: 'list'; item: Guard<unknown> }
+  | { kind: 'either'; branches: readonly Guard<unknown>[] }
+
+const descriptions = new WeakMap<Guard<unknown>, Described>()
+
+function described<G extends Guard<unknown>>(guard: G, description: Described) {
+  descriptions.set(guard, description)
+  return guard
+}
+
+const through = <G extends Guard<unknown>>(guard: G, inner: Guard<unknown>) =>
+  described(guard, { kind: 'either', branches: [inner] })
+
 type Guarded<G> = G extends Guard<infer T> ? T : never
 
 type Fields = Record<string, Guard<unknown>>
@@ -71,85 +93,108 @@ const shown = (value: unknown) => JSON.stringify(value)
 function primitive<T>(
   test: (value: unknown) => value is T,
   wants: string,
+  leaf: Leaf,
 ): Guard<T> {
-  return (value, path, problems): value is T =>
-    test(value) || fail(problems, path, `takes ${wants}, not ${shown(value)}`)
+  return described(
+    (value, path, problems): value is T =>
+      test(value) ||
+      fail(problems, path, `takes ${wants}, not ${shown(value)}`),
+    { kind: 'leaf', leaf },
+  )
 }
 
 const bool = primitive(
   (value): value is boolean => typeof value === 'boolean',
   'true or false',
+  'bool',
 )
 
 const text = primitive(
   (value): value is string => typeof value === 'string' && value !== '',
   'a string',
+  'text',
 )
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
-const num = primitive(finite, 'a number')
+const num = primitive(finite, 'a number', 'number')
 
 const atLeast = (least: number, whole = false) =>
   primitive(
     (value): value is number =>
       finite(value) && value >= least && (!whole || Number.isInteger(value)),
     `${whole ? 'a whole number' : 'a number'} of ${least} or more`,
+    'number',
   )
 
 const positive = primitive(
   (value): value is number => finite(value) && value > 0,
   'a number above 0',
+  'number',
 )
 
 const unit = primitive(
   (value): value is number => finite(value) && value >= 0 && value <= 1,
   'a number from 0 to 1',
+  'number',
 )
 
 const color = primitive(
   (value): value is string => typeof value === 'string' && isCssColor(value),
   'a colour as #rrggbb, rgb() or hsl()',
+  'color',
 )
 
 function oneOf<const T extends string | number>(
   values: readonly T[],
 ): Guard<T> {
-  return (value, path, problems): value is T =>
-    values.some(v => v === value) ||
-    fail(
-      problems,
-      path,
-      `takes one of ${values.map(v => shown(v)).join(', ')}, not ${shown(value)}`,
-    )
+  return described(
+    (value, path, problems): value is T =>
+      values.some(v => v === value) ||
+      fail(
+        problems,
+        path,
+        `takes one of ${values.map(v => shown(v)).join(', ')}, not ${shown(value)}`,
+      ),
+    { kind: 'leaf', leaf: 'text', values },
+  )
 }
 
 function list<T>(guard: Guard<T>): Guard<readonly T[]> {
-  return (value, path, problems): value is readonly T[] =>
-    Array.isArray(value)
-      ? value
-          .map((item, i) => guard(item, `${path}[${i}]`, problems))
-          .every(Boolean)
-      : fail(problems, path, `takes a list, not ${shown(value)}`)
+  return described(
+    (value, path, problems): value is readonly T[] =>
+      Array.isArray(value)
+        ? value
+            .map((item, i) => guard(item, `${path}[${i}]`, problems))
+            .every(Boolean)
+        : fail(problems, path, `takes a list, not ${shown(value)}`),
+    { kind: 'list', item: guard },
+  )
 }
 
 function pair<T>(guard: Guard<T>): Guard<readonly [T, T]> {
-  return (value, path, problems): value is readonly [T, T] =>
-    Array.isArray(value) && value.length === 2
-      ? value
-          .map((item, i) => guard(item, `${path}[${i}]`, problems))
-          .every(Boolean)
-      : fail(problems, path, `takes two values, not ${shown(value)}`)
+  return described(
+    (value, path, problems): value is readonly [T, T] =>
+      Array.isArray(value) && value.length === 2
+        ? value
+            .map((item, i) => guard(item, `${path}[${i}]`, problems))
+            .every(Boolean)
+        : fail(problems, path, `takes two values, not ${shown(value)}`),
+    { kind: 'leaf', leaf: 'pair' },
+  )
 }
 
 function keyed<T>(guard: Guard<T>): Guard<Readonly<Record<string, T>>> {
-  return (value, path, problems): value is Readonly<Record<string, T>> =>
-    isPlain(value)
-      ? Object.entries(value)
-          .map(([key, item]) => guard(item, at(path, key), problems))
-          .every(Boolean)
-      : fail(problems, path, `takes an object, not ${shown(value)}`)
+  return described(
+    (value, path, problems): value is Readonly<Record<string, T>> =>
+      isPlain(value)
+        ? Object.entries(value)
+            .map(([key, item]) => guard(item, at(path, key), problems))
+            .every(Boolean)
+        : fail(problems, path, `takes an object, not ${shown(value)}`),
+    { kind: 'leaf', leaf: 'keyed' },
+  )
 }
 
 function either<A, B>(
@@ -157,8 +202,11 @@ function either<A, B>(
   a: Guard<A>,
   b: Guard<B>,
 ): Guard<A | B> {
-  return (value, path, problems): value is A | B =>
-    test(value) ? a(value, path, problems) : b(value, path, problems)
+  return described(
+    (value, path, problems): value is A | B =>
+      test(value) ? a(value, path, problems) : b(value, path, problems),
+    { kind: 'either', branches: [a, b] },
+  )
 }
 
 // A guard that first refuses a value an older spelling wrote, naming the
@@ -167,12 +215,12 @@ function refusing<T>(
   guard: Guard<T>,
   retired: (value: unknown) => string | undefined,
 ): Guard<T> {
-  return (value, path, problems): value is T => {
+  return through((value, path, problems): value is T => {
     const message = retired(value)
     return message === undefined
       ? guard(value, path, problems)
       : fail(problems, path, message)
-  }
+  }, guard)
 }
 
 function shape<F extends Fields, R extends keyof F = never>(
@@ -186,31 +234,34 @@ function shape<F extends Fields, R extends keyof F = never>(
   } = {},
 ): Guard<Shaped<F, R>> {
   const keys = Object.keys(fields)
-  return (value, path, problems): value is Shaped<F, R> =>
-    isPlain(value)
-      ? [
-          ...Object.entries(value).map(([key, item]) => {
-            const guard = fields[key]
-            const old = retired[key]
-            return item === undefined
-              ? true
-              : guard
-                ? guard(item, at(path, key), problems)
-                : old === undefined
-                  ? fail(
-                      problems,
-                      at(path, key),
-                      `is no key here: ${path || 'a spec'} takes ${keys.join(', ')}`,
-                    )
-                  : fail(problems, at(path, key), `is retired: use ${old}`)
-          }),
-          ...required.map(
-            key =>
-              value[String(key)] !== undefined ||
-              fail(problems, at(path, String(key)), 'is required'),
-          ),
-        ].every(Boolean)
-      : fail(problems, path, `takes an object, not ${shown(value)}`)
+  return described(
+    (value, path, problems): value is Shaped<F, R> =>
+      isPlain(value)
+        ? [
+            ...Object.entries(value).map(([key, item]) => {
+              const guard = fields[key]
+              const old = retired[key]
+              return item === undefined
+                ? true
+                : guard
+                  ? guard(item, at(path, key), problems)
+                  : old === undefined
+                    ? fail(
+                        problems,
+                        at(path, key),
+                        `is no key here: ${path || 'a spec'} takes ${keys.join(', ')}`,
+                      )
+                    : fail(problems, at(path, key), `is retired: use ${old}`)
+            }),
+            ...required.map(
+              key =>
+                value[String(key)] !== undefined ||
+                fail(problems, at(path, String(key)), 'is required'),
+            ),
+          ].every(Boolean)
+        : fail(problems, path, `takes an object, not ${shown(value)}`),
+    { kind: 'shape', fields, required: required.map(String) },
+  )
 }
 
 const isString = (value: unknown) => typeof value === 'string'
@@ -266,15 +317,18 @@ const numberScaleOf = (amount: Guard<number>) =>
 function oneState<T extends { field?: unknown; value?: unknown }>(
   guard: Guard<T>,
 ): Guard<T> {
-  return (value, path, problems): value is T =>
-    guard(value, path, problems) &&
-    (value.field === undefined ||
-      value.value === undefined ||
-      fail(
-        problems,
-        path,
-        'holds a field or a value: a written field paints, so the value would go unread',
-      ))
+  return through(
+    (value, path, problems): value is T =>
+      guard(value, path, problems) &&
+      (value.field === undefined ||
+        value.value === undefined ||
+        fail(
+          problems,
+          path,
+          'holds a field or a value: a written field paints, so the value would go unread',
+        )),
+    guard,
+  )
 }
 
 function colorChannel<const F extends string>(
@@ -358,6 +412,7 @@ const data = shape({
     (value): value is string =>
       typeof value === 'string' && /^\s*\S+?:[\d,]+-[\d,]+\s*$/.test(value),
     'a region like chr6:160,614,797-160,647,758',
+    'text',
   ),
   reference: text,
   haplotypes: list(text),
@@ -651,6 +706,55 @@ const spec = shape(
   },
   { retired: RETIRED },
 )
+
+export interface SpecPath {
+  path: string
+  leaf: Leaf | 'list'
+  values?: readonly (string | number)[]
+  required: readonly string[]
+}
+
+const leafy = (guard: Guard<unknown>): boolean => {
+  const d = descriptions.get(guard)
+  return d?.kind === 'leaf' || (d?.kind === 'either' && d.branches.every(leafy))
+}
+
+function pathsOf(
+  guard: Guard<unknown>,
+  path: string,
+  required: readonly string[],
+): SpecPath[] {
+  const d = descriptions.get(guard)
+  return d?.kind === 'leaf'
+    ? [{ path, leaf: d.leaf, values: d.values, required }]
+    : d?.kind === 'shape'
+      ? Object.entries(d.fields).flatMap(([key, field]) =>
+          pathsOf(field, at(path, key), [
+            ...required,
+            ...d.required.map(r => at(path, r)),
+          ]),
+        )
+      : d?.kind === 'list'
+        ? leafy(d.item)
+          ? [{ path, leaf: 'list', required }]
+          : pathsOf(d.item, `${path}[]`, required)
+        : (d?.branches ?? []).flatMap(branch => pathsOf(branch, path, required))
+}
+
+const merged = (paths: SpecPath[]) =>
+  [...Map.groupBy(paths, p => p.path)].map(([path, same]) => ({
+    path,
+    leaf: same[0]!.leaf,
+    values: same.flatMap(p => p.values ?? []),
+    required: [...new Set(same.flatMap(p => p.required))],
+  }))
+
+// Every path the reader accepts, a list item's keys under `[]`, each with the
+// kind of value it takes, the values its table allows, and the keys that must
+// stand beside it, from the reader's own guards
+export function specPaths() {
+  return merged(pathsOf(spec, '', []))
+}
 
 const stepOrder = (type: string) =>
   TRANSFORM_STEPS.findIndex(step => step === type)
