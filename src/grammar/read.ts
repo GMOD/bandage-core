@@ -9,7 +9,6 @@ import {
   FRAMES,
   GENE_FORMATS,
   HOVERS,
-  LANE_FIELDS,
   LAYOUT_TABLES,
   LEGEND_PLACEMENTS,
   LINK_FIELDS,
@@ -33,6 +32,7 @@ import {
   TUBE_SORTS,
   TUBE_WIDTH_FIELDS,
   TUBE_WIDTH_SCALES,
+  WALK_COLOR_FIELDS,
 } from './spec'
 
 import type { GraphSpec } from './spec'
@@ -570,7 +570,7 @@ const walk = shape(
   {
     name: text,
     encoding: shape({
-      color: colorChannel(LANE_FIELDS),
+      color: colorChannel(WALK_COLOR_FIELDS),
     }),
     passes: either(
       value => passNumbers(value).some(pass => pass !== undefined),

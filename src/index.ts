@@ -598,6 +598,7 @@ export {
   TUBE_FIELDS,
   TUBE_SORTS,
   TUBE_WIDTH_FIELDS,
+  WALK_COLOR_FIELDS,
   WALK_FAMILIES,
 } from './grammar/spec'
 export type {
@@ -629,6 +630,7 @@ export type {
   ThreadWidth,
   TransformStep,
   TubeField,
+  WalkColorField,
   WalkFamily,
   NamedPass,
   WalkSpec,

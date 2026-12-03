@@ -49,7 +49,6 @@ import type {
   ColorChannel,
   ColorScale,
   GraphSpec,
-  LaneField,
   LinkEncoding,
   LinkField,
   NamedPass,
@@ -62,6 +61,7 @@ import type {
   NumberScale,
   Scheme,
   ThreadWidth,
+  WalkColorField,
   WalkSpec,
 } from './spec'
 
@@ -479,11 +479,9 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
         : log
 }
 
-const WALK_FIELD_OF: Readonly<Record<LaneField, string>> = {
+const WALK_FIELD_OF: Readonly<Record<WalkColorField, WalkEncoding['field']>> = {
   walk: 'walk',
-  lane: 'walk',
   pass: 'pass',
-  slot: 'walk',
   progress: 'progress',
   position: 'reference',
 }
@@ -492,10 +490,7 @@ const isWalkScheme = (
   name: string | undefined,
 ): name is WalkEncoding['scheme'] => WALK_SCHEMES.some(s => s.value === name)
 
-const isWalkField = (name: string): name is WalkEncoding['field'] =>
-  ['progress', 'walk', 'reference', 'pass'].includes(name)
-
-const LANE_FIELD_OF: Readonly<Record<WalkEncoding['field'], LaneField>> = {
+const LANE_FIELD_OF: Readonly<Record<WalkEncoding['field'], WalkColorField>> = {
   walk: 'walk',
   pass: 'pass',
   progress: 'progress',
@@ -525,7 +520,7 @@ export function walkLayerOf(walk: WalkSpec): WalkLayer {
   return {
     walk: walk.name,
     color: {
-      ...(field && isWalkField(field) ? { field } : {}),
+      ...(field ? { field } : {}),
       ...(isWalkScheme(name) ? { scheme: name } : {}),
       ...(color?.value ? { value: color.value } : {}),
     },
@@ -549,7 +544,7 @@ export function walkLayerOf(walk: WalkSpec): WalkLayer {
 
 export function walkSpecOf(layer: WalkLayer): WalkSpec {
   const { field, scheme, value } = layer.color ?? {}
-  const color: ColorChannel<LaneField> = value
+  const color: ColorChannel<WalkColorField> = value
     ? { value }
     : {
         ...(field ? { field: LANE_FIELD_OF[field] } : {}),
@@ -584,19 +579,14 @@ function reachOf(scheme: WalkEncoding['scheme'], darkest = 0) {
 
 function laneChannel(
   encoding: WalkEncoding,
-  stated: ColorChannel<LaneField> | undefined,
+  stated: ColorChannel<WalkColorField> | undefined,
   context: Context,
-): ColorChannel<LaneField> {
+): ColorChannel<WalkColorField> {
   const reach = reachOf(encoding.scheme, encoding.darkest)
   const [from, to] = encoding.stretch ?? [0, 1]
   const flat = encoding.field === 'walk' || encoding.field === 'pass'
   const shade = encoding.shade ?? 0.5
-  const field: LaneField =
-    encoding.field === 'reference'
-      ? 'position'
-      : stated?.field && WALK_FIELD_OF[stated.field] === encoding.field
-        ? stated.field
-        : encoding.field
+  const field = LANE_FIELD_OF[encoding.field]
   const scale = stated?.scale ?? {}
   const legend = stated?.legend ? { legend: stated.legend } : {}
   return encoding.value
@@ -642,9 +632,9 @@ function laneChannel(
 // one scheme, a hue per walk by walk
 function sharedLaneChannel(
   names: readonly string[],
-  stated: ColorChannel<LaneField> | undefined,
+  stated: ColorChannel<WalkColorField> | undefined,
   context: Context,
-): ColorChannel<LaneField> {
+): ColorChannel<WalkColorField> {
   const field = stated?.field ?? (names.length > 1 ? 'walk' : 'progress')
   const scale = stated?.scale ?? {}
   return stated?.value !== undefined

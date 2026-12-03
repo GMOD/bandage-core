@@ -22,7 +22,7 @@ import { encodingStops, resolveEncoding, splitFamilies } from './walkEncoding'
 import { liftedPasses, passInk, walkPassesOf } from './walkPasses'
 
 import type { GraphGap } from './gfa/departures'
-import type { ColorChannel, GraphSpec, LaneField } from './grammar/spec'
+import type { ColorChannel, GraphSpec, WalkColorField } from './grammar/spec'
 import type { Graph, GraphNode, GraphPath } from './types'
 import type { WalkEncoding, WalkLayer } from './walkEncoding'
 import type { LiftedPasses } from './walkPasses'
@@ -109,7 +109,7 @@ export interface LiftedWalk extends WalkHighlight {
 }
 
 // A lane channel's stops at a walk: its one colour, or its scale's ramp
-function channelStops(channel: ColorChannel<LaneField>, name: string) {
+function channelStops(channel: ColorChannel<WalkColorField>, name: string) {
   const colorAt = laneColorOf(channel)
   const lo = channel.scale?.domainMin ?? 0
   const hi = channel.scale?.domainMax ?? 1
@@ -486,18 +486,20 @@ function departuresOf(graph: Graph, origin: string) {
   return out
 }
 
-const NO_LANE_CHANNEL: ColorChannel<LaneField> = {}
+const NO_LANE_CHANNEL: ColorChannel<WalkColorField> = {}
 
 // A lane's colour channel compiled once: the colour at each value of its
 // field, the walk's own where it is one colour
-function laneColorOf(channel: ColorChannel<LaneField>) {
+function laneColorOf(channel: ColorChannel<WalkColorField>) {
   const flat = channel.value === undefined ? undefined : cssAbgr(channel.value)
   const colorOf = compileColorScale(channel.scale)
   return (value: number | string | undefined) => flat ?? colorOf(value)
 }
 
 // The position domain a lane channel spans, where it colours by position
-const positionDomainOf = (channel: ColorChannel<LaneField> | undefined) => {
+const positionDomainOf = (
+  channel: ColorChannel<WalkColorField> | undefined,
+) => {
   const scale = channel?.field === 'position' ? channel.scale : undefined
   return scale?.domainMin !== undefined && scale.domainMax !== undefined
     ? { start: scale.domainMin, end: scale.domainMax }
@@ -511,7 +513,7 @@ function laneColors(
   byId: Map<string, GraphNode>,
   walk: WalkHighlight,
   encoding: WalkEncoding,
-  channel: ColorChannel<LaneField>,
+  channel: ColorChannel<WalkColorField>,
   layer: WalkLayer | undefined,
   lanes: readonly string[] = [],
   taken: readonly string[] = [],

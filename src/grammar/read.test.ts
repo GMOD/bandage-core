@@ -447,6 +447,14 @@ test.each([
     { threads: { encoding: { strokeWidth: { scale: { type: 'sqrt' } } } } },
     'threads.encoding.strokeWidth.scale.type',
   ],
+  [
+    { walks: [{ name: 'a', encoding: { color: { field: 'lane' } } }] },
+    'walks[0].encoding.color.field',
+  ],
+  [
+    { walks: [{ name: 'a', encoding: { color: { field: 'slot' } } }] },
+    'walks[0].encoding.color.field',
+  ],
 ])('- %j is refused: %s takes only values that draw apart', (spec, path) => {
   expect(problemsOf(spec)[0]?.path).toBe(path)
 })

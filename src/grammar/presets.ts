@@ -5,7 +5,7 @@ import { NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 
 import type {
   ColorChannel,
-  LaneField,
+  WalkColorField,
   LinkNumberField,
   NodeField,
   NodeNumberField,
@@ -107,7 +107,9 @@ export const LINK_WIDTH_PRESETS: readonly Preset<
   },
 ]
 
-export const LANE_COLOR_PRESETS: readonly Preset<ColorChannel<LaneField>>[] = [
+export const LANE_COLOR_PRESETS: readonly Preset<
+  ColorChannel<WalkColorField>
+>[] = [
   { value: 'auto', label: 'Auto', channel: undefined },
   {
     value: 'progress',

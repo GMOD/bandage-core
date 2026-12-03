@@ -30,6 +30,12 @@ export const LANE_FIELDS = [
   'progress',
   'position',
 ] as const
+export const WALK_COLOR_FIELDS = [
+  'walk',
+  'pass',
+  'progress',
+  'position',
+] as const
 export const SITE_FIELDS = ['reaching', 'haplotypes', 'count', 'total'] as const
 export const THREAD_FIELDS = ['count'] as const
 export const ROW_FIELDS = ['walk', 'sample', 'haplotype'] as const
@@ -39,6 +45,7 @@ export const TUBE_FIELDS = [...ROW_FIELDS, 'count'] as const
 export type NodeField = (typeof NODE_FIELDS)[number]
 export type LinkField = (typeof LINK_FIELDS)[number]
 export type LaneField = (typeof LANE_FIELDS)[number]
+export type WalkColorField = (typeof WALK_COLOR_FIELDS)[number]
 export type SiteField = (typeof SITE_FIELDS)[number]
 export type ThreadField = (typeof THREAD_FIELDS)[number]
 export type RowField = (typeof ROW_FIELDS)[number]
@@ -302,7 +309,7 @@ export interface NumberedPass {
 
 export interface WalkSpec {
   name: string
-  encoding?: { color?: ColorChannel<LaneField> }
+  encoding?: { color?: ColorChannel<WalkColorField> }
   passes?: readonly NamedPass[] | readonly NumberedPass[]
 }
 

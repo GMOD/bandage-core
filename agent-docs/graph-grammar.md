@@ -340,6 +340,9 @@ into its spelling rulings once GGV's schema is checked against them.
 - **Walk families are assigned across the list**, so the resolver fills each
   `walks[]` entry's colour from the others, as one walk alone shades along
   itself and walks together take a family each
+- **A walk's colour** is by `walk`, `pass`, `progress` or `position`. `lane` and
+  `slot` stay columns of the lane rows, but a lane's colour by either would draw
+  as by `walk`, so the channel refuses them
 - **Genes a figure pins** are those `genes.data.names` lists, or all where it
   lists none, and none under `genes.show: false`, in figureSvg and figureData
   alike (figureScene's shownGenes)
