@@ -36,7 +36,14 @@ import {
 
 import type { Graph } from '../types'
 import type { ColorScheme, NodeWidth } from './retiredPainters.fixture'
-import type { ColorChannel, GraphSpec, NodeField, NumberChannel } from './spec'
+import type {
+  ColorChannel,
+  ColorScale,
+  GraphSpec,
+  NodeField,
+  NumberChannel,
+  Scheme,
+} from './spec'
 
 const graphs = [
   ['hprc_hbb.gfa', 'GRCh38'],
@@ -358,6 +365,27 @@ describe('compiled scales', () => {
     expect(reversed(0)).toBe(plain(10))
     expect(mid(2)).toBe(plain(5))
   })
+
+  const ramps: readonly ColorScale[] = [
+    { type: 'linear', domainMin: 0, domainMax: 10 },
+    { type: 'log', domainMin: 1, domainMax: 10 },
+    { type: 'sqrt', domainMin: 0, domainMax: 10 },
+    { type: 'ordinal', domain: [0, 5, 10] },
+    { type: 'threshold', domain: [3, 6] },
+  ]
+  const schemes: readonly Scheme[] = ['depth', 'rank', 'random', 'blue']
+
+  test.each(ramps)(
+    'a stated range wins over a scheme on a $type scale',
+    scale => {
+      const range = ['#ff0000', '#00ff00', '#0000ff']
+      const ranged = compileColorScale({ ...scale, range })
+      for (const scheme of schemes) {
+        const both = compileColorScale({ ...scale, range, scheme })
+        expect([0, 1, 5, 10].map(both)).toEqual([0, 1, 5, 10].map(ranged))
+      }
+    },
+  )
 
   test('a width scale draws zero as a hairline beneath its range', () => {
     const px = compileWidthScale({ domainMin: 0, domainMax: 4, range: [1, 8] })

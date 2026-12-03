@@ -216,14 +216,15 @@ function rampColors(scale: ColorScale) {
   const along = extent
     ? (t: number) => extent[0] + (extent[1] - extent[0]) * t
     : (t: number) => t
+  const ranged = !!scale.range?.length
   return {
     at:
-      scale.range?.length && !scale.scheme
+      scale.range && ranged
         ? rangeRamp(scale.range)
         : (t: number) => ramp.at(along(t)),
     flat: ramp.flat,
     pinned:
-      scheme === 'rank'
+      scheme === 'rank' && !ranged
         ? (v: number) => (v === 0 ? cssAbgr(UNIFORM_COLOR) : undefined)
         : () => undefined,
   }
@@ -300,7 +301,7 @@ export function compileColorScale(scale: ColorScale = {}) {
   const invalid = colorOr(scale.invalid, MISSING_COLOR)
   const type = scale.type ?? 'linear'
   const colorOf =
-    schemeName(scale.scheme) === 'random'
+    schemeName(scale.scheme) === 'random' && !scale.range?.length
       ? randomColor(scale)
       : type === 'ordinal'
         ? ordinalColor(scale)

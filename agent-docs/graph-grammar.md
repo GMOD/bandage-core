@@ -295,6 +295,11 @@ into its spelling rulings once GGV's schema is checked against them.
 - **Scale types** add `sqrt`, whose default domain centres on the
   length-weighted mean depth, as by-depth widths do. A width scale maps zero to
   a hairline beneath its range, as unwalked nodes draw at 0.5 px
+- **A stated `range` wins over `scheme`** on every colour scale type: a ramp
+  runs through the range's colours, an ordinal scale deals them, and a threshold
+  scale paints its bins with them. The scheme colours only where no range is
+  stated, and an `identity` scale paints each value as the colour it names,
+  taking neither
 - **Core's schemes:** `rainbow` (the reference ramp, hue 0 to 300), `wheel` (the
   full hue circle by load order, Bandage's rainbow), `random` (a hash of the
   value, stable across cuts, where jbrowse's ordinal deals by arrival), `rank`
