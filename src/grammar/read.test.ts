@@ -88,7 +88,7 @@ const shape = {
     sort: 'route',
     encoding: {
       color: { field: 'superpopulation' },
-      strokeWidth: { field: 'frequency' },
+      strokeWidth: { field: 'count' },
     },
   },
   walks: [

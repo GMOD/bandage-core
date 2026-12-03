@@ -1,20 +1,33 @@
 import { forward, isReverse, layoutTubeMap } from '@jbrowse/tubemap-core'
 
 import { isBackbone } from '../anchoredNodes'
+import { rowValue } from '../grammar/fields'
+import { compileColorScale } from '../grammar/scale'
 import { pathOrigin } from '../pathAnchoring'
 import { pathCssColor, pathGreyCssColor } from '../pathColors'
+import { abgrToCssRgba } from '../renderer/colorBits'
 import { stepVisits } from '../stepVisits'
+import { bundleRoutes } from '../tubeMap/bundle'
 import { stepName, tubeMapReads } from '../tubeMap/reads'
 import { ownStrand, strandSides } from '../util/geometry'
 import { addTo, groupBy } from '../util/groups'
 import { referenceWalkName } from './walkRows'
 
+import type { SampleTable } from '../grammar/fields'
+import type { ColorChannel, GraphSpec, NumberChannel } from '../grammar/spec'
 import type { TubeMapFold } from '../tubeMap/fold'
-import type { Graph, GraphNode, LayoutResult, NodeSegment } from '../types'
+import type {
+  Graph,
+  GraphNode,
+  GraphPath,
+  LayoutResult,
+  NodeSegment,
+} from '../types'
 import type {
   InputNode,
   InputTrack,
   LayoutNode,
+  NodeWidthOption,
   TubeMapLayout,
 } from '@jbrowse/tubemap-core'
 
@@ -354,23 +367,119 @@ function mergesPlaceholder(graph: Graph, walks: readonly InputTrack[]) {
   })
 }
 
-function runTubeMap(graph: Graph) {
+const NODE_WIDTHS: Readonly<Record<string, NodeWidthOption>> = {
+  log: 'compressed',
+  linear: 'small',
+  identity: 'normal',
+}
+
+// A tube's value for the field its colour is by: a row field or a sample
+// table column of the walk it carries, or how many walks it stands for
+function tubeValue(path: GraphPath, field: string, samples?: SampleTable) {
+  const walk = { ...path, name: pathOrigin(path.name).name }
+  return field === 'count'
+    ? (path.members?.length ?? 1)
+    : rowValue(walk, field, samples)
+}
+
+const nominal = (values: readonly (string | number | undefined)[]) =>
+  [...new Set(values.flatMap(v => (v === undefined ? [] : [String(v)])))].sort()
+
+// Each tube's colour where the spec colours the tubes: one value, or the
+// field over its scale, nominal fields taking a hue per value in order
+function statedTubeColors(
+  paths: readonly GraphPath[],
+  channel: ColorChannel,
+  samples?: SampleTable,
+) {
+  const field = channel.field
+  const values = paths.map(path =>
+    field === undefined ? undefined : tubeValue(path, field, samples),
+  )
+  const counted = field === 'count'
+  const numbers = values.flatMap(v => (typeof v === 'number' ? [v] : []))
+  const scale = compileColorScale(
+    counted
+      ? {
+          domainMin: Math.min(...numbers),
+          domainMax: Math.max(...numbers),
+          scheme: 'depth',
+          ...channel.scale,
+        }
+      : {
+          type: 'ordinal',
+          domain: nominal(values),
+          scheme: 'wheel',
+          ...channel.scale,
+        },
+  )
+  return values.map(value => channel.value ?? abgrToCssRgba(scale(value)))
+}
+
+// How wide a tube is: a stated px, or by how many walks it stands for on a
+// linear or log scale, the range's top one walk's width
+function trackWidths(channel: NumberChannel | undefined, fallback: number) {
+  return channel?.value !== undefined
+    ? { trackWidth: channel.value }
+    : channel?.field === 'count'
+      ? {
+          trackWidth: channel.scale?.range?.at(-1) ?? fallback,
+          freqWidth:
+            channel.scale?.type === 'log'
+              ? ('log' as const)
+              : ('linear' as const),
+        }
+      : undefined
+}
+
+export interface TubeMapOptions {
+  // the sample table a host read for data.samples, whose columns the tubes
+  // may be coloured and grouped by
+  samples?: SampleTable
+}
+
+// The walks as the spec's tubes stat them: a tube per route under `route`,
+// each route's walks split by the tubes' colour, and ordered route by route
+// under sort `route`
+function routed(graph: Graph, spec: GraphSpec, samples?: SampleTable) {
+  const tubes = spec.tubes
+  const field = tubes?.encoding?.color?.field
+  const groupOf = (walk: string) =>
+    field === undefined || field === 'count'
+      ? ''
+      : String(rowValue({ name: walk, nodeIds: [] }, field, samples) ?? '')
+  return tubes?.stat === 'route'
+    ? bundleRoutes(graph, groupOf, true)
+    : tubes?.sort === 'route'
+      ? bundleRoutes(graph, groupOf, false)
+      : graph
+}
+
+function runTubeMap(given: Graph, spec: GraphSpec, o: TubeMapOptions) {
+  const graph = routed(given, spec, o.samples)
   const paths = graph.paths ?? []
   const tracks = tubeMapTracks(graph)
   const reads = graph.reads
     ? tubeMapReads(graph, graph.reads, paths.length)
     : []
   const tubeColor = reads.length > 0 ? pathGreyCssColor : pathCssColor
-  const pathColors = paths.map((_, i) => tubeColor(i, paths.length))
+  const colorChannel = spec.tubes?.encoding?.color
+  const pathColors = colorChannel
+    ? statedTubeColors(paths, colorChannel, o.samples)
+    : paths.map((_, i) => tubeColor(i, paths.length))
   // a bundle is as many tubes wide as walks it stands for, each as wide as
   // one tube of the walks unbundled
   const bundled = paths.some(p => p.members)
   const walks = paths.reduce((n, p) => n + (p.members?.length ?? 1), 0)
+  const width = tubeWidth(bundled ? walks : tracks.length)
+  const scaleType = spec.nodes?.encoding?.width?.scale?.type
   const layout = layoutTubeMap(tubeMapNodes(graph), tracks, reads, {
     mergeNodes: !mergesPlaceholder(graph, [...tracks, ...reads]),
-    nodeWidthOption: 'compressed',
-    trackWidth: tubeWidth(bundled ? walks : tracks.length),
-    ...(bundled ? { freqWidth: 'linear' as const } : {}),
+    nodeWidthOption: NODE_WIDTHS[scaleType ?? 'log'] ?? 'compressed',
+    ...(trackWidths(spec.tubes?.encoding?.strokeWidth, width) ?? {
+      trackWidth: width,
+      ...(bundled ? { freqWidth: 'linear' as const } : {}),
+    }),
   })
   if (!layout) {
     return undefined
@@ -404,8 +513,14 @@ function extentOf(layout: TubeMapLayout, yOffset: number) {
   }
 }
 
-export function tubeMapLayout(graph: Graph): LayoutResult | undefined {
-  const run = hasTubeMapPaths(graph) ? runTubeMap(graph) : undefined
+// The tube map of a graph as the resolved spec draws it: its tubes' stat,
+// sort, colour and width, and its boxes' width along the map
+export function tubeMapLayout(
+  graph: Graph,
+  spec: GraphSpec = {},
+  o: TubeMapOptions = {},
+): LayoutResult | undefined {
+  const run = hasTubeMapPaths(graph) ? runTubeMap(graph, spec, o) : undefined
   if (!run) {
     return undefined
   }
@@ -485,8 +600,12 @@ export function hasTubeMapBackbone(graph: Graph) {
   return hasTubeMapPaths(graph) && graph.nodes.some(isBackbone)
 }
 
-export function tubeMapReferenceLayout(graph: Graph): LayoutResult | undefined {
-  const run = hasTubeMapBackbone(graph) ? runTubeMap(graph) : undefined
+export function tubeMapReferenceLayout(
+  graph: Graph,
+  spec: GraphSpec = {},
+  o: TubeMapOptions = {},
+): LayoutResult | undefined {
+  const run = hasTubeMapBackbone(graph) ? runTubeMap(graph, spec, o) : undefined
   if (!run) {
     return undefined
   }

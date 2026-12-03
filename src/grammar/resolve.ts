@@ -45,6 +45,7 @@ import type { FieldContext } from './fields'
 import type { Problem } from './read'
 import type { FieldValue } from './scale'
 import type {
+  BoxWidth,
   ColorChannel,
   ColorScale,
   GraphSpec,
@@ -756,22 +757,8 @@ function modeProblems(spec: GraphSpec, mode: string) {
   return { boxes, problems }
 }
 
-function boxWidth(
-  channel: NumberChannel<'length'> | undefined,
-  context: Context,
-) {
-  const stated: NumberChannel<'length'> = channel ?? {
-    field: 'length',
-    scale: { type: 'log' },
-  }
-  const { min, max } = extent(nodeValues('length', context))
-  return stated.field === undefined || hasDomain(stated.scale ?? {})
-    ? stated
-    : {
-        ...stated,
-        scale: { domainMin: Math.max(1, min), domainMax: max, ...stated.scale },
-      }
-}
+const boxWidth = (channel: BoxWidth | undefined) =>
+  channel ?? ({ scale: { type: 'log' } } satisfies BoxWidth)
 
 // The spec as drawn on this graph: every default filled, each domain left
 // to the data measured, the walk lanes' colours assigned across the list,
@@ -800,7 +787,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     ...encoding,
     color,
     ...(boxes
-      ? { strokeWidth: undefined, width: boxWidth(encoding.width, context) }
+      ? { strokeWidth: undefined, width: boxWidth(encoding.width) }
       : { strokeWidth }),
     opacity: opacity(encoding.opacity, field => nodeValues(field, context)),
   }

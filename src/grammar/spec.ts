@@ -33,12 +33,7 @@ export const LANE_FIELDS = [
 export const SITE_FIELDS = ['reaching', 'haplotypes', 'count', 'total'] as const
 export const THREAD_FIELDS = ['count'] as const
 export const ROW_FIELDS = ['walk', 'sample', 'haplotype'] as const
-export const TUBE_FIELDS = [
-  ...ROW_FIELDS,
-  'frequency',
-  'count',
-  'share',
-] as const
+export const TUBE_FIELDS = [...ROW_FIELDS, 'count'] as const
 
 export type NodeField = (typeof NODE_FIELDS)[number]
 export type LinkField = (typeof LINK_FIELDS)[number]
@@ -69,8 +64,9 @@ export const LINK_NUMBER_FIELDS = ['depth', 'skipped', 'lifted'] as const
 export const DELETION_WIDTH_FIELDS = ['depth', 'skipped'] as const
 export const SITE_WIDTH_FIELDS = ['reaching', 'haplotypes'] as const
 export const SITE_LIGHTNESS_FIELDS = ['reaching'] as const
-export const TUBE_WIDTH_FIELDS = ['frequency', 'count', 'share'] as const
-export const BOX_WIDTH_FIELDS = ['length'] as const
+export const TUBE_WIDTH_FIELDS = ['count'] as const
+export const TUBE_WIDTH_SCALES = ['linear', 'log'] as const
+export const BOX_WIDTH_SCALES = ['log', 'linear', 'identity'] as const
 
 export type NodeNumberField = (typeof NODE_NUMBER_FIELDS)[number]
 export type LinkNumberField = (typeof LINK_NUMBER_FIELDS)[number]
@@ -123,7 +119,7 @@ export const DATA_RESOLUTIONS = ['coarse', 'fine'] as const
 export const SNARLS = ['none', 'contained', 'overlapping'] as const
 export const GENE_FORMATS = ['gff3', 'bed'] as const
 export const TRANSFORM_STEPS = ['fold', 'merge', 'unstrand'] as const
-export const STATS = ['identity', 'band', 'route'] as const
+export const STATS = ['identity', 'route'] as const
 export const TUBE_SORTS = ['route'] as const
 export const ROW_SORTS = ['shared'] as const
 export const LEGEND_PLACEMENTS = ['column', 'overlay'] as const
@@ -235,10 +231,15 @@ export interface LayoutSpec {
   linear?: boolean
 }
 
+// a tube map's box's length along the map, over its node's length
+export interface BoxWidth {
+  scale?: { type?: (typeof BOX_WIDTH_SCALES)[number] }
+}
+
 export interface NodeEncoding {
   color?: ColorChannel<NodeField>
   strokeWidth?: NumberChannel<NodeNumberField>
-  width?: NumberChannel<(typeof BOX_WIDTH_FIELDS)[number]>
+  width?: BoxWidth
   opacity?: NumberChannel<NodeNumberField>
 }
 
@@ -330,8 +331,15 @@ export interface GraphSpec {
     stat?: (typeof STATS)[number]
     sort?: (typeof TUBE_SORTS)[number]
     encoding?: {
-      color?: ColorChannel
-      strokeWidth?: NumberChannel<(typeof TUBE_WIDTH_FIELDS)[number]>
+      color?: Omit<ColorChannel, 'legend'>
+      strokeWidth?: {
+        field?: (typeof TUBE_WIDTH_FIELDS)[number]
+        value?: number
+        scale?: {
+          type?: (typeof TUBE_WIDTH_SCALES)[number]
+          range?: readonly number[]
+        }
+      }
     }
   }
   walks?: readonly WalkSpec[]

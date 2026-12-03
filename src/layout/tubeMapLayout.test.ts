@@ -4,7 +4,9 @@ import path from 'path'
 import { parseGaf, parseGafLine } from '../gaf/parseGaf'
 import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
-import { anchorGraph } from '../pathAnchoring'
+import { resolvedSpecOf } from '../grammar/resolve'
+import { anchorGraph, pathOrigin } from '../pathAnchoring'
+import { loadGraph } from '../pipeline'
 import { buildNeighbors, nodeReferenceSpan } from '../referenceSpan'
 import { referenceBoxes, rulerBoxes } from '../tubeMap/axis'
 import {
@@ -13,6 +15,7 @@ import {
   tubeMapTracks,
 } from './tubeMapLayout'
 
+import type { GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
 
 // Five E. coli haplotypes through a pggb subgraph; IAI39 walks it on the
@@ -295,4 +298,103 @@ test('no layout without paths', () => {
   const graph = { ...pggb(), paths: [] }
   expect(tubeMapLayout(graph)).toBeUndefined()
   expect(tubeMapReferenceLayout(graph)).toBeUndefined()
+})
+
+describe('the tube map draws the resolved spec', () => {
+  const routes = loadGraph(
+    `S\ta\t*\tLN:i:100
+S\ts\t*\tLN:i:1
+S\tt\t*\tLN:i:1
+S\tc\t*\tLN:i:300
+L\ta\t+\ts\t+\t0M
+L\ta\t+\tt\t+\t0M
+L\ts\t+\tc\t+\t0M
+L\tt\t+\tc\t+\t0M
+W\tref\t0\tchr\t0\t401\t>a>s>c
+W\tx\t1\tchr\t0\t401\t>a>t>c
+W\ty\t1\tchr\t0\t401\t>a>s>c
+W\tx\t2\tchr\t0\t401\t>a>t>c
+W\tz\t1\tchr\t0\t401\t>a>t>c`,
+    'routes',
+    { referencePath: 'ref#0#chr' },
+  )
+  const drawn = (spec: GraphSpec) =>
+    tubeMapLayout(routes, resolvedSpecOf(spec, routes))!.tubeMap!
+  const names = (spec: GraphSpec) =>
+    drawn(spec).graph.paths!.map(p => pathOrigin(p.name).name)
+
+  test("tubes.stat 'route' draws a tube per route and sort 'route' orders the walks by route", () => {
+    expect(names({})).toEqual([
+      'ref#0#chr',
+      'x#1#chr',
+      'y#1#chr',
+      'x#2#chr',
+      'z#1#chr',
+    ])
+    expect(names({ tubes: { stat: 'route' } })).toEqual([
+      'ref#0#chr',
+      'x#1#chr',
+      'y#1#chr',
+    ])
+    expect(names({ tubes: { sort: 'route' } })).toEqual([
+      'ref#0#chr',
+      'x#1#chr',
+      'x#2#chr',
+      'z#1#chr',
+      'y#1#chr',
+    ])
+  })
+
+  test('tubes.encoding.color colours the tubes by a value or a field, and a route splits by it', () => {
+    expect(
+      new Set(
+        drawn({ tubes: { encoding: { color: { value: '#ff0000' } } } })
+          .pathColors,
+      ),
+    ).toEqual(new Set(['#ff0000']))
+    const [, x1, , x2, z1] = drawn({
+      tubes: { encoding: { color: { field: 'sample' } } },
+    }).pathColors
+    expect(x1).toBe(x2)
+    expect(x1).not.toBe(z1)
+    expect(
+      names({
+        tubes: { stat: 'route', encoding: { color: { field: 'sample' } } },
+      }),
+    ).toEqual(['ref#0#chr', 'x#1#chr', 'z#1#chr', 'y#1#chr'])
+  })
+
+  test('tubes.encoding.strokeWidth sets a tube px wide, or as wide as the walks it stands for', () => {
+    const widths = (spec: GraphSpec) =>
+      drawn(spec).layout.tracks.map(track => track.width)
+    expect(
+      new Set(widths({ tubes: { encoding: { strokeWidth: { value: 7 } } } })),
+    ).toEqual(new Set([7]))
+    expect(
+      widths({
+        tubes: {
+          stat: 'route',
+          encoding: {
+            strokeWidth: { field: 'count', scale: { range: [1, 5] } },
+          },
+        },
+      }),
+    ).toEqual([5, 15, 5])
+  })
+
+  test("nodes.encoding.width's scale sets a box's length along the map", () => {
+    const boxes = (spec: GraphSpec) =>
+      drawn({ layout: { mode: 'tubemap' }, ...spec }).layout.nodes.map(
+        node => node.pixelWidth,
+      )
+    const log = boxes({})
+    const linear = boxes({
+      nodes: { encoding: { width: { scale: { type: 'linear' } } } },
+    })
+    const identity = boxes({
+      nodes: { encoding: { width: { scale: { type: 'identity' } } } },
+    })
+    expect(linear).not.toEqual(log)
+    expect(identity).not.toEqual(linear)
+  })
 })

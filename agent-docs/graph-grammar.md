@@ -62,7 +62,7 @@ with the keys its part takes named.
     ticks: { show: true },
   },
   threads: { encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } } },
-  tubes: { stat: 'route', sort: 'route', encoding: { color: { field: 'superpopulation' }, strokeWidth: { field: 'frequency' } } },
+  tubes: { stat: 'route', sort: 'route', encoding: { color: { field: 'superpopulation' }, strokeWidth: { field: 'count' } } },
   walks: [
     { name: 'GRCh38#0#chr6' },
     { name: 'HG00133#1#CM090050.1', encoding: { color: { field: 'progress', scale: { scheme: 'purple' } } } },
@@ -205,9 +205,9 @@ A design record of where each key came from; no reader reads the old column.
 | `frame`, `extent`, `heightMode`, `growMaxHeight`, `paneHeight`                          | GGV                            | as they are, `frame` one of `view`, `cut` and core's `drawing`; `paneHeight` is `height`                                                   |
 | `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec, each host's own: core's figure a transform, BandageJS's link the pane-centre point and zoom                    |
 | tubemap-core `facetBy`, `haplotype_sample`                                              | tubemap-core                   | `facet.field`, `sample`; its read field `sample_name` stays a read's                                                                       |
-| tubemap-core `trackWidth`, `freqWidth`                                                  | tubemap-core                   | `tubes.encoding.strokeWidth`: its `value`, and `{ field: 'frequency', scale }`                                                             |
+| tubemap-core `trackWidth`, `freqWidth`                                                  | tubemap-core                   | `tubes.encoding.strokeWidth`: its `value`, and `{ field: 'count', scale }`                                                                 |
 | tubemap-core `nodeWidthOption`                                                          | tubemap-core                   | `nodes.encoding.width.scale.type`, ggplot2's `width` aesthetic (`geom_tile`): a tube-map node is a box as long as its sequence, not a line |
-| tubemap-core `mergeNodes`, `ignoreStrand`, `stat: 'coarsen'`                            | tubemap-core                   | the `merge` and `unstrand` steps; a part's `stat: 'band'`                                                                                  |
+| tubemap-core `mergeNodes`, `ignoreStrand`, `stat: 'coarsen'`                            | tubemap-core                   | the `merge` and `unstrand` steps; tubemap-core's own `stat: 'band'`                                                                        |
 
 `showPerf` is GGV's own debugging switch, not part of a drawing.
 
@@ -245,17 +245,29 @@ into its spelling rulings once GGV's schema is checked against them.
   once a pass, and unstrand reads every walk forward, turning round one that
   reads most of its bp reversed, and joins every link end to start, so two links
   that differed by strand alone are one band
-- **`stat`** is ggplot2's, on a part: `identity` draws each walk; `band` draws
-  one band per edge, its count and share stat variables (`after_stat`); `route`
-  draws one tube per route. `sort: 'route'` orders tubes by route without
-  merging them. A folded graph is drawn `identity`
+- **`stat`** is ggplot2's, on a part: `identity` draws each walk; `route` draws
+  one tube per route, a route's walks split by the tubes' colour field.
+  `sort: 'route'` orders tubes by route without merging them. tubemap-core's
+  `band`, a band per edge with its count and share stat variables
+  (`after_stat`), is its own: core draws no band. A folded graph is drawn
+  `identity`
+- **A tube map draws the resolved spec**: core's `tubeMapLayout` and
+  `tubeMapReferenceLayout` take it, and draw `tubes.stat` and `tubes.sort`,
+  `tubes.encoding.color` (a value, or `walk`, `sample`, `haplotype`, a
+  `data.samples` column the host hands over, or `count`, the walks a tube stands
+  for, over its scale), `tubes.encoding.strokeWidth` (a value in px, or by
+  `count` on a `linear` or `log` scale whose range's top is one walk's width)
+  and `nodes.encoding.width.scale.type` (`log`, the default, `linear` or
+  `identity`, a base a character). A tube map has no key in core, so its
+  channels take no `legend`
 - **Nodes are a part.** A top-level `encoding` is inherited by every layer in
   Vega-Lite and in ggplot2, so the nodes' channels sit in `nodes.encoding`
 - **Every line's width is `strokeWidth`.** Nodes, links, sites, threads and
   tubes are drawn as lines, which ADR-240 widens by `strokeWidth`, and ggplot2
   by `linewidth`. `range` is in px; R divides by `.pt`. A tube map's node is a
   box rather than a line: its length along the map is ggplot2's `width`
-  aesthetic (`geom_tile`), `nodes.encoding.width`, over the node's `length`
+  aesthetic (`geom_tile`), `nodes.encoding.width`, always over the node's
+  `length`, so it states only its scale's type
 - **Sites keep their own words.** sitesDrawn.ts's `Band = 'stepped' | 'plain'`
   is the site encoding's `strokeWidth` field (`reaching` or `haplotypes`), so
   "band" names only the stat

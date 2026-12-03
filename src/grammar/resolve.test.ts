@@ -136,10 +136,7 @@ test('sites widened by reaching are one width where nodes count no haplotypes', 
 test("a tube map's nodes are boxes, as long as their width says", () => {
   const { spec } = resolved({ layout: { mode: 'tubemap' } }, hbb)
   expect(spec.nodes?.encoding?.strokeWidth).toBeUndefined()
-  expect(spec.nodes?.encoding?.width).toMatchObject({
-    field: 'length',
-    scale: { type: 'log' },
-  })
+  expect(spec.nodes?.encoding?.width).toEqual({ scale: { type: 'log' } })
 })
 
 test('the channel a layout mode does not draw is refused, naming the mode', () => {
@@ -160,7 +157,7 @@ test('the channel a layout mode does not draw is refused, naming the mode', () =
   ])
   expect(
     resolveGraphSpec(
-      { nodes: { encoding: { width: { field: 'length' } } } },
+      { nodes: { encoding: { width: { scale: { type: 'linear' } } } } },
       hbb,
     ).problems?.[0]?.path,
   ).toBe('nodes.encoding.width')

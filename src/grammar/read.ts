@@ -1,6 +1,6 @@
 import { isCssColor } from './scale'
 import {
-  BOX_WIDTH_FIELDS,
+  BOX_WIDTH_SCALES,
   DATA_FORMATS,
   DATA_LINKS,
   DATA_RESOLUTIONS,
@@ -31,6 +31,7 @@ import {
   TUBE_FIELDS,
   TUBE_SORTS,
   TUBE_WIDTH_FIELDS,
+  TUBE_WIDTH_SCALES,
 } from './spec'
 
 import type { GraphSpec } from './spec'
@@ -343,10 +344,6 @@ function numberChannel<const F extends string>(
   )
 }
 
-const freeColorChannel = oneState(
-  shape({ field: text, value: color, scale: colorScale, legend }),
-)
-
 const shownPart = shape({ show: bool })
 
 const span = shape(
@@ -416,7 +413,7 @@ const nodes = shape({
   encoding: shape({
     color: colorChannel(NODE_FIELDS, ONLY_FADED),
     strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
-    width: numberChannel(BOX_WIDTH_FIELDS),
+    width: shape({ scale: shape({ type: oneOf(BOX_WIDTH_SCALES) }) }),
     opacity: numberChannel(NODE_NUMBER_FIELDS, {}, unit),
   }),
 })
@@ -469,8 +466,17 @@ const tubes = shape({
   stat: oneOf(STATS),
   sort: oneOf(TUBE_SORTS),
   encoding: shape({
-    color: freeColorChannel,
-    strokeWidth: numberChannel(TUBE_WIDTH_FIELDS),
+    color: oneState(shape({ field: text, value: color, scale: colorScale })),
+    strokeWidth: oneState(
+      shape({
+        field: oneOf(TUBE_WIDTH_FIELDS),
+        value: atLeast(0),
+        scale: shape({
+          type: oneOf(TUBE_WIDTH_SCALES),
+          range: list(atLeast(0)),
+        }),
+      }),
+    ),
   }),
 })
 

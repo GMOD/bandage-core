@@ -564,7 +564,7 @@ export { panSNContig, panSNHaplotype, panSNSample } from './pansn'
 
 export {
   BOX_MODES,
-  BOX_WIDTH_FIELDS,
+  BOX_WIDTH_SCALES,
   DATA_FORMATS,
   DATA_LINKS,
   DATA_RESOLUTIONS,
