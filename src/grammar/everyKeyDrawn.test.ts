@@ -11,6 +11,7 @@ import { tubeMapLayout, tubeMapReferenceLayout } from '../layout/tubeMapLayout'
 import { layoutModeByValue } from '../layoutModes'
 import { loadGraph } from '../pipeline'
 import { specFigureInputs } from '../specFigure'
+import { tubeMapPicture } from '../tubeMap/draw'
 import { GRAPH_DEFAULTS } from './defaults'
 import { readGraphSpec, specPaths } from './read'
 import { resolvedSpecOf } from './resolve'
@@ -532,6 +533,9 @@ async function draw(source: Source, spec: GraphSpec) {
           paths: tubes.graph.paths?.map(path => path.name),
           nodePositions: laid.nodePositions,
           columns: tubes.columns,
+          heads: tubeMapPicture(tubes).layers.map(layer =>
+            layer.rects.map(rect => rect.backwards),
+          ),
         },
       ),
     )

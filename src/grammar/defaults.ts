@@ -64,7 +64,11 @@ export const GRAPH_DEFAULTS = {
   threads: {
     encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } },
   },
-  tubes: { stat: 'identity', encoding: { strokeWidth: { field: 'count' } } },
+  tubes: {
+    stat: 'identity',
+    heads: { show: true },
+    encoding: { strokeWidth: { field: 'count' } },
+  },
   rows: { show: false, ribbons: { show: false }, blocks: { show: false } },
   labels: {
     lengths: { show: true },

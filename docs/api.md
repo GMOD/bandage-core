@@ -50,7 +50,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `statedSpec(spec)`, `GRAPH_DEFAULTS`                                | the spec as written down, only what differs from the defaults                                                                      |
 | `widthAt(channel, px)`, `nodeThickness(channel)`                    | a width channel stated `px` thick, its field over the range the resolver gives it there, and the thickness read back off a channel |
 | `specPaths()`, `HOST_DRAWN` (`grammar/read`, `grammar/spec`)        | every path the reader accepts, from its own guards, and the keys a host draws or reads rather than core, each with why             |
-| `tubeMapLayout(graph, spec)`, `tubeMapReferenceLayout(graph, spec)` | the tube map as the resolved spec draws it: its tubes' stat, sort, colour and width and its boxes' width                           |
+| `tubeMapLayout(graph, spec)`, `tubeMapReferenceLayout(graph, spec)` | the tube map as the resolved spec draws it: its tubes' stat, sort, colour, width and heads, and its boxes' width                   |
 
 ## Figures
 

@@ -23,6 +23,7 @@ import {
 } from './draw'
 import { FORWARD_READ_COLORS, REVERSE_READ_COLORS } from './reads'
 
+import type { ResolvedGraphSpec } from '../grammar/spec'
 import type { TubeMapContext, TubeMapPicture } from './draw'
 
 const dir = path.join(__dirname, '../../test_data/cactus')
@@ -435,7 +436,7 @@ test('a length is written only in a box as wide as its text and as tall as its l
 
 const seq = (n: number) => 'ACGT'.repeat(n / 4)
 
-function walksDrawing(alt: string, gaf?: string) {
+function walksDrawing(alt: string, gaf?: string, spec?: ResolvedGraphSpec) {
   const gfa = [
     'H\tVN:Z:1.0',
     `S\ts1\t${seq(100)}`,
@@ -450,10 +451,13 @@ function walksDrawing(alt: string, gaf?: string) {
     `P\talt\t${alt}\t*`,
   ].join('\n')
   const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'ref')
-  return tubeMapLayout({
-    ...graph,
-    ...(gaf ? { reads: parseGaf(gaf) } : {}),
-  })!.tubeMap!
+  return tubeMapLayout(
+    {
+      ...graph,
+      ...(gaf ? { reads: parseGaf(gaf) } : {}),
+    },
+    spec,
+  )!.tubeMap!
 }
 
 const HEAD_INKS = new Set(['#000000', '#ffffff'].map(backwardsHeadInk))
@@ -483,6 +487,16 @@ const reversedRects = (
   tubeMap: ReturnType<typeof walksDrawing>,
   type: 'haplotype' | 'read',
 ) => tubeMap.layout.shapes.rectangles.filter(r => r.type === type && r.reverse)
+
+test('tubes.heads.show false draws no heads where a walk runs a node backwards', () => {
+  const off = drawnHeads(
+    walksDrawing('s1+,s2-,s3+', undefined, {
+      tubes: { heads: { show: false } },
+    }),
+  )
+  expect(drawsBackwardsHeads(off.picture, frame)).toBe(false)
+  expect(off.tips).toEqual([])
+})
 
 test("a walk that runs a node backwards draws heads inside that node's box, and a forward one none", () => {
   const { picture, tips } = drawnHeads(walksDrawing('s1+,s2-,s3+'))

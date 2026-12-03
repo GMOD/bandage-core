@@ -276,8 +276,11 @@ export function tubeMapPicture({
   pathColors,
   graph,
   columns,
+  heads = true,
 }: Pick<TubeMapDrawing, 'layout' | 'pathColors'> &
-  Partial<Pick<TubeMapDrawing, 'graph' | 'columns'>>): TubeMapPicture {
+  Partial<
+    Pick<TubeMapDrawing, 'graph' | 'columns' | 'heads'>
+  >): TubeMapPicture {
   const colors = trackColors(layout, pathColors)
   const referenceIds = referenceTrackIds(graph)
   // the reference axis draws a gap at most this wide (warp.ts)
@@ -293,7 +296,8 @@ export function tubeMapPicture({
     ),
   )
   const nodes: TubeMapPicture['nodes'] = []
-  const boxes = boxesOf(layout)
+  // the boxes a backwards stretch draws heads in, none where heads are off
+  const boxes = heads ? boxesOf(layout) : []
   layout.nodes.forEach(node => {
     if (node.order >= 0) {
       const commands = parsePath(nodeOutlinePath(node))
