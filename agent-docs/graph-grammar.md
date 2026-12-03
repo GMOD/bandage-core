@@ -120,7 +120,10 @@ so the word a config names in `encoding` is the word an R user maps with
   band), `tick` (across a band or lane) and `stripe` (a path's, under
   `paths.show`). Edges: `link`, `run`, `deletion`, `lane` and `stripe`. Arrows:
   `link` and `lane`. Tips: `tip`
-- **Sites**: `reaching`, `haplotypes`, `count`, `total`
+- **Sites**: `reaching` and `haplotypes`, the fields the site channels take,
+  read off a folded site's node; the `sites` table's `count` and `total`, the
+  shown haplotypes that step a site and all of them, are columns no channel
+  takes
 - **Threads**: `count`
 - **Rows and facets**: `walk`, `sample` (PanSN's sample), `haplotype`
   (`sample#haplotype`, a string), and any column of `data.samples`
@@ -431,9 +434,10 @@ Under `src/grammar/`:
   refusing every key it does not have
 - `defaults.ts`: the defaults, and the stated-only writer that replaces
   `figureSpecSettings`
-- `scale.ts`: `compileScale` over type, domain and its ends and mid, range,
-  scheme, reverse, unknown and clamp, compiled once per build to
-  `(row) => abgr | px`, with a lookup table for ramps
+- `scale.ts`: `compileColorScale`, `compileWidthScale` and `compileUnitScale`
+  over type, domain and its ends and mid, range, scheme, reverse, unknown,
+  invalid and clamp, each compiled once per build to `(value) => abgr`, px or a
+  share of full ink
 - `fields.ts`: one accessor per field and row type, which `figureData`'s columns
   read too
 - `resolve.ts`: `resolveGraphSpec(spec, graph)`, the spec with each auto domain
@@ -487,4 +491,6 @@ and `colorOfScheme`, and BandageJS's `Settings` go.
 - BandageJS, once the hosted GGV `latest/` speaks the grammar, since its JBrowse
   link and hub reading target it
 - tubemap-core and ggtubemap, onto the words they share: `transform`, `stat`,
-  `facet`, `sample`, `tubes`, `strokeWidth` and `nodes.encoding.width`
+  `facet`, `sample`, `tubes`, `strokeWidth` and `nodes.encoding.width`. Done in
+  tubemap-core 4.0.0, whose `TubeMapSpec` core's tube map hands its spec as, and
+  in ggtubemap, which bundles it
