@@ -34,7 +34,6 @@ haplotypes besides GRCh38 and draws two of them:
 ```ts
 import { WalkFile } from '@gmod/gfa-tabix'
 import {
-  ENGINE_DEFAULTS,
   figureSvg,
   forceLayout,
   layoutEngine,
@@ -55,15 +54,16 @@ const { tables } = await walks.getGraphForRange(
   },
 )
 const graph = loadGraph(tables, 'KIV-2')
-const { result } = await forceLayout(graph, ENGINE_DEFAULTS, layoutEngine)
-const svg = figureSvg(graph, result, {
+const spec = {
   walks: [
-    { walk: refName },
-    { walk: 'HG00097#1#JBIRDD010000043.1' },
-    { walk: 'HG00133#1#CM090050.1' },
+    { name: refName },
+    { name: 'HG00097#1#JBIRDD010000043.1' },
+    { name: 'HG00133#1#CM090050.1' },
   ],
   facet: { field: 'walk', columns: 3 },
-})
+}
+const { result } = await forceLayout(graph, spec, layoutEngine)
+const svg = figureSvg(graph, result, { spec })
 ```
 
 ![GRCh38, HG00097 and HG00133 at LPA's KIV-2 repeat, a panel each, colored yellow to red along each haplotype. HG00097 is 22.2 kb longer than GRCh38, with one extra small loop, and HG00133 is 116 kb longer, with two extra small loops and the large loop](img/figure_kiv2_facets.svg)
@@ -74,10 +74,10 @@ Leave out `facet` in the example above, and `figureSvg` draws the same three
 haplotypes on the same graph, but on one layout, each in a different color along
 the nodes it passes through. Where haplotypes pass through the same nodes, their
 threads run side by side, so a loop drawn in one color is a loop only that
-haplotype passes through. On a canvas, passing `walkLift(graph, walks)` to
-`buildGeometry` as `highlight` draws the same threads. A haplotype colored by
-`pass` splits into one thread per trip round a repeat; see
-[Threading by pass](docs/drawing.md#threading-by-pass).
+haplotype passes through. On a canvas, passing
+`walkLift(graph, resolvedSpecOf(spec, graph))` to `buildGeometry` as `highlight`
+draws the same threads. A haplotype colored by `pass` splits into one thread per
+trip round a repeat; see [Threading by pass](docs/drawing.md#threading-by-pass).
 
 ![The same graph as above with GRCh38 in grey, HG00097 in blue and HG00133 in orange on one layout. The three run side by side through the shared loops. HG00097 also passes through one small loop that GRCh38 skips, and HG00133 through two other small loops and the large loop below](img/figure_kiv2_threads.svg)
 
@@ -90,8 +90,8 @@ haplotype passes through. On a canvas, passing `walkLift(graph, walks)` to
 - [Drawing reference](docs/drawing.md): fitting a drawing to a pane, labels,
   small sites and threading by pass, for an app that draws with bandage-core
 - [Command-line tools](docs/cli.md): `bandage-figure` draws a figure from a JSON
-  spec, and `bandage-fold` merges small variants into the reference for viewing
-  zoomed out
+  graph spec, and `bandage-fold` merges small variants into the reference for
+  viewing zoomed out
 
 ## See also
 

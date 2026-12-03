@@ -1,11 +1,24 @@
 {
-  "gfa": "kiv2_walks.gfa.gz",
-  "layout": "force",
+  "width": 1000,
+  "data": {
+    "url": "kiv2_walks.gfa.gz"
+  },
+  "layout": {
+    "mode": "force"
+  },
   "walks": [
-    "GRCh38#0#chr6",
-    "HG00097#1#JBIRDD010000043.1",
-    "HG00133#1#CM090050.1"
+    {
+      "name": "GRCh38#0#chr6"
+    },
+    {
+      "name": "HG00097#1#JBIRDD010000043.1"
+    },
+    {
+      "name": "HG00133#1#CM090050.1"
+    }
   ],
-  "facet": { "field": "walk", "columns": 3 },
-  "width": 1000
+  "facet": {
+    "field": "walk",
+    "columns": 3
+  }
 }

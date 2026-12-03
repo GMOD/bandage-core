@@ -15,19 +15,19 @@ Decompress a `.gfa.gz` before passing its text to `loadGraph`.
 
 ## Layouts
 
-| Export                                            | What it does                                                                                                                                                                  |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `forceLayout(graph, settings, layoutEngine, fit)` | Bandage's force-directed layout, or with `engine: 'stress'` a stress layout that keeps the reference in a straight line. `fit` is the pane size the drawing will be fitted to |
-| `ENGINE_DEFAULTS`                                 | the default `settings`: engine, quality, spacing, bubble spread and deletion edges                                                                                            |
-| `layoutModeByValue(mode).run(graph, region)`      | a layout along the reference, or `undefined` when that layout cannot draw the graph                                                                                           |
-| `LAYOUT_MODES`                                    | every layout, with its label: `auto` (anchored), `ordered`, `samplerows`, `walkrows`, `tubemap`, `tubemapref` and `force`                                                     |
-| `loadBandage()`                                   | loads the WebAssembly module of Bandage's layout ahead of time; otherwise the first force layout loads it                                                                     |
+| Export                                        | What it does                                                                                                                                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `forceLayout(graph, spec, layoutEngine, fit)` | Bandage's force-directed layout as the spec's `layout` and `deletions` ask, or with `layout: { engine: 'stress' }` a stress layout that keeps the reference in a straight line. `fit` is the pane size the drawing will be fitted to |
+| `ENGINE_DEFAULTS`                             | what the engine reads where the spec leaves it out: engine, quality, linear, spread, spacing, separation and deletions                                                                                                               |
+| `layoutModeByValue(mode).run(graph, region)`  | a layout along the reference, or `undefined` when that layout cannot draw the graph                                                                                                                                                  |
+| `LAYOUT_MODES`                                | every layout, with its label: `auto` (anchored), `ordered`, `samplerows`, `walkrows`, `tubemap`, `tubemapref` and `force`                                                                                                            |
+| `loadBandage()`                               | loads the WebAssembly module of Bandage's layout ahead of time; otherwise the first force layout loads it                                                                                                                            |
 
 ## Drawing to a canvas
 
 | Export                                  | What it does                                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `buildGeometry(options)`                | turns a layout into the shapes to draw                                                                                                        |
+| `buildGeometry(options)`                | turns a layout into the shapes to draw, as the resolved spec under `spec` says                                                                |
 | `layoutGeometryInputs(layout, drawing)` | the options to `buildGeometry` that come from the layout                                                                                      |
 | `Canvas2DRenderer`                      | draws those shapes to a canvas, with `uploadGeometry`, `updateTransform` and `render`                                                         |
 | `drawingBounds(layout)`, `fitTransform` | the size of the drawing, and the zoom and offset that fit it to a canvas                                                                      |
@@ -40,23 +40,32 @@ connects these to panning, zooming and hover. [Drawing reference](drawing.md)
 covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 `graphKey`, and small sites.
 
+## The graph spec
+
+| Export                                                          | What it does                                                                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readGraphSpec(value)`, `graphSpecOf(value)`                    | read a spec, refusing a key the grammar does not have and naming the new spelling of a retired one; `graphSpecOf` throws with every problem listed |
+| `resolveGraphSpec(spec, graph)`, `resolvedSpecOf(value, graph)` | the spec as drawn on a graph: every default filled, each domain measured, the walk lanes' colours assigned and each fallback named                 |
+| `graphPaint(spec, graph)`                                       | a resolved spec compiled against its graph: each node's colour and width, each link's width and a thread's width by its count                      |
+| `statedSpec(spec)`, `GRAPH_DEFAULTS`                            | the spec as written down, only what differs from the defaults                                                                                      |
+
 ## Figures
 
-| Export                                     | What it does                                                                                                                                                                                                                              |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `figureSvg(graph, layout, options)`        | an SVG file of the drawing, with highlighted haplotypes, a panel per haplotype, genes and a key                                                                                                                                           |
-| `figureData(graph, layout, options)`       | the same drawing as tables of coordinates, which ggbandage draws in ggplot2                                                                                                                                                               |
-| `laidOutGraph(source, name, region, spec)` | the graph and the layout a `bandage-figure` spec asks for, from GFA text or a region read from a walk file, to pass to `figureSvg` or `figureData`. It throws an error for a `layout` that draws no nodes or an `engine` there is none of |
-| `gfaFigureData(text, name, spec)`          | `figureData` from GFA text and a `bandage-figure` spec                                                                                                                                                                                    |
+| Export                               | What it does                                                                                                                                                                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `figureSvg(graph, layout, options)`  | an SVG file of the drawing, with highlighted haplotypes, a panel per haplotype, genes and a key                                                                                                                                          |
+| `figureData(graph, layout, options)` | the same drawing as tables of coordinates, which ggbandage draws in ggplot2                                                                                                                                                              |
+| `laidOutGraph(source, name, spec)`   | the graph and the layout a graph spec asks for, from GFA text or a region read from a walk file, to pass to `figureSvg` or `figureData`. It throws an error for a spec the grammar does not read and a `layout.mode` that draws no nodes |
+| `gfaFigureData(text, name, spec)`    | `figureData` from GFA text and a graph spec                                                                                                                                                                                              |
 
 ## Haplotypes
 
-| Export                            | What it does                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `walkLift(graph, layers)`         | highlights haplotypes: draws each along the nodes it passes through, colored from its start to its end, and fades the rest of the graph |
-| `facetLifts(graph, lift, layers)` | splits a highlight into one per haplotype, for a panel each                                                                             |
-| `walkKey(walk)`                   | the text of a highlighted haplotype's key: its coordinates, its length compared with the reference, and the sequence not drawn          |
-| `walkRows(graph, region)`         | one bar per haplotype, showing its length across the region; see [Walk rows and departures](departures.md)                              |
+| Export                          | What it does                                                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `walkLift(graph, spec)`         | highlights the resolved spec's `walks`: draws each along the nodes it passes through, colored from its start to its end, and fades the rest of the graph |
+| `facetLifts(graph, lift, spec)` | splits a highlight into one per haplotype, for a panel each, from the spec as stated                                                                     |
+| `walkKey(walk)`                 | the text of a highlighted haplotype's key: its coordinates, its length compared with the reference, and the sequence not drawn                           |
+| `walkRows(graph, region)`       | one bar per haplotype, showing its length across the region; see [Walk rows and departures](departures.md)                                               |
 
 ## Genes and variants
 

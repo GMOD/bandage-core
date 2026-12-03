@@ -214,7 +214,8 @@ into its spelling rulings once GGV's schema is checked against them.
   `unstrand` (strand dropped from every walk and band). Threads are a fold to
   `auto`; a tube map's fold of short variants is the same step. ADR-299 refuses
   a display's transform of feature records, not this one, which runs on the
-  graph. `coarsen` names nothing: core's coarsenTubeMap becomes a fold
+  graph. `coarsen` names nothing: core's tube-map fold is foldTubeMap, which a
+  tube-map mode reaches through the fold step (specTubeMapFold)
 - **`stat`** is ggplot2's, on a part: `identity` draws each walk; `band` draws
   one band per edge, its count and share stat variables (`after_stat`); `route`
   draws one tube per route. `sort: 'route'` orders tubes by route without

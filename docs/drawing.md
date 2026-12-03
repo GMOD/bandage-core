@@ -90,7 +90,8 @@ arrow tip in the line's own colour, keyed
 `leads to sequence outside the loaded region`. It is drawn only where the loaded
 data shows the sequence goes on: a haplotype that leaves or rejoins the
 reference outside the region, or the reference itself where the file holds more
-of it. Other line ends just stop. `lineEnds: 'stop'` turns the tips off.
+of it. Other line ends just stop. `ends: { show: false }` in the spec turns the
+tips off.
 
 ## Placeholders
 
@@ -129,12 +130,12 @@ At overview, the drawing shows structure, not every SNP.
                   ╚═══╝  ╚═ (allele, skip drawn again)
 ```
 
-![buildGeometry with smallSites hidden produces batch.collapsed, which feeds findHoveredNode and findHoveredEdge, layoutLabels, exonStretches and figureData](../img/drawing_hidden.svg)
+![buildGeometry with small sites hidden produces batch.collapsed, which feeds findHoveredNode and findHoveredEdge, layoutLabels, exonStretches and figureData](../img/drawing_hidden.svg)
 
-- With `smallSites: 'hidden'` (default), `buildGeometry` hides a site (an
-  off-reference piece or a skip) whose bp comes to less than `SMALL_SITE_PX` at
-  the reference's px per bp, however long the layout draws it.
-  `smallSites: 'nodes'` draws every node
+- By default, `buildGeometry` hides a site (an off-reference piece or a skip)
+  whose bp comes to less than `SMALL_SITE_PX` at the reference's px per bp,
+  however long the layout draws it. A spec's `sites: { small: { show: true } }`
+  draws every node
 - Never hidden: the reference, links that turn it back on itself, unwalked
   parts, strand flips, pieces reaching another reference or an unloaded node,
   structure leading out of the cut, and anything of 0 bp
@@ -153,10 +154,11 @@ At overview, the drawing shows structure, not every SNP.
 - Pass the batch's `collapsed` to `findHoveredNode` and `findHoveredEdge`, and
   its nodes to `layoutLabels` as `folded`. `exonStretches` takes
   `nodesNotDrawn(batch)` so exons aren't outlined on hidden nodes. `figureData`
-  lists hidden sites in `sites` and the setting in `meta.smallSites`
+  lists hidden sites in `sites` and the setting in `meta.smallSites`, and
+  `meta.spec` is the spec as resolved on the graph
 - Lifted lanes are never thinner than `MIN_LANE_STROKE_PX`
 
-## Sites of a folded graph (`sites`, `openSites`, `encoding.site`)
+## Sites of a folded graph (`sites`, `openSites`, `encoding`)
 
 `foldThreads` and `foldThreadRuns` draw a site, the place where haplotypes leave
 the reference and rejoin it, by three options:
@@ -166,26 +168,25 @@ the reference and rejoin it, by three options:
   fold's threshold of the most common length among them
 - `openSites`: sites, as `{ leaves, rejoins }` from a node's `site`, drawn open
   while `sites` collapses the rest
-- `encoding.site`, how a band is drawn, each channel naming the field it shows
-  (`siteEncoding.ts`):
-  - `thickness: { field: 'haplotypes' }` lays the band at its longest group's
-    length, one thickness for all its haplotypes; `{ field: 'reaching' }` lays
-    it at its longest length, as thick at each point as the haplotypes at least
-    that long
+- `encoding`, how a band is drawn, the spec's `sites.encoding`, each channel
+  naming the field it shows (`siteEncoding.ts`):
+  - `strokeWidth: { field: 'haplotypes' }` lays the band at its longest group's
+    length, one width for all its haplotypes; `{ field: 'reaching' }` lays it at
+    its longest length, as wide at each point as the haplotypes at least that
+    long
   - `lightness: { field: 'reaching' }` draws the band pale past its shortest
     group's length, since not every haplotype reaches that far
-  - `ticks: { field: 'lengths' }` draws a tick at each length, under one
-    thickness at each group's length short of the end, and across a lit lane
-    through the band at the lengths its haplotypes have there
 
-`PLAIN_SITE`, thickness by `haplotypes` and lightness by `reaching`, is what a
-band is where no thickness is stated; `STEPPED_SITE` is the other usual
-statement. Thickness by `reaching` draws only where node width counts haplotypes
-(`nodeWidth: 'walks'`); at any other width the band draws as `PLAIN_SITE`.
-Thickness and lightness are read by the fold, which records its statement in
-`graph.threadFold.encoding`. Ticks are read when drawing: `buildGeometry`'s own
-`encoding.site` sets them without folding again, and `graphKey` takes the same
-`encoding` so its entries follow what is drawn.
+`PLAIN_SITE`, width by `haplotypes` and lightness by `reaching`, is what a band
+is where no width is stated; `STEPPED_SITE` is the other usual statement. Width
+by `reaching` draws only where node width counts haplotypes (the resolved
+`nodes.encoding.strokeWidth` by `depth` on a linear scale); at any other width
+the band draws as `PLAIN_SITE`. Width and lightness are read by the fold, which
+records its statement in `graph.threadFold.encoding`. Ticks are read when
+drawing: the spec's `sites: { ticks: { show: true } }` draws a tick at each
+length, under one width at each group's length short of the end, and across a
+lit lane through the band at the lengths its haplotypes have there, and
+`graphKey` reads the same spec so its entries follow what is drawn.
 
 A band node carries `alleleLengths`, each length its haplotypes have with their
 count, which the hover lists, `siteGroups`, the nodes the site would draw open,
@@ -241,11 +242,11 @@ trip.
   them with a layer's `passes`
 - Pass count is not copy number: it depends on which nodes the graph shares
   between copies
-- `figureData` adds `pass`, `visit` and `walkPass` to lane rows, plus `passes`,
-  `passRuns`, `passBars` and `pass` labels (not for faceted figures). A pass
-  bar's `bp` and its runs run along the walk where `ownLengths` is true, and
-  along the route drawn on a graph folded to threads, where its runs colour no
-  walk row
+- `figureData` adds `pass` (the trip round), `slot` (the place across a band)
+  and `visit` to lane rows, plus `passes`, `passRuns`, `passBars` and `pass`
+  labels (not for faceted figures). A pass bar's `bp` and its runs run along the
+  walk where `ownLengths` is true, and along the route drawn on a graph folded
+  to threads, where its runs colour no walk row
 
 ## Exporting what a pane shows
 

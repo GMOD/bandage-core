@@ -1,28 +1,67 @@
 {
-  "gfa": "../test_data/syng/c4.syng.gfa.gz",
-  "layout": "force",
+  "width": 750,
+  "height": 550,
+  "data": {
+    "url": "../test_data/syng/c4.syng.gfa.gz"
+  },
+  "layout": {
+    "mode": "force"
+  },
   "walks": [
     {
-      "walk": "grch38#chr6:31972046-32055647",
-      "color": { "field": "walk", "scheme": "grey" }
+      "name": "grch38#chr6:31972046-32055647",
+      "encoding": {
+        "color": {
+          "field": "walk",
+          "scale": {
+            "scheme": "grey"
+          }
+        }
+      }
     },
     {
-      "walk": "HG01978#2#JAGYVR010000046.1:2470802-2587140",
-      "color": { "field": "walk", "scheme": "blue" }
+      "name": "HG01978#2#JAGYVR010000046.1:2470802-2587140",
+      "encoding": {
+        "color": {
+          "field": "walk",
+          "scale": {
+            "scheme": "blue"
+          }
+        }
+      }
     },
     {
-      "walk": "HG02622#1#JAHAOO010000042.1:28522450-28626056",
-      "color": { "field": "walk", "scheme": "purple" }
+      "name": "HG02622#1#JAHAOO010000042.1:28522450-28626056",
+      "encoding": {
+        "color": {
+          "field": "walk",
+          "scale": {
+            "scheme": "purple"
+          }
+        }
+      }
     },
     {
-      "walk": "HG00438#2#JAHBCA010000042.1:24398231-24449090",
-      "color": { "field": "walk", "scheme": "green" }
+      "name": "HG00438#2#JAHBCA010000042.1:24398231-24449090",
+      "encoding": {
+        "color": {
+          "field": "walk",
+          "scale": {
+            "scheme": "green"
+          }
+        }
+      }
     },
     {
-      "walk": "HG01952#1#JAHAME010000044.1:28380191-28451052",
-      "color": { "field": "walk", "scheme": "orange" }
+      "name": "HG01952#1#JAHAME010000044.1:28380191-28451052",
+      "encoding": {
+        "color": {
+          "field": "walk",
+          "scale": {
+            "scheme": "orange"
+          }
+        }
+      }
     }
-  ],
-  "width": 750,
-  "height": 550
+  ]
 }
