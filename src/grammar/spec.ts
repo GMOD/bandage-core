@@ -286,10 +286,24 @@ export interface NodeEncoding {
   opacity?: NumberChannel<NodeNumberField>
 }
 
+export interface LinkColorChannel<F extends string = string> extends Omit<
+  ColorChannel<F>,
+  'scale'
+> {
+  scale?: Omit<ColorScale, 'invalid'>
+}
+
+export interface LinkNumberChannel<F extends string = string> extends Omit<
+  NumberChannel<F>,
+  'scale'
+> {
+  scale?: Omit<NumberScale, 'invalid'>
+}
+
 export interface LinkEncoding {
-  color?: ColorChannel<LinkField>
-  strokeWidth?: NumberChannel<LinkNumberField>
-  opacity?: NumberChannel<LinkNumberField>
+  color?: LinkColorChannel<LinkField>
+  strokeWidth?: LinkNumberChannel<LinkNumberField>
+  opacity?: LinkNumberChannel<LinkNumberField>
 }
 
 export interface GeneData {
@@ -345,7 +359,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
   deletions?: {
     show?: boolean
     encoding?: {
-      strokeWidth?: NumberChannel<(typeof DELETION_WIDTH_FIELDS)[number]>
+      strokeWidth?: LinkNumberChannel<(typeof DELETION_WIDTH_FIELDS)[number]>
     }
   }
   bubbles?: Shown

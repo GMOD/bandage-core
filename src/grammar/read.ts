@@ -282,14 +282,15 @@ function colorSchemeOf<const S extends string>(schemes: readonly S[]) {
 
 const colorScheme = colorSchemeOf(SCHEMES)
 
+const colorScaleFields = <const S extends string>(schemes: readonly S[]) => ({
+  ...scaleCommon,
+  scheme: colorSchemeOf(schemes),
+  range: list(color),
+  unknown: color,
+})
+
 const colorScaleOf = <const S extends string>(schemes: readonly S[]) =>
-  shape({
-    ...scaleCommon,
-    scheme: colorSchemeOf(schemes),
-    range: list(color),
-    unknown: color,
-    invalid: color,
-  })
+  shape({ ...colorScaleFields(schemes), invalid: color })
 
 const numberScaleOf = (amount: Guard<number>) =>
   shape({
@@ -300,7 +301,6 @@ const numberScaleOf = (amount: Guard<number>) =>
     clamp: bool,
   })
 
-// a link has a value for every link field, so its scale paints no invalid
 const linkScaleOf = (amount: Guard<number>) =>
   shape({
     ...scaleCommon,
@@ -463,7 +463,16 @@ const nodes = shape({
 const links = shape({
   show: bool,
   encoding: shape({
-    color: colorChannel(LINK_FIELDS, SCHEMES, ONLY_FADED),
+    color: oneState(
+      shape({
+        field: refusing(oneOf(LINK_FIELDS), value =>
+          typeof value === 'string' ? ONLY_FADED[value] : undefined,
+        ),
+        value: color,
+        scale: shape(colorScaleFields(SCHEMES)),
+        legend,
+      }),
+    ),
     strokeWidth: linkChannel(LINK_NUMBER_FIELDS),
     opacity: linkChannel(LINK_NUMBER_FIELDS, unit),
   }),

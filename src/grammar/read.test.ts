@@ -435,6 +435,16 @@ test.each([
     'deletions.encoding.strokeWidth.scale.invalid',
   ],
   [
+    {
+      links: {
+        encoding: {
+          color: { field: 'depth', scale: { invalid: '#ff0000' } },
+        },
+      },
+    },
+    'links.encoding.color.scale.invalid',
+  ],
+  [
     { tubes: { encoding: { color: { scale: { names: ['a'] } } } } },
     'tubes.encoding.color.scale.names',
   ],
