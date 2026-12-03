@@ -239,6 +239,16 @@ export interface LayoutSpec {
   linear?: boolean
 }
 
+// a tube's width: a value in px, or by the walks it stands for
+export interface TubeWidth {
+  field?: (typeof TUBE_WIDTH_FIELDS)[number]
+  value?: number
+  scale?: {
+    type?: (typeof TUBE_WIDTH_SCALES)[number]
+    range?: readonly number[]
+  }
+}
+
 // a tube map's box's length along the map, over its node's length
 export interface BoxWidth {
   scale?: { type?: (typeof BOX_WIDTH_SCALES)[number] }
@@ -353,14 +363,7 @@ export interface GraphSpec {
       color?: Omit<ColorChannel, 'legend' | 'scale'> & {
         scale?: Omit<ColorScale, 'names'>
       }
-      strokeWidth?: {
-        field?: (typeof TUBE_WIDTH_FIELDS)[number]
-        value?: number
-        scale?: {
-          type?: (typeof TUBE_WIDTH_SCALES)[number]
-          range?: readonly number[]
-        }
-      }
+      strokeWidth?: TubeWidth
     }
   }
   walks?: readonly WalkSpec[]
