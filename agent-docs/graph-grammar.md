@@ -276,7 +276,8 @@ into its spelling rulings once GGV's schema is checked against them.
   its fields, set when the graph folds: `sites.encoding.strokeWidth` takes only
   its `field`, and `lightness` its `field` and a `legend.title` for the pale
   stretch's key. A thread's width takes a `field`, a `value` and a scale's
-  `type` and `range`. A link has a value for every link field, so a link or
+  `type`, `log` (the default) or `linear` (a share of the haplotypes), and
+  `range`. A link has a value for every link field, so a link or
   deletion scale takes no `invalid`. A tube map has no key in core, so a tube
   channel takes no `legend` nor `scale.names`. `legend.title` names a channel's
   one key entry or heads its several, `legend.descending` lists them highest

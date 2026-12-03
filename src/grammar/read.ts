@@ -27,6 +27,7 @@ import {
   SNARLS,
   STATS,
   THREAD_FIELDS,
+  THREAD_WIDTH_SCALES,
   TRANSFORM_STEPS,
   TUBE_FIELDS,
   TUBE_SORTS,
@@ -499,7 +500,10 @@ const threads = shape({
       shape({
         field: oneOf(THREAD_FIELDS),
         value: atLeast(0),
-        scale: shape({ type: oneOf(SCALE_TYPES), range: list(atLeast(0)) }),
+        scale: shape({
+          type: oneOf(THREAD_WIDTH_SCALES),
+          range: list(atLeast(0)),
+        }),
       }),
     ),
   }),

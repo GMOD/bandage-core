@@ -61,7 +61,7 @@ import type {
   NumberedPass,
   NumberScale,
   Scheme,
-  ThreadField,
+  ThreadWidth,
   WalkSpec,
 } from './spec'
 
@@ -439,15 +439,12 @@ function deletionWidth(
       }
 }
 
-function threadWidth(
-  channel: NumberChannel<ThreadField> | undefined,
-  context: Context,
-): NumberChannel<ThreadField> | undefined {
+function threadWidth(channel: ThreadWidth | undefined, context: Context) {
   const folded = context.graph.threadFold?.haplotypes
   const haplotypes = Math.max(1, folded ?? haplotypeCount(context.graph))
   const scale = channel?.scale ?? {}
   const share = scale.type === 'linear'
-  const log: NumberChannel<ThreadField> = {
+  const log = {
     ...channel,
     scale: {
       domainMin: 1,
@@ -457,7 +454,7 @@ function threadWidth(
         COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(haplotypes),
       ],
       ...scale,
-      type: 'log',
+      type: 'log' as const,
     },
   }
   return channel?.field === undefined

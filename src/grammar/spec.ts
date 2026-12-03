@@ -67,6 +67,7 @@ export const SITE_WIDTH_FIELDS = ['reaching', 'haplotypes'] as const
 export const SITE_LIGHTNESS_FIELDS = ['reaching'] as const
 export const TUBE_WIDTH_FIELDS = ['count'] as const
 export const TUBE_WIDTH_SCALES = ['linear', 'log'] as const
+export const THREAD_WIDTH_SCALES = ['log', 'linear'] as const
 export const BOX_WIDTH_SCALES = ['log', 'linear', 'identity'] as const
 
 export type NodeNumberField = (typeof NODE_NUMBER_FIELDS)[number]
@@ -249,6 +250,15 @@ export interface TubeWidth {
   }
 }
 
+export interface ThreadWidth {
+  field?: ThreadField
+  value?: number
+  scale?: {
+    type?: (typeof THREAD_WIDTH_SCALES)[number]
+    range?: readonly number[]
+  }
+}
+
 // a tube map's box's length along the map, over its node's length
 export interface BoxWidth {
   scale?: { type?: (typeof BOX_WIDTH_SCALES)[number] }
@@ -348,13 +358,7 @@ export interface GraphSpec {
     ticks?: Shown
   }
   threads?: {
-    encoding?: {
-      strokeWidth?: {
-        field?: ThreadField
-        value?: number
-        scale?: { type?: ScaleType; range?: readonly number[] }
-      }
-    }
+    encoding?: { strokeWidth?: ThreadWidth }
   }
   tubes?: {
     stat?: (typeof STATS)[number]

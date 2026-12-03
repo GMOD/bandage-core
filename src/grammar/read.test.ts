@@ -441,3 +441,12 @@ test.each([
 ])('- %j is refused: nothing draws %s', (spec, path) => {
   expect(problemsOf(spec)[0]?.path).toBe(path)
 })
+
+test.each([
+  [
+    { threads: { encoding: { strokeWidth: { scale: { type: 'sqrt' } } } } },
+    'threads.encoding.strokeWidth.scale.type',
+  ],
+])('- %j is refused: %s takes only values that draw apart', (spec, path) => {
+  expect(problemsOf(spec)[0]?.path).toBe(path)
+})
