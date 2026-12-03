@@ -28,6 +28,7 @@ export interface GbzSource {
   // a gbz-base track's `context` and `subgraphSnarls`
   context?: number
   snarls?: SnarlOutput
+  nodeLimit?: number
 }
 
 // the HPRC release 2 Minigraph-Cactus graph, with the haplotype index that
@@ -108,7 +109,7 @@ export async function cutGbzRegion(
   const text = await cutWindowGFA(base, query, region.start, region.end, {
     context: src.context ?? GBZ_CUT_DEFAULTS.context,
     snarls: src.snarls ?? GBZ_CUT_DEFAULTS.snarls,
-    limit: GBZ_CUT_DEFAULTS.limit,
+    limit: src.nodeLimit ?? GBZ_CUT_DEFAULTS.limit,
     signal,
     keep: wanted ? name => haplotypeWanted(name, wanted) : undefined,
   })

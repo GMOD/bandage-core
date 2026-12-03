@@ -196,6 +196,7 @@ async function readGbz(
       context: data.context,
       // the strip measures whole walks, which a cut only follows when asked
       snarls: data.snarls ?? (spec.rows?.show ? 'overlapping' : undefined),
+      nodeLimit: data.limits?.nodes,
     },
   )
   return { source: cut.text, name: `${cut.sample} ${data.region}` }

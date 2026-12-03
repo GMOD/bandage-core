@@ -103,3 +103,31 @@ test("a region's GFA states that it counts no node the reference passes more tha
   ])
   expect(loadGraph(gfa, 'whole').revisited).toBe(0)
 })
+
+test.each([
+  [undefined, 100_000],
+  [7, 7],
+])(
+  'a cut asked for a node limit of %s walks at most %s nodes',
+  async (nodeLimit, limit) => {
+    const asked: number[] = []
+    const base = {
+      paths: () =>
+        Promise.resolve([
+          {
+            isIndexed: true,
+            name: { sample: 'GRCh38', contig: 'chr6', haplotype: 0 },
+          },
+        ]),
+      getSubgraphs: (opts: { limit: number }) => {
+        asked.push(opts.limit)
+        return Promise.resolve([])
+      },
+    } as never
+    await cutGbzRegion(
+      { base, referenceSamples: ['GRCh38'] },
+      { region: 'chr6:105-109', nodeLimit },
+    )
+    expect(asked).toEqual([limit])
+  },
+)
