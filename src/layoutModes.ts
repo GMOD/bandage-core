@@ -11,6 +11,7 @@ import {
 import { walkRowLayout } from './layout/walkRowLayout'
 
 import type { GraphSpec } from './grammar/spec'
+import type { LayoutModeValue } from './layoutModeValues'
 import type { Graph, LayoutResult } from './types'
 
 // The force layout's menu label. jbrowse-components' check-menu-labels scans
@@ -27,7 +28,7 @@ export const FORCE_LAYOUT_LABEL = 'Force-directed layout'
 // rank-0 backbone — neither declared in rGFA tags nor derivable from P/W lines
 // (pathAnchoring.ts) — and 'force' is simply the mode that always takes it.
 export interface LayoutMode {
-  value: string
+  value: LayoutModeValue
   label: string
   description: string
   // `region` is the interval the cut was made for, absent for a whole-file
@@ -165,9 +166,8 @@ export const LAYOUT_MODES = [
   },
 ] as const satisfies readonly LayoutMode[]
 
-export type LayoutModeValue = (typeof LAYOUT_MODES)[number]['value']
-
-export const LAYOUT_MODE_VALUES = LAYOUT_MODES.map(m => m.value)
+export { LAYOUT_MODE_VALUES } from './layoutModeValues'
+export type { LayoutModeValue } from './layoutModeValues'
 
 // Whether the drawing a mode produces for a graph comes from the FMMM engine.
 // The settings that only the engine reads — layout quality, bubble spread —

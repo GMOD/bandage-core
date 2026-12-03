@@ -1,13 +1,13 @@
 import { BUBBLE_SPREAD_VALUES } from '../bubbleSpreads'
 import { LAYOUT_ENGINE_VALUES } from '../layoutEngines'
-import { LAYOUT_MODE_VALUES } from '../layoutModes'
+import { LAYOUT_MODE_VALUES } from '../layoutModeValues'
 import { LAYOUT_QUALITIES } from '../layoutQualities'
 import { TRACK_FITS } from '../trackFit'
 import { WALK_SCHEMES } from '../walkEncoding'
 
 import type { BubbleSpread } from '../bubbleSpreads'
 import type { LayoutEngineKind } from '../layoutEngines'
-import type { LayoutModeValue } from '../layoutModes'
+import type { LayoutModeValue } from '../layoutModeValues'
 import type { LayoutQuality } from '../layoutQualities'
 import type { TrackFit } from '../trackFit'
 
