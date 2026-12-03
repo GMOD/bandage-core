@@ -104,6 +104,21 @@ export interface LiftedWalk extends WalkHighlight {
   rampColors: Map<string, { from: number; to: number; color: number }[]>
   // WalkLayer.picked
   picked?: readonly string[]
+  // the key's stops where every lane takes one shared scale
+  stops?: readonly { offset: number; abgr: number }[]
+}
+
+// A lane channel's stops at a walk: its one colour, or its scale's ramp
+function channelStops(channel: ColorChannel<LaneField>, name: string) {
+  const colorAt = laneColorOf(channel)
+  const lo = channel.scale?.domainMin ?? 0
+  const hi = channel.scale?.domainMax ?? 1
+  return channel.value !== undefined || channel.field === 'walk'
+    ? [{ offset: 0, abgr: colorAt(name) }]
+    : Array.from({ length: 7 }, (_, i) => ({
+        offset: i / 6,
+        abgr: colorAt(lo + ((hi - lo) * i) / 6),
+      }))
 }
 
 // The walks lifted together, reference first and the rest in the order they
@@ -739,15 +754,17 @@ export function walkLift(
     encodingStops(encoding).map(stop => abgrHex(stop.abgr)),
   )
   const taken: string[] = []
+  const shared = spec.resolve?.scale?.color === 'shared'
   const walks = lifted.map(({ walk, layer }, i) => {
     const encoding = encodings[i]!
+    const channel = channels.get(layer.walk) ?? NO_LANE_CHANNEL
     const laneScale = walk.count === undefined ? 1 : laneScaleOf(walk.count)
     const colored = laneColors(
       graph,
       index.byId,
       walk,
       encoding,
-      channels.get(layer.walk) ?? NO_LANE_CHANNEL,
+      channel,
       layer,
       laneInks.filter((_, j) => j !== i).flat(),
       taken,
@@ -759,6 +776,7 @@ export function walkLift(
       ...walk,
       encoding,
       ...colored,
+      ...(shared ? { stops: channelStops(channel, walk.name) } : {}),
       ...(picks?.has(layer.walk) ? { picked: picks.get(layer.walk) } : {}),
       ...(Math.abs(laneScale - 1) < 1e-9 ? {} : { laneScale }),
     }

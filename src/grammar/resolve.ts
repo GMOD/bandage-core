@@ -77,6 +77,7 @@ interface Context {
   fields: FieldContext
   region?: { start: number; end: number }
   shared: boolean
+  sharedColor: boolean
   fallbacks: Fallback[]
 }
 
@@ -627,6 +628,52 @@ function laneChannel(
         }
 }
 
+// The one scale every lifted lane takes where resolve.scale.color is shared,
+// as ggplot2 takes one colour scale a plot: the first walk's field, by walk
+// when several are lifted and along the walk when one is, over one domain and
+// one scheme, a hue per walk by walk
+function sharedLaneChannel(
+  names: readonly string[],
+  stated: ColorChannel<LaneField> | undefined,
+  context: Context,
+): ColorChannel<LaneField> {
+  const field = stated?.field ?? (names.length > 1 ? 'walk' : 'progress')
+  const scale = stated?.scale ?? {}
+  return stated?.value !== undefined
+    ? { value: stated.value }
+    : field === 'position'
+      ? {
+          field,
+          scale: {
+            ...positionDomain(context),
+            invalid: OFF_REFERENCE_COLOR,
+            type: 'linear',
+            scheme: 'rainbow',
+            ...scale,
+          },
+        }
+      : field === 'progress'
+        ? {
+            field,
+            scale: {
+              domainMin: 0,
+              domainMax: 1,
+              type: 'linear',
+              scheme: 'blue',
+              ...scale,
+            },
+          }
+        : {
+            field: 'walk',
+            scale: {
+              type: 'ordinal',
+              domain: names,
+              scheme: 'wheel',
+              ...scale,
+            },
+          }
+}
+
 const isReferenceWalk = (graph: Graph, name: string) =>
   !!graph.referencePath && pathOrigin(name).name === graph.referencePath
 
@@ -695,10 +742,19 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
       ),
     ),
   )
+  const shared =
+    context.sharedColor && lifted.length > 0
+      ? sharedLaneChannel(
+          lifted.map(({ walk }) => walk.name),
+          lifted.find(({ reference }) => !reference)?.walk.encoding?.color ??
+            lifted[0]!.walk.encoding?.color,
+          context,
+        )
+      : undefined
   const colors = new Map(
     lifted.map(({ walk }, i) => [
       walk.name,
-      laneChannel(encodings[i]!, walk.encoding?.color, context),
+      shared ?? laneChannel(encodings[i]!, walk.encoding?.color, context),
     ]),
   )
   return walks.map((walk): WalkSpec => {
@@ -773,6 +829,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     fields: fieldContext(graph),
     region,
     shared: full.resolve?.scale?.strokeWidth !== 'independent',
+    sharedColor: full.resolve?.scale?.color === 'shared',
     fallbacks: [],
   }
   const matched = walkNamesMatched(full.walks ?? [], graph)

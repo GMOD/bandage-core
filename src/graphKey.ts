@@ -58,7 +58,7 @@ import {
 import { curvePointAt } from './util/geometry'
 import { addTo } from './util/groups'
 import { segmentMeetsBox } from './util/hitDetection'
-import { encodingStops } from './walkEncoding'
+import { liftedStops } from './walkEncoding'
 import { fadedKey } from './walkHighlight'
 import { rangeText, walkKey } from './walkKey'
 
@@ -721,7 +721,7 @@ const roundDepth = (depth: number) =>
   depth >= 10 ? Math.round(depth) : Math.round(depth * 10) / 10
 
 const keyStops = (walk: LiftedWalk) =>
-  encodingStops(walk.encoding).map(({ offset, abgr }) => ({
+  liftedStops(walk).map(({ offset, abgr }) => ({
     offset,
     ink: abgr,
   }))

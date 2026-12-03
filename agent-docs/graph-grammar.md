@@ -272,8 +272,12 @@ into its spelling rulings once GGV's schema is checked against them.
   is the site encoding's `strokeWidth` field (`reaching` or `haplotypes`), so
   "band" names only the stat
 - **`resolve`** is Vega-Lite's: `strokeWidth` is `shared` across nodes and links
-  by default, as core draws them on one scale; `color` is `independent`, so
-  nodes and walk lanes each keep their own
+  by default, as core draws them on one scale; `color` is `independent` by
+  default, so each lifted walk takes a family of its own. `color: 'shared'` puts
+  every lifted lane on one scale, as ggplot2 takes one colour scale a plot: the
+  first walk's field, `walk` where several are lifted and `progress` where one
+  is, over one domain and one scheme, a hue per walk on an ordinal scale by
+  walk, and the key's stops are that scale's
 - **Scale types** add `sqrt`, whose default domain centres on the
   length-weighted mean depth, as by-depth widths do. A width scale maps zero to
   a hairline beneath its range, as unwalked nodes draw at 0.5 px

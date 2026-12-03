@@ -55,7 +55,7 @@ import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
 import { version } from './version'
 import { axisScaleOf } from './viewport'
-import { encodingStops } from './walkEncoding'
+import { liftedStops } from './walkEncoding'
 import { referencePlaces } from './walkHighlight'
 
 import type { FigureOptions } from './figure'
@@ -535,7 +535,7 @@ export function figureData(
   const threadKeys = columns<ThreadKeyRow>({ panel: [], note: [] })
   const pushKey = (walk: LiftedWalk, panel: string) => {
     const key = keyText(walk)
-    const stops = encodingStops(walk.encoding).map(s => abgrHex(s.abgr))
+    const stops = liftedStops(walk).map(s => abgrHex(s.abgr))
     keys.push({
       panel,
       walk: labelOf(walk.name),

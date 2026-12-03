@@ -398,3 +398,9 @@ export function passPalette(
   }
   return picked
 }
+
+// The stops a lifted walk's key draws: its shared scale's, else its family's
+export const liftedStops = (walk: {
+  stops?: readonly { offset: number; abgr: number }[]
+  encoding: WalkEncoding
+}) => walk.stops ?? encodingStops(walk.encoding)

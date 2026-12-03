@@ -797,3 +797,33 @@ test('a walk named by two of its pieces is lifted once, and a piece name finds t
     ownBp: 15,
   })
 })
+
+test("walks lifted under resolve.scale.color 'shared' take one scale: a hue each on one ordinal scale by walk, or one ramp over one domain, and the key's stops are the lanes'", () => {
+  const liftOf = (spec: GraphSpec) =>
+    walkLift(
+      walks,
+      drawnSpec(walks, {
+        walks: [{ name: 'alt#1#chr' }, { name: 'inv#1#chr' }],
+        data: { region: 'chr:0-9' },
+        resolve: { scale: { color: 'shared' } },
+        ...spec,
+      }),
+    )!
+  const byWalk = liftOf({})
+  const inks = byWalk.walks.map(walk => new Set(walk.colors.values()))
+  expect(inks.map(set => set.size)).toEqual([1, 1])
+  expect([...inks[0]!]).not.toEqual([...inks[1]!])
+  expect(byWalk.walks.map(walk => walk.stops?.map(s => s.abgr))).toEqual(
+    inks.map(set => [...set]),
+  )
+  const along = liftOf({
+    walks: [
+      { name: 'alt#1#chr', encoding: { color: { field: 'progress' } } },
+      { name: 'inv#1#chr' },
+    ],
+  })
+  expect(along.walks[0]!.stops).toEqual(along.walks[1]!.stops)
+  expect(along.walks[0]!.stops).toHaveLength(7)
+  const independent = liftOf({ resolve: { scale: { color: 'independent' } } })
+  expect(independent.walks.every(walk => walk.stops === undefined)).toBe(true)
+})

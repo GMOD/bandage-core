@@ -1,6 +1,6 @@
 import { pathOrigin } from '../pathAnchoring'
 import { abgrHex } from '../renderer/colorBits'
-import { encodingStops, mixHex } from '../walkEncoding'
+import { liftedStops, mixHex } from '../walkEncoding'
 import { passInk } from '../walkPasses'
 import { alongRow, contigAlong, drawnAlong } from './walkRows'
 
@@ -39,7 +39,7 @@ export function liftedRowInks(walks: readonly LiftedWalk[]): RowInk[] {
     const drawn = walk.walkPasses
     return {
       walk: walk.name,
-      stops: encodingStops(walk.encoding).map(s => abgrHex(s.abgr)),
+      stops: liftedStops(walk).map(s => abgrHex(s.abgr)),
       range: walk.range,
       ...(drawn?.runs.length && walk.ownLengths
         ? {
