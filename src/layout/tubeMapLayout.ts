@@ -3,7 +3,6 @@ import { forward, isReverse, layoutTubeMap } from '@jbrowse/tubemap-core'
 import { isBackbone } from '../anchoredNodes'
 import { rowValue } from '../grammar/fields'
 import { compileColorScale } from '../grammar/scale'
-import { statesStep } from '../grammar/spec'
 import { pathOrigin } from '../pathAnchoring'
 import { pathCssColor, pathGreyCssColor } from '../pathColors'
 import { abgrToCssRgba } from '../renderer/colorBits'
@@ -15,12 +14,7 @@ import { addTo, groupBy } from '../util/groups'
 import { referenceWalkName } from './walkRows'
 
 import type { SampleTable } from '../grammar/fields'
-import type {
-  BoxWidth,
-  ColorChannel,
-  ResolvedGraphSpec,
-  TubeWidth,
-} from '../grammar/spec'
+import type { ColorChannel, ResolvedGraphSpec } from '../grammar/spec'
 import type { TubeMapFold } from '../tubeMap/fold'
 import type {
   Graph,
@@ -33,8 +27,8 @@ import type {
   InputNode,
   InputTrack,
   LayoutNode,
-  NodeWidthOption,
   TubeMapLayout,
+  TubeMapSpec,
 } from '@jbrowse/tubemap-core'
 
 // The sequenceTubeMap drawing of a graph's paths: every P or W line a tube,
@@ -373,16 +367,9 @@ function mergesPlaceholder(graph: Graph, walks: readonly InputTrack[]) {
   })
 }
 
-const NODE_WIDTHS: Readonly<Record<string, NodeWidthOption>> = {
-  log: 'compressed',
-  linear: 'small',
-  identity: 'normal',
-}
-
-// tubemap-core's nodeWidthOption, read off nodes.encoding.width alone, as
-// tubemap-core 3.0 takes that channel in its place
-const nodeWidthOption = (width: BoxWidth | undefined) =>
-  NODE_WIDTHS[width?.scale?.type ?? 'log'] ?? 'compressed'
+// sequenceTubeMap's character, which a box by a linear width gives 100 bp
+const CHARACTER_PX = 8.401
+const LINEAR_BOX_BP = 100
 
 // A tube's value for the field its colour is by: a row field or a sample
 // table column of the walk it carries, or how many walks it stands for
@@ -427,30 +414,61 @@ function statedTubeColors(
   return values.map(value => channel.value ?? abgrToCssRgba(scale(value)))
 }
 
-// How wide a tube is: a stated px, or by how many walks it stands for on a
-// linear or log scale, the range's top one walk's width
-// tubemap-core's trackWidth and freqWidth, read off tubes.encoding.strokeWidth
-// alone, as tubemap-core 3.0 takes that channel in their place; unstated, a
-// tube is as wide as the walks allow and a bundle as wide as its walks
-function trackWidths(
-  channel: TubeWidth | undefined,
-  fallback: number,
-  bundled: boolean,
+// The resolved spec as tubemap-core's: the merge and unstrand steps, a box's
+// width, and a tube's, by `count` tubemap-core's `frequency`, the range's top
+// one walk's width. Unstated, a tube is as wide as the walks allow and a
+// bundle as wide as its walks.
+function tubeMapSpecOf(
+  spec: ResolvedGraphSpec,
+  { merge, px, bundled }: { merge: boolean; px: number; bundled: boolean },
 ) {
-  return channel?.value !== undefined
-    ? { trackWidth: channel.value }
-    : channel?.field === 'count'
-      ? {
-          trackWidth: channel.scale?.range?.at(-1) ?? fallback,
-          freqWidth:
-            channel.scale?.type === 'log'
-              ? ('log' as const)
-              : ('linear' as const),
-        }
-      : {
-          trackWidth: fallback,
-          ...(bundled ? { freqWidth: 'linear' as const } : {}),
-        }
+  const box = spec.nodes?.encoding?.width?.scale?.type
+  const tube = spec.tubes?.encoding?.strokeWidth
+  const walkPx = tube?.scale?.range?.at(-1) ?? px
+  const byCount = tube?.field === 'count' || (tube === undefined && bundled)
+  const coreSpec: TubeMapSpec = {
+    transform: (spec.transform ?? []).flatMap(step =>
+      step.type === 'unstrand' || (step.type === 'merge' && merge)
+        ? [{ type: step.type }]
+        : [],
+    ),
+    nodes: {
+      encoding: {
+        width:
+          box === 'linear'
+            ? {
+                scale: {
+                  type: 'linear',
+                  domain: [0, LINEAR_BOX_BP],
+                  range: [0, CHARACTER_PX],
+                },
+              }
+            : box === 'identity'
+              ? { scale: { type: 'identity' } }
+              : { scale: { type: 'log' } },
+      },
+    },
+    tubes: {
+      encoding: {
+        strokeWidth:
+          tube?.value !== undefined
+            ? { value: tube.value }
+            : byCount && tube?.scale?.type === 'log'
+              ? { field: 'frequency', scale: { type: 'log', invalid: walkPx } }
+              : byCount
+                ? {
+                    field: 'frequency',
+                    scale: {
+                      type: 'linear',
+                      domain: [0, 1],
+                      range: [0, walkPx],
+                    },
+                  }
+                : { value: px },
+      },
+    },
+  }
+  return coreSpec
 }
 
 export interface TubeMapOptions {
@@ -492,17 +510,16 @@ function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
   // one tube of the walks unbundled
   const bundled = paths.some(p => p.members)
   const walks = paths.reduce((n, p) => n + (p.members?.length ?? 1), 0)
-  const layout = layoutTubeMap(tubeMapNodes(graph), tracks, reads, {
-    mergeNodes:
-      statesStep(spec, 'merge') &&
-      !mergesPlaceholder(graph, [...tracks, ...reads]),
-    nodeWidthOption: nodeWidthOption(spec.nodes?.encoding?.width),
-    ...trackWidths(
-      spec.tubes?.encoding?.strokeWidth,
-      tubeWidth(bundled ? walks : tracks.length),
+  const layout = layoutTubeMap(
+    tubeMapNodes(graph),
+    tracks,
+    reads,
+    tubeMapSpecOf(spec, {
+      merge: !mergesPlaceholder(graph, [...tracks, ...reads]),
+      px: tubeWidth(bundled ? walks : tracks.length),
       bundled,
-    ),
-  })
+    }),
+  )
   if (!layout) {
     return undefined
   }

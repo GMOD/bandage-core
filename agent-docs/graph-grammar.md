@@ -256,11 +256,14 @@ into its spelling rulings once GGV's schema is checked against them.
   `tubeMapReferenceLayout` take it, and draw `tubes.stat` and `tubes.sort`,
   `tubes.encoding.color` (a value, or `walk`, `sample`, `haplotype`, a
   `data.samples` column the host hands over, or `count`, the walks a tube stands
-  for, over its scale), `tubes.encoding.strokeWidth` (a value in px, or by
-  `count` on a `linear` or `log` scale whose range's top is one walk's width)
-  and `nodes.encoding.width.scale.type` (`log`, the default, `linear` or
-  `identity`, a base a character). A tube map has no key in core, so its
-  channels take no `legend`
+  for, over its scale), `tubes.encoding.strokeWidth` (a value in px for every
+  tube, bundles included, or by `count` on a `linear` or `log` scale whose
+  range's top is one walk's width) and `nodes.encoding.width.scale.type` (`log`,
+  the default, `linear`, 100 bp a character, or `identity`, a base a character).
+  tubemap-core 4.0 takes the same words in its `TubeMapSpec`: tubeMapLayout
+  hands it the merge and unstrand steps, the box width with a linear scale's
+  `domain` and `range` stated, and the tube width with `count` as its
+  `frequency`. A tube map has no key in core, so its channels take no `legend`
 - **Nodes are a part.** A top-level `encoding` is inherited by every layer in
   Vega-Lite and in ggplot2, so the nodes' channels sit in `nodes.encoding`
 - **Every line's width is `strokeWidth`.** Nodes, links, sites, threads and

@@ -59,7 +59,7 @@
     "@jbrowse/graph-fmmm-layout": "1.0.2",
     "@jbrowse/graph-fold": "^2.0.0",
     "@jbrowse/graph-stress-layout": "^1.1.0",
-    "@jbrowse/tubemap-core": "^2.2.0"
+    "@jbrowse/tubemap-core": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

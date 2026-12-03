@@ -7,6 +7,7 @@ import type {
   InputTrack,
   Mismatch,
   TubeMapLayout,
+  TubeMapSpec,
 } from '@jbrowse/tubemap-core'
 
 // ref walks 1 2 4, alt 1 3 4; ten bases a node so a base is 1/10 of a node
@@ -37,8 +38,12 @@ function read(id: number, steps: [string, Mismatch[]][]): InputTrack {
   }
 }
 
+const BASES: TubeMapSpec = {
+  nodes: { encoding: { width: { scale: { type: 'identity' } } } },
+}
+
 function lay(reads: InputTrack[]) {
-  return layoutTubeMap(nodes, tracks, reads, { mergeNodes: false })!
+  return layoutTubeMap(nodes, tracks, reads, BASES)!
 }
 
 function node(layout: TubeMapLayout, name: string) {
@@ -131,7 +136,7 @@ test('a mixed-strand read mirrors the edit on its reverse visit', () => {
         ['4', []],
       ]),
     ],
-    { mergeNodes: false },
+    BASES,
   )!
   const [mark] = tubeMapMismatches(layout)
   expect(mark).toMatchObject({
@@ -170,7 +175,7 @@ test('a read that loops back marks the pass that carries the mismatch', () => {
         ['5', []],
       ]),
     ],
-    { mergeNodes: false },
+    BASES,
   )!
   const four = loop.nodeMap.get('4')
   const passes = loop.reads[0]!.path.filter(s => s.node === four)

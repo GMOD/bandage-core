@@ -407,6 +407,13 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
       new Set(widths({ tubes: { encoding: { strokeWidth: { value: 7 } } } })),
     ).toEqual(new Set([7]))
     expect(
+      new Set(
+        widths({
+          tubes: { stat: 'route', encoding: { strokeWidth: { value: 7 } } },
+        }),
+      ),
+    ).toEqual(new Set([7]))
+    expect(
       widths({
         tubes: {
           stat: 'route',
@@ -432,5 +439,11 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
     })
     expect(linear).not.toEqual(log)
     expect(identity).not.toEqual(linear)
+    const lengths = drawn({ layout: { mode: 'tubemap' } }).layout.nodes.map(
+      node => node.sequenceLength,
+    )
+    expect(linear).toEqual(
+      lengths.map(bp => Math.max(Math.round((bp / 100 - 1) * 8.401), 0)),
+    )
   })
 })
