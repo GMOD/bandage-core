@@ -2,9 +2,14 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { specFigureInputs } from '../specFigure'
-import { dataFormat, readWalkFile } from './graphData'
+import {
+  checkHonoured,
+  cliRefusals,
+  dataFormat,
+  readWalkFile,
+} from './graphData'
 
-import type { GraphData } from '../grammar/spec'
+import type { GraphData, GraphSpec } from '../grammar/spec'
 
 const resolve = (location: string) => path.resolve('test_data/walks8', location)
 
@@ -129,4 +134,118 @@ test('a walk file cut lays out and draws the walk rows its GFA does', async () =
   expect(walks.rows).toEqual(gfa.rows)
   expect([...walks.nodes].every(node => gfa.nodes.has(node))).toBe(true)
   expect(walks.nodes.has('20')).toBe(true)
+})
+
+const GFA = { url: 'a.gfa.gz' }
+const GBZ = { url: 'a.gbz.db', region: 'chr1:0-1000' }
+const WALKS = { url: 'a.GRCh38.walks.gz', region: 'chr1:0-1000' }
+
+const refusedPaths = (spec: GraphSpec) =>
+  cliRefusals(spec).map(refusal => refusal.path)
+
+test('every data key each format reads is honoured', () => {
+  expect(
+    refusedPaths({
+      data: {
+        ...GFA,
+        format: { type: 'gfa' },
+        region: 'chr1:0-1000',
+        reference: 'GRCh38',
+        haplotypes: ['HG002'],
+        frequencies: { s1: 0.5 },
+      },
+      rows: { show: true },
+    }),
+  ).toEqual([])
+  expect(
+    refusedPaths({
+      data: {
+        ...GBZ,
+        format: { type: 'gbz' },
+        index: 'a.haplotype-index.db',
+        reference: 'GRCh38',
+        haplotypes: ['HG002'],
+        context: 0,
+        snarls: 'none',
+        limits: { nodes: 10, bp: 1000 },
+      },
+    }),
+  ).toEqual([])
+  expect(
+    refusedPaths({
+      data: {
+        ...WALKS,
+        format: { type: 'walks' },
+        index: 'a.GRCh38.walks.gz.idx',
+        reference: 'GRCh38',
+        haplotypes: ['HG002'],
+        expand: ['HG002#1#chr1'],
+        context: 0,
+        links: 'between',
+        limits: { nodes: 10, bp: 1000 },
+      },
+    }),
+  ).toEqual([])
+})
+
+test.each([
+  ['a GFA file', GFA, 'data.index', { index: 'a.idx' }],
+  ['a GFA file', GFA, 'data.links', { links: 'between' }],
+  ['a GFA file', GFA, 'data.expand', { expand: ['HG002#1#chr1'] }],
+  ['a GFA file', GFA, 'data.context', { context: 0 }],
+  ['a GFA file', GFA, 'data.snarls', { snarls: 'none' }],
+  ['a GFA file', GFA, 'data.haplotypes', { haplotypes: ['HG002'] }],
+  ['a GFA file', GFA, 'data.limits.nodes', { limits: { nodes: 10 } }],
+  ['a GFA file', GFA, 'data.limits.bp', { limits: { bp: 1000 } }],
+  ['a GFA file', GFA, 'data.resolution', { resolution: 'fine' }],
+  ['a GFA file', GFA, 'data.samples', { samples: { url: 's.tsv' } }],
+  ['a gbz database', GBZ, 'data.links', { links: 'walked' }],
+  ['a gbz database', GBZ, 'data.expand', { expand: ['HG002#1#chr1'] }],
+  ['a gbz database', GBZ, 'data.limits.bp', { limits: { bp: 999 } }],
+  ['a gbz database', GBZ, 'data.region', { region: undefined }],
+  ['a gbz database', GBZ, 'data.resolution', { resolution: 'coarse' }],
+  ['a gbz database', GBZ, 'data.samples', { samples: { url: 's.tsv' } }],
+  ['a walk file', WALKS, 'data.snarls', { snarls: 'contained' }],
+  ['a walk file', WALKS, 'data.limits.bp', { limits: { bp: 999 } }],
+  ['a walk file', WALKS, 'data.region', { region: undefined }],
+  ['a walk file', WALKS, 'data.resolution', { resolution: 'coarse' }],
+  ['a walk file', WALKS, 'data.samples', { samples: { url: 's.tsv' } }],
+  ['no file', {}, 'data.url', {}],
+] satisfies [string, GraphData, string, GraphData][])(
+  '%s refuses %s',
+  (_, source, refused, keys) => {
+    expect(refusedPaths({ data: { ...source, ...keys } })).toEqual([refused])
+  },
+)
+
+test('a region longer than data.limits.bp is refused, saying how long each is', () => {
+  expect(cliRefusals({ data: { ...WALKS, limits: { bp: 999 } } })).toEqual([
+    {
+      path: 'data.limits.bp',
+      message: 'is 999 bp, and data.region spans 1000 bp',
+    },
+  ])
+})
+
+test("gfa-to-tabix's node and link index is refused, naming the formats read", () => {
+  const refusals = cliRefusals({
+    data: { url: 'a.graph.bed.gz', format: { type: 'tabix' } },
+  })
+  expect(refusals.map(refusal => refusal.path)).toEqual(['data.format.type'])
+  expect(refusals[0]?.message).toMatch(
+    /GfaTabixAdapter reads; bandage-figure reads gfa, gbz and walks/,
+  )
+})
+
+test('the CLI throws before any read, naming each key it cannot honour and why', () => {
+  expect(() => {
+    checkHonoured({
+      data: { ...GFA, links: 'between', samples: { url: 's' } },
+    })
+  }).toThrow(
+    'the spec asks what bandage-figure cannot honour: data.links picks the links a walk-file cut keeps, and a GFA file is read whole, with every link; data.samples is a sample table, which bandage-figure does not read',
+  )
+  expect(() => {
+    checkHonoured({ data: GFA })
+  }).not.toThrow()
 })

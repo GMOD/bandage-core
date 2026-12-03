@@ -18,7 +18,7 @@ import { backboneGenes } from '../genes/backboneGenes'
 import { graphSpecOf } from '../grammar/read'
 import { specFigureInputs } from '../specFigure'
 import { decodeText } from './decodeText'
-import { dataFormat, isUrl, readWalkFile } from './graphData'
+import { checkHonoured, dataFormat, isUrl, readWalkFile } from './graphData'
 
 import type { GeneModel } from '../genes/genePins'
 import type { GeneData, GraphData, GraphSpec } from '../grammar/spec'
@@ -253,6 +253,7 @@ async function main() {
     process.exit(2)
   }
   const spec = graphSpecOf(JSON.parse(await readFile(file, 'utf8')))
+  checkHonoured(spec)
   const svg = await renderSpec(spec, path.dirname(file))
   if (values.out) {
     await writeFile(values.out, svg)

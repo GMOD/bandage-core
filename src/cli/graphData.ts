@@ -3,7 +3,8 @@ import { CUT_PRESETS, WalkFile } from '@gmod/gfa-tabix'
 import { parseRegion } from '../gbzCut'
 import { panSNSample } from '../pansn'
 
-import type { GraphData } from '../grammar/spec'
+import type { Problem } from '../grammar/read'
+import type { GraphData, GraphSpec } from '../grammar/spec'
 
 export const isUrl = (s: string) => /^https?:\/\//.test(s)
 
@@ -52,4 +53,105 @@ export async function readWalkFile(
     nodeLimit: data.limits?.nodes,
   })
   return { tables, name: `${sample} ${data.region}` }
+}
+
+const WHOLE = 'a GFA file is read whole'
+
+const TABIX = {
+  path: 'data.format.type',
+  message:
+    "tabix is gfa-to-tabix's node and link index, which GGV's GfaTabixAdapter reads; bandage-figure reads gfa, gbz and walks",
+}
+
+// The data keys bandage-figure cannot honour for the format it reads, and why
+export function cliRefusals(spec: GraphSpec): Problem[] {
+  const data = spec.data ?? {}
+  const format = dataFormat(data)
+  const gfa = format === 'gfa'
+  const gbz = format === 'gbz'
+  const walks = format === 'walks'
+  const region =
+    data.region === undefined ? undefined : parseRegion(data.region)
+  const bp = region && region.end - region.start
+  const bpLimit = data.limits?.bp
+  const checks = [
+    {
+      path: 'data.url',
+      refused: data.url === undefined,
+      message: 'is missing, and names the graph bandage-figure reads',
+    },
+    {
+      path: 'data.region',
+      refused: !gfa && data.region === undefined,
+      message: `is missing, and a ${gbz ? 'gbz-base database' : 'walk file'} is read a region at a time`,
+    },
+    {
+      path: 'data.index',
+      refused: gfa && data.index !== undefined,
+      message: `names a gbz-base haplotype index or a walk file's directory, and ${WHOLE}, with none`,
+    },
+    {
+      path: 'data.links',
+      refused: !walks && data.links !== undefined,
+      message: `picks the links a walk-file cut keeps, and ${gfa ? `${WHOLE}, with every link` : 'a gbz-base cut takes no choice of links'}`,
+    },
+    {
+      path: 'data.expand',
+      refused: !walks && data.expand !== undefined,
+      message: `names walks a walk-file cut reads whole where it would abridge them, and ${gfa ? WHOLE : 'a gbz-base cut abridges none'}`,
+    },
+    {
+      path: 'data.context',
+      refused: gfa && data.context !== undefined,
+      message: `is the graph a cut keeps past the region, and ${WHOLE}`,
+    },
+    {
+      path: 'data.snarls',
+      refused: !gbz && data.snarls !== undefined,
+      message: `picks the snarls a gbz-base cut keeps whole, and ${gfa ? WHOLE : 'a walk-file cut has none'}`,
+    },
+    {
+      path: 'data.haplotypes',
+      refused: gfa && !spec.rows?.show && data.haplotypes !== undefined,
+      message: `picks the walks a cut keeps, and ${WHOLE}, with every walk; it picks the walk rows rows.show draws`,
+    },
+    {
+      path: 'data.limits.nodes',
+      refused: gfa && data.limits?.nodes !== undefined,
+      message: `bounds the nodes a cut reads, and ${WHOLE}`,
+    },
+    {
+      path: 'data.limits.bp',
+      refused:
+        bpLimit !== undefined && (gfa || (bp !== undefined && bp > bpLimit)),
+      message: gfa
+        ? `bounds the region a cut reads, and ${WHOLE}`
+        : `is ${bpLimit} bp, and data.region spans ${bp} bp`,
+    },
+    {
+      path: 'data.resolution',
+      refused: data.resolution !== undefined,
+      message:
+        "picks which of a walk file's tiers GGV's adapter reads, and bandage-figure reads the one file data.url names",
+    },
+    {
+      path: 'data.samples',
+      refused: data.samples !== undefined,
+      message: 'is a sample table, which bandage-figure does not read',
+    },
+  ]
+  return format === 'tabix'
+    ? [TABIX]
+    : checks
+        .filter(check => check.refused)
+        .map(({ path, message }) => ({ path, message }))
+}
+
+export function checkHonoured(spec: GraphSpec) {
+  const refusals = cliRefusals(spec)
+  if (refusals.length > 0) {
+    throw new Error(
+      `the spec asks what bandage-figure cannot honour: ${refusals.map(p => `${p.path} ${p.message}`).join('; ')}`,
+    )
+  }
 }
