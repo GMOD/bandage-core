@@ -30,6 +30,7 @@ import {
   depthSqrtScale,
   isDepthLinear,
   nodeThickness,
+  widthRange,
 } from './channels'
 import { GRAPH_DEFAULTS, withDefaults } from './defaults'
 import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from './fields'
@@ -68,8 +69,6 @@ export interface Fallback {
 }
 
 export const OFF_REFERENCE_COLOR = abgrHex(cssAbgr(REFERENCE_RAMP_ALT_CSS) ?? 0)
-
-const LEAST_FREQUENCY = 0.05
 
 interface Context {
   graph: Graph
@@ -274,10 +273,7 @@ function nodeWidth(
                   scale: {
                     domainMin: 0,
                     domainMax: DEPTH_SPREAD,
-                    range: [
-                      thickness * LEAST_FREQUENCY,
-                      thickness * DEPTH_SPREAD,
-                    ],
+                    range: widthRange(channel, thickness),
                     invalid: thickness,
                     ...scale,
                   },
@@ -292,7 +288,7 @@ function nodeWidth(
                           domainMax: extent(nodeValues(channel.field, context))
                             .max,
                         }),
-                    range: [MIN_WALKS_PX, thickness],
+                    range: widthRange(channel, thickness),
                     ...scale,
                   },
                 }

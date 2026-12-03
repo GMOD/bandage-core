@@ -656,6 +656,8 @@ export {
   depthSqrtScale,
   isDepthLinear,
   nodeThickness,
+  widthAt,
+  widthRange,
 } from './grammar/channels'
 export {
   HAIRLINE_PX,

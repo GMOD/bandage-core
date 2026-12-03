@@ -1,3 +1,5 @@
+import { MIN_WALKS_PX } from '../nodeWidths'
+
 import type { NumberChannel, NumberScale } from './spec'
 
 export const NODE_PX = 6
@@ -5,6 +7,7 @@ export const LINK_PX = 2
 export const DEPTH_SPREAD = 3
 export const DELETION_SPREAD = 2.2
 const LEAST_DEPTH = 0.3
+const LEAST_FREQUENCY = 0.05
 
 // The sqrt scale a by-depth width takes, centred on the length-weighted mean
 // depth `mean`: the mean draws at `thickness`, nine times it at three times
@@ -16,6 +19,25 @@ export const depthSqrtScale = (mean: number, thickness: number) =>
     range: [thickness * LEAST_DEPTH, thickness * DEPTH_SPREAD],
     type: 'sqrt',
   }) as const satisfies NumberScale
+
+export const widthRange = (channel: NumberChannel, px: number) =>
+  channel.field === 'frequency'
+    ? [px * LEAST_FREQUENCY, px * DEPTH_SPREAD]
+    : channel.field === 'depth' && channel.scale?.type === 'sqrt'
+      ? depthSqrtScale(1, px).range
+      : [MIN_WALKS_PX, px]
+
+export function widthAt<F extends string>(
+  channel: NumberChannel<F>,
+  px: number,
+): NumberChannel<F> {
+  return channel.field === undefined
+    ? { value: px }
+    : {
+        ...channel,
+        scale: { ...channel.scale, range: widthRange(channel, px) },
+      }
+}
 
 export const isDepthLinear = (channel: NumberChannel | undefined) =>
   channel?.field === 'depth' && (channel.scale?.type ?? 'linear') === 'linear'

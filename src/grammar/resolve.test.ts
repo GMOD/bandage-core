@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 import { loadGraph } from '../pipeline'
+import { NODE_PX, nodeThickness, widthAt } from './channels'
 import { readGraphSpec } from './read'
 import {
   OFF_REFERENCE_COLOR,
@@ -334,3 +335,21 @@ test('a colour stating only a scale is unset, by position on an anchored graph o
       .nodes?.encoding?.color,
   ).toEqual({ value: UNIFORM_COLOR })
 })
+
+test.each([
+  { field: 'frequency' },
+  { field: 'depth', scale: { type: 'sqrt' } },
+  { field: 'depth', scale: { type: 'linear' } },
+  { field: 'length' },
+] as const)(
+  'a width by $field stated at a thickness runs over the range the resolver gives it there, and reads that thickness back',
+  channel => {
+    const stated = widthAt(channel, NODE_PX)
+    expect(
+      resolved({ nodes: { encoding: { strokeWidth: channel } } }, hbb).spec
+        .nodes?.encoding?.strokeWidth?.scale?.range,
+    ).toEqual(stated.scale?.range)
+    expect(nodeThickness(widthAt(channel, 9))).toBeCloseTo(9)
+    expect(widthAt({}, 9)).toEqual({ value: 9 })
+  },
+)
