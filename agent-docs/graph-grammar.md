@@ -285,6 +285,11 @@ into its spelling rulings once GGV's schema is checked against them.
   carry the walks' colours, so an anchored graph's position ramp is not the
   unset colour there as it is for nodes and walk rows. A tube map's fold takes a
   threshold in bp: `auto` is set by a zoom it has none of
+- **`walks[].name`** names a walk in full, or by a prefix of one walk's PanSN
+  name at a `#`, as `HG00097#1` for `HG00097#1#CM094067.1`, which the resolver
+  expands to that walk's name. A prefix several walks begin, or none, is left as
+  stated, lifts nothing and is named as a fallback; `figureData` returns every
+  name that lifted no walk as `unmatchedWalks`, for a host to warn of
 - **Walk families are assigned across the list**, so the resolver fills each
   `walks[]` entry's colour from the others, as one walk alone shades along
   itself and walks together take a family each

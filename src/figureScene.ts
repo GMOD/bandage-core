@@ -2,7 +2,12 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { facetCells, facetSettingOf } from './facetGrid'
 import { parseRegion } from './gbzCut'
 import { graphSpecOf, refused } from './grammar/read'
-import { resolvedSpecOf, walkLayerOf, walkSpecOf } from './grammar/resolve'
+import {
+  resolvedSpecOf,
+  walkLayerOf,
+  walkNamesMatched,
+  walkSpecOf,
+} from './grammar/resolve'
 import { walkRowsExtent } from './layout/walkRowLayout'
 import { pathColorsLegible, pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds } from './pipeline'
@@ -43,7 +48,15 @@ export function figureScene(
   const threads = graph.threadFold
     ? threadLayers(graph, (given.walks ?? []).map(walkLayerOf))
     : undefined
-  const stated = threads ? { ...given, walks: threads.map(walkSpecOf) } : given
+  const threaded = threads
+    ? { ...given, walks: threads.map(walkSpecOf) }
+    : given
+  const stated = threaded.walks
+    ? {
+        ...threaded,
+        walks: walkNamesMatched(threaded.walks, graph).walks,
+      }
+    : threaded
   const spec =
     stated.frame === 'view' && !o.view
       ? refused([

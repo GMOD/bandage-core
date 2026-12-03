@@ -282,3 +282,31 @@ test('a walk layer maps reference to position, and its scheme under scale', () =
   })
   expect(walkLayerOf(walkSpecOf(layer))).toEqual(layer)
 })
+
+test("a walk named by a PanSN prefix at a '#' takes the one walk it begins, and a prefix several walks begin, or none, is left as stated and named", () => {
+  const full = hbb.paths!.find(p => p.name.startsWith('HG00097#'))!.name
+  for (const name of ['HG00097#1', 'HG00097']) {
+    const { spec, fallbacks } = resolved({ walks: [{ name }] }, hbb)
+    expect(spec.walks?.[0]?.name).toBe(full)
+    expect(fallbacks.map(f => f.path)).not.toContain('walks[0].name')
+  }
+  expect(
+    resolved({ walks: [{ name: 'HG0009' }] }, hbb).spec.walks?.[0]?.name,
+  ).toBe('HG0009')
+  const twice = loadGraph(
+    ['S\ta\tA', 'W\ts\t1\tc\t0\t1\t>a', 'W\ts\t2\tc\t0\t1\t>a'].join('\n'),
+    'twice',
+  )
+  const { spec, fallbacks } = resolved(
+    { walks: [{ name: 's#1' }, { name: 's' }, { name: 't' }] },
+    twice,
+  )
+  expect(spec.walks?.map(w => w.name)).toEqual(['s#1#c', 's', 't'])
+  expect(fallbacks.filter(f => f.path.startsWith('walks'))).toEqual([
+    {
+      path: 'walks[1].name',
+      reason: 'begins 2 walks, s#1#c, s#2#c: none lifted; name one in full',
+    },
+    { path: 'walks[2].name', reason: 'names no walk in the graph: not lifted' },
+  ])
+})

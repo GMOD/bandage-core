@@ -178,7 +178,12 @@ function nodeColor(
       }
 }
 
-function named<T>(context: Context, path: string, reason: string, value: T) {
+function named<T>(
+  context: Pick<Context, 'fallbacks'>,
+  path: string,
+  reason: string,
+  value: T,
+) {
   context.fallbacks.push({ path, reason })
   return value
 }
@@ -595,6 +600,40 @@ const holds = (paths: readonly GraphPath[] | undefined, name: string) =>
     path => pathOrigin(path.name).name === pathOrigin(name).name,
   )
 
+function firstPieces(graph: Graph) {
+  const pieces = new Map<string, string>()
+  for (const { name } of graph.paths ?? []) {
+    const origin = pathOrigin(name).name
+    if (!pieces.has(origin)) {
+      pieces.set(origin, name)
+    }
+  }
+  return pieces
+}
+
+export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
+  const pieces = [...firstPieces(graph)]
+  const fallbacks: Fallback[] = []
+  const matched = walks.map((walk, i) => {
+    const begun = pieces.filter(([origin]) =>
+      origin.startsWith(`${walk.name}#`),
+    )
+    return holds(graph.paths, walk.name)
+      ? walk
+      : begun.length === 1
+        ? { ...walk, name: begun[0]![1] }
+        : named(
+            { fallbacks },
+            `walks[${i}].name`,
+            begun.length
+              ? `begins ${begun.length} walks, ${begun.map(([origin]) => origin).join(', ')}: none lifted; name one in full`
+              : 'names no walk in the graph: not lifted',
+            walk,
+          )
+  })
+  return { walks: matched, fallbacks }
+}
+
 // Each lifted walk's colour, assigned across the list as walkLift assigns
 // it: one walk alone shades along itself, walks together take a family each
 // and the reference grey, and ramps sharing a family split it
@@ -715,6 +754,8 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     shared: full.resolve?.scale?.strokeWidth !== 'independent',
     fallbacks: [],
   }
+  const matched = walkNamesMatched(full.walks ?? [], graph)
+  context.fallbacks.push(...matched.fallbacks)
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
   const strokeWidth =
@@ -753,7 +794,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
         strokeWidth: threadWidth(full.threads?.encoding?.strokeWidth, context),
       },
     },
-    walks: walkColors(full.walks ?? [], context),
+    walks: walkColors(matched.walks, context),
   }
   return problems.length > 0
     ? { problems }

@@ -1092,3 +1092,15 @@ test('a skip is drawn as a deletion, its rows carrying the reference bp it skips
   const links = rowsWhere(i => d.edges.mark[i] === 'link')
   expect(new Set(links(d.edges.skipped))).toEqual(new Set([0]))
 })
+
+test('a walk named by its sample and haplotype is lifted as the walk it begins, and the names that begin no walk come back for a host to warn of', async () => {
+  const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
+    layout: { mode: 'auto' },
+    data: { reference: 'R' },
+  })
+  const d = figureData(graph, layout, {
+    spec: { walks: [{ name: 'A#1' }, { name: 'B#1' }] },
+  })
+  expect(d.keys.name).toEqual(['A#1#chr'])
+  expect(d.unmatchedWalks).toEqual(['B#1'])
+})
