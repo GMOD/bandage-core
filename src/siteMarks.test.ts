@@ -23,10 +23,10 @@ import { foldThreads, threadLayers } from './threadFold'
 import { SITE_PALE_KEY, SITE_TICK_KEY, siteGroupTickKey } from './threadKey'
 import { walkLift } from './walkHighlight'
 
-import type { GraphSpec } from './grammar/spec'
+import type { FoldStep, GraphSpec } from './grammar/spec'
 import type { NodeStroke } from './renderer/types'
 import type { SiteEncoding } from './siteEncoding'
-import type { Graph, GraphNode, Sites } from './types'
+import type { Graph, GraphNode } from './types'
 
 // one site whose carriers' own sequence is 1,000 bp (three haplotypes), 1,010
 // bp, 2,000 bp (two), 2,600 bp and 4,000 bp, between a and b
@@ -67,7 +67,7 @@ const encodingOf = (band?: keyof typeof BAND_ENCODINGS) =>
   band === undefined ? {} : { encoding: BAND_ENCODINGS[band] }
 
 const foldOf = (
-  sites?: Sites,
+  sites?: FoldStep['sites'],
   belowBp = 500,
   band?: keyof typeof BAND_ENCODINGS,
 ) => {
@@ -173,7 +173,7 @@ function alongShare(
 test('by default a site is one node at its longest carrier, holding each length its carriers have and the groups it draws open', () => {
   const graph = foldOf()
   const site = siteOf(graph)!
-  expect(graph.threadFold?.sites).toBe('collapsed')
+  expect(graph.threadFold?.sites).toBeUndefined()
   expect(graph.threadFold?.encoding).toEqual(PLAIN_SITE)
   expect(site.length).toBe(4000)
   expect(site.alleleLengths).toEqual([
@@ -536,11 +536,11 @@ const TWO = [
 ].join('\n')
 
 test("the key follows the marks drawn: a band's pale stretch only where one is, whichever sites are open", () => {
-  const twoSites = (openSites: { leaves: number; rejoins: number }[]) => {
+  const twoSites = (sites: { leaves: number; rejoins: number }[]) => {
     const fold = foldThreads(
       loadGraph(TWO, 'two', { referencePath: 'ref#0#chr' }),
       500,
-      { openSites },
+      { sites },
     )
     if (!fold.folded) {
       throw new Error(fold.reason)
@@ -686,7 +686,7 @@ test('a site a host hands back as open folds as it does open, and every node of 
   const fold = foldThreads(
     loadGraph(SITE, 'site', { referencePath: 'ref#0#chr' }),
     500,
-    { openSites: [band.site!] },
+    { sites: [band.site!] },
   )
   const graph = fold.folded ? fold.graph : undefined
   const branches = graph?.nodes.filter(node => !node.stable) ?? []

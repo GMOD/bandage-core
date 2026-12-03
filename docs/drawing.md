@@ -158,16 +158,16 @@ At overview, the drawing shows structure, not every SNP.
   `meta.spec` is the spec as resolved on the graph
 - Lifted lanes are never thinner than `MIN_LANE_STROKE_PX`
 
-## Sites of a folded graph (`sites`, `openSites`, `encoding`)
+## Sites of a folded graph (`sites`, `encoding`)
 
-`foldThreads` and `foldThreadRuns` draw a site, the place where haplotypes leave
-the reference and rejoin it, by three options:
+`foldThreads`, `foldThreadRuns` and `foldedCut` draw a site, the place where
+haplotypes leave the reference and rejoin it, by two options:
 
-- `sites`: `'collapsed'` (the default) draws each site as one node, a band, for
-  all its lengths; `'open'` draws a node for each group of lengths within the
-  fold's threshold of the most common length among them
-- `openSites`: sites, as `{ leaves, rejoins }` from a node's `site`, drawn open
-  while `sites` collapses the rest
+- `sites`, the fold step's: unset, each site is one node, a band, for all its
+  lengths; `'open'` draws a node for each group of lengths within the fold's
+  threshold of the most common length among them; a list of sites, as
+  `{ leaves, rejoins }` from a node's `site`, draws those open and bands the
+  rest
 - `encoding`, how a band is drawn, the spec's `sites.encoding`, each channel
   naming the field it shows (`siteEncoding.ts`):
   - `strokeWidth: { field: 'haplotypes' }` lays the band at its longest group's

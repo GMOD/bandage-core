@@ -15,16 +15,16 @@ import { pushTo } from './util/groups'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
+import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
-import type { Graph, GraphPath, SiteLength, Sites } from './types'
+import type { Graph, GraphPath, SiteLength } from './types'
 import type { WalkLayer } from './walkEncoding'
 import type {
   Branch,
   Folded,
   FoldedNode,
   FoldedWalk,
-  SiteRef,
 } from '@jbrowse/graph-fold'
 
 // A graph with walks at a size no pane can show step by step: graph-fold
@@ -425,8 +425,7 @@ export function foldedGraph(
     tracks,
     stepless = 0,
     departing = [],
-    sites = 'collapsed',
-    openSites = [],
+    sites,
     encoding,
     ownRuns,
     referenceGoesOn,
@@ -437,8 +436,7 @@ export function foldedGraph(
     tracks: readonly ThreadWalk[]
     stepless?: number
     departing?: readonly string[]
-    sites?: Sites
-    openSites?: readonly SiteRef[]
+    sites?: FoldStep['sites']
     encoding?: SiteEncoding
     ownRuns?: OwnRows
     // the sides on which the read holds the reference's steps past the
@@ -450,15 +448,13 @@ export function foldedGraph(
   const plain = siteEncoding.strokeWidth?.field === 'haplotypes'
   const index = new Map(fold.nodes.map((node, i) => [node.name, i]))
   const opened = (node: FoldedNode) =>
-    openSites.some(
+    sites === 'open' ||
+    (sites ?? []).some(
       site =>
         site.leaves === node.site?.leaves && site.rejoins === node.site.rejoins,
     )
   const banded = (node: FoldedNode) =>
-    sites === 'collapsed' &&
-    node.kind === 'branch' &&
-    node.cluster !== undefined &&
-    !opened(node)
+    node.kind === 'branch' && node.cluster !== undefined && !opened(node)
   const lengthOf = new Map(
     fold.nodes.map(node => [node.name, node.sequenceLength]),
   )
@@ -832,13 +828,11 @@ export function foldThreads(
   belowBp: number,
   {
     cluster = true,
-    sites = 'collapsed',
-    openSites = [],
+    sites,
     encoding,
   }: {
     cluster?: boolean
-    sites?: Sites
-    openSites?: readonly SiteRef[]
+    sites?: FoldStep['sites']
     encoding?: SiteEncoding
   } = {},
 ): ThreadFoldResult {
@@ -854,7 +848,7 @@ export function foldThreads(
     foldGraph(read.nodes, read.tracks, {
       threshold: belowBp,
       cluster,
-      openSites: sites === 'open' ? 'all' : [...openSites],
+      openSites: sites === 'open' ? 'all' : [...(sites ?? [])],
       referenceRevisits: read.referenceRevisits,
       ends: read.ends,
     })
@@ -876,7 +870,6 @@ export function foldThreads(
       stepless,
       departing: graph.departures?.names,
       sites,
-      openSites,
       encoding,
       ownRuns: graph.departures,
       referenceGoesOn,

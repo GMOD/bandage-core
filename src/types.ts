@@ -3,6 +3,7 @@ import type { StableCoordinate } from './gfa-core/index'
 import type { GraphGap } from './gfa/departures'
 import type { DepartureTable } from './gfa/graphTables'
 import type { PathEnds } from './gfa/walkRuns'
+import type { FoldStep } from './grammar/spec'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { PathVisits } from './pathVisits'
 import type { SiteEncoding } from './siteEncoding'
@@ -47,7 +48,7 @@ export interface GraphNode {
   // reference between, as start and end on its contig, empty where they
   // rejoin where they left
   replaces?: { start: number; end: number }
-  // set on a node foldThreads drew, with `sites: 'collapsed'`, for alleles of
+  // set on a node foldThreads drew, with its site not open, for alleles of
   // several lengths at one site: each length its carrying haplotypes have
   // there, in order, with how many have it and of those how many have no
   // longer one there, so the haplotypes at least `t` bp long are the sum of
@@ -62,7 +63,7 @@ export interface GraphNode {
   threadLengths?: Readonly<Record<string, readonly number[]>>
   // set on a node foldThreads drew off the reference that names its site:
   // where on the reference its carriers leave it and rejoin it, which a host
-  // hands back as `openSites` to draw that site open
+  // hands back in the fold step's `sites` to draw that site open
   site?: { leaves: number; rejoins: number }
   // set on a site's node where the fold was handed its walks' own runs: each
   // walk whose own sequence at the site lies wholly in the read, of a length
@@ -89,12 +90,6 @@ export interface SiteGroup {
   minLength: number
   maxLength: number
 }
-
-// How a fold draws the alleles of one site, where its walks leave and rejoin
-// the reference: 'collapsed', one node, drawn as its site encoding says
-// (siteEncoding.ts); 'open', a node for each group of lengths within the
-// fold's threshold of the most carried among them
-export type Sites = 'open' | 'collapsed'
 
 export interface GraphEdge {
   from: string
@@ -209,7 +204,7 @@ export interface Graph {
     walks: number
     stepless: number
     departing: string[]
-    sites?: Sites
+    sites?: FoldStep['sites']
     // the site encoding the fold drew its bands for (siteEncoding.ts)
     encoding?: SiteEncoding
   }

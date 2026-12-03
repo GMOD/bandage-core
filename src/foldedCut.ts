@@ -2,9 +2,10 @@ import { foldVariants } from './foldVariants'
 import { clipToWindow } from './layout/trimToWindow'
 import { foldThreads } from './threadFold'
 
+import type { FoldStep } from './grammar/spec'
 import type { SiteEncoding } from './siteEncoding'
 import type { ThreadEvent } from './threadFold'
-import type { Graph, PathOrigin, Sites } from './types'
+import type { Graph, PathOrigin } from './types'
 
 // A fold to `auto` folds a variant under this many px of the view: the width
 // `gfa-to-tabix build` gives a backbone node at a coarse tier's handover
@@ -33,14 +34,12 @@ export function foldedCut(
   {
     region,
     threads = true,
-    sites = 'collapsed',
-    openSites = [],
+    sites,
     encoding,
   }: {
     region?: { start: number; end: number }
     threads?: boolean
-    sites?: Sites
-    openSites?: readonly { leaves: number; rejoins: number }[]
+    sites?: FoldStep['sites']
     encoding?: SiteEncoding
   } = {},
 ): FoldedCut {
@@ -48,7 +47,7 @@ export function foldedCut(
   const threaded =
     foldsThreads(foldBelowBp, threads) &&
     graph.paths?.some(path => path.nodeIds.length > 0)
-      ? foldThreads(graph, foldBelowBp, { sites, openSites, encoding })
+      ? foldThreads(graph, foldBelowBp, { sites, encoding })
       : undefined
   const folded = walked
     ? (threaded?.graph ?? graph)

@@ -6,11 +6,12 @@ import { pathOrigin } from './pathAnchoring'
 import { foldedGraph, haplotypeOf, threadEvents } from './threadFold'
 
 import type { WalkRunsTables } from './gfa/walkRuns'
+import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
-import type { Graph, Sites } from './types'
-import type { Folded, RunsInput, SiteRef } from '@jbrowse/graph-fold'
+import type { Graph } from './types'
+import type { Folded, RunsInput } from '@jbrowse/graph-fold'
 
 // A window's walks read as runs, @gmod/gfa-tabix's `getRunsForRange`, folded as
 // foldThreads folds the same window's cut: no step is made of a run, so a
@@ -138,8 +139,7 @@ type ThreadRunsRead = ReturnType<typeof threadRunsInput>
 export interface ThreadRunsOptions {
   cluster?: boolean
   name?: string
-  sites?: Sites
-  openSites?: readonly SiteRef[]
+  sites?: FoldStep['sites']
   encoding?: SiteEncoding
   ownRuns?: OwnRows
 }
@@ -148,14 +148,7 @@ export interface ThreadRunsOptions {
 export function foldThreadRunsInput(
   read: ThreadRunsRead,
   belowBp: number,
-  {
-    cluster = true,
-    name,
-    sites = 'collapsed',
-    openSites = [],
-    encoding,
-    ownRuns,
-  }: ThreadRunsOptions = {},
+  { cluster = true, name, sites, encoding, ownRuns }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
   const fold =
@@ -163,7 +156,7 @@ export function foldThreadRunsInput(
     foldRuns(ready.input, {
       threshold: belowBp,
       cluster,
-      openSites: sites === 'open' ? 'all' : [...openSites],
+      openSites: sites === 'open' ? 'all' : [...(sites ?? [])],
       referenceRevisits: 0,
     })
   const threads = (
@@ -183,7 +176,6 @@ export function foldThreadRunsInput(
       tracks: walks,
       departing,
       sites,
-      openSites,
       encoding,
       ownRuns,
       referenceGoesOn,

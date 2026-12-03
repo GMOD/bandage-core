@@ -43,8 +43,7 @@ function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
     ? (specTubeMapFold(graph, spec)?.graph ?? graph)
     : foldedCut(graph, graph.reads ? 0 : threshold, {
         region: spec.data?.region ? parseRegion(spec.data.region) : undefined,
-        sites: step.sites === 'open' ? 'open' : 'collapsed',
-        openSites: step.sites === 'open' ? [] : (step.sites ?? []),
+        sites: step.sites,
         encoding: siteEncodingOf(spec.sites?.encoding),
       }).graph
 }

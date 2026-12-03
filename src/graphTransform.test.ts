@@ -88,7 +88,7 @@ test("a fold to 'auto' takes FOLD_PX of the figure's px in bp, over its region o
 test("a fold's sites step drawn open keeps a node for each allele the collapsed fold draws as one", () => {
   const collapsed = run(sites, [{ type: 'fold', threshold: 500 }])
   const open = run(sites, [{ type: 'fold', threshold: 500, sites: 'open' }])
-  expect(collapsed.threadFold?.sites).toBe('collapsed')
+  expect(collapsed.threadFold?.sites).toBeUndefined()
   expect(open.threadFold?.sites).toBe('open')
 })
 

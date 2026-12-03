@@ -503,7 +503,6 @@ export type {
   SiteCarrier,
   SiteGroup,
   SiteLength,
-  Sites,
 } from './types'
 
 export {
