@@ -118,7 +118,7 @@ const movedInk = (node: GraphNode, own: number) =>
 export const LIFT_BACKDROP_CSS = abgrToCssRgba(
   fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA),
 )
-// A node drawn under `drawPaths` is split into one lengthwise stripe per path in
+// A node drawn under `paths.show` is split into one lengthwise stripe per path in
 // the graph, in the legend's own order, and a path that does not visit the node
 // leaves its slot empty. The slot is what makes carriage readable: an absence
 // lands in the same place on every node, so "which sample skips this segment"
@@ -134,8 +134,8 @@ export const LIFT_BACKDROP_CSS = abgrToCssRgba(
 // does not shrink to a joint.
 //
 // How many paths is too many to colour at all is not decided here — it is one
-// rule over the stripes, the ribbons and the key, so the model resolves it and
-// hands down the answer as `drawPaths`. See MAX_PATH_COLORS.
+// rule over the stripes, the ribbons and the key, so the resolver turns
+// `paths.show` off past MAX_PATH_COLORS and names why.
 //
 // A stripe below this many screen px is not a color, it is aliasing between
 // neighbouring stripes. Under it the node keeps its own scheme colour.
@@ -596,11 +596,6 @@ export interface BuildOptions {
   // width, link width, thread width, the fade, sites, line ends and
   // whether small sites fold all come from it
   spec: GraphSpec
-  // Whether to paint per path — the RESOLVED answer, not the spec's
-  // `paths.show`. Past MAX_PATH_COLORS a graph's paths are not drawable as
-  // colours at all and the model hands over `false`, which is the one place
-  // that decides it for the stripes, the ribbons and the key together.
-  drawPaths: boolean
   // walks lifted out: each draws a lane of its own along the nodes it visits,
   // their links draw dark and heavy, and everything else fades to a fraction
   // of its alpha
@@ -857,9 +852,9 @@ function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
     deletionRoutes,
     hiddenEdges,
     highlight,
-    drawPaths,
     spec,
   } = options
+  const drawPaths = spec.paths?.show === true
   return archlessCache(
     curves,
     [
@@ -950,7 +945,6 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     graph,
     nodeById,
     spec,
-    drawPaths,
     highlight,
     axis,
     viewportBounds,
@@ -960,6 +954,7 @@ export function buildGeometry(options: BuildOptions): RenderBatch {
     version = 0,
   } = options
   const paint = graphPaint(spec, graph)
+  const drawPaths = spec.paths?.show === true
   const contigThickness = paint.thickness
   const connectorThickness = paint.connector
   const linearLayout = spec.layout?.linear

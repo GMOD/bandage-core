@@ -148,7 +148,6 @@ function drawn(
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec,
-    drawPaths: false,
     highlight,
   })
   // a node's lanes, without the grey underlay of walks not lifted
@@ -458,7 +457,6 @@ function speckHeads(walks: Lifted[]) {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec,
-    drawPaths: false,
     highlight: walkLift(graph, spec)!,
   })
   return batch.arrows.filter(a => a.walk !== undefined)
@@ -517,7 +515,6 @@ function chain(viewportBounds?: BuildOptions['viewportBounds']) {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec,
-    drawPaths: false,
     highlight: walkLift(graph, spec),
     ...(viewportBounds ? { viewportBounds } : {}),
   })

@@ -166,7 +166,6 @@ test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, and its fee
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: drawnSpec(graph),
-    drawPaths: false,
     axis: { scaleX: 1, scaleY: 1 },
   })
   const stroke = (edge: number) =>
@@ -351,7 +350,6 @@ test('at the fit, a padded arm and a skip over folded skips each draw within the
         },
       },
     }),
-    drawPaths: false,
     axis,
   })
   const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
@@ -498,7 +496,6 @@ async function drawnAtFit(graph: Graph) {
         },
       },
     }),
-    drawPaths: false,
     axis: { scaleX: fit.scale, scaleY: fit.scale },
   })
   return { result, fit, batch }

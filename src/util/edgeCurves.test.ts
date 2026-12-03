@@ -84,7 +84,6 @@ test('the drawing and the hit index draw from the same curve objects', () => {
       nodes: { encoding: { strokeWidth: { value: 10 } } },
       links: { encoding: { strokeWidth: { value: 4 } } },
     }),
-    drawPaths: false,
     axis: iso,
   })
   const index = new EdgeSpatialIndex(positions, graph, false, iso)

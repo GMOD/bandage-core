@@ -23,6 +23,8 @@ function nodeColor(batch: RenderBatch, id: string) {
   return batch.nodeStrokes[batch.nodeStrokeRuns.get(id)!.start]!.color
 }
 
+const PATHS: GraphSpec = { paths: { show: true } }
+
 const specOf = (
   graph: Graph,
   nodePx: number,
@@ -71,7 +73,6 @@ test('produces non-empty geometry for simple graph', () => {
     graph: simpleGraph,
     nodeById: simpleNodeById,
     spec: specOf(simpleGraph, 5, 1.5),
-    drawPaths: false,
   })
 
   // one stroke per node, along the node's own polyline, at half its width
@@ -86,7 +87,6 @@ test('produces different geometry for different color schemes', () => {
     nodePositions: simplePositions,
     graph: simpleGraph,
     nodeById: simpleNodeById,
-    drawPaths: false,
     axis: iso(),
   }
 
@@ -112,7 +112,6 @@ test('keys the strokes by node and by edge', () => {
     nodeById: simpleNodeById,
     axis: iso(),
     spec: specOf(simpleGraph, 5, 1.5),
-    drawPaths: false,
   })
 
   expect(batch.nodeStrokeRuns.get('A+')).toEqual({ start: 0, count: 1 })
@@ -179,7 +178,6 @@ function forkDrawing(
         },
       },
     }),
-    drawPaths: false,
     deletions: new Map([[2, ['B']]]),
   })
 }
@@ -267,7 +265,6 @@ test('a walk taking a link twice counts twice, so node and link widths add up at
         },
       },
     }),
-    drawPaths: false,
   })
   expect(g.edges.map(e => e.passes)).toEqual([3, 1, 2])
   expect(nodeWidth(batch, id('b'))).toBe(6)
@@ -318,7 +315,6 @@ test('handles empty node positions gracefully', () => {
     graph: simpleGraph,
     nodeById: simpleNodeById,
     spec: specOf(simpleGraph, 5, 1.5),
-    drawPaths: false,
   })
 
   expect(batch.nodeStrokes).toHaveLength(0)
@@ -337,8 +333,7 @@ test('handles graph with paths and drawPaths', () => {
     axis: iso(),
     graph: graphWithPaths,
     nodeById: simpleNodeById,
-    spec: specOf(graphWithPaths, 5, 1.5),
-    drawPaths: true,
+    spec: specOf(graphWithPaths, 5, 1.5, PATHS),
   })
 
   expect(batch.nodeStrokes.length).toBeGreaterThan(0)
@@ -367,6 +362,11 @@ const carriageOpts = {
   spec: specOf(carriageGraph, 12, 1.5),
 }
 
+const carriagePaths = {
+  ...carriageOpts,
+  spec: specOf(carriageGraph, 12, 1.5, PATHS),
+}
+
 // distinct colors across a node's strokes
 function nodeColors(batch: RenderBatch, nodeId: string) {
   const run = batch.nodeStrokeRuns.get(nodeId)!
@@ -378,7 +378,7 @@ function nodeColors(batch: RenderBatch, nodeId: string) {
 }
 
 test('drawPaths stripes a node once per path that visits it', () => {
-  const batch = buildGeometry({ ...carriageOpts, drawPaths: true })
+  const batch = buildGeometry(carriagePaths)
 
   // A+ is on all three paths, B+ on two: the count of colors down the node is
   // its carriage, which is the whole point of striping the node rather than
@@ -394,8 +394,8 @@ test('drawPaths stripes a node once per path that visits it', () => {
 })
 
 test('stripes divide the node width rather than inflating it', () => {
-  const striped = buildGeometry({ ...carriageOpts, drawPaths: true })
-  const plain = buildGeometry({ ...carriageOpts, drawPaths: false })
+  const striped = buildGeometry(carriagePaths)
+  const plain = buildGeometry(carriageOpts)
 
   const halfWidth = (batch: RenderBatch) =>
     Math.max(...batch.nodeStrokes.map(stroke => stroke.thickness))
@@ -408,8 +408,7 @@ test('a node keeps its scheme color when a stripe would be sub-pixel', () => {
   // one-px stripe each: aliasing between neighbours rather than three colors
   const thin = buildGeometry({
     ...carriageOpts,
-    spec: specOf(carriageGraph, 3, 1.5),
-    drawPaths: true,
+    spec: specOf(carriageGraph, 3, 1.5, PATHS),
   })
   expect(nodeColors(thin, 'A+').size).toBe(1)
 })
@@ -424,10 +423,9 @@ test('the stripe offset is in world units, so zoom does not fan them apart', () 
   }
   // the stripes are laid across a width stated in screen px, so in world units
   // they must spread twice as far when the view is drawn at half the zoom
-  const near = buildGeometry({ ...carriageOpts, drawPaths: true, axis: iso() })
+  const near = buildGeometry({ ...carriagePaths, axis: iso() })
   const far = buildGeometry({
-    ...carriageOpts,
-    drawPaths: true,
+    ...carriagePaths,
     axis: iso(0.5),
   })
   expect(yAt(far, 'A+')).toBeCloseTo(yAt(near, 'A+') * 2, 5)
@@ -444,7 +442,8 @@ test('a many-path graph is not striped at all', () => {
   const batch = buildGeometry({
     ...carriageOpts,
     graph: manyPaths,
-    drawPaths: true,
+    nodeById: new Map(manyPaths.nodes.map(n => [n.id, n])),
+    spec: specOf(manyPaths, 12, 1.5, PATHS),
   })
   // forty colors down one node is not a reading, so the node keeps its own
   expect(nodeColors(batch, 'A+').size).toBe(1)
@@ -457,7 +456,6 @@ test('viewport culling skips off-screen nodes', () => {
     graph: simpleGraph,
     nodeById: simpleNodeById,
     spec: specOf(simpleGraph, 5, 1.5),
-    drawPaths: false,
     viewportBounds: { minX: -5, minY: -5, maxX: 15, maxY: 5 },
   })
 
@@ -484,7 +482,6 @@ test('viewport culling keeps a node spanning the whole viewport', () => {
     nodeById: new Map(nodes.map(n => [n.id, n])),
     axis: iso(),
     spec: specOf(graph, 5, 1.5),
-    drawPaths: false,
     viewportBounds: { minX: 20_000, minY: -100, maxX: 21_000, maxY: 100 },
   })
 
@@ -517,7 +514,6 @@ test('node-length color scheme produces distinct colors for different lengths', 
     spec: specOf(graph, 5, 1.5, {
       nodes: { encoding: { color: { field: 'length' } } },
     }),
-    drawPaths: false,
   })
 
   expect(nodeColor(batch, 'short+')).not.toBe(nodeColor(batch, 'long+'))
@@ -556,7 +552,6 @@ test('rainbow color scheme produces distinct colors for nodes at different indic
         encoding: { color: { field: 'order', scale: { scheme: 'wheel' } } },
       },
     }),
-    drawPaths: false,
   })
 
   const colors = ['A+', 'B+', 'C+'].map(id => nodeColor(batch, id))
@@ -579,7 +574,6 @@ test('builds geometry for a self-loop edge', () => {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 5, 1.5),
-    drawPaths: false,
     axis: iso(),
   })
   expect(batch.nodeStrokes).toHaveLength(1)
@@ -604,7 +598,6 @@ test('skips edges that reference missing node positions', () => {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 5, 1.5),
-    drawPaths: false,
     axis: iso(),
   })
   // node still builds; the dangling edge is silently dropped
@@ -748,7 +741,6 @@ describe('the reference-position ramp', () => {
       nodeById: new Map(nodes.map(n => [n.id, n])),
       axis: iso(),
       spec: positionSpec(graph, colorDomain),
-      drawPaths: false,
     })
     return Object.fromEntries(nodes.map(n => [n.id, nodeColor(batch, n.id)]))
   }
@@ -776,7 +768,6 @@ describe('the reference-position ramp', () => {
       nodeById: new Map(nodes.map(n => [n.id, n])),
       axis: iso(),
       spec: positionSpec(graph, colorDomain),
-      drawPaths: false,
     })
     return (id: string) => {
       const node = nodes.find(n => n.id === id)!
@@ -857,7 +848,6 @@ describe('the reference-position ramp', () => {
       nodeById: new Map(deepNodes.map(n => [n.id, n])),
       axis: iso(),
       spec: positionSpec(deepGraph, { start: 0, end: 1000 }),
-      drawPaths: false,
     })
     expect(nodeColor(batch, 'deep7+')).toBe(nodeColor(batch, 'deep0+'))
     expect(nodeColor(batch, 'deep7+')).toBe(packAbgr(60, 65, 72, 255))
@@ -902,7 +892,6 @@ describe('a reference node the ramp spans', () => {
       nodeById: new Map([[node.id, node]]),
       axis: iso(),
       spec: positionSpec(graph, { start: 0, end: 1000 }),
-      drawPaths: false,
     })
   }
   const hueAtBp = (bp: number) => (bp / 1000) * REFERENCE_RAMP_MAX_HUE
@@ -1018,8 +1007,7 @@ describe('abutting nodes under drawPaths', () => {
       nodePositions: positions,
       graph: abutting,
       nodeById,
-      spec: specOf(abutting, 10, 4),
-      drawPaths,
+      spec: specOf(abutting, 10, 4, drawPaths ? PATHS : {}),
     })
   }
 
@@ -1077,8 +1065,7 @@ describe('one arrowhead per edge, whatever crosses it', () => {
       nodePositions: positions,
       graph,
       nodeById,
-      spec: specOf(graph, 10, 4),
-      drawPaths,
+      spec: specOf(graph, 10, 4, drawPaths ? PATHS : {}),
     })
   }
 
@@ -1110,7 +1097,6 @@ describe('arrowhead placement', () => {
       graph: simpleGraph,
       nodeById: simpleNodeById,
       spec: specOf(simpleGraph, 6, linkPx),
-      drawPaths: false,
       axis: iso(scale),
       deletions,
     }).arrows[0]
@@ -1181,7 +1167,6 @@ describe('arrowhead placement', () => {
       graph,
       nodeById: simpleNodeById,
       spec: specOf(graph, 6, 2, spec),
-      drawPaths: false,
       axis: iso(scale),
       deletions: bypassed && new Map([[0, bypassed]]),
     })
@@ -1302,7 +1287,6 @@ describe('arrowhead placement', () => {
         graph: walked,
         nodeById: simpleNodeById,
         spec: specOf(walked, 6, thickness),
-        drawPaths: false,
         axis,
         deletions,
       })
@@ -1409,7 +1393,6 @@ test('a stub of a moved component draws paler than the same node unmoved', () =>
     axis: iso(),
     nodePositions: simplePositions,
     spec: specOf(simpleGraph, 5, 1.5),
-    drawPaths: false,
   }
   const plain = buildGeometry({
     ...opts,
@@ -1452,7 +1435,6 @@ test('a link hidden after a build with every site drawn is no longer a short ski
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 6, 2, { sites: { small: { show: true } } }),
-    drawPaths: false,
     axis: { scaleX: 0.005, scaleY: 0.005 },
     deletions: new Map([[0, []]]),
   }
@@ -1495,7 +1477,6 @@ describe('links and nodes take the colour and opacity the spec encodes', () => {
       graph: twoLinks,
       nodeById: new Map(twoLinks.nodes.map(n => [n.id, n])),
       spec: specOf(twoLinks, 5, 1.5, spec),
-      drawPaths: false,
     })
   const linkColor = (batch: RenderBatch, edge: number) =>
     batch.edgeCurves[batch.edgeCurveRuns.get(edge)!.start]!.color

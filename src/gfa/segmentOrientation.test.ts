@@ -229,7 +229,6 @@ test("its links' arrowheads point the way the reference reads", () => {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: drawnSpec(graph),
-    drawPaths: false,
     axis: { scaleX: 4, scaleY: 4 },
     stranded: true,
   })

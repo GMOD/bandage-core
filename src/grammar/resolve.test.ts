@@ -353,3 +353,28 @@ test.each([
     expect(widthAt({}, 9)).toEqual({ value: 9 })
   },
 )
+
+test('paths shown are coloured only where a drawing can tell them apart: past MAX_PATH_COLORS, or with none, the resolver turns paths.show off and names why', () => {
+  const few: Graph = {
+    ...unanchored,
+    paths: [{ name: 'p', nodeIds: ['a+', 'b+'] }],
+  }
+  expect(resolved({ paths: { show: true } }, few).spec.paths).toEqual({
+    show: true,
+  })
+  const crowded: Graph = {
+    ...unanchored,
+    paths: Array.from({ length: 20 }, (_, i) => ({
+      name: `p${i}`,
+      nodeIds: ['a+', 'b+'],
+    })),
+  }
+  const many = resolved({ paths: { show: true } }, crowded)
+  expect(many.spec.paths).toEqual({ show: false })
+  expect(many.fallbacks).toContainEqual({
+    path: 'paths.show',
+    reason: '20 paths are past the 16 colours a drawing can tell apart',
+  })
+  const none = resolved({ paths: { show: true } }, unanchored)
+  expect(none.spec.paths).toEqual({ show: false })
+})

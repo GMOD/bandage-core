@@ -59,7 +59,6 @@ function build(
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: drawnSpec(graph, spec),
-    drawPaths: false,
     axis: { scaleX: scale, scaleY: scale },
     ...more,
   })
@@ -272,7 +271,6 @@ test('geometryFold is the fold the build makes, ahead of it and kept for it', ()
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: drawnSpec(graph, hairline),
-    drawPaths: false,
     axis: { scaleX: 1.3, scaleY: 1.3 },
   }
   const fold = geometryFold(options)

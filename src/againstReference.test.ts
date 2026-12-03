@@ -64,7 +64,6 @@ function drawn(
     graph: g,
     nodeById: new Map(g.nodes.map(n => [n.id, n])),
     spec,
-    drawPaths: false,
     axis: { scaleX: scale, scaleY: scale },
     ...(lifted ? { highlight: walkLift(g, spec) } : {}),
   })

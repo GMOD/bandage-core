@@ -86,7 +86,6 @@ interface Scene {
   spec?: GraphSpec
   width?: number
   bounds?: BuildOptions['viewportBounds']
-  drawPaths?: boolean
 }
 
 const BY_POSITION: GraphSpec = {
@@ -138,7 +137,6 @@ function drawn(g: Graph, s: Scene = {}) {
     graph: g,
     nodeById: new Map(g.nodes.map(n => [n.id, n])),
     spec: sceneSpec(g, s),
-    drawPaths: s.drawPaths ?? false,
     highlight: s.lift,
     axis: axisScaleOf(fit.scale, pixelRows),
     ...(s.bounds ? { viewportBounds: s.bounds } : {}),
@@ -1018,7 +1016,6 @@ test('a node no walk steps has no pass, draws as a hairline by walks and keys as
     graph: stray,
     nodeById: new Map(stray.nodes.map(n => [n.id, n])),
     spec: sceneSpec(stray, { spec: BY_WALKS }),
-    drawPaths: false,
     axis: axisScaleOf(1, false),
   })
   const run = rebuilt.nodeStrokeRuns.get(u1.id)!
@@ -1073,7 +1070,7 @@ test('an inversion link no walk takes draws at the floor, under the link the wal
 
 test("an inversion link no walk takes draws as a plain link, not in the walk's ribbon colour", () => {
   const inversions = load(INVERSIONS, 'ref')
-  const { batch } = drawn(inversions, { drawPaths: true })
+  const { batch } = drawn(inversions, { spec: { paths: { show: true } } })
   const colors = [0, 1, 2, 3].map(
     e => batch.edgeCurves[batch.edgeCurveRuns.get(e)!.start]!.color,
   )
@@ -1091,7 +1088,9 @@ test("an inversion link no walk takes draws as a plain link, not in the walk's r
 test('link thickness is not keyed where a ribbon per walk draws the links', () => {
   const shared = load(`${GFA}\nW\tb\t1\tchr6\t0\t9\t>v1>v2>v3`, 'GRCh38')
   const linkWidths = (drawPaths: boolean) =>
-    keyOf(shared, { drawPaths, spec: LINKS_BY_WALKS })
+    keyOf(shared, {
+      spec: { ...LINKS_BY_WALKS, paths: { show: drawPaths } },
+    })
       .find(s => s.id === 'link-width')
       ?.entries.map(e => e.text)
   expect(linkWidths(false)).toEqual(['2 walks', '1 walk'])

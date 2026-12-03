@@ -34,7 +34,7 @@ export const PATH_SATURATION = 0.7
 export const PATH_LIGHTNESS = 0.5
 
 // Past this many paths a graph cannot be drawn per path at all, and the WHOLE
-// of `drawPaths` goes off with it: the node stripes, the edge ribbons and the
+// of `paths.show` goes off with it: the node stripes, the edge ribbons and the
 // key naming them.
 //
 // One number for all three because they are one statement, and they used to
@@ -55,9 +55,10 @@ export const PATH_LIGHTNESS = 0.5
 // graph carrying no paths at all already draws.
 export const MAX_PATH_COLORS = 16
 
-// Whether this graph's paths can be drawn as colours. Resolve it once and hand
-// the answer down: the geometry, the hit index and the key each used to decide
-// for themselves, which is how they came to disagree.
+// Whether this graph's paths can be drawn as colours. The resolver asks once
+// and turns paths.show off where they cannot: the geometry, the hit index and
+// the key each used to decide for themselves, which is how they came to
+// disagree.
 export function pathColorsLegible(pathCount: number) {
   return pathCount > 0 && pathCount <= MAX_PATH_COLORS
 }

@@ -69,7 +69,6 @@ function drawn(
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec,
-    drawPaths: false,
     highlight,
     deletions: deletions && new Map(deletions.map(e => [e, ['v2+']])),
     viewportBounds,
@@ -545,7 +544,6 @@ test('a drag that moves a node in place redraws its threads once the version cha
       graph,
       nodeById: new Map(graph.nodes.map(n => [n.id, n])),
       spec,
-      drawPaths: false,
       highlight: fresh ? lift() : highlight,
       version,
     })

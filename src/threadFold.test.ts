@@ -686,7 +686,6 @@ test('under the reference ramp the off-reference chip says the fold does not com
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
     spec,
-    drawPaths: false,
     axis: { scaleX: 0.1, scaleY: 0.1 },
   })
   expect(
@@ -723,7 +722,6 @@ test('a compact key names the lit threads by their counts alone and opens a seco
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
     spec,
-    drawPaths: false,
     highlight: lift,
     axis: { scaleX: 0.1, scaleY: 0.1 },
   })
@@ -894,7 +892,6 @@ function lanesOf(graph: Graph, contigThickness: number) {
       ...depthAt(contigThickness),
       sites: { small: { show: true } },
     }),
-    drawPaths: false,
     highlight: lifted(graph, allWalks(graph)),
   })
   return {
@@ -1475,7 +1472,6 @@ function drawnOnRamp(graph: Graph, highlight?: WalkLift) {
     nodeById: new Map(graph.nodes.map(node => [node.id, node])),
     spec: drawnSpec(graph, ON_RAMP),
     axis: { scaleX: 1, scaleY: 1 },
-    drawPaths: false,
     highlight,
   })
 }
@@ -1701,7 +1697,6 @@ test('the key gives a link no haplotype walks both ends of as 0 haplotypes', () 
     nodeById: new Map(thin.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
     spec,
-    drawPaths: false,
     axis: { scaleX: 0.1, scaleY: 0.1 },
   })
   const key = graphKey(thin, layout, {

@@ -116,8 +116,10 @@ test('buildGeometry scales to a few thousand nodes', () => {
     nodePositions,
     graph,
     nodeById,
-    spec: specOf(graph, { nodes: { encoding: { color: { field: 'depth' } } } }),
-    drawPaths: true,
+    spec: specOf(graph, {
+      nodes: { encoding: { color: { field: 'depth' } } },
+      paths: { show: true },
+    }),
     axis: iso(),
   })
   const elapsed = performance.now() - t0
@@ -141,7 +143,6 @@ test('buildGeometry scaling is roughly linear, not quadratic', () => {
       graph,
       nodeById,
       spec: specOf(graph),
-      drawPaths: false,
       axis: iso(),
     }
     buildGeometry(opts)
@@ -171,7 +172,6 @@ test('viewport culling drops the vast majority of off-screen nodes', () => {
     graph,
     nodeById,
     spec: specOf(graph),
-    drawPaths: false,
     axis: iso(),
     viewportBounds: { minX: 0, minY: -50, maxX: 500, maxY: 50 },
   })
@@ -211,7 +211,6 @@ function uniformBatch(bubbleCount: number) {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph),
-    drawPaths: false,
     // zoomed until a 2-unit link is long enough to carry a head
     axis: iso(20),
   })
@@ -256,7 +255,6 @@ test('draw calls per frame do not grow with the graph under depth widths', () =>
           },
         },
       }),
-      drawPaths: false,
       axis: iso(20),
     })
     return {

@@ -127,7 +127,6 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
                 ...byWalks,
                 sites: { small: { show: smallSites === 'nodes' } },
               }),
-              drawPaths: false,
               axis: { scaleX: scale, scaleY: scale },
             })
             const [skip] = accountOf(batch, drawing.shown)
@@ -192,7 +191,6 @@ test.each([12, 60])(
       graph,
       nodeById: new Map(graph.nodes.map(n => [n.id, n])),
       spec: drawnSpec(graph, byWalks),
-      drawPaths: false,
       axis: { scaleX: scale, scaleY: scale },
     })
     const [skip] = drawing.shown

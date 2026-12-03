@@ -109,7 +109,6 @@ function batchOf2Edges() {
       10,
       4,
     ),
-    drawPaths: false,
     axis: iso(),
   })
 }
@@ -294,7 +293,6 @@ test('a thin shallow node over a wide deep one is painted after it', () => {
         2,
         byDepth,
       ),
-      drawPaths: false,
       axis: iso(),
     }),
   )
@@ -327,7 +325,6 @@ function depthBatch(
     ),
     nodeById: new Map(drawn.map(n => [n.id, n])),
     ...withSpec({ name: 'test', nodes: drawn, edges: [] }, 6, 2, byDepth),
-    drawPaths: false,
     axis: iso(),
   })
 }
@@ -432,7 +429,6 @@ function rowOfNodes(count: number, at: (i: number) => number, length: number) {
     ),
     nodeById: new Map(row.map(n => [n.id, n])),
     ...withSpec({ name: 'test', nodes: row, edges: [] }, 6, 2),
-    drawPaths: false,
     axis: iso(),
   })
 }
@@ -506,7 +502,6 @@ test('a hairline under the width step is drawn at its own width', () => {
       },
       nodeById: new Map([[hair.id, hair]]),
       ...withSpec({ name: 'test', nodes: [hair], edges: [] }, 0.1, 2),
-      drawPaths: false,
       axis: iso(),
     }),
   )
@@ -546,7 +541,6 @@ function skipBatch(scale: number) {
       10,
       4,
     ),
-    drawPaths: false,
     axis: iso(scale),
     deletions: new Map([[2, ['B+']]]),
   })
@@ -636,7 +630,6 @@ describe('a link turning strand against the reference is painted over the nodes 
       10,
       4,
     ),
-    drawPaths: false,
     axis: iso(),
     stranded: true,
   })
@@ -697,7 +690,6 @@ test("a lifted walk's lane on a link turning strand against the reference is a t
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec,
-    drawPaths: false,
     axis: iso(),
     stranded: true,
     highlight: walkLift(graph, spec),
@@ -753,7 +745,6 @@ test('a short skip is painted after a long one it crosses', () => {
       4,
       linksByWalks,
     ),
-    drawPaths: false,
     axis: iso(),
     deletions: new Map([
       [3, ['B+']],
@@ -811,7 +802,6 @@ test('in a graph without walks, a skip drawn as its plain link is painted after 
       4,
       linksByWalks,
     ),
-    drawPaths: false,
     axis: iso(),
     deletions: new Map([
       [3, ['B+']],

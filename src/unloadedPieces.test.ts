@@ -839,7 +839,6 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
       },
     }),
     axis: { scaleX: 1, scaleY: 1 },
-    drawPaths: false,
   })
   const strokesOf = (id: string) => {
     const { start, count } = batch.nodeStrokeRuns.get(id)!

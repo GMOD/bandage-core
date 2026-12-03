@@ -147,7 +147,6 @@ describe('heads along a run of joints', () => {
       graph: g,
       nodeById: new Map(g.nodes.map(n => [n.id, n])),
       spec: specOf(g, 6, 2),
-      drawPaths: false,
     })
 
   test(`a run keeps one head per ${LINK_HEAD_SPACING_PX} px, never one at every joint`, () => {
@@ -211,7 +210,6 @@ describe('the heads spread along runs, kept from one build to the next', () => {
       graph,
       nodeById: new Map(nodes.map(n => [n.id, n])),
       spec: specOf(graph, 6, 2, shownSmall),
-      drawPaths: false,
     }
   }
   // the same build with nothing any earlier build could have kept
@@ -331,7 +329,10 @@ describe('the heads spread along runs, kept from one build to the next', () => {
         }),
       }),
     ],
-    ['path ribbons', () => ({ drawPaths: true })],
+    [
+      'path ribbons',
+      o => ({ spec: specOf(o.graph, 6, 2, { paths: { show: true } }) }),
+    ],
   ])(
     'a build that changes %s spreads them again, as a build with nothing kept does',
     (_, change) => {

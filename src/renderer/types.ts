@@ -22,7 +22,7 @@ export type NodeMark =
   | 'stripe'
 export type LinkMark = 'link' | 'run' | 'deletion' | 'lane' | 'stripe'
 
-// One stroke per edge, or one per path crossing it when drawPaths is on.
+// One stroke per edge, or one per path crossing it under paths.show.
 export interface EdgeCurveBatch {
   curves: BezierCurve[]
   mark: LinkMark
@@ -60,7 +60,7 @@ export interface LaneSlide {
   offsetX: number
 }
 
-// A node's polyline, or one lengthwise stripe of it under drawPaths.
+// A node's polyline, or one lengthwise stripe of it under paths.show.
 export interface NodeStroke {
   points: { x: number; y: number }[]
   mark: NodeMark

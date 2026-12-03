@@ -153,7 +153,6 @@ for (const backbone of [1000, 5000]) {
           graph,
           nodeById,
           spec,
-          drawPaths: false,
           axis: AXIS,
           deletions: bypassed,
         })

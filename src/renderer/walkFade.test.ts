@@ -65,8 +65,9 @@ function build(highlight?: ReturnType<typeof walkLift>, drawPaths = false) {
     nodePositions: positions,
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    spec: specOf(graph, 5, 2),
-    drawPaths,
+    spec: drawPaths
+      ? { ...specOf(graph, 5, 2), paths: { show: true } }
+      : specOf(graph, 5, 2),
     highlight,
   })
 }
@@ -174,7 +175,6 @@ test('a walk running against the reference draws a whole lane beside it', () => 
     graph: anchored,
     nodeById: new Map(anchored.nodes.map(n => [n.id, n])),
     spec: specOf(anchored, 5, 2),
-    drawPaths: false,
     highlight: both,
   })
   const { start, count } = batch.nodeStrokeRuns.get('v2+')!
@@ -202,7 +202,6 @@ test("a lifted walk's link fans out across the end it leaves from", () => {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 5, 2),
-    drawPaths: false,
     highlight: lift('ref#0#chr', 'alt#1#chr'),
   })
   const lane = batch.edgeCurves[batch.edgeCurveRuns.get(0)!.start]!.curves[0]!
@@ -224,7 +223,6 @@ W\tdel\t1\tchr\t0\t7\t>v1>v3`),
     graph: skip,
     nodeById: new Map(skip.nodes.map(n => [n.id, n])),
     spec: specOf(skip, 5, 2),
-    drawPaths: false,
     deletions: new Map([[deletion, ['v2+']]]),
     highlight: walkLift(skip, specOf(skip, 5, 2, ['del#1#chr'])),
   })
@@ -240,7 +238,6 @@ test('a lifted walk leaving a one-point node draws its link', () => {
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 5, 2),
     highlight: lift('alt#1#chr'),
-    drawPaths: false,
   })
   expect(batch.edgeCurveRuns.get(2)).toBeDefined()
 })
@@ -261,7 +258,6 @@ test("a lifted walk's link joins its own lane at both nodes", () => {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 20, 2),
-    drawPaths: false,
     highlight: both,
   })
   const laneOf = (id: string) =>
@@ -295,7 +291,6 @@ test("a lifted walk's link ends on the line of a node drawn without lanes", () =
     graph: unloaded,
     nodeById: new Map(unloaded.nodes.map(n => [n.id, n])),
     spec: specOf(unloaded, 20, 2),
-    drawPaths: false,
     highlight: walkLift(
       unloaded,
       specOf(unloaded, 20, 2, ['ref#0#chr', 'alt#1#chr']),
@@ -313,7 +308,6 @@ test("a lifted walk's link ends on the point of a node drawn as one point", () =
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 20, 2),
-    drawPaths: false,
     highlight: lift('ref#0#chr', 'alt#1#chr'),
   })
   const last =

@@ -31,7 +31,6 @@ const drawing = (
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: drawnSpec(graph),
-    drawPaths: false,
     ...more,
   })
 
@@ -579,7 +578,6 @@ test('a drawing with ends hidden marks none, and a batch names its ends by the t
       graph,
       nodeById: new Map(graph.nodes.map(n => [n.id, n])),
       spec: drawnSpec(graph, { ends: { show } }),
-      drawPaths: false,
     })
   expect(batchOf(false).looseEnds).toBeUndefined()
   const shown = batchOf(true)

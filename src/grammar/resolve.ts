@@ -11,6 +11,7 @@ import {
   passesUncounted,
 } from '../nodeWidths'
 import { pathOrigin } from '../pathAnchoring'
+import { MAX_PATH_COLORS, pathColorsLegible } from '../pathColors'
 import {
   FADED_ALPHA,
   REFERENCE_RAMP_ALT_CSS,
@@ -189,6 +190,20 @@ function named<T>(
 ) {
   context.fallbacks.push({ path, reason })
   return value
+}
+
+function pathsShown(paths: GraphSpec['paths'], context: Context) {
+  const count = context.graph.paths?.length ?? 0
+  return paths?.show === true && !pathColorsLegible(count)
+    ? named(
+        context,
+        'paths.show',
+        count === 0
+          ? 'the graph has no paths to colour'
+          : `${count} paths are past the ${MAX_PATH_COLORS} colours a drawing can tell apart`,
+        { ...paths, show: false },
+      )
+    : paths
 }
 
 const uniform = <F extends string>(
@@ -805,6 +820,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
         ),
       },
     },
+    paths: pathsShown(full.paths, context),
     deletions: deletionWidth(full.deletions, linkChannel, context),
     sites: siteWidth(full.sites, strokeWidth, context),
     threads: {

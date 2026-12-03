@@ -147,7 +147,6 @@ const batchOf = (lifted: boolean) =>
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 10, 4),
-    drawPaths: false,
     axis: { scaleX: 1, scaleY: 1 },
     stranded: true,
     ...(lifted
@@ -205,7 +204,6 @@ test("a lane is judged where it is drawn: lifted beside the other walk's lane on
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: specOf(graph, 10, 4),
-    drawPaths: false,
     axis: { scaleX: 1, scaleY: 1 },
     stranded: true,
     highlight: walkLift(
@@ -254,7 +252,6 @@ test("a lane's link that another walk's lane, on a node laid across it, would co
       graph: crossed,
       nodeById: new Map(crossed.nodes.map(n => [n.id, n])),
       spec: specOf(crossed, 10, 4),
-      drawPaths: false,
       axis: { scaleX: 1, scaleY: 1 },
       stranded: true,
       highlight: walkLift(

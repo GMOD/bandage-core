@@ -132,7 +132,6 @@ function drawSite(
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
     spec,
-    drawPaths: false,
     ...(lit.length > 0 ? { highlight: walkLift(graph, spec) } : {}),
     axis: { scaleX: 0.1, scaleY: 0.1 },
   })
@@ -566,7 +565,6 @@ test("the key follows the marks drawn: a band's pale stretch only where one is, 
     nodeById: new Map(none.nodes.map(n => [n.id, n])),
     nodePositions: layout.nodePositions,
     spec,
-    drawPaths: false,
     axis: { scaleX: 0.1, scaleY: 0.1 },
   })
   const key = graphKey(none, layout, {

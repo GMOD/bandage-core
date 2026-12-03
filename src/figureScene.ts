@@ -9,7 +9,7 @@ import {
   walkSpecOf,
 } from './grammar/resolve'
 import { walkRowsExtent } from './layout/walkRowLayout'
-import { pathColorsLegible, pathLegend, walkLabelsOf } from './pathColors'
+import { pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds } from './pipeline'
 import { referenceNameOf } from './reference'
 import { buildGeometry } from './renderer/GeometryBuilder'
@@ -119,11 +119,11 @@ export function figureScene(
           ),
         }
       : undefined
-  const drawPaths =
-    spec.paths?.show === true &&
-    !rows &&
-    !layout.tubeMap &&
-    pathColorsLegible(graph.paths?.length ?? 0)
+  const drawPaths = spec.paths?.show === true && !rows && !layout.tubeMap
+  const geometrySpec =
+    drawPaths === (spec.paths?.show === true)
+      ? spec
+      : { ...spec, paths: { ...spec.paths, show: false } }
   const labels = walkLabelsOf(
     graph.paths?.length ? pathLegend(graph.paths) : [],
   )
@@ -157,8 +157,7 @@ export function figureScene(
         ...layoutGeometryInputs(layout, drawnDeletions, { drawsRows: !!rows }),
         graph,
         nodeById,
-        spec,
-        drawPaths,
+        spec: geometrySpec,
         highlight,
         axis,
       }),
