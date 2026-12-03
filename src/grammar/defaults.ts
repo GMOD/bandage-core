@@ -66,7 +66,7 @@ export const GRAPH_DEFAULTS = {
   },
   tubes: {
     stat: 'identity',
-    heads: { show: true },
+    arrows: { show: true },
     encoding: { strokeWidth: { field: 'count' } },
   },
   rows: { show: false, ribbons: { show: false }, blocks: { show: false } },

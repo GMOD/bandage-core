@@ -385,8 +385,8 @@ export interface GraphSpec<S extends string = WalkScheme> {
   tubes?: {
     stat?: (typeof STATS)[number]
     sort?: (typeof TUBE_SORTS)[number]
-    // heads along a stretch a walk runs right to left through a node's box
-    heads?: Shown
+    // arrowheads along a stretch a walk runs right to left through a box
+    arrows?: Shown
     encoding?: {
       color?: Omit<ColorChannel, 'legend' | 'scale'> & {
         scale?: Omit<ColorScale, 'names'>

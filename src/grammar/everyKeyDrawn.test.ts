@@ -533,7 +533,7 @@ async function draw(source: Source, spec: GraphSpec) {
           paths: tubes.graph.paths?.map(path => path.name),
           nodePositions: laid.nodePositions,
           columns: tubes.columns,
-          heads: tubeMapPicture(tubes).layers.map(layer =>
+          arrows: tubeMapPicture(tubes).layers.map(layer =>
             layer.rects.map(rect => rect.backwards),
           ),
         },

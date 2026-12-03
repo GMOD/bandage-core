@@ -272,10 +272,10 @@ export function tubeMapPicture({
   pathColors,
   graph,
   columns,
-  heads = true,
+  arrows = true,
 }: Pick<TubeMapDrawing, 'layout' | 'pathColors'> &
   Partial<
-    Pick<TubeMapDrawing, 'graph' | 'columns' | 'heads'>
+    Pick<TubeMapDrawing, 'graph' | 'columns' | 'arrows'>
   >): TubeMapPicture {
   const colors = trackColors(layout, pathColors)
   const referenceIds = referenceTrackIds(graph)
@@ -292,8 +292,8 @@ export function tubeMapPicture({
     ),
   )
   const nodes: TubeMapPicture['nodes'] = []
-  // the boxes a backwards stretch draws heads in, none where heads are off
-  const boxes = heads ? boxesOf(layout) : []
+  // the boxes a backwards stretch draws heads in, none where arrows are off
+  const boxes = arrows ? boxesOf(layout) : []
   layout.nodes.forEach(node => {
     if (node.order >= 0) {
       const commands = parsePath(nodeOutlinePath(node))

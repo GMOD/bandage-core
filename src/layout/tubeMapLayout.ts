@@ -69,7 +69,7 @@ export interface TubeMapDrawing {
   // box to the nodes it stands for, in run order, where that is more than one
   members: Map<string, string[]>
   // whether a stretch a walk runs right to left through a box draws heads
-  heads: boolean
+  arrows: boolean
 }
 
 export interface PathStep {
@@ -522,7 +522,7 @@ function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
     pathColors,
     members: runs.members,
     graph: boxGraph(graph, runs),
-    heads: spec.tubes?.heads?.show ?? true,
+    arrows: spec.tubes?.arrows?.show ?? true,
   }
 }
 

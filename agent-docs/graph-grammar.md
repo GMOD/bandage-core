@@ -63,7 +63,7 @@ with the keys its part takes named.
     ticks: { show: true },
   },
   threads: { encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } } },
-  tubes: { stat: 'route', sort: 'route', heads: { show: true }, encoding: { color: { field: 'superpopulation' }, strokeWidth: { field: 'count' } } },
+  tubes: { stat: 'route', sort: 'route', arrows: { show: true }, encoding: { color: { field: 'superpopulation' }, strokeWidth: { field: 'count' } } },
   walks: [
     { name: 'GRCh38#0#chr6' },
     { name: 'HG00133#1#CM090050.1', encoding: { color: { field: 'progress', scale: { scheme: 'purple' } } } },
@@ -263,8 +263,8 @@ into its spelling rulings once GGV's schema is checked against them.
   tube, bundles included, or by `count` on a `linear` or `log` scale whose
   range's top is one walk's width), `nodes.encoding.width.scale.type` (`log`,
   the default, `linear`, 100 bp a character, or `identity`, a base a character)
-  and `tubes.heads.show`, on by default: heads along each stretch a walk runs
-  right to left through a box, so an inversion does not read as a detour.
+  and `tubes.arrows.show`, on by default: arrowheads along each stretch a walk
+  runs right to left through a box, so an inversion does not read as a detour.
   tubemap-core 4.0 takes the same words in its `TubeMapSpec`: tubeMapLayout
   hands it the merge and unstrand steps, the box width with a linear scale's
   `domain` and `range` stated, and the tube width with `count` as its

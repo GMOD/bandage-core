@@ -488,10 +488,10 @@ const reversedRects = (
   type: 'haplotype' | 'read',
 ) => tubeMap.layout.shapes.rectangles.filter(r => r.type === type && r.reverse)
 
-test('tubes.heads.show false draws no heads where a walk runs a node backwards', () => {
+test('tubes.arrows.show false draws no heads where a walk runs a node backwards', () => {
   const off = drawnHeads(
     walksDrawing('s1+,s2-,s3+', undefined, {
-      tubes: { heads: { show: false } },
+      tubes: { arrows: { show: false } },
     }),
   )
   expect(drawsBackwardsHeads(off.picture, frame)).toBe(false)

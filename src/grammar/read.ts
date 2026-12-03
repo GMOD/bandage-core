@@ -523,7 +523,7 @@ const threads = shape({
 const tubes = shape({
   stat: oneOf(STATS),
   sort: oneOf(TUBE_SORTS),
-  heads: shownPart,
+  arrows: shownPart,
   encoding: shape({
     color: oneState(
       shape({
