@@ -1283,7 +1283,8 @@ function checkLayout(mode: string) {
   }
 }
 
-// A graph laid out as a spec asks: its transform's steps run on it, then
+// A graph laid out as a spec asks, along layout.along's path where it names
+// one and else data.reference's: its transform's steps run on it, then
 // laid out by its layout mode, or by the force engine where the mode leaves
 // the layout to it. The graph is GFA text, or a region read from a walk file
 // as tables. The spec is read here, and refused with every problem the reader
@@ -1298,7 +1299,9 @@ export async function laidOutGraph(
   checkLayout(mode)
   const graph = transformedGraph(
     withFrequencies(
-      loadGraph(source, name, { referencePath: spec.data?.reference }),
+      loadGraph(source, name, {
+        referencePath: spec.layout?.along ?? spec.data?.reference,
+      }),
       spec.data?.frequencies,
     ),
     spec,

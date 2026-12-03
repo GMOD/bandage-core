@@ -1160,3 +1160,24 @@ test('the genes pinned are those genes.data.names lists, and none where genes.sh
     }),
   ).not.toContain('geneA')
 })
+
+test("layout.along names the path the layout runs along, in place of data.reference's", async () => {
+  const gfa = `S\ta\t*\tLN:i:1000
+S\tb\t*\tLN:i:500
+S\tc\t*\tLN:i:800
+S\td\t*\tLN:i:1000
+L\ta\t+\tb\t+\t0M
+L\ta\t+\tc\t+\t0M
+L\tb\t+\td\t+\t0M
+L\tc\t+\td\t+\t0M
+W\tref\t0\tchr\t0\t2500\t>a>b>d
+W\th1\t1\tchr\t0\t2800\t>a>c>d`
+  const xOf = async (spec: GraphSpec) => {
+    const { layout } = await laidOutGraph(gfa, 'along', {
+      layout: { mode: 'auto', ...spec.layout },
+      data: { reference: 'ref#0#chr' },
+    })
+    return layout.nodePositions['d+']?.[0]?.x
+  }
+  expect(await xOf({ layout: { along: 'h1#1#chr' } })).not.toBe(await xOf({}))
+})
