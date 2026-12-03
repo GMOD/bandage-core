@@ -6,8 +6,9 @@ storage, bandage-figure specs, ggbandage, and tubemap-core and ggtubemap where
 they draw the same things. Its words are jbrowse-components' (ADR-238, 240, 241,
 243, 257): a part is a key of its own with `show`, `encoding` and, where it
 reads its own, `data`; a channel is `{ field, value, scale, legend }`. What
-jbrowse has no word for is ruled on in jbrowse-components' ADR-299, which
-records the [Rulings](#rulings) here.
+jbrowse has no word for is ruled on in
+[ADR-001](architecture-decision-records/adr-001-a-genome-graph-speaks-the-display-grammar.md),
+which records the [Rulings](#rulings) here.
 
 Breaking changes are taken wherever they make the spelling better. No host lifts
 or translates old spellings: an unknown key is refused, an old one as any other,
@@ -235,7 +236,7 @@ into its spelling rulings once GGV's schema is checked against them.
   `fold` (graph-fold's, `threshold` in bp or `auto` from the zoom, and `sites`,
   the sites left open), `merge` (chains of nodes with no branch between) and
   `unstrand` (strand dropped from every walk and band). Threads are a fold to
-  `auto`; a tube map's fold of short variants is the same step. ADR-299 refuses
+  `auto`; a tube map's fold of short variants is the same step. ADR-001 refuses
   a display's transform of feature records, not this one, which runs on the
   graph. `coarsen` names nothing: core's tube-map fold is foldTubeMap, which a
   tube-map mode reaches through the fold step (specTubeMapFold). Core runs them
