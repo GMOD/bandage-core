@@ -64,7 +64,7 @@ export {
   layoutModeByValue,
   modeUsesLayoutEngine,
 } from './layoutModes'
-export type { LayoutModeValue } from './layoutModes'
+export type { LayoutModeInputs, LayoutModeValue } from './layoutModes'
 export {
   haplotypeCount,
   meanDepth,

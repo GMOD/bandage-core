@@ -5,6 +5,7 @@ import { parseGaf, parseGafLine } from '../gaf/parseGaf'
 import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
 import { resolvedSpecOf } from '../grammar/resolve'
+import { layoutModeByValue } from '../layoutModes'
 import { anchorGraph, pathOrigin } from '../pathAnchoring'
 import { loadGraph } from '../pipeline'
 import { buildNeighbors, nodeReferenceSpan } from '../referenceSpan'
@@ -373,6 +374,30 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
         tubes: { stat: 'route', encoding: { color: { field: 'sample' } } },
       }),
     ).toEqual(['ref#0#chr', 'x#1#chr', 'z#1#chr', 'y#1#chr'])
+  })
+
+  test("a tube-map mode colours the tubes by a column of the host's sample table", () => {
+    const spec = resolvedSpecOf(
+      {
+        data: { samples: { url: 'samples.tsv' } },
+        tubes: { encoding: { color: { field: 'population' } } },
+      },
+      routes,
+    )
+    const samples = new Map([
+      ['x', { population: 'EUR' }],
+      ['y', { population: 'EUR' }],
+      ['z', { population: 'AFR' }],
+    ])
+    for (const mode of ['tubemap', 'tubemapref']) {
+      const [, x1, y1, x2, z1] = layoutModeByValue(mode).run(
+        routes,
+        undefined,
+        { spec, samples },
+      )!.tubeMap!.pathColors
+      expect(new Set([x1, y1, x2])).toEqual(new Set([x1]))
+      expect(z1).not.toBe(x1)
+    }
   })
 
   test('tubes.encoding.strokeWidth sets a tube px wide, or as wide as the walks it stands for', () => {

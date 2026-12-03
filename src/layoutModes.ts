@@ -10,9 +10,20 @@ import {
 } from './layout/tubeMapLayout'
 import { walkRowLayout } from './layout/walkRowLayout'
 
+import type { SampleTable } from './grammar/fields'
 import type { GraphSpec } from './grammar/spec'
 import type { LayoutModeValue } from './layoutModeValues'
 import type { Graph, LayoutResult } from './types'
+
+// What a host hands a mode beside the graph and its region: `keepRows` is the
+// sample rows on screen, which only the sample-row layout reads
+// (LayoutResult.sampleRows); `spec` is the resolved spec and `samples` the
+// sample table read for data.samples, which only the tube maps read
+export interface LayoutModeInputs {
+  keepRows?: readonly string[]
+  spec?: GraphSpec
+  samples?: SampleTable
+}
 
 // The force layout's menu label. jbrowse-components' check-menu-labels scans
 // this src/ for string literals, so a documented **Layout → …** path is held
@@ -35,14 +46,11 @@ export interface LayoutMode {
   // import. The reference-anchored modes scale their rows and their allele
   // floor against it rather than against the backbone they were handed, which
   // a long-range allele's far anchor stretches well past the window
-  // (referenceSpan). `keepRows` is the sample rows on screen, which only the
-  // sample-row layout reads (LayoutResult.sampleRows).
-  // `spec` is the resolved spec, which only the tube maps read
+  // (referenceSpan).
   run: (
     graph: Graph,
     region?: { start: number; end: number },
-    keepRows?: readonly string[],
-    spec?: GraphSpec,
+    inputs?: LayoutModeInputs,
   ) => LayoutResult | undefined
   // whether this mode can draw this graph at all; the dropdown greys out the
   // rest rather than hiding them, so the reason a mode is unavailable stays
@@ -97,7 +105,8 @@ export const LAYOUT_MODES = [
     label: 'Sample rows',
     description:
       'x is reference bp, one row per contributing assembly. Needs rGFA tags or a reference path.',
-    run: (graph, region, keepRows?) => sampleRowLayout(graph, region, keepRows),
+    run: (graph, region, inputs?) =>
+      sampleRowLayout(graph, region, inputs?.keepRows),
     cutMargins: true,
     wholeWalks: false,
     available: hasAlleles,
@@ -133,7 +142,8 @@ export const LAYOUT_MODES = [
     label: 'Tube map',
     description:
       'sequenceTubeMap: every path a coloured tube through boxed nodes, columns in node order and node widths log-scaled. Needs P or W lines.',
-    run: (graph, _region?, _keepRows?, spec?) => tubeMapLayout(graph, spec),
+    run: (graph, _region?, inputs?) =>
+      tubeMapLayout(graph, inputs?.spec, inputs),
     cutMargins: false,
     wholeWalks: false,
     available: hasTubeMapPaths,
@@ -145,8 +155,8 @@ export const LAYOUT_MODES = [
     label: 'Tube map on reference',
     description:
       'The tube map with each column at the reference bp it covers, so the tubes line up with the tracks around them. Needs P or W lines and a reference path.',
-    run: (graph, _region?, _keepRows?, spec?) =>
-      tubeMapReferenceLayout(graph, spec),
+    run: (graph, _region?, inputs?) =>
+      tubeMapReferenceLayout(graph, inputs?.spec, inputs),
     cutMargins: true,
     wholeWalks: false,
     available: hasTubeMapBackbone,
