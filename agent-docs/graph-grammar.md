@@ -9,16 +9,9 @@ reads its own, `data`; a channel is `{ field, value, scale, legend }`. What
 jbrowse has no word for is ruled on in jbrowse-components' ADR-299, which
 records the [Rulings](#rulings) here.
 
-Breaking changes are taken wherever they make the spelling better. Old spellings
-follow one policy:
-
-- a spec, a link or a figure spec is refused, with each old key's new path named
-- a shared session or config is lifted to the new spelling (ADR-171)
-- a reader's own saved preferences may start over
-
-Core's reader is the refusing kind. Its `RETIRED` table names only core's own
-old spellings, those of a bandage-core figure spec or core API; each host names
-its own.
+Breaking changes are taken wherever they make the spelling better. No host lifts
+or translates old spellings: an unknown key is refused, an old one as any other,
+with the keys its part takes named.
 
 ## Shape
 
@@ -136,6 +129,8 @@ so the word a config names in `encoding` is the word an R user maps with
   the columns are safe
 
 ## From each old spelling
+
+A design record of where each key came from; no reader reads the old column.
 
 | Old                                                                                     | Where                          | Grammar                                                                                                                                    |
 | --------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -367,7 +362,7 @@ Under `src/grammar/`:
 - `spec.ts`: `GraphSpec`, and the runtime tables of fields, scale types, schemes
   and defaults that GGV builds its config schemas from
 - `read.ts`: `readGraphSpec(unknown)`, a spec or a list of `{ path, message }`,
-  refusing unknown keys and naming the new spelling of a retired one
+  refusing every key it does not have
 - `defaults.ts`: the defaults, and the stated-only writer that replaces
   `figureSpecSettings`
 - `scale.ts`: `compileScale` over type, domain and its ends and mid, range,
@@ -392,13 +387,12 @@ and `colorOfScheme`, and BandageJS's `Settings` go.
 
 - GGV's `frozen` slots, and the view's frozen props, become closed schemas built
   from core's tables with display-kit's colour builders, whose scheme list takes
-  core's. `lenientSlotEnum`'s silent fallback goes. The old slot names are
-  declared retired (ADR-171)
+  core's. `lenientSlotEnum`'s silent fallback goes, and so do the old slot names
 - The view's flat `color` prop goes; the view holds the spec as a track does
 - BandageJS keeps its settings under a new storage key and drops the old one.
   Its address states the spec whole, spelled as the grammar is, in the hash
   where the query would grow long: length is no reason to abbreviate it
-- A figure spec with a key the grammar does not have throws, so a retired flat
+- A figure spec with a key the grammar does not have throws, so an old flat
   field ggbandage passes through `...` fails loudly
 - ggbandage's gallery, tests and vignettes move to the grammar in the same
   release

@@ -209,14 +209,13 @@ function either<A, B>(
   )
 }
 
-// A guard that first refuses a value an older spelling wrote, naming the
-// new one
+// A guard that first refuses a value its rule names a reason against
 function refusing<T>(
   guard: Guard<T>,
-  retired: (value: unknown) => string | undefined,
+  refusal: (value: unknown) => string | undefined,
 ): Guard<T> {
   return through((value, path, problems): value is T => {
-    const message = retired(value)
+    const message = refusal(value)
     return message === undefined
       ? guard(value, path, problems)
       : fail(problems, path, message)
@@ -225,13 +224,7 @@ function refusing<T>(
 
 function shape<F extends Fields, R extends keyof F = never>(
   fields: F,
-  {
-    required = [],
-    retired = {},
-  }: {
-    required?: readonly R[]
-    retired?: Readonly<Record<string, string>>
-  } = {},
+  { required = [] }: { required?: readonly R[] } = {},
 ): Guard<Shaped<F, R>> {
   const keys = Object.keys(fields)
   return described(
@@ -240,18 +233,15 @@ function shape<F extends Fields, R extends keyof F = never>(
         ? [
             ...Object.entries(value).map(([key, item]) => {
               const guard = fields[key]
-              const old = retired[key]
               return item === undefined
                 ? true
                 : guard
                   ? guard(item, at(path, key), problems)
-                  : old === undefined
-                    ? fail(
-                        problems,
-                        at(path, key),
-                        `is no key here: ${path || 'a spec'} takes ${keys.join(', ')}`,
-                      )
-                    : fail(problems, at(path, key), `is retired: use ${old}`)
+                  : fail(
+                      problems,
+                      at(path, key),
+                      `is no key here: ${path || 'a spec'} takes ${keys.join(', ')}`,
+                    )
             }),
             ...required.map(
               key =>
@@ -266,8 +256,6 @@ function shape<F extends Fields, R extends keyof F = never>(
 
 const isString = (value: unknown) => typeof value === 'string'
 
-const CHANNEL_RETIRED = { scheme: 'scale.scheme' }
-
 const legend = shape({ title: text, descending: bool })
 
 const scaleCommon = {
@@ -280,16 +268,7 @@ const scaleCommon = {
   names: list(text),
 }
 
-const RETIRED_SCHEMES: Readonly<Record<string, string>> = {
-  'stable-rank': 'rank',
-  'node-length': 'length',
-  'reference-position': 'rainbow',
-}
-
-const scheme = refusing(oneOf(SCHEMES), value => {
-  const renamed = typeof value === 'string' ? RETIRED_SCHEMES[value] : undefined
-  return renamed === undefined ? undefined : `is retired: use ${shown(renamed)}`
-})
+const scheme = oneOf(SCHEMES)
 
 const colorScale = shape({
   ...scaleCommon,
@@ -333,48 +312,39 @@ function oneState<T extends { field?: unknown; value?: unknown }>(
 
 function colorChannel<const F extends string>(
   fields: readonly F[],
-  retired: Readonly<Record<string, string>> = {},
+  refused: Readonly<Record<string, string>> = {},
 ) {
   return oneState(
-    shape(
-      {
-        field: refusing(oneOf(fields), value =>
-          typeof value === 'string' ? retired[value] : undefined,
-        ),
-        value: color,
-        scale: colorScale,
-        legend,
-      },
-      { retired: CHANNEL_RETIRED },
-    ),
+    shape({
+      field: refusing(oneOf(fields), value =>
+        typeof value === 'string' ? refused[value] : undefined,
+      ),
+      value: color,
+      scale: colorScale,
+      legend,
+    }),
   )
 }
 
 function numberChannel<const F extends string>(
   fields: readonly F[],
-  retired: Readonly<Record<string, string>> = {},
+  refused: Readonly<Record<string, string>> = {},
   amount: Guard<number> = atLeast(0),
 ) {
   return oneState(
-    shape(
-      {
-        field: refusing(oneOf(fields), value =>
-          typeof value === 'string' ? retired[value] : undefined,
-        ),
-        value: amount,
-        scale: numberScaleOf(amount),
-        legend,
-      },
-      { retired: CHANNEL_RETIRED },
-    ),
+    shape({
+      field: refusing(oneOf(fields), value =>
+        typeof value === 'string' ? refused[value] : undefined,
+      ),
+      value: amount,
+      scale: numberScaleOf(amount),
+      legend,
+    }),
   )
 }
 
 const freeColorChannel = oneState(
-  shape(
-    { field: text, value: color, scale: colorScale, legend },
-    { retired: CHANNEL_RETIRED },
-  ),
+  shape({ field: text, value: color, scale: colorScale, legend }),
 )
 
 const shownPart = shape({ show: bool })
@@ -460,30 +430,20 @@ const links = shape({
   }),
 })
 
-const genes = shape(
-  {
-    show: bool,
-    data: shape({
-      url: text,
-      index: text,
-      format: oneOf(GENE_FORMATS),
-      refnames: keyed(text),
-      names: list(text),
-      hubs: list(text),
-      assembly: text,
-      contigs: keyed(text),
-      track: text,
-    }),
-  },
-  {
-    retired: {
-      file: 'genes.data.url',
-      index: 'genes.data.index',
-      format: 'genes.data.format',
-      refNames: 'genes.data.refnames',
-    },
-  },
-)
+const genes = shape({
+  show: bool,
+  data: shape({
+    url: text,
+    index: text,
+    format: oneOf(GENE_FORMATS),
+    refnames: keyed(text),
+    names: list(text),
+    hubs: list(text),
+    assembly: text,
+    contigs: keyed(text),
+    track: text,
+  }),
+})
 
 const repeats = shape({
   show: bool,
@@ -536,39 +496,24 @@ const numberedPasses = refusing(
   },
 )
 
-const walk = refusing(
-  shape(
-    {
-      name: text,
-      encoding: shape({
-        color: colorChannel(LANE_FIELDS, {
-          reference: "is retired: use 'position', the word nodes use",
-        }),
-      }),
-      passes: either(
-        value => passNumbers(value).some(pass => pass !== undefined),
-        numberedPasses,
-        list(
-          shape(
-            { start: atLeast(0), end: atLeast(0), name: text },
-            { required: ['start', 'end'] },
-          ),
+const walk = shape(
+  {
+    name: text,
+    encoding: shape({
+      color: colorChannel(LANE_FIELDS),
+    }),
+    passes: either(
+      value => passNumbers(value).some(pass => pass !== undefined),
+      numberedPasses,
+      list(
+        shape(
+          { start: atLeast(0), end: atLeast(0), name: text },
+          { required: ['start', 'end'] },
         ),
       ),
-    },
-    {
-      required: ['name'],
-      retired: {
-        walk: 'walks[].name',
-        color: 'walks[].encoding.color, its scheme under scale',
-        passNames: 'walks[].passes[].name',
-      },
-    },
-  ),
-  value =>
-    typeof value === 'string'
-      ? `is retired: use { name: ${shown(value)} }`
-      : undefined,
+    ),
+  },
+  { required: ['name'] },
 )
 
 const rows = shape({
@@ -589,13 +534,11 @@ const labels = shape({
   ),
 })
 
-const facet = refusing(
-  shape({ field: text, columns: atLeast(1, true), sort: list(text) }),
-  value =>
-    typeof value === 'string'
-      ? `is retired: use { field: ${shown(value)} }`
-      : undefined,
-)
+const facet = shape({
+  field: text,
+  columns: atLeast(1, true),
+  sort: list(text),
+})
 
 const legendPart = shape({
   show: bool,
@@ -604,108 +547,45 @@ const legendPart = shape({
   counts: bool,
 })
 
-// Core's own old spellings, of a figure spec and the API: each host refuses
-// or lifts its own
-const RETIRED: Readonly<Record<string, string>> = {
-  gfa: "data.url, with data.format: { type: 'gfa' }",
-  gbz: "data.url, with data.format: { type: 'gbz' }, and data.region, data.haplotypes, data.reference, data.context and data.snarls",
-  region: 'data.region',
-  referencePath: 'data.reference',
-  walkRowSamples: 'data.haplotypes',
-  frequencies: 'data.frequencies',
-  engine: 'layout.engine',
-  quality: 'layout.quality',
-  bubbleSpread: 'layout.spread',
-  spacing: 'layout.spacing',
-  componentSeparation: 'layout.separation',
-  linearLayout: 'layout.linear',
-  colorScheme: 'nodes.encoding.color',
-  colorDomain: 'nodes.encoding.color.scale.domainMin and domainMax',
-  nodeWidth: 'nodes.encoding.strokeWidth',
-  contigThickness:
-    'nodes.encoding.strokeWidth.value, or the top of its scale.range',
-  edgeWidth: 'links.encoding.strokeWidth',
-  connectorThickness: 'links.encoding.strokeWidth.value',
-  liftFade:
-    "nodes.encoding.opacity: { field: 'lifted', scale: { range: [fade, 1] } }",
-  showDeletionEdges: 'deletions.show',
-  lineEnds: 'ends.show',
-  scaleBar: 'axis.show',
-  referenceName: 'labels.reference.value',
-  walkStrip: 'rows.show',
-  smallSites: 'sites.small.show',
-  encoding: 'sites.encoding for encoding.site',
-  countLaneWidth: 'threads.encoding.strokeWidth.scale.type',
-  countLaneScale: 'threads.encoding.strokeWidth.scale.range',
-  nodeLengths: 'labels.lengths.show',
-  nodeShares: 'labels.shares.show',
-  loopLengths: 'labels.loops.show',
-  compactKey: 'legend.compact',
-  keyCounts: 'legend.counts',
-  walkLayers: 'walks[].name',
-  fitToDrawing: "frame: 'drawing'",
-}
-
-const RETIRED_VALUES: Readonly<Record<string, (value: unknown) => boolean>> = {
-  layout: isString,
-  frame: isPlain,
-}
-
-const RETIRED_VALUE_PATHS: Readonly<Record<string, string>> = {
-  layout: 'layout.mode',
-  frame:
-    'view state, beside the spec: figureSvg takes the transform as its `view`',
-}
-
-const retiredShape = <T>(key: string, guard: Guard<T>) =>
-  refusing(guard, value =>
-    RETIRED_VALUES[key]?.(value)
-      ? `is retired: use ${RETIRED_VALUE_PATHS[key]}`
-      : undefined,
-  )
-
-const spec = shape(
-  {
-    width: positive,
-    height: positive,
-    heightMode: oneOf(LAYOUT_TABLES.heightMode),
-    growMaxHeight: positive,
-    data,
-    transform: list(transformStep),
-    layout: retiredShape('layout', layout),
-    resolve: shape({
-      scale: shape({
-        strokeWidth: oneOf(RESOLUTIONS),
-        color: oneOf(RESOLUTIONS),
-      }),
+const spec = shape({
+  width: positive,
+  height: positive,
+  heightMode: oneOf(LAYOUT_TABLES.heightMode),
+  growMaxHeight: positive,
+  data,
+  transform: list(transformStep),
+  layout,
+  resolve: shape({
+    scale: shape({
+      strokeWidth: oneOf(RESOLUTIONS),
+      color: oneOf(RESOLUTIONS),
     }),
-    nodes,
-    links,
-    deletions: shape({
-      show: bool,
-      encoding: shape({ strokeWidth: numberChannel(DELETION_WIDTH_FIELDS) }),
-    }),
-    bubbles: shownPart,
-    paths: shownPart,
-    ends: shownPart,
-    strip: shownPart,
-    axis: shownPart,
-    genes,
-    repeats,
-    sites,
-    threads,
-    tubes,
-    walks: list(walk),
-    rows,
-    labels,
-    facet,
-    legend: legendPart,
-    hover: oneOf(HOVERS),
-    frame: retiredShape('frame', oneOf(FRAMES)),
-    extent: oneOf(EXTENTS),
-  },
-  { retired: RETIRED },
-)
+  }),
+  nodes,
+  links,
+  deletions: shape({
+    show: bool,
+    encoding: shape({ strokeWidth: numberChannel(DELETION_WIDTH_FIELDS) }),
+  }),
+  bubbles: shownPart,
+  paths: shownPart,
+  ends: shownPart,
+  strip: shownPart,
+  axis: shownPart,
+  genes,
+  repeats,
+  sites,
+  threads,
+  tubes,
+  walks: list(walk),
+  rows,
+  labels,
+  facet,
+  legend: legendPart,
+  hover: oneOf(HOVERS),
+  frame: oneOf(FRAMES),
+  extent: oneOf(EXTENTS),
+})
 
 export interface SpecPath {
   path: string
@@ -795,8 +675,8 @@ function sampleFieldProblems(read: GraphSpec) {
 }
 
 // A spec as the grammar reads it, or what is wrong with it: a key the
-// grammar does not have, a value outside its table, and every older
-// spelling, each named with its new path. Nothing is read quietly as unset.
+// grammar does not have, old spellings included, and a value outside its
+// table. Nothing is read quietly as unset.
 export function readGraphSpec(value: unknown) {
   const problems: Problem[] = []
   const read: GraphSpec | undefined = spec(value, '', problems)

@@ -42,13 +42,13 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 
 ## The graph spec
 
-| Export                                                          | What it does                                                                                                                                       |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readGraphSpec(value)`, `graphSpecOf(value)`                    | read a spec, refusing a key the grammar does not have and naming the new spelling of a retired one; `graphSpecOf` throws with every problem listed |
-| `resolveGraphSpec(spec, graph)`, `resolvedSpecOf(value, graph)` | the spec as drawn on a graph: every default filled, each domain measured, the walk lanes' colours assigned and each fallback named                 |
-| `graphPaint(spec, graph)`                                       | a resolved spec compiled against its graph: each node's colour and width, each link's width and a thread's width by its count                      |
-| `statedSpec(spec)`, `GRAPH_DEFAULTS`                            | the spec as written down, only what differs from the defaults                                                                                      |
-| `widthAt(channel, px)`, `nodeThickness(channel)`                | a width channel stated `px` thick, its field over the range the resolver gives it there, and the thickness read back off a channel                 |
+| Export                                                          | What it does                                                                                                                       |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `readGraphSpec(value)`, `graphSpecOf(value)`                    | read a spec, refusing a key the grammar does not have; `graphSpecOf` throws with every problem listed                              |
+| `resolveGraphSpec(spec, graph)`, `resolvedSpecOf(value, graph)` | the spec as drawn on a graph: every default filled, each domain measured, the walk lanes' colours assigned and each fallback named |
+| `graphPaint(spec, graph)`                                       | a resolved spec compiled against its graph: each node's colour and width, each link's width and a thread's width by its count      |
+| `statedSpec(spec)`, `GRAPH_DEFAULTS`                            | the spec as written down, only what differs from the defaults                                                                      |
+| `widthAt(channel, px)`, `nodeThickness(channel)`                | a width channel stated `px` thick, its field over the range the resolver gives it there, and the thickness read back off a channel |
 
 ## Figures
 

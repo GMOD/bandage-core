@@ -164,71 +164,38 @@ test('a value outside its table is refused', () => {
 })
 
 test.each([
-  ['colorScheme', 'rainbow', 'nodes.encoding.color'],
-  ['colorDomain', {}, 'nodes.encoding.color.scale.domainMin and domainMax'],
-  ['nodeWidth', 'walks', 'nodes.encoding.strokeWidth'],
-  ['contigThickness', 6, 'nodes.encoding.strokeWidth.value'],
-  ['edgeWidth', 'walks', 'links.encoding.strokeWidth'],
-  ['connectorThickness', 2, 'links.encoding.strokeWidth.value'],
-  ['liftFade', 0.3, 'nodes.encoding.opacity'],
-  ['showDeletionEdges', true, 'deletions.show'],
-  ['smallSites', 'nodes', 'sites.small.show'],
-  ['lineEnds', 'stop', 'ends.show'],
-  ['scaleBar', true, 'axis.show'],
-  ['referenceName', 'hg38', 'labels.reference.value'],
-  ['nodeLengths', true, 'labels.lengths.show'],
-  ['nodeShares', true, 'labels.shares.show'],
-  ['loopLengths', false, 'labels.loops.show'],
-  ['compactKey', true, 'legend.compact'],
-  ['keyCounts', false, 'legend.counts'],
-  ['countLaneWidth', 'share', 'threads.encoding.strokeWidth.scale.type'],
-  ['countLaneScale', 0.4, 'threads.encoding.strokeWidth.scale.range'],
-  ['fitToDrawing', true, "frame: 'drawing'"],
-  ['bubbleSpread', 'open', 'layout.spread'],
-  ['componentSeparation', 2, 'layout.separation'],
-  ['linearLayout', true, 'layout.linear'],
-  ['quality', 2, 'layout.quality'],
-  ['engine', 'stress', 'layout.engine'],
-  ['referencePath', 'GRCh38', 'data.reference'],
-  ['region', 'chr1:1-2', 'data.region'],
-  ['frequencies', {}, 'data.frequencies'],
-  ['gfa', 'a.gfa', 'data.url'],
-  ['walkStrip', true, 'rows.show'],
-  ['walkRowSamples', [], 'data.haplotypes'],
-  ['walkLayers', [], 'walks[].name'],
-  ['encoding', {}, 'sites.encoding'],
-])('- %s, as %j, is refused naming %s', (key, value, path) => {
-  const [problem] = problemsOf({ [key]: value })
-  expect(problem?.path).toBe(key)
-  expect(problem?.message).toContain(`is retired: use ${path}`)
+  [{ colorScheme: 'rainbow' }, 'colorScheme'],
+  [{ lineEnds: 'stop' }, 'lineEnds'],
+  [{ gfa: 'a.gfa' }, 'gfa'],
+  [{ haps: ['HG00097'] }, 'haps'],
+  [{ tubeMapRoutes: 'bundled' }, 'tubeMapRoutes'],
+  [{ showPerf: true }, 'showPerf'],
+  [{ genes: { file: 'g.gff' } }, 'genes.file'],
+  [{ walks: [{ walk: 'GRCh38' }] }, 'walks[0].walk'],
+  [{ nodes: { encoding: { size: {} } } }, 'nodes.encoding.size'],
+])('- an old spelling, %j, is an unknown key like any other', (spec, path) => {
+  const [problem] = problemsOf(spec)
+  expect(problem?.path).toBe(path)
+  expect(problem?.message).toMatch(/^is no key here/)
 })
 
 test.each([
-  [{ layout: 'force' }, 'layout', 'layout.mode'],
-  [{ frame: { scaleX: 1 } }, 'frame', 'view state'],
-  [{ facet: 'walk' }, 'facet', '{ field: "walk" }'],
-  [{ walks: ['GRCh38'] }, 'walks[0]', '{ name: "GRCh38" }'],
-  [{ walks: [{ walk: 'GRCh38' }] }, 'walks[0].walk', 'walks[].name'],
+  [{ layout: 'force' }, 'layout'],
+  [{ facet: 'walk' }, 'facet'],
+  [{ walks: ['GRCh38'] }, 'walks[0]'],
+  [{ frame: { scaleX: 1 } }, 'frame'],
   [
     { walks: [{ name: 'a', encoding: { color: { field: 'reference' } } }] },
     'walks[0].encoding.color.field',
-    "'position'",
-  ],
-  [
-    { walks: [{ name: 'a', encoding: { color: { scheme: 'red' } } }] },
-    'walks[0].encoding.color.scheme',
-    'scale.scheme',
   ],
   [
     { nodes: { encoding: { color: { scale: { scheme: 'stable-rank' } } } } },
     'nodes.encoding.color.scale.scheme',
-    '"rank"',
   ],
-  [{ genes: { file: 'g.gff' } }, 'genes.file', 'genes.data.url'],
-])('- %j is refused at %s, naming %s', (spec, path, named) => {
+])('- an old value, %j, is refused as outside its table', (spec, path) => {
   const [problem] = problemsOf(spec)
   expect(problem?.path).toBe(path)
-  expect(problem?.message).toContain(named)
+  expect(problem?.message).toMatch(/^takes /)
 })
 
 test("a frame is GGV's view or cut, or core's drawing", () => {
@@ -243,27 +210,6 @@ test('genes name their hubs as a list', () => {
     problemsOf({ genes: { data: { hubs: ['a/hub.txt', 'b/hub.txt'] } } }),
   ).toEqual([])
 })
-
-test.each([
-  [{ haps: ['HG00097'] }, 'haps'],
-  [{ loc: 'chr1:1-2' }, 'loc'],
-  [{ tubeMapRoutes: 'bundled' }, 'tubeMapRoutes'],
-  [{ mergeNodes: true }, 'mergeNodes'],
-  [{ showPerf: true }, 'showPerf'],
-  [{ gene_names: ['LPA'] }, 'gene_names'],
-  [{ hub: 'a/hub.txt' }, 'hub'],
-  [{ genes: { data: { hub: 'a/hub.txt' } } }, 'genes.data.hub'],
-  [{ legend: { position: 'top' } }, 'legend.position'],
-  [{ rows: { order: 'shared' } }, 'rows.order'],
-  [{ nodes: { encoding: { size: {} } } }, 'nodes.encoding.size'],
-])(
-  "- another host's old spelling, %j, is an unknown key, which that host refuses or lifts",
-  (spec, path) => {
-    const [problem] = problemsOf(spec)
-    expect(problem?.path).toBe(path)
-    expect(problem?.message).toMatch(/^is no key here/)
-  },
-)
 
 test('links take no mark, since every link is drawn one way', () => {
   expect(problemsOf({ links: { mark: { interpolate: 'arc' } } })).toEqual([
