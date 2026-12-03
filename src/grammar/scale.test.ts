@@ -26,7 +26,7 @@ import {
   resolveColorScheme,
   shareLaneWidthPx,
   widthNorm,
-} from './retiredPainters'
+} from './retiredPainters.fixture'
 import {
   compileColorScale,
   compileUnitScale,
@@ -35,7 +35,7 @@ import {
 } from './scale'
 
 import type { Graph } from '../types'
-import type { ColorScheme, NodeWidth } from './retiredPainters'
+import type { ColorScheme, NodeWidth } from './retiredPainters.fixture'
 import type { ColorChannel, GraphSpec, NodeField, NumberChannel } from './spec'
 
 const graphs = [
