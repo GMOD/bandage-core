@@ -342,7 +342,11 @@ into its spelling rulings once GGV's schema is checked against them.
   itself and walks together take a family each
 - **A walk's colour** is by `walk`, `pass`, `progress` or `position`. `lane` and
   `slot` stay columns of the lane rows, but a lane's colour by either would draw
-  as by `walk`, so the channel refuses them
+  as by `walk`, so the channel refuses them. Its scheme is a walk family, or
+  `rainbow` beside `position` alone: a lane took its family in place of any
+  other scheme, so the reader refuses the rest. `GraphSpec` types a walk's
+  scheme so; `ResolvedGraphSpec` is the resolver's spec, whose walks under
+  `resolve.scale.color: 'shared'` take `wheel` by walk
 - **Genes a figure pins** are those `genes.data.names` lists, or all where it
   lists none, and none under `genes.show: false`, in figureSvg and figureData
   alike (figureScene's shownGenes)

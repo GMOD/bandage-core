@@ -10,6 +10,7 @@ import type { LayoutEngineKind } from '../layoutEngines'
 import type { LayoutModeValue } from '../layoutModeValues'
 import type { LayoutQuality } from '../layoutQualities'
 import type { TrackFit } from '../trackFit'
+import type { WalkScheme } from '../walkEncoding'
 
 export const NODE_FIELDS = [
   'node',
@@ -112,6 +113,10 @@ export const SCHEMES = [
 
 export type Scheme = (typeof SCHEMES)[number]
 
+export const WALK_COLOR_SCHEMES: readonly WalkScheme[] = WALK_SCHEMES.map(
+  scheme => scheme.value,
+)
+
 export const NODE_DEFAULT_SCHEMES: readonly (readonly [NodeField, Scheme])[] = [
   ['node', 'random'],
   ['order', 'wheel'],
@@ -152,8 +157,8 @@ export interface ChannelLegend {
   descending?: boolean
 }
 
-export interface SchemeExtent {
-  name: Scheme
+export interface SchemeExtent<S extends string = Scheme> {
+  name: S
   extent?: readonly [number, number]
 }
 
@@ -167,8 +172,8 @@ interface ScaleCommon {
   names?: readonly string[]
 }
 
-export interface ColorScale extends ScaleCommon {
-  scheme?: Scheme | SchemeExtent
+export interface ColorScale<S extends string = Scheme> extends ScaleCommon {
+  scheme?: S | SchemeExtent<S>
   range?: readonly string[]
   unknown?: string
   invalid?: string
@@ -181,10 +186,13 @@ export interface NumberScale extends ScaleCommon {
   clamp?: boolean
 }
 
-export interface ColorChannel<F extends string = string> {
+export interface ColorChannel<
+  F extends string = string,
+  S extends string = Scheme,
+> {
   field?: F
   value?: string
-  scale?: ColorScale
+  scale?: ColorScale<S>
   legend?: ChannelLegend
 }
 
@@ -307,13 +315,13 @@ export interface NumberedPass {
   name: string
 }
 
-export interface WalkSpec {
+export interface WalkSpec<S extends string = WalkScheme> {
   name: string
-  encoding?: { color?: ColorChannel<WalkColorField> }
+  encoding?: { color?: ColorChannel<WalkColorField, S> }
   passes?: readonly NamedPass[] | readonly NumberedPass[]
 }
 
-export interface GraphSpec {
+export interface GraphSpec<S extends string = WalkScheme> {
   width?: number
   height?: number
   // host-drawn: a host's pane fits its height to the drawing; a figure is height
@@ -377,7 +385,7 @@ export interface GraphSpec {
       strokeWidth?: TubeWidth
     }
   }
-  walks?: readonly WalkSpec[]
+  walks?: readonly WalkSpec<S>[]
   rows?: {
     show?: boolean
     kept?: readonly string[]
@@ -444,5 +452,9 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'genes.data.track': 'the track a host reads genes from',
 }
 
-export const statesStep = (spec: GraphSpec, type: TransformStep['type']) =>
-  (spec.transform ?? []).some(step => step.type === type)
+export type ResolvedGraphSpec = GraphSpec<Scheme>
+
+export const statesStep = (
+  spec: ResolvedGraphSpec,
+  type: TransformStep['type'],
+) => (spec.transform ?? []).some(step => step.type === type)

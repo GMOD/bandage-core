@@ -40,7 +40,7 @@ import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
 import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 
 import type { Graph, GraphPath } from '../types'
-import type { WalkEncoding, WalkLayer } from '../walkEncoding'
+import type { WalkEncoding, WalkLayer, WalkScheme } from '../walkEncoding'
 import type { FieldContext } from './fields'
 import type { Problem } from './read'
 import type { FieldValue } from './scale'
@@ -59,6 +59,7 @@ import type {
   NumberChannel,
   NumberedPass,
   NumberScale,
+  ResolvedGraphSpec,
   Scheme,
   ThreadWidth,
   WalkColorField,
@@ -509,7 +510,7 @@ const isNumbered = (pass: NamedPass | NumberedPass): pass is NumberedPass =>
 
 // A walks[] entry as the walk layer walkLift draws, and back: the one
 // mapping between the grammar's lane fields and walkEncoding's
-export function walkLayerOf(walk: WalkSpec): WalkLayer {
+export function walkLayerOf(walk: WalkSpec<Scheme>): WalkLayer {
   const color = walk.encoding?.color
   const scheme = color?.scale?.scheme
   const name = typeof scheme === 'object' ? scheme.name : scheme
@@ -544,7 +545,7 @@ export function walkLayerOf(walk: WalkSpec): WalkLayer {
 
 export function walkSpecOf(layer: WalkLayer): WalkSpec {
   const { field, scheme, value } = layer.color ?? {}
-  const color: ColorChannel<WalkColorField> = value
+  const color: ColorChannel<WalkColorField, WalkScheme> = value
     ? { value }
     : {
         ...(field ? { field: LANE_FIELD_OF[field] } : {}),
@@ -755,7 +756,7 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
       shared ?? laneChannel(encodings[i]!, walk.encoding?.color, context),
     ]),
   )
-  return walks.map((walk): WalkSpec => {
+  return walks.map((walk): WalkSpec<Scheme> => {
     const color = colors.get(walk.name)
     return color ? { ...walk, encoding: { ...walk.encoding, color } } : walk
   })
@@ -847,7 +848,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     opacity: opacity(encoding.opacity, field => nodeValues(field, context)),
   }
   const linkChannel = full.links?.encoding?.strokeWidth
-  const resolved: GraphSpec = {
+  const resolved: ResolvedGraphSpec = {
     ...full,
     nodes: { ...full.nodes, encoding: nodes },
     links: {

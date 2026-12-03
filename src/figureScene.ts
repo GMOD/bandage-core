@@ -21,7 +21,7 @@ import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
 import type { FigureOptions } from './figure'
-import type { GraphSpec } from './grammar/spec'
+import type { ResolvedGraphSpec } from './grammar/spec'
 import type { ReadoutFit } from './layout/walkRowLayout'
 import type { Graph, LayoutResult } from './types'
 import type { AxisScale } from './util/geometry'
@@ -39,7 +39,7 @@ export const figureRegion = (spec: { data?: { region?: string } }) =>
 
 export function shownGenes<G extends { name: string }>(
   genes: readonly G[] | undefined,
-  spec: GraphSpec,
+  spec: ResolvedGraphSpec,
 ) {
   const names = spec.genes?.data?.names
   return spec.genes?.show === false || !genes

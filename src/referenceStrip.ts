@@ -3,7 +3,7 @@ import { LIFT_BACKDROP_CSS } from './renderer/GeometryBuilder'
 import { abgrToCssRgba } from './renderer/colorBits'
 import { graphPaint } from './renderer/graphPaint'
 
-import type { GraphSpec } from './grammar/spec'
+import type { ResolvedGraphSpec } from './grammar/spec'
 import type { Graph, NodeSegment } from './types'
 
 // A force or ordered drawing inside a linear view has no bp axis, so a strip
@@ -51,7 +51,7 @@ export function referenceStripBlocks(
     walks,
   }: {
     // the resolved spec the graph below is drawn with
-    spec: GraphSpec
+    spec: ResolvedGraphSpec
     // the lifted walks' lane colours at the nodes each visits, and along a
     // reference node where a lane takes more than one
     walks?: readonly {

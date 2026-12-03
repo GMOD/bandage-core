@@ -63,7 +63,7 @@ import {
   walkSteps,
 } from './walkLanes'
 
-import type { GraphSpec } from '../grammar/spec'
+import type { ResolvedGraphSpec } from '../grammar/spec'
 import type { DeletionRoutes } from '../layout/deletionRoutes'
 import type { Fold, Run as FoldRun, ShortSkip, Site } from '../levelOfDetail'
 import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
@@ -595,7 +595,7 @@ export interface BuildOptions {
   // the spec as resolveGraphSpec resolved it on this graph: node colour and
   // width, link width, thread width, the fade, sites, line ends and
   // whether small sites fold all come from it
-  spec: GraphSpec
+  spec: ResolvedGraphSpec
   // walks lifted out: each draws a lane of its own along the nodes it visits,
   // their links draw dark and heavy, and everything else fades to a fraction
   // of its alpha

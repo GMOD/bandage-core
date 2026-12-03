@@ -1,6 +1,6 @@
 import { isDepthLinear } from './grammar/channels'
 
-import type { GraphSpec } from './grammar/spec'
+import type { GraphSpec, ResolvedGraphSpec } from './grammar/spec'
 import type { Graph } from './types'
 
 // How a collapsed site's band is drawn, as the grammar's `sites.encoding`
@@ -49,7 +49,7 @@ export function siteEncodingOf(stated: SiteEncoding | undefined): SiteEncoding {
 // then mean nothing
 export function drawnSiteEncoding(
   graph: Pick<Graph, 'threadFold'>,
-  spec: GraphSpec,
+  spec: ResolvedGraphSpec,
 ) {
   const folded = siteEncodingOf(graph.threadFold?.encoding)
   const counted =

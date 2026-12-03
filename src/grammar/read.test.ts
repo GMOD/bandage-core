@@ -455,6 +455,53 @@ test.each([
     { walks: [{ name: 'a', encoding: { color: { field: 'slot' } } }] },
     'walks[0].encoding.color.field',
   ],
+  [
+    {
+      walks: [
+        { name: 'a', encoding: { color: { scale: { scheme: 'depth' } } } },
+      ],
+    },
+    'walks[0].encoding.color.scale.scheme',
+  ],
+  [
+    {
+      walks: [
+        {
+          name: 'a',
+          encoding: { color: { scale: { scheme: { name: 'wheel' } } } },
+        },
+      ],
+    },
+    'walks[0].encoding.color.scale.scheme.name',
+  ],
+  [
+    {
+      walks: [
+        {
+          name: 'a',
+          encoding: {
+            color: { field: 'progress', scale: { scheme: 'rainbow' } },
+          },
+        },
+      ],
+    },
+    'walks[0].encoding.color.scale.scheme',
+  ],
 ])('- %j is refused: %s takes only values that draw apart', (spec, path) => {
   expect(problemsOf(spec)[0]?.path).toBe(path)
+})
+
+test('a walk takes the rainbow beside field position', () => {
+  expect(
+    problemsOf({
+      walks: [
+        {
+          name: 'a',
+          encoding: {
+            color: { field: 'position', scale: { scheme: 'rainbow' } },
+          },
+        },
+      ],
+    }),
+  ).toEqual([])
 })

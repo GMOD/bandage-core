@@ -67,7 +67,7 @@ import type { FieldValue } from './grammar/scale'
 import type {
   ChannelLegend,
   ColorScale,
-  GraphSpec,
+  ResolvedGraphSpec,
   LinkField,
   NodeField,
   NumberChannel,
@@ -420,7 +420,7 @@ export interface GraphKeyOptions {
   referenceName?: string
   // the resolved spec the drawing was drawn with: the position ramp, the
   // node and link widths and the site encoding the key names
-  spec: GraphSpec
+  spec: ResolvedGraphSpec
   lift?: WalkLift
   // a lift per facet panel, whose titles key their walks
   panels?: readonly WalkLift[]

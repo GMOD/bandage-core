@@ -11,7 +11,7 @@ import {
 import { walkRowLayout } from './layout/walkRowLayout'
 
 import type { SampleTable } from './grammar/fields'
-import type { GraphSpec } from './grammar/spec'
+import type { ResolvedGraphSpec } from './grammar/spec'
 import type { LayoutModeValue } from './layoutModeValues'
 import type { Graph, LayoutResult } from './types'
 
@@ -21,7 +21,7 @@ import type { Graph, LayoutResult } from './types'
 // sample table read for data.samples, which only the tube maps read
 export interface LayoutModeInputs {
   keepRows?: readonly string[]
-  spec?: GraphSpec
+  spec?: ResolvedGraphSpec
   samples?: SampleTable
 }
 

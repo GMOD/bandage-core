@@ -599,6 +599,7 @@ export {
   TUBE_SORTS,
   TUBE_WIDTH_FIELDS,
   WALK_COLOR_FIELDS,
+  WALK_COLOR_SCHEMES,
   WALK_FAMILIES,
 } from './grammar/spec'
 export type {
@@ -619,6 +620,7 @@ export type {
   NodeNumberField,
   NumberChannel,
   NumberScale,
+  ResolvedGraphSpec,
   RowField,
   ScaleType,
   Scheme,

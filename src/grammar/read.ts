@@ -33,6 +33,7 @@ import {
   TUBE_WIDTH_FIELDS,
   TUBE_WIDTH_SCALES,
   WALK_COLOR_FIELDS,
+  WALK_COLOR_SCHEMES,
 } from './spec'
 
 import type { GraphSpec } from './spec'
@@ -270,21 +271,25 @@ const scaleCommon = {
   names: list(text),
 }
 
-const scheme = oneOf(SCHEMES)
+function colorSchemeOf<const S extends string>(schemes: readonly S[]) {
+  const scheme = oneOf(schemes)
+  return either(
+    isString,
+    scheme,
+    shape({ name: scheme, extent: pair(unit) }, { required: ['name'] }),
+  )
+}
 
-const colorScheme = either(
-  isString,
-  scheme,
-  shape({ name: scheme, extent: pair(unit) }, { required: ['name'] }),
-)
+const colorScheme = colorSchemeOf(SCHEMES)
 
-const colorScale = shape({
-  ...scaleCommon,
-  scheme: colorScheme,
-  range: list(color),
-  unknown: color,
-  invalid: color,
-})
+const colorScaleOf = <const S extends string>(schemes: readonly S[]) =>
+  shape({
+    ...scaleCommon,
+    scheme: colorSchemeOf(schemes),
+    range: list(color),
+    unknown: color,
+    invalid: color,
+  })
 
 const numberScaleOf = (amount: Guard<number>) =>
   shape({
@@ -323,8 +328,9 @@ function oneState<T extends { field?: unknown; value?: unknown }>(
   )
 }
 
-function colorChannel<const F extends string>(
+function colorChannel<const F extends string, const S extends string>(
   fields: readonly F[],
+  schemes: readonly S[],
   reasons: Readonly<Record<string, string>> = {},
 ) {
   return oneState(
@@ -333,7 +339,7 @@ function colorChannel<const F extends string>(
         typeof value === 'string' ? reasons[value] : undefined,
       ),
       value: color,
-      scale: colorScale,
+      scale: colorScaleOf(schemes),
       legend,
     }),
   )
@@ -447,7 +453,7 @@ const layout = shape({
 
 const nodes = shape({
   encoding: shape({
-    color: colorChannel(NODE_FIELDS, ONLY_FADED),
+    color: colorChannel(NODE_FIELDS, SCHEMES, ONLY_FADED),
     strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
     width: shape({ scale: shape({ type: oneOf(BOX_WIDTH_SCALES) }) }),
     opacity: numberChannel(NODE_NUMBER_FIELDS, {}, unit),
@@ -457,7 +463,7 @@ const nodes = shape({
 const links = shape({
   show: bool,
   encoding: shape({
-    color: colorChannel(LINK_FIELDS, ONLY_FADED),
+    color: colorChannel(LINK_FIELDS, SCHEMES, ONLY_FADED),
     strokeWidth: linkChannel(LINK_NUMBER_FIELDS),
     opacity: linkChannel(LINK_NUMBER_FIELDS, unit),
   }),
@@ -566,12 +572,27 @@ const numberedPasses = refusing(
   },
 )
 
+const walkColor = colorChannel(WALK_COLOR_FIELDS, WALK_COLOR_SCHEMES)
+
+const walkColorOnRamp = through(
+  (value, path, problems): value is Guarded<typeof walkColor> =>
+    walkColor(value, path, problems) &&
+    (value.field === 'position' ||
+      (typeof value.scale?.scheme === 'object'
+        ? value.scale.scheme.name
+        : value.scale?.scheme) !== 'rainbow' ||
+      fail(
+        problems,
+        at(path, 'scale.scheme'),
+        'takes rainbow only beside field position: the rainbow is the reference ramp, and a lane by another field takes a walk family',
+      )),
+  walkColor,
+)
+
 const walk = shape(
   {
     name: text,
-    encoding: shape({
-      color: colorChannel(WALK_COLOR_FIELDS),
-    }),
+    encoding: shape({ color: walkColorOnRamp }),
     passes: either(
       value => passNumbers(value).some(pass => pass !== undefined),
       numberedPasses,

@@ -326,9 +326,8 @@ test('a stranger lifts nothing, and a repeat lifts once', () => {
   ).toBeUndefined()
 })
 
-test('the rainbow is only for reference position', () => {
-  const [alt] = walkLift(
-    walks,
+test('the rainbow is only for reference position: by another field it is refused', () => {
+  expect(() =>
     drawnSpec(walks, {
       walks: [
         {
@@ -339,8 +338,7 @@ test('the rainbow is only for reference position', () => {
         },
       ],
     }),
-  )!.walks
-  expect(alt!.encoding).toEqual({ field: 'progress', scheme: 'blue' })
+  ).toThrow(/rainbow only beside field position/)
 })
 
 test('reference position is charcoal off the reference, and may take the rainbow', () => {

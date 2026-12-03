@@ -21,7 +21,7 @@ import type { FieldContext } from '../grammar/fields'
 import type { FieldValue } from '../grammar/scale'
 import type {
   ColorChannel,
-  GraphSpec,
+  ResolvedGraphSpec,
   LinkField,
   NumberChannel,
 } from '../grammar/spec'
@@ -81,7 +81,7 @@ function linkPainter<T>(
 const flatColor = (channel: ColorChannel | undefined) =>
   channel?.value === undefined ? undefined : cssAbgr(channel.value)
 
-function compilePaint(spec: GraphSpec, graph: Graph) {
+function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
   const fields = graphFields(graph)
   const encoding = spec.nodes?.encoding
   const color = encoding?.color
@@ -215,12 +215,12 @@ function compilePaint(spec: GraphSpec, graph: Graph) {
 
 export type GraphPaint = ReturnType<typeof compilePaint>
 
-const paints = weakMemo<GraphSpec, GraphPaint>()
+const paints = weakMemo<ResolvedGraphSpec, GraphPaint>()
 
 // The resolved spec compiled once against a graph: each node's colour and
 // width, each link's width, a thread's width by its count, and the widths a
 // drawing falls back to where a node or link is not at hand
-export const graphPaint = (spec: GraphSpec, graph: Graph) =>
+export const graphPaint = (spec: ResolvedGraphSpec, graph: Graph) =>
   paints(spec, [graph], () => compilePaint(spec, graph))
 
 // How far each node's ink reaches from its centreline, for the hit test: the
@@ -233,7 +233,7 @@ export const graphPaint = (spec: GraphSpec, graph: Graph) =>
 export function nodeInk(
   graph: Graph,
   nodeById: ReadonlyMap<string, GraphNode> | undefined,
-  spec: GraphSpec,
+  spec: ResolvedGraphSpec,
   lanes: number | readonly CountedLane[] = 0,
   through?: ReadonlyMap<string, Run>,
 ): NodeInk {

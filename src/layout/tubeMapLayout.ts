@@ -18,7 +18,7 @@ import type { SampleTable } from '../grammar/fields'
 import type {
   BoxWidth,
   ColorChannel,
-  GraphSpec,
+  ResolvedGraphSpec,
   TubeWidth,
 } from '../grammar/spec'
 import type { TubeMapFold } from '../tubeMap/fold'
@@ -462,7 +462,7 @@ export interface TubeMapOptions {
 // The walks as the spec's tubes stat them: a tube per route under `route`,
 // each route's walks split by the tubes' colour, and ordered route by route
 // under sort `route`
-function routed(graph: Graph, spec: GraphSpec, samples?: SampleTable) {
+function routed(graph: Graph, spec: ResolvedGraphSpec, samples?: SampleTable) {
   const tubes = spec.tubes
   const field = tubes?.encoding?.color?.field
   const groupOf = (walk: string) =>
@@ -476,7 +476,7 @@ function routed(graph: Graph, spec: GraphSpec, samples?: SampleTable) {
       : graph
 }
 
-function runTubeMap(given: Graph, spec: GraphSpec, o: TubeMapOptions) {
+function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
   const graph = routed(given, spec, o.samples)
   const paths = graph.paths ?? []
   const tracks = tubeMapTracks(graph)
@@ -539,7 +539,7 @@ function extentOf(layout: TubeMapLayout, yOffset: number) {
 // sort, colour and width, and its boxes' width along the map
 export function tubeMapLayout(
   graph: Graph,
-  spec: GraphSpec = {},
+  spec: ResolvedGraphSpec = {},
   o: TubeMapOptions = {},
 ): LayoutResult | undefined {
   const run = hasTubeMapPaths(graph) ? runTubeMap(graph, spec, o) : undefined
@@ -624,7 +624,7 @@ export function hasTubeMapBackbone(graph: Graph) {
 
 export function tubeMapReferenceLayout(
   graph: Graph,
-  spec: GraphSpec = {},
+  spec: ResolvedGraphSpec = {},
   o: TubeMapOptions = {},
 ): LayoutResult | undefined {
   const run = hasTubeMapBackbone(graph) ? runTubeMap(graph, spec, o) : undefined

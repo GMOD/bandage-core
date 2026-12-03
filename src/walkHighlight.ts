@@ -22,7 +22,11 @@ import { encodingStops, resolveEncoding, splitFamilies } from './walkEncoding'
 import { liftedPasses, passInk, walkPassesOf } from './walkPasses'
 
 import type { GraphGap } from './gfa/departures'
-import type { ColorChannel, GraphSpec, WalkColorField } from './grammar/spec'
+import type {
+  ColorChannel,
+  ResolvedGraphSpec,
+  WalkColorField,
+} from './grammar/spec'
 import type { Graph, GraphNode, GraphPath } from './types'
 import type { WalkEncoding, WalkLayer } from './walkEncoding'
 import type { LiftedPasses } from './walkPasses'
@@ -714,7 +718,7 @@ export function referencePlaces(
 // host picked that the thread holds (threadPicks)
 export function walkLift(
   graph: Graph,
-  spec: GraphSpec,
+  spec: ResolvedGraphSpec,
   picks?: ReadonlyMap<string, readonly string[]>,
 ): WalkLift | undefined {
   const paint = graphPaint(spec, graph)
@@ -796,7 +800,11 @@ const FACET_COLOR: Partial<WalkEncoding> = { field: 'progress', scheme: 'red' }
 // A lift split into one lift per walk, each walk alone on the scale the panels
 // share, unless its walks[] entry in the spec as stated, before the resolver
 // fills each lane's colour, states a colour of its own
-export function facetLifts(graph: Graph, lift: WalkLift, stated: GraphSpec) {
+export function facetLifts(
+  graph: Graph,
+  lift: WalkLift,
+  stated: ResolvedGraphSpec,
+) {
   const byId = nodesById(graph)
   const layers = (stated.walks ?? []).map(walkLayerOf)
   return lift.walks.map(walk => {
