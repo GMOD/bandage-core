@@ -32,6 +32,11 @@ spelling is refused with the new one named, never read quietly as unset.
     samples: { url: 'https://example.org/samples.tsv' },
     limits: { nodes: 20000, bp: 5000000 },
   },
+  transform: [
+    { type: 'fold', threshold: 'auto', sites: [{ leaves: 160620100, rejoins: 160631900 }] },
+    { type: 'merge' },
+    { type: 'unstrand' },
+  ],
   layout: { mode: 'force', engine: 'fmmm', quality: 2, spread: 'auto', spacing: 1, separation: 1, along: 'GRCh38#0#chr6', linear: false },
   resolve: { scale: { strokeWidth: 'shared', color: 'independent' } },
   nodes: {
@@ -51,14 +56,12 @@ spelling is refused with the new one named, never read quietly as unset.
   genes: { show: true, data: { url: 'genes.gff3.gz', index: 'genes.gff3.gz.tbi', names: ['LPA'] } },
   repeats: { show: true, data: { track: 'rmsk' } },
   sites: {
-    collapsed: true,
-    open: [{ leaves: 160620100, rejoins: 160631900 }],
     small: { show: false },
     encoding: { strokeWidth: { field: 'reaching' }, lightness: { field: 'reaching' } },
     ticks: { show: true },
   },
   threads: { encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } } },
-  tubes: { routes: 'each', fold: 50, encoding: { color: { field: 'superpopulation' } } },
+  tubes: { stat: 'route', sort: 'route', encoding: { color: { field: 'superpopulation' }, strokeWidth: { field: 'frequency' } } },
   walks: [
     { name: 'GRCh38#0#chr6' },
     { name: 'HG00133#1#CM090050.1', encoding: { color: { field: 'progress', scale: { scheme: 'purple' } } } },
@@ -111,80 +114,82 @@ so the word a config names in `encoding` is the word an R user maps with
 
 ## From each old spelling
 
-| Old                                                                                     | Where                          | Grammar                                                                      |
-| --------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
-| `gfa=`, `walks=`, `gbz=`, `index=`, CLI `gfa`, `gbz`                                    | BandageJS, CLI                 | `data.url`, `data.format.type`, `data.index`                                 |
-| `loc`, `region`                                                                         | BandageJS, core spec           | `data.region`                                                                |
-| `ref`, gbz `referenceSample`, `referencePath`                                           | BandageJS, CLI, core spec, GGV | `data.reference`                                                             |
-| `haps`, `subgraphHaplotypes`, `walkRowSamples`                                          | BandageJS, GGV, CLI            | `data.haplotypes`                                                            |
-| `expand`, `expandedWalks`                                                               | BandageJS, GGV                 | `data.expand`                                                                |
-| `context`, `subgraphContext`, gbz `context`                                             | ggbandage, GGV, CLI            | `data.context`                                                               |
-| gbz `snarls`                                                                            | CLI                            | `data.snarls`                                                                |
-| `links: 'walked' \| 'between'`                                                          | GGV, BandageJS                 | `data.links`                                                                 |
-| `drawing: 'threads' \| 'bandage'`                                                       | GGV                            | `data.resolution: 'coarse' \| 'fine'`                                        |
-| `frequencies`                                                                           | core spec                      | `data.frequencies`                                                           |
-| sample table                                                                            | GGV, ggbandage                 | `data.samples`                                                               |
-| `maxGraphNodes`, `maxRegionBp`, `maxNodes`                                              | GGV, BandageJS                 | `data.limits.nodes`, `data.limits.bp`                                        |
-| `layoutMode`, `layout`, `mode`                                                          | GGV, core spec, BandageJS      | `layout.mode`                                                                |
-| `layoutEngine`, `engine`                                                                | GGV, core spec, BandageJS      | `layout.engine`                                                              |
-| `layoutQuality`, `quality`                                                              | GGV, core spec, BandageJS      | `layout.quality`                                                             |
-| `bubbleSpread`, `spread`                                                                | everywhere                     | `layout.spread`                                                              |
-| `spacing`, `componentSeparation`                                                        | core spec, BandageJS           | `layout.spacing`, `layout.separation`                                        |
-| `along`                                                                                 | BandageJS                      | `layout.along`                                                               |
-| `linearLayout`                                                                          | GGV, core                      | `layout.linear`                                                              |
-| `colorScheme`, `color=`                                                                 | core, BandageJS, ggbandage     | `nodes.encoding.color`                                                       |
-| `colorDomain`, `keptDomain`                                                             | core, GGV                      | `nodes.encoding.color.scale.domainMin`, `domainMax`                          |
-| GGV `color.value: 'grey' \| 'uniform'`                                                  | GGV                            | `nodes.encoding.color.value`, the CSS colour each drew                       |
-| `random`                                                                                | core                           | `{ field: 'node', scale: { type: 'ordinal', scheme: 'random' } }`            |
-| `rainbow`                                                                               | core                           | `{ field: 'order', scale: { scheme: 'rainbow' } }`                           |
-| `depth`, `node-length` colour                                                           | core                           | `{ field: 'depth' }`, `{ field: 'length' }` on core's gradient               |
-| `stable-rank`                                                                           | core                           | `{ field: 'rank', scale: { scheme: 'rank' } }`                               |
-| `reference-position`                                                                    | core                           | `{ field: 'position', scale: { scheme: 'rainbow' } }`                        |
-| `nodeWidth: 'walks'`                                                                    | core, BandageJS, GGV           | `nodes.encoding.strokeWidth: { field: 'depth', scale: { type: 'linear' } }`  |
-| `nodeWidth: 'depth'`                                                                    | core, BandageJS, GGV           | `{ field: 'depth', scale: { type: 'sqrt' } }`                                |
-| `nodeWidth: 'frequency'`                                                                | core, BandageJS, GGV           | `{ field: 'frequency' }`                                                     |
-| `nodeWidth: 'uniform'`, `contigThickness`, `nodeThickness`, `thickness=`                | core, BandageJS, GGV           | `nodes.encoding.strokeWidth.value`, or the top of `scale.range`              |
-| `edgeWidth`, GGV `size.links`                                                           | core, GGV                      | `links.encoding.strokeWidth`                                                 |
-| `connectorThickness`                                                                    | core, GGV                      | `links.encoding.strokeWidth.value`                                           |
-| `width=` (node width)                                                                   | BandageJS                      | `nodes.encoding.strokeWidth`; `width` is the figure's                        |
-| `liftFade`                                                                              | core                           | `nodes.encoding.opacity` by `lifted`                                         |
-| `showDeletionEdges`, `deletions=`, `layers.deletions`                                   | core, BandageJS, GGV           | `deletions.show`                                                             |
-| `showBubbles`, `drawPaths`, `paths=` and their `layers` keys                            | BandageJS, GGV                 | `bubbles.show`, `paths.show`                                                 |
-| `showGenes`, `genes=`, `layers.genes`                                                   | BandageJS, GGV                 | `genes.show`                                                                 |
-| CLI `genes: { file, index, format, refNames }`, `gene_names`                            | CLI, ggbandage                 | `genes.data: { url, index, format, refnames, names }`                        |
-| `hub`, `assembly`, `contigs`, `geneTrackId`                                             | BandageJS, GGV                 | `genes.data: { hub, assembly, contigs, track }`                              |
-| `repeatTrackId`, `repeatKey`, `repeatNames`                                             | GGV                            | `repeats.data.track`, `repeats.key`, `repeats.names`                         |
-| `lineEnds: 'tip' \| 'stop'`                                                             | GGV, core, BandageJS           | `ends.show`                                                                  |
-| `layers.referenceStrip`                                                                 | GGV                            | `strip.show`                                                                 |
-| `scaleBar`                                                                              | core                           | `axis.show`                                                                  |
-| `referenceName`                                                                         | core                           | `labels.reference`                                                           |
-| `walkStrip`, `bars=`, `layers.walkStrip`                                                | BandageJS, GGV, CLI            | `rows.show`                                                                  |
-| `layers.walkRibbons`, `layers.walkBlocks`                                               | GGV                            | `rows.ribbons.show`, `rows.blocks.show`                                      |
-| `rows.order: 'shared'`, R `order =`                                                     | GGV, ggbandage                 | `rows.sort: 'shared'`                                                        |
-| `rows.kept`, R `haplotypes =` on walk rows                                              | GGV, ggbandage                 | `rows.kept`                                                                  |
-| `smallSites`, `smallsites=`, `small_sites`, `layers.smallSites`                         | everywhere                     | `sites.small.show`                                                           |
-| `sites: 'collapsed' \| 'open'`, `openSites`                                             | GGV                            | `sites.collapsed`, `sites.open`                                              |
-| `encoding.site.thickness`, `.lightness`, `.ticks`                                       | core, GGV                      | `sites.encoding.strokeWidth`, `sites.encoding.lightness`, `sites.ticks.show` |
-| `countLaneWidth`, `countLaneScale`                                                      | core                           | `threads.encoding.strokeWidth.scale.type`, `range`                           |
-| `tubeMapRoutes: each \| grouped \| bundled`                                             | GGV                            | `tubes.routes`                                                               |
-| `tubeMapFold`                                                                           | GGV                            | `tubes.fold`                                                                 |
-| `tubeMapColorBy`                                                                        | GGV                            | `tubes.encoding.color.field`                                                 |
-| `nodeLengthLabels`, `lengths=`, `nodeLengths`, `layers.lengths`                         | BandageJS, core, GGV           | `labels.lengths.show`                                                        |
-| `nodeShares`, `loopLengths`                                                             | core                           | `labels.shares.show`, `labels.loops.show`                                    |
-| `key: column \| overlay \| hidden`                                                      | GGV                            | `legend.placement`, `legend.show`                                            |
-| `compactKey`, `keyCounts`                                                               | core                           | `legend.compact`, `legend.counts`                                            |
-| `walks`, `walkLayers`, `walk=`                                                          | GGV, core, BandageJS           | `walks[].name`                                                               |
-| `WalkLayer.color: { field, scheme, value }`                                             | core, GGV                      | `walks[].encoding.color`, `scheme` under `scale`                             |
-| walk field `reference`                                                                  | core                           | `position`, the word nodes use                                               |
-| `passes`, `passNames`                                                                   | core walk layers               | `walks[].passes[]: { start, end, name }`                                     |
-| `facet: 'walk'`, `facetColumns`, `columns=`, R `ncol`                                   | everywhere                     | `facet: { field, columns, sort }`                                            |
-| facet as walk-row sections                                                              | GGV                            | `facet.field`, a sample table column, under a row layout                     |
-| `hover`                                                                                 | GGV                            | `hover`                                                                      |
-| `fitToDrawing`                                                                          | core                           | `frame: 'drawing'`                                                           |
-| `frame`, `extent`, `heightMode`, `growMaxHeight`, `paneHeight`                          | GGV                            | as they are; `paneHeight` is `height`                                        |
-| `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec                                                   |
-| tubemap-core `facetBy`, `haplotype_sample`                                              | tubemap-core                   | `facet.field`, `sample`; its read field `sample_name` stays a read's         |
-| tubemap-core `nodeWidthOption`, `freqWidth`, `trackWidth`                               | tubemap-core                   | `tubes.encoding.strokeWidth`, its `scale`                                    |
+| Old                                                                                     | Where                          | Grammar                                                                                                                                    |
+| --------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `gfa=`, `walks=`, `gbz=`, `index=`, CLI `gfa`, `gbz`                                    | BandageJS, CLI                 | `data.url`, `data.format.type`, `data.index`                                                                                               |
+| `loc`, `region`                                                                         | BandageJS, core spec           | `data.region`                                                                                                                              |
+| `ref`, gbz `referenceSample`, `referencePath`                                           | BandageJS, CLI, core spec, GGV | `data.reference`                                                                                                                           |
+| `haps`, `subgraphHaplotypes`, `walkRowSamples`                                          | BandageJS, GGV, CLI            | `data.haplotypes`                                                                                                                          |
+| `expand`, `expandedWalks`                                                               | BandageJS, GGV                 | `data.expand`                                                                                                                              |
+| `context`, `subgraphContext`, gbz `context`                                             | ggbandage, GGV, CLI            | `data.context`                                                                                                                             |
+| gbz `snarls`                                                                            | CLI                            | `data.snarls`                                                                                                                              |
+| `links: 'walked' \| 'between'`                                                          | GGV, BandageJS                 | `data.links`                                                                                                                               |
+| `drawing: 'threads' \| 'bandage'`                                                       | GGV                            | `transform: [{ type: 'fold', threshold: 'auto' }]` for threads, the threshold set by zoom; no fold step for `bandage`                      |
+| `frequencies`                                                                           | core spec                      | `data.frequencies`                                                                                                                         |
+| sample table                                                                            | GGV, ggbandage                 | `data.samples`                                                                                                                             |
+| `maxGraphNodes`, `maxRegionBp`, `maxNodes`                                              | GGV, BandageJS                 | `data.limits.nodes`, `data.limits.bp`                                                                                                      |
+| `layoutMode`, `layout`, `mode`                                                          | GGV, core spec, BandageJS      | `layout.mode`                                                                                                                              |
+| `layoutEngine`, `engine`                                                                | GGV, core spec, BandageJS      | `layout.engine`                                                                                                                            |
+| `layoutQuality`, `quality`                                                              | GGV, core spec, BandageJS      | `layout.quality`                                                                                                                           |
+| `bubbleSpread`, `spread`                                                                | everywhere                     | `layout.spread`                                                                                                                            |
+| `spacing`, `componentSeparation`                                                        | core spec, BandageJS           | `layout.spacing`, `layout.separation`                                                                                                      |
+| `along`                                                                                 | BandageJS                      | `layout.along`                                                                                                                             |
+| `linearLayout`                                                                          | GGV, core                      | `layout.linear`                                                                                                                            |
+| `colorScheme`, `color=`                                                                 | core, BandageJS, ggbandage     | `nodes.encoding.color`                                                                                                                     |
+| `colorDomain`, `keptDomain`                                                             | core, GGV                      | `nodes.encoding.color.scale.domainMin`, `domainMax`                                                                                        |
+| GGV `color.value: 'grey' \| 'uniform'`                                                  | GGV                            | `nodes.encoding.color.value`, the CSS colour each drew                                                                                     |
+| `random`                                                                                | core                           | `{ field: 'node', scale: { type: 'ordinal', scheme: 'random' } }`                                                                          |
+| `rainbow`                                                                               | core                           | `{ field: 'order', scale: { scheme: 'rainbow' } }`                                                                                         |
+| `depth`, `node-length` colour                                                           | core                           | `{ field: 'depth' }`, `{ field: 'length' }` on core's gradient                                                                             |
+| `stable-rank`                                                                           | core                           | `{ field: 'rank', scale: { scheme: 'rank' } }`                                                                                             |
+| `reference-position`                                                                    | core                           | `{ field: 'position', scale: { scheme: 'rainbow' } }`                                                                                      |
+| `nodeWidth: 'walks'`                                                                    | core, BandageJS, GGV           | `nodes.encoding.strokeWidth: { field: 'depth', scale: { type: 'linear' } }`                                                                |
+| `nodeWidth: 'depth'`                                                                    | core, BandageJS, GGV           | `{ field: 'depth', scale: { type: 'sqrt' } }`                                                                                              |
+| `nodeWidth: 'frequency'`                                                                | core, BandageJS, GGV           | `{ field: 'frequency' }`                                                                                                                   |
+| `nodeWidth: 'uniform'`, `contigThickness`, `nodeThickness`, `thickness=`                | core, BandageJS, GGV           | `nodes.encoding.strokeWidth.value`, or the top of `scale.range`                                                                            |
+| `edgeWidth`, GGV `size.links`                                                           | core, GGV                      | `links.encoding.strokeWidth`                                                                                                               |
+| `connectorThickness`                                                                    | core, GGV                      | `links.encoding.strokeWidth.value`                                                                                                         |
+| `width=` (node width)                                                                   | BandageJS                      | `nodes.encoding.strokeWidth`; `width` is the figure's                                                                                      |
+| `liftFade`                                                                              | core                           | `nodes.encoding.opacity` by `lifted`                                                                                                       |
+| `showDeletionEdges`, `deletions=`, `layers.deletions`                                   | core, BandageJS, GGV           | `deletions.show`                                                                                                                           |
+| `showBubbles`, `drawPaths`, `paths=` and their `layers` keys                            | BandageJS, GGV                 | `bubbles.show`, `paths.show`                                                                                                               |
+| `showGenes`, `genes=`, `layers.genes`                                                   | BandageJS, GGV                 | `genes.show`                                                                                                                               |
+| CLI `genes: { file, index, format, refNames }`, `gene_names`                            | CLI, ggbandage                 | `genes.data: { url, index, format, refnames, names }`                                                                                      |
+| `hub`, `assembly`, `contigs`, `geneTrackId`                                             | BandageJS, GGV                 | `genes.data: { hub, assembly, contigs, track }`                                                                                            |
+| `repeatTrackId`, `repeatKey`, `repeatNames`                                             | GGV                            | `repeats.data.track`, `repeats.key`, `repeats.names`                                                                                       |
+| `lineEnds: 'tip' \| 'stop'`                                                             | GGV, core, BandageJS           | `ends.show`                                                                                                                                |
+| `layers.referenceStrip`                                                                 | GGV                            | `strip.show`                                                                                                                               |
+| `scaleBar`                                                                              | core                           | `axis.show`                                                                                                                                |
+| `referenceName`                                                                         | core                           | `labels.reference`                                                                                                                         |
+| `walkStrip`, `bars=`, `layers.walkStrip`                                                | BandageJS, GGV, CLI            | `rows.show`                                                                                                                                |
+| `layers.walkRibbons`, `layers.walkBlocks`                                               | GGV                            | `rows.ribbons.show`, `rows.blocks.show`                                                                                                    |
+| `rows.order: 'shared'`, R `order =`                                                     | GGV, ggbandage                 | `rows.sort: 'shared'`                                                                                                                      |
+| `rows.kept`, R `haplotypes =` on walk rows                                              | GGV, ggbandage                 | `rows.kept`                                                                                                                                |
+| `smallSites`, `smallsites=`, `small_sites`, `layers.smallSites`                         | everywhere                     | `sites.small.show`                                                                                                                         |
+| `sites: 'collapsed' \| 'open'`, `openSites`                                             | GGV                            | the fold step's `sites`: `'open'`, or a list of `{ leaves, rejoins }`                                                                      |
+| `encoding.site.thickness`, `.lightness`, `.ticks`                                       | core, GGV                      | `sites.encoding.strokeWidth`, `sites.encoding.lightness`, `sites.ticks.show`                                                               |
+| `countLaneWidth`, `countLaneScale`                                                      | core                           | `threads.encoding.strokeWidth.scale.type`, `range`                                                                                         |
+| `tubeMapRoutes: each \| grouped \| bundled`                                             | GGV                            | `tubes.stat: 'route'` for `bundled`, `tubes.sort: 'route'` for `grouped`, neither for `each`                                               |
+| `tubeMapFold`                                                                           | GGV                            | `transform: [{ type: 'fold', threshold }]`                                                                                                 |
+| `tubeMapColorBy`                                                                        | GGV                            | `tubes.encoding.color.field`                                                                                                               |
+| `nodeLengthLabels`, `lengths=`, `nodeLengths`, `layers.lengths`                         | BandageJS, core, GGV           | `labels.lengths.show`                                                                                                                      |
+| `nodeShares`, `loopLengths`                                                             | core                           | `labels.shares.show`, `labels.loops.show`                                                                                                  |
+| `key: column \| overlay \| hidden`                                                      | GGV                            | `legend.placement`, `legend.show`                                                                                                          |
+| `compactKey`, `keyCounts`                                                               | core                           | `legend.compact`, `legend.counts`                                                                                                          |
+| `walks`, `walkLayers`, `walk=`                                                          | GGV, core, BandageJS           | `walks[].name`                                                                                                                             |
+| `WalkLayer.color: { field, scheme, value }`                                             | core, GGV                      | `walks[].encoding.color`, `scheme` under `scale`                                                                                           |
+| walk field `reference`                                                                  | core                           | `position`, the word nodes use                                                                                                             |
+| `passes`, `passNames`                                                                   | core walk layers               | `walks[].passes[]: { start, end, name }`                                                                                                   |
+| `facet: 'walk'`, `facetColumns`, `columns=`, R `ncol`                                   | everywhere                     | `facet: { field, columns, sort }`                                                                                                          |
+| facet as walk-row sections                                                              | GGV                            | `facet.field`, a sample table column, under a row layout                                                                                   |
+| `hover`                                                                                 | GGV                            | `hover`                                                                                                                                    |
+| `fitToDrawing`                                                                          | core                           | `frame: 'drawing'`                                                                                                                         |
+| `frame`, `extent`, `heightMode`, `growMaxHeight`, `paneHeight`                          | GGV                            | as they are; `paneHeight` is `height`                                                                                                      |
+| `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec                                                                                                                 |
+| tubemap-core `facetBy`, `haplotype_sample`                                              | tubemap-core                   | `facet.field`, `sample`; its read field `sample_name` stays a read's                                                                       |
+| tubemap-core `trackWidth`, `freqWidth`                                                  | tubemap-core                   | `tubes.encoding.strokeWidth`: its `value`, and `{ field: 'frequency', scale }`                                                             |
+| tubemap-core `nodeWidthOption`                                                          | tubemap-core                   | `nodes.encoding.width.scale.type`, ggplot2's `width` aesthetic (`geom_tile`): a tube-map node is a box as long as its sequence, not a line |
+| tubemap-core `mergeNodes`, `ignoreStrand`, `stat: 'coarsen'`                            | tubemap-core                   | the `merge` and `unstrand` steps; a part's `stat: 'band'`                                                                                  |
 
 `showPerf` is GGV's own debugging switch, not part of a drawing.
 
@@ -201,16 +206,29 @@ into its spelling rulings once GGV's schema is checked against them.
   own: `region`, `reference`, `haplotypes`, `expand`, `context`, `snarls`,
   `links`, `resolution`, `frequencies`, `samples`, `limits`. A part reading its
   own source, as genes and repeats do, holds its own `data`
-- **`data.resolution`** takes `coarse` for a fold to threads and `fine` for the
-  graph as Bandage draws it; `auto` stays free for a pick by zoom. A tube map's
-  `tubes.fold` and a site's `sites.collapsed` are other operations: one folds
-  short variants before a tube map is laid out, the other draws a fold's site as
-  one band
+- **`data.resolution`** keeps ADR-238's meaning alone: which of a walk file's
+  tiers the adapter reads, `coarse` or `fine`
+- **`transform`** lists the steps that run on the graph before layout, in order:
+  `fold` (graph-fold's, `threshold` in bp or `auto` from the zoom, and `sites`,
+  the sites left open), `merge` (chains of nodes with no branch between) and
+  `unstrand` (strand dropped from every walk and band). Threads are a fold to
+  `auto`; a tube map's fold of short variants is the same step. ADR-299 refuses
+  a display's transform of feature records, not this one, which runs on the
+  graph. `coarsen` names nothing: core's coarsenTubeMap becomes a fold
+- **`stat`** is ggplot2's, on a part: `identity` draws each walk; `band` draws
+  one band per edge, its count and share stat variables (`after_stat`); `route`
+  draws one tube per route. `sort: 'route'` orders tubes by route without
+  merging them. A folded graph is drawn `identity`
 - **Nodes are a part.** A top-level `encoding` is inherited by every layer in
   Vega-Lite and in ggplot2, so the nodes' channels sit in `nodes.encoding`
-- **Every width is `strokeWidth`.** Nodes, links, sites, threads and tubes are
-  drawn as lines, which ADR-240 widens by `strokeWidth`, and ggplot2 by
-  `linewidth`. `range` is in px; R divides by `.pt`
+- **Every line's width is `strokeWidth`.** Nodes, links, sites, threads and
+  tubes are drawn as lines, which ADR-240 widens by `strokeWidth`, and ggplot2
+  by `linewidth`. `range` is in px; R divides by `.pt`. A tube map's node is a
+  box rather than a line: its length along the map is ggplot2's `width`
+  aesthetic (`geom_tile`), `nodes.encoding.width`, over the node's `length`
+- **Sites keep their own words.** sitesDrawn.ts's `Band = 'stepped' | 'plain'`
+  is the site encoding's `strokeWidth` field (`reaching` or `haplotypes`), so
+  "band" names only the stat
 - **`resolve`** is Vega-Lite's: `strokeWidth` is `shared` across nodes and links
   by default, as core draws them on one scale; `color` is `independent`, so
   nodes and walk lanes each keep their own
@@ -320,5 +338,5 @@ and `colorOfScheme`, and BandageJS's `Settings` go.
 - GGV and ggbandage alongside each other, each on the new core
 - BandageJS, once the hosted GGV `latest/` speaks the grammar, since its JBrowse
   link and hub reading target it
-- tubemap-core and ggtubemap, onto the words they share: `facet`, `sample`,
-  `tubes`, `strokeWidth`
+- tubemap-core and ggtubemap, onto the words they share: `transform`, `stat`,
+  `facet`, `sample`, `tubes`, `strokeWidth` and `nodes.encoding.width`
