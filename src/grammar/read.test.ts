@@ -409,3 +409,12 @@ test("a walk's passes are spans or numbers from 0, each with its name, never bot
     'walks[0].passes[0].pass',
   ])
 })
+
+test("a graph's format is GFA, a gfa-to-tabix walk file or node and link index, or a gbz-base database", () => {
+  for (const type of ['gfa', 'walks', 'tabix', 'gbz']) {
+    expect(problemsOf({ data: { format: { type } } })).toEqual([])
+  }
+  expect(problemsOf({ data: { format: { type: 'segments' } } })[0]?.path).toBe(
+    'data.format.type',
+  )
+})

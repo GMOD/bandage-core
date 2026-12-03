@@ -117,7 +117,7 @@ export const NODE_DEFAULT_SCHEMES: readonly (readonly [NodeField, Scheme])[] = [
 ]
 
 export const RESOLUTIONS = ['shared', 'independent'] as const
-export const DATA_FORMATS = ['gfa', 'walks', 'gbz'] as const
+export const DATA_FORMATS = ['gfa', 'walks', 'gbz', 'tabix'] as const
 export const DATA_LINKS = ['walked', 'between'] as const
 export const DATA_RESOLUTIONS = ['coarse', 'fine'] as const
 export const SNARLS = ['none', 'contained', 'overlapping'] as const

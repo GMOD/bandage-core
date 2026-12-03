@@ -220,6 +220,11 @@ into its spelling rulings once GGV's schema is checked against them.
   own: `region`, `reference`, `haplotypes`, `expand`, `context`, `snarls`,
   `links`, `resolution`, `frequencies`, `samples`, `limits`. A part reading its
   own source, as genes and repeats do, holds its own `data`
+- **`data.format.type`** is `gfa`, `gbz` (a gbz-base database), or one of
+  gfa-to-tabix's two: `walks`, its walk file, `<prefix>.GRCh38.walks.gz`, and
+  `tabix`, its node and link index, `<prefix>.graph.bed.gz` (or format 1's
+  `.segs.bed.gz`), the Tabix file @gmod/gfa-tabix's `GfaTabixFile` and GGV's
+  `GfaTabixAdapter` read
 - **`data.resolution`** keeps ADR-238's meaning alone: which of a walk file's
   tiers the adapter reads, `coarse` or `fine`
 - **`transform`** lists the steps that run on the graph before layout, in order:
