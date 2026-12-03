@@ -396,3 +396,36 @@ export interface GraphSpec {
   // host-drawn: how much of the cut a host's pane scrolls over
   extent?: (typeof EXTENTS)[number]
 }
+
+// The keys a host draws or reads rather than core, each with why: what a
+// host's pane does, and what a host's adapter or the CLI reads before core is
+// handed a graph. Every other key the reader accepts changes what core's
+// figure, its tables or its tube map draw (everyKeyDrawn.test.ts), and
+// agent-docs/graph-grammar.md lists these as host-drawn
+export const HOST_DRAWN: Readonly<Record<string, string>> = {
+  heightMode: "a host's pane fits its height to the drawing",
+  growMaxHeight: "a host's pane grows to it, under heightMode",
+  hover: "what the pointer lights in a host's pane",
+  extent: "how much of the cut a host's pane scrolls over",
+  'strip.show': 'the reference strip over a drawing in a linear view',
+  'labels.repeats.show': "GGV's names over repeats",
+  repeats: "GGV's repeat track and the names it gives repeats",
+  'data.url': "the graph a host's adapter or the CLI reads",
+  'data.index': "its index, which a host's adapter or the CLI reads",
+  'data.format.type': "how a host's adapter or the CLI reads it",
+  'data.expand': "the walks a host's adapter or the CLI reads whole",
+  'data.context': "the bp a host's adapter or the CLI reads past the region",
+  'data.snarls': "the snarls a host's adapter or the CLI cuts whole",
+  'data.links': "the links a host's adapter or the CLI reads",
+  'data.resolution': "the tier of a walk file a host's adapter reads",
+  'data.samples.url': 'the sample table a host reads',
+  'data.limits': "how much a host's adapter or the CLI reads before it stops",
+  'genes.data.url': 'the genes a host or the CLI reads',
+  'genes.data.index': 'their index, which a host or the CLI reads',
+  'genes.data.format': 'how a host or the CLI reads them',
+  'genes.data.refnames': "the file's names for the graph's contigs",
+  'genes.data.hubs': 'the track hubs a host reads genes from',
+  'genes.data.assembly': 'the assembly a host reads genes for',
+  'genes.data.contigs': "the hub's names for the graph's contigs",
+  'genes.data.track': 'the track a host reads genes from',
+}

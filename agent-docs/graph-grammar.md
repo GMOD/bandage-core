@@ -360,13 +360,20 @@ into its spelling rulings once GGV's schema is checked against them.
   unknown key is
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
-- **Host-drawn keys.** `hover`, `extent`, `heightMode`, `growMaxHeight`,
-  `strip`, `labels.repeats` (GGV's names over repeats, off unless stated as
-  GGV's are, beside `repeats.names`, the list of names) and `frame: 'view'` are
-  drawn by a host's pane (GGV, BandageJS), not by core: a figure has no pointer,
-  no scroll, no pane to fit and no linear view, and draws `frame: 'view'` only
-  at the view transform a host passes beside the spec, refusing it without one.
-  Every other key core draws, in buildGeometry and in the figure
+- **Host-drawn keys.** `HOST_DRAWN` in `spec.ts` lists them, and
+  `everyKeyDrawn.test.ts` holds every other key the reader accepts to change
+  what core's figure, its tables or its tube map draw for some value. A host's
+  pane (GGV, BandageJS) draws `hover`, `extent`, `heightMode`, `growMaxHeight`,
+  `strip.show`, `labels.repeats.show` (GGV's names over repeats, off unless
+  stated as GGV's are), the `repeats` part and `frame: 'view'`: a figure has no
+  pointer, no scroll, no pane to fit and no linear view, and draws
+  `frame: 'view'` only at the view transform a host passes beside the spec,
+  refusing it without one. A host's adapter or the CLI reads `data.url`,
+  `data.index`, `data.format.type`, `data.expand`, `data.context`,
+  `data.snarls`, `data.links`, `data.resolution`, `data.samples.url`,
+  `data.limits` and `genes.data`'s `url`, `index`, `format`, `refnames`, `hubs`,
+  `assembly`, `contigs` and `track` before core is handed a graph; the CLI
+  refuses what it cannot read (docs/cli.md). Every other key core draws
 - **A figure's key** follows `legend`: `show: false` draws none, the walk
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing
