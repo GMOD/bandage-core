@@ -156,6 +156,28 @@ export function referenceLabel(graph: Graph, region?: { refName: string }) {
   return contig && (sample ? `${sample} ${contig}` : contig)
 }
 
+// What the drawing calls its reference: labels.reference's value, else the
+// field it names, the backbone's walk or its assembly, else referenceLabel's
+export function referenceNameOf(
+  graph: Graph,
+  region: { refName: string } | undefined,
+  label: { field?: 'assembly' | 'walk'; value?: string } = {},
+) {
+  const backbone = graphBackbone(graph)
+  const first = backbone?.contigs[0]?.refName
+  const walk = backbone?.contigs.length === 1 ? first : region?.refName
+  const assembly = backbone?.named && first ? panSNSample(first) : undefined
+  return (
+    label.value ??
+    (label.field === 'walk'
+      ? walk
+      : label.field === 'assembly'
+        ? assembly
+        : undefined) ??
+    referenceLabel(graph, region)
+  )
+}
+
 // The assembly the backbone's haplotype names by its name or an alias, else
 // the one its sample names, else the one whose well-known sample it is. A
 // backbone with no prefix binds to none.

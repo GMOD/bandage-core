@@ -1,7 +1,12 @@
 import { el, elOf } from '../el'
+import { ROW_HEIGHT_PX } from './rowSpacing'
+import { BAR_PX } from './walkRowDraw'
+import { walkRowBlocks, walkRowLinks } from './walkRowLinks'
 
 import type { GraphSpec } from '../grammar/spec'
+import type { WalkRowsFrame } from './walkRowDraw'
 import type { WalkRowBlock, WalkRowLink } from './walkRowLinks'
+import type { WalkRow } from './walkRows'
 
 // Ribbons between walk rows and lettered blocks over their bars, as ggbandage
 // draws them, computed once as shapes and drawn either on a canvas or as an
@@ -231,4 +236,36 @@ export function walkRowBlocksTree(blocks: readonly WalkRowBlockShape[]) {
         ),
     ]),
   )
+}
+
+// The ribbons and blocks the spec's rows part asks of walk rows drawn at
+// `frame`, as walkRowsTree places them: the reference row first, each row's
+// bar centred on its pitch
+export function walkRowPartTrees(
+  bars: { origin: number; reference: WalkRow; rows: readonly WalkRow[] },
+  frame: Omit<WalkRowsFrame, 'width' | 'height'>,
+  parts: WalkRowParts = {},
+) {
+  const rows = [bars.reference, ...bars.rows]
+  const rowPx = frame.rowPx ?? ROW_HEIGHT_PX
+  const shapes = walkRowShapes(
+    {
+      links: parts.ribbons?.show ? walkRowLinks(rows) : undefined,
+      blocks: parts.blocks?.show ? walkRowBlocks(rows) : undefined,
+    },
+    {
+      x: offset => (bars.origin + offset) * frame.scaleX + frame.translateX,
+      rowCentre: row => row * rowPx * frame.scaleY + frame.translateY,
+      barPx: frame.barPx ?? BAR_PX,
+    },
+    parts,
+  )
+  return {
+    ribbons:
+      shapes.ribbons.length > 0
+        ? walkRowRibbonsTree(shapes.ribbons)
+        : undefined,
+    blocks:
+      shapes.blocks.length > 0 ? walkRowBlocksTree(shapes.blocks) : undefined,
+  }
 }

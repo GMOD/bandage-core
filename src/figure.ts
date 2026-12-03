@@ -1,3 +1,6 @@
+import { bubbleHalos } from './bubbles/bubbleHalos'
+import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
+import { bubblesFromGraph } from './bubbles/bubblesFromGraph'
 import { escapeAttr, serializeEl } from './el'
 import {
   FACET_GAP_PX,
@@ -18,6 +21,7 @@ import {
   sizeLeader,
   writesShare,
 } from './graphLabels'
+import { HALO_FACTOR } from './halo'
 import { geneLeader, layoutLabels } from './labelLayout'
 import { FIT_PADDING } from './layout/fitAssumptions'
 import { liftedRowInks } from './layout/rowInks'
@@ -27,6 +31,7 @@ import {
   walkRowsTree,
 } from './layout/walkRowDraw'
 import { walkRowLabels } from './layout/walkRowLayout'
+import { walkRowPartTrees } from './layout/walkRowPaint'
 import {
   stripGeneGaps,
   walkStripFrame,
@@ -37,8 +42,10 @@ import { countLanes } from './nodeWidths'
 import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
+import { pathLegend } from './pathColors'
 import { fitTransform } from './pipeline'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
+import { pathPaletteOf } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
 import { nodeInk } from './renderer/graphPaint'
 import {
@@ -53,6 +60,7 @@ import { THREAD_PX } from './renderer/walkLanes'
 import { version } from './version'
 import { axisScaleOf, viewportOf } from './viewport'
 
+import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { GeneModel, GenePin } from './genes/genePins'
 import type { GraphSpec } from './grammar/spec'
 import type { GraphKeyEntry, GraphKeySection, GraphKeySwatch } from './graphKey'
@@ -131,6 +139,10 @@ const SIZE_PX = 10
 const SIZE_INK = '#18181c'
 const SCALE_BAR_PX = 120
 const SCALE_BAR_INSET_PX = 8
+const HALO_OPACITY = 0.22
+const TICK_PX = 9
+const TICK_WIDTH = 3
+const OVERLAY_KEY_PAD_PX = 4
 
 // the longest of 1, 2 or 5 times a power of ten that `bp` holds
 function scaleBarBp(bp: number) {
@@ -261,6 +273,14 @@ function onNewLine(key: KeyAt) {
   return (x: number, y: number) => ({ ...key(x, y), newLine: true })
 }
 
+// the key over the drawing's top left on a pale backing, `top` px down
+const overlaid = (key: ReturnType<typeof keyLines>, top: number) =>
+  key.markup.length > 0
+    ? `<g transform="translate(0 ${top})"><rect width="${key.width + 2 * OVERLAY_KEY_PAD_PX}" height="${key.height + 2 * OVERLAY_KEY_PAD_PX}" fill="#fff" fill-opacity="0.85"/><g transform="translate(${OVERLAY_KEY_PAD_PX} ${OVERLAY_KEY_PAD_PX})">${key.markup.join('')}</g></g>`
+    : ''
+
+const NO_KEY = { markup: [], height: 0, width: 0 }
+
 type KeyAt = (
   x: number,
   y: number,
@@ -273,6 +293,7 @@ function keyLines(keys: readonly KeyAt[], width: number) {
   let x = 6
   let y = 2
   let line = 0
+  let widest = 0
   for (const key of keys) {
     const size = key(0, 0)
     if (x > 6 && (size.newLine || x + size.width > width - 6)) {
@@ -281,10 +302,11 @@ function keyLines(keys: readonly KeyAt[], width: number) {
       line = 0
     }
     markup.push(key(x, y).markup)
+    widest = Math.max(widest, x + size.width)
     x += size.width + KEY_GAP_PX
     line = Math.max(line, size.height)
   }
-  return { markup, height: y + line }
+  return { markup, height: y + line, width: widest }
 }
 
 // `d`, a path of absolute M and L commands in layout units, in screen px
@@ -297,6 +319,10 @@ function screenPath(
     (_, cmd: string, x: string, y: string) =>
       `${cmd}${+(Number(x) * t.scaleX + t.translateX).toFixed(1)},${+(Number(y) * t.scaleY + t.translateY).toFixed(1)}`,
   )
+}
+
+function bubbleChip(x: number, y: number, w: number, text: string) {
+  return `<rect x="${x - w / 2}" y="${y - LABEL_PX - LABEL_PAD + 2}" width="${w}" height="${LABEL_PX + LABEL_PAD * 2 - 2}" rx="3" fill="#fff" fill-opacity="0.85" stroke="${BUBBLE_HALO_COLOR}"/><text x="${x}" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="${LABEL_PX}" fill="${BUBBLE_HALO_COLOR}" text-anchor="middle">${escapeAttr(text)}</text>`
 }
 
 function chip(x: number, y: number, w: number, name: string, note: string) {
@@ -349,6 +375,7 @@ export function figureSvg(
     nodeById,
     walkNames,
     lift,
+    drawPaths,
     facet,
     facets,
     labelOf,
@@ -361,10 +388,20 @@ export function figureSvg(
   const contigThickness = paint.thickness
   const pixelRows = layout.pixelRows ?? false
   const rampInterval = paint.positionDomain
+  const genesShown = spec.genes?.show !== false
+  const rowGenes = genesShown ? o.rowGenes : undefined
+  const stripGenes = genesShown ? o.walkStrip?.rowGenes : undefined
   const pins: GenePin[] =
-    o.genes?.length && !layout.tubeMap && !rows
+    genesShown && o.genes?.length && !layout.tubeMap && !rows
       ? genePins(graph, o.genes, layout.nodePositions, layout.stranded)
       : []
+  const halos: BubbleHalo[] =
+    spec.bubbles?.show && !layout.tubeMap && !rows
+      ? bubbleHalos(graph, bubblesFromGraph(graph), layout.nodePositions)
+      : []
+  const legend = spec.legend
+  const keyShown = legend?.show !== false
+  const keyOver = legend?.placement === 'overlay'
   const nodeLengths = labelledNodeLengths(graph, spec.labels)
   const nodeShares = labelledNodeShares(graph, spec.labels)
   // how far a band of lanes as wide as their counts reaches past the pads a
@@ -391,7 +428,12 @@ export function figureSvg(
     h: number,
     batch: Pick<RenderBatch, 'collapsed' | 'laneOnly'>,
   ) {
-    const out: string[] = []
+    const out: string[] = halos
+      .filter(halo => !halo.whole && !halo.tick)
+      .map(
+        halo =>
+          `<path d="${screenPath(halo.path, t)}" fill="none" stroke="${BUBBLE_HALO_COLOR}" stroke-opacity="${HALO_OPACITY}" stroke-width="${contigThickness * HALO_FACTOR}" stroke-linecap="round" stroke-linejoin="round"/>`,
+      )
     const drawnInk = nodeInk(
       graph,
       nodeById,
@@ -438,6 +480,14 @@ export function figureSvg(
         `<text x="${x}" y="${y}" ${FONT} font-weight="bold" fill="${passInk}" text-anchor="middle">${escapeAttr(text)}</text>`,
       )
     }
+    for (const { x, y, w: cw, text } of labels.bubbles) {
+      out.push(bubbleChip(x, y, cw, text))
+    }
+    for (const { x, y } of labels.ticks) {
+      out.push(
+        `<rect x="${x - TICK_WIDTH / 2}" y="${y - TICK_PX}" width="${TICK_WIDTH}" height="${TICK_PX}" rx="${TICK_WIDTH / 2}" fill="${BUBBLE_HALO_COLOR}"/>`,
+      )
+    }
     for (const label of labels.sizes) {
       const leader = sizeLeader(label)
       if (leader) {
@@ -448,17 +498,17 @@ export function figureSvg(
       out.push(sizeChip(label.x, label.y, label.text))
     }
     if (rows) {
+      const frame = { ...t, width: w, height: h, ...o.walkRowPitch }
+      const parts = walkRowPartTrees(rows, frame, spec.rows)
       out.push(
+        parts.ribbons ? serializeEl(parts.ribbons) : '',
         serializeEl(
-          walkRowsTree(
-            rows,
-            { ...t, width: w, height: h, ...o.walkRowPitch },
-            {
-              ramp: rampInterval,
-              rowGenes: o.rowGenes,
-            },
-          ),
+          walkRowsTree(rows, frame, {
+            ramp: rampInterval,
+            rowGenes,
+          }),
         ),
+        parts.blocks ? serializeEl(parts.blocks) : '',
       )
     }
     if (spec.axis?.show && layout.referenceAxis) {
@@ -539,7 +589,7 @@ export function figureSvg(
           contigThickness,
           legendSize: { width: 0, height: 0 },
           drawnRowLabels: rowLabels,
-          bubbleHalos: [],
+          bubbleHalos: halos,
           genePins: pins,
           liftedWalks: highlight?.walks.map(walk => walk.name),
           nodePositions: layout.nodePositions,
@@ -585,6 +635,12 @@ export function figureSvg(
     views: ReturnType<typeof view>[],
     unlabelled?: UnlabelledPlaceholders,
     shown?: Bounds,
+  ) => (keyShown ? keyLines(keyFor(views, unlabelled, shown), width) : NO_KEY)
+
+  const keyFor = (
+    views: ReturnType<typeof view>[],
+    unlabelled?: UnlabelledPlaceholders,
+    shown?: Bounds,
   ) => {
     const keys = graphKeySvg(
       graphKey(graph, layout, {
@@ -605,14 +661,33 @@ export function figureSvg(
           shown,
         ),
         genePins: pins,
+        halos,
         unlabelled,
       }),
       'key',
     )
+    if (drawPaths) {
+      const { pathColorByIndex, pathIndexByName } = pathPaletteOf(graph)
+      pathLegend(graph.paths ?? []).forEach(({ name, label }, i) => {
+        keys.push(
+          entrySvg(
+            {
+              key: `path-${i}`,
+              text: label,
+              swatch: {
+                kind: 'swatch',
+                ink: pathColorByIndex[pathIndexByName.get(name) ?? i] ?? 0,
+              },
+            },
+            `path-key-${i}`,
+          ),
+        )
+      })
+    }
     if (rows) {
       walkRowsKey(rows, {
         ramp: rampInterval,
-        genes: o.rowGenes?.size ? o.rowGeneGaps : undefined,
+        genes: rowGenes?.size ? o.rowGeneGaps : undefined,
         annotation: o.rowAnnotation,
       }).forEach((entry, i) => {
         keys.push((x, y) => {
@@ -625,7 +700,7 @@ export function figureSvg(
         })
       })
     }
-    return keyLines(keys, width)
+    return keys
   }
 
   const parts: string[] = []
@@ -650,13 +725,14 @@ export function figureSvg(
         const key = keyed(views)
         return {
           drawn: { views, key, grid },
-          header: key.markup.length > 0 ? key.height + FACET_GAP_PX : 0,
+          header:
+            key.markup.length > 0 && !keyOver ? key.height + FACET_GAP_PX : 0,
         }
       },
     )
     const { grid, key } = laidOut
-    for (const line of key.markup) {
-      parts.push(line)
+    if (!keyOver) {
+      parts.push(...key.markup)
     }
     panels.forEach((panel, i) => {
       const cell = place.cells[i]!
@@ -674,6 +750,9 @@ export function figureSvg(
         `<svg x="${x}" y="${y + FACET_TITLE_PX}" width="${grid.width}" height="${grid.height}">${drawing(laidOut.views[i], grid.width, grid.height)}</svg>`,
       )
     })
+    if (keyOver) {
+      parts.push(overlaid(key, FACET_TITLE_PX))
+    }
     height = header + grid.total
   } else {
     const usable = width - 2 * FIT_PADDING
@@ -703,17 +782,22 @@ export function figureSvg(
         return {
           drawn: { v, key, h },
           header:
-            key.markup.length > 0 ? Math.max(FACET_TITLE_PX, key.height) : 0,
+            key.markup.length > 0 && !keyOver
+              ? Math.max(FACET_TITLE_PX, key.height)
+              : 0,
         }
       },
     )
     const { v, key, h } = laidOut
-    for (const line of key.markup) {
-      parts.push(line)
+    if (!keyOver) {
+      parts.push(...key.markup)
     }
     parts.push(
       `<svg y="${header}" width="${width}" height="${h}">${drawing(v, width, h)}</svg>`,
     )
+    if (keyOver) {
+      parts.push(overlaid(key, 0))
+    }
     height = header + h
   }
   const strip = o.walkStrip
@@ -739,7 +823,7 @@ export function figureSvg(
       walkRowsKey(strip.rows, {
         inks,
         ramp: rampInterval,
-        genes: stripGeneGaps(frame, strip.rowGenes, strip.rowGeneGaps),
+        genes: stripGeneGaps(frame, stripGenes, strip.rowGeneGaps),
         annotation: o.rowAnnotation,
         markUnloaded: true,
         pitch: frame,
@@ -748,22 +832,25 @@ export function figureSvg(
       height + frame.height,
       'strip-key',
     )
+    const stripParts = walkRowPartTrees(strip.rows, frame, spec.rows)
     parts.push(
       `<line x1="0" x2="${width}" y1="${height + 0.5}" y2="${height + 0.5}" stroke="#ddd"/>`,
-      `<svg y="${height}" width="${width}" height="${frame.height}">${serializeEl(
+      `<svg y="${height}" width="${width}" height="${frame.height}">${
+        stripParts.ribbons ? serializeEl(stripParts.ribbons) : ''
+      }${serializeEl(
         walkRowsTree(strip.rows, frame, {
           inks,
           ramp: rampInterval,
-          rowGenes: strip.rowGenes,
+          rowGenes: stripGenes,
           idPrefix: 'strip',
           markUnloaded: true,
         }),
-      )}${serializeEl(
+      )}${stripParts.blocks ? serializeEl(stripParts.blocks) : ''}${serializeEl(
         walkStripLabelsTree(strip.rows, frame, new Set(walkNames)),
       )}</svg>`,
-      serializeEl(key.tree),
+      keyShown ? serializeEl(key.tree) : '',
     )
-    height += frame.height + STRIP_KEY_PX
+    height += frame.height + (keyShown ? STRIP_KEY_PX : 0)
   }
   const metadata = JSON.stringify({
     generator: `@jbrowse/bandage-core@${version}`,

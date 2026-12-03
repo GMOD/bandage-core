@@ -250,5 +250,7 @@ trip.
 
 ## Exporting what a pane shows
 
-Pass `figureSvg` the pane's size and transform as `frame` to export exactly what
-the pane shows, key included. Without `frame` it fits the whole drawing.
+Pass `figureSvg` the pane's size as the spec's `width` and `height`, and its
+transform, `{ scaleX, scaleY, translateX, translateY }`, as `view` beside the
+spec, to export exactly what the pane shows, key included. Without `view` it
+fits the whole drawing.

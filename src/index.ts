@@ -340,6 +340,7 @@ export {
   paintWalkRowRibbons,
   walkRowRibbonShapes,
   walkRowRibbonsTree,
+  walkRowPartTrees,
   walkRowShapes,
 } from './layout/walkRowPaint'
 export type {
@@ -478,6 +479,7 @@ export {
   graphBackbone,
   refNameBinding,
   referenceLabel,
+  referenceNameOf,
   wellKnownSample,
 } from './reference'
 export type { AssemblyNames, Backbone, BackboneContig } from './reference'

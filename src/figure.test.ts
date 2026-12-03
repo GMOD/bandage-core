@@ -793,3 +793,124 @@ test('a figure outlines no exon on a node it folded, and outlines it with small 
   ).toBe(1)
   expect(masks(figureSvg(allele, laid, { genes: onAllele }))).toBe(0)
 })
+
+describe('a figure draws each part its spec shows, and leaves out each it hides', () => {
+  const twice = anchorGraph(
+    convertGFAToGraph(parseGFA(`${GFA}\nW\tother\t1\tchr\t0\t13\t>v1>a1>v3`)),
+    'ref',
+  )
+  const twiceLayout = layoutModeByValue('ordered').run(twice, undefined)!
+  const height = (svg: string) => Number(/height="(\d+)"/.exec(svg)![1])
+
+  test('genes.show: false draws no gene the host read', () => {
+    const svg = figureSvg(graph, layout, {
+      spec: { width: 600, genes: { show: false } },
+      genes,
+    })
+    expect(svg).not.toContain('GENE1')
+    expect(svg).not.toContain('>exon<')
+  })
+
+  test('legend.show: false draws no key, and an overlaid key lies over the drawing on a backing', () => {
+    const spec: GraphSpec = { width: 600, walks: walks.slice(0, 2) }
+    const column = figureSvg(graph, layout, { spec, genes })
+    expect(column).toContain('>exon</text>')
+    const hidden = figureSvg(graph, layout, {
+      spec: { ...spec, legend: { show: false } },
+      genes,
+    })
+    expect(hidden).not.toContain('>exon</text>')
+    expect(hidden).not.toMatch(/<tspan font-weight="bold">ref/)
+    expect(hidden).toContain('<svg y="0" ')
+    const over = figureSvg(graph, layout, {
+      spec: { ...spec, legend: { placement: 'overlay' } },
+      genes,
+    })
+    expect(over).toContain('<svg y="0" ')
+    expect(over).toContain('>exon</text>')
+    expect(over.indexOf('>exon</text>')).toBeGreaterThan(
+      over.indexOf('<svg y="0" '),
+    )
+    expect(over).toMatch(
+      /<rect width="[\d.]+" height="[\d.]+" fill="#fff" fill-opacity="0.85"\/>/,
+    )
+    expect(height(over)).toBeLessThan(height(column))
+  })
+
+  test('labels.reference.field names the reference by its walk or its assembly', () => {
+    const spec: GraphSpec = {
+      width: 600,
+      data: { region: 'ref#0#chr:0-9' },
+      nodes: { encoding: { color: { field: 'position' } } },
+    }
+    const named = (field: 'walk' | 'assembly') =>
+      figureSvg(graph, layout, {
+        spec: { ...spec, labels: { reference: { field } } },
+      })
+    expect(named('walk')).toContain('position on ref#0#chr')
+    expect(named('assembly')).toContain('position on ref<')
+  })
+
+  test('paths.show draws each path in its own colour and keys it', () => {
+    const plain = figureSvg(graph, layout, { spec: { width: 600 } })
+    const striped = figureSvg(graph, layout, {
+      spec: { width: 600, paths: { show: true } },
+    })
+    expect(striped).not.toBe(plain)
+    expect(striped).toMatch(/>alt#1<\/text>/)
+    expect(striped).toMatch(/>alt#2<\/text>/)
+    expect(plain).not.toMatch(/>alt#1<\/text>/)
+  })
+
+  test('bubbles.show marks each bubble over its nodes and keys it', () => {
+    const svg = figureSvg(twice, twiceLayout, {
+      spec: { width: 600, bubbles: { show: true } },
+    })
+    expect(svg).toContain('#5b6b7a')
+    expect(
+      figureSvg(twice, twiceLayout, { spec: { width: 600 } }),
+    ).not.toContain('#5b6b7a')
+  })
+
+  test('the axis is the scale bar along a reference axis', () => {
+    const region = { refName: 'chr', start: 0, end: 900 }
+    const anchored = layoutModeByValue('auto').run(graph, region)!
+    const spec: GraphSpec = { width: 600, data: { region: 'chr:0-900' } }
+    expect(
+      figureSvg(graph, anchored, { spec: { ...spec, axis: { show: true } } }),
+    ).toMatch(/ of [^<]*<\/text>/)
+    expect(figureSvg(graph, anchored, { spec })).not.toMatch(
+      /bp of [^<]*<\/text>/,
+    )
+  })
+
+  test('rows.ribbons and rows.blocks draw between and over the walk rows of a strip', () => {
+    const rows = walkRows(twice, undefined, undefined, { visits: true })!
+    const strip = (spec: GraphSpec) =>
+      figureSvg(twice, twiceLayout, {
+        spec: { width: 600, ...spec },
+        walkStrip: { rows },
+      })
+    const both = strip({
+      rows: { ribbons: { show: true }, blocks: { show: true } },
+    })
+    expect(both).toContain('class="walk-row-ribbons"')
+    expect(both).toContain('class="walk-row-blocks"')
+    const plain = strip({})
+    expect(plain).not.toContain('walk-row-ribbons')
+    expect(plain).not.toContain('walk-row-blocks')
+  })
+
+  test("frame: 'view' draws at the host's view transform, and is refused without one", () => {
+    const spec: GraphSpec = { width: 600, height: 300, frame: 'view' }
+    expect(() => figureSvg(graph, layout, { spec })).toThrow(
+      /frame 'view' frames a host's pane/,
+    )
+    expect(
+      figureSvg(graph, layout, {
+        spec,
+        view: { scaleX: 3, scaleY: 3, translateX: 40, translateY: 120 },
+      }),
+    ).toMatch(/<svg y="\d+(\.\d+)?" width="600" height="300">/)
+  })
+})

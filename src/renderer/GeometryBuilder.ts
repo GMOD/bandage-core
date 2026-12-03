@@ -728,7 +728,7 @@ const paletteCache = new WeakMap<
   { pathColorByIndex: number[]; pathIndexByName: Map<string, number> }
 >()
 
-function pathPaletteOf(graph: Graph) {
+export function pathPaletteOf(graph: Graph) {
   let palette = paletteCache.get(graph)
   if (!palette) {
     const pathColorByIndex: number[] = []

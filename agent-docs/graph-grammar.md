@@ -81,10 +81,13 @@ a camelCase key means structure that belongs nested. The exceptions are
 Vega-Lite's and jbrowse's own words: `domainMin`, `domainMax`, `domainMid`,
 `strokeWidth`, `heightMode`, `growMaxHeight`.
 
-What is on screen rather than how it is drawn is not grammar: the pan and zoom
-(`view`'s `x`, `y`, `scale`), the selected node and the picked walk. A link
-carries it beside the spec, `{ spec, view: { x, y, scale, node } }`, as a
-jbrowse session holds view state beside a display's config.
+What is on screen rather than how it is drawn is not grammar: the pan and zoom,
+the selected node and the picked walks. Core's layouts scale x and y apart, so
+the pan and zoom is a transform, `{ scaleX, scaleY, translateX, translateY }`,
+from layout units to the px of the spec's `width` by `height`, as figureSvg's
+`view` takes it; a host adds its own `node` and picks. A link carries it beside
+the spec, `{ spec, view: { scaleX, scaleY, translateX, translateY, node } }`, as
+a jbrowse session holds view state beside a display's config.
 
 ## Fields are table columns
 
@@ -185,7 +188,7 @@ so the word a config names in `encoding` is the word an R user maps with
 | `hover`                                                                                 | GGV                            | `hover`                                                                                                                                    |
 | `fitToDrawing`                                                                          | core                           | `frame: 'drawing'`                                                                                                                         |
 | `frame`, `extent`, `heightMode`, `growMaxHeight`, `paneHeight`                          | GGV                            | as they are, `frame` one of `view`, `cut` and core's `drawing`; `paneHeight` is `height`                                                   |
-| `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec                                                                                                                 |
+| `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec: `{ scaleX, scaleY, translateX, translateY }` and the host's `node` and picks                                   |
 | tubemap-core `facetBy`, `haplotype_sample`                                              | tubemap-core                   | `facet.field`, `sample`; its read field `sample_name` stays a read's                                                                       |
 | tubemap-core `trackWidth`, `freqWidth`                                                  | tubemap-core                   | `tubes.encoding.strokeWidth`: its `value`, and `{ field: 'frequency', scale }`                                                             |
 | tubemap-core `nodeWidthOption`                                                          | tubemap-core                   | `nodes.encoding.width.scale.type`, ggplot2's `width` aesthetic (`geom_tile`): a tube-map node is a box as long as its sequence, not a line |
@@ -284,6 +287,15 @@ into its spelling rulings once GGV's schema is checked against them.
   unknown key is
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
+- **Host-drawn keys.** `hover`, `extent`, `heightMode`, `growMaxHeight`, `strip`
+  and `frame: 'view'` are drawn by a host's pane (GGV, BandageJS), not by core:
+  a figure has no pointer, no scroll, no pane to fit and no linear view, and
+  draws `frame: 'view'` only at the view transform a host passes beside the
+  spec, refusing it without one. Every other key core draws, in buildGeometry
+  and in the figure
+- **A figure's key** follows `legend`: `show: false` draws none, the walk
+  strip's included, `placement: 'column'` lines it above the drawing and
+  `'overlay'` lays it over the drawing's top left on a pale backing
 
 ## Core
 

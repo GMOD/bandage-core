@@ -213,7 +213,16 @@ async function renderSpec(spec: GraphSpec, base: string) {
     isUrl(location) ? location : path.resolve(base, location)
   const source = await readSource(spec, base)
   const { graph, layout } = await laidOutGraph(source.text, source.name, spec)
-  const bars = spec.rows?.show ? walkRows(graph, source.region) : undefined
+  const compared =
+    spec.rows?.ribbons?.show === true || spec.rows?.blocks?.show === true
+  const bars = spec.rows?.show
+    ? walkRows(
+        graph,
+        source.region,
+        undefined,
+        compared ? { visits: true } : {},
+      )
+    : undefined
   const stripRows = bars && {
     ...bars,
     rows: filterSamples(

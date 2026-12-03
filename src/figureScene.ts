@@ -1,12 +1,12 @@
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { facetCells, facetSettingOf } from './facetGrid'
 import { parseRegion } from './gbzCut'
-import { graphSpecOf } from './grammar/read'
+import { graphSpecOf, refused } from './grammar/read'
 import { resolvedSpecOf } from './grammar/resolve'
 import { walkRowsExtent } from './layout/walkRowLayout'
-import { pathLegend, walkLabelsOf } from './pathColors'
+import { pathColorsLegible, pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds } from './pipeline'
-import { referenceLabel } from './reference'
+import { referenceNameOf } from './reference'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { graphPaint } from './renderer/graphPaint'
@@ -21,7 +21,7 @@ import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 export type FigureSceneOptions = Pick<
   FigureOptions,
-  'spec' | 'walkRows' | 'walkRowPitch'
+  'spec' | 'walkRows' | 'walkRowPitch' | 'view'
 >
 
 // The window a spec's data was cut for, which the anchored layouts and the
@@ -39,7 +39,16 @@ export function figureScene(
   rowsFit?: ReadoutFit,
 ) {
   const stated = graphSpecOf(o.spec ?? {})
-  const spec = resolvedSpecOf(stated, graph)
+  const spec =
+    stated.frame === 'view' && !o.view
+      ? refused([
+          {
+            path: 'frame',
+            message:
+              "'view' frames a host's pane: a figure draws it only at the host's view transform, passed beside the spec as `view`",
+          },
+        ])
+      : resolvedSpecOf(stated, graph)
   const region = figureRegion(spec)
   const rows = o.walkRows
   const bounds = drawingBounds(layout, {
@@ -77,11 +86,15 @@ export function figureScene(
           ),
         }
       : undefined
+  const drawPaths =
+    spec.paths?.show === true &&
+    !rows &&
+    !layout.tubeMap &&
+    pathColorsLegible(graph.paths?.length ?? 0)
   const labels = walkLabelsOf(
     graph.paths?.length ? pathLegend(graph.paths) : [],
   )
-  const referenceName =
-    spec.labels?.reference?.value ?? referenceLabel(graph, region)
+  const referenceName = referenceNameOf(graph, region, spec.labels?.reference)
   const reference = lift?.referenceDomain && {
     ...lift.referenceDomain,
     name: referenceName,
@@ -95,6 +108,7 @@ export function figureScene(
     drawnDeletions,
     walkNames,
     lift,
+    drawPaths,
     unmatchedWalks,
     facet,
     facets,
@@ -111,7 +125,7 @@ export function figureScene(
         graph,
         nodeById,
         spec,
-        drawPaths: false,
+        drawPaths,
         highlight,
         axis,
       }),
