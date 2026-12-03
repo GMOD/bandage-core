@@ -309,6 +309,17 @@ const linkScaleOf = (amount: Guard<number>) =>
     clamp: bool,
   })
 
+// A channel's field: one of its fields, a field with a reason refused for it
+function fieldOf<const F extends string>(
+  fields: readonly F[],
+  reasons: Readonly<Record<string, string>>,
+) {
+  return refusing(
+    oneOf(fields.filter(field => reasons[field] === undefined)),
+    value => (typeof value === 'string' ? reasons[value] : undefined),
+  )
+}
+
 // A written field paints and a value beside it would go unread (jbrowse's
 // ADR-241), so a channel holds one or the other
 function oneState<T extends { field?: unknown; value?: unknown }>(
@@ -335,9 +346,7 @@ function colorChannel<const F extends string, const S extends string>(
 ) {
   return oneState(
     shape({
-      field: refusing(oneOf(fields), value =>
-        typeof value === 'string' ? reasons[value] : undefined,
-      ),
+      field: fieldOf(fields, reasons),
       value: color,
       scale: colorScaleOf(schemes),
       legend,
@@ -352,9 +361,7 @@ function numberChannel<const F extends string>(
 ) {
   return oneState(
     shape({
-      field: refusing(oneOf(fields), value =>
-        typeof value === 'string' ? reasons[value] : undefined,
-      ),
+      field: fieldOf(fields, reasons),
       value: amount,
       scale: numberScaleOf(amount),
       legend,
@@ -373,9 +380,7 @@ function linkChannel<const F extends string>(
 ) {
   return oneState(
     shape({
-      field: refusing(oneOf(fields), value =>
-        typeof value === 'string' ? ONLY_FADED[value] : undefined,
-      ),
+      field: fieldOf(fields, ONLY_FADED),
       value: amount,
       scale: linkScaleOf(amount),
       legend,
@@ -465,9 +470,7 @@ const links = shape({
   encoding: shape({
     color: oneState(
       shape({
-        field: refusing(oneOf(LINK_FIELDS), value =>
-          typeof value === 'string' ? ONLY_FADED[value] : undefined,
-        ),
+        field: fieldOf(LINK_FIELDS, ONLY_FADED),
         value: color,
         scale: shape(colorScaleFields(SCHEMES)),
         legend,
