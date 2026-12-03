@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 
+import { MIN_WALKS_PX, THREAD_CONTIG_THICKNESS } from '../nodeWidths'
 import { loadGraph } from '../pipeline'
 import { NODE_PX, nodeThickness, widthAt } from './channels'
 import { readGraphSpec } from './read'
@@ -96,6 +97,30 @@ test('widths by walks in a graph without walks are by depth, named', () => {
     'nodes.encoding.strokeWidth',
     'links.encoding.strokeWidth',
   ])
+})
+
+test('a graph folded to threads with walks draws its nodes up to 14 px where the spec states no width', () => {
+  const fold: GraphSpec = { transform: [{ type: 'fold', threshold: 'auto' }] }
+  const range = (spec: GraphSpec, graph: Graph) =>
+    resolved(spec, graph).spec.nodes?.encoding?.strokeWidth?.scale?.range
+  expect(range(fold, hbb)).toEqual([MIN_WALKS_PX, THREAD_CONTIG_THICKNESS])
+  expect(range({}, hbb)).toEqual([MIN_WALKS_PX, NODE_PX])
+  expect(
+    range(
+      {
+        ...fold,
+        nodes: {
+          encoding: {
+            strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+          },
+        },
+      },
+      hbb,
+    ),
+  ).toEqual([MIN_WALKS_PX, NODE_PX])
+  expect(
+    resolved(fold, unanchored).spec.nodes?.encoding?.strokeWidth?.scale?.type,
+  ).toBe('sqrt')
 })
 
 test('widths are one width where placeholders hide passes, named', () => {

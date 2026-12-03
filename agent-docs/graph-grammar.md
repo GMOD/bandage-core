@@ -63,7 +63,7 @@ with the keys its part takes named.
     ticks: { show: true },
   },
   threads: { encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } } },
-  tubes: { stat: 'route', sort: 'route', encoding: { color: { field: 'superpopulation' }, strokeWidth: { field: 'count' } } },
+  tubes: { stat: 'route', sort: 'route', heads: { show: true }, encoding: { color: { field: 'superpopulation' }, strokeWidth: { field: 'count' } } },
   walks: [
     { name: 'GRCh38#0#chr6' },
     { name: 'HG00133#1#CM090050.1', encoding: { color: { field: 'progress', scale: { scheme: 'purple' } } } },
@@ -261,14 +261,21 @@ into its spelling rulings once GGV's schema is checked against them.
   `data.samples` column the host hands over, or `count`, the walks a tube stands
   for, over its scale), `tubes.encoding.strokeWidth` (a value in px for every
   tube, bundles included, or by `count` on a `linear` or `log` scale whose
-  range's top is one walk's width) and `nodes.encoding.width.scale.type` (`log`,
-  the default, `linear`, 100 bp a character, or `identity`, a base a character).
+  range's top is one walk's width), `nodes.encoding.width.scale.type` (`log`,
+  the default, `linear`, 100 bp a character, or `identity`, a base a character)
+  and `tubes.heads.show`, on by default: heads along each stretch a walk runs
+  right to left through a box, so an inversion does not read as a detour.
   tubemap-core 4.0 takes the same words in its `TubeMapSpec`: tubeMapLayout
   hands it the merge and unstrand steps, the box width with a linear scale's
   `domain` and `range` stated, and the tube width with `count` as its
   `frequency`. A tube map has no key in core, so its channels take no `legend`
 - **Nodes are a part.** A top-level `encoding` is inherited by every layer in
   Vega-Lite and in ggplot2, so the nodes' channels sit in `nodes.encoding`
+- **A graph folded to threads draws its nodes thick**: where the spec states no
+  `nodes.encoding.strokeWidth` and the graph has walks to count, the resolver
+  widens the default by-walks scale's range to 1 to 14 px
+  (`THREAD_CONTIG_THICKNESS`), as thick as a lone thread and more, for every
+  host alike. A graph without walks keeps 6 px by depth
 - **Every line's width is `strokeWidth`.** Nodes, links, sites, threads and
   tubes are drawn as lines, which ADR-240 widens by `strokeWidth`, and ggplot2
   by `linewidth`. `range` is in px; R divides by `.pt`. A tube map's node is a

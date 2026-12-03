@@ -5,6 +5,7 @@ import {
   MIN_SHARE_LANE_PX,
   MIN_WALKS_PX,
   SHARE_LANE_PX,
+  THREAD_CONTIG_THICKNESS,
   haplotypeCount,
   meanDepth,
   mostPasses,
@@ -31,6 +32,7 @@ import {
   depthSqrtScale,
   isDepthLinear,
   nodeThickness,
+  widthAt,
   widthRange,
 } from './channels'
 import { GRAPH_DEFAULTS, withDefaults } from './defaults'
@@ -830,10 +832,19 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   )
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
+  // a graph folded to threads draws its nodes as thick as a lone thread and
+  // more, where the spec states no width and there are walks to count
+  const threaded =
+    fold >= 0 &&
+    graph.foldRefusal === undefined &&
+    !!graph.paths?.length &&
+    spec.nodes?.encoding?.strokeWidth === undefined
+  const nodeChannel =
+    threaded && encoding.strokeWidth
+      ? widthAt(encoding.strokeWidth, THREAD_CONTIG_THICKNESS)
+      : encoding.strokeWidth
   const strokeWidth =
-    boxes || !encoding.strokeWidth
-      ? undefined
-      : nodeWidth(encoding.strokeWidth, context)
+    boxes || !nodeChannel ? undefined : nodeWidth(nodeChannel, context)
   const nodes: NodeEncoding = {
     ...encoding,
     color,
