@@ -1,3 +1,21 @@
+## [20.1.0](https://github.com/GMOD/bandage-core/compare/v20.0.0...v20.1.0) (2026-12-03)
+
+### Documentation
+
+- The grammar note states the thread width's condition as the resolver applies it, a fold step stated whether or not the cut folds, walks and no depth tags, and records haplotubemap's own words, its top-level encoding.x.rules and the boolean reference field keying a file's palettes ([865ab24](https://github.com/GMOD/bandage-core/commit/865ab24e49c2d472b3dfeaaa681904b05becb99f))
+
+### Features
+
+- A tube map marks a walk that runs a node backwards with heads pointing back along it ([375577e](https://github.com/GMOD/bandage-core/commit/375577ecb8b69469e06879032bca5e278ab42adf))
+
+### Other Changes
+
+- The tube map's heads are the spec's `tubes.heads.show`, on by default: tubeMapLayout carries it into the drawing, and with it off tubeMapPicture finds no backwards stretch, so the map draws no heads and drawsBackwardsHeads keys none ([a07000f](https://github.com/GMOD/bandage-core/commit/a07000f20754877432b227dc162a1734b754bda1))
+- A graph folded to threads draws its nodes up to 14 px where its spec states no node width and it has walks to count: the resolver widens the default by-walks scale's range to THREAD_CONTIG_THICKNESS, as GGV stated for itself, so every host draws threads alike, and a graph without walks keeps 6 px by depth. The grammar note records it and `tubes.heads` ([c741848](https://github.com/GMOD/bandage-core/commit/c741848fdcd49a4f5b6ccfdc6c7a779cc2ba36c3))
+- A fold the graph refused draws its walks at 6 px, as unfolded, where the 14 px thread width keyed on the fold step alone; a spec folding to threads keeps 14 px in a cut that folds nothing, so zooming in past the fold keeps the threads' thickness as GGV draws it. The heads' ink reads a tube's colour through the grammar's cssAbgr, which takes percent alpha, 4- and 8-digit hex and every form a spec states, in place of a second parser in colorBits ([1b022c9](https://github.com/GMOD/bandage-core/commit/1b022c9101bde6d50cb73ee54e49124dc39aa266))
+- The tube map's switch is `tubes.arrows.show`, the grammar's word for arrows, which its marks table already uses and ggplot2 spells `arrow`, where `tubes.heads` named the renderer's heads and sat beside the top-level `ends` ([e5a7f26](https://github.com/GMOD/bandage-core/commit/e5a7f2680f97ac06bc79b6004034f0a5222c6adf))
+- A graph whose tags state its depth keeps its widths by depth under a fold, where a fold that folded nothing widened its sqrt scale to 42 px, and the CLI docs say a fold of walks draws nodes up to 14 px and links up to 6 px over the nodes' domain ([e6226d8](https://github.com/GMOD/bandage-core/commit/e6226d81f256d261dd2397c884b4c312cb5d5dfe))
+
 ## [20.0.0](https://github.com/GMOD/bandage-core/compare/v19.2.0...v20.0.0) (2026-12-03)
 
 ### Chores
