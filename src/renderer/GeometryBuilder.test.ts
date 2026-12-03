@@ -37,6 +37,7 @@ const specOf = (
       encoding: { strokeWidth: { value: nodePx }, ...spec.nodes?.encoding },
     },
     links: {
+      ...spec.links,
       encoding: { strokeWidth: { value: linkPx }, ...spec.links?.encoding },
     },
   })
@@ -1521,6 +1522,11 @@ describe('links and nodes take the colour and opacity the spec encodes', () => {
       alpha(nodeColor(byDepth, 'B+')),
     )
     expect(alpha(nodeColor(build({}), 'A+'))).toBe(255)
+  })
+
+  test('links.show false draws no link, and true draws them all', () => {
+    expect(build({ links: { show: false } }).edgeCurves).toEqual([])
+    expect(build({ links: { show: true } }).edgeCurveRuns.size).toBe(2)
   })
 
   test("a node opacity stated as a value fades every node, as a link's does, with no walk lifted", () => {

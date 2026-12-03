@@ -935,11 +935,31 @@ function leftOut(options: BuildOptions, curves: EdgeCurves) {
 // building it: a key naming the fold is sized before the build, and the fit
 // beside that key sets the scale the build folds at. Cached with the build's
 // own curves and fold, so the build that follows reuses both.
-export function geometryFold(options: BuildOptions) {
+export function geometryFold(given: BuildOptions) {
+  const options = linksShown(given)
   return leftOut(options, sharedCurvesOf(options))
 }
 
-export function buildGeometry(options: BuildOptions): RenderBatch {
+const hiddenLinksCache = weakMemo<Graph, ReadonlySet<number>>()
+
+// The links a drawing leaves out: those it hides, and under links.show false
+// every one but a deletion it draws
+function linksShown(options: BuildOptions): BuildOptions {
+  const { graph, spec, deletions, hiddenEdges } = options
+  return spec.links?.show === false
+    ? {
+        ...options,
+        hiddenEdges: hiddenLinksCache(graph, [deletions, hiddenEdges], () => {
+          const kept = (ei: number) =>
+            !!deletions?.has(ei) && !hiddenEdges?.has(ei)
+          return new Set(graph.edges.flatMap((_, ei) => (kept(ei) ? [] : [ei])))
+        }),
+      }
+    : options
+}
+
+export function buildGeometry(given: BuildOptions): RenderBatch {
+  const options = linksShown(given)
   const {
     nodePositions,
     graph,
