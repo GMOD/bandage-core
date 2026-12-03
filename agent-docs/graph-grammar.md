@@ -6,8 +6,8 @@ storage, bandage-figure specs, ggbandage, and tubemap-core and ggtubemap where
 they draw the same things. Its words are jbrowse-components' (ADR-238, 240, 241,
 243, 257): a part is a key of its own with `show`, `mark`, `encoding` and, where
 it reads its own, `data`; a channel is `{ field, value, scale, legend }`. What
-jbrowse has no word for is ruled on in jbrowse-components' graph ADR, and listed
-under [Rulings](#rulings) here until it is.
+jbrowse has no word for is ruled on in jbrowse-components' ADR-299, which
+records the [Rulings](#rulings) here.
 
 Breaking changes are taken wherever they make the spelling better. Every old
 spelling is refused with the new one named, never read quietly as unset.
@@ -41,7 +41,7 @@ spelling is refused with the new one named, never read quietly as unset.
   resolve: { scale: { strokeWidth: 'shared', color: 'independent' } },
   nodes: {
     encoding: {
-      color: { field: 'position', scale: { scheme: 'rainbow', domainMin: 160614798, domainMax: 160647758, unknown: '#333333' } },
+      color: { field: 'position', scale: { scheme: 'rainbow', domainMin: 160614798, domainMax: 160647758, invalid: '#333333' } },
       strokeWidth: { field: 'depth', scale: { type: 'linear', range: [1, 6] } },
       opacity: { field: 'lifted', scale: { range: [0.3, 1] } },
     },
@@ -103,7 +103,7 @@ so the word a config names in `encoding` is the word an R user maps with
   `lane` (today's numeric `walk` column), `pass` (the trip round repeated nodes,
   today's `walkPass`), `slot` (the place across a band, today's `pass`),
   `progress`, `position`
-- **Sites**: `reaching`, `count`, `total`
+- **Sites**: `reaching`, `haplotypes`, `count`, `total`
 - **Threads**: `count`
 - **Rows and facets**: `walk`, `sample` (PanSN's sample), `haplotype`
   (`sample#haplotype`, a string), and any column of `data.samples`
@@ -139,8 +139,8 @@ so the word a config names in `encoding` is the word an R user maps with
 | `colorDomain`, `keptDomain`                                                             | core, GGV                      | `nodes.encoding.color.scale.domainMin`, `domainMax`                                                                                        |
 | GGV `color.value: 'grey' \| 'uniform'`                                                  | GGV                            | `nodes.encoding.color.value`, the CSS colour each drew                                                                                     |
 | `random`                                                                                | core                           | `{ field: 'node', scale: { type: 'ordinal', scheme: 'random' } }`                                                                          |
-| `rainbow`                                                                               | core                           | `{ field: 'order', scale: { scheme: 'rainbow' } }`                                                                                         |
-| `depth`, `node-length` colour                                                           | core                           | `{ field: 'depth' }`, `{ field: 'length' }` on core's gradient                                                                             |
+| `rainbow`                                                                               | core                           | `{ field: 'order', scale: { scheme: 'wheel' } }`                                                                                           |
+| `depth`, `node-length` colour                                                           | core                           | `{ field: 'depth', scale: { scheme: 'depth' } }`, `{ field: 'length', scale: { scheme: 'length' } }`                                       |
 | `stable-rank`                                                                           | core                           | `{ field: 'rank', scale: { scheme: 'rank' } }`                                                                                             |
 | `reference-position`                                                                    | core                           | `{ field: 'position', scale: { scheme: 'rainbow' } }`                                                                                      |
 | `nodeWidth: 'walks'`                                                                    | core, BandageJS, GGV           | `nodes.encoding.strokeWidth: { field: 'depth', scale: { type: 'linear' } }`                                                                |
@@ -235,15 +235,18 @@ into its spelling rulings once GGV's schema is checked against them.
 - **Scale types** add `sqrt`, whose default domain centres on the
   length-weighted mean depth, as by-depth widths do. A width scale maps zero to
   a hairline beneath its range, as unwalked nodes draw at 0.5 px
-- **Core's schemes:** `rainbow`, `random` (a hash of the value, stable across
-  cuts, where jbrowse's ordinal deals by arrival), `rank` (rank 0 blue, then a
-  gradient), the depth and length gradient, and the walk families `grey`, `blue`
-  (cyan to navy), `red` (yellow to red), `purple`, `green` and `orange`, mixed
-  in oklab. jbrowse's ColorBrewer `blues` and `reds` draw other colours, so the
-  names stay core's
-- **`unknown`** paints what a field has no value for: off-reference nodes
-  charcoal under `position`, unranked grey under `rank`, a node without a
-  frequency at full width
+- **Core's schemes:** `rainbow` (the reference ramp, hue 0 to 300), `wheel` (the
+  full hue circle by load order, Bandage's rainbow), `random` (a hash of the
+  value, stable across cuts, where jbrowse's ordinal deals by arrival), `rank`
+  (rank 0 blue, then a gradient), `depth` and `length` (two gradients), and the
+  walk families `grey`, `blue` (cyan to navy), `red` (yellow to red), `purple`,
+  `green` and `orange`, mixed in oklab. jbrowse's ColorBrewer `blues` and `reds`
+  draw other colours, so the names stay core's. A scheme may be Vega-Lite's
+  object, `{ name, extent: [a, b] }`, for the part of a family a walk takes
+- **`invalid`** paints what a field has no value for, as ADR-240 rules:
+  off-reference nodes charcoal under `position`, unranked grey under `rank`, a
+  node without a frequency at full width. `unknown` is a value outside the
+  domain
 - **`position` is an interval field**, painted along a node from its start to
   its end
 - **`lightness`** is a graph channel: a colour mixed toward the paper, opaque,
