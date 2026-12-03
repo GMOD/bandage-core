@@ -49,11 +49,13 @@ import type {
   LaneField,
   LinkEncoding,
   LinkField,
+  NamedPass,
   NodeEncoding,
   NodeField,
   LinkNumberField,
   NodeNumberField,
   NumberChannel,
+  NumberedPass,
   NumberScale,
   Scheme,
   ThreadField,
@@ -492,6 +494,12 @@ const LANE_FIELD_OF: Readonly<Record<WalkEncoding['field'], LaneField>> = {
 export const laneFieldOf = (field: WalkEncoding['field']) =>
   LANE_FIELD_OF[field]
 
+const isSpan = (pass: NamedPass | NumberedPass): pass is NamedPass =>
+  'start' in pass
+
+const isNumbered = (pass: NamedPass | NumberedPass): pass is NumberedPass =>
+  'pass' in pass
+
 // A walks[] entry as the walk layer walkLift draws, and back: the one
 // mapping between the grammar's lane fields and walkEncoding's
 export function walkLayerOf(walk: WalkSpec): WalkLayer {
@@ -499,7 +507,9 @@ export function walkLayerOf(walk: WalkSpec): WalkLayer {
   const scheme = color?.scale?.scheme
   const name = typeof scheme === 'object' ? scheme.name : scheme
   const field = color?.field ? WALK_FIELD_OF[color.field] : undefined
-  const passes = walk.passes ?? []
+  const spans = (walk.passes ?? []).filter(isSpan)
+  const numbered = (walk.passes ?? []).filter(isNumbered)
+  const most = Math.max(-1, ...numbered.map(({ pass }) => pass))
   return {
     walk: walk.name,
     color: {
@@ -507,14 +517,21 @@ export function walkLayerOf(walk: WalkSpec): WalkLayer {
       ...(isWalkScheme(name) ? { scheme: name } : {}),
       ...(color?.value ? { value: color.value } : {}),
     },
-    ...(passes.length > 0
+    ...(spans.length > 0
       ? {
-          passes: passes.map(({ start, end }) => ({ start, end })),
-          ...(passes.some(pass => pass.name !== undefined)
-            ? { passNames: passes.map(pass => pass.name ?? '') }
+          passes: spans.map(({ start, end }) => ({ start, end })),
+          ...(spans.some(pass => pass.name !== undefined)
+            ? { passNames: spans.map(pass => pass.name) }
             : {}),
         }
-      : {}),
+      : numbered.length > 0
+        ? {
+            passNames: Array.from(
+              { length: most + 1 },
+              (_, i) => numbered.find(({ pass }) => pass === i)?.name,
+            ),
+          }
+        : {}),
   }
 }
 
@@ -526,14 +543,18 @@ export function walkSpecOf(layer: WalkLayer): WalkSpec {
         ...(field ? { field: LANE_FIELD_OF[field] } : {}),
         ...(scheme ? { scale: { scheme } } : {}),
       }
-  const passes = layer.passes?.map((pass, i) => {
+  const spans = layer.passes?.map((pass, i) => {
     const name = layer.passNames?.[i]
     return name ? { ...pass, name } : pass
   })
+  const numbered = (layer.passNames ?? []).flatMap((name, pass) =>
+    name ? [{ pass, name }] : [],
+  )
+  const passes = spans?.length ? spans : numbered
   return {
     name: layer.walk,
     ...(Object.keys(color).length > 0 ? { encoding: { color } } : {}),
-    ...(passes?.length ? { passes } : {}),
+    ...(passes.length ? { passes } : {}),
   }
 }
 

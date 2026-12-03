@@ -368,3 +368,44 @@ test('every problem in a spec is listed, not only the first', () => {
     problemsOf({ colorScheme: 'rainbow', nodeWidth: 'walks', hover: 'all' }),
   ).toHaveLength(3)
 })
+
+test("a walk's passes are spans or numbers from 0, each with its name, never both and no number twice", () => {
+  const passes = (list: unknown[]) =>
+    problemsOf({ walks: [{ name: 'w', passes: list }] })
+  expect(
+    passes([
+      { pass: 0, name: 'first' },
+      { pass: 2, name: 'third' },
+    ]),
+  ).toEqual([])
+  expect(
+    passes([
+      { start: 0, end: 5, name: 'one' },
+      { start: 5, end: 9 },
+    ]),
+  ).toEqual([])
+  expect(
+    passes([
+      { pass: 0, name: 'first' },
+      { start: 5, end: 9 },
+    ]),
+  ).toEqual([
+    {
+      path: 'walks[0].passes',
+      message:
+        'takes passes as spans, { start, end, name }, or by number, { pass, name }, not both',
+    },
+  ])
+  expect(
+    passes([
+      { pass: 1, name: 'a' },
+      { pass: 1, name: 'b' },
+    ]),
+  ).toEqual([{ path: 'walks[0].passes', message: 'names a pass twice' }])
+  expect(passes([{ pass: 1 }]).map(p => p.path)).toEqual([
+    'walks[0].passes[0].name',
+  ])
+  expect(passes([{ pass: 1.5, name: 'a' }]).map(p => p.path)).toEqual([
+    'walks[0].passes[0].pass',
+  ])
+})

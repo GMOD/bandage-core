@@ -222,8 +222,11 @@ trip.
 - Each pass has `repeatBp`, `againBp`, `reversedBp` and `reversed` (data only;
   strand is relative to the walk's first visit, so arrowheads, not this flag,
   show direction on the page)
-- Up to six passes get their own colour and name (`pass 1`…, or `passNames`).
-  The key and bar add bp, as `pass 3 · 61 bp`. Further passes share a colour
+- Up to six passes get their own colour and name: `pass 1`…, or the name a
+  walk's `passes` give it, by span (`{ start, end, name }`) or by its number
+  from 0, as the `pass` column counts (`{ pass: 1, name: 'copy B' }` names the
+  second). The key and bar add bp, as `pass 3 · 61 bp`. Further passes share a
+  colour
 - Pass colours come from Okabe–Ito then Tol, kept apart from lane colours
   (`PASS_FROM_WALK`) and each other (`PASS_FROM_PASS`) in OKLab
 - `layoutLabels` names passes, `graphKey` keys them, and `passBars` /

@@ -266,10 +266,15 @@ export interface NamedPass {
   name?: string
 }
 
+export interface NumberedPass {
+  pass: number
+  name: string
+}
+
 export interface WalkSpec {
   name: string
   encoding?: { color?: ColorChannel<LaneField> }
-  passes?: readonly NamedPass[]
+  passes?: readonly NamedPass[] | readonly NumberedPass[]
 }
 
 export interface GraphSpec {

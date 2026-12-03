@@ -169,7 +169,7 @@ export function liftedPasses(
   found: WalkPasses,
   ownInk: number,
   ownLengths: boolean,
-  names: readonly string[] = [],
+  names: readonly (string | undefined)[] = [],
   lanes: readonly string[] = [],
   taken: readonly string[] = [],
 ): LiftedPasses {

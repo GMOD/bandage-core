@@ -80,7 +80,7 @@ export interface WalkLayer {
   color?: Partial<WalkEncoding>
   // for a walk that steps no node twice here
   passes?: readonly PassSpan[]
-  passNames?: readonly string[]
+  passNames?: readonly (string | undefined)[]
   // on a thread of a folded graph: the walks a host picked that it holds
   // (threadFold.ts threadLayers)
   picked?: readonly string[]

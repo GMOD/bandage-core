@@ -193,7 +193,7 @@ so the word a config names in `encoding` is the word an R user maps with
 | `walks`, `walkLayers`, `walk=`                                                          | GGV, core, BandageJS           | `walks[].name`                                                                                                                             |
 | `WalkLayer.color: { field, scheme, value }`                                             | core, GGV                      | `walks[].encoding.color`, `scheme` under `scale`                                                                                           |
 | walk field `reference`                                                                  | core                           | `position`, the word nodes use                                                                                                             |
-| `passes`, `passNames`                                                                   | core walk layers               | `walks[].passes[]: { start, end, name }`                                                                                                   |
+| `passes`, `passNames`                                                                   | core walk layers               | `walks[].passes[]: { start, end, name }`, or `{ pass, name }` by number from 0                                                             |
 | `facet: 'walk'`, `facetColumns`, `columns=`, R `ncol`                                   | everywhere                     | `facet: { field, columns, sort }`                                                                                                          |
 | facet as walk-row sections                                                              | GGV                            | `facet.field`, a sample table column, under a row layout                                                                                   |
 | `hover`                                                                                 | GGV                            | `hover`                                                                                                                                    |
@@ -290,6 +290,10 @@ into its spelling rulings once GGV's schema is checked against them.
   expands to that walk's name. A prefix several walks begin, or none, is left as
   stated, lifts nothing and is named as a fallback; `figureData` returns every
   name that lifted no walk as `unmatchedWalks`, for a host to warn of
+- **`walks[].passes[]`** names passes by span, `{ start, end, name }`, the trips
+  of a walk whose repeat copies are nodes of their own, or by number,
+  `{ pass, name }`, the trips core finds, numbered from 0 as the lane rows'
+  `pass` column counts them; a list is one or the other
 - **Walk families are assigned across the list**, so the resolver fills each
   `walks[]` entry's colour from the others, as one walk alone shades along
   itself and walks together take a family each

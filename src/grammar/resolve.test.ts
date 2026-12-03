@@ -258,6 +258,13 @@ const walkSpecs: WalkSpec[] = [
     ],
   },
   { name: 'e', passes: [{ start: 1, end: 9 }] },
+  {
+    name: 'f',
+    passes: [
+      { pass: 0, name: 'first' },
+      { pass: 2, name: 'third' },
+    ],
+  },
 ]
 
 test.each(walkSpecs.map(walk => [walk.name, walk] as const))(

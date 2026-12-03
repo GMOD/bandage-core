@@ -575,6 +575,28 @@ const tubes = shape(
   },
 )
 
+const passNumbers = (value: unknown) =>
+  Array.isArray(value)
+    ? value.map((pass: unknown) => (isPlain(pass) ? pass.pass : undefined))
+    : []
+
+const numberedPasses = refusing(
+  list(
+    shape(
+      { pass: atLeast(0, true), name: text },
+      { required: ['pass', 'name'] },
+    ),
+  ),
+  value => {
+    const numbers = passNumbers(value)
+    return numbers.includes(undefined)
+      ? 'takes passes as spans, { start, end, name }, or by number, { pass, name }, not both'
+      : new Set(numbers).size < numbers.length
+        ? 'names a pass twice'
+        : undefined
+  },
+)
+
 const walk = refusing(
   shape(
     {
@@ -584,10 +606,14 @@ const walk = refusing(
           reference: "is retired: use 'position', the word nodes use",
         }),
       }),
-      passes: list(
-        shape(
-          { start: atLeast(0), end: atLeast(0), name: text },
-          { required: ['start', 'end'] },
+      passes: either(
+        value => passNumbers(value).some(pass => pass !== undefined),
+        numberedPasses,
+        list(
+          shape(
+            { start: atLeast(0), end: atLeast(0), name: text },
+            { required: ['start', 'end'] },
+          ),
         ),
       ),
     },

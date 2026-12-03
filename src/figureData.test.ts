@@ -341,6 +341,31 @@ test("a pass's name is as tall in the labels table as the figure writes it", asy
   )
 })
 
+test("a walk's passes named by number name the passes in the pass column's numbering, from 0, the rest keeping their own", async () => {
+  const { graph, layout } = await laidOutGraph(DUP, 'dup', {
+    layout: { engine: 'stress' },
+  })
+  const d = figureData(graph, layout, {
+    spec: {
+      walks: [
+        {
+          name: 'dup#1#chr',
+          encoding: { color: { field: 'pass' } },
+          passes: [{ pass: 1, name: 'second copy' }],
+        },
+      ],
+    },
+  })
+  expect(d.passes.pass).toEqual([0, 1])
+  expect(d.passes.text.map(text => text.split(' · ')[0])).toEqual([
+    'pass 1',
+    'second copy',
+  ])
+  expect(new Set(d.nodes.pass.filter(pass => pass !== null))).toEqual(
+    new Set([-1, 0, 1]),
+  )
+})
+
 test('walks lifted together where one repeats key a thread per pass, apart from the walks', async () => {
   const d = await gfaFigureData(DUP, 'dup', {
     layout: { engine: 'stress' },
