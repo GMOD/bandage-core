@@ -9,8 +9,16 @@ reads its own, `data`; a channel is `{ field, value, scale, legend }`. What
 jbrowse has no word for is ruled on in jbrowse-components' ADR-299, which
 records the [Rulings](#rulings) here.
 
-Breaking changes are taken wherever they make the spelling better. Every old
-spelling is refused with the new one named, never read quietly as unset.
+Breaking changes are taken wherever they make the spelling better. Old spellings
+follow one policy:
+
+- a spec, a link or a figure spec is refused, with each old key's new path named
+- a shared session or config is lifted to the new spelling (ADR-171)
+- a reader's own saved preferences may start over
+
+Core's reader is the refusing kind. Its `RETIRED` table names only core's own
+old spellings, those of a bandage-core figure spec or core API; each host names
+its own.
 
 ## Shape
 
@@ -82,12 +90,13 @@ Vega-Lite's and jbrowse's own words: `domainMin`, `domainMax`, `domainMid`,
 `strokeWidth`, `heightMode`, `growMaxHeight`.
 
 What is on screen rather than how it is drawn is not grammar: the pan and zoom,
-the selected node and the picked walks. Core's layouts scale x and y apart, so
-the pan and zoom is a transform, `{ scaleX, scaleY, translateX, translateY }`,
+the selected node and the picked walks. It travels beside the spec, as a jbrowse
+session holds view state beside a display's config, and each host keeps its own.
+Core's figure takes a transform, `{ scaleX, scaleY, translateX, translateY }`,
 from layout units to the px of the spec's `width` by `height`, as figureSvg's
-`view` takes it; a host adds its own `node` and picks. A link carries it beside
-the spec, `{ spec, view: { scaleX, scaleY, translateX, translateY, node } }`, as
-a jbrowse session holds view state beside a display's config.
+`view` takes it, since core's layouts scale x and y apart. BandageJS's link
+carries the layout point at the pane's centre and the zoom, which hold across
+window sizes, beside its `node` and picks.
 
 ## Fields are table columns
 
@@ -199,7 +208,7 @@ so the word a config names in `encoding` is the word an R user maps with
 | `hover`                                                                                 | GGV                            | `hover`                                                                                                                                    |
 | `fitToDrawing`                                                                          | core                           | `frame: 'drawing'`                                                                                                                         |
 | `frame`, `extent`, `heightMode`, `growMaxHeight`, `paneHeight`                          | GGV                            | as they are, `frame` one of `view`, `cut` and core's `drawing`; `paneHeight` is `height`                                                   |
-| `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec: `{ scaleX, scaleY, translateX, translateY }` and the host's `node` and picks                                   |
+| `view=`, `node=`, `scale`, `translateX`, `translateY`, core `frame` transform, `picked` | BandageJS, GGV, core           | view state beside the spec, each host's own: core's figure a transform, BandageJS's link the pane-centre point and zoom                    |
 | tubemap-core `facetBy`, `haplotype_sample`                                              | tubemap-core                   | `facet.field`, `sample`; its read field `sample_name` stays a read's                                                                       |
 | tubemap-core `trackWidth`, `freqWidth`                                                  | tubemap-core                   | `tubes.encoding.strokeWidth`: its `value`, and `{ field: 'frequency', scale }`                                                             |
 | tubemap-core `nodeWidthOption`                                                          | tubemap-core                   | `nodes.encoding.width.scale.type`, ggplot2's `width` aesthetic (`geom_tile`): a tube-map node is a box as long as its sequence, not a line |
@@ -320,7 +329,8 @@ into its spelling rulings once GGV's schema is checked against them.
 - **`facet`** splits by `walk` or `sample` under a node layout, each panel its
   own layout, and sections walk rows by a sample table column under a row
   layout. `columns` is the graph's, as `facet_wrap(ncol =)`
-- **Links have no `mark`.** A plain link is always a cubic Bézier and a deletion
+- **Parts have no `mark`.** A part's keys are `show`, `encoding` and, where it
+  reads its own, `data`. A plain link is always a cubic Bézier and a deletion
   always an arch, so a key with one value that changes nothing is refused as any
   unknown key is
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
