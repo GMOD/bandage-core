@@ -88,9 +88,8 @@ passes through both (+116 kb).
 
 [spec.md](spec.md) lists every key a spec takes, with its values, its default
 and what it does. Every key but `data.url` is optional. A key the grammar does
-not have, such as one of the flat fields earlier versions read, stops
-`bandage-figure` with every problem named. Reading the graph itself,
-`bandage-figure` adds:
+not have stops `bandage-figure` with every problem named. Reading the graph
+itself, `bandage-figure` adds:
 
 - A relative `data.url` is read from the spec's folder. `"hprc"` names the HPRC
   release 2 Minigraph-Cactus graph, a gbz-base database

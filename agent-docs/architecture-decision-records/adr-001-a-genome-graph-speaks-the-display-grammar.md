@@ -17,7 +17,7 @@ moved here on 2026-12-03, since it decides for bandage-core and the hosts that
 draw through it, none of which jbrowse-components ships. Colin asked for the
 most expressive spelling, with breaking changes allowed and no part dropped for
 effort, and for a camelCase key to be read as structure that belongs nested. The
-key-by-key map, the field columns and core's modules are in
+field columns, the rulings and core's modules are in
 [graph-grammar.md](../graph-grammar.md).
 
 ## Context
