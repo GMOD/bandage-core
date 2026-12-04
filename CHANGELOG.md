@@ -1,3 +1,9 @@
+## [21.0.1](https://github.com/GMOD/bandage-core/compare/v21.0.0...v21.0.1) (2026-12-04)
+
+### Other Changes
+
+- Data.context takes a whole number of bp, as data.hops and the limits take whole numbers, where it took any number of 0 or more and a fraction reached gbz-base's cut, which throws on one ([1c89597](https://github.com/GMOD/bandage-core/commit/1c895974f477bc828db71432e12c19e7fcf91769))
+
 ## [21.0.0](https://github.com/GMOD/bandage-core/compare/v20.1.0...v21.0.0) (2026-12-04)
 
 ### Documentation
