@@ -350,6 +350,20 @@ test("a graph's format is GFA, a gfa-to-tabix walk file or node and link index, 
   )
 })
 
+test('data.context is a whole number of bp, 0 or more', () => {
+  for (const context of [0, 1000]) {
+    expect(problemsOf({ data: { context } })).toEqual([])
+  }
+  for (const context of [-1, 2.5, '2', null]) {
+    expect(problemsOf({ data: { context } })).toEqual([
+      {
+        path: 'data.context',
+        message: `takes a whole number of 0 or more, not ${JSON.stringify(context)}`,
+      },
+    ])
+  }
+})
+
 test('data.hops is a whole number of link hops, 0 or more, beside data.context in bp', () => {
   for (const hops of [0, 3]) {
     expect(problemsOf({ data: { context: 1000, hops } })).toEqual([])
