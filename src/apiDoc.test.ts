@@ -36,3 +36,16 @@ test('every export docs/api.md names comes from the index, or from the module it
       .map(({ name }) => name),
   ).toEqual([])
 })
+
+test("every name the README's example imports from the package is one the index exports", () => {
+  const [, names = ''] =
+    /import \{([^}]+)\} from '@jbrowse\/bandage-core'/.exec(
+      readFileSync('README.md', 'utf8'),
+    ) ?? []
+  const imported = names
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean)
+  expect(imported.length).toBeGreaterThan(0)
+  expect(imported.filter(name => !(name in core))).toEqual([])
+})
