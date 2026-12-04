@@ -24,7 +24,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.format.type':
     "the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses",
   'data.region':
-    'the reference region the graph covers: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over. `bandage-figure` reads it 0-based and half-open, as BED; BandageJS reads it 1-based, as JBrowse writes a locus',
+    'the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over',
   'data.reference':
     'the path the graph is drawn along; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample',
   'data.haplotypes':

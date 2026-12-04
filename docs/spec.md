@@ -206,7 +206,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.url` | a string |  | **Host:** the graph: a GFA file, a gbz-base database (`.gbz.db`, or `hprc`) or a gfa-to-tabix walk file (`.walks.gz`), as a path or URL |
 | `data.index` | a string |  | **Host:** a gbz-base database's haplotype index, or a walk file's `.idx` directory; by default the one beside `data.url` |
 | `data.format.type` | `gfa`, `walks`, `gbz`, `tabix`; required |  | **Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses |
-| `data.region` | a region like chr6:160,614,797-160,647,758 |  | the reference region the graph covers: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over. `bandage-figure` reads it 0-based and half-open, as BED; BandageJS reads it 1-based, as JBrowse writes a locus |
+| `data.region` | a region like chr6:160,614,797-160,647,758 |  | the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over |
 | `data.reference` | a string |  | the path the graph is drawn along; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample |
 | `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order |
 | `data.expand` | a list, each a string |  | **Host:** walks a walk-file cut reads whole, by full name, where it would abridge them to placeholders |
