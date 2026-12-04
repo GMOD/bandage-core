@@ -206,6 +206,10 @@ The key describes exactly what the pane shows.
 
 ## Threading by pass
 
+On a canvas, passing `walkLift(graph, resolvedSpecOf(spec, graph))` to
+`buildGeometry` as `highlight` draws each lifted haplotype as a thread, as
+`figureSvg` does when the spec has no `facet`.
+
 A haplotype that loops round a repeat steps on the same nodes once per trip.
 With `color: { field: 'pass' }`, its lane splits into one coloured thread per
 trip.

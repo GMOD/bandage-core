@@ -1,21 +1,12 @@
 # @jbrowse/bandage-core
 
-@jbrowse/bandage-core is the code that lays out and draws pangenome graphs in
-the
+@jbrowse/bandage-core lays out and draws pangenome graphs for the
 [JBrowse graph plugin](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer),
 [BandageJS](https://github.com/GMOD/BandageJS) and
-[ggbandage](https://github.com/GMOD/ggbandage), packaged so you can build your
-own viewer or figures with it.
-
-- **In:** a pangenome graph as GFA, or a region of one read from a
-  [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) walk file with
-  [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js)
-- **Out:** a layout of the graph, drawn on an HTML canvas (as in the JBrowse
-  plugin and BandageJS), to an SVG file, or as tables of coordinates for another
-  plotting library (ggbandage plots them with ggplot2)
-- **Layouts:** Bandage's force-directed layout, which shows the graph's loops
-  and bubbles, or layouts along the reference genome, such as one bar per
-  haplotype or a tube map
+[ggbandage](https://github.com/GMOD/ggbandage). It reads GFA, or a region of a
+[gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) walk file, and draws with
+Bandage's force-directed layout or along the reference genome, to a canvas, an
+SVG file or tables for another plotting library.
 
 ## Install
 
@@ -70,45 +61,33 @@ const svg = figureSvg(graph, result, { spec })
 
 ## Haplotype threads
 
-Leave out `facet` in the example above, and `figureSvg` draws the same three
-haplotypes on the same graph, but on one layout, each in a different color along
-the nodes it passes through. Where haplotypes pass through the same nodes, their
-threads run side by side, so a loop drawn in one color is a loop only that
-haplotype passes through. On a canvas, passing
-`walkLift(graph, resolvedSpecOf(spec, graph))` to `buildGeometry` as `highlight`
-draws the same threads. A haplotype colored by `pass` splits into one thread per
-trip round a repeat; see [Threading by pass](docs/drawing.md#threading-by-pass).
+Leave out `facet` and the three haplotypes share one layout, each a thread in
+its own colour, side by side where they pass through the same nodes. The
+[drawing reference](docs/drawing.md#threading-by-pass) covers threads on a
+canvas and one thread per trip round a repeat.
 
 ![The same graph as above with GRCh38 in grey, HG00097 in blue and HG00133 in orange on one layout. The three run side by side through the shared loops. HG00097 also passes through one small loop that GRCh38 skips, and HG00133 through two other small loops and the large loop below](img/figure_kiv2_threads.svg)
 
 ## Docs
 
-- [API](docs/api.md): the main exports, by task: loading, layouts, drawing to a
-  canvas, figures, haplotypes, and genes and variants
+- [API](docs/api.md): the main exports, by task
 - [Walk rows and departures](docs/departures.md): where a haplotype leaves the
-  reference, what the text beside each walk row means, and what a host app does
-- [Drawing reference](docs/drawing.md): fitting a drawing to a pane, labels,
-  small sites and threading by pass, for an app that draws with bandage-core
-- [Graph spec reference](docs/spec.md): every key a graph spec takes, with its
-  values, default and what it does, generated from the reader
-- [Command-line tools](docs/cli.md): `bandage-figure` draws a figure from a JSON
-  graph spec, and `bandage-fold` merges small variants into the reference for
-  viewing zoomed out
+  reference
+- [Drawing reference](docs/drawing.md): for an app that draws with
+  bandage-core
+- [Graph spec reference](docs/spec.md): every key a graph spec takes
+- [Command-line tools](docs/cli.md): `bandage-figure` and `bandage-fold`
 
 ## See also
 
 - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
-  browses these graphs by locus in JBrowse 2
-- [BandageJS](https://github.com/GMOD/BandageJS): browses GFA files and walk
-  files in a web browser
-- [ggbandage](https://github.com/GMOD/ggbandage) (R): Bandage-style figures as
-  ggplot2 layers
+  these graphs in JBrowse 2
+- [BandageJS](https://github.com/GMOD/BandageJS): these graphs in a web browser
+- [ggbandage](https://github.com/GMOD/ggbandage) (R): Bandage-style figures in
+  ggplot2
+- [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core): the same for
+  tube maps
 - [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
-
-A similar project for tube maps:
-
-- [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core):
-  sequenceTubeMap's layout, without the DOM
 
 ## License
 
