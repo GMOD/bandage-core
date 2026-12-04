@@ -73,8 +73,7 @@ canvas and one thread per trip round a repeat.
 - [API](docs/api.md): the main exports, by task
 - [Walk rows and departures](docs/departures.md): where a haplotype leaves the
   reference
-- [Drawing reference](docs/drawing.md): for an app that draws with
-  bandage-core
+- [Drawing reference](docs/drawing.md): for an app that draws with bandage-core
 - [Graph spec reference](docs/spec.md): every key a graph spec takes
 - [Command-line tools](docs/cli.md): `bandage-figure` and `bandage-fold`
 
