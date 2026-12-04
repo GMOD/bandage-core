@@ -28,5 +28,9 @@ pnpm build         # dist/ with declarations
   then runs CI, consumers included, and publishes to npm with trusted publishing
   only if it passes. When a consumer fails, push its side to `core-next` and
   rerun the failed jobs
+- The docs' pictures are redrawn from their sources:
+  `node scripts/render-figures.mjs` draws every spec in `figures/` after
+  `pnpm build`, and `node scripts/render-diagrams.mjs` every Graphviz source in
+  `img/`, which needs `dot`
 - `GraphTables` mirrors graph-walks', and `typecheck/graphWalks.ts` fails the
   typecheck when the two differ
