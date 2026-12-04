@@ -5,7 +5,12 @@
 import { readFileSync } from 'node:fs'
 
 import { HOST_REFUSED, cliRefusals } from '../../src/cli/graphData.ts'
-import { code, markdownTable, sourceHeader, writeBlocks } from './lib.ts'
+import {
+  code,
+  markdownTable,
+  sourceHeader,
+  writeBlocks,
+} from '@jbrowse/autogen'
 
 import type { GraphData, GraphSpec } from '../../src/grammar/spec.ts'
 

@@ -1,9 +1,10 @@
+import { staleFiles } from '@jbrowse/autogen'
+
 import {
   GENERATOR,
   PROBES,
   cliDocBlocks,
 } from '../../scripts/autogen/cliDoc.ts'
-import { staleFiles } from '../../scripts/autogen/lib.ts'
 import { specPaths } from '../grammar/read'
 
 test('docs/cli.md shows bandage-figure as it is: run pnpm autogen where it does not', () => {

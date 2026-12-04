@@ -22,7 +22,7 @@ runAutogen([
       '--experimental-transform-types',
       '--no-warnings',
       '--import',
-      './scripts/autogen/lib.ts',
+      '@jbrowse/autogen/register',
       'scripts/autogen/cliDoc.ts',
     ],
   },
