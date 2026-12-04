@@ -125,8 +125,7 @@ export function cliRefusals(spec: GraphSpec): Problem[] {
     {
       path: 'data.hops',
       refused: data.hops !== undefined,
-      message:
-        "counts the link hops a cut of a tabix segment index follows past the region, which GGV's GfaTabixAdapter reads, and bandage-figure keeps bp past the region, under data.context",
+      message: `counts the link hops a cut of a tabix segment index follows past the region, which GGV's GfaTabixAdapter reads, and ${gfa ? WHOLE : 'bandage-figure keeps bp past the region, under data.context'}`,
     },
     {
       path: 'data.snarls',
