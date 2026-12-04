@@ -33,6 +33,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'walks a walk-file cut reads whole, by full name, where it would abridge them to placeholders',
   'data.context':
     "the bp a cut keeps past the region's ends; 1000 in `bandage-figure`",
+  'data.hops':
+    "the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it",
   'data.snarls':
     'which snarls a gbz-base cut keeps whole; `contained` by default, `overlapping` with `rows.show`',
   'data.links':

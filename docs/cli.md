@@ -116,11 +116,11 @@ Auto-generated from bandage-figure's own checks in [`src/cli/graphData.ts`](http
 | --- | --- | --- | --- |
 | `data.reference`, `data.frequencies` | used | used | used |
 | `data.index`, `data.context`, `data.limits.nodes` | refused | used | used |
+| `data.hops`, `data.resolution`, `data.samples` | refused | refused | refused |
 | `data.haplotypes` | used for the walk rows alone, so refused without `rows.show` | used | used |
 | `data.snarls` | refused | used | refused |
 | `data.links`, `data.expand` | refused | refused | used |
 | `data.limits.bp` | refused | a longer region refused | a longer region refused |
-| `data.resolution`, `data.samples` | refused | refused | refused |
 <!-- prettier-ignore-end -->
 <!-- end generated: data keys -->
 

@@ -12,6 +12,7 @@ const shape = {
     haplotypes: ['HG00097', 'HG00133#2'],
     expand: ['HG00133#2#CM090050.1'],
     context: 2000,
+    hops: 2,
     links: 'walked',
     resolution: 'coarse',
     frequencies: { s12: 0.4 },
@@ -345,6 +346,20 @@ test("a graph's format is GFA, a gfa-to-tabix walk file or node and link index, 
   expect(problemsOf({ data: { format: { type: 'segments' } } })[0]?.path).toBe(
     'data.format.type',
   )
+})
+
+test('data.hops is a whole number of link hops, 0 or more, beside data.context in bp', () => {
+  for (const hops of [0, 3]) {
+    expect(problemsOf({ data: { context: 1000, hops } })).toEqual([])
+  }
+  for (const hops of [-1, 1.5, '2', null]) {
+    expect(problemsOf({ data: { hops } })).toEqual([
+      {
+        path: 'data.hops',
+        message: `takes a whole number of 0 or more, not ${JSON.stringify(hops)}`,
+      },
+    ])
+  }
 })
 
 test('labels.repeats turns the names over repeats on and off, beside the list repeats.names gives', () => {

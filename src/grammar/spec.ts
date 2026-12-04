@@ -234,6 +234,7 @@ export interface GraphData {
   haplotypes?: readonly string[]
   expand?: readonly string[]
   context?: number
+  hops?: number
   snarls?: (typeof SNARLS)[number]
   links?: (typeof DATA_LINKS)[number]
   resolution?: (typeof DATA_RESOLUTIONS)[number]
@@ -438,6 +439,8 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'data.format.type': "how a host's adapter or the CLI reads it",
   'data.expand': "the walks a host's adapter or the CLI reads whole",
   'data.context': "the bp a host's adapter or the CLI reads past the region",
+  'data.hops':
+    "the link hops a host's segment-index cut follows past the region",
   'data.snarls': "the snarls a host's adapter or the CLI cuts whole",
   'data.links': "the links a host's adapter or the CLI reads",
   'data.resolution': "the tier of a walk file a host's adapter reads",

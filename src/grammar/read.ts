@@ -448,6 +448,7 @@ const data = shape({
   haplotypes: list(text),
   expand: list(text),
   context: atLeast(0),
+  hops: atLeast(0, true),
   snarls: oneOf(SNARLS),
   links: oneOf(DATA_LINKS),
   resolution: oneOf(DATA_RESOLUTIONS),

@@ -64,9 +64,9 @@ Each holds for every host that draws through core.
   ggraph's `layout =` and Vega's force transform do. A part's `show` feeds it:
   shown deletions are laid out, which moves nodes
 - **`data` holds the read.** `url` and `format` as Vega-Lite's, and the graph's
-  own: `region`, `reference`, `haplotypes`, `expand`, `context`, `snarls`,
-  `links`, `resolution`, `frequencies`, `samples`, `limits`. A part reading its
-  own source, as genes and repeats do, holds its own `data`
+  own: `region`, `reference`, `haplotypes`, `expand`, `context`, `hops`,
+  `snarls`, `links`, `resolution`, `frequencies`, `samples`, `limits`. A part
+  reading its own source, as genes and repeats do, holds its own `data`
 - **`data.format.type`** is `gfa`, `gbz` (a gbz-base database), or one of
   gfa-to-tabix's two: `walks`, its walk file, `<prefix>.GRCh38.walks.gz`, and
   `tabix`, its node and link index, `<prefix>.graph.bed.gz` (or format 1's
@@ -74,6 +74,11 @@ Each holds for every host that draws through core.
   `GfaTabixAdapter` read
 - **`data.resolution`** keeps ADR-238's meaning alone: which of a walk file's
   tiers the adapter reads, `coarse` or `fine`
+- **`data.context` is bp, for every host**: the sequence a cut keeps past the
+  region's ends. `data.hops` is the other measure, a whole number of link hops a
+  cut of a `tabix` segment index follows past the region, as GGV's
+  `GfaTabixAdapter` cuts by segment; only a host with such a cut reads it, and
+  `bandage-figure`, whose cuts keep bp, refuses it for every source it reads
 - **`transform`** lists the steps that run on the graph before layout, in order:
   `fold` (graph-fold's, `threshold` in bp or `auto` from the zoom, and `sites`,
   the sites left open), `merge` (chains of nodes with no branch between) and
@@ -260,7 +265,7 @@ Each holds for every host that draws through core.
   linear view, and draws `frame: 'view'` only at the view transform a host
   passes beside the spec, refusing it without one. A host's adapter or the CLI
   reads `data.url`, `data.index`, `data.format.type`, `data.expand`,
-  `data.context`, `data.snarls`, `data.links`, `data.resolution`,
+  `data.context`, `data.hops`, `data.snarls`, `data.links`, `data.resolution`,
   `data.samples.url`, `data.limits` and `genes.data`'s `url`, `index`,
   `format.type`, `contigs`, `hubs`, `assembly` and `track` before core is handed
   a graph. The CLI refuses every host-drawn key it neither reads nor draws, the

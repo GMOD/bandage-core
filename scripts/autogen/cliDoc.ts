@@ -47,6 +47,7 @@ export const PROBES: readonly Probe[] = [
   { key: 'data.frequencies', spec: stating({ frequencies: { s1: 0.5 } }) },
   { key: 'data.index', spec: stating({ index: 'graph.idx' }) },
   { key: 'data.context', spec: stating({ context: 0 }) },
+  { key: 'data.hops', spec: stating({ hops: 1 }) },
   {
     key: 'data.haplotypes',
     spec: stating({ haplotypes: ['HG002'] }),

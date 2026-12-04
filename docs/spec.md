@@ -45,6 +45,7 @@ data:
   haplotypes: a list, each a string
   expand: a list, each a string
   context: a number of 0 or more
+  hops: a whole number of 0 or more
   snarls: "none" | "contained" | "overlapping"
   links: "walked" | "between"
   resolution: "coarse" | "fine"
@@ -212,6 +213,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order |
 | `data.expand` | a list, each a string |  | **Host:** walks a walk-file cut reads whole, by full name, where it would abridge them to placeholders |
 | `data.context` | a number of 0 or more |  | **Host:** the bp a cut keeps past the region's ends; 1000 in `bandage-figure` |
+| `data.hops` | a whole number of 0 or more |  | **Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it |
 | `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole; `contained` by default, `overlapping` with `rows.show` |
 | `data.links` | `walked`, `between` |  | **Host:** the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept |
 | `data.resolution` | `coarse`, `fine` |  | **Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom |

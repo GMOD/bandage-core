@@ -123,6 +123,12 @@ export function cliRefusals(spec: GraphSpec): Problem[] {
       message: `is the graph a cut keeps past the region, and ${WHOLE}`,
     },
     {
+      path: 'data.hops',
+      refused: data.hops !== undefined,
+      message:
+        "counts the link hops a cut of a tabix segment index follows past the region, which GGV's GfaTabixAdapter reads, and bandage-figure keeps bp past the region, under data.context",
+    },
+    {
       path: 'data.snarls',
       refused: !gbz && data.snarls !== undefined,
       message: `picks the snarls a gbz-base cut keeps whole, and ${gfa ? WHOLE : 'a walk-file cut has none'}`,
@@ -170,6 +176,7 @@ const CLI_READS = new Set([
   'data.format.type',
   'data.expand',
   'data.context',
+  'data.hops',
   'data.snarls',
   'data.links',
   'data.limits',
