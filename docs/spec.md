@@ -241,7 +241,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `layout.spacing` | a number above 0 | `1` | the length of links, as a multiple of the default |
 | `layout.separation` | a number above 0 | `1` | the gap between disconnected parts of the graph, as a multiple of the default |
 | `layout.along` | a string |  | the walk an anchored layout draws along, for a graph anchored by walks |
-| `layout.linear` | true or false | `false` | passes the force engine its linear-layout option |
+| `layout.linear` | true or false | `false` | passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px |
 
 ### `resolve`
 
@@ -360,7 +360,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `labels.lengths.show` | true or false | `true` | writes every node's length on it; `false` writes only a placeholder's |
 | `labels.repeats.show` | true or false | `false` | **Host:** GGV's names over collapsed sites, by repeat family |
-| `labels.shares.show` | true or false | `false` | writes the share of the drawn haplotypes that walk a node or loop some of them leave out |
+| `labels.shares.show` | true or false | `false` | writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%` |
 | `labels.loops.show` | true or false | `true` | writes each loop off the reference its length |
 | `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6` |
 | `labels.reference.value` | a string |  | the reference's name in the key, such as `hg38 chr6` |
@@ -369,7 +369,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `facet.field` | a string |  | a panel per `walk` or `sample` under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws |
+| `facet.field` | a string |  | a panel per `walk`, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws |
 | `facet.columns` | a whole number of 1 or more |  | panels across; fitted unset |
 | `facet.sort` | a list, each a string |  | the panels to put first, in order |
 

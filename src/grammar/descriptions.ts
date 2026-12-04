@@ -68,7 +68,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'the gap between disconnected parts of the graph, as a multiple of the default',
   'layout.along':
     'the walk an anchored layout draws along, for a graph anchored by walks',
-  'layout.linear': 'passes the force engine its linear-layout option',
+  'layout.linear':
+    'passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px',
   'resolve.scale.strokeWidth':
     'whether nodes and links by walks share one width scale',
   'resolve.scale.color':
@@ -154,14 +155,14 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     "writes every node's length on it; `false` writes only a placeholder's",
   'labels.repeats.show': "GGV's names over collapsed sites, by repeat family",
   'labels.shares.show':
-    'writes the share of the drawn haplotypes that walk a node or loop some of them leave out',
+    'writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%`',
   'labels.loops.show': 'writes each loop off the reference its length',
   'labels.reference.field':
     'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`',
   'labels.reference.value':
     "the reference's name in the key, such as `hg38 chr6`",
   'facet.field':
-    'a panel per `walk` or `sample` under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
+    'a panel per `walk`, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
   'facet.columns': 'panels across; fitted unset',
   'facet.sort': 'the panels to put first, in order',
   'legend.show': 'draws the key',

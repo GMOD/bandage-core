@@ -1,13 +1,13 @@
-# 4. Bands make room where a walk doubles back
+# ADR-005: Bands make room where a walk doubles back
 
 **Status:** accepted, 2026-12-01
 
 ## Context
 
 - A node's threads lie in a band centred on the node's line
-  ([3](0003-threads-stay-on-their-nodes.md)). Round a loop narrower than the
-  band, the threads on the loop's inside run past its middle and over the
-  threads of its other side.
+  ([ADR-004](adr-004-threads-stay-on-their-nodes.md)). Round a loop narrower
+  than the band, the threads on the loop's inside run past its middle and over
+  the threads of its other side.
 - On the C4 syng graph at 750 × 550 px with grch38, HG01978#2, HG02622#1,
   HG00438#2 and HG01952#1 lifted, seven threads go round the HERV-K loop, which
   is about 22 px across under a 47 px band. HG00438#2's thread crossed itself
@@ -51,8 +51,8 @@
 - On the C4 graph above, the seven threads go round the HERV-K loop apart, and
   none crosses itself. The test loop's threads run 37% of the way to its middle,
   the width of the innermost thread.
-- A thread still lies no further from its node than the band is wide, as
-  decision 3 has it, since a band moves at most half its width.
+- A thread still lies no further from its node than the band is wide, as ADR-004
+  has it, since a band moves at most half its width.
 - A loop under about 10 px across draws its threads bunched over it, as before.
   Its normals do not turn with it, so there is no side to move a band to.
 - `figureData` of the RHD syng graph at 1200 × 800 px with four walks lifted

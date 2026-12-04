@@ -15,4 +15,15 @@ runAutogen([
       'scripts/autogen/specDoc.ts',
     ],
   },
+  {
+    name: 'cli reference',
+    argv: [
+      'node',
+      '--experimental-transform-types',
+      '--no-warnings',
+      '--import',
+      './scripts/autogen/lib.ts',
+      'scripts/autogen/cliDoc.ts',
+    ],
+  },
 ])

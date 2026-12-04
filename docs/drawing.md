@@ -239,8 +239,8 @@ trip.
   HG01978#2's three trips round it by pass
 - Round a loop narrower than the band of threads, the band moves to the loop's
   outside, so the threads go round the loop and none crosses its middle
-  ([decision 4](adr/0004-bands-make-room-where-a-walk-doubles-back.md)). A loop
-  under about 10 px across draws its threads bunched over it
+  ([ADR-005](../agent-docs/architecture-decision-records/adr-005-bands-make-room-where-a-walk-doubles-back.md)).
+  A loop under about 10 px across draws its threads bunched over it
 - A graph that keeps each repeat copy as separate nodes shows no passes. Supply
   them with a layer's `passes`
 - Pass count is not copy number: it depends on which nodes the graph shares

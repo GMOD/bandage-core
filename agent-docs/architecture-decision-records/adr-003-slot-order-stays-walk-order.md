@@ -1,4 +1,4 @@
-# 2. Slot order stays walk order
+# ADR-003: Slot order stays walk order
 
 **Status:** accepted, 2026-10-23
 

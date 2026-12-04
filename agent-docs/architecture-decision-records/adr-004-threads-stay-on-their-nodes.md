@@ -1,7 +1,7 @@
-# 3. Threads stay on their nodes
+# ADR-004: Threads stay on their nodes
 
 **Status:** accepted, 2026-11-20; amended by
-[4](0004-bands-make-room-where-a-walk-doubles-back.md), 2026-12-01
+[ADR-005](adr-005-bands-make-room-where-a-walk-doubles-back.md), 2026-12-01
 
 ## Context
 
@@ -37,8 +37,8 @@
 
 - On the same graph the furthest thread runs 17 px off its node at all three
   sizes, and threads go round both loops.
-- Hairpin tips no longer stop half a band short of their nodes, as decision 1
-  had them: the band reaches the tip and narrows there. In the `syng_rhd`
-  gallery figure, pass 1's hairpin now reaches the hub's node cluster.
+- Hairpin tips no longer stop half a band short of their nodes, as ADR-002 had
+  them: the band reaches the tip and narrows there. In the `syng_rhd` gallery
+  figure, pass 1's hairpin now reaches the hub's node cluster.
 - A loop narrower than the band draws its threads bunched over it rather than
   spread across it.

@@ -1,6 +1,7 @@
-# 1. Hairpin tips keep their pull-back
+# ADR-002: Hairpin tips keep their pull-back
 
-**Status:** superseded by [3](0003-threads-stay-on-their-nodes.md), 2026-11-20
+**Status:** superseded by [ADR-004](adr-004-threads-stay-on-their-nodes.md),
+2026-11-20
 
 ## Context
 

@@ -181,21 +181,25 @@ const CLI_READS = new Set([
   'genes.data.contigs',
 ])
 
-// The host-drawn keys a spec states that bandage-figure neither reads nor
-// draws, and why
+// The host-drawn keys bandage-figure neither reads nor draws, each with why
+export const HOST_REFUSED = Object.entries(HOST_DRAWN).filter(
+  ([key]) => !CLI_READS.has(key),
+)
+
+// Those of them a spec states, and why each stops the figure
 export function hostRefusals(spec: GraphSpec): Problem[] {
   const genesRead =
     spec.genes?.data?.url === undefined
       ? 'bandage-figure reads genes from genes.data.url alone, which the spec does not name, so no genes draw'
       : 'bandage-figure reads genes from genes.data.url alone'
-  return Object.entries(HOST_DRAWN)
-    .filter(([key]) => !CLI_READS.has(key) && states(spec, key))
-    .map(([key, why]) => ({
+  return HOST_REFUSED.filter(([key]) => states(spec, key)).map(
+    ([key, why]) => ({
       path: key,
       message: key.startsWith('genes.data.')
         ? `names ${why}, and ${genesRead}`
         : `is a host's to draw (${why}), and bandage-figure draws no pane`,
-    }))
+    }),
+  )
 }
 
 export function checkHonoured(spec: GraphSpec) {

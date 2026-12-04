@@ -5,10 +5,11 @@ Status on 2026-12-02, after 18.2.0. None of these is being worked on.
 ## Threads of different walks cross where a band splits
 
 - Walks stack in lifted order on every node
-  ([decision 2](../docs/adr/0002-slot-order-stays-walk-order.md)), so where a
-  band splits and a walk heads to the far side of another, their threads cross.
+  ([ADR-003](architecture-decision-records/adr-003-slot-order-stays-walk-order.md)),
+  so where a band splits and a walk heads to the far side of another, their
+  threads cross.
 - Ordering each shared stretch from its own two ends put the forced swaps in the
-  open band more often than at a junction (decision 2's trial).
+  open band more often than at a junction (ADR-003's trial).
 - Not tried: crossing minimisation over the whole lifted graph, as in metro-line
   layout, choosing every stretch's order together and placing each forced swap
   at a junction.
@@ -20,10 +21,10 @@ Status on 2026-12-02, after 18.2.0. None of these is being worked on.
 
 - Round such a loop every node gets much the same normal, so there is no side to
   move a band to
-  ([decision 4](../docs/adr/0004-bands-make-room-where-a-walk-doubles-back.md)).
+  ([ADR-005](architecture-decision-records/adr-005-bands-make-room-where-a-walk-doubles-back.md)).
 - Shortening the normals' reach round small loops turned them with the loop but
-  made threads on the C4 syng graph fold back on their walks. Decision 4's
-  options section has the numbers.
+  made threads on the C4 syng graph fold back on their walks. ADR-005's options
+  section has the numbers.
 
 ## The innermost thread round a narrow loop closes to a point
 
