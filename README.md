@@ -103,16 +103,12 @@ trip round a repeat; see [Threading by pass](docs/drawing.md#threading-by-pass).
   files in a web browser
 - [ggbandage](https://github.com/GMOD/ggbandage) (R): Bandage-style figures as
   ggplot2 layers
+- [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
 
 A similar project for tube maps:
 
 - [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core):
   sequenceTubeMap's layout, without the DOM
-
-JBrowse tutorials:
-
-- [HPRC part 1: graph alleles and haplotypes](https://jbrowse.org/jb2/docs/tutorials/pangenome_hprc/)
-- [HPRC part 3: repeat lengths](https://jbrowse.org/jb2/docs/tutorials/pangenome_hprc_repeats/)
 
 ## License
 
