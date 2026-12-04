@@ -48,7 +48,7 @@ jobs:
       matrix:
         include:
           - name: BandageJS
-            repository: cmdcolin/BandageJS
+            repository: GMOD/BandageJS
             tests:
               pnpm typecheck && pnpm exec playwright install --with-deps
               chromium && pnpm test
