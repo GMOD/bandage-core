@@ -34,10 +34,7 @@ const defaultAt = (path: string) =>
           GRAPH_DEFAULTS,
         )
 
-const isHost = (path: string) =>
-  Object.keys(HOST_DRAWN).some(
-    key => path === key || path.startsWith(`${key}.`),
-  )
+const isHost = (path: string) => Object.hasOwn(HOST_DRAWN, path)
 
 const isRequired = (p: SpecPath) =>
   p.required.length > 0 && p.required.every(keys => keys.includes(p.path))

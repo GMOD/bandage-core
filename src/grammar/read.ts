@@ -508,10 +508,8 @@ const genes = shape({
 })
 
 const repeats = shape({
-  show: bool,
   data: shape({ track: text }),
   key: text,
-  names: list(text),
 })
 
 const sites = shape({

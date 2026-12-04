@@ -259,10 +259,10 @@ test('bandage-figure refuses the host-drawn keys a spec states, and says why no 
     hostRefusals({
       hover: 'nodes',
       strip: { show: true },
-      repeats: { show: false },
+      repeats: { key: 'KIV-2' },
       genes: { data: { hubs: ['hub.txt'], contigs: { chr6: 'NC_000006.12' } } },
     }).map(p => p.path),
-  ).toEqual(['hover', 'strip.show', 'repeats', 'genes.data.hubs'])
+  ).toEqual(['hover', 'strip.show', 'repeats.key', 'genes.data.hubs'])
   expect(
     hostRefusals({ genes: { data: { hubs: ['hub.txt'] } } })[0]?.message,
   ).toMatch(/so no genes draw$/)

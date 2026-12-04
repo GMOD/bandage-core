@@ -137,7 +137,8 @@ reads genes from `genes.data.url` alone.
 | `extent` | how much of the cut a host's pane scrolls over |
 | `strip.show` | the reference strip over a drawing in a linear view |
 | `labels.repeats.show` | GGV's names over repeats |
-| `repeats` | GGV's repeat track and the names it gives repeats |
+| `repeats.data.track` | the tandem repeat track GGV's walk rows measure between |
+| `repeats.key` | the repeat array GGV's walk rows tile by |
 | `genes.data.hubs` | the track hubs a host reads genes from |
 | `genes.data.assembly` | the assembly a host reads genes for |
 | `genes.data.track` | the track a host reads genes from |

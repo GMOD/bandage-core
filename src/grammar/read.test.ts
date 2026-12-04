@@ -72,7 +72,7 @@ const shape = {
     show: true,
     data: { url: 'genes.gff3.gz', index: 'genes.gff3.gz.tbi', names: ['LPA'] },
   },
-  repeats: { show: true, data: { track: 'rmsk' } },
+  repeats: { data: { track: 'rmsk' }, key: 'KIV-2' },
   sites: {
     small: { show: false },
     encoding: {
@@ -174,6 +174,8 @@ test.each([
   [{ genes: { file: 'g.gff' } }, 'genes.file'],
   [{ walks: [{ walk: 'GRCh38' }] }, 'walks[0].walk'],
   [{ nodes: { encoding: { size: {} } } }, 'nodes.encoding.size'],
+  [{ repeats: { show: true } }, 'repeats.show'],
+  [{ repeats: { names: ['L1'] } }, 'repeats.names'],
 ])('- an old spelling, %j, is an unknown key like any other', (spec, path) => {
   const [problem] = problemsOf(spec)
   expect(problem?.path).toBe(path)
@@ -362,13 +364,8 @@ test('data.hops is a whole number of link hops, 0 or more, beside data.context i
   }
 })
 
-test('labels.repeats turns the names over repeats on and off, beside the list repeats.names gives', () => {
-  expect(
-    problemsOf({
-      labels: { repeats: { show: false } },
-      repeats: { names: ['L1'] },
-    }),
-  ).toEqual([])
+test('labels.repeats turns the names over repeats on and off', () => {
+  expect(problemsOf({ labels: { repeats: { show: false } } })).toEqual([])
   expect(problemsOf({ labels: { repeats: false } })[0]?.path).toBe(
     'labels.repeats',
   )

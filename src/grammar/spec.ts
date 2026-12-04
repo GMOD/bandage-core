@@ -364,10 +364,8 @@ export interface GraphSpec<S extends string = WalkScheme> {
   axis?: Shown
   genes?: { show?: boolean; data?: GeneData }
   repeats?: {
-    show?: boolean
     data?: { track?: string }
     key?: string
-    names?: readonly string[]
   }
   sites?: {
     small?: Shown
@@ -433,7 +431,9 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   extent: "how much of the cut a host's pane scrolls over",
   'strip.show': 'the reference strip over a drawing in a linear view',
   'labels.repeats.show': "GGV's names over repeats",
-  repeats: "GGV's repeat track and the names it gives repeats",
+  'repeats.data.track':
+    "the tandem repeat track GGV's walk rows measure between",
+  'repeats.key': "the repeat array GGV's walk rows tile by",
   'data.url': "the graph a host's adapter or the CLI reads",
   'data.index': "its index, which a host's adapter or the CLI reads",
   'data.format.type': "how a host's adapter or the CLI reads it",
@@ -445,7 +445,9 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'data.links': "the links a host's adapter or the CLI reads",
   'data.resolution': "the tier of a walk file a host's adapter reads",
   'data.samples.url': 'the sample table a host reads',
-  'data.limits': "how much a host's adapter or the CLI reads before it stops",
+  'data.limits.nodes':
+    "the most nodes a host's adapter or the CLI reads before it stops",
+  'data.limits.bp': "the longest region a host's adapter or the CLI reads",
   'genes.data.url': 'the genes a host or the CLI reads',
   'genes.data.index': 'their index, which a host or the CLI reads',
   'genes.data.format.type': 'how a host or the CLI reads them',

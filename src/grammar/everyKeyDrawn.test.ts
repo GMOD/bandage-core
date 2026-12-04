@@ -599,16 +599,11 @@ async function drawsSomething(p: SpecPath) {
   return false
 }
 
-const hostDrawn = (path: string) =>
-  Object.keys(HOST_DRAWN).some(
-    host => path === host || path.startsWith(`${host}.`),
-  )
+const hostDrawn = (path: string) => Object.hasOwn(HOST_DRAWN, path)
 
-test('the host-drawn list names keys the reader accepts', () => {
+test('the host-drawn list names keys the reader accepts, each key alone and no part whole', () => {
   for (const host of Object.keys(HOST_DRAWN)) {
-    expect(
-      PATHS.some(p => p.path === host || p.path.startsWith(`${host}.`)),
-    ).toBe(true)
+    expect(PATHS.some(p => p.path === host)).toBe(true)
   }
 })
 

@@ -250,23 +250,25 @@ Each holds for every host that draws through core.
   unknown key is
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
-- **Host-drawn keys.** `HOST_DRAWN` in `spec.ts` lists them, and
-  `everyKeyDrawn.test.ts` holds every other key the reader accepts to change
-  what core's figure, its tables or its tube map draw for some value, and every
-  value of a key's table to draw apart from each other value it is read beside
-  and from the key left unset, unless it is the default (`GRAPH_DEFAULTS`): no
-  value the reader accepts draws as another or as nothing. A field the reader
-  refuses with a reason, as `lifted` outside opacity, is in no channel's table,
-  `walkrows` is drawn as core's row layout, and `frame: 'view'` at a view
-  transform. A host's pane (GGV, BandageJS) draws `hover`, `extent`,
-  `heightMode`, `growMaxHeight`, `strip.show`, `labels.repeats.show` (GGV's
-  names over repeats, off unless stated as GGV's are), the `repeats` part and
-  `frame: 'view'`: a figure has no pointer, no scroll, no pane to fit and no
-  linear view, and draws `frame: 'view'` only at the view transform a host
-  passes beside the spec, refusing it without one. A host's adapter or the CLI
-  reads `data.url`, `data.index`, `data.format.type`, `data.expand`,
-  `data.context`, `data.hops`, `data.snarls`, `data.links`, `data.resolution`,
-  `data.samples.url`, `data.limits` and `genes.data`'s `url`, `index`,
+- **Host-drawn keys.** `HOST_DRAWN` in `spec.ts` lists them, each by its whole
+  path rather than its part, so a key no host reads cannot hide under a part one
+  does, and `everyKeyDrawn.test.ts` holds every other key the reader accepts to
+  change what core's figure, its tables or its tube map draw for some value, and
+  every value of a key's table to draw apart from each other value it is read
+  beside and from the key left unset, unless it is the default
+  (`GRAPH_DEFAULTS`): no value the reader accepts draws as another or as
+  nothing. A field the reader refuses with a reason, as `lifted` outside
+  opacity, is in no channel's table, `walkrows` is drawn as core's row layout,
+  and `frame: 'view'` at a view transform. A host's pane (GGV, BandageJS) draws
+  `hover`, `extent`, `heightMode`, `growMaxHeight`, `strip.show`,
+  `labels.repeats.show` (GGV's names over repeats, off unless stated as GGV's
+  are), `repeats.data.track`, `repeats.key` and `frame: 'view'`: a figure has no
+  pointer, no scroll, no pane to fit and no linear view, and draws
+  `frame: 'view'` only at the view transform a host passes beside the spec,
+  refusing it without one. A host's adapter or the CLI reads `data.url`,
+  `data.index`, `data.format.type`, `data.expand`, `data.context`, `data.hops`,
+  `data.snarls`, `data.links`, `data.resolution`, `data.samples.url`,
+  `data.limits.nodes`, `data.limits.bp` and `genes.data`'s `url`, `index`,
   `format.type`, `contigs`, `hubs`, `assembly` and `track` before core is handed
   a graph. The CLI refuses every host-drawn key it neither reads nor draws, the
   pane's keys and `genes.data`'s `hubs`, `assembly` and `track` among them

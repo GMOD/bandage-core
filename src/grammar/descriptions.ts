@@ -112,11 +112,9 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'genes.data.contigs':
     'the gene source\'s name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }`',
   'genes.data.track': 'the track a host reads genes from',
-  'repeats.show': "GGV's repeat part",
   'repeats.data.track':
     "the tandem repeat track GGV's walk rows measure between",
   'repeats.key': "the repeat array GGV's walk rows tile by",
-  'repeats.names': 'repeat names; read and kept, drawn by no host at present',
   'sites.small.show':
     "draws every site however small; by default a site too small to see at the figure's scale is left out",
   'sites.encoding.strokeWidth':

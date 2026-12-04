@@ -52,7 +52,6 @@ export const GRAPH_DEFAULTS = {
   strip: { show: true },
   axis: { show: false },
   genes: { show: true },
-  repeats: { show: true },
   sites: {
     small: { show: false },
     encoding: {

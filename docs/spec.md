@@ -114,11 +114,9 @@ genes:
     contigs: an object whose values are each a string
     track: a string
 repeats:
-  show: true or false = true
   data:
     track: a string
   key: a string
-  names: a list, each a string
 sites:
   small:
     show: true or false = false
@@ -305,10 +303,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `repeats.show` | true or false | `true` | **Host:** GGV's repeat part |
 | `repeats.data.track` | a string |  | **Host:** the tandem repeat track GGV's walk rows measure between |
 | `repeats.key` | a string |  | **Host:** the repeat array GGV's walk rows tile by |
-| `repeats.names` | a list, each a string |  | **Host:** repeat names; read and kept, drawn by no host at present |
 
 ### `sites`
 
