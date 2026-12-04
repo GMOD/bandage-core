@@ -17,7 +17,12 @@
     ]
   },
   "overrides": [
-    { "files": ["scripts/**", "*.mjs"], "options": { "sortImports": false } }
+    {
+      "files": ["scripts/**", "*.mjs"],
+      "options": {
+        "sortImports": false
+      }
+    }
   ],
   "ignorePatterns": ["pnpm-lock.yaml", "pnpm-workspace.yaml", "CHANGELOG.md"]
 }
