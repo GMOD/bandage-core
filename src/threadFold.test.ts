@@ -48,6 +48,7 @@ import {
 import { threadLabel } from './threadKey'
 import { encodedColor } from './walkEncoding'
 import { facetLifts, walkLift } from './walkHighlight'
+import { walkKey } from './walkKey'
 
 import type { GraphSpec, WalkSpec } from './grammar/spec'
 import type { Graph, GraphNode, NodeSegment } from './types'
@@ -615,20 +616,42 @@ test('a picked walk lights the thread that holds it', () => {
   expect(threadLayers(whole, layers)).toEqual(layers)
 })
 
-test('the key names a thread by its count and the picks it holds', () => {
+test('the key names a thread by the picks it holds, its count in the hover', () => {
   const { graph } = folded()
   const lift = threadLift(graph, ['h3#1#chr', 'h4#1#chr'])!
   const [many, one] = lift.walks.map(walk =>
     walkKeyEntry(walk, walk.name, undefined),
   )
   expect(many).toMatchObject({
-    strong: '2 haplotypes, h3#1 among them',
+    strong: 'h3#1',
     hover: '2 haplotypes: 1 bp of smaller differences not drawn, in each',
     swatch: { kind: 'width', px: countLaneWidthPx(2) },
   })
   expect(one).toMatchObject({ strong: 'h4#1' })
   expect(threadLabel({ count: 1, pieces: 2 }, 'HG03654#1')).toBe(
     'HG03654#1, one of its 2 pieces here',
+  )
+  expect(threadLabel({ count: 3 }, 'h2#1')).toBe('3 haplotypes')
+})
+
+test('a pick that shares a thread spans its own contig stretch', () => {
+  const { graph } = folded(
+    loadGraph(
+      GFA.replace('W\th3\t1\tchr\t0\t2001', 'W\th3\t1\tctg3\t500\t2501'),
+      'toy',
+      { referencePath: 'ref#0#chr' },
+    ),
+  )
+  const [own] = threadLift(graph, ['h3#1#ctg3'])!.walks
+  expect(own).toMatchObject({
+    count: 2,
+    range: { contig: 'ctg3', start: 500, end: 2501 },
+  })
+  expect(walkKey(own!).scale).toBe('ctg3:501-2,501 (2 kb)')
+  const [shared] = threadLift(graph, ['h2#1#chr', 'h3#1#ctg3'])!.walks
+  expect(shared?.range).toBeUndefined()
+  expect(walkKeyEntry(shared!, shared!.name, undefined).strong).toBe(
+    'h2#1, h3#1',
   )
 })
 
@@ -741,9 +764,7 @@ test('a compact key names the lit threads by their counts alone and opens a seco
   ])
   expect(
     key(false).flatMap(s => s.entries.map(e => e.strong ?? e.text)),
-  ).toEqual(
-    expect.arrayContaining(['2 haplotypes, h3#1 among them', sharesKey(5)]),
-  )
+  ).toEqual(expect.arrayContaining(['h3#1', sharesKey(5)]))
   expect(lines.slice(0, 2)).toEqual([
     [
       'walks',

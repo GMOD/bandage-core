@@ -130,6 +130,10 @@ export interface GraphPath {
   // threshold each of them has along its route
   count?: number
   variation?: string
+  // set on a thread of foldThreads: where each walk it holds lies on its
+  // contig, by the walk's name without a range suffix, where its records
+  // state their ends
+  memberSpans?: Record<string, { start: number; end: number }>
   // set on a thread of one walk whose haplotype has more walks in the graph:
   // how many it has
   pieces?: number

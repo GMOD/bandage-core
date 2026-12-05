@@ -315,6 +315,34 @@ export interface ReferenceGoesOn {
   end: boolean
 }
 
+// Where each walk a thread holds lies on its contig, by its name without a
+// range suffix: from its first record's start to its last record's end, where
+// every record states an end
+function memberSpansOf(records: readonly ThreadWalk[]) {
+  const byOrigin = new Map<string, ThreadWalk[]>()
+  for (const record of records) {
+    pushTo(byOrigin, pathOrigin(record.name).name, record)
+  }
+  return Object.fromEntries(
+    [...byOrigin].flatMap(
+      ([origin, held]): [string, { start: number; end: number }][] => {
+        const ends = held.flatMap(({ end }) => (end === undefined ? [] : [end]))
+        return ends.length === held.length
+          ? [
+              [
+                origin,
+                {
+                  start: Math.min(...held.map(({ start }) => start)),
+                  end: Math.max(...ends),
+                },
+              ],
+            ]
+          : []
+      },
+    ),
+  )
+}
+
 // Each folded track as a thread: its name, the start and contig of its first
 // record, its end where it is that one record and the record states it, and
 // the names of its walks, from the records the fold took (`tracks`, in its input order). A record whose haplotype contig
@@ -353,6 +381,7 @@ function threadsOfFold(fold: FoldedThreads, tracks: readonly ThreadWalk[]) {
       end: held.length === 1 ? tracks[first]?.end : undefined,
       contig: panSNContig(pathOrigin(tracks[first]?.name ?? '').name),
       members: [...new Set(held.map(i => tracks[i]!.name))],
+      memberSpans: memberSpansOf(held.map(i => tracks[i]!)),
       haplotypes: [...new Set(held.map(i => tracks[i]!.haplotype))],
       held,
       pieces:
@@ -615,6 +644,7 @@ export function foldedGraph(
       contig: thread.contig,
       count: track.haplotypes,
       members: thread.members,
+      memberSpans: thread.memberSpans,
       variation: foldedAwayText(track.haplotypes, awaySpread(thread.held)),
       ...(thread.pieces > 1 ? { pieces: thread.pieces } : {}),
     }

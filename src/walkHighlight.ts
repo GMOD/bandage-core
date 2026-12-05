@@ -711,6 +711,23 @@ export function referencePlaces(
   return places
 }
 
+// A thread holding one walk a host picked spans what that walk does on its
+// own contig
+function pickedRange(
+  graph: Graph,
+  thread: string,
+  picked: readonly string[] | undefined,
+) {
+  const origin = picked?.length === 1 ? pathOrigin(picked[0]!).name : undefined
+  const span =
+    origin === undefined
+      ? undefined
+      : graph.paths?.find(path => path.name === thread)?.memberSpans?.[origin]
+  return origin !== undefined && span
+    ? { range: { contig: panSNContig(origin), ...span } }
+    : {}
+}
+
 // The resolved spec's walks lifted together, each lane in the colour its
 // channel compiles to, a thread as wide as the spec's thread width says and
 // what no lifted walk takes faded as its node opacity says. On a folded
@@ -784,6 +801,7 @@ export function walkLift(
       ...colored,
       ...(shared ? { stops: channelStops(channel, walk.name) } : {}),
       ...(picks?.has(layer.walk) ? { picked: picks.get(layer.walk) } : {}),
+      ...pickedRange(graph, layer.walk, picks?.get(layer.walk)),
       ...(Math.abs(laneScale - 1) < 1e-9 ? {} : { laneScale }),
     }
   })
