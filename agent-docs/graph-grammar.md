@@ -1,7 +1,7 @@
 # The graph grammar
 
 One spelling of how a genome graph is drawn, held by bandage-core and spoken by
-GraphGenomeViewer's track config and view, BandageJS's settings, links and
+GraphGenomeViewer's track config and view, panbandage's settings, links and
 storage, bandage-figure specs, ggbandage, and tubemap-core and ggtubemap where
 they draw the same things. Its words are jbrowse-components' (ADR-238, 240, 241,
 243, 257): a part is a key of its own with `show`, `encoding` and, where it
@@ -122,7 +122,7 @@ Each holds for every host that draws through core.
   whether or not this cut folds anything, so zooming in past the fold keeps the
   threads' thickness; a fold the graph refused, a graph without walks and one
   whose tags state its depth keep their 6 px widths
-- **haplotubemap's own words**: its x is the reference position, shared by every
+- **pantubemap's own words**: its x is the reference position, shared by every
   layer, so its marked positions are the one top-level channel,
   `encoding.x.rules: [{ value, label }]`, as jbrowse spells a value axis's rules
   under `encoding.y`. A loaded file's palettes are its own `encoding.color`,
@@ -259,7 +259,7 @@ Each holds for every host that draws through core.
   (`GRAPH_DEFAULTS`): no value the reader accepts draws as another or as
   nothing. A field the reader refuses with a reason, as `lifted` outside
   opacity, is in no channel's table, `walkrows` is drawn as core's row layout,
-  and `frame: 'view'` at a view transform. A host's pane (GGV, BandageJS) draws
+  and `frame: 'view'` at a view transform. A host's pane (GGV, panbandage) draws
   `hover`, `extent`, `heightMode`, `growMaxHeight`, `strip.show`,
   `labels.repeats.show` (GGV's names over repeats, off unless stated as GGV's
   are), `repeats.data.track`, `repeats.key` and `frame: 'view'`: a figure has no
@@ -323,7 +323,7 @@ derives a range of its own.
   core scheme, built from the bundle so R and JS agree. Where `resolve` keeps
   colours independent, the walk lanes' colours come through `I()`
 - The fade of unlifted ink is applied in the geom's `draw_panel`, after scales
-- `bandage_spec(p)` writes a plot back as a spec for BandageJS and JBrowse,
+- `bandage_spec(p)` writes a plot back as a spec for panbandage and JBrowse,
   refusing a mapping that is an expression rather than a field
 - R arguments stay R's (`layout =`, `facet =`, `ncol =`) and build the spec;
   arrays go through `I()` as ggjbrowse's `name_list()` does

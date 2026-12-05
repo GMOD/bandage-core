@@ -2,7 +2,7 @@
 status: Accepted
 summary:
   "A genome graph's drawing is one spec in the displays' grammar, shared by the
-  graph plugin, BandageJS, bandage-figure and ggbandage: parts with `encoding`,
+  graph plugin, panbandage, bandage-figure and ggbandage: parts with `encoding`,
   `strokeWidth` for every line, `data` for the read, `transform` and `stat` for
   steps and summaries, and `layout` as an object. Departs from jbrowse ADR-238
   on `layout`"
@@ -23,14 +23,14 @@ field columns, the rulings and core's modules are in
 ## Context
 
 Four hosts draw the same genome graphs through bandage-core: the graph plugin
-(jbrowse-plugin-graphgenomeviewer), BandageJS, the `bandage-figure` CLI and
+(jbrowse-plugin-graphgenomeviewer), panbandage, the `bandage-figure` CLI and
 ggbandage in R. Each spelled the drawing its own way. Core took flat enums
 (`colorScheme`, `nodeWidth`, `edgeWidth`, `contigThickness`, `liftFade`); the
 plugin wrote a grammar in frozen slots (`encoding.color`, `size`, `layers`) and
-translated back to core's enums; BandageJS kept eighteen flat settings and a
+translated back to core's enums; panbandage kept eighteen flat settings and a
 query parameter for each; ggbandage passed core's flat fields through `...` and
-drew resolved colours with `aes(fill = I(colour))`. A plugin config, a BandageJS
-link and an R call could not state the same drawing.
+drew resolved colours with `aes(fill = I(colour))`. A plugin config, a
+panbandage link and an R call could not state the same drawing.
 
 ## Decision
 
@@ -119,7 +119,7 @@ Core reads it, refusing an unknown key, and resolves it against the graph.
 - **View state stays outside the spec**: the pan, zoom, selected node and picked
   walk travel beside it in a link, as a session holds view state beside a
   display's config. Each host keeps its own: core's figure takes a transform
-  (`scaleX`, `scaleY`, `translateX`, `translateY`), and BandageJS's link the
+  (`scaleX`, `scaleY`, `translateX`, `translateY`), and panbandage's link the
   layout point at the pane's centre and the zoom, which hold across window sizes
 - **Old spellings**: no host lifts or translates them. An old key is an unknown
   key, refused in a spec, a link, a figure spec, a config or a session like any
@@ -142,7 +142,7 @@ Core reads it, refusing an unknown key, and resolves it against the graph.
 | `walks` as the node width field                                    | It was depth by another name: both widths read one number, under different scales                                                                  |
 | jbrowse's `blues` and `reds` for the walk families                 | ColorBrewer's draw from white in one hue; the families' second hue is how a walk reads in hue as well as lightness                                 |
 | Sharing `@jbrowse/core`'s scale code                               | It brings MUI and rxjs, which the CLI and the R bundle cannot take; core holds a scale module of its own in this vocabulary, as react-msaview does |
-| Abbreviated link parameters                                        | A BandageJS address states the spec whole, in the hash where it grows long                                                                         |
+| Abbreviated link parameters                                        | A panbandage address states the spec whole, in the hash where it grows long                                                                        |
 | Reading old spellings quietly                                      | A frozen slot dropped an unknown key without a word; an unknown key is refused                                                                     |
 | Lifting or naming old spellings (jbrowse ADR-171's retired map)    | There are no users to carry over; every host refuses an old key as unknown                                                                         |
 
@@ -154,7 +154,7 @@ Core reads it, refusing an unknown key, and resolves it against the graph.
 - The graph plugin's frozen slots become closed schemas built from core's tables
   and display-kit's colour builders, whose scheme list takes core's schemes. Its
   old slots go, refused as unknown
-- BandageJS drops its flat settings, query parameters and stored settings
+- panbandage drops its flat settings, query parameters and stored settings
 - ggbandage's `autoplot()` maps fields with `aes()` and a scale per core scheme,
   and `bandage_spec()` writes a plot back as a spec
 - The graph display's schema joins the spelling rulings once its slots are

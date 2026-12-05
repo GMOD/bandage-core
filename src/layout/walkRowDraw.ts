@@ -48,7 +48,7 @@ import type {
 } from './walkRows'
 
 // What walk rows draw, shared by the hosts: walkRowsTree is the drawing as an
-// element tree, which the plugin renders as React elements, BandageJS as DOM
+// element tree, which the plugin renders as React elements, panbandage as DOM
 // nodes and the figure export as markup, so the bars, readouts, genes and key
 // agree everywhere.
 

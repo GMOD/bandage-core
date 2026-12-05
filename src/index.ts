@@ -1,7 +1,7 @@
 // The graph viewer without JBrowse: GFA in, layouts, geometry, a Canvas2D
 // renderer, hit testing and label placement out. Nothing reachable from here
 // may import a host, a state tree or a UI framework (index.test.ts), so a page
-// of its own (github.com/GMOD/BandageJS) can draw exactly what the plugin
+// of its own (github.com/GMOD/panbandage) can draw exactly what the plugin
 // draws.
 
 export { FIT_PADDING } from './layout/fitAssumptions'

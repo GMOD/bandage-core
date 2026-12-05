@@ -2,7 +2,7 @@
 
 @jbrowse/bandage-core lays out and draws pangenome graphs for the
 [JBrowse graph plugin](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer),
-[BandageJS](https://github.com/GMOD/BandageJS) and
+[panbandage](https://github.com/GMOD/panbandage) and
 [ggbandage](https://github.com/GMOD/ggbandage). It reads GFA, or a region of a
 [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) walk file, and draws with
 Bandage's force-directed layout or along the reference genome, to a canvas, an
@@ -81,7 +81,8 @@ canvas and one thread per trip round a repeat.
 
 - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
   these graphs in JBrowse 2
-- [BandageJS](https://github.com/GMOD/BandageJS): these graphs in a web browser
+- [panbandage](https://github.com/GMOD/panbandage): these graphs in a web
+  browser
 - [ggbandage](https://github.com/GMOD/ggbandage) (R): Bandage-style figures in
   ggplot2
 - [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core): the same for

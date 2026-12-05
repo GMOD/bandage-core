@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { build } from 'esbuild'
 
-// Pages like BandageJS bundle this package on their own, so a host, a state
+// Pages like panbandage bundle this package on their own, so a host, a state
 // tree or a UI framework reached from here would land in a page that has none
 // of them. These are the packages it may take from outside src/ instead.
 const ALLOWED = [
@@ -18,7 +18,7 @@ const ALLOWED = [
   /^@gmod\/gbz-base\/(dist|esm)\//,
 ]
 
-// What BandageJS imports. Dropping one breaks that page at its next upgrade,
+// What panbandage imports. Dropping one breaks that page at its next upgrade,
 // which the plugin would not notice: it imports these through deep paths.
 const PUBLISHED = [
   'BUBBLE_HALO_COLOR',
@@ -149,7 +149,7 @@ test('the core entry reaches no host, state tree or UI framework', async () => {
   expect(outside.filter(p => !ALLOWED.some(re => re.test(p)))).toEqual([])
 })
 
-test('the core entry still exports what BandageJS imports', async () => {
+test('the core entry still exports what panbandage imports', async () => {
   const { metafile } = await bundleCore()
   const exported = new Set(
     Object.entries(metafile.outputs).find(([path]) =>

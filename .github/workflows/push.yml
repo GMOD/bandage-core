@@ -35,7 +35,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
 
-  # BandageJS and the JBrowse plugin both consume the packed core, so a change
+  # panbandage and the JBrowse plugin both consume the packed core, so a change
   # that breaks either shows only after a release unless this packs the core as
   # it would publish and runs their tests on it. A core API change lands with
   # the consumer's side on a core-next branch, tested here in place of main
@@ -47,8 +47,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: BandageJS
-            repository: GMOD/BandageJS
+          - name: panbandage
+            repository: GMOD/panbandage
             tests:
               pnpm typecheck && pnpm exec playwright install --with-deps
               chromium && pnpm test

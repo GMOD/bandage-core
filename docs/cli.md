@@ -13,7 +13,7 @@ npx -p @jbrowse/bandage-core bandage-fold graph.rgfa.gz --below 10000 -o fold.gf
 ## bandage-figure
 
 `bandage-figure` uses the same layout and drawing code as the JBrowse graph
-plugin and BandageJS, so a figure matches what those viewers show. Running the
+plugin and panbandage, so a figure matches what those viewers show. Running the
 same spec twice writes the same file.
 
 The spec is a graph spec, the grammar every host that draws through the core
@@ -157,7 +157,7 @@ reads genes from `genes.data.url` alone.
   `@jbrowse/bandage-core@4.0.25`, in each SVG's `<metadata>`. To draw the figure
   again, run that version on the spec:
   `npx -p @jbrowse/bandage-core@4.0.25 bandage-figure spec.json`
-- The JBrowse graph plugin and BandageJS save the same drawing with **Export
+- The JBrowse graph plugin and panbandage save the same drawing with **Export
   SVG**
 - To redraw every spec in [figures/](../figures) to `img/figure_<name>.svg`, run
   `pnpm build`, then `node scripts/render-figures.mjs`

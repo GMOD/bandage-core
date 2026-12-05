@@ -1801,7 +1801,7 @@ test("a gene's name with no free spot under or over its pin stacks at the neares
   expect(geneLeader(label!, at, 6)).toMatchObject({ x2: at.x })
 })
 
-// BandageJS's E. coli example pinned some 350 names, each the others crowded
+// panbandage's E. coli example pinned some 350 names, each the others crowded
 // out of its stack sent to the nearest free spot with a leader, and the graph
 // went under them
 test('a dense gene track names the genes its stacked rows hold, and only a ration of the others crowded out stands apart with a leader', () => {
@@ -1892,7 +1892,7 @@ test('a gene name next to the key slides clear of it rather than vanish', () => 
   expect(geneLeader(label!, at, 6).x2).toBe(at.x)
 })
 
-// BandageJS fits the drawing to the whole pane, so a pin can sit under the
+// panbandage fits the drawing to the whole pane, so a pin can sit under the
 // key's column, where every spot by it is reserved; rand-chr10-3 in the
 // linear view pinned ANXA8 and FAM25G there, at the cut's end, and led both
 // names under the key, FAM25G's across ANXA8's chip

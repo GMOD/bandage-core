@@ -68,7 +68,7 @@ someone loads a file that needs it.
   natural order before hosts read `referenceContigs`, because changing it later
   moves every contig after the first. It lives in three places: `backboneAxis`,
   `referenceOrder` and `referenceSeeds`.
-- Hosts (the jbrowse plugin, BandageJS) must read x through `referenceContigs`
+- Hosts (the jbrowse plugin, panbandage) must read x through `referenceContigs`
   and `axisLocus`. Until they do, any bp they read on a second contig is too
   high by that contig's offset.
 - Nothing labels the contigs. A host can draw a label at each contig's

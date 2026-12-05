@@ -34,8 +34,8 @@ Decompress a `.gfa.gz` before passing its text to `loadGraph`.
 | `findHoveredNode`, `findHoveredEdge`    | the node or link under the mouse pointer; pass them the batch's `collapsed`, so a point on a small site that is not drawn finds the reference |
 | `tubeMapPicture`, `drawTubeMap`         | draw a tube map, which does not go through `buildGeometry`                                                                                    |
 
-BandageJS's
-[`src/view.ts`](https://github.com/GMOD/BandageJS/blob/main/src/view.ts)
+panbandage's
+[`src/view.ts`](https://github.com/GMOD/panbandage/blob/main/src/view.ts)
 connects these to panning, zooming and hover. [Drawing reference](drawing.md)
 covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 `graphKey`, and small sites.

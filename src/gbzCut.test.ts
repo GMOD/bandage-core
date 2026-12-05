@@ -64,7 +64,7 @@ test('a cut on a graph naming no reference sample needs one asked for', async ()
   ).rejects.toThrow('names no reference sample')
 })
 
-// What BandageJS and bandage-figure load: the text of a cut
+// What panbandage and bandage-figure load: the text of a cut
 test("a region's GFA states that it counts no node the reference passes more than once, so loading it calls no bp a walk's own", async () => {
   const gfa = [
     'H\tVN:Z:1.1\tRS:Z:GRCh38',

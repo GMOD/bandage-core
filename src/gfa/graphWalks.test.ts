@@ -8,7 +8,7 @@ import { graphFromTables } from './graphTables'
 import type { GraphTables } from './graphTables'
 
 // Walk format 8 files built by test_data/walks8/build.sh from the GFAs beside
-// them, cut by graph-walks 7 as the plugin and BandageJS cut them, on chr1 of
+// them, cut by graph-walks 7 as the plugin and panbandage cut them, on chr1 of
 // the reference the name ends in
 async function rowsOf(name: string, start: number, end: number, context = 0) {
   const reader = new WalkFile({

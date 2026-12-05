@@ -15,7 +15,7 @@ import { panSNSample } from './pansn'
 import type { ByteSource, SnarlOutput } from '@gmod/gbz-base'
 
 // A window of a gbz-base database cut to GFA from a standalone page or a
-// script, which open the database by range requests their own way: BandageJS
+// script, which open the database by range requests their own way: panbandage
 // in the browser, bandage-figure in Node.
 
 export interface GbzSource {

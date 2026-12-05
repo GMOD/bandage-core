@@ -2,8 +2,8 @@
 
 A graph spec is one JSON object that says how to draw a genome graph.
 `bandage-figure` reads it ([cli.md](cli.md)), and so do the JBrowse graph
-plugin's track config and view, BandageJS's links and ggbandage. This page lists
-every key the reader (`readGraphSpec` in `src/grammar/read.ts`) accepts.
+plugin's track config and view, panbandage's links and ggbandage. This page
+lists every key the reader (`readGraphSpec` in `src/grammar/read.ts`) accepts.
 
 - Every key is optional. An unset key takes the default in the tables below
   (`GRAPH_DEFAULTS` in `src/grammar/defaults.ts`), or the one a host states in

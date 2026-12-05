@@ -1,5 +1,5 @@
 // A drawing as a plain element tree, so the hosts render the same picture
-// their own way: the plugin as React elements, BandageJS as DOM nodes, a
+// their own way: the plugin as React elements, panbandage as DOM nodes, a
 // figure as markup. Attribute names are SVG's own (`stroke-width`,
 // `text-anchor`); serializeEl is the one place text becomes markup.
 
