@@ -1,3 +1,15 @@
+## [21.1.0](https://github.com/GMOD/bandage-core/compare/v21.0.1...v21.1.0) (2026-12-05)
+
+### Other Changes
+
+- Link BandageJS at GMOD/BandageJS, where the repository moved ([b1c71bf](https://github.com/GMOD/bandage-core/commit/b1c71bffed2f4b46e077aa7cceadead5efa69fcc))
+- Link the Pangenomes section of jbrowse.org's tutorials in place of a hand-picked few HPRC tutorials ([a98c3f5](https://github.com/GMOD/bandage-core/commit/a98c3f517d5dfba52f2171f2c461c9b0dab08a70))
+- Simplify the README: a prose intro, a few words per Docs and See also link, and format detail moved into docs ([ab8fcd1](https://github.com/GMOD/bandage-core/commit/ab8fcd18dc75ef965c75115f1e4ee21a501badab))
+- Format the README ([d2c4659](https://github.com/GMOD/bandage-core/commit/d2c4659609ec88b41436cea846e7c2835e2df1d5))
+- Format with the oxfmt config the GMOD graph repos share: oxfmt 0.81.0, prose wrapped at 80, imports sorted with scripts left as written ([3d4bb3b](https://github.com/GMOD/bandage-core/commit/3d4bb3b6af90bcc8a76b19a12c65416e9209999b))
+- Leave commits that touch only agent-docs out of the changelog, as the other graph repos' git-cliff configs do ([293d82d](https://github.com/GMOD/bandage-core/commit/293d82dd561918e1efc39c8010e2ee981659a292))
+- A host's pick that shares its walk with other haplotypes is keyed by its own name, and spans its own contig stretch ([1b7245d](https://github.com/GMOD/bandage-core/commit/1b7245dc82ab47266530dbad846d60856bc807c8))
+
 ## [21.0.1](https://github.com/GMOD/bandage-core/compare/v21.0.0...v21.0.1) (2026-12-04)
 
 ### Other Changes
