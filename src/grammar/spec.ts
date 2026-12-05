@@ -423,7 +423,6 @@ export interface GraphSpec<S extends string = WalkScheme> {
   extent?: (typeof EXTENTS)[number]
 }
 
-// The keys a host draws, or reads before core is handed a graph, each with why
 // What a walk-file reader takes for `data.unabridged`: "auto" where a spec
 // states none
 export const unabridgedOf = ({
@@ -431,6 +430,7 @@ export const unabridgedOf = ({
 }: Pick<GraphData, 'unabridged'>) =>
   typeof unabridged === 'object' ? [...unabridged] : unabridged
 
+// The keys a host draws, or reads before core is handed a graph, each with why
 export const HOST_DRAWN: Readonly<Record<string, string>> = {
   heightMode: "a host's pane fits its height to the drawing",
   growMaxHeight: "a host's pane grows to it, under heightMode",

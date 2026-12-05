@@ -446,10 +446,16 @@ const data = shape({
   ),
   reference: text,
   haplotypes: list(text),
-  unabridged: either(
-    isString,
-    oneOf(['auto']),
-    either(value => typeof value === 'boolean', bool, list(text)),
+  unabridged: refusing(
+    either(
+      isString,
+      oneOf(['auto']),
+      either(value => typeof value === 'boolean', bool, list(text)),
+    ),
+    value =>
+      value === 'auto' || typeof value === 'boolean' || Array.isArray(value)
+        ? undefined
+        : `takes "auto", true, false or a list of names, not ${shown(value)}`,
   ),
   context: atLeast(0, true),
   hops: atLeast(0, true),

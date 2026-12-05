@@ -64,7 +64,7 @@ Each holds for every host that draws through core.
   ggraph's `layout =` and Vega's force transform do. A part's `show` feeds it:
   shown deletions are laid out, which moves nodes
 - **`data` holds the read.** `url` and `format` as Vega-Lite's, and the graph's
-  own: `region`, `reference`, `haplotypes`, `expand`, `context`, `hops`,
+  own: `region`, `reference`, `haplotypes`, `unabridged`, `context`, `hops`,
   `snarls`, `links`, `resolution`, `frequencies`, `samples`, `limits`. A part
   reading its own source, as genes and repeats do, holds its own `data`
 - **`data.format.type`** is `gfa`, `gbz` (a gbz-base database), or one of
@@ -266,13 +266,13 @@ Each holds for every host that draws through core.
   pointer, no scroll, no pane to fit and no linear view, and draws
   `frame: 'view'` only at the view transform a host passes beside the spec,
   refusing it without one. A host's adapter or the CLI reads `data.url`,
-  `data.index`, `data.format.type`, `data.expand`, `data.context`, `data.hops`,
-  `data.snarls`, `data.links`, `data.resolution`, `data.samples.url`,
-  `data.limits.nodes`, `data.limits.bp` and `genes.data`'s `url`, `index`,
-  `format.type`, `contigs`, `hubs`, `assembly` and `track` before core is handed
-  a graph. The CLI refuses every host-drawn key it neither reads nor draws, the
-  pane's keys and `genes.data`'s `hubs`, `assembly` and `track` among them
-  (hostRefusals, docs/cli.md). Every other key core draws
+  `data.index`, `data.format.type`, `data.unabridged`, `data.context`,
+  `data.hops`, `data.snarls`, `data.links`, `data.resolution`,
+  `data.samples.url`, `data.limits.nodes`, `data.limits.bp` and `genes.data`'s
+  `url`, `index`, `format.type`, `contigs`, `hubs`, `assembly` and `track`
+  before core is handed a graph. The CLI refuses every host-drawn key it neither
+  reads nor draws, the pane's keys and `genes.data`'s `hubs`, `assembly` and
+  `track` among them (hostRefusals, docs/cli.md). Every other key core draws
 - **A figure's key** follows `legend`: `show: false` draws none, the walk
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing

@@ -562,3 +562,18 @@ test("genes read a format as data.format does, and name the source's contigs und
       ?.path,
   ).toBe('genes.data.refnames')
 })
+
+test('data.unabridged takes "auto", true, false or a list of names, and says so of anything else', () => {
+  const problems = (unabridged: unknown) =>
+    problemsOf({ data: { unabridged } }).map(p => p.message)
+  expect(problems('auto')).toEqual([])
+  expect(problems(true)).toEqual([])
+  expect(problems(false)).toEqual([])
+  expect(problems(['HG002', 'HG00733#1'])).toEqual([])
+  expect(problems('all')).toEqual([
+    'takes "auto", true, false or a list of names, not "all"',
+  ])
+  expect(problems(3)).toEqual([
+    'takes "auto", true, false or a list of names, not 3',
+  ])
+})
