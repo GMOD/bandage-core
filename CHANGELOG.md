@@ -1,3 +1,13 @@
+## [22.0.0](https://github.com/GMOD/bandage-core/compare/v21.1.0...v22.0.0) (2026-12-05)
+
+### Other Changes
+
+- BandageJS is panbandage, and haplotubemap pantubemap, in the docs, the grammar note, the comments and the CI job that tests each core push against GMOD/panbandage. The changelog keeps the names its entries were written under ([31f6fbc](https://github.com/GMOD/bandage-core/commit/31f6fbcce1cbe3ae7325816b5a731c34b0087098))
+- A key says why a hollow mark is hollow and what a charcoal one is: a placeholder is "a haplotype's sequence, skipped so the region opens quickly" in a graph's key, its hover and a walk row's key, "skipped for speed" where a tube map box or a bubble label has little room, and a node the reference does not walk is "sequence not on GRCh38 chr6's path". NOT_LOADED_REASON_TEXT and NOT_LOADED_KEY_TEXT give a host the longer words ([3dba73d](https://github.com/GMOD/bandage-core/commit/3dba73dcc7dbacfc3c5e6fd475e97d0a81c32be3))
+- A hollow mark is "length only: sequence not read yet" in a key and a walk row's key, "IAI39#1: 11 bp here, not read yet" on hover and "length only" where room is short, since skipped is a deletion's word here. data.unabridged takes the place of data.expand: "auto", the default, has a walk-file cut read every abridged walk in full where it fits and none where it does not, true and false say every one and none, and a list names them by sample, haplotype or full name; unabridgedOf gives a reader the value, and the figure CLI passes it. placeholderWalk names the walk a placeholder is part of ([2ba59eb](https://github.com/GMOD/bandage-core/commit/2ba59ebe1374ab7be17b72b613ff0cef380aaf6a))
+- Data.unabridged says in one line what it takes of a value it refuses ([4c7d811](https://github.com/GMOD/bandage-core/commit/4c7d81133b700f20653f53e3d3c0f2a7ed0b0ecf))
+- Read walk files with @gmod/gfa-tabix 10.3.0, whose cuts take unabridged ([eee6a16](https://github.com/GMOD/bandage-core/commit/eee6a16d05146f79ce4d73ecc8d9cca991ae35f4))
+
 ## [21.1.0](https://github.com/GMOD/bandage-core/compare/v21.0.1...v21.1.0) (2026-12-05)
 
 ### Other Changes
