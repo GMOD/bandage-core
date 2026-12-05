@@ -1,3 +1,9 @@
+## [22.1.0](https://github.com/GMOD/bandage-core/compare/v22.0.0...v22.1.0) (2026-12-05)
+
+### Other Changes
+
+- The key names a node colour by any field, not only the reference-position ramp: nodes by depth, length, rank, load order or frequency key a bar of the scale graphPaint compiled for them over the values drawn, under Color, with the domain's ends under it ("nodes by depth", "1 to 5"), and nodes by node, or any field under the random scheme, key "a random hue per node" over a few of the drawn nodes' hues as hard-edged bands. The entry is section `node-color`, which a compact key keeps on its first line beside the ramp; a lift, a stated colour or position keys none. A frequency's range reads as percent. graphPaint hands out the node colour scale as colorAt, and hashesValues says when a colour scale hashes its values ([e9709bd](https://github.com/GMOD/bandage-core/commit/e9709bdeb801caaa2f1810eb64aa06a17ec1ac50))
+
 ## [22.0.0](https://github.com/GMOD/bandage-core/compare/v21.1.0...v22.0.0) (2026-12-05)
 
 ### Other Changes
