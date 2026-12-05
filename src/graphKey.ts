@@ -2,7 +2,7 @@ import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { SHORT_SKIP_KEY, deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
-import { NOT_LOADED_TEXT } from './gfa/departures'
+import { NOT_LOADED_KEY_TEXT } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS } from './grammar/fields'
 import { compileWidthScale, cssAbgr } from './grammar/scale'
@@ -51,6 +51,7 @@ import {
   SITE_PALE_KEY,
   SITE_TICK_KEY,
   siteGroupTickKey,
+  offReferenceKey,
   siteOffKey,
   threadCount,
   threadLabel,
@@ -867,10 +868,14 @@ export function graphKey(
   const counts = o.counts ?? true
 
   const offReference = (key: string) =>
-    entry(key, graph.threadFold ? siteOffKey(reference) : `off ${reference}`, {
-      kind: 'chip',
-      ink: REFERENCE_RAMP_ALT_COLOR,
-    })
+    entry(
+      key,
+      graph.threadFold ? siteOffKey(reference) : offReferenceKey(reference),
+      {
+        kind: 'chip',
+        ink: REFERENCE_RAMP_ALT_COLOR,
+      },
+    )
   const rampEntries: GraphKeyEntry[] =
     ramp && !lifted
       ? [
@@ -1233,7 +1238,7 @@ export function graphKey(
     drawsNodes && o.marks.placeholder
       ? [
           {
-            ...entry('not-shown', NOT_LOADED_TEXT, {
+            ...entry('not-shown', NOT_LOADED_KEY_TEXT, {
               kind: 'hollow',
               ink: NOT_LOADED_FILL_COLOR,
               rim: NOT_LOADED_COLOR,

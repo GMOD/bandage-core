@@ -1,4 +1,9 @@
-import { GAP_CAUSE_TEXT, OUTSIDE_TEXT, ownGapText } from './gfa/departures'
+import {
+  GAP_CAUSE_TEXT,
+  NOT_LOADED_REASON_TEXT,
+  OUTSIDE_TEXT,
+  ownGapText,
+} from './gfa/departures'
 import { formatBp, groupDigits } from './graphLabels'
 import { panSNHaplotype } from './pansn'
 
@@ -40,7 +45,7 @@ export function walkKey(
   const unstated = spanned - walk.bp - walk.missingBp - walk.ownBp
   const outside = walk.readBp ?? unstated
   const gaps = [
-    [walk.unloadedBp, 'whose nodes are not shown'],
+    [walk.unloadedBp, NOT_LOADED_REASON_TEXT],
     [walk.missingBp, GAP_CAUSE_TEXT.missing],
     [
       walk.ownBp,

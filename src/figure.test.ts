@@ -499,7 +499,7 @@ test("a figure writes the length of every node but the reference's by default, a
   const unloaded = anchorGraph(convertGFAToGraph(parseGFA(UNLOADED)), 'R')
   const unloadedLayout = layoutModeByValue('auto').run(unloaded, undefined)!
   expect(figureSvg(unloaded, unloadedLayout)).toContain(
-    '>nodes not shown</text>',
+    'skipped so the region opens quickly</text>',
   )
   const written = (nodeLengths?: boolean) =>
     [

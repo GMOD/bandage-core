@@ -5,7 +5,7 @@ import { bubbleLabel } from './bubbles/bubbleLabel'
 import { graphBubbles } from './bubbles/superbubbles'
 import { serializeEl } from './el'
 import { figureSvg } from './figure'
-import { NOT_LOADED_TEXT, departureTable } from './gfa/departures'
+import { NOT_LOADED_REASON_TEXT, departureTable } from './gfa/departures'
 import { graphFromTables, graphTablesGFA } from './gfa/graphTables'
 import { writeRgfa } from './gfa/writeRgfa'
 import { placeholderHoverText } from './hoverText'
@@ -272,14 +272,14 @@ test('under a node layout the walk strip draws a run not loaded hollow, as the g
   expect(serializeEl(walkRowsTree(rows, frame))).not.toContain(NOT_LOADED_CSS)
   expect(
     walkRowsKey(rows, { markUnloaded: true }).map(entry => entry.label),
-  ).toContain(NOT_LOADED_TEXT)
+  ).toContain(NOT_LOADED_REASON_TEXT)
 })
 
 test('a placeholder hovered says whose route it stands in for, and no depth', () => {
   const graph = loadGraph(twinTables(), 'cut')
   const [a] = graph.nodes.filter(node => node.placeholder)
   expect(placeholderHoverText(a!)).toBe(
-    "500 bp of A#1's route, nodes not shown",
+    "500 bp of A#1's route, skipped so the region opens quickly",
   )
   expect(placeholderHoverText(graph.nodes[0]!)).toBeUndefined()
 })
@@ -680,7 +680,7 @@ test('a folded tube map route through a placeholder is not loaded, and one throu
   expect(route('3+').placeholder).toBeUndefined()
 })
 
-test('a tube map box of steps not loaded is untinted and dashed, and says its nodes are not shown', () => {
+test('a tube map box of steps not loaded is untinted and dashed, and says it was skipped for speed', () => {
   const drawing = layoutModeByValue('tubemap').run(
     besideTables(),
     undefined,
@@ -745,10 +745,10 @@ test('a tube map box of steps not loaded is untinted and dashed, and says its no
     width: 1e6,
   })
   expect(dashes.filter(n => n > 0)).toHaveLength(1)
-  expect(texts.toSorted()).toEqual(['300 bp · nodes not shown', '500 bp'])
+  expect(texts.toSorted()).toEqual(['300 bp · skipped for speed', '500 bp'])
   const textPx = (text: string) => text.length * 6
-  expect(notShownCaption(300, 200, textPx)).toBe('300 bp · nodes not shown')
-  expect(notShownCaption(300, 120, textPx)).toBe('nodes not shown')
+  expect(notShownCaption(300, 200, textPx)).toBe('300 bp · skipped for speed')
+  expect(notShownCaption(300, 120, textPx)).toBe('skipped for speed')
   expect(notShownCaption(300, 60, textPx)).toBeUndefined()
 })
 
@@ -856,7 +856,7 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
   expect(svg).toContain(
     `fill="${abgrHex(NOT_LOADED_FILL_COLOR)}" stroke="${abgrHex(NOT_LOADED_COLOR)}"`,
   )
-  expect(svg).toContain('>nodes not shown</text>')
+  expect(svg).toContain('skipped so the region opens quickly</text>')
   const allLoaded = loadGraph(
     {
       ...twinTables(),
@@ -868,7 +868,7 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
     figureSvg(allLoaded, layoutModeByValue('auto').run(allLoaded, undefined)!, {
       spec: { width: 600 },
     }),
-  ).not.toContain('nodes not shown')
+  ).not.toContain('skipped so the region opens quickly')
 })
 
 test('sample rows give no row for a placeholder, nor count it as sequence the reference lacks', async () => {
@@ -891,9 +891,9 @@ test('sample rows give no row for a placeholder, nor count it as sequence the re
   expect(await available(true)).toBe(true)
 })
 
-test('a graph over the node limit says how many of its nodes stand for nodes not shown', () => {
+test('a graph over the node limit says how many of its nodes stand for stretches skipped for speed', () => {
   expect(() => loadGraph(twinTables(), 'cut', { maxNodes: 5 })).toThrow(
-    'Graph too large to draw: 6 nodes, 2 of them stretches whose nodes are not shown (limit 5)',
+    'Graph too large to draw: 6 nodes, 2 of them stretches skipped for speed (limit 5)',
   )
   expect(loadGraph(twinTables(), 'cut', { maxNodes: 6 }).nodes).toHaveLength(6)
 })
@@ -912,7 +912,7 @@ test('a lifted walk keeps a run not loaded in its own colour, counts its bp apar
   expect(a!.colors.get('0+')).not.toBe(NOT_LOADED_COLOR)
   expect(a).toMatchObject({ steps: 2, bp: 2500, unloadedBp: 500 })
   expect(c).toMatchObject({ steps: 3, bp: 2500, unloadedBp: 0 })
-  expect(walkKey(a!).gaps).toBe(', 500 bp whose nodes are not shown')
+  expect(walkKey(a!).gaps).toBe(', 500 bp skipped so the region opens quickly')
   expect(walkKey(c!).gaps).toBe('')
 })
 
@@ -938,11 +938,11 @@ test('a cut says how many placeholders it returned, each a node of the tables', 
   ).toBe(placeholders)
 })
 
-test('a bubble with a run not loaded inside says some of its nodes are not shown', () => {
+test('a bubble with a run not loaded inside says some were skipped for speed', () => {
   const labels = (tables: GraphTables) =>
     graphBubbles(loadGraph(tables, 'cut')).map(bubble => bubbleLabel(bubble))
   expect(labels(twinTables())).toEqual([
-    '500 bp–1 kb, 4 routes, some nodes not shown',
+    '500 bp–1 kb, 4 routes, some skipped for speed',
   ])
   const loaded = labels({
     ...twinTables(),

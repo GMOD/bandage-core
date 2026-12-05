@@ -99,8 +99,9 @@ A placeholder stands for walk sequence not loaded with the region.
 
 - Drawn hollow and grey (`placeholder` on the node), so it can't pass for real
   sequence. Key it with `NOT_LOADED_CSS`, `NOT_LOADED_FILL_CSS` and
-  `NOT_LOADED_TEXT`. In the tube map it is a dashed box,
-  `300 bp · nodes not shown`
+  `NOT_LOADED_KEY_TEXT`, which says why: the sequence was skipped so the region
+  opens quickly. In the tube map it is a dashed box,
+  `300 bp · skipped for speed`
 - Its length is labelled, longest first, while there is room. Nearby
   placeholders share one label. `layoutLabels` returns the rest as `unlabelled`;
   pass that to `graphKey` to show `N unlabelled, X or less each`

@@ -1,5 +1,5 @@
 import { isBackbone } from './anchoredNodes'
-import { NOT_LOADED_TEXT } from './gfa/departures'
+import { NOT_LOADED_REASON_TEXT } from './gfa/departures'
 import { formatBp, formatBpSpan, groupDigits } from './graphLabels'
 import { paddedFeet } from './layout/replacementFeet'
 import { panSNHaplotype } from './pansn'
@@ -143,11 +143,11 @@ export function replacedStretchText(
 }
 
 // What a hovered placeholder says in place of a node's name, length and
-// depth: whose route it is part of and that its nodes are not shown
+// depth: whose route it is part of and why its nodes are not drawn
 export function placeholderHoverText(node: GraphNode) {
   const walk = node.stable?.refName ?? node.name
   return node.placeholder
-    ? `${formatBp(node.length)} of ${panSNHaplotype(walk) ?? walk}'s route, ${NOT_LOADED_TEXT}`
+    ? `${formatBp(node.length)} of ${panSNHaplotype(walk) ?? walk}'s route, ${NOT_LOADED_REASON_TEXT}`
     : undefined
 }
 

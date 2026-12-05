@@ -271,7 +271,7 @@ export const NO_SHARES: {
 // passes or the thread a fold put it on. On a fold, a node's are the
 // haplotypes that walk 1 bp of it or more and a link's those that walk both
 // its ends. None is stated where a walk has steps the cut did not load or a
-// node stands for nodes not shown, since a haplotype may then walk a node or
+// node stands for nodes not loaded, since a haplotype may then walk a node or
 // take a link no loaded step of its says it does.
 export function labelledNodeShares(
   graph: Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold'> | undefined,

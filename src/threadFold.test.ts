@@ -719,7 +719,7 @@ test('under the reference ramp the off-reference chip says the fold does not com
       .flatMap(section => section.entries)
       .filter(entry => entry.text.includes('not compared'))
       .map(entry => [entry.key, entry.text, entry.swatch?.kind]),
-  ).toEqual([['off', 'off chr: sequence not compared', 'chip']])
+  ).toEqual([['off', "not on chr's path: sequence not compared", 'chip']])
   for (const compact of [false, true]) {
     expect(
       graphKey(graph, layout, {

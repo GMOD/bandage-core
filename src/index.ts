@@ -528,6 +528,8 @@ export type { DepartureTable, GraphTables } from './gfa/graphTables'
 export {
   FROM_ELSEWHERE_TEXT,
   GAP_CAUSE_TEXT,
+  NOT_LOADED_KEY_TEXT,
+  NOT_LOADED_REASON_TEXT,
   NOT_LOADED_TEXT,
   OUTSIDE_TEXT,
   PLACEMENT_CHOICE_TEXT,

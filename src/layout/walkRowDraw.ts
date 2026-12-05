@@ -3,7 +3,7 @@ import { nameable } from '../genes/geneNames'
 import {
   FROM_ELSEWHERE_TEXT,
   GAP_CAUSE_TEXT,
-  NOT_LOADED_TEXT,
+  NOT_LOADED_REASON_TEXT,
   PLACEMENT_CHOICE_TEXT,
   departureOwnText,
   departureSpan,
@@ -1059,7 +1059,7 @@ export function walkRowsKey(
   if (o.markUnloaded && rows.some(row => row.runs.some(run => run.unloaded))) {
     entries.push({
       swatch: { kind: 'bar', fill: NOT_LOADED_FILL_CSS, rim: NOT_LOADED_CSS },
-      label: NOT_LOADED_TEXT,
+      label: NOT_LOADED_REASON_TEXT,
     })
   }
   const region = bars.unit ? 'repeat' : 'window'
