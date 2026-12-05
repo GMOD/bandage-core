@@ -277,10 +277,12 @@ Each holds for every host that draws through core.
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing
 - **The key keys every channel drawn**, each read off the scale graphPaint
-  compiled for the drawing: links by a colour field as a bar under `Color`
-  (`link-color`), node and link opacity by a field as a bar of their ink under
-  `Opacity` (`opacity`), and a deletion's width by a field at the widest and
-  narrowest skip drawn, under link thickness
+  compiled for the drawing: nodes by a colour field other than position as a bar
+  under `Color` (`node-color`), or a few hashed hues as bands where the scheme
+  is `random`, links by a colour field as a bar under `Color` (`link-color`),
+  node and link opacity by a field as a bar of their ink under `Opacity`
+  (`opacity`), and a deletion's width by a field at the widest and narrowest
+  skip drawn, under link thickness
 
 ## Core
 

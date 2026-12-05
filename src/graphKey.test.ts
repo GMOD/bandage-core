@@ -1977,6 +1977,74 @@ test('links coloured by a field key the bar their compiled scale paints, over th
   expect(figureSvg(DEEP, layout, { spec })).toContain('links by depth')
 })
 
+const strokeInks = (spec: GraphSpec) => {
+  const { batch } = drawn(DEEP, { spec })
+  return batch.nodeStrokes.filter(s => !s.placeholder).map(s => s.color)
+}
+
+test('nodes coloured by a field other than position key the bar their compiled scale paints, over the values drawn', () => {
+  const cases = [
+    ['depth', 'nodes by depth', '1 to 5'],
+    ['length', 'nodes by length', '2 bp to 6 bp'],
+    ['rank', 'nodes by rank', '1'],
+    ['order', 'nodes by load order', '0 to 5'],
+    ['frequency', 'nodes by frequency', '20% to 100%'],
+  ] as const
+  for (const [field, text, under] of cases) {
+    const spec: GraphSpec = { nodes: { encoding: { color: { field } } } }
+    const section = sectionOf(spec, 'node-color')!
+    expect(section.group).toBe('Color')
+    const [entry] = section.entries
+    expect(entry).toMatchObject({ key: 'node-color', text })
+    expect(entry?.under).toBe(under)
+    const inks = stopInks(entry)
+    expect(inks.length).toBeGreaterThan(0)
+    expect(strokeInks(spec)).toContain(inks.at(-1))
+    expect(keys(DEEP, { spec })).not.toContain('ramp')
+  }
+  const layout = layoutModeByValue('ordered').run(DEEP, undefined)!
+  const spec: GraphSpec = { nodes: { encoding: { color: { field: 'depth' } } } }
+  expect(figureSvg(DEEP, layout, { spec })).toContain('nodes by depth')
+})
+
+test('nodes coloured by node key a few of the random hues as bands, and position, a lift or one colour key no node colour', () => {
+  const spec: GraphSpec = { nodes: { encoding: { color: { field: 'node' } } } }
+  const [entry] = sectionOf(spec, 'node-color')!.entries
+  expect(entry).toMatchObject({ text: 'a random hue per node' })
+  expect(entry?.under).toBeUndefined()
+  const stops = entry?.swatch?.kind === 'scale' ? entry.swatch.stops : []
+  expect(stops.length).toBe(10)
+  expect(stops[1]!.offset).toBe(stops[2]!.offset)
+  expect(stops[0]!.ink).toBe(stops[1]!.ink)
+  expect(strokeInks(spec)).toEqual(
+    expect.arrayContaining(stops.map(s => s.ink)),
+  )
+  expect(sectionOf(BY_POSITION, 'node-color')).toBeUndefined()
+  expect(
+    sectionOf(
+      { nodes: { encoding: { color: { value: '#ff0000' } } } },
+      'node-color',
+    ),
+  ).toBeUndefined()
+  const lifted = keyOf(DEEP, {
+    spec: { nodes: { encoding: { color: { field: 'depth' } } } },
+    lift: lifting(DEEP, [REF]),
+  })
+  expect(lifted.map(section => section.id)).not.toContain('node-color')
+})
+
+test("a node colour's legend titles its entry and a compact key keeps it on the first line", () => {
+  const spec: GraphSpec = {
+    nodes: {
+      encoding: { color: { field: 'depth', legend: { title: 'Walks' } } },
+    },
+  }
+  expect(sectionOf(spec, 'node-color')!.entries[0]?.text).toBe('Walks')
+  const compact = keyOf(DEEP, { spec }, { compact: true })
+  expect(compact[0]?.id).toBe('node-color')
+  expect(compact[0]?.newLine).toBeUndefined()
+})
+
 test('a link colour stated as a value keys the plain link in that colour', () => {
   const spec: GraphSpec = {
     links: {

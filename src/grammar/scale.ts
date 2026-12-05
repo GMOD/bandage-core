@@ -130,6 +130,9 @@ const colorOr = (css: string | undefined, fallback: string) =>
 const schemeName = (scheme: ColorScale['scheme']) =>
   typeof scheme === 'object' ? scheme.name : scheme
 
+export const hashesValues = (scale: ColorScale = {}) =>
+  schemeName(scale.scheme) === 'random' && !scale.range?.length
+
 const extentOf = (scheme: ColorScale['scheme']) =>
   typeof scheme === 'object' ? scheme.extent : undefined
 
@@ -295,16 +298,15 @@ function randomColor(scale: ColorScale) {
 export function compileColorScale(scale: ColorScale = {}) {
   const invalid = colorOr(scale.invalid, MISSING_COLOR)
   const type = scale.type ?? 'linear'
-  const colorOf =
-    schemeName(scale.scheme) === 'random' && !scale.range?.length
-      ? randomColor(scale)
-      : type === 'ordinal'
-        ? ordinalColor(scale)
-        : type === 'identity'
-          ? (value: FieldValue) => colorOr(keyOf(value), MISSING_COLOR)
-          : type === 'threshold'
-            ? thresholdColor(scale)
-            : continuousColor(scale)
+  const colorOf = hashesValues(scale)
+    ? randomColor(scale)
+    : type === 'ordinal'
+      ? ordinalColor(scale)
+      : type === 'identity'
+        ? (value: FieldValue) => colorOr(keyOf(value), MISSING_COLOR)
+        : type === 'threshold'
+          ? thresholdColor(scale)
+          : continuousColor(scale)
   return (value: FieldValue) =>
     value === undefined ||
     value === '' ||

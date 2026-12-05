@@ -164,6 +164,7 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
     positionDomain,
     ramp: positionDomain && rampOver(graph, positionDomain),
     color: colorOf,
+    colorAt: colorScale,
     // a reference node the position ramp paints as the flat pieces of its
     // own span, each in the colour of its middle; none where it takes one
     pieces: (node: GraphNode) =>

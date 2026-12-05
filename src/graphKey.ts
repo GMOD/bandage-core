@@ -4,8 +4,8 @@ import { SHORT_SKIP_KEY, deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { NOT_READ_KEY_TEXT } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
-import { LINK_ACCESSORS } from './grammar/fields'
-import { compileWidthScale, cssAbgr } from './grammar/scale'
+import { LINK_ACCESSORS, NODE_ACCESSORS } from './grammar/fields'
+import { compileWidthScale, cssAbgr, hashesValues } from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import {
@@ -133,6 +133,7 @@ export interface GraphKeyEntry {
 
 export type GraphKeySectionId =
   | 'ramp'
+  | 'node-color'
   | 'link-color'
   | 'walks'
   | 'node-width'
@@ -648,7 +649,9 @@ const FIELD_WORDS: Record<LinkField | NodeField, string> = {
 const fieldValueText = (field: LinkField | NodeField, value: number) =>
   field === 'length' || field === 'skipped'
     ? formatBp(value)
-    : groupDigits(roundDepth(value))
+    : field === 'frequency'
+      ? `${roundDepth(value * 100)}%`
+      : groupDigits(roundDepth(value))
 
 function keyValues(
   scale: ColorScale | NumberScale | undefined,
@@ -675,6 +678,29 @@ const keyRange = (
     : scale.domainMin === scale.domainMax
       ? fieldValueText(field, scale.domainMin)
       : `${fieldValueText(field, scale.domainMin)} to ${fieldValueText(field, scale.domainMax)}`
+
+const HASHED_BANDS = 5
+
+// A few of the hues a scale hashes its values to, as hard-edged bands
+function hashedEntry(
+  key: string,
+  field: NodeField,
+  values: readonly FieldValue[],
+  inkAt: (value: FieldValue) => number,
+): GraphKeyEntry {
+  const inks = [...new Set(values)].slice(0, HASHED_BANDS).map(inkAt)
+  return {
+    key,
+    text: `a random hue per ${FIELD_WORDS[field]}`,
+    swatch: {
+      kind: 'scale',
+      stops: inks.flatMap((ink, i) => [
+        { offset: i / inks.length, ink },
+        { offset: (i + 1) / inks.length, ink },
+      ]),
+    },
+  }
+}
 
 const onPaper = (ink: number) => mixAbgr(ink, PAPER, 1 - abgrAlpha(ink) / 255)
 
@@ -892,6 +918,39 @@ export function graphKey(
           )
             ? [offReference('off')]
             : []),
+        ]
+      : []
+
+  const nodeColor = o.spec.nodes?.encoding?.color
+  const nodeColorField = nodeColor?.field
+  const drawnNodeValues = (field: NodeField) => () =>
+    graph.nodes
+      .filter(
+        node =>
+          !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id)),
+      )
+      .map(node => NODE_ACCESSORS[field](node, paint.fields))
+  const nodeColorEntries: GraphKeyEntry[] =
+    nodeColorField &&
+    nodeColorField !== 'position' &&
+    !lifted &&
+    (layout.tubeMap ? paint.tinted : drawsNodes && o.marks.plainNode)
+      ? [
+          hashesValues(nodeColor.scale)
+            ? hashedEntry(
+                'node-color',
+                nodeColorField,
+                drawnNodeValues(nodeColorField)(),
+                paint.colorAt,
+              )
+            : channelEntry(
+                'node-color',
+                `nodes by ${FIELD_WORDS[nodeColorField]}`,
+                nodeColorField,
+                nodeColor.scale,
+                drawnNodeValues(nodeColorField),
+                paint.colorAt,
+              ),
         ]
       : []
 
@@ -1313,6 +1372,11 @@ export function graphKey(
       ],
     },
     {
+      id: 'node-color',
+      group: 'Color',
+      entries: legended(nodeColorEntries, nodeColor, 'node-color'),
+    },
+    {
       id: 'link-color',
       group: 'Color',
       entries: legended(
@@ -1438,6 +1502,7 @@ export function graphKey(
 
 const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'ramp',
+  'node-color',
   'link-color',
   'walks',
   'shares',
@@ -1460,7 +1525,9 @@ function compactLines(sections: GraphKeySection[]) {
   const ordered = sections.toSorted(
     (a, b) => COMPACT_ORDER.indexOf(a.id) - COMPACT_ORDER.indexOf(b.id),
   )
-  const opening = ordered.findIndex(s => s.id !== 'ramp' && s.id !== 'walks')
+  const opening = ordered.findIndex(
+    s => s.id !== 'ramp' && s.id !== 'node-color' && s.id !== 'walks',
+  )
   return ordered.map((section, i) =>
     i > 0 && i === opening ? { ...section, newLine: true } : section,
   )
