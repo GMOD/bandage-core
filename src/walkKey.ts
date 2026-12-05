@@ -1,6 +1,6 @@
 import {
   GAP_CAUSE_TEXT,
-  NOT_LOADED_REASON_TEXT,
+  NOT_READ_TEXT,
   OUTSIDE_TEXT,
   ownGapText,
 } from './gfa/departures'
@@ -45,7 +45,7 @@ export function walkKey(
   const unstated = spanned - walk.bp - walk.missingBp - walk.ownBp
   const outside = walk.readBp ?? unstated
   const gaps = [
-    [walk.unloadedBp, NOT_LOADED_REASON_TEXT],
+    [walk.unloadedBp, NOT_READ_TEXT],
     [walk.missingBp, GAP_CAUSE_TEXT.missing],
     [
       walk.ownBp,

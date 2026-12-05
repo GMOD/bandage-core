@@ -232,7 +232,7 @@ export interface GraphData {
   region?: string
   reference?: string
   haplotypes?: readonly string[]
-  expand?: readonly string[]
+  unabridged?: 'auto' | boolean | readonly string[]
   context?: number
   hops?: number
   snarls?: (typeof SNARLS)[number]
@@ -424,6 +424,13 @@ export interface GraphSpec<S extends string = WalkScheme> {
 }
 
 // The keys a host draws, or reads before core is handed a graph, each with why
+// What a walk-file reader takes for `data.unabridged`: "auto" where a spec
+// states none
+export const unabridgedOf = ({
+  unabridged = 'auto',
+}: Pick<GraphData, 'unabridged'>) =>
+  typeof unabridged === 'object' ? [...unabridged] : unabridged
+
 export const HOST_DRAWN: Readonly<Record<string, string>> = {
   heightMode: "a host's pane fits its height to the drawing",
   growMaxHeight: "a host's pane grows to it, under heightMode",
@@ -437,7 +444,7 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'data.url': "the graph a host's adapter or the CLI reads",
   'data.index': "its index, which a host's adapter or the CLI reads",
   'data.format.type': "how a host's adapter or the CLI reads it",
-  'data.expand': "the walks a host's adapter or the CLI reads whole",
+  'data.unabridged': "the walks a host's adapter or the CLI reads in full",
   'data.context': "the bp a host's adapter or the CLI reads past the region",
   'data.hops':
     "the link hops a host's segment-index cut follows past the region",

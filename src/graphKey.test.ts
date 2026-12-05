@@ -5,7 +5,7 @@ import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
 import { parseGFA } from './gfa-core/index'
-import { NOT_LOADED_KEY_TEXT, departureTable } from './gfa/departures'
+import { NOT_READ_KEY_TEXT, departureTable } from './gfa/departures'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { gfaTables } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
@@ -429,17 +429,17 @@ test("a hollow node's thickness is not a thickness the nodes vary by", () => {
   expect(deep(false)).toBe(true)
 })
 
-test('sequence skipped for speed is keyed only where a hollow one is drawn', () => {
+test('sequence length only is keyed only where a hollow one is drawn', () => {
   const hollow = withNodes(graph, name =>
     name === 'a1' ? { placeholder: true } : {},
   )
-  expect(texts(graph)).not.toContain(NOT_LOADED_KEY_TEXT)
-  expect(texts(hollow)).toContain(NOT_LOADED_KEY_TEXT)
+  expect(texts(graph)).not.toContain(NOT_READ_KEY_TEXT)
+  expect(texts(hollow)).toContain(NOT_READ_KEY_TEXT)
   expect(texts(hollow, { lift: lifting(hollow, [REF]) })).not.toContain(
-    NOT_LOADED_KEY_TEXT,
+    NOT_READ_KEY_TEXT,
   )
   expect(texts(hollow, {}, { drawsNodes: false })).not.toContain(
-    NOT_LOADED_KEY_TEXT,
+    NOT_READ_KEY_TEXT,
   )
 })
 
@@ -486,7 +486,7 @@ const notShown = (lengths: number[]) =>
     e => e.key === 'not-shown',
   )
 
-test('sequence skipped for speed says how many placeholders went unlabelled and how long each is at most', () => {
+test('sequence length only says how many placeholders went unlabelled and how long each is at most', () => {
   expect(notShown(Array.from({ length: 100 }, () => 1))?.under).toBe(
     '91 unlabelled, each 1 bp',
   )
@@ -495,11 +495,11 @@ test('sequence skipped for speed says how many placeholders went unlabelled and 
   ).toBe('91 unlabelled, 1.8 kb or less each')
 })
 
-test('sequence skipped for speed carries no count where every placeholder is labelled', () => {
+test('sequence length only carries no count where every placeholder is labelled', () => {
   const ones = (n: number) => Array.from({ length: n }, () => 1)
   const budget = nodeLabelBudget(1200, 320)
   const all = notShown(ones(budget))
-  expect(all?.text).toBe(NOT_LOADED_KEY_TEXT)
+  expect(all?.text).toBe(NOT_READ_KEY_TEXT)
   expect(all).not.toHaveProperty('under')
   expect(notShown(ones(budget + 1))?.under).toBe('1 unlabelled, 1 bp')
 })
@@ -507,7 +507,7 @@ test('sequence skipped for speed carries no count where every placeholder is lab
 // A host that measures the key before it places labels sizes it once: the
 // line for the count is there whether the labels leave any placeholder
 // unlabelled or not, and unlabelledText fills it after
-test('sequence skipped for speed keeps its line for the count, blank, for a host that places labels after it sizes the key', () => {
+test('sequence length only keeps its line for the count, blank, for a host that places labels after it sizes the key', () => {
   const reserved = entries(withPlaceholder, {}, { unlabelled: 'reserved' })
   expect(reserved.find(e => e.key === 'not-shown')?.under).toBe('')
   expect(
@@ -1691,7 +1691,7 @@ test('the census fails on a planted extra entry and on a planted missing one', (
     ...sections,
     {
       id: 'not-shown',
-      entries: [{ key: 'not-shown', text: NOT_LOADED_KEY_TEXT }],
+      entries: [{ key: 'not-shown', text: NOT_READ_KEY_TEXT }],
     },
   ]
   expect(census(planted, batch, s).extra).toEqual(['not-shown'])

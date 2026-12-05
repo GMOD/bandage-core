@@ -349,7 +349,7 @@ const LISTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
   ],
   [/\.scale\.names$/, [['least', 'most']]],
   [
-    /^(rows\.kept|facet\.sort|data\.haplotypes|data\.expand)$/,
+    /^(rows\.kept|facet\.sort|data\.haplotypes|data\.unabridged)$/,
     [['h4#1#chr', 'h1#1#chr'], ['h2#1#chr'], ['HG00128', 'HG00097']],
   ],
   [/^genes\.data\.names$/, [['TOY1'], ['other']]],

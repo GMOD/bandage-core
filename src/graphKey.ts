@@ -2,7 +2,7 @@ import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { SHORT_SKIP_KEY, deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
-import { NOT_LOADED_KEY_TEXT } from './gfa/departures'
+import { NOT_READ_KEY_TEXT } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS } from './grammar/fields'
 import { compileWidthScale, cssAbgr } from './grammar/scale'
@@ -1238,7 +1238,7 @@ export function graphKey(
     drawsNodes && o.marks.placeholder
       ? [
           {
-            ...entry('not-shown', NOT_LOADED_KEY_TEXT, {
+            ...entry('not-shown', NOT_READ_KEY_TEXT, {
               kind: 'hollow',
               ink: NOT_LOADED_FILL_COLOR,
               rim: NOT_LOADED_COLOR,

@@ -10,7 +10,7 @@ const shape = {
     region: 'chr6:160,614,798-160,647,758',
     reference: 'GRCh38#0#chr6',
     haplotypes: ['HG00097', 'HG00133#2'],
-    expand: ['HG00133#2#CM090050.1'],
+    unabridged: ['HG00133#2#CM090050.1'],
     context: 2000,
     hops: 2,
     links: 'walked',

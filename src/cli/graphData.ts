@@ -1,7 +1,7 @@
 import { CUT_PRESETS, WalkFile } from '@gmod/gfa-tabix'
 
 import { parseRegion } from '../gbzCut'
-import { HOST_DRAWN } from '../grammar/spec'
+import { HOST_DRAWN, unabridgedOf } from '../grammar/spec'
 import { panSNSample } from '../pansn'
 
 import type { Problem } from '../grammar/read'
@@ -65,7 +65,7 @@ export async function readWalkFile(
     context: data.context ?? CUT_PRESETS.figure.context,
     referenceSample: data.reference && panSNSample(data.reference),
     haplotypes: data.haplotypes && [...data.haplotypes],
-    expand: data.expand && [...data.expand],
+    unabridged: unabridgedOf(data),
     links: data.links,
     nodeLimit: data.limits?.nodes,
   })
@@ -113,9 +113,9 @@ export function cliRefusals(spec: GraphSpec): Problem[] {
       message: `picks the links a walk-file cut keeps, and ${gfa ? `${WHOLE}, with every link` : 'a gbz-base cut takes no choice of links'}`,
     },
     {
-      path: 'data.expand',
-      refused: !walks && data.expand !== undefined,
-      message: `names walks a walk-file cut reads whole where it would abridge them, and ${gfa ? WHOLE : 'a gbz-base cut abridges none'}`,
+      path: 'data.unabridged',
+      refused: !walks && data.unabridged !== undefined,
+      message: `names walks a walk-file cut reads in full where the file abridges them, and ${gfa ? WHOLE : 'a gbz-base cut abridges none'}`,
     },
     {
       path: 'data.context',
@@ -173,7 +173,7 @@ const CLI_READS = new Set([
   'data.url',
   'data.index',
   'data.format.type',
-  'data.expand',
+  'data.unabridged',
   'data.context',
   'data.hops',
   'data.snarls',

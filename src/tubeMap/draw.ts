@@ -6,7 +6,7 @@ import {
 } from '@jbrowse/tubemap-core'
 
 import { isOffReference } from '../anchoredNodes'
-import { NOT_LOADED_TEXT } from '../gfa/departures'
+import { LENGTH_ONLY_TEXT } from '../gfa/departures'
 import { cssAbgr } from '../grammar/scale'
 import { formatBp } from '../graphLabels'
 import { referenceWalkName } from '../layout/walkRows'
@@ -475,7 +475,7 @@ export function notShownCaption(
   widthPx: number,
   textPx: (text: string) => number,
 ) {
-  return [`${formatBp(bp)} · ${NOT_LOADED_TEXT}`, NOT_LOADED_TEXT].find(
+  return [`${formatBp(bp)} · ${LENGTH_ONLY_TEXT}`, LENGTH_ONLY_TEXT].find(
     text => textPx(text) + CAPTION_PAD_PX <= widthPx,
   )
 }

@@ -61,7 +61,7 @@ export const PROBES: readonly Probe[] = [
   },
   { key: 'data.snarls', spec: stating({ snarls: 'contained' }) },
   { key: 'data.links', spec: stating({ links: 'walked' }) },
-  { key: 'data.expand', spec: stating({ expand: ['HG002#1#chr1'] }) },
+  { key: 'data.unabridged', spec: stating({ unabridged: ['HG002#1#chr1'] }) },
   { key: 'data.limits.nodes', spec: stating({ limits: { nodes: 1 } }) },
   {
     key: 'data.limits.bp',

@@ -68,11 +68,16 @@ test("data.links: 'between' keeps the links other haplotypes take between the no
   expect(await links('between')).toBe(12)
 })
 
-test('data.expand reads the walks it names whole, where a cut abridges them', async () => {
-  const cut = (expand?: string[]) =>
-    read({ url: 'drawnedge.R.walks.gz', region: 'chr:0-30000', expand })
-  expect(placeholders((await cut()).tables)).toBe(2)
+test('data.unabridged reads in full the walks it names, every one by default where the cut fits, where the file abridges them', async () => {
+  const cut = (unabridged?: 'auto' | boolean | string[]) =>
+    read({ url: 'drawnedge.R.walks.gz', region: 'chr:0-30000', unabridged })
+  expect(placeholders((await cut()).tables)).toBe(0)
+  expect(placeholders((await cut('auto')).tables)).toBe(0)
+  expect(placeholders((await cut(false)).tables)).toBe(2)
   expect(placeholders((await cut(['H#1#h'])).tables)).toBe(1)
+  expect(placeholders((await cut(['H#1'])).tables)).toBe(1)
+  expect(placeholders((await cut(['H'])).tables)).toBe(1)
+  expect(placeholders((await cut(true)).tables)).toBe(0)
 })
 
 test('data.context is the graph kept past the region', async () => {
@@ -180,7 +185,7 @@ test('every data key each format reads is honoured', () => {
         index: 'a.GRCh38.walks.gz.idx',
         reference: 'GRCh38',
         haplotypes: ['HG002'],
-        expand: ['HG002#1#chr1'],
+        unabridged: ['HG002#1#chr1'],
         context: 0,
         links: 'between',
         limits: { nodes: 10, bp: 1000 },
@@ -192,7 +197,7 @@ test('every data key each format reads is honoured', () => {
 test.each([
   ['a GFA file', GFA, 'data.index', { index: 'a.idx' }],
   ['a GFA file', GFA, 'data.links', { links: 'between' }],
-  ['a GFA file', GFA, 'data.expand', { expand: ['HG002#1#chr1'] }],
+  ['a GFA file', GFA, 'data.unabridged', { unabridged: ['HG002#1#chr1'] }],
   ['a GFA file', GFA, 'data.context', { context: 0 }],
   ['a GFA file', GFA, 'data.snarls', { snarls: 'none' }],
   ['a GFA file', GFA, 'data.haplotypes', { haplotypes: ['HG002'] }],
@@ -202,7 +207,7 @@ test.each([
   ['a GFA file', GFA, 'data.resolution', { resolution: 'fine' }],
   ['a GFA file', GFA, 'data.samples', { samples: { url: 's.tsv' } }],
   ['a gbz database', GBZ, 'data.links', { links: 'walked' }],
-  ['a gbz database', GBZ, 'data.expand', { expand: ['HG002#1#chr1'] }],
+  ['a gbz database', GBZ, 'data.unabridged', { unabridged: ['HG002#1#chr1'] }],
   ['a gbz database', GBZ, 'data.limits.bp', { limits: { bp: 999 } }],
   ['a gbz database', GBZ, 'data.region', { region: undefined }],
   ['a gbz database', GBZ, 'data.hops', { hops: 1 }],

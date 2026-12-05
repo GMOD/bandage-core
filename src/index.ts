@@ -53,6 +53,7 @@ export type { ForceLayoutCache } from './layout/forceCache'
 export {
   edgeHoverText,
   placeholderHoverText,
+  placeholderWalk,
   regionLabel,
   skipAt,
 } from './hoverText'
@@ -528,9 +529,9 @@ export type { DepartureTable, GraphTables } from './gfa/graphTables'
 export {
   FROM_ELSEWHERE_TEXT,
   GAP_CAUSE_TEXT,
-  NOT_LOADED_KEY_TEXT,
-  NOT_LOADED_REASON_TEXT,
-  NOT_LOADED_TEXT,
+  NOT_READ_KEY_TEXT,
+  NOT_READ_TEXT,
+  LENGTH_ONLY_TEXT,
   OUTSIDE_TEXT,
   PLACEMENT_CHOICE_TEXT,
   departureAt,
@@ -605,6 +606,7 @@ export {
   WALK_COLOR_FIELDS,
   WALK_COLOR_SCHEMES,
   WALK_FAMILIES,
+  unabridgedOf,
 } from './grammar/spec'
 export type {
   ChannelLegend,

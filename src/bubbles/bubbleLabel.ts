@@ -1,4 +1,4 @@
-import { NOT_LOADED_TEXT } from '../gfa/departures'
+import { LENGTH_ONLY_TEXT } from '../gfa/departures'
 import { formatBpSpan } from '../graphLabels'
 import { SATURATED_PATH_COUNT } from './bubbleLine'
 
@@ -57,7 +57,7 @@ export function bubbleLabel(
   repeats: readonly RepeatSpan[] = [],
 ) {
   const label = b.unloaded
-    ? `${formatBpSpan(b.shortestAlleleLength, b.longestAlleleLength)}, ${routes(b.pathCount)}, some ${NOT_LOADED_TEXT}`
+    ? `${formatBpSpan(b.shortestAlleleLength, b.longestAlleleLength)}, ${routes(b.pathCount)}, some ${LENGTH_ONLY_TEXT}`
     : shapeLabel(b, repeats)
   return b.partial ? `${label}, partial` : label
 }
