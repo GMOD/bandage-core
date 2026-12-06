@@ -28,6 +28,7 @@ import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
 import { abgrHex } from './renderer/colorBits'
 import { graphFields } from './renderer/graphPaint'
+import { keyMotif } from './renderer/keyMotifs'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { axisScaleOf } from './viewport'
 import { encodingStops } from './walkEncoding'
@@ -435,9 +436,44 @@ test('the dashed key is there only when a drawn deletion stays dashed', async ()
     ).meta
     return graphKey.text.find((_, i) => graphKey.key[i] === 'deletion')
   }
-  expect(await keyOf()).toMatch(/^skips .+? sequence$/)
-  expect(await keyOf(['ref#0#chr'])).toMatch(/^skips .+? sequence$/)
+  expect(await keyOf()).toMatch(/^deletion from .+$/)
+  expect(await keyOf(['ref#0#chr'])).toMatch(/^deletion from .+$/)
   expect(await keyOf(['a#1#c'])).toBeUndefined()
+})
+
+test("the figure data holds each motif swatch's blocks and strokes as keyMotif draws them, a row a point, for a reader to paint", async () => {
+  const gfa = [
+    ...[100, 10, 100].map((n, id) => `S\t${id}\t${'A'.repeat(n)}`),
+    'P\tref#0#chr\t0+,1+,2+\t*',
+    'P\ta#1#c\t0+,2+\t*',
+    ...['0 1', '1 2', '0 2'].map(pair => {
+      const [from, to] = pair.split(' ')
+      return `L\t${from}\t+\t${to}\t+\t0M`
+    }),
+  ].join('\n')
+  const { graphKey, graphKeyMarks } = (
+    await gfaFigureData(gfa, 'skip', { layout: { engine: 'stress' } })
+  ).meta
+  const row = graphKey.key.indexOf('deletion')
+  const stroke = graphKey.stroke[row]
+  expect(stroke).toBe('arch')
+  const motif = keyMotif({ kind: 'skip', ink: 0, stroke: 'arch' })
+  expect(graphKey.motifWidth[row]).toBe(motif.width)
+  const parts = (shape: string) =>
+    graphKeyMarks.part.filter(
+      (_, i) =>
+        graphKeyMarks.key[i] === 'deletion' && graphKeyMarks.shape[i] === shape,
+    )
+  expect(new Set(parts('fill')).size).toBe(motif.blocks.length)
+  expect(parts('fill')).toHaveLength(4 * motif.blocks.length)
+  expect(parts('curve')).toHaveLength(4)
+  const curve = graphKeyMarks.x.flatMap((x, i) =>
+    graphKeyMarks.shape[i] === 'curve' ? [{ x, y: graphKeyMarks.y[i] }] : [],
+  )
+  expect(curve).toEqual(motif.strokes[0]!.points)
+  expect(
+    graphKeyMarks.dash.find((_, i) => graphKeyMarks.shape[i] === 'curve'),
+  ).toBe('')
 })
 
 test('the key says what the shares count only where the labels write one', async () => {

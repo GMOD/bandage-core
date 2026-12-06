@@ -48,13 +48,13 @@ import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { pathPaletteOf } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
 import { nodeInk } from './renderer/graphPaint'
+import { keyMotif, motifPath } from './renderer/keyMotifs'
 import {
   LANE_HEAD_HALO_PX,
   LANE_HEAD_LENGTH,
   LANE_HEAD_MIN_PX,
   laneHeadInk,
 } from './renderer/laneHeads'
-import { LINE_END_SWATCH_HALF_WIDTH, lineEndSwatch } from './renderer/looseEnds'
 import { svgCanvas } from './renderer/svgCanvas'
 import { THREAD_PX } from './renderer/walkLanes'
 import { version } from './version'
@@ -75,6 +75,7 @@ import type {
 } from './layout/walkRowDraw'
 import type { WalkRows } from './layout/walkRows'
 import type { Bounds } from './pipeline'
+import type { KeyMotif } from './renderer/keyMotifs'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
 import type { WalkLift } from './walkHighlight'
@@ -162,7 +163,23 @@ const swatchPx = (swatch: GraphKeySwatch | undefined) =>
     ? 0
     : swatch.kind === 'scale' || swatch.kind === 'width'
       ? BAR_PX
-      : SWATCH_PX
+      : swatch.kind === 'skip' || swatch.kind === 'lineEnd'
+        ? Math.max(SWATCH_PX, keyMotif(swatch).width)
+        : SWATCH_PX
+
+function motifSvg(motif: KeyMotif) {
+  return `<g transform="translate(0 9)">${motif.blocks
+    .map(
+      b =>
+        `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" ${inkAttrs('fill', b.ink)}/>`,
+    )
+    .join('')}${motif.strokes
+    .map(
+      s =>
+        `<path d="${motifPath(s)}" fill="none" ${inkAttrs('stroke', s.ink)} stroke-width="${s.width}"${s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : ''}${s.round ? ' stroke-linecap="round" stroke-linejoin="round"' : ''}/>`,
+    )
+    .join('')}</g>`
+}
 
 function headsSwatchSvg(ink: number, haloed: boolean) {
   const width = haloed ? LANE_HEAD_MIN_PX : SWATCH_LANE_PX
@@ -206,11 +223,10 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
     case 'hollow':
       return `<rect x="1" y="5" width="${SWATCH_PX - 2}" height="8" rx="4" ${inkAttrs('fill', swatch.ink)} ${inkAttrs('stroke', swatch.rim)} stroke-width="${swatch.rimPx}"/>`
     case 'line':
-      return swatch.arch
-        ? `<path d="M2,13 Q${SWATCH_PX / 2},1 ${SWATCH_PX - 2},13" fill="none" ${inkAttrs('stroke', swatch.ink)} stroke-width="1.5"/>`
-        : swatch.dashed
-          ? `<line y1="9" y2="9" x2="${SWATCH_PX}" ${inkAttrs('stroke', swatch.ink)} stroke-width="2" stroke-dasharray="4 3"/>`
-          : `<line y1="9" y2="9" x1="5" x2="${SWATCH_PX - 5}" ${inkAttrs('stroke', swatch.ink)} stroke-width="1.5"/>`
+      return `<line y1="9" y2="9" x1="5" x2="${SWATCH_PX - 5}" ${inkAttrs('stroke', swatch.ink)} stroke-width="1.5"/>`
+    case 'skip':
+    case 'lineEnd':
+      return motifSvg(keyMotif(swatch))
     case 'outline':
       return `<rect x="1" y="4" width="${SWATCH_PX - 2}" height="10" rx="4" fill="none" ${inkAttrs('stroke', swatch.ink)} stroke-width="2"/>`
     case 'halo':
@@ -222,10 +238,6 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
             `<line y1="${ly}" y2="${ly}" x2="${SWATCH_PX}" ${inkAttrs('stroke', swatch.ink)} stroke-width="${THREAD_PX}"/>`,
         )
         .join('')
-    case 'lineEnd': {
-      const mark = lineEndSwatch(LINE_END_SWATCH_HALF_WIDTH)
-      return `<g transform="translate(0 9)" fill="none" stroke-linecap="round" ${inkAttrs('stroke', swatch.ink)}><path d="${mark.line}" stroke-width="${mark.lineWidth}"/><path d="${mark.tip}" stroke-width="${mark.tipWidth}" stroke-linejoin="round"/></g>`
-    }
     case 'heads':
       return headsSwatchSvg(swatch.ink, swatch.haloed)
   }

@@ -176,31 +176,3 @@ export function tipSize(halfWidth: number) {
   )
   return { back: side / Math.tan(TIP_HALF_ANGLE), side }
 }
-
-const n = (v: number) => +v.toFixed(2)
-
-const path = (points: readonly Point[]) =>
-  points.map((p, i) => `${i === 0 ? 'M' : 'L'}${n(p.x)},${n(p.y)}`).join('')
-
-// how long the solid line a key's tip swatch ends is, as the key's other lines
-const TIP_STUB_PX = 17
-
-// how wide each side the line a key's swatch draws its tip on is, css px
-export const LINE_END_SWATCH_HALF_WIDTH = 0.75
-
-// The key's swatch of a tip, drawn as the tip is at the end of a line
-// `halfWidth` wide each side, about y 0 from x 0, as svg path data; and how
-// wide it is
-export function lineEndSwatch(halfWidth: number) {
-  const arms = tipArms({ x: 0, y: 0 }, { x: TIP_STUB_PX, y: 0 }, halfWidth, 1)
-  return {
-    width: Math.ceil(TIP_STUB_PX + halfWidth),
-    line: path([
-      { x: halfWidth, y: 0 },
-      { x: TIP_STUB_PX, y: 0 },
-    ]),
-    tip: arms ? path(arms) : '',
-    lineWidth: halfWidth * 2,
-    tipWidth: tipStroke(halfWidth),
-  }
-}

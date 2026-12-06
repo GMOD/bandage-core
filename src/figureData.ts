@@ -51,6 +51,7 @@ import {
   fadeAbgr,
 } from './renderer/colorBits'
 import { graphFields } from './renderer/graphPaint'
+import { keyMotif } from './renderer/keyMotifs'
 import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
 import { version } from './version'
@@ -264,10 +265,27 @@ interface GraphKeyRow {
   alpha: number
   stops: string
   px: number | null
-  dashed: boolean
-  arch: boolean
+  stroke: string
+  motifWidth: number | null
   rim: string
   rimPx: number | null
+}
+
+// a part of a key's motif swatch (renderer/keyMotifs.ts), a row a point: a
+// node's block as its corners to fill, or a stroke's points, joined by lines
+// or the start, controls and end of a cubic bezier, in css px about the
+// entry's middle
+interface GraphKeyMarkRow {
+  key: string
+  part: number
+  shape: 'fill' | 'line' | 'curve'
+  x: number
+  y: number
+  lineWidth: number | null
+  dash: string
+  round: boolean
+  color: string
+  alpha: number
 }
 
 // a site folded as too small to draw: where it attaches to the reference,
@@ -447,8 +465,8 @@ function graphKeyTable(sections: GraphKeySection[]) {
     alpha: [],
     stops: [],
     px: [],
-    dashed: [],
-    arch: [],
+    stroke: [],
+    motifWidth: [],
     rim: [],
     rimPx: [],
   })
@@ -471,11 +489,72 @@ function graphKeyTable(sections: GraphKeySection[]) {
             ? swatch.stops.map(s => abgrHex(s.ink)).join(',')
             : '',
         px: swatch?.kind === 'width' ? swatch.px : null,
-        dashed: swatch?.kind === 'line' && swatch.dashed,
-        arch: swatch?.kind === 'line' && swatch.arch === true,
+        stroke: swatch?.kind === 'skip' ? swatch.stroke : '',
+        motifWidth:
+          swatch?.kind === 'skip' || swatch?.kind === 'lineEnd'
+            ? keyMotif(swatch).width
+            : null,
         rim: swatch?.kind === 'hollow' ? abgrHex(swatch.rim) : '',
         rimPx: swatch?.kind === 'hollow' ? swatch.rimPx : null,
       })
+    }
+  }
+  return table.out
+}
+
+function graphKeyMarksTable(sections: GraphKeySection[]) {
+  const table = columns<GraphKeyMarkRow>({
+    key: [],
+    part: [],
+    shape: [],
+    x: [],
+    y: [],
+    lineWidth: [],
+    dash: [],
+    round: [],
+    color: [],
+    alpha: [],
+  })
+  for (const { key, swatch } of sections.flatMap(s => s.entries)) {
+    if (swatch?.kind === 'skip' || swatch?.kind === 'lineEnd') {
+      const { blocks, strokes } = keyMotif(swatch)
+      const ink = (c: number) => ({ color: abgrHex(c), alpha: alphaOf(c) })
+      for (const [part, b] of blocks.entries()) {
+        const corners = [
+          [b.x, b.y],
+          [b.x + b.width, b.y],
+          [b.x + b.width, b.y + b.height],
+          [b.x, b.y + b.height],
+        ] as const
+        for (const [x, y] of corners) {
+          table.push({
+            key,
+            part,
+            shape: 'fill',
+            x,
+            y,
+            lineWidth: null,
+            dash: '',
+            round: false,
+            ...ink(b.ink),
+          })
+        }
+      }
+      for (const [i, s] of strokes.entries()) {
+        for (const { x, y } of s.points) {
+          table.push({
+            key,
+            part: blocks.length + i,
+            shape: s.curve ? 'curve' : 'line',
+            x,
+            y,
+            lineWidth: s.width,
+            dash: s.dash?.join(' ') ?? '',
+            round: s.round,
+            ...ink(s.ink),
+          })
+        }
+      }
     }
   }
   return table.out
@@ -1128,6 +1207,8 @@ export function figureData(
       },
       // the graph's key, as every reader draws it (graphKey.ts)
       graphKey: graphKeyTable(key),
+      // the blocks and strokes of the key's motif swatches, by entry key
+      graphKeyMarks: graphKeyMarksTable(key),
       // what the drawing folds as too small to draw, which no key line names,
       // for a host to say outside the key
       ...(tooSmall ? { notDrawn: tooSmall } : {}),

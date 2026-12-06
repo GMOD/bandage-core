@@ -306,17 +306,10 @@ const SKIPPED = load(
   'GRCh38',
 )
 
-test('a plain link is keyed where one is drawn, in the ink it is stroked in', () => {
-  const link = entries(graph).find(e => e.key === 'link')
+test('no key line names a plain link, which the thickness rows already draw', () => {
   const { batch } = drawn(graph)
-  const stroked = batch.edgeCurves.find(e => !e.skip && e.walk === undefined)
-  expect(link?.swatch).toEqual({
-    kind: 'line',
-    ink: stroked?.color,
-    dashed: false,
-  })
-  const lone = load('S\tv1\tAAAA\nW\tGRCh38\t0\tchr6\t0\t4\t>v1', 'GRCh38')
-  expect(keys(lone)).not.toContain('link')
+  expect(batch.edgeCurves.some(e => !e.skip && e.walk === undefined)).toBe(true)
+  expect(keys(graph)).not.toContain('link')
 })
 
 test('each skip row is there only where the drawing holds that mark', () => {
@@ -326,9 +319,11 @@ test('each skip row is there only where the drawing holds that mark', () => {
       .flatMap(section => section.entries.map(entry => entry.text))
   // a skip too short on screen for full dashes is dashed shorter, under the
   // one entry, where it was a plain stroke keyed "short skip"
-  expect(skips(600)).toEqual(['skips GRCh38 chr6 sequence'])
-  expect(skips(120)).toEqual(['skips GRCh38 chr6 sequence'])
-  expect(texts(graph)).not.toContainEqual(expect.stringMatching(/^skips /))
+  expect(skips(600)).toEqual(['deletion from GRCh38 chr6'])
+  expect(skips(120)).toEqual(['deletion from GRCh38 chr6'])
+  expect(texts(graph)).not.toContainEqual(
+    expect.stringMatching(/deletion from/),
+  )
 })
 
 // the owner: a dashed arch over a short span looks bad
@@ -340,12 +335,7 @@ test('with walks the one skip row is a solid arch in link ink, long on screen or
     expect(skipRows).toEqual([
       expect.objectContaining({
         key: 'deletion',
-        swatch: {
-          kind: 'line',
-          ink: EDGE_DEFAULT_COLOR,
-          dashed: false,
-          arch: true,
-        },
+        swatch: { kind: 'skip', ink: EDGE_DEFAULT_COLOR, stroke: 'arch' },
       }),
     ])
   }
@@ -703,7 +693,7 @@ test('a mark drawn under the key is keyed', () => {
   })
     .filter(section => section.id === 'skips')
     .flatMap(section => section.entries.map(entry => entry.text))
-  expect(skips).toEqual(['skips GRCh38 chr6 sequence'])
+  expect(skips).toEqual(['deletion from GRCh38 chr6'])
 })
 
 // Y-rand-10's pane showed the reference's nodes, walked by GRCh38 alone,
@@ -1482,9 +1472,6 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
       }),
     ),
     ...(batch.arrows.some(a => a.walk !== undefined) ? ['lane-heads'] : []),
-    ...(!s.lift && batch.edgeCurves.some(e => e.walk === undefined && !e.skip)
-      ? ['link']
-      : []),
     ...(skips.some(e => e.dashed === true || e.arch === true)
       ? ['deletion']
       : []),
@@ -2030,7 +2017,7 @@ const plainLinks = (spec: GraphSpec) =>
     curve => curve.walk === undefined && !curve.skip,
   )
 
-test('links coloured by a field key the bar their compiled scale paints, over the values drawn, in place of the plain link', () => {
+test('links coloured by a field key the bar their compiled scale paints, over the values drawn', () => {
   const spec: GraphSpec = { links: { encoding: { color: { field: 'depth' } } } }
   const [entry] = sectionOf(spec, 'link-color')!.entries
   expect(entry).toMatchObject({ text: 'links by depth', under: '1 to 4' })
@@ -2110,20 +2097,6 @@ test("a node colour's legend titles its entry and a compact key keeps it on the 
   const compact = keyOf(DEEP, { spec }, { compact: true })
   expect(compact[0]?.id).toBe('node-color')
   expect(compact[0]?.newLine).toBeUndefined()
-})
-
-test('a link colour stated as a value keys the plain link in that colour', () => {
-  const spec: GraphSpec = {
-    links: {
-      encoding: { color: { value: '#ff0000' }, opacity: { value: 0.5 } },
-    },
-  }
-  const link = entries(DEEP, { spec }).find(e => e.key === 'link')
-  expect(link?.swatch).toEqual({
-    kind: 'line',
-    ink: plainLinks(spec)[0]!.color,
-    dashed: false,
-  })
 })
 
 test('link opacity by a field keys a bar of link ink faded as the links are drawn', () => {

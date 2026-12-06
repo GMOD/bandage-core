@@ -47,13 +47,14 @@ import type { AxisScale } from './util/geometry'
 // deletion — abutting segments are the common case and they must not light up.
 export const MIN_DELETION_BP = 1
 
-// What a legend calls the dashed links, in the words of the reference they skip
+// What a key calls a skip, by the reference it skips
 export const deletionKey = (reference?: string) =>
-  `skips ${reference ?? 'the reference'} sequence`
+  `deletion from ${reference ?? 'the reference'}`
 
-// What a legend calls a skip drawn as one plain stroke, its span on screen
-// too short to hold the dashes, as a graph without walks draws it
-export const SHORT_SKIP_KEY = 'short skip'
+// What a key calls a skip drawn as one plain stroke, its span on screen too
+// short to arch or dash
+export const shortDeletionKey = (reference?: string) =>
+  `short ${deletionKey(reference)}`
 
 export interface DeletionEdge {
   // index into graph.edges, which is what the renderer keys its curve ranges by

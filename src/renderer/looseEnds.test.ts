@@ -7,7 +7,7 @@ import { END_KINDS } from '../gfa/walkRuns'
 import { layoutModeByValue } from '../layoutModes'
 import { foldThreadRuns } from '../threadFoldRuns'
 import { buildGeometry } from './GeometryBuilder'
-import { lineEndSwatch, tipArms, tipStroke } from './looseEnds'
+import { tipArms, tipStroke } from './looseEnds'
 import { drawnSpec } from './specFixtures.fixture'
 
 import type { EndKind } from '../gfa/walkRuns'
@@ -559,14 +559,6 @@ test('a tip on a thick line reaches past its sides at the same opening, its apex
   expect(
     Math.atan2(Math.abs(left!.y), 100 - left!.x) * (180 / Math.PI),
   ).toBeCloseTo(32.5, 1)
-})
-
-test("the key's tip swatch ends a stub as long as the key's other lines in the tip as drawn", () => {
-  const swatch = lineEndSwatch(0.75)
-  expect(swatch.width).toBe(18)
-  expect(swatch.line).toBe('M0.75,0L17,0')
-  expect(swatch.tip).toContain('L17,0')
-  expect(swatch.tipWidth).toBe(1.5)
 })
 
 test('a drawing with ends hidden marks none, and a batch names its ends by the tips it holds alone, in no tip or stop of its own', () => {

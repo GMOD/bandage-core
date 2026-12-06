@@ -3,7 +3,7 @@ import { offReferenceKeyText } from '@gmod/gfa-tabix/text'
 import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { SHORT_SKIP_KEY, deletionEdges, deletionKey } from './deletionEdges'
+import { deletionEdges, deletionKey, shortDeletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS, NODE_ACCESSORS } from './grammar/fields'
@@ -80,6 +80,7 @@ import type { UnlabelledPlaceholders } from './graphLabels'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { Bounds } from './pipeline'
 import type { ReferenceRamp } from './renderer/graphPaint'
+import type { KeyMotifSwatch } from './renderer/keyMotifs'
 import type { RenderBatch } from './renderer/types'
 import type { DrawnSite } from './siteEncoding'
 import type { Graph, LayoutResult } from './types'
@@ -107,17 +108,17 @@ export type GraphKeySwatch =
   | { kind: 'width'; ink: number; px: number }
   // a node the cut did not load, hollow in its rim
   | { kind: 'hollow'; ink: number; rim: number; rimPx: number }
-  // a link's stroke: plain, dashed, or a skip's arch
-  | { kind: 'line'; ink: number; dashed: boolean; arch?: true }
+  // a link's plain stroke
+  | { kind: 'line'; ink: number }
+  // a skip's stroke over the reference nodes it passes, or a line leaving
+  // its node for sequence outside the region (renderer/keyMotifs.ts)
+  | KeyMotifSwatch
   | { kind: 'outline'; ink: number }
   | { kind: 'halo'; ink: number }
   // a lane's threads side by side, one per pass through a node
   | { kind: 'threads'; ink: number }
   // heads along a lane
   | { kind: 'heads'; ink: number; haloed: boolean }
-  // the mark past a line's end that leads on outside the loaded region
-  // (renderer/looseEnds.ts)
-  | { kind: 'lineEnd'; ink: number }
 
 // An entry with no swatch is a note on the drawing
 export interface GraphKeyEntry {
@@ -143,7 +144,6 @@ export type GraphKeySectionId =
   | 'link-width'
   | 'opacity'
   | 'halo'
-  | 'links'
   | 'skips'
   | 'not-shown'
   | 'line-ends'
@@ -463,7 +463,7 @@ export interface GraphKeyOptions {
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
-export const LINE_END_KEY = 'leads to sequence outside the loaded region'
+export const LINE_END_KEY = 'continues outside the region'
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -995,7 +995,7 @@ export function graphKey(
           entry(
             'faded-links',
             `links not on ${o.panels ? "the panel's walk" : walksLabel(lifts[0]!)}`,
-            { kind: 'line', ink: fadedInk, dashed: false },
+            { kind: 'line', ink: fadedInk },
           ),
         ]
       : []
@@ -1329,27 +1329,26 @@ export function graphKey(
     ...(o.marks.archSkip
       ? [
           entry('deletion', deletionKey(reference), {
-            kind: 'line',
+            kind: 'skip',
             ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
-            dashed: false,
-            arch: true,
+            stroke: 'arch',
           }),
         ]
       : o.marks.dashedSkip
         ? [
             entry('deletion', deletionKey(reference), {
-              kind: 'line',
+              kind: 'skip',
               ink: skipInk,
-              dashed: true,
+              stroke: 'dashed',
             }),
           ]
         : []),
     ...(o.marks.shortSkip
       ? [
-          entry('short-skip', SHORT_SKIP_KEY, {
-            kind: 'line',
+          entry('short-skip', shortDeletionKey(reference), {
+            kind: 'skip',
             ink: skipInk,
-            dashed: false,
+            stroke: 'plain',
           }),
         ]
       : []),
@@ -1450,20 +1449,6 @@ export function graphKey(
           ]
         : [],
     },
-    {
-      id: 'links',
-      group: 'Marks',
-      entries:
-        !lifted && o.marks.plainLink && !linkColorField
-          ? [
-              entry('link', 'link', {
-                kind: 'line',
-                ink: paint.flatLinkInk(EDGE_DEFAULT_COLOR),
-                dashed: false,
-              }),
-            ]
-          : [],
-    },
     { id: 'skips', group: 'Marks', entries: skipEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },
     { id: 'line-ends', group: 'Marks', entries: lineEndEntries },
@@ -1522,7 +1507,6 @@ const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'link-width',
   'opacity',
   'halo',
-  'links',
   'not-shown',
   'line-ends',
   'exon',

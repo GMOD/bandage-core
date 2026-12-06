@@ -70,9 +70,12 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 - A skip whose route would lie over the nodes it skips (within
   `ALONG_STRETCH_PX`) is drawn as an arch instead
 - With walks, every skip is one solid arch in link ink at its walks' width,
-  painted over the nodes (`arch` on the stroke). The key shows it as a small
-  arch, `skips GRCh38 sequence`. Without walks, as the rGFA track draws, a skip
-  long on screen is dashed and a short one is a plain stroke
+  painted over the nodes (`arch` on the stroke). Without walks, as the rGFA
+  track draws, a skip long on screen is dashed and a short one is a plain
+  stroke. The key draws each as it is drawn, from the end of a grey reference
+  node over a second to a third, `deletion from GRCh38 chr6`, and the plain one
+  `short deletion from GRCh38 chr6`
+- A plain link has no key line: the thickness rows already draw links
 - A reference node some walks read against the reference carries no mark of its
   own. The links that turn strand into and out of it are painted over the nodes
   with their heads, and a hover on the node names the haplotypes that read it so
@@ -86,8 +89,8 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 ## Line ends
 
 A line whose sequence goes on outside the loaded region ends in a small open
-arrow tip in the line's own colour, keyed
-`leads to sequence outside the loaded region`. It is drawn only where the loaded
+arrow tip in the line's own colour. The key draws the tip on a line leaving a
+grey node, `continues outside the region`. It is drawn only where the loaded
 data shows the sequence goes on: a haplotype that leaves or rejoins the
 reference outside the region, or the reference itself where the file holds more
 of it. Other line ends just stop. `ends: { show: false }` in the spec turns the
@@ -204,6 +207,11 @@ The key describes exactly what the pane shows.
   pane under the reference strip in layout units, key column included. If you
   clip the drawing, pass the width you paint
 - `figureSvg` and `figureData` key the whole drawing
+- A `skip` or `lineEnd` swatch is a motif wider than the other swatches:
+  `keyMotif(swatch)` gives its grey node blocks and its strokes in css px about
+  the line's middle, which every key paints as given (`motifPath` writes a
+  stroke as SVG path data), and `figureData`'s `meta.graphKeyMarks` lists them a
+  row a point
 - If the pane grows to fit the key, size it for the whole layout, not each view,
   so panning never resizes it. A taller key scrolls
 
