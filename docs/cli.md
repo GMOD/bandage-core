@@ -118,9 +118,10 @@ npx -p @jbrowse/bandage-core bandage-figure spec.json --unabridged HG002,HG00097
   the figure's SVG keeps the spec with that value
 - Where the figure draws a haplotype as length only, as `auto`, the default,
   can, `bandage-figure` prints a note that names the haplotypes
-- It stops, with no figure, where a haplotype asked for by name or by `all` does
-  not fit and stays length only, and where a name matches no haplotype of the
-  cut
+- It stops, with no figure, where a haplotype asked for by name or by `all`
+  stays length only, either too large to read in the region or left out to make
+  room for the others, and where a name matches no haplotype of the cut. The
+  message names the haplotypes of each kind and says what to change
 
 `bandage-figure` stops on a `data` key it cannot use for the graph it reads,
 naming the key and why, before it reads anything. A GFA file is read whole, so

@@ -12,8 +12,8 @@ importers:
         specifier: ^7.4.1
         version: 7.4.1
       '@gmod/gfa-tabix':
-        specifier: ^12.2.0
-        version: 12.2.0
+        specifier: ^13.0.0
+        version: 13.0.0
       '@gmod/tabix':
         specifier: ^3.13.1
         version: 3.13.1
@@ -238,8 +238,8 @@ packages:
     resolution: {integrity: sha512-Le+Rpj9Jp7GAOpo05XwYFhZbsakhC6TOfaslgW7F72xm2q6Z11dwDZwZFd0S93x2bgbasvO7S3Zr1oL+QBf2SA==}
     hasBin: true
 
-  '@gmod/gfa-tabix@12.2.0':
-    resolution: {integrity: sha512-wikdfo7BFAnus6PVKhFu4aDmbVJBfZyUiXxOc3j47xtR0XxDhX+S0tiu4+pQZD4w7QMunj1dwqVDmeGFaSEQpw==}
+  '@gmod/gfa-tabix@13.0.0':
+    resolution: {integrity: sha512-wdiQJDpn3NINstNgQkwdhr2jQKVga2aa+cP0rqm7chFE33IdzPWJ8/DPdn8e+6wDd7e2eDLpPU8IcB2R93MDUw==}
     engines: {node: '>=20'}
 
   '@gmod/shared-read-cache@2.1.0':
@@ -1446,7 +1446,7 @@ snapshots:
     dependencies:
       generic-filehandle2: 2.5.1
 
-  '@gmod/gfa-tabix@12.2.0':
+  '@gmod/gfa-tabix@13.0.0':
     dependencies:
       '@gmod/bgzf-filehandle': 6.8.5
       '@gmod/shared-read-cache': 2.1.0

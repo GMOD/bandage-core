@@ -559,7 +559,7 @@ export type {
 export {
   ALL_ASKED_TEXT,
   ALWAYS_IN_FULL_TEXT,
-  HOLLOW_DETAILS_BODY_TEXT,
+  CROWDED_ADVICE_TEXT,
   LENGTH_ONLY_HEADER_TEXT,
   LENGTH_ONLY_TEXT,
   MIN_REGION_BP,
@@ -567,10 +567,12 @@ export {
   REMOVE_ALL_ASKED_TEXT,
   askedForText,
   bpReadout,
+  crowdedHereText,
   displacedSince,
   docsFirstMentionText,
   hollowByHaplotype,
   hollowCountText,
+  hollowDetailsBodyText,
   hollowDetailsTitleText,
   hollowHoverActionText,
   hollowHoverText,
@@ -578,6 +580,7 @@ export {
   hollowMarkText,
   hollowMessageText,
   hollowNoteText,
+  hollowTotalText,
   hollowWalks,
   loadAllInFullText,
   loadInFullText,
@@ -612,7 +615,12 @@ export type {
   WalkApp,
   WalkStatus,
 } from './abridgedKey'
-export { abridgedCountText, abridgedKeyText, hollowWalkOf } from './abridgedKey'
+export {
+  abridgedCountText,
+  abridgedKeyText,
+  hollowStatusOf,
+  hollowWalkOf,
+} from './abridgedKey'
 export type { KeyMedium, KeyedAbridged } from './abridgedKey'
 export { PathVisits, PathVisitsBuilder } from './pathVisits'
 export { walksThrough } from './walksThrough'

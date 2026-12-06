@@ -144,13 +144,33 @@ test('a figure is refused where a walk data.unabridged names stayed length only,
   expect(await refusal('none')).toBeUndefined()
   expect(await refusal(['H'])).toBeUndefined()
   expect(await refusal(['H', 'HG0002', 'NA1'])).toBe(
-    'No haplotype over chr:0-30000 matches "HG0002" or "NA1" in unabridged: name each by sample ("H"), haplotype ("H#1") or sequence ("H#1#h")',
+    'No haplotype over chr:0-30000 matches "HG0002" or "NA1" in unabridged: name each by sample ("G"), haplotype ("G#1") or sequence ("G#1#g")',
   )
   expect(await refusal({ only: ['nobody'] })).toBe(
     'No haplotype over chr:0-30000 matches "nobody" in unabridged: name each by sample ("G"), haplotype ("G#1") or sequence ("G#1#g")',
   )
   expect(unabridgedRefusal(MISSED, 'chr:0-30000')).toBe(
     'H is too large to read in full here, so it stays length only. Use a smaller region.',
+  )
+  const crowded = {
+    name: 'G#1#g',
+    haplotype: 'G#1',
+    bp: 6,
+    fragmentBp: 6,
+    status: 'crowded' as const,
+    requestedAs: 'G',
+  }
+  expect(
+    unabridgedRefusal(
+      {
+        ...MISSED,
+        walks: [...MISSED.walks, crowded],
+        requested: ['H', 'G'],
+      },
+      'chr:0-30000',
+    ),
+  ).toBe(
+    'H is too large to read in full here, so it stays length only. Use a smaller region. G stays length only to make room for the haplotypes read in full. Read fewer haplotypes in full.',
   )
 })
 

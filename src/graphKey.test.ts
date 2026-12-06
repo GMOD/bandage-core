@@ -557,13 +557,32 @@ const hollowRow = (
     { abridged: { walks: [READ_IN_FULL, ...hollow], haplotypes: 8 }, ...o },
   ).find(e => e.key === 'not-shown')
 
-test('sequence length only says whether a load can read it, and counts the haplotypes under it', () => {
+test('sequence length only says why the walks here are hollow, merged as the reader merges a haplotype, and counts the haplotypes under it', () => {
   expect(
-    hollowRow([hollowWalk('a#1', 'tooLarge'), hollowWalk('b#1', 'loadable')]),
+    hollowRow([hollowWalk('a#1', 'loadable'), hollowWalk('b#1', 'loadable')]),
   ).toMatchObject({
     text: 'length only: sequence not read yet',
     under: '2 of 8 haplotypes',
   })
+  expect(hollowRow([hollowWalk('a#1', 'crowded')])?.text).toBe(
+    'length only: not read, to make room for the others',
+  )
+  expect(
+    hollowRow([
+      hollowWalk('a#1', 'crowded'),
+      hollowWalk('b#1', 'loadable'),
+      hollowWalk('c#1', 'failed'),
+    ])?.text,
+  ).toBe('length only: not read, to make room for the others')
+  for (const other of ['loadable', 'crowded'] as const) {
+    expect(
+      hollowRow([hollowWalk('a#1', 'tooLarge'), hollowWalk('b#1', other)])
+        ?.text,
+    ).toBe('length only: too large to read here')
+  }
+  expect(
+    hollowRow([hollowWalk('a#1', 'crowded')], { medium: 'print' })?.text,
+  ).toBe('length only: sequence not read')
   expect(hollowRow([hollowWalk('a#1', 'tooLarge')])?.text).toBe(
     'length only: too large to read here',
   )

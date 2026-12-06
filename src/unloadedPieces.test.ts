@@ -290,6 +290,9 @@ test('a placeholder hovered says whose route it stands in for, and no depth', ()
   expect(placeholderHoverText(a!, hollow('tooLarge'))).toBe(
     'A#1: 500 bp here, too large to read in this region',
   )
+  expect(placeholderHoverText(a!, hollow('crowded'))).toBe(
+    'A#1: 500 bp here, not read, to make room for the others',
+  )
   expect(placeholderHoverText(a!, hollow('failed'))).toBe(
     'A#1: 500 bp here, sequence could not be read',
   )

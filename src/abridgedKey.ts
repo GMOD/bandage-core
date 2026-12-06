@@ -11,20 +11,19 @@ export type KeyMedium = 'app' | 'print'
 
 type AbridgedWalks = Pick<AbridgedCut, 'walks'>
 
-export function abridgedKeyText(
+// One status for every hollow walk of a cut, merged as the reader merges a
+// haplotype's walks: its rule, applied to the cut as one group
+export const hollowStatusOf = (abridged: AbridgedWalks | undefined) =>
+  abridged
+    ? hollowByHaplotype({
+        walks: hollowWalks(abridged).map(walk => ({ ...walk, haplotype: '' })),
+      })[0]?.status
+    : undefined
+
+export const abridgedKeyText = (
   abridged?: AbridgedWalks,
   medium: KeyMedium = 'app',
-) {
-  const hollow = abridged ? hollowWalks(abridged) : []
-  return hollowKeyText(
-    medium,
-    hollow.length === 0 || hollow.some(walk => walk.status === 'loadable')
-      ? 'loadable'
-      : hollow.every(walk => walk.status === 'failed')
-        ? 'failed'
-        : 'tooLarge',
-  )
-}
+) => hollowKeyText(medium, hollowStatusOf(abridged) ?? 'loadable')
 
 export const abridgedCountText = (abridged: KeyedAbridged | undefined) =>
   abridged && hollowByHaplotype(abridged).length > 0
@@ -53,15 +52,17 @@ export {
 export {
   ALL_ASKED_TEXT,
   ALWAYS_IN_FULL_TEXT,
-  HOLLOW_DETAILS_BODY_TEXT,
+  CROWDED_ADVICE_TEXT,
   LENGTH_ONLY_HEADER_TEXT,
   LENGTH_ONLY_TEXT,
   ONE_WIDTH_NOTE_TEXT,
   REMOVE_ALL_ASKED_TEXT,
   askedForText,
   bpReadout,
+  crowdedHereText,
   docsFirstMentionText,
   hollowCountText,
+  hollowDetailsBodyText,
   hollowDetailsTitleText,
   hollowHoverActionText,
   hollowHoverText,
@@ -69,6 +70,7 @@ export {
   hollowMarkText,
   hollowMessageText,
   hollowNoteText,
+  hollowTotalText,
   loadAllInFullText,
   loadInFullText,
   loadedInFullText,
