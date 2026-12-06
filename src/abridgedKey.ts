@@ -12,7 +12,9 @@ export type KeyMedium = 'app' | 'print'
 type AbridgedWalks = Pick<AbridgedCut, 'walks'>
 
 // One status for every hollow walk of a cut, merged as the reader merges a
-// haplotype's walks: its rule, applied to the cut as one group
+// haplotype's walks: its rule, applied to the cut as one group. It is for a
+// list's entry, such as a name asked for; the key's row does not word a mix
+// by it
 export const hollowStatusOf = (abridged: AbridgedWalks | undefined) =>
   abridged
     ? hollowByHaplotype({
@@ -20,10 +22,19 @@ export const hollowStatusOf = (abridged: AbridgedWalks | undefined) =>
       })[0]?.status
     : undefined
 
-export const abridgedKeyText = (
+// The key's hollow row: why the cut's hollow walks are hollow where one
+// status holds for them all, and where they differ the sentence that is true
+// of every mark, which is the print medium's
+export function abridgedKeyText(
   abridged?: AbridgedWalks,
   medium: KeyMedium = 'app',
-) => hollowKeyText(medium, hollowStatusOf(abridged) ?? 'loadable')
+) {
+  const statuses = new Set(
+    abridged ? hollowWalks(abridged).map(walk => walk.status) : [],
+  )
+  const [shared = 'loadable'] = statuses
+  return hollowKeyText(statuses.size > 1 ? 'print' : medium, shared)
+}
 
 export const abridgedCountText = (abridged: KeyedAbridged | undefined) =>
   abridged && hollowByHaplotype(abridged).length > 0

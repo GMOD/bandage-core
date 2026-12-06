@@ -3,6 +3,7 @@ import { join } from 'path'
 
 import { hollowKeyText } from '@gmod/gfa-tabix/text'
 
+import { hollowStatusOf } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
@@ -557,45 +558,63 @@ const hollowRow = (
     { abridged: { walks: [READ_IN_FULL, ...hollow], haplotypes: 8 }, ...o },
   ).find(e => e.key === 'not-shown')
 
-test('sequence length only says why the walks here are hollow, merged as the reader merges a haplotype, and counts the haplotypes under it', () => {
-  expect(
-    hollowRow([hollowWalk('a#1', 'loadable'), hollowWalk('b#1', 'loadable')]),
-  ).toMatchObject({
-    text: 'length only: sequence not read yet',
-    under: '2 of 8 haplotypes',
-  })
-  expect(hollowRow([hollowWalk('a#1', 'crowded')])?.text).toBe(
-    'length only: not read, to make room for the others',
-  )
-  expect(
-    hollowRow([
-      hollowWalk('a#1', 'crowded'),
-      hollowWalk('b#1', 'loadable'),
-      hollowWalk('c#1', 'failed'),
-    ])?.text,
-  ).toBe('length only: not read, to make room for the others')
-  for (const other of ['loadable', 'crowded'] as const) {
-    expect(
-      hollowRow([hollowWalk('a#1', 'tooLarge'), hollowWalk('b#1', other)])
-        ?.text,
-    ).toBe('length only: too large to read here')
-  }
-  expect(
-    hollowRow([hollowWalk('a#1', 'crowded')], { medium: 'print' })?.text,
-  ).toBe('length only: sequence not read')
-  expect(hollowRow([hollowWalk('a#1', 'tooLarge')])?.text).toBe(
-    'length only: too large to read here',
-  )
-  expect(
-    hollowRow([hollowWalk('a#1', 'failed'), hollowWalk('b#1', 'failed')])?.text,
-  ).toBe('length only: sequence could not be read')
-  expect(
-    hollowRow([hollowWalk('a#1', 'failed'), hollowWalk('b#1', 'tooLarge')])
-      ?.text,
-  ).toBe('length only: too large to read here')
-  expect(
-    hollowRow([hollowWalk('a#1', 'loadable')], { medium: 'print' })?.text,
-  ).toBe('length only: sequence not read')
+const hollowKeyOf = (
+  statuses: HollowStatus[],
+  o: Partial<GraphKeyOptions> = {},
+) =>
+  hollowRow(
+    statuses.map((status, i) => hollowWalk(`h${i}#1`, status)),
+    o,
+  )?.text
+
+test.each([
+  ['loadable', 'length only: sequence not read yet'],
+  ['crowded', 'length only: not read, to make room for the others'],
+  ['tooLarge', 'length only: too large to read here'],
+  ['failed', 'length only: sequence could not be read'],
+] as const)(
+  'sequence length only says why where every hollow walk here is %s, and counts the haplotypes under it',
+  (status, text) => {
+    expect(hollowRow([hollowWalk('a#1', status)])).toMatchObject({
+      text,
+      under: '1 of 8 haplotypes',
+    })
+    expect(hollowKeyOf([status, status, status])).toBe(text)
+    expect(hollowKeyOf([status], { medium: 'print' })).toBe(
+      'length only: sequence not read',
+    )
+  },
+)
+
+test.each([
+  [['loadable', 'tooLarge']],
+  [['loadable', 'crowded']],
+  [['crowded', 'tooLarge']],
+  [['loadable', 'failed']],
+  [['crowded', 'failed']],
+  [['tooLarge', 'failed']],
+  [['loadable', 'crowded', 'tooLarge', 'failed']],
+  [[...Array.from({ length: 90 }, () => 'loadable' as const), 'tooLarge']],
+] as const)(
+  'sequence length only says only that the sequence was not read where the hollow walks here differ in why: %j',
+  statuses => {
+    expect(hollowKeyOf([...statuses])).toBe('length only: sequence not read')
+    expect(hollowKeyOf([...statuses], { medium: 'print' })).toBe(
+      'length only: sequence not read',
+    )
+  },
+)
+
+test("hollowStatusOf merges the statuses of a list of walks as the reader merges a haplotype's, which the key does not do", () => {
+  const merged = (...statuses: HollowStatus[]) =>
+    hollowStatusOf({
+      walks: statuses.map((status, i) => hollowWalk(`h${i}#1`, status)),
+    })
+  expect(merged()).toBeUndefined()
+  expect(merged('loadable', 'loadable')).toBe('loadable')
+  expect(merged('loadable', 'crowded', 'failed')).toBe('crowded')
+  expect(merged('loadable', 'tooLarge')).toBe('tooLarge')
+  expect(merged('failed', 'failed')).toBe('failed')
 })
 
 test('the haplotype count goes ahead of the unlabelled placeholders, and a reserved line keeps it', () => {
