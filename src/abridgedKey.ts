@@ -83,6 +83,7 @@ export {
   sequenceUnreadText,
   tooLargeAdviceText,
   tooLargeHereText,
+  unmatchedText,
   unreadErrorText,
 } from '@gmod/gfa-tabix/text'
 export type {

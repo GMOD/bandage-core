@@ -176,8 +176,8 @@ const refuse = (message: string): never => {
   throw new Error(message)
 }
 
-function honoured(abridged: AbridgedCut, name: string) {
-  const refusal = unabridgedRefusal(abridged, name)
+function honoured(abridged: AbridgedCut, region: string) {
+  const refusal = unabridgedRefusal(abridged, region)
   return refusal === undefined ? abridged : refuse(refusal)
 }
 
@@ -198,7 +198,7 @@ async function readSource(spec: GraphSpec, base: string) {
       ? readWalkFile(cut(), resolve).then(({ tables, name, abridged }) => ({
           source: tables,
           name,
-          abridged: honoured(abridged, name),
+          abridged: honoured(abridged, cut().region),
         }))
       : format === 'gbz'
         ? readGbz(spec, cut(), resolve)

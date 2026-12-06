@@ -132,23 +132,23 @@ const MISSED = {
 
 test('a figure is refused where a walk data.unabridged names stayed length only, or a name matches no haplotype', async () => {
   const refusal = async (unabridged: GraphData['unabridged']) => {
-    const { abridged, name } = await read({
+    const { abridged } = await read({
       url: 'drawnedge.R.walks.gz',
       region: 'chr:0-30000',
       unabridged,
     })
-    return unabridgedRefusal(abridged, name)
+    return unabridgedRefusal(abridged, 'chr:0-30000')
   }
   expect(await refusal('auto')).toBeUndefined()
   expect(await refusal('none')).toBeUndefined()
   expect(await refusal(['H'])).toBeUndefined()
   expect(await refusal(['H', 'HG0002', 'NA1'])).toBe(
-    'no haplotype in R chr:0-30000 is named HG0002, NA1, which data.unabridged asks to read in full',
+    'No haplotype over chr:0-30000 matches "HG0002" or "NA1" in unabridged: name each by sample ("H"), haplotype ("H#1") or sequence ("H#1#h")',
   )
   expect(await refusal({ only: ['nobody'] })).toBe(
-    'no haplotype in R chr:0-30000 is named nobody, which data.unabridged asks to read in full',
+    'No haplotype over chr:0-30000 matches "nobody" in unabridged: name each by sample ("G"), haplotype ("G#1") or sequence ("G#1#g")',
   )
-  expect(unabridgedRefusal(MISSED, 'R chr:0-30000')).toBe(
+  expect(unabridgedRefusal(MISSED, 'chr:0-30000')).toBe(
     'H is too large to read in full here, so it stays length only. Use a smaller region.',
   )
 })

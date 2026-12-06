@@ -1,5 +1,5 @@
 import { CUT_PRESETS, WalkFile, missedWalks } from '@gmod/gfa-tabix'
-import { missedErrorText } from '@gmod/gfa-tabix/text'
+import { missedErrorText, unmatchedText } from '@gmod/gfa-tabix/text'
 
 import { parseRegion } from '../gbzCut'
 import { HOST_DRAWN, unabridgedOf } from '../grammar/spec'
@@ -76,12 +76,9 @@ export async function readWalkFile(
 
 // Why a figure is not drawn of a cut: a walk data.unabridged asks for stayed
 // length only, or a name it gives matches no haplotype
-export const unabridgedRefusal = (abridged: AbridgedCut, name: string) =>
-  abridged.unmatched.length > 0
-    ? `no haplotype in ${name} is named ${abridged.unmatched.join(', ')}, which data.unabridged asks to read in full`
-    : missedWalks(abridged).length > 0
-      ? missedErrorText(abridged)
-      : undefined
+export const unabridgedRefusal = (abridged: AbridgedCut, region: string) =>
+  unmatchedText(abridged, 'print', region) ??
+  (missedWalks(abridged).length > 0 ? missedErrorText(abridged) : undefined)
 
 const WHOLE = 'a GFA file is read whole'
 
