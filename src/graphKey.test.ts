@@ -501,6 +501,7 @@ test('sequence length only says how many placeholders went unlabelled and how lo
 const hollowWalk = (name: string, status: HollowStatus) => ({
   name,
   bp: 1200,
+  fragmentBp: 1200,
   haplotype: name,
   status,
 })
@@ -508,6 +509,7 @@ const hollowWalk = (name: string, status: HollowStatus) => ({
 const READ_IN_FULL = {
   name: 'full#1',
   bp: 0,
+  fragmentBp: 0,
   haplotype: 'full#1',
   status: 'full' as const,
 }

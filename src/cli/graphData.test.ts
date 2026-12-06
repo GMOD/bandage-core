@@ -110,6 +110,7 @@ const MISSED = {
       name: 'H#1#h',
       haplotype: 'H#1',
       bp: 70_000,
+      fragmentBp: 70_000,
       status: 'tooLarge' as const,
       requestedAs: 'H',
       advice: { fitsBp: 12_000, zoomHelps: true },

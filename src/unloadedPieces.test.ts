@@ -283,7 +283,9 @@ test('a placeholder hovered says whose route it stands in for, and no depth', ()
   expect(placeholderHoverText(a!)).toBe('A#1: 500 bp here, not read yet')
   expect(placeholderHoverText(graph.nodes[0]!)).toBeUndefined()
   const hollow = (status: HollowStatus) => ({
-    walks: [{ name: 'A#1#a', bp: 500, haplotype: 'A#1', status }],
+    walks: [
+      { name: 'A#1#a', bp: 500, fragmentBp: 500, haplotype: 'A#1', status },
+    ],
   })
   expect(placeholderHoverText(a!, hollow('tooLarge'))).toBe(
     'A#1: 500 bp here, too large to read in this region',
