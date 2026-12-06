@@ -113,6 +113,8 @@ export function passLabelCandidates(
           stack: 2,
           slide: labelWidth(text),
           nearest: spot.at,
+          leader: (lx: number, ly: number) =>
+            passLeader({ x: lx, y: ly }, spot.at),
         })
       }
     }

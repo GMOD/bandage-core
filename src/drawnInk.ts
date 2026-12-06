@@ -1,6 +1,7 @@
 import { isBackbone } from './anchoredNodes'
 import { tipArms, tipStroke } from './renderer/looseEnds'
 import { BoxGrid, cellSizeFrom } from './util/SpatialIndex'
+import { skipDashes } from './util/edgeCurves'
 import { curveBounds } from './util/geometry'
 import { segmentMeetsBox } from './util/hitDetection'
 import { flattenedPx } from './util/strokeCover'
@@ -9,7 +10,8 @@ import { weakMemo } from './util/weakMemo'
 import type { Box } from './overlayLabels'
 import type { EdgeCurveBatch, RenderBatch, Run } from './renderer/types'
 import type { Graph } from './types'
-import type { AxisScale } from './util/geometry'
+import type { CellSize } from './util/SpatialIndex'
+import type { AxisScale, BezierCurve } from './util/geometry'
 
 // The strokes a drawing paints, as a label placed over them must know them:
 // every node's and every link's, at the width each is drawn
@@ -315,25 +317,54 @@ export function skipMidpoints(batch: InkBatch, axis: AxisScale) {
   return midpoints
 }
 
-// What a box covers of the lifted walks' threads: none, only threads running
-// along the reference, or a thread parting from it. A thread runs along a
-// refName on a reference node of it, and on a link between two of them that
-// neither skips reference sequence nor turns against it
-export type ThreadCover = 'none' | 'along' | 'parting'
+// What a box covers of the links and lifted walks' threads, the worst of
+// them: none, a plain link, threads running along a refName, a thread parting
+// from it, or a skip's arch. A thread runs along a refName on a reference
+// node of it, and on a link between two of them that neither skips reference
+// sequence nor turns against it
+export type InkCover = 'none' | 'link' | 'along' | 'parting' | 'skip'
 
-interface ThreadPiece {
-  a: Point
-  b: Point
+interface InkPiece {
+  // a stroke's segment, or a link's curve, flattened the first time a box
+  // meets its bounds
+  shape: { a: Point; b: Point } | { curve: BezierCurve }
+  bounds: { minX: number; minY: number; maxX: number; maxY: number }
   halfWidth: number
-  // the refName the piece runs along
+  kind: 'thread' | 'link' | 'skip'
+  // the refName a thread's piece runs along
   along?: string
 }
 
-// how much smaller than a link a chord of it may stray from it, as the
-// threads are indexed at no one zoom
+// how much smaller than a link a chord of it may stray from it, as the ink is
+// indexed at no one zoom
 const CURVE_SAG = 64
 
-function threadPieces(
+const chordsOf = weakMemo<BezierCurve, Point[]>()
+
+function linePoints({ shape }: InkPiece) {
+  return 'curve' in shape
+    ? chordsOf(shape.curve, [], () => {
+        const { minX, minY, maxX, maxY } = curveBounds([shape.curve])
+        return flattenedPx(
+          shape.curve,
+          1,
+          1,
+          Math.hypot(maxX - minX, maxY - minY) / CURVE_SAG || 1,
+        )
+      })
+    : [shape.a, shape.b]
+}
+
+// A skip counts as an arch where it is drawn as one, long enough on screen
+// for dashes; a shorter one, or one drawn as a plain link, is a plain link
+const linkKind = (stroke: EdgeCurveBatch) =>
+  stroke.walk !== undefined
+    ? 'thread'
+    : stroke.skip && skipDashes(stroke.span ?? 0)
+      ? 'skip'
+      : 'link'
+
+function coverPieces(
   batch: InkBatch,
   graph: Pick<Graph, 'nodes' | 'edges'> | undefined,
 ) {
@@ -343,7 +374,7 @@ function threadPieces(
       referenceOf.set(node.id, node.stable.refName)
     }
   }
-  const pieces: ThreadPiece[] = []
+  const pieces: InkPiece[] = []
   const nodeOf = ownersOf(batch.nodeStrokeRuns, batch.nodeStrokes.length)
   batch.nodeStrokes.forEach((stroke, i) => {
     if (stroke.walk !== undefined) {
@@ -353,14 +384,25 @@ function threadPieces(
         const a =
           stroke.points[k - 1] ?? (stroke.points.length === 1 ? b : undefined)
         if (a) {
-          pieces.push({ a, b, halfWidth: stroke.thickness, along })
+          pieces.push({
+            shape: { a, b },
+            bounds: {
+              minX: Math.min(a.x, b.x),
+              minY: Math.min(a.y, b.y),
+              maxX: Math.max(a.x, b.x),
+              maxY: Math.max(a.y, b.y),
+            },
+            halfWidth: stroke.thickness,
+            kind: 'thread',
+            along,
+          })
         }
       })
     }
   })
   const edgeOf = ownersOf(batch.edgeCurveRuns, batch.edgeCurves.length)
   batch.edgeCurves.forEach((stroke, i) => {
-    if (stroke.walk !== undefined) {
+    if (stroke.walk !== undefined || !stroke.along) {
       const edge = edgeOf[i]
       const link = edge === undefined ? undefined : graph?.edges[edge]
       const ends = link
@@ -370,16 +412,13 @@ function threadPieces(
         !stroke.skip && !stroke.turn && ends[0] === ends[1]
           ? ends[0]
           : undefined
-      for (const c of stroke.curves) {
-        const { minX, minY, maxX, maxY } = curveBounds([c])
-        const line = flattenedPx(
-          c,
-          1,
-          1,
-          Math.hypot(maxX - minX, maxY - minY) / CURVE_SAG,
-        )
-        line.slice(1).forEach((b, k) => {
-          pieces.push({ a: line[k]!, b, halfWidth: stroke.thickness, along })
+      for (const curve of stroke.curves) {
+        pieces.push({
+          shape: { curve },
+          bounds: curveBounds([curve]),
+          halfWidth: stroke.thickness,
+          kind: linkKind(stroke),
+          along,
         })
       }
     }
@@ -387,101 +426,113 @@ function threadPieces(
   return pieces
 }
 
-function threadGrid(pieces: ThreadPiece[]) {
+function coverGrid(pieces: InkPiece[], smallest: CellSize) {
   const extent = pieces.reduce(
-    (sum, { a, b }) => ({
-      x: sum.x + Math.abs(b.x - a.x),
-      y: sum.y + Math.abs(b.y - a.y),
+    (sum, { bounds }) => ({
+      x: sum.x + bounds.maxX - bounds.minX,
+      y: sum.y + bounds.maxY - bounds.minY,
     }),
     { x: 0, y: 0 },
   )
-  const grid = new BoxGrid<ThreadPiece>(
-    cellSizeFrom(
-      pieces.map(({ a, b }) => ({ minY: Math.min(a.y, b.y) })),
-      extent.x,
-      extent.y,
-    ),
+  const fitted = cellSizeFrom(
+    pieces.map(({ bounds }) => bounds),
+    extent.x,
+    extent.y,
   )
+  const grid = new BoxGrid<InkPiece>({
+    x: Math.max(fitted.x, smallest.x),
+    y: Math.max(fitted.y, smallest.y),
+  })
   for (const piece of pieces) {
-    const { a, b } = piece
-    grid.add(
-      Math.min(a.x, b.x),
-      Math.min(a.y, b.y),
-      Math.max(a.x, b.x),
-      Math.max(a.y, b.y),
-      piece,
-    )
+    const { minX, minY, maxX, maxY } = piece.bounds
+    grid.add(minX, minY, maxX, maxY, piece)
   }
   const reach = pieces.reduce((most, p) => Math.max(most, p.halfWidth), 0)
   return { grid, reach }
 }
 
-// The threads along a refName and those parting from it, each indexed the
-// first time a gene on that refName asks
-function threadsByRefName(pieces: ThreadPiece[]) {
-  const byRefName = new Map<
-    string,
-    Record<'along' | 'parting', ReturnType<typeof threadGrid>>
-  >()
+// The ink by what covering it costs, worst first; the threads split along a
+// refName and parting from it the first time a gene on that refName asks
+function coverGrids(pieces: InkPiece[], smallest: CellSize) {
+  const of = (cover: InkCover, kept: (piece: InkPiece) => boolean) => {
+    const some = pieces.filter(kept)
+    return some.length > 0 ? [{ cover, ...coverGrid(some, smallest) }] : []
+  }
+  const skips = of('skip', p => p.kind === 'skip')
+  const links = of('link', p => p.kind === 'link')
+  const byRefName = new Map<string, ReturnType<typeof of>>()
   return (refName: string) => {
-    let split = byRefName.get(refName)
-    if (!split) {
-      split = {
-        along: threadGrid(pieces.filter(p => p.along === refName)),
-        parting: threadGrid(pieces.filter(p => p.along !== refName)),
-      }
-      byRefName.set(refName, split)
+    let grids = byRefName.get(refName)
+    if (!grids) {
+      grids = [
+        ...skips,
+        ...of('parting', p => p.kind === 'thread' && p.along !== refName),
+        ...of('along', p => p.kind === 'thread' && p.along === refName),
+        ...links,
+      ]
+      byRefName.set(refName, grids)
     }
-    return split
+    return grids
   }
 }
 
-const threadCache = weakMemo<
-  InkBatch['nodeStrokes'],
-  ReturnType<typeof threadsByRefName> | undefined
->()
+const coverPiecesCache = weakMemo<InkBatch['nodeStrokes'], InkPiece[]>()
+const coverCache = weakMemo<InkPiece[], ReturnType<typeof coverGrids>>()
 
-// What a box in screen px covers of the threads a batch paints, each as wide
-// as it is drawn, for a label of a gene on `refName`. The threads are indexed
-// in layout units once a batch, so a pan only moves the box
-export function threadsUnderBox(
+// A cell is at least COVER_CELL_PX on screen at the zoom's power of two, so a
+// label's box spans a few cells; a zoom past the next power indexes again
+const COVER_CELL_PX = 32
+const octave = (scale: number) => 2 ** Math.round(Math.log2(Math.abs(scale)))
+
+// What a box in screen px covers of the links and threads a batch paints,
+// each as wide as it is drawn, for a label of a gene on `refName`. The ink is
+// indexed in layout units once a batch and zoom octave, so a pan only moves
+// the box
+export function inkCoverUnderBox(
   batch: InkBatch,
   graph: Pick<Graph, 'nodes' | 'edges'> | undefined,
   t: Pick<Frame, 'scaleX' | 'scaleY' | 'translateX' | 'translateY'>,
 ) {
-  const indexed = threadCache(
+  const pieces = coverPiecesCache(
     batch.nodeStrokes,
     [batch.edgeCurves, graph],
-    () => {
-      const pieces = threadPieces(batch, graph)
-      return pieces.length > 0 ? threadsByRefName(pieces) : undefined
-    },
+    () => coverPieces(batch, graph),
+  )
+  const smallest = {
+    x: COVER_CELL_PX / octave(t.scaleX),
+    y: COVER_CELL_PX / octave(t.scaleY),
+  }
+  const indexed = coverCache(pieces, [smallest.x, smallest.y], () =>
+    coverGrids(pieces, smallest),
   )
   const screen = (p: Point) => ({
     x: p.x * t.scaleX + t.translateX,
     y: p.y * t.scaleY + t.translateY,
   })
-  const covers = (box: Box, { grid, reach }: ReturnType<typeof threadGrid>) =>
+  const covers = (box: Box, { grid, reach }: ReturnType<typeof coverGrid>) =>
     grid.some(
       ((box.x0 + box.x1) / 2 - t.translateX) / t.scaleX,
       ((box.y0 + box.y1) / 2 - t.translateY) / t.scaleY,
       Math.abs(((box.x1 - box.x0) / 2 + reach) / t.scaleX),
       Math.abs(((box.y1 - box.y0) / 2 + reach) / t.scaleY),
-      piece =>
-        segmentMeetsBox(
-          screen(piece.a),
-          screen(piece.b),
-          grown(box, piece.halfWidth),
-        ),
+      piece => {
+        const near = grown(box, piece.halfWidth)
+        const corner = screen({ x: piece.bounds.minX, y: piece.bounds.minY })
+        const across = screen({ x: piece.bounds.maxX, y: piece.bounds.maxY })
+        if (!meets(corner, across, near)) {
+          return false
+        }
+        const line = linePoints(piece)
+        let a = screen(line[0]!)
+        let met = false
+        for (let k = 1; k < line.length && !met; k++) {
+          const b = screen(line[k]!)
+          met = segmentMeetsBox(a, b, near)
+          a = b
+        }
+        return met
+      },
     )
-  return (box: Box, refName: string): ThreadCover => {
-    const split = indexed?.(refName)
-    return !split
-      ? 'none'
-      : covers(box, split.parting)
-        ? 'parting'
-        : covers(box, split.along)
-          ? 'along'
-          : 'none'
-  }
+  return (box: Box, refName: string) =>
+    indexed(refName).find(grid => covers(box, grid))?.cover ?? 'none'
 }
