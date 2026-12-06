@@ -2,7 +2,7 @@ import {
   inkUnderBox,
   piecesUnderBox,
   skipMidpoints,
-  threadsUnderBox,
+  inkCoverUnderBox,
   widestStroke,
 } from './drawnInk'
 import { EXON_RIM_PX } from './genes/exonOutline'
@@ -35,7 +35,7 @@ import {
 import { otherNodeUnderBox, segmentInBox } from './util/hitDetection'
 
 import type { BubbleHalo } from './bubbles/bubbleHalos'
-import type { Frame, InkBatch, Piece, ThreadCover } from './drawnInk'
+import type { Frame, InkBatch, InkCover, Piece } from './drawnInk'
 import type { NamedGenePin } from './genes/geneNames'
 import type { GenePin } from './genes/genePins'
 import type { GraphSpec } from './grammar/spec'
@@ -53,12 +53,15 @@ import type { AxisScale } from './util/geometry'
 export { HALO_FACTOR } from './halo'
 export { LEGEND_INSET_PX } from './keyColumn'
 const GENE_PIN_DROP_PX = 18
-// what a gene's name pays, in px of leader, to keep off the threads it would
-// cover
-const THREAD_COST: Record<ThreadCover, number> = {
+// what a gene's name pays, in px of leader, to keep off the ink it would
+// cover: a skip's arch as a node, a thread parting from its reference any
+// way, threads along it and a plain link a short way
+const INK_COST: Record<InkCover, number> = {
   none: 0,
+  link: 20,
   along: 40,
   parting: 1e6,
+  skip: UNFIT,
 }
 // a gene's name drops a row or two rather than vanish under a bubble's
 const GENE_STACK = 2
@@ -254,22 +257,21 @@ function exonPieces(
 // holds less than all. A name over another node reads as that node's, and
 // over an exon outline hides it, so it moves: down or up a row, or sideways by
 // up to half its width, its leader still running to the pin; it may cover the
-// gene's own stretch of reference only where no exon is outlined. Over a
-// lifted walk's thread it hides the drawing, so it stands a short way off to
-// keep clear of threads running along its reference, and any way off one
-// parting from them. A gene is a landmark, so where nodes, exons or the key
-// refuse every spot by its pin it stacks at the nearest free one rather than
-// be dropped; where other names took them it does so only while the pane's
-// ration of names standing apart lasts, which thins a dense track and names
-// every gene of a sparse one. A gene whose pin the pane does not show is
-// pinned where shownPin finds it, and one the pane shows nothing of is not
-// named.
+// gene's own stretch of reference only where no exon is outlined. It pays
+// INK_COST to cover links and threads, and its leader passes under no other
+// name and crosses as few leaders as it can. A gene is a landmark, so where
+// nodes, exons or the key refuse every spot by its pin it stacks at the
+// nearest free one rather than be dropped; where other names took them it
+// does so only while the pane's ration of names standing apart lasts, which
+// thins a dense track and names every gene of a sparse one. A gene whose pin
+// the pane does not show is pinned where shownPin finds it, and one the pane
+// shows nothing of is not named.
 export function geneLabelCandidates(
   pins: GenePin[],
   screen: Screen,
   contigThickness: number,
   otherNodeUnder: (box: Box, own: (nodeId: string) => boolean) => boolean,
-  threadsUnder: (box: Box, refName: string) => ThreadCover,
+  inkUnder: (box: Box, refName: string) => InkCover,
   shown: { box: Box; positions: Record<string, NodeSegment[]> },
   liftedWalks: readonly string[] = [],
 ) {
@@ -305,11 +307,13 @@ export function geneLabelCandidates(
       stack: GENE_STACK,
       slide: labelWidth(text) / 2,
       nearest: { x, y },
+      leader: (lx: number, ly: number) =>
+        geneLeader({ x: lx, y: ly }, { x, y }, contigThickness),
       cost: (box: Box) =>
         otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
         exonUnder(box, () => false)
           ? UNFIT
-          : THREAD_COST[threadsUnder(box, pin.gene.refName)],
+          : INK_COST[inkUnder(box, pin.gene.refName)],
     }
   })
 }
@@ -465,11 +469,11 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     m,
     otherNodeUnder,
   )
-  const threads = once(() => {
-    const drawn = m.liftedWalks?.length ? batch() : undefined
+  const inkCover = once(() => {
+    const drawn = batch()
     return (
       drawn &&
-      threadsUnderBox(drawn, m.graph, {
+      inkCoverUnderBox(drawn, m.graph, {
         scaleX,
         scaleY,
         translateX,
@@ -477,8 +481,8 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
       })
     )
   })
-  const threadsUnder = (box: Box, refName: string) =>
-    threads()?.(box, refName) ?? 'none'
+  const inkUnder = (box: Box, refName: string) =>
+    inkCover()?.(box, refName) ?? 'none'
   const placeholderSizes = placeSizeLabels(
     sizeCandidates.filter(c => c.kept),
     take,
@@ -562,7 +566,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
       screen,
       m.contigThickness,
       otherNodeUnder,
-      threadsUnder,
+      inkUnder,
       {
         box: { x0: 0, x1: keyColumn.x0, y0: stripPx, y1: height },
         positions: m.nodePositions ?? {},

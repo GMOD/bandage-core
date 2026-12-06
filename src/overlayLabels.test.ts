@@ -250,6 +250,7 @@ test('labels a band of nodes refuses stand at the same nearest free spots in a c
     [9, 227, 220],
     [10, 272, 216],
     [11, 31, 233],
+    [12, 116, 58],
     [14, 182, 225],
     [16, 58, 67],
     [18, 164, 61],
