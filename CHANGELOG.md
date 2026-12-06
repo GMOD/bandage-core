@@ -1,3 +1,9 @@
+## [23.0.0](https://github.com/GMOD/bandage-core/compare/v22.1.0...v23.0.0) (2026-12-06)
+
+### Other Changes
+
+- Read walk files with @gmod/gfa-tabix 11.0.0 and say what it says of a hollow walk: every string comes from the reader and is re-exported (hollowKeyText, hollowHoverText, loadInFullText, missedText and the rest, with AbridgedCut and displacedSince), where core kept NOT_READ_KEY_TEXT, NOT_READ_TEXT and its own LENGTH_ONLY_TEXT. graphKey, walkRowsKey, figureSvg and figureData take the cut's abridged: the hollow row reads "not read yet" only while a walk here can be loaded, "too large to read here" or "sequence could not be read" otherwise, with "3 of 90 haplotypes" under it, and a figure's key and a lifted walk's entry say "sequence not read" and "length only", with no "yet". placeholderHoverText takes the cut's hollow walks. The tube map draws a length-only box pale grey with a solid grey rim, where it was dashed; a walk row's key says "sequence not on chr1's path" as the graph's key does, where it said "off chr1's path"; a thickness that falls back says "one width: some haplotypes are length only here", and the presets and the too-large error no longer say "not loaded". data.unabridged reads as the reader does, a list being those walks first and then as many others as fit, bandage-figure prints the reader's note for what stayed hollow and fails on a named walk that does not fit, and the 22.0.0 changelog entry names the constants that release exported ([4002b8f](https://github.com/GMOD/bandage-core/commit/4002b8fc5daebd273793f17da1ed704cf3cccfbe))
+
 ## [22.1.0](https://github.com/GMOD/bandage-core/compare/v22.0.0...v22.1.0) (2026-12-05)
 
 ### Other Changes
