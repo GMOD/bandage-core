@@ -194,57 +194,6 @@ test('a band of threads never grows wider than MAX_BAND_PX, but for the floor un
   expect(passesKey(few.highlight.walks)).toBe(PASSES_KEY)
 })
 
-// ref and c take v2, a leaves them for its own x beside it
-const DETOUR = `S\tv1\tAAAA
-S\tv2\tCC
-S\tx\tTT
-S\tv3\tGGG
-L\tv1\t+\tv2\t+\t0M
-L\tv2\t+\tv3\t+\t0M
-L\tv1\t+\tx\t+\t0M
-L\tx\t+\tv3\t+\t0M
-W\tref\t0\tchr\t0\t9\t>v1>v2>v3
-${walk('a', '>v1>x>v3')}
-${walk('c', '>v1>v2>v3')}`
-
-const detourAt: Record<string, NodeSegment[]> = {
-  'v1+': [
-    { x: 0, y: 0 },
-    { x: 100, y: 0 },
-  ],
-  'v2+': [
-    { x: 140, y: 0 },
-    { x: 240, y: 0 },
-  ],
-  'x+': [
-    { x: 140, y: 60 },
-    { x: 240, y: 60 },
-  ],
-  'v3+': [
-    { x: 280, y: 0 },
-    { x: 380, y: 0 },
-  ],
-}
-
-test('flat lanes pack on a node the lifted walks take only some of, each walk keeping its place among the others', () => {
-  const { strokes } = drawn(
-    DETOUR,
-    ['ref#0#chr', 'a#1#chr', 'c#1#chr'],
-    detourAt,
-  )
-  const lane = strokes('v1+')[0]!.thickness * 2
-  const at = (id: string) => strokes(id).map(s => [s.walk, s.offsetX!])
-  const all = at('v1+')
-  expect(all.map(([index]) => index)).toEqual([0, 1, 2])
-  expect(all.map(([, o]) => Math.abs(o!))).toEqual([lane, 0, lane])
-  const shared = at('v2+')
-  expect(shared.map(([index]) => index)).toEqual([0, 2])
-  expect(shared.map(([, o]) => Math.abs(o!))).toEqual([lane / 2, lane / 2])
-  expect(Math.sign(shared[0]![1]!)).toBe(Math.sign(all[0]![1]!))
-  expect(bandAt(strokes('v2+'))).toBeCloseTo(2 * lane)
-  expect(at('x+')).toEqual([[1, 0]])
-})
-
 test('threads only where walks lifted together pass a node more than once', () => {
   expect(threadsPasses([{ mostPasses: 2 }])).toBe(false)
   expect(threadsPasses([{ mostPasses: 1 }, { mostPasses: 1 }])).toBe(false)
@@ -318,13 +267,11 @@ test('a walk running backwards keeps its lane on one side through a bubble only 
   }
   const { strokes } = drawn(gfa, ['ref#0#chr', 'b#1#chr'], apart)
   const side = (id: string) =>
-    Math.sign(strokes(id).find(s => s.walk === 1)!.normals![0]!.ny)
+    Math.sign(
+      strokes(id).find(s => s.walk === 1)!.points[0]!.y - apart[id]![0]!.y,
+    )
   expect(side('v3+')).toBe(side('v1+'))
   expect(side('v4+')).toBe(side('v1+'))
-  const lane = strokes('v1+').find(s => s.walk === 1)!
-  expect(Math.sign(lane.points[0]!.y - apart['v1+']![0]!.y)).toBe(
-    Math.sign(lane.normals![0]!.ny * lane.offsetX!),
-  )
 })
 
 test('lanes of walks that never repeat follow the walk smoothed too, on their own nodes', () => {

@@ -19,7 +19,6 @@ import {
   layoutScaling,
 } from './layout/drawnScale'
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
-import { roomBesideLanes } from './layout/laneRoom'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -39,7 +38,6 @@ import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { LayoutScaling } from './layout/drawnScale'
 import type { FitSize } from './layout/fitAssumptions'
-import type { ShownWalks } from './layout/laneRoom'
 import type { LayoutNode } from './layout/referenceSeeds'
 import type { PaddedFoot } from './layout/replacementFeet'
 import type { LayoutEngineKind } from './layoutEngines'
@@ -246,25 +244,7 @@ export function engineKey(
 // hands fitTransform: the gap between the reference and what lies beside it,
 // and under compress the shortest loop off it, are sized in px at that fit.
 // Absent, or too small to hold a drawing, the layout assumes ASSUMED_FIT.
-//
-// `shown` names the walks the host draws as lanes: what lies off the
-// reference beside their band is laid clear of it (laneRoom.ts).
 export async function forceLayout(
-  given: Graph,
-  settings: EngineSettings,
-  engine: LayoutEngine,
-  fit?: FitSize,
-  shown?: ShownWalks,
-) {
-  return finishForce(await forceRun(given, settings, engine, fit), shown)
-}
-
-export type ForceRun = Awaited<ReturnType<typeof forceRun>>
-
-// A force layout as the engine and the steps after it leave it, before room
-// is made beside the shown walks' band, which a host changes without running
-// the engine again
-export async function forceRun(
   given: Graph,
   settings: EngineSettings,
   engine: LayoutEngine,
@@ -361,43 +341,25 @@ export async function forceRun(
   )
   const { deletionRoutes } = routedPositions
   const tails = departureTails(given)
-  const extent = fittedExtent(
-    routedPositions.nodePositions,
-    deletionRoutes,
-    tails,
-  )
-  const placed =
-    s.engine === 'stress'
-      ? clearOfReference(graph, routedPositions.nodePositions, extent, sized)
-      : routedPositions.nodePositions
-  return {
-    graph,
-    result,
-    duration,
-    placed,
-    extent,
-    sized,
-    tails,
-    deletionRoutes,
-    compressed: !isProportional(spread.law),
-    routed: deletions.length > 0 || feet.length > 0,
-  }
-}
-
-// A force run with room made beside the shown walks' band, or a folded
-// graph's threads, whose lanes state counts, drawn as curves through the
-// points placed
-export function finishForce(run: ForceRun, shown?: ShownWalks) {
-  const { graph, result, duration, tails, deletionRoutes } = run
+  const referenceStraight = s.engine === 'stress'
+  const placed = referenceStraight
+    ? clearOfReference(
+        graph,
+        routedPositions.nodePositions,
+        fittedExtent(routedPositions.nodePositions, deletionRoutes, tails),
+        sized,
+      )
+    : routedPositions.nodePositions
+  // haplotype threads are drawn as curves through the points placed
   const nodePositions = graph.threadFold
-    ? smoothPositions(graph, run.placed)
-    : roomBesideLanes(graph, run.placed, run.extent, run.sized, shown)
+    ? smoothPositions(graph, placed)
+    : placed
   return {
     result: {
       ...result,
       nodePositions,
       stranded: true,
-      ...(run.compressed ? { compressed: true } : {}),
+      ...(isProportional(spread.law) ? {} : { compressed: true }),
       ...(tails.size > 0
         ? {
             frame: layoutExtent(
@@ -407,7 +369,7 @@ export function finishForce(run: ForceRun, shown?: ShownWalks) {
             ),
           }
         : {}),
-      ...(run.routed
+      ...(deletions.length || feet.length
         ? { deletionRoutes, extent: layoutExtent(deletionRoutes) }
         : {}),
     },

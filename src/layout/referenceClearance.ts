@@ -10,7 +10,7 @@ import type { FitSize } from './fitAssumptions'
 
 type Positions = Record<string, NodeSegment[]>
 
-export interface Extent {
+interface Extent {
   minX: number
   minY: number
   maxX: number
@@ -22,7 +22,7 @@ interface Point {
   y: number
 }
 
-export interface Segment {
+interface Segment {
   a: Point
   b: Point
 }
@@ -34,14 +34,14 @@ const FADE = 3
 
 const EPSILON = 1e-9
 
-export function isReference(node: GraphNode) {
+function isReference(node: GraphNode) {
   return isBackbone(node) && !node.placeholder
 }
 
 // The width a node of each depth draws at by depth, the sqrt scale the
 // resolver gives a by-depth width at the node width core ships, or that
 // width where no node has a depth
-export function depthWidthPx(graph: Graph) {
+function depthWidthPx(graph: Graph) {
   const mean = meanDepth(graph)
   const px = compileWidthScale(depthSqrtScale(mean, NODE_PX))
   return (node: GraphNode) => (mean > 0 ? px(node.depth) : NODE_PX)
@@ -55,7 +55,7 @@ function widest(nodes: GraphNode[], px: (node: GraphNode) => number) {
   return most
 }
 
-export function fitScale(extent: Extent, fit: FitSize) {
+function fitScale(extent: Extent, fit: FitSize) {
   const room = fitRoom(fit)
   const w = extent.maxX - extent.minX
   const h = extent.maxY - extent.minY
@@ -78,11 +78,12 @@ function alongNearest(s: Segment, p: Point) {
     : 0
 }
 
-function squaredDistanceTo(s: Segment, p: Point) {
+function distanceTo(s: Segment, p: Point) {
   const u = alongNearest(s, p)
-  const x = p.x - (s.a.x + u * (s.b.x - s.a.x))
-  const y = p.y - (s.a.y + u * (s.b.y - s.a.y))
-  return x * x + y * y
+  return Math.hypot(
+    p.x - (s.a.x + u * (s.b.x - s.a.x)),
+    p.y - (s.a.y + u * (s.b.y - s.a.y)),
+  )
 }
 
 function nearestOn(s: Segment, p: Point) {
@@ -96,19 +97,12 @@ function nearestOn(s: Segment, p: Point) {
   return { q, normal, d: Math.hypot(p.x - q.x, p.y - q.y) }
 }
 
-// cells a row: a key is unique while a drawing spans fewer cells than this
-const ROW = 1 << 21
-
 function cellKey(gx: number, gy: number) {
-  return gx * ROW + gy
+  return `${gx},${gy}`
 }
 
-export function referenceIndex<S extends Segment>(
-  segments: S[],
-  cell: number,
-  reach: number,
-) {
-  const grid = new Map<number, S[]>()
+function referenceIndex(segments: Segment[], cell: number, reach: number) {
+  const grid = new Map<string, Segment[]>()
   for (const s of segments) {
     const x0 = Math.floor(Math.min(s.a.x, s.b.x) / cell)
     const x1 = Math.floor(Math.max(s.a.x, s.b.x) / cell)
@@ -122,14 +116,14 @@ export function referenceIndex<S extends Segment>(
   }
   const cells = Math.ceil(reach / cell)
   return (p: Point) => {
-    let nearest: S | undefined
-    let least = reach * reach
+    let nearest: Segment | undefined
+    let least = reach
     const gx0 = Math.floor(p.x / cell)
     const gy0 = Math.floor(p.y / cell)
     for (let gx = gx0 - cells; gx <= gx0 + cells; gx++) {
       for (let gy = gy0 - cells; gy <= gy0 + cells; gy++) {
         for (const s of grid.get(cellKey(gx, gy)) ?? []) {
-          const d = squaredDistanceTo(s, p)
+          const d = distanceTo(s, p)
           if (d < least) {
             least = d
             nearest = s
@@ -137,11 +131,11 @@ export function referenceIndex<S extends Segment>(
         }
       }
     }
-    return nearest && { ...nearestOn(nearest, p), segment: nearest }
+    return nearest && nearestOn(nearest, p)
   }
 }
 
-export function movedOut(
+function movedOut(
   p: NodeSegment,
   hit: ReturnType<typeof nearestOn>,
   side: number,

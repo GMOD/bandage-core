@@ -192,29 +192,3 @@ test('a re-anchored graph keeps the layouts of the graph it came from', async ()
   cache.inherit(GRAPH, reanchored)
   expect(cache.ready(reanchored, SETTINGS)).toBe(result)
 })
-
-test('showing other walks finishes the same run again without running the engine', async () => {
-  const cache = createForceLayoutCache()
-  const engine = countingEngine()
-  const plain = await cache.layout(GRAPH, SETTINGS, engine)
-  const shown = { walks: ['w#1#chr'] }
-  const lifted = await cache.layout(GRAPH, SETTINGS, engine, undefined, shown)
-  expect(engine.calls()).toBe(1)
-  expect(cache.ready(GRAPH, SETTINGS, undefined, shown)).toBe(lifted.result)
-  expect(cache.ready(GRAPH, SETTINGS)).toBe(plain.result)
-  expect(
-    (await cache.layout(GRAPH, SETTINGS, engine, undefined, shown)).result,
-  ).toBe(lifted.result)
-})
-
-test('every caller of the same settings and walks shown holds the same promise, so a host can tell a run it already holds', () => {
-  const cache = createForceLayoutCache()
-  const engine = countingEngine()
-  const shown = { walks: ['w#1#chr'] }
-  expect(cache.layout(GRAPH, SETTINGS, engine)).toBe(
-    cache.layout(GRAPH, SETTINGS, engine),
-  )
-  expect(cache.layout(GRAPH, SETTINGS, engine, undefined, shown)).toBe(
-    cache.layout(GRAPH, SETTINGS, engine, undefined, shown),
-  )
-})

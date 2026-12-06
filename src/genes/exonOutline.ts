@@ -1,5 +1,5 @@
 import { el, elOf } from '../el'
-import { walkLaneWidthPx } from '../nodeWidths'
+import { MIN_WALK_LANE_PX } from '../nodeWidths'
 
 import type { El } from '../el'
 import type { GenePin } from './genePins'
@@ -25,23 +25,18 @@ export interface ExonStretch {
 }
 
 // The stretches of node carrying exons, each clearing its node's ink, or the
-// lifted lanes on it where they are wider: the lanes of the walks that visit
-// the node, packed side by side as the drawing packs them
+// lifted lanes on it where they are wider
 export function exonStretches(
   pins: GenePin[],
   halfWidthPx: (nodeId: string) => number,
-  lift?: {
-    nodeIds: ReadonlySet<string>
-    walks: readonly { colors: ReadonlyMap<string, number> }[]
-  },
+  lift?: { nodeIds: ReadonlySet<string>; walks: readonly unknown[] },
   pathOf: (d: string) => string = d => d,
   folded?: ReadonlySet<string>,
 ): ExonStretch[] {
   const inkPx = (nodeId: string) => {
     const own = halfWidthPx(nodeId) * 2
-    const lanes = lift?.walks.filter(walk => walk.colors.has(nodeId)).length
-    return lift?.nodeIds.has(nodeId) && lanes
-      ? Math.max(own, lanes * walkLaneWidthPx(own, lift.walks.length))
+    return lift?.nodeIds.has(nodeId)
+      ? Math.max(own, lift.walks.length * MIN_WALK_LANE_PX)
       : own
   }
   return pins.flatMap(pin =>
