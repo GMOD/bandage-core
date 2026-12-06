@@ -1,3 +1,18 @@
+## [24.0.1](https://github.com/GMOD/bandage-core/compare/v24.0.0...v24.0.1) (2026-12-06)
+
+### Other Changes
+
+- Read walk files with @gmod/gfa-tabix 12.1.0 and re-export its unmatchedText: bandage-figure stops on a name under data.unabridged that matches no haplotype with the reader's sentence, No haplotype over chr6:160614797-160647758 matches "NOSUCH" in unabridged: name each by sample ("HG002"), haplotype ("HG002#1") or sequence ("HG002#1#chr6"), where it wrote its own ([c6765a0](https://github.com/GMOD/bandage-core/commit/c6765a0db65a281f230e7d79ba5b855c452b070a))
+
+  - Added to `@jbrowse/bandage-core` and `@jbrowse/bandage-core/abridgedKey`:
+    `unmatchedText(abridged, medium?, region?)`, which is undefined where every
+    name matched. 12.1.0 exports no new type
+  - `unabridgedRefusal(abridged, region)` of `cli/graphData` takes the region
+    as the spec writes it, where it took the graph's name
+  - The reader's new cut option `unabridgedNodeLimit` comes with the dependency
+    and is a host's to pass; bandage-figure passes `data.limits.nodes` as
+    `nodeLimit`, as before
+
 ## [24.0.0](https://github.com/GMOD/bandage-core/compare/v23.0.0...v24.0.0) (2026-12-06)
 
 ### Other Changes
