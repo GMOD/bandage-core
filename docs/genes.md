@@ -183,7 +183,12 @@ draws no tube map, so gene rows over a tube map are seen in a host app.
 - **A gene file's genes stay on the reference.** A gene file annotates the
   reference, and exons are outlined on reference nodes. A node on an alternate
   allele gets no outline, even where that haplotype has the same exon, and the
-  walk rows of the other haplotypes get no boxes
+  walk rows of the other haplotypes get no boxes. To give a haplotype genes,
+  lift the reference's onto its assembly with
+  [Liftoff](https://github.com/agshumate/Liftoff), as JBrowse's
+  [C. elegans pangenome tutorial](https://jbrowse.org/jb2/docs/tutorials/pangenome_celegans/#lane-genes)
+  does for 39 strains, and pass them [from code](#from-code) with each `refName`
+  set to that haplotype's walk
 - **One gene file per spec.** To draw genes from two files, join them into one
 - **Transcripts are merged.** A gene is drawn as the union of its transcripts'
   exons, with no row per isoform and no CDS and UTR distinction
