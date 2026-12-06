@@ -17,6 +17,8 @@ lists every key the reader (`readGraphSpec` in `src/grammar/read.ts`) accepts.
   part of them, and `bandage-figure` refuses those it does not read
 - `[]` in a path is each item of a list: `walks[].name` is the `name` of each
   entry in `walks`
+- [Genes](genes.md) explains the `genes` keys with a worked example: the file
+  formats, how contig names are matched and what each layout draws
 
 The tables are generated from the reader, so they are the whole of what it
 accepts. A key's one-line description lives beside the reader in
@@ -290,10 +292,10 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `genes.show` | true or false | `true` | draws the genes `genes.data` names |
-| `genes.data.url` | a string |  | **Host:** a GFF3 or BED file or URL, plain or bgzipped |
-| `genes.data.index` | a string |  | **Host:** its `.tbi` or `.csi` |
-| `genes.data.format.type` | `gff3`, `bed`; required |  | **Host:** the file's format, where its name or contents do not show it |
-| `genes.data.names` | a list, each a string |  | the genes drawn, every one by default |
+| `genes.data.url` | a string |  | **Host:** a GFF3, GTF or BED file or URL, plain, gzipped or bgzipped |
+| `genes.data.index` | a string |  | **Host:** a bgzipped file's `.tbi` or `.csi`, with which only the graph's stretch of the reference is read |
+| `genes.data.format.type` | `gff3`, `bed`; required |  | **Host:** the file's format, where its name or contents do not show it; `gff3` reads GTF too |
+| `genes.data.names` | a list, each a string |  | the genes drawn, by name as the file writes it, every one by default |
 | `genes.data.hubs` | a list, each a string |  | **Host:** JBrowse `config.json` URLs a host reads genes from |
 | `genes.data.assembly` | a string |  | **Host:** the assembly a host reads genes for |
 | `genes.data.contigs` | an object whose values are each a string |  | **Host:** the gene source's name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }` |

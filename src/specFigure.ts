@@ -1,5 +1,5 @@
 import { laidOutGraph } from './figureData'
-import { figureRegion } from './figureScene'
+import { figureRegion, shownGenes } from './figureScene'
 import { genesOnRow, placeRowGenes } from './layout/walkRowDraw'
 import { sharedRowOrder } from './layout/walkRowLinks'
 import { filterSamples, walkRows } from './layout/walkRows'
@@ -62,11 +62,12 @@ export async function specFigureInputs(
         rowSpec?.sort === 'shared' ? sharedOrder(bars.reference, kept) : kept,
     }
   const reference = stripRows?.reference
+  const shown = shownGenes(genes, spec)
   const rowGenes =
-    reference && genes?.length
+    reference && shown.length
       ? placeRowGenes(
           [reference],
-          new Map([[reference.name, genesOnRow(reference, genes)]]),
+          new Map([[reference.name, genesOnRow(reference, shown)]]),
         )
       : undefined
   const options: FigureOptions = {

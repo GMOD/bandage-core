@@ -120,7 +120,8 @@ A placeholder stands for walk sequence not loaded with the region.
   Use `sameInkOnPane` to skip relayout when a rebuilt batch looks the same
 - Genes are named at their pin, or the nearest visible point. A gene partly in
   the cut says how much is drawn: `8.2 kb of 1.4 Mb`. Later copies of a
-  collapsed repeat get exons but no name (`GenePin.anchored`)
+  collapsed repeat get exons but no name (`GenePin.anchored`). [Genes](genes.md)
+  covers gene files and what they add to each layout
 
 ## Small sites
 

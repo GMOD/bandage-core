@@ -39,7 +39,7 @@ export const figureRegion = (spec: { data?: { region?: string } }) =>
 
 export function shownGenes<G extends { name: string }>(
   genes: readonly G[] | undefined,
-  spec: ResolvedGraphSpec,
+  spec: Pick<ResolvedGraphSpec, 'genes'>,
 ) {
   const names = spec.genes?.data?.names
   return spec.genes?.show === false || !genes

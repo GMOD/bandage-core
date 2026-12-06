@@ -102,11 +102,14 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'axis.show':
     'a scale bar at the lower right, on a layout whose x is reference bp',
   'genes.show': 'draws the genes `genes.data` names',
-  'genes.data.url': 'a GFF3 or BED file or URL, plain or bgzipped',
-  'genes.data.index': 'its `.tbi` or `.csi`',
+  'genes.data.url':
+    'a GFF3, GTF or BED file or URL, plain, gzipped or bgzipped',
+  'genes.data.index':
+    "a bgzipped file's `.tbi` or `.csi`, with which only the graph's stretch of the reference is read",
   'genes.data.format.type':
-    "the file's format, where its name or contents do not show it",
-  'genes.data.names': 'the genes drawn, every one by default',
+    "the file's format, where its name or contents do not show it; `gff3` reads GTF too",
+  'genes.data.names':
+    'the genes drawn, by name as the file writes it, every one by default',
   'genes.data.hubs': 'JBrowse `config.json` URLs a host reads genes from',
   'genes.data.assembly': 'the assembly a host reads genes for',
   'genes.data.contigs':

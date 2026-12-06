@@ -35,3 +35,36 @@ test('the strip keeps the rows rows.kept names, the lifted walks under lifted, a
   expect(new Set(shared)).toEqual(new Set(all))
   expect(shared).not.toEqual(all)
 })
+
+test('the reference row boxes the genes genes.data.names lists, every gene where it lists none', async () => {
+  const gene = (name: string, start: number, end: number) => ({
+    name,
+    refName: 'GRCh38#0#chr11',
+    start,
+    end,
+    strand: 1,
+    exons: [{ start, end }],
+  })
+  const boxed = async (genes: GraphSpec['genes']) => {
+    const { options } = await specFigureInputs(
+      HBB,
+      'hbb',
+      {
+        data: { reference: 'GRCh38', region: 'chr11:5225460-5228501' },
+        layout: { mode: 'auto' },
+        rows: { show: true },
+        genes,
+      },
+      () =>
+        Promise.resolve([
+          gene('geneA', 5225600, 5226000),
+          gene('geneB', 5227000, 5227400),
+        ]),
+    )
+    return [...(options.walkStrip?.rowGenes?.values() ?? [])].flatMap(row =>
+      row.map(placed => placed.name),
+    )
+  }
+  expect(await boxed(undefined)).toEqual(['geneA', 'geneB'])
+  expect(await boxed({ data: { names: ['geneB'] } })).toEqual(['geneB'])
+})

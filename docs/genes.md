@@ -1,0 +1,220 @@
+# Genes
+
+Name a gene file in a graph spec and the drawing shows where the reference's
+genes lie on the graph. On a layout that draws nodes, each exon is outlined in
+gold on the nodes that hold it and each gene is named at a pin. In walk rows,
+the reference row has a box around each gene. Over a tube map, a host app draws
+the genes in rows above the tubes.
+
+![LPA's KIV-2 repeat as a force-directed graph over four walk rows. Gold outlines mark LPA's exons along the rainbow-coloured reference, a gold-edged label reads LPA · 35 of 132.8 kb, and the GRCh38 row below has a box labelled LPA around its whole bar](../img/figure_kiv2_genes.svg)
+
+## A worked example
+
+[figures/kiv2_genes.json](../figures/kiv2_genes.json) draws LPA's KIV-2 repeat
+from the GFA file in this repo, with the genes of the RefSeq GFF3 on
+jbrowse.org:
+
+```json
+{
+  "width": 1000,
+  "data": { "url": "kiv2_walks.gfa.gz" },
+  "layout": { "mode": "force" },
+  "genes": {
+    "data": {
+      "url": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz",
+      "index": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz.csi"
+    }
+  },
+  "rows": { "show": true }
+}
+```
+
+```console
+npx -p @jbrowse/bandage-core bandage-figure figures/kiv2_genes.json -o kiv2_genes.svg
+```
+
+The figure at the top of this page is the result. Compared with the same spec
+without `genes`, it has:
+
+- **Gold outlines** where an LPA exon lies on a reference node. The loops that
+  leave the reference have none, because the file annotates GRCh38 and those
+  nodes are not on it
+- **A pin named `LPA · 35 of 132.8 kb`**, because the graph holds 35 kb of the
+  gene's 132.8 kb. A gene that lies whole in the graph is labelled with its name
+  alone
+- **A key entry**, `exon`, beside the gold outline
+- **A box named LPA on the GRCh38 row** of the walk rows. The rows' key adds
+  `gene` and `no gene track for 3 rows`, because the file has no genes for the
+  other three haplotypes
+
+The graph's reference is `GRCh38#0#chr6` and the file writes `chr6`, so the spec
+needs no `genes.data.contigs`. With the index, `bandage-figure` reads the 35 kb
+of chr6 in the graph from the 40 MB file, and not the rest.
+
+## The gene file
+
+`genes.data.url` is a path or URL of one file. A relative path is read from the
+spec's folder.
+
+| Format | How genes are read                                                                                                                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GFF3   | each top-level feature whose type ends in `gene`, `gene_segment`, `RNA` or `transcript` is a gene, and the `exon` rows under it, found through `Parent`, are its exons                                 |
+| GTF    | rows are grouped by `gene_id`, and the `gene` row gives the span. A GTF with no `gene` rows gives each gene the span of its rows                                                                       |
+| BED    | each row is a gene named by column 4. BED12 blocks are its exons, and a row without blocks is one exon over its whole span. Rows that share a name and overlap, as a gene's transcripts do, are merged |
+
+- The exons of every transcript of a gene are merged into one set
+- A GFF3 or GTF gene with transcripts and no `exon` rows takes its `CDS` rows as
+  exons. A gene with no rows under it, as in many bacterial annotations, is
+  outlined over its whole span, and the key then says `gene` in place of `exon`
+- GFF3 and GTF positions are 1-based and BED positions 0-based, as each format
+  defines them
+
+The file can be plain, gzipped or bgzipped:
+
+- **Without `genes.data.index`**, the whole file is downloaded or read and
+  decompressed. That suits a file of one region or a small genome
+- **With `genes.data.index`**, the `.tbi` or `.csi` of a bgzipped, sorted file,
+  only the stretch of the reference in the graph is read. Use it for a
+  genome-wide file. The index is not looked for beside the file, so name it
+
+`genes.data.format.type` is `gff3` or `bed`, and `gff3` reads GTF too. Leave it
+out in most cases:
+
+- A file read whole is taken for BED when the second and third columns of its
+  first data line are numbers, and for GFF3 or GTF otherwise
+- An indexed file is taken for BED when its name ends in `.bed` or `.bed.gz`,
+  and for GFF3 or GTF otherwise
+
+## Contig names
+
+Genes are placed on the graph's reference path, so the file's sequence names
+have to match it. A file's name matches a reference contig when it is:
+
+- the path's full name, such as `GRCh38#0#chr6`
+- the contig part of that name, `chr6`
+- the contig with or without `chr`, so `6` matches `chr6`, and `M` and `MT`
+  match `chrM`
+
+A file that names the contig any other way needs `genes.data.contigs`, an object
+from the graph's contig to the file's name for it. NCBI's own GFF3 files write
+RefSeq accessions:
+
+```json
+{
+  "genes": {
+    "data": {
+      "url": "GCF_000001405.40_GRCh38.p14_genomic.gff.gz",
+      "index": "GCF_000001405.40_GRCh38.p14_genomic.gff.gz.tbi",
+      "contigs": { "chr6": "NC_000006.12" }
+    }
+  }
+}
+```
+
+When no name in the file matches, `bandage-figure` draws the figure without
+genes and prints a warning that lists the graph's contigs and the first few
+names in the file.
+
+A graph with no reference path draws no genes.
+
+## Gene names
+
+A gene's name is the first of these that its row has:
+
+- GFF3 and GTF: the `Name` attribute, then `gene_name`, `gene`, `gene_id`, then
+  the row's `ID`
+- BED: column 4. A row with no name, or with `.`, is named by its position, as
+  `chr6:101-200`
+
+A gene whose name is an identifier keeps its outlines and gets no label. The
+identifiers are an Ensembl id such as `ENSG00000198670`, NCBI's `LOC105378878`,
+a RefSeq accession such as `NR_046018`, and a BED row's position. Where no gene
+in the drawing has a symbol, every gene is labelled.
+
+A graph that folds a repeat onto one set of nodes can place several genes on the
+same nodes. Their names share one label, each written out, or counted when three
+or more differ only in a final number: `C4A, C4B`, `6 TSPY genes`.
+
+`genes.data.names` lists the genes to draw, by name as the file writes it, with
+the same capitals. Every other gene is left out of the outlines, the labels and
+the walk rows:
+
+```json
+{
+  "genes": {
+    "data": { "url": "genes.gff3.gz", "names": ["LPA", "PLG"] }
+  }
+}
+```
+
+`genes.show: false` draws no genes and keeps `genes.data` in the spec.
+
+## What genes add to each layout
+
+| Layout                                                                   | What the genes add                                                                                                                                                | Drawn by                                                      |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Graph layouts: `force`, `auto`, `ordered`, `samplerows`                  | a gold outline round each stretch of reference node under an exon, a label at each gene's midpoint or the nearest point of it in the graph, and `exon` in the key | `bandage-figure`, `figureSvg`, `figureData` and the host apps |
+| Walk rows: `rows.show` under a graph layout, or `walkrows` in a host app | a box round each gene on the reference row, with its name, and `gene` in the rows' key with a count of the rows that have no gene annotation                      | `bandage-figure`, `figureSvg` and the host apps               |
+| Tube maps: `tubemap`, `tubemapref`                                       | up to four rows of genes above the tubes, each gene a line with a block per exon and its name, with an arrow for its strand                                       | host apps, with `tubeMapGenes` and `drawTubeMapGenes`         |
+
+The JBrowse graph plugin also lists the genes over a node when the pointer is on
+it.
+
+## bandage-figure and host apps
+
+`bandage-figure` reads one gene file and honours these keys:
+
+- `genes.show`
+- `genes.data.url`, `genes.data.index` and `genes.data.format.type`
+- `genes.data.contigs`
+- `genes.data.names`
+
+`genes.data.hubs`, `genes.data.assembly` and `genes.data.track` name a gene
+track that a host app reads through JBrowse. `bandage-figure` stops on a spec
+that states any of them, with an error that names the key. `bandage-figure`
+draws no tube map, so gene rows over a tube map are seen in a host app.
+
+[spec.md](spec.md#genes) lists every `genes` key with what it takes.
+
+## Limitations
+
+- **Nodes are not coloured by gene.** `nodes.encoding.color` has no gene field.
+  Genes are drawn as outlines and labels over the node colours
+- **A gene file's genes stay on the reference.** A gene file annotates the
+  reference, and exons are outlined on reference nodes. A node on an alternate
+  allele gets no outline, even where that haplotype has the same exon, and the
+  walk rows of the other haplotypes get no boxes
+- **One gene file per spec.** To draw genes from two files, join them into one
+- **Transcripts are merged.** A gene is drawn as the union of its transcripts'
+  exons, with no row per isoform and no CDS and UTR distinction
+
+## From code
+
+`backboneGenes` reads a file's text or an indexed file, matches its contig names
+to the graph's reference and returns the genes to hand to `figureSvg` or
+`figureData`:
+
+```ts
+import { TabixIndexedFile } from '@gmod/tabix'
+import { backboneGenes, figureSvg } from '@jbrowse/bandage-core'
+
+const url = 'https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz'
+const { genes, unbound } = await backboneGenes(graph, {
+  indexed: new TabixIndexedFile({ url, csiUrl: `${url}.csi` }),
+  format: 'gff3',
+})
+const svg = figureSvg(graph, result, { spec, genes })
+```
+
+- Pass `{ text }` in place of `{ indexed }` for a file already read, and
+  `refNames` for what the spec calls `genes.data.contigs`
+- `unbound` is set when no name in the file matches a reference contig. It holds
+  the file's names and the graph's contigs, for an error message
+- `figureSvg` and `figureData` apply `genes.show` and `genes.data.names` to the
+  genes they are given
+- A host that has a haplotype's own annotation can add genes whose `refName` is
+  that haplotype's walk, such as `HG00133#1#CM090050.1`. They are pinned on the
+  nodes of that haplotype's own sequence
+
+[api.md](api.md#genes-and-variants) lists the other gene exports: the parsers,
+`genePins`, `namedGenePins`, `exonStretches` and the tube map's `tubeMapGenes`.

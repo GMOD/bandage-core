@@ -68,11 +68,39 @@ canvas and one thread per trip round a repeat.
 
 ![The same graph as above with GRCh38 in grey, HG00097 in blue and HG00133 in orange on one layout. The three run side by side through the shared loops. HG00097 also passes through one small loop that GRCh38 skips, and HG00133 through two other small loops and the large loop below](img/figure_kiv2_threads.svg)
 
+## Genes
+
+Name a GFF3, GTF or BED file under `genes` in the spec and the drawing shows
+where the reference's genes lie.
+[figures/kiv2_genes.json](figures/kiv2_genes.json) adds these keys to the KIV-2
+graph's spec, for RefSeq's genes and for walk rows under the graph, and
+[`bandage-figure`](docs/cli.md) draws it:
+
+```json
+{
+  "genes": {
+    "data": {
+      "url": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz",
+      "index": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz.csi"
+    }
+  },
+  "rows": { "show": true }
+}
+```
+
+![The KIV-2 graph with the reference coloured red to violet by position, gold outlines along it and a gold-edged label LPA · 35 of 132.8 kb. Four walk rows below, where the GRCh38 row has a box labelled LPA](img/figure_kiv2_genes.svg)
+
+Each gold outline is an LPA exon on a reference node, the label names the gene
+and says the graph holds 35 kb of its 132.8 kb, and the GRCh38 walk row has a
+box around the gene. [Genes](docs/genes.md) covers the file formats, contig
+names, and what the genes add to each layout.
+
 ## Docs
 
 - [API](docs/api.md): the main exports, by task
 - [Walk rows and departures](docs/departures.md): where a haplotype leaves the
   reference
+- [Genes](docs/genes.md): a gene file's exons and names on a drawing
 - [Drawing reference](docs/drawing.md): for an app that draws with bandage-core
 - [Graph spec reference](docs/spec.md): every key a graph spec takes
 - [Command-line tools](docs/cli.md): `bandage-figure` and `bandage-fold`

@@ -1,0 +1,18 @@
+{
+  "width": 1000,
+  "data": {
+    "url": "kiv2_walks.gfa.gz"
+  },
+  "layout": {
+    "mode": "force"
+  },
+  "genes": {
+    "data": {
+      "url": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz",
+      "index": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz.csi"
+    }
+  },
+  "rows": {
+    "show": true
+  }
+}
