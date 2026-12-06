@@ -30,12 +30,16 @@ export interface LabelCandidate<T> {
   flipY?: number
   // whether the label may stand in a box, beyond its being free
   fits?: (box: Box) => boolean
+  // looser tests than `fits`, each tried in turn for `nearest` where no free
+  // spot passes the one before
+  nearly?: ((box: Box) => boolean)[]
   // how far sideways, in px, the label may move to find a box on a row
   slide?: number
   // where no row from `y` or `flipY` takes it, the label stands at the free
-  // spot nearest this point, one that `fits` where any does: a node, an exon
-  // or a reserved box does not drop it, and a crowd of labels drops it once
-  // `leaders` labels stand apart from their stacks
+  // spot nearest this point, one that `fits` where any does, else `nearly`'s
+  // tests in turn: a node, an exon or a reserved box does not drop it, and a
+  // crowd of labels drops it once `leaders` labels stand apart from their
+  // stacks
   nearest?: { x: number; y: number }
 }
 
@@ -240,8 +244,13 @@ export function placeLabels<T>(
       }
       return spot
     }
-    const spot =
-      firstSpot(box => (c.fits?.(box) ?? true) && take(box)) ?? firstSpot(take)
+    const spot = [c.fits, ...(c.nearly ?? []), undefined].reduce<
+      { x: number; y: number } | undefined
+    >(
+      (found, stands) =>
+        found ?? firstSpot(box => (stands?.(box) ?? true) && take(box)),
+      undefined,
+    )
     return spot && { ...c, x: spot.x, y: spot.y, text, w }
   }
   for (const c of candidates) {

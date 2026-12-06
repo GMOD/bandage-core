@@ -12,7 +12,7 @@ import {
   layoutLabels,
 } from './labelLayout'
 import { SMALL_SITE_PX } from './levelOfDetail'
-import { LABEL_PAD } from './overlayLabels'
+import { LABEL_PAD, LABEL_PX, labelWidth } from './overlayLabels'
 
 import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { InkBatch } from './drawnInk'
@@ -1799,6 +1799,104 @@ test("a gene's name with no free spot under or over its pin stacks at the neares
   expect(Math.abs(label!.y - at.y)).toBe(76)
   expect(label!.y + LABEL_PAD + 3 < 150 || label!.y - 15 - 3 > 250).toBe(true)
   expect(geneLeader(label!, at, 6)).toMatchObject({ x2: at.x })
+})
+
+// The C. elegans tutorial's pha-1 sat on QX1211's thread where it leaves the
+// other strains inside the gene: the thread runs through a folded site, and
+// its ink lies off every node's line
+const partingAt = { x: 300, y: 100 }
+const partingPositions = {
+  bb: [
+    { x: 0, y: 100 },
+    { x: 800, y: 100 },
+  ],
+  alt: [
+    { x: 300, y: 100 },
+    { x: 360, y: 100 },
+  ],
+}
+const parting = [
+  { x: 300, y: 104 },
+  { x: 330, y: 126 },
+  { x: 360, y: 104 },
+]
+const lane = (points: NodeSegment[], walk: number) => ({
+  points,
+  mark: 'lane' as const,
+  thickness: 4,
+  color: 0,
+  walk,
+})
+const partingInk: InkBatch = {
+  nodeStrokes: [
+    lane(partingPositions.bb, 0),
+    lane(
+      partingPositions.bb.map(p => ({ ...p, y: p.y + 4 })),
+      1,
+    ),
+    lane(parting, 1),
+  ],
+  nodeStrokeRuns: new Map([
+    ['bb', { start: 0, count: 2 }],
+    ['alt', { start: 2, count: 1 }],
+  ]),
+  edgeCurves: [],
+  edgeCurveRuns: new Map(),
+}
+const partingSource = (overrides: Partial<LabelLayoutSource> = {}) =>
+  source({
+    genePins: [pin(partingAt)],
+    nodePositions: partingPositions,
+    drawnInk: partingInk,
+    folded: new Set(['alt']),
+    ...overrides,
+  })
+
+// the box a gene's chip takes, as placeLabels measures it
+const geneChip = ({ text, x, y }: { text: string; x: number; y: number }) => {
+  const w = labelWidth(text)
+  return {
+    x0: x - w / 2,
+    x1: x + w / 2,
+    y0: y - LABEL_PX - LABEL_PAD,
+    y1: y + LABEL_PAD,
+  }
+}
+
+const meetsLine = (
+  line: NodeSegment[],
+  box: ReturnType<typeof geneChip>,
+  dy = 0,
+) =>
+  line
+    .slice(1)
+    .some((b, k) =>
+      meetsBox(
+        { x: line[k]!.x, y: line[k]!.y + dy },
+        { x: b.x, y: b.y + dy },
+        box,
+        4,
+      ),
+    )
+
+test("a gene's name keeps off every walk's thread, and leads to its pin", () => {
+  const [label] = layoutLabels(partingSource()).genes
+  const chip = geneChip(label!)
+  expect(label!.text).toBe('hemA')
+  expect(partingInk.nodeStrokes.some(s => meetsLine(s.points, chip))).toBe(
+    false,
+  )
+  expect(geneLeader(label!, partingAt, 6)).toMatchObject({ x2: partingAt.x })
+})
+
+test("a gene's name on a pane with no spot clear of threads covers those running along its reference, not one parting from them", () => {
+  const [label] = layoutLabels(
+    partingSource({ canvasHeight: 44, translateY: -79 }),
+  ).genes
+  const chip = geneChip(label!)
+  expect(label!.text).toBe('hemA')
+  expect(meetsLine(parting, chip, -79)).toBe(false)
+  expect(meetsLine(partingPositions.bb, chip, -79)).toBe(true)
 })
 
 // panbandage's E. coli example pinned some 350 names, each the others crowded

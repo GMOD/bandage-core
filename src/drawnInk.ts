@@ -22,6 +22,7 @@ export interface InkOwner {
   edge?: number
   // the node an exon outline is drawn round
   exon?: string
+  walk?: number
 }
 
 interface Point {
@@ -86,7 +87,13 @@ function piecesOf(batch: InkBatch, f: Frame) {
     points.forEach((b, k) => {
       const a = points[k - 1] ?? (points.length === 1 ? b : undefined)
       if (a && meets(a, b, near)) {
-        pieces.push({ a, b, halfWidth: stroke.thickness, node })
+        pieces.push({
+          a,
+          b,
+          halfWidth: stroke.thickness,
+          node,
+          walk: stroke.walk,
+        })
       }
     })
   })
@@ -106,7 +113,13 @@ function piecesOf(batch: InkBatch, f: Frame) {
         line.forEach((b, k) => {
           const a = line[k - 1]
           if (a && meets(a, b, near)) {
-            pieces.push({ a, b, halfWidth: stroke.thickness, edge })
+            pieces.push({
+              a,
+              b,
+              halfWidth: stroke.thickness,
+              edge,
+              walk: stroke.walk,
+            })
           }
         })
       }
@@ -224,12 +237,13 @@ export function inkUnderBox(batch: InkBatch, f: Frame) {
 
 const PIECE_PRECISION = 100
 
-const pieceKey = ({ a, b, halfWidth, node, edge }: Piece) =>
-  `${[a.x, a.y, b.x, b.y].map(v => Math.round(v * PIECE_PRECISION)).join(' ')} ${halfWidth} ${node ?? ''} ${edge ?? ''}`
+const pieceKey = ({ a, b, halfWidth, node, edge, walk }: Piece) =>
+  `${[a.x, a.y, b.x, b.y].map(v => Math.round(v * PIECE_PRECISION)).join(' ')} ${halfWidth} ${node ?? ''} ${edge ?? ''} ${walk ?? ''}`
 
 // Whether two batches paint the same ink on the pane of a frame, each stroke
 // where it is drawn to a hundredth of a px, as wide, and of the same node or
-// link, so what was placed clear of the one's ink is clear of the other's
+// link and walk, so what was placed clear of the one's ink is clear of the
+// other's
 export function sameInkOnPane(a: InkBatch, b: InkBatch, f: Frame) {
   const keysOf = (batch: InkBatch) => piecesAt(batch, f).map(pieceKey).sort()
   const ka = a === b ? [] : keysOf(a)
