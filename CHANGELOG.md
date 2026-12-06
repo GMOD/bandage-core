@@ -1,3 +1,21 @@
+## [26.0.1](https://github.com/GMOD/bandage-core/compare/v26.0.0...v26.0.1) (2026-12-06)
+
+### Other Changes
+
+- The key's hollow row says only length only: sequence not read where the cut's hollow walks differ in why they are hollow, the sentence that is true of every mark and the one a figure already takes, where one walk too large beside ninety a load can read keyed length only: too large to read here; and walk files are read with @gmod/gfa-tabix 13.1.0, whose loadable, crowded and per-walk advice keep to the node limits ([a0f4bca](https://github.com/GMOD/bandage-core/commit/a0f4bcac4284ccbdbfddbb06affff7aaa3601e07))
+
+  - Changed: `abridgedKeyText(abridged?, medium = 'app')` words a status only
+    where every hollow walk of the cut has it: `sequence not read yet` where
+    all are loadable, `not read, to make room for the others` where all are
+    crowded, `too large to read here` where all are too large, and `sequence
+    could not be read` where all failed. Any mix, in the app medium as in
+    print, is `length only: sequence not read`. A cut with no hollow walk
+    still keys `sequence not read yet`
+  - Unchanged: `hollowStatusOf(abridged)` merges a list of walks to one status
+    as the reader's `hollowByHaplotype` merges a haplotype's, for a list's
+    entry such as a name asked for. The key no longer uses it
+  - No export is added or removed, and 13.1.0 changes no exported name or type
+
 ## [26.0.0](https://github.com/GMOD/bandage-core/compare/v25.0.0...v26.0.0) (2026-12-06)
 
 ### Documentation
