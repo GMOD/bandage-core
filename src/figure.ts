@@ -438,7 +438,7 @@ export function figureSvg(
       graph,
       nodeById,
       spec,
-      highlight?.walks ?? 0,
+      graph.threadFold ? (highlight?.walks ?? 0) : 0,
       batch.collapsed?.through,
     )
     const outlines = exonOutlineTree(

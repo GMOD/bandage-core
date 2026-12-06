@@ -36,14 +36,40 @@ describe('exonStretches', () => {
     ])
   })
 
+  const walkOn = (...ids: string[]) => ({
+    colors: new Map(ids.map(id => [id, 0])),
+  })
+
   it('clears the lifted lanes where they are wider than the node', () => {
-    const lift = { nodeIds: new Set(['a+']), walks: [1, 2, 3] }
+    const lift = {
+      nodeIds: new Set(['a+']),
+      walks: [walkOn('a+'), walkOn('a+'), walkOn('a+')],
+    }
     const [s] = exonStretches(
       [pin([{ nodeId: 'a+', d: 'M0,0L10,0', stretches: [] }])],
       () => 3,
       lift,
     )
     expect(s!.inner).toBe(14)
+  })
+
+  it('clears only the lanes of the lifted walks on the node, packed', () => {
+    const lift = {
+      nodeIds: new Set(['a+', 'b+']),
+      walks: [walkOn('a+', 'b+'), walkOn('b+'), walkOn('b+'), walkOn('a+')],
+    }
+    const [a, b] = exonStretches(
+      [
+        pin([
+          { nodeId: 'a+', d: 'M0,0L10,0', stretches: [] },
+          { nodeId: 'b+', d: 'M10,0L20,0', stretches: [] },
+        ]),
+      ],
+      () => 3,
+      lift,
+    )
+    expect(a!.inner).toBe(2 * 4 + 2)
+    expect(b!.inner).toBe(3 * 4 + 2)
   })
 
   it('takes paths into the units the tree is drawn in', () => {

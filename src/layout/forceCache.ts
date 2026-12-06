@@ -1,8 +1,10 @@
-import { engineKey, forceLayout } from '../pipeline'
+import { engineKey, finishForce, forceRun } from '../pipeline'
+import { shownWalksKey } from './laneRoom'
 
-import type { EngineSettings, LayoutEngine } from '../pipeline'
+import type { EngineSettings, ForceRun, LayoutEngine } from '../pipeline'
 import type { Graph, LayoutResult } from '../types'
 import type { FitSize } from './fitAssumptions'
+import type { ShownWalks } from './laneRoom'
 
 // Force layouts by graph, settings and fit, so moving between two settings, or
 // leaving a slow layout for a local one and coming back, picks the drawing up
@@ -13,27 +15,32 @@ import type { FitSize } from './fitAssumptions'
 //
 // Weak on the graph so nothing has to invalidate it: a graph is rebuilt by
 // every load and dropped when the view clears, and its layouts go with it.
+//
+// The engine's run is filed without the walks shown, and each set of walks
+// shown takes its own finish of it, so lifting a walk never runs the engine.
 
 // Enough to hold the settings a comparison moves between; past that the one
 // asked for longest ago goes, since a big graph's positions are megabytes.
 const DEFAULT_SIZE = 4
 
 export interface ForceLayoutCache {
-  // The layout for these settings at this fit (forceLayout's): the run in
-  // flight or already done where there is one, else a new run of the engine.
-  // A run that throws leaves nothing behind.
+  // The layout for these settings at this fit with these walks shown
+  // (forceLayout's): the run in flight or already done where there is one,
+  // else a new run of the engine. A run that throws leaves nothing behind.
   layout(
     graph: Graph,
     settings: EngineSettings,
     engine: LayoutEngine,
     fit?: FitSize,
+    shown?: ShownWalks,
   ): Promise<{ result: LayoutResult; duration: number }>
-  // The layout for these settings at this fit where one has finished, for a
-  // caller that can draw this frame rather than await
+  // The layout for these settings at this fit with these walks shown where
+  // one has finished, for a caller that can draw this frame rather than await
   ready(
     graph: Graph,
     settings: EngineSettings,
     fit?: FitSize,
+    shown?: ShownWalks,
   ): LayoutResult | undefined
   // Re-anchoring builds a new Graph with the same ids, lengths and edges. The
   // layouts follow it: a layout is filed under engineKey, which carries the
@@ -42,8 +49,20 @@ export interface ForceLayoutCache {
 }
 
 interface Entry {
-  run: Promise<{ result: LayoutResult; duration: number }>
-  done?: LayoutResult
+  run: Promise<ForceRun>
+  done?: ForceRun
+  finished: Map<string, { result: LayoutResult; duration: number }>
+}
+
+// the run finished with these walks shown, the same objects each time asked
+function finished(entry: Entry, run: ForceRun, shown?: ShownWalks) {
+  const key = shownWalksKey(shown)
+  const hit = entry.finished.get(key)
+  const done = hit ?? finishForce(run, shown)
+  if (!hit) {
+    entry.finished.set(key, done)
+  }
+  return done
 }
 
 export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
@@ -65,12 +84,12 @@ export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
     return entry
   }
   return {
-    layout(graph, settings, engine, fit) {
+    layout(graph, settings, engine, fit, shown) {
       const cache = cacheOf(graph)
       const key = engineKey(graph, settings, fit)
       const hit = used(cache, key)
       if (hit) {
-        return hit.run
+        return hit.run.then(run => finished(hit, run, shown))
       }
       if (cache.size >= size) {
         cache.delete(cache.keys().next().value!)
@@ -80,10 +99,15 @@ export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
       // this drawing are not necessarily the ones in hand when it lands, and
       // filing it under those would serve it up as a layout it is not.
       const entry: Entry = {
-        run: forceLayout(graph, settings, engine, fit).then(r => {
-          entry.done = r.result
-          return { ...r, duration: r.duration || performance.now() - started }
+        run: forceRun(graph, settings, engine, fit).then(r => {
+          const run = {
+            ...r,
+            duration: r.duration || performance.now() - started,
+          }
+          entry.done = run
+          return run
         }),
+        finished: new Map(),
       }
       entry.run.catch(() => {
         if (cache.get(key) === entry) {
@@ -91,11 +115,12 @@ export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
         }
       })
       cache.set(key, entry)
-      return entry.run
+      return entry.run.then(run => finished(entry, run, shown))
     },
-    ready(graph, settings, fit) {
+    ready(graph, settings, fit, shown) {
       const cache = caches.get(graph)
-      return cache && used(cache, engineKey(graph, settings, fit))?.done
+      const entry = cache && used(cache, engineKey(graph, settings, fit))
+      return entry?.done && finished(entry, entry.done, shown).result
     },
     inherit(from, to) {
       const cache = caches.get(from)

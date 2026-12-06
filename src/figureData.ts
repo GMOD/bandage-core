@@ -1391,10 +1391,16 @@ export async function laidOutGraph(
   const layout =
     layoutModeByValue(mode).run(graph, figureRegion(spec)) ??
     (
-      await forceLayout(graph, spec, layoutEngine, {
-        width: spec.width ?? GRAPH_DEFAULTS.width,
-        height: spec.height ?? GRAPH_DEFAULTS.height,
-      })
+      await forceLayout(
+        graph,
+        spec,
+        layoutEngine,
+        {
+          width: spec.width ?? GRAPH_DEFAULTS.width,
+          height: spec.height ?? GRAPH_DEFAULTS.height,
+        },
+        { walks: (spec.walks ?? []).map(walk => walk.name) },
+      )
     ).result
   return { graph, layout }
 }
