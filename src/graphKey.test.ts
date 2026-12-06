@@ -39,6 +39,7 @@ import {
 } from './renderer/colorBits'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { rampFraction, rampOver } from './renderer/graphPaint'
+import { KEY_NODE_INK } from './renderer/keyMotifs'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
@@ -317,8 +318,6 @@ test('each skip row is there only where the drawing holds that mark', () => {
     keyOf(SKIPPED, { width })
       .filter(section => section.id === 'skips')
       .flatMap(section => section.entries.map(entry => entry.text))
-  // a skip too short on screen for full dashes is dashed shorter, under the
-  // one entry, where it was a plain stroke keyed "short skip"
   expect(skips(600)).toEqual(['deletion from GRCh38 chr6'])
   expect(skips(120)).toEqual(['deletion from GRCh38 chr6'])
   expect(texts(graph)).not.toContainEqual(
@@ -332,13 +331,57 @@ test('with walks the one skip row is a solid arch in link ink, long on screen or
     const skipRows = keyOf(SKIPPED, { width })
       .filter(section => section.id === 'skips')
       .flatMap(section => section.entries)
-    expect(skipRows).toEqual([
-      expect.objectContaining({
-        key: 'deletion',
-        swatch: { kind: 'skip', ink: EDGE_DEFAULT_COLOR, stroke: 'arch' },
-      }),
-    ])
+    expect(skipRows).toHaveLength(1)
+    expect(skipRows[0]).toMatchObject({
+      key: 'deletion',
+      swatch: { kind: 'skip', ink: EDGE_DEFAULT_COLOR, dashed: false },
+    })
   }
+})
+
+const skipSwatch = (sections: GraphKeySection[]) =>
+  sections.find(section => section.id === 'skips')?.entries[0]?.swatch
+
+test("a skip's swatch draws its nodes at successive places on the position ramp where the key has one, a grey of its own where it has none, and faded with the arch under a lift", () => {
+  const ramped = keyOf(SKIPPED, {
+    spec: { nodes: { encoding: { color: { field: 'position' } } } },
+  })
+  expect(ramped.some(section => section.id === 'ramp')).toBe(true)
+  const rampNodes = skipSwatch(ramped)
+  expect(rampNodes?.kind === 'skip' && new Set(rampNodes.nodes).size).toBe(3)
+  const grey = skipSwatch(keyOf(SKIPPED))
+  expect(grey?.kind === 'skip' && grey.nodes).toEqual([
+    KEY_NODE_INK,
+    KEY_NODE_INK,
+    KEY_NODE_INK,
+  ])
+  const lifted = skipSwatch(keyOf(SKIPPED, { lift: lifting(SKIPPED, [REF]) }))
+  const onPaper = (ink: number) =>
+    255 - (abgrAlpha(ink) / 255) * (255 - (ink & 0xff))
+  expect(
+    lifted?.kind === 'skip' &&
+      lifted.nodes.every(node => onPaper(node) > onPaper(lifted.ink) + 8),
+  ).toBe(true)
+})
+
+test('without walks one skip row keys the dashes and the short solid arches together, and the solid arch alone where every skip is short', () => {
+  const { layout, batch } = drawn(SKIPPED)
+  const rowOf = (dashedSkip: boolean, shortSkip: boolean) =>
+    graphKey(SKIPPED, layout, {
+      spec: sceneSpec(SKIPPED),
+      marks: { ...drawnMarks([batch]), archSkip: false, dashedSkip, shortSkip },
+    }).find(section => section.id === 'skips')?.entries
+  expect(rowOf(true, true)).toHaveLength(1)
+  expect(rowOf(true, true)?.[0]).toMatchObject({
+    text: 'deletion from GRCh38 chr6, solid where too short to dash',
+    swatch: { dashed: true },
+  })
+  expect(rowOf(false, true)).toHaveLength(1)
+  expect(rowOf(false, true)?.[0]).toMatchObject({
+    text: 'deletion from GRCh38 chr6',
+    swatch: { dashed: false },
+  })
+  expect(rowOf(true, false)?.[0]?.text).toBe('deletion from GRCh38 chr6')
 })
 
 test('under a lift each skip row shows the ink its skips are stroked in', () => {
@@ -1472,10 +1515,7 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
       }),
     ),
     ...(batch.arrows.some(a => a.walk !== undefined) ? ['lane-heads'] : []),
-    ...(skips.some(e => e.dashed === true || e.arch === true)
-      ? ['deletion']
-      : []),
-    ...(skips.some(e => !e.dashed && !e.arch) ? ['short-skip'] : []),
+    ...(skips.length > 0 ? ['deletion'] : []),
     ...(batch.nodeStrokes.some(n => n.placeholder) ? ['not-shown'] : []),
     ...(widths.size > 1 ? ['width-thickest', 'width-thinnest'] : []),
   ])
@@ -2150,15 +2190,15 @@ test("a deletion's width by a field keys the thickest and thinnest skips drawn, 
   const skips = drawn(DEEP, { spec }).batch.edgeCurves.filter(c => c.skip)
   const px = skips.map(c => 2 * c.thickness)
   expect(widths.map(e => [e.key, e.text])).toEqual([
-    ['deletion-width-thickest', 'skips 5 bp'],
-    ['deletion-width-thinnest', 'skips 2 bp'],
+    ['deletion-width-thickest', 'deletion of 5 bp'],
+    ['deletion-width-thinnest', 'deletion of 2 bp'],
   ])
   expect(
     widths.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : 0)),
   ).toEqual([Math.max(...px), Math.min(...px)])
   expect(Math.max(...px)).toBeGreaterThan(Math.min(...px))
   const compact = sectionOf(spec, 'link-width', { compact: true })!.entries
-  expect(compact.map(e => e.text)).toEqual(['skips 2 bp to 5 bp'])
+  expect(compact.map(e => e.text)).toEqual(['deletion of 2 bp to 5 bp'])
 })
 
 test("a channel's legend titles its key, its descending order reverses it, and its scale's names name its domain's values", () => {

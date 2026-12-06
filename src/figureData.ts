@@ -51,7 +51,7 @@ import {
   fadeAbgr,
 } from './renderer/colorBits'
 import { graphFields } from './renderer/graphPaint'
-import { keyMotif } from './renderer/keyMotifs'
+import { isMotifSwatch, keyMotif } from './renderer/keyMotifs'
 import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
 import { version } from './version'
@@ -265,7 +265,6 @@ interface GraphKeyRow {
   alpha: number
   stops: string
   px: number | null
-  stroke: string
   motifWidth: number | null
   rim: string
   rimPx: number | null
@@ -465,7 +464,6 @@ function graphKeyTable(sections: GraphKeySection[]) {
     alpha: [],
     stops: [],
     px: [],
-    stroke: [],
     motifWidth: [],
     rim: [],
     rimPx: [],
@@ -489,11 +487,7 @@ function graphKeyTable(sections: GraphKeySection[]) {
             ? swatch.stops.map(s => abgrHex(s.ink)).join(',')
             : '',
         px: swatch?.kind === 'width' ? swatch.px : null,
-        stroke: swatch?.kind === 'skip' ? swatch.stroke : '',
-        motifWidth:
-          swatch?.kind === 'skip' || swatch?.kind === 'lineEnd'
-            ? keyMotif(swatch).width
-            : null,
+        motifWidth: isMotifSwatch(swatch) ? keyMotif(swatch).width : null,
         rim: swatch?.kind === 'hollow' ? abgrHex(swatch.rim) : '',
         rimPx: swatch?.kind === 'hollow' ? swatch.rimPx : null,
       })
@@ -516,7 +510,7 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
     alpha: [],
   })
   for (const { key, swatch } of sections.flatMap(s => s.entries)) {
-    if (swatch?.kind === 'skip' || swatch?.kind === 'lineEnd') {
+    if (isMotifSwatch(swatch)) {
       const { blocks, strokes } = keyMotif(swatch)
       const ink = (c: number) => ({ color: abgrHex(c), alpha: alphaOf(c) })
       for (const [part, b] of blocks.entries()) {

@@ -285,7 +285,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `bubbles.show` | true or false | `false` | marks each bubble with a halo over its nodes and a name |
 | `paths.show` | true or false | `false` | draws each path in a colour of its own, for up to 16 paths |
-| `ends.show` | true or false | `true` | an arrow tip where a line's sequence goes on outside the loaded region |
+| `ends.show` | true or false | `true` | an arrow tip where a line's sequence continues outside the region |
 | `strip.show` | true or false | `true` | **Host:** the reference strip over a drawing in a linear view |
 | `axis.show` | true or false | `false` | a scale bar at the lower right, on a layout whose x is reference bp |
 

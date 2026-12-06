@@ -190,8 +190,8 @@ export type { TubeMapColumn, TubeMapDrawing } from './layout/tubeMapLayout'
 export {
   deletionDrawing,
   deletionEdges,
+  deletionHoverText,
   deletionKey,
-  shortDeletionKey,
 } from './deletionEdges'
 export type { DeletionDrawing, DeletionEdge } from './deletionEdges'
 export type { PaddedFoot } from './layout/replacementFeet'
@@ -221,13 +221,17 @@ export {
   threadsFuse,
   threadsPasses,
 } from './renderer/walkLanes'
-export { KEY_NODE_INK, keyMotif, motifPath } from './renderer/keyMotifs'
+export {
+  isMotifSwatch,
+  keyMotif,
+  motifPath,
+  motifSvg,
+} from './renderer/keyMotifs'
 export type {
   KeyMotif,
   KeyMotifBlock,
   KeyMotifStroke,
   KeyMotifSwatch,
-  SkipStroke,
 } from './renderer/keyMotifs'
 export {
   EXON_INK,

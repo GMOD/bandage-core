@@ -1,7 +1,13 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
-import { closableLinks, deletionDrawing, deletionEdges } from './deletionEdges'
+import {
+  closableLinks,
+  deletionDrawing,
+  deletionEdges,
+  deletionHoverText,
+  deletionKey,
+} from './deletionEdges'
 import { parseGFA } from './gfa-core/index'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { anchorGraph } from './pathAnchoring'
@@ -410,4 +416,17 @@ test('the closable links are the candidates a search finds already joined', () =
       closableBySearch(graph, candidates),
     )
   }
+})
+
+test("a skip's hover names it in the key's words, with its bp where it has them", () => {
+  expect(deletionKey('GRCh38 chr5')).toBe('deletion from GRCh38 chr5')
+  expect(deletionHoverText('1,839 bp', 'GRCh38 chr5')).toBe(
+    'deletion of 1,839 bp from GRCh38 chr5',
+  )
+  expect(deletionHoverText(undefined, 'GRCh38 chr5')).toBe(
+    'deletion from GRCh38 chr5',
+  )
+  expect(deletionHoverText('50 bp')).toBe(
+    'deletion of 50 bp from the reference',
+  )
 })

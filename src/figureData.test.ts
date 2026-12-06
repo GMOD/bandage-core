@@ -455,9 +455,12 @@ test("the figure data holds each motif swatch's blocks and strokes as keyMotif d
     await gfaFigureData(gfa, 'skip', { layout: { engine: 'stress' } })
   ).meta
   const row = graphKey.key.indexOf('deletion')
-  const stroke = graphKey.stroke[row]
-  expect(stroke).toBe('arch')
-  const motif = keyMotif({ kind: 'skip', ink: 0, stroke: 'arch' })
+  const motif = keyMotif({
+    kind: 'skip',
+    ink: 0,
+    dashed: false,
+    nodes: [0, 0, 0],
+  })
   expect(graphKey.motifWidth[row]).toBe(motif.width)
   const parts = (shape: string) =>
     graphKeyMarks.part.filter(

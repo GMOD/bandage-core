@@ -99,7 +99,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'bubbles.show': 'marks each bubble with a halo over its nodes and a name',
   'paths.show': 'draws each path in a colour of its own, for up to 16 paths',
   'ends.show':
-    "an arrow tip where a line's sequence goes on outside the loaded region",
+    "an arrow tip where a line's sequence continues outside the region",
   'strip.show': 'the reference strip over a drawing in a linear view',
   'axis.show':
     'a scale bar at the lower right, on a layout whose x is reference bp',

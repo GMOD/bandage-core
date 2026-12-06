@@ -3,7 +3,7 @@ import { offReferenceKeyText } from '@gmod/gfa-tabix/text'
 import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { deletionEdges, deletionKey, shortDeletionKey } from './deletionEdges'
+import { deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS, NODE_ACCESSORS } from './grammar/fields'
@@ -45,6 +45,7 @@ import {
   packHsl,
 } from './renderer/colorBits'
 import { graphPaint, rampFraction } from './renderer/graphPaint'
+import { KEY_NODE_INK } from './renderer/keyMotifs'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { passesKey } from './renderer/walkLanes'
 import { drawnSiteEncoding } from './siteEncoding'
@@ -482,6 +483,26 @@ export const RAMP_KEY_STOPS: KeyStop[] = Array.from(
     ),
   }),
 )
+
+const KEY_NODE_RAMP_AT = [0.1, 0.45, 0.8] as const
+
+// The reference nodes a skip's or line end's swatch draws: at successive
+// places on the position ramp where the key has one, faded with the strokes
+// over them under a lift, else a grey no other entry uses
+function keyNodeInks(ramped: boolean, lifted: boolean, fadedAlpha: number) {
+  const ink = (at: number) =>
+    ramped
+      ? packHsl(
+          rampHueAt(at),
+          REFERENCE_RAMP_SATURATION,
+          REFERENCE_RAMP_LIGHTNESS,
+        )
+      : lifted
+        ? fadeAbgr(KEY_NODE_INK, fadedAlpha)
+        : KEY_NODE_INK
+  const [a, b, c] = KEY_NODE_RAMP_AT
+  return [ink(a), ink(b), ink(c)] as const
+}
 
 const entry = (
   key: string,
@@ -1282,7 +1303,7 @@ export function graphKey(
     ? EDGE_DEFAULT_COLOR
     : EDGE_DELETION_COLOR
   const deletionText = (values: readonly number[]) =>
-    `${deletionField === 'skipped' ? 'skips' : 'skip depth'} ${values
+    `${deletionField === 'skipped' ? 'deletion of' : 'deletion depth'} ${values
       .map(value => fieldValueText(deletionField ?? 'depth', value))
       .join(' to ')}`
   const deletionWidthEntries: GraphKeyEntry[] =
@@ -1321,38 +1342,42 @@ export function graphKey(
           },
         ]
       : []
+  const nodeInks = keyNodeInks(rampEntries.length > 0, lifted, fadedAlpha)
   const lineEndEntries: GraphKeyEntry[] =
     drawsNodes && o.marks.ends
-      ? [entry('line-end', LINE_END_KEY, { kind: 'lineEnd', ink: THREAD_INK })]
-      : []
-  const skipEntries: GraphKeyEntry[] = [
-    ...(o.marks.archSkip
       ? [
-          entry('deletion', deletionKey(reference), {
-            kind: 'skip',
-            ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
-            stroke: 'arch',
+          entry('line-end', LINE_END_KEY, {
+            kind: 'lineEnd',
+            ink: THREAD_INK,
+            node: nodeInks[2],
           }),
         ]
-      : o.marks.dashedSkip
-        ? [
-            entry('deletion', deletionKey(reference), {
+      : []
+  const skipEntries: GraphKeyEntry[] = o.marks.archSkip
+    ? [
+        entry('deletion', deletionKey(reference), {
+          kind: 'skip',
+          ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
+          dashed: false,
+          nodes: nodeInks,
+        }),
+      ]
+    : o.marks.dashedSkip || o.marks.shortSkip
+      ? [
+          entry(
+            'deletion',
+            o.marks.dashedSkip && o.marks.shortSkip
+              ? `${deletionKey(reference)}, solid where too short to dash`
+              : deletionKey(reference),
+            {
               kind: 'skip',
               ink: skipInk,
-              stroke: 'dashed',
-            }),
-          ]
-        : []),
-    ...(o.marks.shortSkip
-      ? [
-          entry('short-skip', shortDeletionKey(reference), {
-            kind: 'skip',
-            ink: skipInk,
-            stroke: 'plain',
-          }),
+              dashed: o.marks.dashedSkip,
+              nodes: nodeInks,
+            },
+          ),
         ]
-      : []),
-  ]
+      : []
 
   const { nodes: shown, view } = o.marks
   const marked = (o.genePins ?? []).filter(pin =>

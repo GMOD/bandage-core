@@ -355,10 +355,6 @@ test('one figure draws as it did', async () => {
   ).toMatchFileSnapshot('__snapshots__/figure_walks.svg')
 })
 
-// d719794 drew a skip whose span on screen holds fewer than three dashes as
-// one plain stroke keyed "short skip"; with walks every skip is one solid
-// arch under one entry, an arch beside its words, there only where a skip is
-// drawn
 test('a figure keys the arches it draws as deletions from the reference, over three reference nodes, however short', () => {
   const skipped = anchorGraph(
     convertGFAToGraph(
@@ -370,10 +366,10 @@ test('a figure keys the arches it draws as deletions from the reference, over th
   for (const width of [600, 120]) {
     const svg = figureSvg(skipped, skippedLayout, { spec: { width } })
     expect(svg).toMatch(
-      /<path d="M8,3.25C9,-9.75 21,-9.75 22,3.25" fill="none"[^>]*\/><\/g><text[^>]*>deletion from ref chr</,
+      /<path d="M7,3C11,-6 20,-6 24,3" fill="none"[^>]*\/><\/g><text[^>]*>deletion from ref chr</,
     )
     expect(svg).not.toContain('stroke-dasharray')
-    expect(svg).not.toContain('short deletion')
+    expect(svg).not.toContain('solid where too short')
   }
   const plain = figureSvg(graph, layout, { spec: { width: 600 } })
   expect(plain).not.toMatch(/deletion from [^<]+/)

@@ -51,10 +51,12 @@ export const MIN_DELETION_BP = 1
 export const deletionKey = (reference?: string) =>
   `deletion from ${reference ?? 'the reference'}`
 
-// What a key calls a skip drawn as one plain stroke, its span on screen too
-// short to arch or dash
-export const shortDeletionKey = (reference?: string) =>
-  `short ${deletionKey(reference)}`
+// What a hover over a skip says, in the key's words, with how many bp it skips
+// where it knows
+export const deletionHoverText = (bp: string | undefined, reference?: string) =>
+  bp
+    ? `deletion of ${bp} from ${reference ?? 'the reference'}`
+    : deletionKey(reference)
 
 export interface DeletionEdge {
   // index into graph.edges, which is what the renderer keys its curve ranges by
