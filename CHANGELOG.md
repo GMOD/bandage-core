@@ -1,3 +1,71 @@
+## [26.0.0](https://github.com/GMOD/bandage-core/compare/v25.0.0...v26.0.0) (2026-12-06)
+
+### Documentation
+
+- Docs/genes.md's limit on genes staying on the reference says a host that draws each haplotype's own gene track, as the JBrowse plugin does in its walk rows and lanes, can get such tracks by lifting the reference's genes onto each assembly with Liftoff, that JBrowse's C. elegans pangenome tutorial colours each of its 39 strains' lifted genes by identity to the reference gene, and that a lifted gene is the reference's model placed on the strain, so a gene the strain has and the reference lacks is not among them ([9ca83e4](https://github.com/GMOD/bandage-core/commit/9ca83e4a892f1e08208244629b297df981f1dc24))
+
+### Other Changes
+
+- Read walk files with @gmod/gfa-tabix 13.0.0, whose cut says a walk left length only to make room for the walks read in full is crowded, where it said too large: the key's hollow row words one status for the cut's hollow walks, merged as the reader merges a haplotype's, so a cut whose hollow walks are crowded reads length only: not read, to make room for the others; a hollow node's hover says so of a crowded walk; and bandage-figure names the haplotypes missed for room in a sentence of their own, G stays length only to make room for the haplotypes read in full. Read fewer haplotypes in full. ([8dbcb1a](https://github.com/GMOD/bandage-core/commit/8dbcb1a92203dac9588ad9b78a21b9a092641e98))
+
+  Every name below is exported from `@jbrowse/bandage-core` and from
+  `@jbrowse/bandage-core/abridgedKey`.
+
+  Removed:
+
+  - `HOLLOW_DETAILS_BODY_TEXT`: use `hollowDetailsBodyText(status)`, whose
+    `'loadable'` text is the constant's, with a sentence of its own for
+    `'crowded'`, `'tooLarge'` and `'failed'`
+
+  Changed:
+
+  - `WalkStatus` and `HollowStatus` have `'crowded'`: the read left the walk
+    hollow to make room for the walks it read in full, and read alone it
+    likely fits. A crowded walk has no `advice`, naming it is likely to read
+    it, and code that handles each status needs the case
+  - `hollowByHaplotype(abridged)` gives a haplotype `'crowded'` where one of
+    its walks is and none is `'tooLarge'`
+  - `abridgedKeyText(abridged?, medium = 'app')` words
+    `hollowStatusOf(abridged)`, the reader's merge over every hollow walk of
+    the cut: `'failed'` where every one is, `'loadable'` where every one is,
+    `'crowded'` where one is and none is `'tooLarge'`, and `'tooLarge'`
+    otherwise. A cut with a walk too large beside ones a load can read now
+    keys `length only: too large to read here`, where any loadable walk made
+    it `length only: sequence not read yet`. A cut with no hollow walk, and no
+    `abridged`, still keys `sequence not read yet`
+  - `placeholderHoverText(node, abridged?, medium = 'app')` says
+    `not read, to make room for the others` of a crowded walk
+  - `hollowKeyText`, `hollowHoverText`, `hollowDetailsTitleText` and
+    `askedForText(label, 'crowded')` word `'crowded'`; `askedForText` gives
+    `IAI39#1 (no room beside the others)`
+  - `missedText`, `missedErrorText` and `missedAdviceText` name the walks
+    missed for their size and those missed for room in sentences of their own,
+    each with its advice, and `abridged.advice` counts the `'tooLarge'` walks
+    alone
+  - `unmatchedText` takes its example names from the first walk by name, so a
+    host need not sort the walks or pin one
+
+  Added:
+
+  - `hollowDetailsBodyText(status)`
+  - `hollowTotalText(bp, status, medium = 'app')`: a haplotype's hollow bp
+    summed over its stretches, `106 kb not read yet across the region`
+  - `crowdedHereText(label)`: `IAI39#1 was not read here, to make room for
+    the others`
+  - `CROWDED_ADVICE_TEXT`: `Read fewer haplotypes in full to read it.`
+  - `hollowStatusOf(abridged)`: the one status of a cut's hollow walks, or of
+    any list of walks given as `{ walks }`, undefined where none is hollow
+
+  Unchanged in name and signature: `abridgedCountText`, `hollowWalkOf`,
+  `unabridgedOf`, `hollowWalks`, `missedWalks`, `displacedSince`,
+  `readUnabridged`, every other text function and constant, and the types
+  but `WalkStatus` and `HollowStatus`. bandage-figure and `unabridgedRefusal`
+  of `cli/graphData` take the reader's sentences as they did.
+
+  img/figure_kiv2_genes.svg is drawn again from its spec, so its key has no
+  `link` row, which 25.0.0 took out of the key. The other three figures under
+  img/ draw as they did.
+
 ## [25.0.0](https://github.com/GMOD/bandage-core/compare/v24.0.2...v25.0.0) (2026-12-06)
 
 ### Documentation
