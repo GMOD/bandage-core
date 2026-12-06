@@ -1,3 +1,42 @@
+## [25.0.0](https://github.com/GMOD/bandage-core/compare/v24.0.2...v25.0.0) (2026-12-06)
+
+### Documentation
+
+- Docs/genes.md's limit on genes staying on the reference says how to give a haplotype genes: lift the reference's onto its assembly with Liftoff, as JBrowse's C. elegans pangenome tutorial does for 39 strains, and pass them from code with each refName set to that haplotype's walk ([02ddef1](https://github.com/GMOD/bandage-core/commit/02ddef1790a77e68d39d745c6d5010a7a3bf5a55))
+
+### Other Changes
+
+- A gene's name keeps off every walk's thread, standing beside the threads with a leader to its pin, where it sat on them, as pha-1 sat on QX1211's thread where it leaves the other C. elegans strains; where no spot on the pane is clear of threads it covers those running together along its own reference rather than one parting from them ([a15d85b](https://github.com/GMOD/bandage-core/commit/a15d85bca00bdaf9a2288c7bdcbafcfa5d34c5f5))
+- The graph key's marks read apart at a glance: a skip is keyed as its own stroke drawn from the end of a grey reference node over a second to a third, arched, dashed or plain as the drawing draws it, with the words deletion from GRCh38 chr6 and short deletion from GRCh38 chr6 where it said skips GRCh38 chr6 sequence and short skip; a line end is keyed as the drawing's line and tip leaving a grey node, continues outside the region, where a bare arrow said leads to sequence outside the loaded region; and a plain link has no key line, where a short dash said link ([26bc5de](https://github.com/GMOD/bandage-core/commit/26bc5deeebb67b975dd4f101050885c94bceab80))
+
+  - Breaking: GraphKeySwatch's 'line' is a plain stroke alone, `{ kind:
+    'line'; ink }`; a skip's swatch is `{ kind: 'skip'; ink; stroke: 'arch' |
+    'dashed' | 'plain' }`; the 'links' section is gone; SHORT_SKIP_KEY is
+    shortDeletionKey(reference); lineEndSwatch and LINE_END_SWATCH_HALF_WIDTH
+    are gone
+  - keyMotif(swatch) gives a skip's or line end's grey node blocks and strokes
+    in css px about the line's middle, and motifPath a stroke as SVG path data,
+    so every key paints one definition; figureSvg draws from them
+  - figureData's graph key loses `dashed` and `arch` and gains `stroke` and
+    `motifWidth`; meta.graphKeyMarks lists each motif's blocks and strokes a
+    row a point for a reader such as ggbandage
+- A skip's key row draws the arch the drawing paints, solid or dashed, over three reference nodes coloured at successive places on the position ramp where the key has one, so the nodes read as places on the reference with the middle one skipped, where the short skip's row drew a straight line through three grey blocks; with dashed and short skips drawn the one row says deletion from GRCh38 chr1, solid where too short to dash, where a second row said short deletion; under a lift the nodes fade with the arch, which they outshone; and the deletion thickness rows say deletion of 12 kb and deletion depth 3, where they said skips 12 kb and skip depth 3 ([e1b69bc](https://github.com/GMOD/bandage-core/commit/e1b69bcbd0f6aceda237ae561f2033b4acdc448e))
+
+  - deletionHoverText(bp, reference) writes a skip's hover in the key's
+    words, deletion of 1,839 bp from GRCh38 chr5, for every host
+  - The skip swatch is `{ kind: 'skip'; ink; dashed; nodes }` and the line
+    end's `{ kind: 'lineEnd'; ink; node }`; isMotifSwatch tells them from the
+    rest, and motifSvg writes a motif as the SVG every key draws; figureData's
+    graph key loses `stroke`
+  - The arch is lower and wider and dashes at 3 px as the drawing does
+  - ends.show is described as a tip where a line's sequence continues outside
+    the region, in the key's words
+- A gene's name over lifted walks' threads stands at its cheapest free spot, a short way off to clear threads running along its reference and any way off one parting from them, where it stood off every thread at any distance; a dense gene track over a wide band is thinned to the pane's ration of names standing apart again, where every name stood apart on a leader; and a pan reads the threads from one index a batch in layout units, where it rebuilt it each frame ([19b55ac](https://github.com/GMOD/bandage-core/commit/19b55ac024c02f5fbdf3482393f4e7f36749df17))
+
+  - placeLabels ranks each spot by its distance plus the candidate's cost (LabelCandidate.cost, UNFIT for a spot taken only for want of another), in one nearest-first pass in the stack and one across the pane; `fits` and `nearly` are gone, and TakeBox has a non-taking `free`
+  - threadsUnderBox(batch, graph, transform) says what a box covers of the lifted walks' threads, none, along or parting: along on a reference node of the gene's refName or a link between two that neither skips nor turns
+  - Measured, 2,000 nodes by 39 threads and 40 genes, median layoutLabels per pan frame: 0.9 ms before a15d85b, 31 ms at it, 4.5 ms now; a plain graph of 40 genes over 50 parallel nodes places as before a15d85b
+
 ## [24.0.2](https://github.com/GMOD/bandage-core/compare/v24.0.1...v24.0.2) (2026-12-06)
 
 ### Other Changes
