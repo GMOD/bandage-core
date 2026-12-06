@@ -52,6 +52,9 @@ interface Entry {
   run: Promise<ForceRun>
   done?: ForceRun
   finished: Map<string, { result: LayoutResult; duration: number }>
+  // the promise handed out for each set of walks shown, the same one to every
+  // caller, so a host can tell a run it already holds
+  handed: Map<string, Promise<{ result: LayoutResult; duration: number }>>
 }
 
 // the run finished with these walks shown, the same objects each time asked
@@ -63,6 +66,16 @@ function finished(entry: Entry, run: ForceRun, shown?: ShownWalks) {
     entry.finished.set(key, done)
   }
   return done
+}
+
+function handedOut(entry: Entry, shown?: ShownWalks) {
+  const key = shownWalksKey(shown)
+  const hit = entry.handed.get(key)
+  const promise = hit ?? entry.run.then(run => finished(entry, run, shown))
+  if (!hit) {
+    entry.handed.set(key, promise)
+  }
+  return promise
 }
 
 export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
@@ -89,7 +102,7 @@ export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
       const key = engineKey(graph, settings, fit)
       const hit = used(cache, key)
       if (hit) {
-        return hit.run.then(run => finished(hit, run, shown))
+        return handedOut(hit, shown)
       }
       if (cache.size >= size) {
         cache.delete(cache.keys().next().value!)
@@ -108,6 +121,7 @@ export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
           return run
         }),
         finished: new Map(),
+        handed: new Map(),
       }
       entry.run.catch(() => {
         if (cache.get(key) === entry) {
@@ -115,7 +129,7 @@ export function createForceLayoutCache(size = DEFAULT_SIZE): ForceLayoutCache {
         }
       })
       cache.set(key, entry)
-      return entry.run.then(run => finished(entry, run, shown))
+      return handedOut(entry, shown)
     },
     ready(graph, settings, fit, shown) {
       const cache = caches.get(graph)

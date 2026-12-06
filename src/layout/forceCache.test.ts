@@ -206,3 +206,15 @@ test('showing other walks finishes the same run again without running the engine
     (await cache.layout(GRAPH, SETTINGS, engine, undefined, shown)).result,
   ).toBe(lifted.result)
 })
+
+test('every caller of the same settings and walks shown holds the same promise, so a host can tell a run it already holds', () => {
+  const cache = createForceLayoutCache()
+  const engine = countingEngine()
+  const shown = { walks: ['w#1#chr'] }
+  expect(cache.layout(GRAPH, SETTINGS, engine)).toBe(
+    cache.layout(GRAPH, SETTINGS, engine),
+  )
+  expect(cache.layout(GRAPH, SETTINGS, engine, undefined, shown)).toBe(
+    cache.layout(GRAPH, SETTINGS, engine, undefined, shown),
+  )
+})
