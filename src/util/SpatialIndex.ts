@@ -56,7 +56,7 @@ function rowPitchOf(boxes: { minY: number }[]) {
 
 // A row layout with one row has nothing to separate on y, so it takes the x
 // size and lands in one cell rather than being stamped across thousands.
-function cellSizeFrom(
+export function cellSizeFrom(
   boxes: { minY: number }[],
   extentX: number,
   extentY: number,
@@ -155,7 +155,7 @@ function byCellThenRank(a: Found, b: Found) {
 // A query returns each entry once, in the order a walk of the cells it covers
 // first meets it, column by column and in order of adding within a cell. A
 // wide box sorts in where that walk would have met it had it been stamped.
-class BoxGrid<T> {
+export class BoxGrid<T> {
   private cells = new Map<number, Map<number, number[]>>()
   private wide: { rank: number; range: CellRange }[] = []
   private entries: T[] = []

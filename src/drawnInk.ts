@@ -1,4 +1,6 @@
+import { isBackbone } from './anchoredNodes'
 import { tipArms, tipStroke } from './renderer/looseEnds'
+import { BoxGrid, cellSizeFrom } from './util/SpatialIndex'
 import { curveBounds } from './util/geometry'
 import { segmentMeetsBox } from './util/hitDetection'
 import { flattenedPx } from './util/strokeCover'
@@ -6,6 +8,7 @@ import { weakMemo } from './util/weakMemo'
 
 import type { Box } from './overlayLabels'
 import type { EdgeCurveBatch, RenderBatch, Run } from './renderer/types'
+import type { Graph } from './types'
 import type { AxisScale } from './util/geometry'
 
 // The strokes a drawing paints, as a label placed over them must know them:
@@ -22,7 +25,6 @@ export interface InkOwner {
   edge?: number
   // the node an exon outline is drawn round
   exon?: string
-  walk?: number
 }
 
 interface Point {
@@ -87,13 +89,7 @@ function piecesOf(batch: InkBatch, f: Frame) {
     points.forEach((b, k) => {
       const a = points[k - 1] ?? (points.length === 1 ? b : undefined)
       if (a && meets(a, b, near)) {
-        pieces.push({
-          a,
-          b,
-          halfWidth: stroke.thickness,
-          node,
-          walk: stroke.walk,
-        })
+        pieces.push({ a, b, halfWidth: stroke.thickness, node })
       }
     })
   })
@@ -113,13 +109,7 @@ function piecesOf(batch: InkBatch, f: Frame) {
         line.forEach((b, k) => {
           const a = line[k - 1]
           if (a && meets(a, b, near)) {
-            pieces.push({
-              a,
-              b,
-              halfWidth: stroke.thickness,
-              edge,
-              walk: stroke.walk,
-            })
+            pieces.push({ a, b, halfWidth: stroke.thickness, edge })
           }
         })
       }
@@ -237,13 +227,12 @@ export function inkUnderBox(batch: InkBatch, f: Frame) {
 
 const PIECE_PRECISION = 100
 
-const pieceKey = ({ a, b, halfWidth, node, edge, walk }: Piece) =>
-  `${[a.x, a.y, b.x, b.y].map(v => Math.round(v * PIECE_PRECISION)).join(' ')} ${halfWidth} ${node ?? ''} ${edge ?? ''} ${walk ?? ''}`
+const pieceKey = ({ a, b, halfWidth, node, edge }: Piece) =>
+  `${[a.x, a.y, b.x, b.y].map(v => Math.round(v * PIECE_PRECISION)).join(' ')} ${halfWidth} ${node ?? ''} ${edge ?? ''}`
 
 // Whether two batches paint the same ink on the pane of a frame, each stroke
 // where it is drawn to a hundredth of a px, as wide, and of the same node or
-// link and walk, so what was placed clear of the one's ink is clear of the
-// other's
+// link, so what was placed clear of the one's ink is clear of the other's
 export function sameInkOnPane(a: InkBatch, b: InkBatch, f: Frame) {
   const keysOf = (batch: InkBatch) => piecesAt(batch, f).map(pieceKey).sort()
   const ka = a === b ? [] : keysOf(a)
@@ -324,4 +313,175 @@ export function skipMidpoints(batch: InkBatch, axis: AxisScale) {
     }
   }
   return midpoints
+}
+
+// What a box covers of the lifted walks' threads: none, only threads running
+// along the reference, or a thread parting from it. A thread runs along a
+// refName on a reference node of it, and on a link between two of them that
+// neither skips reference sequence nor turns against it
+export type ThreadCover = 'none' | 'along' | 'parting'
+
+interface ThreadPiece {
+  a: Point
+  b: Point
+  halfWidth: number
+  // the refName the piece runs along
+  along?: string
+}
+
+// how much smaller than a link a chord of it may stray from it, as the
+// threads are indexed at no one zoom
+const CURVE_SAG = 64
+
+function threadPieces(
+  batch: InkBatch,
+  graph: Pick<Graph, 'nodes' | 'edges'> | undefined,
+) {
+  const referenceOf = new Map<string, string>()
+  for (const node of graph?.nodes ?? []) {
+    if (isBackbone(node)) {
+      referenceOf.set(node.id, node.stable.refName)
+    }
+  }
+  const pieces: ThreadPiece[] = []
+  const nodeOf = ownersOf(batch.nodeStrokeRuns, batch.nodeStrokes.length)
+  batch.nodeStrokes.forEach((stroke, i) => {
+    if (stroke.walk !== undefined) {
+      const node = nodeOf[i]
+      const along = node === undefined ? undefined : referenceOf.get(node)
+      stroke.points.forEach((b, k) => {
+        const a =
+          stroke.points[k - 1] ?? (stroke.points.length === 1 ? b : undefined)
+        if (a) {
+          pieces.push({ a, b, halfWidth: stroke.thickness, along })
+        }
+      })
+    }
+  })
+  const edgeOf = ownersOf(batch.edgeCurveRuns, batch.edgeCurves.length)
+  batch.edgeCurves.forEach((stroke, i) => {
+    if (stroke.walk !== undefined) {
+      const edge = edgeOf[i]
+      const link = edge === undefined ? undefined : graph?.edges[edge]
+      const ends = link
+        ? [referenceOf.get(link.from), referenceOf.get(link.to)]
+        : []
+      const along =
+        !stroke.skip && !stroke.turn && ends[0] === ends[1]
+          ? ends[0]
+          : undefined
+      for (const c of stroke.curves) {
+        const { minX, minY, maxX, maxY } = curveBounds([c])
+        const line = flattenedPx(
+          c,
+          1,
+          1,
+          Math.hypot(maxX - minX, maxY - minY) / CURVE_SAG,
+        )
+        line.slice(1).forEach((b, k) => {
+          pieces.push({ a: line[k]!, b, halfWidth: stroke.thickness, along })
+        })
+      }
+    }
+  })
+  return pieces
+}
+
+function threadGrid(pieces: ThreadPiece[]) {
+  const extent = pieces.reduce(
+    (sum, { a, b }) => ({
+      x: sum.x + Math.abs(b.x - a.x),
+      y: sum.y + Math.abs(b.y - a.y),
+    }),
+    { x: 0, y: 0 },
+  )
+  const grid = new BoxGrid<ThreadPiece>(
+    cellSizeFrom(
+      pieces.map(({ a, b }) => ({ minY: Math.min(a.y, b.y) })),
+      extent.x,
+      extent.y,
+    ),
+  )
+  for (const piece of pieces) {
+    const { a, b } = piece
+    grid.add(
+      Math.min(a.x, b.x),
+      Math.min(a.y, b.y),
+      Math.max(a.x, b.x),
+      Math.max(a.y, b.y),
+      piece,
+    )
+  }
+  const reach = pieces.reduce((most, p) => Math.max(most, p.halfWidth), 0)
+  return { grid, reach }
+}
+
+// The threads along a refName and those parting from it, each indexed the
+// first time a gene on that refName asks
+function threadsByRefName(pieces: ThreadPiece[]) {
+  const byRefName = new Map<
+    string,
+    Record<'along' | 'parting', ReturnType<typeof threadGrid>>
+  >()
+  return (refName: string) => {
+    let split = byRefName.get(refName)
+    if (!split) {
+      split = {
+        along: threadGrid(pieces.filter(p => p.along === refName)),
+        parting: threadGrid(pieces.filter(p => p.along !== refName)),
+      }
+      byRefName.set(refName, split)
+    }
+    return split
+  }
+}
+
+const threadCache = weakMemo<
+  InkBatch['nodeStrokes'],
+  ReturnType<typeof threadsByRefName> | undefined
+>()
+
+// What a box in screen px covers of the threads a batch paints, each as wide
+// as it is drawn, for a label of a gene on `refName`. The threads are indexed
+// in layout units once a batch, so a pan only moves the box
+export function threadsUnderBox(
+  batch: InkBatch,
+  graph: Pick<Graph, 'nodes' | 'edges'> | undefined,
+  t: Pick<Frame, 'scaleX' | 'scaleY' | 'translateX' | 'translateY'>,
+) {
+  const indexed = threadCache(
+    batch.nodeStrokes,
+    [batch.edgeCurves, graph],
+    () => {
+      const pieces = threadPieces(batch, graph)
+      return pieces.length > 0 ? threadsByRefName(pieces) : undefined
+    },
+  )
+  const screen = (p: Point) => ({
+    x: p.x * t.scaleX + t.translateX,
+    y: p.y * t.scaleY + t.translateY,
+  })
+  const covers = (box: Box, { grid, reach }: ReturnType<typeof threadGrid>) =>
+    grid.some(
+      ((box.x0 + box.x1) / 2 - t.translateX) / t.scaleX,
+      ((box.y0 + box.y1) / 2 - t.translateY) / t.scaleY,
+      Math.abs(((box.x1 - box.x0) / 2 + reach) / t.scaleX),
+      Math.abs(((box.y1 - box.y0) / 2 + reach) / t.scaleY),
+      piece =>
+        segmentMeetsBox(
+          screen(piece.a),
+          screen(piece.b),
+          grown(box, piece.halfWidth),
+        ),
+    )
+  return (box: Box, refName: string): ThreadCover => {
+    const split = indexed?.(refName)
+    return !split
+      ? 'none'
+      : covers(box, split.parting)
+        ? 'parting'
+        : covers(box, split.along)
+          ? 'along'
+          : 'none'
+  }
 }

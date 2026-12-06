@@ -1,4 +1,9 @@
-import { inkUnderBox, sameInkOnPane, skipMidpoints } from './drawnInk'
+import {
+  inkUnderBox,
+  sameInkOnPane,
+  skipMidpoints,
+  threadsUnderBox,
+} from './drawnInk'
 
 import type { InkBatch } from './drawnInk'
 
@@ -253,4 +258,70 @@ test('a skip drawn plainly is placed on that stroke, not between it and a lane',
 
 test('a link that skips nothing has no middle', () => {
   expect(skipMidpoints(batch, square).size).toBe(0)
+})
+
+// r1, r2 and r3 on chr1's reference, alt off it; a walk's lane on each, a
+// plain link r1-r2, an arch r1-r3 skipping r2, and a link r2-alt
+const onChr1 = (id: string, rank = 0) => ({
+  id,
+  name: id,
+  length: 100,
+  depth: 2,
+  stable: { refName: 'chr1', start: 0, rank },
+})
+const threadGraph = {
+  nodes: [onChr1('r1'), onChr1('r2'), onChr1('r3'), onChr1('alt', 1)],
+  edges: [
+    { from: 'r1', to: 'r2' },
+    { from: 'r1', to: 'r3' },
+    { from: 'r2', to: 'alt' },
+  ],
+}
+const laneAt = (y: number) => ({
+  points: [
+    { x: 0, y },
+    { x: 100, y },
+  ],
+  mark: 'lane' as const,
+  thickness: 2,
+  color: 0,
+  walk: 0,
+})
+const linkAt = (y: number, skip?: boolean) => ({
+  curves: [{ x0: 0, y0: y, cx0: 30, cy0: y, cx1: 60, cy1: y, x1: 100, y1: y }],
+  mark: 'lane' as const,
+  thickness: 2,
+  color: 0,
+  walk: 0,
+  ...(skip && { skip }),
+})
+const threads: InkBatch = {
+  nodeStrokes: [laneAt(0), laneAt(20), laneAt(40), laneAt(60)],
+  nodeStrokeRuns: new Map(
+    ['r1', 'r2', 'r3', 'alt'].map((id, i) => [id, { start: i, count: 1 }]),
+  ),
+  edgeCurves: [linkAt(80), linkAt(100, true), linkAt(120)],
+  edgeCurveRuns: new Map([0, 1, 2].map(i => [i, { start: i, count: 1 }])),
+}
+
+test("a thread runs along a refName on any of its reference nodes and the plain links between them, and parts from it off them or on a skip's arch", () => {
+  const under = threadsUnderBox(threads, threadGraph, {
+    scaleX: 2,
+    scaleY: 1,
+    translateX: 10,
+    translateY: 5,
+  })
+  const at = (y: number) => under(box(110, y + 5), 'chr1')
+  expect([0, 20, 40, 60, 80, 100, 120].map(at)).toEqual([
+    'along',
+    'along',
+    'along',
+    'parting',
+    'along',
+    'parting',
+    'parting',
+  ])
+  expect(at(10)).toBe('none')
+  expect(under(box(110, 5), 'chr2')).toBe('parting')
+  expect(under(box(500, 5), 'chr1')).toBe('none')
 })

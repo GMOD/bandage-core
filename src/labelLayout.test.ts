@@ -1,4 +1,7 @@
 import { EXON_RIM_PX } from './genes/exonOutline'
+import { genePins as pinsOn } from './genes/genePins'
+import { parseGFA } from './gfa-core/index'
+import { convertGFAToGraph } from './gfa/gfaConverter'
 import {
   LABEL_DEFAULTS,
   labelledNodeLengths,
@@ -12,7 +15,11 @@ import {
   layoutLabels,
 } from './labelLayout'
 import { SMALL_SITE_PX } from './levelOfDetail'
-import { LABEL_PAD, LABEL_PX, labelWidth } from './overlayLabels'
+import { LABEL_PAD, boxAt, labelWidth } from './overlayLabels'
+import { anchorGraph } from './pathAnchoring'
+import { buildGeometry } from './renderer/GeometryBuilder'
+import { drawnSpec } from './renderer/specFixtures.fixture'
+import { walkLift } from './walkHighlight'
 
 import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { InkBatch } from './drawnInk'
@@ -1820,13 +1827,31 @@ const parting = [
   { x: 330, y: 126 },
   { x: 360, y: 104 },
 ]
-const lane = (points: NodeSegment[], walk: number) => ({
+const lane = (points: NodeSegment[], walk: number, thickness = 4) => ({
   points,
   mark: 'lane' as const,
-  thickness: 4,
+  thickness,
   color: 0,
   walk,
 })
+const reference = (id: string, length: number, start = 0) => ({
+  id,
+  name: id,
+  length,
+  depth: 2,
+  stable: { refName: 'chr1', start, rank: 0 },
+})
+const partingGraph = {
+  nodes: [
+    reference('bb', 1200),
+    {
+      ...reference('alt', 60, 300),
+      stable: { refName: 'chr1', start: 300, rank: 1 },
+    },
+  ],
+  paths: [],
+  edges: [],
+}
 const partingInk: InkBatch = {
   nodeStrokes: [
     lane(partingPositions.bb, 0),
@@ -1848,24 +1873,21 @@ const partingSource = (overrides: Partial<LabelLayoutSource> = {}) =>
     genePins: [pin(partingAt)],
     nodePositions: partingPositions,
     drawnInk: partingInk,
+    graph: partingGraph,
+    liftedWalks: ['ref', 'alt'],
     folded: new Set(['alt']),
     ...overrides,
   })
 
-// the box a gene's chip takes, as placeLabels measures it
-const geneChip = ({ text, x, y }: { text: string; x: number; y: number }) => {
-  const w = labelWidth(text)
-  return {
-    x0: x - w / 2,
-    x1: x + w / 2,
-    y0: y - LABEL_PX - LABEL_PAD,
-    y1: y + LABEL_PAD,
-  }
-}
+const geneChip = ({ text, x, y }: { text: string; x: number; y: number }) =>
+  boxAt(x, y, labelWidth(text))
 
-const meetsLine = (
+// whether a line of layout points, drawn `by` px each side and moved down
+// `dy`, meets a box in screen px
+const lineMeets = (
   line: NodeSegment[],
   box: ReturnType<typeof geneChip>,
+  by: number,
   dy = 0,
 ) =>
   line
@@ -1875,15 +1897,15 @@ const meetsLine = (
         { x: line[k]!.x, y: line[k]!.y + dy },
         { x: b.x, y: b.y + dy },
         box,
-        4,
+        by,
       ),
     )
 
-test("a gene's name keeps off every walk's thread, and leads to its pin", () => {
+test("a gene's name keeps off every lifted walk's thread, and leads to its pin", () => {
   const [label] = layoutLabels(partingSource()).genes
   const chip = geneChip(label!)
   expect(label!.text).toBe('hemA')
-  expect(partingInk.nodeStrokes.some(s => meetsLine(s.points, chip))).toBe(
+  expect(partingInk.nodeStrokes.some(s => lineMeets(s.points, chip, 4))).toBe(
     false,
   )
   expect(geneLeader(label!, partingAt, 6)).toMatchObject({ x2: partingAt.x })
@@ -1895,8 +1917,220 @@ test("a gene's name on a pane with no spot clear of threads covers those running
   ).genes
   const chip = geneChip(label!)
   expect(label!.text).toBe('hemA')
-  expect(meetsLine(parting, chip, -79)).toBe(false)
-  expect(meetsLine(partingPositions.bb, chip, -79)).toBe(true)
+  expect(lineMeets(parting, chip, 4, -79)).toBe(false)
+  expect(lineMeets(partingPositions.bb, chip, 4, -79)).toBe(true)
+})
+
+test("a gene's name keeps off no thread where no walk is lifted", () => {
+  const [lifted] = layoutLabels(partingSource()).genes
+  const [unlifted] = layoutLabels(partingSource({ liftedWalks: [] })).genes
+  expect(unlifted).toMatchObject({ x: partingAt.x, y: partingAt.y + 24 })
+  expect(lifted!.y).not.toBe(unlifted!.y)
+})
+
+// A dense gene track over a band of 39 lifted walks: every spot by a pin
+// covers threads along the reference, so the names stand there, stacked as on
+// a bare reference line, and only the pane's ration stands apart
+test('a dense gene track over a wide band of threads names the genes its stacks hold, and only a ration stands apart', () => {
+  const lanes = Array.from({ length: 39 }, (_, k) =>
+    lane(
+      [
+        { x: 0, y: 200 + 4 * (k - 19) },
+        { x: 800, y: 200 + 4 * (k - 19) },
+      ],
+      k,
+      2,
+    ),
+  )
+  const pins = Array.from({ length: 80 }, (_, i) => {
+    const p = pin({ x: 20 + i * 9.5, y: 200 })
+    return {
+      ...p,
+      gene: { ...p.gene, name: `gene${String(i).padStart(2, '0')}` },
+    }
+  })
+  const { genes } = layoutLabels(
+    source({
+      genePins: pins,
+      nodePositions: {
+        bb: [
+          { x: 0, y: 200 },
+          { x: 800, y: 200 },
+        ],
+      },
+      drawnInk: {
+        nodeStrokes: lanes,
+        nodeStrokeRuns: new Map([['bb', { start: 0, count: lanes.length }]]),
+        edgeCurves: [],
+        edgeCurveRuns: new Map(),
+      },
+      graph: { nodes: [reference('bb', 1200)], paths: [], edges: [] },
+      liftedWalks: lanes.map((_, k) => `w${k}`),
+    }),
+  )
+  const standingApart = genes.filter(
+    label =>
+      Math.hypot(label.x - label.item.pin.at.x, label.y - label.item.pin.at.y) >
+      80,
+  )
+  expect(genes.length - standingApart.length).toBeGreaterThan(20)
+  expect(standingApart.length).toBeLessThanOrEqual(nodeLabelBudget(800, 400))
+  expect(genes.length).toBeLessThan(pins.length)
+})
+
+// 40 genes over 50 parallel nodes, as placed before threads were read: a
+// drawing without lifted walks places its names as it did
+test('a gene track over a drawing without lifted walks places each name where it stood before threads counted', () => {
+  const nodePositions = Object.fromEntries(
+    Array.from({ length: 50 }, (_, k) => [
+      `n${k}`,
+      [
+        { x: 0, y: 20 + 7 * k },
+        { x: 800, y: 20 + 7 * k },
+      ],
+    ]),
+  )
+  const pins = Array.from({ length: 40 }, (_, i) => {
+    const p = pin({ x: 30 + i * 19, y: 20 + 7 * 25 })
+    return {
+      ...p,
+      nodeIds: new Set(['n25']),
+      gene: { ...p.gene, name: `gene${String(i).padStart(2, '0')}` },
+    }
+  })
+  const { genes } = layoutLabels(source({ genePins: pins, nodePositions }))
+  expect(
+    genes.map(({ text, x, y }) => `${text} ${x.toFixed(1)} ${y.toFixed(1)}`),
+  ).toMatchInlineSnapshot(`
+    [
+      "gene00 30.0 385.0",
+      "gene01 81.0 385.0",
+      "gene02 132.0 385.0",
+      "gene03 183.0 385.0",
+      "gene04 234.0 385.0",
+      "gene05 285.0 385.0",
+      "gene06 336.0 385.0",
+      "gene07 387.0 385.0",
+      "gene08 438.0 385.0",
+      "gene09 489.0 385.0",
+      "gene10 540.0 385.0",
+      "gene11 591.0 385.0",
+      "gene12 642.0 385.0",
+      "gene13 693.0 385.0",
+      "gene14 744.0 385.0",
+      "gene15 315.0 195.0",
+      "gene16 334.0 176.0",
+      "gene17 361.0 195.0",
+      "gene18 372.0 214.0",
+      "gene19 407.0 195.0",
+      "gene20 410.0 176.0",
+      "gene21 429.0 214.0",
+      "gene22 456.0 195.0",
+      "gene23 467.0 176.0",
+      "gene24 502.0 195.0",
+      "gene25 505.0 214.0",
+      "gene26 524.0 176.0",
+      "gene27 551.0 195.0",
+      "gene28 562.0 214.0",
+      "gene29 597.0 195.0",
+      "gene30 600.0 176.0",
+      "gene31 619.0 214.0",
+      "gene32 646.0 195.0",
+      "gene33 657.0 176.0",
+      "gene34 692.0 195.0",
+      "gene35 695.0 214.0",
+      "gene36 714.0 176.0",
+      "gene37 741.0 195.0",
+      "gene38 752.0 214.0",
+      "gene39 771.0 176.0",
+    ]
+  `)
+})
+
+// Lanes as GeometryBuilder offsets them: sb leaves the reference at v4, which
+// dips under the gene's pin, and its lane there lies off every node's line
+test("a gene's name keeps off lanes as the drawing builds them, the one parting under its pin too", () => {
+  const graph = anchorGraph(
+    convertGFAToGraph(
+      parseGFA(
+        [
+          'S\tv1\t*\tLN:i:400',
+          'S\tv2\t*\tLN:i:400',
+          'S\tv3\t*\tLN:i:400',
+          'S\tv4\t*\tLN:i:300',
+          'L\tv1\t+\tv2\t+\t0M',
+          'L\tv2\t+\tv3\t+\t0M',
+          'L\tv1\t+\tv4\t+\t0M',
+          'L\tv4\t+\tv3\t+\t0M',
+          'W\tref\t0\tchr\t0\t1200\t>v1>v2>v3',
+          'W\tsa\t1\tc1\t0\t1200\t>v1>v2>v3',
+          'W\tsb\t1\tc2\t0\t1100\t>v1>v4>v3',
+        ].join('\n'),
+      ),
+    ),
+    'ref',
+  )
+  const nodePositions = {
+    'v1+': [
+      { x: 0, y: 200 },
+      { x: 300, y: 200 },
+    ],
+    'v2+': [
+      { x: 300, y: 200 },
+      { x: 500, y: 200 },
+    ],
+    'v3+': [
+      { x: 500, y: 200 },
+      { x: 800, y: 200 },
+    ],
+    'v4+': [
+      { x: 300, y: 200 },
+      { x: 400, y: 236 },
+      { x: 500, y: 200 },
+    ],
+  }
+  const walks = ['ref#0#chr', 'sa#1#c1', 'sb#1#c2']
+  const spec = drawnSpec(graph, { walks: walks.map(name => ({ name })) })
+  const highlight = walkLift(graph, spec)!
+  const batch = buildGeometry({
+    axis: { scaleX: 1, scaleY: 1 },
+    nodePositions,
+    graph,
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    spec,
+    highlight,
+  })
+  const refName = graph.nodes.find(n => n.id === 'v2+')!.stable!.refName
+  const pins = pinsOn(
+    graph,
+    [
+      {
+        name: 'hemA',
+        refName,
+        start: 500,
+        end: 700,
+        strand: 1,
+        exons: [],
+      },
+    ],
+    nodePositions,
+  )
+  const [label] = layoutLabels(
+    source({
+      genePins: pins,
+      nodePositions,
+      graph,
+      drawnInk: batch,
+      liftedWalks: walks,
+    }),
+  ).genes
+  const chip = geneChip(label!)
+  expect(label!.text).toBe('hemA')
+  expect(
+    batch.nodeStrokes.some(
+      s => s.walk !== undefined && lineMeets(s.points, chip, s.thickness),
+    ),
+  ).toBe(false)
 })
 
 // panbandage's E. coli example pinned some 350 names, each the others crowded

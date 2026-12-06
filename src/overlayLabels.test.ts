@@ -1,4 +1,10 @@
-import { LABEL_PAD, LABEL_PX, occupancy, placeLabels } from './overlayLabels'
+import {
+  LABEL_PAD,
+  LABEL_PX,
+  UNFIT,
+  occupancy,
+  placeLabels,
+} from './overlayLabels'
 
 import type { Box } from './overlayLabels'
 
@@ -79,11 +85,11 @@ test('a stack near the bottom edge grows upward', () => {
 })
 
 test('a label no row under it fits stacks away from it at flipY', () => {
-  const fits = (box: { y0: number }) => box.y0 < 80
+  const cost = (box: { y0: number }) => (box.y0 < 80 ? 0 : UNFIT)
   const placed = placeLabels(
     [
-      { item: 'a', x: 100, y: 100, text: 'flipped', stack: 1, flipY: 70, fits },
-      { item: 'b', x: 100, y: 100, text: 'flipped', stack: 1, flipY: 70, fits },
+      { item: 'a', x: 100, y: 100, text: 'flipped', stack: 1, flipY: 70, cost },
+      { item: 'b', x: 100, y: 100, text: 'flipped', stack: 1, flipY: 70, cost },
     ],
     frame,
     occupancy(frame),
@@ -141,7 +147,7 @@ test('a label takes the next row unslid before a long slide on its own row', () 
         text: 'LOC124904594',
         stack: 2,
         slide: 40,
-        fits: box => !besidePin(box),
+        cost: box => (besidePin(box) ? UNFIT : 0),
       },
     ],
     frame,
@@ -222,7 +228,7 @@ test('labels a band of nodes refuses stand at the same nearest free spots in a c
       stack: 2,
       slide: 24,
       nearest: i % 7 === 6 ? { x: x + 400, y } : { x, y },
-      fits: (box: Box) => box.y1 < 100 || box.y0 > 200,
+      cost: (box: Box) => (box.y1 < 100 || box.y0 > 200 ? 0 : UNFIT),
     }
   })
   const placed = placeLabels(
