@@ -1,3 +1,21 @@
+## [24.0.2](https://github.com/GMOD/bandage-core/compare/v24.0.1...v24.0.2) (2026-12-06)
+
+### Other Changes
+
+- Read walk files with @gmod/gfa-tabix 12.2.0, whose cut says of each abridged walk how much of its hollow bp lies on its fragments: an AbridgedWalk and a HollowStretch have fragmentBp, which the walks built by hand in the tests now state ([68aa70e](https://github.com/GMOD/bandage-core/commit/68aa70e24bc51811f67bc7aaa84134f7135e5698))
+
+  - 12.2.0 exports no new function, constant or type, so the index and
+    `@jbrowse/bandage-core/abridgedKey` export what they did; `AbridgedWalk`
+    and `HollowStretch`, re-exported from the reader, gain `fragmentBp`
+  - bandage-figure passes `data.limits.nodes` as the reader's `nodeLimit`
+    alone, as before, and not as `unabridgedNodeLimit`. The key is the most
+    nodes a cut reads before it stops, and a figure over it is refused. Under
+    `nodeLimit` a cut already reads fewer walks in full to stay within it and
+    is refused only where it is too large with none. `unabridgedNodeLimit`
+    never refuses and counts placeholders too, so it would turn the same
+    number into a quiet change of which haplotypes a figure draws as length
+    only
+
 ## [24.0.1](https://github.com/GMOD/bandage-core/compare/v24.0.0...v24.0.1) (2026-12-06)
 
 ### Other Changes
