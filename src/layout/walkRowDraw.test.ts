@@ -593,7 +593,7 @@ test('the key says the colours are the graph’s alignment', () => {
   const key = walkRowsKey(rows(), { genes: { untracked: 2, unread: 0 } })
   expect(key.map(e => e.label)).toEqual([
     "on GRCh38#0's path",
-    "off GRCh38#0's path",
+    "sequence not on GRCh38#0's path",
     "walked against GRCh38#0's direction",
     'not drawn',
     'gene',

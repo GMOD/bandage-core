@@ -57,7 +57,7 @@ export async function readWalkFile(
   resolve: (location: string) => string,
 ) {
   const { refName, start, end } = parseRegion(data.region)
-  const { tables, sample } = await walkFile(
+  const { tables, sample, abridged } = await walkFile(
     resolve(data.url),
     data.index === undefined ? undefined : resolve(data.index),
   ).getGraphForRange(refName, start, end, {
@@ -69,7 +69,7 @@ export async function readWalkFile(
     links: data.links,
     nodeLimit: data.limits?.nodes,
   })
-  return { tables, name: `${sample} ${data.region}` }
+  return { tables, name: `${sample} ${data.region}`, abridged }
 }
 
 const WHOLE = 'a GFA file is read whole'

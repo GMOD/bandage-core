@@ -138,7 +138,7 @@ test('widths are one width where placeholders hide passes, named', () => {
   expect(spec.nodes?.encoding?.strokeWidth).toEqual({ value: 6 })
   expect(spec.links?.encoding?.strokeWidth).toEqual({ value: 2 })
   expect(fallbacks.map(f => f.reason)).toContain(
-    'a walk holds nodes not loaded, which hide its passes: one width',
+    'one width: some haplotypes are length only here',
   )
 })
 

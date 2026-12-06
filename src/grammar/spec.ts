@@ -1,3 +1,5 @@
+import { readUnabridged } from '@gmod/gfa-tabix'
+
 import { BUBBLE_SPREAD_VALUES } from '../bubbleSpreads'
 import { LAYOUT_ENGINE_VALUES } from '../layoutEngines'
 import { LAYOUT_MODE_VALUES } from '../layoutModeValues'
@@ -424,11 +426,9 @@ export interface GraphSpec<S extends string = WalkScheme> {
 }
 
 // What a walk-file reader takes for `data.unabridged`: "auto" where a spec
-// states none
-export const unabridgedOf = ({
-  unabridged = 'auto',
-}: Pick<GraphData, 'unabridged'>) =>
-  typeof unabridged === 'object' ? [...unabridged] : unabridged
+// states none or an empty list
+export const unabridgedOf = ({ unabridged }: Pick<GraphData, 'unabridged'>) =>
+  readUnabridged(unabridged)
 
 // The keys a host draws, or reads before core is handed a graph, each with why
 export const HOST_DRAWN: Readonly<Record<string, string>> = {

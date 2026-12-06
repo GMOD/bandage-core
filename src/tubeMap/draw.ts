@@ -1,3 +1,4 @@
+import { hollowMarkText, LENGTH_ONLY_TEXT } from '@gmod/gfa-tabix'
 import {
   curvePaths,
   flattenPath,
@@ -6,12 +7,16 @@ import {
 } from '@jbrowse/tubemap-core'
 
 import { isOffReference } from '../anchoredNodes'
-import { LENGTH_ONLY_TEXT } from '../gfa/departures'
 import { cssAbgr } from '../grammar/scale'
 import { formatBp } from '../graphLabels'
 import { referenceWalkName } from '../layout/walkRows'
 import { pathOrigin } from '../pathAnchoring'
-import { abgrAlpha, abgrToCssRgba, fadeAbgr } from '../renderer/colorBits'
+import {
+  NOT_LOADED_CSS,
+  abgrAlpha,
+  abgrToCssRgba,
+  fadeAbgr,
+} from '../renderer/colorBits'
 import {
   ARROW_NOTCH,
   LANE_HEAD_LENGTH,
@@ -455,7 +460,6 @@ export type TubeMapContext = Pick<
   | 'moveTo'
   | 'quadraticCurveTo'
   | 'rect'
-  | 'setLineDash'
   | 'stroke'
   | 'strokeStyle'
   | 'strokeText'
@@ -465,7 +469,8 @@ export type TubeMapContext = Pick<
 
 // A tinted box lets the tubes through it show, as the clear box's wash does
 const NODE_TINT_ALPHA = 0.55
-const NOT_SHOWN_DASH = [5, 4]
+const HOLLOW_FILL = 'rgba(244,244,244,0.6)'
+const HOLLOW_DARK_FILL = 'rgba(90,90,90,0.5)'
 const CAPTION_PAD_PX = 8
 
 // A box standing for steps the cut did not load says so in its own words,
@@ -475,7 +480,7 @@ export function notShownCaption(
   widthPx: number,
   textPx: (text: string) => number,
 ) {
-  return [`${formatBp(bp)} · ${LENGTH_ONLY_TEXT}`, LENGTH_ONLY_TEXT].find(
+  return [hollowMarkText(bp), LENGTH_ONLY_TEXT].find(
     text => textPx(text) + CAPTION_PAD_PX <= widthPx,
   )
 }
@@ -577,20 +582,19 @@ export function drawTubeMap(
   }
   const stroke = frame.darkMode ? '#d0d0d0' : '#000000'
   const fill = frame.darkMode ? 'rgba(40,40,40,0.4)' : 'rgba(255,255,255,0.4)'
+  const hollowFill = frame.darkMode ? HOLLOW_DARK_FILL : HOLLOW_FILL
   ctx.lineWidth = outlineWidth(frame)
   for (const node of picture.nodes) {
     if (visible(node) && node.name !== frame.highlightNode) {
       ctx.beginPath()
       trace(ctx, node.commands, x, y)
       const tint = frame.nodeColors?.get(node.name)
-      ctx.fillStyle = tint ?? fill
-      ctx.strokeStyle = stroke
-      ctx.globalAlpha = tint ? NODE_TINT_ALPHA : 1
+      ctx.fillStyle = node.notShown ? hollowFill : (tint ?? fill)
+      ctx.strokeStyle = node.notShown ? NOT_LOADED_CSS : stroke
+      ctx.globalAlpha = tint && !node.notShown ? NODE_TINT_ALPHA : 1
       ctx.fill()
       ctx.globalAlpha = outlineAlpha(x(node.x1) - x(node.x0))
-      ctx.setLineDash(node.notShown ? NOT_SHOWN_DASH : [])
       ctx.stroke()
-      ctx.setLineDash([])
       ctx.globalAlpha = 1
     }
   }

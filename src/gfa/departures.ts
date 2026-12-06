@@ -235,12 +235,6 @@ export const ownGapText = (
 // a lifted walk's graph sequence the cut did not keep
 export const OUTSIDE_TEXT = 'out of view'
 
-export const LENGTH_ONLY_TEXT = 'length only'
-
-export const NOT_READ_TEXT = 'not read yet'
-
-export const NOT_READ_KEY_TEXT = `${LENGTH_ONLY_TEXT}: sequence ${NOT_READ_TEXT}`
-
 // steps the source states on the reference at passes the cut does not hold,
 // after an amount and the reference's name: `0.9 kb GRCh38 from elsewhere`
 export const FROM_ELSEWHERE_TEXT = 'from elsewhere'

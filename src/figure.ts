@@ -60,6 +60,7 @@ import { THREAD_PX } from './renderer/walkLanes'
 import { version } from './version'
 import { axisScaleOf, viewportOf } from './viewport'
 
+import type { KeyedAbridged } from './abridgedKey'
 import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { GeneModel, GenePin } from './genes/genePins'
 import type { GraphSpec } from './grammar/spec'
@@ -123,6 +124,7 @@ export interface FigureOptions {
     rowGenes?: Map<string, RowGene[]>
     rowGeneGaps?: GeneGaps
   }
+  abridged?: KeyedAbridged
 }
 
 const FONT = 'font-family="Helvetica, Arial, sans-serif" font-size="11"'
@@ -664,6 +666,8 @@ export function figureSvg(
         genePins: pins,
         halos,
         unlabelled,
+        abridged: o.abridged,
+        medium: 'print',
       }),
       'key',
     )
@@ -690,6 +694,8 @@ export function figureSvg(
         ramp: rampInterval,
         genes: rowGenes?.size ? o.rowGeneGaps : undefined,
         annotation: o.rowAnnotation,
+        abridged: o.abridged,
+        medium: 'print',
       }).forEach((entry, i) => {
         keys.push((x, y) => {
           const key = walkRowsKeyTree([entry], x, y, `rows-key-${i}`)
@@ -745,7 +751,7 @@ export function figureSvg(
       const walk = panel.walks[0]!
       parts.push(
         entrySvg(
-          walkKeyEntry(walk, labelOf(walk.name), walkReference),
+          walkKeyEntry(walk, labelOf(walk.name), walkReference, 'print'),
           `key${i}`,
         )(x + 6, y + 2).markup,
         `<svg x="${x}" y="${y + FACET_TITLE_PX}" width="${grid.width}" height="${grid.height}">${drawing(laidOut.views[i], grid.width, grid.height)}</svg>`,
@@ -828,6 +834,8 @@ export function figureSvg(
         annotation: o.rowAnnotation,
         markUnloaded: true,
         pitch: frame,
+        abridged: o.abridged,
+        medium: 'print',
       }),
       6,
       height + frame.height,

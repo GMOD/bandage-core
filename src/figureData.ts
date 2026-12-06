@@ -78,7 +78,10 @@ import type { LiftedWalk, WalkLift } from './walkHighlight'
 // Widths are css px, which a host draws at an absolute size, as the canvas
 // does; y grows downward, as on screen.
 
-export type FigureDataOptions = Pick<FigureOptions, 'spec' | 'genes'>
+export type FigureDataOptions = Pick<
+  FigureOptions,
+  'spec' | 'genes' | 'abridged'
+>
 
 type Columns<T> = { [K in keyof T]: T[K][] }
 
@@ -1056,6 +1059,8 @@ export function figureData(
     marks,
     genePins: pinned,
     unlabelled: placed.unlabelled,
+    abridged: o.abridged,
+    medium: 'print',
   })
 
   const passes = columns<PassRow>({

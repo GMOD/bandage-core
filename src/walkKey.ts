@@ -1,12 +1,10 @@
-import {
-  GAP_CAUSE_TEXT,
-  NOT_READ_TEXT,
-  OUTSIDE_TEXT,
-  ownGapText,
-} from './gfa/departures'
+import { LENGTH_ONLY_TEXT, notReadYetText } from '@gmod/gfa-tabix'
+
+import { GAP_CAUSE_TEXT, OUTSIDE_TEXT, ownGapText } from './gfa/departures'
 import { formatBp, groupDigits } from './graphLabels'
 import { panSNHaplotype } from './pansn'
 
+import type { KeyMedium } from './abridgedKey'
 import type { LiftedWalk } from './walkHighlight'
 
 // `contig:start-end (length)`, 1-based and closed as `formatLocus` writes it, of
@@ -21,6 +19,8 @@ export function rangeText(
   return `${contig ? `${contig}:` : ''}${groupDigits(s + 1)}-${groupDigits(e)} (${formatBp(e - s)})`
 }
 
+const amount = (bp: number, text: string) => `${formatBp(bp)} ${text}`
+
 // A lifted walk's key in words, for a legend row or a facet panel's title: the
 // bp of its steps not loaded and what its pieces leave out, and for a lane that
 // shades,
@@ -29,6 +29,7 @@ export function rangeText(
 export function walkKey(
   walk: LiftedWalk,
   reference?: { name?: string; start: number; end: number },
+  medium: KeyMedium = 'app',
 ) {
   const { field } = walk.encoding
   const own = walk.range
@@ -44,27 +45,33 @@ export function walkKey(
   const spanned = walk.extent ? walk.extent.end - walk.extent.start : walk.bp
   const unstated = spanned - walk.bp - walk.missingBp - walk.ownBp
   const outside = walk.readBp ?? unstated
+  const unread = walk.readBp === undefined ? 0 : unstated - walk.readBp
   const gaps = [
-    [walk.unloadedBp, NOT_READ_TEXT],
-    [walk.missingBp, GAP_CAUSE_TEXT.missing],
+    [
+      walk.unloadedBp,
+      medium === 'print'
+        ? amount(walk.unloadedBp, LENGTH_ONLY_TEXT)
+        : notReadYetText(walk.unloadedBp),
+    ],
+    [walk.missingBp, amount(walk.missingBp, GAP_CAUSE_TEXT.missing)],
     [
       walk.ownBp,
-      ownGapText(
-        walk.referencePath &&
-          (panSNHaplotype(walk.referencePath) ?? walk.referencePath),
-        walk.revisited,
+      amount(
+        walk.ownBp,
+        ownGapText(
+          walk.referencePath &&
+            (panSNHaplotype(walk.referencePath) ?? walk.referencePath),
+          walk.revisited,
+        ),
       ),
     ],
-    [
-      walk.readBp === undefined ? 0 : unstated - walk.readBp,
-      GAP_CAUSE_TEXT.unread,
-    ],
-    [outside, OUTSIDE_TEXT],
+    [unread, amount(unread, GAP_CAUSE_TEXT.unread)],
+    [outside, amount(outside, OUTSIDE_TEXT)],
   ] as const
   return {
     gaps: gaps
       .filter(([bp]) => bp > 0)
-      .map(([bp, text]) => `, ${formatBp(bp)} ${text}`)
+      .map(([, text]) => `, ${text}`)
       .join(''),
     shades: field !== 'walk',
     scale,

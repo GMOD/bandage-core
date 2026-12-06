@@ -383,7 +383,6 @@ function textRecorder() {
     moveTo: () => {},
     quadraticCurveTo: () => {},
     rect: () => {},
-    setLineDash: () => {},
     stroke: () => {},
     strokeStyle: '',
     strokeText: () => {},

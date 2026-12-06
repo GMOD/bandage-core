@@ -91,9 +91,9 @@ Where some haplotypes pass through very many nodes, usually in a satellite
 array, gfa-to-tabix stores those haplotypes' nodes separately. A viewer that
 does not ask for them gets only the length of each such part. bandage-core draws
 it hollow and grey: as a bar in walk rows, a node in the graph layouts, and a
-dashed box labelled `length only` in the tube map. bandage-core builds ribbons,
-shared blocks and the shared row order by comparing nodes, so it leaves these
-haplotypes out of them and ends the text beside their bars with
+pale grey box labelled `length only` in the tube map. bandage-core builds
+ribbons, shared blocks and the shared row order by comparing nodes, so it leaves
+these haplotypes out of them and ends the text beside their bars with
 `· not compared`.
 
 ## For a host app
@@ -109,7 +109,8 @@ haplotypes out of them and ends the text beside their bars with
 - When `rowsNeedingRoutes(rows)` is above zero, load those rows' `abridgedSteps`
   before relying on ribbons or the shared row order
 - In a key, draw the hollow grey as `NOT_LOADED_CSS` around
-  `NOT_LOADED_FILL_CSS`, labelled `NOT_READ_KEY_TEXT`
+  `NOT_LOADED_FILL_CSS`, labelled `abridgedKeyText(abridged)` from the cut's
+  `abridged`
 - Load every part before writing a GFA for another tool. `graphTablesGFA` tags a
   part loaded as a length only with `nl:i:1` on its S line, which other tools
   ignore, so they would read it as a real segment

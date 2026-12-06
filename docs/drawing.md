@@ -98,9 +98,11 @@ tips off.
 A placeholder stands for walk sequence not loaded with the region.
 
 - Drawn hollow and grey (`placeholder` on the node), so it can't pass for real
-  sequence. Key it with `NOT_LOADED_CSS`, `NOT_LOADED_FILL_CSS` and
-  `NOT_READ_KEY_TEXT`, `length only: sequence not read yet`. In the tube map it
-  is a dashed box, `300 bp · length only`
+  sequence, with a solid grey rim in every drawing: dashes mean a deletion or a
+  gap. Key it with `NOT_LOADED_CSS`, `NOT_LOADED_FILL_CSS` and
+  `abridgedKeyText(abridged)`, `length only: sequence not read yet`, with
+  `abridgedCountText(abridged)`, `3 of 90 haplotypes`, under it. In the tube map
+  it is a pale grey box, `300 bp · length only`
 - Its length is labelled, longest first, while there is room. Nearby
   placeholders share one label. `layoutLabels` returns the rest as `unlabelled`;
   pass that to `graphKey` to show `N unlabelled, X or less each`

@@ -1,11 +1,13 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
+import { hollowKeyText } from '@gmod/gfa-tabix'
+
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
 import { parseGFA } from './gfa-core/index'
-import { NOT_READ_KEY_TEXT, departureTable } from './gfa/departures'
+import { departureTable } from './gfa/departures'
 import { convertGFAToGraph } from './gfa/gfaConverter'
 import { gfaTables } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
@@ -433,14 +435,12 @@ test('sequence length only is keyed only where a hollow one is drawn', () => {
   const hollow = withNodes(graph, name =>
     name === 'a1' ? { placeholder: true } : {},
   )
-  expect(texts(graph)).not.toContain(NOT_READ_KEY_TEXT)
-  expect(texts(hollow)).toContain(NOT_READ_KEY_TEXT)
+  expect(texts(graph)).not.toContain(NOT_READ_KEY)
+  expect(texts(hollow)).toContain(NOT_READ_KEY)
   expect(texts(hollow, { lift: lifting(hollow, [REF]) })).not.toContain(
-    NOT_READ_KEY_TEXT,
+    NOT_READ_KEY,
   )
-  expect(texts(hollow, {}, { drawsNodes: false })).not.toContain(
-    NOT_READ_KEY_TEXT,
-  )
+  expect(texts(hollow, {}, { drawsNodes: false })).not.toContain(NOT_READ_KEY)
 })
 
 // placeholders on loops drawn 6 px long, 20 px apart in two rows of a 1200 by
@@ -478,6 +478,8 @@ function unlabelledOf(lengths: number[]) {
   }).unlabelled
 }
 
+const NOT_READ_KEY = hollowKeyText('app', true, 'size')
+
 const withPlaceholder = withNodes(graph, name =>
   name === 'a1' ? { placeholder: true } : {},
 )
@@ -495,11 +497,71 @@ test('sequence length only says how many placeholders went unlabelled and how lo
   ).toBe('91 unlabelled, 1.8 kb or less each')
 })
 
+const hollowWalk = (
+  name: string,
+  loadable: boolean,
+  reason: 'size' | 'unread' = 'size',
+) => ({ name, bp: 1200, haplotype: name, loadable, reason })
+
+const hollowRow = (
+  hollow: ReturnType<typeof hollowWalk>[],
+  o: Partial<GraphKeyOptions> = {},
+) =>
+  entries(
+    withPlaceholder,
+    {},
+    {
+      abridged: { hollow, hollowHaplotypes: hollow.length, haplotypes: 8 },
+      ...o,
+    },
+  ).find(e => e.key === 'not-shown')
+
+test('sequence length only says whether a load can read it, and counts the haplotypes under it', () => {
+  expect(
+    hollowRow([hollowWalk('a#1', false), hollowWalk('b#1', true)]),
+  ).toMatchObject({
+    text: 'length only: sequence not read yet',
+    under: '2 of 8 haplotypes',
+  })
+  expect(hollowRow([hollowWalk('a#1', false)])?.text).toBe(
+    'length only: too large to read here',
+  )
+  expect(
+    hollowRow([
+      hollowWalk('a#1', false, 'unread'),
+      hollowWalk('b#1', false, 'unread'),
+    ])?.text,
+  ).toBe('length only: sequence could not be read')
+  expect(
+    hollowRow([hollowWalk('a#1', false, 'unread'), hollowWalk('b#1', false)])
+      ?.text,
+  ).toBe('length only: too large to read here')
+  expect(hollowRow([hollowWalk('a#1', true)], { medium: 'print' })?.text).toBe(
+    'length only: sequence not read',
+  )
+})
+
+test('the haplotype count goes ahead of the unlabelled placeholders, and a reserved line keeps it', () => {
+  expect(
+    hollowRow([hollowWalk('a#1', true)], {
+      unlabelled: { count: 3, smallest: 1, largest: 1 },
+    })?.under,
+  ).toBe('1 of 8 haplotypes · 3 unlabelled, each 1 bp')
+  expect(
+    hollowRow([hollowWalk('a#1', true)], { unlabelled: 'reserved' }),
+  ).toMatchObject({ under: '1 of 8 haplotypes', reserved: true })
+  expect(
+    entries(withPlaceholder, {}, { unlabelled: 'reserved' }).find(
+      e => e.key === 'not-shown',
+    ),
+  ).toMatchObject({ under: '', reserved: true })
+})
+
 test('sequence length only carries no count where every placeholder is labelled', () => {
   const ones = (n: number) => Array.from({ length: n }, () => 1)
   const budget = nodeLabelBudget(1200, 320)
   const all = notShown(ones(budget))
-  expect(all?.text).toBe(NOT_READ_KEY_TEXT)
+  expect(all?.text).toBe(NOT_READ_KEY)
   expect(all).not.toHaveProperty('under')
   expect(notShown(ones(budget + 1))?.under).toBe('1 unlabelled, 1 bp')
 })
@@ -1691,7 +1753,7 @@ test('the census fails on a planted extra entry and on a planted missing one', (
     ...sections,
     {
       id: 'not-shown',
-      entries: [{ key: 'not-shown', text: NOT_READ_KEY_TEXT }],
+      entries: [{ key: 'not-shown', text: NOT_READ_KEY }],
     },
   ]
   expect(census(planted, batch, s).extra).toEqual(['not-shown'])

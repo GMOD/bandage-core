@@ -1,6 +1,8 @@
+import { hollowHoverText } from '@gmod/gfa-tabix'
+
+import { hollowWalkOf } from './abridgedKey'
 import { isBackbone } from './anchoredNodes'
-import { NOT_READ_TEXT } from './gfa/departures'
-import { formatBp, formatBpSpan, groupDigits } from './graphLabels'
+import { formatBpSpan, groupDigits } from './graphLabels'
 import { paddedFeet } from './layout/replacementFeet'
 import { panSNHaplotype } from './pansn'
 import { sampleContigLabel } from './reference'
@@ -10,6 +12,7 @@ import type { DeletionEdge } from './deletionEdges'
 import type { DeletionRoutes } from './layout/deletionRoutes'
 import type { PaddedFoot } from './layout/replacementFeet'
 import type { Graph, GraphEdge, GraphNode } from './types'
+import type { HollowWalk } from '@gmod/gfa-tabix'
 
 // A span as a reader states one: 1-based and inclusive, the way a node's own
 // location reads, so a deletion and the nodes around it can be compared.
@@ -146,12 +149,21 @@ export const placeholderWalk = (node: GraphNode) =>
   node.placeholder ? (node.stable?.refName ?? node.name) : undefined
 
 // What a hovered placeholder says in place of a node's name, length and
-// depth: whose route it is part of and why its nodes are not drawn
-export function placeholderHoverText(node: GraphNode) {
+// depth, in the reader's words for its walk among the cut's `hollow`
+export function placeholderHoverText(
+  node: GraphNode,
+  hollow?: readonly HollowWalk[],
+) {
   const walk = placeholderWalk(node)
+  const held = walk === undefined ? undefined : hollowWalkOf(hollow, walk)
   return walk === undefined
     ? undefined
-    : `${panSNHaplotype(walk) ?? walk}: ${formatBp(node.length)} here, ${NOT_READ_TEXT}`
+    : hollowHoverText(
+        panSNHaplotype(walk) ?? walk,
+        node.length,
+        held?.loadable ?? true,
+        held?.reason ?? 'size',
+      )
 }
 
 const feetCache = weakMemo<Graph, ReadonlyMap<number, PaddedFoot>>()

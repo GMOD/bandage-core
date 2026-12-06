@@ -30,7 +30,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.haplotypes':
     'the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order',
   'data.unabridged':
-    'the walks a walk-file cut reads in full, where the file abridges them and a cut would read each stretch off the reference as a length only, drawn hollow: `"auto"`, the default, every walk where the cut then fits its budget and none where it does not; `true` every walk, `false` none, or a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`)',
+    'the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `true` every walk; `false` none. A walk named, or every walk under `true`, that does not fit fails a figure',
   'data.context':
     "the bp a cut keeps past the region's ends; 1000 in `bandage-figure`",
   'data.hops':

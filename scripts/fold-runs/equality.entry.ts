@@ -95,23 +95,29 @@ async function cutGraph(
   preset: string,
 ) {
   const { refName, start, end } = region
-  const { tables } = await reader.getGraphForRange(refName, start, end, {
-    ...CUT_PRESETS.browser,
-    ...NO_LIMITS,
-    ...presetOptions(preset),
-  })
-  return loadGraph(tables, `${region.refName}:${region.start}-${region.end}`)
+  const { tables, abridged } = await reader.getGraphForRange(
+    refName,
+    start,
+    end,
+    { ...CUT_PRESETS.browser, ...NO_LIMITS, ...presetOptions(preset) },
+  )
+  return {
+    graph: loadGraph(tables, `${region.refName}:${region.start}-${region.end}`),
+    inFull: abridged.inFull,
+  }
 }
 
 async function readRuns(
   reader: WalkFile,
   { refName, start, end }: ReturnType<typeof parseWindow>,
   preset: string,
+  inFull?: readonly string[],
 ) {
   return reader.getRunsForRange(refName, start, end, {
     byteBudget: Infinity,
     departureByteBudget: Infinity,
     ...presetOptions(preset),
+    inFull,
   })
 }
 
@@ -196,10 +202,10 @@ async function both(
   where: string,
 ) {
   const t0 = now()
-  const graph = await cutGraph(openReader(), region, preset)
+  const { graph, inFull } = await cutGraph(openReader(), region, preset)
   const tCut = now() - t0
   const t1 = now()
-  const runs = await readRuns(openReader(), region, preset)
+  const runs = await readRuns(openReader(), region, preset, inFull)
   const tRuns = now() - t1
   const departing = [...new Set(graph.departures?.names ?? [])]
   const fragments = new Set(runs.walks.names)

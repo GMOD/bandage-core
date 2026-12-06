@@ -39,7 +39,7 @@ export async function cutTables(
       departureByteBudget: Infinity,
       nodeLimit: Infinity,
       keep: walksKept(o.haplotypes, refName),
-      ...(o.loaded ? { expand: () => true } : {}),
+      unabridged: o.loaded === true,
     })
   return o.gaps
     ? graph.tables(kept, fragments, departures, gaps)

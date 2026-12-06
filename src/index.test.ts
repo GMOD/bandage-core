@@ -9,13 +9,19 @@ import { build } from 'esbuild'
 
 // Pages like panbandage bundle this package on their own, so a host, a state
 // tree or a UI framework reached from here would land in a page that has none
-// of them. These are the packages it may take from outside src/ instead.
+// of them. These are the packages it may take from outside src/ instead:
+// the walk-file reader comes for its words for hollow walks.
 const ALLOWED = [
   /^@jbrowse\/tubemap-core\/(dist|esm)\//,
   /^@jbrowse\/graph-fmmm-layout\/esm\//,
   /^@jbrowse\/graph-fold\/esm\//,
   /^@jbrowse\/graph-stress-layout\/esm\//,
   /^@gmod\/gbz-base\/(dist|esm)\//,
+  /^@gmod\/gfa-tabix\/esm\//,
+  /^@gmod\/bgzf-filehandle\/esm\//,
+  /^@gmod\/shared-read-cache\//,
+  /^generic-filehandle2\/esm\//,
+  /^pako-esm2\/esm\//,
 ]
 
 // What panbandage imports. Dropping one breaks that page at its next upgrade,

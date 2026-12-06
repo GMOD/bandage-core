@@ -167,7 +167,7 @@ export function figureScene(
     referenceName,
     walkReference: reference,
     keyText: (walk: LiftedWalk) => {
-      const key = walkKey(walk, reference)
+      const key = walkKey(walk, reference, 'print')
       return { note: key.gaps, scale: key.scale }
     },
     geometry: (highlight: WalkLift | undefined, axis: AxisScale) =>

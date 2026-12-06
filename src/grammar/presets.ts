@@ -62,21 +62,21 @@ export const NODE_WIDTH_PRESETS: readonly Preset<
     value: 'walks',
     label: 'By walks',
     description:
-      'As wide as the passes the walks make through a node, or in a graph folded to threads the haplotypes that walk it, each once, on one linear scale with links by walks; unfolded, the widths at a fork add up. One width while a walk holds nodes not loaded, and by depth in a graph without walks.',
+      'As wide as the passes the walks make through a node, or in a graph folded to threads the haplotypes that walk it, each once, on one linear scale with links by walks; unfolded, the widths at a fork add up. One width where some haplotypes are length only, and by depth in a graph without walks.',
     channel: { field: 'depth', scale: { type: 'linear' } },
   },
   {
     value: 'depth',
     label: 'By depth',
     description:
-      'Wider the more paths carry a node, on the square root of its depth against the mean. A graph with one depth everywhere draws one width, and so does one whose walks hold nodes not loaded.',
+      'Wider the more paths carry a node, on the square root of its depth against the mean. A graph with one depth everywhere draws one width, and so does one where some haplotypes are length only.',
     channel: { field: 'depth', scale: { type: 'sqrt' } },
   },
   {
     value: 'frequency',
     label: 'By frequency',
     description:
-      'As wide as the share of haplotypes that pass a node, or its AF tag: full width at 100%, half at 50%, and, unfolded, wider where a haplotype passes it more than once. One width while a walk holds nodes not loaded and no AF tag is stated.',
+      'As wide as the share of haplotypes that pass a node, or its AF tag: full width at 100%, half at 50%, and, unfolded, wider where a haplotype passes it more than once. One width where some haplotypes are length only and no AF tag is stated.',
     channel: { field: 'frequency' },
   },
   {
@@ -100,7 +100,7 @@ export const LINK_WIDTH_PRESETS: readonly Preset<
     value: 'walks',
     label: 'By walks',
     description:
-      'As wide as the passes the walks make along a link, or in a graph folded to threads the haplotypes that take it, each once, on the linear scale of nodes by walks; unfolded, the widths at a fork add up. One width while a walk holds nodes not loaded, and in a graph without walks.',
+      'As wide as the passes the walks make along a link, or in a graph folded to threads the haplotypes that take it, each once, on the linear scale of nodes by walks; unfolded, the widths at a fork add up. One width where some haplotypes are length only, and in a graph without walks.',
     channel: { field: 'depth', scale: { type: 'linear' } },
   },
 ]

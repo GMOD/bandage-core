@@ -1,8 +1,10 @@
+import { offReferenceKeyText } from '@gmod/gfa-tabix'
+
+import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { SHORT_SKIP_KEY, deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
-import { NOT_READ_KEY_TEXT } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS, NODE_ACCESSORS } from './grammar/fields'
 import { compileWidthScale, cssAbgr, hashesValues } from './grammar/scale'
@@ -51,7 +53,6 @@ import {
   SITE_PALE_KEY,
   SITE_TICK_KEY,
   siteGroupTickKey,
-  offReferenceKey,
   siteOffKey,
   threadCount,
   threadLabel,
@@ -63,6 +64,7 @@ import { liftedStops } from './walkEncoding'
 import { fadedKey } from './walkHighlight'
 import { rangeText, walkKey } from './walkKey'
 
+import type { KeyMedium, KeyedAbridged } from './abridgedKey'
 import type { GenePin } from './genes/genePins'
 import type { FieldValue } from './grammar/scale'
 import type {
@@ -129,6 +131,7 @@ export interface GraphKeyEntry {
   hover?: string
   swatch?: GraphKeySwatch
   walk?: LiftedWalk
+  reserved?: boolean
 }
 
 export type GraphKeySectionId =
@@ -454,6 +457,8 @@ export interface GraphKeyOptions {
   // false: no entry counts haplotypes, neither a lifted thread's line nor a
   // thickness, for a host whose own rows give each count
   counts?: boolean
+  abridged?: KeyedAbridged
+  medium?: KeyMedium
 }
 
 // faded strokes paint as one layer, so the key's ink is exactly theirs
@@ -546,6 +551,14 @@ export function unlabelledText(unlabelled?: UnlabelledPlaceholders) {
       : unlabelled.smallest === unlabelled.largest
         ? `${n} unlabelled, each ${formatBp(unlabelled.largest)}`
         : `${n} unlabelled, ${formatBp(unlabelled.largest)} or less each`
+}
+
+function hollowUnder(count: string, unlabelled: GraphKeyOptions['unlabelled']) {
+  const reserved = unlabelled === 'reserved'
+  const under = [count, reserved ? '' : unlabelledText(unlabelled)]
+    .filter(text => text !== '')
+    .join(' · ')
+  return reserved ? { under, reserved } : under === '' ? {} : { under }
 }
 
 export function tooSmallText(nodes: number, skips: number, underBp = 0) {
@@ -760,8 +773,9 @@ export function walkKeyEntry(
   walk: LiftedWalk,
   label: string,
   reference: { name?: string; start: number; end: number } | undefined,
+  medium?: KeyMedium,
 ): GraphKeyEntry {
-  const key = walkKey(walk, reference)
+  const key = walkKey(walk, reference, medium)
   const stops = keyStops(walk)
   const thread = walk.count !== undefined
   return {
@@ -896,7 +910,7 @@ export function graphKey(
   const offReference = (key: string) =>
     entry(
       key,
-      graph.threadFold ? siteOffKey(reference) : offReferenceKey(reference),
+      graph.threadFold ? siteOffKey(reference) : offReferenceKeyText(reference),
       {
         kind: 'chip',
         ink: REFERENCE_RAMP_ALT_COLOR,
@@ -1015,7 +1029,7 @@ export function graphKey(
     ...(o.panels
       ? []
       : (o.lift?.walks ?? []).flatMap((w, lane) => {
-          const own = walkKeyEntry(w, label(w.name), walkReference)
+          const own = walkKeyEntry(w, label(w.name), walkReference, o.medium)
           const walkEntry =
             legended(
               [own],
@@ -1297,17 +1311,13 @@ export function graphKey(
     drawsNodes && o.marks.placeholder
       ? [
           {
-            ...entry('not-shown', NOT_READ_KEY_TEXT, {
+            ...entry('not-shown', abridgedKeyText(o.abridged, o.medium), {
               kind: 'hollow',
               ink: NOT_LOADED_FILL_COLOR,
               rim: NOT_LOADED_COLOR,
               rimPx: NOT_LOADED_RIM_PX,
             }),
-            ...(o.unlabelled === 'reserved'
-              ? { under: '' }
-              : o.unlabelled
-                ? { under: unlabelledText(o.unlabelled) }
-                : {}),
+            ...hollowUnder(abridgedCountText(o.abridged), o.unlabelled),
           },
         ]
       : []

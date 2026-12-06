@@ -1,11 +1,11 @@
-import { WalkFile } from '@gmod/gfa-tabix'
+import { WalkFile, hollowKeyText } from '@gmod/gfa-tabix'
 
 import { isOffReference } from './anchoredNodes'
 import { bubbleLabel } from './bubbles/bubbleLabel'
 import { graphBubbles } from './bubbles/superbubbles'
 import { serializeEl } from './el'
 import { figureSvg } from './figure'
-import { NOT_READ_KEY_TEXT, departureTable } from './gfa/departures'
+import { departureTable } from './gfa/departures'
 import { graphFromTables, graphTablesGFA } from './gfa/graphTables'
 import { writeRgfa } from './gfa/writeRgfa'
 import { placeholderHoverText } from './hoverText'
@@ -71,7 +71,7 @@ async function cut(
   const { graph, kept, fragments, departures, gaps, placeholders } =
     await reader.getCutForRange(`R#0#${contig}`, start, end, {
       ...(o.context === undefined ? {} : { context: o.context }),
-      ...(o.loaded ? { expand: () => true } : {}),
+      unabridged: o.loaded === true,
     })
   const tables = o.gaps
     ? graph.tables(kept, fragments, departures, gaps)
@@ -272,7 +272,7 @@ test('under a node layout the walk strip draws a run not loaded hollow, as the g
   expect(serializeEl(walkRowsTree(rows, frame))).not.toContain(NOT_LOADED_CSS)
   expect(
     walkRowsKey(rows, { markUnloaded: true }).map(entry => entry.label),
-  ).toContain(NOT_READ_KEY_TEXT)
+  ).toContain(hollowKeyText('app', true, 'size'))
 })
 
 test('a placeholder hovered says whose route it stands in for, and no depth', () => {
@@ -280,6 +280,15 @@ test('a placeholder hovered says whose route it stands in for, and no depth', ()
   const [a] = graph.nodes.filter(node => node.placeholder)
   expect(placeholderHoverText(a!)).toBe('A#1: 500 bp here, not read yet')
   expect(placeholderHoverText(graph.nodes[0]!)).toBeUndefined()
+  const hollow = (loadable: boolean, reason: 'size' | 'unread') => [
+    { name: 'A#1#a', bp: 500, haplotype: 'A#1', loadable, reason },
+  ]
+  expect(placeholderHoverText(a!, hollow(false, 'size'))).toBe(
+    'A#1: 500 bp here, too large to read in this region',
+  )
+  expect(placeholderHoverText(a!, hollow(false, 'unread'))).toBe(
+    'A#1: 500 bp here, sequence could not be read',
+  )
 })
 
 test('a walk-rows figure gives the row names a gutter of their own', async () => {
@@ -678,7 +687,7 @@ test('a folded tube map route through a placeholder is not loaded, and one throu
   expect(route('3+').placeholder).toBeUndefined()
 })
 
-test('a tube map box of steps not loaded is untinted and dashed, and says it was length only', () => {
+test('a tube map box of steps not loaded is pale grey with a solid grey rim, and says it was length only', () => {
   const drawing = layoutModeByValue('tubemap').run(
     besideTables(),
     undefined,
@@ -705,9 +714,10 @@ test('a tube map box of steps not loaded is untinted and dashed, and says it was
       node.notShown ? [[node.name, node.notShown.bp]] : [],
     ),
   ).toEqual([[placeholder.id, 300]])
-  const dashes: number[] = []
+  const strokes: string[] = []
   const texts: string[] = []
-  let dash: number[] = []
+  const styleText = (style: TubeMapContext['fillStyle']) =>
+    typeof style === 'string' ? style : 'gradient'
   const ctx: TubeMapContext = {
     beginPath: () => {},
     bezierCurveTo: () => {},
@@ -724,11 +734,10 @@ test('a tube map box of steps not loaded is untinted and dashed, and says it was
     moveTo: () => {},
     quadraticCurveTo: () => {},
     rect: () => {},
-    setLineDash: segments => {
-      dash = [...segments]
-    },
-    stroke: () => {
-      dashes.push(dash.length)
+    stroke() {
+      strokes.push(
+        `${styleText(this.fillStyle)} ${styleText(this.strokeStyle)}`,
+      )
     },
     strokeStyle: '',
     strokeText: () => {},
@@ -742,7 +751,9 @@ test('a tube map box of steps not loaded is untinted and dashed, and says it was
     yScale: 1,
     width: 1e6,
   })
-  expect(dashes.filter(n => n > 0)).toHaveLength(1)
+  expect(
+    strokes.filter(stroke => stroke.endsWith(` ${NOT_LOADED_CSS}`)),
+  ).toEqual([`rgba(244,244,244,0.6) ${NOT_LOADED_CSS}`])
   expect(texts.toSorted()).toEqual(['300 bp · length only', '500 bp'])
   const textPx = (text: string) => text.length * 6
   expect(notShownCaption(300, 200, textPx)).toBe('300 bp · length only')
@@ -854,7 +865,7 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
   expect(svg).toContain(
     `fill="${abgrHex(NOT_LOADED_FILL_COLOR)}" stroke="${abgrHex(NOT_LOADED_COLOR)}"`,
   )
-  expect(svg).toContain('not read yet</text>')
+  expect(svg).toContain('length only: sequence not read</text>')
   const allLoaded = loadGraph(
     {
       ...twinTables(),
@@ -866,7 +877,7 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
     figureSvg(allLoaded, layoutModeByValue('auto').run(allLoaded, undefined)!, {
       spec: { width: 600 },
     }),
-  ).not.toContain('not read yet')
+  ).not.toContain('sequence not read')
 })
 
 test('sample rows give no row for a placeholder, nor count it as sequence the reference lacks', async () => {
@@ -891,7 +902,7 @@ test('sample rows give no row for a placeholder, nor count it as sequence the re
 
 test('a graph over the node limit says how many of its nodes stand for stretches length only', () => {
   expect(() => loadGraph(twinTables(), 'cut', { maxNodes: 5 })).toThrow(
-    'Graph too large to draw: 6 nodes, 2 of them stretches not read yet (limit 5)',
+    'Graph too large to draw: 6 nodes, 2 of them length only (limit 5)',
   )
   expect(loadGraph(twinTables(), 'cut', { maxNodes: 6 }).nodes).toHaveLength(6)
 })
@@ -911,6 +922,7 @@ test('a lifted walk keeps a run not loaded in its own colour, counts its bp apar
   expect(a).toMatchObject({ steps: 2, bp: 2500, unloadedBp: 500 })
   expect(c).toMatchObject({ steps: 3, bp: 2500, unloadedBp: 0 })
   expect(walkKey(a!).gaps).toBe(', 500 bp not read yet')
+  expect(walkKey(a!, undefined, 'print').gaps).toBe(', 500 bp length only')
   expect(walkKey(c!).gaps).toBe('')
 })
 

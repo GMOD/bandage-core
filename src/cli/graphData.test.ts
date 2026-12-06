@@ -68,16 +68,35 @@ test("data.links: 'between' keeps the links other haplotypes take between the no
   expect(await links('between')).toBe(12)
 })
 
-test('data.unabridged reads in full the walks it names, every one by default where the cut fits, where the file abridges them', async () => {
+test('data.unabridged reads in full the walks it names, then as many others as fit, where the file abridges them', async () => {
   const cut = (unabridged?: 'auto' | boolean | string[]) =>
     read({ url: 'drawnedge.R.walks.gz', region: 'chr:0-30000', unabridged })
-  expect(placeholders((await cut()).tables)).toBe(0)
-  expect(placeholders((await cut('auto')).tables)).toBe(0)
-  expect(placeholders((await cut(false)).tables)).toBe(2)
-  expect(placeholders((await cut(['H#1#h'])).tables)).toBe(1)
-  expect(placeholders((await cut(['H#1'])).tables)).toBe(1)
-  expect(placeholders((await cut(['H'])).tables)).toBe(1)
-  expect(placeholders((await cut(true)).tables)).toBe(0)
+  const hollow = async (unabridged?: 'auto' | boolean | string[]) => {
+    const { tables, abridged } = await cut(unabridged)
+    return {
+      placeholders: placeholders(tables),
+      hollow: abridged.hollow.map(walk => walk.haplotype),
+      inFull: abridged.inFull,
+    }
+  }
+  expect(await hollow()).toEqual(await hollow('auto'))
+  expect(await hollow(false)).toMatchObject({ placeholders: 2, inFull: [] })
+  for (const named of [['H#1#h'], ['H#1'], ['H'], true] as const) {
+    expect(
+      await hollow(typeof named === 'boolean' ? named : [...named]),
+    ).toMatchObject({ placeholders: 0, hollow: [] })
+  }
+  expect((await hollow(['H'])).inFull).toContain('H#1#h')
+})
+
+test('a figure cut counts the haplotypes it leaves length only', async () => {
+  const { abridged } = await read({
+    url: 'drawnedge.R.walks.gz',
+    region: 'chr:0-30000',
+    unabridged: false,
+  })
+  expect(abridged.hollowHaplotypes).toBeGreaterThan(0)
+  expect(abridged.haplotypes).toBeGreaterThanOrEqual(abridged.hollowHaplotypes)
 })
 
 test('data.context is the graph kept past the region', async () => {

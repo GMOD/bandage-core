@@ -529,9 +529,6 @@ export type { DepartureTable, GraphTables } from './gfa/graphTables'
 export {
   FROM_ELSEWHERE_TEXT,
   GAP_CAUSE_TEXT,
-  NOT_READ_KEY_TEXT,
-  NOT_READ_TEXT,
-  LENGTH_ONLY_TEXT,
   OUTSIDE_TEXT,
   PLACEMENT_CHOICE_TEXT,
   departureAt,
@@ -548,6 +545,52 @@ export type {
   GapCause,
   GapPart,
 } from './gfa/departures'
+export {
+  ALWAYS_IN_FULL_TEXT,
+  HOLLOW_DETAILS_BODY_TEXT,
+  LENGTH_ONLY_HEADER_TEXT,
+  LENGTH_ONLY_TEXT,
+  MIN_REGION_BP,
+  ONE_WIDTH_NOTE_TEXT,
+  askedForText,
+  bpReadout,
+  displacedSince,
+  docsFirstMentionText,
+  hollowCountText,
+  hollowDetailsTitleText,
+  hollowHaplotypes,
+  hollowHoverActionText,
+  hollowHoverText,
+  hollowKeyText,
+  hollowMarkText,
+  hollowMessageText,
+  hollowNoteText,
+  loadAllInFullText,
+  loadInFullText,
+  loadedInFullText,
+  loadingText,
+  missedAdviceText,
+  missedErrorText,
+  missedText,
+  notReadYetText,
+  offReferenceKeyText,
+  readUnabridged,
+  removeAskedText,
+  sequenceUnreadText,
+  tooLargeHereText,
+  unreadErrorText,
+} from './abridgedKey'
+export type {
+  AbridgedCut,
+  HollowReason,
+  HollowWalk,
+  MissedName,
+  MissedWalks,
+  Unabridged,
+  WalkApp,
+} from './abridgedKey'
+export { abridgedCountText, abridgedKeyText, hollowWalkOf } from './abridgedKey'
+export type { KeyMedium, KeyedAbridged } from './abridgedKey'
 export { PathVisits, PathVisitsBuilder } from './pathVisits'
 export { walksThrough } from './walksThrough'
 export type { WalkThrough } from './walksThrough'

@@ -498,7 +498,9 @@ W\tA\t1\tchr\t0\t120000\t>r1>p1>r3`
 test("a figure writes the length of every node but the reference's by default, and a placeholder's alone with node lengths off", () => {
   const unloaded = anchorGraph(convertGFAToGraph(parseGFA(UNLOADED)), 'R')
   const unloadedLayout = layoutModeByValue('auto').run(unloaded, undefined)!
-  expect(figureSvg(unloaded, unloadedLayout)).toContain('not read yet</text>')
+  const svg = figureSvg(unloaded, unloadedLayout)
+  expect(svg).toContain('length only: sequence not read</text>')
+  expect(svg).not.toContain('yet')
   const written = (nodeLengths?: boolean) =>
     [
       ...figureSvg(unloaded, unloadedLayout, {

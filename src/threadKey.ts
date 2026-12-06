@@ -27,7 +27,5 @@ export const SITE_PALE_KEY = 'not every haplotype this long'
 export const SITE_TICK_KEY = 'tick: a length'
 export const siteGroupTickKey = (belowBp: number) =>
   `tick: a length, within ${formatBp(belowBp)}`
-export const offReferenceKey = (reference: string) =>
-  `sequence not on ${reference}'s path`
 export const siteOffKey = (reference: string) =>
   `not on ${reference}'s path: sequence not compared`

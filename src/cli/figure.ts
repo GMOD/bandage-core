@@ -4,6 +4,7 @@ import { access, open, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { hollowNoteText } from '@gmod/gfa-tabix'
 import { TabixIndexedFile } from '@gmod/tabix'
 
 import { figureSvg } from '../figure'
@@ -186,9 +187,10 @@ async function readSource(spec: GraphSpec, base: string) {
   return format === 'gfa'
     ? { source: await text(resolve(url)), name: path.basename(url) }
     : format === 'walks'
-      ? readWalkFile(cut(), resolve).then(({ tables, name }) => ({
+      ? readWalkFile(cut(), resolve).then(({ tables, name, abridged }) => ({
           source: tables,
           name,
+          abridged,
         }))
       : format === 'gbz'
         ? readGbz(spec, cut(), resolve)
@@ -234,10 +236,15 @@ async function renderSpec(spec: GraphSpec, base: string) {
         ? readGenes({ ...geneData, url: geneData.url }, laid, resolve)
         : undefined,
   )
-  const scene = figureScene(graph, layout, options)
+  const abridged = 'abridged' in source ? source.abridged : undefined
+  const figure = { ...options, abridged }
+  const scene = figureScene(graph, layout, figure)
   warnFallbacks(scene.fallbacks, spec)
   warnUnmatchedWalks(scene.unmatchedWalks, graph, source.name)
-  return figureSvg(graph, layout, options)
+  if (abridged && abridged.hollowHaplotypes > 0) {
+    console.warn(`bandage-figure: ${hollowNoteText(abridged)}`)
+  }
+  return figureSvg(graph, layout, figure)
 }
 
 const USAGE = 'usage: bandage-figure <spec.json> [-o figure.svg]'

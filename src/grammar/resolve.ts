@@ -1,3 +1,5 @@
+import { ONE_WIDTH_NOTE_TEXT } from '@gmod/gfa-tabix'
+
 import { parseRegion } from '../gbzCut'
 import {
   COUNT_LANE_LOG_PX,
@@ -265,12 +267,7 @@ function nodeWidth(
           depthSqrt({ field: 'depth' }, context, thickness),
         )
       : hidden
-        ? uniform(
-            context,
-            path,
-            'a walk holds nodes not loaded, which hide its passes: one width',
-            thickness,
-          )
+        ? uniform(context, path, ONE_WIDTH_NOTE_TEXT, thickness)
         : linear
           ? {
               ...channel,
@@ -328,7 +325,7 @@ function linkWidth(
           context,
           'links.encoding.strokeWidth',
           graph.paths?.length
-            ? 'a walk holds nodes not loaded, which hide its passes: one width'
+            ? ONE_WIDTH_NOTE_TEXT
             : 'by walks in a graph without walks: one width',
           LINK_PX,
         )

@@ -66,12 +66,15 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 
 ## Haplotypes
 
-| Export                          | What it does                                                                                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `walkLift(graph, spec)`         | highlights the resolved spec's `walks`: draws each along the nodes it passes through, colored from its start to its end, and fades the rest of the graph |
-| `facetLifts(graph, lift, spec)` | splits a highlight into one per haplotype, for a panel each, from the spec as stated                                                                     |
-| `walkKey(walk)`                 | the text of a highlighted haplotype's key: its coordinates, its length compared with the reference, and the sequence not drawn                           |
-| `walkRows(graph, region)`       | one bar per haplotype, showing its length across the region; see [Walk rows and departures](departures.md)                                               |
+| Export                                                                           | What it does                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `walkLift(graph, spec)`                                                          | highlights the resolved spec's `walks`: draws each along the nodes it passes through, colored from its start to its end, and fades the rest of the graph                                                                          |
+| `facetLifts(graph, lift, spec)`                                                  | splits a highlight into one per haplotype, for a panel each, from the spec as stated                                                                                                                                              |
+| `walkKey(walk)`                                                                  | the text of a highlighted haplotype's key: its coordinates, its length compared with the reference, and the sequence not drawn                                                                                                    |
+| `walkRows(graph, region)`                                                        | one bar per haplotype, showing its length across the region; see [Walk rows and departures](departures.md)                                                                                                                        |
+| `abridgedKeyText(abridged, medium)`, `abridgedCountText(abridged)`               | a hollow mark's key row and the count under it, `length only: sequence not read yet` and `3 of 90 haplotypes`, from a walk-file cut's `abridged`; `graphKey`, `walkRowsKey` and a figure's options take `abridged` and write both |
+| `placeholderHoverText(node, hollow)`, `hollowWalkOf(hollow, name)`               | a hollow node's hover in the reader's words for its walk among the cut's `abridged.hollow`                                                                                                                                        |
+| `hollowHoverText`, `loadInFullText`, `missedText`, `hollowNoteText` and the rest | every string for a hollow walk, re-exported from `@gmod/gfa-tabix` so the apps say the same thing; its [reads page](https://github.com/GMOD/gfa-tabix-js/blob/main/docs/reads.md#words-for-hollow-walks) lists them               |
 
 ## Genes and variants
 

@@ -1,9 +1,11 @@
+import { offReferenceKeyText } from '@gmod/gfa-tabix'
+
+import { abridgedKeyText } from '../abridgedKey'
 import { el, elOf } from '../el'
 import { nameable } from '../genes/geneNames'
 import {
   FROM_ELSEWHERE_TEXT,
   GAP_CAUSE_TEXT,
-  NOT_READ_KEY_TEXT,
   PLACEMENT_CHOICE_TEXT,
   departureOwnText,
   departureSpan,
@@ -34,6 +36,7 @@ import { ROW_HEIGHT_PX } from './rowSpacing'
 import { rowsNeedingRoutes } from './walkRowLinks'
 import { alongRow } from './walkRows'
 
+import type { KeyMedium, KeyedAbridged } from '../abridgedKey'
 import type { El, ElAttrs } from '../el'
 import type { GeneModel } from '../genes/genePins'
 import type { Departure, GapCause } from '../gfa/departures'
@@ -1001,6 +1004,8 @@ export function walkRowsKey(
     comparing?: { fetchLimit: number }
     // runs not loaded are drawn hollow, as under a node layout
     markUnloaded?: boolean
+    abridged?: Pick<KeyedAbridged, 'hollow'>
+    medium?: KeyMedium
     // the lifted walks' colours, which the rows they name take
     inks?: readonly RowInk[]
     // the drawn rows' pitch, which leaves out the on-path strip where rows
@@ -1033,7 +1038,7 @@ export function walkRowsKey(
               kind: 'bar',
               fill: o.ramp ? REFERENCE_RAMP_ALT_CSS : OFF_REFERENCE,
             },
-            label: `off ${reference}'s path${elsewhere ? `, or ${reference} ${FROM_ELSEWHERE_TEXT}` : ''}`,
+            label: `${offReferenceKeyText(reference)}${elsewhere ? `, or ${reference} ${FROM_ELSEWHERE_TEXT}` : ''}`,
           },
         ]
       : []
@@ -1059,7 +1064,7 @@ export function walkRowsKey(
   if (o.markUnloaded && rows.some(row => row.runs.some(run => run.unloaded))) {
     entries.push({
       swatch: { kind: 'bar', fill: NOT_LOADED_FILL_CSS, rim: NOT_LOADED_CSS },
-      label: NOT_READ_KEY_TEXT,
+      label: abridgedKeyText(o.abridged, o.medium),
     })
   }
   const region = bars.unit ? 'repeat' : 'window'
