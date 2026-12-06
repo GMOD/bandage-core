@@ -13,6 +13,7 @@ import type { LayoutModeValue } from '../layoutModeValues'
 import type { LayoutQuality } from '../layoutQualities'
 import type { TrackFit } from '../trackFit'
 import type { WalkScheme } from '../walkEncoding'
+import type { Unabridged } from '@gmod/gfa-tabix'
 
 export const NODE_FIELDS = [
   'node',
@@ -131,9 +132,10 @@ export const NODE_DEFAULT_SCHEMES: readonly (readonly [NodeField, Scheme])[] = [
 export const RESOLUTIONS = ['shared', 'independent'] as const
 export const DATA_FORMATS = ['gfa', 'walks', 'gbz', 'tabix'] as const
 export const DATA_LINKS = ['walked', 'between'] as const
+export const UNABRIDGED_WORDS = ['auto', 'all', 'none'] as const
 export const DATA_RESOLUTIONS = ['coarse', 'fine'] as const
 export const SNARLS = ['none', 'contained', 'overlapping'] as const
-export const GENE_FORMATS = ['gff3', 'bed'] as const
+export const GENE_FORMATS = ['gff3', 'gtf', 'bed'] as const
 export const TRANSFORM_STEPS = ['fold', 'merge', 'unstrand'] as const
 export const STATS = ['identity', 'route'] as const
 export const TUBE_SORTS = ['route'] as const
@@ -234,7 +236,7 @@ export interface GraphData {
   region?: string
   reference?: string
   haplotypes?: readonly string[]
-  unabridged?: 'auto' | boolean | readonly string[]
+  unabridged?: Unabridged
   context?: number
   hops?: number
   snarls?: (typeof SNARLS)[number]
@@ -428,7 +430,9 @@ export interface GraphSpec<S extends string = WalkScheme> {
 // What a walk-file reader takes for `data.unabridged`: "auto" where a spec
 // states none or an empty list
 export const unabridgedOf = ({ unabridged }: Pick<GraphData, 'unabridged'>) =>
-  readUnabridged(unabridged)
+  typeof unabridged === 'object' && 'only' in unabridged
+    ? unabridged
+    : readUnabridged(unabridged)
 
 // The keys a host draws, or reads before core is handed a graph, each with why
 export const HOST_DRAWN: Readonly<Record<string, string>> = {
@@ -445,6 +449,8 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'data.index': "its index, which a host's adapter or the CLI reads",
   'data.format.type': "how a host's adapter or the CLI reads it",
   'data.unabridged': "the walks a host's adapter or the CLI reads in full",
+  'data.unabridged.only':
+    "the walks a host's adapter or the CLI reads in full, with no others",
   'data.context': "the bp a host's adapter or the CLI reads past the region",
   'data.hops':
     "the link hops a host's segment-index cut follows past the region",

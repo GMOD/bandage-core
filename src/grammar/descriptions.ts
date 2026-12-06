@@ -30,7 +30,9 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.haplotypes':
     'the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order',
   'data.unabridged':
-    'the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `true` every walk; `false` none. A walk named, or every walk under `true`, that does not fit fails a figure',
+    'the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype',
+  'data.unabridged.only':
+    'the walks read in full, with no others: names as a list under `data.unabridged` gives them; an empty list reads none',
   'data.context':
     "the bp a cut keeps past the region's ends; 1000 in `bandage-figure`",
   'data.hops':
@@ -107,7 +109,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'genes.data.index':
     "a bgzipped file's `.tbi` or `.csi`, with which only the graph's stretch of the reference is read",
   'genes.data.format.type':
-    "the file's format, where its name or contents do not show it; `gff3` reads GTF too",
+    "the file's format, where its name or contents do not show it; `gff3` and `gtf` are read alike, so either names a GFF3 or a GTF file",
   'genes.data.names':
     'the genes drawn, by name as the file writes it, every one by default',
   'genes.data.hubs': 'JBrowse `config.json` URLs a host reads genes from',

@@ -33,6 +33,7 @@ import { drawn, firstDifference, orderedFigure } from './drawn'
 import type { WalkRunsTables } from '../../src/gfa/walkRuns'
 import type { ThreadEvent } from '../../src/threadFold'
 import type { Graph } from '../../src/types'
+import type { AbridgedCut } from '@gmod/gfa-tabix'
 
 const [path = '', windowList = '', ...rest] = process.argv.slice(2)
 const flag = (name: string) => {
@@ -103,7 +104,7 @@ async function cutGraph(
   )
   return {
     graph: loadGraph(tables, `${region.refName}:${region.start}-${region.end}`),
-    inFull: abridged.inFull,
+    abridged,
   }
 }
 
@@ -111,13 +112,13 @@ async function readRuns(
   reader: WalkFile,
   { refName, start, end }: ReturnType<typeof parseWindow>,
   preset: string,
-  inFull?: readonly string[],
+  cut?: AbridgedCut,
 ) {
   return reader.getRunsForRange(refName, start, end, {
     byteBudget: Infinity,
     departureByteBudget: Infinity,
     ...presetOptions(preset),
-    inFull,
+    unabridged: cut && { sameAs: cut },
   })
 }
 
@@ -202,10 +203,10 @@ async function both(
   where: string,
 ) {
   const t0 = now()
-  const { graph, inFull } = await cutGraph(openReader(), region, preset)
+  const { graph, abridged } = await cutGraph(openReader(), region, preset)
   const tCut = now() - t0
   const t1 = now()
-  const runs = await readRuns(openReader(), region, preset, inFull)
+  const runs = await readRuns(openReader(), region, preset, abridged)
   const tRuns = now() - t1
   const departing = [...new Set(graph.departures?.names ?? [])]
   const fragments = new Set(runs.walks.names)

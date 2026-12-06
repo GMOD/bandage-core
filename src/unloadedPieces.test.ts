@@ -1,4 +1,5 @@
-import { WalkFile, hollowKeyText } from '@gmod/gfa-tabix'
+import { WalkFile } from '@gmod/gfa-tabix'
+import { hollowKeyText } from '@gmod/gfa-tabix/text'
 
 import { isOffReference } from './anchoredNodes'
 import { bubbleLabel } from './bubbles/bubbleLabel'
@@ -54,6 +55,7 @@ import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { WalkRow, WalkRows, WalkRun } from './layout/walkRows'
 import type { TubeMapContext } from './tubeMap/draw'
+import type { HollowStatus } from '@gmod/gfa-tabix'
 
 // Walk format 8 files built by test_data/walks8/build.sh, every piece
 // abridged, cut by graph-walks 7 as the plugin cuts a walk-rows window: with
@@ -71,7 +73,7 @@ async function cut(
   const { graph, kept, fragments, departures, gaps, placeholders } =
     await reader.getCutForRange(`R#0#${contig}`, start, end, {
       ...(o.context === undefined ? {} : { context: o.context }),
-      unabridged: o.loaded === true,
+      unabridged: o.loaded === true ? 'all' : 'none',
     })
   const tables = o.gaps
     ? graph.tables(kept, fragments, departures, gaps)
@@ -272,7 +274,7 @@ test('under a node layout the walk strip draws a run not loaded hollow, as the g
   expect(serializeEl(walkRowsTree(rows, frame))).not.toContain(NOT_LOADED_CSS)
   expect(
     walkRowsKey(rows, { markUnloaded: true }).map(entry => entry.label),
-  ).toContain(hollowKeyText('app', true, 'size'))
+  ).toContain(hollowKeyText('app', 'loadable'))
 })
 
 test('a placeholder hovered says whose route it stands in for, and no depth', () => {
@@ -280,14 +282,20 @@ test('a placeholder hovered says whose route it stands in for, and no depth', ()
   const [a] = graph.nodes.filter(node => node.placeholder)
   expect(placeholderHoverText(a!)).toBe('A#1: 500 bp here, not read yet')
   expect(placeholderHoverText(graph.nodes[0]!)).toBeUndefined()
-  const hollow = (loadable: boolean, reason: 'size' | 'unread') => [
-    { name: 'A#1#a', bp: 500, haplotype: 'A#1', loadable, reason },
-  ]
-  expect(placeholderHoverText(a!, hollow(false, 'size'))).toBe(
+  const hollow = (status: HollowStatus) => ({
+    walks: [{ name: 'A#1#a', bp: 500, haplotype: 'A#1', status }],
+  })
+  expect(placeholderHoverText(a!, hollow('tooLarge'))).toBe(
     'A#1: 500 bp here, too large to read in this region',
   )
-  expect(placeholderHoverText(a!, hollow(false, 'unread'))).toBe(
+  expect(placeholderHoverText(a!, hollow('failed'))).toBe(
     'A#1: 500 bp here, sequence could not be read',
+  )
+  expect(placeholderHoverText(a!, undefined, 'print')).toBe(
+    'A#1: 500 bp here, not read',
+  )
+  expect(placeholderHoverText(a!, hollow('tooLarge'), 'print')).toBe(
+    'A#1: 500 bp here, not read',
   )
 })
 

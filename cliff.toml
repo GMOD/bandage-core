@@ -1,9 +1,7 @@
 # git-cliff configuration — https://git-cliff.org/docs/configuration
 #
-# Matches the shape used across the GMOD parser repos. The key setting is
-# filter_unconventional = false plus a catch-all `.*` parser at the end, so a
-# commit that isn't in "type: subject" form still lands in the changelog under
-# "Other Changes" instead of silently vanishing.
+# Each commit is one bullet: its subject line, then its body indented under
+# it. A commit that isn't in "type: subject" form goes under "Other Changes".
 
 [changelog]
 body = """
@@ -16,7 +14,13 @@ body = """
 ### {{ group | striptags | trim }}
 
 {% for commit in commits %}\
-- {% if commit.breaking %}**BREAKING** {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/GMOD/bandage-core/commit/{{ commit.id }}))
+{% set lines = commit.message | split(pat="\n") -%}
+{% set rest = lines | slice(start=1) | join(sep="\n") -%}
+{% set body = commit.body | default(value=rest) | split(pat="Co-Authored-By:") | first | trim -%}
+- {% if commit.breaking %}**BREAKING** {% endif %}{{ lines | first | trim | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/GMOD/bandage-core/commit/{{ commit.id }}))
+{% if body %}
+{{ body | indent(prefix="  ", first=true) }}
+{% endif -%}
 {% endfor %}
 {% endfor %}\
 """

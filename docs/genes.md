@@ -77,8 +77,8 @@ The file can be plain, gzipped or bgzipped:
   only the stretch of the reference in the graph is read. Use it for a
   genome-wide file. The index is not looked for beside the file, so name it
 
-`genes.data.format.type` is `gff3` or `bed`, and `gff3` reads GTF too. Leave it
-out in most cases:
+`genes.data.format.type` is `gff3`, `gtf` or `bed`. GFF3 and GTF are read by the
+same reader, so either word reads either file. Leave it out in most cases:
 
 - A file read whole is taken for BED when the second and third columns of its
   first data line are numbers, and for GFF3 or GTF otherwise

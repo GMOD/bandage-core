@@ -1,4 +1,4 @@
-import { LENGTH_ONLY_TEXT } from '@gmod/gfa-tabix'
+import { LENGTH_ONLY_TEXT } from '@gmod/gfa-tabix/text'
 
 import { formatBpSpan } from '../graphLabels'
 import { SATURATED_PATH_COUNT } from './bubbleLine'

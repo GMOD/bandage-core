@@ -223,9 +223,10 @@ Each holds for every host that draws through core.
   other scheme, so the reader refuses the rest. `GraphSpec` types a walk's
   scheme so; `ResolvedGraphSpec` is the resolver's spec, whose walks under
   `resolve.scale.color: 'shared'` take `wheel` by walk
-- **Genes a figure pins** are those `genes.data.names` lists, or all where it
+- **Genes a figure draws** are those `genes.data.names` lists, or all where it
   lists none, and none under `genes.show: false`, in figureSvg and figureData
-  alike (figureScene's shownGenes)
+  alike (figureScene's shownGenes). The list narrows the graph's pins and exon
+  outlines and the gene boxes on the reference walk row together
 - **`genes.data.contigs`** names the gene source's sequence for each of the
   graph's contigs, `{ chr6: 'NC_000006.12' }`, whether the source is a file
   under `url` or a hub's assembly under `hubs` and `assembly`.

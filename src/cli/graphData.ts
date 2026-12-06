@@ -1,4 +1,5 @@
-import { CUT_PRESETS, WalkFile } from '@gmod/gfa-tabix'
+import { CUT_PRESETS, WalkFile, missedWalks } from '@gmod/gfa-tabix'
+import { missedErrorText } from '@gmod/gfa-tabix/text'
 
 import { parseRegion } from '../gbzCut'
 import { HOST_DRAWN, unabridgedOf } from '../grammar/spec'
@@ -6,6 +7,7 @@ import { panSNSample } from '../pansn'
 
 import type { Problem } from '../grammar/read'
 import type { GraphData, GraphSpec } from '../grammar/spec'
+import type { AbridgedCut } from '@gmod/gfa-tabix'
 
 export const isUrl = (s: string) => /^https?:\/\//.test(s)
 
@@ -71,6 +73,15 @@ export async function readWalkFile(
   })
   return { tables, name: `${sample} ${data.region}`, abridged }
 }
+
+// Why a figure is not drawn of a cut: a walk data.unabridged asks for stayed
+// length only, or a name it gives matches no haplotype
+export const unabridgedRefusal = (abridged: AbridgedCut, name: string) =>
+  abridged.unmatched.length > 0
+    ? `no haplotype in ${name} is named ${abridged.unmatched.join(', ')}, which data.unabridged asks to read in full`
+    : missedWalks(abridged).length > 0
+      ? missedErrorText(abridged)
+      : undefined
 
 const WHOLE = 'a GFA file is read whole'
 
@@ -174,6 +185,7 @@ const CLI_READS = new Set([
   'data.index',
   'data.format.type',
   'data.unabridged',
+  'data.unabridged.only',
   'data.context',
   'data.hops',
   'data.snarls',

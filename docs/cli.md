@@ -105,6 +105,23 @@ itself, `bandage-figure` adds:
 - `layout.mode` is `force`, `auto`, `ordered` or `samplerows`: a figure draws no
   layout without nodes, such as walk rows alone or a tube map
 
+A walk file stores the longest stretches of some haplotypes apart, and a cut
+draws a haplotype whose stretch it did not read as length only, hollow.
+`data.unabridged` names the haplotypes to read in full, and `--unabridged` on
+the command line states it in place of the spec's:
+
+```console
+npx -p @jbrowse/bandage-core bandage-figure spec.json --unabridged HG002,HG00097#1 -o figure.svg
+```
+
+- `--unabridged` takes `auto`, `all`, `none` or names separated by commas, and
+  the figure's SVG keeps the spec with that value
+- Where the figure draws a haplotype as length only, as `auto`, the default,
+  can, `bandage-figure` prints a note that names the haplotypes
+- It stops, with no figure, where a haplotype asked for by name or by `all` does
+  not fit and stays length only, and where a name matches no haplotype of the
+  cut
+
 `bandage-figure` stops on a `data` key it cannot use for the graph it reads,
 naming the key and why, before it reads anything. A GFA file is read whole, so
 no key that picks what a cut keeps applies to it. `bandage-figure` reads one

@@ -1,5 +1,5 @@
 import { readGraphSpec, specPaths } from './read'
-import { LAYOUT_TABLES } from './spec'
+import { LAYOUT_TABLES, unabridgedOf } from './spec'
 
 const shape = {
   width: 1600,
@@ -557,23 +557,52 @@ test("genes read a format as data.format does, and name the source's contigs und
   expect(problemsOf({ genes: { data: { format: 'bed' } } })[0]?.path).toBe(
     'genes.data.format',
   )
+  for (const type of ['gff3', 'gtf', 'bed']) {
+    expect(problemsOf({ genes: { data: { format: { type } } } })).toEqual([])
+  }
+  expect(
+    problemsOf({ genes: { data: { format: { type: 'gff' } } } })[0]?.message,
+  ).toBe('takes one of "gff3", "gtf", "bed", not "gff"')
   expect(
     problemsOf({ genes: { data: { refnames: { chr6: 'NC_000006.12' } } } })[0]
       ?.path,
   ).toBe('genes.data.refnames')
 })
 
-test('data.unabridged takes "auto", true, false or a list of names, and says so of anything else', () => {
-  const problems = (unabridged: unknown) =>
-    problemsOf({ data: { unabridged } }).map(p => p.message)
-  expect(problems('auto')).toEqual([])
-  expect(problems(true)).toEqual([])
-  expect(problems(false)).toEqual([])
-  expect(problems(['HG002', 'HG00733#1'])).toEqual([])
-  expect(problems('all')).toEqual([
-    'takes "auto", true, false or a list of names, not "all"',
+test('unabridgedOf gives a walk-file reader what data.unabridged states, and "auto" where it states nothing', () => {
+  expect(unabridgedOf({})).toBe('auto')
+  expect(unabridgedOf({ unabridged: [] })).toBe('auto')
+  expect(unabridgedOf({ unabridged: 'all' })).toBe('all')
+  expect(unabridgedOf({ unabridged: 'none' })).toBe('none')
+  expect(unabridgedOf({ unabridged: ['HG002', 'auto'] })).toEqual([
+    'HG002',
+    'auto',
   ])
-  expect(problems(3)).toEqual([
-    'takes "auto", true, false or a list of names, not 3',
+  expect(unabridgedOf({ unabridged: { only: ['HG002'] } })).toEqual({
+    only: ['HG002'],
+  })
+})
+
+test('data.unabridged takes "auto", "all", "none", a list of names or { only }, and says so of anything else', () => {
+  const problems = (unabridged: unknown) =>
+    problemsOf({ data: { unabridged } }).map(p => `${p.path} ${p.message}`)
+  const REFUSAL =
+    'data.unabridged takes "auto", "all", "none", a list of names or { "only": a list of names }, not'
+  expect(problems('auto')).toEqual([])
+  expect(problems('all')).toEqual([])
+  expect(problems('none')).toEqual([])
+  expect(problems(['HG002', 'HG00733#1'])).toEqual([])
+  expect(problems({ only: ['HG002'] })).toEqual([])
+  expect(problems({ only: [] })).toEqual([])
+  expect(problems(true)).toEqual([`${REFUSAL} true`])
+  expect(problems(false)).toEqual([`${REFUSAL} false`])
+  expect(problems('HG002')).toEqual([`${REFUSAL} "HG002"`])
+  expect(problems(3)).toEqual([`${REFUSAL} 3`])
+  expect(problems({})).toEqual(['data.unabridged.only is required'])
+  expect(problems({ only: 'HG002' })).toEqual([
+    'data.unabridged.only takes a list, not "HG002"',
+  ])
+  expect(problems({ only: ['HG002'], also: 1 })).toEqual([
+    'data.unabridged.also is no key here: data.unabridged takes only',
   ])
 })

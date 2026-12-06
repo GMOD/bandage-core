@@ -32,6 +32,7 @@ import {
   TUBE_SORTS,
   TUBE_WIDTH_FIELDS,
   TUBE_WIDTH_SCALES,
+  UNABRIDGED_WORDS,
   WALK_COLOR_FIELDS,
   WALK_COLOR_SCHEMES,
 } from './spec'
@@ -449,13 +450,19 @@ const data = shape({
   unabridged: refusing(
     either(
       isString,
-      oneOf(['auto']),
-      either(value => typeof value === 'boolean', bool, list(text)),
+      oneOf(UNABRIDGED_WORDS),
+      either(
+        isPlain,
+        shape({ only: list(text) }, { required: ['only'] }),
+        list(text),
+      ),
     ),
     value =>
-      value === 'auto' || typeof value === 'boolean' || Array.isArray(value)
+      UNABRIDGED_WORDS.some(word => word === value) ||
+      Array.isArray(value) ||
+      isPlain(value)
         ? undefined
-        : `takes "auto", true, false or a list of names, not ${shown(value)}`,
+        : `takes "auto", "all", "none", a list of names or { "only": a list of names }, not ${shown(value)}`,
   ),
   context: atLeast(0, true),
   hops: atLeast(0, true),

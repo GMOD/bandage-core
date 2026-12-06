@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
-import { hollowKeyText } from '@gmod/gfa-tabix'
+import { hollowKeyText } from '@gmod/gfa-tabix/text'
 
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
@@ -57,6 +57,7 @@ import type { BuildOptions } from './renderer/GeometryBuilder'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
 import type { WalkLift } from './walkHighlight'
+import type { HollowStatus } from '@gmod/gfa-tabix'
 
 const GFA = `S\tv1\tAAAA
 S\tv2\tCC
@@ -478,7 +479,7 @@ function unlabelledOf(lengths: number[]) {
   }).unlabelled
 }
 
-const NOT_READ_KEY = hollowKeyText('app', true, 'size')
+const NOT_READ_KEY = hollowKeyText('app', 'loadable')
 
 const withPlaceholder = withNodes(graph, name =>
   name === 'a1' ? { placeholder: true } : {},
@@ -497,11 +498,19 @@ test('sequence length only says how many placeholders went unlabelled and how lo
   ).toBe('91 unlabelled, 1.8 kb or less each')
 })
 
-const hollowWalk = (
-  name: string,
-  loadable: boolean,
-  reason: 'size' | 'unread' = 'size',
-) => ({ name, bp: 1200, haplotype: name, loadable, reason })
+const hollowWalk = (name: string, status: HollowStatus) => ({
+  name,
+  bp: 1200,
+  haplotype: name,
+  status,
+})
+
+const READ_IN_FULL = {
+  name: 'full#1',
+  bp: 0,
+  haplotype: 'full#1',
+  status: 'full' as const,
+}
 
 const hollowRow = (
   hollow: ReturnType<typeof hollowWalk>[],
@@ -510,45 +519,39 @@ const hollowRow = (
   entries(
     withPlaceholder,
     {},
-    {
-      abridged: { hollow, hollowHaplotypes: hollow.length, haplotypes: 8 },
-      ...o,
-    },
+    { abridged: { walks: [READ_IN_FULL, ...hollow], haplotypes: 8 }, ...o },
   ).find(e => e.key === 'not-shown')
 
 test('sequence length only says whether a load can read it, and counts the haplotypes under it', () => {
   expect(
-    hollowRow([hollowWalk('a#1', false), hollowWalk('b#1', true)]),
+    hollowRow([hollowWalk('a#1', 'tooLarge'), hollowWalk('b#1', 'loadable')]),
   ).toMatchObject({
     text: 'length only: sequence not read yet',
     under: '2 of 8 haplotypes',
   })
-  expect(hollowRow([hollowWalk('a#1', false)])?.text).toBe(
+  expect(hollowRow([hollowWalk('a#1', 'tooLarge')])?.text).toBe(
     'length only: too large to read here',
   )
   expect(
-    hollowRow([
-      hollowWalk('a#1', false, 'unread'),
-      hollowWalk('b#1', false, 'unread'),
-    ])?.text,
+    hollowRow([hollowWalk('a#1', 'failed'), hollowWalk('b#1', 'failed')])?.text,
   ).toBe('length only: sequence could not be read')
   expect(
-    hollowRow([hollowWalk('a#1', false, 'unread'), hollowWalk('b#1', false)])
+    hollowRow([hollowWalk('a#1', 'failed'), hollowWalk('b#1', 'tooLarge')])
       ?.text,
   ).toBe('length only: too large to read here')
-  expect(hollowRow([hollowWalk('a#1', true)], { medium: 'print' })?.text).toBe(
-    'length only: sequence not read',
-  )
+  expect(
+    hollowRow([hollowWalk('a#1', 'loadable')], { medium: 'print' })?.text,
+  ).toBe('length only: sequence not read')
 })
 
 test('the haplotype count goes ahead of the unlabelled placeholders, and a reserved line keeps it', () => {
   expect(
-    hollowRow([hollowWalk('a#1', true)], {
+    hollowRow([hollowWalk('a#1', 'loadable')], {
       unlabelled: { count: 3, smallest: 1, largest: 1 },
     })?.under,
   ).toBe('1 of 8 haplotypes · 3 unlabelled, each 1 bp')
   expect(
-    hollowRow([hollowWalk('a#1', true)], { unlabelled: 'reserved' }),
+    hollowRow([hollowWalk('a#1', 'loadable')], { unlabelled: 'reserved' }),
   ).toMatchObject({ under: '1 of 8 haplotypes', reserved: true })
   expect(
     entries(withPlaceholder, {}, { unlabelled: 'reserved' }).find(

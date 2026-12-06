@@ -1,4 +1,4 @@
-import { offReferenceKeyText } from '@gmod/gfa-tabix'
+import { offReferenceKeyText } from '@gmod/gfa-tabix/text'
 
 import { abridgedKeyText } from '../abridgedKey'
 import { el, elOf } from '../el'
@@ -1004,7 +1004,7 @@ export function walkRowsKey(
     comparing?: { fetchLimit: number }
     // runs not loaded are drawn hollow, as under a node layout
     markUnloaded?: boolean
-    abridged?: Pick<KeyedAbridged, 'hollow'>
+    abridged?: Pick<KeyedAbridged, 'walks'>
     medium?: KeyMedium
     // the lifted walks' colours, which the rows they name take
     inks?: readonly RowInk[]

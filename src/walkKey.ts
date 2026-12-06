@@ -1,4 +1,4 @@
-import { LENGTH_ONLY_TEXT, notReadYetText } from '@gmod/gfa-tabix'
+import { LENGTH_ONLY_TEXT, notReadYetText } from '@gmod/gfa-tabix/text'
 
 import { GAP_CAUSE_TEXT, OUTSIDE_TEXT, ownGapText } from './gfa/departures'
 import { formatBp, groupDigits } from './graphLabels'

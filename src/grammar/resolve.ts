@@ -1,4 +1,4 @@
-import { ONE_WIDTH_NOTE_TEXT } from '@gmod/gfa-tabix'
+import { ONE_WIDTH_NOTE_TEXT } from '@gmod/gfa-tabix/text'
 
 import { parseRegion } from '../gbzCut'
 import {

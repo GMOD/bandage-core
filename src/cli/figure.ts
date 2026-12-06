@@ -4,7 +4,8 @@ import { access, open, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { hollowNoteText } from '@gmod/gfa-tabix'
+import { hollowWalks, readUnabridged } from '@gmod/gfa-tabix'
+import { hollowNoteText } from '@gmod/gfa-tabix/text'
 import { TabixIndexedFile } from '@gmod/tabix'
 
 import { figureSvg } from '../figure'
@@ -25,6 +26,7 @@ import {
   isUrl,
   readWalkFile,
   states,
+  unabridgedRefusal,
 } from './graphData'
 
 import type { GeneModel } from '../genes/genePins'
@@ -32,6 +34,7 @@ import type { Fallback } from '../grammar/resolve'
 import type { GeneData, GraphData, GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
 import type { ByteSource } from '@gmod/gbz-base'
+import type { AbridgedCut } from '@gmod/gfa-tabix'
 
 // bandage-figure: a pangenome graph figure from a graph spec
 // (agent-docs/graph-grammar.md), as SVG, with no browser. The spec's `data`
@@ -173,6 +176,11 @@ const refuse = (message: string): never => {
   throw new Error(message)
 }
 
+function honoured(abridged: AbridgedCut, name: string) {
+  const refusal = unabridgedRefusal(abridged, name)
+  return refusal === undefined ? abridged : refuse(refusal)
+}
+
 async function readSource(spec: GraphSpec, base: string) {
   const resolve = (location: string) =>
     isUrl(location) ? location : path.resolve(base, location)
@@ -190,7 +198,7 @@ async function readSource(spec: GraphSpec, base: string) {
       ? readWalkFile(cut(), resolve).then(({ tables, name, abridged }) => ({
           source: tables,
           name,
-          abridged,
+          abridged: honoured(abridged, name),
         }))
       : format === 'gbz'
         ? readGbz(spec, cut(), resolve)
@@ -241,13 +249,22 @@ async function renderSpec(spec: GraphSpec, base: string) {
   const scene = figureScene(graph, layout, figure)
   warnFallbacks(scene.fallbacks, spec)
   warnUnmatchedWalks(scene.unmatchedWalks, graph, source.name)
-  if (abridged && abridged.hollowHaplotypes > 0) {
+  if (abridged && hollowWalks(abridged).length > 0) {
     console.warn(`bandage-figure: ${hollowNoteText(abridged)}`)
   }
   return figureSvg(graph, layout, figure)
 }
 
-const USAGE = 'usage: bandage-figure <spec.json> [-o figure.svg]'
+const USAGE =
+  'usage: bandage-figure <spec.json> [-o figure.svg] [--unabridged auto|all|none|HG002,HG003#1]'
+
+const stating = (spec: GraphSpec, unabridged: string | undefined) =>
+  unabridged === undefined
+    ? spec
+    : {
+        ...spec,
+        data: { ...spec.data, unabridged: readUnabridged(unabridged) },
+      }
 
 function args() {
   try {
@@ -255,6 +272,7 @@ function args() {
       allowPositionals: true,
       options: {
         out: { type: 'string', short: 'o' },
+        unabridged: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     })
@@ -275,7 +293,10 @@ async function main() {
     console.error(USAGE)
     process.exit(2)
   }
-  const spec = graphSpecOf(JSON.parse(await readFile(file, 'utf8')))
+  const spec = stating(
+    graphSpecOf(JSON.parse(await readFile(file, 'utf8'))),
+    values.unabridged,
+  )
   checkHonoured(spec)
   const svg = await renderSpec(spec, path.dirname(file))
   if (values.out) {

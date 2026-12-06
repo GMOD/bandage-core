@@ -317,3 +317,15 @@ test('genesFromText reads the format it is given over the one it sniffs', () => 
   expect(genesFromText(bed)).toEqual([])
   expect(genesFromText(bed, 'bed').map(g => g.name)).toEqual(['A'])
 })
+
+test('genesFromText reads a GTF file under gtf as it does under gff3', () => {
+  const file = [
+    gff('chr1', 'gene', 1, 90, '+', 'gene_id "G1"; gene_name "ALPHA";'),
+    gff('chr1', 'exon', 1, 30, '+', 'gene_id "G1"; transcript_id "T1";'),
+    gff('chr1', 'exon', 60, 90, '+', 'gene_id "G1"; transcript_id "T1";'),
+  ].join('\n')
+  const read = genesFromText(file, 'gtf')
+  expect(read.map(g => g.name)).toEqual(['ALPHA'])
+  expect(read[0]?.exons).toHaveLength(2)
+  expect(read).toEqual(genesFromText(file, 'gff3'))
+})

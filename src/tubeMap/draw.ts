@@ -1,4 +1,4 @@
-import { hollowMarkText, LENGTH_ONLY_TEXT } from '@gmod/gfa-tabix'
+import { hollowMarkText, LENGTH_ONLY_TEXT } from '@gmod/gfa-tabix/text'
 import {
   curvePaths,
   flattenPath,

@@ -45,7 +45,8 @@ data:
   region: a region like chr6:160,614,797-160,647,758
   reference: a string
   haplotypes: a list, each a string
-  unabridged: "auto" | true or false | a list, each a string
+  unabridged: "auto" | "all" | "none" | a list, each a string
+    only: a list, each a string (required)
   context: a whole number of 0 or more
   hops: a whole number of 0 or more
   snarls: "none" | "contained" | "overlapping"
@@ -109,7 +110,7 @@ genes:
     url: a string
     index: a string
     format:
-      type: "gff3" | "bed" (required)
+      type: "gff3" | "gtf" | "bed" (required)
     names: a list, each a string
     hubs: a list, each a string
     assembly: a string
@@ -211,7 +212,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.region` | a region like chr6:160,614,797-160,647,758 |  | the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over |
 | `data.reference` | a string |  | the path the graph is drawn along; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample |
 | `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order |
-| `data.unabridged` | `auto`, or true or false, or a list, each a string |  | **Host:** the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `true` every walk; `false` none. A walk named, or every walk under `true`, that does not fit fails a figure |
+| `data.unabridged` | `auto`, `all`, `none`, or a list, each a string, or an object of the keys below |  | **Host:** the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype |
+| `data.unabridged.only` | a list, each a string; required |  | **Host:** the walks read in full, with no others: names as a list under `data.unabridged` gives them; an empty list reads none |
 | `data.context` | a whole number of 0 or more |  | **Host:** the bp a cut keeps past the region's ends; 1000 in `bandage-figure` |
 | `data.hops` | a whole number of 0 or more |  | **Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it |
 | `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole; `contained` by default, `overlapping` with `rows.show` |
@@ -294,7 +296,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `genes.show` | true or false | `true` | draws the genes `genes.data` names |
 | `genes.data.url` | a string |  | **Host:** a GFF3, GTF or BED file or URL, plain, gzipped or bgzipped |
 | `genes.data.index` | a string |  | **Host:** a bgzipped file's `.tbi` or `.csi`, with which only the graph's stretch of the reference is read |
-| `genes.data.format.type` | `gff3`, `bed`; required |  | **Host:** the file's format, where its name or contents do not show it; `gff3` reads GTF too |
+| `genes.data.format.type` | `gff3`, `gtf`, `bed`; required |  | **Host:** the file's format, where its name or contents do not show it; `gff3` and `gtf` are read alike, so either names a GFF3 or a GTF file |
 | `genes.data.names` | a list, each a string |  | the genes drawn, by name as the file writes it, every one by default |
 | `genes.data.hubs` | a list, each a string |  | **Host:** JBrowse `config.json` URLs a host reads genes from |
 | `genes.data.assembly` | a string |  | **Host:** the assembly a host reads genes for |

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import { hollowByHaplotype, hollowWalks } from '@gmod/gfa-tabix'
+
 import { specFigureInputs } from '../specFigure'
 import {
   checkHonoured,
@@ -8,6 +10,7 @@ import {
   dataFormat,
   hostRefusals,
   readWalkFile,
+  unabridgedRefusal,
 } from './graphData'
 
 import type { GraphData, GraphSpec } from '../grammar/spec'
@@ -69,34 +72,96 @@ test("data.links: 'between' keeps the links other haplotypes take between the no
 })
 
 test('data.unabridged reads in full the walks it names, then as many others as fit, where the file abridges them', async () => {
-  const cut = (unabridged?: 'auto' | boolean | string[]) =>
-    read({ url: 'drawnedge.R.walks.gz', region: 'chr:0-30000', unabridged })
-  const hollow = async (unabridged?: 'auto' | boolean | string[]) => {
-    const { tables, abridged } = await cut(unabridged)
+  const hollow = async (unabridged?: GraphData['unabridged']) => {
+    const { tables, abridged } = await read({
+      url: 'drawnedge.R.walks.gz',
+      region: 'chr:0-30000',
+      unabridged,
+    })
     return {
       placeholders: placeholders(tables),
-      hollow: abridged.hollow.map(walk => walk.haplotype),
-      inFull: abridged.inFull,
+      hollow: hollowWalks(abridged).map(walk => walk.haplotype),
+      inFull: abridged.replay.read,
     }
   }
   expect(await hollow()).toEqual(await hollow('auto'))
-  expect(await hollow(false)).toMatchObject({ placeholders: 2, inFull: [] })
-  for (const named of [['H#1#h'], ['H#1'], ['H'], true] as const) {
-    expect(
-      await hollow(typeof named === 'boolean' ? named : [...named]),
-    ).toMatchObject({ placeholders: 0, hollow: [] })
+  expect(await hollow('none')).toMatchObject({ placeholders: 2, inFull: [] })
+  expect(await hollow({ only: [] })).toEqual(await hollow('none'))
+  for (const named of [
+    ['H#1#h'],
+    ['H#1'],
+    ['H'],
+    'all',
+    { only: ['H', 'G'] },
+  ] as const) {
+    expect(await hollow(named)).toMatchObject({ placeholders: 0, hollow: [] })
   }
+  expect(await hollow({ only: ['H'] })).toMatchObject({
+    placeholders: 1,
+    hollow: ['G#1'],
+    inFull: ['H#1#h'],
+  })
   expect((await hollow(['H'])).inFull).toContain('H#1#h')
+})
+
+const MISSED = {
+  walks: [
+    {
+      name: 'H#1#h',
+      haplotype: 'H#1',
+      bp: 70_000,
+      status: 'tooLarge' as const,
+      requestedAs: 'H',
+      advice: { fitsBp: 12_000, zoomHelps: true },
+    },
+  ],
+  haplotypes: 3,
+  requested: ['H'],
+  unmatched: [],
+  advice: { fitsBp: 12_000, zoomHelps: true },
+  region: {
+    refName: 'R#0#chr',
+    start: 0,
+    end: 30_000,
+    context: 1000,
+    contained: false,
+    attachBp: 65_536,
+  },
+  replay: { read: [], windowOnly: [] },
+}
+
+test('a figure is refused where a walk data.unabridged names stayed length only, or a name matches no haplotype', async () => {
+  const refusal = async (unabridged: GraphData['unabridged']) => {
+    const { abridged, name } = await read({
+      url: 'drawnedge.R.walks.gz',
+      region: 'chr:0-30000',
+      unabridged,
+    })
+    return unabridgedRefusal(abridged, name)
+  }
+  expect(await refusal('auto')).toBeUndefined()
+  expect(await refusal('none')).toBeUndefined()
+  expect(await refusal(['H'])).toBeUndefined()
+  expect(await refusal(['H', 'HG0002', 'NA1'])).toBe(
+    'no haplotype in R chr:0-30000 is named HG0002, NA1, which data.unabridged asks to read in full',
+  )
+  expect(await refusal({ only: ['nobody'] })).toBe(
+    'no haplotype in R chr:0-30000 is named nobody, which data.unabridged asks to read in full',
+  )
+  expect(unabridgedRefusal(MISSED, 'R chr:0-30000')).toBe(
+    'H is too large to read in full here, so it stays length only. Use a smaller region.',
+  )
 })
 
 test('a figure cut counts the haplotypes it leaves length only', async () => {
   const { abridged } = await read({
     url: 'drawnedge.R.walks.gz',
     region: 'chr:0-30000',
-    unabridged: false,
+    unabridged: 'none',
   })
-  expect(abridged.hollowHaplotypes).toBeGreaterThan(0)
-  expect(abridged.haplotypes).toBeGreaterThanOrEqual(abridged.hollowHaplotypes)
+  const hollow = hollowByHaplotype(abridged).length
+  expect(hollow).toBeGreaterThan(0)
+  expect(abridged.haplotypes).toBeGreaterThanOrEqual(hollow)
 })
 
 test('data.context is the graph kept past the region', async () => {
@@ -226,7 +291,12 @@ test.each([
   ['a GFA file', GFA, 'data.resolution', { resolution: 'fine' }],
   ['a GFA file', GFA, 'data.samples', { samples: { url: 's.tsv' } }],
   ['a gbz database', GBZ, 'data.links', { links: 'walked' }],
-  ['a gbz database', GBZ, 'data.unabridged', { unabridged: ['HG002#1#chr1'] }],
+  [
+    'a gbz database',
+    GBZ,
+    'data.unabridged',
+    { unabridged: { only: ['HG002'] } },
+  ],
   ['a gbz database', GBZ, 'data.limits.bp', { limits: { bp: 999 } }],
   ['a gbz database', GBZ, 'data.region', { region: undefined }],
   ['a gbz database', GBZ, 'data.hops', { hops: 1 }],

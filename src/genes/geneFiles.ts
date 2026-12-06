@@ -246,7 +246,7 @@ export function genesFromBed(text: string): GeneModel[] {
   return mergeOverlappingByName(rows)
 }
 
-export type GeneFormat = 'gff3' | 'bed'
+export type GeneFormat = 'gff3' | 'gtf' | 'bed'
 
 // A BED file's second and third columns are numbers; a GFF3 file's second is
 // its source

@@ -1,4 +1,4 @@
-import { offReferenceKeyText } from '@gmod/gfa-tabix'
+import { offReferenceKeyText } from '@gmod/gfa-tabix/text'
 
 import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
