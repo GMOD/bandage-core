@@ -1,3 +1,92 @@
+## [24.0.0](https://github.com/GMOD/bandage-core/compare/v23.0.0...v24.0.0) (2026-12-06)
+
+### Other Changes
+
+- The docs have a Genes page, docs/genes.md, that says how a GFF3, GTF or BED file named under genes.data adds gold exon outlines and named pins to a graph, a box per gene to the walk rows' reference row and gene rows to a host's tube map, how the file's contig names are matched and when genes.data.contigs is needed, how a gene's name is chosen and what genes.data.names keeps, which keys bandage-figure reads and which only a host does, and what is not offered; figures/kiv2_genes.json draws LPA's exons on the KIV-2 graph from the RefSeq GFF3 on jbrowse.org as img/figure_kiv2_genes.svg, which the README shows under a new Genes section. The API table lists backboneGenes, genesFromText, namedGenePins, exonStretches and the tube map's gene exports, and the spec and CLI pages name GTF and gzipped files and link to the page. genes.data.names now also narrows the genes bandage-figure boxes on the reference walk row, where it narrowed the graph's pins alone ([c6051f1](https://github.com/GMOD/bandage-core/commit/c6051f1335e7e5f3caf9f5acb96715d8358448fc))
+- Read walk files with @gmod/gfa-tabix 12.0.0 and take its names: a cut's abridged is one entry a walk with a status, data.unabridged takes "auto", "all", "none", a list of names or { "only": [names] } where it took true and false, the reader's text comes from @gmod/gfa-tabix/text and is re-exported with hollowWalks, missedWalks, hollowByHaplotype and the new types, bandage-figure takes --unabridged and stops itself on a walk asked for that stayed length only or a name that matches no haplotype, and genes.data.format.type takes "gtf" ([71c4798](https://github.com/GMOD/bandage-core/commit/71c4798259aabf1d19b2b410f149ea561e354547))
+
+  Every name below is exported from `@jbrowse/bandage-core` and from
+  `@jbrowse/bandage-core/abridgedKey` unless it says otherwise.
+
+  Removed, with what takes its place:
+
+  - `hollowHaplotypes(abridged)`: `hollowByHaplotype(abridged)`, whose rows are
+    `{ haplotype, bp, status, walks }`
+  - types `HollowWalk` and `HollowReason`: `AbridgedWalk` and `HollowStatus`. A
+    hollow walk's `loadable` and `reason` are its `status`: `'loadable'`,
+    `'tooLarge'` (was `reason: 'size'`) or `'failed'` (was `reason: 'unread'`)
+  - types `MissedWalks` and `MissedName`: `missedWalks(abridged)` lists the walks
+    asked for that stayed hollow, each with `requestedAs`
+  - `abridged.hollow`, `abridged.inFull`, `abridged.unread`,
+    `abridged.hollowHaplotypes` and `abridged.missed`: `hollowWalks(abridged)`,
+    `abridged.replay.read`, the walks of `status: 'failed'`,
+    `hollowByHaplotype(abridged).length`, and `missedWalks(abridged)` with
+    `abridged.advice` (`fitsBp`, `zoomHelps`) and `abridged.requested`
+  - `true` and `false` under `data.unabridged`, in the `GraphData` type and in
+    the spec reader, which refuses them: `"all"` and `"none"`
+
+  Changed:
+
+  - `abridgedKeyText(abridged?, medium = 'app')` and
+    `abridgedCountText(abridged)` read `abridged.walks`; `KeyedAbridged` is
+    `Pick<AbridgedCut, 'walks' | 'haplotypes'>`, the type `graphKey`,
+    `figureSvg` and `figureData` take as `abridged`, and `walkRowsKey` takes
+    `Pick<AbridgedCut, 'walks'>`
+  - `hollowWalkOf(abridged, name)` takes the cut's `abridged`, where it took
+    `abridged.hollow`, and returns the hollow `AbridgedWalk` of that name or
+    haplotype
+  - `placeholderHoverText(node, abridged?, medium = 'app')` takes the cut's
+    `abridged`, where it took `abridged.hollow`, and a medium: `'print'` says
+    `not read`, with no "yet", for a GFA file's length-only node and for a figure
+  - `unabridgedOf(data)` returns `'auto' | 'all' | 'none' | string[] |
+    { only: string[] }`, and `GraphData['unabridged']` is the reader's
+    `Unabridged`
+  - `hollowKeyText(medium, status)`, `hollowHoverText(label, bp, status,
+    medium?)` and `hollowDetailsTitleText(label, bp, status)` take a
+    `HollowStatus`, where they took `loadable` and `reason`;
+    `askedForText(label, missed?)` takes `'tooLarge'` or `'failed'`
+  - `readUnabridged(value)` returns `'all'` for `true` or `all` and `'none'` for
+    `false` or `none`
+  - `displacedSince(previous, next)`, `hollowCountText`, `hollowMessageText`,
+    `hollowNoteText`, `missedText`, `missedErrorText` and `missedAdviceText` take
+    the 12.0.0 `abridged`
+  - `GENE_FORMATS` is `['gff3', 'gtf', 'bed']` and `genesFromText(text, format)`
+    takes `'gtf'`, read as `'gff3'` is
+
+  Added:
+
+  - `hollowWalks(abridged)`, `missedWalks(abridged)` and
+    `hollowByHaplotype(abridged)`
+  - `tooLargeAdviceText(advice, app)`, `regionTooLargeText(advice, app)`,
+    `ALL_ASKED_TEXT` and `REMOVE_ALL_ASKED_TEXT`
+  - types `AbridgedWalk`, `WalkStatus`, `HollowStatus`, `FitAdvice`,
+    `AbridgedRegion`, `AbridgedReplay`, `HollowStretch`, `UnabridgedOnly` and
+    `UnabridgedSameAs`
+  - `UNABRIDGED_WORDS`, `['auto', 'all', 'none']`, on the index and
+    `grammar/spec`
+  - the spec key `data.unabridged.only`: `{ "unabridged": { "only": ["HG002"] } }`
+    reads the walks named and no others
+  - `bandage-figure --unabridged auto|all|none|HG002,HG003#1`, which states
+    `data.unabridged` in place of the spec's
+
+  Unchanged: `ALWAYS_IN_FULL_TEXT`, `HOLLOW_DETAILS_BODY_TEXT`,
+  `LENGTH_ONLY_HEADER_TEXT`, `LENGTH_ONLY_TEXT`, `MIN_REGION_BP`,
+  `ONE_WIDTH_NOTE_TEXT`, `bpReadout`, `docsFirstMentionText`,
+  `hollowHoverActionText`, `hollowMarkText`, `loadAllInFullText`,
+  `loadInFullText`, `loadedInFullText`, `loadingText`, `notReadYetText`,
+  `offReferenceKeyText`, `removeAskedText`, `sequenceUnreadText`,
+  `tooLargeHereText`, `unreadErrorText`, and the types `AbridgedCut` (new
+  fields), `Unabridged` (new values), `WalkApp`, `KeyMedium`.
+
+  bandage-figure no longer reads with a preset that throws, since the reader has
+  none: after the cut it stops with the reader's `missedErrorText` where
+  `missedWalks(abridged)` is not empty, and with `no haplotype in <graph> is named
+  <names>, which data.unabridged asks to read in full` where `abridged.unmatched`
+  is not. It prints the reader's note where a haplotype is drawn as length only.
+  The scripts that read runs of a cut's region replay it with
+  `unabridged: { sameAs: cut.abridged }`, where they passed `inFull`. The
+  changelog writes a commit's body under its subject.
+
 ## [23.0.0](https://github.com/GMOD/bandage-core/compare/v22.1.0...v23.0.0) (2026-12-06)
 
 ### Other Changes
