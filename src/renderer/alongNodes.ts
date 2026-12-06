@@ -51,7 +51,7 @@ interface Segment {
   walk: number | undefined
 }
 
-function distanceToSegment(p: Point, { a, b }: Segment) {
+function squaredDistanceToSegment(p: Point, { a, b }: Segment) {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const len2 = dx * dx + dy * dy
@@ -59,7 +59,9 @@ function distanceToSegment(p: Point, { a, b }: Segment) {
     len2 > 0
       ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
       : 0
-  return Math.hypot(a.x + u * dx - p.x, a.y + u * dy - p.y)
+  const x = a.x + u * dx - p.x
+  const y = a.y + u * dy - p.y
+  return x * x + y * y
 }
 
 const meets = (a: Point, b: Point, bounds: Bounds, margin: number) =>
@@ -148,12 +150,18 @@ export function linksAlongNodes(
         let onNode = false
         let covered = false
         let coveredByOtherLane = false
-        for (const s of cells.get(cellAt(p.x, p.y)) ?? []) {
-          const distance = distanceToSegment(p, s)
-          onNode ||= distance <= ALONG_NODE_PX
-          covered ||= distance <= s.halfWidth
-          coveredByOtherLane ||=
-            distance <= s.halfWidth && !s.faded && s.walk !== walk
+        const near = cells.get(cellAt(p.x, p.y)) ?? []
+        for (
+          let i = 0;
+          i < near.length && !(onNode && coveredByOtherLane);
+          i++
+        ) {
+          const s = near[i]!
+          const d2 = squaredDistanceToSegment(p, s)
+          const under = d2 <= s.halfWidth * s.halfWidth
+          onNode ||= d2 <= ALONG_NODE_PX * ALONG_NODE_PX
+          covered ||= under
+          coveredByOtherLane ||= under && !s.faded && s.walk !== walk
         }
         on += onNode ? 1 : 0
         clear += covered ? 0 : 1
