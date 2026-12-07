@@ -1,3 +1,16 @@
+## [26.1.0](https://github.com/GMOD/bandage-core/compare/v26.0.3...v26.1.0) (2026-12-07)
+
+### Other Changes
+
+- Checking whether nodes hide a link stops at a sample once it lies on a node under another lane, and compares squared distances, so the check costs a drawing with many long links a fraction of what it did. ([64c82ca](https://github.com/GMOD/bandage-core/commit/64c82ca5ad367c4f4165777dbf58819ee1b62444))
+- A lifted walk that leaves the reference for a twentieth of the region or more gives its flat lane up there, so the lanes left close up in their order and its arm carries its lane along its own middle, where every walk kept its lane across the whole band and the walks that left opened a blank space between the band and their arms; a walk away for less keeps its place, so a site's alleles move no lane. An exon's outline reaches as far as the lanes on its node, where it reached as far as every lifted walk's. ([6437d06](https://github.com/GMOD/bandage-core/commit/6437d06354dffb831dc81aad99343d92782c369c))
+- Where lifted walks' flat lanes close up, a lane leaves a fork where it was and glides over a fixed screen length of the narrower stretch, where it eased across whole segments centred on the joint and wobbled where departures overlapped; no lane changes place and back for a stretch shorter than the ease; a gap between a walk's records, or its start or end inside the region, keeps its lane as a short departure does, where the other lanes pinched; an arm node one walk reaches by a short arm and another by a long one lays its lanes side by side, where they overlapped; and an exon's outline clears the lanes a wider neighbour eases onto its node. ([36d7c5a](https://github.com/GMOD/bandage-core/commit/36d7c5aa1caf930a0a29ba45edddcdf8ad57cf88))
+- A crowded drawing names genes beside their pins only, thinned evenly and the same at every zoom, where it named every gene somewhere, many far off on long leaders: names rank by a host's highlight, then exon bp drawn, gene length, nearness to the cut's middle and name; a name is kept where at most one name ranked above lies within half its width, genes no zoom would part are named once with a count (`CFH +4`), and the key says `8 of 20 genes named; zoom in for the rest`, in print `8 of 20 genes named` ([9d9433e](https://github.com/GMOD/bandage-core/commit/9d9433e7f1c5d20a7991813e72e62def3cd6c954))
+
+  - layoutLabels takes `highlighted: { genes, regions }`, whose genes skip the room test, and returns `genesNamed`; graphKey takes `genesNamed` (or 'reserved') and writes genesNamedText under the gene outline, by its medium
+  - LabelCandidate.near keeps a label within its stack's reach of its pin or drops it
+  - A gene whose one exon is its whole span counts no exon bp in the ranking
+
 ## [26.0.3](https://github.com/GMOD/bandage-core/compare/v26.0.2...v26.0.3) (2026-12-07)
 
 ### Other Changes
