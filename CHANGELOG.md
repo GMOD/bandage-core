@@ -1,3 +1,24 @@
+## [26.0.2](https://github.com/GMOD/bandage-core/compare/v26.0.1...v26.0.2) (2026-12-07)
+
+### Other Changes
+
+- Lifted walks' lanes on a node pack side by side, so where a walk leaves the reference for an arm of its own the walks that stay close up and its arm runs a lane's gap beside their band, where each walk kept a fixed lane across every node and the empty lanes of the walks that left opened a blank space between the band and the arm; an exon's outline hugs the lanes on its node, and a force layout told which walks are shown pushes an arm that would touch the band out to a lane's gap clear of it, on the side its walks' lanes run, without running the engine again. ([2fb8e45](https://github.com/GMOD/bandage-core/commit/2fb8e45ccc62608dafd18dea5c701617519d9dd2))
+- Every caller asking a force layout of the same settings and walks shown holds the same promise again, so the JBrowse plugin tells a run it already holds and aborts only the ones no live layout waits on, where each call handed back a promise of its own since the layout learned which walks are shown. ([a93209d](https://github.com/GMOD/bandage-core/commit/a93209dd612d876ee183e2574c04c4fd6f524747))
+- Checking whether nodes hide a link stops at a sample once it lies on a node under another lane, and compares squared distances, so a drawing whose arms now lie a lane's gap off the band, with more links long enough to check, draws KIV-2 with every haplotype about as fast as before, where the check took most of a second more. ([4a4e757](https://github.com/GMOD/bandage-core/commit/4a4e75772049c7ab199e48689e6d1255f89d0175))
+- Lifted walks' lanes keep one slot each across the band again, and the force layout no longer pushes arms clear of it, as in 26.0.1: the packing and the push are taken back for a redesign, since the push crossed a middle walk's arm over the outer lanes and boxed short alleles, and packing alone shifted every lane at each dense SNP ([b5c7ba3](https://github.com/GMOD/bandage-core/commit/b5c7ba3b1f1d36db8250dce6d3c2e2c429a849c5))
+
+  This reverts 2fb8e45, a93209d and 4a4e757.
+- Read walk files with @gmod/gfa-tabix 13.2.2, whose cut calls a hollow walk too large only on evidence from the read itself, so a walk its shared estimate called too large is offered a Load, and whose details sentences read Only the length of this stretch has been read so far. and Read alone, this haplotype may fit here. ([ecba73f](https://github.com/GMOD/bandage-core/commit/ecba73fd056ecaa7b00e459a1fd48dc34cc1c899))
+
+  - No export of `@jbrowse/bandage-core` or `@jbrowse/bandage-core/abridgedKey`
+    is added, removed or changed in signature
+  - `hollowDetailsBodyText('loadable')` and `hollowDetailsBodyText('crowded')`,
+    re-exported from the reader, return its new sentences
+  - A walk displaced by a named Load is `'crowded'`, where it was `'loadable'`,
+    and under `'none'` or `{ only }` a walk too large for a node limit is
+    `'loadable'` until a Load of it comes back `'tooLarge'`
+  - The reader takes generic-filehandle2 2.7.1 or later
+
 ## [26.0.1](https://github.com/GMOD/bandage-core/compare/v26.0.0...v26.0.1) (2026-12-06)
 
 ### Other Changes
