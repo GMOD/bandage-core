@@ -1,5 +1,3 @@
-import { segmentMeetsBox } from './util/hitDetection'
-
 // Every label drawn over the graph claims a box in screen px from one
 // occupancy, so a label that would land on one already placed, or off the pane,
 // is dropped whichever overlay it belongs to. Callers take in priority order.
@@ -40,37 +38,22 @@ export interface LabelCandidate<T> {
   // where no row from `y` or `flipY` takes it at no cost, the label stands at
   // the cheapest free spot of the pane counted from this point, where that is
   // cheaper than its rows' best: a node, an exon or a reserved box does not
-  // drop it, and a crowd of labels keeps it within its stack's reach once
-  // `leaders` labels stand apart beyond theirs
+  // drop it, and a crowd of labels drops it once `leaders` labels stand apart
+  // from their stacks
   nearest?: { x: number; y: number }
-  // the line the label's leader runs from a box at baseline (x, y), which no
-  // other label may cover nor it cross another
-  leader?: (x: number, y: number) => Leader
-}
-
-export interface Leader {
-  x1: number
-  y1: number
-  x2: number
-  y2: number
 }
 
 export const UNFIT = 1e12
-// what a label pays, in px of leader, for each leader its own would cross
-const CROSSING_PX = 80
 
 export interface PlacedLabel<T> extends LabelCandidate<T> {
   w: number
 }
 
-// Takes a label's box, the box its leader's path runs in and the line it
-// runs along where it has them, all or none; `free` says whether it would
-// take a box and line, taking nothing, and `crossings` how many leaders taken
-// a line crosses
+// Takes a label's box, and the path its leader runs where it has one, both
+// or neither; `free` says whether it would take a box, taking nothing
 export interface TakeBox {
-  (box: Box, path?: Box, leader?: Leader): boolean
-  free: (box: Box, leader?: Leader) => boolean
-  crossings: (leader: Leader) => number
+  (box: Box, path?: Box): boolean
+  free: (box: Box) => boolean
 }
 
 export function labelWidth(text: string) {
@@ -113,45 +96,20 @@ export function grown(box: Box, by: number) {
   }
 }
 
-const crosses = ({ x1, y1, x2, y2 }: Leader, box: Box) =>
-  segmentMeetsBox({ x: x1, y: y1 }, { x: x2, y: y2 }, box)
-
-// which side of the line p a point lies, by the sign
-const side = (p: Leader, x: number, y: number) =>
-  (p.x2 - p.x1) * (y - p.y1) - (p.y2 - p.y1) * (x - p.x1)
-
-const linesCross = (p: Leader, q: Leader) =>
-  side(p, q.x1, q.y1) * side(p, q.x2, q.y2) < 0 &&
-  side(q, p.x1, p.y1) * side(q, p.x2, p.y2) < 0
-
-// A leader may cross a reserved box, such as the strip it runs out of, but no
-// other label's
 export function occupancy(frame: Frame, reserved: Box[] = []): TakeBox {
   const placed = [...reserved]
-  const labels: Box[] = []
-  const leaders: Leader[] = []
-  const free = (taken: Box[], leader?: Leader) =>
+  const free = (taken: Box[]) =>
     !offFrame(taken[0]!, frame) &&
-    !placed.some(p => taken.some(t => overlaps(p, t))) &&
-    !leaders.some(l => taken.some(t => crosses(l, t))) &&
-    !(leader && labels.some(l => crosses(leader, l)))
-  const take = (box: Box, path?: Box, leader?: Leader) => {
+    !placed.some(p => taken.some(t => overlaps(p, t)))
+  const take = (box: Box, path?: Box) => {
     const taken = path ? [box, path] : [box]
-    const took = free(taken, leader)
+    const took = free(taken)
     if (took) {
       placed.push(...taken)
-      labels.push(...taken)
-      if (leader) {
-        leaders.push(leader)
-      }
     }
     return took
   }
-  return Object.assign(take, {
-    free: (box: Box, leader?: Leader) => free([box], leader),
-    crossings: (leader: Leader) =>
-      leaders.filter(l => linesCross(l, leader)).length,
-  })
+  return Object.assign(take, { free: (box: Box) => free([box]) })
 }
 
 const SLIDE_STEP_PX = 8
@@ -237,12 +195,9 @@ export function placeLabels<T>(
       const x = from.x + dx
       const y = from.y + dy
       const box = boxAt(x, y, w)
-      const leader = c.leader?.(x, y)
-      const cost =
-        (insideFrame(box, frame) ? (c.cost?.(box) ?? 0) : Infinity) +
-        (leader ? CROSSING_PX * take.crossings(leader) : 0)
+      const cost = insideFrame(box, frame) ? (c.cost?.(box) ?? 0) : Infinity
       if (distance + cost < (best?.score ?? under)) {
-        if (take.free(box, leader)) {
+        if (take.free(box)) {
           best = { x, y, cost, score: distance + cost }
         } else {
           crowded ||= cost < UNFIT && !reserved.some(r => overlaps(r, box))
@@ -327,48 +282,23 @@ export function placeLabels<T>(
         ? short
         : full
     const crowded = full.crowded || short?.crowded === true
-    const from = c.nearest
     const led =
-      stacked.best?.cost === 0 || !from
+      stacked.best?.cost === 0 ||
+      c.nearest === undefined ||
+      (crowded && apart >= leaders)
         ? undefined
-        : nearestFree(
-            c,
-            full.w,
-            from,
-            Math.min(
-              stacked.best?.score ?? Infinity,
-              crowded && apart >= leaders ? stackReach(c, from) : Infinity,
-            ),
-          )
-    if (
-      led &&
-      from &&
-      Math.hypot(led.x - from.x, led.y - from.y) > stackReach(c, from)
-    ) {
+        : nearestFree(c, full.w, c.nearest, stacked.best?.score ?? Infinity)
+    if (led) {
       apart++
     }
     const spot = led ?? stacked.best
     const text = led ? c.text : stacked.text
-    if (
-      spot &&
-      take(
-        boxAt(spot.x, spot.y, labelWidth(text)),
-        undefined,
-        c.leader?.(spot.x, spot.y),
-      )
-    ) {
+    if (spot && take(boxAt(spot.x, spot.y, labelWidth(text)))) {
       out.push({ ...c, x: spot.x, y: spot.y, text, w: labelWidth(text) })
     }
   }
   return out
 }
-
-// How far from `nearest` the label's own stack reaches, within which a spot
-// is beside the label's pin rather than apart from it
-const stackReach = (
-  c: Pick<LabelCandidate<unknown>, 'y' | 'stack' | 'slide'>,
-  from: { y: number },
-) => Math.hypot(c.slide ?? 0, Math.abs(c.y - from.y) + (c.stack ?? 0) * ROW_PX)
 
 interface Spot {
   x: number

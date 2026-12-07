@@ -15,11 +15,10 @@ import {
   layoutLabels,
 } from './labelLayout'
 import { SMALL_SITE_PX } from './levelOfDetail'
-import { LABEL_PAD, boxAt, labelWidth, overlaps } from './overlayLabels'
+import { LABEL_PAD, boxAt, labelWidth } from './overlayLabels'
 import { anchorGraph } from './pathAnchoring'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { drawnSpec } from './renderer/specFixtures.fixture'
-import { curvePointAt } from './util/geometry'
 import { walkLift } from './walkHighlight'
 
 import type { BubbleHalo } from './bubbles/bubbleHalos'
@@ -1257,7 +1256,7 @@ test('a row label holds its space against a gene pin', () => {
 
 // MHC class II lost HLA-DRB1's name under "2.7 kb ref → 0 bp–2.9 kb, 49
 // alleles", placed first as the bubble's.
-test("a gene name under a bubble name moves instead of vanishing, never to where its leader would pass under the bubble's", () => {
+test('a gene name under a bubble name drops a row instead of vanishing', () => {
   const at = { x: 300, y: 100 }
   const without = layoutLabels(source({ genePins: [pin(at)] }))
   const pinY = without.genes[0]!.y
@@ -1269,14 +1268,7 @@ test("a gene name under a bubble name moves instead of vanishing, never to where
   )
   expect(layout.bubbles.map(l => l.y)).toEqual([pinY])
   expect(layout.genes.map(l => l.text)).toEqual(['hemA'])
-  const gene = layout.genes[0]!
-  const bubbleChip = boxAt(layout.bubbles[0]!.x, pinY, layout.bubbles[0]!.w)
-  const { x1, y1, x2, y2 } = geneLeader(gene, at, 6)
-  expect(gene.y).not.toBe(pinY)
-  expect(overlaps(boxAt(gene.x, gene.y, gene.w), bubbleChip)).toBe(false)
-  expect(meetsBox({ x: x1, y: y1 }, { x: x2, y: y2 }, bubbleChip, 0)).toBe(
-    false,
-  )
+  expect(layout.genes[0]!.y).toBeGreaterThan(pinY)
 })
 
 // pggb's partial bubbles name only their allele, which an anchored layout
@@ -1929,156 +1921,11 @@ test("a gene's name on a pane with no spot clear of threads covers those running
   expect(lineMeets(partingPositions.bb, chip, 4, -79)).toBe(true)
 })
 
-// pggb's insH21 sat on the dashed arch that skips it, which hid all of the
-// arch but its ends; nothing was lifted, and only nodes and exons counted
-test("a gene's name keeps off a skip's arch as off a node, and off a plain link where a spot clear of it is as near", () => {
-  const arch = {
-    x0: 250,
-    y0: 100,
-    cx0: 270,
-    cy0: 140,
-    cx1: 330,
-    cy1: 140,
-    x1: 350,
-    y1: 100,
-  }
-  const drawn = (skip: boolean): InkBatch => ({
-    nodeStrokes: [
-      {
-        points: partingPositions.bb,
-        mark: 'node',
-        thickness: 3,
-        color: 0,
-      },
-    ],
-    nodeStrokeRuns: new Map([['bb', { start: 0, count: 1 }]]),
-    edgeCurves: [
-      {
-        curves: [arch],
-        mark: 'link',
-        thickness: 1.5,
-        color: 0,
-        ...(skip && { skip, span: 100, dashed: true as const }),
-      },
-    ],
-    edgeCurveRuns: new Map([[0, { start: 0, count: 1 }]]),
-  })
-  const archLine = Array.from({ length: 33 }, (_, k) =>
-    curvePointAt(arch, k / 32),
-  )
-  for (const skip of [true, false]) {
-    const [label] = layoutLabels(
-      source({
-        genePins: [pin(partingAt)],
-        nodePositions: { bb: partingPositions.bb },
-        drawnInk: drawn(skip),
-        graph: {
-          nodes: [reference('bb', 1200)],
-          paths: [],
-          edges: [{ from: 'bb', to: 'bb' }],
-        },
-      }),
-    ).genes
-    expect(label!.text).toBe('hemA')
-    expect(lineMeets(archLine, geneChip(label!), 1.5)).toBe(false)
-  }
-})
-
-// HPRC's HLA-DRB5 stacked straight over HLA-DRB4's name, every spot under the
-// line taken by nodes, and its leader ran behind DRB4's chip, so it read as
-// naming DRB4
-test("a gene's name stands nowhere its leader would pass under another name, nor its chip over another's leader", () => {
-  const line = (y: number, x0 = 0, x1 = 800) => [
-    { x: x0, y },
-    { x: x1, y },
-  ]
-  const nodePositions = {
-    left: line(200, 0, 290),
-    own: line(200, 290, 310),
-    right: line(200, 310, 800),
-    // nodes either side of the pins, so neither name slides beside the other
-    westOfPin: [
-      { x: 262, y: 120 },
-      { x: 262, y: 197 },
-    ],
-    eastOfPin: [
-      { x: 342, y: 120 },
-      { x: 342, y: 197 },
-    ],
-    ...Object.fromEntries(
-      Array.from({ length: 6 }, (_, k) => [`under${k}`, line(215 + 10 * k)]),
-    ),
-  }
-  const named = (name: string, x: number, length: number) => {
-    const p = pin({ x, y: 200 })
-    return {
-      ...p,
-      nodeIds: new Set(['own']),
-      gene: { ...p.gene, name, end: length },
-    }
-  }
-  const { genes } = layoutLabels(
-    source({
-      genePins: [named('DRB4', 300, 2000), named('DRB5', 305, 1000)],
-      nodePositions,
-    }),
-  )
-  expect(genes.map(g => g.text)).toEqual(['DRB4', 'DRB5'])
-  const [a, b] = genes
-  const leaderOf = (g: typeof a) => {
-    const { x1, y1, x2, y2 } = geneLeader(g!, g!.item.pin.at, 6)
-    return [
-      { x: x1, y: y1 },
-      { x: x2, y: y2 },
-    ]
-  }
-  expect(overlaps(geneChip(a!), geneChip(b!))).toBe(false)
-  expect(lineMeets(leaderOf(b), geneChip(a!), 0)).toBe(false)
-  expect(lineMeets(leaderOf(a), geneChip(b!), 0)).toBe(false)
-})
-
-// 300 genes 5 px apart on a bare reference line: names standing near their
-// pins no longer spent the ration, and their leaders fanned across each other
-test('a dense gene track on a bare line keeps its leaders from crossing each other', () => {
-  const nodePositions = Object.fromEntries(
-    Array.from({ length: 600 }, (_, i) => [
-      `n${i}`,
-      [
-        { x: i * 2.5, y: 300 },
-        { x: i * 2.5 + 2, y: 300 },
-      ],
-    ]),
-  )
-  const pins = Array.from({ length: 300 }, (_, k) => {
-    const p = pin({ x: k * 5 + 2, y: 300 })
-    return {
-      ...p,
-      nodeIds: new Set([`n${2 * k}`, `n${2 * k + 1}`]),
-      gene: { ...p.gene, name: `g${k}` },
-    }
-  })
-  const { genes } = layoutLabels(
-    source({
-      paneWidth: 1600,
-      canvasHeight: 600,
-      genePins: pins,
-      nodePositions,
-    }),
-  )
-  const leaders = genes.map(g => geneLeader(g, g.item.pin.at, 6))
-  const side = (p: (typeof leaders)[number], x: number, y: number) =>
-    (p.x2 - p.x1) * (y - p.y1) - (p.y2 - p.y1) * (x - p.x1)
-  const crossed = leaders.flatMap((p, i) =>
-    leaders
-      .slice(i + 1)
-      .filter(
-        q =>
-          side(p, q.x1, q.y1) * side(p, q.x2, q.y2) < 0 &&
-          side(q, p.x1, p.y1) * side(q, p.x2, p.y2) < 0,
-      ),
-  )
-  expect(genes.length).toBeGreaterThan(60)
-  expect(crossed.length).toBeLessThanOrEqual(genes.length / 6)
+test("a gene's name keeps off no thread where no walk is lifted", () => {
+  const [lifted] = layoutLabels(partingSource()).genes
+  const [unlifted] = layoutLabels(partingSource({ liftedWalks: [] })).genes
+  expect(unlifted).toMatchObject({ x: partingAt.x, y: partingAt.y + 24 })
+  expect(lifted!.y).not.toBe(unlifted!.y)
 })
 
 // A dense gene track over a band of 39 lifted walks: every spot by a pin
@@ -2131,10 +1978,9 @@ test('a dense gene track over a wide band of threads names the genes its stacks 
   expect(genes.length).toBeLessThan(pins.length)
 })
 
-// 40 genes over 50 parallel nodes and no other ink, as placed before threads
-// were read: a drawing without lifted walks places its names as it did, but
-// for those whose leaders would pass under another name, which stand nowhere
-test('a gene track over a drawing without lifted walks places each name where it stood before threads counted, unless its leader would pass under another name', () => {
+// 40 genes over 50 parallel nodes, as placed before threads were read: a
+// drawing without lifted walks places its names as it did
+test('a gene track over a drawing without lifted walks places each name where it stood before threads counted', () => {
   const nodePositions = Object.fromEntries(
     Array.from({ length: 50 }, (_, k) => [
       `n${k}`,
@@ -2172,16 +2018,31 @@ test('a gene track over a drawing without lifted walks places each name where it
       "gene12 642.0 385.0",
       "gene13 693.0 385.0",
       "gene14 744.0 385.0",
-      "gene15 323.0 195.0",
-      "gene17 369.0 195.0",
-      "gene20 418.0 195.0",
-      "gene22 464.0 195.0",
-      "gene25 513.0 195.0",
-      "gene27 559.0 195.0",
-      "gene30 608.0 195.0",
-      "gene32 654.0 195.0",
-      "gene35 703.0 195.0",
-      "gene37 749.0 195.0",
+      "gene15 315.0 195.0",
+      "gene16 334.0 176.0",
+      "gene17 361.0 195.0",
+      "gene18 372.0 214.0",
+      "gene19 407.0 195.0",
+      "gene20 410.0 176.0",
+      "gene21 429.0 214.0",
+      "gene22 456.0 195.0",
+      "gene23 467.0 176.0",
+      "gene24 502.0 195.0",
+      "gene25 505.0 214.0",
+      "gene26 524.0 176.0",
+      "gene27 551.0 195.0",
+      "gene28 562.0 214.0",
+      "gene29 597.0 195.0",
+      "gene30 600.0 176.0",
+      "gene31 619.0 214.0",
+      "gene32 646.0 195.0",
+      "gene33 657.0 176.0",
+      "gene34 692.0 195.0",
+      "gene35 695.0 214.0",
+      "gene36 714.0 176.0",
+      "gene37 741.0 195.0",
+      "gene38 752.0 214.0",
+      "gene39 771.0 176.0",
     ]
   `)
 })

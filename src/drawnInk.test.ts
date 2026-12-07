@@ -2,7 +2,7 @@ import {
   inkUnderBox,
   sameInkOnPane,
   skipMidpoints,
-  inkCoverUnderBox,
+  threadsUnderBox,
 } from './drawnInk'
 
 import type { InkBatch } from './drawnInk'
@@ -261,9 +261,7 @@ test('a link that skips nothing has no middle', () => {
 })
 
 // r1, r2 and r3 on chr1's reference, alt off it; a walk's lane on each, a
-// plain link r1-r2, an arch r1-r3 skipping r2, and a link r2-alt; then those
-// links drawn for no walk, one the nodes hide, a skip too short on screen
-// for dashes and one drawn as a plain link
+// plain link r1-r2, an arch r1-r3 skipping r2, and a link r2-alt
 const onChr1 = (id: string, rank = 0) => ({
   id,
   name: id,
@@ -277,11 +275,6 @@ const threadGraph = {
     { from: 'r1', to: 'r2' },
     { from: 'r1', to: 'r3' },
     { from: 'r2', to: 'alt' },
-    { from: 'r1', to: 'r2' },
-    { from: 'r1', to: 'r3' },
-    { from: 'r1', to: 'r2' },
-    { from: 'r1', to: 'r3' },
-    { from: 'r1', to: 'r3' },
   ],
 }
 const laneAt = (y: number) => ({
@@ -294,49 +287,32 @@ const laneAt = (y: number) => ({
   color: 0,
   walk: 0,
 })
-const linkAt = (
-  y: number,
-  { span, walk, along }: { span?: number; walk?: number; along?: true } = {},
-) => ({
+const linkAt = (y: number, skip?: boolean) => ({
   curves: [{ x0: 0, y0: y, cx0: 30, cy0: y, cx1: 60, cy1: y, x1: 100, y1: y }],
-  mark: 'link' as const,
+  mark: 'lane' as const,
   thickness: 2,
   color: 0,
-  ...(walk !== undefined && { walk }),
-  ...(span !== undefined && { skip: true, span }),
-  ...(along && { along }),
+  walk: 0,
+  ...(skip && { skip }),
 })
 const threads: InkBatch = {
   nodeStrokes: [laneAt(0), laneAt(20), laneAt(40), laneAt(60)],
   nodeStrokeRuns: new Map(
     ['r1', 'r2', 'r3', 'alt'].map((id, i) => [id, { start: i, count: 1 }]),
   ),
-  edgeCurves: [
-    linkAt(80, { walk: 0 }),
-    linkAt(100, { walk: 0, span: 200 }),
-    linkAt(120, { walk: 0 }),
-    linkAt(140),
-    linkAt(160, { span: 200 }),
-    linkAt(180, { along: true }),
-    linkAt(200, { span: 6 }),
-    linkAt(220, { span: 0 }),
-  ],
-  edgeCurveRuns: new Map(
-    [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i, { start: i, count: 1 }]),
-  ),
+  edgeCurves: [linkAt(80), linkAt(100, true), linkAt(120)],
+  edgeCurveRuns: new Map([0, 1, 2].map(i => [i, { start: i, count: 1 }])),
 }
 
-test("a thread runs along a refName on any of its reference nodes and the plain links between them, and parts from it off them or on a skip's arch; a link no walk draws is a skip's arch where it is drawn long enough for dashes, else a plain link, and one the nodes hide is none", () => {
-  const under = inkCoverUnderBox(threads, threadGraph, {
+test("a thread runs along a refName on any of its reference nodes and the plain links between them, and parts from it off them or on a skip's arch", () => {
+  const under = threadsUnderBox(threads, threadGraph, {
     scaleX: 2,
     scaleY: 1,
     translateX: 10,
     translateY: 5,
   })
   const at = (y: number) => under(box(110, y + 5), 'chr1')
-  expect(
-    [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220].map(at),
-  ).toEqual([
+  expect([0, 20, 40, 60, 80, 100, 120].map(at)).toEqual([
     'along',
     'along',
     'along',
@@ -344,11 +320,6 @@ test("a thread runs along a refName on any of its reference nodes and the plain 
     'along',
     'parting',
     'parting',
-    'link',
-    'skip',
-    'none',
-    'link',
-    'link',
   ])
   expect(at(10)).toBe('none')
   expect(under(box(110, 5), 'chr2')).toBe('parting')

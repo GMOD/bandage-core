@@ -1208,7 +1208,7 @@ export function placeSizeLabels(
                 apart(s) &&
                 !under(s.box, noInk) &&
                 !under(path, atFoot) &&
-                take(s.box, path, leaderLine(s.label, candidate.middle))
+                take(s.box, path)
               )
             })
           : undefined)
