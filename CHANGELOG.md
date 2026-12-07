@@ -1,3 +1,12 @@
+## [27.2.0](https://github.com/GMOD/bandage-core/compare/v27.1.0...v27.2.0) (2026-12-07)
+
+### Other Changes
+
+- A lifted walk that is a circle, one whole record whose last step a link joins back to its first, draws that closing step: its lane runs from its last node round to its first, on the threads of those passes where it passes a node twice, so a circular molecule such as a mitochondrial genome is drawn closed. A walk cut from its contig, or starting partway along it, is drawn open as before. ([75696de](https://github.com/GMOD/bandage-core/commit/75696de1d88be911cf5e84696bfe2fb0db69803f))
+- A gene on the reference lands on every pass the reference makes through a node, each read the way that pass reads the node, where it landed on the first pass alone: on a walk that passes a node twice, the gene's exons outline the node at each pass they lie on, and its coverage counts them all, so coxIII on the Toxoplasma circle Circ2_Circ3 is drawn whole. ([bccc9e5](https://github.com/GMOD/bandage-core/commit/bccc9e563d129a0279d5910c0ee8424de8e836fc))
+- Layout.along moves nodes only: a spec's layout follows the walk it names, and its reference, genes, colours and key stay data.reference's, where along also made its walk the reference. Specs that differ only in their reference or genes but state one along share one layout, so a panel per circle, each pinning its genes on its own walk, draws one map. ([a9ba2ca](https://github.com/GMOD/bandage-core/commit/a9ba2ca37606ce56da1d0f8e8b176023e4120423))
+- Nodes can be named from a table: data.nodes.url names a TSV whose header starts node, a row per node by its segment name, and each other column becomes a node field. labels.nodes.field writes each node that field on it, as a column of names such as a node-labels.tsv's label, or a field of the grammar's such as node or length, on a white chip at the middle of the node; a node with no value goes unnamed. A column is a field any node channel may name, so nodes.encoding.color.field takes one too, as an ordinal scale. The reader takes a column only where data.nodes is stated, and a column no node has falls back to unset with a note saying so. bandage-figure reads the table, ggbandage hands it to laidOutGraph, and figure tables carry the names as labels of kind name. ([c73eff6](https://github.com/GMOD/bandage-core/commit/c73eff6632547ad5a885a249d86ce2f57b1c3894))
+
 ## [27.1.0](https://github.com/GMOD/bandage-core/compare/v27.0.0...v27.1.0) (2026-12-07)
 
 ### Other Changes
