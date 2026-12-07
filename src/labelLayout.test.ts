@@ -2840,3 +2840,53 @@ test("a graph without walks writes its reference nodes' lengths, and one with wa
     }).keys(),
   ]).toEqual(['a+'])
 })
+
+const nodeName = (
+  node: string,
+  text: string,
+  bp: number,
+  spots: { x: number; y: number }[],
+) => ({ node, text, bp, spots })
+
+test("a node's name that would sit on a longer node's is not written", () => {
+  const { names } = layoutLabels(
+    source({
+      named: [
+        nodeName('O', 'O', 100, [
+          { x: 404, y: 203 },
+          { x: 404, y: 190 },
+          { x: 404, y: 216 },
+        ]),
+        nodeName('Kp', 'Kp', 500, [
+          { x: 400, y: 200 },
+          { x: 380, y: 200 },
+          { x: 420, y: 200 },
+        ]),
+      ],
+    }),
+  )
+  expect(names).toEqual([{ node: 'Kp', text: 'Kp', x: 400, y: 200 }])
+})
+
+test("a node's name whose chip meets another's at its middle takes the next spot along its node", () => {
+  const { names } = layoutLabels(
+    source({
+      named: [
+        nodeName('A', 'A', 500, [
+          { x: 400, y: 200 },
+          { x: 400, y: 160 },
+          { x: 400, y: 240 },
+        ]),
+        nodeName('B', 'B', 100, [
+          { x: 410, y: 200 },
+          { x: 410, y: 240 },
+          { x: 410, y: 160 },
+        ]),
+      ],
+    }),
+  )
+  expect(names).toEqual([
+    { node: 'A', text: 'A', x: 400, y: 200 },
+    { node: 'B', text: 'B', x: 410, y: 240 },
+  ])
+})

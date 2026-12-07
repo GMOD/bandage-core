@@ -24,6 +24,7 @@ import { HALO_FACTOR } from './halo'
 import { keyColumnBox } from './keyColumn'
 import { polylineSlice } from './layout/mergeRuns'
 import { referencePxPerBpAt } from './levelOfDetail'
+import { nameChipHalfWidth, placeNodeNames } from './nodeNames'
 import {
   LABEL_CHAR_PX,
   LABEL_PAD,
@@ -51,6 +52,7 @@ import type {
   NodeKinds,
   UnlabelledPlaceholders,
 } from './graphLabels'
+import type { NodeName } from './nodeNames'
 import type { Box, LabelCandidate, PlacedLabel } from './overlayLabels'
 import type { PassLabelItem } from './passLabels'
 import type {
@@ -69,6 +71,7 @@ const GENE_PIN_DROP_PX = 18
 // one below; a length, which stands on its mark, with none
 const NAME_LANES = 2
 const LENGTH_LANES = 1
+const NODE_NAME_LANES = 1
 const ROOM_CELL_PX = 64
 const cellOf = (v: number) => Math.floor(v / ROOM_CELL_PX)
 // what a gene's name pays, in px of leader, to keep off the ink it would
@@ -120,6 +123,8 @@ export interface LabelLayoutSource {
   nodeNames?: ReadonlyMap<string, string>
   // labelledNodeShares' links
   linkShares?: ReadonlyMap<number, string>
+  // labels.nodes.field's names, nodeNames', each on its node or not written
+  named?: readonly NodeName[]
   // the drawn nodes by id, which says which are placeholders
   nodeById: NodeKinds | undefined
   // the graph whose walks' loops write their lengths
@@ -156,6 +161,7 @@ export interface LabelLayout {
   ticks: BubbleTick[]
   genes: PlacedLabel<NamedGenePin>[]
   passes: PlacedLabel<PassLabelItem>[]
+  names: ReturnType<typeof placeNodeNames>
   sizes: GraphLabel[]
   // the placeholders on the pane left without a length, which the key counts
   unlabelled?: UnlabelledPlaceholders
@@ -810,6 +816,24 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     .filter(t => t.x >= 0 && t.x <= width && t.y >= 0 && t.y <= height)
 
   const deepest = MAX_ZOOM / Math.abs(scaleX)
+  const names = placeNodeNames(
+    labelsWithRoom(
+      (m.named ?? [])
+        .map(name => ({ ...name, spots: name.spots.map(screen) }))
+        .toSorted((a, b) => b.bp - a.bp || compareIds(a.node, b.node)),
+      {
+        at: name => name.spots[0]!,
+        room: name => nameChipHalfWidth(name.text),
+        kept: () => false,
+        lanes: NODE_NAME_LANES,
+        parted: lengthsParted(m.axisScale),
+      },
+      deepest,
+    )
+      .filter(roomNow)
+      .map(({ c }) => c),
+    take,
+  )
   const { candidates: geneCandidates, roomed } = genesWithRoom(
     m,
     otherNodeUnder,
@@ -901,6 +925,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     ticks,
     genes,
     passes,
+    names,
     sizes,
     unlabelled: unlabelledPlaceholders(sizeCandidates, sizes, m.nodeLengths),
     genesNamed: genesNamedOf(geneCandidates, genes, piles, roomed),

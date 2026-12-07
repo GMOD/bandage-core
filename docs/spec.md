@@ -371,7 +371,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `labels.loops.show` | true or false | `true` | writes each loop off the reference its length |
 | `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6` |
 | `labels.reference.value` | a string |  | the reference's name in the key, such as `hg38 chr6` |
-| `labels.nodes.field` | a string |  | writes each node its value of this field on it, such as a `data.nodes` column of names; a node with no value is left unnamed |
+| `labels.nodes.field` | a string |  | writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label |
 
 ### `facet`
 

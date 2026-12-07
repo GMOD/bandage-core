@@ -1010,6 +1010,7 @@ export function figureData(
     labels: spec.labels,
     nodeShares: nodeShares.texts,
     linkShares: nodeShares.links,
+    named: nodeNames(graph, layout.nodePositions, spec.labels, notDrawn),
     nodeById,
     graph,
     drawnInk: batches[0],
@@ -1081,16 +1082,8 @@ export function figureData(
       label,
     )
   }
-  for (const name of nodeNames(
-    graph,
-    layout.nodePositions,
-    spec.labels,
-    notDrawn,
-  )) {
-    pushLabel('name', name.node, name.text, {
-      x: name.at.x * axis.scaleX + fit.translateX,
-      y: name.at.y * axis.scaleY + fit.translateY,
-    })
+  for (const name of placed.names) {
+    pushLabel('name', name.node, name.text, name)
   }
   for (const {
     item: { pin },

@@ -25,12 +25,12 @@ const names = (d: ReturnType<typeof figureData>) =>
     kind === 'name' ? [[d.labels.item[i], d.labels.text[i]]] : [],
   )
 
-test('labels.nodes.field writes each node its value from the node table data.nodes reads', async () => {
+test('labels.nodes.field writes each node its value from the node table data.nodes reads, the longest node first', async () => {
   const { graph, layout } = await laidOutGraph(GFA, 'names', spec, TABLE)
   expect(names(figureData(graph, layout, { spec }))).toEqual([
+    ['3+', 'B'],
     ['1+', 'J'],
     ['2+', 'E'],
-    ['3+', 'B'],
   ])
   const svg = figureSvg(graph, layout, { spec })
   expect(svg).toContain('>J</text>')
@@ -47,9 +47,9 @@ test("labels.nodes.field names a node field of the grammar's with no table", asy
   const own = { labels: { nodes: { field: 'node' } } }
   const { graph, layout } = await laidOutGraph(GFA, 'names', own)
   expect(names(figureData(graph, layout, { spec: own }))).toEqual([
+    ['3+', '3+'],
     ['1+', '1+'],
     ['2+', '2+'],
-    ['3+', '3+'],
   ])
 })
 

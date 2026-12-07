@@ -169,7 +169,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'labels.reference.value':
     "the reference's name in the key, such as `hg38 chr6`",
   'labels.nodes.field':
-    'writes each node its value of this field on it, such as a `data.nodes` column of names; a node with no value is left unnamed',
+    "writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label",
   'facet.field':
     'a panel per `walk`, in the order `walks` names them, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
   'facet.columns': 'panels across; fitted unset',
