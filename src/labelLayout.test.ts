@@ -12,6 +12,7 @@ import {
   HALO_FACTOR,
   LEGEND_INSET_PX,
   geneCoverageNote,
+  geneLabelCandidates,
   geneLeader,
   layoutLabels,
 } from './labelLayout'
@@ -27,7 +28,7 @@ import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { InkBatch } from './drawnInk'
 import type { GenePin } from './genes/genePins'
 import type { GraphLabel } from './graphLabels'
-import type { LabelLayoutSource } from './labelLayout'
+import type { Highlighted, LabelLayoutSource } from './labelLayout'
 import type { GraphNode, NodeSegment } from './types'
 import type { BezierCurve } from './util/geometry'
 
@@ -1787,7 +1788,7 @@ test("a gene's name whose spots below the line are taken goes above it, never ov
   expect(label!.y + LABEL_PAD).toBeLessThan(at.y - 3)
 })
 
-test("a gene's name with no free spot under or over its pin stacks at the nearest free one, with a leader, rather than be dropped", () => {
+test("a gene's name with no free spot within its stack's reach is not drawn and is counted unnamed, highlighted or not, as a far leader would read as no gene's", () => {
   const at = { x: 300, y: 200 }
   const alleles = Object.fromEntries(
     Array.from({ length: 41 }, (_, i) => [
@@ -1798,23 +1799,24 @@ test("a gene's name with no free spot under or over its pin stacks at the neares
       ],
     ]),
   )
-  const nodePositions = {
-    bb: [
-      { x: 0, y: 200 },
-      { x: 800, y: 200 },
-    ],
-    ...alleles,
-  }
-  const [label] = layoutLabels(
-    source({
-      genePins: [{ ...pin(at), exonsByNode: [exonOn('bb', 200, 400, 200)] }],
-      nodePositions,
-    }),
-  ).genes
-  expect(label!.text).toBe('hemA')
-  expect(Math.abs(label!.y - at.y)).toBe(76)
-  expect(label!.y + LABEL_PAD + 3 < 150 || label!.y - 15 - 3 > 250).toBe(true)
-  expect(geneLeader(label!, at, 6)).toMatchObject({ x2: at.x })
+  const crowded = (pinnedGenes?: string[]) =>
+    layoutLabels(
+      source({
+        genePins: [{ ...pin(at), exonsByNode: [exonOn('bb', 200, 400, 200)] }],
+        nodePositions: {
+          bb: [
+            { x: 0, y: 200 },
+            { x: 800, y: 200 },
+          ],
+          ...alleles,
+        },
+        highlighted: { genes: pinnedGenes },
+      }),
+    )
+  const unpinned = crowded()
+  expect(unpinned.genes).toEqual([])
+  expect(unpinned.genesNamed).toEqual({ named: 0, of: 1 })
+  expect(crowded(['hemA']).genes).toEqual([])
 })
 
 // The C. elegans tutorial's pha-1 sat on QX1211's thread where it leaves the
@@ -2024,18 +2026,20 @@ test("a gene's name stands nowhere its leader would pass under another name, nor
       nodePositions,
     }),
   )
-  expect(genes.map(g => g.text)).toEqual(['DRB4', 'DRB5'])
-  const [a, b] = genes
-  const leaderOf = (g: typeof a) => {
-    const { x1, y1, x2, y2 } = geneLeader(g!, g!.item.pin.at, 6)
+  expect(genes[0]!.text).toBe('DRB4')
+  const leaderOf = (g: (typeof genes)[number]) => {
+    const { x1, y1, x2, y2 } = geneLeader(g, g.item.pin.at, 6)
     return [
       { x: x1, y: y1 },
       { x: x2, y: y2 },
     ]
   }
-  expect(overlaps(geneChip(a!), geneChip(b!))).toBe(false)
-  expect(lineMeets(leaderOf(b), geneChip(a!), 0)).toBe(false)
-  expect(lineMeets(leaderOf(a), geneChip(b!), 0)).toBe(false)
+  for (const a of genes) {
+    for (const b of genes.filter(g => g !== a)) {
+      expect(overlaps(geneChip(a), geneChip(b))).toBe(false)
+      expect(lineMeets(leaderOf(a), geneChip(b), 0)).toBe(false)
+    }
+  }
 })
 
 // 300 genes 5 px apart on a bare reference line: names standing near their
@@ -2078,7 +2082,7 @@ test('a dense gene track on a bare line keeps its leaders from crossing each oth
           side(q, p.x1, p.y1) * side(q, p.x2, p.y2) < 0,
       ),
   )
-  expect(genes.length).toBeGreaterThan(60)
+  expect(genes.length).toBeGreaterThan(30)
   expect(crossed.length).toBeLessThanOrEqual(genes.length / 6)
 })
 
@@ -2104,9 +2108,9 @@ test("a gene's name stands where another name covers its pin, as any leader to t
 })
 
 // A dense gene track over a band of 39 lifted walks: every spot by a pin
-// covers threads along the reference, so the names stand there, stacked as on
-// a bare reference line, and only the pane's ration stands apart
-test('a dense gene track over a wide band of threads names the genes its stacks hold, and only a ration stands apart', () => {
+// covers threads along the reference, so the names stand there, thinned as on
+// a bare reference line, and none stands apart
+test('a dense gene track over a wide band of threads names genes beside their pins, thinned, and none apart', () => {
   const lanes = Array.from({ length: 39 }, (_, k) =>
     lane(
       [
@@ -2148,15 +2152,15 @@ test('a dense gene track over a wide band of threads names the genes its stacks 
       Math.hypot(label.x - label.item.pin.at.x, label.y - label.item.pin.at.y) >
       80,
   )
-  expect(genes.length - standingApart.length).toBeGreaterThan(20)
-  expect(standingApart.length).toBeLessThanOrEqual(nodeLabelBudget(800, 400))
+  expect(genes.length).toBeGreaterThan(10)
+  expect(standingApart).toEqual([])
   expect(genes.length).toBeLessThan(pins.length)
 })
 
-// 40 genes over 50 parallel nodes and no other ink, as placed before threads
-// were read: a drawing without lifted walks places its names as it did, but
-// for those whose leaders would pass under another name, which stand nowhere
-test('a gene track over a drawing without lifted walks places each name where it stood before threads counted, unless its leader would pass under another name', () => {
+// 40 genes over 50 parallel nodes 7 px apart: every spot within reach of a
+// pin lies on another node, where a name reads as that node's, so none is
+// drawn, where once each stood on another node or far off on a leader
+test('a gene track whose pins lie among other nodes on every side names none of them, and counts them all', () => {
   const nodePositions = Object.fromEntries(
     Array.from({ length: 50 }, (_, k) => [
       `n${k}`,
@@ -2174,38 +2178,11 @@ test('a gene track over a drawing without lifted walks places each name where it
       gene: { ...p.gene, name: `gene${String(i).padStart(2, '0')}` },
     }
   })
-  const { genes } = layoutLabels(source({ genePins: pins, nodePositions }))
-  expect(
-    genes.map(({ text, x, y }) => `${text} ${x.toFixed(1)} ${y.toFixed(1)}`),
-  ).toMatchInlineSnapshot(`
-    [
-      "gene00 30.0 385.0",
-      "gene01 81.0 385.0",
-      "gene02 132.0 385.0",
-      "gene03 183.0 385.0",
-      "gene04 234.0 385.0",
-      "gene05 285.0 385.0",
-      "gene06 336.0 385.0",
-      "gene07 387.0 385.0",
-      "gene08 438.0 385.0",
-      "gene09 489.0 385.0",
-      "gene10 540.0 385.0",
-      "gene11 591.0 385.0",
-      "gene12 642.0 385.0",
-      "gene13 693.0 385.0",
-      "gene14 744.0 385.0",
-      "gene15 323.0 195.0",
-      "gene17 369.0 195.0",
-      "gene20 418.0 195.0",
-      "gene22 464.0 195.0",
-      "gene25 513.0 195.0",
-      "gene27 559.0 195.0",
-      "gene30 608.0 195.0",
-      "gene32 654.0 195.0",
-      "gene35 703.0 195.0",
-      "gene37 749.0 195.0",
-    ]
-  `)
+  const { genes, genesNamed } = layoutLabels(
+    source({ genePins: pins, nodePositions }),
+  )
+  expect(genes).toEqual([])
+  expect(genesNamed).toEqual({ named: 0, of: 40 })
 })
 
 // Lanes as GeometryBuilder offsets them: sb leaves the reference at v4, which
@@ -2297,7 +2274,7 @@ test("a gene's name keeps off lanes as the drawing builds them, the one parting 
 // panbandage's E. coli example pinned some 350 names, each the others crowded
 // out of its stack sent to the nearest free spot with a leader, and the graph
 // went under them
-test('a dense gene track names the genes its stacked rows hold, and only a ration of the others crowded out stands apart with a leader', () => {
+test('a dense gene track names genes only beside their pins, as many as have room, and counts the rest', () => {
   const nodePositions = {
     bb: [
       { x: 0, y: 100 },
@@ -2311,25 +2288,176 @@ test('a dense gene track names the genes its stacked rows hold, and only a ratio
       gene: { ...p.gene, name: `gene${String(i).padStart(2, '0')}` },
     }
   })
-  const { genes } = layoutLabels(source({ genePins: pins, nodePositions }))
-  const row = 11 + 2 * LABEL_PAD
-  const stackRows = [124, 124 + row, 124 + 2 * row, 87, 87 - row, 87 - 2 * row]
-  const inStack = genes.filter(
-    label =>
-      stackRows.includes(label.y) &&
-      Math.abs(label.x - label.item.pin.at.x) < label.w / 2 + 0.01,
+  const { genes, genesNamed } = layoutLabels(
+    source({ genePins: pins, nodePositions }),
   )
-  expect(inStack.length).toBeGreaterThan(0)
-  expect(genes.length - inStack.length).toBeLessThanOrEqual(
-    nodeLabelBudget(800, 400),
+  const reach = Math.hypot(
+    labelWidth('gene00') / 2,
+    6 + 18 + 2 * (11 + 2 * LABEL_PAD),
   )
+  expect(genes.length).toBeGreaterThan(0)
   expect(genes.length).toBeLessThan(pins.length)
+  expect(genesNamed).toEqual({ named: genes.length, of: pins.length })
+  for (const label of genes) {
+    const { x, y } = label.item.pin.at
+    expect(Math.hypot(label.x - x, label.y - y)).toBeLessThanOrEqual(reach)
+  }
 })
 
-// The plugin's CFH cut, 30 bp across a 1600 by 160 pane, pins CFH and CFHR1-3
-// on one point at the pane's top: its stack holds three names, the pane above
-// it none, and the others were dropped though the pane is nearly empty
-test('genes pinned on one point that its stack cannot hold are all named, with leaders, in a pane with room for them', () => {
+test("names are ranked highlighted first, then by the exon bp the drawing holds, the gene's length, nearness to the cut's middle and its name, a whole-span exon counting none", () => {
+  // a gene centred `off` bp from the cut's middle at 5000, its exons given
+  // from its start
+  const gene = (
+    name: string,
+    length: number,
+    exons: [number, number][],
+    { drawnShare = 1, off = 0 } = {},
+  ) => {
+    const p = pin({ x: 300, y: 100 })
+    const start = 5000 + off - length / 2
+    return {
+      ...p,
+      covered: drawnShare,
+      gene: {
+        ...p.gene,
+        name,
+        start,
+        end: start + length,
+        exons: exons.map(([a, b]) => ({ start: start + a, end: start + b })),
+      },
+    }
+  }
+  const pins = [
+    gene('far', 4000, [[0, 3000]], { off: 3000 }),
+    gene('nearby', 400, [[0, 10]], { off: 100 }),
+    gene('unspliced', 9000, [[0, 9000]]),
+    gene('short', 1000, [[0, 100]]),
+    gene('b-tie', 2000, [[0, 300]]),
+    gene('a-tie', 2000, [[0, 300]]),
+    gene('half-drawn', 4000, [[0, 800]], { drawnShare: 0.5 }),
+    gene('spliced', 4000, [
+      [0, 200],
+      [1000, 1400],
+    ]),
+    gene('searched', 500, [[0, 10]], { off: 4000 }),
+    gene('middle-far', 1500, [[0, 50]], { off: 2000 }),
+    gene('middle-near', 1500, [[0, 50]], { off: 10 }),
+  ]
+  const order = geneLabelCandidates(
+    pins,
+    p => p,
+    6,
+    () => false,
+    () => 'none',
+    { box: { x0: 0, x1: 800, y0: 0, y1: 400 }, positions: {} },
+    [],
+    {
+      highlighted: g => g.name === 'searched',
+      centre: refName => (refName === 'chr1' ? 5000 : undefined),
+    },
+  ).map(c => c.item.name)
+  expect(order).toEqual([
+    'searched',
+    'far',
+    'spliced',
+    'half-drawn',
+    'a-tie',
+    'b-tie',
+    'short',
+    'middle-near',
+    'middle-far',
+    'nearby',
+    'unspliced',
+  ])
+})
+
+// A linear view's highlight over HLA-DRB5 names it however crowded its pin
+test("a gene half or more under a host's highlighted region, or highlighted by name, is named first and whatever the crowd", () => {
+  const at = { x: 300, y: 100 }
+  const names = ['CFH', 'CFHR1', 'CFHR2']
+  const pins = names.map((name, k) => ({
+    ...pin(at),
+    gene: { ...pin(at).gene, name, start: k * 100, end: k * 100 + 50 },
+  }))
+  const named = (highlighted?: Highlighted) =>
+    layoutLabels(
+      source({
+        genePins: pins,
+        nodePositions: {
+          bb: [
+            { x: 0, y: 100 },
+            { x: 800, y: 100 },
+          ],
+        },
+        highlighted,
+      }),
+    ).genes.map(l => l.text)
+  expect(named()).toEqual(['CFH +2'])
+  expect(
+    named({ regions: [{ refName: 'chr1', start: 200, end: 230 }] }),
+  ).toEqual(['CFHR2 +2'])
+  expect(named({ genes: ['CFHR1', 'CFHR2'] }).sort()).toEqual([
+    'CFHR1 +1',
+    'CFHR2',
+  ])
+  expect(
+    named({ regions: [{ refName: 'chr2', start: 200, end: 230 }] }),
+  ).toEqual(['CFH +2'])
+  expect(
+    named({ regions: [{ refName: 'chr1', start: 200, end: 210 }] }),
+  ).toEqual(['CFH +2'])
+})
+
+// Zooming in spreads the pins, and the ranking holds, so every name drawn
+// stays drawn and only more are added
+test('a gene track zoomed in keeps every name it drew, and only adds names', () => {
+  const pins = Array.from({ length: 40 }, (_, i) => {
+    const p = pin({ x: 200 + i * 10, y: 200 })
+    return {
+      ...p,
+      gene: {
+        ...p.gene,
+        name: `gene${String(i).padStart(2, '0')}`,
+        end: 1000 + ((i * 37) % 11) * 100,
+        exons: [{ start: 0, end: 100 + ((i * 53) % 13) * 10 }],
+      },
+    }
+  })
+  const named = (scale: number) =>
+    new Set(
+      layoutLabels(
+        source({
+          genePins: pins,
+          nodePositions: {
+            bb: [
+              { x: 0, y: 200 },
+              { x: 800, y: 200 },
+            ],
+          },
+          axisScale: { scaleX: scale, scaleY: scale },
+          translateX: 400 - 400 * scale,
+          translateY: 200 - 200 * scale,
+        }),
+      ).genes.map(g => g.text),
+    )
+  const onPane = (scale: number) => (name: string) => {
+    const x = pins.find(p => p.gene.name === name)!.at.x
+    return (
+      x * scale + 400 - 400 * scale > 40 && x * scale + 400 - 400 * scale < 760
+    )
+  }
+  const [near, nearer, nearest] = [named(1), named(2), named(4)]
+  expect(near.size).toBeGreaterThan(0)
+  expect([...near].filter(n => onPane(2)(n) && !nearer.has(n))).toEqual([])
+  expect([...nearer].filter(n => onPane(4)(n) && !nearest.has(n))).toEqual([])
+  expect(nearer.size).toBeGreaterThan(near.size)
+})
+
+// The plugin's CFH cut, 30 bp across a 1600 by 160 pane, pins CFH and CFHR1-4
+// on one point at the pane's top. Five names on one point read as a pile, so
+// the first ranked is named with a count of the rest, which no zoom would
+// part, and a highlighted one ranks first
+test('genes pinned on one point are one pile, named for the first ranked with a count of the rest, a highlighted one first', () => {
   const at = { x: 800, y: 10 }
   const nodePositions = {
     bb: [
@@ -2342,16 +2470,22 @@ test('genes pinned on one point that its stack cannot hold are all named, with l
     ...pin(at),
     gene: { ...pin(at).gene, name },
   }))
-  const { genes } = layoutLabels(
-    source({
-      genePins: pins,
-      nodePositions,
-      paneWidth: 1600,
-      canvasHeight: 160,
-    }),
-  )
-  expect(genes.map(l => l.text).sort()).toEqual(names)
-  for (const label of genes) {
+  const onePoint = (pinnedGenes?: string[]) =>
+    layoutLabels(
+      source({
+        genePins: pins,
+        nodePositions,
+        paneWidth: 1600,
+        canvasHeight: 160,
+        highlighted: { genes: pinnedGenes },
+      }),
+    )
+  const { genes, genesNamed } = onePoint()
+  expect(genes.map(l => l.text)).toEqual(['CFH +4'])
+  expect(genesNamed).toEqual({ named: 5, of: 5 })
+  const searched = onePoint(['CFHR3'])
+  expect(searched.genes.map(l => l.text)).toEqual(['CFHR3 +4'])
+  for (const label of searched.genes) {
     expect(geneLeader(label, at, 6)).toMatchObject({ x2: at.x })
   }
 })
@@ -2599,7 +2733,7 @@ test('the labels of a 15,000-node drawing fitted to a track lay out in under a m
       }),
     ),
   )
-  expect(layout.genes).toHaveLength(9)
+  expect(layout.genesNamed).toEqual({ named: layout.genes.length, of: 9 })
   expect(layout.sizes).toHaveLength(nodeLabelBudget(1588, 322))
   expect(lookups).toBeLessThan(1_000_000)
 })

@@ -33,11 +33,13 @@ import {
   placeLabels,
 } from './overlayLabels'
 import { otherNodeUnderBox, segmentInBox } from './util/hitDetection'
+import { weakMemo } from './util/weakMemo'
+import { MAX_ZOOM } from './zoomLimits'
 
 import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { Frame, InkBatch, InkCover, Piece } from './drawnInk'
 import type { NamedGenePin } from './genes/geneNames'
-import type { GenePin } from './genes/genePins'
+import type { GeneModel, GenePin } from './genes/genePins'
 import type { GraphSpec } from './grammar/spec'
 import type {
   GraphLabel,
@@ -47,12 +49,17 @@ import type {
 } from './graphLabels'
 import type { Box, LabelCandidate, PlacedLabel } from './overlayLabels'
 import type { PassLabelItem } from './passLabels'
-import type { AlleleDeletion, Graph, NodeSegment } from './types'
+import type { AlleleDeletion, Graph, GraphNode, NodeSegment } from './types'
 import type { AxisScale } from './util/geometry'
 
 export { HALO_FACTOR } from './halo'
 export { LEGEND_INSET_PX } from './keyColumn'
 const GENE_PIN_DROP_PX = 18
+// a pin's name may share its reach with one other's, one above the line and
+// one below
+const LANES = 2
+const ROOM_CELL_PX = 64
+const cellOf = (v: number) => Math.floor(v / ROOM_CELL_PX)
 // what a gene's name pays, in px of leader, to keep off the ink it would
 // cover: a skip's arch as a node, a thread parting from its reference any
 // way, threads along it and a plain link a short way
@@ -87,6 +94,7 @@ export interface LabelLayoutSource {
   genePins: GenePin[]
   // the lifted walks' names, whose own copies of genes are named
   liftedWalks?: readonly string[]
+  highlighted?: Highlighted
   poppedFrom?: { label: string }
   nodePositions?: Record<string, NodeSegment[]>
   // false where the drawing is not the canvas's nodes (the tube map), so a
@@ -126,6 +134,11 @@ export interface BubbleTick {
   y: number
 }
 
+export interface Highlighted {
+  genes?: readonly string[]
+  regions?: readonly Pick<GeneModel, 'refName' | 'start' | 'end'>[]
+}
+
 export interface LabelLayout {
   bubbles: PlacedLabel<BubbleHalo>[]
   ticks: BubbleTick[]
@@ -134,6 +147,12 @@ export interface LabelLayout {
   sizes: GraphLabel[]
   // the placeholders on the pane left without a length, which the key counts
   unlabelled?: UnlabelledPlaceholders
+  genesNamed?: GenesNamed
+}
+
+export interface GenesNamed {
+  named: number
+  of: number
 }
 
 function amountOf(bp: number) {
@@ -252,20 +271,17 @@ function exonPieces(
 }
 
 // The name of each gene namedGenePins names under its pin, or above it where
-// the gene's node runs on under the pin or the spots under it are taken, the
-// longest gene first, with how much of the gene the drawing holds where it
-// holds less than all. A name over another node reads as that node's, and
-// over an exon outline hides it, so it moves: down or up a row, or sideways by
-// up to half its width, its leader still running to the pin; it may cover the
-// gene's own stretch of reference only where no exon is outlined. It pays
-// INK_COST to cover links and threads, and its leader passes under no other
-// name and crosses as few leaders as it can. A gene is a landmark, so where
-// nodes, exons or the key refuse every spot by its pin it stacks at the
-// nearest free one rather than be dropped; where other names took them it
-// does so only while the pane's ration of names standing apart lasts, which
-// thins a dense track and names every gene of a sparse one. A gene whose pin
-// the pane does not show is pinned where shownPin finds it, and one the pane
-// shows nothing of is not named.
+// the gene's node runs on under the pin or the spots under it are taken, with
+// how much of the gene the drawing holds where it holds less than all, in
+// byRank's order. A name over another node reads as that node's, and over an
+// exon outline hides it, so it moves: down or up a row, or sideways, never
+// further than its stack reaches, and is not drawn where it finds no spot
+// there or roomyNames leaves it no room. It may cover the gene's own
+// stretch of reference only where no exon is outlined. It pays INK_COST to
+// cover links and threads, and its leader passes under no other name and
+// crosses as few leaders as it can. A gene whose pin the pane does not show
+// is pinned where shownPin finds it, and one the pane shows nothing of is not
+// named.
 export function geneLabelCandidates(
   pins: GenePin[],
   screen: Screen,
@@ -274,6 +290,7 @@ export function geneLabelCandidates(
   inkUnder: (box: Box, refName: string) => InkCover,
   shown: { box: Box; positions: Record<string, NodeSegment[]> },
   liftedWalks: readonly string[] = [],
+  rank: GeneRank = {},
 ) {
   const ink = contigThickness / 2
   const rim = ink + EXON_RIM_PX
@@ -282,7 +299,7 @@ export function geneLabelCandidates(
     shown.box,
     EXON_CELL_PX,
   )
-  return byExtent(
+  return byRank(
     namedGenePins(pins, liftedWalks).flatMap(named => {
       const at = shownPin(named.pin, shown.positions, screen, shown.box)
       return !at
@@ -291,7 +308,7 @@ export function geneLabelCandidates(
           ? [named]
           : [{ ...named, pin: { ...named.pin, at } }]
     }),
-    ({ pin }) => pin.gene.end - pin.gene.start,
+    rank,
   ).map(named => {
     const { pin, name } = named
     const { x, y } = screen(pin.at)
@@ -307,6 +324,7 @@ export function geneLabelCandidates(
       stack: GENE_STACK,
       slide: labelWidth(text) / 2,
       nearest: { x, y },
+      near: true,
       leader: (lx: number, ly: number) =>
         geneLeader({ x: lx, y: ly }, { x, y }, contigThickness),
       cost: (box: Box) =>
@@ -315,6 +333,135 @@ export function geneLabelCandidates(
           ? UNFIT
           : INK_COST[inkUnder(box, pin.gene.refName)],
     }
+  })
+}
+
+// A gene whose one exon is its whole span, as one annotated with no exons,
+// outlines no exon structure and counts none
+const drawnExonBp = ({ gene, covered }: GenePin) => {
+  const [only, ...more] = gene.exons
+  return only &&
+    more.length === 0 &&
+    only.start <= gene.start &&
+    only.end >= gene.end
+    ? 0
+    : gene.exons.reduce((sum, { start, end }) => sum + end - start, 0) * covered
+}
+
+// A name shows from the deepest zoom at which LANES names ranked above lie
+// within half its width, so zooming in only adds names; one no zoom parts
+// from a name above joins its pile
+function roomyNames<
+  C extends { text: string; nearest: { x: number; y: number } },
+>(ranked: C[], highlighted: (c: C) => boolean, deepest: number) {
+  const cells = new Map<string, Shown<C>[]>()
+  const near = (at: { x: number; y: number }, reach: number) => {
+    const found: Shown<C>[] = []
+    for (let cx = cellOf(at.x - reach); cx <= cellOf(at.x + reach); cx++) {
+      for (let cy = cellOf(at.y - reach); cy <= cellOf(at.y + reach); cy++) {
+        found.push(...(cells.get(`${cx} ${cy}`) ?? []))
+      }
+    }
+    return found
+  }
+  const leaders: Shown<C>[] = []
+  for (const c of ranked) {
+    const at = c.nearest
+    const room = labelWidth(c.text) / 2
+    const distance = (o: Shown<C>) =>
+      Math.hypot(at.x - o.c.nearest.x, at.y - o.c.nearest.y)
+    const above = near(at, room)
+    const kept = highlighted(c)
+    const pile = kept
+      ? undefined
+      : above.find(o => distance(o) * deepest < room)
+    if (pile) {
+      pile.piled++
+    } else {
+      const spans = above.flatMap(o => {
+        const needs = room / distance(o)
+        return needs > Math.max(1, o.from) ? [{ from: o.from, needs }] : []
+      })
+      const from = kept
+        ? 0
+        : Math.max(
+            0,
+            ...spans
+              .map(s => s.needs)
+              .filter(
+                z =>
+                  spans.filter(s => s.from < z && s.needs >= z).length >= LANES,
+              ),
+          )
+      const shown = { c, from, piled: 0 }
+      leaders.push(shown)
+      const key = `${cellOf(at.x)} ${cellOf(at.y)}`
+      cells.set(key, [...(cells.get(key) ?? []), shown])
+    }
+  }
+  return leaders.filter(l => l.from <= 1)
+}
+
+interface Shown<C> {
+  c: C
+  from: number
+  piled: number
+}
+
+export interface GeneRank {
+  highlighted?: (gene: GeneModel) => boolean
+  centre?: (refName: string) => number | undefined
+}
+
+// The same at every zoom and pan, so zooming in only adds names
+function byRank(named: NamedGenePin[], rank: GeneRank) {
+  const ranked = named.map(n => {
+    const { gene } = n.pin
+    const centre = rank.centre?.(gene.refName)
+    return {
+      n,
+      highlighted: !!rank.highlighted?.(gene),
+      off:
+        centre === undefined
+          ? Infinity
+          : Math.abs((gene.start + gene.end) / 2 - centre),
+      exon: drawnExonBp(n.pin),
+      length: gene.end - gene.start,
+    }
+  })
+  return ranked
+    .sort(
+      (a, b) =>
+        Number(b.highlighted) - Number(a.highlighted) ||
+        b.exon - a.exon ||
+        b.length - a.length ||
+        (a.off === b.off ? 0 : a.off < b.off ? -1 : 1) ||
+        (a.n.name < b.n.name ? -1 : a.n.name > b.n.name ? 1 : 0),
+    )
+    .map(({ n }) => n)
+}
+
+const cutCentres = weakMemo<readonly GraphNode[], Map<string, number>>()
+
+function cutCentresOf(nodes: readonly GraphNode[]) {
+  return cutCentres(nodes, [], () => {
+    const spans = new Map<string, { start: number; end: number }>()
+    for (const node of nodes) {
+      if (node.stable) {
+        const { refName, start } = node.stable
+        const span = spans.get(refName)
+        spans.set(refName, {
+          start: Math.min(span?.start ?? start, start),
+          end: Math.max(span?.end ?? start, start + node.length),
+        })
+      }
+    }
+    return new Map(
+      [...spans].map(([refName, { start, end }]) => [
+        refName,
+        (start + end) / 2,
+      ]),
+    )
   })
 }
 
@@ -389,6 +536,18 @@ function lengthInk(
     },
     widest,
   }
+}
+
+function highlightedBy({ genes = [], regions = [] }: Highlighted = {}) {
+  const named = new Set(genes)
+  return (gene: GeneModel) =>
+    named.has(gene.name) ||
+    regions.some(
+      r =>
+        r.refName === gene.refName &&
+        Math.min(r.end, gene.end) - Math.max(r.start, gene.start) >=
+          (gene.end - gene.start) / 2,
+    )
 }
 
 function byExtent<T>(items: T[], extent: (item: T) => number) {
@@ -560,18 +719,39 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     .map(h => ({ item: h, ...above(h, 2) }))
     .filter(t => t.x >= 0 && t.x <= width && t.y >= 0 && t.y <= height)
 
+  const highlighted = highlightedBy(m.highlighted)
+  const geneCandidates = geneLabelCandidates(
+    m.genePins,
+    screen,
+    m.contigThickness,
+    otherNodeUnder,
+    inkUnder,
+    {
+      box: { x0: 0, x1: keyColumn.x0, y0: stripPx, y1: height },
+      positions: m.nodePositions ?? {},
+    },
+    m.liftedWalks,
+    {
+      highlighted,
+      centre: refName =>
+        m.graph ? cutCentresOf(m.graph.nodes).get(refName) : undefined,
+    },
+  )
+  const shown = roomyNames(
+    geneCandidates,
+    c => highlighted(c.item.pin.gene),
+    MAX_ZOOM / Math.abs(scaleX),
+  )
+  const piles = new Map(shown.map(({ c, piled }) => [c.item, piled]))
   const genes = placeLabels(
-    geneLabelCandidates(
-      m.genePins,
-      screen,
-      m.contigThickness,
-      otherNodeUnder,
-      inkUnder,
-      {
-        box: { x0: 0, x1: keyColumn.x0, y0: stripPx, y1: height },
-        positions: m.nodePositions ?? {},
-      },
-      m.liftedWalks,
+    shown.map(({ c, piled }) =>
+      piled > 0
+        ? {
+            ...c,
+            text: `${c.text} +${piled}`,
+            fallback: `${c.item.name} +${piled}`,
+          }
+        : c,
     ),
     frame,
     take,
@@ -620,5 +800,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     passes,
     sizes,
     unlabelled: unlabelledPlaceholders(sizeCandidates, sizes, m.nodeLengths),
+    genesNamed: {
+      named: genes.reduce((n, g) => n + 1 + (piles.get(g.item) ?? 0), 0),
+      of: geneCandidates.length,
+    },
   }
 }

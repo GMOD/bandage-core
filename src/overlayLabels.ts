@@ -46,6 +46,8 @@ export interface LabelCandidate<T> {
   // the line the label's leader runs from a box at baseline (x, y), which no
   // other label may cover nor it cross another
   leader?: (x: number, y: number) => Leader
+  // true: the label stands within its stack's reach of `nearest` or nowhere
+  near?: boolean
 }
 
 export interface Leader {
@@ -358,7 +360,9 @@ export function placeLabels<T>(
             from,
             Math.min(
               stacked.best?.score ?? Infinity,
-              crowded && apart >= leaders ? stackReach(c, from) : Infinity,
+              c.near || (crowded && apart >= leaders)
+                ? stackReach(c, from)
+                : Infinity,
             ),
           )
     if (

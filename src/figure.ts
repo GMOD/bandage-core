@@ -65,7 +65,6 @@ import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { GeneModel, GenePin } from './genes/genePins'
 import type { GraphSpec } from './grammar/spec'
 import type { GraphKeyEntry, GraphKeySection, GraphKeySwatch } from './graphKey'
-import type { UnlabelledPlaceholders } from './graphLabels'
 import type { LabelLayout } from './labelLayout'
 import type {
   GeneGaps,
@@ -633,13 +632,13 @@ export function figureSvg(
   // laid in lines
   const keyed = (
     views: ReturnType<typeof view>[],
-    unlabelled?: UnlabelledPlaceholders,
+    labels?: Pick<LabelLayout, 'unlabelled' | 'genesNamed'>,
     shown?: Bounds,
-  ) => (keyShown ? keyLines(keyFor(views, unlabelled, shown), width) : NO_KEY)
+  ) => (keyShown ? keyLines(keyFor(views, labels, shown), width) : NO_KEY)
 
   const keyFor = (
     views: ReturnType<typeof view>[],
-    unlabelled?: UnlabelledPlaceholders,
+    labels?: Pick<LabelLayout, 'unlabelled' | 'genesNamed'>,
     shown?: Bounds,
   ) => {
     const keys = graphKeySvg(
@@ -662,7 +661,8 @@ export function figureSvg(
         ),
         genePins: pins,
         halos,
-        unlabelled,
+        unlabelled: labels?.unlabelled,
+        genesNamed: labels?.genesNamed,
         abridged: o.abridged,
         medium: 'print',
       }),
@@ -780,7 +780,7 @@ export function figureSvg(
         const v = view(lift, width, h, frame)
         const key = keyed(
           [v],
-          v?.labels.unlabelled,
+          v?.labels,
           frame && v ? viewportOf(v.t, v.t, width, h) : undefined,
         )
         return {

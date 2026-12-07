@@ -15,6 +15,7 @@ import { resolvedSpecOf } from './grammar/resolve'
 import {
   absentHaplotypesText,
   drawnMarks,
+  genesNamedText,
   graphKey,
   tooSmallText,
   lanesOverUnderlays,
@@ -684,6 +685,46 @@ test('the outline is keyed as exons, or as genes where every gene is one exon', 
       { genePins: [pin([{ start: 0, end: 9 }])], genesFrom: 'genes.gff3' },
     ),
   ).toContain('gene, from genes.gff3')
+})
+
+// Names thinned to the room the pane has: the key says how many genes are
+// named, and that zooming in names the rest
+test('the gene outline says how many of the genes shown are named where some are not, and keeps the line for a host that places labels after it sizes the key', () => {
+  const v1 = graph.nodes.find(n => n.name === 'v1')!.id
+  const pin = {
+    gene: {
+      name: 'G',
+      refName: 'chr6',
+      start: 0,
+      end: 9,
+      strand: 1,
+      exons: [{ start: 1, end: 3 }],
+    },
+    exons: 'M0,0',
+    exonsByNode: [{ nodeId: v1, d: 'M0,0', stretches: [] }],
+    nodeIds: new Set([v1]),
+    at: { x: 0, y: 0 },
+    covered: 1,
+    anchored: 1,
+    body: [],
+    onReference: true,
+    walks: 1,
+  }
+  const exon = (genesNamed?: GraphKeyOptions['genesNamed']) =>
+    entries(graph, {}, { genePins: [pin], genesNamed }).find(
+      e => e.key === 'exon',
+    )
+  expect(exon({ named: 12, of: 40 })?.under).toBe(
+    '12 of 40 genes named; zoom in for the rest',
+  )
+  expect(exon({ named: 40, of: 40 })).not.toHaveProperty('under')
+  expect(exon('reserved')).toMatchObject({ under: '', reserved: true })
+  expect(genesNamedText({ named: 1200, of: 3400 })).toBe(
+    '1,200 of 3,400 genes named; zoom in for the rest',
+  )
+  expect(genesNamedText({ named: 8, of: 16 }, 'print')).toBe(
+    '8 of 16 genes named',
+  )
 })
 
 // the box round a node's middle, in layout units

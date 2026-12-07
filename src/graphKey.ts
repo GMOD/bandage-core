@@ -78,6 +78,7 @@ import type {
   NumberScale,
 } from './grammar/spec'
 import type { UnlabelledPlaceholders } from './graphLabels'
+import type { GenesNamed } from './labelLayout'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { Bounds } from './pipeline'
 import type { ReferenceRamp } from './renderer/graphPaint'
@@ -451,6 +452,9 @@ export interface GraphKeyOptions {
   // placeholders are drawn, for unlabelledText to fill once they are placed,
   // so no label can change the key's height
   unlabelled?: UnlabelledPlaceholders | 'reserved'
+  // how many of the genes the pane shows are named: layoutLabels'
+  // `genesNamed`, or 'reserved' as `unlabelled` is
+  genesNamed?: GenesNamed | 'reserved'
   // the key in two lines where it can be: the lifted walks by their counts,
   // then the shares, the skips and what is not drawn, each entry short, and a
   // thickness only where the marks it keys vary in width
@@ -562,6 +566,32 @@ export function legended(
 
 const counted = (n: number, one: string, many: string) =>
   `${groupDigits(n)} ${n === 1 ? one : many}`
+
+// `12 of 40 genes named; zoom in for the rest` where names were left off, and
+// in print, where no zoom is, `12 of 40 genes named`
+export function genesNamedText(
+  genesNamed?: GenesNamed,
+  medium: KeyMedium = 'app',
+) {
+  const words =
+    genesNamed && genesNamed.named < genesNamed.of
+      ? `${groupDigits(genesNamed.named)} of ${groupDigits(genesNamed.of)} genes named`
+      : ''
+  return words && medium === 'app' ? `${words}; zoom in for the rest` : words
+}
+
+function genesNamedUnder(
+  genesNamed: GraphKeyOptions['genesNamed'],
+  medium?: KeyMedium,
+) {
+  const under =
+    genesNamed === 'reserved' ? '' : genesNamedText(genesNamed, medium)
+  return genesNamed === 'reserved'
+    ? { under, reserved: true }
+    : under === ''
+      ? {}
+      : { under }
+}
 
 export function unlabelledText(unlabelled?: UnlabelledPlaceholders) {
   const n = unlabelled && groupDigits(unlabelled.count)
@@ -1489,6 +1519,7 @@ export function graphKey(
                   ? `${outlined}, from ${o.genesFrom}`
                   : outlined,
                 swatch: { kind: 'outline', ink: EXON_INK },
+                ...genesNamedUnder(o.genesNamed, o.medium),
               },
             ]
           : [],

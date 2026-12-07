@@ -558,6 +558,8 @@ test('a figure writes one length for two placeholders drawn on one loop, with a 
   expect(speck).toContain('>1 unlabelled, 75 kb<')
 })
 
+// at 1600 px the two named genes' pins lie apart enough that both keep their
+// names
 test("a lifted walk's own copy of a gene is named with its haplotype, and a gene with no symbol beside one that has is named nowhere", () => {
   const gene = (name: string, refName: string, start: number, end: number) => ({
     name,
@@ -572,11 +574,11 @@ test("a lifted walk's own copy of a gene is named with its haplotype, and a gene
     gene('LOC100130417', 'ref#0#chr', 2, 5),
     gene('OWNG', 'alt#1#chr', 4, 10),
   ]
-  const lifted = { genes: drawn, spec: { walks: [{ name: 'alt#1#chr' }] } }
-  const svg = figureSvg(graph, layout, {
-    ...lifted,
-    spec: { ...lifted.spec, width: 600 },
-  })
+  const lifted = {
+    genes: drawn,
+    spec: { walks: [{ name: 'alt#1#chr' }], width: 1600 },
+  }
+  const svg = figureSvg(graph, layout, lifted)
   expect(svg).toContain('>OWNG · alt#1</tspan>')
   expect(svg).toContain('>REFG</tspan>')
   expect(svg).not.toContain('>LOC100130417</tspan>')

@@ -135,6 +135,24 @@ A graph that folds a repeat onto one set of nodes can place several genes on the
 same nodes. Their names share one label, each written out, or counted when three
 or more differ only in a final number: `C4A, C4B`, `6 TSPY genes`.
 
+A crowded drawing names some genes and not others. Names are kept in one order,
+the same at every zoom and pan: a gene the host highlights first, then the one
+with the most exon bp drawn, the longer gene, the gene nearer the middle of the
+cut, and by name. A name is drawn beside its pin, never far off on a long
+leader, and is kept where at most one name ranked above it lies within half its
+width of its pin, one above the line and one below. Zooming in spreads the pins,
+so it only adds names. Genes no zoom would part, as several pinned on one point,
+are named once with a count of the rest, as `CFH +4`. The key says how many are
+named, as `8 of 20 genes named; zoom in for the rest`, and in a figure
+`8 of 20 genes named`. Hovering a gene still names it, and a host's gene search
+finds every gene.
+
+A host app names the genes it highlights whatever the crowd, beside their pins
+where there is room. The JBrowse graph plugin highlights the feature selected in
+a linear view and every gene of the view's assembly that one of its highlights
+covers half or more of. Panbandage highlights the gene the location box last
+framed, until another graph is opened.
+
 `genes.data.names` lists the genes to draw, by name as the file writes it, with
 the same capitals. Every other gene is left out of the outlines, the labels and
 the walk rows:
@@ -224,6 +242,11 @@ const svg = figureSvg(graph, result, { spec, genes })
 - A host that has a haplotype's own annotation can add genes whose `refName` is
   that haplotype's walk, such as `HG00133#1#CM090050.1`. They are pinned on the
   nodes of that haplotype's own sequence
+- `layoutLabels` takes `highlighted: { genes, regions }`, the genes a host names
+  first and whatever the crowd: genes by name, and regions on the graph's own
+  contig names, each naming the genes it covers half or more of. Its
+  `genesNamed` says how many of the genes on the pane are named, which
+  `graphKey`'s `genesNamed` writes under the gene outline
 
 [api.md](api.md#genes-and-variants) lists the other gene exports: the parsers,
 `genePins`, `namedGenePins`, `exonStretches` and the tube map's `tubeMapGenes`.

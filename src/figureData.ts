@@ -1132,6 +1132,7 @@ export function figureData(
     marks,
     genePins: pinned,
     unlabelled: placed.unlabelled,
+    genesNamed: placed.genesNamed,
     abridged: o.abridged,
     medium: 'print',
   })

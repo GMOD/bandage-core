@@ -239,6 +239,7 @@ export {
   LINE_END_KEY,
   RAMP_KEY_STOPS,
   drawnMarks,
+  genesNamedText,
   graphKey,
   tooSmallText,
   unlabelledText,
@@ -460,7 +461,12 @@ export {
   geneLeader,
   layoutLabels,
 } from './labelLayout'
-export type { LabelLayout, LabelLayoutSource } from './labelLayout'
+export type {
+  GenesNamed,
+  Highlighted,
+  LabelLayout,
+  LabelLayoutSource,
+} from './labelLayout'
 export { skipMidpoints } from './drawnInk'
 export {
   fitBesideKey,
