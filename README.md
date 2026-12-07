@@ -94,8 +94,8 @@ names.
   browser
 - [ggbandage](https://github.com/GMOD/ggbandage) (R): Bandage-style figures in
   ggplot2
-- [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core): the same for
-  tube maps
+- [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core): the tube map
+  layout this package draws and extends
 - [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
 
 ## License
