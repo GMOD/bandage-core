@@ -1,3 +1,12 @@
+## [26.1.2](https://github.com/GMOD/bandage-core/compare/v26.1.1...v26.1.2) (2026-12-07)
+
+### Other Changes
+
+- A folded tube map draws one box for the walks that take the same detour between the same two points of the reference, even where their copies differ by variants under the fold threshold, so C4's six carriers of the 32.7 kb copy run through one box instead of six. ([04e338e](https://github.com/GMOD/bandage-core/commit/04e338ecec4a6bfb13cead5f5d73f46dc0ec0687))
+
+  Two detours share a box when the steps both take, in order and on the same strand, leave every stretch between them, and between them and either end, under the threshold on both sides, as the fold already judges a walk against the reference. The box lists every carrier's nodes, and where the carriers' lengths differ it carries their least and most, which its caption gives as a range, or as one length where they round alike.
+- A test proves a box whose carriers' small differences add up to the threshold or more is captioned with their range of lengths. ([cbc7cb5](https://github.com/GMOD/bandage-core/commit/cbc7cb5e44224bfeec1b45ae878bebb50698c51b))
+
 ## [26.1.1](https://github.com/GMOD/bandage-core/compare/v26.1.0...v26.1.1) (2026-12-07)
 
 ### Other Changes
