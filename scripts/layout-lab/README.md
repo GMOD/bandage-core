@@ -137,7 +137,8 @@ straight line from 500 kb. Stress holds the reference along x at every step.
 
 ## Files
 
-- `gfa.mjs`: GFA reader as `src/gfa/gfaTables.ts` reads one, path anchoring, window cuts
+- `gfa.mjs`: GFA reader as `src/gfa/gfaTables.ts` reads one, path anchoring,
+  window cuts
 - `engine.mjs`: the wasm engine, `orientToReference`, `referenceOrder`
 - `native.mjs`, `native/driver.cpp`: seeds and the native FMMM / Sugiyama driver
 - `ordered.mjs`: the layered layout
