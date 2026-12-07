@@ -838,8 +838,12 @@ function modeProblems(spec: GraphSpec, mode: string) {
   return { boxes, problems }
 }
 
-// The spec as drawn on this graph: defaults filled, domains measured, walk
-// colours assigned and each fallback named
+/**
+ * The spec as drawn on a graph: every default filled, each domain measured, the
+ * walk lanes' colours assigned and each fallback named
+ *
+ * @category The graph spec
+ */
 export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   const full = withDefaults(spec)
   const mode = full.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
@@ -931,7 +935,12 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     : { spec: resolved, fallbacks: context.fallbacks }
 }
 
-// Read and resolved on this graph, or an error listing every problem
+/**
+ * Reads a spec and resolves it on a graph, as `graphSpecOf` then
+ * `resolveGraphSpec`
+ *
+ * @category The graph spec
+ */
 export function resolvedSpecOf(value: unknown, graph: Graph) {
   const { spec, problems = [] } = resolveGraphSpec(graphSpecOf(value), graph)
   return spec ?? refused(problems)

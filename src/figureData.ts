@@ -556,6 +556,14 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
   return table.out
 }
 
+/**
+ * The same drawing as `figureSvg` as tables of coordinates, which ggbandage
+ * draws in ggplot2, each drawn row with the `mark` that painted it and the
+ * grammar's fields as columns ([Fields are table
+ * columns](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md#fields-are-table-columns))
+ *
+ * @category Figures
+ */
 export function figureData(
   graph: Graph,
   layout: LayoutResult,
@@ -1386,14 +1394,23 @@ function checkLayout(mode: string) {
   }
 }
 
-// A graph laid out as a spec asks: anchored on data.reference's path, its
-// transform's steps run on it, then laid out by its layout mode, or by the
-// force engine where the mode leaves the layout to it, along layout.along's
-// path where it names one. The layout follows layout.along alone, so specs
-// that differ only in their reference or genes share one layout. `nodeTable`
-// is data.nodes read, whose columns join each node's fields. The graph is GFA text, or a region read from a walk file
-// as tables. The spec is read here, and refused with every problem the reader
-// finds.
+/**
+ * The graph and the layout a graph spec asks for, from GFA text or a region
+ * read from a walk file, its `transform` run before layout, to pass to
+ * `figureSvg` or `figureData`. It throws an error for a spec the grammar does
+ * not read and a `layout.mode` that draws no nodes
+ *
+ * A graph laid out as a spec asks: anchored on data.reference's path, its
+ * transform's steps run on it, then laid out by its layout mode, or by the
+ * force engine where the mode leaves the layout to it, along layout.along's
+ * path where it names one. The layout follows layout.along alone, so specs that
+ * differ only in their reference or genes share one layout. `nodeTable` is
+ * data.nodes read, whose columns join each node's fields. The graph is GFA
+ * text, or a region read from a walk file as tables. The spec is read here, and
+ * refused with every problem the reader finds.
+ *
+ * @category Figures
+ */
 export async function laidOutGraph(
   source: string | GraphTables,
   name: string,
@@ -1426,9 +1443,15 @@ export async function laidOutGraph(
   return { graph, layout }
 }
 
-// GFA text to tables, the whole way, for a host that holds the text and a
-// spec. One that holds a loaded graph, as ggbandage does, calls laidOutGraph
-// and figureData itself.
+/**
+ * `figureData` from GFA text and a graph spec
+ *
+ * GFA text to tables, the whole way, for a host that holds the text and a spec.
+ * One that holds a loaded graph, as ggbandage does, calls laidOutGraph and
+ * figureData itself.
+ *
+ * @category Figures
+ */
 export async function gfaFigureData(
   text: string,
   name: string,

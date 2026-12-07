@@ -223,7 +223,12 @@ export type GraphPaint = ReturnType<typeof compilePaint>
 
 const paints = weakMemo<ResolvedGraphSpec, GraphPaint>()
 
-// The resolved spec compiled once against a graph
+/**
+ * A resolved spec compiled against its graph: each node's colour and width,
+ * each link's width and a thread's width by its count
+ *
+ * @category The graph spec
+ */
 export const graphPaint = (spec: ResolvedGraphSpec, graph: Graph) =>
   paints(spec, [graph], () => compilePaint(spec, graph))
 

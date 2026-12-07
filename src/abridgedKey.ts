@@ -11,10 +11,13 @@ export type KeyMedium = 'app' | 'print'
 
 type AbridgedWalks = Pick<AbridgedCut, 'walks'>
 
-// One status for every hollow walk of a cut, merged as the reader merges a
-// haplotype's walks: its rule, applied to the cut as one group. It is for a
-// list's entry, such as a name asked for; the key's row does not word a mix
-// by it
+/**
+ * Merges a list of hollow walks to one status, as the reader's
+ * `hollowByHaplotype` merges a haplotype's, for a list's entry such as a name
+ * asked for. The key does not use it
+ *
+ * @category Haplotypes
+ */
 export const hollowStatusOf = (abridged: AbridgedWalks | undefined) =>
   abridged
     ? hollowByHaplotype({
@@ -22,9 +25,17 @@ export const hollowStatusOf = (abridged: AbridgedWalks | undefined) =>
       })[0]?.status
     : undefined
 
-// The key's hollow row: why the cut's hollow walks are hollow where one
-// status holds for them all, and where they differ the sentence that is true
-// of every mark, which is the print medium's
+/**
+ * A hollow mark's key row, `length only: sequence not read yet`, from a
+ * walk-file cut's `abridged`. The row says why where every hollow walk of the
+ * cut has one status: `sequence not read yet` (loadable), `not read, to make
+ * room for the others` (crowded), `too large to read here` or `sequence could
+ * not be read`. Where the walks differ it says `length only: sequence not
+ * read`, which is true of every mark, as the print medium always does.
+ * `graphKey`, `walkRowsKey` and a figure's options take `abridged` and write it
+ *
+ * @category Haplotypes
+ */
 export function abridgedKeyText(
   abridged?: AbridgedWalks,
   medium: KeyMedium = 'app',
@@ -36,11 +47,23 @@ export function abridgedKeyText(
   return hollowKeyText(statuses.size > 1 ? 'print' : medium, shared)
 }
 
+/**
+ * The count under a hollow mark's key row, `3 of 90 haplotypes`, from a
+ * walk-file cut's `abridged`
+ *
+ * @category Haplotypes
+ */
 export const abridgedCountText = (abridged: KeyedAbridged | undefined) =>
   abridged && hollowByHaplotype(abridged).length > 0
     ? hollowCountText(abridged)
     : ''
 
+/**
+ * The hollow walk of a cut's `abridged` that a walk or haplotype name stands
+ * for
+ *
+ * @category Haplotypes
+ */
 export function hollowWalkOf(
   abridged: AbridgedWalks | undefined,
   name: string,

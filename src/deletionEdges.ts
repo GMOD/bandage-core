@@ -424,7 +424,11 @@ function backboneLinks(cut: Graph) {
   return { links, backbone, copies: repeatCopies(backbone, visitsOf) }
 }
 
-// Every edge that skips reference sequence, in graph.edges order
+/**
+ * The links that skip reference sequence, which are deletions
+ *
+ * @category Genes and variants
+ */
 export function deletionEdges(cut: Graph): DeletionEdge[] {
   const { links, backbone, copies } = backboneLinks(cut)
   return links.flatMap(({ edgeIndex, edge, refName, span }) => {

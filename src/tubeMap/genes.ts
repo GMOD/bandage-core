@@ -13,7 +13,13 @@ export interface TubeMapGene {
   exons: { x0: number; x1: number }[]
 }
 
-// A gene takes the boxes of the refName it equals, as in genePins
+/**
+ * Genes in a tube map's x
+ *
+ * A gene takes the boxes of the refName it equals, as in genePins
+ *
+ * @category Genes and variants
+ */
 export function tubeMapGenes(
   byRefName: ReferenceBoxes,
   genes: readonly GeneModel[],
@@ -69,9 +75,15 @@ export function tubeMapGeneRows(genes: readonly TubeMapGene[]) {
   return Math.min(MAX_GENE_ROWS, most)
 }
 
-// Rows of genes above the tubes, bottom row nearest them, packed so neither
-// glyphs nor names overlap. Packed per frame, since the reference axis warps x
-// by zoom. The rows go up to `top`; past that, genes share the top row.
+/**
+ * Draws `tubeMapGenes` on a canvas in rows above the tubes
+ *
+ * Rows of genes above the tubes, bottom row nearest them, packed so neither
+ * glyphs nor names overlap. Packed per frame, since the reference axis warps x
+ * by zoom. The rows go up to `top`; past that, genes share the top row.
+ *
+ * @category Genes and variants
+ */
 export function drawTubeMapGenes(
   ctx: CanvasRenderingContext2D,
   genes: readonly TubeMapGene[],

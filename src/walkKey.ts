@@ -21,11 +21,17 @@ export function rangeText(
 
 const amount = (bp: number, text: string) => `${formatBp(bp)} ${text}`
 
-// A lifted walk's key in words, for a legend row or a facet panel's title: the
-// bp of its steps not loaded and what its pieces leave out, and for a lane that
-// shades,
-// the stretch its scale runs over as `contig:start-end (length)`, to write
-// under a short bar of that scale. A flat lane's stretch is `hover`.
+/**
+ * The text of a highlighted haplotype's key: its coordinates, its length
+ * compared with the reference, and the sequence not drawn
+ *
+ * A lifted walk's key in words, for a legend row or a facet panel's title: the
+ * bp of its steps not loaded and what its pieces leave out, and for a lane that
+ * shades, the stretch its scale runs over as `contig:start-end (length)`, to
+ * write under a short bar of that scale. A flat lane's stretch is `hover`.
+ *
+ * @category Haplotypes
+ */
 export function walkKey(
   walk: LiftedWalk,
   reference?: { name?: string; start: number; end: number },

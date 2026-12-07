@@ -10,6 +10,11 @@ import type { GenePin } from './genePins'
 // lane. One drawing for every host: the plugin renders it as React, panbandage
 // as DOM, a figure as markup.
 
+/**
+ * The gold of the exon outlines
+ *
+ * @category Genes and variants
+ */
 export const EXON_COLOR = '#daa520'
 const EXON_GAP_PX = 1
 const EXON_LINE_PX = 2
@@ -42,7 +47,11 @@ export const exonInkPx =
       : own
   }
 
-// The stretches of node carrying exons, each clearing exonInkPx
+/**
+ * The stretches of node under exons
+ *
+ * @category Genes and variants
+ */
 export function exonStretches(
   pins: GenePin[],
   halfWidthPx: (nodeId: string) => number,
@@ -66,9 +75,15 @@ export function exonStretches(
   )
 }
 
-// The outlines over a `width` by `height` px drawing, as a mask cut from a
-// wash of the exon colour. `transform` takes paths in layout units to px, and
-// their strokes keep their px widths under it.
+/**
+ * The gold outlines round `exonStretches` as an element tree
+ *
+ * The outlines over a `width` by `height` px drawing, as a mask cut from a wash
+ * of the exon colour. `transform` takes paths in layout units to px, and their
+ * strokes keep their px widths under it.
+ *
+ * @category Genes and variants
+ */
 export function exonOutlineTree(
   stretches: ExonStretch[],
   o: { id: string; width: number; height: number; transform?: string },

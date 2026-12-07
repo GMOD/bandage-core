@@ -378,6 +378,13 @@ const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
         : mergedChains(graph)
       : unstranded(graph)
 
+/**
+ * The graph a spec's `transform` makes of a loaded one: the fold to threads, or
+ * a tube map's fold under its modes, the merge of chains and the drop of
+ * strand, in that order
+ *
+ * @category Figures
+ */
 export const transformedGraph = (graph: Graph, spec: GraphSpec) =>
   (spec.transform ?? []).reduce<Graph>(
     (drawn, step) => stepOf(drawn, spec, step),

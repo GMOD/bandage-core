@@ -419,11 +419,18 @@ export function superbubblesFromGraph(
     )
 }
 
-// The bubbles a drawing marks: the reach rule's, with any that is the whole
-// drawing opened into the superbubbles inside it, and the superbubbles of the
-// whole graph where the reach rule finds nothing. The bubble the drawing is
-// stays on the list, marked `covering`: the reach rule's, or else the `span` a
-// pop opened.
+/**
+ * The graph's bubbles (variant sites), found along the reference, or as
+ * superbubbles without one
+ *
+ * The bubbles a drawing marks: the reach rule's, with any that is the whole
+ * drawing opened into the superbubbles inside it, and the superbubbles of the
+ * whole graph where the reach rule finds nothing. The bubble the drawing is
+ * stays on the list, marked `covering`: the reach rule's, or else the `span` a
+ * pop opened.
+ *
+ * @category Genes and variants
+ */
 export function graphBubbles(
   graph: Graph,
   span?: MinigraphBubble,

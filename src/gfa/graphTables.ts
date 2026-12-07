@@ -724,10 +724,14 @@ function graphGaps(t: GapTable, ids: ArrayLike<string>) {
 }
 
 /**
+ * Writes a region read from a walk file as GFA
+ *
  * The tables as GFA text: a header that states their `revisited` where they
  * have one, S lines in table order, a placeholder's tagged `nl:i:1`, then L
  * lines, then a W line per walk, or a P line for a walk whose name has fewer
  * than three PanSN parts
+ *
+ * @category Loading a graph
  */
 export function graphTablesGFA({
   nodes,

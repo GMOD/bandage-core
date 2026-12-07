@@ -64,12 +64,21 @@ function graphOf(source: string | Uint8Array | GraphTables, name: string) {
   )
 }
 
-// GFA text or bytes, or the same graph as typed arrays. A general GFA states its
-// coordinates only in its P/W lines, so the walk that recovers them happens
-// before anything reads `stable`; otherwise the anchored layouts see an
-// unanchored graph and hand off to force. `maxNodes` is checked here because it
-// is upstream of everything that scales with the node count, and it counts a
-// run of steps not loaded as the node a layout places for it.
+/**
+ * Reads a GFA or rGFA, as text or bytes, or a region read from a walk file
+ * with `@gmod/gfa-tabix`, into a `Graph`. `referencePath` names the reference
+ * path of a plain GFA, and `maxNodes` makes it throw an error for a larger
+ * graph
+ *
+ * GFA text or bytes, or the same graph as typed arrays. A general GFA states
+ * its coordinates only in its P/W lines, so the walk that recovers them happens
+ * before anything reads `stable`; otherwise the anchored layouts see an
+ * unanchored graph and hand off to force. `maxNodes` is checked here because it
+ * is upstream of everything that scales with the node count, and it counts a
+ * run of steps not loaded as the node a layout places for it.
+ *
+ * @category Loading a graph
+ */
 export function loadGraph(
   source: string | Uint8Array | GraphTables,
   name: string,
@@ -105,8 +114,15 @@ export type LayoutEngine = (
 // are shown, since a shown deletion is laid out and moves nodes
 export type EngineSettings = Pick<GraphSpec, 'layout' | 'deletions'>
 
-// What every setting means when a caller leaves it out, so a spec, a view and
-// the CLI lay the same graph out the same way.
+/**
+ * What the engine reads where the spec leaves it out: engine, quality, linear,
+ * spread, spacing, separation and deletions
+ *
+ * What every setting means when a caller leaves it out, so a spec, a view and
+ * the CLI lay the same graph out the same way.
+ *
+ * @category Layouts
+ */
 export const ENGINE_DEFAULTS = {
   engine: 'fmmm',
   quality: 2,
@@ -226,21 +242,28 @@ export function engineKey(
   ].join('|')
 }
 
-// The engine lays out the runs, not the nodes: a base-level cut is thousands
-// of nodes in unbranching chains, and one chain per run is the same drawing at
-// a third of the time. Members take their share of the run's polyline by drawn
-// length, so the picture is per node again before anything else sees it, and
-// it is turned so the reference reads left to right.
-//
-// Seeding a re-cut from the layout before it, and turning the result to
-// match, was prototyped and declined (scripts/layout-lab/continuity.ts): FMMM
-// keeps only its coarsest level's seeds, and the matched turn carried a
-// curled reference's angle forward, to 45 degrees by 125 kb at bovine DEFB.
-//
-// `fit` is the pane in px the host will fit the drawing into, the size it
-// hands fitTransform: the gap between the reference and what lies beside it,
-// and under compress the shortest loop off it, are sized in px at that fit.
-// Absent, or too small to hold a drawing, the layout assumes ASSUMED_FIT.
+/**
+ * Bandage's force-directed layout as the spec's `layout` and `deletions` ask,
+ * or with `layout: { engine: 'stress' }` a stress layout that keeps the
+ * reference in a straight line. `fit` is the pane size the drawing will be
+ * fitted to
+ *
+ * The engine lays out the runs, not the nodes: a base-level cut is thousands of
+ * nodes in unbranching chains, and one chain per run is the same drawing at a
+ * third of the time. Members take their share of the run's polyline by drawn
+ * length, so the picture is per node again before anything else sees it, and it
+ * is turned so the reference reads left to right. Seeding a re-cut from the
+ * layout before it, and turning the result to match, was prototyped and
+ * declined (scripts/layout-lab/continuity.ts): FMMM keeps only its coarsest
+ * level's seeds, and the matched turn carried a curled reference's angle
+ * forward, to 45 degrees by 125 kb at bovine DEFB. `fit` is the pane in px the
+ * host will fit the drawing into, the size it hands fitTransform: the gap
+ * between the reference and what lies beside it, and under compress the
+ * shortest loop off it, are sized in px at that fit. Absent, or too small to
+ * hold a drawing, the layout assumes ASSUMED_FIT.
+ *
+ * @category Layouts
+ */
 export async function forceLayout(
   given: Graph,
   settings: EngineSettings,
@@ -436,14 +459,20 @@ export function fittedTranslateY(
   return padTop - bounds.minY * yScale + Math.max(0, leftoverY) / 2
 }
 
-// The transform that fits `bounds` in the pane, or undefined when there is
-// nothing to fit or nothing to fit into. Each axis constrains the scale only
-// when it has extent, since an anchored window holding only backbone puts every
-// node on row 0. A row layout (`pixelRows`) fits on x alone and keeps y in
-// screen px; an isotropic one fits on whichever axis binds. Below `minScale`
-// the drawing overflows x instead, its left end at the padding. `padLeft`
-// widens the left gap past the row labels pinned to that edge, `padTop` the
-// top one for the gene rows over a tube map.
+/**
+ * The zoom and offset that fit the drawing to a pane
+ *
+ * The transform that fits `bounds` in the pane, or undefined when there is
+ * nothing to fit or nothing to fit into. Each axis constrains the scale only
+ * when it has extent, since an anchored window holding only backbone puts every
+ * node on row 0. A row layout (`pixelRows`) fits on x alone and keeps y in
+ * screen px; an isotropic one fits on whichever axis binds. Below `minScale`
+ * the drawing overflows x instead, its left end at the padding. `padLeft`
+ * widens the left gap past the row labels pinned to that edge, `padTop` the top
+ * one for the gene rows over a tube map.
+ *
+ * @category Drawing to a canvas
+ */
 export function fitTransform(
   bounds: { minX: number; minY: number; w: number; h: number },
   paneWidth: number,
@@ -974,11 +1003,17 @@ export function followTransform(
     : undefined
 }
 
-// Extent of the drawing in layout units, which the fit and the pane height
-// read. On a reference-bp layout x is the cut window rather than how far the
-// drawing reaches: an allele anchored far outside it is a fact about the
-// graph, not a reason to draw the window at 6% of the frame. `extent` stands
-// in for the layout's own when an overlay's rows reach further (walk rows).
+/**
+ * The size of the drawing
+ *
+ * Extent of the drawing in layout units, which the fit and the pane height
+ * read. On a reference-bp layout x is the cut window rather than how far the
+ * drawing reaches: an allele anchored far outside it is a fact about the graph,
+ * not a reason to draw the window at 6% of the frame. `extent` stands in for
+ * the layout's own when an overlay's rows reach further (walk rows).
+ *
+ * @category Drawing to a canvas
+ */
 export function drawingBounds(
   layout: LayoutResult,
   opts: {

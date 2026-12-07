@@ -793,8 +793,11 @@ const merged = (paths: SpecPath[]) =>
     ],
   }))
 
-// Every path the reader accepts, a list item's keys under `[]`, read off the
-// reader's own guards
+/**
+ * Every path the spec reader accepts, from its own guards
+ *
+ * @category The graph spec
+ */
 export function specPaths() {
   return merged(pathsOf(spec, '', []))
 }
@@ -857,6 +860,12 @@ function nodeFieldProblems(read: GraphSpec) {
   )
 }
 
+/**
+ * Reads a spec, refusing a key the grammar does not have, and returns the spec
+ * or its problems
+ *
+ * @category The graph spec
+ */
 export function readGraphSpec(value: unknown) {
   const problems: Problem[] = []
   const read: GraphSpec | undefined = spec(value, '', problems)
@@ -881,7 +890,11 @@ export function refused(problems: readonly Problem[]): never {
   )
 }
 
-// A spec read, or an error listing every problem the reader found
+/**
+ * Reads a spec as `readGraphSpec` does, and throws with every problem listed
+ *
+ * @category The graph spec
+ */
 export function graphSpecOf(value: unknown) {
   const read = readGraphSpec(value)
   return read.spec ?? refused(read.problems)

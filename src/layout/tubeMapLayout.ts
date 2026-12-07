@@ -546,8 +546,12 @@ function extentOf(layout: TubeMapLayout, yOffset: number) {
   }
 }
 
-// The tube map of a graph as the resolved spec draws it: its tubes' stat,
-// sort, colour and width, and its boxes' width along the map
+/**
+ * The tube map as the resolved spec draws it: its tubes' stat, sort, colour,
+ * width and arrows, and its boxes' width
+ *
+ * @category The graph spec
+ */
 export function tubeMapLayout(
   graph: Graph,
   spec: ResolvedGraphSpec = {},
@@ -634,6 +638,12 @@ export function hasTubeMapBackbone(graph: Graph) {
   return hasTubeMapPaths(graph) && graph.nodes.some(isBackbone)
 }
 
+/**
+ * The tube map along the reference as the resolved spec draws it, as
+ * `tubeMapLayout` does
+ *
+ * @category The graph spec
+ */
 export function tubeMapReferenceLayout(
   graph: Graph,
   spec: ResolvedGraphSpec = {},

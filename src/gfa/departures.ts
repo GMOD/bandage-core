@@ -50,9 +50,13 @@ export function departureAt(t: DepartureTable, k: number): Departure {
 }
 
 /**
+ * An empty list of departures, for a source that has none
+ *
  * Departures as a table, none with own steps: for tables a source other than
- * @jbrowse/graph-walks builds, and with no departures, for one that states
+ * `@jbrowse/graph-walks` builds, and with no departures, for one that states
  * none, such as a GFA or a gbz-base cut
+ *
+ * @category Loading a graph
  */
 export function departureTable(departures: Departure[] = []): DepartureTable {
   return {

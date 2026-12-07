@@ -154,6 +154,12 @@ export interface NodeInk {
   maxHalfWidthPx: number
 }
 
+/**
+ * The node under the mouse pointer. Pass it the batch's `collapsed`, so a point
+ * on a small site that is not drawn finds the reference
+ *
+ * @category Drawing to a canvas
+ */
 export function findHoveredNode(
   nodePositions: Record<string, NodeSegment[]>,
   graphX: number,
@@ -268,6 +274,12 @@ export function otherNodeUnderBox(
 
 const ON_EDGE = { x: 0, y: 0 }
 
+/**
+ * The link under the mouse pointer. Pass it the batch's `collapsed`, as
+ * `findHoveredNode` takes it
+ *
+ * @category Drawing to a canvas
+ */
 export function findHoveredEdge(
   nodePositions: Record<string, NodeSegment[]>,
   graph: Graph,

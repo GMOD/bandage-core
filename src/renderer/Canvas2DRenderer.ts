@@ -32,31 +32,37 @@ function sameFactors(
   return same
 }
 
-// Everything is drawn as a handful of paths, one per distinct (colour, weight),
-// rather than one path per thing. A drawing is mostly runs of one colour, and
-// Canvas2D's cost is per path verb and per fill or stroke, not per pixel: a
-// 15k-node graph mostly off the pane took 414 ms a frame as one fill per mesh
-// triangle and far less as batched strokes. With the whole graph in view it
-// still misses vsync, so jbrowse-plugin-graphgenomeviewer's ADR-047 moves
-// drawing on screen to a WebGL2 backend and keeps this renderer for SVG and as
-// the fallback (that repo's agent-docs/reference/GPU_RENDERING.md). Highlighted
-// things are drawn last, in their own paths, so they sit on top of what they
-// brighten.
-// A link that skips reference sequence is drawn over the nodes it skips, since
-// the dashes are the only mark a deletion has, and so is a link turning strand
-// against the reference, whose ends lie under the nodes it joins wherever the
-// layout puts them together, and a link the nodes would hide, its ends laid
-// apart along them (linksAlongNodes); every other plain link lies under them.
-// What is off the lifted walks is painted that same way into one layer of its
-// own, under everything else, and laid down once at FADED_ALPHA.
-// On a raster canvas a weight is drawn to the nearest WEIGHT_STEP_PX, so nodes
-// widened by depth share a few dozen paths rather than one each: Chrome's GPU
-// canvas drew 50,000 nodes of distinct depths in 1,060 ms a frame as 46,000
-// strokes and in 590 ms as 68. A raster path is also stroked in pieces of
-// SUBPATHS_PER_STROKE, since Chrome stroked a 50,000-node graph's two paths in
-// 274 ms a frame and their 105 pieces in 201, and a subpath too short to see is
-// drawn once per DOT_CELL_PX however many land there. A vector context keeps
-// every weight as given and every subpath in one path.
+/**
+ * Draws `buildGeometry`'s shapes to a canvas, with `uploadGeometry`,
+ * `updateTransform` and `render`
+ *
+ * Everything is drawn as a handful of paths, one per distinct (colour, weight),
+ * rather than one path per thing. A drawing is mostly runs of one colour, and
+ * Canvas2D's cost is per path verb and per fill or stroke, not per pixel: a
+ * 15k-node graph mostly off the pane took 414 ms a frame as one fill per mesh
+ * triangle and far less as batched strokes. With the whole graph in view it
+ * still misses vsync, so jbrowse-plugin-graphgenomeviewer's ADR-047 moves
+ * drawing on screen to a WebGL2 backend and keeps this renderer for SVG and as
+ * the fallback (that repo's agent-docs/reference/GPU_RENDERING.md). Highlighted
+ * things are drawn last, in their own paths, so they sit on top of what they
+ * brighten. A link that skips reference sequence is drawn over the nodes it
+ * skips, since the dashes are the only mark a deletion has, and so is a link
+ * turning strand against the reference, whose ends lie under the nodes it joins
+ * wherever the layout puts them together, and a link the nodes would hide, its
+ * ends laid apart along them (linksAlongNodes); every other plain link lies
+ * under them. What is off the lifted walks is painted that same way into one
+ * layer of its own, under everything else, and laid down once at FADED_ALPHA.
+ * On a raster canvas a weight is drawn to the nearest WEIGHT_STEP_PX, so nodes
+ * widened by depth share a few dozen paths rather than one each: Chrome's GPU
+ * canvas drew 50,000 nodes of distinct depths in 1,060 ms a frame as 46,000
+ * strokes and in 590 ms as 68. A raster path is also stroked in pieces of
+ * SUBPATHS_PER_STROKE, since Chrome stroked a 50,000-node graph's two paths in
+ * 274 ms a frame and their 105 pieces in 201, and a subpath too short to see is
+ * drawn once per DOT_CELL_PX however many land there. A vector context keeps
+ * every weight as given and every subpath in one path.
+ *
+ * @category Drawing to a canvas
+ */
 export class Canvas2DRenderer implements Renderer {
   readonly canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D

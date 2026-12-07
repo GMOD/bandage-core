@@ -433,14 +433,25 @@ export interface GraphSpec<S extends string = WalkScheme> {
   extent?: (typeof EXTENTS)[number]
 }
 
-// What a walk-file reader takes for `data.unabridged`: "auto" where a spec
-// states none or an empty list
+/**
+ * What a walk-file read takes as `unabridged` for a spec's `data.unabridged`:
+ * `'auto'`, `'all'`, `'none'`, a list of names or `{ only }`
+ *
+ * What a walk-file reader takes for `data.unabridged`: "auto" where a spec
+ * states none or an empty list
+ *
+ * @category Haplotypes
+ */
 export const unabridgedOf = ({ unabridged }: Pick<GraphData, 'unabridged'>) =>
   typeof unabridged === 'object' && 'only' in unabridged
     ? unabridged
     : readUnabridged(unabridged)
 
-// The keys a host draws, or reads before core is handed a graph, each with why
+/**
+ * The spec keys a host draws or reads rather than core, each with why
+ *
+ * @category The graph spec
+ */
 export const HOST_DRAWN: Readonly<Record<string, string>> = {
   heightMode: "a host's pane fits its height to the drawing",
   growMaxHeight: "a host's pane grows to it, under heightMode",

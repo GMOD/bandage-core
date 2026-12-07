@@ -280,9 +280,16 @@ function alongLine(
     : ([a, b] as const)
 }
 
-// A gene lands on the backbone refName it equals. An assembly's `chr6` lands
-// on none, so a host renames its genes onto the graph's `GRCh38#0#chr6` with
-// featuresOnBackbone once it knows the backbone lies on that assembly.
+/**
+ * Where each gene lies on the laid-out nodes. `stranded` is the layout's own
+ * `stranded`, which a force layout sets
+ *
+ * A gene lands on the backbone refName it equals. An assembly's `chr6` lands on
+ * none, so a host renames its genes onto the graph's `GRCh38#0#chr6` with
+ * featuresOnBackbone once it knows the backbone lies on that assembly.
+ *
+ * @category Genes and variants
+ */
 export function genePins(
   graph: Graph,
   genes: GeneModel[],

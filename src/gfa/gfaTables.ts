@@ -185,10 +185,16 @@ function walkTables(gfa: Gfa, renumbered: Int32Array) {
 }
 
 /**
- * The tables a GFA stands for, read by @gmod/gfa: every record of every GFA
- * a view draws, its S, L, P and W lines, GFA2's S and E lines, and the S tags
- * a drawing reads (SN/SO/SR, a stated depth, AF, SM, mv and nl).
+ * The tables a GFA stands for, read by
+ * [@gmod/gfa](https://github.com/GMOD/gfa-js): the shape a walk file's region
+ * comes in, plus each segment's stated depth, `AF`, `SM` and `mv`
+ *
+ * The tables a GFA stands for, read by @gmod/gfa: every record of every GFA a
+ * view draws, its S, L, P and W lines, GFA2's S and E lines, and the S tags a
+ * drawing reads (SN/SO/SR, a stated depth, AF, SM, mv and nl).
  * `graphFromTables` turns them into the Graph.
+ *
+ * @category Loading a graph
  */
 export function gfaTables(source: string | Uint8Array): GfaTables {
   const gfa = parseGfa(source, { segmentTags: SEGMENT_TAGS })
@@ -230,7 +236,12 @@ export function gfaTables(source: string | Uint8Array): GfaTables {
   }
 }
 
-/** The Graph a GFA stands for, as text or bytes */
+/**
+ * The `Graph` a GFA stands for, as text or bytes, before `loadGraph` anchors
+ * and checks it
+ *
+ * @category Loading a graph
+ */
 export function gfaGraph(source: string | Uint8Array, name?: string) {
   return graphFromTables(gfaTables(source), name)
 }

@@ -32,9 +32,17 @@ export interface BackboneGenes {
   unbound?: { names: string[]; contigs: string[] }
 }
 
-// The genes a file holds on a graph's backbone, renamed onto it. An indexed
-// file is read over each backbone contig alone, under the name that binds to
-// it.
+/**
+ * The genes of a GFF3, GTF or BED file on the graph's reference, from the
+ * file's text or an indexed file such as @gmod/tabix's `TabixIndexedFile`, with
+ * `unbound` set where no name in the file matches a reference contig
+ *
+ * The genes a file holds on a graph's backbone, renamed onto it. An indexed
+ * file is read over each backbone contig alone, under the name that binds to
+ * it.
+ *
+ * @category Genes and variants
+ */
 export async function backboneGenes(
   graph: Graph,
   source: GeneSource,

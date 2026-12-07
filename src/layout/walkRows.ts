@@ -277,6 +277,12 @@ export function filterSamples<R extends NamedRow & { label: string }>(
     : rows
 }
 
+/**
+ * One bar per haplotype, showing its length across the region ([Walk rows and
+ * departures](https://github.com/GMOD/bandage-core/blob/main/docs/drawing.md#walk-rows-and-departures))
+ *
+ * @category Haplotypes
+ */
 export function walkRows(
   graph: Graph,
   region?: { start: number; end: number },

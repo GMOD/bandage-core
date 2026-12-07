@@ -271,7 +271,14 @@ function referenceTrackIds(graph: TubeMapDrawing['graph'] | undefined) {
   return ids
 }
 
-// Everything a frame needs that does not depend on the transform
+/**
+ * A tube map's shapes, for `drawTubeMap`: a tube map does not go through
+ * `buildGeometry`
+ *
+ * Everything a frame needs that does not depend on the transform
+ *
+ * @category Drawing to a canvas
+ */
 export function tubeMapPicture({
   layout,
   pathColors,
@@ -546,6 +553,11 @@ function drawCaptions(
   }
 }
 
+/**
+ * Draws a `tubeMapPicture` to a canvas in a frame
+ *
+ * @category Drawing to a canvas
+ */
 export function drawTubeMap(
   ctx: TubeMapContext,
   picture: TubeMapPicture,

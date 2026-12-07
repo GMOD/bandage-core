@@ -965,6 +965,12 @@ function linksShown(options: BuildOptions): BuildOptions {
     : options
 }
 
+/**
+ * Turns a layout into the shapes to draw, as the resolved spec under `spec`
+ * says
+ *
+ * @category Drawing to a canvas
+ */
 export function buildGeometry(given: BuildOptions): RenderBatch {
   const options = linksShown(given)
   const {

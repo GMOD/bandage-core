@@ -10,6 +10,11 @@ import type { GraphSpec } from './spec'
 
 export const GROW_MAX_HEIGHT = 800
 
+/**
+ * The value every unset key of a spec takes
+ *
+ * @category The graph spec
+ */
 export const GRAPH_DEFAULTS = {
   width: FIGURE_WIDTH_PX,
   height: 800,
@@ -127,7 +132,11 @@ export function withDefaults(spec: GraphSpec) {
   return graphSpecOf(merged(spec, GRAPH_DEFAULTS, []))
 }
 
-// only what differs from the defaults
+/**
+ * The spec as written down: only what differs from `GRAPH_DEFAULTS`
+ *
+ * @category The graph spec
+ */
 export function statedSpec(spec: GraphSpec) {
   return graphSpecOf(differs(spec, GRAPH_DEFAULTS, []) ?? {})
 }

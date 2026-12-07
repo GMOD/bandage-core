@@ -644,6 +644,12 @@ export {
   zoomAbout,
 } from './viewport'
 export type { PaneTransform } from './viewport'
+/**
+ * Loads the WebAssembly module of Bandage's layout ahead of time; otherwise the
+ * first force layout loads it
+ *
+ * @category Layouts
+ */
 export { loadFmmm as loadBandage } from '@jbrowse/graph-fmmm-layout'
 export { panSNContig, panSNHaplotype, panSNSample } from './pansn'
 

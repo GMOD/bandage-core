@@ -149,8 +149,15 @@ export function replacedStretchText(
 export const placeholderWalk = (node: GraphNode) =>
   node.placeholder ? (node.stable?.refName ?? node.name) : undefined
 
-// What a hovered placeholder says in place of a node's name, length and
-// depth, in the reader's words for its walk among the cut's `abridged`
+/**
+ * A hollow node's hover in the reader's words for its walk among the cut's
+ * `abridged.walks`: `not read yet`, `not read, to make room for the others`,
+ * `too large to read in this region` or `sequence could not be read` by the
+ * walk's `status`, and `not read` under the `'print'` medium, which is what a
+ * GFA file's length-only node and a figure take
+ *
+ * @category Haplotypes
+ */
 export function placeholderHoverText(
   node: GraphNode,
   abridged?: Pick<AbridgedCut, 'walks'>,

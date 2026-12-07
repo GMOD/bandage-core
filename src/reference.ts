@@ -113,7 +113,13 @@ function backboneFrom(
   }
 }
 
-// The rank-0 nodes' refNames and the span each covers
+/**
+ * The graph's reference, and the contigs it covers
+ *
+ * The rank-0 nodes' refNames and the span each covers
+ *
+ * @category Genes and variants
+ */
 export function graphBackbone(graph: Graph): Backbone | undefined {
   const spans = new Map<string, BackboneContig>()
   for (const node of graph.nodes) {
@@ -259,9 +265,16 @@ export function refNameBinding(
   return (name: string) => (exact.has(name) ? name : byName.get(name))
 }
 
-// An assembly's features on a backbone that binds to it, each renamed to the
-// backbone's refName for it, so the assembly's `chr6` becomes the graph's
-// `GRCh38#0#chr6`. genePins and tubeMapGenes take only the renamed.
+/**
+ * Renames genes' contigs to the names the graph's reference uses, and drops
+ * genes on other contigs
+ *
+ * An assembly's features on a backbone that binds to it, each renamed to the
+ * backbone's refName for it, so the assembly's `chr6` becomes the graph's
+ * `GRCh38#0#chr6`. genePins and tubeMapGenes take only the renamed.
+ *
+ * @category Genes and variants
+ */
 export function featuresOnBackbone<T extends { refName: string }>(
   features: readonly T[],
   backbone: Backbone,

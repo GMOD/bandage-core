@@ -7,8 +7,14 @@ import type { SiteEncoding } from './siteEncoding'
 import type { ThreadEvent } from './threadFold'
 import type { Graph, PathOrigin } from './types'
 
-// A fold to `auto` folds a variant under this many px of the view: the width
-// `gfa-to-tabix build` gives a backbone node at a coarse tier's handover
+/**
+ * The px of the view under which `foldedCut` folds a cut to `auto`
+ *
+ * A fold to `auto` folds a variant under this many px of the view: the width
+ * `gfa-to-tabix build` gives a backbone node at a coarse tier's handover
+ *
+ * @category Figures
+ */
 export const FOLD_PX = 10
 
 export const THREAD_FOLD_MIN_BP = 50
@@ -25,9 +31,17 @@ export interface FoldedCut {
 export const foldsThreads = (foldBelowBp: number, threads: boolean) =>
   threads && foldBelowBp >= THREAD_FOLD_MIN_BP
 
-// The fold step: walks folded to threads from THREAD_FOLD_MIN_BP, or drawn
-// whole with graph-fold's reason; a graph without walks folds its small
-// alleles into the reference, clipped to its region
+/**
+ * A cut folded to threads under `bp`, or its small alleles folded into the
+ * reference where it has no walks. A fold to `auto` folds under `FOLD_PX` px of
+ * the view
+ *
+ * The fold step: walks folded to threads from THREAD_FOLD_MIN_BP, or drawn
+ * whole with graph-fold's reason; a graph without walks folds its small alleles
+ * into the reference, clipped to its region
+ *
+ * @category Figures
+ */
 export function foldedCut(
   graph: Graph,
   foldBelowBp: number,

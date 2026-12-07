@@ -84,9 +84,16 @@ const hasWalks = (graph: Graph) =>
 const hasAlleles = (graph: Graph) =>
   hasBackbone(graph) && graph.nodes.some(isOffReference)
 
-// `satisfies` rather than a `: LayoutMode[]` annotation: the annotation widened
-// every `value` to string, which collapsed LayoutModeValue to string and left the
-// persisted enum unable to state which values it accepts.
+/**
+ * Every layout, with its label: `auto` (anchored), `ordered`, `samplerows`,
+ * `walkrows`, `tubemap`, `tubemapref` and `force`
+ *
+ * `satisfies` rather than a `: LayoutMode[]` annotation: the annotation widened
+ * every `value` to string, which collapsed LayoutModeValue to string and left
+ * the persisted enum unable to state which values it accepts.
+ *
+ * @category Layouts
+ */
 export const LAYOUT_MODES = [
   {
     value: 'auto',
@@ -187,6 +194,12 @@ export function modeUsesLayoutEngine(value: string, graph: Graph) {
   return !layoutModeByValue(value).drawsLocally(graph)
 }
 
+/**
+ * The layout along the reference a mode names. Its `run(graph, region)` gives
+ * the layout, or `undefined` when that layout cannot draw the graph
+ *
+ * @category Layouts
+ */
 export function layoutModeByValue(value: string) {
   // An unknown value can only come from a snapshot written by a build that had
   // a mode this one doesn't. It falls back to 'auto' rather than to the model's

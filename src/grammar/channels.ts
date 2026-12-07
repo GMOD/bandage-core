@@ -25,6 +25,12 @@ export const widthRange = (channel: NumberChannel, px: number) =>
       ? depthSqrtScale(1, px).range
       : [MIN_WALKS_PX, px]
 
+/**
+ * A width channel stated `px` thick, its field over the range the resolver
+ * gives it there
+ *
+ * @category The graph spec
+ */
 export function widthAt<F extends string>(
   channel: NumberChannel<F>,
   px: number,
@@ -40,8 +46,14 @@ export function widthAt<F extends string>(
 export const isDepthLinear = (channel: NumberChannel | undefined) =>
   channel?.field === 'depth' && (channel.scale?.type ?? 'linear') === 'linear'
 
-// the channel's value, or its range's top, which by sqrt depth or by frequency
-// is three times it
+/**
+ * The thickness read back off a width channel
+ *
+ * the channel's value, or its range's top, which by sqrt depth or by frequency
+ * is three times it
+ *
+ * @category The graph spec
+ */
 export function nodeThickness(channel: NumberChannel | undefined) {
   const top = channel?.scale?.range?.at(-1)
   const spread =

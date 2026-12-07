@@ -83,11 +83,17 @@ const headsGene = ({ type, attrs }: Gff3Row) =>
     ? type !== 'exon' && type !== 'CDS'
     : /gene$/i.test(type))
 
-// GFF3 or GTF lines as genes: each top-level feature with the exons of every
-// transcript under it merged, found by climbing `Parent`, or by `gene_id` for a
-// line with neither `ID` nor `Parent`. A gene with no row of its own spans its
-// rows. A gene with no exons is one exon, its whole span. GFF's 1-based closed
-// spans become 0-based half-open.
+/**
+ * Genes from GFF3 or GTF lines
+ *
+ * GFF3 or GTF lines as genes: each top-level feature with the exons of every
+ * transcript under it merged, found by climbing `Parent`, or by `gene_id` for a
+ * line with neither `ID` nor `Parent`. A gene with no row of its own spans its
+ * rows. A gene with no exons is one exon, its whole span. GFF's 1-based closed
+ * spans become 0-based half-open.
+ *
+ * @category Genes and variants
+ */
 export function genesFromGff3Lines(lines: Iterable<string>): GeneModel[] {
   const rows: Gff3Row[] = []
   for (const line of lines) {
@@ -198,9 +204,15 @@ export function mergeOverlappingByName(genes: GeneModel[]) {
 
 const BED_HEADER = /^(#|track\s|browser\s)/
 
-// BED3 to BED12 as genes: rows sharing a name and overlapping, the transcripts
-// of one gene, have their blocks merged. A row with no blocks is one exon, its
-// whole span.
+/**
+ * Genes from BED3 to BED12 text
+ *
+ * BED3 to BED12 as genes: rows sharing a name and overlapping, the transcripts
+ * of one gene, have their blocks merged. A row with no blocks is one exon, its
+ * whole span.
+ *
+ * @category Genes and variants
+ */
 export function genesFromBed(text: string): GeneModel[] {
   const rows: GeneModel[] = []
   for (const line of text.split('\n')) {
@@ -260,6 +272,12 @@ function sniffedFormat(text: string): GeneFormat {
     : 'gff3'
 }
 
+/**
+ * Genes from the text of a GFF3, GTF or BED file, the format found from the
+ * first data line where it is left out
+ *
+ * @category Genes and variants
+ */
 export function genesFromText(
   text: string,
   format: GeneFormat = sniffedFormat(text),

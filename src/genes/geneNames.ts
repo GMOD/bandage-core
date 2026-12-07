@@ -14,6 +14,11 @@ import type { GenePin } from './genePins'
 const ACCESSION =
   /^(?:gene-)?(?:ENS[A-Z]*[GT]\d{6,}(?:\.\d+)?(?:_PAR_Y)?|LOC\d+(?:\.\d+)?|[NX][MR]_\d+(?:\.\d+)?|\S+:\d+-\d+)$/
 
+/**
+ * Whether a gene name is a symbol, not an identifier such as `ENSG00000198670`
+ *
+ * @category Genes and variants
+ */
 export function hasGeneSymbol(name: string) {
   return name.trim() !== '' && !ACCESSION.test(name)
 }
@@ -37,9 +42,15 @@ const haplotypeOf = (refName: string) =>
 const whose = (pin: GenePin) =>
   `${pin.gene.name} · ${haplotypeOf(pin.gene.refName)}`
 
-// The genes over a node, for its hover: every one, named or not, a copy off
-// the reference with its haplotype, and a reference copy on each node the
-// reference walks it over
+/**
+ * The names of the genes over a node, for its hover
+ *
+ * The genes over a node, for its hover: every one, named or not, a copy off the
+ * reference with its haplotype, and a reference copy on each node the reference
+ * walks it over
+ *
+ * @category Genes and variants
+ */
 export function genesOverNode(pins: readonly GenePin[], nodeId: string) {
   return pins.flatMap(pin =>
     pin.nodeIds.has(nodeId) || pin.walkedOver?.has(nodeId)
@@ -125,23 +136,26 @@ export function copyNames(names: readonly string[]) {
     .join(', ')
 }
 
-// Which genes a drawing names, and how. A copy on the reference whose
-// stretch the drawn nodes anchored on it mostly do not hold has no name of
-// its own: its sequence is drawn where an earlier copy the reference passed
-// is pinned, and its name would sit on the few nodes of its own. It is named
-// in that earlier copy's name, as copyNames words them, where that copy is
-// named. A haplotype's copy it
-// walks mostly over other contigs' nodes is not on its own sequence, its own
-// nodes being the variants along the way: it is named nowhere where the
-// reference carries the gene, and otherwise as a copy no walk is lifted for.
-// A gene with no symbol
-// is named nowhere, unless no gene in the drawing has one. A gene the
-// reference carries, in its own name or an earlier copy's, is named on the
-// reference alone. A
-// copy on a lifted walk's own sequence is named too, with its haplotype. A
-// gene only shown haplotypes carry is named once, on the copy chosen by
-// carriedBefore, with its haplotype while any walk is lifted. Every other copy
-// keeps its exons and its hover, and no name.
+/**
+ * The pins a drawing labels, each with its label
+ *
+ * Which genes a drawing names, and how. A copy on the reference whose stretch
+ * the drawn nodes anchored on it mostly do not hold has no name of its own: its
+ * sequence is drawn where an earlier copy the reference passed is pinned, and
+ * its name would sit on the few nodes of its own. It is named in that earlier
+ * copy's name, as copyNames words them, where that copy is named. A haplotype's
+ * copy it walks mostly over other contigs' nodes is not on its own sequence,
+ * its own nodes being the variants along the way: it is named nowhere where the
+ * reference carries the gene, and otherwise as a copy no walk is lifted for. A
+ * gene with no symbol is named nowhere, unless no gene in the drawing has one.
+ * A gene the reference carries, in its own name or an earlier copy's, is named
+ * on the reference alone. A copy on a lifted walk's own sequence is named too,
+ * with its haplotype. A gene only shown haplotypes carry is named once, on the
+ * copy chosen by carriedBefore, with its haplotype while any walk is lifted.
+ * Every other copy keeps its exons and its hover, and no name.
+ *
+ * @category Genes and variants
+ */
 export function namedGenePins(
   pins: readonly GenePin[],
   liftedWalks: readonly string[] = [],

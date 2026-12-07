@@ -768,11 +768,18 @@ function pickedRange(
     : {}
 }
 
-// The resolved spec's walks lifted together, each lane in the colour its
-// channel compiles to, a thread as wide as the spec's thread width says and
-// what no lifted walk takes faded as its node opacity says. On a folded
-// graph `picks` is view state beside the spec: by thread name, the walks a
-// host picked that the thread holds (threadPicks)
+/**
+ * Highlights the resolved spec's `walks`: draws each along the nodes it passes
+ * through, colored from its start to its end, and fades the rest of the graph
+ *
+ * The resolved spec's walks lifted together, each lane in the colour its
+ * channel compiles to, a thread as wide as the spec's thread width says and
+ * what no lifted walk takes faded as its node opacity says. On a folded graph
+ * `picks` is view state beside the spec: by thread name, the walks a host
+ * picked that the thread holds (threadPicks)
+ *
+ * @category Haplotypes
+ */
 export function walkLift(
   graph: Graph,
   spec: ResolvedGraphSpec,
@@ -860,10 +867,17 @@ export function walkLift(
 // The scale every facet panel shares, as a faceted plot shares its axes
 const FACET_COLOR: Partial<WalkEncoding> = { field: 'progress', scheme: 'red' }
 
-// A lift split into one lift per walk, in the order the spec's walks[] names
-// them, each walk alone on the scale the panels share, unless its walks[]
-// entry in the spec as stated, before the resolver fills each lane's colour,
-// states a colour of its own
+/**
+ * Splits a highlight into one per haplotype, for a panel each in the order its
+ * `walks` names them, from the spec as stated
+ *
+ * A lift split into one lift per walk, in the order the spec's walks[] names
+ * them, each walk alone on the scale the panels share, unless its walks[] entry
+ * in the spec as stated, before the resolver fills each lane's colour, states a
+ * colour of its own
+ *
+ * @category Haplotypes
+ */
 export function facetLifts(
   graph: Graph,
   lift: WalkLift,

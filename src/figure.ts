@@ -361,6 +361,12 @@ function settled<P, T>(
   return out
 }
 
+/**
+ * An SVG file of the drawing, with highlighted haplotypes, a panel per
+ * haplotype, genes and a key
+ *
+ * @category Figures
+ */
 export function figureSvg(
   graph: Graph,
   layout: LayoutResult,

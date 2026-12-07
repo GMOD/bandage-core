@@ -16,6 +16,17 @@ runAutogen([
     ],
   },
   {
+    name: 'api reference',
+    argv: [
+      'node',
+      '--experimental-transform-types',
+      '--no-warnings',
+      '--import',
+      '@jbrowse/autogen/register',
+      'scripts/autogen/apiDoc.ts',
+    ],
+  },
+  {
     name: 'cli reference',
     argv: [
       'node',
