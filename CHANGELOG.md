@@ -1,3 +1,9 @@
+## [26.1.1](https://github.com/GMOD/bandage-core/compare/v26.1.0...v26.1.1) (2026-12-07)
+
+### Other Changes
+
+- A tube map on its own axis fits its width to the pane and keeps its tubes at their pixel width, as the tube map on the reference does, where it fitted both axes at one scale and a wide map such as C4 with 8 samples drew as a hairline; a stack of tubes taller than the pane squeezes to fit its height on either axis. ([4e069cb](https://github.com/GMOD/bandage-core/commit/4e069cba4c7662eb9a0c63a60eb9a225852d25cf))
+
 ## [26.1.0](https://github.com/GMOD/bandage-core/compare/v26.0.3...v26.1.0) (2026-12-07)
 
 ### Other Changes
