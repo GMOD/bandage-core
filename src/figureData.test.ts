@@ -1252,3 +1252,28 @@ test('specs that differ only in their reference share the layout layout.along na
   )
   expect([...pin!.nodeIds]).toEqual(['c+'])
 })
+
+test('a gene on data.reference is named and outlined as its reference says, whichever walk layout.along lays the nodes out along', async () => {
+  const spec = {
+    width: 600,
+    height: 400,
+    layout: { mode: 'force' as const, along: 'one' },
+    data: { reference: 'two' },
+  }
+  const { graph, layout } = await laidOutGraph(RINGS, 'rings', spec)
+  const gene = {
+    name: 'G',
+    refName: 'two',
+    start: 0,
+    end: 100,
+    strand: 1,
+    exons: [{ start: 0, end: 100 }],
+  }
+  const d = figureData(graph, layout, { spec, genes: [gene] })
+  expect(
+    d.labels.kind.filter(
+      (kind, i) => kind === 'gene' && d.labels.item[i] === 'G',
+    ),
+  ).toHaveLength(1)
+  expect(new Set(d.exons.node)).toEqual(new Set(['c+']))
+})
