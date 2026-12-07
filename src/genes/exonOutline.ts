@@ -24,26 +24,33 @@ export interface ExonStretch {
   inner: number
 }
 
-// The stretches of node carrying exons, each clearing its node's ink, or the
-// lifted lanes on it where wider, as many as the lift plans to ease across it
-export function exonStretches(
-  pins: GenePin[],
-  halfWidthPx: (nodeId: string) => number,
-  lift?: {
-    nodeIds: ReadonlySet<string>
-    walks: readonly unknown[]
-    wide?: ReadonlyMap<string, number>
-  },
-  pathOf: (d: string) => string = d => d,
-  folded?: ReadonlySet<string>,
-): ExonStretch[] {
-  const inkPx = (nodeId: string) => {
+interface ExonLift {
+  nodeIds: ReadonlySet<string>
+  walks: readonly unknown[]
+  wide?: ReadonlyMap<string, number>
+}
+
+// The width of ink an outline clears on a node: the node's, or the lifted
+// lanes on it where wider, as many as the lift plans to ease across it
+export const exonInkPx =
+  (halfWidthPx: (nodeId: string) => number, lift?: ExonLift) =>
+  (nodeId: string) => {
     const own = halfWidthPx(nodeId) * 2
     const lanes = lift?.wide?.get(nodeId) ?? lift?.walks.length ?? 0
     return lift?.nodeIds.has(nodeId)
       ? Math.max(own, lanes * walkLaneWidthPx(own, lift.walks.length))
       : own
   }
+
+// The stretches of node carrying exons, each clearing exonInkPx
+export function exonStretches(
+  pins: GenePin[],
+  halfWidthPx: (nodeId: string) => number,
+  lift?: ExonLift,
+  pathOf: (d: string) => string = d => d,
+  folded?: ReadonlySet<string>,
+): ExonStretch[] {
+  const inkPx = exonInkPx(halfWidthPx, lift)
   return pins.flatMap(pin =>
     pin.exonsByNode.flatMap(({ nodeId, d }) =>
       folded?.has(nodeId)

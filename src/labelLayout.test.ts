@@ -5,6 +5,7 @@ import { LABEL_DEFAULTS, labelledNodeLengths } from './graphLabels'
 import {
   HALO_FACTOR,
   LEGEND_INSET_PX,
+  exonOutlinePieces,
   geneCoverageNote,
   geneLabelCandidates,
   geneLeader,
@@ -2567,6 +2568,44 @@ test("a gene's leader runs from the chip's top down to a pin above it, leaning w
     x2: 100,
     y2: 103,
   })
+})
+
+// HLA-DRB5's leader at the MHC ran from its chip above the line down through
+// its exon ring at the pin, aimed at the off-reference node of DRB4 below it
+test("a gene's leader ends on its exon outline, at the point nearest its chip", () => {
+  const screen = (p: { x: number; y: number }) => p
+  const outlined = exonPin([exonOn('drb5', 80, 120, 100)], { x: 100, y: 100 })
+  const outline = exonOutlinePieces(outlined, screen, () => 3)
+  const leader = geneLeader({ x: 90, y: 130 }, { x: 100, y: 100 }, 6, outline)
+  expect(leader).toEqual({ x1: 90, y1: 117, x2: 90, y2: 106 })
+  expect(Math.hypot(leader.x2 - 90, leader.y2 - 100)).toBe(3 + EXON_RIM_PX)
+  const above = geneLeader({ x: 140, y: 70 }, { x: 100, y: 100 }, 6, outline)
+  expect(above.y2).toBeLessThan(100)
+  expect(Math.hypot(above.x2 - 120, above.y2 - 100)).toBeCloseTo(
+    3 + EXON_RIM_PX,
+  )
+  expect(
+    exonOutlinePieces(outlined, screen, () => 3, undefined, new Set(['drb5'])),
+  ).toEqual([])
+})
+
+test("a gene with no exon outline round its pin has its leader end at its pin's node", () => {
+  const bare = exonPin([], { x: 100, y: 100 })
+  const intronic = exonPin([exonOn('far', 140, 180, 100)], { x: 100, y: 100 })
+  for (const unringed of [bare, intronic]) {
+    expect(
+      geneLeader(
+        { x: 90, y: 130 },
+        { x: 100, y: 100 },
+        6,
+        exonOutlinePieces(
+          unringed,
+          p => p,
+          () => 3,
+        ),
+      ),
+    ).toEqual({ x1: 90, y1: 117, x2: 100, y2: 103 })
+  }
 })
 
 // AMY1C at the amylase locus sat a few px left of the key, which runs the

@@ -5,7 +5,7 @@ import {
   inkCoverUnderBox,
   widestStroke,
 } from './drawnInk'
-import { EXON_RIM_PX } from './genes/exonOutline'
+import { EXON_RIM_PX, exonInkPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import {
   LABEL_DEFAULTS,
@@ -36,6 +36,7 @@ import {
   placeLabels,
 } from './overlayLabels'
 import { compareIds } from './util/canonicalOrder'
+import { distanceToSegment, nearestOnSegment } from './util/geometry'
 import { pushTo } from './util/groups'
 import { otherNodeUnderBox, segmentInBox } from './util/hitDetection'
 import { weakMemo } from './util/weakMemo'
@@ -291,6 +292,25 @@ function exonPieces(
   )
 }
 
+// A gene's exon outlines as pieces on screen, each reaching as far past its
+// centreline as exonStretches draws it, for geneLeader to end on: the node's
+// halfWidthPx, or the lift's lanes where wider, and the outline's rim
+export function exonOutlinePieces(
+  pin: GenePin,
+  screen: Screen,
+  halfWidthPx: (nodeId: string) => number,
+  lift?: Parameters<typeof exonInkPx>[1],
+  folded: ReadonlySet<string> = new Set(),
+) {
+  const inkPx = exonInkPx(halfWidthPx, lift)
+  return exonPieces(
+    [pin],
+    screen,
+    nodeId => inkPx(nodeId) / 2 + EXON_RIM_PX,
+    nodeId => !folded.has(nodeId),
+  )
+}
+
 // The name of each gene namedGenePins names under its pin, or above it where
 // the gene's node runs on under the pin or the spots under it are taken, with
 // how much of the gene the drawing holds where it holds less than all, in
@@ -332,6 +352,7 @@ export function geneLabelCandidates(
     .map(({ named, pinned }) => {
       const { pin, name } = named
       const { x, y } = screen(pin.at)
+      const outline = exonPieces([pin], screen, () => rim)
       const note = geneCoverageNote(pin)
       const text = note ? `${name} · ${note}` : name
       return {
@@ -347,7 +368,7 @@ export function geneLabelCandidates(
         nearest: { x, y },
         near: true,
         leader: (lx: number, ly: number) =>
-          geneLeader({ x: lx, y: ly }, { x, y }, contigThickness),
+          geneLeader({ x: lx, y: ly }, { x, y }, contigThickness, outline),
         cost: (box: Box) =>
           otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
           exonUnder(box, () => false)
@@ -576,26 +597,55 @@ function cutCentresOf(nodes: readonly GraphNode[]) {
   })
 }
 
-// The line from a gene's name to the edge of its pin's node nearer the name,
-// `pin` in screen px; it leans where the name slid sideways
+// The line from a gene's name to its pin, in screen px: where an exon outline
+// rings the pin, to the point of that ring nearest the name, so it stops at
+// the ring and does not aim through it at a node beyond, else to the edge of
+// the pin's node nearer the name; it leans where the name slid sideways
 export function geneLeader(
-  label: { x: number; y: number },
-  pin: { x: number; y: number },
+  label: Point,
+  pin: Point,
   contigThickness: number,
+  outline: readonly Piece[] = [],
 ) {
-  return label.y > pin.y
+  const below = label.y > pin.y
+  const from = {
+    x: label.x,
+    y: below ? label.y - LABEL_PX - 2 : label.y + LABEL_PAD,
+  }
+  const ring = outline.filter(
+    ({ a, b, halfWidth }) =>
+      distanceToSegment(pin.x, pin.y, a.x, a.y, b.x, b.y) <= halfWidth,
+  )
+  const end = nearestOnOutline(from, ring) ?? {
+    x: pin.x,
+    y: pin.y + ((below ? 1 : -1) * contigThickness) / 2,
+  }
+  return { x1: from.x, y1: from.y, x2: end.x, y2: end.y }
+}
+
+// The point of an outline, pieces reaching their halfWidth past their
+// centrelines, nearest `from`, or its centreline's where `from` lies within it
+function nearestOnOutline(from: Point, outline: readonly Piece[]) {
+  const nearest = outline
+    .map(({ a, b, halfWidth }) => {
+      const on = nearestOnSegment(from, a, b)
+      return { on, halfWidth, away: Math.hypot(from.x - on.x, from.y - on.y) }
+    })
+    .reduce<{ on: Point; halfWidth: number; away: number } | undefined>(
+      (best, p) =>
+        best && best.away - best.halfWidth <= p.away - p.halfWidth ? best : p,
+      undefined,
+    )
+  return nearest && nearest.away > nearest.halfWidth
     ? {
-        x1: label.x,
-        y1: label.y - LABEL_PX - 2,
-        x2: pin.x,
-        y2: pin.y + contigThickness / 2,
+        x:
+          nearest.on.x +
+          ((from.x - nearest.on.x) * nearest.halfWidth) / nearest.away,
+        y:
+          nearest.on.y +
+          ((from.y - nearest.on.y) * nearest.halfWidth) / nearest.away,
       }
-    : {
-        x1: label.x,
-        y1: label.y + LABEL_PAD,
-        x2: pin.x,
-        y2: pin.y - contigThickness / 2,
-      }
+    : nearest?.on
 }
 
 function once<T>(make: () => T) {

@@ -21,7 +21,7 @@ import {
   writesShare,
 } from './graphLabels'
 import { HALO_FACTOR } from './halo'
-import { geneLeader, layoutLabels } from './labelLayout'
+import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
 import { FIT_PADDING } from './layout/fitAssumptions'
 import { liftedRowInks } from './layout/rowInks'
 import {
@@ -451,13 +451,14 @@ export function figureSvg(
       graph.threadFold ? (highlight?.walks ?? 0) : 0,
       batch.collapsed?.through,
     )
+    const notDrawn = nodesNotDrawn(batch)
     const outlines = exonOutlineTree(
       exonStretches(
         pins,
         drawnInk.halfWidthPx,
         highlight,
         d => screenPath(d, t),
-        nodesNotDrawn(batch),
+        notDrawn,
       ),
       { id: `exons${masks++}`, width: w, height: h },
     )
@@ -474,6 +475,13 @@ export function figureSvg(
         { x, y },
         screen(pin.at),
         contigThickness,
+        exonOutlinePieces(
+          pin,
+          screen,
+          drawnInk.halfWidthPx,
+          highlight,
+          notDrawn,
+        ),
       )
       out.push(
         `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${GENE_INK}" stroke-width="0.8" stroke-opacity="0.6"/>`,

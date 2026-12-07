@@ -104,6 +104,22 @@ function curveTangentAt(c: BezierCurve, t: number) {
   }
 }
 
+// The point of the segment from a to b nearest p
+export function nearestOnSegment(
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const lenSq = dx * dx + dy * dy
+  const t =
+    lenSq === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq))
+  return { x: a.x + t * dx, y: a.y + t * dy }
+}
+
 export function distanceToSegment(
   px: number,
   py: number,

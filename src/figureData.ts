@@ -20,7 +20,7 @@ import {
   writesShare,
 } from './graphLabels'
 import { transformedGraph } from './graphTransform'
-import { geneLeader, layoutLabels } from './labelLayout'
+import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
 import { layoutEngine } from './layoutEngines'
 import { LAYOUT_MODES, layoutModeByValue } from './layoutModes'
@@ -1091,16 +1091,27 @@ export function figureData(
     y,
     text,
   } of placed.genes) {
-    const at = {
-      x: pin.at.x * axis.scaleX + fit.translateX,
-      y: pin.at.y * axis.scaleY + fit.translateY,
-    }
+    const screen = (p: { x: number; y: number }) => ({
+      x: p.x * axis.scaleX + fit.translateX,
+      y: p.y * axis.scaleY + fit.translateY,
+    })
     pushLabel(
       'gene',
       pin.gene.name,
       text,
       { x, y: y - LABEL_PX * BASELINE_TO_MIDDLE },
-      geneLeader({ x, y }, at, contigThickness),
+      geneLeader(
+        { x, y },
+        screen(pin.at),
+        contigThickness,
+        exonOutlinePieces(
+          pin,
+          screen,
+          () => contigThickness / 2,
+          lift,
+          notDrawn,
+        ),
+      ),
     )
   }
   for (const { item, x, y, text } of placed.passes) {
