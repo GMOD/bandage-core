@@ -860,9 +860,10 @@ export function walkLift(
 // The scale every facet panel shares, as a faceted plot shares its axes
 const FACET_COLOR: Partial<WalkEncoding> = { field: 'progress', scheme: 'red' }
 
-// A lift split into one lift per walk, each walk alone on the scale the panels
-// share, unless its walks[] entry in the spec as stated, before the resolver
-// fills each lane's colour, states a colour of its own
+// A lift split into one lift per walk, in the order the spec's walks[] names
+// them, each walk alone on the scale the panels share, unless its walks[]
+// entry in the spec as stated, before the resolver fills each lane's colour,
+// states a colour of its own
 export function facetLifts(
   graph: Graph,
   lift: WalkLift,
@@ -870,25 +871,31 @@ export function facetLifts(
 ) {
   const byId = nodesById(graph)
   const layers = (stated.walks ?? []).map(walkLayerOf)
-  return lift.walks.map(walk => {
-    const layer = layers.find(l => l.walk === walk.name)
-    const own = { walk: walk.name, color: { ...FACET_COLOR, ...layer?.color } }
-    const encoding = resolveEncoding(own, walk.reference, 0)
-    const channel =
-      resolveGraphSpec({ data: stated.data, walks: [walkSpecOf(own)] }, graph)
-        .spec?.walks?.[0]?.encoding?.color ?? NO_LANE_CHANNEL
-    return liftOf(
-      [
-        {
-          ...walk,
-          encoding,
-          ...laneColors(graph, byId, walk, encoding, channel, layer),
-        },
-      ],
-      positionDomainOf(channel),
-      lift.fadedAlpha,
-    )
-  })
+  const statedAt = (name: string) => layers.findIndex(l => l.walk === name)
+  return lift.walks
+    .toSorted((a, b) => statedAt(a.name) - statedAt(b.name))
+    .map(walk => {
+      const layer = layers.find(l => l.walk === walk.name)
+      const own = {
+        walk: walk.name,
+        color: { ...FACET_COLOR, ...layer?.color },
+      }
+      const encoding = resolveEncoding(own, walk.reference, 0)
+      const channel =
+        resolveGraphSpec({ data: stated.data, walks: [walkSpecOf(own)] }, graph)
+          .spec?.walks?.[0]?.encoding?.color ?? NO_LANE_CHANNEL
+      return liftOf(
+        [
+          {
+            ...walk,
+            encoding,
+            ...laneColors(graph, byId, walk, encoding, channel, layer),
+          },
+        ],
+        positionDomainOf(channel),
+        lift.fadedAlpha,
+      )
+    })
 }
 
 function liftOf(

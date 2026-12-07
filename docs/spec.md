@@ -377,7 +377,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `facet.field` | a string |  | a panel per `walk`, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws |
+| `facet.field` | a string |  | a panel per `walk`, in the order `walks` names them, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws |
 | `facet.columns` | a whole number of 1 or more |  | panels across; fitted unset |
 | `facet.sort` | a list, each a string |  | the panels to put first, in order |
 

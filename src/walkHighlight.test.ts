@@ -384,6 +384,17 @@ test('a facet lifts each walk alone on the shared scale, unless its layer states
   expect(alt!.walks[0]!.colors.get('a1+')).toBe(schemeColor('green', 7 / 13))
 })
 
+test("a facet's panels follow the spec's walks, the reference wherever it is named", () => {
+  const stated: GraphSpec = {
+    walks: [{ name: 'alt#1#chr' }, { name: 'ref#0#chr' }],
+  }
+  const lift = walkLift(walks, drawnSpec(walks, stated))!
+  expect(lift.walks.map(w => w.name)).toEqual(['ref#0#chr', 'alt#1#chr'])
+  expect(
+    facetLifts(walks, lift, stated).map(panel => panel.walks[0]!.name),
+  ).toEqual(['alt#1#chr', 'ref#0#chr'])
+})
+
 test('a walk key states no length against the reference and no reversed bp, writes the stretch a shading lane runs over, and leaves a flat one to hover', () => {
   const [inv] = walkLift(
     walks,

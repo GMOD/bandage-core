@@ -171,7 +171,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'labels.nodes.field':
     'writes each node its value of this field on it, such as a `data.nodes` column of names; a node with no value is left unnamed',
   'facet.field':
-    'a panel per `walk`, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
+    'a panel per `walk`, in the order `walks` names them, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
   'facet.columns': 'panels across; fitted unset',
   'facet.sort': 'the panels to put first, in order',
   'legend.show': 'draws the key',
