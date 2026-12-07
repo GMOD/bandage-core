@@ -572,6 +572,7 @@ export function tubeMapLayout(
   return {
     nodePositions,
     tubeMap: { layout, yOffset, ...drawing },
+    pixelRows: true,
     extent: {
       minX: layout.bounds.minX,
       maxX: layout.bounds.maxX,

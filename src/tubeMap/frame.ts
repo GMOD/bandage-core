@@ -25,15 +25,12 @@ const MIN_TUBE_Y_SCALE = 0.05
 // How far a node's box reaches past its tubes (tubemap-core's nodeOutlinePath)
 export const NODE_BOX_PAD = 9
 
-// On the reference axis y is px and a linear view has no vertical pan, so a
-// stack of tubes taller than the track squeezes to fit it; dragging the track
-// taller gives the tubes back their width.
+// y is px on either axis, so a stack of tubes taller than the pane squeezes to
+// fit it; making the pane taller gives the tubes back their width.
 function squeeze(drawing: TubeMapDrawing, usableHeight: number) {
   const { minY, maxY } = drawing.layout.bounds
   const h = maxY - minY
-  return drawing.columns && h > 0
-    ? Math.max(MIN_TUBE_Y_SCALE, Math.min(1, usableHeight / h))
-    : 1
+  return h > 0 ? Math.max(MIN_TUBE_Y_SCALE, Math.min(1, usableHeight / h)) : 1
 }
 
 // The tube map's own axis is the layout's x; the reference axis warps each
