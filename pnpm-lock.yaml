@@ -12,8 +12,8 @@ importers:
         specifier: ^7.4.1
         version: 7.4.1
       '@gmod/gfa-tabix':
-        specifier: ^13.1.0
-        version: 13.1.0
+        specifier: ^13.2.2
+        version: 13.2.2
       '@gmod/tabix':
         specifier: ^3.13.1
         version: 3.13.1
@@ -238,8 +238,8 @@ packages:
     resolution: {integrity: sha512-Le+Rpj9Jp7GAOpo05XwYFhZbsakhC6TOfaslgW7F72xm2q6Z11dwDZwZFd0S93x2bgbasvO7S3Zr1oL+QBf2SA==}
     hasBin: true
 
-  '@gmod/gfa-tabix@13.1.0':
-    resolution: {integrity: sha512-+ZW3hrlBFd2cYLFtY1+UXddMj71CQFhAAQUMv1f9FFXhJwp+uMD+jWFSjFXfIfprOaQFh240T0vhOZko48NDBg==}
+  '@gmod/gfa-tabix@13.2.2':
+    resolution: {integrity: sha512-Wr9ntEnSNP3IFfGM3Lkx31kM2JocCukKEgU7VyVzyUW14Rw0x9KzwHa2rKLT997sgN5eqaIArDPhN4q/X5CcTQ==}
     engines: {node: '>=20'}
 
   '@gmod/shared-read-cache@2.1.0':
@@ -904,6 +904,9 @@ packages:
   generic-filehandle2@2.5.1:
     resolution: {integrity: sha512-+0F0k0xH4erZEB3xOVBdrlJi0hyURYb/CygF8QyqAjLsitmoZYl86pMfTZ91/w2Z1CPK610mBy93bxyiby1CHA==}
 
+  generic-filehandle2@2.7.1:
+    resolution: {integrity: sha512-hz3T5fzPiZy3geYrGVqeEo17USv+dGmz8uore4PvsLnm/xDZos/RTYZqy1URirdyn0feto8HrV1xt/7ODrmmhQ==}
+
   get-stream@9.0.1:
     resolution: {integrity: sha512-kVCxPF3vQM/N0B1PmoqVUqgHP+EeVjmZSQn+1oCRPxd2P21P2F19lIgbR3HBosbB1PUhOAoctJnfEn2GbN2eZA==}
     engines: {node: '>=18'}
@@ -1446,11 +1449,11 @@ snapshots:
     dependencies:
       generic-filehandle2: 2.5.1
 
-  '@gmod/gfa-tabix@13.1.0':
+  '@gmod/gfa-tabix@13.2.2':
     dependencies:
       '@gmod/bgzf-filehandle': 6.8.5
       '@gmod/shared-read-cache': 2.1.0
-      generic-filehandle2: 2.5.1
+      generic-filehandle2: 2.7.1
 
   '@gmod/shared-read-cache@2.1.0': {}
 
@@ -1852,6 +1855,8 @@ snapshots:
     optional: true
 
   generic-filehandle2@2.5.1: {}
+
+  generic-filehandle2@2.7.1: {}
 
   get-stream@9.0.1:
     dependencies:
