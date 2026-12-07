@@ -9,10 +9,11 @@ import { EXON_RIM_PX } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import {
   loopLabelCandidates,
-  nodeLabelBudget,
+  geneLeaderBudget,
   placeSizeLabels,
   rowLabelBox,
   sharedNodeLengths,
+  lengthsParted,
   sizeLabelCandidates,
   skipLabelCandidates,
   unlabelledPlaceholders,
@@ -32,6 +33,8 @@ import {
   occupancy,
   placeLabels,
 } from './overlayLabels'
+import { compareIds } from './util/canonicalOrder'
+import { pushTo } from './util/groups'
 import { otherNodeUnderBox, segmentInBox } from './util/hitDetection'
 import { weakMemo } from './util/weakMemo'
 import { MAX_ZOOM } from './zoomLimits'
@@ -49,15 +52,22 @@ import type {
 } from './graphLabels'
 import type { Box, LabelCandidate, PlacedLabel } from './overlayLabels'
 import type { PassLabelItem } from './passLabels'
-import type { AlleleDeletion, Graph, GraphNode, NodeSegment } from './types'
+import type {
+  AlleleDeletion,
+  Graph,
+  GraphEdge,
+  GraphNode,
+  NodeSegment,
+} from './types'
 import type { AxisScale } from './util/geometry'
 
 export { HALO_FACTOR } from './halo'
 export { LEGEND_INSET_PX } from './keyColumn'
 const GENE_PIN_DROP_PX = 18
 // a pin's name may share its reach with one other's, one above the line and
-// one below
-const LANES = 2
+// one below; a length, which stands on its mark, with none
+const NAME_LANES = 2
+const LENGTH_LANES = 1
 const ROOM_CELL_PX = 64
 const cellOf = (v: number) => Math.floor(v / ROOM_CELL_PX)
 // what a gene's name pays, in px of leader, to keep off the ink it would
@@ -276,7 +286,7 @@ function exonPieces(
 // byRank's order. A name over another node reads as that node's, and over an
 // exon outline hides it, so it moves: down or up a row, or sideways, never
 // further than its stack reaches, and is not drawn where it finds no spot
-// there or roomyNames leaves it no room. It may cover the gene's own
+// there or labelsWithRoom leaves it no room. It may cover the gene's own
 // stretch of reference only where no exon is outlined. It pays INK_COST to
 // cover links and threads, and its leader passes under no other name and
 // crosses as few leaders as it can. A gene whose pin the pane does not show
@@ -348,62 +358,89 @@ const drawnExonBp = ({ gene, covered }: GenePin) => {
     : gene.exons.reduce((sum, { start, end }) => sum + end - start, 0) * covered
 }
 
-// A name shows from the deepest zoom at which LANES names ranked above lie
-// within half its width, so zooming in only adds names; one no zoom parts
-// from a name above joins its pile
-function roomyNames<
-  C extends { text: string; nearest: { x: number; y: number } },
->(ranked: C[], highlighted: (c: C) => boolean, deepest: number) {
+// A label shows from the deepest zoom at which `lanes` labels ranked above
+// crowd it, so zooming in only adds labels; one no zoom parts from a label
+// above joins its pile
+function labelsWithRoom<C>(
+  ranked: readonly C[],
+  { at, room, kept, lanes, parted }: RoomOf<C>,
+  deepest: number,
+) {
   const cells = new Map<string, Shown<C>[]>()
-  const near = (at: { x: number; y: number }, reach: number) => {
-    const found: Shown<C>[] = []
-    for (let cx = cellOf(at.x - reach); cx <= cellOf(at.x + reach); cx++) {
-      for (let cy = cellOf(at.y - reach); cy <= cellOf(at.y + reach); cy++) {
-        found.push(...(cells.get(`${cx} ${cy}`) ?? []))
+  let widest = 0
+  const near = (p: Point, half: number) => {
+    const reach = (half + widest) / Math.min(1, deepest)
+    const found: { o: Shown<C>; needs: number }[] = []
+    for (let cx = cellOf(p.x - reach); cx <= cellOf(p.x + reach); cx++) {
+      for (let cy = cellOf(p.y - reach); cy <= cellOf(p.y + reach); cy++) {
+        for (const o of cells.get(`${cx} ${cy}`) ?? []) {
+          const needs = parted(p, half, o.at, o.room)
+          if (needs > Math.min(1, deepest)) {
+            found.push({ o, needs })
+          }
+        }
       }
     }
     return found
   }
   const leaders: Shown<C>[] = []
   for (const c of ranked) {
-    const at = c.nearest
-    const room = labelWidth(c.text) / 2
-    const distance = (o: Shown<C>) =>
-      Math.hypot(at.x - o.c.nearest.x, at.y - o.c.nearest.y)
-    const above = near(at, room)
-    const kept = highlighted(c)
-    const pile = kept
-      ? undefined
-      : above.find(o => distance(o) * deepest < room)
+    const p = at(c)
+    const half = room(c)
+    const above = near(p, half)
+    const always = kept(c)
+    const pile = always ? undefined : above.find(({ needs }) => needs > deepest)
     if (pile) {
-      pile.piled++
+      pile.o.piled++
     } else {
-      const spans = above.flatMap(o => {
-        const needs = room / distance(o)
-        return needs > Math.max(1, o.from) ? [{ from: o.from, needs }] : []
-      })
-      const from = kept
-        ? 0
-        : Math.max(
-            0,
-            ...spans
-              .map(s => s.needs)
-              .filter(
-                z =>
-                  spans.filter(s => s.from < z && s.needs >= z).length >= LANES,
-              ),
-          )
-      const shown = { c, from, piled: 0 }
+      const shown = {
+        c,
+        at: p,
+        room: half,
+        from: always ? 0 : crowdedUpTo(above, lanes),
+        piled: 0,
+      }
       leaders.push(shown)
-      const key = `${cellOf(at.x)} ${cellOf(at.y)}`
-      cells.set(key, [...(cells.get(key) ?? []), shown])
+      widest = Math.max(widest, half)
+      pushTo(cells, `${cellOf(p.x)} ${cellOf(p.y)}`, shown)
     }
   }
   return leaders.filter(l => l.from <= 1)
 }
 
+function crowdedUpTo(
+  above: readonly { o: { from: number }; needs: number }[],
+  lanes: number,
+) {
+  const spans = above
+    .map(({ o, needs }) => ({ from: o.from, needs }))
+    .filter(({ from, needs }) => needs > Math.max(1, from))
+    .sort((a, b) => b.needs - a.needs)
+  const crowded = spans.find(
+    ({ needs }) =>
+      spans.filter(s => s.from < needs && s.needs >= needs).length >= lanes,
+  )
+  return crowded?.needs ?? 0
+}
+
+interface RoomOf<C> {
+  at: (c: C) => Point
+  // half the label's width
+  room: (c: C) => number
+  kept: (c: C) => boolean
+  lanes: number
+  // the zoom past which a label at `p`, `half` wide each side, no longer
+  // crowds one ranked above it at `q`
+  parted: (p: Point, half: number, q: Point, otherHalf: number) => number
+}
+
+const partedByReach = (p: Point, half: number, q: Point) =>
+  half / Math.hypot(p.x - q.x, p.y - q.y)
+
 interface Shown<C> {
   c: C
+  at: Point
+  room: number
   from: number
   piled: number
 }
@@ -439,6 +476,66 @@ function byRank(named: NamedGenePin[], rank: GeneRank) {
         (a.n.name < b.n.name ? -1 : a.n.name > b.n.name ? 1 : 0),
     )
     .map(({ n }) => n)
+}
+
+interface Point {
+  x: number
+  y: number
+}
+
+const skippedCache = weakMemo<
+  readonly Pick<GraphEdge, 'from' | 'to'>[],
+  Map<number, number>
+>()
+
+function skippedBpOf(graph: Pick<Graph, 'nodes' | 'edges'>) {
+  return skippedCache(graph.edges, [graph.nodes], () => {
+    const byId = new Map(graph.nodes.map(node => [node.id, node]))
+    const skipped = new Map<number, number>()
+    graph.edges.forEach((edge, index) => {
+      const from = byId.get(edge.from)
+      const to = byId.get(edge.to)
+      if (
+        from?.stable &&
+        to?.stable &&
+        from.stable.refName === to.stable.refName
+      ) {
+        const bp = Math.max(
+          to.stable.start - (from.stable.start + from.length),
+          from.stable.start - (to.stable.start + to.length),
+        )
+        if (bp > 0) {
+          skipped.set(index, bp)
+        }
+      }
+    })
+    return skipped
+  })
+}
+
+const centreCache = weakMemo<Record<string, NodeSegment[]>, Point>()
+
+function layoutCentre(
+  positions: Record<string, NodeSegment[]>,
+  version: number,
+) {
+  return centreCache(positions, [version], () => {
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    for (const line of Object.values(positions)) {
+      for (const { x, y } of line) {
+        minX = Math.min(minX, x)
+        maxX = Math.max(maxX, x)
+        minY = Math.min(minY, y)
+        maxY = Math.max(maxY, y)
+      }
+    }
+    return Number.isFinite(minX)
+      ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+      : { x: 0, y: 0 }
+  })
 }
 
 const cutCentres = weakMemo<readonly GraphNode[], Map<string, number>>()
@@ -554,10 +651,9 @@ function byExtent<T>(items: T[], extent: (item: T) => number) {
   return [...items].sort((a, b) => extent(b) - extent(a))
 }
 
-// The order is what survives a crowd: a placeholder's length, which has no
-// place but beside its loop and no other words saying how much sequence the
-// loop stands in for; a loaded loop's; the bubble's name; the gene's, which slides and stacks
-// clear; a lifted walk's pass's; and any other node's length last.
+// The order is what survives a crowd: the bubbles' names, the genes', a
+// lifted walk's passes', then the lengths of nodes, loops and skips, the
+// biggest event first, each on its mark or not at all
 export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const { paneWidth: width, canvasHeight: height, translateX, translateY } = m
   const { scaleX, scaleY } = m.axisScale
@@ -604,7 +700,6 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           nodeNames: m.nodeNames,
           nodeById: m.nodeById,
           alleleDeletions: m.alleleDeletions,
-          pxPerBp,
           axis: m.axisScale,
           translateX,
           translateY,
@@ -619,7 +714,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   )
   const otherNodeUnder = (box: Box, own: (nodeId: string) => boolean) =>
     anyNodeUnder(box, under => own(under) || !!m.folded?.has(under))
-  const budget = nodeLabelBudget(width, height)
+  const budget = geneLeaderBudget(width, height)
   const batch = once(() => m.drawnInk)
   const lengths = lengthInk(
     batch,
@@ -642,11 +737,6 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   })
   const inkUnder = (box: Box, refName: string) =>
     inkCover()?.(box, refName) ?? 'none'
-  const placeholderSizes = placeSizeLabels(
-    sizeCandidates.filter(c => c.kept),
-    take,
-    { leaders: budget, under: lengths.under },
-  )
   const loops =
     m.nodePositions &&
     m.labelsNodeSizes &&
@@ -654,29 +744,24 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     m.labels?.loops?.show !== false
       ? walkLoops(m.graph)
       : []
-  const loopSizes =
+  const loopCandidates =
     m.nodePositions && m.graph && loops.length > 0 && batch()
-      ? placeSizeLabels(
-          loopLabelCandidates({
-            loops,
-            edges: m.graph.edges,
-            nodePositions: m.nodePositions,
-            nodeShares: m.nodeShares,
-            nodeNames: m.nodeNames,
-            folded: m.folded,
-            pxPerBp,
-            ink: lengths,
-            axis: m.axisScale,
-            translateX,
-            translateY,
-            width,
-            height,
-          }),
-          take,
-          { placed: placeholderSizes, leaders: budget, under: lengths.under },
-        )
+      ? loopLabelCandidates({
+          loops,
+          edges: m.graph.edges,
+          nodePositions: m.nodePositions,
+          nodeShares: m.nodeShares,
+          nodeNames: m.nodeNames,
+          folded: m.folded,
+          pxPerBp,
+          ink: lengths,
+          axis: m.axisScale,
+          translateX,
+          translateY,
+          width,
+          height,
+        })
       : []
-  const lengthsPlaced = [...placeholderSizes, ...loopSizes]
 
   // On a row layout a bubble's name goes in the band above the top row, which
   // is the reference it varies, and stays at the pane's top edge once that row
@@ -737,10 +822,17 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
         m.graph ? cutCentresOf(m.graph.nodes).get(refName) : undefined,
     },
   )
-  const shown = roomyNames(
+  const deepest = MAX_ZOOM / Math.abs(scaleX)
+  const shown = labelsWithRoom(
     geneCandidates,
-    c => highlighted(c.item.pin.gene),
-    MAX_ZOOM / Math.abs(scaleX),
+    {
+      at: c => c.nearest,
+      room: c => labelWidth(c.text) / 2,
+      kept: c => highlighted(c.item.pin.gene),
+      lanes: NAME_LANES,
+      parted: partedByReach,
+    },
+    deepest,
   )
   const piles = new Map(shown.map(({ c, piled }) => [c.item, piled]))
   const genes = placeLabels(
@@ -759,40 +851,66 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     budget,
   )
   const passes = placeLabels(m.passLabels ?? [], frame, take, reserved)
-  const sizesPlaced = [
-    ...lengthsPlaced,
-    ...placeSizeLabels(
-      sizeCandidates.filter(c => !c.kept),
-      take,
-      { budget, placed: lengthsPlaced, leaders: budget, under: lengths.under },
-    ),
-  ]
-  // last and on a ration of its own, so a skip's share never crowds out the
-  // share of the stretch it skips
-  const skipInk = m.labelsNodeSizes && m.linkShares?.size ? batch() : undefined
-  const skipSizes =
-    skipInk && m.linkShares && m.graph
-      ? placeSizeLabels(
-          skipLabelCandidates({
-            linkShares: m.linkShares,
-            midpoints: skipMidpoints(skipInk, m.axisScale),
-            edges: m.graph.edges,
-            axis: m.axisScale,
-            translateX,
-            translateY,
-            width,
-            height,
-          }),
-          take,
-          {
-            budget: sizesPlaced.length + budget,
-            placed: sizesPlaced,
-            leaders: budget,
-            under: lengths.under,
-          },
-        )
+  const skipped = m.graph ? skippedBpOf(m.graph) : new Map<number, number>()
+  const skipInk = m.labelsNodeSizes && skipped.size > 0 ? batch() : undefined
+  const skipCandidates =
+    skipInk && m.graph
+      ? skipLabelCandidates({
+          linkShares: m.linkShares,
+          skippedBp: skipped,
+          midpoints: skipMidpoints(skipInk, m.axisScale),
+          edges: m.graph.edges,
+          axis: m.axisScale,
+          translateX,
+          translateY,
+          width,
+          height,
+        })
       : []
-  const sizes = [...sizesPlaced, ...skipSizes].map(({ label }) => label)
+  const skips = new Set(skipCandidates)
+  const centre = layoutCentre(m.nodePositions ?? {}, m.positionsVersion)
+  const keyed = [...sizeCandidates, ...loopCandidates, ...skipCandidates].map(
+    c => ({
+      c,
+      skip: skips.has(c),
+      off: Math.hypot(
+        (c.middle.x - translateX) / scaleX - centre.x,
+        (c.middle.y - translateY) / scaleY - centre.y,
+      ),
+    }),
+  )
+  const lengthRank = (a: (typeof keyed)[number], b: (typeof keyed)[number]) =>
+    b.c.bp - a.c.bp ||
+    Number(a.skip) - Number(b.skip) ||
+    a.off - b.off ||
+    compareIds(a.c.id, b.c.id)
+  const lowest = keyed
+    .filter(k => k.c.along.length > 0)
+    .reduce<(typeof keyed)[number] | undefined>(
+      (last, k) => (last && lengthRank(last, k) > 0 ? last : k),
+      undefined,
+    )
+  const ranked = lowest
+    ? keyed
+        .filter(k => lengthRank(k, lowest) <= 0)
+        .sort(lengthRank)
+        .map(({ c }) => c)
+    : []
+  const sizes = placeSizeLabels(
+    labelsWithRoom(
+      ranked,
+      {
+        at: c => c.middle,
+        room: c => c.room,
+        kept: () => false,
+        lanes: LENGTH_LANES,
+        parted: lengthsParted(m.axisScale),
+      },
+      deepest,
+    ).map(({ c }) => c),
+    take,
+    lengths.under,
+  ).map(({ label }) => label)
   return {
     bubbles,
     ticks,

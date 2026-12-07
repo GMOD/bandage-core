@@ -1,10 +1,53 @@
-import {
-  formatBp,
-  formatBpSpan,
-  graphLabels,
-  rowLabelBox,
-  sharedNodeLengths,
-} from './graphLabels'
+import { formatBp, formatBpSpan, sharedNodeLengths } from './graphLabels'
+import { layoutLabels } from './labelLayout'
+
+import type { AlleleDeletion, NodeSegment } from './types'
+import type { AxisScale } from './util/geometry'
+
+// The size labels layoutLabels places for these nodes alone
+function graphLabels({
+  nodePositions,
+  nodeLengths,
+  axis,
+  translateX,
+  translateY,
+  width,
+  height,
+  alleleDeletions = [],
+  drawnRowLabels = [],
+}: {
+  nodePositions: Record<string, NodeSegment[]>
+  nodeLengths: Map<string, number>
+  axis: AxisScale
+  translateX: number
+  translateY: number
+  width: number
+  height: number
+  alleleDeletions?: AlleleDeletion[]
+  drawnRowLabels?: { label: string; y: number }[]
+}) {
+  return layoutLabels({
+    paneWidth: width,
+    canvasHeight: height,
+    axisScale: axis,
+    translateX,
+    translateY,
+    contigThickness: 6,
+    legendSize: { width: 0, height: 0 },
+    drawnRowLabels,
+    bubbleHalos: [],
+    genePins: [],
+    labelsNodeSizes: true,
+    nodePositions,
+    nodeLengths,
+    nodeById: undefined,
+    graph: undefined,
+    drawnInk: undefined,
+    alleleDeletions,
+    positionsVersion: 0,
+    folded: undefined,
+  }).sizes
+}
 
 // isotropic: one scale for both axes, which is every layout but the row ones
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
@@ -32,21 +75,6 @@ const LENGTHS = new Map([
   ['small', 12],
   ['speck', 7],
 ])
-
-// The two backbone nodes a deletion edge runs between, absent from LENGTHS so
-// they carry no labels of their own
-const FLANKS = {
-  before: [
-    { x: -80, y: 200 },
-    { x: 0, y: 200 },
-  ],
-  after: [
-    { x: 200, y: 200 },
-    { x: 280, y: 200 },
-  ],
-}
-const FLANKED = { ...NODES, ...FLANKS }
-const between = { from: 'before', to: 'after' }
 
 const VIEWPORT = { translateX: 0, translateY: 0, width: 800, height: 400 }
 
@@ -157,7 +185,7 @@ test('rounds up to Mb rather than to 1000 kb', () => {
 // against the left edge of an anchored layout came out as a stray "bp" beside
 // `Reference (rank 0)`.
 test('a row label holds its space against a node label', () => {
-  const at = (reserved?: ReturnType<typeof rowLabelBox>[]) =>
+  const at = (drawnRowLabels?: { label: string; y: number }[]) =>
     graphLabels({
       nodePositions: {
         atEdge: [
@@ -168,45 +196,10 @@ test('a row label holds its space against a node label', () => {
       nodeLengths: new Map([['atEdge', 17]]),
       axis: iso(),
       ...VIEWPORT,
-      reserved,
+      drawnRowLabels,
     }).map(l => l.text)
   expect(at()).toEqual(['17 bp'])
-  expect(at([rowLabelBox('Reference (rank 0)', 40)])).toEqual([])
-})
-
-// What a walk skips is drawn, never written: no "84.7 kb del" on an arc, and no
-// net size on an allele drawn over the reference it replaces
-test('no label names a deletion or a net size', () => {
-  const withArc = {
-    nodePositions: FLANKED,
-    nodeLengths: LENGTHS,
-    deletions: [
-      {
-        edgeIndex: 3,
-        ...between,
-        refName: 'chr1',
-        start: 100,
-        end: 84_783,
-        bp: 84_683,
-        bypassed: ['long'],
-      },
-    ],
-    axis: iso(),
-    ...VIEWPORT,
-  }
-  expect(
-    graphLabels(withArc)
-      .map(l => l.text)
-      .sort(),
-  ).toEqual(['12 bp', '39 kb'])
-  const labels = graphLabels({
-    nodePositions: NODES,
-    nodeLengths: LENGTHS,
-    alleleDeletions: [{ nodeIds: ['long'], bp: 7019 }],
-    axis: iso(),
-    ...VIEWPORT,
-  })
-  expect(labels.map(l => l.text)).toEqual(['12 bp'])
+  expect(at([{ label: 'Reference (rank 0)', y: 40 }])).toEqual([])
 })
 
 // "39 kb" written across a bar whose width is the reference it replaces reads as

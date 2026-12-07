@@ -108,19 +108,28 @@ A placeholder stands for walk sequence not loaded with the region.
   `abridgedKeyText(abridged)`, `length only: sequence not read yet`, with
   `abridgedCountText(abridged)`, `3 of 90 haplotypes`, under it. In the tube map
   it is a pale grey box, `300 bp · length only`
-- Its length is labelled, longest first, while there is room. Nearby
-  placeholders share one label. `layoutLabels` returns the rest as `unlabelled`;
-  pass that to `graphKey` to show `N unlabelled, X or less each`
+- Its length is labelled where it fits on the loop, ranked with every other
+  length. Nearby placeholders share one label. `layoutLabels` returns the rest
+  as `unlabelled`; pass that to `graphKey` to show
+  `N unlabelled, X or less each`
 - `loadGraph`'s `maxNodes` counts placeholders
 - `graphTablesGFA` tags placeholders `nl:i:1`, which other tools ignore. Export
   GFA for other tools from a fully loaded cut
 
 ## Labels
 
+- Lengths of nodes, loops and skips rank by the bp of their event, biggest
+  first, a node or loop ahead of a skip of the same bp, then nearest the
+  drawing's middle. A length sits on its mark or isn't drawn: no leader lines.
+  On a row layout, a node drawn too short for its length writes it just past its
+  tip on its row. A length is dropped where one ranked above it lies within half
+  its width (on a row layout, where their boxes overlap), so zooming in only
+  adds lengths, and gene names take their room before any length
+- A skip drawn as an arch writes the reference bp it leaves out, `18.1 kb`, with
+  its share where shares show, `18.1 kb · 30%`
 - A loop where a walk leaves the reference and returns (`walkLoops`) shows its
-  length once it is drawn big enough (`SMALL_SITE_PX`). The label sits on the
-  loop, else beside it with a leader line, else nowhere. Nested loops show a
-  range, `20.5–20.9 kb`
+  length once it is drawn big enough (`SMALL_SITE_PX`), in place of its nodes'
+  own. Nested loops show a range, `20.5–20.9 kb`
 - `layoutLabels` needs walks from `graph` and the painted batch as `drawnInk`.
   Use `sameInkOnPane` to skip relayout when a rebuilt batch looks the same
 - Genes are named at their pin, or the nearest visible point. A gene partly in

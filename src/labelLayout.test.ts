@@ -1,12 +1,7 @@
 import { EXON_RIM_PX } from './genes/exonOutline'
 import { genePins as pinsOn } from './genes/genePins'
 import { gfaGraph } from './gfa/gfaTables'
-import {
-  LABEL_DEFAULTS,
-  labelledNodeLengths,
-  nodeLabelBudget,
-  sizeLeader,
-} from './graphLabels'
+import { LABEL_DEFAULTS, labelledNodeLengths } from './graphLabels'
 import {
   HALO_FACTOR,
   LEGEND_INSET_PX,
@@ -199,16 +194,10 @@ test('a node writes its length unless the host turns lengths off, a placeholder 
   expect(lengths(true)).toEqual(['75 kb', '900 bp', '700 bp'])
 })
 
-// At KIV-2 (chr6:160,616,004-160,646,753) the small loop beside LPA lost its
-// "11.1 kb": LPA's name, placed first and slid left, took a box 0.1 px into
-// the loop's label, and with lengths on, twenty bigger nodes would have spent
-// the budget before it
-test("a placeholder's length is placed before a gene's name and every bigger node's length", () => {
-  const big = Array.from({ length: 20 }, (_, i) => ({
-    id: `n${i}`,
-    length: 50_000 + i * 1000,
-    at: { x: 20 + (i % 5) * 150, y: 250 + Math.floor(i / 5) * 40 },
-  }))
+// At KIV-2 (chr6:160,616,004-160,646,753) LPA's name, placed first and slid
+// left, took a box 0.1 px into the loop's "11.1 kb"; the name keeps its place
+// and the key counts the length
+test("a gene's name keeps its place over a length that would stand where it does, a placeholder's too", () => {
   const nodes = [
     { id: 'bb', name: 'bb', length: 30_000, depth: 8 },
     {
@@ -218,7 +207,6 @@ test("a placeholder's length is placed before a gene's name and every bigger nod
       depth: 1,
       placeholder: true as const,
     },
-    ...big.map(n => ({ id: n.id, name: n.id, length: n.length, depth: 1 })),
   ]
   const at = { x: 300, y: 100 }
   const lpa = {
@@ -226,36 +214,160 @@ test("a placeholder's length is placed before a gene's name and every bigger nod
     gene: { ...pin(at).gene, name: 'LPA', start: 0, end: 132_800 },
     covered: 32_800 / 132_800,
   }
-  const layout = layoutLabels(
-    source({
-      genePins: [lpa],
-      nodePositions: {
-        bb: [
-          { x: 100, y: 100 },
-          { x: 500, y: 100 },
-        ],
-        loop: [
-          { x: 330, y: 105 },
-          { x: 390, y: 105 },
-        ],
-        ...Object.fromEntries(
-          big.map(n => [n.id, [n.at, { x: n.at.x + 100, y: n.at.y }]]),
+  const withPins = (genePins: GenePin[]) =>
+    layoutLabels(
+      source({
+        genePins,
+        nodePositions: {
+          bb: [
+            { x: 100, y: 100 },
+            { x: 500, y: 100 },
+          ],
+          loop: [
+            { x: 250, y: 134 },
+            { x: 350, y: 134 },
+          ],
+        },
+        nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
+        nodeById: new Map(nodes.map(n => [n.id, n])),
+      }),
+    )
+  expect(new Set(withPins([]).sizes.map(l => l.text))).toEqual(
+    new Set(['30 kb', '11.1 kb']),
+  )
+  const named = withPins([lpa])
+  expect(named.genes.map(l => [l.text, l.x, l.y])).toEqual([
+    ['LPA · 32.8 of 132.8 kb', 300, 124],
+  ])
+  expect(named.sizes.map(l => l.text)).toEqual(['30 kb'])
+  expect(named.unlabelled).toEqual({
+    count: 1,
+    smallest: 11_084,
+    largest: 11_084,
+  })
+})
+
+const lengthsOf = (lengths: number[]) =>
+  new Map(lengths.map((length, i) => [`n${i}`, length]))
+
+// Three nodes 17 px apart, each with room for its length on it: a length
+// within half its width of one ranked above it is not written
+test('lengths rank by the bp of the event they write, and one lying within half its width of one ranked above it is not written', () => {
+  const rows = (lengths: number[]) =>
+    layoutLabels(
+      source({
+        nodePositions: Object.fromEntries(
+          lengths.map((_, i) => [
+            `n${i}`,
+            [
+              { x: 200, y: 100 + 17 * i },
+              { x: 400, y: 100 + 17 * i },
+            ],
+          ]),
         ),
+        nodeLengths: lengthsOf(lengths),
+      }),
+    ).sizes.map(l => l.text)
+  expect(rows([30_000, 10_000, 20_000])).toEqual(['30 kb', '20 kb'])
+  expect(rows([10_000, 30_000, 20_000])).toEqual(['30 kb'])
+  const { sizes } = layoutLabels(
+    source({
+      nodePositions: {
+        n0: [
+          { x: 200, y: 200 },
+          { x: 400, y: 200 },
+        ],
+        p: [
+          { x: 200, y: 204 },
+          { x: 400, y: 204 },
+        ],
       },
-      nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
-      nodeById: new Map(nodes.map(n => [n.id, n])),
+      nodeLengths: new Map([
+        ['n0', 50_000],
+        ['p', 1000],
+      ]),
+      nodeById: new Map([['p', { placeholder: true }]]),
     }),
   )
-  const texts = layout.sizes.map(l => l.text)
-  expect(texts[0]).toBe('11.1 kb')
-  expect(texts).toHaveLength(8)
-  expect(texts.slice(1)).toEqual(
-    big
-      .slice(-7)
-      .reverse()
-      .map(n => `${n.length / 1000} kb`),
-  )
-  expect(layout.genes.map(l => l.text)).toEqual(['LPA · 32.8 of 132.8 kb'])
+  expect(sizes.map(l => l.text)).toEqual(['50 kb'])
+})
+
+// Nodes laid level at random in rows 12 px apart, none over another, so
+// lengths on neighbouring rows crowd each other; some too short to hold their
+// lengths, of 100 bp to 100 kb; zoomed in step by step about the pane's
+// middle, on an isotropic layout and on a row layout
+test('zooming in only adds lengths', () => {
+  const lost: string[] = []
+  for (const rows of [false, true]) {
+    for (let drawing = 0; drawing < 10; drawing++) {
+      const random = seeded(drawing + (rows ? 100 : 0))
+      const nodePositions: Record<string, NodeSegment[]> = {}
+      const nodeLengths = new Map<string, number>()
+      for (let row = 0; row < 24; row++) {
+        const y = 60 + row * 12 + (rows ? 0 : random() * 0.9)
+        for (let x = random() * 30; x < 760;) {
+          const id = `n${row}-${Math.round(x)}`
+          const length = 10 + random() * 90
+          nodePositions[id] = [
+            { x, y },
+            { x: x + length, y },
+          ]
+          nodeLengths.set(id, Math.round(10 ** (2 + random() * 3)))
+          x += length + random() * 30
+        }
+      }
+      const at = (zoom: number) =>
+        layoutLabels(
+          source({
+            axisScale: rows
+              ? { scaleX: zoom, scaleY: 1, pixelRows: true }
+              : { scaleX: zoom, scaleY: zoom },
+            translateX: 400 - 400 * zoom,
+            translateY: rows ? 0 : 200 - 200 * zoom,
+            nodePositions,
+            nodeLengths,
+          }),
+        ).sizes
+      const zooms = [1, 1.5, 2, 3, 4]
+      zooms.slice(1).forEach((zoom, k) => {
+        const written = new Set(at(zoom).map(l => l.node))
+        const k2 = zoom / zooms[k]!
+        for (const l of at(zooms[k]!)) {
+          const x = (l.x - 400) * k2 + 400
+          const y = rows ? l.y : (l.y - 200) * k2 + 200
+          if (x > 60 && x < 740 && y > 30 && y < 370 && !written.has(l.node)) {
+            lost.push(`${rows ? 'rows' : 'iso'} ${drawing} ${zoom} ${l.node}`)
+          }
+        }
+      })
+    }
+  }
+  expect(lost).toEqual([])
+})
+
+// A row layout draws an insertion as a stub a few px long whatever its bp
+test('on a row layout a node drawn too short to hold its length writes it just past its tip, on its row', () => {
+  const at = (stub: NodeSegment[]) =>
+    layoutLabels(
+      source({
+        axisScale: { scaleX: 1, scaleY: 1, pixelRows: true },
+        nodePositions: { x: stub },
+        nodeLengths: new Map([['x', 20_000]]),
+      }),
+    ).sizes.map(l => [l.text, l.x, l.y])
+  const half = (5 * 5.7 + 9) / 2
+  expect(
+    at([
+      { x: 300, y: 150 },
+      { x: 310, y: 150 },
+    ]),
+  ).toEqual([['20 kb', 310 + half, 150]])
+  expect(
+    at([
+      { x: 310, y: 150 },
+      { x: 300, y: 150 },
+    ]),
+  ).toEqual([['20 kb', 300 - half, 150]])
 })
 
 // a row's name over the loop's middle
@@ -323,26 +435,14 @@ const covered = (more: Record<string, NodeSegment[]> = {}) => {
   }
 }
 
-test('a placeholder whose every spot is taken stacks its length beside the nearest, with a leader to it', () => {
-  const { sizes } = layoutLabels(source(covered()))
-  expect(sizes.map(l => l.text)).toEqual(['116 kb', '75 kb'])
-  const [onLoop, stacked] = sizes
-  expect(onLoop!.leader).toBeUndefined()
-  expect(stacked!.leader).toEqual({ x: 355, y: 200 })
-  expect(Math.abs(stacked!.y - 200)).toBe(16)
-  expect(apart(sizeBox(onLoop!), sizeBox(stacked!))).toBe(true)
-  expect(sizeLeader(stacked!)).toEqual({
-    x1: stacked!.x,
-    y1: stacked!.y > 200 ? stacked!.y - 6.5 : stacked!.y + 6.5,
-    x2: stacked!.leader!.x,
-    y2: 200,
-  })
-  expect(sizeLeader(onLoop!)).toBeUndefined()
-})
-
-test("a placeholder whose loop is too short to hold its length stacks it off the loop's middle, with a leader to it", () => {
+// KIV-2 stood its placeholders' lengths off their loops on leaders, where
+// "22.2 kb" read as the length of whatever stroke it stood by
+test('a placeholder whose every spot along its loop is taken, or whose loop is too short to hold its length, writes none, and the key counts it', () => {
+  const { sizes, unlabelled } = layoutLabels(source(covered()))
+  expect(sizes.map(l => l.text)).toEqual(['116 kb'])
+  expect(unlabelled).toEqual({ count: 1, smallest: 75_000, largest: 75_000 })
   const nodes = placeholders([75_000])
-  const { sizes } = layoutLabels(
+  const short = layoutLabels(
     source({
       nodePositions: {
         p0: [
@@ -354,84 +454,12 @@ test("a placeholder whose loop is too short to hold its length stacks it off the
       nodeById: new Map(nodes.map(n => [n.id, n])),
     }),
   )
-  expect(sizes).toHaveLength(1)
-  const [stacked] = sizes
-  expect(stacked!.text).toBe('75 kb')
-  expect(stacked!.leader).toEqual({ x: 303, y: 200 })
-  expect(Math.abs(stacked!.y - 200)).toBe(16)
-})
-
-// A stacked length names its loop's middle, the point that tells loops on one
-// spot, rather than whichever spot along the loop had the nearest clear row:
-// strokes either side of the middle's leader take its first rows
-test("a stacked placeholder length leads to its loop's middle, as a speck's does", () => {
-  const nodes = placeholders([116_000, 116_000, 75_000])
-  const { sizes } = layoutLabels(
-    source({
-      nodePositions: {
-        p0: [
-          { x: 290, y: 200 },
-          { x: 320, y: 200 },
-        ],
-        p1: [
-          { x: 360, y: 200 },
-          { x: 390, y: 200 },
-        ],
-        p2: [
-          { x: 300, y: 200 },
-          { x: 380, y: 200 },
-        ],
-        ...Object.fromEntries(
-          [184, 216].flatMap(y => [
-            [
-              `left${y}`,
-              [
-                { x: 322, y },
-                { x: 334, y },
-              ],
-            ],
-            [
-              `right${y}`,
-              [
-                { x: 346, y },
-                { x: 358, y },
-              ],
-            ],
-          ]),
-        ),
-      },
-      nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
-      nodeById: new Map(nodes.map(n => [n.id, n])),
-    }),
-  )
-  expect(sizes.map(l => l.text)).toEqual(['116 kb', '116 kb', '75 kb'])
-  expect(sizes[2]!.leader).toEqual({ x: 340, y: 200 })
-})
-
-// At the amylase locus the stacked length first stood on the reference bar
-// beside the loops, where it read as that bar's length
-test("a stacked placeholder length keeps off other nodes' ink", () => {
-  const below = [
-    { x: 250, y: 216 },
-    { x: 380, y: 216 },
-  ]
-  const { sizes } = layoutLabels(source(covered({ bb: below })))
-  expect(sizes.map(l => l.text)).toEqual(['116 kb', '75 kb'])
-  expect(sizes[1]!.y).toBe(184)
-  expect(sizes[1]!.leader).toBeDefined()
-})
-
-test('a stacked placeholder length keeps half the contig thickness clear of another node', () => {
-  const twoPxBelowTheBox = [
-    { x: 250, y: 226 },
-    { x: 380, y: 226 },
-  ]
-  const stackedAt = (contigThickness: number) =>
-    layoutLabels(
-      source({ contigThickness, ...covered({ bb: twoPxBelowTheBox }) }),
-    ).sizes[1]!.y
-  expect(stackedAt(2)).toBe(216)
-  expect(stackedAt(6)).toBe(184)
+  expect(short.sizes).toEqual([])
+  expect(short.unlabelled).toEqual({
+    count: 1,
+    smallest: 75_000,
+    largest: 75_000,
+  })
 })
 
 // the gap between two boxes, 0 where they touch or overlap
@@ -442,37 +470,45 @@ const gap = (a: ReturnType<typeof sizeBox>, b: ReturnType<typeof sizeBox>) =>
   )
 
 // The amylase locus under FMMM drew its 75 kb and 116 kb loops as blades
-// fanning out of one knot, and a blade lost its length; drawn on a narrower
-// track, two blades' "75 kb" stood 9.6 px apart, one length written twice
-test('loops fanning out of one knot each keep their length, two of one length a line apart', () => {
+// fanning out of one knot; drawn on a narrower track, two blades' "75 kb"
+// stood 9.6 px apart, one length written twice
+test('loops fanning out of one knot keep their lengths along their blades, two of one length a line apart or the second counted', () => {
   const nodes = placeholders([116_000, 75_000, 75_000])
   const blade = (...tip: NodeSegment[]) => [
     { x: 400, y: 200 },
     ...tip,
     { x: 400, y: 200 },
   ]
-  const { sizes } = layoutLabels(
-    source({
-      nodePositions: {
-        p0: blade({ x: 400, y: 300 }, { x: 410, y: 300 }),
-        p1: blade({ x: 520, y: 150 }, { x: 528, y: 160 }),
-        p2: blade({ x: 520, y: 172 }, { x: 528, y: 182 }),
-      },
-      nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
-      nodeById: new Map(nodes.map(n => [n.id, n])),
-    }),
+  const at = (p2Tip: number) =>
+    layoutLabels(
+      source({
+        nodePositions: {
+          p0: blade({ x: 400, y: 300 }, { x: 410, y: 300 }),
+          p1: blade({ x: 520, y: 150 }, { x: 528, y: 160 }),
+          p2: blade({ x: 520, y: p2Tip }, { x: 528, y: p2Tip + 10 }),
+        },
+        nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
+        nodeById: new Map(nodes.map(n => [n.id, n])),
+      }),
+    )
+  const spread = at(200).sizes
+  expect(new Set(spread.map(l => `${l.node} ${l.text}`))).toEqual(
+    new Set(['p0 116 kb', 'p1 75 kb', 'p2 75 kb']),
   )
-  expect(sizes.map(l => [l.node, l.text])).toEqual([
-    ['p0', '116 kb'],
-    ['p1', '75 kb'],
-    ['p2', '75 kb'],
-  ])
-  sizes.forEach((a, i) => {
-    for (const b of sizes.slice(i + 1)) {
+  spread.forEach((a, i) => {
+    for (const b of spread.slice(i + 1)) {
       expect(apart(sizeBox(a), sizeBox(b))).toBe(true)
     }
   })
-  expect(gap(sizeBox(sizes[1]!), sizeBox(sizes[2]!))).toBeGreaterThanOrEqual(13)
+  const [, first, second] = spread
+  expect(gap(sizeBox(first!), sizeBox(second!))).toBeGreaterThanOrEqual(13)
+  const close = at(172)
+  expect(close.sizes.map(l => l.text)).toEqual(['116 kb', '75 kb'])
+  expect(close.unlabelled).toEqual({
+    count: 1,
+    smallest: 75_000,
+    largest: 75_000,
+  })
 })
 
 // pggb's chrY at 9.3 Mb drew twenty haplotypes' 3.7 kb placeholders as loops
@@ -492,7 +528,7 @@ test('loops drawn on one spot, each long enough to hold its length, take one len
       nodeById: new Map(nodes.map(n => [n.id, n])),
     }),
   )
-  expect(sizes.map(l => [l.node, l.text])).toEqual([['p0', '3.7 kb']])
+  expect(sizes.map(l => [l.node, l.text])).toEqual([['p3', '3.7 kb']])
   expect(unlabelled).toEqual({ count: 4, smallest: 2800, largest: 3700 })
 })
 
@@ -520,14 +556,14 @@ const shortLoops = (lengths: number[]) => {
 // pggb's chrY at 9.3 Mb stacked a placeholder's "2.8 kb" half off the
 // track's bottom edge; a loop against the left edge has no spot whole on the
 // pane, and the key counts it
-test("a length's box lies whole on the pane, stacked or along its node, or the length is counted", () => {
+test("a length's box lies whole on the pane, or the length is counted", () => {
   const nodes = placeholders([2800, 5000])
   const { sizes, unlabelled } = layoutLabels(
     source({
       nodePositions: {
         p0: [
-          { x: 300, y: 388 },
-          { x: 302, y: 388 },
+          { x: 300, y: 391 },
+          { x: 400, y: 391 },
         ],
         p1: [
           { x: 4, y: 100 },
@@ -543,77 +579,20 @@ test("a length's box lies whole on the pane, stacked or along its node, or the l
   expect(unlabelled).toEqual({ count: 1, smallest: 5000, largest: 5000 })
 })
 
-// sv-49 drew four haplotypes' 133 bp placeholders on one point, each loop
-// too short to hold its length, and stacked "133 bp" four times off it; sv-48
-// two specks 13 px apart on one walk, "196 bp" and "32 bp" with leaders to
-// one blob
-test('specks on one spot take one length between them, the longest, and the key counts the rest', () => {
-  const nodes = placeholders([133, 133, 133, 133, 196, 32, 40])
-  const speck = (x: number, y: number) => [
-    { x, y },
-    { x: x + 2, y },
-  ]
-  const { sizes, unlabelled } = layoutLabels(
-    source({
-      nodePositions: {
-        p0: speck(209, 175),
-        p1: speck(210, 174),
-        p2: speck(209, 174),
-        p3: speck(210, 175),
-        p4: speck(742, 176),
-        p5: speck(755, 171),
-        p6: speck(775, 171),
-      },
-      nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
-      nodeById: new Map(nodes.map(n => [n.id, n])),
-    }),
-  )
-  expect(sizes.map(l => [l.node, l.text])).toEqual([
-    ['p4', '196 bp'],
-    ['p0', '133 bp'],
-    ['p6', '40 bp'],
-  ])
-  expect(unlabelled).toEqual({ count: 4, smallest: 32, largest: 133 })
-})
-
-test('placeholder lengths stacked off their loops stand only while the pane has room for node labels, the rest counted', () => {
-  const budget = nodeLabelBudget(1200, 320)
-  const { sizes, unlabelled } = layoutLabels(
-    source(shortLoops(Array.from({ length: 100 }, () => 1))),
-  )
-  expect(sizes.length).toBe(budget)
-  expect(sizes.every(l => l.leader)).toBe(true)
-  expect(sizes.map(l => l.node)).toEqual(
-    Array.from({ length: budget }, (_, i) => `p${i}`),
-  )
-  expect(unlabelled).toEqual({ count: 100 - budget, smallest: 1, largest: 1 })
-})
-
-test('the stacked placeholder lengths that stand are the longest', () => {
-  const budget = nodeLabelBudget(1200, 320)
-  const lengths = Array.from({ length: 100 }, (_, i) => ((i * 37) % 100) + 1)
-  const { sizes, unlabelled } = layoutLabels(source(shortLoops(lengths)))
-  expect(sizes.map(l => l.text)).toEqual(
-    Array.from({ length: budget }, (_, i) => `${100 - i} bp`),
-  )
-  expect(unlabelled).toEqual({
-    count: 100 - budget,
-    smallest: 1,
-    largest: 100 - budget,
-  })
-})
-
-test('a folded placeholder has no length and no leader, and the unlabelled count leaves it out', () => {
-  const budget = nodeLabelBudget(1200, 320)
-  const loops = shortLoops(Array.from({ length: 100 }, () => 1))
+// KIV-2 buried its graph under more than a hundred stacked "1 bp" lengths,
+// and sv-49 stacked "133 bp" four times off four specks on one point
+test('placeholders drawn too short to hold their lengths write none, however many, and the key counts each that is not folded', () => {
+  const loops = shortLoops(Array.from({ length: 100 }, (_, i) => i + 1))
+  const all = layoutLabels(source(loops))
+  expect(all.sizes).toEqual([])
+  expect(all.unlabelled).toEqual({ count: 100, smallest: 1, largest: 100 })
   const folded = new Set(Array.from({ length: 60 }, (_, i) => `p${i}`))
-  const { sizes, unlabelled } = layoutLabels(source({ ...loops, folded }))
-  expect(sizes.length).toBe(budget)
-  expect(sizes.filter(l => folded.has(l.node))).toEqual([])
-  expect(unlabelled).toEqual({ count: 40 - budget, smallest: 1, largest: 1 })
-  const all = new Set(Array.from({ length: 100 }, (_, i) => `p${i}`))
-  const none = layoutLabels(source({ ...loops, folded: all }))
-  expect(none.sizes).toEqual([])
+  const some = layoutLabels(source({ ...loops, folded }))
+  expect(some.sizes).toEqual([])
+  expect(some.unlabelled).toEqual({ count: 40, smallest: 61, largest: 100 })
+  const none = layoutLabels(
+    source({ ...loops, folded: new Set(Object.keys(loops.nodePositions)) }),
+  )
   expect(none.unlabelled).toBeUndefined()
 })
 
@@ -749,8 +728,8 @@ test("a loop of loaded nodes writes its length at the loop's middle, read along 
       drawnInk: inkOf(loopPositions),
     }),
   )
-  expect(sizes.map(l => [l.node, l.text, l.x, l.y, l.leader])).toEqual([
-    ['b', '148 kb', 400, 100, undefined],
+  expect(sizes.map(l => [l.node, l.text, l.x, l.y])).toEqual([
+    ['b', '148 kb', 400, 100],
   ])
 })
 
@@ -973,9 +952,7 @@ test("a loop's length over another node's ink moves along its loop to a spot cle
       drawnInk: inkOf(positions),
     }),
   )
-  expect(sizes.map(l => [l.text, l.x, l.y, l.leader])).toEqual([
-    ['148 kb', 350, 100, undefined],
-  ])
+  expect(sizes.map(l => [l.text, l.x, l.y])).toEqual([['148 kb', 350, 100]])
 })
 
 const crossings = (spots: NodeSegment[]) =>
@@ -1000,10 +977,10 @@ const everySpot = Array.from({ length: 15 }, (_, k) => {
       : { x: 600, y: along - 500 }
 })
 
-test("a loop's length with every spot along its loop over another node's ink stands off the loop's middle on a leader, clear of all ink", () => {
+test("a loop's length with every spot along its loop over another node's ink is not written, and the key does not count it", () => {
   const graph = bigLoop()
   const positions = { ...loopPositions, ...crossings(everySpot) }
-  const { sizes } = layoutLabels(
+  const { sizes, unlabelled } = layoutLabels(
     source({
       nodePositions: positions,
       nodeById: nodesById(graph.nodes),
@@ -1011,18 +988,100 @@ test("a loop's length with every spot along its loop over another node's ink sta
       drawnInk: inkOf(positions),
     }),
   )
-  const [length] = sizes
-  expect(length?.text).toBe('148 kb')
-  expect(length?.leader).toEqual({ x: 400, y: 100 })
-  for (const points of Object.values(positions)) {
-    points.forEach((b, k) => {
-      const a = points[k - 1]
-      expect(a && meetsBox(a, b, chipBox(length!), 3)).toBeFalsy()
-    })
-  }
+  expect(sizes).toEqual([])
+  expect(unlabelled).toBeUndefined()
 })
 
 // sv-19 wrote "252 bp" over a dashed skip and two crossing strokes
+// GSTM1's 18 kb deletion, an arch over the reference it skips, said nothing
+// of its size
+const skipGraph = (bp: number, nodes: GraphNode[] = []) => ({
+  nodes: [
+    onReference('r1', 0, 2000),
+    onReference('x', 2000, bp),
+    onReference('r2', 2000 + bp, 2000),
+    ...nodes,
+  ],
+  edges: [{ from: 'r1', to: 'r2' }],
+  paths: [{ name: 'GRCh38', nodeIds: ['r1', 'x', 'r2'] }],
+})
+const skipPositions = {
+  r1: [
+    { x: 0, y: 300 },
+    { x: 200, y: 300 },
+  ],
+  x: [
+    { x: 200, y: 300 },
+    { x: 600, y: 300 },
+  ],
+  r2: [
+    { x: 600, y: 300 },
+    { x: 800, y: 300 },
+  ],
+}
+// an arch from r1's end to r2's start, halfway along at (400, 150)
+const skipInk = (positions: Record<string, NodeSegment[]>): InkBatch => ({
+  ...inkOf(positions),
+  edgeCurves: [
+    {
+      curves: [
+        {
+          x0: 200,
+          y0: 300,
+          cx0: 200,
+          cy0: 100,
+          cx1: 600,
+          cy1: 100,
+          x1: 600,
+          y1: 300,
+        },
+      ],
+      mark: 'link',
+      thickness: 1,
+      color: 0,
+      skip: true,
+    },
+  ],
+  edgeCurveRuns: new Map([[0, { start: 0, count: 1 }]]),
+})
+
+test('a skip drawn as an arch writes the reference bp it leaves out at its middle, with its share where shares show', () => {
+  const graph = skipGraph(18_100)
+  const sizes = (linkShares?: ReadonlyMap<number, string>) =>
+    layoutLabels(
+      source({
+        nodePositions: skipPositions,
+        nodeById: nodesById(graph.nodes),
+        graph,
+        drawnInk: skipInk(skipPositions),
+        ...(linkShares ? { linkShares } : {}),
+      }),
+    ).sizes.map(l => [l.text, Math.round(l.x), Math.round(l.y)])
+  expect(sizes()).toEqual([['18.1 kb', 400, 150]])
+  expect(sizes(new Map([[0, '30%']]))).toEqual([['18.1 kb · 30%', 400, 150]])
+})
+
+test('of a skip and a node of the same bp crowding each other, the node keeps its length', () => {
+  const graph = skipGraph(18_100, [offReference('n', 18_100)])
+  const positions = {
+    ...skipPositions,
+    n: [
+      { x: 300, y: 164 },
+      { x: 500, y: 164 },
+    ],
+  }
+  const { sizes } = layoutLabels(
+    source({
+      nodePositions: positions,
+      nodeLengths: new Map([['n', 18_100]]),
+      nodeById: nodesById(graph.nodes),
+      graph,
+      drawnInk: skipInk(positions),
+    }),
+  )
+  expect(sizes.map(l => [l.key, l.text])).toEqual([['node:n', '18.1 kb']])
+})
+
 test("a loop's length keeps off a link that is not its loop's", () => {
   const graph = { ...bigLoop(), edges: [{ from: 'r1', to: 'r2' }] }
   const from = { x: 380, y: 40 }
@@ -1070,13 +1129,13 @@ test("a loop's length may cover the walks' loops drawn over it, whose lengths it
       drawnInk: inkOf(positions),
     }),
   )
-  expect(sizes.map(l => [l.text, l.x, l.y, l.leader])).toEqual([
-    ['127\u2013148 kb', 400, 100, undefined],
+  expect(sizes.map(l => [l.text, l.x, l.y])).toEqual([
+    ['127\u2013148 kb', 400, 100],
   ])
 })
 
 // sv-7 wrote "230 kb" over a curl at the foot of its own loop
-test("a loop drawn back on itself under its length's box stands it off the loop, as only one stretch of its own stroke may run under the text", () => {
+test("a loop drawn back on itself under its length's box writes none, as only one stretch of its own stroke may run under the text", () => {
   const graph = bigLoop()
   const positions = {
     ...loopPositions,
@@ -1103,34 +1162,7 @@ test("a loop drawn back on itself under its length's box stands it off the loop,
       drawnInk: inkOf(positions),
     }),
   )
-  const [length] = sizes
-  expect(length?.text).toBe('148 kb')
-  expect(length?.leader).toBeDefined()
-  expect(chipBox(length!).y1 < 97 || chipBox(length!).y0 > 111).toBe(true)
-})
-
-test("a loop's length with no spot along its loop or off it clear of ink is not written, and the key does not count it", () => {
-  const graph = bigLoop()
-  const rules = Object.fromEntries(
-    Array.from({ length: 41 }, (_, k) => [
-      `rule${k}`,
-      [
-        { x: 0, y: k * 10 + 5 },
-        { x: 800, y: k * 10 + 5 },
-      ],
-    ]),
-  )
-  const positions = { ...loopPositions, ...rules }
-  const { sizes, unlabelled } = layoutLabels(
-    source({
-      nodePositions: positions,
-      nodeById: nodesById(graph.nodes),
-      graph,
-      drawnInk: inkOf(positions),
-    }),
-  )
   expect(sizes).toEqual([])
-  expect(unlabelled).toBeUndefined()
 })
 
 test('a loop writes no length without the drawing it would stand on', () => {
@@ -1198,20 +1230,28 @@ test("a loop whose bp at the reference's px a bp comes to less than SMALL_SITE_P
 })
 
 test('a folded node under a label moves it no more than no node there would', () => {
-  const [, alone] = layoutLabels(source(covered())).sizes
-  expect(alone?.leader).toBeDefined()
-  const under = covered({
-    a1: [
-      { x: alone!.x - 4, y: alone!.y },
-      { x: alone!.x + 4, y: alone!.y },
-    ],
-  })
-  const [, drawn] = layoutLabels(source(under)).sizes
-  expect(drawn?.y).not.toBe(alone?.y)
-  const [, folded] = layoutLabels(
-    source({ ...under, folded: new Set(['a1']) }),
-  ).sizes
-  expect(folded).toEqual(alone)
+  const nodes = placeholders([116_000])
+  const p0 = [
+    { x: 200, y: 200 },
+    { x: 400, y: 200 },
+  ]
+  const lengthWith = (more: Record<string, NodeSegment[]>, folded?: string) =>
+    layoutLabels(
+      source({
+        nodePositions: { p0, ...more },
+        nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
+        nodeById: new Map(nodes.map(n => [n.id, n])),
+        ...(folded ? { folded: new Set([folded]) } : {}),
+      }),
+    ).sizes[0]
+  const alone = lengthWith({})
+  expect(alone).toMatchObject({ x: 300, y: 200 })
+  const a1 = [
+    { x: 319, y: 192 },
+    { x: 319, y: 208 },
+  ]
+  expect(lengthWith({ a1 })?.x).not.toBe(300)
+  expect(lengthWith({ a1 }, 'a1')).toEqual(alone)
 
   const at = { x: 300, y: 100 }
   const bb = [
@@ -1427,29 +1467,10 @@ function middleOf(line: readonly NodeSegment[]) {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
 }
 
-// a leader as sizeLeader draws it, short of the half row at its foot where
-// it meets the node it names
-function leaderShortOfFoot(label: GraphLabel) {
-  const line = sizeLeader(label)
-  const reach = line ? Math.hypot(line.x1 - line.x2, line.y1 - line.y2) : 0
-  const short = reach > 8 ? (reach - 8) / reach : 0
-  return line
-    ? [
-        { x: line.x1, y: line.y1 },
-        {
-          x: line.x1 + (line.x2 - line.x1) * short,
-          y: line.y1 + (line.y2 - line.y1) * short,
-        },
-      ]
-    : []
-}
-
 // What each length placed breaks of its guarantee: its box covers the stroke
 // of a node it does not name, its own or one whose middle lies within a line
-// of its own's, or any exon outline; or, standing on its node, the node does
-// not run on a line's height past it at both ends; or, standing off on a
-// leader, it covers any node at all, or its leader crosses, short of its
-// foot, a node it does not name, an exon outline of one, or another length
+// of its own's, or any exon outline; or its node does not run under it and on
+// a line's height past it at both ends
 function brokenLengths(
   sizes: GraphLabel[],
   positions: Record<string, NodeSegment[]>,
@@ -1463,7 +1484,7 @@ function brokenLengths(
       return Math.hypot(middle.x - own.x, middle.y - own.y) < 16
     }
     const overNodes = Object.entries(positions)
-      .filter(([id]) => label.leader !== undefined || !names(id))
+      .filter(([id]) => !names(id))
       .filter(([, line]) =>
         samplesAlong(line).samples.some(p => inBox(p, box, STROKE_HALF_PX)),
       )
@@ -1480,35 +1501,10 @@ function brokenLengths(
     const first = under[0]?.at ?? 0
     const last = under.at(-1)?.at ?? walked
     const hides =
-      !label.leader && (first < 13 - 0.5 || walked - last < 13 - 0.5)
+      under.length === 0 || first < 13 - 0.5 || walked - last < 13 - 0.5
         ? [`${label.text} hides ${label.node}`]
         : []
-    const leader = samplesAlong(leaderShortOfFoot(label)).samples
-    const crosses = (line: readonly NodeSegment[], by: number) =>
-      samplesAlong(line).samples.some(p =>
-        leader.some(q => Math.hypot(p.x - q.x, p.y - q.y) <= by),
-      )
-    const crossed = [
-      ...Object.entries(positions)
-        .filter(([id]) => !names(id) && crosses(positions[id]!, 3))
-        .map(([id]) => `${label.text}'s leader crosses ${id}`),
-      ...exons
-        .filter(
-          ({ nodeId, stretches }) =>
-            !names(nodeId) &&
-            stretches.some(stretch => crosses(stretch, EXON_REACH_PX)),
-        )
-        .map(
-          ({ nodeId }) => `${label.text}'s leader crosses an exon on ${nodeId}`,
-        ),
-      ...sizes
-        .filter(
-          other =>
-            other !== label && leader.some(p => inBox(p, chipBox(other), 0)),
-        )
-        .map(other => `${label.text}'s leader runs under ${other.text}`),
-    ]
-    return [...overNodes, ...outlined, ...hides, ...crossed]
+    return [...overNodes, ...outlined, ...hides]
   })
 }
 
@@ -1527,7 +1523,7 @@ function exonPin(
 
 // HPRC's C4 cut wrote "4.6 kb" over WHR1's exons and "20.7 kb" over
 // CYP21A2's, and "3.6 kb" over a loop node drawn shorter than the words
-test("a node's length moves along its node off its exons, and one drawn shorter than its length stands it off on a leader", () => {
+test("a node's length moves along its node off its exons, and one drawn shorter than its length writes none", () => {
   const positions = {
     gene: [
       { x: 100, y: 200 },
@@ -1569,15 +1565,9 @@ test("a node's length moves along its node off its exons, and one drawn shorter 
       }),
     ).sizes
   const bare = layout([])
-  expect(bare.map(l => [l.text, l.x, l.y, !!l.leader])).toEqual([
-    ['30 kb', 250, 200, false],
-    ['3.6 kb', 610, 216, true],
-  ])
+  expect(bare.map(l => [l.text, l.x, l.y])).toEqual([['30 kb', 250, 200]])
   const outlined = layout(exons)
-  expect(outlined.map(l => [l.text, l.y, !!l.leader])).toEqual([
-    ['30 kb', 200, false],
-    ['3.6 kb', 216, true],
-  ])
+  expect(outlined.map(l => [l.text, l.y])).toEqual([['30 kb', 200]])
   expect(outlined[0]!.x).not.toBe(250)
   expect(brokenLengths(bare, positions, [])).toEqual([])
   expect(brokenLengths(outlined, positions, exons)).toEqual([])
@@ -1643,11 +1633,10 @@ function randomDrawing(random: () => number) {
   return { positions, nodes, exons }
 }
 
-test("no length's box covers an exon outline or a node it does not name, and a length standing on its node leaves the node running on past it at both ends", () => {
+test("no length's box covers an exon outline or a node it does not name, and every length stands on its node, which runs on past it at both ends", () => {
   const random = seeded(20261120)
   const broken: string[] = []
   let along = 0
-  let leaders = 0
   for (let drawing = 0; drawing < 200; drawing++) {
     const { positions, nodes, exons } = randomDrawing(random)
     const { sizes } = layoutLabels(
@@ -1669,12 +1658,10 @@ test("no length's box covers an exon outline or a node it does not name, and a l
     for (const fault of brokenLengths(sizes, positions, exons)) {
       broken.push(`drawing ${drawing}: ${fault}`)
     }
-    along += sizes.filter(l => !l.leader).length
-    leaders += sizes.filter(l => l.leader).length
+    along += sizes.length
   }
   expect(broken).toEqual([])
   expect(along).toBeGreaterThan(200)
-  expect(leaders).toBeGreaterThan(100)
 })
 
 test("a gene's name never covers a node the gene does not lie on, nor its own where an exon is outlined", () => {
@@ -2731,7 +2718,8 @@ test('the labels of a 15,000-node drawing fitted to a track lay out in under a m
     ),
   )
   expect(layout.genesNamed).toEqual({ named: layout.genes.length, of: 9 })
-  expect(layout.sizes).toHaveLength(nodeLabelBudget(1588, 322))
+  expect(layout.sizes).toEqual([])
+  expect(layout.unlabelled?.count).toBe(250)
   expect(lookups).toBeLessThan(1_000_000)
 })
 

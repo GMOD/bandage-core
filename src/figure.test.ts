@@ -504,9 +504,9 @@ test("a figure writes the length of every node but the reference's by default, a
 })
 
 // two haplotypes' 75 kb placeholders, laid on one loop 30 px over the
-// reference: one length names it, and where the loop is too short to hold
-// the length, stands off it with a leader to it
-test('a figure writes one length for two placeholders drawn on one loop, with a leader where the loop is too short to hold it, and its key counts the other', () => {
+// reference: one length names it, and none where the loop is too short to
+// hold the length
+test('a figure writes one length for two placeholders drawn on one loop, none where the loop is too short to hold it, and its key counts the rest', () => {
   const twin = anchorGraph(
     gfaGraph(
       `${UNLOADED}\nS\tp2\t*\tLN:i:75000\tnl:i:1\nL\tr1\t+\tp2\t+\t0M\nL\tp2\t+\tr3\t+\t0M`,
@@ -541,9 +541,9 @@ test('a figure writes one length for two placeholders drawn on one loop, with a 
   expect(loop).not.toMatch(leader)
   expect(loop).toContain('>1 unlabelled, 75 kb<')
   const speck = drawn(30)
-  expect([...speck.matchAll(/>75 kb<\/text>/g)]).toHaveLength(1)
-  expect(speck).toMatch(leader)
-  expect(speck).toContain('>1 unlabelled, 75 kb<')
+  expect(speck).not.toMatch(/>75 kb<\/text>/)
+  expect(speck).not.toMatch(leader)
+  expect(speck).toContain('>2 unlabelled, each 75 kb<')
 })
 
 // at 1600 px the two named genes' pins lie apart enough that both keep their
@@ -708,8 +708,8 @@ const smallLoopLayout = {
       { x: 20_001, y: 0 },
     ],
     'p1+': [
-      { x: 10_000, y: 200 },
-      { x: 10_001, y: 200 },
+      { x: 9000, y: 1000 },
+      { x: 11_001, y: 1000 },
     ],
   },
 }

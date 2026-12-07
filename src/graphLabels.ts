@@ -1,7 +1,7 @@
 import { isBackbone } from './anchoredNodes'
 import { polylinePointAt } from './layout/mergeRuns'
 import { SMALL_SITE_PX } from './levelOfDetail'
-import { grown, insideFrame, labelWidth, occupancy } from './overlayLabels'
+import { grown, insideFrame, labelWidth } from './overlayLabels'
 import { panSNHaplotype } from './pansn'
 import { pathOrigin } from './pathAnchoring'
 import { compareIds } from './util/canonicalOrder'
@@ -30,9 +30,8 @@ interface Point {
 
 // What to write on the drawing, and where. Bandage labels a node with its name,
 // its length or its depth; a segment id means nothing to a reader of a pangenome
-// ("s462766"), so the label here is a node's length. A link says nothing in
-// words: what a walk skips is drawn, not written, so no label names an event
-// against the reference or a net size.
+// ("s462766"), so the label here is a node's length, a loop's, or the
+// reference bp a skip drawn as an arch leaves out.
 //
 // **What a length guarantees.** Its box covers no exon outline and no ink but
 // the strokes of the nodes it names, its own and any whose middle lies on its
@@ -40,24 +39,18 @@ interface Point {
 // stands on its node, the node runs on past the box at both ends
 // by RUNS_ON_PX, so it does not hide the node it names either. It stands at
 // the first spot along its node, nearest the middle first, where that holds;
-// else off the node's middle on a leader, at the nearest spot covering no ink
-// at all; else it is not written, and the key counts the placeholders left
-// without one. A node stands its length off on a leader only within
-// NODE_STACK_ROWS rows of it, and only where its bp at the reference's px a
-// bp comes to SMALL_SITE_PX, as a site's bp must to be drawn: a force layout
-// draws each node and link at least a few units long, so a node's drawn
-// length says little of its bp.
+// on a row layout, a node drawn too short for that writes it just past its
+// tip on its row; else it is not written, as a length off its mark on a
+// leader reads as another's, and the key counts the placeholders left
+// without one.
 //
 // A length is also dropped where its box would overlap a label already
-// placed, and lengths go biggest sequence first, so what survives a crowd is
+// placed, and lengths go biggest event first, so what survives a crowd is
 // the allele that matters; this is what fixes labels printing on top of each
-// other ("−10 kb3.2 kb" in the amylase figure). A placeholder's length goes
-// before every other, outside the budget, and stacks anywhere on the pane,
-// since nothing else on the drawing says how much sequence the loop stands
-// in for. Loops on one spot share one length, and two lengths of one text
-// stand a line apart. A loop of loaded nodes, the nodes a drawn walk steps on
-// between two steps on the reference, writes its length after the
-// placeholders and before the rest (loopLabelCandidates).
+// other ("−10 kb3.2 kb" in the amylase figure). Loops on one spot share one
+// length, two lengths of one text stand a line apart, and a loop of loaded
+// nodes, the nodes a drawn walk steps on between two steps on the reference,
+// writes one length for the whole loop (loopLabelCandidates).
 //
 // Between them they hold at both ends of the scale a pangenome graph spans: 63
 // kb-scale nodes at the amylase locus nearly all carry a length, and a 154-node
@@ -90,10 +83,10 @@ export function labelledNodeLengths(
   return lengths
 }
 
-// One node label per this much pane, and never fewer than a handful: at a
+// One gene leader per this much pane, and never fewer than a handful: at a
 // 1400 by 600 pane that is about twenty.
-const PX_PER_NODE_LABEL = 40_000
-const MIN_NODE_LABELS = 8
+const PX_PER_GENE_LEADER = 40_000
+const MIN_GENE_LEADERS = 8
 
 // The label's own box, for collision. Mirrors GraphCanvas's nodeLabelStyle:
 // 10px text in 3px of horizontal padding, on a 13px line. Character width is an
@@ -108,8 +101,6 @@ const LABEL_GAP_PX = 3
 // How far a node runs on past its length's box at each end, so the node shows
 // rather than the label
 const RUNS_ON_PX = LABEL_HEIGHT_PX
-// How many rows off its node a node's length may stand on a leader
-const NODE_STACK_ROWS = 3
 // How much wider than its loop a loop's length may be before it is the label
 // that is being drawn rather than the loop
 const MAX_LOOP_OVERHANG = 2
@@ -126,11 +117,9 @@ const LABEL_HALF_HEIGHT = (LABEL_HEIGHT_PX + LABEL_GAP_PX) / 2
 
 // The shortest a node can be drawn and still run on past a length's box at
 // both ends: the box is at least as tall as a line across the node. A node
-// drawn shorter writes its length on a leader or not at all, so the check
-// happens before the length is formatted: on a 7,499-node cut nearly every
-// node fails it, and building a string and a box per node only to discard
-// both was most of this pass (measured 37 ms per frame, and this pass runs on
-// every pan).
+// drawn shorter builds no spot along it: on a 7,499-node cut nearly every
+// node is one, and building a box per node only to discard it was most of
+// this pass (measured 37 ms per frame, and this pass runs on every pan).
 const MIN_ALONG_PX = 2 * LABEL_HALF_HEIGHT + 2 * RUNS_ON_PX
 
 const onPane = (
@@ -175,9 +164,6 @@ export interface GraphLabel {
   // caller redo the arithmetic that decided which labels there are
   x: number
   y: number
-  // the point on its loop a placeholder's length stacked off the loop names,
-  // which a leader joins it to
-  leader?: { x: number; y: number }
 }
 
 // whether a placed label writes a share, which the key's shares line says
@@ -207,15 +193,12 @@ export function formatBp(bp: number) {
 // space, while the order nodes are considered in depends only on the layout:
 // the cache keys weakly on the positions.
 
-// Node label candidates in the order they are considered, placeholders and
-// bands of several groups first and the biggest allele first among each, two of one length by node id in
-// numeric order, which depends on the sequence lengths and ids alone.
 const nodeOrderCache = weakMemo<
   Record<string, NodeSegment[]>,
   { id: string; segments: NodeSegment[]; kept: boolean }[]
 >()
 
-function labelOrder(
+function labelledNodes(
   nodePositions: Record<string, NodeSegment[]>,
   nodeLengths: Map<string, number>,
   nodeById: NodeKinds | undefined,
@@ -229,14 +212,52 @@ function labelOrder(
         kept:
           nodeById?.get(id)?.placeholder === true ||
           (nodeById?.get(id)?.siteGroups?.length ?? 0) > 1,
-      }))
-      .sort((a, b) =>
-        a.kept === b.kept
-          ? nodeLengths.get(b.id)! - nodeLengths.get(a.id)! ||
-            compareIds(a.id, b.id)
-          : a.kept
-            ? -1
-            : 1,
+      })),
+  )
+}
+
+const nodeTextCache = weakMemo<
+  Map<string, number>,
+  Map<string, { texts: string[]; share?: string; room: number }>
+>()
+
+function nodeTexts({
+  nodeLengths,
+  nodeShares,
+  shareOnly,
+  nodeNames,
+  nodeById,
+}: Pick<
+  SizeLabelArgs,
+  'nodeLengths' | 'nodeShares' | 'shareOnly' | 'nodeNames' | 'nodeById'
+>) {
+  return nodeTextCache(
+    nodeLengths,
+    [nodeShares, shareOnly, nodeNames, nodeById],
+    () =>
+      new Map(
+        [...nodeLengths].map(([id, bp]) => {
+          const span = nodeById?.get(id)?.lengthSpan
+          const length = span
+            ? formatBpSpan(span.least, span.most)
+            : formatBp(bp)
+          const share = nodeShares?.get(id)
+          const plain = share
+            ? shareOnly?.has(id)
+              ? share
+              : `${length} · ${share}`
+            : length
+          const named = nodeNames?.get(id)
+          return [
+            id,
+            {
+              texts:
+                named === undefined ? [plain] : [`${plain} · ${named}`, plain],
+              ...(share ? { share } : {}),
+              room: labelHalfWidth(plain),
+            },
+          ]
+        }),
       ),
   )
 }
@@ -441,9 +462,6 @@ interface SizeLabelArgs {
   // keep their lengths off the drawing, since a length written across a bar
   // drawn wider than it reads as the bar's size. See AlleleDeletion.
   alleleDeletions?: AlleleDeletion[]
-  // the reference's px a bp, which a node's bp must come to SMALL_SITE_PX at
-  // to stand its length off on a leader; none stands off without one
-  pxPerBp?: number
   // Screen px per layout unit, both axes. They are equal on an isotropic layout
   // and differ on a row layout, whose y is already px (scaleY === 1). One value
   // so a caller cannot pass one and default the other — see AxisScale.
@@ -461,9 +479,10 @@ interface LengthSpot {
 
 export interface SizeLabelCandidate {
   id: string
-  // a placeholder's length, placed before the rest and outside the budget,
-  // at the first of its spots free
   kept: boolean
+  bp: number
+  room: number
+  covers?: ReadonlySet<string>
   // the point its length names: the middle of the node on the pane, or the
   // first of its spots the pane shows
   middle: Point
@@ -473,83 +492,25 @@ export interface SizeLabelCandidate {
   // the ink a length along the node may cover: the strokes of the nodes it
   // names, its own and those whose middles lie on its node's
   own: (piece: InkOwner) => boolean
-  // spots stacked off the node's middle whose box lies whole on the pane,
-  // tried where every spot along it is taken; built only then
-  stacked?: () => LengthSpot[]
 }
 
-// A label's spots stacked off `spot`, nearest first: a row at a time up and
-// down, `rows` of them, slid sideways up to half the label, each with a
-// leader to the spot
-function stackedSpots(
-  label: Pick<GraphLabel, 'key' | 'node' | 'text'>,
-  halfW: number,
-  spot: Point,
-  rows: number,
-) {
-  const slides = [0]
-  for (let d = STACK_SLIDE_PX; d <= halfW; d += STACK_SLIDE_PX) {
-    slides.push(-d, d)
-  }
-  return Array.from({ length: rows }, (_, k) => k + 1)
-    .flatMap(k =>
-      [1, -1].flatMap(direction =>
-        slides.map(dx => ({
-          x: spot.x + dx,
-          y: spot.y + direction * k * STACK_ROW_PX,
-          distance: Math.hypot(dx, k * STACK_ROW_PX),
-        })),
-      ),
-    )
-    .sort((a, b) => a.distance - b.distance)
-    .map(({ x, y }) => ({
-      label: { ...label, x, y, leader: spot },
-      box: boxAt(halfW, x, y),
-    }))
-}
+// The zoom past which a length at `p` no longer crowds one ranked above it at
+// `q`: on a row layout, where zoom stretches x alone, past which their boxes
+// part; else past which `q` lies beyond half its width
+export const lengthsParted =
+  (axis: AxisScale) => (p: Point, half: number, q: Point, otherHalf: number) =>
+    axis.pixelRows
+      ? Math.abs(p.y - q.y) < 2 * LABEL_HALF_HEIGHT
+        ? (half + otherHalf) / Math.abs(p.x - q.x)
+        : 0
+      : half / Math.hypot(p.x - q.x, p.y - q.y)
 
-const STACK_SLIDE_PX = 8
+const ownsNothing = () => false
+
 // Two points nearer than a label is tall read as one spot
 const ONE_SPOT_PX = 2 * LABEL_HALF_HEIGHT
 const oneSpot = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y) < ONE_SPOT_PX
-const STACK_ROW_PX = 2 * LABEL_HALF_HEIGHT
-
-// the rows from a spot to the pane's edges, `height` tall
-const rowsOnPane = (height: number) => Math.ceil(height / STACK_ROW_PX)
-
-// The line from a stacked length's box to the point on its node it names,
-// from the box's edge nearer the node
-export function sizeLeader({ x, y, leader }: GraphLabel) {
-  return leader ? leaderLine({ x, y }, leader) : undefined
-}
-
-function leaderLine({ x, y }: Point, to: Point) {
-  return {
-    x1: x,
-    y1: to.y > y ? y + LABEL_HEIGHT_PX / 2 : y - LABEL_HEIGHT_PX / 2,
-    x2: to.x,
-    y2: to.y,
-  }
-}
-
-// The box a stacked length's leader runs through up to half a row from the
-// point it names, as near as the box of a length stacked a row off stands:
-// no other label may cover it, and no ink cross it but that of the nodes the
-// length names and their exon outlines
-function leaderPath(label: Point, to: Point) {
-  const { x1, y1 } = leaderLine(label, to)
-  const reach = Math.hypot(x1 - to.x, y1 - to.y)
-  const short = reach > 0 ? Math.min(1, LABEL_HALF_HEIGHT / reach) : 1
-  const x2 = to.x + (x1 - to.x) * short
-  const y2 = to.y + (y1 - to.y) * short
-  return {
-    x0: Math.min(x1, x2) - 1,
-    x1: Math.max(x1, x2) + 1,
-    y0: Math.min(y1, y2),
-    y1: Math.max(y1, y2),
-  }
-}
 
 // Whether a line runs under a box in one stretch and on past it at both
 // ends by RUNS_ON_PX, so a label in the box leaves the line showing
@@ -626,6 +587,20 @@ function spotsOnPane(
     : whole
 }
 
+function wholeOffPane(
+  segments: readonly NodeSegment[],
+  screen: (p: Point) => Point,
+  { width, height }: { width: number; height: number },
+) {
+  const points = segments.map(screen)
+  return (
+    points.every(p => p.x < 0) ||
+    points.every(p => p.x > width) ||
+    points.every(p => p.y + LABEL_HALF_HEIGHT < 0) ||
+    points.every(p => p.y - LABEL_HALF_HEIGHT > height)
+  )
+}
+
 export function sizeLabelCandidates({
   nodePositions,
   nodeLengths,
@@ -634,7 +609,6 @@ export function sizeLabelCandidates({
   nodeNames,
   nodeById,
   alleleDeletions,
-  pxPerBp = 0,
   axis,
   translateX,
   translateY,
@@ -643,6 +617,13 @@ export function sizeLabelCandidates({
 }: SizeLabelArgs) {
   const { scaleX, scaleY } = axis
   const barred = new Set(alleleDeletions?.flatMap(run => run.nodeIds))
+  const texts = nodeTexts({
+    nodeLengths,
+    nodeShares,
+    shareOnly,
+    nodeNames,
+    nodeById,
+  })
   const candidates: SizeLabelCandidate[] = []
   const screen = ({ x, y }: Point) => ({
     x: x * scaleX + translateX,
@@ -651,80 +632,96 @@ export function sizeLabelCandidates({
   const pane = { width, height }
   const middleOf = (id: string) =>
     screen(polylinePointAt(nodePositions[id] ?? [], 0.5))
-  // Placeholders first, then the biggest allele: in a crowd, the label that
-  // survives should be the one carrying the most sequence, not whichever node
-  // the layout happened to emit first. The order is `labelOrder`'s, cached
-  // across frames; the rejects below are what a frame actually decides,
-  // cheapest first — a node barred by an allele deletion, then one with no
-  // spot on the pane (the box's height is a constant, so this needs no text),
-  // then a node drawn too short to carry a length along it and too small in
-  // bp to stand one off.
-  for (const { id, segments, kept } of labelOrder(
+  for (const { id, segments, kept } of labelledNodes(
     nodePositions,
     nodeLengths,
     nodeById,
   )) {
-    const spots = barred.has(id) ? [] : spotsOnPane(segments, screen, pane)
-    const bp = nodeLengths.get(id)!
-    const drawn = spots.length > 0 ? polylinePx(segments, scaleX, scaleY) : 0
-    const standsOff = kept || bp * pxPerBp >= SMALL_SITE_PX
-    const [middle] = spots
-    if (middle && (drawn >= MIN_ALONG_PX || standsOff)) {
-      const span = nodeById?.get(id)?.lengthSpan
-      const length = span ? formatBpSpan(span.least, span.most) : formatBp(bp)
-      const share = nodeShares?.get(id)
-      const plain = share
-        ? shareOnly?.has(id)
-          ? share
-          : `${length} · ${share}`
-        : length
-      const named = nodeNames?.get(id)
-      const labels = (
-        named === undefined ? [plain] : [`${plain} · ${named}`, plain]
-      ).map(text => ({
-        key: `node:${id}`,
-        node: id,
-        text,
-        ...(share ? { share } : {}),
-      }))
-      const line = drawn >= MIN_ALONG_PX ? segments.map(screen) : []
-      const along = labels.flatMap(label => {
-        const halfW = labelHalfWidth(label.text)
-        return spots
-          .map(({ x, y }) => ({
-            label: { ...label, x, y },
-            box: boxAt(halfW, x, y),
-          }))
-          .filter(({ box }) => insideFrame(box, pane) && runsOnPast(line, box))
+    const centre = screen(polylinePointAt(segments, 0.5))
+    const centred = onPane(centre, pane)
+    const offCentre =
+      barred.has(id) || centred || wholeOffPane(segments, screen, pane)
+        ? []
+        : spotsOnPane(segments, screen, pane)
+    const text = texts.get(id)
+    if (text && !barred.has(id) && (centred || offCentre.length > 0)) {
+      const drawn = polylinePx(segments, scaleX, scaleY)
+      const line = drawn >= MIN_ALONG_PX ? segments.map(screen) : undefined
+      const spots =
+        centred && (line || axis.pixelRows)
+          ? spotsOnPane(segments, screen, pane)
+          : centred
+            ? [centre]
+            : offCentre
+      const middle = spots[0] ?? centre
+      const labels =
+        line || axis.pixelRows
+          ? text.texts.map(written => ({
+              key: `node:${id}`,
+              node: id,
+              text: written,
+              ...(text.share ? { share: text.share } : {}),
+            }))
+          : []
+      const onLine = line
+        ? labels.flatMap(label => {
+            const halfW = labelHalfWidth(label.text)
+            return spots
+              .map(({ x, y }) => ({
+                label: { ...label, x, y },
+                box: boxAt(halfW, x, y),
+              }))
+              .filter(
+                ({ box }) => insideFrame(box, pane) && runsOnPast(line, box),
+              )
+          })
+        : []
+      const along =
+        onLine.length === 0 && axis.pixelRows
+          ? pastTip(labels, segments.map(screen), pane)
+          : onLine
+      candidates.push({
+        id,
+        kept,
+        bp: nodeLengths.get(id)!,
+        room: text.room,
+        middle,
+        along,
+        own:
+          along.length > 0
+            ? ({ node }) =>
+                node === id ||
+                (node !== undefined &&
+                  (nodePositions[node]?.length ?? 0) > 0 &&
+                  oneSpot(middleOf(node), middleOf(id)))
+            : ownsNothing,
       })
-      if (along.length > 0 || standsOff) {
-        candidates.push({
-          id,
-          kept,
-          middle,
-          along,
-          own: ({ node }) =>
-            node === id ||
-            (node !== undefined &&
-              (nodePositions[node]?.length ?? 0) > 0 &&
-              oneSpot(middleOf(node), middleOf(id))),
-          stacked: standsOff
-            ? () =>
-                labels.flatMap(label =>
-                  stackedSpots(
-                    label,
-                    labelHalfWidth(label.text),
-                    middle,
-                    kept ? rowsOnPane(height) : NODE_STACK_ROWS,
-                  ).filter(({ box }) => insideFrame(box, pane)),
-                )
-            : undefined,
-        })
-      }
     }
   }
-
   return candidates
+}
+
+// The one spot a length of a node drawn too short to hold it takes on a row
+// layout: on its row, just past the end it runs to
+function pastTip(
+  labels: Pick<GraphLabel, 'key' | 'node' | 'text' | 'share'>[],
+  line: readonly Point[],
+  pane: { width: number; height: number },
+) {
+  const [start] = line
+  const tip = line.at(-1)
+  return start && tip
+    ? labels
+        .map(label => {
+          const halfW = labelHalfWidth(label.text)
+          const x = tip.x + (tip.x < start.x ? -halfW : halfW)
+          return {
+            label: { ...label, x, y: tip.y },
+            box: boxAt(halfW, x, tip.y),
+          }
+        })
+        .filter(({ box }) => insideFrame(box, pane))
+    : []
 }
 
 export interface WalkLoop {
@@ -938,14 +935,13 @@ function runsUnderOnce(line: readonly Point[], box: Box) {
   )
 }
 
-// Each loop's length, where the loop is drawn long enough to hold it, some
-// node of it is drawn and its bp at the reference's px a bp comes to
-// SMALL_SITE_PX, as a site's bp must to be drawn. It stands at the first of
-// its spots along the loop whose box covers no ink but the loop's own, its
-// stroke running under the box once and on past it at both ends; where none
-// does, off the loop's middle with a leader to it, at the nearest spot whose
-// box covers no ink at all (placeSizeLabels). The loop's own ink is that of
-// the walks' loops it writes the length of and of their links
+// Each loop's length. Where some node of it is drawn, its bp at the
+// reference's px a bp comes to SMALL_SITE_PX, as a site's bp must to be
+// drawn, and the loop is drawn long enough to hold it, it may stand at its
+// spots along the loop whose box covers no ink but the loop's own, its stroke
+// running under the box once and on past it at both ends (placeSizeLabels).
+// The loop's own ink is that of the walks' loops it writes the length of and
+// of their links
 export function loopLabelCandidates({
   loops,
   edges,
@@ -1001,11 +997,11 @@ export function loopLabelCandidates({
     const length = formatBpSpan(loop.least, loop.most)
     const text = share ? `${length} · ${share}` : length
     const halfW = labelHalfWidth(text)
-    if (
-      loop.bp * pxPerBp >= SMALL_SITE_PX &&
-      polylinePx(line, scaleX, scaleY) >= (halfW * 2) / MAX_LOOP_OVERHANG &&
-      !loop.nodes.every(id => folded?.has(id))
-    ) {
+    const spots = LENGTH_SPOTS.map(fraction =>
+      screen(polylinePointAt(line, fraction)),
+    ).filter(p => onPane(p, pane))
+    const [middle] = spots
+    if (middle) {
       const total = ends.at(-1) ?? 0
       const middleNode =
         loop.nodes[ends.findIndex(end => end >= total / 2)] ?? loop.nodes[0]!
@@ -1030,50 +1026,50 @@ export function loopLabelCandidates({
               drawn.has(edges[edge]?.to ?? ''))
       const onScreen = line.map(screen)
       const ownHalf = ink.widest(loop.nodes)
-      const spots = LENGTH_SPOTS.map(fraction =>
-        screen(polylinePointAt(line, fraction)),
-      ).filter(p => onPane(p, pane))
-      const along = labels.flatMap(label =>
-        spots
-          .map(({ x, y }) => ({
-            label: { ...label, x, y },
-            box: boxAt(labelHalfWidth(label.text), x, y),
-          }))
-          .filter(
-            ({ box }) =>
-              insideFrame(box, pane) &&
-              runsOnPast(onScreen, box) &&
-              runsUnderOnce(onScreen, grown(box, ownHalf)),
-          ),
-      )
-      const [middle] = spots
-      if (middle) {
-        candidates.push({
-          id: key,
-          kept: false,
-          middle,
-          along,
-          own,
-          stacked: () =>
-            labels.flatMap(label =>
-              stackedSpots(
-                label,
-                labelHalfWidth(label.text),
-                middle,
-                rowsOnPane(height),
-              ).filter(({ box }) => insideFrame(box, pane)),
-            ),
-        })
-      }
+      const shows =
+        loop.bp * pxPerBp >= SMALL_SITE_PX &&
+        !loop.nodes.every(id => folded?.has(id))
+      const along =
+        shows &&
+        polylinePx(line, scaleX, scaleY) >= (halfW * 2) / MAX_LOOP_OVERHANG
+          ? labels.flatMap(label =>
+              spots
+                .map(({ x, y }) => ({
+                  label: { ...label, x, y },
+                  box: boxAt(labelHalfWidth(label.text), x, y),
+                }))
+                .filter(
+                  ({ box }) =>
+                    insideFrame(box, pane) &&
+                    runsOnPast(onScreen, box) &&
+                    runsUnderOnce(onScreen, grown(box, ownHalf)),
+                ),
+            )
+          : []
+      candidates.push({
+        id: key,
+        kept: false,
+        bp: loop.most,
+        room: halfW,
+        covers: new Set(loop.nodes),
+        middle,
+        along:
+          along.length === 0 && shows && axis.pixelRows
+            ? pastTip(labels, onScreen, pane)
+            : along,
+        own,
+      })
     }
   }
   return candidates
 }
 
-// A skip drawn as a plain link, too short to arch, has no midpoint and so no
-// share
+// The reference bp each skip drawn as an arch leaves out, with its share
+// where shares show; a skip drawn as a plain link, too short to arch, has no
+// midpoint and so no length
 export function skipLabelCandidates({
   linkShares,
+  skippedBp,
   midpoints,
   edges,
   axis,
@@ -1085,25 +1081,35 @@ export function skipLabelCandidates({
   SizeLabelArgs,
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
 > & {
-  linkShares: ReadonlyMap<number, string>
+  linkShares: ReadonlyMap<number, string> | undefined
+  skippedBp: ReadonlyMap<number, number>
   midpoints: ReadonlyMap<number, Point>
   edges: readonly Pick<GraphEdge, 'from'>[]
 }) {
   const pane = { width, height }
   const candidates: SizeLabelCandidate[] = []
-  for (const [edge, text] of linkShares) {
+  for (const [edge, bp] of skippedBp) {
     const at = midpoints.get(edge)
     const from = edges[edge]?.from
     const middle = at && {
       x: at.x * axis.scaleX + translateX,
       y: at.y * axis.scaleY + translateY,
     }
-    if (middle && from !== undefined && onPane(middle, pane)) {
+    if (middle && from !== undefined && bp > 0 && onPane(middle, pane)) {
+      const share = linkShares?.get(edge)
+      const text = share ? `${formatBp(bp)} · ${share}` : formatBp(bp)
       const halfW = labelHalfWidth(text)
-      const label = { key: `skip:${edge}`, node: from, text, share: text }
+      const label = {
+        key: `skip:${edge}`,
+        node: from,
+        text,
+        ...(share ? { share } : {}),
+      }
       candidates.push({
         id: label.key,
         kept: false,
+        bp,
+        room: halfW,
         middle,
         along: [
           {
@@ -1112,25 +1118,18 @@ export function skipLabelCandidates({
           },
         ].filter(({ box }) => insideFrame(box, pane)),
         own: piece => piece.edge === edge,
-        stacked: () =>
-          stackedSpots(label, halfW, middle, rowsOnPane(height)).filter(
-            ({ box }) => insideFrame(box, pane),
-          ),
       })
     }
   }
   return candidates
 }
 
-// Node labels are rationed to the pane's area: a base-level cut of hundreds of
-// short nodes fits a length on most of them at a moderate zoom, and a drawing
-// where every node states its length is a table with a graph under it. Biggest
-// first, so the ration goes to the alleles that carry sequence; zooming in
-// gives more area to fewer nodes and the labels come back.
-export function nodeLabelBudget(width: number, height: number) {
+// How many gene names may stand apart from their pins on leaders, by the
+// pane's area
+export function geneLeaderBudget(width: number, height: number) {
   return Math.max(
-    MIN_NODE_LABELS,
-    Math.floor((width * height) / PX_PER_NODE_LABEL),
+    MIN_GENE_LEADERS,
+    Math.floor((width * height) / PX_PER_GENE_LEADER),
   )
 }
 
@@ -1140,47 +1139,30 @@ export interface PlacedLength {
   middle: Point
 }
 
-interface SizePlacing {
-  budget?: number
-  placed?: readonly PlacedLength[]
-  leaders?: number
-  under?: LengthInk['under']
-}
-
 const gapBetween = (a: Box, b: Box) =>
   Math.hypot(
     Math.max(0, a.x0 - b.x1, b.x0 - a.x1),
     Math.max(0, a.y0 - b.y1, b.y0 - a.y1),
   )
 
-// Each candidate at its first free spot while the budget lasts, a
-// placeholder's whatever the budget, as the `placed` lengths already spent it.
-// A spot is free where no label stands on its box or on its leader's path,
-// its box covers no ink `under` finds but, along the node, the strokes of the
-// nodes it names, and its leader crosses no ink but theirs and their exon
-// outlines. Where no spot along a node is free, its length stacks off
-// the node while fewer than `leaders` stacked lengths stand, where it has
-// stacked spots, and is not written where none is free. Nodes whose middles
-// lie on one spot, or on a spot a length already names, take one length
-// between them, the longest's, as the candidates come longest first, and no
-// length stands within a line of another of its text, as nearer they read as
-// one length written twice. The key counts the rest.
+// Each candidate, in the order given, at the first of its spots along its
+// node or loop that is free, covers no ink `under` finds but that of the
+// nodes it names, and stands no nearer than a line to the same text, as
+// nearer the two read as one length written twice; where no spot along its
+// mark is free, it is not written. Nodes whose middles lie on one spot, or on
+// a spot a length already names, take one length between them, and a node a
+// written loop length runs along writes none
 export function placeSizeLabels(
-  candidates: SizeLabelCandidate[],
+  candidates: readonly SizeLabelCandidate[],
   take: TakeBox,
-  {
-    budget = Infinity,
-    placed = [],
-    leaders = Infinity,
-    under = noInk,
-  }: SizePlacing = {},
+  under: LengthInk['under'] = noInk,
 ) {
   const lengths: PlacedLength[] = []
-  const standing = placed.slice()
+  const covered = new Set<string>()
   const named = (spot: Point) =>
-    standing.some(({ middle }) => oneSpot(middle, spot))
+    lengths.some(({ middle }) => oneSpot(middle, spot))
   const apart = ({ label, box }: { label: GraphLabel; box: Box }) =>
-    standing.every(
+    lengths.every(
       other =>
         other.label.text !== label.text ||
         gapBetween(
@@ -1188,35 +1170,17 @@ export function placeSizeLabels(
           boxAt(labelHalfWidth(label.text), other.label.x, other.label.y),
         ) >= LABEL_HEIGHT_PX,
     )
-  let stacked = 0
   for (const candidate of candidates) {
-    if (
-      (candidate.kept || standing.length < budget) &&
-      !named(candidate.middle)
-    ) {
-      const atFoot = (piece: InkOwner) =>
-        candidate.own(piece) ||
-        (piece.exon !== undefined && candidate.own({ node: piece.exon }))
-      const spot =
-        candidate.along.find(
-          s => apart(s) && !under(s.box, candidate.own) && take(s.box),
-        ) ??
-        (stacked < leaders
-          ? candidate.stacked?.().find(s => {
-              const path = leaderPath(s.label, candidate.middle)
-              return (
-                apart(s) &&
-                !under(s.box, noInk) &&
-                !under(path, atFoot) &&
-                take(s.box, path, leaderLine(s.label, candidate.middle))
-              )
-            })
-          : undefined)
-      if (spot) {
-        const length = { label: spot.label, middle: candidate.middle }
-        lengths.push(length)
-        standing.push(length)
-        stacked += spot.label.leader ? 1 : 0
+    const spot =
+      covered.has(candidate.id) || named(candidate.middle)
+        ? undefined
+        : candidate.along.find(
+            s => apart(s) && !under(s.box, candidate.own) && take(s.box),
+          )
+    if (spot) {
+      lengths.push({ label: spot.label, middle: candidate.middle })
+      for (const node of candidate.covers ?? []) {
+        covered.add(node)
       }
     }
   }
@@ -1246,18 +1210,3 @@ export function unlabelledPlaceholders(
 export type UnlabelledPlaceholders = NonNullable<
   ReturnType<typeof unlabelledPlaceholders>
 >
-
-// Node labels, each placed where `take` finds room. By default `take` finds it
-// on the pane outside the `reserved` boxes.
-export function graphLabels({
-  reserved,
-  take,
-  ...args
-}: SizeLabelArgs & { reserved?: Box[]; take?: TakeBox }): GraphLabel[] {
-  take ??= occupancy(args, reserved)
-  const budget = nodeLabelBudget(args.width, args.height)
-  return placeSizeLabels(sizeLabelCandidates(args), take, {
-    budget,
-    leaders: budget,
-  }).map(({ label }) => label)
-}

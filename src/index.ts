@@ -480,7 +480,6 @@ export {
   formatBp,
   labelledNodeLengths,
   labelledNodeShares,
-  sizeLeader,
 } from './graphLabels'
 export type { UnlabelledPlaceholders } from './graphLabels'
 export { EXON_COLOR, exonOutlineTree, exonStretches } from './genes/exonOutline'

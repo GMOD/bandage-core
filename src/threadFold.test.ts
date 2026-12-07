@@ -1162,7 +1162,7 @@ test("a link's share is of the haplotypes that take it, each once", () => {
   expect(labelledNodeShares(whole).links.size).toBe(0)
 })
 
-test("a skip's share is written on its arc, and no other link's", () => {
+test("a skip's length and share are written on its arc, and no other link's share", () => {
   const { graph, events } = folded()
   const deletion = events.find(event => event.kind === 'deletion')!
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
@@ -1171,9 +1171,9 @@ test("a skip's share is written on its arc, and no other link's", () => {
       spec: { width: 600, height: 300, labels: { shares: { show } } },
     }).labels.text
   const share = formatShare(deletion.haplotypes, 5)
-  expect(shown(true)).toContain(share)
-  expect(shown(true)).not.toContain('20%')
-  expect(shown(false)).not.toContain(share)
+  expect(shown(true)).toContain(`2 kb · ${share}`)
+  expect(shown(true).filter(text => text.includes('20%'))).toEqual([])
+  expect(shown(false)).toContain('2 kb')
 })
 
 test('a node with a share and no length of its own is labelled by its share alone', () => {

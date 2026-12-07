@@ -17,7 +17,6 @@ import {
 import {
   labelledNodeLengths,
   labelledNodeShares,
-  sizeLeader,
   writesShare,
 } from './graphLabels'
 import { transformedGraph } from './graphTransform'
@@ -207,7 +206,7 @@ interface ExonRow {
 
 // a label the figure places, as the canvas places it: a node's length, a
 // placeholder's first, a gene's name, a bubble's, at the middle of its text,
-// `size` px tall, with the leader to what it names where it stands off
+// `size` px tall, with the leader to what a gene's name names
 interface LabelRow {
   kind: 'placeholder' | 'length' | 'gene' | 'bubble' | 'pass'
   item: string
@@ -1073,7 +1072,6 @@ export function figureData(
       label.node,
       label.text,
       label,
-      sizeLeader(label),
     )
   }
   for (const {

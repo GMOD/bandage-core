@@ -19,7 +19,6 @@ import {
   lanesOverUnderlays,
   unlabelledText,
 } from './graphKey'
-import { nodeLabelBudget } from './graphLabels'
 import { keyColumnBox } from './keyColumn'
 import { layoutLabels } from './labelLayout'
 import { polylinePointAt } from './layout/mergeRuns'
@@ -477,8 +476,8 @@ test('sequence length only is keyed only where a hollow one is drawn', () => {
   expect(texts(hollow, {}, { drawsNodes: false })).not.toContain(NOT_READ_KEY)
 })
 
-// placeholders on loops drawn 6 px long, 20 px apart in two rows of a 1200 by
-// 320 pane: each length stacks off its loop
+// placeholders drawn over one another on one spot, of which one length is
+// written
 function unlabelledOf(lengths: number[]) {
   const ids = lengths.map((_, i) => `p${i}`)
   return layoutLabels({
@@ -493,11 +492,11 @@ function unlabelledOf(lengths: number[]) {
     bubbleHalos: [],
     genePins: [],
     nodePositions: Object.fromEntries(
-      ids.map((id, i) => [
+      ids.map(id => [
         id,
         [
-          { x: 100 + (i % 50) * 20, y: 110 + Math.floor(i / 50) * 100 },
-          { x: 106 + (i % 50) * 20, y: 110 + Math.floor(i / 50) * 100 },
+          { x: 100, y: 110 },
+          { x: 200, y: 110 },
         ],
       ]),
     ),
@@ -524,11 +523,11 @@ const notShown = (lengths: number[]) =>
 
 test('sequence length only says how many placeholders went unlabelled and how long each is at most', () => {
   expect(notShown(Array.from({ length: 100 }, () => 1))?.under).toBe(
-    '91 unlabelled, each 1 bp',
+    '99 unlabelled, each 1 bp',
   )
   expect(
     notShown(Array.from({ length: 100 }, (_, i) => (i + 1) * 20))?.under,
-  ).toBe('91 unlabelled, 1.8 kb or less each')
+  ).toBe('99 unlabelled, 2 kb or less each')
 })
 
 const hollowWalk = (name: string, status: HollowStatus) => ({
@@ -633,12 +632,10 @@ test('the haplotype count goes ahead of the unlabelled placeholders, and a reser
 })
 
 test('sequence length only carries no count where every placeholder is labelled', () => {
-  const ones = (n: number) => Array.from({ length: n }, () => 1)
-  const budget = nodeLabelBudget(1200, 320)
-  const all = notShown(ones(budget))
+  const all = notShown([1])
   expect(all?.text).toBe(NOT_READ_KEY)
   expect(all).not.toHaveProperty('under')
-  expect(notShown(ones(budget + 1))?.under).toBe('1 unlabelled, 1 bp')
+  expect(notShown([1, 1])?.under).toBe('1 unlabelled, 1 bp')
 })
 
 // A host that measures the key before it places labels sizes it once: the
@@ -652,10 +649,10 @@ test('sequence length only keeps its line for the count, blank, for a host that 
       e => e.key === 'not-shown',
     ),
   ).toBeUndefined()
-  expect(unlabelledText(unlabelledOf([5, 5, 5]))).toBe('')
+  expect(unlabelledText(unlabelledOf([5]))).toBe('')
   expect(
     unlabelledText(unlabelledOf(Array.from({ length: 100 }, () => 1))),
-  ).toBe('91 unlabelled, each 1 bp')
+  ).toBe('99 unlabelled, each 1 bp')
 })
 
 test('the outline is keyed as exons, or as genes where every gene is one exon', () => {
