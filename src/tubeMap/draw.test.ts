@@ -433,6 +433,13 @@ test('a length is written only in a box as wide as its text and as tall as its l
   expect(lengthCaption(9446, { width: 44, height: 13 }, textPx)).toBeUndefined()
 })
 
+test('a box whose carriers differ in length says the range, or one length where they round alike', () => {
+  const textPx = (text: string) => text.length * 6
+  const box = { width: 200, height: 14 }
+  expect(lengthCaption(99_853, box, textPx, 99_842)).toBe('99.84–99.85 kb')
+  expect(lengthCaption(32_739, box, textPx, 32_737)).toBe('32.7 kb')
+})
+
 const seq = (n: number) => 'ACGT'.repeat(n / 4)
 
 function walksDrawing(alt: string, gaf?: string, spec?: ResolvedGraphSpec) {

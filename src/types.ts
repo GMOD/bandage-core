@@ -37,8 +37,9 @@ export interface GraphNode {
   departureVisits?: PathVisit[]
   // set on a node foldThreads merged: the names of the nodes it holds
   members?: string[]
-  // set on a node foldThreads drew for alleles of near lengths at one site:
-  // the least and most of them, which its label gives in place of its length
+  // set on a node foldThreads drew for alleles of near lengths at one site,
+  // or a tube-map fold box whose carriers' copies differ in length: the least
+  // and most of them, which its label gives in place of its length
   lengthSpan?: { least: number; most: number }
   // set on a node foldThreads drew: the haplotypes, as sample#haplotype, that
   // walk 1 bp of it or more, which its depth counts

@@ -247,6 +247,53 @@ export function lastAtMost<T>(
   return Math.max(0, partitionPoint(items.length, i => key(items[i]!) <= x) - 1)
 }
 
+interface Route {
+  founder: readonly PathStep[]
+  node: GraphNode
+  least: number
+  most: number
+  memberIds: Set<string>
+}
+
+// Whether `detour` reads as `founder` with variants under `threshold`, judged
+// as the fold judges a walk against the reference: the steps both take, in
+// order and on the same strand, are shared, and each stretch between two
+// shared steps (or a shared step and either end) is under `threshold` in bp
+// on both sides, what `founder` reads there and what `detour` reads instead
+function sameDetour(
+  founder: readonly PathStep[],
+  detour: readonly PathStep[],
+  threshold: number,
+) {
+  const at = new Map<string, number[]>()
+  const before = [0]
+  founder.forEach(({ node, strand }, i) => {
+    const key = node.id + strand
+    const seen = at.get(key)
+    if (seen) {
+      seen.push(i)
+    } else {
+      at.set(key, [i])
+    }
+    before.push(before[i]! + node.length)
+  })
+  const skipped = (from: number, to: number) => before[to]! - before[from]!
+  let cursor = 0
+  let own = 0
+  let small = true
+  for (const { node, strand } of detour) {
+    const next = at.get(node.id + strand)?.find(i => i >= cursor)
+    if (next !== undefined && skipped(cursor, next) < threshold) {
+      small &&= own < threshold
+      cursor = next + 1
+      own = 0
+    } else {
+      own += node.length
+    }
+  }
+  return small && Math.max(skipped(cursor, founder.length), own) < threshold
+}
+
 export function foldTubeMap(
   graph: Graph,
   threshold: number,
@@ -278,17 +325,22 @@ export function foldTubeMap(
     }
   }
 
-  // One node per distinct detour a structural gap takes, shared by the walks
-  // that take the same one
-  const routes = new Map<string, GraphNode>()
+  // One node per detour a structural gap takes, shared by the walks whose
+  // detours between the same two points differ only by stretches under the
+  // threshold (sameDetour)
+  const routes: Route[] = []
+  const routesAt = new Map<string, Route[]>()
   const routeFor = (gap: Gap) => {
-    const key = `${gap.a}\t${gap.b}\t${gap.detour.map(s => s.node.id + s.strand).join(',')}`
-    let node = routes.get(key)
-    if (!node) {
-      const name = `r${routes.size}`
-      node = {
-        id: `${name}+`,
-        name,
+    const placeholder = gap.detour.some(s => s.node.placeholder)
+    const site = `${gap.a}\t${gap.b}\t${placeholder}`
+    const atSite = routesAt.get(site) ?? []
+    routesAt.set(site, atSite)
+    const found = atSite.find(r => sameDetour(r.founder, gap.detour, threshold))
+    const route: Route = found ?? {
+      founder: gap.detour,
+      node: {
+        id: `r${routes.length}+`,
+        name: `r${routes.length}`,
         length: gap.bp,
         depth: 0,
         stable: {
@@ -298,22 +350,33 @@ export function foldTubeMap(
           rank: 1,
           strand: '+',
         },
-        ...(gap.detour.some(s => s.node.placeholder)
-          ? { placeholder: true as const }
-          : {}),
+        ...(placeholder ? { placeholder: true as const } : {}),
+      },
+      least: gap.bp,
+      most: gap.bp,
+      memberIds: new Set<string>(),
+    }
+    if (!found) {
+      routes.push(route)
+      atSite.push(route)
+      members.set(route.node.id, [])
+    }
+    route.least = Math.min(route.least, gap.bp)
+    route.most = Math.max(route.most, gap.bp)
+    route.node.length = route.most
+    if (route.least < route.most) {
+      route.node.lengthSpan = { least: route.least, most: route.most }
+    }
+    for (const s of gap.detour) {
+      if (!route.memberIds.has(s.node.id)) {
+        route.memberIds.add(s.node.id)
+        members.get(route.node.id)!.push(s.node.id)
       }
-      routes.set(key, node)
-      members.set(
-        node.id,
-        gap.detour.map(s => s.node.id),
-      )
-      for (const s of gap.detour) {
-        if (!foldedInto.has(s.node.id)) {
-          foldedInto.set(s.node.id, node.id)
-        }
+      if (!foldedInto.has(s.node.id)) {
+        foldedInto.set(s.node.id, route.node.id)
       }
     }
-    return node
+    return route.node
   }
 
   const deviations = new Map<string, Deviation[]>()
@@ -324,6 +387,7 @@ export function foldTubeMap(
 
   for (const { path, runs, gaps } of walks) {
     const steps: PathStep[] = []
+    const ownBp = new Map<number, number>()
     const devs: Deviation[] = []
     // a structural gap ends the stretch a merged node may be continued over
     let continuing = false
@@ -338,6 +402,7 @@ export function foldTubeMap(
       continuing = false
       if (gap.detour.length > 0) {
         append(routeFor(gap), '+')
+        ownBp.set(steps.length - 1, gap.bp)
         continuing = false
       }
     }
@@ -402,7 +467,7 @@ export function foldTubeMap(
         pos,
         strand === '-',
       )
-      pos += node.length
+      pos += ownBp.get(i) ?? node.length
       const next = steps[i + 1]
       if (next) {
         const key = `${node.id}${strand}\t${next.node.id}${next.strand}`
@@ -428,7 +493,7 @@ export function foldTubeMap(
     deviations.set(path.name, devs)
   }
 
-  const nodes = [...merged.map(m => m.node), ...routes.values()]
+  const nodes = [...merged.map(m => m.node), ...routes.map(r => r.node)]
     .filter(n => depth.has(n.id))
     .map(n => ({ ...n, depth: depth.get(n.id)! }))
   return {

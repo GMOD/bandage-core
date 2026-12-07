@@ -8,7 +8,7 @@ import {
 
 import { isOffReference } from '../anchoredNodes'
 import { cssAbgr } from '../grammar/scale'
-import { formatBp } from '../graphLabels'
+import { formatBpSpan } from '../graphLabels'
 import { referenceWalkName } from '../layout/walkRows'
 import { pathOrigin } from '../pathAnchoring'
 import {
@@ -140,7 +140,7 @@ export interface TubeMapPicture {
     x0: number
     x1: number
     notShown?: { bp: number; y: number }
-    offReference?: { bp: number; y0: number; y1: number }
+    offReference?: { bp: number; least: number; y0: number; y1: number }
   }[]
   mismatches: TubeMapMismatch[]
 }
@@ -293,7 +293,7 @@ export function tubeMapPicture({
   )
   const offReference = new Map(
     (graph?.nodes ?? []).flatMap(node =>
-      isOffReference(node) ? [[node.id, node.length] as const] : [],
+      isOffReference(node) ? [[node.id, node] as const] : [],
     ),
   )
   const nodes: TubeMapPicture['nodes'] = []
@@ -303,7 +303,7 @@ export function tubeMapPicture({
     if (node.order >= 0) {
       const commands = parsePath(nodeOutlinePath(node))
       const bp = placeholders.get(node.name)
-      const ownBp = offReference.get(node.name)
+      const own = offReference.get(node.name)
       nodes.push({
         name: node.name,
         commands,
@@ -311,11 +311,12 @@ export function tubeMapPicture({
         ...(bp === undefined
           ? {}
           : { notShown: { bp, y: node.y + node.contentHeight / 2 } }),
-        ...(ownBp === undefined
+        ...(own === undefined
           ? {}
           : {
               offReference: {
-                bp: ownBp,
+                bp: own.length,
+                least: own.lengthSpan?.least ?? own.length,
                 y0: node.y - NODE_BOX_PAD,
                 y1: node.y + node.contentHeight + NODE_BOX_PAD,
               },
@@ -492,8 +493,9 @@ export function lengthCaption(
   bp: number,
   box: { width: number; height: number },
   textPx: (text: string) => number,
+  least = bp,
 ) {
-  const text = formatBp(bp)
+  const text = formatBpSpan(least, bp)
   return box.height >= CAPTION_LINE_PX &&
     textPx(text) + CAPTION_PAD_PX <= box.width
     ? text
@@ -530,6 +532,7 @@ function drawCaptions(
                   height: y(offReference.y1) - y(offReference.y0),
                 },
                 textPx,
+                offReference.least,
               ),
               cy: (y(offReference.y0) + y(offReference.y1)) / 2,
             }

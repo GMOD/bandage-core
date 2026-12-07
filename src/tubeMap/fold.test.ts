@@ -116,6 +116,85 @@ test('an insertion of sigma or more is one node for the walks that carry the sam
   expect(folded.members.get(route.id)).toEqual(['big+'])
 })
 
+// Insertions after b1, each `p`, its walk's middle steps, then `q`
+function insertions(
+  middles: Record<string, string>,
+  extra: Record<string, number>,
+) {
+  return gfa(
+    Object.fromEntries(
+      Object.entries(middles).map(([walk, middle]) => [
+        walk,
+        `b0+,x+,b1+,p+,${middle ? `${middle},` : ''}q+,y+,b2+,z+,b3+`,
+      ]),
+    ),
+    { p: 100, q: 100, ...extra },
+  )
+}
+
+const routesOf = (graph: Graph) => graph.nodes.filter(n => n.stable?.rank === 1)
+
+test('insertions at one site that differ only by 1 bp variants are one box every carrier runs through', () => {
+  const graph = insertions({ c1: 's1+', c2: 's2+', c3: '' }, { s1: 1, s2: 1 })
+  const folded = foldTubeMap(graph, 50)!
+  const [route, ...others] = routesOf(folded.graph)
+  expect(others).toEqual([])
+  expect(route!.depth).toBe(3)
+  for (const walk of ['c1', 'c2', 'c3']) {
+    expect(names(folded.graph, walk)).toEqual(['0-201+', route!.id, '201-502+'])
+  }
+  expect(folded.members.get(route!.id)).toEqual(['p+', 's1+', 'q+', 's2+'])
+  expect(route!.length).toBe(201)
+  expect(route!.lengthSpan).toEqual({ least: 200, most: 201 })
+})
+
+test('unrelated insertions at one site are a box each', () => {
+  const graph = gfa(
+    {
+      c1: 'b0+,x+,b1+,p+,q+,y+,b2+,z+,b3+',
+      c2: 'b0+,x+,b1+,u+,y+,b2+,z+,b3+',
+    },
+    { p: 100, q: 100, u: 200 },
+  )
+  const routes = routesOf(conserved(graph, 50).graph)
+  expect(routes.map(r => r.length)).toEqual([200, 200])
+  expect(routes.map(r => r.lengthSpan)).toEqual([undefined, undefined])
+})
+
+test('insertions at one site that differ by a stretch of the threshold or more are a box each', () => {
+  const folded = foldTubeMap(
+    insertions({ c1: 's1+', c2: 'v50+' }, { s1: 1, v50: 50 }),
+    50,
+  )!
+  expect(routesOf(folded.graph).map(r => r.length)).toEqual([201, 250])
+  const under = foldTubeMap(
+    insertions({ c1: 's1+', c2: 'v49+' }, { s1: 1, v49: 49 }),
+    50,
+  )!
+  expect(routesOf(under.graph).map(r => r.lengthSpan)).toEqual([
+    { least: 201, most: 249 },
+  ])
+})
+
+test('a detour read on the other strand is not the same detour', () => {
+  const folded = foldTubeMap(
+    insertions({ c1: 's1+', c2: 's1-' }, { s1: 1 }),
+    50,
+  )!
+  expect(routesOf(folded.graph)).toHaveLength(1)
+  const flipped = foldTubeMap(
+    gfa(
+      {
+        c1: 'b0+,x+,b1+,p+,q+,y+,b2+,z+,b3+',
+        c2: 'b0+,x+,b1+,q-,p-,y+,b2+,z+,b3+',
+      },
+      { p: 100, q: 100 },
+    ),
+    50,
+  )!
+  expect(routesOf(flipped.graph)).toHaveLength(2)
+})
+
 test('an inversion of sigma or more is its reference node read backwards', () => {
   const folded = conserved(gfa({ inv: 'b0+,x+,b1+,y-,b2+,z+,b3+' }), 50)
   const inv = folded.graph.paths!.find(p => p.name === 'inv')!
