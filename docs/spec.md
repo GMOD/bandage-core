@@ -244,7 +244,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `layout.spread` | `auto`, `open`, `wide`, `compress` | `auto` | how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` and `wide` give every allele a drawn length, `compress` pulls node lengths toward the mean |
 | `layout.spacing` | a number above 0 | `1` | the length of links, as a multiple of the default |
 | `layout.separation` | a number above 0 | `1` | the gap between disconnected parts of the graph, as a multiple of the default |
-| `layout.along` | a string |  | the walk an anchored layout draws along, for a graph anchored by walks |
+| `layout.along` | a string |  | the walk the layout is drawn along, `data.reference`'s by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout |
 | `layout.linear` | true or false | `false` | passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px |
 
 ### `resolve`

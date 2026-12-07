@@ -71,7 +71,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'layout.separation':
     'the gap between disconnected parts of the graph, as a multiple of the default',
   'layout.along':
-    'the walk an anchored layout draws along, for a graph anchored by walks',
+    "the walk the layout is drawn along, `data.reference`'s by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout",
   'layout.linear':
     'passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px',
   'resolve.scale.strokeWidth':

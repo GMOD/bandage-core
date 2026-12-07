@@ -34,7 +34,7 @@ import { withFrequencies } from './nodeWidths'
 import { LABEL_PX } from './overlayLabels'
 import { passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
-import { referenceVisitStarts } from './pathAnchoring'
+import { anchorGraph, referenceVisitStarts } from './pathAnchoring'
 import { fitTransform, forceLayout, loadGraph } from './pipeline'
 import {
   EDGE_DELETION_COLOR,
@@ -1364,10 +1364,11 @@ function checkLayout(mode: string) {
   }
 }
 
-// A graph laid out as a spec asks, along layout.along's path where it names
-// one and else data.reference's: its transform's steps run on it, then
-// laid out by its layout mode, or by the force engine where the mode leaves
-// the layout to it. The graph is GFA text, or a region read from a walk file
+// A graph laid out as a spec asks: anchored on data.reference's path, its
+// transform's steps run on it, then laid out by its layout mode, or by the
+// force engine where the mode leaves the layout to it, along layout.along's
+// path where it names one. The layout follows layout.along alone, so specs
+// that differ only in their reference or genes share one layout. The graph is GFA text, or a region read from a walk file
 // as tables. The spec is read here, and refused with every problem the reader
 // finds.
 export async function laidOutGraph(
@@ -1380,17 +1381,17 @@ export async function laidOutGraph(
   checkLayout(mode)
   const graph = transformedGraph(
     withFrequencies(
-      loadGraph(source, name, {
-        referencePath: spec.layout?.along ?? spec.data?.reference,
-      }),
+      loadGraph(source, name, { referencePath: spec.data?.reference }),
       spec.data?.frequencies,
     ),
     spec,
   )
+  const along = spec.layout?.along
+  const laid = along === undefined ? graph : anchorGraph(graph, along)
   const layout =
-    layoutModeByValue(mode).run(graph, figureRegion(spec)) ??
+    layoutModeByValue(mode).run(laid, figureRegion(spec)) ??
     (
-      await forceLayout(graph, spec, layoutEngine, {
+      await forceLayout(laid, spec, layoutEngine, {
         width: spec.width ?? GRAPH_DEFAULTS.width,
         height: spec.height ?? GRAPH_DEFAULTS.height,
       })

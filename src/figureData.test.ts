@@ -1220,3 +1220,35 @@ W\th1\t1\tchr\t0\t2800\t>a>c>d`
   }
   expect(await xOf({ layout: { along: 'h1#1#chr' } })).not.toBe(await xOf({}))
 })
+
+const RINGS = `S\ta\t*\tLN:i:400
+S\tb\t*\tLN:i:300
+S\tc\t*\tLN:i:500
+S\td\t*\tLN:i:200
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\tc\t+\ta\t+\t0M
+L\tb\t+\td\t-\t0M
+L\td\t-\tc\t+\t0M
+P\tone\ta+,b+,c+\t*
+P\ttwo\tc-,d+,b-\t*`
+
+test('specs that differ only in their reference share the layout layout.along names, and each pins its genes on its own reference', async () => {
+  const laid = (reference: string) =>
+    laidOutGraph(RINGS, 'rings', {
+      layout: { mode: 'force', along: 'one' },
+      data: { reference },
+    })
+  const [one, two] = await Promise.all([laid('one'), laid('two')])
+  expect(two.layout.nodePositions).toEqual(one.layout.nodePositions)
+  expect(one.graph.referencePath).toBe('one')
+  expect(two.graph.referencePath).toBe('two')
+  const gene = { name: 'G', refName: 'two', start: 0, end: 100, strand: 1 }
+  const [pin] = genePins(
+    two.graph,
+    [{ ...gene, exons: [{ start: 0, end: 100 }] }],
+    two.layout.nodePositions,
+    two.layout.stranded,
+  )
+  expect([...pin!.nodeIds]).toEqual(['c+'])
+})
