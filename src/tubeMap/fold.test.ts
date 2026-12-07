@@ -5,6 +5,7 @@ import { tubeMapLayout } from '../layout/tubeMapLayout'
 import { loadGraph } from '../pipeline'
 import { bundleRoutes } from './bundle'
 import { deviationMarks } from './deviations'
+import { lengthCaption, tubeMapPicture } from './draw'
 import { foldTubeMap } from './fold'
 
 import type { Graph } from '../types'
@@ -174,6 +175,33 @@ test('insertions at one site that differ by a stretch of the threshold or more a
   expect(routesOf(under.graph).map(r => r.lengthSpan)).toEqual([
     { least: 201, most: 249 },
   ])
+})
+
+test('carriers of one box whose small differences add up to the threshold or more are captioned with their range', () => {
+  const folded = foldTubeMap(
+    gfa(
+      {
+        c1: 'b0+,x+,b1+,p+,q+,y+,b2+,z+,b3+',
+        c2: 'b0+,x+,b1+,p+,v30+,q+,w30+,y+,b2+,z+,b3+',
+      },
+      { p: 100, q: 100, v30: 30, w30: 30 },
+    ),
+    50,
+  )!
+  const [route, ...others] = routesOf(folded.graph)
+  expect(others).toEqual([])
+  expect(route!.lengthSpan).toEqual({ least: 200, most: 260 })
+  const caption = tubeMapPicture(
+    tubeMapLayout(folded.graph)!.tubeMap!,
+  ).nodes.find(n => n.name === route!.id)!.offReference!
+  expect(
+    lengthCaption(
+      caption.bp,
+      { width: 200, height: 14 },
+      text => text.length,
+      caption.least,
+    ),
+  ).toBe('200\u2013260 bp')
 })
 
 test('a detour read on the other strand is not the same detour', () => {
