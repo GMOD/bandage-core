@@ -60,7 +60,8 @@ export interface Leader {
 export const UNFIT = 1e12
 // what a label pays, in px of leader, for each leader its own would cross
 const CROSSING_PX = 80
-const EDGE_PX = 0.01
+// a leader passing nearer a chip than this grazes it
+const GRAZE_PX = 2
 
 export interface PlacedLabel<T> extends LabelCandidate<T> {
   w: number
@@ -116,14 +117,14 @@ export function grown(box: Box, by: number) {
   }
 }
 
-// whether a leader runs under a box, not merely along its edge, as a leader
-// leaving a chip runs along its neighbours' on the row
+// whether a leader runs under a box or along its edge
 const crosses = ({ x1, y1, x2, y2 }: Leader, box: Box) =>
-  segmentMeetsBox({ x: x1, y: y1 }, { x: x2, y: y2 }, grown(box, -EDGE_PX))
+  segmentMeetsBox({ x: x1, y: y1 }, { x: x2, y: y2 }, grown(box, GRAZE_PX))
 
-// A leader may run under a label standing over the point it runs to, as any
-// leader to that point would, or under one whose own leader runs to the same
-// point, as both then name what lies there
+// A leader may run under or along a label standing over the point it runs to,
+// as any leader to that point would, or one whose own leader runs to the same
+// point, as both then name what lies there; past any other it would read as
+// that label's
 const holdsEnd = ({ x2, y2 }: Leader, box: Box) =>
   x2 >= box.x0 && x2 <= box.x1 && y2 >= box.y0 && y2 <= box.y1
 
@@ -149,7 +150,9 @@ export function occupancy(frame: Frame, reserved: Box[] = []): TakeBox {
   const free = (taken: Box[], leader?: Leader) =>
     !offFrame(taken[0]!, frame) &&
     !placed.some(p => taken.some(t => overlaps(p, t))) &&
-    !leaders.some(l => taken.some(t => crosses(l, t))) &&
+    !leaders.some(
+      l => !(leader && sameEnd(l, leader)) && taken.some(t => crosses(l, t)),
+    ) &&
     !(
       leader &&
       labels.some(

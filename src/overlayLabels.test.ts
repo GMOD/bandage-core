@@ -258,3 +258,34 @@ test('labels a band of nodes refuses stand at the same nearest free spots in a c
     [23, 159, 256],
   ])
 })
+
+// HPRC's HLA-DRB5 stood right under HLA-DRB4's chip with DRB4's leader
+// running down its right edge to a node it shares with neither, so that node
+// read as DRB5's
+test("a chip refuses a spot whose edge another name's leader runs along, unless both leaders run to one point", () => {
+  const upper = { x0: 100, x1: 200, y0: 50, y1: 69 }
+  const besideLeader = { x0: 90, x1: 150, y0: 69, y1: 88 }
+  const leader = { x1: 150, y1: 69, x2: 150, y2: 120 }
+  const take = occupancy(frame)
+  expect(take(upper, undefined, leader)).toBe(true)
+  expect(take.free(besideLeader, { x1: 120, y1: 88, x2: 120, y2: 120 })).toBe(
+    false,
+  )
+  expect(take.free(besideLeader)).toBe(false)
+  expect(take.free(besideLeader, { x1: 120, y1: 88, x2: 152, y2: 121 })).toBe(
+    true,
+  )
+})
+
+test("a leader refuses to run along another chip's edge to a point that chip's leader does not run to", () => {
+  const lower = { x0: 90, x1: 150, y0: 69, y1: 88 }
+  const take = occupancy(frame)
+  expect(take(lower, undefined, { x1: 120, y1: 88, x2: 120, y2: 120 })).toBe(
+    true,
+  )
+  const along = { x1: 150.5, y1: 69, x2: 150.5, y2: 120 }
+  expect(take.free({ x0: 100, x1: 201, y0: 50, y1: 69 }, along)).toBe(false)
+  expect(
+    take.free({ x0: 100, x1: 201, y0: 50, y1: 69 }, { ...along, x2: 121 }),
+  ).toBe(true)
+})
