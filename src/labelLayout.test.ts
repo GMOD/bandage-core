@@ -1062,6 +1062,24 @@ test('a skip drawn as an arch writes the reference bp it leaves out at its middl
   expect(sizes(new Map([[0, '30%']]))).toEqual([['18.1 kb · 30%', 400, 150]])
 })
 
+// panbandage's KIV-2 kept a skip's "22.2 kb" with View → Node lengths off
+test('a skip writes no bp where lengths are off, and its share alone where shares show', () => {
+  const graph = skipGraph(18_100)
+  const sizes = (linkShares?: ReadonlyMap<number, string>) =>
+    layoutLabels(
+      source({
+        nodePositions: skipPositions,
+        nodeById: nodesById(graph.nodes),
+        graph,
+        drawnInk: skipInk(skipPositions),
+        labels: { lengths: { show: false } },
+        ...(linkShares ? { linkShares } : {}),
+      }),
+    ).sizes.map(l => l.text)
+  expect(sizes()).toEqual([])
+  expect(sizes(new Map([[0, '30%']]))).toEqual(['30%'])
+})
+
 test('of a skip and a node of the same bp crowding each other, the node keeps its length', () => {
   const graph = skipGraph(18_100, [offReference('n', 18_100)])
   const positions = {

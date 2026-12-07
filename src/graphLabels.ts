@@ -1069,6 +1069,7 @@ export function loopLabelCandidates({
 // midpoint and so no length
 export function skipLabelCandidates({
   linkShares,
+  lengths,
   skippedBp,
   midpoints,
   edges,
@@ -1082,6 +1083,8 @@ export function skipLabelCandidates({
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
 > & {
   linkShares: ReadonlyMap<number, string> | undefined
+  // whether lengths are written; where not, a skip writes its share alone
+  lengths: boolean
   skippedBp: ReadonlyMap<number, number>
   midpoints: ReadonlyMap<number, Point>
   edges: readonly Pick<GraphEdge, 'from'>[]
@@ -1095,9 +1098,19 @@ export function skipLabelCandidates({
       x: at.x * axis.scaleX + translateX,
       y: at.y * axis.scaleY + translateY,
     }
-    if (middle && from !== undefined && bp > 0 && onPane(middle, pane)) {
-      const share = linkShares?.get(edge)
-      const text = share ? `${formatBp(bp)} · ${share}` : formatBp(bp)
+    const share = linkShares?.get(edge)
+    const text = !lengths
+      ? (share ?? '')
+      : share
+        ? `${formatBp(bp)} · ${share}`
+        : formatBp(bp)
+    if (
+      middle &&
+      from !== undefined &&
+      bp > 0 &&
+      text !== '' &&
+      onPane(middle, pane)
+    ) {
       const halfW = labelHalfWidth(text)
       const label = {
         key: `skip:${edge}`,

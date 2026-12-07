@@ -8,6 +8,7 @@ import {
 import { EXON_RIM_PX } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import {
+  LABEL_DEFAULTS,
   loopLabelCandidates,
   geneLeaderBudget,
   placeSizeLabels,
@@ -123,7 +124,8 @@ export interface LabelLayoutSource {
   nodeById: NodeKinds | undefined
   // the graph whose walks' loops write their lengths
   graph: Pick<Graph, 'nodes' | 'paths' | 'edges'> | undefined
-  // the spec's labels: labels.loops.show false writes no loop's length
+  // the spec's labels: labels.loops.show false writes no loop's length, and
+  // labels.lengths.show false no skip's but its share
   labels?: GraphSpec['labels']
   // what the pane paints, which a length keeps off, read only where a length
   // asks; none writes no loop's length, and keeps other lengths off the
@@ -837,6 +839,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     skipInk && m.graph
       ? skipLabelCandidates({
           linkShares: m.linkShares,
+          lengths: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           skippedBp: skipped,
           midpoints: skipMidpoints(skipInk, m.axisScale),
           edges: m.graph.edges,
