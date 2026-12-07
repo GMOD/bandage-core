@@ -134,7 +134,7 @@ Auto-generated from bandage-figure's own checks in [`src/cli/graphData.ts`](http
 
 | Key | GFA file | gbz-base database | walk file |
 | --- | --- | --- | --- |
-| `data.reference`, `data.frequencies` | used | used | used |
+| `data.reference`, `data.frequencies`, `data.nodes` | used | used | used |
 | `data.index`, `data.context`, `data.limits.nodes` | refused | used | used |
 | `data.hops`, `data.resolution`, `data.samples` | refused | refused | refused |
 | `data.haplotypes` | used for the walk rows alone, so refused without `rows.show` | used | used |

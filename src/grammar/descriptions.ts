@@ -47,6 +47,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'each segment\'s share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks\' counts',
   'data.samples.url':
     'a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name',
+  'data.nodes.url':
+    'a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field any node channel or `labels.nodes.field` may name',
   'data.limits.nodes':
     'the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default',
   'data.limits.bp': 'the longest `data.region` a spec may ask for',
@@ -166,6 +168,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`',
   'labels.reference.value':
     "the reference's name in the key, such as `hg38 chr6`",
+  'labels.nodes.field':
+    'writes each node its value of this field on it, such as a `data.nodes` column of names; a node with no value is left unnamed',
   'facet.field':
     'a panel per `walk`, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
   'facet.columns': 'panels across; fitted unset',

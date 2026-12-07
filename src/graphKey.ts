@@ -6,7 +6,7 @@ import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { isDepthLinear } from './grammar/channels'
-import { LINK_ACCESSORS, NODE_ACCESSORS } from './grammar/fields'
+import { LINK_ACCESSORS, nodeValue } from './grammar/fields'
 import { compileWidthScale, cssAbgr, hashesValues } from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
@@ -703,7 +703,7 @@ export function walkScaleEntries(graph: Graph, channel: NumberChannel) {
 const KEY_SAMPLES = 9
 const PAPER = packAbgr(255, 255, 255, 255)
 
-const FIELD_WORDS: Record<LinkField | NodeField, string> = {
+const FIELD_WORDS: Readonly<Record<string, string>> = {
   node: 'node',
   order: 'load order',
   depth: 'depth',
@@ -715,9 +715,11 @@ const FIELD_WORDS: Record<LinkField | NodeField, string> = {
   from: 'node left',
   to: 'node entered',
   skipped: 'bp skipped',
-}
+} satisfies Record<LinkField | NodeField, string>
 
-const fieldValueText = (field: LinkField | NodeField, value: number) =>
+const fieldWords = (field: string) => FIELD_WORDS[field] ?? field
+
+const fieldValueText = (field: string, value: number) =>
   field === 'length' || field === 'skipped'
     ? formatBp(value)
     : field === 'frequency'
@@ -740,10 +742,7 @@ function keyValues(
         .slice(0, KEY_SAMPLES)
 }
 
-const keyRange = (
-  field: LinkField | NodeField,
-  scale: ColorScale | NumberScale | undefined,
-) =>
+const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
   scale?.domainMin === undefined || scale.domainMax === undefined
     ? undefined
     : scale.domainMin === scale.domainMax
@@ -755,14 +754,14 @@ const HASHED_BANDS = 5
 // A few of the hues a scale hashes its values to, as hard-edged bands
 function hashedEntry(
   key: string,
-  field: NodeField,
+  field: string,
   values: readonly FieldValue[],
   inkAt: (value: FieldValue) => number,
 ): GraphKeyEntry {
   const inks = [...new Set(values)].slice(0, HASHED_BANDS).map(inkAt)
   return {
     key,
-    text: `a random hue per ${FIELD_WORDS[field]}`,
+    text: `a random hue per ${fieldWords(field)}`,
     swatch: {
       kind: 'scale',
       stops: inks.flatMap((ink, i) => [
@@ -778,7 +777,7 @@ const onPaper = (ink: number) => mixAbgr(ink, PAPER, 1 - abgrAlpha(ink) / 255)
 function channelEntry(
   key: string,
   text: string,
-  field: LinkField | NodeField,
+  field: string,
   scale: ColorScale | NumberScale | undefined,
   values: () => readonly FieldValue[],
   inkAt: (value: FieldValue) => number,
@@ -995,13 +994,13 @@ export function graphKey(
 
   const nodeColor = o.spec.nodes?.encoding?.color
   const nodeColorField = nodeColor?.field
-  const drawnNodeValues = (field: NodeField) => () =>
+  const drawnNodeValues = (field: string) => () =>
     graph.nodes
       .filter(
         node =>
           !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id)),
       )
-      .map(node => NODE_ACCESSORS[field](node, paint.fields))
+      .map(node => nodeValue(node, field, paint.fields))
   const nodeColorEntries: GraphKeyEntry[] =
     nodeColorField &&
     nodeColorField !== 'position' &&
@@ -1017,7 +1016,7 @@ export function graphKey(
               )
             : channelEntry(
                 'node-color',
-                `nodes by ${FIELD_WORDS[nodeColorField]}`,
+                `nodes by ${fieldWords(nodeColorField)}`,
                 nodeColorField,
                 nodeColor.scale,
                 drawnNodeValues(nodeColorField),

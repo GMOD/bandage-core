@@ -38,7 +38,7 @@ import {
   widthRange,
 } from './channels'
 import { GRAPH_DEFAULTS, withDefaults } from './defaults'
-import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from './fields'
+import { LINK_ACCESSORS, fieldContext, isNodeField, nodeValue } from './fields'
 import { graphSpecOf, refused } from './read'
 import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
 import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
@@ -56,7 +56,7 @@ import type {
   LinkField,
   NamedPass,
   NodeEncoding,
-  NodeField,
+  NodeColumn,
   LinkNumberField,
   NodeNumberField,
   NumberChannel,
@@ -96,8 +96,8 @@ function extent(values: readonly (number | string | undefined)[]) {
     : { min: 0, max: 1 }
 }
 
-const nodeValues = (field: NodeField, context: Context) =>
-  loaded(context.graph).map(node => NODE_ACCESSORS[field](node, context.fields))
+const nodeValues = (field: NodeColumn, context: Context) =>
+  loaded(context.graph).map(node => nodeValue(node, field, context.fields))
 
 function positionDomain(context: Context) {
   const { region, fields } = context
@@ -117,13 +117,13 @@ const maxRank = (graph: Graph) =>
     0,
   )
 
-const defaultScheme = (field: NodeField) =>
+const defaultScheme = (field: NodeColumn) =>
   NODE_DEFAULT_SCHEMES.find(([f]) => f === field)?.[1]
 
 const typeOf = (field: string) =>
   NOMINAL_FIELDS.includes(field) ? 'ordinal' : 'linear'
 
-function colorDomain(field: NodeField, context: Context) {
+function colorDomain(field: NodeColumn, context: Context) {
   const { min, max } = extent(nodeValues(field, context))
   return field === 'position'
     ? positionDomain(context)
@@ -134,7 +134,17 @@ function colorDomain(field: NodeField, context: Context) {
         : { domainMin: min, domainMax: max }
 }
 
-const INVALID_COLORS: Partial<Record<NodeField, string>> = {
+// A node table column's values, each once, in order
+const columnValues = (field: NodeColumn, context: Context) =>
+  [
+    ...new Set(
+      nodeValues(field, context).flatMap(value =>
+        value === undefined || value === '' ? [] : [String(value)],
+      ),
+    ),
+  ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+
+const INVALID_COLORS: Readonly<Partial<Record<string, string>>> = {
   position: OFF_REFERENCE_COLOR,
   rank: MISSING_COLOR,
 }
@@ -144,12 +154,12 @@ const hasDomain = (scale: ColorScale | NumberScale) =>
   (scale.domainMin !== undefined && scale.domainMax !== undefined)
 
 function nodeColor(
-  channel: ColorChannel<NodeField> | undefined,
+  channel: ColorChannel<NodeColumn> | undefined,
   context: Context,
   boxes: boolean,
-): ColorChannel<NodeField> {
+): ColorChannel<NodeColumn> {
   const anchored = !!context.graph.anchoredBy && !boxes
-  const implied: ColorChannel<NodeField> = anchored
+  const implied: ColorChannel<NodeColumn> = anchored
     ? { field: 'position' }
     : { value: UNIFORM_COLOR }
   const unset = channel?.field === undefined && channel?.value === undefined
@@ -168,7 +178,13 @@ function nodeColor(
         )
   const field = stated.field
   const scale = stated.scale ?? {}
-  const type = scale.type ?? (field ? typeOf(field) : 'linear')
+  const type =
+    scale.type ??
+    (field === undefined
+      ? 'linear'
+      : isNodeField(field)
+        ? typeOf(field)
+        : 'ordinal')
   const continuous = type === 'linear' || type === 'log' || type === 'sqrt'
   return field === undefined
     ? stated
@@ -178,6 +194,9 @@ function nodeColor(
           ...(continuous && !hasDomain(scale)
             ? colorDomain(field, context)
             : {}),
+          ...(type === 'ordinal' && !isNodeField(field) && !scale.domain
+            ? { domain: columnValues(field, context) }
+            : {}),
           type,
           ...(defaultScheme(field) && !scale.range
             ? { scheme: defaultScheme(field) }
@@ -186,6 +205,26 @@ function nodeColor(
           ...scale,
         },
       }
+}
+
+// The node channels that name a column no node of the graph has: a column
+// the node table lacks, or a table the host did not read
+function unheldColumns(
+  graph: Graph,
+  channels: readonly (readonly [string, NodeColumn | undefined])[],
+) {
+  return channels.flatMap(([path, field]) =>
+    field === undefined ||
+    isNodeField(field) ||
+    graph.nodes.some(node => node.fields?.[field] !== undefined)
+      ? []
+      : [
+          {
+            path,
+            reason: `names ${field}, which no node of data.nodes has, so it draws as unset`,
+          },
+        ],
+  )
 }
 
 function named<T>(
@@ -829,6 +868,12 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   )
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
+  context.fallbacks.push(
+    ...unheldColumns(graph, [
+      ['nodes.encoding.color.field', spec.nodes?.encoding?.color?.field],
+      ['labels.nodes.field', spec.labels?.nodes?.field],
+    ]),
+  )
   // a spec drawing walks as threads draws its nodes as thick as a lone thread
   // and more, where it states no width and there are walks to count, whether
   // or not this cut folds anything, so zooming in past the fold keeps the

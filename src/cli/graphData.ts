@@ -191,6 +191,7 @@ const CLI_READS = new Set([
   'data.limits.bp',
   'data.resolution',
   'data.samples.url',
+  'data.nodes.url',
   'genes.data.url',
   'genes.data.index',
   'genes.data.format.type',

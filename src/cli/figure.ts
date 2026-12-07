@@ -18,6 +18,7 @@ import {
 } from '../gbzCut'
 import { backboneGenes } from '../genes/backboneGenes'
 import { graphSpecOf } from '../grammar/read'
+import { nodeTableFromText } from '../nodeTable'
 import { specFigureInputs } from '../specFigure'
 import { decodeText } from './decodeText'
 import {
@@ -235,6 +236,7 @@ async function renderSpec(spec: GraphSpec, base: string) {
     isUrl(location) ? location : path.resolve(base, location)
   const source = await readSource(spec, base)
   const geneData = spec.genes?.data
+  const nodeData = spec.data?.nodes
   const { graph, layout, options } = await specFigureInputs(
     source.source,
     source.name,
@@ -243,6 +245,7 @@ async function renderSpec(spec: GraphSpec, base: string) {
       spec.genes?.show !== false && geneData?.url
         ? readGenes({ ...geneData, url: geneData.url }, laid, resolve)
         : undefined,
+    nodeData && nodeTableFromText(await text(resolve(nodeData.url))),
   )
   const abridged = 'abridged' in source ? source.abridged : undefined
   const figure = { ...options, abridged }

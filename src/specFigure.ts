@@ -9,6 +9,7 @@ import type { GeneModel } from './genes/genePins'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { WalkRow } from './layout/walkRows'
+import type { NodeTable } from './nodeTable'
 import type { Graph } from './types'
 
 // rows.kept's samples or sample#haplotypes in its order, `lifted` standing
@@ -29,17 +30,18 @@ function sharedOrder<R extends WalkRow>(reference: R, rows: readonly R[]) {
   return sharedRowOrder(all).flatMap(i => (i > 0 ? [all[i]!] : []))
 }
 
-// What bandage-figure hands figureSvg for a spec: the graph laid out, and the
-// walk rows rows.show draws under it, the reference row boxing the genes
-// `genesOf` reads
+// What bandage-figure hands figureSvg for a spec: the graph laid out, its
+// nodes joined to `nodeTable`, data.nodes read, and the walk rows rows.show
+// draws under it, the reference row boxing the genes `genesOf` reads
 export async function specFigureInputs(
   source: string | GraphTables,
   name: string,
   spec: GraphSpec,
   genesOf: (graph: Graph) => Promise<GeneModel[] | undefined> = () =>
     Promise.resolve(undefined),
+  nodeTable?: NodeTable,
 ) {
-  const { graph, layout } = await laidOutGraph(source, name, spec)
+  const { graph, layout } = await laidOutGraph(source, name, spec, nodeTable)
   const genes = await genesOf(graph)
   const rowSpec = spec.rows
   const compared =

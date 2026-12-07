@@ -1,6 +1,11 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
 import { DELETION_SPREAD, LINK_PX, nodeThickness } from '../grammar/channels'
-import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from '../grammar/fields'
+import {
+  LINK_ACCESSORS,
+  NODE_ACCESSORS,
+  fieldContext,
+  nodeValue,
+} from '../grammar/fields'
 import {
   compileColorScale,
   compileUnitScale,
@@ -144,7 +149,7 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
           node,
           colorField === undefined
             ? flat
-            : colorScale(NODE_ACCESSORS[colorField](node, fields)),
+            : colorScale(nodeValue(node, colorField, fields)),
         )
   const widthOf = (node: GraphNode) =>
     widthPx(

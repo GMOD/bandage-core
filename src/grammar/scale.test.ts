@@ -8,7 +8,12 @@ import {
   resolveEncoding,
   splitFamilies,
 } from '../walkEncoding'
-import { LINK_ACCESSORS, NODE_ACCESSORS, fieldContext } from './fields'
+import {
+  LINK_ACCESSORS,
+  NODE_ACCESSORS,
+  fieldContext,
+  nodeValue,
+} from './fields'
 import {
   LINK_WIDTH_PRESETS,
   NODE_COLOR_PRESETS,
@@ -40,7 +45,7 @@ import type {
   ColorChannel,
   ColorScale,
   GraphSpec,
-  NodeField,
+  NodeColumn,
   NumberChannel,
   Scheme,
 } from './spec'
@@ -78,13 +83,13 @@ function resolved(spec: GraphSpec, graph: Graph) {
   return out.spec
 }
 
-function painter(channel: ColorChannel<NodeField> | undefined, graph: Graph) {
+function painter(channel: ColorChannel<NodeColumn> | undefined, graph: Graph) {
   const context = fieldContext(graph)
   const colorOf = compileColorScale(channel?.scale)
   const field = channel?.field
   const value = cssAbgr(channel?.value ?? '')
   return (node: Graph['nodes'][number]) =>
-    field === undefined ? value : colorOf(NODE_ACCESSORS[field](node, context))
+    field === undefined ? value : colorOf(nodeValue(node, field, context))
 }
 
 describe.each(loaded)('node colours on $file', ({ graph }) => {

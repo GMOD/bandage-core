@@ -471,6 +471,7 @@ const data = shape({
   resolution: oneOf(DATA_RESOLUTIONS),
   frequencies: keyed(atLeast(0)),
   samples: shape({ url: text }, { required: ['url'] }),
+  nodes: shape({ url: text }, { required: ['url'] }),
   limits: shape({ nodes: atLeast(1, true), bp: atLeast(1, true) }),
 })
 
@@ -487,7 +488,16 @@ const layout = shape({
 
 const nodes = shape({
   encoding: shape({
-    color: colorChannel(NODE_FIELDS, SCHEMES, ONLY_FADED),
+    color: oneState(
+      shape({
+        field: refusing(text, value =>
+          typeof value === 'string' ? ONLY_FADED[value] : undefined,
+        ),
+        value: color,
+        scale: colorScaleOf(SCHEMES),
+        legend,
+      }),
+    ),
     strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
     width: shape({ scale: shape({ type: oneOf(BOX_WIDTH_SCALES) }) }),
     opacity: numberChannel(NODE_NUMBER_FIELDS, {}, unit),
@@ -662,6 +672,7 @@ const labels = shape({
   reference: oneState(
     shape({ field: oneOf(REFERENCE_LABEL_FIELDS), value: text }),
   ),
+  nodes: shape({ field: text }),
 })
 
 const facet = shape({
@@ -826,6 +837,26 @@ function sampleFieldProblems(read: GraphSpec) {
   ]
 }
 
+// A node channel's field: a field of the grammar's, or a column of the
+// node table data.nodes names
+function nodeFieldProblems(read: GraphSpec) {
+  const tabled = read.data?.nodes !== undefined
+  const named = [
+    ['nodes.encoding.color.field', read.nodes?.encoding?.color?.field],
+    ['labels.nodes.field', read.labels?.nodes?.field],
+  ] as const
+  return named.flatMap(([path, field]) =>
+    field === undefined || tabled || NODE_FIELDS.some(known => known === field)
+      ? []
+      : [
+          {
+            path,
+            message: `takes one of ${NODE_FIELDS.join(', ')}, or a column of data.nodes`,
+          },
+        ],
+  )
+}
+
 export function readGraphSpec(value: unknown) {
   const problems: Problem[] = []
   const read: GraphSpec | undefined = spec(value, '', problems)
@@ -834,7 +865,11 @@ export function readGraphSpec(value: unknown) {
   const all = [
     ...problems,
     ...(read
-      ? [...transformProblems(read.transform), ...sampleFieldProblems(read)]
+      ? [
+          ...transformProblems(read.transform),
+          ...sampleFieldProblems(read),
+          ...nodeFieldProblems(read),
+        ]
       : []),
   ]
   return read && all.length === 0 ? { spec: read } : { problems: all }

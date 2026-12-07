@@ -244,6 +244,7 @@ export interface GraphData {
   resolution?: (typeof DATA_RESOLUTIONS)[number]
   frequencies?: Readonly<Record<string, number>>
   samples?: { url: string }
+  nodes?: { url: string }
   limits?: { nodes?: number; bp?: number }
 }
 
@@ -281,8 +282,12 @@ export interface BoxWidth {
   scale?: { type?: (typeof BOX_WIDTH_SCALES)[number] }
 }
 
+// A node field of the grammar's, or a column of the node table data.nodes
+// names
+export type NodeColumn = NodeField | (string & {})
+
 export interface NodeEncoding {
-  color?: ColorChannel<NodeField>
+  color?: ColorChannel<NodeColumn>
   strokeWidth?: NumberChannel<NodeNumberField>
   width?: BoxWidth
   opacity?: NumberChannel<NodeNumberField>
@@ -414,6 +419,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
       field?: (typeof REFERENCE_LABEL_FIELDS)[number]
       value?: string
     }
+    nodes?: { field?: NodeColumn }
   }
   facet?: { field?: string; columns?: number; sort?: readonly string[] }
   legend?: {
@@ -458,6 +464,7 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'data.links': "the links a host's adapter or the CLI reads",
   'data.resolution': "the tier of a walk file a host's adapter reads",
   'data.samples.url': 'the sample table a host reads',
+  'data.nodes.url': 'the node table a host reads',
   'data.limits.nodes':
     "the most nodes a host's adapter or the CLI reads before it stops",
   'data.limits.bp': "the longest region a host's adapter or the CLI reads",

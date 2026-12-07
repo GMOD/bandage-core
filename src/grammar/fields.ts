@@ -8,7 +8,7 @@ import {
 } from '../nodeWidths'
 import { panSNSample } from '../pansn'
 import { referenceMidpoints } from '../referenceSpan'
-import { ROW_FIELDS } from './spec'
+import { NODE_FIELDS, ROW_FIELDS } from './spec'
 
 import type { Site } from '../levelOfDetail'
 import type { Graph, GraphEdge, GraphNode, GraphPath } from '../types'
@@ -16,6 +16,7 @@ import type { FieldValue } from './scale'
 import type {
   LaneField,
   LinkField,
+  NodeColumn,
   NodeField,
   RowField,
   SiteField,
@@ -68,6 +69,20 @@ export const NODE_ACCESSORS: Record<
   frequency: (node, { haplotypes }) => nodeFrequency(node, haplotypes),
   lifted: (node, { liftedNodes }) => liftedOf(liftedNodes, node.id),
 }
+
+export const isNodeField = (field: string): field is NodeField =>
+  NODE_FIELDS.some(known => known === field)
+
+// A node's value for a field of the grammar's, or for a column of the node
+// table, unset where its row has none
+export const nodeValue = (
+  node: GraphNode,
+  field: NodeColumn,
+  context: FieldContext,
+): FieldValue =>
+  isNodeField(field)
+    ? NODE_ACCESSORS[field](node, context)
+    : node.fields?.[field]
 
 export const nodePositionSpan = (node: GraphNode) =>
   isLoadedBackbone(node)

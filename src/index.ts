@@ -705,6 +705,7 @@ export type {
   LinkNumberChannel,
   LinkNumberField,
   NodeEncoding,
+  NodeColumn,
   NodeField,
   NodeNumberField,
   NumberChannel,
@@ -762,9 +763,14 @@ export {
   SITE_ACCESSORS,
   THREAD_ACCESSORS,
   fieldContext,
+  isNodeField,
   nodePositionSpan,
+  nodeValue,
   rowValue,
 } from './grammar/fields'
+export { nodeTableFromText, withNodeTable } from './nodeTable'
+export type { NodeTable } from './nodeTable'
+export { NODE_NAME_INK, NODE_NAME_PX, nodeNames } from './nodeNames'
 export type {
   FieldContext,
   LaneRow,

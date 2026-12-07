@@ -82,6 +82,9 @@ export interface GraphNode {
   // is
   carriers?: readonly SiteCarrier[]
   continuesPastRead?: 'start' | 'end' | 'both'
+  // the node table's row for the node, by its segment name: each column's
+  // value, read as a node field (nodeTable.ts)
+  fields?: Readonly<Record<string, string>>
 }
 
 export interface SiteCarrier {

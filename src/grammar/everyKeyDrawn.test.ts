@@ -15,7 +15,7 @@ import { tubeMapPicture } from '../tubeMap/draw'
 import { GRAPH_DEFAULTS } from './defaults'
 import { readGraphSpec, specPaths } from './read'
 import { resolvedSpecOf } from './resolve'
-import { HOST_DRAWN } from './spec'
+import { HOST_DRAWN, NODE_FIELDS } from './spec'
 
 import type { GeneModel } from '../genes/genePins'
 import type { GraphTables } from '../gfa/graphTables'
@@ -321,6 +321,11 @@ const TEXTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
   [/^facet\.field$/, ['walk', 'sample', 'haplotype']],
   [/\.legend\.title$/, ['Stated title']],
   [/^tubes\.encoding\.color\.field$/, ['walk', 'sample', 'haplotype', 'count']],
+  [
+    /^nodes\.encoding\.color\.field$/,
+    NODE_FIELDS.filter(field => field !== 'lifted'),
+  ],
+  [/^labels\.nodes\.field$/, ['node', 'length']],
   [
     /^data\.region$/,
     ['chr:1000-3000', 'chr11:5226000-5227500', 'chr1:1000-2000'],

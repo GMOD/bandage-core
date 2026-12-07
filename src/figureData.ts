@@ -30,6 +30,8 @@ import {
   foldedUnderBp,
   nodesNotDrawn,
 } from './levelOfDetail'
+import { NODE_NAME_PX, nodeNames } from './nodeNames'
+import { withNodeTable } from './nodeTable'
 import { withFrequencies } from './nodeWidths'
 import { LABEL_PX } from './overlayLabels'
 import { passBars } from './passBar'
@@ -63,6 +65,7 @@ import type { GraphTables } from './gfa/graphTables'
 import type { GraphKeySection } from './graphKey'
 import type { RowInk } from './layout/rowInks'
 import type { Fold } from './levelOfDetail'
+import type { NodeTable } from './nodeTable'
 import type {
   LaneSlide,
   LinkMark,
@@ -208,7 +211,7 @@ interface ExonRow {
 // placeholder's first, a gene's name, a bubble's, at the middle of its text,
 // `size` px tall, with the leader to what a gene's name names
 interface LabelRow {
-  kind: 'placeholder' | 'length' | 'gene' | 'bubble' | 'pass'
+  kind: 'placeholder' | 'length' | 'gene' | 'bubble' | 'pass' | 'name'
   item: string
   text: string
   size: number
@@ -1056,7 +1059,11 @@ export function figureData(
       item,
       text,
       size:
-        kind === 'length' || kind === 'placeholder' ? SIZE_LABEL_PX : LABEL_PX,
+        kind === 'length' || kind === 'placeholder'
+          ? SIZE_LABEL_PX
+          : kind === 'name'
+            ? NODE_NAME_PX
+            : LABEL_PX,
       x: toX(at.x),
       y: toY(at.y),
       x1: leader ? toX(leader.x1) : null,
@@ -1073,6 +1080,17 @@ export function figureData(
       label.text,
       label,
     )
+  }
+  for (const name of nodeNames(
+    graph,
+    layout.nodePositions,
+    spec.labels,
+    notDrawn,
+  )) {
+    pushLabel('name', name.node, name.text, {
+      x: name.at.x * axis.scaleX + fit.translateX,
+      y: name.at.y * axis.scaleY + fit.translateY,
+    })
   }
   for (const {
     item: { pin },
@@ -1368,23 +1386,28 @@ function checkLayout(mode: string) {
 // transform's steps run on it, then laid out by its layout mode, or by the
 // force engine where the mode leaves the layout to it, along layout.along's
 // path where it names one. The layout follows layout.along alone, so specs
-// that differ only in their reference or genes share one layout. The graph is GFA text, or a region read from a walk file
+// that differ only in their reference or genes share one layout. `nodeTable`
+// is data.nodes read, whose columns join each node's fields. The graph is GFA text, or a region read from a walk file
 // as tables. The spec is read here, and refused with every problem the reader
 // finds.
 export async function laidOutGraph(
   source: string | GraphTables,
   name: string,
   given: unknown,
+  nodeTable?: NodeTable,
 ) {
   const spec = graphSpecOf(given)
   const mode = spec.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
   checkLayout(mode)
-  const graph = transformedGraph(
-    withFrequencies(
-      loadGraph(source, name, { referencePath: spec.data?.reference }),
-      spec.data?.frequencies,
+  const graph = withNodeTable(
+    transformedGraph(
+      withFrequencies(
+        loadGraph(source, name, { referencePath: spec.data?.reference }),
+        spec.data?.frequencies,
+      ),
+      spec,
     ),
-    spec,
+    nodeTable,
   )
   const along = spec.layout?.along
   const laid = along === undefined ? graph : anchorGraph(graph, along)

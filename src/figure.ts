@@ -37,6 +37,7 @@ import {
   walkStripLabelsTree,
 } from './layout/walkStrip'
 import { nodesNotDrawn } from './levelOfDetail'
+import { NODE_NAME_INK, NODE_NAME_PX, nodeNames } from './nodeNames'
 import { countLanes } from './nodeWidths'
 import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
@@ -332,6 +333,12 @@ function sizeChip(x: number, y: number, text: string) {
   return `<rect x="${x - w / 2}" y="${y - SIZE_PX * 0.65}" width="${w}" height="${SIZE_PX * 1.3}" rx="3" fill="#fff" fill-opacity="0.8"/><text x="${x}" y="${y + SIZE_PX * 0.35}" font-family="Helvetica, Arial, sans-serif" font-size="${SIZE_PX}" fill="${SIZE_INK}" text-anchor="middle">${escapeAttr(text)}</text>`
 }
 
+// a node's name on a white backing, centred on the node
+function nameChip(x: number, y: number, text: string) {
+  const w = text.length * NODE_NAME_PX * 0.6 + 6
+  return `<rect x="${x - w / 2}" y="${y - NODE_NAME_PX * 0.7}" width="${w}" height="${NODE_NAME_PX * 1.4}" rx="3" fill="#fff" fill-opacity="0.85"/><text x="${x}" y="${y + NODE_NAME_PX * 0.35}" font-family="Helvetica, Arial, sans-serif" font-size="${NODE_NAME_PX}" font-weight="bold" fill="${NODE_NAME_INK}" text-anchor="middle">${escapeAttr(text)}</text>`
+}
+
 // The key's height sets the pane the drawing has, whose fit decides which
 // skips hold their dashes, which the key lists: settled once the key leaves
 // the drawing the pane it was laid out in
@@ -488,6 +495,17 @@ export function figureSvg(
     }
     for (const label of labels.sizes) {
       out.push(sizeChip(label.x, label.y, label.text))
+    }
+    if (!rows && !layout.tubeMap) {
+      for (const name of nodeNames(
+        graph,
+        layout.nodePositions,
+        spec.labels,
+        nodesNotDrawn(batch),
+      )) {
+        const at = screen(name.at)
+        out.push(nameChip(at.x, at.y, name.text))
+      }
     }
     if (rows) {
       const frame = { ...t, width: w, height: h, ...o.walkRowPitch }

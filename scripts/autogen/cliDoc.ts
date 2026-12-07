@@ -73,6 +73,7 @@ export const PROBES: readonly Probe[] = [
   },
   { key: 'data.resolution', spec: stating({ resolution: 'coarse' }) },
   { key: 'data.samples', spec: stating({ samples: { url: 'samples.tsv' } }) },
+  { key: 'data.nodes', spec: stating({ nodes: { url: 'nodes.tsv' } }) },
 ]
 
 const refuses = (spec: GraphSpec) => cliRefusals(spec).length > 0

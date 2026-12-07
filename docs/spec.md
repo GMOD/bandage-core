@@ -55,6 +55,8 @@ data:
   frequencies: an object whose values are each a number of 0 or more
   samples:
     url: a string (required)
+  nodes:
+    url: a string (required)
   limits:
     nodes: a whole number of 1 or more
     bp: a whole number of 1 or more
@@ -168,6 +170,8 @@ labels:
   reference:
     field: "assembly" | "walk"
     value: a string
+  nodes:
+    field: a string
 facet:
   field: a string
   columns: a whole number of 1 or more
@@ -221,6 +225,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.resolution` | `coarse`, `fine` |  | **Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom |
 | `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks' counts |
 | `data.samples.url` | a string; required |  | **Host:** a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name |
+| `data.nodes.url` | a string; required |  | **Host:** a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field any node channel or `labels.nodes.field` may name |
 | `data.limits.nodes` | a whole number of 1 or more |  | **Host:** the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default |
 | `data.limits.bp` | a whole number of 1 or more |  | **Host:** the longest `data.region` a spec may ask for |
 
@@ -366,6 +371,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `labels.loops.show` | true or false | `true` | writes each loop off the reference its length |
 | `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6` |
 | `labels.reference.value` | a string |  | the reference's name in the key, such as `hg38 chr6` |
+| `labels.nodes.field` | a string |  | writes each node its value of this field on it, such as a `data.nodes` column of names; a node with no value is left unnamed |
 
 ### `facet`
 
@@ -404,7 +410,7 @@ channel narrows lists them.
 <!-- prettier-ignore-start -->
 | Channel | `field` | `value` | `scale` | `legend` |
 | --- | --- | --- | --- | --- |
-| `nodes.encoding.color` | `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
+| `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
 | `nodes.encoding.strokeWidth` | `order`, `depth`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
 | `nodes.encoding.width` |  |  | `type` (`log`, `linear`, `identity`) |  |
 | `nodes.encoding.opacity` | `order`, `depth`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
@@ -431,7 +437,7 @@ nothing, and is refused.
 <!-- prettier-ignore-start -->
 | Key | Takes | What it does |
 | --- | --- | --- |
-| `field` | `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `haplotypes`, `count`, `walk`, `pass`, `progress`, or a string | the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both |
+| `field` | `order`, `depth`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `haplotypes`, `count`, `walk`, `pass`, `progress`, `position`, or a string | the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both |
 | `value` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | one colour or amount for every mark |
 | `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names |
 | `scale.domain` | a list, each a string or a number | an ordinal scale's values, or a threshold scale's cuts |
