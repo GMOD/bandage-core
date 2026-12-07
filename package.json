@@ -49,7 +49,7 @@
     "bench": "vitest bench --run",
     "autogen": "node scripts/autogen.ts",
     "prepack": "pnpm build",
-    "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && scripts/claims-gate.sh",
     "version": "node scripts/version.mjs",
     "postversion": "git push --follow-tags"
   },
