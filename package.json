@@ -64,7 +64,7 @@
     "@jbrowse/tubemap-core": "^5.0.0"
   },
   "devDependencies": {
-    "@jbrowse/autogen": "^1.2.1",
+    "@jbrowse/autogen": "^1.2.3",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "generic-filehandle2": "^2.7.1",

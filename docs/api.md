@@ -78,8 +78,8 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `widthAt(channel, px)` | A width channel stated `px` thick, its field over the range the resolver gives it there |
 | `resolveGraphSpec(spec, graph)` | The spec as drawn on a graph: every default filled, each domain measured, the walk lanes' colours assigned and each fallback named |
 | `resolvedSpecOf(value, graph)` | Reads a spec and resolves it on a graph, as `graphSpecOf` then `resolveGraphSpec` |
-| `HOST_DRAWN` (`grammar/spec`) | The spec keys a host draws or reads rather than core, each with why |
 | `specPaths()` (`grammar/read`) | Every path the spec reader accepts, from its own guards |
+| `HOST_DRAWN` (`grammar/spec`) | The spec keys a host draws or reads rather than core, each with why |
 | `tubeMapLayout(graph, spec, o)` (`layout/tubeMapLayout`) | The tube map as the resolved spec draws it: its tubes' stat, sort, colour, width and arrows, and its boxes' width |
 | `tubeMapReferenceLayout(graph, spec, o)` (`layout/tubeMapLayout`) | The tube map along the reference as the resolved spec draws it, as `tubeMapLayout` does |
 <!-- prettier-ignore-end -->

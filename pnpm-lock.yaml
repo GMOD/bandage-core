@@ -34,8 +34,8 @@ importers:
         version: 5.0.0
     devDependencies:
       '@jbrowse/autogen':
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^1.2.3
+        version: 1.2.3
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -254,8 +254,8 @@ packages:
   '@gmod/tabix@3.13.1':
     resolution: {integrity: sha512-usyBxD1EQ/wfIzeT/wQsqJBT6aGZwgaIFG94lBYFhWdK+csHjQU7t9i/iIjDSCIcZFTFiQ1TFp3McCMf4aH/4A==}
 
-  '@jbrowse/autogen@1.2.1':
-    resolution: {integrity: sha512-pG3TmuHldH/2OCQ75Rfsh4BvX81Q2q4id/U08HIu9OPA9ty5ahXEmDsBdqW4R2Tbpj5OOj0HUqT/IzGKvFxTJw==}
+  '@jbrowse/autogen@1.2.3':
+    resolution: {integrity: sha512-ccNv75E1Fa4gVmBcjplp2haQTIXz+JkmQNXf2PwMWunKNxEKsNqJVtyxt4jlT8axi8F/WPiJC3CRRHy4elEDqQ==}
     engines: {node: '>=22.15.0'}
 
   '@jbrowse/graph-fmmm-layout@1.1.0':
@@ -1486,7 +1486,7 @@ snapshots:
       '@jbrowse/quick-lru': 8.0.0
       generic-filehandle2: 2.7.1
 
-  '@jbrowse/autogen@1.2.1': {}
+  '@jbrowse/autogen@1.2.3': {}
 
   '@jbrowse/graph-fmmm-layout@1.1.0': {}
 
