@@ -135,6 +135,12 @@ A graph that folds a repeat onto one set of nodes can place several genes on the
 same nodes. Their names share one label, each written out, or counted when three
 or more differ only in a final number: `C4A, C4B`, `6 TSPY genes`.
 
+A reference that passes a node more than once, as a circular genome stored from
+a point inside a gene, or a repeat folded onto one set of nodes, has a gene on
+each pass: its exons are outlined on the node at every pass they lie on, read
+the way that pass reads the node, and each pass counts toward the share of the
+gene the drawing holds.
+
 A crowded drawing names some genes and not others. Names are kept in one order,
 the same at every zoom and pan: a gene the host highlights first, then the one
 with the most exon bp drawn, the longer gene, the gene nearer the middle of the

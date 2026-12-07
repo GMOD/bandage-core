@@ -1,3 +1,4 @@
+import { loadGraph } from '../pipeline'
 import { genesOverNode, namedGenePins } from './geneNames'
 import { genePins } from './genePins'
 
@@ -371,5 +372,49 @@ test("a haplotype's copy of a gene the reference names in another copy's name is
   expect(names([HAPLOTYPE])).toEqual([
     ['FIRST, LATER', ['r1', 'r2']],
     ['LATER · HG00097#1', ['ins']],
+  ])
+})
+
+// ring passes a twice, at 0 and again at 200, the second time backwards;
+// the graph names c by the strand its first link reads it on, c-
+const TWICE = `S\ta\t*\tLN:i:100
+S\tb\t*\tLN:i:100
+S\tc\t*\tLN:i:100
+L\ta\t+\tb\t+\t0M
+L\tb\t+\ta\t-\t0M
+L\ta\t-\tc\t+\t0M
+P\tring\ta+,b+,a-,c+\t*`
+
+const lineOf = (x: number) => [
+  { x, y: 0 },
+  { x: x + 100, y: 0 },
+]
+
+test('a gene on the reference lands on every pass it makes through a node, each the way that pass reads it', () => {
+  const graph = loadGraph(TWICE, 'twice', { referencePath: 'ring' })
+  const spanning = (start: number, end: number) => ({
+    name: 'G',
+    refName: 'ring',
+    start,
+    end,
+    strand: 1,
+    exons: [{ start, end }],
+  })
+  const positions = { 'a+': lineOf(0), 'b+': lineOf(200), 'c-': lineOf(400) }
+  const [second] = genePins(graph, [spanning(200, 250)], positions, true)
+  expect(second!.covered).toBe(1)
+  expect(second!.body).toEqual([{ nodeId: 'a+', from: 0.5, to: 1 }])
+  const [across] = genePins(graph, [spanning(50, 350)], positions, true)
+  expect(across!.covered).toBe(1)
+  expect(across!.body).toEqual([
+    { nodeId: 'a+', from: 0.5, to: 1 },
+    { nodeId: 'b+', from: 0, to: 1 },
+    { nodeId: 'a+', from: 0, to: 1 },
+    { nodeId: 'c-', from: 0.5, to: 1 },
+  ])
+  expect(across!.exonsByNode.map(e => [e.nodeId, e.stretches.length])).toEqual([
+    ['a+', 2],
+    ['b+', 1],
+    ['c-', 1],
   ])
 })

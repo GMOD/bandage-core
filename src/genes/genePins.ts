@@ -1,13 +1,9 @@
-import {
-  REFERENCE_RANK,
-  drawnAlongStable,
-  firstNodeAtOrAfter,
-  isAnchored,
-} from '../anchoredNodes'
+import { REFERENCE_RANK, isAnchored } from '../anchoredNodes'
 import { polylineSlice } from '../layout/mergeRuns'
 import { pathOrigin } from '../pathAnchoring'
-import { svgPath } from '../util/geometry'
+import { ownStrand, svgPath } from '../util/geometry'
 import { pushTo } from '../util/groups'
+import { partitionPoint } from '../util/partitionPoint'
 
 import type { AnchoredNode } from '../anchoredNodes'
 import type { Graph, NodeSegment } from '../types'
@@ -67,11 +63,19 @@ export interface GenePin {
   walks: number
 }
 
-// The nodes on one refName in offset order, for finding the nodes a gene lies
-// over without reading the rest. `reach` is the longest node: a node over a
-// gene's start begins no further before it than that.
+// A pass of the walk a node is anchored on through the node: where on the
+// walk's contig it starts, and the strand it reads the node on
+interface AnchoredPass {
+  node: AnchoredNode
+  start: number
+  strand: '+' | '-' | undefined
+}
+
+// Every pass of the walks on one refName in offset order, for finding the
+// nodes a gene lies over without reading the rest. `reach` is the longest
+// node: a pass over a gene's start begins no further before it than that.
 interface RefNameNodes {
-  nodes: AnchoredNode[]
+  passes: AnchoredPass[]
   reach: number
   reference: boolean
 }
@@ -108,6 +112,25 @@ function graphGenesOf(graph: Graph) {
 const spanKey = (gene: GeneModel) =>
   `${gene.refName}\t${gene.start}\t${gene.end}`
 
+// Each pass the walk a node is anchored on makes through it, where the
+// graph keeps its walks' visits, and else the one its anchor states
+function passesOf(graph: Graph, node: AnchoredNode) {
+  const visits = graph.pathVisits
+  const slot = visits?.slot(node.name) ?? -1
+  const walk = visits?.pathIndex(node.stable.refName) ?? -1
+  const passes: AnchoredPass[] = []
+  if (visits && slot >= 0 && walk >= 0) {
+    for (let i = visits.offsets[slot]!; i < visits.offsets[slot + 1]!; i++) {
+      if (visits.path[i] === walk) {
+        passes.push({ node, start: visits.start[i]!, strand: visits.strand(i) })
+      }
+    }
+  }
+  return passes.length > 0
+    ? passes
+    : [{ node, start: node.stable.start, strand: node.stable.strand }]
+}
+
 function anchoredByRefName(graph: Graph) {
   const byRefName = new Map<string, RefNameNodes>()
   for (const node of graph.nodes) {
@@ -116,15 +139,15 @@ function anchoredByRefName(graph: Graph) {
       const entry =
         byRefName.get(refName) ??
         byRefName
-          .set(refName, { nodes: [], reach: 0, reference: false })
+          .set(refName, { passes: [], reach: 0, reference: false })
           .get(refName)!
       entry.reference ||= node.stable.rank === REFERENCE_RANK
-      entry.nodes.push(node)
+      entry.passes.push(...passesOf(graph, node))
       entry.reach = Math.max(entry.reach, node.length)
     }
   }
-  for (const { nodes } of byRefName.values()) {
-    nodes.sort((a, b) => a.stable.start - b.stable.start)
+  for (const { passes } of byRefName.values()) {
+    passes.sort((a, b) => a.start - b.start)
   }
   return byRefName
 }
@@ -245,14 +268,14 @@ function walksStepping(graph: Graph, nodeSets: readonly ReadonlySet<string>[]) {
 }
 
 function alongLine(
-  node: AnchoredNode,
+  { node, strand }: AnchoredPass,
   from: number,
   to: number,
   stranded: boolean,
 ) {
   const a = node.length ? from / node.length : 0
   const b = node.length ? to / node.length : 0
-  return stranded && !drawnAlongStable(node)
+  return stranded && ownStrand(node.id) !== (strand ?? '+')
     ? ([1 - b, 1 - a] as const)
     : ([a, b] as const)
 }
@@ -285,14 +308,18 @@ export function genePins(
     const key = spanKey(gene)
     const under = known.walks.has(key) ? undefined : new Set<string>()
     const mid = (gene.start + gene.end) / 2
-    const { nodes, reach, reference } = onRefName
+    const { passes, reach, reference } = onRefName
     for (
-      let i = firstNodeAtOrAfter(nodes, gene.start - reach);
-      i < nodes.length && nodes[i]!.stable.start < gene.end;
+      let i = partitionPoint(
+        passes.length,
+        k => passes[k]!.start < gene.start - reach,
+      );
+      i < passes.length && passes[i]!.start < gene.end;
       i++
     ) {
-      const node = nodes[i]!
-      const nodeStart = node.stable.start
+      const pass = passes[i]!
+      const { node } = pass
+      const nodeStart = pass.start
       const nodeEnd = nodeStart + node.length
       if (nodeEnd <= gene.start) {
         continue
@@ -304,7 +331,7 @@ export function genePins(
       }
       nodeIds.add(node.id)
       const onNode = alongLine(
-        node,
+        pass,
         Math.max(nodeStart, gene.start) - nodeStart,
         Math.min(nodeEnd, gene.end) - nodeStart,
         stranded,
@@ -320,7 +347,7 @@ export function genePins(
           continue
         }
         const [from, to] = alongLine(
-          node,
+          pass,
           a - nodeStart,
           b - nodeStart,
           stranded,
@@ -336,14 +363,24 @@ export function genePins(
         for (const part of nodeParts) {
           parts.push(part)
         }
-        exonsByNode.push({ nodeId: node.id, d: nodeParts.join(''), stretches })
+        const passed = exonsByNode.find(e => e.nodeId === node.id)
+        if (passed) {
+          passed.d += nodeParts.join('')
+          passed.stretches.push(...stretches)
+        } else {
+          exonsByNode.push({
+            nodeId: node.id,
+            d: nodeParts.join(''),
+            stretches,
+          })
+        }
       }
       const pinBp = Math.min(Math.max(mid, nodeStart), nodeEnd)
       const distance = Math.abs(pinBp - mid)
       if (distance < atDistance) {
         atDistance = distance
         const [along] = alongLine(
-          node,
+          pass,
           pinBp - nodeStart,
           pinBp - nodeStart,
           stranded,
