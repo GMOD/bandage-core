@@ -1190,7 +1190,7 @@ test('by frequency with nodes not loaded and no AF tag draws no thickness, as de
   ).toBeDefined()
 })
 
-test('a node no walk steps has no pass, draws as a hairline by walks and keys as 0 walks', () => {
+test('a node no walk steps has no pass and draws as a hairline by walks, with no 0 walks row: the 1 walk row is the thinnest keyed', () => {
   const stray = load(`${GFA}\nS\tu1\tAAA\nL\tv3\t+\tu1\t+\t0M`, 'GRCh38')
   const u1 = stray.nodes.find(n => n.name === 'u1')!
   expect(u1.depth).toBe(0)
@@ -1209,25 +1209,23 @@ test('a node no walk steps has no pass, draws as a hairline by walks and keys as
   expect(scaleOf(thicknessKey(stray))?.map(([text]) => text)).toEqual([
     '2 walks',
     '1 walk',
-    '0 walks',
   ])
 })
 
 // A cut can list a link no walk drawn takes, such as another haplotype's skip
-// from v1 to v3, which draws at the floor of the walk thickness scale
-test('a link no drawn walk takes keys its own row under link thickness, below the thinnest walked one', () => {
+// from v1 to v3, or a circle's closing link, which draws at the floor of the
+// walk thickness scale
+test('a link no drawn walk takes keys no row of its own: the thinnest row is the floor', () => {
   const skipped = load(`${GFA}\nL\tv1\t+\tv3\t+\t0M`, 'GRCh38')
   const rows = keyOf(skipped, { spec: LINKS_BY_WALKS }).find(
     s => s.id === 'link-width',
   )!.entries
-  const px = rows.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : NaN))
-  expect(rows.map(e => e.text)).toEqual(['1 walk', '0 walks'])
-  expect(px[1]).toBeLessThan(px[0]!)
+  expect(rows.map(e => e.text)).toEqual(['1 walk'])
 })
 
 // The walk takes a+ to b+ and b+ to c+, and the inversion links between the
 // same nodes took its walks as their own: drawn as thick as the links beside
-// them, with no "0 walks" row to key them
+// them
 const INVERSIONS = `S\ta\tACGT
 S\tb\tGG
 S\tc\tTTT
@@ -1237,13 +1235,39 @@ L\tb\t+\tc\t+\t0M
 L\tb\t-\tc\t+\t0M
 W\tref\t0\tchr1\t0\t9\t>a>b>c`
 
-test('an inversion link no walk takes keys the "0 walks" row beside the link the walk takes', () => {
+test('an inversion link no walk takes keys no "0 walks" row beside the link the walk takes', () => {
   const inversions = load(INVERSIONS, 'ref')
   expect(
     keyOf(inversions, { spec: LINKS_BY_WALKS })
       .find(s => s.id === 'link-width')!
       .entries.map(e => e.text),
-  ).toEqual(['1 walk', '0 walks'])
+  ).toEqual(['1 walk'])
+})
+
+// A circle's P line stops short of its closing link, c+ to a+, which counts
+// no pass, as the toxoplasma mitochondrial circles' do
+const CIRCLE = `S\ta\tACGT
+S\tb\tGG
+S\tc\tTTT
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\tc\t+\ta\t+\t0M
+L\ta\t+\tc\t+\t0M
+P\tone\ta+,b+,c+\t*
+P\ttwo\ta+,c+\t*`
+
+test("a lifted circle's thickness rows end at 1 walk, with no row for its closing link's 0 passes", () => {
+  const circle = load(CIRCLE, 'one')
+  const key = keyOf(circle, {
+    spec: BY_WALKS,
+    lift: lifting(circle, ['one']),
+  })
+  expect(
+    key.find(s => s.id === 'node-width')?.entries.map(e => e.text),
+  ).toEqual(['2 walks', '1 walk'])
+  expect(
+    key.flatMap(s => s.entries).filter(e => e.text.startsWith('0 ')),
+  ).toEqual([])
 })
 
 test('an inversion link no walk takes draws at the floor, under the link the walk takes', () => {

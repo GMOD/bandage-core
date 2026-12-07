@@ -10,13 +10,7 @@ import { LINK_ACCESSORS, nodeValue } from './grammar/fields'
 import { compileWidthScale, cssAbgr, hashesValues } from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
-import {
-  MIN_WALKS_PX,
-  UNWALKED_PX,
-  laneWidthPx,
-  linkPasses,
-  walksRevisit,
-} from './nodeWidths'
+import { MIN_WALKS_PX, laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix } from './pansn'
 import { referenceLabel } from './reference'
 import {
@@ -1143,31 +1137,13 @@ export function graphKey(
   }))
   const walksScale = walkScaleEntries(graph, nodeChannel)
   const linksByWalks = isDepthLinear(linkChannel) && !o.marks.ribbons
-  const unwalked = graph.edges.some(edge => linkPasses(edge) === 0)
-  const unwalkedEntry = widthEntry(
-    'link-width-0',
-    walksUnit(graph, 0),
-    UNWALKED_PX,
-    EDGE_DEFAULT_COLOR,
-  )
-  const zeroWalks =
-    (linksByWalks && unwalked) ||
-    graph.nodes.some(
-      n =>
-        n.depth === 0 &&
-        !n.placeholder &&
-        (!o.marks.nodes || o.marks.nodes.has(n.id)),
-    )
   const nodeWidthEntries: GraphKeyEntry[] = !drawsNodes
     ? []
     : linearDepth &&
         (o.marks.widthsVary || (linksByWalks && o.marks.linkWidthsVary))
-      ? [
-          ...walksScale.map(({ key, text, px }) =>
-            widthEntry(key, text, px, REFERENCE_RAMP_ALT_COLOR),
-          ),
-          ...(zeroWalks ? [unwalkedEntry] : []),
-        ]
+      ? walksScale.map(({ key, text, px }) =>
+          widthEntry(key, text, px, REFERENCE_RAMP_ALT_COLOR),
+        )
       : !o.marks.widthsVary
         ? []
         : byFrequency
@@ -1195,17 +1171,14 @@ export function graphKey(
   const linkWidthEntries: GraphKeyEntry[] = !drawsNodes
     ? []
     : linksByWalks && !linksWithNodes
-      ? [
-          ...walkScaleEntries(graph, linkChannel).map(({ key, text, px }) =>
-            widthEntry(`link-${key}`, text, px, EDGE_DEFAULT_COLOR),
-          ),
-          ...(unwalked ? [unwalkedEntry] : []),
-        ]
+      ? walkScaleEntries(graph, linkChannel).map(({ key, text, px }) =>
+          widthEntry(`link-${key}`, text, px, EDGE_DEFAULT_COLOR),
+        )
       : []
-  const walksRange = (channel: NumberChannel, zero: boolean) =>
-    `${zero ? 0 : 1} to ${walksUnit(graph, channel.scale?.domainMax ?? 1)}`
+  const walksRange = (channel: NumberChannel) =>
+    `1 to ${walksUnit(graph, channel.scale?.domainMax ?? 1)}`
   const nodeRange = linearDepth
-    ? { px: walksScale[0]!.px, text: walksRange(nodeChannel, zeroWalks) }
+    ? { px: walksScale[0]!.px, text: walksRange(nodeChannel) }
     : byFrequency
       ? {
           px: frequencies[0]!.widthPx,
@@ -1240,7 +1213,7 @@ export function graphKey(
       ? [
           widthEntry(
             'link-width',
-            `links ${walksRange(linkChannel, unwalked)}`,
+            `links ${walksRange(linkChannel)}`,
             walkScaleEntries(graph, linkChannel)[0]!.px,
             EDGE_DEFAULT_COLOR,
           ),

@@ -1702,7 +1702,7 @@ W\th1\t1\tchr\t0\t1000000\t>a>c`,
   expect(lines.filter(line => line.includes('not drawn'))).toEqual([])
 })
 
-test('the key gives a link no haplotype walks both ends of as 0 haplotypes', () => {
+test('the key gives a link no haplotype walks both ends of no 0 haplotypes row', () => {
   const { graph } = folded()
   const thin = {
     ...graph,
@@ -1724,6 +1724,6 @@ test('the key gives a link no haplotype walks both ends of as 0 haplotypes', () 
     marks: drawnMarks([batch]),
   })
   expect(
-    key.flatMap(s => s.entries).find(e => e.key === 'link-width-0')?.text,
-  ).toBe('0 haplotypes')
+    key.flatMap(s => s.entries).filter(e => e.text.startsWith('0 ')),
+  ).toEqual([])
 })
