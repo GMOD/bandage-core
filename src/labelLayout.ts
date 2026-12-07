@@ -602,10 +602,11 @@ function cutCentresOf(nodes: readonly GraphNode[]) {
   })
 }
 
-// The line from a gene's name to its pin, in screen px: where an exon outline
-// rings the pin, to the point of that ring nearest the name, so it stops at
-// the ring and does not aim through it at a node beyond, else to the edge of
-// the pin's node nearer the name; it leans where the name slid sideways
+// The line from a gene's name to its pin, in screen px: where the gene's exon
+// outlines reach within a name's drop of the pin, to the point of them
+// nearest the name, so it stops at a ring and does not aim past it at a node
+// beyond, else to the edge of the pin's node nearer the name; it leans where
+// the name slid sideways
 export function geneLeader(
   label: Point,
   pin: Point,
@@ -617,11 +618,12 @@ export function geneLeader(
     x: label.x,
     y: below ? label.y - LABEL_PX - 2 : label.y + LABEL_PAD,
   }
-  const ring = outline.filter(
+  const near = outline.filter(
     ({ a, b, halfWidth }) =>
-      distanceToSegment(pin.x, pin.y, a.x, a.y, b.x, b.y) <= halfWidth,
+      distanceToSegment(pin.x, pin.y, a.x, a.y, b.x, b.y) <=
+      halfWidth + GENE_PIN_DROP_PX,
   )
-  const end = nearestOnOutline(from, ring) ?? {
+  const end = nearestOnOutline(from, near) ?? {
     x: pin.x,
     y: pin.y + ((below ? 1 : -1) * contigThickness) / 2,
   }

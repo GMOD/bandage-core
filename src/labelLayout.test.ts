@@ -2609,9 +2609,26 @@ test("a gene's leader runs from the chip's top down to a pin above it, leaning w
   })
 })
 
-// HLA-DRB5's leader at the MHC ran from its chip above the line down through
-// its exon ring at the pin, aimed at the off-reference node of DRB4 below it
+// HLA-DRB5's leader at the MHC ran from its chip above the line down past its
+// exon ring beside the pin, aimed at the off-reference node of DRB4 below it
 test("a gene's leader ends on its exon outline, at the point nearest its chip", () => {
+  const beside = exonPin([exonOn('drb5', 70, 90, 100)], { x: 100, y: 100 })
+  const leaning = geneLeader(
+    { x: 100, y: 70 },
+    { x: 100, y: 100 },
+    6,
+    exonOutlinePieces(
+      beside,
+      p => p,
+      () => 3,
+    ),
+  )
+  expect(leaning.x2).toBeGreaterThan(90)
+  expect(leaning.x2).toBeLessThan(100)
+  expect(Math.hypot(leaning.x2 - 90, leaning.y2 - 100)).toBeCloseTo(
+    3 + EXON_RIM_PX,
+  )
+  expect(leaning.y2).toBeLessThan(100)
   const screen = (p: { x: number; y: number }) => p
   const outlined = exonPin([exonOn('drb5', 80, 120, 100)], { x: 100, y: 100 })
   const outline = exonOutlinePieces(outlined, screen, () => 3)
@@ -2628,7 +2645,7 @@ test("a gene's leader ends on its exon outline, at the point nearest its chip", 
   ).toEqual([])
 })
 
-test("a gene with no exon outline round its pin has its leader end at its pin's node", () => {
+test("a gene with no exon outline within a name's drop of its pin has its leader end at its pin's node", () => {
   const bare = exonPin([], { x: 100, y: 100 })
   const intronic = exonPin([exonOn('far', 140, 180, 100)], { x: 100, y: 100 })
   for (const unringed of [bare, intronic]) {
