@@ -1237,6 +1237,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
                   lanePositions(),
                 ),
               ),
+              highlight.slots,
+              new Set([...collapse.siteOf.keys(), ...collapse.within.keys()]),
             ),
         )
       : undefined
@@ -1267,14 +1269,21 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       : counted
         ? counted.offsets[lane]!
         : (lane - (liftedWalks.length - 1) / 2) * laneWidth
-  // a thread's offset at one point of a node, eased along its walk
+  // a thread's or flat lane's offset at one point of a node, eased along its
+  // walk
   const threadOffsetAt = (
     frame: VisitFrame | undefined,
     at: number,
+    laneWidth: number,
     fallback: number,
   ) => {
     const eased = frame?.offsets?.[at] ?? frame?.offset
-    return eased === undefined ? fallback : eased * thinned
+    const slot = frame?.slots?.[at] ?? frame?.slot
+    return eased !== undefined
+      ? eased * thinned
+      : slot !== undefined
+        ? slot * laneWidth
+        : fallback
   }
   const laneHalfWidth = (laneWidth: number, lane: number) =>
     Math.max(
@@ -1389,6 +1398,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ? threadOffsetAt(
             frame,
             at,
+            laneWidthOf(id),
             laneOffset(id, laneWidthOf(id), lane, thread),
           )
         : 0,
@@ -1740,11 +1750,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const frame =
       lines?.frames.get(nodeId)?.[lane]?.[visitOf(lane, nodeId, thread)]
     const normals = laneNormalsOf(nodeId, segments, frame)
-    const offsets = frame?.offsets?.map(o => o * thinned * worldPerScreenPx)
+    const offsets =
+      frame?.offsets?.map(o => o * thinned * worldPerScreenPx) ??
+      frame?.slots?.map(slot => slot * laneWidth * worldPerScreenPx)
     const offsetX = offsets
       ? (offsets[Math.floor(offsets.length / 2)] ?? 0)
-      : threadOffsetAt(frame, 0, laneOffset(nodeId, laneWidth, lane, thread)) *
-        worldPerScreenPx
+      : threadOffsetAt(
+          frame,
+          0,
+          laneWidth,
+          laneOffset(nodeId, laneWidth, lane, thread),
+        ) * worldPerScreenPx
     return {
       points: offsetPolyline(
         lanePointsOf(segments, frame),

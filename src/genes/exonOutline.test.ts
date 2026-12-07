@@ -46,6 +46,41 @@ describe('exonStretches', () => {
     expect(s!.inner).toBe(14)
   })
 
+  it('clears the lanes as far out as the lift plans them on the node, not every lifted walk', () => {
+    const lift = {
+      nodeIds: new Set(['a+', 'b+']),
+      walks: [1, 2, 3, 4],
+      slots: new Map([
+        [
+          'a+',
+          new Map([
+            [0, -0.5],
+            [3, 0.5],
+          ]),
+        ],
+        [
+          'b+',
+          new Map([
+            [0, -1.5],
+            [3, 1.5],
+          ]),
+        ],
+      ]),
+    }
+    const [a, b] = exonStretches(
+      [
+        pin([
+          { nodeId: 'a+', d: 'M0,0L10,0', stretches: [] },
+          { nodeId: 'b+', d: 'M10,0L20,0', stretches: [] },
+        ]),
+      ],
+      () => 3,
+      lift,
+    )
+    expect(a!.inner).toBe(2 * 4 + 2)
+    expect(b!.inner).toBe(4 * 4 + 2)
+  })
+
   it('takes paths into the units the tree is drawn in', () => {
     const [s] = exonStretches(
       [pin([{ nodeId: 'a+', d: 'M0,0L10,0', stretches: [] }])],

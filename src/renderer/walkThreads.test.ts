@@ -1,5 +1,6 @@
 import { parseGFA } from '../gfa-core/index'
 import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { anchorGraph } from '../pathAnchoring'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
 import { drawnSpec } from './specFixtures.fixture'
@@ -54,13 +55,16 @@ function drawn(
     scale = 1,
     deletions,
     viewportBounds,
+    along,
   }: {
     scale?: number
     deletions?: number[]
     viewportBounds?: { minX: number; minY: number; maxX: number; maxY: number }
+    along?: string
   } = {},
 ) {
-  const graph = convertGFAToGraph(parseGFA(gfa))
+  const loaded = convertGFAToGraph(parseGFA(gfa))
+  const graph = along ? anchorGraph(loaded, along) : loaded
   const spec = specOf(graph, walks)
   const highlight = walkLift(graph, spec)!
   const batch = buildGeometry({
@@ -192,6 +196,59 @@ test('a band of threads never grows wider than MAX_BAND_PX, but for the floor un
   )
   expect(bandAt(few.strokes('v1+'))).toBeLessThan(MAX_BAND_PX)
   expect(passesKey(few.highlight.walks)).toBe(PASSES_KEY)
+})
+
+// ref and c take v2, a leaves them for its own x beside it, away for a
+// fifth of the reference
+const DETOUR = `S\tv1\tAAAA
+S\tv2\tCC
+S\tx\tTT
+S\tv3\tGGG
+L\tv1\t+\tv2\t+\t0M
+L\tv2\t+\tv3\t+\t0M
+L\tv1\t+\tx\t+\t0M
+L\tx\t+\tv3\t+\t0M
+W\tref\t0\tchr\t0\t9\t>v1>v2>v3
+${walk('a', '>v1>x>v3')}
+${walk('c', '>v1>v2>v3')}`
+
+const detourAt: Record<string, NodeSegment[]> = {
+  'v1+': [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+  ],
+  'v2+': [
+    { x: 140, y: 0 },
+    { x: 240, y: 0 },
+  ],
+  'x+': [
+    { x: 140, y: 60 },
+    { x: 240, y: 60 },
+  ],
+  'v3+': [
+    { x: 280, y: 0 },
+    { x: 380, y: 0 },
+  ],
+}
+
+test('where a walk leaves the reference for long, the lanes left close up in their order, and its own runs along the middle of its arm', () => {
+  const { strokes } = drawn(
+    DETOUR,
+    ['ref#0#chr', 'a#1#chr', 'c#1#chr'],
+    detourAt,
+    { along: 'ref' },
+  )
+  const lane = strokes('v1+')[0]!.thickness * 2
+  const at = (id: string) => strokes(id).map(s => [s.walk, s.offsetX!])
+  const all = at('v1+')
+  expect(all.map(([index]) => index)).toEqual([0, 1, 2])
+  expect(all.map(([, o]) => Math.abs(o!))).toEqual([lane, 0, lane])
+  const shared = at('v2+')
+  expect(shared.map(([index]) => index)).toEqual([0, 2])
+  expect(shared.map(([, o]) => Math.abs(o!))).toEqual([lane / 2, lane / 2])
+  expect(Math.sign(shared[0]![1]!)).toBe(Math.sign(all[0]![1]!))
+  expect(bandAt(strokes('v2+'))).toBeCloseTo(2 * lane)
+  expect(at('x+')).toEqual([[1, 0]])
 })
 
 test('threads only where walks lifted together pass a node more than once', () => {

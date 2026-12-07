@@ -482,6 +482,9 @@ export interface VisitFrame {
   // the whole node, or `offsets` at each point where it changes along it
   offset?: number
   offsets?: number[]
+  // a flat lane's place in lanes, as `offset` and `offsets` are in px
+  slot?: number
+  slots?: number[]
 }
 
 // Which way each point's normal faces, so a walk's lanes keep the side the
@@ -648,13 +651,9 @@ export function laneLines(
         continue
       }
       const first = firstFrame[i]!
-      // without threads a frame carries no offsets of its own to keep apart
-      own[i] =
-        !smooth && shared[i]
-          ? first
-          : shared[i]
-            ? { normals: first.normals, shifts: first.shifts }
-            : newFrame(first.normals.length)
+      own[i] = shared[i]
+        ? { normals: first.normals, shifts: first.shifts }
+        : newFrame(first.normals.length)
       place(ids[i]!, walk, visits[i]!, own[i]!)
     }
     stepFrames.push(own)
@@ -1337,21 +1336,59 @@ function easeOffsets(
       (o, p) => (o + shifted[p]!) * spread[p]!,
     )
     stepFrames[r]!.forEach((frame, i) => {
-      const from = starts[i]!
-      const to = starts[i + 1]!
-      let constant = true
-      for (let p = from + 1; constant && p < to; p++) {
-        constant = Math.abs(eased[p]! - eased[from]!) < 1e-9
+      const along = alongStep(run, eased, i)
+      if (typeof along === 'number') {
+        frame.offset = along
+      } else {
+        frame.offsets = along
       }
-      if (constant) {
-        frame.offset = eased[from]
-        return
+    })
+  })
+}
+
+// one value where it holds along the step's node, else one per node point
+function alongStep(run: LaneRun, eased: ArrayLike<number>, i: number) {
+  const from = run.starts[i]!
+  const to = run.starts[i + 1]!
+  let constant = true
+  for (let p = from + 1; constant && p < to; p++) {
+    constant = Math.abs(eased[p]! - eased[from]!) < 1e-9
+  }
+  const each = new Array<number>(to - from)
+  if (!constant) {
+    for (let p = from; p < to; p++) {
+      each[pointIndex(run, p)] = eased[p]!
+    }
+  }
+  return constant ? eased[from]! : each
+}
+
+// lanePlan's slots eased along each walk, held through a folded site
+function slotLanes(
+  runs: readonly LaneRun[],
+  { stepFrames, arcs }: ReturnType<typeof laneLines>,
+  slots: ReadonlyMap<string, ReadonlyMap<number, number>>,
+  half: number,
+  folded: ReadonlySet<string>,
+) {
+  runs.forEach((run, r) => {
+    const own = run.ids.map(id =>
+      folded.has(id) ? undefined : slots.get(id)?.get(run.walk),
+    )
+    const raw = new Float64Array(run.xs.length)
+    let kept = own.find(slot => slot !== undefined) ?? 0
+    own.forEach((slot, i) => {
+      kept = slot ?? kept
+      raw.fill(kept, run.starts[i], run.starts[i + 1])
+    })
+    const eased = windowMean(arcs[r]!, raw, half)
+    stepFrames[r]!.forEach((frame, i) => {
+      const along = alongStep(run, eased, i)
+      if (typeof along === 'number') {
+        frame.slot = along
+      } else {
+        frame.slots = along
       }
-      const offsets = new Array<number>(to - from)
-      for (let p = from; p < to; p++) {
-        offsets[pointIndex(run, p)] = eased[p]!
-      }
-      frame.offsets = offsets
     })
   })
 }
@@ -1365,6 +1402,8 @@ export function liftLanes(
     walks.map(w => w.route),
     nodePositions,
   ),
+  slots?: ReadonlyMap<string, ReadonlyMap<number, number>>,
+  folded: ReadonlySet<string> = new Set(),
 ) {
   const threaded = threadsPasses(walks)
   const passes = walks.map(w => w.mostPasses)
@@ -1409,6 +1448,14 @@ export function liftLanes(
       (THREAD_TAPER_PX / 2) * worldPerScreenPx,
       band / 2,
       bandScale(passes) * worldPerScreenPx,
+    )
+  } else if (slots) {
+    slotLanes(
+      runs,
+      lines,
+      slots,
+      (THREAD_TAPER_PX / 2) * worldPerScreenPx,
+      folded,
     )
   }
   const furthestShift = { dx: 0, dy: 0 }

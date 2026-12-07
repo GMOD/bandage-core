@@ -3,8 +3,9 @@ import { departureAt, gapParts } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
 import { resolveGraphSpec, walkLayerOf, walkSpecOf } from './grammar/resolve'
 import { compileColorScale, cssAbgr } from './grammar/scale'
+import { lanePlan } from './lanePlan'
 import { referenceWalkName } from './layout/walkRowRuns'
-import { countLaneWidthPx } from './nodeWidths'
+import { countLaneWidthPx, countLanes } from './nodeWidths'
 import { onOtherWalks } from './otherWalks'
 import { panSNContig } from './pansn'
 import {
@@ -16,6 +17,7 @@ import {
 import { rampPieces } from './referenceRampCss'
 import { FADED_ALPHA, NOT_LOADED_COLOR, abgrHex } from './renderer/colorBits'
 import { graphFields, graphPaint } from './renderer/graphPaint'
+import { threadsPasses } from './renderer/walkLanes'
 import { ownStrand } from './util/geometry'
 import { pushTo } from './util/groups'
 import { encodingStops, resolveEncoding, splitFamilies } from './walkEncoding'
@@ -139,6 +141,8 @@ export interface WalkLift {
   // where the spec's nodes.encoding.opacity fades the ink off the lift to
   // other than FADED_ALPHA: the alpha it is laid down at
   fadedAlpha?: number
+  // lanePlan's, where the walks are drawn as flat lanes
+  slots?: ReadonlyMap<string, ReadonlyMap<number, number>>
 }
 
 // What a lift's faded key says of what it draws in grey, or nothing where it
@@ -805,11 +809,16 @@ export function walkLift(
       ...(Math.abs(laneScale - 1) < 1e-9 ? {} : { laneScale }),
     }
   })
-  return liftOf(
-    walks,
-    [...channels.values()].map(positionDomainOf).find(d => d !== undefined),
-    paint.fadedAlpha,
-  )
+  const flat = walks.length > 1 && !threadsPasses(walks) && !countLanes(walks)
+  const slots = flat ? lanePlan(graph, walks) : undefined
+  return {
+    ...liftOf(
+      walks,
+      [...channels.values()].map(positionDomainOf).find(d => d !== undefined),
+      paint.fadedAlpha,
+    ),
+    ...(slots ? { slots } : {}),
+  }
 }
 
 // The scale every facet panel shares, as a faceted plot shares its axes
