@@ -248,16 +248,17 @@ const svg = figureSvg(graph, result, { spec, genes })
 - A host that has a haplotype's own annotation can add genes whose `refName` is
   that haplotype's walk, such as `HG00133#1#CM090050.1`. They are pinned on the
   nodes of that haplotype's own sequence
-- `layoutLabels` takes `highlighted: { genes, regions }`, the genes a host names
-  first and whatever the crowd: genes by name, and regions on the graph's own
-  contig names, each naming the genes it covers half or more of. Its
-  `genesNamed` says how many of the genes whose pins the pane draws are named,
-  and how many of the rest only a deeper zoom names, which `graphKey`'s
-  `genesNamed` writes under the gene outline: in the app only where a deeper
-  zoom names some, with advice to zoom in, and in print wherever some are left
-  unnamed. `genesForDeeperZoom` gives that second count without placing any
-  label, so a host that sizes its pane by the key knows before placing the
-  labels whether the key has that line
+- `layoutLabels` takes `highlighted: { genes, regions }`, the genes to name
+  first whatever the crowd: genes by name, and regions on the graph's own contig
+  names, each naming the genes it covers half or more of
+- `layoutLabels` returns `genesNamed`: how many of the genes whose pins the pane
+  draws are named, and how many more a deeper zoom would name. Pass it to
+  `graphKey`, which writes it under the gene outline: in the app only where a
+  deeper zoom names some, with advice to zoom in, and in print wherever some are
+  left unnamed
+- `genesForDeeperZoom` gives the second count without placing any label, so a
+  host that sizes its pane by the key knows beforehand whether the key has that
+  line
 
 [api.md](api.md#genes-and-variants) lists the other gene exports: the parsers,
 `genePins`, `namedGenePins`, `exonStretches` and the tube map's `tubeMapGenes`.

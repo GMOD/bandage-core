@@ -80,9 +80,7 @@ layout with one panel per haplotype:
 
 Each panel colors one haplotype's path yellow at its start and red at its end,
 on the same layout, so the panels show which loops each haplotype passes
-through. GRCh38 passes through the small loops. HG00097 adds one (+22.2 kb),
-HG01960 skips most of GRCh38's loops for the large one (+49.9 kb), and HG00133
-passes through both (+116 kb).
+through.
 
 ### The spec
 
@@ -98,10 +96,8 @@ itself, `bandage-figure` adds:
   database and a walk file are cut to it, so they need it
 - For a gbz-base database, `hg38` and `hs1` under `data.reference` name GRCh38
   and CHM13
-- `genes.data.url` names a GFF3, GTF or BED file whose genes the figure outlines
-  and names. A relative path is read from the spec's folder, and
-  `genes.data.contigs` needs no entry where the file writes `6` for the graph's
-  `chr6`. [Genes](genes.md) has a worked example
+- `genes.data.url` names a GFF3, GTF or BED file, read from the spec's folder
+  when relative. [Genes](genes.md) has a worked example
 - `layout.mode` is `force`, `auto`, `ordered` or `samplerows`: a figure draws no
   layout without nodes, such as walk rows alone or a tube map
 
@@ -172,17 +168,12 @@ reads genes from the one file `genes.data.url` names, with its
 - It warns of each fallback it takes on a key the spec states, such as a fold
   step that folds nothing or `paths.show` with more paths than colors tell
   apart, naming the key and what it drew instead
-- In walk rows, the figure outlines the spec's genes on the reference row, since
-  the gene positions are on the reference, and the key counts the other rows as
-  `no gene track for 3 rows`
 - `bandage-figure` saves the spec and its own version, such as
   `@jbrowse/bandage-core@4.0.25`, in each SVG's `<metadata>`. To draw the figure
   again, run that version on the spec:
   `npx -p @jbrowse/bandage-core@4.0.25 bandage-figure spec.json`
 - The JBrowse graph plugin and panbandage save the same drawing with **Export
   SVG**
-- To redraw every spec in [figures/](../figures) to `img/figure_<name>.svg`, run
-  `pnpm build`, then `node scripts/render-figures.mjs`
 
 ## bandage-fold
 
