@@ -518,6 +518,7 @@ test('what the fold kept is data, with no words for it, and not on the graph', (
   expect(events).toEqual([
     {
       kind: 'deletion',
+      form: 'detour',
       refStart: 1000,
       refEnd: 3001,
       haplotypes: 2,
@@ -529,6 +530,7 @@ test('what the fold kept is data, with no words for it, and not on the graph', (
     },
     {
       kind: 'inversion',
+      form: 'inversion',
       refStart: 1001,
       refEnd: 3001,
       haplotypes: 1,

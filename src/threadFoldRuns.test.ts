@@ -323,6 +323,7 @@ test('a branch that continues past the window states its far breakpoint, past th
 test("an open branch's node spans the reference out to its far breakpoint, and any other node has no such span", () => {
   const event = (fields: Partial<ThreadEvent>): ThreadEvent => ({
     kind: 'other',
+    form: 'departure',
     refStart: 100,
     refEnd: 500,
     haplotypes: 1,

@@ -810,6 +810,7 @@ export function foldedGraph(
 // it is drawn as or between
 export interface ThreadEvent {
   kind: Branch['kind']
+  form: Branch['form']
   refStart: number
   refEnd: number
   haplotypes: number
@@ -835,6 +836,7 @@ export function threadEvents(
   const threads = threadsOfFold(fold, tracks)
   return fold.branches.map(branch => ({
     kind: branch.kind,
+    form: branch.form,
     refStart: branch.refStart,
     refEnd: branch.refEnd,
     haplotypes: branch.haplotypes,
