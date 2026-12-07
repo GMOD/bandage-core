@@ -109,10 +109,19 @@ Each holds for every host that draws through core.
   the default, `linear`, 100 bp a character, or `identity`, a base a character)
   and `tubes.arrows.show`, on by default: arrowheads along each stretch a walk
   runs right to left through a box, so an inversion does not read as a detour.
-  tubemap-core 4.0 takes the same words in its `TubeMapSpec`: tubeMapLayout
+  tubemap-core 5.0 takes the same words in its `TubeMapSpec`: tubeMapLayout
   hands it the merge and unstrand steps, the box width with a linear scale's
   `domain` and `range` stated, and the tube width with `count` as its
-  `frequency`. A tube map has no key in core, so its channels take no `legend`
+  `frequency`; it also takes `walks` and `facet: { field: 'walk' }`. Its
+  `liftedWalkNames` resolves `walks[].name` as `walkNamesMatched` does, names
+  compared after `pathOrigin` (ported as `walkOrigin`), against the haplotypes
+  the host shows, so a hidden walk lifts nothing. A walk facet gives each lifted
+  walk a panel of every haplotype, with that walk lifted over the rest, and the
+  reads a last panel of their own, once two or more walks are lifted; fewer
+  leave one panel, as core's figure facets only when more than one walk is
+  lifted. Both order the walks' panels as `walks` names them, so a spec that
+  wants its reference first lists it first. A tube map has no key in core, so
+  its channels take no `legend`
 - **Nodes are a part.** A top-level `encoding` is inherited by every layer in
   Vega-Lite and in ggplot2, so the nodes' channels sit in `nodes.encoding`
 - **A spec folding walks to threads draws its nodes thick**: where it states a
