@@ -1,3 +1,11 @@
+## [27.0.0](https://github.com/GMOD/bandage-core/compare/v26.1.2...v27.0.0) (2026-12-07)
+
+### Other Changes
+
+- Every GFA loads through one route, its tables read by @gmod/gfa 1.1: S, L, P and W lines, GFA2's S and E lines, and the S tags a drawing reads (SN/SO/SR, a stated depth from dp/DP/RC/FC/KC, AF, SM, mv and nl), where P lines, those tags, GFA2 records and a segment declared twice used to fall back to parseGFA and convertGFAToGraph, which are gone. A P line's range is read as gfa-to-tabix reads it, with @gmod/gfa's pathRange. All 31 GFA fixtures of bandage-core, BandageJS and the JBrowse plugin built the same Graph by both routes before the old one was removed, and a load of kiv2_all.gfa written as P lines takes 1.35 s where it took 9.1 s. loadGraph takes a GFA as bytes as well as text, so a file larger than a string can hold reads; gfaGraph(source, name) is the Graph a GFA stands for, and gfaTables always returns tables, a GfaTables that adds the stated columns to GraphTables, which stays the same as @gmod/gfa-tabix's. A P line whose body is * and a W body that starts with no step now state no path, and graphTablesGFA writes an unstated walk end as * rather than -1, which read back as stated ([3c59518](https://github.com/GMOD/bandage-core/commit/3c595180bf97799e837f850c2601be03219d95e9))
+- Ask for @gmod/gfa-tabix 13.2.4, the reader the JBrowse plugin already takes, so a consumer gets one copy of its wording ([99ccab1](https://github.com/GMOD/bandage-core/commit/99ccab187fc3285b09788d2a0a7bb7a7e15872d2))
+- Wrap a layout-lab README line as the formatter asks ([d3a6336](https://github.com/GMOD/bandage-core/commit/d3a6336bcfbf7a8fed2a3843288b238199c4aa83))
+
 ## [26.1.2](https://github.com/GMOD/bandage-core/compare/v26.1.1...v26.1.2) (2026-12-07)
 
 ### Other Changes
