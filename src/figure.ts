@@ -509,8 +509,13 @@ export function figureSvg(
     for (const label of labels.sizes) {
       out.push(sizeChip(label.x, label.y, label.text))
     }
-    for (const name of labels.names) {
-      out.push(nameChip(name.x, name.y, name.text))
+    for (const { x, y, text, leader } of labels.names) {
+      out.push(
+        leader
+          ? `<line x1="${leader.x1}" x2="${leader.x2}" y1="${leader.y1}" y2="${leader.y2}" stroke="${NODE_NAME_INK}" stroke-width="0.8" stroke-opacity="0.6"/>`
+          : '',
+        nameChip(x, y, text),
+      )
     }
     if (rows) {
       const frame = { ...t, width: w, height: h, ...o.walkRowPitch }

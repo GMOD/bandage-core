@@ -13,6 +13,7 @@ import {
   layoutLabels,
 } from './labelLayout'
 import { SMALL_SITE_PX } from './levelOfDetail'
+import { nameChipBox } from './nodeNames'
 import { LABEL_PAD, boxAt, labelWidth, overlaps } from './overlayLabels'
 import { anchorGraph } from './pathAnchoring'
 import { buildGeometry } from './renderer/GeometryBuilder'
@@ -955,6 +956,44 @@ test("a loop's length over another node's ink moves along its loop to a spot cle
     }),
   )
   expect(sizes.map(l => [l.text, l.x, l.y])).toEqual([['148 kb', 350, 100]])
+})
+
+test("labels.lengths.show false writes no loop's length, as it writes no node's", () => {
+  const graph = bigLoop()
+  const { sizes } = layoutLabels(
+    source({
+      nodePositions: loopPositions,
+      nodeById: nodesById(graph.nodes),
+      graph,
+      drawnInk: inkOf(loopPositions),
+      labels: { lengths: { show: false } },
+    }),
+  )
+  expect(sizes).toEqual([])
+})
+
+// pantubemap's toxoplasma gene map wrote loop lengths over I and T
+test("a loop's length keeps off a node's name, which is placed first", () => {
+  const graph = bigLoop()
+  const named = (on: boolean) =>
+    layoutLabels(
+      source({
+        nodePositions: loopPositions,
+        nodeById: nodesById(graph.nodes),
+        graph,
+        drawnInk: inkOf(loopPositions),
+        named: on
+          ? [{ node: 'b', text: 'I', bp: 1, spots: [{ x: 400, y: 100 }] }]
+          : [],
+      }),
+    )
+  expect(named(false).sizes.map(l => [l.x, l.y])).toEqual([[400, 100]])
+  const { sizes, names } = named(true)
+  expect(names).toEqual([{ node: 'b', text: 'I', x: 400, y: 100 }])
+  expect(sizes).toHaveLength(1)
+  expect(
+    Math.hypot(sizes[0]!.x - 400, sizes[0]!.y - 100),
+  ).toBeGreaterThanOrEqual(50)
 })
 
 const crossings = (spots: NodeSegment[]) =>
@@ -2887,7 +2926,9 @@ const nodeName = (
   spots: { x: number; y: number }[],
 ) => ({ node, text, bp, spots })
 
-test("a node's name that would sit on a longer node's is not written", () => {
+// pantubemap's toxoplasma gene map drew Kp's chip over J's name, their
+// nodes' middles 2 px apart
+test("a node's name with no free spot along its node stands beside its middle on a leader, clear of the longer node's name", () => {
   const { names } = layoutLabels(
     source({
       named: [
@@ -2904,7 +2945,12 @@ test("a node's name that would sit on a longer node's is not written", () => {
       ],
     }),
   )
-  expect(names).toEqual([{ node: 'Kp', text: 'Kp', x: 400, y: 200 }])
+  const [kp, o] = names
+  expect(kp).toEqual({ node: 'Kp', text: 'Kp', x: 400, y: 200 })
+  expect(o).toMatchObject({ node: 'O', text: 'O' })
+  expect(overlaps(nameChipBox('O', o!), nameChipBox('Kp', kp!))).toBe(false)
+  expect(Math.hypot(o!.x - 404, o!.y - 203)).toBeLessThan(60)
+  expect(o!.leader).toMatchObject({ x2: 404 })
 })
 
 test("a node's name whose chip meets another's at its middle takes the next spot along its node", () => {

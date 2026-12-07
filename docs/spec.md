@@ -365,10 +365,10 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `labels.lengths.show` | true or false | `true` | writes every node's length on it; `false` writes only a placeholder's |
+| `labels.lengths.show` | true or false | `true` | writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only its share |
 | `labels.repeats.show` | true or false | `false` | **Host:** GGV's names over collapsed sites, by repeat family |
 | `labels.shares.show` | true or false | `false` | writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%` |
-| `labels.loops.show` | true or false | `true` | writes each loop off the reference its length |
+| `labels.loops.show` | true or false | `true` | writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop |
 | `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6` |
 | `labels.reference.value` | a string |  | the reference's name in the key, such as `hg38 chr6` |
 | `labels.nodes.field` | a string |  | writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label |

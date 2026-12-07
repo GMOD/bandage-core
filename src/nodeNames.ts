@@ -2,7 +2,7 @@ import { fieldContext, nodeValue } from './grammar/fields'
 import { polylinePointAt } from './layout/mergeRuns'
 
 import type { GraphSpec } from './grammar/spec'
-import type { Box, TakeBox } from './overlayLabels'
+import type { Box } from './overlayLabels'
 import type { Graph, NodeSegment } from './types'
 
 export const NODE_NAME_PX = 12
@@ -57,12 +57,3 @@ export function nodeNames(
 }
 
 export type NodeName = ReturnType<typeof nodeNames>[number]
-
-// Each name, in the order given, on the first of its spots, in screen px,
-// whose chip `take` finds free; a name with none free is not written
-export function placeNodeNames(names: readonly NodeName[], take: TakeBox) {
-  return names.flatMap(({ node, text, spots }) => {
-    const spot = spots.find(s => take(nameChipBox(text, s)))
-    return spot ? [{ node, text, x: spot.x, y: spot.y }] : []
-  })
-}

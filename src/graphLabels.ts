@@ -951,6 +951,7 @@ export function loopLabelCandidates({
   folded,
   pxPerBp,
   ink,
+  lengths,
   axis,
   translateX,
   translateY,
@@ -972,6 +973,8 @@ export function loopLabelCandidates({
   folded: ReadonlySet<string> | undefined
   pxPerBp: number
   ink: LengthInk
+  // whether lengths are written; where not, a loop writes its share alone
+  lengths: boolean
 }) {
   const { scaleX, scaleY } = axis
   const drawnLines = loopLinesCache(nodePositions, [loops], () =>
@@ -995,13 +998,17 @@ export function loopLabelCandidates({
     const names = new Set(loop.nodes.map(id => nodeNames?.get(id)))
     const [named] = names.size === 1 ? names : []
     const length = formatBpSpan(loop.least, loop.most)
-    const text = share ? `${length} · ${share}` : length
+    const text = !lengths
+      ? (share ?? '')
+      : share
+        ? `${length} · ${share}`
+        : length
     const halfW = labelHalfWidth(text)
     const spots = LENGTH_SPOTS.map(fraction =>
       screen(polylinePointAt(line, fraction)),
     ).filter(p => onPane(p, pane))
     const [middle] = spots
-    if (middle) {
+    if (middle && text !== '') {
       const total = ends.at(-1) ?? 0
       const middleNode =
         loop.nodes[ends.findIndex(end => end >= total / 2)] ?? loop.nodes[0]!

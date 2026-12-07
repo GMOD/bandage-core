@@ -1083,7 +1083,7 @@ export function figureData(
     )
   }
   for (const name of placed.names) {
-    pushLabel('name', name.node, name.text, name)
+    pushLabel('name', name.node, name.text, name, name.leader)
   }
   for (const {
     item: { pin },

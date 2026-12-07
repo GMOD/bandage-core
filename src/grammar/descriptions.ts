@@ -159,11 +159,12 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'rows.blocks.show':
     'letters the blocks of nodes off the reference that two or more rows walk',
   'labels.lengths.show':
-    "writes every node's length on it; `false` writes only a placeholder's",
+    "writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only its share",
   'labels.repeats.show': "GGV's names over collapsed sites, by repeat family",
   'labels.shares.show':
     'writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%`',
-  'labels.loops.show': 'writes each loop off the reference its length',
+  'labels.loops.show':
+    'writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop',
   'labels.reference.field':
     'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`',
   'labels.reference.value':

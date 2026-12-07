@@ -48,6 +48,9 @@ export interface LabelCandidate<T> {
   leader?: (x: number, y: number) => Leader
   // true: the label stands within its stack's reach of `nearest` or nowhere
   near?: boolean
+  // the label's width for a text, labelWidth's unless its chip is drawn
+  // otherwise
+  width?: (text: string) => number
 }
 
 export interface Leader {
@@ -309,7 +312,7 @@ export function placeLabels<T>(
   // when every row costs or the pane refused it, and stays put when another
   // label took one, which keeps a dense gene track to one lane
   const place = (c: LabelCandidate<T>, text: string) => {
-    const w = labelWidth(text)
+    const w = (c.width ?? labelWidth)(text)
     const first = stackFrom(c, w, c.y, c.y > frame.height / 2 ? -1 : 1)
     const flipped =
       first.best?.cost === 0 || c.flipY === undefined || first.crowded
@@ -377,15 +380,12 @@ export function placeLabels<T>(
     }
     const spot = led ?? stacked.best
     const text = led ? c.text : stacked.text
+    const w = (c.width ?? labelWidth)(text)
     if (
       spot &&
-      take(
-        boxAt(spot.x, spot.y, labelWidth(text)),
-        undefined,
-        c.leader?.(spot.x, spot.y),
-      )
+      take(boxAt(spot.x, spot.y, w), undefined, c.leader?.(spot.x, spot.y))
     ) {
-      out.push({ ...c, x: spot.x, y: spot.y, text, w: labelWidth(text) })
+      out.push({ ...c, x: spot.x, y: spot.y, text, w })
     }
   }
   return out
