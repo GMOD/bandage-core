@@ -1,3 +1,22 @@
+## [27.1.0](https://github.com/GMOD/bandage-core/compare/v27.0.0...v27.1.0) (2026-12-07)
+
+### Other Changes
+
+- A crowded drawing writes a length only on the node, loop or skip it names, biggest event first and the same at every zoom, where it stood lengths off their marks on leaders, a dozen or more around one loop as at GSTM1, C4 and a 54 kb insertion: a skip drawn as an arch writes the reference bp it leaves out, `18.1 kb`, with its share where shares show; on a row layout an insertion drawn as a stub writes its length just past its tip; lengths rank by the bp of their event, a node or loop ahead of a skip of the same bp, then nearness to the drawing's middle; a length is dropped where one ranked above it lies within half its width, on rows where their boxes overlap, so zooming in only adds lengths; a loop's length stands for the nodes it runs along; gene names take their room before any length, a placeholder's too; and no length is rationed by the pane's area ([875af4f](https://github.com/GMOD/bandage-core/commit/875af4f1e576d35134bd5bb3c42eeeab48cb7d58))
+- A gene's leader no longer runs along or within 2 px of another name's chip unless both leaders run to one point, where HPRC's HLA-DRB4 led down past HLA-DRB5's corner to a node beside DRB5's allele, so the node read as DRB5's; a name with no clear spot moves along its row or stacks instead. ([ff06790](https://github.com/GMOD/bandage-core/commit/ff06790d977392b51ab5a0ad01429d2a0d4d1378))
+
+  - 26.0.3 let any leader run along a chip's edge, meant for names stacked on one point; the rule now holds only where the two leaders end within 4 px of each other, whichever of the two is placed first
+  - A chip without a leader, a bubble's name or a length, keeps the same 2 px from every leader
+- The key's line under the gene outline shows only where a deeper zoom names genes the pane leaves unnamed, so a key with every gene named keeps no blank line, as worm's glc-1 and fly's Chkov1 did, and genes are counted only where the pane draws their pins, so fly's Strn-Mlck threads no longer say "2 of 3 genes named; zoom in for the rest" for a gene whose pin lies off the layout's end. ([09a7576](https://github.com/GMOD/bandage-core/commit/09a7576d1b512ac78b8a8a86f852611f5159881f))
+
+  - `genesNamed` gains `deeper`, the genes the room test leaves for a deeper zoom, which it knows before any name is placed; `genesForDeeperZoom(source)` gives that count without placing a label, so a host that sizes its pane by the key reserves the line only where it will be filled, and the key's height never waits on placement
+  - In the app the line reads `8 of 9 genes named; zoom in for the rest` only where `deeper` is above 0; a gene no spot by its pin takes is counted but draws no advice to zoom. In print the line counts every gene left unnamed, as before
+  - A gene the pane shows only past its pin, at the nearest drawn point of it, is counted where it is named and not otherwise
+- A skip writes no bp where lengths are turned off, and its share alone where shares show, where panbandage's KIV-2 kept a skip's "22.2 kb" with View → Node lengths off. ([3f3c3f5](https://github.com/GMOD/bandage-core/commit/3f3c3f5d98c4a41a4ce6a2963952d48f17b86842))
+
+  - layoutLabels reads `labels.lengths.show` from its source's spec labels, as it reads `labels.loops.show`, defaulting to LABEL_DEFAULTS.nodeLengths; a host that turns lengths off passes it there as well as to labelledNodeLengths
+  - skipLabelCandidates takes `lengths`
+
 ## [27.0.0](https://github.com/GMOD/bandage-core/compare/v26.1.2...v27.0.0) (2026-12-07)
 
 ### Other Changes
