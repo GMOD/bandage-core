@@ -663,9 +663,9 @@ const BOTH_WAYS = `S\ta\tAAAA
 S\tb\tCC
 L\ta\t+\tb\t+\t0M
 L\tb\t+\ta\t+\t0M
-W\tup\t0\tchr\t0\t6\t>a>b
-W\tdown\t1\tchr\t0\t6\t<b<a
-W\tround\t2\tchr\t0\t6\t>b>a`
+W\tup\t0\tchr\t10\t16\t>a>b
+W\tdown\t1\tchr\t10\t16\t<b<a
+W\tround\t2\tchr\t10\t16\t>b>a`
 
 test('two links between one pair of nodes each carry the walks that step them', () => {
   const both = anchorGraph(gfaGraph(BOTH_WAYS), 'up')

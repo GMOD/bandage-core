@@ -807,6 +807,7 @@ export function walkThreads(
   yToX: number,
   reach: number,
   routeSteps: readonly (readonly { strand: string }[])[] = [],
+  circular = false,
 ): WalkThreads {
   if (!repeats(passes)) {
     return {
@@ -934,31 +935,48 @@ export function walkThreads(
     threadPasses.set(id, passOf)
   })
   const linkThreads = new Map<string, Map<string, [number, number][]>>()
+  const strandOf = (piece: number, i: number) =>
+    routeSteps[piece]?.[i]?.strand ?? ownStrand(ids[steps[piece]![i]!]!)
+  const take = (
+    from: { piece: number; i: number },
+    to: { piece: number; i: number },
+  ) => {
+    const a = steps[from.piece]![from.i]!
+    const b = steps[to.piece]![to.i]!
+    const pair: [number, number] = [
+      threadOf[a]?.[stepVisits[from.piece]![from.i]!] ?? 0,
+      threadOf[b]?.[stepVisits[to.piece]![to.i]!] ?? 0,
+    ]
+    const link = linkKey(
+      ids[a]!,
+      strandOf(from.piece, from.i),
+      ids[b]!,
+      strandOf(to.piece, to.i),
+    )
+    let leaving = linkThreads.get(link)
+    if (!leaving) {
+      leaving = new Map()
+      linkThreads.set(link, leaving)
+    }
+    const list = leaving.get(ids[a]!)
+    if (!list) {
+      leaving.set(ids[a]!, [pair])
+    } else if (!list.some(([x, y]) => x === pair[0] && y === pair[1])) {
+      list.push(pair)
+    }
+  }
   steps.forEach((nodes, piece) => {
-    const visit = stepVisits[piece]!
-    const strandAt = (i: number) =>
-      routeSteps[piece]?.[i]?.strand ?? ownStrand(ids[nodes[i]!]!)
     for (let i = 1; i < nodes.length; i++) {
-      const from = nodes[i - 1]!
-      const to = nodes[i]!
-      const pair: [number, number] = [
-        threadOf[from]?.[visit[i - 1]!] ?? 0,
-        threadOf[to]?.[visit[i]!] ?? 0,
-      ]
-      const link = linkKey(ids[from]!, strandAt(i - 1), ids[to]!, strandAt(i))
-      let leaving = linkThreads.get(link)
-      if (!leaving) {
-        leaving = new Map()
-        linkThreads.set(link, leaving)
-      }
-      const list = leaving.get(ids[from]!)
-      if (!list) {
-        leaving.set(ids[from]!, [pair])
-      } else if (!list.some(([a, b]) => a === pair[0] && b === pair[1])) {
-        list.push(pair)
-      }
+      take({ piece, i: i - 1 }, { piece, i })
     }
   })
+  const lastPiece = steps.length - 1
+  if (circular && lastPiece >= 0 && steps[0]!.length > 0) {
+    take(
+      { piece: lastPiece, i: steps[lastPiece]!.length - 1 },
+      { piece: 0, i: 0 },
+    )
+  }
   return { span, nodeThreads, threadPasses, threadAt, linkThreads }
 }
 
@@ -1533,6 +1551,7 @@ export function liftLanes(
           yToX,
           reach,
           w.routeSteps,
+          w.circular,
         ),
       )
     : undefined

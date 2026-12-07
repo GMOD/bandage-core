@@ -58,6 +58,9 @@ export interface WalkHighlight {
   mostPasses: number
   route: readonly (readonly string[])[]
   routeSteps: readonly (readonly RouteStep[])[]
+  // whether the walk is a circle: one whole record whose last step a link it
+  // takes nowhere else joins back to its first, a link its lane takes
+  circular: boolean
   steps: number
   bp: number
   unloadedBp: number
@@ -233,6 +236,31 @@ function recordStrands(
   return strands
 }
 
+// The link from a whole walk's last step back to its first, where the graph
+// has one: a walk the cut kept in one record, all of it. A walk that steps
+// that link itself as well runs round a repeat, and is not taken for a circle
+function closingLink(
+  walked: readonly GraphPath[],
+  attached: number,
+  routeSteps: readonly (readonly RouteStep[])[],
+  linkAt: ReadonlyMap<string, number>,
+) {
+  const [only] = walked
+  const first = routeSteps[0]?.[0]
+  const last = routeSteps.at(-1)?.at(-1)
+  return walked.length === 1 &&
+    attached === 0 &&
+    only &&
+    (only.start ?? 0) === 0 &&
+    !only.trimmedBefore &&
+    !only.trimmedAfter &&
+    !only.abridgedSteps &&
+    first &&
+    last
+    ? linkAt.get(linkKey(last.id, last.strand, first.id, first.strand))
+    : undefined
+}
+
 export function walkHighlight(graph: Graph, name: string) {
   return highlightOf(graph, name, graphIndex(graph))
 }
@@ -394,6 +422,12 @@ function highlightOf(
     })
     previous = piece
   }
+  const link = closingLink(walked, attached.length, routeSteps, linkAt)
+  const closing =
+    link !== undefined && !edgeIndexes.has(link) ? link : undefined
+  if (closing !== undefined) {
+    edgeIndexes.add(closing)
+  }
   const departures = departuresOf(graph, origin)
   let missingBp = 0
   let ownBp = 0
@@ -451,6 +485,7 @@ function highlightOf(
     mostPasses,
     route: walked.map(piece => piece.nodeIds),
     routeSteps,
+    circular: closing !== undefined,
     steps: walked.reduce(
       (sum, piece) => sum + piece.nodeIds.filter(id => !unloaded(id)).length,
       0,
