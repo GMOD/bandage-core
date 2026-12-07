@@ -482,9 +482,9 @@ export interface VisitFrame {
   // the whole node, or `offsets` at each point where it changes along it
   offset?: number
   offsets?: number[]
-  // a flat lane's place in lanes, as `offset` and `offsets` are in px
+  // a flat lane's place in lanes, as `offset` is in px, and where it ramps
   slot?: number
-  slots?: number[]
+  ramp?: SlotKnot[]
 }
 
 // Which way each point's normal faces, so a walk's lanes keep the side the
@@ -1336,58 +1336,164 @@ function easeOffsets(
       (o, p) => (o + shifted[p]!) * spread[p]!,
     )
     stepFrames[r]!.forEach((frame, i) => {
-      const along = alongStep(run, eased, i)
-      if (typeof along === 'number') {
-        frame.offset = along
-      } else {
-        frame.offsets = along
+      const from = starts[i]!
+      const to = starts[i + 1]!
+      let constant = true
+      for (let p = from + 1; constant && p < to; p++) {
+        constant = Math.abs(eased[p]! - eased[from]!) < 1e-9
       }
+      if (constant) {
+        frame.offset = eased[from]
+        return
+      }
+      const offsets = new Array<number>(to - from)
+      for (let p = from; p < to; p++) {
+        offsets[pointIndex(run, p)] = eased[p]!
+      }
+      frame.offsets = offsets
     })
   })
 }
 
-// one value where it holds along the step's node, else one per node point
-function alongStep(run: LaneRun, eased: ArrayLike<number>, i: number) {
-  const from = run.starts[i]!
-  const to = run.starts[i + 1]!
-  let constant = true
-  for (let p = from + 1; constant && p < to; p++) {
-    constant = Math.abs(eased[p]! - eased[from]!) < 1e-9
-  }
-  const each = new Array<number>(to - from)
-  if (!constant) {
-    for (let p = from; p < to; p++) {
-      each[pointIndex(run, p)] = eased[p]!
-    }
-  }
-  return constant ? eased[from]! : each
+// where along its node, from the node's first point, a flat lane's slot
+// ramps from one value to the next
+export interface SlotKnot {
+  s: number
+  slot: number
 }
 
-// lanePlan's slots eased along each walk, held through a folded site
+// a flat lane's slot `s` along its node, past its knots the nearest's
+export function slotAt(frame: VisitFrame, s: number) {
+  const knots = frame.ramp ?? []
+  const after = knots.findIndex(k => k.s >= s)
+  const a = knots[after - 1]
+  const b = knots[after]
+  return a && b && b.s > a.s
+    ? a.slot + ((b.slot - a.slot) * (s - a.s)) / (b.s - a.s)
+    : ((b ?? knots.at(-1))?.slot ?? frame.slot ?? 0)
+}
+
+// A node's line and normals with a point put in at each of a lane's knots,
+// and how far along the line each point lies
+export function knotted(
+  points: readonly NodeSegment[],
+  normals: readonly Normal[],
+  knots: readonly SlotKnot[],
+  yToX: number,
+) {
+  const line: NodeSegment[] = [points[0]!]
+  const facing: Normal[] = [normals[0]!]
+  const along = [0]
+  let s = 0
+  let k = 0
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!
+    const b = points[i]!
+    const length = Math.hypot(b.x - a.x, (b.y - a.y) * yToX)
+    while (k < knots.length && knots[k]!.s <= s) {
+      k++
+    }
+    for (; k < knots.length && knots[k]!.s < s + length; k++) {
+      const f = (knots[k]!.s - s) / length
+      const na = normals[i - 1]!
+      const nb = normals[i]!
+      const nx = na.nx + (nb.nx - na.nx) * f
+      const ny = na.ny + (nb.ny - na.ny) * f
+      const n = Math.hypot(nx, ny) || 1
+      line.push({ ...a, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f })
+      facing.push({ nx: nx / n, ny: ny / n })
+      along.push(knots[k]!.s)
+    }
+    s += length
+    line.push(b)
+    facing.push(normals[i]!)
+    along.push(s)
+  }
+  return { line, normals: facing, along }
+}
+
+// Slots along a run with each stretch of one slot shorter than `least` taking
+// the slot before it, so no lane changes place and back within an ease
+function settled(
+  slots: readonly number[],
+  first: (i: number) => number,
+  last: (i: number) => number,
+  least: number,
+) {
+  const out = [...slots]
+  let start = 0
+  for (let i = 1; i <= slots.length; i++) {
+    if (i === slots.length || slots[i] !== slots[start]) {
+      if (start > 0 && last(i - 1) - first(start) < least) {
+        out.fill(out[start - 1]!, start, i)
+      }
+      start = i
+    }
+  }
+  return out
+}
+
+// lanePlan's slots along each walk, held through a folded site: where a slot
+// changes the lane ramps over `rampLength` of the narrower stretch from the joint,
+// so it leaves a fork where it was and only then glides
 function slotLanes(
   runs: readonly LaneRun[],
   { stepFrames, arcs }: ReturnType<typeof laneLines>,
   slots: ReadonlyMap<string, ReadonlyMap<number, number>>,
-  half: number,
+  rampLength: number,
   folded: ReadonlySet<string>,
 ) {
   runs.forEach((run, r) => {
+    const s = arcs[r]!
+    const steps = run.ids.length
     const own = run.ids.map(id =>
       folded.has(id) ? undefined : slots.get(id)?.get(run.walk),
     )
-    const raw = new Float64Array(run.xs.length)
     let kept = own.find(slot => slot !== undefined) ?? 0
-    own.forEach((slot, i) => {
-      kept = slot ?? kept
-      raw.fill(kept, run.starts[i], run.starts[i + 1])
-    })
-    const eased = windowMean(arcs[r]!, raw, half)
+    const planned = own.map(slot => (kept = slot ?? kept))
+    const first = (i: number) => s[run.starts[i]!]!
+    const last = (i: number) => s[run.starts[i + 1]! - 1]!
+    const held = settled(planned, first, last, 2 * rampLength)
+    const lanes = (i: number) =>
+      folded.has(run.ids[i]!) ? Infinity : (slots.get(run.ids[i]!)?.size ?? 0)
+    const knots = run.ids.map((): SlotKnot[] => [])
+    const rampOver = (from: number, to: number, a: number, b: number) => {
+      for (let j = 0; j < steps; j++) {
+        const lo = Math.max(a, first(j))
+        const hi = Math.min(b, last(j))
+        if (lo < hi) {
+          for (const at of [lo, hi]) {
+            knots[j]!.push({
+              s: run.forward[j] ? at - first(j) : last(j) - at,
+              slot: b > a ? from + ((to - from) * (at - a)) / (b - a) : to,
+            })
+          }
+        }
+      }
+    }
+    for (let i = 1; i < steps; i++) {
+      const from = held[i - 1]!
+      const to = held[i]!
+      if (from !== to && lanes(i) <= lanes(i - 1)) {
+        let end = i
+        while (end + 1 < steps && held[end + 1] === to) {
+          end++
+        }
+        const span = Math.min(rampLength, (last(end) - first(i)) / 2)
+        rampOver(from, to, first(i), first(i) + span)
+      } else if (from !== to) {
+        let start = i - 1
+        while (start > 0 && held[start - 1] === from) {
+          start--
+        }
+        const span = Math.min(rampLength, (last(i - 1) - first(start)) / 2)
+        rampOver(from, to, last(i - 1) - span, last(i - 1))
+      }
+    }
     stepFrames[r]!.forEach((frame, i) => {
-      const along = alongStep(run, eased, i)
-      if (typeof along === 'number') {
-        frame.slot = along
-      } else {
-        frame.slots = along
+      frame.slot = held[i]!
+      if (knots[i]!.length > 0) {
+        frame.ramp = knots[i]!.sort((a, b) => a.s - b.s)
       }
     })
   })
@@ -1450,13 +1556,7 @@ export function liftLanes(
       bandScale(passes) * worldPerScreenPx,
     )
   } else if (slots) {
-    slotLanes(
-      runs,
-      lines,
-      slots,
-      (THREAD_TAPER_PX / 2) * worldPerScreenPx,
-      folded,
-    )
+    slotLanes(runs, lines, slots, THREAD_TAPER_PX * worldPerScreenPx, folded)
   }
   const furthestShift = { dx: 0, dy: 0 }
   const seenShifts = new Set<VisitFrame['shifts']>()

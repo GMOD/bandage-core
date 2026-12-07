@@ -25,24 +25,21 @@ export interface ExonStretch {
 }
 
 // The stretches of node carrying exons, each clearing its node's ink, or the
-// lifted lanes on it, as far out as the lift's slots reach, where wider
+// lifted lanes on it where wider, as many as the lift plans to ease across it
 export function exonStretches(
   pins: GenePin[],
   halfWidthPx: (nodeId: string) => number,
   lift?: {
     nodeIds: ReadonlySet<string>
     walks: readonly unknown[]
-    slots?: ReadonlyMap<string, ReadonlyMap<number, number>>
+    wide?: ReadonlyMap<string, number>
   },
   pathOf: (d: string) => string = d => d,
   folded?: ReadonlySet<string>,
 ): ExonStretch[] {
   const inkPx = (nodeId: string) => {
     const own = halfWidthPx(nodeId) * 2
-    const planned = lift?.slots?.get(nodeId)
-    const lanes = planned
-      ? 2 * Math.max(...[...planned.values()].map(Math.abs)) + 1
-      : (lift?.walks.length ?? 0)
+    const lanes = lift?.wide?.get(nodeId) ?? lift?.walks.length ?? 0
     return lift?.nodeIds.has(nodeId)
       ? Math.max(own, lanes * walkLaneWidthPx(own, lift.walks.length))
       : own

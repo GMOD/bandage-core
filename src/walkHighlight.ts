@@ -143,6 +143,7 @@ export interface WalkLift {
   fadedAlpha?: number
   // lanePlan's, where the walks are drawn as flat lanes
   slots?: ReadonlyMap<string, ReadonlyMap<number, number>>
+  wide?: ReadonlyMap<string, number>
 }
 
 // What a lift's faded key says of what it draws in grey, or nothing where it
@@ -810,14 +811,14 @@ export function walkLift(
     }
   })
   const flat = walks.length > 1 && !threadsPasses(walks) && !countLanes(walks)
-  const slots = flat ? lanePlan(graph, walks) : undefined
+  const plan = flat ? lanePlan(graph, walks) : undefined
   return {
     ...liftOf(
       walks,
       [...channels.values()].map(positionDomainOf).find(d => d !== undefined),
       paint.fadedAlpha,
     ),
-    ...(slots ? { slots } : {}),
+    ...(plan ? { slots: plan.slots, wide: plan.wide } : {}),
   }
 }
 

@@ -55,7 +55,9 @@ import {
   THREAD_PITCH_PX,
   bandScale,
   bandWidthPx,
+  knotted,
   liftLanes,
+  slotAt,
   slotCentres,
   smoothedNormals,
   threadHalfWidthPx,
@@ -1278,7 +1280,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     fallback: number,
   ) => {
     const eased = frame?.offsets?.[at] ?? frame?.offset
-    const slot = frame?.slots?.[at] ?? frame?.slot
+    const slot =
+      frame?.slot === undefined
+        ? undefined
+        : slotAt(frame, at === 0 ? 0 : Infinity)
     return eased !== undefined
       ? eased * thinned
       : slot !== undefined
@@ -1749,10 +1754,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   ) => {
     const frame =
       lines?.frames.get(nodeId)?.[lane]?.[visitOf(lane, nodeId, thread)]
-    const normals = laneNormalsOf(nodeId, segments, frame)
+    const own = laneNormalsOf(nodeId, segments, frame)
+    const ramped =
+      frame?.ramp && segments.length > 1
+        ? knotted(segments, own, frame.ramp, yToX)
+        : undefined
+    const line = ramped?.line ?? segments
+    const normals = ramped?.normals ?? own
     const offsets =
       frame?.offsets?.map(o => o * thinned * worldPerScreenPx) ??
-      frame?.slots?.map(slot => slot * laneWidth * worldPerScreenPx)
+      (frame &&
+        ramped?.along.map(s => slotAt(frame, s) * laneWidth * worldPerScreenPx))
     const offsetX = offsets
       ? (offsets[Math.floor(offsets.length / 2)] ?? 0)
       : threadOffsetAt(
@@ -1763,7 +1775,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ) * worldPerScreenPx
     return {
       points: offsetPolyline(
-        lanePointsOf(segments, frame),
+        lanePointsOf(line, frame),
         normals,
         offsets ?? offsetX,
         yToX,

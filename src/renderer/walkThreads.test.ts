@@ -6,6 +6,7 @@ import { buildGeometry } from './GeometryBuilder'
 import { drawnSpec } from './specFixtures.fixture'
 import {
   MAX_BAND_PX,
+  THREAD_TAPER_PX,
   MIN_LANE_STROKE_PX,
   PASSES_KEY,
   bandWidthPx,
@@ -249,6 +250,79 @@ test('where a walk leaves the reference for long, the lanes left close up in the
   expect(Math.sign(shared[0]![1]!)).toBe(Math.sign(all[0]![1]!))
   expect(bandAt(strokes('v2+'))).toBeCloseTo(2 * lane)
   expect(at('x+')).toEqual([[1, 0]])
+})
+
+const abutting: Record<string, NodeSegment[]> = {
+  'v1+': [
+    { x: 0, y: 0 },
+    { x: 140, y: 0 },
+  ],
+  'v2+': [
+    { x: 140, y: 0 },
+    { x: 240, y: 0 },
+  ],
+  'x+': [
+    { x: 140, y: 60 },
+    { x: 240, y: 60 },
+  ],
+  'v3+': [
+    { x: 240, y: 0 },
+    { x: 380, y: 0 },
+  ],
+}
+
+test('a lane leaves a fork where it was and only then glides, over the same screen length of the narrower node at any zoom', () => {
+  for (const scale of [1, 4]) {
+    const { strokes } = drawn(
+      DETOUR,
+      ['ref#0#chr', 'a#1#chr', 'c#1#chr'],
+      abutting,
+      { along: 'ref', scale },
+    )
+    const lane = strokes('v1+')[0]!.thickness * 2
+    const ref = strokes('v2+').find(s => s.walk === 0)!
+    const px = (x: number) => (x - 140) * scale
+    const offsets = ref.offsets!.map(o => Math.abs(o * scale))
+    expect(px(ref.points[0]!.x)).toBeCloseTo(0)
+    expect(offsets[0]).toBeCloseTo(lane)
+    const settled = ref.points.findIndex(
+      (_, k) => Math.abs(offsets[k]! - lane / 2) < 1e-9,
+    )
+    expect(px(ref.points[settled]!.x)).toBeCloseTo(THREAD_TAPER_PX)
+    for (const s of strokes('v1+')) {
+      expect(s.offsets).toBeUndefined()
+    }
+  }
+})
+
+test('where a walk is away for less than an ease on screen, no other lane changes place and back', () => {
+  const short: Record<string, NodeSegment[]> = {
+    ...abutting,
+    'v2+': [
+      { x: 140, y: 0 },
+      { x: 160, y: 0 },
+    ],
+    'x+': [
+      { x: 140, y: 20 },
+      { x: 160, y: 20 },
+    ],
+    'v3+': [
+      { x: 160, y: 0 },
+      { x: 300, y: 0 },
+    ],
+  }
+  const { strokes } = drawn(
+    DETOUR,
+    ['ref#0#chr', 'a#1#chr', 'c#1#chr'],
+    short,
+    { along: 'ref' },
+  )
+  const offsets = (id: string) =>
+    strokes(id)
+      .filter(s => s.walk !== 1)
+      .map(s => [s.offsetX, s.offsets])
+  expect(offsets('v2+')).toEqual(offsets('v1+'))
+  expect(offsets('v3+')).toEqual(offsets('v1+'))
 })
 
 test('threads only where walks lifted together pass a node more than once', () => {
