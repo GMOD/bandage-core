@@ -1,3 +1,19 @@
+## [26.0.3](https://github.com/GMOD/bandage-core/compare/v26.0.2...v26.0.3) (2026-12-07)
+
+### Other Changes
+
+- A gene's name keeps off a skip's arch as it keeps off a node, and a short way off a plain link, where it covered them, as insH21 hid the dashed arch skipping it in pggb's E. coli tier; no name stands where its leader would pass under another name or its chip over another's leader, where HLA-DRB5 stacked on HLA-DRB4's name with its leader behind DRB4's chip; and each leader a name's own would cross costs it 80 px, so a dense track's leaders fan across each other far less ([604cb11](https://github.com/GMOD/bandage-core/commit/604cb11b2d116cca77620150a9f96bc7f151cfd6))
+
+  - inkCoverUnderBox(batch, graph, transform), which replaces threadsUnderBox, says the worst a box covers of the links and lifted threads: none, link, along, parting or skip, a skip counting as an arch only where it is drawn long enough for dashes; links are indexed by their bounds once a batch and zoom octave and flattened only where a box meets them
+  - LabelCandidate.leader gives the line a label's leader runs; TakeBox takes and checks it, refusing a leader across another label and a label across another leader, and counts the leaders a line would cross. Gene, pass and stacked length labels register their leaders
+  - A name standing within its own stack's reach of its pin, though off its rows, no longer spends the pane's ration of names standing apart, so the C. elegans loop names Y48A6C.7 again
+- Revert the gene-label leader and link-cost change (604cb11): with it the plugin's CFH cut named 8 of its 11 genes and panbandage's rGFA locate test lost its gene name, so main goes back to 26.0.2's labels until the fix keeps them ([e4fa3e8](https://github.com/GMOD/bandage-core/commit/e4fa3e8d0620d27de05ed41fffeee6e0ea2dd15b))
+- A gene's name keeps off a skip's arch as it keeps off a node, and a short way off a plain link, where it covered them, as insH21 hid the dashed arch skipping it in pggb's E. coli tier; no name stands where its leader would pass under another name or its chip over another's leader, where HLA-DRB5 stacked on HLA-DRB4's name with its leader behind DRB4's chip; and each leader a name's own would cross costs it 80 px, so a dense track's leaders fan across each other far less ([4915528](https://github.com/GMOD/bandage-core/commit/4915528c12f95ae0bb14daa2d1c263ced95124c0))
+
+  - inkCoverUnderBox(batch, graph, transform), which replaces threadsUnderBox, says the worst a box covers of the links and lifted threads: none, link, along, parting or skip, a skip counting as an arch only where it is drawn long enough for dashes; links are indexed by their bounds once a batch and zoom octave and flattened only where a box meets them
+  - LabelCandidate.leader gives the line a label's leader runs; TakeBox takes and checks it and counts the leaders a line would cross. A leader may still run along a chip's edge, under a label standing over the point it runs to, or under a name whose leader runs to the same point, so the plugin's CFH cut names all its genes and panbandage keeps LPA's name, which 604cb11 dropped. Gene, pass and stacked length labels register their leaders
+  - A name standing within its own stack's reach of its pin, though off its rows, no longer spends the pane's ration of names standing apart, so the C. elegans loop names Y48A6C.7 again
+
 ## [26.0.2](https://github.com/GMOD/bandage-core/compare/v26.0.1...v26.0.2) (2026-12-07)
 
 ### Other Changes
