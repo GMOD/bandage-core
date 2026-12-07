@@ -74,6 +74,13 @@ export function parseRegion(text: string) {
   return region
 }
 
+/**
+ * Opens a [gbz-base](https://github.com/GMOD/gbz-base-js) database, and the
+ * haplotype index that names its walks, from byte sources such as a
+ * `RemoteFile`, which reads it by range requests
+ *
+ * @category Loading a graph
+ */
 export async function openGbz(db: ByteSource, index?: ByteSource) {
   const base = await GBZBase.open({ source: db, haplotypeIndex: index })
   return { base, referenceSamples: await referenceSamplesOf(base) }
@@ -93,6 +100,12 @@ function referenceSample(ref: string | undefined, samples: string[]) {
   return first
 }
 
+/**
+ * Cuts a region of a database `openGbz` opened to GFA text for `loadGraph`:
+ * the reference's path through it and the haplotypes asked for
+ *
+ * @category Loading a graph
+ */
 export async function cutGbzRegion(
   { base, referenceSamples }: Awaited<ReturnType<typeof openGbz>>,
   src: Omit<GbzSource, 'db' | 'index'>,

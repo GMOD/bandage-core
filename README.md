@@ -4,7 +4,8 @@
 [JBrowse graph plugin](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer),
 [panbandage](https://github.com/GMOD/panbandage) and
 [ggbandage](https://github.com/GMOD/ggbandage). It reads GFA, or a region of a
-[gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) walk file, and draws with
+[gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) walk file or a
+[gbz-base](https://github.com/GMOD/gbz-base-js) database, and draws with
 Bandage's force-directed layout or along the reference genome, to a canvas, an
 SVG file or tables for another plotting library.
 

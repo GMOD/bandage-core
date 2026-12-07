@@ -14,6 +14,8 @@ Auto-generated from the TSDoc of each export tagged `@category` in [`src`](https
 | Export | What it does |
 | --- | --- |
 | `loadGraph(source, name, opts)` | Reads a GFA or rGFA, as text or bytes, or a region read from a walk file with `@gmod/gfa-tabix`, into a `Graph`. `referencePath` names the reference path of a plain GFA, and `maxNodes` makes it throw an error for a larger graph |
+| `cutGbzRegion(options, src, signal)` | Cuts a region of a database `openGbz` opened to GFA text for `loadGraph`: the reference's path through it and the haplotypes asked for |
+| `openGbz(db, index)` | Opens a [gbz-base](https://github.com/GMOD/gbz-base-js) database, and the haplotype index that names its walks, from byte sources such as a `RemoteFile`, which reads it by range requests |
 | `gfaGraph(source, name)` | The `Graph` a GFA stands for, as text or bytes, before `loadGraph` anchors and checks it |
 | `gfaTables(source)` | The tables a GFA stands for, read by [@gmod/gfa](https://github.com/GMOD/gfa-js): the shape a walk file's region comes in, plus each segment's stated depth, `AF`, `SM` and `mv` |
 | `graphTablesGFA(options)` | Writes a region read from a walk file as GFA |
