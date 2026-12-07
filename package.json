@@ -56,7 +56,7 @@
   "dependencies": {
     "@gmod/gbz-base": "^7.4.1",
     "@gmod/gfa": "^1.1.0",
-    "@gmod/gfa-tabix": "^13.2.2",
+    "@gmod/gfa-tabix": "^13.2.4",
     "@gmod/tabix": "^3.13.1",
     "@jbrowse/graph-fmmm-layout": "1.0.2",
     "@jbrowse/graph-fold": "^2.0.0",
