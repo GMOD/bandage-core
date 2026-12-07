@@ -1,9 +1,7 @@
 import { hostedTables } from '../test_data/hosted/hostedTables'
 import { bubbleSubgraph } from './bubbles/popBubble'
 import { figureData, walkRowInks } from './figureData'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
-import { gfaTables } from './gfa/gfaTables'
+import { gfaGraph, gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
 import { liftedRowInks, rowInkAt } from './layout/rowInks'
 import { trimToWindow } from './layout/trimToWindow'
@@ -90,8 +88,8 @@ const folded = (graph: Graph) => {
 
 const starred = {
   text: loadGraph(STARRED, 'starred', { referencePath: 'ref#0#chr' }),
-  converted: convertGFAToGraph(parseGFA(STARRED), 'starred'),
-  tables: graphFromTables(gfaTables(STARRED)!, 'starred'),
+  converted: gfaGraph(STARRED, 'starred'),
+  tables: graphFromTables(gfaTables(STARRED), 'starred'),
 }
 
 test.each(Object.entries(starred))(
@@ -324,9 +322,9 @@ const rowsOf = (bars: WalkRows | undefined) =>
 
 const shortRows = {
   text: walkRows(loadGraph(SHORT, 'short', { referencePath: 'ref#0#chr' })),
-  converted: walkRows(convertGFAToGraph(parseGFA(SHORT), 'short')),
+  converted: walkRows(gfaGraph(SHORT, 'short')),
   tables: walkRowsOf(
-    walkRowRuns(gfaTables(SHORT)!, undefined, { referencePath: 'ref#0#chr' })!,
+    walkRowRuns(gfaTables(SHORT), undefined, { referencePath: 'ref#0#chr' })!,
   ),
 }
 

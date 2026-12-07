@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
@@ -64,7 +63,7 @@ function drawn(
     along?: string
   } = {},
 ) {
-  const loaded = convertGFAToGraph(parseGFA(gfa))
+  const loaded = gfaGraph(gfa)
   const graph = along ? anchorGraph(loaded, along) : loaded
   const spec = specOf(graph, walks)
   const highlight = walkLift(graph, spec)!
@@ -663,7 +662,7 @@ test('a viewport only a thread reaches still draws that thread, as an unculled b
 })
 
 test('a drag that moves a node in place redraws its threads once the version changes', () => {
-  const graph = convertGFAToGraph(parseGFA(DUP))
+  const graph = gfaGraph(DUP)
   const spec = specOf(graph, ['ref#0#chr', 'dup#1#chr'])
   const lift = () => walkLift(graph, spec)!
   const highlight = lift()
@@ -819,7 +818,7 @@ test('a thread steps along a node no more than twice as far as the node does', (
 
 test('every visit a walk makes to a node gets a frame at every point', () => {
   const { gfa, at } = duplicatedBox(60, 50, 2, 9)
-  const graph = convertGFAToGraph(parseGFA(gfa))
+  const graph = gfaGraph(gfa)
   const { walks } = walkLift(graph, specOf(graph, ['dup#1#chr', 'ref#1#chr']))!
   const { lines } = liftLanes(walks, at, 1, 1)
   walks.forEach((lifted, w) => {
@@ -873,7 +872,7 @@ function joinFromBelow() {
 
 test('a walk joining from another side frames the shared nodes as it would alone, at any zoom', () => {
   const { gfa, at } = joinFromBelow()
-  const graph = convertGFAToGraph(parseGFA(gfa))
+  const graph = gfaGraph(gfa)
   const lift = (names: string[]) => walkLift(graph, specOf(graph, names))!.walks
   for (const worldPerPx of [1, 0.25, 1 / 16]) {
     const joint = liftLanes(lift(['a#1#chr', 'b#1#chr']), at, 1, worldPerPx)
@@ -927,7 +926,7 @@ test('a walk that never repeats, lifted beside one that does, joins each link to
       )
     })
   }
-  const graph = convertGFAToGraph(parseGFA(gfa))
+  const graph = gfaGraph(gfa)
   const ids = upTo(8).map(i => `n${i + 6}+`)
   expect(ids.some(shifted)).toBe(true)
   for (let k = 1; k < ids.length; k++) {

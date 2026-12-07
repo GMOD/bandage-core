@@ -1,7 +1,6 @@
 import { backboneNodes, backbonePositions } from './anchoredNodes'
 import { genePins } from './genes/genePins'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { anchorFromPaths, anchorGraph } from './pathAnchoring'
 import {
   assemblyWalk,
@@ -19,7 +18,7 @@ import type { AssemblyNames } from './reference'
 import type { Graph } from './types'
 
 function load(lines: string[], reference?: string) {
-  return anchorGraph(convertGFAToGraph(parseGFA(lines.join('\n'))), reference)
+  return anchorGraph(gfaGraph(lines.join('\n')), reference)
 }
 
 function gene(name: string, refName: string, start: number, end: number) {

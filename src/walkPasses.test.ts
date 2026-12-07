@@ -1,5 +1,4 @@
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { anchorGraph } from './pathAnchoring'
 import { abgrHex } from './renderer/colorBits'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -39,7 +38,7 @@ const HAP = 'hap#1#ctg'
 
 function graphOf(walk: string) {
   return anchorGraph(
-    convertGFAToGraph(parseGFA(`${SEGMENTS}\nW\thap\t1\tctg\t0\t*\t${walk}`)),
+    gfaGraph(`${SEGMENTS}\nW\thap\t1\tctg\t0\t*\t${walk}`),
     'ref',
   )
 }
@@ -156,17 +155,15 @@ test('a pass is reversed only where most of what it reads again is on the other 
 
 test('a pass that spans far more than it steps again colours only what it steps again', () => {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          'S\ta\tCCCC',
-          'S\tb\tGGGG',
-          'S\tp\t' + 'A'.repeat(400),
-          'S\tq\t' + 'T'.repeat(400),
-          'W\tref\t0\tchr\t0\t8\t>a>b',
-          'W\thap\t1\tctg\t0\t*\t>a>b>a>p>q>b',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        'S\ta\tCCCC',
+        'S\tb\tGGGG',
+        'S\tp\t' + 'A'.repeat(400),
+        'S\tq\t' + 'T'.repeat(400),
+        'W\tref\t0\tchr\t0\t8\t>a>b',
+        'W\thap\t1\tctg\t0\t*\t>a>b>a>p>q>b',
+      ].join('\n'),
     ),
     'ref',
   )
@@ -281,15 +278,13 @@ test("a walk's pass colours keep PASS_FROM_WALK from its own colour and PASS_FRO
 
 function liftedTogether(walks: WalkSpec[]) {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          SEGMENTS,
-          `W\thap\t1\tctg\t0\t*\t>f1${'>a>b>c>d'.repeat(6)}>f2`,
-          `W\tsib\t2\tctg\t0\t*\t>f1${'>a>b>c>d'.repeat(3)}>f2`,
-          `W\tkin\t3\tctg\t0\t*\t>f1${'>a>b>c>d'.repeat(3)}>f2`,
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        SEGMENTS,
+        `W\thap\t1\tctg\t0\t*\t>f1${'>a>b>c>d'.repeat(6)}>f2`,
+        `W\tsib\t2\tctg\t0\t*\t>f1${'>a>b>c>d'.repeat(3)}>f2`,
+        `W\tkin\t3\tctg\t0\t*\t>f1${'>a>b>c>d'.repeat(3)}>f2`,
+      ].join('\n'),
     ),
     'ref',
   )

@@ -4,7 +4,6 @@ import {
 } from '@gmod/gfa-tabix'
 
 import { serializeEl } from '../el'
-import { parseGFA } from '../gfa-core/index'
 import {
   GAP_PX as WALK_GAP_PX,
   MISSING_INK,
@@ -31,8 +30,7 @@ import {
   placementChoice,
   bpText,
 } from './departures'
-import { convertGFAToGraph } from './gfaConverter'
-import { gfaTables } from './gfaTables'
+import { gfaGraph, gfaTables } from './gfaTables'
 import { graphFromTables, graphTablesGFA } from './graphTables'
 
 import type { Departure } from './departures'
@@ -88,7 +86,7 @@ function twoFragments(
       W('HG002#1#chr1', 0, 2000, '>1>2'),
       W('HG002#1#chr1', 3000, 5000, '>4>5'),
     ),
-  )!
+  )
   return {
     ...tables,
     walks: {
@@ -241,7 +239,7 @@ test("a walk-file cut's departures and trimmed bp stay off the GFA it writes", (
   const written = graphTablesGFA(tables)
   expect(written.split('\n').at(-2)).toBe('W\tHG002\t1\tchr1\t0\t2000\t>1>2')
   const { departures: _, ...plain } = graph
-  expect(convertGFAToGraph(parseGFA(written), 'cut')).toEqual({
+  expect(gfaGraph(written, 'cut')).toEqual({
     ...plain,
     paths: plain.paths!.map(
       ({ trimmedBefore: _b, trimmedAfter: _a, ...path }) => path,
@@ -256,11 +254,9 @@ test('W-line tags are no reason to read a GFA as text', () => {
     W('A#1#c', 0, 1000, '>1', 'ws:Z:end'),
     W('B#1#c', 0, 1000, '>2'),
   )
-  const tables = gfaTables(text)!
+  const tables = gfaTables(text)
   expect(tables.walks.names).toEqual(['A#1#c', 'B#1#c'])
-  expect(graphFromTables(tables, 'cut')).toStrictEqual(
-    convertGFAToGraph(parseGFA(text), 'cut'),
-  )
+  expect(graphFromTables(tables, 'cut')).toStrictEqual(gfaGraph(text, 'cut'))
 })
 
 test('a gap across W lines is the bp the departure says the graph lacks', () => {
@@ -410,7 +406,7 @@ test('a contig stored back to front reads in stored order, meeting the parts of 
       W('HG002#1#chr1', 0, 3000, '<7<6<5'),
       W('HG002#1#chr1', 4000, 7000, '<3<2<1'),
     ),
-  )!
+  )
   const graph = loadGraph(
     {
       ...tables,
@@ -507,7 +503,7 @@ function departedThroughSix(): GraphTables {
       W('HG003#1#chr1', 3000, 5000, '>4>5'),
       W('HG004#1#chr1', 0, 5000, '>1>2>6>4>5'),
     ),
-  )!
+  )
   const six = tables.nodes.names.indexOf('6')
   const names = ['HG002#1#chr1', 'HG003#1#chr1', 'HG004#1#chr1', 'HG005#1#chr1']
   return {
@@ -588,7 +584,7 @@ test("a departure's own steps take the links of their strands, not another link 
       W('HG002#1#chr1', 0, 2000, '>1>2'),
       W('HG002#1#chr1', 3000, 5000, '>4>5'),
     ),
-  )!
+  )
   const graph = graphFromTables(
     {
       ...tables,
@@ -626,7 +622,7 @@ test("a departure's broken own steps take the links either side of the break, no
       W('HG002#1#chr1', 0, 2000, '>1>2'),
       W('HG002#1#chr1', 4000, 6000, '>4>5'),
     ),
-  )!
+  )
   const { names } = tables.nodes
   const graph = graphFromTables(
     {

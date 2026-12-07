@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { ROW_HEIGHT_PX } from './rowSpacing'
 import { sampleRowLayout } from './sampleRowLayout'
@@ -11,7 +10,7 @@ function ecoliGraph() {
     require.resolve('../../test_data/ecoli_rgfa_slice.gfa'),
     'utf8',
   )
-  return convertGFAToGraph(parseGFA(gfa), 'ecoli')
+  return gfaGraph(gfa, 'ecoli')
 }
 
 function pggbGraph() {
@@ -19,7 +18,7 @@ function pggbGraph() {
     require.resolve('../../test_data/ecoli_pggb_subgraph.gfa'),
     'utf8',
   )
-  return convertGFAToGraph(parseGFA(gfa), 'pggb')
+  return gfaGraph(gfa, 'pggb')
 }
 
 test('rows are the backbone plus one per contributing assembly', () => {
@@ -100,7 +99,7 @@ test('a pure insertion does not advance along the reference axis', () => {
     'S\ta1\t*\tLN:i:100000\tSN:Z:Sakai#1#chr\tSO:i:0\tSR:i:1\n' +
     'L\ts1\t+\ta1\t+\t0M\n' +
     'L\ta1\t+\ts2\t+\t0M\n'
-  const graph = convertGFAToGraph(parseGFA(gfa), 'insertion')
+  const graph = gfaGraph(gfa, 'insertion')
 
   const { nodePositions } = sampleRowLayout(graph)!
 
@@ -127,7 +126,7 @@ test('a deletion draws at its true reference width', () => {
     'S\ta1\t*\tLN:i:100\tSN:Z:Sakai#1#chr\tSO:i:0\tSR:i:1\n' +
     'L\ts1\t+\ta1\t+\t0M\n' +
     'L\ta1\t+\ts3\t+\t0M\n'
-  const graph = convertGFAToGraph(parseGFA(gfa), 'deletion')
+  const graph = gfaGraph(gfa, 'deletion')
 
   const { nodePositions } = sampleRowLayout(graph)!
 
@@ -180,7 +179,7 @@ test('a zero-length allele gets finite positions', () => {
     'S\ta1\t*\tLN:i:0\tSN:Z:Sakai#1#chr\tSO:i:0\tSR:i:1\n' +
     'L\ts1\t+\ta1\t+\t0M\n' +
     'L\ta1\t+\ts2\t+\t0M\n'
-  const graph = convertGFAToGraph(parseGFA(gfa), 'zero')
+  const graph = gfaGraph(gfa, 'zero')
 
   const { nodePositions } = sampleRowLayout(graph)!
 
@@ -199,19 +198,17 @@ test('a zero-length allele gets finite positions', () => {
 // as rows were added. This is the assertion those two rules collapse into.
 function rowsGraph(sampleCount: number, backboneBp: number) {
   const samples = Array.from({ length: sampleCount }, (_, i) => `HG${1000 + i}`)
-  return convertGFAToGraph(
-    parseGFA(
-      [
-        'H\tVN:Z:1.0',
-        `S\ts1\t*\tLN:i:${backboneBp / 2}\tSN:Z:GRCh38#0#chr6\tSO:i:0\tSR:i:0`,
-        `S\ts2\t*\tLN:i:${backboneBp / 2}\tSN:Z:GRCh38#0#chr6\tSO:i:${backboneBp / 2}\tSR:i:0`,
-        ...samples.flatMap((sample, i) => [
-          `S\ta${i}\t*\tLN:i:50\tSN:Z:${sample}#1#chr6\tSO:i:0\tSR:i:1`,
-          `L\ts1\t+\ta${i}\t+\t0M`,
-          `L\ta${i}\t+\ts2\t+\t0M`,
-        ]),
-      ].join('\n'),
-    ),
+  return gfaGraph(
+    [
+      'H\tVN:Z:1.0',
+      `S\ts1\t*\tLN:i:${backboneBp / 2}\tSN:Z:GRCh38#0#chr6\tSO:i:0\tSR:i:0`,
+      `S\ts2\t*\tLN:i:${backboneBp / 2}\tSN:Z:GRCh38#0#chr6\tSO:i:${backboneBp / 2}\tSR:i:0`,
+      ...samples.flatMap((sample, i) => [
+        `S\ta${i}\t*\tLN:i:50\tSN:Z:${sample}#1#chr6\tSO:i:0\tSR:i:1`,
+        `L\ts1\t+\ta${i}\t+\t0M`,
+        `L\ta${i}\t+\ts2\t+\t0M`,
+      ]),
+    ].join('\n'),
     'rows',
   )
 }
@@ -250,7 +247,7 @@ test('an allele carrying less than the reference it replaces is reported as a de
     'S\ta1\t*\tLN:i:93\tSN:Z:CFT073#1#chr\tSO:i:1048515\tSR:i:1\n' +
     'L\ts1\t+\ta1\t+\t0M\n' +
     'L\ta1\t+\ts2\t+\t0M\n'
-  const graph = convertGFAToGraph(parseGFA(gfa), 'deletion')
+  const graph = gfaGraph(gfa, 'deletion')
 
   const { alleleDeletions } = sampleRowLayout(graph)!
 
@@ -275,7 +272,7 @@ test('a bubble arm is measured by the path through it, not by segments summed', 
     'L\ta1\t+\ts2\t+\t0M\n' +
     'L\ts1\t+\ta2\t+\t0M\n' +
     'L\ta2\t+\ts2\t+\t0M\n'
-  const graph = convertGFAToGraph(parseGFA(gfa), 'bubble')
+  const graph = gfaGraph(gfa, 'bubble')
 
   expect(sampleRowLayout(graph)!.alleleDeletions).toEqual([
     { nodeIds: ['a1+'], bp: 400 },
@@ -292,7 +289,7 @@ test('an allele spanning its anchors is not a deletion', () => {
     'S\ta1\t*\tLN:i:1000\tSN:Z:Sakai#1#chr\tSO:i:0\tSR:i:1\n' +
     'L\ts1\t+\ta1\t+\t0M\n' +
     'L\ta1\t+\ts2\t+\t0M\n'
-  const graph = convertGFAToGraph(parseGFA(gfa), 'spanning')
+  const graph = gfaGraph(gfa, 'spanning')
 
   expect(sampleRowLayout(graph)!.alleleDeletions).toEqual([])
 })
@@ -305,22 +302,20 @@ test('an allele spanning its anchors is not a deletion', () => {
 // layout, which the view then showed in place of a graph.
 test('a segment no path visits does not take the layout down', () => {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          'H\tVN:Z:1.0',
-          'S\ts1\tACGTACGTAC',
-          'S\ts2\tACGTACGTAC',
-          'S\ts3\tACGTACGTAC',
-          'S\ts9\tTTTT',
-          'L\ts1\t+\ts2\t+\t0M',
-          'L\ts1\t+\ts3\t+\t0M',
-          'L\ts3\t+\ts2\t+\t0M',
-          'L\ts3\t+\ts9\t+\t0M',
-          'P\tK12#1#chr\ts1+,s2+\t*',
-          'P\tSakai#1#chr\ts1+,s3+,s2+\t*',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        'H\tVN:Z:1.0',
+        'S\ts1\tACGTACGTAC',
+        'S\ts2\tACGTACGTAC',
+        'S\ts3\tACGTACGTAC',
+        'S\ts9\tTTTT',
+        'L\ts1\t+\ts2\t+\t0M',
+        'L\ts1\t+\ts3\t+\t0M',
+        'L\ts3\t+\ts2\t+\t0M',
+        'L\ts3\t+\ts9\t+\t0M',
+        'P\tK12#1#chr\ts1+,s2+\t*',
+        'P\tSakai#1#chr\ts1+,s3+,s2+\t*',
+      ].join('\n'),
     ),
     'K12',
   )

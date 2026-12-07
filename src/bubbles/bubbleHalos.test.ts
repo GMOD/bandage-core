@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { bubbleHalos, coversGraph } from './bubbleHalos'
 
 // v1 -> v2 -> v3 on chr1, a1 replacing v2: the bubble's row names all four,
@@ -13,7 +12,7 @@ L\tv2\t+\tv3\t+\t0M
 L\tv1\t+\ta1\t+\t0M
 L\ta1\t+\tv3\t+\t0M`
 
-const graph = convertGFAToGraph(parseGFA(GFA))
+const graph = gfaGraph(GFA)
 const bubble = {
   refName: 'chr1',
   start: 4,

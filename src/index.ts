@@ -536,13 +536,13 @@ export {
 } from './gbzWindow'
 export type { GbzWindowOptions } from './gbzWindow'
 
-export { gfaTables } from './gfa/gfaTables'
+export { gfaGraph, gfaTables } from './gfa/gfaTables'
 export {
   NOT_LOADED_TAG,
   graphFromTables,
   graphTablesGFA,
 } from './gfa/graphTables'
-export type { DepartureTable, GraphTables } from './gfa/graphTables'
+export type { DepartureTable, GfaTables, GraphTables } from './gfa/graphTables'
 export {
   FROM_ELSEWHERE_TEXT,
   GAP_CAUSE_TEXT,

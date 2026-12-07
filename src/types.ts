@@ -1,5 +1,4 @@
 import type { GafRecord } from './gaf/parseGaf'
-import type { StableCoordinate } from './gfa-core/index'
 import type { GraphGap } from './gfa/departures'
 import type { DepartureTable } from './gfa/graphTables'
 import type { PathEnds } from './gfa/walkRuns'
@@ -7,6 +6,17 @@ import type { FoldStep } from './grammar/spec'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { PathVisits } from './pathVisits'
 import type { SiteEncoding } from './siteEncoding'
+
+// Where an rGFA segment sits on the reference: SN the stable sequence name, SO
+// the offset on it, SR the stable rank, 0 for the reference backbone and higher
+// for sequence that diverges from it. Plain GFA (pggb, odgi, Minigraph-Cactus)
+// states none, so its coordinates come from its P/W lines.
+export interface StableCoordinate {
+  refName: string
+  start: number
+  rank: number
+  strand?: '+' | '-'
+}
 
 export interface GraphNode {
   id: string

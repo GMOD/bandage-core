@@ -306,7 +306,7 @@ test('a region read from a walk file is laid out from its tables as its GFA text
         layout: { engine: 'stress' },
       })
     ).layout.nodePositions
-  const fromTables = await laid(tables!)
+  const fromTables = await laid(tables)
   expect(Object.keys(fromTables)).toHaveLength(3)
   expect(fromTables).toEqual(await laid(DUP))
 })

@@ -1,8 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { tubeMapLayout, tubeMapReferenceLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
 import { fitTransform } from '../pipeline'
@@ -15,7 +14,7 @@ const PGGB = fs.readFileSync(
 )
 
 function pggb() {
-  return anchorGraph(convertGFAToGraph(parseGFA(PGGB)), 'NCTC86#1#chr')
+  return anchorGraph(gfaGraph(PGGB), 'NCTC86#1#chr')
 }
 
 const view = {
@@ -66,7 +65,7 @@ function wideGraph(sites: number) {
     `P\tref#1#chr:0-${length}\t${ref.join(',')}\t*`,
     `P\talt#1#chr:0-${length}\t${alt.join(',')}\t*`,
   )
-  return anchorGraph(convertGFAToGraph(parseGFA(lines.join('\n'))), 'ref#1#chr')
+  return anchorGraph(gfaGraph(lines.join('\n')), 'ref#1#chr')
 }
 
 test('a wide own-axis map fits x to the pane and keeps its tubes in px', () => {

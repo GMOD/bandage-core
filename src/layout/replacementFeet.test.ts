@@ -2,8 +2,7 @@ import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 
 import { deletionDrawing, deletionEdges } from '../deletionEdges'
 import { figureData } from '../figureData'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import {
   drawingBounds,
   fitTransform,
@@ -119,19 +118,17 @@ test('a walk that reads the reference in reverse is padded, whichever order the 
 })
 
 test('a graph without walks pads nothing', () => {
-  const rgfa = convertGFAToGraph(
-    parseGFA(
-      [
-        'S\tr1\t*\tLN:i:2000\tSN:Z:chr5\tSO:i:0\tSR:i:0',
-        'S\tr2\t*\tLN:i:1839\tSN:Z:chr5\tSO:i:2000\tSR:i:0',
-        'S\tr3\t*\tLN:i:2000\tSN:Z:chr5\tSO:i:3839\tSR:i:0',
-        'S\tx\t*\tLN:i:2\tSN:Z:HG01109#1#c\tSO:i:0\tSR:i:1',
-        'L\tr1\t+\tr2\t+\t0M',
-        'L\tr2\t+\tr3\t+\t0M',
-        'L\tr1\t+\tx\t+\t0M',
-        'L\tx\t+\tr3\t+\t0M',
-      ].join('\n'),
-    ),
+  const rgfa = gfaGraph(
+    [
+      'S\tr1\t*\tLN:i:2000\tSN:Z:chr5\tSO:i:0\tSR:i:0',
+      'S\tr2\t*\tLN:i:1839\tSN:Z:chr5\tSO:i:2000\tSR:i:0',
+      'S\tr3\t*\tLN:i:2000\tSN:Z:chr5\tSO:i:3839\tSR:i:0',
+      'S\tx\t*\tLN:i:2\tSN:Z:HG01109#1#c\tSO:i:0\tSR:i:1',
+      'L\tr1\t+\tr2\t+\t0M',
+      'L\tr2\t+\tr3\t+\t0M',
+      'L\tr1\t+\tx\t+\t0M',
+      'L\tx\t+\tr3\t+\t0M',
+    ].join('\n'),
   )
   expect(paddedFeet(rgfa)).toEqual([])
 })

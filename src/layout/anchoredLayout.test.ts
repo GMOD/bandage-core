@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { anchoredLayout } from './anchoredLayout'
 import { ROW_HEIGHT_PX } from './rowSpacing'
@@ -20,7 +19,7 @@ L\tv5\t+\tv6\t+\t0M
 L\tv6\t+\tv4\t+\t0M`
 
 function layout(gfa: string) {
-  const result = anchoredLayout(convertGFAToGraph(parseGFA(gfa)))
+  const result = anchoredLayout(gfaGraph(gfa))
   return result!.nodePositions
 }
 
@@ -48,25 +47,23 @@ test('off-reference segments sit on their rank row, between their anchors', () =
 })
 
 test('a plain GFA with no stable tags gets no anchored layout', () => {
-  const plain = parseGFA(`S\t1\tACGT
+  const plain = gfaGraph(`S\t1\tACGT
 S\t2\tGGCC
 L\t1\t+\t2\t+\t0M`)
-  expect(anchoredLayout(convertGFAToGraph(plain))).toBeUndefined()
+  expect(anchoredLayout(plain)).toBeUndefined()
 })
 
 // The same graph with a path is anchorable: the path states in step order what
 // rGFA states in SN/SO tags, and once walked the reference axis is the same
 // axis. This is the whole of what pathAnchoring buys the layout.
 test('a path GFA lays out on the axis its reference path declares', () => {
-  const withPath = parseGFA(`S\t1\tAAAAA
+  const withPath = gfaGraph(`S\t1\tAAAAA
 S\t2\tCCC
 S\t3\tGG
 L\t1\t+\t2\t+\t0M
 L\t2\t+\t3\t+\t0M
 P\tK12#1#chr:100-110\t1+,2+,3+\t*`)
-  const pos = anchoredLayout(
-    anchorGraph(convertGFAToGraph(withPath), 'K12'),
-  )!.nodePositions
+  const pos = anchoredLayout(anchorGraph(withPath, 'K12'))!.nodePositions
 
   expect(pos['1+']).toEqual([
     { x: 100, y: 0 },
@@ -204,7 +201,7 @@ describe('off-reference minimum length', () => {
 })
 
 test('a node with no coordinate takes the spare row below the ranks', () => {
-  const graph = convertGFAToGraph(parseGFA(RGFA))
+  const graph = gfaGraph(RGFA)
   graph.nodes.push({ id: 'x+', name: 'x', length: 2, depth: 1 })
   graph.edges.push({ from: 'v5+', to: 'x+' })
   const pos = anchoredLayout(graph)!.nodePositions

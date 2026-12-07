@@ -1,7 +1,6 @@
 import { EXON_RIM_PX } from './genes/exonOutline'
 import { genePins as pinsOn } from './genes/genePins'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import {
   LABEL_DEFAULTS,
   labelledNodeLengths,
@@ -2189,22 +2188,20 @@ test('a gene track whose pins lie among other nodes on every side names none of 
 // dips under the gene's pin, and its lane there lies off every node's line
 test("a gene's name keeps off lanes as the drawing builds them, the one parting under its pin too", () => {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          'S\tv1\t*\tLN:i:400',
-          'S\tv2\t*\tLN:i:400',
-          'S\tv3\t*\tLN:i:400',
-          'S\tv4\t*\tLN:i:300',
-          'L\tv1\t+\tv2\t+\t0M',
-          'L\tv2\t+\tv3\t+\t0M',
-          'L\tv1\t+\tv4\t+\t0M',
-          'L\tv4\t+\tv3\t+\t0M',
-          'W\tref\t0\tchr\t0\t1200\t>v1>v2>v3',
-          'W\tsa\t1\tc1\t0\t1200\t>v1>v2>v3',
-          'W\tsb\t1\tc2\t0\t1100\t>v1>v4>v3',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        'S\tv1\t*\tLN:i:400',
+        'S\tv2\t*\tLN:i:400',
+        'S\tv3\t*\tLN:i:400',
+        'S\tv4\t*\tLN:i:300',
+        'L\tv1\t+\tv2\t+\t0M',
+        'L\tv2\t+\tv3\t+\t0M',
+        'L\tv1\t+\tv4\t+\t0M',
+        'L\tv4\t+\tv3\t+\t0M',
+        'W\tref\t0\tchr\t0\t1200\t>v1>v2>v3',
+        'W\tsa\t1\tc1\t0\t1200\t>v1>v2>v3',
+        'W\tsb\t1\tc2\t0\t1100\t>v1>v4>v3',
+      ].join('\n'),
     ),
     'ref',
   )

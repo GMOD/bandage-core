@@ -1,8 +1,7 @@
 import { readFileSync } from 'fs'
 
 import { backboneNodes } from '../anchoredNodes'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { walkRowLayout } from './walkRowLayout'
 
@@ -11,7 +10,7 @@ function pggbGraph() {
     require.resolve('../../test_data/ecoli_pggb_subgraph.gfa'),
     'utf8',
   )
-  return anchorGraph(convertGFAToGraph(parseGFA(gfa), 'pggb'), 'K12')
+  return anchorGraph(gfaGraph(gfa, 'pggb'), 'K12')
 }
 
 const ids = (positions: Record<string, unknown>) =>

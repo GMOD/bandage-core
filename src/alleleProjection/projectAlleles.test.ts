@@ -1,8 +1,7 @@
 import { readFileSync } from 'fs'
 
 import { isOffReference } from '../anchoredNodes'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { projectAlleles } from './projectAlleles'
 
 // The real four-strain minigraph slice, not invented coordinates: K12 is the
@@ -12,7 +11,7 @@ function ecoliGraph() {
     require.resolve('../../test_data/ecoli_rgfa_slice.gfa'),
     'utf8',
   )
-  return convertGFAToGraph(parseGFA(gfa), 'ecoli')
+  return gfaGraph(gfa, 'ecoli')
 }
 
 test('rGFA carries no walks, so the projection cannot depend on them', () => {
@@ -99,7 +98,7 @@ const RING = [
 ].join('\n')
 
 test('an allele round the origin of a circular contig replaces nothing between its anchors', () => {
-  const alleles = projectAlleles(convertGFAToGraph(parseGFA(RING)))
+  const alleles = projectAlleles(gfaGraph(RING))
   expect(alleles.map(a => [a.nodeIds, a.start, a.refSpan])).toEqual([
     [['n+'], 200, 1],
   ])

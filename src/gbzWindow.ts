@@ -248,7 +248,7 @@ export async function cutWindowTables(
     return compactTables(subgraphs[0]!.toCompactSubgraph())
   }
   const text = await joinedGFA(db, subgraphs)
-  return (text === '' ? undefined : gfaTables(text)) ?? text
+  return text === '' ? text : gfaTables(text)
 }
 
 // A GBWT handle's index into `names`, which a handle to a node the cut does

@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { forceLayout } from '../pipeline'
 import { smoothChain } from './smoothChains'
 
@@ -39,7 +38,7 @@ test('a sharp corner becomes a curve through the points placed', () => {
 })
 
 test('a force layout draws what its engine bent as a curve', async () => {
-  const graph = convertGFAToGraph(parseGFA('S\t1\t*\tLN:i:5000'))
+  const graph = gfaGraph('S\t1\t*\tLN:i:5000')
   const corner = [
     { x: 0, y: 0 },
     { x: 10, y: 0 },

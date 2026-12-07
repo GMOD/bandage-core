@@ -1,7 +1,5 @@
-import { parseGFA } from './gfa-core/index'
 import { departureTable } from './gfa/departures'
-import { convertGFAToGraph } from './gfa/gfaConverter'
-import { gfaTables } from './gfa/gfaTables'
+import { gfaGraph, gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
 import { anchorGraph } from './pathAnchoring'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -33,7 +31,7 @@ L\tv3\t-\ta1\t-\t0M
 W\tref\t0\tchr\t0\t9\t>v1>v2>v3
 W\talt\t1\tchr\t0\t13\t>v1>a1>v3`
 
-const graph = anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
+const graph = anchorGraph(gfaGraph(GFA), 'ref')
 
 test('a walk lifts its nodes, its links either way round, and its bp', () => {
   const h = walkHighlight(graph, 'alt#1#chr')!
@@ -61,7 +59,7 @@ P\tK12#1#chr:1000-1009\tv1+,v2+,v3+\t*
 P\tSakai#1#chr:2000-2013\tv1+,a1+,v3+\t*`
 
 test('a reference path whose name carries a range is the reference walk', () => {
-  const extracted = anchorGraph(convertGFAToGraph(parseGFA(ODGI)), 'K12')
+  const extracted = anchorGraph(gfaGraph(ODGI), 'K12')
   const h = walkHighlight(extracted, 'Sakai#1#chr:2000-2013')!
   expect(h).toMatchObject({ bp: 13, reference: false })
   expect(walkHighlight(extracted, 'K12#1#chr:1000-1009')!.reference).toBe(true)
@@ -81,7 +79,7 @@ P\tSakai#1#chr#0[0-4]\tv1+,a1+\t*
 P\tSakai#1#chr#20[20-23]\tv3+\t*`
 
 test('a walk cut into pieces lifts them all under any piece name', () => {
-  const cut = anchorGraph(convertGFAToGraph(parseGFA(FRAGMENTS)), 'K12')
+  const cut = anchorGraph(gfaGraph(FRAGMENTS), 'K12')
   const h = walkHighlight(cut, 'Sakai#1#chr#0[0-4]')!
   expect(h.bp).toBe(13)
   expect([...h.nodeIds].sort()).toEqual(['a1+', 'v1+', 'v3+'])
@@ -100,7 +98,7 @@ W\tref\t0\tchr\t0\t9\t>v1>v2>v3
 W\talt\t1\tchr\t0\t13\t>v1>a1>v3
 W\tinv\t1\tchr\t0\t9\t<v3<v2<v1`
 
-const walks = anchorGraph(convertGFAToGraph(parseGFA(WALKS)), 'ref')
+const walks = anchorGraph(gfaGraph(WALKS), 'ref')
 
 test('walks lifted together each take one flat colour, the reference grey', () => {
   const lift = walkLift(
@@ -215,7 +213,7 @@ test("a walk of several records ends at the furthest end, not the last record's"
 W\tref\t0\tchr\t0\t9\t>v1>v2>v3
 W\tsplit\t1\tchr\t4\t10\t>a1
 W\tsplit\t1\tchr\t0\t13\t>v1>a1>v3`
-  const g = anchorGraph(convertGFAToGraph(parseGFA(listedLateFirst)), 'ref')
+  const g = anchorGraph(gfaGraph(listedLateFirst), 'ref')
   const lift = walkLift(
     g,
     drawnSpec(g, {
@@ -228,11 +226,9 @@ W\tsplit\t1\tchr\t0\t13\t>v1>a1>v3`
 
 test("a walk's range starts at a stated stretch before its first record", () => {
   const loaded = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(`${WALKS.split('\nW\t')[0]}
+    gfaGraph(`${WALKS.split('\nW\t')[0]}
 W\tref\t0\tchr\t0\t9\t>v1>v2>v3
 W\tlate\t1\tchr\t4\t13\t>a1>v3`),
-    ),
     'ref',
   )
   const stretch: GraphGap['segments'][number] = {
@@ -452,7 +448,7 @@ test('a walk in a tagged walk cut is not the reference walk', () => {
     'W\tGRCh38\t0\tchr1\t100\t120\t>1>3',
     'W\tHG1\t1\tctg\t0\t25\t>1>2>3',
   ].join('\n')
-  const looped = anchorGraph(convertGFAToGraph(parseGFA(gfa)), undefined)
+  const looped = anchorGraph(gfaGraph(gfa), undefined)
   const name = looped.paths!.find(p => p.name.startsWith('HG1'))!.name
   const walk = walkHighlight(looped, name)!
   expect(walk.reference).toBe(false)
@@ -465,10 +461,7 @@ W\tdup\t1\tchr\t0\t8\t>v1>v2>v1
 W\tdup\t1\tchr\t8\t21\t>a1>v1>v2>v3`
 
 test('a walk counts its passes through each node over all its pieces', () => {
-  const h = walkHighlight(
-    anchorGraph(convertGFAToGraph(parseGFA(REPEAT)), 'ref'),
-    'dup#1#chr',
-  )!
+  const h = walkHighlight(anchorGraph(gfaGraph(REPEAT), 'ref'), 'dup#1#chr')!
   expect(Object.fromEntries(h.passes)).toEqual({
     'v1+': 3,
     'v2+': 2,
@@ -484,7 +477,7 @@ test('a walk counts its passes through each node over all its pieces', () => {
 })
 
 test('a repeat shades each pass at its own place along the walk', () => {
-  const repeat = anchorGraph(convertGFAToGraph(parseGFA(REPEAT)), 'ref')
+  const repeat = anchorGraph(gfaGraph(REPEAT), 'ref')
   const [, dup] = walkLift(
     repeat,
     drawnSpec(repeat, {
@@ -518,7 +511,7 @@ W\tref\t0\tchr\t0\t13\t>v1>v2>v1>v3
 W\ttail\t1\tchr\t0\t9\t>v2>v1>v3`
 
 test('each pass through a collapsed repeat takes its own copy on the reference', () => {
-  const copies = anchorGraph(convertGFAToGraph(parseGFA(COPIES)), 'ref')
+  const copies = anchorGraph(gfaGraph(COPIES), 'ref')
   const [ref, tail] = walkLift(
     copies,
     drawnSpec(copies, {
@@ -576,15 +569,13 @@ test('a floor on lightness keeps the light end and the flat colour', () => {
 
 test('ramps past the fourth walk split their family, the first taking the pale end', () => {
   const haplotypes = [1, 2, 3, 4, 5].map(i => `h${i}#1#chr`)
-  const five = convertGFAToGraph(
-    parseGFA(
-      [
-        'S\tv1\tAAAA',
-        'S\tv2\tCC',
-        'L\tv1\t+\tv2\t+\t0M',
-        ...haplotypes.map(h => `W\t${h.split('#')[0]}\t1\tchr\t0\t6\t>v1>v2`),
-      ].join('\n'),
-    ),
+  const five = gfaGraph(
+    [
+      'S\tv1\tAAAA',
+      'S\tv2\tCC',
+      'L\tv1\t+\tv2\t+\t0M',
+      ...haplotypes.map(h => `W\t${h.split('#')[0]}\t1\tchr\t0\t6\t>v1>v2`),
+    ].join('\n'),
   )
   const lifted = (n: number) =>
     walkLift(
@@ -649,7 +640,7 @@ const linksOf = (g: Graph, edges: Set<number>) =>
     .sort()
 
 test("a lifted walk's lane lies on the links it steps, not on another orientation's between the same nodes", () => {
-  const selfies = anchorGraph(convertGFAToGraph(parseGFA(SELFIES)), 'GRCh38')
+  const selfies = anchorGraph(gfaGraph(SELFIES), 'GRCh38')
   const [reference, inverted] = walkLift(
     selfies,
     drawnSpec(selfies, {
@@ -677,7 +668,7 @@ W\tdown\t1\tchr\t0\t6\t<b<a
 W\tround\t2\tchr\t0\t6\t>b>a`
 
 test('two links between one pair of nodes each carry the walks that step them', () => {
-  const both = anchorGraph(convertGFAToGraph(parseGFA(BOTH_WAYS)), 'up')
+  const both = anchorGraph(gfaGraph(BOTH_WAYS), 'up')
   const forward = both.edges.findIndex(e => e.from === 'a+' && e.to === 'b+')
   const back = both.edges.findIndex(e => e.from === 'b+' && e.to === 'a+')
   const lift = walkLift(
@@ -715,7 +706,7 @@ function reversedDeparture() {
       'W\tA\t1\ta\t0\t1000\t>1',
       'W\tA\t1\ta\t2000\t3000\t>3',
     ].join('\n'),
-  )!
+  )
   return graphFromTables({
     ...t,
     departures: departureTable(),
@@ -750,18 +741,16 @@ test("a lifted walk's departure takes the links its steps read their nodes on, w
 test('a walk named by two of its pieces is lifted once, and a piece name finds the walk departures', () => {
   const segment = (id: string) => `S\t${id}\t${'A'.repeat(10)}`
   const pieced = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          ...['a', 'b', 'c', 'd'].map(segment),
-          'L\ta\t+\tb\t+\t0M',
-          'L\tb\t+\tc\t+\t0M',
-          'L\tc\t+\td\t+\t0M',
-          'P\tREF#0#chr1\ta+,b+,c+,d+\t*',
-          'P\tHG1#1#ctg:0-10\ta+\t*',
-          'P\tHG1#1#ctg:30-40\td+\t*',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        ...['a', 'b', 'c', 'd'].map(segment),
+        'L\ta\t+\tb\t+\t0M',
+        'L\tb\t+\tc\t+\t0M',
+        'L\tc\t+\td\t+\t0M',
+        'P\tREF#0#chr1\ta+,b+,c+,d+\t*',
+        'P\tHG1#1#ctg:0-10\ta+\t*',
+        'P\tHG1#1#ctg:30-40\td+\t*',
+      ].join('\n'),
     ),
     'REF#0#chr1',
   )

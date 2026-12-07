@@ -303,7 +303,7 @@ describe("a lane takes the pass a walk file's tables state for a step", () => {
         'W\tref\t0\tchr\t0\t400\t>u1>r>m>r>u2',
         'W\thap\t1\tc\t0\t280\t>u1>x>r>u2',
       ].join('\n'),
-    )!
+    )
     return {
       ...t,
       walks: {
@@ -493,7 +493,7 @@ function randomCut(seed: number, tagged: boolean) {
     ...ownBp.map((len, node) => `S\tx${node}\t*\tLN:i:${len}`),
     ...walks,
   ].join('\n')
-  const tables = gfaTables(gfa)!
+  const tables = gfaTables(gfa)
   const graph = loadGraph(
     tagged
       ? {
@@ -561,7 +561,7 @@ describe('on random cuts whose reference walks nodes more than once', () => {
   test("the tables' rows place each step where their graph's rows do", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const { gfa, stated } = randomCut(seed, true)
-      const tables = gfaTables(gfa)!
+      const tables = gfaTables(gfa)
       const stating = {
         ...tables,
         walks: { ...tables.walks, refStarts: Float64Array.from(stated!) },

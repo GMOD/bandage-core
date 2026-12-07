@@ -1,8 +1,7 @@
 import { figureSvg } from './figure'
 import { figureData, walkRowInks } from './figureData'
 import { figureScene } from './figureScene'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { THREAD_INK } from './graphKey'
 import { layoutLabels } from './labelLayout'
 import { liftedRowInks, rowInkAt, rowInkOf } from './layout/rowInks'
@@ -57,9 +56,7 @@ const HAP = 'hap#1#ctg'
 
 function graphOf(walk: string) {
   return anchorGraph(
-    convertGFAToGraph(
-      parseGFA([...SEGMENTS, `W\thap\t1\tctg\t0\t*\t${walk}`].join('\n')),
-    ),
+    gfaGraph([...SEGMENTS, `W\thap\t1\tctg\t0\t*\t${walk}`].join('\n')),
     'ref',
   )
 }
@@ -197,14 +194,12 @@ test("a strip that draws the walk's row carries its passes, so the figure draws 
 
 test('the reference walk lifted by pass gets no pass bar while the strip draws its row', () => {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          ...SEGMENTS.slice(0, -1),
-          'W\tref\t0\tchr\t0\t52\t>f1>a>b>c>d>a>b>c>d>f2',
-          'W\thap\t1\tctg\t0\t*\t>f1>a>b>c>d>f2',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        ...SEGMENTS.slice(0, -1),
+        'W\tref\t0\tchr\t0\t52\t>f1>a>b>c>d>a>b>c>d>f2',
+        'W\thap\t1\tctg\t0\t*\t>f1>a>b>c>d>f2',
+      ].join('\n'),
     ),
     'ref',
   )

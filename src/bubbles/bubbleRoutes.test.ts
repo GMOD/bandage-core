@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { bubblesFromGraph } from './bubblesFromGraph'
 import { graphBubbles } from './superbubbles'
@@ -23,7 +22,7 @@ W\tHG1\t1\tchr\t0\t6007\t>v1>a1>v3
 W\tHG2\t1\tchr\t0\t6007\t>v1>a1>v3
 W\tHG3\t2\tchr\t0\t8\t>v1>a2>v3`
 
-const graph = anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
+const graph = anchorGraph(gfaGraph(GFA), 'ref')
 
 test('a derived bubble carries each route with the walks that take it', () => {
   const [bubble] = bubblesFromGraph(graph)
@@ -51,7 +50,7 @@ W\tREV\t1\tchr\t0\t11\t<v3<v2b<v2<v1
 W\tALT\t1\tchr\t0\t8\t>v1>a1>v3`
 
 test('a walk crossing a bubble end-first takes the route it takes forwards', () => {
-  const reversed = anchorGraph(convertGFAToGraph(parseGFA(REVERSED)), 'ref')
+  const reversed = anchorGraph(gfaGraph(REVERSED), 'ref')
   const [bubble] = bubblesFromGraph(reversed)
   expect(bubble!.pathCount).toBe(2)
   expect(bubble!.routes).toEqual([
@@ -84,7 +83,7 @@ W\tHAP1\t1\tchr1\t0\t430\t>o1>o2>a>o4>o5
 W\tHAP2\t1\tchr1\t0\t500\t>o3>o4>o5>o1>o2`
 
 test('a walk round a circular contig takes no route the other way round a bubble', () => {
-  const ring = anchorGraph(convertGFAToGraph(parseGFA(RING)), 'REF')
+  const ring = anchorGraph(gfaGraph(RING), 'REF')
   const [allele, whole] = graphBubbles(ring)
   expect(allele!.key).toBe('o2>o4')
   expect(allele!.routes!.map(r => [r.steps, r.walks])).toEqual([
@@ -100,9 +99,7 @@ test('a walk round a circular contig takes no route the other way round a bubble
 // drawnedge.R.gfa: H runs 8, an insertion, a second copy of 3..8, then 9
 test('a copy a walk carries out of a bubble and back is the route it takes', () => {
   const g = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(readFileSync('test_data/walks8/drawnedge.R.gfa', 'utf8')),
-    ),
+    gfaGraph(readFileSync('test_data/walks8/drawnedge.R.gfa', 'utf8')),
     undefined,
   )
   const [dup] = bubblesFromGraph(g)

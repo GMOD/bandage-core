@@ -718,7 +718,7 @@ function isBezierInBounds(
 // One array plus a name lookup, rather than an array and a Map of the same
 // colours: two paths that share a name then draw the same colour on their
 // edges and on their nodes, instead of the Map keeping the last one written
-// while the array kept the first. `gfaConverter` no longer produces such a
+// while the array kept the first. Reading a GFA no longer produces such a
 // pair, and this is what makes the drawing merely wrong rather than
 // inconsistent if anything ever does again.
 const paletteCache = new WeakMap<

@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { tubeMapReferenceLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
 import { referenceKnots, warpX } from './warp'
@@ -104,7 +103,7 @@ P\tb#1#chr:0-4029\t1+,2+,6+,4+\t*
 P\tc#1#chr:0-4029\t1+,5+,6+,4+\t*`
 
 test('on a laid out graph, every lane change keeps its width across a run of short nodes', () => {
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(THIN_RUN)), 'ref#1#chr')
+  const graph = anchorGraph(gfaGraph(THIN_RUN), 'ref#1#chr')
   const { layout, columns } = tubeMapReferenceLayout(graph)!.tubeMap!
   const knots = referenceKnots(columns!, at(10))
   const changes = layout.shapes.curves.filter(c => c.yStart !== c.yEnd)

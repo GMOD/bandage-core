@@ -1,286 +1,236 @@
-import { parseTags } from '../gfa-core/gfaParser'
-import { Column } from '../pathVisits'
+import { parseGfa, pathRange, segmentName } from '@gmod/gfa'
+
 import { departureTable } from './departures'
-import { REVISITED_TAG, revisitedCount, statedRevisited } from './graphTables'
+import {
+  REVISITED_TAG,
+  graphFromTables,
+  revisitedCount,
+  statedRevisited,
+} from './graphTables'
 
-import type { GraphTables } from './graphTables'
+import type { GfaTables } from './graphTables'
+import type { Gfa, TagColumn } from '@gmod/gfa'
 
-const GT = 62 // '>'
-const LT = 60 // '<'
-const TAB = 9
-const ZERO = 48
-const NINE = 57
-const TABLE_TAG = /^(?:LN:i|SN:Z|SO:i|SR:i):/
-const UNTABLED_RECORD = /^[PEOUFG]\t/
+const SEGMENT_TAGS = [
+  'SN',
+  'SO',
+  'SR',
+  'dp',
+  'DP',
+  'RC',
+  'FC',
+  'KC',
+  'AF',
+  'SM',
+  'mv',
+  'nl',
+] as const
 
-const trimCR = (line: string) =>
-  line.endsWith('\r') ? line.slice(0, -1) : line
+const numberAt = (column: TagColumn | undefined, row: number) =>
+  column?.type === 'number' ? column.values[row]! : Number.NaN
 
-// a cut's step count is unknown until its last W line
-function stepColumns() {
+const stringAt = (column: TagColumn | undefined, row: number) =>
+  column?.type === 'string' ? column.values[column.codes[row]!] : undefined
+
+const positive = (value: number) => (value > 0 ? value : undefined)
+
+const stated = (column: Float64Array) =>
+  column.some(value => !Number.isNaN(value))
+
+const marked = (column: Uint8Array) => column.includes(1)
+
+// DP is a depth either way it is written; RC, FC and KC are read, fragment
+// and k-mer counts, so their depth is the count over the length
+function statedDepth(tags: Gfa['segments']['tags'], row: number, bp: number) {
+  const count =
+    positive(numberAt(tags.RC, row)) ??
+    positive(numberAt(tags.FC, row)) ??
+    positive(numberAt(tags.KC, row))
+  return (
+    positive(numberAt(tags.dp, row)) ??
+    positive(numberAt(tags.DP, row)) ??
+    (count !== undefined && bp > 0 ? count / bp : Number.NaN)
+  )
+}
+
+// Carriage a tabix cut's S lines state as `SM:Z:K12.1,Sakai.1`, which the
+// path walk replaces wherever the graph has paths
+function carriedSamples(sm: string | undefined) {
+  const samples = (sm ?? '')
+    .split(',')
+    .map(sample => sample.trim())
+    .filter(Boolean)
+  return samples.length > 0 ? samples : undefined
+}
+
+// Declared segments first, in the order of their S lines, then the ones only
+// a link or a path names
+function segmentOrder({ declared, declarations }: Gfa['segments']) {
+  const order = new Int32Array(declared.length)
+  order.set(declarations)
+  const declaredCount = declarations.length
+  let next = declaredCount
+  declared.forEach((isDeclared, i) => {
+    if (!isDeclared) {
+      order[next++] = i
+    }
+  })
+  const renumbered = new Int32Array(declared.length)
+  order.forEach((old, i) => {
+    renumbered[old] = i
+  })
+  return { order, renumbered, declaredCount }
+}
+
+function nodeTables(gfa: Gfa, order: Int32Array, declaredCount: number) {
+  const { lengths: segmentLengths, tags } = gfa.segments
+  const lengths = new Int32Array(declaredCount)
+  const refs = new Int32Array(declaredCount).fill(-1)
+  const starts = new Float64Array(declaredCount)
+  const ranks = new Int32Array(declaredCount)
+  const depths = new Float64Array(declaredCount)
+  const frequencies = new Float64Array(declaredCount)
+  const samples = new Array<string[] | undefined>(declaredCount)
+  const moved = new Uint8Array(declaredCount)
+  const placeholders = new Uint8Array(declaredCount)
+  const refNames: string[] = []
+  const refIndex = new Map<string, number>()
+  for (let i = 0; i < declaredCount; i++) {
+    const row = order[i]!
+    const bp = segmentLengths[row]!
+    lengths[i] = bp
+    const refName = stringAt(tags.SN, row)
+    const start = numberAt(tags.SO, row)
+    const rank = numberAt(tags.SR, row)
+    if (refName !== undefined && !Number.isNaN(start) && !Number.isNaN(rank)) {
+      const ref = refIndex.get(refName) ?? refNames.length
+      if (ref === refNames.length) {
+        refNames.push(refName)
+        refIndex.set(refName, ref)
+      }
+      refs[i] = ref
+      starts[i] = start
+      ranks[i] = rank
+    }
+    depths[i] = statedDepth(tags, row, bp)
+    frequencies[i] = numberAt(tags.AF, row)
+    samples[i] = carriedSamples(stringAt(tags.SM, row))
+    moved[i] = numberAt(tags.mv, row) === 1 ? 1 : 0
+    placeholders[i] = numberAt(tags.nl, row) === 1 ? 1 : 0
+  }
   return {
-    nodes: new Column(new Int32Array(1 << 16)),
-    reversed: new Column(new Uint8Array(1 << 16)),
+    lengths,
+    refs,
+    starts,
+    ranks,
+    refNames,
+    ...(stated(depths) ? { depths } : {}),
+    ...(stated(frequencies) ? { frequencies } : {}),
+    ...(samples.some(Boolean) ? { samples } : {}),
+    ...(marked(moved) ? { moved } : {}),
+    ...(marked(placeholders) ? { placeholders } : {}),
   }
 }
 
-class SegmentIndex {
-  names: string[] = []
-  private byName = new Map<string, number>()
-  // ids that are plain decimal, so a walk step finds its segment without
-  // slicing a string out of the body
-  private byNumber = new Map<number, number>()
-
-  has(name: string) {
-    return this.byName.has(name)
-  }
-
-  add(name: string) {
-    const i = this.names.length
-    this.byName.set(name, i)
-    this.names.push(name)
-    const n = +name
-    if (Number.isSafeInteger(n) && String(n) === name) {
-      this.byNumber.set(n, i)
+function walkTables(gfa: Gfa, renumbered: Int32Array) {
+  const { paths, segments } = gfa
+  const total = paths.steps.reduce((sum, steps) => sum + steps.length, 0)
+  const steps = new Int32Array(total)
+  const reversed = new Uint8Array(total)
+  const offsets = new Int32Array(paths.count + 1)
+  const names: string[] = []
+  const starts = new Float64Array(paths.count)
+  const ends = new Float64Array(paths.count)
+  const pLines = new Uint8Array(paths.count)
+  for (let p = 0; p < paths.count; p++) {
+    const pathSteps = paths.steps[p]!
+    const first = offsets[p]!
+    let bp = 0
+    for (let s = 0; s < pathSteps.length; s++) {
+      steps[first + s] = renumbered[pathSteps[s]!]!
+      bp += segments.lengths[pathSteps[s]!]!
     }
-    return i
+    reversed.set(paths.reversed[p]!, first)
+    offsets[p + 1] = first + pathSteps.length
+    const walk = paths.kinds[p] === 1
+    const statedStart = paths.starts[p]!
+    const range = walk ? undefined : pathRange(paths.names[p]!, bp)
+    const start = walk
+      ? Number.isNaN(statedStart)
+        ? 0
+        : statedStart
+      : range && 'path' in range
+        ? range.start
+        : 0
+    names.push(paths.names[p]!)
+    starts[p] = start
+    ends[p] = !walk
+      ? start + bp
+      : Number.isNaN(statedStart)
+        ? -1
+        : Number.isNaN(paths.ends[p]!)
+          ? start + bp
+          : paths.ends[p]!
+    pLines[p] = walk ? 0 : 1
   }
-
-  of(name: string) {
-    return this.byName.get(name) ?? this.add(name)
+  return {
+    names,
+    starts,
+    ends,
+    offsets,
+    steps,
+    reversed,
+    ...(pLines.includes(1) ? { pLines } : {}),
   }
-
-  ofNumber(n: number) {
-    return this.byNumber.get(n)
-  }
-}
-
-function readSegment(line: string) {
-  const [, name, sequence = '*', ...tags] = line.split('\t')
-  // a GFA2 S line states a length where GFA1 has the sequence
-  if (!name || /^\d+$/.test(sequence)) {
-    return undefined
-  }
-  let length = sequence === '*' ? 0 : sequence.length
-  let refName: string | undefined
-  let start: number | undefined
-  let rank: number | undefined
-  for (const tag of tags) {
-    if (!TABLE_TAG.test(tag)) {
-      return undefined
-    }
-    const value = tag.slice(5)
-    const key = tag.slice(0, 2)
-    if (key === 'LN') {
-      length = +value
-    } else if (key === 'SN') {
-      refName = value
-    } else if (key === 'SO') {
-      start = +value
-    } else {
-      rank = +value
-    }
-  }
-  const stable =
-    refName !== undefined && start !== undefined && rank !== undefined
-      ? { refName, start, rank }
-      : undefined
-  return { name, length, stable }
-}
-
-// `>s1<s2…` from `from` to the line's end or next tab, each step's id read
-// as a number when it is one
-function readWalkBody(
-  line: string,
-  from: number,
-  segments: SegmentIndex,
-  steps: ReturnType<typeof stepColumns>,
-) {
-  let reversed = 0
-  let start = -1
-  let value = 0
-  let decimal = true
-  const finish = (end: number) => {
-    if (start >= 0 && end > start) {
-      const node =
-        decimal &&
-        end - start < 16 &&
-        (end - start === 1 || line.charCodeAt(start) !== ZERO)
-          ? segments.ofNumber(value)
-          : undefined
-      steps.nodes.push(node ?? segments.of(line.slice(start, end)))
-      steps.reversed.push(reversed)
-    }
-  }
-  let i = from
-  for (; i < line.length; i++) {
-    const ch = line.charCodeAt(i)
-    if (ch === GT || ch === LT) {
-      finish(i)
-      reversed = ch === LT ? 1 : 0
-      start = i + 1
-      value = 0
-      decimal = true
-    } else if (ch === TAB) {
-      break
-    } else if (decimal && ch >= ZERO && ch <= NINE) {
-      value = value * 10 + ch - ZERO
-    } else {
-      decimal = false
-    }
-  }
-  finish(i)
-}
-
-// The first six tab-separated fields of a W line and where its body starts
-function walkFields(line: string) {
-  const fields: string[] = []
-  let at = 0
-  while (fields.length < 6) {
-    const tab = line.indexOf('\t', at)
-    if (tab === -1) {
-      return undefined
-    }
-    fields.push(line.slice(at, tab))
-    at = tab + 1
-  }
-  const [, sample, haplotype, contig, start, end] = fields
-  return sample && haplotype && contig && start && end && at < line.length
-    ? { sample, haplotype, contig, start, end, body: at }
-    : undefined
 }
 
 /**
- * The tables a GFA of S, L and W lines stands for, which `graphFromTables`
- * turns into the Graph `convertGFAToGraph` makes of the text. No string or
- * object is made per walk step: a gbz-base cut of every haplotype is millions
- * of steps, which the text route took seconds over. Undefined for a GFA the
- * tables cannot hold (P or GFA2 records, a segment declared twice, an S tag
- * other than LN/SN/SO/SR), which converts as text instead.
+ * The tables a GFA stands for, read by @gmod/gfa: every record of every GFA
+ * a view draws, its S, L, P and W lines, GFA2's S and E lines, and the S tags
+ * a drawing reads (SN/SO/SR, a stated depth, AF, SM, mv and nl).
+ * `graphFromTables` turns them into the Graph.
  */
-export function gfaTables(text: string): GraphTables | undefined {
-  const lines = text.split('\n')
-  const segments = new SegmentIndex()
-  const lengths: number[] = []
-  const refs: number[] = []
-  const starts: number[] = []
-  const ranks: number[] = []
-  const refNames: string[] = []
-  const refIndex = new Map<string, number>()
-  let revisited: string | number | undefined
-  // every S line first, so declared segments take the first indexes whatever
-  // order the file writes its records in
-  for (const raw of lines) {
-    if (UNTABLED_RECORD.test(raw)) {
-      return undefined
-    }
-    if (raw.startsWith('S\t')) {
-      const s = readSegment(trimCR(raw))
-      if (!s || segments.has(s.name)) {
-        return undefined
-      }
-      segments.add(s.name)
-      lengths.push(s.length)
-      let ref = -1
-      if (s.stable) {
-        ref = refIndex.get(s.stable.refName) ?? refNames.length
-        if (ref === refNames.length) {
-          refNames.push(s.stable.refName)
-          refIndex.set(s.stable.refName, ref)
-        }
-      }
-      refs.push(ref)
-      starts.push(s.stable?.start ?? 0)
-      ranks.push(s.stable?.rank ?? 0)
-    } else if (raw.startsWith('H\t')) {
-      revisited ??= parseTags(trimCR(raw).split('\t').slice(1))[REVISITED_TAG]
-    }
-  }
-
-  const from: number[] = []
-  const to: number[] = []
-  const strands: number[] = []
-  const names: string[] = []
-  const walkStarts: number[] = []
-  const walkEnds: number[] = []
-  const offsets = [0]
-  const steps = stepColumns()
-  const ownBp = (first: number) => {
-    let bp = 0
-    for (let s = first; s < steps.nodes.length; s++) {
-      bp += lengths[steps.nodes.data[s]!] ?? 0
-    }
-    return bp
-  }
-  for (const raw of lines) {
-    if (raw.startsWith('L\t')) {
-      const [, source, strand1, target, strand2] = trimCR(raw).split('\t')
-      if (source && target && strand2) {
-        from.push(segments.of(source))
-        to.push(segments.of(target))
-        strands.push((strand1 === '-' ? 1 : 0) | (strand2 === '-' ? 2 : 0))
-      }
-    } else if (raw.startsWith('W\t')) {
-      const line = trimCR(raw)
-      const w = walkFields(line)
-      if (w) {
-        names.push(`${w.sample}#${w.haplotype}#${w.contig}`)
-        walkStarts.push(w.start === '*' ? 0 : +w.start)
-        readWalkBody(line, w.body, segments, steps)
-        walkEnds.push(
-          w.start === '*'
-            ? -1
-            : w.end === '*'
-              ? +w.start + ownBp(offsets.at(-1)!)
-              : +w.end,
-        )
-        // a stepless walk is still a path to the text route, and no row here
-        if (steps.nodes.length === offsets.at(-1)) {
-          return undefined
-        }
-        offsets.push(steps.nodes.length)
-      }
-    }
-  }
-
+export function gfaTables(source: string | Uint8Array): GfaTables {
+  const gfa = parseGfa(source, { segmentTags: SEGMENT_TAGS })
+  const { order, renumbered, declaredCount } = segmentOrder(gfa.segments)
+  const nodes = nodeTables(gfa, order, declaredCount)
+  const walks = walkTables(gfa, renumbered)
+  const links = gfa.links
   const rankZero = new Set<string>()
-  refs.forEach((ref, i) => {
-    if (ref >= 0 && ranks[i] === 0) {
-      rankZero.add(refNames[ref]!)
+  nodes.refs.forEach((ref, i) => {
+    if (ref >= 0 && nodes.ranks[i] === 0) {
+      rankZero.add(nodes.refNames[ref]!)
     }
   })
-  const walkSteps = steps.nodes.data.slice(0, steps.nodes.length)
+  const revisited = gfa.header[REVISITED_TAG]
   return {
     nodes: {
-      names: segments.names,
-      lengths: Int32Array.from(lengths),
-      refs: Int32Array.from(refs),
-      starts: Float64Array.from(starts),
-      ranks: Int32Array.from(ranks),
-      refNames,
+      names: Array.from(order, row => segmentName(gfa, row)),
+      ...nodes,
     },
     links: {
-      from: Int32Array.from(from),
-      to: Int32Array.from(to),
-      strands: Uint8Array.from(strands),
+      from: Int32Array.from(links.from, i => renumbered[i]!),
+      to: Int32Array.from(links.to, i => renumbered[i]!),
+      strands: links.strands.slice(),
     },
-    walks: {
-      names,
-      starts: Float64Array.from(walkStarts),
-      ends: Float64Array.from(walkEnds),
-      offsets: Int32Array.from(offsets),
-      steps: walkSteps,
-      reversed: steps.reversed.data.slice(0, steps.reversed.length),
-    },
+    walks,
     departures: departureTable(),
     revisited: statedRevisited(revisited, () =>
       revisitedCount(
-        names.map((name, p) => ({
+        walks.names.map((name, p) => ({
           name,
-          segments: walkSteps.subarray(offsets[p], offsets[p + 1]),
+          segments: walks.steps.subarray(
+            walks.offsets[p],
+            walks.offsets[p + 1],
+          ),
         })),
         rankZero,
       ),
     ),
   }
+}
+
+/** The Graph a GFA stands for, as text or bytes */
+export function gfaGraph(source: string | Uint8Array, name?: string) {
+  return graphFromTables(gfaTables(source), name)
 }

@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'fs'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph, pathOrigin } from '../pathAnchoring'
 import { loadGraph } from '../pipeline'
 import { filterSamples, walkRows } from './walkRows'
@@ -13,7 +12,7 @@ function pggbGraph() {
     require.resolve('../../test_data/ecoli_pggb_subgraph.gfa'),
     'utf8',
   )
-  return anchorGraph(convertGFAToGraph(parseGFA(gfa), 'pggb'), 'K12')
+  return anchorGraph(gfaGraph(gfa, 'pggb'), 'K12')
 }
 
 const KIV2 = '.test-jbrowse-variants/test_data/graphgenomeview/kiv2_eight.gfa'
@@ -278,7 +277,7 @@ test.skipIf(!existsSync(KIV2))(
   'KIV-2: HG00133 carries ~116 kb GRCh38 does not',
   () => {
     const graph = anchorGraph(
-      convertGFAToGraph(parseGFA(readFileSync(KIV2, 'utf8')), 'kiv2'),
+      gfaGraph(readFileSync(KIV2, 'utf8'), 'kiv2'),
       'GRCh38',
     )
     const result = walkRows(graph)!
@@ -436,9 +435,7 @@ function collapsedRepeat(haplotypes: Record<string, string[]>) {
       ([name, ids]) => `P\t${name}\t${ids.map(id => `${id}+`).join(',')}\t*`,
     ),
   ].join('\n')
-  return walkRows(
-    anchorGraph(convertGFAToGraph(parseGFA(gfa), 'repeat'), 'ref'),
-  )!
+  return walkRows(anchorGraph(gfaGraph(gfa, 'repeat'), 'ref'))!
 }
 
 const runsOf = (row: { runs: { bp: number; referenceStart?: number }[] }) =>
@@ -538,7 +535,7 @@ test("odgi's range-suffixed pieces of one walk make one row", () => {
     'P\tS#1#chr:0-20\ta+,x+\t*',
     'P\tS#1#chr:20-40\tc+,d+\t*',
   ].join('\n')
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'REF#1#chr')
+  const graph = anchorGraph(gfaGraph(gfa), 'REF#1#chr')
   const { reference, rows } = walkRows(graph)!
   expect(reference.bp).toBe(40)
   expect(rows.map(r => [r.label, r.bp, r.offReferenceBp])).toEqual([
@@ -594,7 +591,7 @@ test('two haplotypes of one sample, named by P lines, label every row sample#hap
     'P\ta#2#c:0-7\t1+,3+\t*',
     'P\tb#1#c:0-9\t1+,2+,3+\t*',
   ].join('\n')
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'ref')
+  const graph = anchorGraph(gfaGraph(gfa), 'ref')
   const { reference, rows } = walkRows(graph)!
   expect(reference.label).toBe('ref')
   expect(rows.map(r => r.label).sort()).toEqual(['a#1', 'a#2', 'b#1'])

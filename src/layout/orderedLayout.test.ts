@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { orderedLayout, referenceOrder } from './orderedLayout'
 import { ROW_HEIGHT_PX } from './rowSpacing'
 
@@ -23,7 +22,7 @@ L\ta2\t+\tv4\t+\t0M`
 const BACKBONE = ['v1+', 'v2+', 'v3+', 'v4+']
 
 function graphOf(gfa: string) {
-  return convertGFAToGraph(parseGFA(gfa))
+  return gfaGraph(gfa)
 }
 
 function layout(gfa: string) {

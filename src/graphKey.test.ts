@@ -7,10 +7,8 @@ import { hollowStatusOf } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
-import { parseGFA } from './gfa-core/index'
 import { departureTable } from './gfa/departures'
-import { convertGFAToGraph } from './gfa/gfaConverter'
-import { gfaTables } from './gfa/gfaTables'
+import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
 import {
   absentHaplotypesText,
@@ -77,7 +75,7 @@ const REF = 'GRCh38#0#chr6'
 const ALT = 'alt#1#chr6'
 
 const load = (text: string, reference: string) =>
-  anchorGraph(convertGFAToGraph(parseGFA(text)), reference)
+  anchorGraph(gfaGraph(text), reference)
 
 const graph = load(GFA, 'GRCh38')
 
@@ -1318,12 +1316,10 @@ test('depths are keyed as depths, stated or counted from walks', () => {
     keyOf(g)
       .find(s => s.id === 'node-width')
       ?.entries.map(e => e.text)
-  expect(gfaTables(stated)).toBeUndefined()
   expect(thicknesses(loadGraph(stated, 'stated'))).toEqual([
     'depth 40',
     'depth 12',
   ])
-  expect(gfaTables(walked)).toBeDefined()
   expect(loadGraph(walked, 'walked').depthStated).toBeUndefined()
   expect(thicknesses(loadGraph(walked, 'walked'))).toEqual([
     'depth 2',

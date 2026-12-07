@@ -2,8 +2,7 @@ import fs from 'fs'
 import path from 'path'
 
 import { parseGaf, parseGafLine } from '../gaf/parseGaf'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { tubeMapLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
 import { pathCssColor, pathGreyCssColor } from '../pathColors'
@@ -18,7 +17,7 @@ const GFA = fs.readFileSync(path.join(dir, 'cactus_240_280.gfa'), 'utf8')
 const GAF = fs.readFileSync(path.join(dir, 'cactus_240_280.gaf'), 'utf8')
 
 function cactus() {
-  return anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
+  return anchorGraph(gfaGraph(GFA), 'ref')
 }
 
 function gaf(pathColumn: string, rest: string) {

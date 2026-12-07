@@ -3,8 +3,7 @@ import path from 'path'
 
 import { isOffReference } from '../anchoredNodes'
 import { parseGaf } from '../gaf/parseGaf'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { formatBp } from '../graphLabels'
 import { tubeMapLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
@@ -31,7 +30,7 @@ const GFA = fs.readFileSync(path.join(dir, 'cactus_240_280.gfa'), 'utf8')
 const GAF = fs.readFileSync(path.join(dir, 'cactus_240_280.gaf'), 'utf8')
 
 function drawing() {
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
+  const graph = anchorGraph(gfaGraph(GFA), 'ref')
   return tubeMapLayout({ ...graph, reads: parseGaf(GAF) })!.tubeMap!
 }
 
@@ -456,7 +455,7 @@ function walksDrawing(alt: string, gaf?: string, spec?: ResolvedGraphSpec) {
     'P\tref\ts1+,s2+,s3+\t*',
     `P\talt\t${alt}\t*`,
   ].join('\n')
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'ref')
+  const graph = anchorGraph(gfaGraph(gfa), 'ref')
   return tubeMapLayout(
     {
       ...graph,

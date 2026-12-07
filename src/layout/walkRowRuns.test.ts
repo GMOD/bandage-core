@@ -928,7 +928,7 @@ function gappedCut(): GraphTables {
       'W\tB\t1\tb\t0\t3000\t<7<6<5',
       'W\tB\t1\tb\t4000\t7000\t<3<2<1',
     ].join('\n'),
-  )!
+  )
   return {
     ...t,
     walks: { ...t.walks, trimmedAfter: Float64Array.of(0, 400, 0, 0, 0) },
@@ -1978,7 +1978,7 @@ describe('a reference that passes one node twice', () => {
     })
 
     test('a cut that ends on its second pass has it as its outermost node', () => {
-      const t = gfaTables(lines.join('\n'))!
+      const t = gfaTables(lines.join('\n'))
       const rows = walkRowsOf(
         walkRowRuns(
           {
@@ -2042,7 +2042,7 @@ describe("tables that state each step's pass", () => {
         'W\tref\t0\tchr\t0\t5000\t>x>r>y>r>z',
         'W\thap\t1\tc\t0\t5500\t>x>i>r>z',
       ].join('\n'),
-    )!
+    )
     return hap
       ? {
           ...t,
@@ -2234,7 +2234,7 @@ describe("tables that state each step's pass", () => {
         'W\tlone\t1\tl\t0\t4800\t>x>i>r>j',
         'W\tlone2\t1\tm\t0\t4800\t>j>r>i>z',
       ].join('\n'),
-    )!
+    )
     const n = Number.NaN
     const lones = {
       ...t,
@@ -2311,7 +2311,7 @@ describe("tables that state each step's pass", () => {
         ...reference,
         'W\thap\t1\tc\t0\t5500\t>x>i>r>z',
       ].join('\n'),
-    )!
+    )
     const starts =
       reference.length > 1 ? [0, 1000, 2000, 4000] : referenceStarts
     return hap

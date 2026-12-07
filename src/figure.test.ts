@@ -5,8 +5,7 @@ import { FACET_TITLE_PX } from './facetGrid'
 import { figureSvg } from './figure'
 import { figureData } from './figureData'
 import { figureScene } from './figureScene'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { walkRows } from './layout/walkRows'
 import { layoutModeByValue } from './layoutModes'
 import { anchorGraph } from './pathAnchoring'
@@ -29,7 +28,7 @@ W\tref\t0\tchr\t0\t9\t>v1>v2>v3
 W\talt\t1\tchr\t0\t13\t>v1>a1>v3
 W\talt\t2\tchr\t0\t9\t<v3<v2<v1`
 
-const graph = anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
+const graph = anchorGraph(gfaGraph(GFA), 'ref')
 const layout = layoutModeByValue('ordered').run(graph, undefined)!
 const walks = [
   { name: 'ref#0#chr' },
@@ -59,7 +58,7 @@ test('the faded key calls the faded nodes other haplotypes, or no walk where a p
     figureSvg(graph, layout, { spec: { width: 600, walks: ref } }),
   ).toContain('other haplotypes')
   const loose = anchorGraph(
-    convertGFAToGraph(parseGFA(`${GFA}\nS\tx1\tA\nL\tv3\t+\tx1\t+\t0M`)),
+    gfaGraph(`${GFA}\nS\tx1\tA\nL\tv3\t+\tx1\t+\t0M`),
     'ref',
   )
   const looseLayout = layoutModeByValue('ordered').run(loose, undefined)!
@@ -69,10 +68,7 @@ test('the faded key calls the faded nodes other haplotypes, or no walk where a p
 })
 
 test("a lifted walk's scale is keyed by a gradient whose id holds none of its name, so a name with a quote still writes an SVG that parses", () => {
-  const quoted = anchorGraph(
-    convertGFAToGraph(parseGFA(`${GFA}\nP\ta"b\tv1+,a1+,v3+\t*`)),
-    'ref',
-  )
+  const quoted = anchorGraph(gfaGraph(`${GFA}\nP\ta"b\tv1+,a1+,v3+\t*`), 'ref')
   const svg = figureSvg(
     quoted,
     layoutModeByValue('ordered').run(quoted, undefined)!,
@@ -357,9 +353,7 @@ test('one figure draws as it did', async () => {
 
 test('a figure keys the arches it draws as deletions from the reference, over three reference nodes, however short', () => {
   const skipped = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(`${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr\t0\t7\t>v1>v3`),
-    ),
+    gfaGraph(`${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr\t0\t7\t>v1>v3`),
     'ref',
   )
   const skippedLayout = layoutModeByValue('ordered').run(skipped, undefined)!
@@ -377,9 +371,7 @@ test('a figure keys the arches it draws as deletions from the reference, over th
 
 test("at a host's frame a figure draws that pane: its height, the drawing where the frame puts it, and the key of what it shows", () => {
   const skipped = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(`${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr\t0\t7\t>v1>v3`),
-    ),
+    gfaGraph(`${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr\t0\t7\t>v1>v3`),
     'ref',
   )
   const skippedLayout = layoutModeByValue('ordered').run(skipped, undefined)!
@@ -436,10 +428,8 @@ test('a figure keys a layout whose lengths are compressed as not to scale, once'
 
 test('a figure split into panels keys the skips once, above the grid, only when a panel draws one', () => {
   const skipped = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        `${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr\t0\t7\t>v1>v3\nW\tdel\t2\tchr\t0\t7\t>v1>v3`,
-      ),
+    gfaGraph(
+      `${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr\t0\t7\t>v1>v3\nW\tdel\t2\tchr\t0\t7\t>v1>v3`,
     ),
     'ref',
   )
@@ -492,7 +482,7 @@ W\tA\t1\tchr\t0\t120000\t>r1>p1>r3`
 // the reference's lengths stood beside the variants as if they were theirs:
 // "539 bp" beside a curl at SV-del-100k+ that was a 3 kb skip
 test("a figure writes the length of every node but the reference's by default, and a placeholder's alone with node lengths off", () => {
-  const unloaded = anchorGraph(convertGFAToGraph(parseGFA(UNLOADED)), 'R')
+  const unloaded = anchorGraph(gfaGraph(UNLOADED), 'R')
   const unloadedLayout = layoutModeByValue('auto').run(unloaded, undefined)!
   const svg = figureSvg(unloaded, unloadedLayout)
   expect(svg).toContain('length only: sequence not read</text>')
@@ -518,10 +508,8 @@ test("a figure writes the length of every node but the reference's by default, a
 // the length, stands off it with a leader to it
 test('a figure writes one length for two placeholders drawn on one loop, with a leader where the loop is too short to hold it, and its key counts the other', () => {
   const twin = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        `${UNLOADED}\nS\tp2\t*\tLN:i:75000\tnl:i:1\nL\tr1\t+\tp2\t+\t0M\nL\tp2\t+\tr3\t+\t0M`,
-      ),
+    gfaGraph(
+      `${UNLOADED}\nS\tp2\t*\tLN:i:75000\tnl:i:1\nL\tr1\t+\tp2\t+\t0M\nL\tp2\t+\tr3\t+\t0M`,
     ),
     'R',
   )
@@ -627,7 +615,7 @@ const at = (x0: number, x1: number, y = 0) => [
   { x: x1, y },
 ]
 
-const sites = anchorGraph(convertGFAToGraph(parseGFA(SITES)), 'ref')
+const sites = anchorGraph(gfaGraph(SITES), 'ref')
 const sitesLayout = {
   nodePositions: {
     'r1+': at(0, 1000),
@@ -727,7 +715,7 @@ const smallLoopLayout = {
 }
 
 test('a figure writes no length for a placeholder it folded, and writes it with small sites drawn as nodes', () => {
-  const loop = anchorGraph(convertGFAToGraph(parseGFA(SMALL_LOOP)), 'R')
+  const loop = anchorGraph(gfaGraph(SMALL_LOOP), 'R')
   expect(loop.nodes.find(n => n.id === 'p1+')?.placeholder).toBe(true)
   const lengths = (svg: string) =>
     [...svg.matchAll(/>(\d+ bp)<\/text>/g)].map(m => m[1])
@@ -744,21 +732,19 @@ test('a figure writes no length for a placeholder it folded, and writes it with 
 
 test('a figure outlines no exon on a node it folded, and outlines it with small sites drawn as nodes', () => {
   const allele = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          `S\tr1\t${'A'.repeat(10_000)}`,
-          'S\tr2\tC',
-          `S\tr3\t${'A'.repeat(10_000)}`,
-          'S\ta1\tT',
-          'L\tr1\t+\tr2\t+\t0M',
-          'L\tr2\t+\tr3\t+\t0M',
-          'L\tr1\t+\ta1\t+\t0M',
-          'L\ta1\t+\tr3\t+\t0M',
-          'W\tR\t0\tchr\t0\t20001\t>r1>r2>r3',
-          'W\tA\t1\tchr\t0\t20001\t>r1>a1>r3',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        `S\tr1\t${'A'.repeat(10_000)}`,
+        'S\tr2\tC',
+        `S\tr3\t${'A'.repeat(10_000)}`,
+        'S\ta1\tT',
+        'L\tr1\t+\tr2\t+\t0M',
+        'L\tr2\t+\tr3\t+\t0M',
+        'L\tr1\t+\ta1\t+\t0M',
+        'L\ta1\t+\tr3\t+\t0M',
+        'W\tR\t0\tchr\t0\t20001\t>r1>r2>r3',
+        'W\tA\t1\tchr\t0\t20001\t>r1>a1>r3',
+      ].join('\n'),
     ),
     'R',
   )
@@ -794,7 +780,7 @@ test('a figure outlines no exon on a node it folded, and outlines it with small 
 
 describe('a figure draws each part its spec shows, and leaves out each it hides', () => {
   const twice = anchorGraph(
-    convertGFAToGraph(parseGFA(`${GFA}\nW\tother\t1\tchr\t0\t13\t>v1>a1>v3`)),
+    gfaGraph(`${GFA}\nW\tother\t1\tchr\t0\t13\t>v1>a1>v3`),
     'ref',
   )
   const twiceLayout = layoutModeByValue('ordered').run(twice, undefined)!

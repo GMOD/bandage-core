@@ -1,7 +1,6 @@
 import { superbubblesFromGraph } from './bubbles/superbubbles'
-import { parseGFA } from './gfa-core/index'
 import { departureTable } from './gfa/departures'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { sampleRowLayout } from './layout/sampleRowLayout'
 import { walkRowRuns, walkRowsOf } from './layout/walkRowRuns'
 import { filterSamples } from './layout/walkRows'
@@ -99,19 +98,17 @@ test('a sample filter orders the haplotypes of one sample it names without the h
 
 test('sample rows that carry the same bp come out in one order whatever the host locale', () => {
   const samples = ['NA18508', 'HG00423', 'CHM13', 'HG005']
-  const graph = convertGFAToGraph(
-    parseGFA(
-      [
-        'H\tVN:Z:1.0',
-        'S\ts1\t*\tLN:i:1000\tSN:Z:GRCh38#0#chr6\tSO:i:0\tSR:i:0',
-        'S\ts2\t*\tLN:i:1000\tSN:Z:GRCh38#0#chr6\tSO:i:1000\tSR:i:0',
-        ...samples.flatMap((sample, i) => [
-          `S\ta${i}\t*\tLN:i:50\tSN:Z:${sample}#1#chr6\tSO:i:0\tSR:i:1`,
-          `L\ts1\t+\ta${i}\t+\t0M`,
-          `L\ta${i}\t+\ts2\t+\t0M`,
-        ]),
-      ].join('\n'),
-    ),
+  const graph = gfaGraph(
+    [
+      'H\tVN:Z:1.0',
+      'S\ts1\t*\tLN:i:1000\tSN:Z:GRCh38#0#chr6\tSO:i:0\tSR:i:0',
+      'S\ts2\t*\tLN:i:1000\tSN:Z:GRCh38#0#chr6\tSO:i:1000\tSR:i:0',
+      ...samples.flatMap((sample, i) => [
+        `S\ta${i}\t*\tLN:i:50\tSN:Z:${sample}#1#chr6\tSO:i:0\tSR:i:1`,
+        `L\ts1\t+\ta${i}\t+\t0M`,
+        `L\ta${i}\t+\ts2\t+\t0M`,
+      ]),
+    ].join('\n'),
     'rows',
   )
   expect(
@@ -123,21 +120,19 @@ test('sample rows that carry the same bp come out in one order whatever the host
 
 test("one route's groups sit side by side in one order whatever the host locale", () => {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          'S\t1\tACGT',
-          'S\t2\tGG',
-          'S\t3\tTTTT',
-          'L\t1\t+\t2\t+\t0M',
-          'L\t2\t+\t3\t+\t0M',
-          'L\t1\t+\t3\t+\t0M',
-          'P\tref\t1+,3+\t*',
-          'P\tA#1#c\t1+,2+,3+\t*',
-          'P\tA#2#c\t1+,2+,3+\t*',
-          'P\tC#1#c\t1+,2+,3+\t*',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        'S\t1\tACGT',
+        'S\t2\tGG',
+        'S\t3\tTTTT',
+        'L\t1\t+\t2\t+\t0M',
+        'L\t2\t+\t3\t+\t0M',
+        'L\t1\t+\t3\t+\t0M',
+        'P\tref\t1+,3+\t*',
+        'P\tA#1#c\t1+,2+,3+\t*',
+        'P\tA#2#c\t1+,2+,3+\t*',
+        'P\tC#1#c\t1+,2+,3+\t*',
+      ].join('\n'),
     ),
     'ref',
   )

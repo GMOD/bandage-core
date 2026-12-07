@@ -3,8 +3,7 @@ import { join } from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { bubbleLabel, bubbleSegmentIds } from './bubbleLabel'
 import { bubbleKey, sameBubble } from './bubbleLine'
 import { bubbleSubgraph } from './popBubble'
@@ -163,7 +162,7 @@ describe('graphBubbles', () => {
       join(__dirname, '../../test_data/ecoli_rgfa_slice.gfa'),
       'utf8',
     )
-    const graph = convertGFAToGraph(parseGFA(gfa))
+    const graph = gfaGraph(gfa)
     let pops = 0
     const descend = (g: Graph, b: MinigraphBubble) => {
       const popped = bubbleSubgraph(g, bubbleSegmentIds(b))

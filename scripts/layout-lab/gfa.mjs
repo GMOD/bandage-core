@@ -1,4 +1,4 @@
-// Minimal GFA reader mirroring src/gfa/gfaConverter.ts:
+// Minimal GFA reader, as bandage-core reads a GFA (src/gfa/gfaTables.ts):
 // one node per segment on its canonical strand, edges from L lines, paths from
 // P/W lines, stable coordinates from rGFA tags or derived from a reference path.
 import { readFileSync } from 'node:fs'

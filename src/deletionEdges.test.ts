@@ -8,8 +8,7 @@ import {
   deletionHoverText,
   deletionKey,
 } from './deletionEdges'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { anchorGraph } from './pathAnchoring'
 import { canonicalEdgeOrder } from './util/canonicalOrder'
 import { computeEdgeCurves, curvePointAt } from './util/geometry'
@@ -20,7 +19,7 @@ import type { Graph } from './types'
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
 
 function graphOf(gfa: string) {
-  return convertGFAToGraph(parseGFA(gfa))
+  return gfaGraph(gfa)
 }
 
 // Two backbone segments that abut, plus one that resumes 6,000 bp later: only

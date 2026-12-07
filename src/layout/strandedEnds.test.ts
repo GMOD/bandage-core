@@ -1,8 +1,7 @@
 import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 
 import { deletionEdges } from '../deletionEdges'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { forceLayout } from '../pipeline'
 import { baseEdgeCurves } from '../util/edgeCurves'
 import { strandSides } from '../util/geometry'
@@ -46,7 +45,7 @@ const gap = (a: NodeSegment, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y)
 
 test('every link joins the ends the engine joined', async () => {
-  const graph = convertGFAToGraph(parseGFA(RGFA))
+  const graph = gfaGraph(RGFA)
   expect([...mergeRuns(graph).runs.values()]).toEqual([['6+', '7+']])
   const flipped = graph.edges.filter(e => {
     const sides = strandSides(e)

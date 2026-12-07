@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
@@ -25,7 +24,7 @@ L\ta1\t+\tv3\t+\t0M
 W\tref\t0\tchr\t0\t9\t>v1>v2>v3
 W\talt\t1\tchr\t0\t13\t>v1>a1>v3`
 
-const graph = convertGFAToGraph(parseGFA(GFA))
+const graph = gfaGraph(GFA)
 const positions = {
   'v1+': [
     { x: 0, y: 0 },
@@ -164,7 +163,7 @@ const INVERTED = `${GFA}
 W\tinv\t1\tchr\t0\t9\t<v3<v2<v1`
 
 test('a walk running against the reference draws a whole lane beside it', () => {
-  const anchored = anchorGraph(convertGFAToGraph(parseGFA(INVERTED)), 'ref')
+  const anchored = anchorGraph(gfaGraph(INVERTED), 'ref')
   const both = walkLift(
     anchored,
     specOf(anchored, 5, 2, ['ref#0#chr', 'inv#1#chr']),
@@ -210,11 +209,9 @@ test("a lifted walk's link fans out across the end it leaves from", () => {
 })
 
 test('a lifted walk taking a deletion draws it solid, with its head', () => {
-  const skip = convertGFAToGraph(
-    parseGFA(`${GFA}
+  const skip = gfaGraph(`${GFA}
 L\tv1\t+\tv3\t+\t0M
-W\tdel\t1\tchr\t0\t7\t>v1>v3`),
-  )
+W\tdel\t1\tchr\t0\t7\t>v1>v3`)
   const deletion = skip.edges.findIndex(e => e.from === 'v1+' && e.to === 'v3+')
   const batch = buildGeometry({
     // the skip spans 60 px, long enough for its head

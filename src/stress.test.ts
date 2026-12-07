@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import {
   Canvas2DRenderer,
   SUBPATHS_PER_STROKE,
@@ -76,12 +75,9 @@ test('parse + convert scales to a few thousand bubbles', () => {
   const { gfa, totalNodes, totalLinks } = generateBubbleGFA(2000)
 
   const t0 = performance.now()
-  const gfaGraph = parseGFA(gfa)
-  const graph = convertGFAToGraph(gfaGraph, 'stress')
+  const graph = gfaGraph(gfa, 'stress')
   const elapsed = performance.now() - t0
 
-  expect(gfaGraph.nodes).toHaveLength(totalNodes)
-  expect(gfaGraph.links).toHaveLength(totalLinks)
   // forward-strand only graph -> one GraphNode per segment
   expect(graph.nodes).toHaveLength(totalNodes)
   expect(graph.edges).toHaveLength(totalLinks)
@@ -107,7 +103,7 @@ const specOf = (graph: Graph, spec: GraphSpec = {}) =>
 
 test('buildGeometry scales to a few thousand nodes', () => {
   const { gfa, totalNodes } = generateBubbleGFA(2000)
-  const graph = convertGFAToGraph(parseGFA(gfa), 'stress')
+  const graph = gfaGraph(gfa, 'stress')
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
   const nodePositions = syntheticPositions(graph.nodes)
 
@@ -134,7 +130,7 @@ test('buildGeometry scales to a few thousand nodes', () => {
 test('buildGeometry scaling is roughly linear, not quadratic', () => {
   function timeBuild(bubbleCount: number) {
     const { gfa } = generateBubbleGFA(bubbleCount)
-    const graph = convertGFAToGraph(parseGFA(gfa), 'stress')
+    const graph = gfaGraph(gfa, 'stress')
     const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
     const nodePositions = syntheticPositions(graph.nodes)
     // warm + measure
@@ -162,7 +158,7 @@ test('buildGeometry scaling is roughly linear, not quadratic', () => {
 
 test('viewport culling drops the vast majority of off-screen nodes', () => {
   const { gfa } = generateBubbleGFA(2000)
-  const graph = convertGFAToGraph(parseGFA(gfa), 'stress')
+  const graph = gfaGraph(gfa, 'stress')
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
   const nodePositions = syntheticPositions(graph.nodes)
 
@@ -205,7 +201,7 @@ function countDrawCalls(batch: ReturnType<typeof buildGeometry>) {
 
 function uniformBatch(bubbleCount: number) {
   const { gfa } = generateBubbleGFA(bubbleCount)
-  const graph = convertGFAToGraph(parseGFA(gfa), 'stress')
+  const graph = gfaGraph(gfa, 'stress')
   return buildGeometry({
     nodePositions: syntheticPositions(graph.nodes),
     graph,
@@ -235,7 +231,7 @@ test('draw calls per frame grow by a stroke per SUBPATHS_PER_STROKE subpaths of 
 test('draw calls per frame do not grow with the graph under depth widths', () => {
   function depthDrawCalls(bubbleCount: number) {
     const { gfa } = generateBubbleGFA(bubbleCount)
-    const parsed = convertGFAToGraph(parseGFA(gfa), 'stress')
+    const parsed = gfaGraph(gfa, 'stress')
     const nodes = parsed.nodes.map((n, i) => ({
       ...n,
       depth: 1 + ((i * 7919) % 100_003) / 1000,

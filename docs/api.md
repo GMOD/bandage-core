@@ -5,13 +5,17 @@ The main exports of `@jbrowse/bandage-core`, grouped by task.
 
 ## Loading a graph
 
-| Export                             | What it does                                                                                                                                                                                                       |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `loadGraph(source, name, options)` | reads GFA or rGFA text, or a region read from a walk file with @gmod/gfa-tabix, into a `Graph`. `referencePath` names the reference path of a plain GFA, and `maxNodes` makes it throw an error for a larger graph |
-| `graphTablesGFA(tables)`           | writes a region read from a walk file as GFA                                                                                                                                                                       |
-| `departureTable()`                 | an empty list of departures, for a source that has none                                                                                                                                                            |
+| Export                             | What it does                                                                                                                                                                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loadGraph(source, name, options)` | reads a GFA or rGFA, as text or bytes, or a region read from a walk file with @gmod/gfa-tabix, into a `Graph`. `referencePath` names the reference path of a plain GFA, and `maxNodes` makes it throw an error for a larger graph |
+| `gfaGraph(source, name)`           | the `Graph` a GFA stands for, as text or bytes, before `loadGraph` anchors and checks it                                                                                                                                          |
+| `gfaTables(source)`                | the tables a GFA stands for, read by [@gmod/gfa](https://github.com/GMOD/gfa-js): the shape a walk file's region comes in, plus each segment's stated depth, `AF`, `SM` and `mv`                                                  |
+| `graphTablesGFA(tables)`           | writes a region read from a walk file as GFA                                                                                                                                                                                      |
+| `departureTable()`                 | an empty list of departures, for a source that has none                                                                                                                                                                           |
 
-Decompress a `.gfa.gz` before passing its text to `loadGraph`.
+Decompress a `.gfa.gz` before passing it to `loadGraph`, for example with
+`unzip` from @gmod/bgzf-filehandle, which reads bgzip as well as gzip. Pass the
+bytes, not the decoded text, for a GFA larger than a string can hold.
 
 ## Layouts
 

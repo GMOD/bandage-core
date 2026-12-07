@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { walkLift } from '../walkHighlight'
 import {
@@ -654,20 +653,18 @@ describe('a link turning strand against the reference is painted over the nodes 
 test("a lifted walk's lane on a link turning strand against the reference is a turn, which the renderer paints over the nodes", () => {
   // the reference steps >r1>r2>r3, the lifted walk >r1<r2>r3
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          'S\tr1\tAAAAAAAAAA',
-          'S\tr2\tCCCCCCCCCC',
-          'S\tr3\tGGGGGGGGGG',
-          'L\tr1\t+\tr2\t+\t0M',
-          'L\tr2\t+\tr3\t+\t0M',
-          'L\tr1\t+\tr2\t-\t0M',
-          'L\tr2\t-\tr3\t+\t0M',
-          'W\tref\t0\tchr\t0\t30\t>r1>r2>r3',
-          'W\talt\t1\tchr\t0\t*\t>r1<r2>r3',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        'S\tr1\tAAAAAAAAAA',
+        'S\tr2\tCCCCCCCCCC',
+        'S\tr3\tGGGGGGGGGG',
+        'L\tr1\t+\tr2\t+\t0M',
+        'L\tr2\t+\tr3\t+\t0M',
+        'L\tr1\t+\tr2\t-\t0M',
+        'L\tr2\t-\tr3\t+\t0M',
+        'W\tref\t0\tchr\t0\t30\t>r1>r2>r3',
+        'W\talt\t1\tchr\t0\t*\t>r1<r2>r3',
+      ].join('\n'),
     ),
     'ref',
   )

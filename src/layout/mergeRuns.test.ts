@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { mergeRuns, polylinePointAt, splitRuns } from './mergeRuns'
 
 // chr1 runs v1->v2->v3->v4->v5; a1 replaces v3 and v4 between v2 and v5, so
@@ -19,7 +18,7 @@ L\tv2\t+\ta1\t+\t0M
 L\ta1\t+\tv5\t+\t0M
 L\tv5\t+\tv3\t+\t0M`
 
-const graph = convertGFAToGraph(parseGFA(GFA))
+const graph = gfaGraph(GFA)
 
 test('unbranching runs become one node each, members in chain order', () => {
   const { graph: merged, runs } = mergeRuns(graph)
@@ -45,10 +44,8 @@ test('unbranching runs become one node each, members in chain order', () => {
 
 test('a run whose end loops back to its start keeps the loop as a self edge', () => {
   const { graph: merged, runs } = mergeRuns(
-    convertGFAToGraph(
-      parseGFA(
-        `S\tx\tAAAA\nS\ta\tCC\nS\tb\tGG\nS\ty\tTT\nL\tx\t+\ta\t+\t0M\nL\ta\t+\tb\t+\t0M\nL\tb\t+\ta\t+\t0M\nL\tb\t+\ty\t+\t0M`,
-      ),
+    gfaGraph(
+      `S\tx\tAAAA\nS\ta\tCC\nS\tb\tGG\nS\ty\tTT\nL\tx\t+\ta\t+\t0M\nL\ta\t+\tb\t+\t0M\nL\tb\t+\ta\t+\t0M\nL\tb\t+\ty\t+\t0M`,
     ),
   )
   expect([...runs]).toEqual([['a+', ['a+', 'b+']]])
@@ -107,18 +104,16 @@ test('a link to the far end of a node attaches there, not across the run', () =>
   const backbone = (name: string, start: number) =>
     `S\t${name}\t*\tLN:i:10\tSN:Z:chr\tSO:i:${start}\tSR:i:0`
   const { graph: merged, runs } = mergeRuns(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          backbone('a', 0),
-          backbone('b', 10),
-          backbone('c', 20),
-          'S\td\tTT',
-          'L\ta\t+\tb\t+\t0M',
-          'L\tb\t+\tc\t-\t0M',
-          'L\td\t+\tc\t+\t0M',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        backbone('a', 0),
+        backbone('b', 10),
+        backbone('c', 20),
+        'S\td\tTT',
+        'L\ta\t+\tb\t+\t0M',
+        'L\tb\t+\tc\t-\t0M',
+        'L\td\t+\tc\t+\t0M',
+      ].join('\n'),
     ),
   )
   expect([...runs]).toEqual([

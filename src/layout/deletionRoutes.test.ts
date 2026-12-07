@@ -1,8 +1,7 @@
 import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 
 import { closableLinks, deletionEdges } from '../deletionEdges'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { forceLayout } from '../pipeline'
 import { routeNodes, withDeletionRoutes } from './deletionRoutes'
 import { mergeRuns } from './mergeRuns'
@@ -22,7 +21,7 @@ const RGFA = [
   'L\t4\t+\t3\t+\t0M',
 ].join('\n')
 
-const graph = convertGFAToGraph(parseGFA(RGFA))
+const graph = gfaGraph(RGFA)
 
 const engine: LayoutEngine = async request => {
   const bandage = await loadFmmm()
@@ -79,14 +78,12 @@ test('routes over their budget shrink alike to fit it', () => {
 test('a route node never merges into a run', () => {
   // 1's end holds only the link to the route, so without `alone` the two
   // would join one chain
-  const solo = convertGFAToGraph(
-    parseGFA(
-      [
-        'S\t1\t*\tLN:i:100\tSN:Z:chr6\tSO:i:0\tSR:i:0',
-        'S\t3\t*\tLN:i:100\tSN:Z:chr6\tSO:i:500\tSR:i:0',
-        'L\t1\t+\t3\t+\t0M',
-      ].join('\n'),
-    ),
+  const solo = gfaGraph(
+    [
+      'S\t1\t*\tLN:i:100\tSN:Z:chr6\tSO:i:0\tSR:i:0',
+      'S\t3\t*\tLN:i:100\tSN:Z:chr6\tSO:i:500\tSR:i:0',
+      'L\t1\t+\t3\t+\t0M',
+    ].join('\n'),
   )
   const routed = withDeletionRoutes(solo, deletionEdges(solo))
   expect(mergeRuns(routed.graph).runs.size).toBe(1)
@@ -123,12 +120,10 @@ test('a force layout lays the deletion out as a route between its ends', async (
 const LONG_ALLELE = RGFA.replace('LN:i:300\t', 'LN:i:20000\t')
 
 test('a graph without deletions lays out as before, with no routes', async () => {
-  const plain = convertGFAToGraph(
-    parseGFA(
-      LONG_ALLELE.split('\n')
-        .filter(l => l !== 'L\t1\t+\t3\t+\t0M')
-        .join('\n'),
-    ),
+  const plain = gfaGraph(
+    LONG_ALLELE.split('\n')
+      .filter(l => l !== 'L\t1\t+\t3\t+\t0M')
+      .join('\n'),
   )
   const { result } = await forceLayout(plain, settings, engine)
   expect(result.deletionRoutes).toBeUndefined()
@@ -142,7 +137,7 @@ test('a force layout without deletion edges closes the bubble', async () => {
     return engine(request)
   }
   const { result } = await forceLayout(
-    convertGFAToGraph(parseGFA(LONG_ALLELE)),
+    gfaGraph(LONG_ALLELE),
     { ...settings, deletions: { show: false } },
     recording,
   )
@@ -154,12 +149,10 @@ test('a force layout without deletion edges closes the bubble', async () => {
 })
 
 test('a deletion whose skipped reference the cut lost keeps its link', async () => {
-  const cut = convertGFAToGraph(
-    parseGFA(
-      RGFA.split('\n')
-        .filter(l => !/^S\t[24]\t|\t[24]\t/.test(l))
-        .join('\n'),
-    ),
+  const cut = gfaGraph(
+    RGFA.split('\n')
+      .filter(l => !/^S\t[24]\t|\t[24]\t/.test(l))
+      .join('\n'),
   )
   const [deletion] = deletionEdges(cut)
   const { result } = await forceLayout(
@@ -172,12 +165,10 @@ test('a deletion whose skipped reference the cut lost keeps its link', async () 
 
 test('a deletion keeps its link when the cut lost a link it skips', () => {
   // 2 is in the graph but nothing links 1 to it, and no allele 4 joins 1 to 3
-  const cut = convertGFAToGraph(
-    parseGFA(
-      RGFA.split('\n')
-        .filter(l => l !== 'L\t1\t+\t2\t+\t0M' && !l.includes('\t4\t'))
-        .join('\n'),
-    ),
+  const cut = gfaGraph(
+    RGFA.split('\n')
+      .filter(l => l !== 'L\t1\t+\t2\t+\t0M' && !l.includes('\t4\t'))
+      .join('\n'),
   )
   expect(
     closableLinks(

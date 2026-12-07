@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import {
   NO_VALUE_COLOR,
@@ -128,15 +127,13 @@ function drawn(
   scale = 2,
 ) {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          SEGMENTS,
-          `W\thap\t1\tctg\t0\t*\t${walk}`,
-          ...linksOf('>f1>a>b>c>d>f2'),
-          ...linksOf(walk),
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        SEGMENTS,
+        `W\thap\t1\tctg\t0\t*\t${walk}`,
+        ...linksOf('>f1>a>b>c>d>f2'),
+        ...linksOf(walk),
+      ].join('\n'),
     ),
     'ref',
   )
@@ -435,17 +432,15 @@ const ROUND_BACK = SPECK_IDS.toReversed()
   .join('')
 
 function speckHeads(walks: Lifted[]) {
-  const graph = convertGFAToGraph(
-    parseGFA(
-      [
-        ...SPECK_IDS.map(id => `S\t${id}\tACGTAC`),
-        ...walks.flatMap(({ route }) => linksOf(route)),
-        ...walks.map(
-          ({ route, layer }) =>
-            `W\t${layer.name.split('#')[0]}\t1\tctg\t0\t*\t${route}`,
-        ),
-      ].join('\n'),
-    ),
+  const graph = gfaGraph(
+    [
+      ...SPECK_IDS.map(id => `S\t${id}\tACGTAC`),
+      ...walks.flatMap(({ route }) => linksOf(route)),
+      ...walks.map(
+        ({ route, layer }) =>
+          `W\t${layer.name.split('#')[0]}\t1\tctg\t0\t*\t${route}`,
+      ),
+    ].join('\n'),
   )
   const spec = specOf(
     graph,
@@ -496,14 +491,12 @@ const CHAIN_UNIT = CHAIN_IDS.map(id => `>${id}`).join('')
 // short nodes closer than LANE_HEAD_SPACING_PX, so a head on one keeps the
 // next node's head off
 function chain(viewportBounds?: BuildOptions['viewportBounds']) {
-  const graph = convertGFAToGraph(
-    parseGFA(
-      [
-        ...CHAIN_IDS.map(id => `S\t${id}\t${'A'.repeat(30)}`),
-        ...linksOf(CHAIN_UNIT.repeat(2)),
-        `W\thap\t1\tctg\t0\t*\t${CHAIN_UNIT.repeat(2)}`,
-      ].join('\n'),
-    ),
+  const graph = gfaGraph(
+    [
+      ...CHAIN_IDS.map(id => `S\t${id}\t${'A'.repeat(30)}`),
+      ...linksOf(CHAIN_UNIT.repeat(2)),
+      `W\thap\t1\tctg\t0\t*\t${CHAIN_UNIT.repeat(2)}`,
+    ].join('\n'),
   )
   const positions = Object.fromEntries(
     CHAIN_IDS.map((id, i) => [`${id}+`, line(i * 35, i * 35 + 30)]),

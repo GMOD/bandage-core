@@ -1,9 +1,7 @@
 import { isBackbone } from './anchoredNodes'
 import { spreadFor } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
-import { parseGFA } from './gfa-core/index'
 import { departureTails } from './gfa/departures'
-import { convertGFAToGraph } from './gfa/gfaConverter'
 import { gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
 import { archSeeds } from './layout/archSeeds'
@@ -55,26 +53,25 @@ export interface Bounds {
   maxY: number
 }
 
-// Text the tables can hold takes their route, a few times faster over a cut
-// of millions of walk steps
-function graphOf(source: string | GraphTables, name: string) {
-  if (typeof source !== 'string') {
-    return graphFromTables(source, name)
-  }
-  const tables = gfaTables(source)
-  return tables
-    ? graphFromTables(tables, name)
-    : convertGFAToGraph(parseGFA(source), name)
+// GFA as text or bytes is read into tables first, so every graph is built by
+// index, never a string per walk step
+function graphOf(source: string | Uint8Array | GraphTables, name: string) {
+  return graphFromTables(
+    typeof source === 'string' || source instanceof Uint8Array
+      ? gfaTables(source)
+      : source,
+    name,
+  )
 }
 
-// GFA text, or the same graph as typed arrays. A general GFA states its
+// GFA text or bytes, or the same graph as typed arrays. A general GFA states its
 // coordinates only in its P/W lines, so the walk that recovers them happens
 // before anything reads `stable`; otherwise the anchored layouts see an
 // unanchored graph and hand off to force. `maxNodes` is checked here because it
 // is upstream of everything that scales with the node count, and it counts a
 // run of steps not loaded as the node a layout places for it.
 export function loadGraph(
-  source: string | GraphTables,
+  source: string | Uint8Array | GraphTables,
   name: string,
   opts: { referencePath?: string; maxNodes?: number } = {},
 ) {

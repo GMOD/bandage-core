@@ -17,6 +17,7 @@ const ALLOWED = [
   /^@jbrowse\/graph-fold\/esm\//,
   /^@jbrowse\/graph-stress-layout\/esm\//,
   /^@gmod\/gbz-base\/(dist|esm)\//,
+  /^@gmod\/gfa\/esm\//,
   /^@gmod\/gfa-tabix\/esm\//,
   /^@gmod\/bgzf-filehandle\/esm\//,
   /^@gmod\/shared-read-cache\//,

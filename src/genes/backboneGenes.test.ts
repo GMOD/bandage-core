@@ -1,22 +1,19 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { backboneGenes } from './backboneGenes'
 
 import type { IndexedGeneFile } from './backboneGenes'
 
 const graph = anchorGraph(
-  convertGFAToGraph(
-    parseGFA(
-      [
-        'S\t1\tAAAAAAAAAA',
-        'S\t2\tCCCCCCCCCC',
-        'S\t3\tTTTTTTTTTT',
-        'L\t1\t+\t2\t+\t0M',
-        'L\t2\t+\t3\t+\t0M',
-        'W\tGRCh38\t0\tchr6\t1000\t1030\t>1>2>3',
-      ].join('\n'),
-    ),
+  gfaGraph(
+    [
+      'S\t1\tAAAAAAAAAA',
+      'S\t2\tCCCCCCCCCC',
+      'S\t3\tTTTTTTTTTT',
+      'L\t1\t+\t2\t+\t0M',
+      'L\t2\t+\t3\t+\t0M',
+      'W\tGRCh38\t0\tchr6\t1000\t1030\t>1>2>3',
+    ].join('\n'),
   ),
   'GRCh38',
 )
@@ -61,7 +58,7 @@ test('an indexed file is read over the backbone contig alone', async () => {
 })
 
 test('a graph with no backbone has no genes to read', async () => {
-  const bare = convertGFAToGraph(parseGFA('S\t1\tACGT'))
+  const bare = gfaGraph('S\t1\tACGT')
   expect(await backboneGenes(bare, { text: bed('chr6') })).toEqual({
     genes: [],
   })

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { bubbleLabel } from './bubbleLabel'
 import { bubblesFromGraph } from './bubblesFromGraph'
 
@@ -275,7 +274,7 @@ describe('bubblesFromGraph', () => {
     ]
     const chr2 = contig('b', 'chr2')
     const found = (lines: string[]) =>
-      bubblesFromGraph(convertGFAToGraph(parseGFA(lines.join('\n')))).map(b =>
+      bubblesFromGraph(gfaGraph(lines.join('\n'))).map(b =>
         [b.refName, b.start, b.end, b.segments].join(' '),
       )
     expect(found(chr1)).toEqual([

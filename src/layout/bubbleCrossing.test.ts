@@ -1,8 +1,7 @@
 import { readFileSync } from 'fs'
 
 import { projectAlleles } from '../alleleProjection/projectAlleles'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { computeEdgeCurves } from '../util/geometry'
 import { anchoredLayout } from './anchoredLayout'
@@ -119,10 +118,7 @@ function crossingBubbles(
 }
 
 test('no bubble crosses itself on the pggb subgraph', () => {
-  const graph = anchorGraph(
-    convertGFAToGraph(parseGFA(gfa('ecoli_pggb_subgraph.gfa'))),
-    'K12',
-  )
+  const graph = anchorGraph(gfaGraph(gfa('ecoli_pggb_subgraph.gfa')), 'K12')
   const { crossing, checked } = crossingBubbles(
     graph,
     anchoredLayout(graph)!.nodePositions,
@@ -148,7 +144,7 @@ test('no bubble crosses itself on the pggb subgraph', () => {
 // rejoins. GraphEdge carries each link's strands as `sides` now, so no
 // exclusion: every bubble in the slice is checked.
 test('no bubble crosses itself on the rGFA slice', () => {
-  const graph = convertGFAToGraph(parseGFA(gfa('ecoli_rgfa_slice.gfa')))
+  const graph = gfaGraph(gfa('ecoli_rgfa_slice.gfa'))
   const { crossing, checked } = crossingBubbles(
     graph,
     anchoredLayout(graph)!.nodePositions,
@@ -165,7 +161,7 @@ test('no bubble crosses itself on the rGFA slice', () => {
 // s1292 -` is the forward edge s1292 -> s1751), so from/to carries no direction
 // to sort on, and the sweep orders a run by distance from its entry anchor.
 test('two members joined by an edge do not overlap in x', () => {
-  const graph = convertGFAToGraph(parseGFA(gfa('ecoli_rgfa_slice.gfa')))
+  const graph = gfaGraph(gfa('ecoli_rgfa_slice.gfa'))
   const positions = anchoredLayout(graph)!.nodePositions
   const runOf = new Map<string, ProjectedAllele>()
   for (const allele of projectAlleles(graph)) {

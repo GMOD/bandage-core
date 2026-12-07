@@ -1,5 +1,4 @@
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import {
   buildNeighbors,
   nodeReferenceSpan,
@@ -23,7 +22,7 @@ L\tv5\t+\tv6\t+\t0M
 L\tv6\t+\tv4\t+\t0M`
 
 function setup(gfa: string, spanOf = nodeReferenceSpan) {
-  const graph = convertGFAToGraph(parseGFA(gfa))
+  const graph = gfaGraph(gfa)
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
   const neighbors = buildNeighbors(graph)
   return (nodeId: string) => spanOf({ nodeId, nodeById, neighbors })
@@ -102,7 +101,7 @@ test('an unknown node id has no reference span', () => {
 })
 
 test('neighbors are undirected, so a bubble is reachable from either flank', () => {
-  const neighbors = buildNeighbors(convertGFAToGraph(parseGFA(RGFA)))
+  const neighbors = buildNeighbors(gfaGraph(RGFA))
   expect(neighbors.get('v2+')).toContain('v1+')
   expect(neighbors.get('v2+')).toContain('v5+')
   expect(neighbors.get('v4+')).toContain('v6+')

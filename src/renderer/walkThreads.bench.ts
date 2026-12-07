@@ -1,7 +1,6 @@
 import { describe, test } from 'vitest'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
 import { drawnSpec } from './specFixtures.fixture'
@@ -32,7 +31,7 @@ function liftedChain(nodes: number, walks: number, repeating: boolean) {
     const steps = repeating && w === 1 ? looped : chain
     lines.push(`W\tw${w}\t1\tchr\t0\t${nodes * 10}\t${steps.join('')}`)
   }
-  const graph = convertGFAToGraph(parseGFA(lines.join('\n')))
+  const graph = gfaGraph(lines.join('\n'))
   const spec = drawnSpec(graph, {
     nodes: { encoding: { strokeWidth: { value: 5 } } },
     links: { encoding: { strokeWidth: { value: 2 } } },

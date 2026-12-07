@@ -1,6 +1,6 @@
 import { REFERENCE_RANK } from '../anchoredNodes'
 import { panSNContig, panSNFields, panSNSample } from '../pansn'
-import { pathOrigin, stateStrands } from '../pathAnchoring'
+import { pathOrigin, pathRecord, stateStrands } from '../pathAnchoring'
 import { PathVisits } from '../pathVisits'
 import { ownStepRuns, stretchSegments } from './departures'
 import {
@@ -92,6 +92,23 @@ export interface GraphTables {
   // departures outside them, as graph-walks' ADR 0001 states it; absent from
   // tables another source builds
   gaps?: GapTable
+}
+
+/**
+ * The tables a GFA file stands for: GraphTables, which a cut's reader also
+ * writes, and what only a file's own lines state. Each node's stated depth
+ * (NaN for none), AF (NaN for none), SM's samples, and 1 where mv marks it
+ * moved; and 1 for a walk a P line states, whose name keeps the range it
+ * states its start by.
+ */
+export type GfaTables = GraphTables & {
+  nodes: {
+    depths?: Float64Array
+    frequencies?: Float64Array
+    samples?: (string[] | undefined)[]
+    moved?: Uint8Array
+  }
+  walks: { pLines?: Uint8Array }
 }
 
 // The reference walk's name, stripped of the range suffix odgi leaves on a P
@@ -226,11 +243,11 @@ export function walkPathName(name: string, start: number, end: number) {
 
 /** The GraphPath `graphFromTables` builds of walk `p`, less its steps */
 export function tablePath(
-  w: GraphTables['walks'],
+  w: GfaTables['walks'],
   p: number,
 ): Omit<GraphPath, 'nodeIds'> & { start: number } {
   const walkName = w.names[p]!
-  const fields = panSNFields(walkName)
+  const fields = w.pLines?.[p] ? undefined : panSNFields(walkName)
   const start = w.starts[p]!
   const steps = w.abridgedSteps?.[p] ?? Number.NaN
   const abridged = Number.isNaN(steps) ? {} : { abridgedSteps: steps }
@@ -238,7 +255,7 @@ export function tablePath(
   const trimmedAfter = w.trimmedAfter?.[p]
   const end = w.ends[p]!
   const stated = end >= start ? { end } : {}
-  const name = walkPathName(walkName, start, end)
+  const name = w.pLines?.[p] ? walkName : walkPathName(walkName, start, end)
   return fields
     ? {
         name,
@@ -249,7 +266,16 @@ export function tablePath(
         ...(trimmedAfter === undefined ? {} : { trimmedAfter }),
         ...abridged,
       }
-    : { name, start, ...stated, contig: panSNContig(walkName) }
+    : { name, start, ...stated, contig: panSNContig(walkOrigin(w, p)) }
+}
+
+// The path a walk lies on: a P line's name less the range it states its start
+// by, read as gfa-to-tabix reads it, else the walk's name less a cut's range
+export function walkOrigin(w: GfaTables['walks'], p: number) {
+  const name = w.names[p]!
+  return w.pLines?.[p]
+    ? pathRecord(name, w.ends[p]! - w.starts[p]!).name
+    : pathOrigin(name).name
 }
 
 // Each list's names, in the order the crossings came, each once
@@ -286,21 +312,16 @@ function namesByList(
 }
 
 /**
- * Each segment's drawn orientation (segmentOrientation.ts), as
- * `convertGFAToGraph` orients it. Counts each segment's walk steps into
- * `traversals` when given one.
+ * Each segment's drawn orientation (segmentOrientation.ts). Counts each
+ * segment's walk steps into `traversals` when given one.
  */
 function tableOrientation(
-  {
-    nodes: n,
-    links: l,
-    walks: w,
-  }: Omit<GraphTables, 'departures' | 'revisited'>,
+  { nodes: n, links: l, walks: w }: Omit<GfaTables, 'departures' | 'revisited'>,
   traversals?: Int32Array,
 ) {
   const referenceReversals = new Int32Array(n.names.length)
   for (let p = 0; p < w.names.length; p++) {
-    const ref = n.refNames.indexOf(pathOrigin(w.names[p]!).name)
+    const ref = n.refNames.indexOf(walkOrigin(w, p))
     if (ref >= 0) {
       for (let s = w.offsets[p]!; s < w.offsets[p + 1]!; s++) {
         const node = w.steps[s]!
@@ -331,8 +352,8 @@ function tableOrientation(
   return orientSegments(n.names, backbone, l, reversals)
 }
 
-// The links with each one's first statement only, either way round, as
-// convertGFAToGraph keeps them (linkKey.ts). A link is the two node ends it
+// The links with each one's first statement only, either way round (as
+// linkKey.ts keys them). A link is the two node ends it
 // joins, whichever way round it is spelled: the end it leaves its first node
 // by and the end it enters its second by
 function distinctLinks(l: GraphTables['links'], nodeCount: number) {
@@ -377,19 +398,17 @@ export function tableNodeIds(
 }
 
 /**
- * The Graph `convertGFAToGraph` builds from `graphTablesGFA(tables)`, deep
- * equal, built by index: a step costs a few array reads and its visit, where
- * the text costs a string and several map lookups. GFA has no line for a
- * departure, a trimmed walk's bp or the strand the reference steps a node on
- * where no walk of the text reaches it, so only this Graph keeps the tables'
- * `departures`, each walk's trimmed bp and such a node's strand from
- * `nodes.reversed`, and counts into node depth, as each node's
+ * The Graph the tables stand for, the same Graph whether they come from a cut
+ * or from a GFA (gfaTables.ts), built by index: a step costs a few array reads
+ * and its visit. GFA has no line for a departure, a trimmed walk's bp or the
+ * strand the reference steps a node on where no walk reaches it, so only tables
+ * from a cut carry `departures`, each walk's trimmed bp and such a node's
+ * strand in `nodes.reversed`. Departures count into node depth, as each node's
  * `departureVisits`, and into the walks on links each walk's departures' own
- * steps no fragment of it holds (departures.ts ownStepRuns); the text counts
- * its own walks. The text's header states the tables' `revisited`.
+ * steps no fragment of it holds (departures.ts ownStepRuns).
  */
 export function graphFromTables(
-  { nodes: n, links, walks: w, departures, revisited, gaps }: GraphTables,
+  { nodes: n, links, walks: w, departures, revisited, gaps }: GfaTables,
   name = 'Imported GFA',
 ): Graph {
   const count = n.names.length
@@ -440,6 +459,7 @@ export function graphFromTables(
   }
 
   const nodes: GraphNode[] = []
+  let depthStated = false
   for (let i = 0; i < declared; i++) {
     const ref = n.refs[i]!
     const visits = departureVisits[i]
@@ -449,11 +469,19 @@ export function graphFromTables(
           ? '-'
           : '+'
         : undefined
+    const statedDepth = n.depths?.[i] ?? Number.NaN
+    const frequency = n.frequencies?.[i] ?? Number.NaN
+    depthStated ||= !Number.isNaN(statedDepth)
     nodes.push({
       id: ids[i]!,
       name: n.names[i]!,
       length: n.lengths[i]!,
-      depth: drawnWalks.length > 0 ? traversals[i]! + (visits?.length ?? 0) : 1,
+      depth: Number.isNaN(statedDepth)
+        ? drawnWalks.length > 0
+          ? traversals[i]! + (visits?.length ?? 0)
+          : 1
+        : statedDepth,
+      ...(frequency >= 0 ? { frequency } : {}),
       stable:
         ref < 0
           ? undefined
@@ -463,7 +491,8 @@ export function graphFromTables(
               rank: n.ranks[i]!,
               ...(strand ? { strand } : {}),
             },
-      samples: undefined,
+      samples: n.samples?.[i],
+      ...(n.moved?.[i] === 1 ? { moved: true as const } : {}),
       ...(n.placeholders?.[i] === 1 ? { placeholder: true as const } : {}),
       ...(visits ? { departureVisits: visits } : {}),
     })
@@ -561,7 +590,12 @@ export function graphFromTables(
   for (const p of drawnWalks) {
     const head = tablePath(w, p)
     const { start, name: pathName } = head
-    const visitName = head.sample === undefined ? w.names[p]! : pathName
+    const visitName =
+      head.sample !== undefined
+        ? pathName
+        : w.pLines?.[p]
+          ? walkOrigin(w, p)
+          : w.names[p]!
     let named = nameIndex.get(visitName)
     if (named === undefined) {
       named = pathNames.length
@@ -673,6 +707,7 @@ export function graphFromTables(
     pathVisits,
     anchoredBy: nodes.some(node => node.stable) ? 'tags' : undefined,
     revisited,
+    ...(depthStated ? { depthStated } : {}),
     ...(departures.names.length > 0 ? { departures } : {}),
     ...(gaps && gaps.names.length > 0 ? { gaps: graphGaps(gaps, ids) } : {}),
   }
@@ -736,7 +771,7 @@ export function graphTablesGFA({
     }
     lines.push(
       fields
-        ? `W\t${fields.sample}\t${fields.haplotype}\t${fields.contig}\t${start}\t${end}\t${steps.map(([id, rev]) => (rev ? '<' : '>') + id).join('')}`
+        ? `W\t${fields.sample}\t${fields.haplotype}\t${fields.contig}\t${end >= start ? `${start}\t${end}` : '*\t*'}\t${steps.map(([id, rev]) => (rev ? '<' : '>') + id).join('')}`
         : `P\t${pLineName(name, start, end)}\t${steps.map(([id, rev]) => id + (rev ? '-' : '+')).join(',')}\t*`,
     )
   }

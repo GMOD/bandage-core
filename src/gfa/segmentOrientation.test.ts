@@ -1,13 +1,11 @@
 import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 import { stressLayout } from '@jbrowse/graph-stress-layout'
 
-import { parseGFA } from '../gfa-core/index'
 import { layoutModeByValue } from '../layoutModes'
 import { forceLayout, loadGraph } from '../pipeline'
 import { buildGeometry } from '../renderer/GeometryBuilder'
 import { drawnSpec } from '../renderer/specFixtures.fixture'
-import { convertGFAToGraph } from './gfaConverter'
-import { gfaTables } from './gfaTables'
+import { gfaGraph, gfaTables } from './gfaTables'
 import { graphFromTables } from './graphTables'
 import { orientSegments } from './segmentOrientation'
 
@@ -74,7 +72,7 @@ const text = (lines: string[]) =>
   `${lines.join('\n')}\nW\tc\t0\tchr\t0\t50\t<s\n`
 
 // each link as the segments it joins and the strands it reads them on
-const linkSet = (graph: ReturnType<typeof convertGFAToGraph>) =>
+const linkSet = (graph: ReturnType<typeof gfaGraph>) =>
   graph.edges
     .map(
       e =>
@@ -83,7 +81,7 @@ const linkSet = (graph: ReturnType<typeof convertGFAToGraph>) =>
     .sort()
 
 test('each segment is drawn as the walk along the reference reads it', () => {
-  const graph = convertGFAToGraph(parseGFA(text(LINES)))
+  const graph = gfaGraph(text(LINES))
   expect(graph.nodes.map(n => n.id)).toEqual([
     'r1+',
     'r2+',
@@ -113,14 +111,12 @@ test('each segment is drawn as the walk along the reference reads it', () => {
 
 test('an allele its neighbours read both ways is drawn forward', () => {
   const both = [...LINES, 'L\tr2\t+\tv\t+\t0M', 'L\tv\t+\tr4\t+\t0M']
-  const graph = convertGFAToGraph(parseGFA(text(both)))
+  const graph = gfaGraph(text(both))
   expect(graph.nodes.find(n => n.name === 'v')!.id).toBe('v+')
 })
 
 test('the order and spelling of the L lines change no node and no link', () => {
-  const [first, ...rest] = variants.map(lines =>
-    convertGFAToGraph(parseGFA(text(lines))),
-  )
+  const [first, ...rest] = variants.map(lines => gfaGraph(text(lines)))
   for (const graph of rest) {
     expect(graph.nodes.map(n => n.id)).toEqual(first!.nodes.map(n => n.id))
     expect(linkSet(graph)).toEqual(linkSet(first!))
@@ -129,9 +125,9 @@ test('the order and spelling of the L lines change no node and no link', () => {
 
 test('the tables orient and spell as the text does', () => {
   for (const lines of variants) {
-    const tables = gfaTables(text(lines))!
+    const tables = gfaTables(text(lines))
     expect(graphFromTables(tables, 'cut')).toStrictEqual(
-      convertGFAToGraph(parseGFA(text(lines)), 'cut'),
+      gfaGraph(text(lines), 'cut'),
     )
   }
 })
@@ -187,11 +183,11 @@ const BACKWARDS = [
 ].join('\n')
 
 test('a backbone segment the reference steps backwards is drawn backwards', () => {
-  const graph = convertGFAToGraph(parseGFA(BACKWARDS))
+  const graph = gfaGraph(BACKWARDS)
   expect(graph.nodes.map(n => n.id)).toEqual(['a-', 'b-', 'c-', 'x-'])
   expect(linkSet(graph)).toEqual(['b->a-', 'c->b-', 'c->x-', 'x->a-'])
-  expect(graphFromTables(gfaTables(BACKWARDS)!, 'cut')).toStrictEqual(
-    convertGFAToGraph(parseGFA(BACKWARDS), 'cut'),
+  expect(graphFromTables(gfaTables(BACKWARDS), 'cut')).toStrictEqual(
+    gfaGraph(BACKWARDS, 'cut'),
   )
 })
 
@@ -202,15 +198,15 @@ test('a backbone segment reads as the reference steps it, however many haplotype
     'W\tHG3\t1\tctg\t0\t3000\t>a>b>c',
     'W\tHG4\t1\tctg\t0\t3000\t>a>b>c',
   ].join('\n')
-  const graph = convertGFAToGraph(parseGFA(outvoted))
+  const graph = gfaGraph(outvoted)
   expect(graph.nodes.map(n => n.id)).toEqual(['a-', 'b-', 'c-', 'x-'])
-  expect(graphFromTables(gfaTables(outvoted)!, 'cut')).toStrictEqual(
-    convertGFAToGraph(parseGFA(outvoted), 'cut'),
+  expect(graphFromTables(gfaTables(outvoted), 'cut')).toStrictEqual(
+    gfaGraph(outvoted, 'cut'),
   )
 })
 
 test("its links' arrowheads point the way the reference reads", () => {
-  const graph = convertGFAToGraph(parseGFA(BACKWARDS))
+  const graph = gfaGraph(BACKWARDS)
   const along = (start: number) => [
     { x: start / 10, y: 0 },
     { x: start / 10 + 80, y: 0 },

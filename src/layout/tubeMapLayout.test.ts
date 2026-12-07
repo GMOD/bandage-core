@@ -2,8 +2,7 @@ import fs from 'fs'
 import path from 'path'
 
 import { parseGaf, parseGafLine } from '../gaf/parseGaf'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { resolvedSpecOf } from '../grammar/resolve'
 import { layoutModeByValue } from '../layoutModes'
 import { anchorGraph, pathOrigin } from '../pathAnchoring'
@@ -27,7 +26,7 @@ const PGGB = fs.readFileSync(
 )
 
 function pggb() {
-  return anchorGraph(convertGFAToGraph(parseGFA(PGGB)), 'NCTC86#1#chr')
+  return anchorGraph(gfaGraph(PGGB), 'NCTC86#1#chr')
 }
 
 test('the reference path is track 0 and every path is a track', () => {
@@ -88,7 +87,7 @@ P\tref#1#chr:100-120\t1+,3+\t*
 P\talt#1#chr:200-227\t1+,2+,3+\t*`
 
 test('a column of inserted sequence covers no reference', () => {
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(INSERTION)), 'ref#1#chr')
+  const graph = anchorGraph(gfaGraph(INSERTION), 'ref#1#chr')
   const { columns } = tubeMapReferenceLayout(graph)!.tubeMap!
   expect(columns!.map(c => [c.bp0, c.bp1])).toEqual([
     [100, 110],
@@ -106,7 +105,7 @@ P\talt#1#chr:0-8\t1+,2+\t*
 P\talt#1#chr:100-108\t2-,1-\t*`
 
 test("a walk's pieces each read their own strand of a segment they share", () => {
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(PIECES)), 'ref#1#chr')
+  const graph = anchorGraph(gfaGraph(PIECES), 'ref#1#chr')
   expect(tubeMapTracks(graph).map(t => [t.name, t.sequence])).toEqual([
     ['ref#1#chr:0-8', ['1+', '2+']],
     ['alt#1#chr:0-8', ['1+', '2+']],
@@ -153,7 +152,7 @@ L\t5\t+\t6\t+\t0M
 function walks(ref: string, alt: string, links = LINKS) {
   const gfa = `${SEGMENTS}${links}P\tref#1#chr:0-41\t${ref}\t*
 P\talt#1#chr:0-41\t${alt}\t*`
-  return anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'ref#1#chr')
+  return anchorGraph(gfaGraph(gfa), 'ref#1#chr')
 }
 
 // 1 2 3 run straight through on every path, then a SNP 4|5 and 6. `alt` is
@@ -270,12 +269,10 @@ test('a secondary read, which the layout drops, merges nothing', () => {
 // the length the layout gave it
 test('every merged box in the fixtures is accounted for', () => {
   const cactus = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        fs.readFileSync(
-          path.join(__dirname, '../../test_data/cactus/cactus_240_280.gfa'),
-          'utf8',
-        ),
+    gfaGraph(
+      fs.readFileSync(
+        path.join(__dirname, '../../test_data/cactus/cactus_240_280.gfa'),
+        'utf8',
       ),
     ),
     'ref',

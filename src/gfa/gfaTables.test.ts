@@ -1,18 +1,16 @@
 import { readFileSync } from 'node:fs'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from './gfaConverter'
-import { gfaTables } from './gfaTables'
-import { graphFromTables } from './graphTables'
+import { gfaGraph, gfaTables } from './gfaTables'
+import { graphFromTables, graphTablesGFA } from './graphTables'
 
+// A GFA's tables, written back as GFA, read as the same graph
 function expectSameGraph(text: string) {
   const tables = gfaTables(text)
-  expect(tables).toBeDefined()
-  const fromTables = graphFromTables(tables!, 'cut')
-  const fromText = convertGFAToGraph(parseGFA(text), 'cut')
-  expect(fromTables).toStrictEqual(fromText)
-  expect([...(fromTables.pathVisits?.keys() ?? [])]).toEqual([
-    ...(fromText.pathVisits?.keys() ?? []),
+  const fromTables = graphFromTables(tables, 'cut')
+  const rewritten = gfaGraph(graphTablesGFA(tables), 'cut')
+  expect(rewritten).toStrictEqual(fromTables)
+  expect([...(rewritten.pathVisits?.keys() ?? [])]).toEqual([
+    ...(fromTables.pathVisits?.keys() ?? []),
   ])
 }
 
@@ -74,7 +72,7 @@ test('a backbone segment a link first reads reversed is still drawn forward', ()
     'L\t1\t+\t3\t-\t0M',
   )
   expectSameGraph(text)
-  expect(graphFromTables(gfaTables(text)!).nodes.map(n => n.id)).toEqual([
+  expect(graphFromTables(gfaTables(text)).nodes.map(n => n.id)).toEqual([
     '1+',
     '2+',
     '3-',
@@ -95,25 +93,22 @@ test('a link stated twice, either way round, is one edge, its first statement', 
   )
   expectSameGraph(text)
   expect(
-    graphFromTables(gfaTables(text)!).edges.map(
+    graphFromTables(gfaTables(text)).edges.map(
       e => `${e.from}${e.fromStrand}${e.to}${e.toStrand}`,
     ),
   ).toEqual(['1++2++', '2++3--', '1++2+-'])
 })
 
-test('a GFA the tables cannot hold converts as text', () => {
+test('every GFA reads into tables: P lines, GFA2, a segment declared twice, and the tags a drawing reads', () => {
   const base = ['S\t1\tA', 'S\t2\tC', 'L\t1\t+\t2\t+\t0M']
-  for (const extra of [
-    'P\tp1\t1+,2+\t*',
-    'S\t1\tA',
-    'S\t3\tA\tSM:Z:K12.1',
-    'S\t3\tA\tdp:i:4',
-    'S\t3\t4\t*',
-    'E\te1\t1+\t2+\t0\t1$\t0\t1\t*',
-    'W\tS1\t1\tc\t0\t2\t>',
-  ]) {
-    expect(gfaTables(gfa(...base, extra))).toBeUndefined()
-  }
+  const graphOf = (extra: string) => gfaGraph(gfa(...base, extra))
+  expect(graphOf('P\tp1\t1+,2+\t*').paths?.map(p => p.name)).toEqual(['p1'])
+  expect(graphOf('S\t1\tG').nodes.map(n => n.name)).toEqual(['1', '2'])
+  expect(graphOf('S\t3\tA\tSM:Z:K12.1').nodes[2]!.samples).toEqual(['K12.1'])
+  expect(graphOf('S\t3\tA\tdp:i:4').nodes[2]!.depth).toBe(4)
+  expect(graphOf('S\t3\t4\t*').nodes[2]!.length).toBe(4)
+  expect(graphOf('E\te1\t2+\t1-\t0\t1$\t0\t1\t*').edges).toHaveLength(2)
+  expect(graphOf('W\tS1\t1\tc\t0\t2\t>').paths).toBeUndefined()
 })
 
 test("a GFA's tables count the segments its reference's walks pass more than once", () => {
@@ -130,24 +125,22 @@ test("a GFA's tables count the segments its reference's walks pass more than onc
         'W\tGRCh38\t0\tchr1\t50\t70\t>c>d',
         'W\tGRCh38\t0\tchr1\t80\t90\t<c',
       ),
-    )!.revisited,
+    ).revisited,
   ).toBe(3)
   expect(
-    gfaTables(gfa(...segments, 'W\tGRCh38\t0\tchr1\t0\t40\t>a>b>c>d'))!
+    gfaTables(gfa(...segments, 'W\tGRCh38\t0\tchr1\t0\t40\t>a>b>c>d'))
       .revisited,
   ).toBe(0)
-  expect(gfaTables(gfa(...segments))!.revisited).toBeNaN()
+  expect(gfaTables(gfa(...segments)).revisited).toBeNaN()
 })
 
 test('a GFA of P lines counts the segments its reference passes more than once as its W lines would', () => {
-  const graph = convertGFAToGraph(
-    parseGFA(
-      gfa(
-        'S\ta\tAAAA',
-        'S\tb\tCC',
-        'P\tGRCh38#0#chr1\ta+,b+,a-\t*',
-        'P\tHG1#1#c\tb+,b+\t*',
-      ),
+  const graph = gfaGraph(
+    gfa(
+      'S\ta\tAAAA',
+      'S\tb\tCC',
+      'P\tGRCh38#0#chr1\ta+,b+,a-\t*',
+      'P\tHG1#1#c\tb+,b+\t*',
     ),
   )
   expect(graph.revisited).toBe(1)

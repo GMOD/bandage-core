@@ -1,8 +1,6 @@
-import { parseGFA } from '../gfa-core/index'
 import { loadGraph } from '../pipeline'
 import { departureTable } from './departures'
-import { convertGFAToGraph } from './gfaConverter'
-import { gfaTables } from './gfaTables'
+import { gfaGraph, gfaTables } from './gfaTables'
 import { graphFromTables, graphTablesGFA } from './graphTables'
 
 import type { GraphTables } from './graphTables'
@@ -71,12 +69,10 @@ function tables({
 
 function expectSameGraph(t: GraphTables) {
   const text = graphTablesGFA(t)
-  const fromText = convertGFAToGraph(parseGFA(text), 'cut')
+  const fromText = gfaGraph(text, 'cut')
   const fromTables = graphFromTables(t, 'cut')
   expect(fromTables).toStrictEqual(fromText)
-  expect(gfaTables(text)?.revisited ?? fromText.revisited).toBe(
-    fromText.revisited,
-  )
+  expect(gfaTables(text).revisited).toBe(fromText.revisited)
   expect([...(fromTables.pathVisits?.keys() ?? [])]).toEqual([
     ...(fromText.pathVisits?.keys() ?? []),
   ])
@@ -143,10 +139,10 @@ test("the GFA of tables states their count of nodes the reference passes more th
   })
   for (const revisited of [Number.NaN, 0, 3]) {
     const text = graphTablesGFA({ ...walked, revisited })
-    expect(gfaTables(text)!.revisited).toBe(revisited)
-    expect(convertGFAToGraph(parseGFA(text)).revisited).toBe(revisited)
+    expect(gfaTables(text).revisited).toBe(revisited)
+    expect(gfaGraph(text).revisited).toBe(revisited)
     expect(loadGraph(text, 'cut').revisited).toBe(revisited)
-    // a P line takes the text off the tables' route
+    // a P line beside the walks
     expect(loadGraph(`${text}\nP\tHG1#1#c\t1+,2+,2+\t*`, 'cut').revisited).toBe(
       revisited,
     )
@@ -356,14 +352,14 @@ L\tb\t+\tc\t+\t0M
 L\tb\t-\tc\t+\t0M
 W\tref\t0\tchr1\t0\t9\t>a>b>c
 W\talt\t1\tchr1\t0\t9\t<c<b<a`
-  const fromTables = graphFromTables(gfaTables(text)!)
+  const fromTables = graphFromTables(gfaTables(text))
   expect(fromTables.edges.map(e => e.pathIds)).toEqual([
     ['ref#0#chr1', 'alt#1#chr1'],
     undefined,
     ['ref#0#chr1', 'alt#1#chr1'],
     undefined,
   ])
-  expect(fromTables).toStrictEqual(convertGFAToGraph(parseGFA(text)))
+  expect(fromTables).toStrictEqual(gfaGraph(text))
 })
 
 test('loadGraph takes tables as it takes their GFA', () => {

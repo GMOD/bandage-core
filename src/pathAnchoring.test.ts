@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs'
 
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { walkRows } from './layout/walkRows'
 import {
   anchorFromPaths,
@@ -15,8 +14,8 @@ import { loadGraph } from './pipeline'
 import type { Graph } from './types'
 
 function fixture(file: string) {
-  return convertGFAToGraph(
-    parseGFA(readFileSync(require.resolve(`../test_data/${file}`), 'utf8')),
+  return gfaGraph(
+    readFileSync(require.resolve(`../test_data/${file}`), 'utf8'),
     file,
   )
 }
@@ -180,7 +179,7 @@ test('a tagged graph names the walk its SN tags name as the reference path', () 
     'W\tGRCh38\t0\tchr1\t100\t120\t>1>3',
     'W\tHG1\t1\tctg\t0\t25\t>1>2>3',
   ].join('\n')
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), undefined)
+  const graph = anchorGraph(gfaGraph(gfa), undefined)
   expect(graph.anchoredBy).toBe('tags')
   expect(graph.referencePath).toBe('GRCh38#0#chr1')
   expect(nodeNamed(graph, '3').stable).toMatchObject({ start: 110, rank: 0 })
@@ -189,9 +188,7 @@ test('a tagged graph names the walk its SN tags name as the reference path', () 
 // A GFA with neither tags nor paths has no backbone to find, and saying so is
 // what leaves the layout dropdown honest instead of drawing an invented axis.
 test('a GFA with neither tags nor paths stays unanchored', () => {
-  const graph = convertGFAToGraph(
-    parseGFA('S\t1\tACGT\nS\t2\tGGCC\nL\t1\t+\t2\t+\t0M\n'),
-  )
+  const graph = gfaGraph('S\t1\tACGT\nS\t2\tGGCC\nL\t1\t+\t2\t+\t0M\n')
   expect(anchorGraph(graph, undefined).nodes.some(n => n.stable)).toBe(false)
 })
 
@@ -231,7 +228,7 @@ test('a repeated segment takes its first visit', () => {
     'L\tr\t+\tb\t+\t0M\n' +
     'L\tb\t+\tr\t+\t0M\n' +
     'P\tK12#1#chr\ta+,r+,b+,r+\t*\n'
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'K12')
+  const graph = anchorGraph(gfaGraph(gfa), 'K12')
 
   expect(nodeNamed(graph, 'r').stable!.start).toBe(10)
   // the second copy is still visible as depth, which is a multiple of the path
@@ -254,7 +251,7 @@ test('an allele sits on the path first in name order', () => {
     'P\tK12#1#chr\ta+,b+\t*\n' +
     'P\tSakai#1#chr:100-111\ta+,x+,b+\t*\n' +
     'P\tIAI39#1#chr:200-211\ta+,x+,b+\t*\n'
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'K12')
+  const graph = anchorGraph(gfaGraph(gfa), 'K12')
 
   expect(nodeNamed(graph, 'x').stable).toMatchObject({
     refName: 'IAI39#1#chr',
@@ -275,7 +272,7 @@ test('a reverse traversal accumulates forward along the path', () => {
     'L\t1\t+\t2\t+\t0M\n' +
     'L\t2\t+\t3\t+\t0M\n' +
     'P\tK12#1#chr:100-111\t3-,2-,1-\t*\n'
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'K12')
+  const graph = anchorGraph(gfaGraph(gfa), 'K12')
 
   expect(nodeNamed(graph, '3').stable).toMatchObject({
     start: 100,
@@ -299,7 +296,7 @@ test('walks anchor the same way paths do', () => {
     'S\t2\tGG\n' +
     'L\t1\t+\t2\t+\t0M\n' +
     'W\tK12\t1\tchr\t100\t107\t>1>2\n'
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(gfa)), 'K12')
+  const graph = anchorGraph(gfaGraph(gfa), 'K12')
 
   expect(nodeNamed(graph, '1').stable).toMatchObject({
     refName: 'K12#1#chr',
@@ -313,14 +310,12 @@ test('walk-derived carriage replaces an SM tag', () => {
   // Both statements present. The walk is authoritative -- it is the graph
   // itself saying who visits the segment -- so a file-loaded graph must not
   // keep a tag that some producer wrote earlier. The tabix route has no walk,
-  // which is the case the tag exists for (gfaConverter.test.ts).
-  const graph = convertGFAToGraph(
-    parseGFA(`S\t1\tACGT\tSM:Z:Stale.9
+  // which is the case the tag exists for (gfaGraph.test.ts).
+  const graph = gfaGraph(`S\t1\tACGT\tSM:Z:Stale.9
 S\t2\tGGCC
 L\t1\t+\t2\t+\t0M
 P\tK12#1#chr\t1+,2+\t*
-P\tSakai#1#chr\t1+\t*`),
-  )
+P\tSakai#1#chr\t1+\t*`)
   expect(graph.nodes.find(n => n.name === '1')!.samples).toEqual(['Stale.9'])
 
   const anchored = anchorGraph(graph, 'K12')
@@ -352,7 +347,7 @@ test("a graph anchored on a path other than its first counts that path's own nod
     referencePath: 'A#0#chr1',
     revisited: 0,
   })
-  const text = convertGFAToGraph(parseGFA(`${whole}\nP\tC\t1+,3+\t*`), 'g')
+  const text = gfaGraph(`${whole}\nP\tC\t1+,3+\t*`, 'g')
   expect(anchorGraph(text, 'B').revisited).toBe(1)
   // a cut states no count for any path
   expect(

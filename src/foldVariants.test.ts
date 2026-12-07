@@ -2,15 +2,14 @@ import { readFileSync } from 'node:fs'
 
 import { deletionEdges } from './deletionEdges'
 import { foldVariants } from './foldVariants'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { writeRgfa } from './gfa/writeRgfa'
 import { loadGraph } from './pipeline'
 
 import type { Graph } from './types'
 
 function rgfa(lines: string[]) {
-  return convertGFAToGraph(parseGFA(lines.join('\n')))
+  return gfaGraph(lines.join('\n'))
 }
 
 function seg(id: string, sn: string, so: number, len: number, rank: number) {
@@ -125,9 +124,7 @@ test('a big allele keeps the small piece that hangs it on the backbone, and the 
 })
 
 test('folding twice is folding once at the larger threshold', () => {
-  const graph = convertGFAToGraph(
-    parseGFA(readFileSync('test_data/ecoli_rgfa_slice.gfa', 'utf8')),
-  )
+  const graph = gfaGraph(readFileSync('test_data/ecoli_rgfa_slice.gfa', 'utf8'))
   for (const [a, b] of [
     [50, 500],
     [100, 2000],
@@ -174,7 +171,7 @@ test('a link to a segment the graph does not hold is not written', () => {
 // The fold as bandage-fold writes it, and the same graph re-read from that
 const written = (graph: Graph, below: number) =>
   writeRgfa(foldVariants(graph, below))
-const reread = (text: string) => convertGFAToGraph(parseGFA(text))
+const reread = (text: string) => gfaGraph(text)
 
 function pathGfa(lines: string[]) {
   const graph = loadGraph(lines.join('\n'), 'paths.gfa')

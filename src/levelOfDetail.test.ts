@@ -1,8 +1,7 @@
 import { drawnAlongStable, isAnchored } from './anchoredNodes'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
-import { parseGFA } from './gfa-core/index'
 import { departureTable, departureTails } from './gfa/departures'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { SMALL_SITE_PX, foldedSites, foldedUnderBp } from './levelOfDetail'
 import { haplotypeCount } from './nodeWidths'
 import { anchorGraph } from './pathAnchoring'
@@ -19,8 +18,7 @@ import type { GraphSpec, WalkSpec } from './grammar/spec'
 import type { BuildOptions } from './renderer/GeometryBuilder'
 import type { Graph, NodeSegment, PathVisit } from './types'
 
-const load = (lines: string[]) =>
-  anchorGraph(convertGFAToGraph(parseGFA(lines.join('\n'))), 'ref')
+const load = (lines: string[]) => anchorGraph(gfaGraph(lines.join('\n')), 'ref')
 
 const bases = (bp: number) => 'A'.repeat(bp)
 
@@ -357,15 +355,13 @@ test("the reference's link drawn along a run of folded sites is the reference, n
 })
 
 test('a skip is measured by how far apart on the reference its ends are, whatever of the skipped reference the cut holds', () => {
-  const graph = convertGFAToGraph(
-    parseGFA(
-      [
-        `S\tr1\t${bases(1000)}\tSN:Z:chr\tSO:i:0\tSR:i:0`,
-        `S\tr3\t${bases(1000)}\tSN:Z:chr\tSO:i:51000\tSR:i:0`,
-        'L\tr1\t+\tr3\t+\t0M',
-        'W\th1\t1\tchr\t0\t*\t>r1>r3',
-      ].join('\n'),
-    ),
+  const graph = gfaGraph(
+    [
+      `S\tr1\t${bases(1000)}\tSN:Z:chr\tSO:i:0\tSR:i:0`,
+      `S\tr3\t${bases(1000)}\tSN:Z:chr\tSO:i:51000\tSR:i:0`,
+      'L\tr1\t+\tr3\t+\t0M',
+      'W\th1\t1\tchr\t0\t*\t>r1>r3',
+    ].join('\n'),
   )
   const positions = { 'r1+': at(0, 1000), 'r3+': at(1400, 2400) }
   const link = edgeIndex(graph, 'r1+', 'r3+')
@@ -889,17 +885,15 @@ describe('the reference is the nodes the cut loaded on it', () => {
 })
 
 test('a piece joining two reference sequences is drawn', () => {
-  const graph = convertGFAToGraph(
-    parseGFA(
-      [
-        `S\tr1\t${bases(1000)}\tSN:Z:chrA\tSO:i:0\tSR:i:0`,
-        `S\tr3\t${bases(1000)}\tSN:Z:chrB\tSO:i:1000\tSR:i:0`,
-        'S\tx\tT',
-        'L\tr1\t+\tx\t+\t0M',
-        'L\tx\t+\tr3\t+\t0M',
-        'W\th1\t1\tchr\t0\t*\t>r1>x>r3',
-      ].join('\n'),
-    ),
+  const graph = gfaGraph(
+    [
+      `S\tr1\t${bases(1000)}\tSN:Z:chrA\tSO:i:0\tSR:i:0`,
+      `S\tr3\t${bases(1000)}\tSN:Z:chrB\tSO:i:1000\tSR:i:0`,
+      'S\tx\tT',
+      'L\tr1\t+\tx\t+\t0M',
+      'L\tx\t+\tr3\t+\t0M',
+      'W\th1\t1\tchr\t0\t*\t>r1>x>r3',
+    ].join('\n'),
   )
   const positions = {
     'r1+': at(0, 1000),
@@ -1414,29 +1408,27 @@ describe('the drawing through a folded site', () => {
   })
 
   test('a run of folded sites keeps to one reference sequence', () => {
-    const tagged = convertGFAToGraph(
-      parseGFA(
-        [
-          `S\tr1\t${bases(1000)}\tSN:Z:chrA\tSO:i:0\tSR:i:0`,
-          'S\tr2\tC\tSN:Z:chrA\tSO:i:1000\tSR:i:0',
-          `S\tr3\t${bases(1000)}\tSN:Z:chrA\tSO:i:1001\tSR:i:0`,
-          `S\ts1\t${bases(1000)}\tSN:Z:chrB\tSO:i:0\tSR:i:0`,
-          'S\ts2\tC\tSN:Z:chrB\tSO:i:1000\tSR:i:0',
-          `S\ts3\t${bases(1000)}\tSN:Z:chrB\tSO:i:1001\tSR:i:0`,
-          'S\ta1\tT',
-          'S\tb1\tT',
-          'L\tr1\t+\tr2\t+\t0M',
-          'L\tr2\t+\tr3\t+\t0M',
-          'L\ts1\t+\ts2\t+\t0M',
-          'L\ts2\t+\ts3\t+\t0M',
-          'L\tr1\t+\ta1\t+\t0M',
-          'L\ta1\t+\tr3\t+\t0M',
-          'L\ts1\t+\tb1\t+\t0M',
-          'L\tb1\t+\ts3\t+\t0M',
-          'W\th1\t1\tchrA\t0\t*\t>r1>a1>r3',
-          'W\th1\t1\tchrB\t0\t*\t>s1>b1>s3',
-        ].join('\n'),
-      ),
+    const tagged = gfaGraph(
+      [
+        `S\tr1\t${bases(1000)}\tSN:Z:chrA\tSO:i:0\tSR:i:0`,
+        'S\tr2\tC\tSN:Z:chrA\tSO:i:1000\tSR:i:0',
+        `S\tr3\t${bases(1000)}\tSN:Z:chrA\tSO:i:1001\tSR:i:0`,
+        `S\ts1\t${bases(1000)}\tSN:Z:chrB\tSO:i:0\tSR:i:0`,
+        'S\ts2\tC\tSN:Z:chrB\tSO:i:1000\tSR:i:0',
+        `S\ts3\t${bases(1000)}\tSN:Z:chrB\tSO:i:1001\tSR:i:0`,
+        'S\ta1\tT',
+        'S\tb1\tT',
+        'L\tr1\t+\tr2\t+\t0M',
+        'L\tr2\t+\tr3\t+\t0M',
+        'L\ts1\t+\ts2\t+\t0M',
+        'L\ts2\t+\ts3\t+\t0M',
+        'L\tr1\t+\ta1\t+\t0M',
+        'L\ta1\t+\tr3\t+\t0M',
+        'L\ts1\t+\tb1\t+\t0M',
+        'L\tb1\t+\ts3\t+\t0M',
+        'W\th1\t1\tchrA\t0\t*\t>r1>a1>r3',
+        'W\th1\t1\tchrB\t0\t*\t>s1>b1>s3',
+      ].join('\n'),
     )
     const laid = {
       'r1+': at(0, 1000),

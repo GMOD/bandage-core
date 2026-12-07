@@ -1,5 +1,4 @@
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { tubeMapReferenceLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
 import { bundleRoutes } from './bundle'
@@ -26,7 +25,7 @@ const GFA = [
   'P\tC#2#c\t1+,4+\t*',
 ].join('\n')
 
-const graph = () => anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
+const graph = () => anchorGraph(gfaGraph(GFA), 'ref')
 
 test('walks taking one route draw as one record standing for them all', () => {
   const bundled = bundleRoutes(graph())

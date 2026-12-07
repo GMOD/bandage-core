@@ -4,9 +4,7 @@ import {
   cutWindowTables,
   nodeLimitError,
 } from './gbzWindow'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
-import { gfaTables } from './gfa/gfaTables'
+import { gfaGraph, gfaTables } from './gfa/gfaTables'
 import { walkRowReadout } from './layout/walkRowDraw'
 import { walkRows } from './layout/walkRows'
 import { loadGraph } from './pipeline'
@@ -158,7 +156,7 @@ test("a window's GFA and its tables call no bp a walk's own, as the cut cannot c
     revisited: Number.NaN,
     rows: ["3 bp off GRCh38's path in place of GRCh38's 6 bp"],
   })
-  expect(convertGFAToGraph(parseGFA(text)).revisited).toBeNaN()
+  expect(gfaGraph(text).revisited).toBeNaN()
   // the same lines from a file, which is a graph whole
   expect(readouts(replacedGFA.join('\n'))).toEqual({
     revisited: 0,
@@ -192,6 +190,5 @@ test('a window over two reference fragments states no count either, as tables or
     202,
     opts,
   )
-  expect(typeof untabled).toBe('string')
   expect(loadGraph(untabled, 'cut').revisited).toBeNaN()
 })

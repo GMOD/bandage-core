@@ -434,7 +434,7 @@ W\th1\t1\tchr\t0\t6000\t>a>b>b>c`,
 })
 
 test('a walk the folded graph names afresh counts on its links as it does under its own name', () => {
-  const t = gfaTables(GFA)!
+  const t = gfaTables(GFA)
   const h2 = t.walks.names.indexOf('h2#1#chr')
   const renamed = loadGraph(
     {

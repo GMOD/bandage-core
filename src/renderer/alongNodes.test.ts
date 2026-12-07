@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
 import { walkLift } from '../walkHighlight'
 import { Canvas2DRenderer } from './Canvas2DRenderer'
@@ -112,25 +111,23 @@ describe('linksAlongNodes', () => {
 // row beside the reference, and a walk taking it that skips Y, whose link
 // from X to Z the layout lays along Y
 const graph = anchorGraph(
-  convertGFAToGraph(
-    parseGFA(
-      [
-        'S\tA\tAAAAAAAAAA',
-        'S\tX\tCCCCCCCCCC',
-        'S\tY\tGGGGGGGGGG',
-        'S\tZ\tTTTTTTTTTT',
-        'S\tD\tAAAAAAAAAA',
-        'L\tA\t+\tD\t+\t0M',
-        'L\tA\t+\tX\t+\t0M',
-        'L\tX\t+\tY\t+\t0M',
-        'L\tY\t+\tZ\t+\t0M',
-        'L\tX\t+\tZ\t+\t0M',
-        'L\tZ\t+\tD\t+\t0M',
-        'W\tref\t0\tchr\t0\t20\t>A>D',
-        'W\talt\t1\tchr\t0\t*\t>A>X>Z>D',
-        'W\tins\t1\tchr\t0\t*\t>A>X>Y>Z>D',
-      ].join('\n'),
-    ),
+  gfaGraph(
+    [
+      'S\tA\tAAAAAAAAAA',
+      'S\tX\tCCCCCCCCCC',
+      'S\tY\tGGGGGGGGGG',
+      'S\tZ\tTTTTTTTTTT',
+      'S\tD\tAAAAAAAAAA',
+      'L\tA\t+\tD\t+\t0M',
+      'L\tA\t+\tX\t+\t0M',
+      'L\tX\t+\tY\t+\t0M',
+      'L\tY\t+\tZ\t+\t0M',
+      'L\tX\t+\tZ\t+\t0M',
+      'L\tZ\t+\tD\t+\t0M',
+      'W\tref\t0\tchr\t0\t20\t>A>D',
+      'W\talt\t1\tchr\t0\t*\t>A>X>Z>D',
+      'W\tins\t1\tchr\t0\t*\t>A>X>Y>Z>D',
+    ].join('\n'),
   ),
   'ref',
 )
@@ -218,25 +215,23 @@ test("a lane is judged where it is drawn: lifted beside the other walk's lane on
 
 test("a lane's link that another walk's lane, on a node laid across it, would cover is marked along; with that node laid apart it is not", () => {
   const crossed = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          'S\tA\tAAAAAAAAAA',
-          'S\tX\tCCCCCCCCCC',
-          'S\tY\tGGGGGGGGGG',
-          'S\tZ\tTTTTTTTTTT',
-          'S\tD\tAAAAAAAAAA',
-          'L\tA\t+\tD\t+\t0M',
-          'L\tA\t+\tX\t+\t0M',
-          'L\tX\t+\tZ\t+\t0M',
-          'L\tZ\t+\tD\t+\t0M',
-          'L\tA\t+\tY\t+\t0M',
-          'L\tY\t+\tD\t+\t0M',
-          'W\tref\t0\tchr\t0\t20\t>A>D',
-          'W\talt\t1\tchr\t0\t*\t>A>X>Z>D',
-          'W\tcross\t1\tchr\t0\t*\t>A>Y>D',
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        'S\tA\tAAAAAAAAAA',
+        'S\tX\tCCCCCCCCCC',
+        'S\tY\tGGGGGGGGGG',
+        'S\tZ\tTTTTTTTTTT',
+        'S\tD\tAAAAAAAAAA',
+        'L\tA\t+\tD\t+\t0M',
+        'L\tA\t+\tX\t+\t0M',
+        'L\tX\t+\tZ\t+\t0M',
+        'L\tZ\t+\tD\t+\t0M',
+        'L\tA\t+\tY\t+\t0M',
+        'L\tY\t+\tD\t+\t0M',
+        'W\tref\t0\tchr\t0\t20\t>A>D',
+        'W\talt\t1\tchr\t0\t*\t>A>X>Z>D',
+        'W\tcross\t1\tchr\t0\t*\t>A>Y>D',
+      ].join('\n'),
     ),
     'ref',
   )

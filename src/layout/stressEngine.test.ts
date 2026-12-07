@@ -1,8 +1,7 @@
 import { stressLayout } from '@jbrowse/graph-stress-layout'
 
 import { isBackbone } from '../anchoredNodes'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { engineRequest, forceLayout } from '../pipeline'
 import { layoutScaling } from './drawnScale'
 
@@ -26,7 +25,7 @@ L\ta1\t+\tv4\t+\t0M
 L\tv4\t+\ta2\t+\t0M
 L\ta2\t+\tv5\t+\t0M`
 
-const graph = convertGFAToGraph(parseGFA(GFA))
+const graph = gfaGraph(GFA)
 const settings: EngineSettings = {
   layout: {
     quality: 2,

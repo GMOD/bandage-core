@@ -1,6 +1,5 @@
 import { spreadFor } from '../bubbleSpreads'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { drawnNodeLength, layoutScaling } from './drawnScale'
 import { referenceSeeds, seededNodes } from './referenceSeeds'
 
@@ -21,7 +20,7 @@ L\tv2\t+\ta1\t+\t0M
 L\ta1\t+\tv4\t+\t0M
 L\ta1\t+\ta2\t+\t0M`
 
-const graph = convertGFAToGraph(parseGFA(GFA))
+const graph = gfaGraph(GFA)
 const BACKBONE = ['v1+', 'v2+', 'v3+', 'v4+']
 
 test('the backbone runs along x, each node one drawn length and one edge on', () => {
@@ -86,8 +85,8 @@ test('a backbone on two contigs is seeded one contig after the other', () => {
     `L\t${p}1\t+\t${p}2\t+\t0M`,
     `L\t${p}2\t+\t${p}3\t+\t0M`,
   ]
-  const both = convertGFAToGraph(
-    parseGFA([...contig('b', 'chr2'), ...contig('a', 'chr1')].join('\n')),
+  const both = gfaGraph(
+    [...contig('b', 'chr2'), ...contig('a', 'chr1')].join('\n'),
   )
   const seeds = referenceSeeds(both, layoutScaling(both))
   const along = [...seeds]

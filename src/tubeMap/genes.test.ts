@@ -1,8 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
+import { gfaGraph } from '../gfa/gfaTables'
 import { tubeMapLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
 import { referenceBoxes, rulerBoxes, tubeX } from './axis'
@@ -18,7 +17,7 @@ const GFA = fs.readFileSync(
 )
 
 function cactus() {
-  const graph = anchorGraph(convertGFAToGraph(parseGFA(GFA)), 'ref')
+  const graph = anchorGraph(gfaGraph(GFA), 'ref')
   const byRefName = referenceBoxes(tubeMapLayout(graph)!.tubeMap!)
   return { byRefName, boxes: rulerBoxes(byRefName)! }
 }

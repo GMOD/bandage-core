@@ -5,9 +5,7 @@ import { deletionEdges } from '../deletionEdges'
 import { figureSvg } from '../figure'
 import { figureData } from '../figureData'
 import { foldVariants } from '../foldVariants'
-import { parseGFA } from '../gfa-core/index'
-import { convertGFAToGraph } from '../gfa/gfaConverter'
-import { gfaTables } from '../gfa/gfaTables'
+import { gfaGraph, gfaTables } from '../gfa/gfaTables'
 import { graphFromTables } from '../gfa/graphTables'
 import { writeRgfa } from '../gfa/writeRgfa'
 import { layoutEngine } from '../layoutEngines'
@@ -119,9 +117,9 @@ test('a tagged segment states the strand the walk its SN names steps it on, read
     [ALL_BACKWARDS, { 1: '-', 2: '-', 3: '-', 4: '-', 5: '-' }],
   ] as const) {
     const text = gfa(c, true)
-    const fromText = convertGFAToGraph(parseGFA(text), 'cut')
+    const fromText = gfaGraph(text, 'cut')
     expect(strandsOf(fromText)).toEqual(strands)
-    expect(graphFromTables(gfaTables(text)!, 'cut')).toStrictEqual(fromText)
+    expect(graphFromTables(gfaTables(text), 'cut')).toStrictEqual(fromText)
   }
 })
 
@@ -141,11 +139,9 @@ test('a segment its walk passes twice states the strand of the pass at its SO', 
     [2500, '+'],
     [1200, '-'],
   ] as const) {
-    const fromText = convertGFAToGraph(parseGFA(twice(so)), 'cut')
+    const fromText = gfaGraph(twice(so), 'cut')
     expect(strandsOf(fromText)).toEqual({ a: '+', b: strand, c: '+' })
-    expect(graphFromTables(gfaTables(twice(so))!, 'cut')).toStrictEqual(
-      fromText,
-    )
+    expect(graphFromTables(gfaTables(twice(so)), 'cut')).toStrictEqual(fromText)
   }
 })
 
@@ -159,9 +155,9 @@ test('a tagged segment states the strand its own walk steps it on where another 
     'W\thap\t1\tchr\t0\t150\t>x<b',
     'W\tref\t0\tchr\t0\t150\t>a>b',
   ].join('\n')
-  const fromText = convertGFAToGraph(parseGFA(shared), 'cut')
+  const fromText = gfaGraph(shared, 'cut')
   expect(strandsOf(fromText)).toEqual({ a: '+', b: '+', x: undefined })
-  expect(graphFromTables(gfaTables(shared)!, 'cut')).toStrictEqual(fromText)
+  expect(graphFromTables(gfaTables(shared), 'cut')).toStrictEqual(fromText)
 })
 
 test('a tagged segment off the reference states the strand the walk its SN names steps it on', () => {
@@ -175,9 +171,9 @@ test('a tagged segment off the reference states the strand the walk its SN names
     'W\tref\t0\tchr\t0\t2000\t>a>b',
     'W\thap\t1\tchr\t0\t2400\t>a<i>b',
   ].join('\n')
-  const fromText = convertGFAToGraph(parseGFA(insertion), 'cut')
+  const fromText = gfaGraph(insertion, 'cut')
   expect(strandsOf(fromText)).toEqual({ a: '+', b: '+', i: '-' })
-  expect(graphFromTables(gfaTables(insertion)!, 'cut')).toStrictEqual(fromText)
+  expect(graphFromTables(gfaTables(insertion), 'cut')).toStrictEqual(fromText)
 })
 
 test('a tagged segment whose SN names no walk of the file states no strand', () => {
@@ -187,9 +183,9 @@ test('a tagged segment whose SN names no walk of the file states no strand', () 
     'L\ta\t+\tb\t+\t0M',
     'W\thap\t1\tctg\t0\t2000\t<b<a',
   ].join('\n')
-  const fromText = convertGFAToGraph(parseGFA(rgfa), 'cut')
+  const fromText = gfaGraph(rgfa, 'cut')
   expect(strandsOf(fromText)).toEqual({ a: undefined, b: undefined })
-  expect(graphFromTables(gfaTables(rgfa)!, 'cut')).toStrictEqual(fromText)
+  expect(graphFromTables(gfaTables(rgfa), 'cut')).toStrictEqual(fromText)
 })
 
 describe.each(Object.entries(CASES))('%s', (_case, c) => {

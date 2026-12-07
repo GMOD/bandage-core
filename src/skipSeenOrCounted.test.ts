@@ -1,8 +1,7 @@
 import { hostedTables } from '../test_data/hosted/hostedTables'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureScene } from './figureScene'
-import { parseGFA } from './gfa-core/index'
-import { convertGFAToGraph } from './gfa/gfaConverter'
+import { gfaGraph } from './gfa/gfaTables'
 import { layoutEngine } from './layoutEngines'
 import { foldedUnderBp } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
@@ -35,23 +34,21 @@ const MODES: SmallSites[] = ['hidden', 'nodes']
 // middle the layout lays `bow` units off the line between its ends
 function site(bp: number, carriers: number, bow: number) {
   const graph = anchorGraph(
-    convertGFAToGraph(
-      parseGFA(
-        [
-          `S\tr1\t${bases(FLANK)}`,
-          `S\tr2\t${bases(bp)}`,
-          `S\tr3\t${bases(FLANK)}`,
-          'L\tr1\t+\tr2\t+\t0M',
-          'L\tr2\t+\tr3\t+\t0M',
-          'L\tr1\t+\tr3\t+\t0M',
-          `W\tref\t0\tchr\t0\t${2 * FLANK + bp}\t>r1>r2>r3`,
-          ...Array.from(
-            { length: 8 },
-            (_, i) =>
-              `W\th${i}\t1\tchr\t0\t*\t${i < carriers ? '>r1>r3' : '>r1>r2>r3'}`,
-          ),
-        ].join('\n'),
-      ),
+    gfaGraph(
+      [
+        `S\tr1\t${bases(FLANK)}`,
+        `S\tr2\t${bases(bp)}`,
+        `S\tr3\t${bases(FLANK)}`,
+        'L\tr1\t+\tr2\t+\t0M',
+        'L\tr2\t+\tr3\t+\t0M',
+        'L\tr1\t+\tr3\t+\t0M',
+        `W\tref\t0\tchr\t0\t${2 * FLANK + bp}\t>r1>r2>r3`,
+        ...Array.from(
+          { length: 8 },
+          (_, i) =>
+            `W\th${i}\t1\tchr\t0\t*\t${i < carriers ? '>r1>r3' : '>r1>r2>r3'}`,
+        ),
+      ].join('\n'),
     ),
     'ref',
   )

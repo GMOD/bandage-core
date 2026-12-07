@@ -1,8 +1,7 @@
 import { ownStrand } from './util/geometry'
 import { partitionPoint } from './util/partitionPoint'
 
-import type { StableCoordinate } from './gfa-core/index'
-import type { Graph, GraphNode, NodeSegment } from './types'
+import type { Graph, GraphNode, NodeSegment, StableCoordinate } from './types'
 
 // A node whose stable coordinate is known to be present. rGFA states SN/SO/SR
 // on every segment and a path walk derives the same for every segment a path
