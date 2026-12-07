@@ -459,6 +459,7 @@ export {
   LEGEND_INSET_PX,
   geneCoverageNote,
   geneLeader,
+  genesForDeeperZoom,
   layoutLabels,
 } from './labelLayout'
 export type {

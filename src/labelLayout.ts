@@ -163,6 +163,9 @@ export interface LabelLayout {
 export interface GenesNamed {
   named: number
   of: number
+  // of those left unnamed, how many a deeper zoom names: the room test's,
+  // known before any name is placed
+  deeper: number
 }
 
 function amountOf(bp: number) {
@@ -290,8 +293,8 @@ function exonPieces(
 // stretch of reference only where no exon is outlined. It pays INK_COST to
 // cover links and threads, and its leader passes under no other name and
 // crosses as few leaders as it can. A gene whose pin the pane does not show
-// is pinned where shownPin finds it, and one the pane shows nothing of is not
-// named.
+// is pinned where shownPin finds it, not `pinned` at its own, and one the
+// pane shows nothing of is not named.
 export function geneLabelCandidates(
   pins: GenePin[],
   screen: Screen,
@@ -309,41 +312,41 @@ export function geneLabelCandidates(
     shown.box,
     EXON_CELL_PX,
   )
-  return byRank(
-    namedGenePins(pins, liftedWalks).flatMap(named => {
+  return byRank(namedGenePins(pins, liftedWalks), rank)
+    .flatMap(named => {
       const at = shownPin(named.pin, shown.positions, screen, shown.box)
       return !at
         ? []
         : at === named.pin.at
-          ? [named]
-          : [{ ...named, pin: { ...named.pin, at } }]
-    }),
-    rank,
-  ).map(named => {
-    const { pin, name } = named
-    const { x, y } = screen(pin.at)
-    const note = geneCoverageNote(pin)
-    const text = note ? `${name} · ${note}` : name
-    return {
-      item: named,
-      x,
-      y: y + contigThickness + GENE_PIN_DROP_PX,
-      flipY: y - contigThickness - GENE_PIN_DROP_PX + LABEL_PX,
-      text,
-      fallback: note ? `${name} …` : undefined,
-      stack: GENE_STACK,
-      slide: labelWidth(text) / 2,
-      nearest: { x, y },
-      near: true,
-      leader: (lx: number, ly: number) =>
-        geneLeader({ x: lx, y: ly }, { x, y }, contigThickness),
-      cost: (box: Box) =>
-        otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
-        exonUnder(box, () => false)
-          ? UNFIT
-          : INK_COST[inkUnder(box, pin.gene.refName)],
-    }
-  })
+          ? [{ named, pinned: true }]
+          : [{ named: { ...named, pin: { ...named.pin, at } }, pinned: false }]
+    })
+    .map(({ named, pinned }) => {
+      const { pin, name } = named
+      const { x, y } = screen(pin.at)
+      const note = geneCoverageNote(pin)
+      const text = note ? `${name} · ${note}` : name
+      return {
+        item: named,
+        pinned,
+        x,
+        y: y + contigThickness + GENE_PIN_DROP_PX,
+        flipY: y - contigThickness - GENE_PIN_DROP_PX + LABEL_PX,
+        text,
+        fallback: note ? `${name} …` : undefined,
+        stack: GENE_STACK,
+        slide: labelWidth(text) / 2,
+        nearest: { x, y },
+        near: true,
+        leader: (lx: number, ly: number) =>
+          geneLeader({ x: lx, y: ly }, { x, y }, contigThickness),
+        cost: (box: Box) =>
+          otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
+          exonUnder(box, () => false)
+            ? UNFIT
+            : INK_COST[inkUnder(box, pin.gene.refName)],
+      }
+    })
 }
 
 // A gene whose one exon is its whole span, as one annotated with no exons,
@@ -358,9 +361,10 @@ const drawnExonBp = ({ gene, covered }: GenePin) => {
     : gene.exons.reduce((sum, { start, end }) => sum + end - start, 0) * covered
 }
 
-// A label shows from the deepest zoom at which `lanes` labels ranked above
-// crowd it, so zooming in only adds labels; one no zoom parts from a label
-// above joins its pile
+// Each label that stands for itself, from the deepest zoom at which `lanes`
+// labels ranked above crowd it, so zooming in only adds labels; one no zoom
+// parts from a label above joins its pile. Those with `from` past 1 show only
+// deeper in
 function labelsWithRoom<C>(
   ranked: readonly C[],
   { at, room, kept, lanes, parted }: RoomOf<C>,
@@ -391,22 +395,24 @@ function labelsWithRoom<C>(
     const always = kept(c)
     const pile = always ? undefined : above.find(({ needs }) => needs > deepest)
     if (pile) {
-      pile.o.piled++
+      pile.o.pile.push(c)
     } else {
       const shown = {
         c,
         at: p,
         room: half,
         from: always ? 0 : crowdedUpTo(above, lanes),
-        piled: 0,
+        pile: [],
       }
       leaders.push(shown)
       widest = Math.max(widest, half)
       pushTo(cells, `${cellOf(p.x)} ${cellOf(p.y)}`, shown)
     }
   }
-  return leaders.filter(l => l.from <= 1)
+  return leaders
 }
+
+const roomNow = <C>(l: Shown<C>) => l.from <= 1
 
 function crowdedUpTo(
   above: readonly { o: { from: number }; needs: number }[],
@@ -442,7 +448,7 @@ interface Shown<C> {
   at: Point
   room: number
   from: number
-  piled: number
+  pile: C[]
 }
 
 export interface GeneRank {
@@ -658,10 +664,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const { paneWidth: width, canvasHeight: height, translateX, translateY } = m
   const { scaleX, scaleY } = m.axisScale
   const frame = { width, height }
-  const screen = (p: { x: number; y: number }) => ({
-    x: p.x * scaleX + translateX,
-    y: p.y * scaleY + translateY,
-  })
+  const screen = screenOf(m)
   const reserved: Box[] = m.drawnRowLabels.map(({ label, y }) =>
     rowLabelBox(label, y * scaleY + translateY),
   )
@@ -804,44 +807,21 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     .map(h => ({ item: h, ...above(h, 2) }))
     .filter(t => t.x >= 0 && t.x <= width && t.y >= 0 && t.y <= height)
 
-  const highlighted = highlightedBy(m.highlighted)
-  const geneCandidates = geneLabelCandidates(
-    m.genePins,
-    screen,
-    m.contigThickness,
+  const deepest = MAX_ZOOM / Math.abs(scaleX)
+  const { candidates: geneCandidates, roomed } = genesWithRoom(
+    m,
     otherNodeUnder,
     inkUnder,
-    {
-      box: { x0: 0, x1: keyColumn.x0, y0: stripPx, y1: height },
-      positions: m.nodePositions ?? {},
-    },
-    m.liftedWalks,
-    {
-      highlighted,
-      centre: refName =>
-        m.graph ? cutCentresOf(m.graph.nodes).get(refName) : undefined,
-    },
   )
-  const deepest = MAX_ZOOM / Math.abs(scaleX)
-  const shown = labelsWithRoom(
-    geneCandidates,
-    {
-      at: c => c.nearest,
-      room: c => labelWidth(c.text) / 2,
-      kept: c => highlighted(c.item.pin.gene),
-      lanes: NAME_LANES,
-      parted: partedByReach,
-    },
-    deepest,
-  )
-  const piles = new Map(shown.map(({ c, piled }) => [c.item, piled]))
+  const shown = roomed.filter(roomNow)
+  const piles = new Map(shown.map(({ c, pile }) => [c.item, pile]))
   const genes = placeLabels(
-    shown.map(({ c, piled }) =>
-      piled > 0
+    shown.map(({ c, pile }) =>
+      pile.length > 0
         ? {
             ...c,
-            text: `${c.text} +${piled}`,
-            fallback: `${c.item.name} +${piled}`,
+            text: `${c.text} +${pile.length}`,
+            fallback: `${c.item.name} +${pile.length}`,
           }
         : c,
     ),
@@ -907,7 +887,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
         parted: lengthsParted(m.axisScale),
       },
       deepest,
-    ).map(({ c }) => c),
+    )
+      .filter(roomNow)
+      .map(({ c }) => c),
     take,
     lengths.under,
   ).map(({ label }) => label)
@@ -918,9 +900,97 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     passes,
     sizes,
     unlabelled: unlabelledPlaceholders(sizeCandidates, sizes, m.nodeLengths),
-    genesNamed: {
-      named: genes.reduce((n, g) => n + 1 + (piles.get(g.item) ?? 0), 0),
-      of: geneCandidates.length,
+    genesNamed: genesNamedOf(geneCandidates, genes, piles, roomed),
+  }
+}
+
+const screenOf =
+  ({ axisScale, translateX, translateY }: LabelLayoutSource) =>
+  (p: { x: number; y: number }) => ({
+    x: p.x * axisScale.scaleX + translateX,
+    y: p.y * axisScale.scaleY + translateY,
+  })
+
+// The genes the pane shows, each ranked name standing for itself or piled on
+// one above, from the zoom the room test finds; no name is placed yet
+function genesWithRoom(
+  m: LabelLayoutSource,
+  otherNodeUnder: (box: Box, own: (nodeId: string) => boolean) => boolean,
+  inkUnder: (box: Box, refName: string) => InkCover,
+) {
+  const highlighted = highlightedBy(m.highlighted)
+  const candidates = geneLabelCandidates(
+    m.genePins,
+    screenOf(m),
+    m.contigThickness,
+    otherNodeUnder,
+    inkUnder,
+    {
+      box: {
+        x0: 0,
+        x1: keyColumnBox(m).x0,
+        y0: m.referenceStripZonePx ?? 0,
+        y1: m.canvasHeight,
+      },
+      positions: m.nodePositions ?? {},
     },
+    m.liftedWalks,
+    {
+      highlighted,
+      centre: refName =>
+        m.graph ? cutCentresOf(m.graph.nodes).get(refName) : undefined,
+    },
+  )
+  const roomed = labelsWithRoom(
+    candidates,
+    {
+      at: c => c.nearest,
+      room: c => labelWidth(c.text) / 2,
+      kept: c => highlighted(c.item.pin.gene),
+      lanes: NAME_LANES,
+      parted: partedByReach,
+    },
+    MAX_ZOOM / Math.abs(m.axisScale.scaleX),
+  )
+  return { candidates, roomed }
+}
+
+const deeperOf = <C extends { pinned: boolean }>(roomed: readonly Shown<C>[]) =>
+  roomed
+    .filter(l => !roomNow(l))
+    .flatMap(l => [l.c, ...l.pile])
+    .filter(c => c.pinned).length
+
+// How many genes the pane draws the pins of that only a deeper zoom names:
+// layoutLabels' `genesNamed.deeper`, without placing a name, so a host can
+// size its key for the line that counts them before the labels are placed
+export function genesForDeeperZoom(m: LabelLayoutSource) {
+  return deeperOf(
+    genesWithRoom(
+      m,
+      () => false,
+      () => 'none',
+    ).roomed,
+  )
+}
+
+// Genes pinned where the pane draws their pin count, and others only where
+// they are named: a gene the pane shows only past its pin, as one running off
+// the layout's end, is no gene left unnamed
+function genesNamedOf<C extends { item: NamedGenePin; pinned: boolean }>(
+  candidates: readonly C[],
+  genes: readonly { item: NamedGenePin }[],
+  piles: ReadonlyMap<NamedGenePin, readonly C[]>,
+  roomed: readonly Shown<C>[],
+): GenesNamed {
+  const named = new Set(
+    genes.flatMap(g => [g.item, ...(piles.get(g.item) ?? []).map(c => c.item)]),
+  )
+  return {
+    named: named.size,
+    of:
+      named.size +
+      candidates.filter(c => c.pinned && !named.has(c.item)).length,
+    deeper: deeperOf(roomed),
   }
 }

@@ -8,6 +8,7 @@ import {
   geneCoverageNote,
   geneLabelCandidates,
   geneLeader,
+  genesForDeeperZoom,
   layoutLabels,
 } from './labelLayout'
 import { SMALL_SITE_PX } from './levelOfDetail'
@@ -1801,8 +1802,74 @@ test("a gene's name with no free spot within its stack's reach is not drawn and 
     )
   const unpinned = crowded()
   expect(unpinned.genes).toEqual([])
-  expect(unpinned.genesNamed).toEqual({ named: 0, of: 1 })
+  expect(unpinned.genesNamed).toEqual({ named: 0, of: 1, deeper: 0 })
   expect(crowded(['hemA']).genes).toEqual([])
+})
+
+// fly's Strn-Mlck threads said "2 of 3 genes named; zoom in for the rest" in
+// an uncrowded pane: the third gene's pin lay off the layout's end, past the
+// pane, and no spot by the point the pane drew of it took its name
+test('a gene the pane draws only past its pin, with no spot for its name, is not counted, and one it draws the pin of is', () => {
+  const alleles = Object.fromEntries(
+    Array.from({ length: 21 }, (_, i) => [
+      `al${i}`,
+      [
+        { x: 700 + i * 5, y: 150 },
+        { x: 700 + i * 5, y: 250 },
+      ],
+    ]),
+  )
+  const crowdedAt = (at: NodeSegment) =>
+    layoutLabels(
+      source({
+        genePins: [{ ...pin(at), body: [{ nodeId: 'bb', from: 0.5, to: 1 }] }],
+        nodePositions: {
+          bb: [
+            { x: 0, y: 200 },
+            { x: 1000, y: 200 },
+          ],
+          ...alleles,
+        },
+      }),
+    )
+  const offPane = crowdedAt({ x: 900, y: 200 })
+  expect(offPane.genes).toEqual([])
+  expect(offPane.genesNamed).toEqual({ named: 0, of: 0, deeper: 0 })
+  expect(crowdedAt({ x: 790, y: 200 }).genesNamed).toEqual({
+    named: 0,
+    of: 1,
+    deeper: 0,
+  })
+})
+
+// worm's glc-1 key kept a blank line under "exon" with every gene named, held
+// for a count the labels might need; genesForDeeperZoom says before any name
+// is placed whether the key needs that line
+test('the genes only a deeper zoom names are known before any name is placed, and are none where every gene is named', () => {
+  const nodePositions = {
+    bb: [
+      { x: 0, y: 100 },
+      { x: 800, y: 100 },
+    ],
+  }
+  const dense = source({
+    genePins: Array.from({ length: 40 }, (_, i) => {
+      const p = pin({ x: 20 + i * 10, y: 100 })
+      return {
+        ...p,
+        gene: { ...p.gene, name: `gene${String(i).padStart(2, '0')}` },
+      }
+    }),
+    nodePositions,
+  })
+  expect(genesForDeeperZoom(dense)).toBeGreaterThan(0)
+  expect(genesForDeeperZoom(dense)).toBe(layoutLabels(dense).genesNamed!.deeper)
+  const few = source({
+    genePins: [pin({ x: 200, y: 100 }), pin({ x: 600, y: 100 })],
+    nodePositions,
+  })
+  expect(genesForDeeperZoom(few)).toBe(0)
+  expect(layoutLabels(few).genesNamed).toEqual({ named: 2, of: 2, deeper: 0 })
 })
 
 // The C. elegans tutorial's pha-1 sat on QX1211's thread where it leaves the
@@ -2168,7 +2235,7 @@ test('a gene track whose pins lie among other nodes on every side names none of 
     source({ genePins: pins, nodePositions }),
   )
   expect(genes).toEqual([])
-  expect(genesNamed).toEqual({ named: 0, of: 40 })
+  expect(genesNamed).toEqual({ named: 0, of: 40, deeper: 0 })
 })
 
 // Lanes as GeometryBuilder offsets them: sb leaves the reference at v4, which
@@ -2281,7 +2348,8 @@ test('a dense gene track names genes only beside their pins, as many as have roo
   )
   expect(genes.length).toBeGreaterThan(0)
   expect(genes.length).toBeLessThan(pins.length)
-  expect(genesNamed).toEqual({ named: genes.length, of: pins.length })
+  expect(genesNamed).toMatchObject({ named: genes.length, of: pins.length })
+  expect(genesNamed!.deeper).toBeGreaterThan(0)
   for (const label of genes) {
     const { x, y } = label.item.pin.at
     expect(Math.hypot(label.x - x, label.y - y)).toBeLessThanOrEqual(reach)
@@ -2466,7 +2534,7 @@ test('genes pinned on one point are one pile, named for the first ranked with a 
     )
   const { genes, genesNamed } = onePoint()
   expect(genes.map(l => l.text)).toEqual(['CFH +4'])
-  expect(genesNamed).toEqual({ named: 5, of: 5 })
+  expect(genesNamed).toEqual({ named: 5, of: 5, deeper: 0 })
   const searched = onePoint(['CFHR3'])
   expect(searched.genes.map(l => l.text)).toEqual(['CFHR3 +4'])
   for (const label of searched.genes) {
@@ -2717,7 +2785,11 @@ test('the labels of a 15,000-node drawing fitted to a track lay out in under a m
       }),
     ),
   )
-  expect(layout.genesNamed).toEqual({ named: layout.genes.length, of: 9 })
+  expect(layout.genesNamed).toEqual({
+    named: layout.genes.length,
+    of: 9,
+    deeper: 0,
+  })
   expect(layout.sizes).toEqual([])
   expect(layout.unlabelled?.count).toBe(250)
   expect(lookups).toBeLessThan(1_000_000)

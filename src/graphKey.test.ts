@@ -709,16 +709,28 @@ test('the gene outline says how many of the genes shown are named where some are
     entries(graph, {}, { genePins: [pin], genesNamed }).find(
       e => e.key === 'exon',
     )
-  expect(exon({ named: 12, of: 40 })?.under).toBe(
+  expect(exon({ named: 12, of: 40, deeper: 3 })?.under).toBe(
     '12 of 40 genes named; zoom in for the rest',
   )
-  expect(exon({ named: 40, of: 40 })).not.toHaveProperty('under')
+  expect(exon({ named: 40, of: 40, deeper: 0 })).not.toHaveProperty('under')
   expect(exon('reserved')).toMatchObject({ under: '', reserved: true })
-  expect(genesNamedText({ named: 1200, of: 3400 })).toBe(
+  expect(genesNamedText({ named: 1200, of: 3400, deeper: 2200 })).toBe(
     '1,200 of 3,400 genes named; zoom in for the rest',
   )
-  expect(genesNamedText({ named: 8, of: 16 }, 'print')).toBe(
+  expect(genesNamedText({ named: 8, of: 16, deeper: 0 }, 'print')).toBe(
     '8 of 16 genes named',
+  )
+})
+
+// fly's Strn-Mlck threads named 2 of 3 genes in an uncrowded pane and said to
+// zoom in, where a name no spot by its pin took would show at no zoom
+test('the key advises zooming in only for genes a deeper zoom names, and print counts every gene left unnamed', () => {
+  expect(genesNamedText({ named: 2, of: 3, deeper: 0 })).toBe('')
+  expect(genesNamedText({ named: 2, of: 3, deeper: 0 }, 'print')).toBe(
+    '2 of 3 genes named',
+  )
+  expect(genesNamedText({ named: 2, of: 3, deeper: 1 })).toBe(
+    '2 of 3 genes named; zoom in for the rest',
   )
 })
 
