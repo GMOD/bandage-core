@@ -234,7 +234,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `transform[].type` | `fold`, `merge`, `unstrand`; required |  | the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand` |
-| `transform[].threshold` | `auto`, or a number of 0 or more; required |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, and refused under a tube map |
+| `transform[].threshold` | `auto`, or a number of 0 or more; required |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, and refused under a tube map. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback |
 | `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span |
 | `transform[].sites[].leaves` | a number; required |  | the reference position where a site left open leaves the reference |
 | `transform[].sites[].rejoins` | a number; required |  | the reference position where it rejoins the reference |

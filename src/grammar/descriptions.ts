@@ -55,7 +55,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'transform[].type':
     'the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`',
   'transform[].threshold':
-    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, and refused under a tube map",
+    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, and refused under a tube map. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback",
   'transform[].sites':
     "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span",
   'transform[].sites[].leaves':

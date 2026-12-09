@@ -1,5 +1,5 @@
 import { isBackbone } from './anchoredNodes'
-import { FOLD_PX, foldedCut } from './foldedCut'
+import { FOLD_PX, THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 import { parseRegion } from './gbzCut'
 import { linkKey } from './gfa/linkKey'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
@@ -36,6 +36,13 @@ export function autoFoldBp(graph: Graph, spec: GraphSpec) {
   return Math.round((FOLD_PX * span) / (spec.width ?? GRAPH_DEFAULTS.width))
 }
 
+const underThreadFold = (graph: Graph, threshold: FoldStep['threshold']) =>
+  typeof threshold === 'number' &&
+  threshold > 0 &&
+  threshold < THREAD_FOLD_MIN_BP &&
+  !graph.reads &&
+  !!graph.paths?.some(path => path.nodeIds.length > 0)
+
 function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
   const threshold =
     step.threshold === 'auto' ? autoFoldBp(graph, spec) : step.threshold
@@ -46,11 +53,16 @@ function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
         sites: step.sites,
         encoding: siteEncodingOf(spec.sites?.encoding),
       })
+  const foldRefusal =
+    cut?.foldRefusal ??
+    (cut && underThreadFold(graph, step.threshold)
+      ? `walks fold to threads from ${THREAD_FOLD_MIN_BP} bp, and its threshold is ${step.threshold} bp`
+      : undefined)
   return !cut
     ? (specTubeMapFold(graph, spec)?.graph ?? graph)
-    : cut.foldRefusal === undefined
+    : foldRefusal === undefined
       ? cut.graph
-      : { ...cut.graph, foldRefusal: cut.foldRefusal }
+      : { ...cut.graph, foldRefusal }
 }
 
 function stepStrands(graph: Graph) {

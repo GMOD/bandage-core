@@ -217,7 +217,10 @@ Each holds for every host that draws through core.
   `bandage-figure` prints each one on a key the spec states as a warning; a
   fallback on a key left unset only names the default the graph took. A fold
   step that folds nothing records why on the graph as `foldRefusal`
-  (foldedCut's), and the resolver names it at the step's `transform[i]`
+  (foldedCut's, or the step's own where its threshold is a number under
+  `THREAD_FOLD_MIN_BP`, the 50 bp walks fold to threads from; `auto` under it
+  draws the walks whole with no word, as a host zoomed in past its fold does),
+  and the resolver names it at the step's `transform[i]`
 - **`walks[].passes[]`** names passes by span, `{ start, end, name }`, the trips
   of a walk whose repeat copies are nodes of their own, or by number,
   `{ pass, name }`, the trips core finds, numbered from 0 as the lane rows'
