@@ -1,7 +1,8 @@
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { facetCells, facetSettingOf } from './facetGrid'
 import { parseRegion } from './gbzCut'
-import { graphSpecOf, refused } from './grammar/read'
+import { fallbackOf } from './grammar/fallbacks.ts'
+import { graphSpecOf } from './grammar/read'
 import {
   resolveGraphSpec,
   walkLayerOf,
@@ -71,32 +72,45 @@ export function figureScene(
         walks: walkNamesMatched(threaded.walks, graph).walks,
       }
     : threaded
+  const { spec, fallbacks: resolverFallbacks } = resolveGraphSpec(stated, graph)
   const facetField = stated.facet?.field
-  const problems = [
+  const fallbacks = [
+    ...resolverFallbacks,
     ...(stated.frame === 'view' && !o.view
       ? [
-          {
-            path: 'frame',
-            message:
-              "'view' frames a host's pane: a figure draws it only at the host's view transform, passed beside the spec as `view`",
-          },
+          fallbackOf(
+            stated,
+            'frame',
+            'needs-view',
+            "frames a host's pane, which a figure draws at the view transform the host passes beside the spec as `view`: fitted to the cut",
+            'cut',
+          ),
         ]
       : []),
     ...(facetField !== undefined &&
     !o.walkRows &&
     !FACET_BY.some(field => field === facetField)
       ? [
-          {
-            path: 'facet.field',
-            message: `takes walk or sample in a figure that draws nodes: a sample table column, ${JSON.stringify(facetField)}, sections a host's walk rows`,
-          },
+          fallbackOf(
+            stated,
+            'facet.field',
+            'needs-walk-rows',
+            `is a sample table column, which sections a host's walk rows: a figure that draws nodes splits by walk or sample, so one drawing`,
+          ),
+        ]
+      : []),
+    ...(stated.axis?.show === true && !layout.referenceAxis
+      ? [
+          fallbackOf(
+            stated,
+            'axis.show',
+            'needs-reference-axis',
+            'draws a scale bar where x is reference bp, which it is not in this layout',
+            false,
+          ),
         ]
       : []),
   ]
-  const resolved =
-    problems.length > 0 ? refused(problems) : resolveGraphSpec(stated, graph)
-  const spec = resolved.spec ?? refused(resolved.problems)
-  const fallbacks = resolved.fallbacks ?? []
   const region = figureRegion(spec)
   const rows = o.walkRows
   const bounds = drawingBounds(layout, {

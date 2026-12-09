@@ -55,7 +55,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'transform[].type':
     'the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`',
   'transform[].threshold':
-    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, and refused under a tube map. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback",
+    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback",
   'transform[].sites':
     "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span",
   'transform[].sites[].leaves':
@@ -83,9 +83,9 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'nodes.encoding.color':
     "the nodes' colour; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
   'nodes.encoding.strokeWidth':
-    "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Refused under `tubemap` and `tubemapref`",
+    "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
   'nodes.encoding.width':
-    "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Refused under every other mode",
+    "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there",
   'nodes.encoding.opacity':
     'fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least',
   'links.show': 'draws the links',

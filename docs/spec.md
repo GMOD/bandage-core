@@ -234,7 +234,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `transform[].type` | `fold`, `merge`, `unstrand`; required |  | the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand` |
-| `transform[].threshold` | `auto`, or a number of 0 or more; required |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, and refused under a tube map. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback |
+| `transform[].threshold` | `auto`, or a number of 0 or more; required |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback |
 | `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span |
 | `transform[].sites[].leaves` | a number; required |  | the reference position where a site left open leaves the reference |
 | `transform[].sites[].rejoins` | a number; required |  | the reference position where it rejoins the reference |
@@ -264,8 +264,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
-| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Refused under `tubemap` and `tubemapref` |
-| `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"scale":{"type":"log"}}` | a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Refused under every other mode |
+| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
+| `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"scale":{"type":"log"}}` | a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there |
 | `nodes.encoding.opacity` | a channel; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least |
 
 ### `links`
@@ -476,7 +476,8 @@ The reader also refuses:
 - a `walks[].passes` list that names passes both by span and by number, or a
   number twice
 
-Drawing a spec on a graph refuses `nodes.encoding.strokeWidth` and a fold to
-`auto` under `tubemap` and `tubemapref`, and `nodes.encoding.width` under every
-other mode. It names each fallback it takes, such as a fold that folds nothing
-or a walk name no walk has; `bandage-figure` prints them as warnings.
+Drawing a spec on a graph refuses nothing the reader took. A key the drawing has
+no use for, as `nodes.encoding.width` outside a tube map, `tubes` under any
+other mode or `rows.kept` without `rows.show`, is left out and named as a
+fallback, as is a key the graph cannot draw as stated, such as a fold that folds
+nothing or a walk name no walk has; `bandage-figure` prints them as warnings.

@@ -40,7 +40,8 @@ import {
 import { GRAPH_DEFAULTS, withDefaults } from './defaults'
 import { fallbackOf } from './fallbacks.ts'
 import { LINK_ACCESSORS, fieldContext, isNodeField, nodeValue } from './fields'
-import { graphSpecOf, refused } from './read'
+import { inapplicableFallbacks } from './inapplicable.ts'
+import { graphSpecOf } from './read'
 import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
 import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 
@@ -48,7 +49,6 @@ import type { Graph, GraphPath } from '../types'
 import type { WalkEncoding, WalkLayer, WalkScheme } from '../walkEncoding'
 import type { Fallback, FallbackCode } from './fallbacks.ts'
 import type { FieldContext } from './fields'
-import type { Problem } from './read'
 import type { FieldValue } from './scale'
 import type {
   ColorChannel,
@@ -828,16 +828,16 @@ function anchorFallback(
 }
 
 function walkColors(walks: readonly WalkSpec[], context: Context) {
-  const { graph } = context
-  const seen = new Set<string>()
+  const { graph, spec } = context
+  const origins = walks.map(walk =>
+    holds(graph.paths, walk.name) ? pathOrigin(walk.name).name : undefined,
+  )
   const lifted = walks
-    .filter(walk => {
-      const origin = pathOrigin(walk.name).name
-      return (
-        holds(graph.paths, walk.name) && !seen.has(origin) && seen.add(origin)
-      )
-    })
-    .map(walk => ({ walk, reference: isReferenceWalk(graph, walk.name) }))
+    .flatMap((walk, at) =>
+      origins[at] !== undefined && origins.indexOf(origins[at]) === at
+        ? [{ walk, at, reference: isReferenceWalk(graph, walk.name) }]
+        : [],
+    )
     .toSorted((a, b) => Number(b.reference) - Number(a.reference))
   let picked = 0
   const encodings = splitFamilies(
@@ -850,12 +850,14 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
       ),
     ),
   )
+  const sharing = [lifted.find(({ reference }) => !reference), lifted[0]].find(
+    lane => lane?.walk.encoding?.color !== undefined,
+  )
   const shared =
     context.sharedColor && lifted.length > 0
       ? sharedLaneChannel(
           lifted.map(({ walk }) => walk.name),
-          lifted.find(({ reference }) => !reference)?.walk.encoding?.color ??
-            lifted[0]!.walk.encoding?.color,
+          sharing?.walk.encoding?.color,
           context,
         )
       : undefined
@@ -864,6 +866,47 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
       walk.name,
       shared ?? laneChannel(encodings[i]!, walk.encoding?.color, context),
     ]),
+  )
+  context.fallbacks.push(
+    ...walks.flatMap((_, at) => {
+      const first = origins.indexOf(origins[at])
+      return origins[at] !== undefined && first !== at
+        ? [
+            fallbackOf(
+              spec,
+              `walks[${at}].name`,
+              'walk-repeated',
+              `names ${origins[at]}, which walks[${first}] lifts: lifted once`,
+              walks[first]!.name,
+            ),
+          ]
+        : []
+    }),
+    ...lifted.flatMap(({ walk, at }) =>
+      shared && sharing?.at !== at && walk.encoding?.color !== undefined
+        ? [
+            fallbackOf(
+              spec,
+              `walks[${at}].encoding.color`,
+              'color-shared',
+              `is not drawn under resolve.scale.color 'shared', where every lifted walk takes one scale${sharing ? `, walks[${sharing.at}]'s` : ''}`,
+              shared,
+            ),
+          ]
+        : [],
+    ),
+    ...lifted.flatMap(({ walk, at }) =>
+      walk.passes?.length && colors.get(walk.name)?.field !== 'pass'
+        ? [
+            fallbackOf(
+              spec,
+              `walks[${at}].passes`,
+              'needs-pass-color',
+              `names passes, which a lane draws where walks[${at}].encoding.color is by pass`,
+            ),
+          ]
+        : [],
+    ),
   )
   return walks.map((walk): WalkSpec<Scheme> => {
     const color = colors.get(walk.name)
@@ -894,35 +937,6 @@ function siteWidth(
     : sites
 }
 
-function modeProblems(spec: GraphSpec, mode: string) {
-  const boxes = BOX_MODES.some(m => m === mode)
-  const encoding = spec.nodes?.encoding
-  const undrawn = boxes
-    ? encoding?.strokeWidth && {
-        path: 'nodes.encoding.strokeWidth',
-        message: `is not drawn under layout.mode '${mode}': a tube map's node is a box, as long as nodes.encoding.width says`,
-      }
-    : encoding?.width && {
-        path: 'nodes.encoding.width',
-        message: `is not drawn under layout.mode '${mode}': its nodes are lines, as wide as nodes.encoding.strokeWidth says`,
-      }
-  const autoFold = spec.transform?.findIndex(
-    step => step.type === 'fold' && step.threshold === 'auto',
-  )
-  const zoomless =
-    boxes && autoFold !== undefined && autoFold >= 0
-      ? {
-          path: `transform[${autoFold}].threshold`,
-          message: `takes a number of bp under layout.mode '${mode}': 'auto' is set by the zoom, which a tube map has none of`,
-        }
-      : undefined
-  const problems: Problem[] = [
-    ...(undrawn ? [undrawn] : []),
-    ...(zoomless ? [zoomless] : []),
-  ]
-  return { boxes, problems }
-}
-
 /**
  * The spec as drawn on a graph: every default filled, each domain measured and
  * the walk lanes' colours assigned, and beside it each fallback taken, as
@@ -933,7 +947,7 @@ function modeProblems(spec: GraphSpec, mode: string) {
 export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   const full = withDefaults(spec)
   const mode = full.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
-  const { boxes, problems } = modeProblems(spec, mode)
+  const boxes = BOX_MODES.some(m => m === mode)
   const region = full.data?.region ? parseRegion(full.data.region) : undefined
   const context: Context = {
     spec,
@@ -1016,9 +1030,32 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     },
     walks: walkColors(matched.walks, context),
   }
-  return problems.length > 0
-    ? { problems }
-    : { spec: resolved, fallbacks: context.fallbacks }
+  const lifted = new Set(
+    (resolved.walks ?? []).flatMap(walk =>
+      holds(graph.paths, walk.name) ? [pathOrigin(walk.name).name] : [],
+    ),
+  ).size
+  const facetField = spec.facet?.field
+  return {
+    spec: resolved,
+    fallbacks: [
+      ...context.fallbacks,
+      ...inapplicableFallbacks(spec, resolved, mode, graph),
+      ...(!boxes &&
+      mode !== 'walkrows' &&
+      (facetField === 'walk' || facetField === 'sample') &&
+      lifted < 2
+        ? [
+            fallbackOf(
+              spec,
+              'facet.field',
+              'needs-walks',
+              `splits by two or more lifted walks, and walks lifts ${lifted}: one drawing`,
+            ),
+          ]
+        : []),
+    ],
+  }
 }
 
 /**
@@ -1028,6 +1065,5 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
  * @category The graph spec
  */
 export function resolvedSpecOf(value: unknown, graph: Graph) {
-  const { spec, problems = [] } = resolveGraphSpec(graphSpecOf(value), graph)
-  return spec ?? refused(problems)
+  return resolveGraphSpec(graphSpecOf(value), graph).spec
 }

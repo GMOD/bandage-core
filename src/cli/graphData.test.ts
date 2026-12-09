@@ -404,7 +404,7 @@ const FIVE_WALKS = [
 
 function warningsOf(spec: GraphSpec, gfa = FIVE_WALKS) {
   const graph = loadGraph(gfa, 'toy.gfa')
-  const { fallbacks = [] } = resolveGraphSpec(spec, graph)
+  const { fallbacks } = resolveGraphSpec(spec, graph)
   return fallbackWarnings(fallbacks, graph, 'toy.gfa')
 }
 
@@ -426,7 +426,7 @@ test('a walk name no walk has is warned of once, in one line with the walks the 
 
 test('a default the graph took for an unset key is no warning, and its record says so by its level', () => {
   const graph = loadGraph(FIVE_WALKS, 'toy.gfa')
-  expect(resolveGraphSpec({}, graph).fallbacks?.map(f => f.level)).toEqual([
+  expect(resolveGraphSpec({}, graph).fallbacks.map(f => f.level)).toEqual([
     'default',
   ])
   expect(warningsOf({})).toEqual([])

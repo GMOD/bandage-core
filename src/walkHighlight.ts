@@ -900,7 +900,7 @@ export function facetLifts(
       const encoding = resolveEncoding(own, walk.reference, 0)
       const channel =
         resolveGraphSpec({ data: stated.data, walks: [walkSpecOf(own)] }, graph)
-          .spec?.walks?.[0]?.encoding?.color ?? NO_LANE_CHANNEL
+          .spec.walks?.[0]?.encoding?.color ?? NO_LANE_CHANNEL
       return liftOf(
         [
           {

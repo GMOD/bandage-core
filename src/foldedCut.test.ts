@@ -12,8 +12,8 @@ import type { WalkLayer } from './walkEncoding'
 
 // the walks `layers` lift, as the pane lifts them on its resolved spec
 function liftOf(graph: Graph, layers: readonly WalkLayer[]) {
-  const spec = resolveGraphSpec({ walks: layers.map(walkSpecOf) }, graph).spec
-  return spec && walkLift(graph, spec, threadPicks(layers))
+  const { spec } = resolveGraphSpec({ walks: layers.map(walkSpecOf) }, graph)
+  return walkLift(graph, spec, threadPicks(layers))
 }
 
 // The reference walks a s b c. HG1 takes t for s, a 1 bp difference; HG2 and

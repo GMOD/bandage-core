@@ -1,0 +1,342 @@
+import { figureSvg } from '../figure.ts'
+import { laidOutGraph } from '../figureData.ts'
+import { transformedGraph } from '../graphTransform.ts'
+import { tubeMapLayout } from '../layout/tubeMapLayout.ts'
+import { loadGraph } from '../pipeline.ts'
+import { resolveGraphSpec } from './resolve.ts'
+
+import type { FallbackCode } from './fallbacks.ts'
+import type { GraphSpec } from './spec.ts'
+
+const GFA = [
+  'S\ta\tACGTACGTAC',
+  'S\tb\tAC',
+  'S\tc\tGGGGGGGGGGGGGGGGGGGG',
+  'S\td\tACGTACGTACGTACG',
+  'S\tx\tTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'L\ta\t+\tb\t+\t0M',
+  'L\tb\t+\tc\t+\t0M',
+  'L\tc\t+\td\t+\t0M',
+  'L\ta\t+\tx\t+\t0M',
+  'L\tx\t+\tc\t+\t0M',
+  'L\ta\t+\tc\t+\t0M',
+  'W\tREF\t0\tchr1\t0\t47\t>a>b>c>d',
+  'W\tEUR1\t1\tctg1\t0\t75\t>a>x>c>d',
+  'W\tEUR1\t2\tctg2\t0\t47\t>a>b>c>d',
+  'W\tAFR1\t1\tctg3\t0\t45\t>a>c>d',
+].join('\n')
+
+const drawing = async (spec: GraphSpec) => {
+  const { graph, layout } = await laidOutGraph(GFA, 'toy', spec)
+  return {
+    svg: figureSvg(graph, layout, { spec }).replace(
+      /<metadata>.*?<\/metadata>/s,
+      '',
+    ),
+    fallbacks: resolveGraphSpec(spec, graph).fallbacks,
+  }
+}
+
+const ORDERED: GraphSpec = { layout: { mode: 'ordered' } }
+const LIFTED: GraphSpec = {
+  ...ORDERED,
+  walks: [{ name: 'EUR1#1' }, { name: 'AFR1#1' }],
+}
+const byDepth = { field: 'depth' } as const
+
+type Case = readonly [
+  stated: GraphSpec,
+  baseline: GraphSpec,
+  path: string,
+  code: FallbackCode,
+]
+
+const CASES: readonly Case[] = [
+  [
+    { ...ORDERED, tubes: { stat: 'route', arrows: { show: false } } },
+    ORDERED,
+    'tubes',
+    'mode-inapplicable',
+  ],
+  [
+    {
+      ...ORDERED,
+      nodes: { encoding: { width: { scale: { type: 'linear' } } } },
+    },
+    ORDERED,
+    'nodes.encoding.width',
+    'mode-inapplicable',
+  ],
+  [
+    { layout: { mode: 'ordered', engine: 'stress' } },
+    ORDERED,
+    'layout.engine',
+    'engine-inapplicable',
+  ],
+  [
+    { layout: { mode: 'ordered', quality: 4 } },
+    ORDERED,
+    'layout.quality',
+    'engine-inapplicable',
+  ],
+  [
+    { layout: { mode: 'ordered', spread: 'wide' } },
+    ORDERED,
+    'layout.spread',
+    'engine-inapplicable',
+  ],
+  [
+    { layout: { mode: 'ordered', spacing: 3 } },
+    ORDERED,
+    'layout.spacing',
+    'engine-inapplicable',
+  ],
+  [
+    { layout: { mode: 'ordered', separation: 3 } },
+    ORDERED,
+    'layout.separation',
+    'engine-inapplicable',
+  ],
+  [
+    { layout: { mode: 'ordered', linear: true } },
+    ORDERED,
+    'layout.linear',
+    'engine-inapplicable',
+  ],
+  [
+    { layout: { engine: 'stress', quality: 4 } },
+    { layout: { engine: 'stress' } },
+    'layout.quality',
+    'engine-inapplicable',
+  ],
+  [
+    { ...ORDERED, sites: { ticks: { show: true } } },
+    ORDERED,
+    'sites.ticks.show',
+    'needs-fold',
+  ],
+  [
+    { ...ORDERED, sites: { encoding: { strokeWidth: { field: 'reaching' } } } },
+    ORDERED,
+    'sites.encoding',
+    'needs-fold',
+  ],
+  [
+    { ...LIFTED, threads: { encoding: { strokeWidth: { value: 3 } } } },
+    LIFTED,
+    'threads',
+    'needs-fold',
+  ],
+  [
+    { ...ORDERED, facet: { columns: 2 } },
+    ORDERED,
+    'facet.columns',
+    'needs-field',
+  ],
+  [
+    { ...ORDERED, facet: { sort: ['EUR1#1'] } },
+    ORDERED,
+    'facet.sort',
+    'needs-field',
+  ],
+  [
+    { ...ORDERED, facet: { field: 'walk' } },
+    ORDERED,
+    'facet.field',
+    'needs-walks',
+  ],
+  [
+    { ...ORDERED, walks: [{ name: 'EUR1#1' }], facet: { field: 'sample' } },
+    { ...ORDERED, walks: [{ name: 'EUR1#1' }] },
+    'facet.field',
+    'needs-walks',
+  ],
+  [{ ...ORDERED, rows: { kept: ['EUR1'] } }, ORDERED, 'rows.kept', 'not-shown'],
+  [{ ...ORDERED, rows: { sort: 'shared' } }, ORDERED, 'rows.sort', 'not-shown'],
+  [
+    { ...ORDERED, rows: { ribbons: { show: true } } },
+    ORDERED,
+    'rows.ribbons.show',
+    'not-shown',
+  ],
+  [
+    { ...ORDERED, rows: { blocks: { show: true } } },
+    ORDERED,
+    'rows.blocks.show',
+    'not-shown',
+  ],
+  [
+    {
+      ...ORDERED,
+      deletions: { show: false, encoding: { strokeWidth: { value: 9 } } },
+    },
+    { ...ORDERED, deletions: { show: false } },
+    'deletions.encoding',
+    'not-shown',
+  ],
+  [
+    { ...ORDERED, legend: { show: false, compact: true } },
+    { ...ORDERED, legend: { show: false } },
+    'legend.compact',
+    'not-shown',
+  ],
+  [
+    { ...ORDERED, legend: { show: false, placement: 'overlay' } },
+    { ...ORDERED, legend: { show: false } },
+    'legend.placement',
+    'not-shown',
+  ],
+  [
+    {
+      ...ORDERED,
+      walks: [{ name: 'EUR1#1' }, { name: 'EUR1#1#ctg1' }],
+    },
+    { ...ORDERED, walks: [{ name: 'EUR1#1' }] },
+    'walks[1].name',
+    'walk-repeated',
+  ],
+  [
+    {
+      ...ORDERED,
+      resolve: { scale: { color: 'shared' } },
+      walks: [
+        { name: 'EUR1#1' },
+        { name: 'AFR1#1', encoding: { color: { value: '#00ff00' } } },
+      ],
+    },
+    { ...LIFTED, resolve: { scale: { color: 'shared' } } },
+    'walks[1].encoding.color',
+    'color-shared',
+  ],
+  [
+    {
+      ...ORDERED,
+      walks: [{ name: 'EUR1#1', passes: [{ pass: 0, name: 'copy A' }] }],
+    },
+    { ...ORDERED, walks: [{ name: 'EUR1#1' }] },
+    'walks[0].passes',
+    'needs-pass-color',
+  ],
+  [
+    {
+      ...ORDERED,
+      nodes: {
+        encoding: { color: { ...byDepth, scale: { unknown: '#000000' } } },
+      },
+    },
+    { ...ORDERED, nodes: { encoding: { color: byDepth } } },
+    'nodes.encoding.color.scale.unknown',
+    'needs-ordinal-scale',
+  ],
+  [
+    {
+      ...ORDERED,
+      links: {
+        encoding: { strokeWidth: { ...byDepth, scale: { unknown: 9 } } },
+      },
+    },
+    { ...ORDERED, links: { encoding: { strokeWidth: byDepth } } },
+    'links.encoding.strokeWidth.scale.unknown',
+    'needs-ordinal-scale',
+  ],
+]
+
+test.each(CASES)(
+  '%j draws as %j does, and names %s as %s',
+  async (stated, baseline, path, code) => {
+    const drawn = await drawing(stated)
+    expect(drawn.svg).toBe((await drawing(baseline)).svg)
+    expect(drawn.fallbacks).toContainEqual(
+      expect.objectContaining({ path, code, level: 'inapplicable' }),
+    )
+  },
+)
+
+test.each([
+  [{ ...ORDERED, tubes: { arrows: { show: false } } }],
+  [{ layout: { mode: 'ordered', linear: false } }],
+  [{ ...ORDERED, rows: { ribbons: { show: false } } }],
+  [{ ...LIFTED, facet: { field: 'walk', columns: 2 } }],
+  [{ ...ORDERED, rows: { show: true, kept: ['EUR1'], sort: 'shared' } }],
+  [{ layout: { engine: 'stress', spread: 'wide' } }],
+  [
+    {
+      ...ORDERED,
+      transform: [{ type: 'fold', threshold: 5 }],
+      sites: { ticks: { show: true } },
+    },
+  ],
+  [
+    {
+      ...ORDERED,
+      nodes: {
+        encoding: {
+          color: {
+            ...byDepth,
+            scale: { type: 'ordinal', domain: [1], unknown: '#000000' },
+          },
+        },
+      },
+    },
+  ],
+] satisfies [GraphSpec][])(
+  '%j names nothing inapplicable but a key that asks for what the drawing has no use for',
+  async stated => {
+    const inapplicable = (await drawing(stated)).fallbacks
+      .filter(fallback => fallback.level === 'inapplicable')
+      .map(fallback => fallback.path)
+    expect(inapplicable).toEqual('tubes' in stated ? ['tubes'] : [])
+  },
+)
+
+const tubeMap = (spec: GraphSpec) => {
+  const graph = transformedGraph(loadGraph(GFA, 'toy'), spec)
+  const { spec: resolved, fallbacks } = resolveGraphSpec(spec, graph)
+  return {
+    drawn: JSON.stringify(tubeMapLayout(graph, resolved)?.tubeMap),
+    fallbacks,
+  }
+}
+
+const TUBES: GraphSpec = { layout: { mode: 'tubemap' } }
+
+test.each([
+  [
+    { ...TUBES, nodes: { encoding: { strokeWidth: { value: 3 } } } },
+    'nodes.encoding.strokeWidth',
+  ],
+  [
+    { ...TUBES, transform: [{ type: 'fold', threshold: 'auto' }] },
+    'transform[0].threshold',
+  ],
+  [{ ...TUBES, paths: { show: true } }, 'paths.show'],
+  [
+    { ...TUBES, deletions: { encoding: { strokeWidth: { value: 3 } } } },
+    'deletions',
+  ],
+] satisfies [GraphSpec, string][])(
+  'a tube map of %j is the tube map without %s, which is named and no longer refused',
+  (stated, path) => {
+    const drawn = tubeMap(stated)
+    expect(drawn.drawn).toBe(tubeMap(TUBES).drawn)
+    expect(drawn.fallbacks).toContainEqual(
+      expect.objectContaining({
+        path,
+        code: 'mode-inapplicable',
+        level: 'inapplicable',
+      }),
+    )
+  },
+)
+
+test('a tube map names none of its own keys, nor the walks and facet a host draws over it', () => {
+  const { fallbacks } = tubeMap({
+    ...TUBES,
+    tubes: { stat: 'route' },
+    nodes: { encoding: { width: { scale: { type: 'identity' } } } },
+    transform: [{ type: 'fold', threshold: 5 }],
+    walks: [{ name: 'EUR1#1' }],
+    facet: { field: 'walk' },
+  })
+  expect(fallbacks.filter(f => f.level === 'inapplicable')).toEqual([])
+})

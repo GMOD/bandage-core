@@ -75,13 +75,8 @@ const OLD_SCHEMES: Readonly<Record<string, ColorScheme>> = {
   grey: 'grey',
 }
 
-function resolved(spec: GraphSpec, graph: Graph) {
-  const out = resolveGraphSpec(spec, graph)
-  if (!out.spec) {
-    throw new Error(JSON.stringify(out.problems))
-  }
-  return out.spec
-}
+const resolved = (spec: GraphSpec, graph: Graph) =>
+  resolveGraphSpec(spec, graph).spec
 
 function painter(channel: ColorChannel<NodeColumn> | undefined, graph: Graph) {
   const context = fieldContext(graph)

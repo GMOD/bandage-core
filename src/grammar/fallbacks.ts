@@ -19,6 +19,19 @@ export const FALLBACK_CODES = {
   'paths-uncoloured': 'unhonoured',
   'widths-uncounted': 'unhonoured',
   'graph-unfolded': 'unhonoured',
+  'mode-inapplicable': 'inapplicable',
+  'engine-inapplicable': 'inapplicable',
+  'needs-fold': 'inapplicable',
+  'needs-field': 'inapplicable',
+  'needs-walks': 'inapplicable',
+  'needs-pass-color': 'inapplicable',
+  'needs-ordinal-scale': 'inapplicable',
+  'needs-reference-axis': 'inapplicable',
+  'needs-view': 'inapplicable',
+  'needs-walk-rows': 'inapplicable',
+  'not-shown': 'inapplicable',
+  'walk-repeated': 'inapplicable',
+  'color-shared': 'inapplicable',
 } as const satisfies Record<string, FallbackLevel>
 
 export type FallbackCode = keyof typeof FALLBACK_CODES

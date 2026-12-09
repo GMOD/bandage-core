@@ -922,10 +922,21 @@ describe('a figure draws each part its spec shows, and leaves out each it hides'
     expect(plain).not.toContain('walk-row-blocks')
   })
 
-  test("frame: 'view' draws at the host's view transform, and is refused without one", () => {
+  test("frame: 'view' draws at the host's view transform, and without one draws fitted to the cut and is named", () => {
     const spec: GraphSpec = { width: 600, height: 300, frame: 'view' }
-    expect(() => figureSvg(graph, layout, { spec })).toThrow(
-      /frame 'view' frames a host's pane/,
+    expect(withoutSpec(figureSvg(graph, layout, { spec }))).toBe(
+      withoutSpec(
+        figureSvg(graph, layout, { spec: { ...spec, frame: 'cut' } }),
+      ),
+    )
+    expect(figureScene(graph, layout, { spec }).fallbacks).toContainEqual(
+      expect.objectContaining({
+        path: 'frame',
+        code: 'needs-view',
+        level: 'inapplicable',
+        stated: 'view',
+        drew: 'cut',
+      }),
     )
     expect(
       figureSvg(graph, layout, {
@@ -936,15 +947,43 @@ describe('a figure draws each part its spec shows, and leaves out each it hides'
   })
 })
 
-test('a figure that draws nodes facets by walk or sample, and refuses a sample table column, which sections a host’s walk rows, rather than draw one panel', () => {
-  expect(() =>
-    figureSvg(graph, layout, {
-      spec: {
-        width: 600,
-        walks,
-        data: { samples: { url: 'samples.tsv' } },
-        facet: { field: 'superpopulation' },
-      },
+const withoutSpec = (svg: string) =>
+  svg.replace(/<metadata>.*?<\/metadata>/s, '')
+
+test('a figure that draws nodes facets by walk or sample: a sample table column, which sections a host’s walk rows, draws one drawing and is named, where it was refused', () => {
+  const lifted: GraphSpec = {
+    width: 600,
+    walks,
+    data: { samples: { url: 'samples.tsv' } },
+  }
+  const spec: GraphSpec = { ...lifted, facet: { field: 'superpopulation' } }
+  expect(withoutSpec(figureSvg(graph, layout, { spec }))).toBe(
+    withoutSpec(figureSvg(graph, layout, { spec: lifted })),
+  )
+  expect(figureScene(graph, layout, { spec }).fallbacks).toContainEqual(
+    expect.objectContaining({
+      path: 'facet.field',
+      code: 'needs-walk-rows',
+      level: 'inapplicable',
     }),
-  ).toThrow(/facet\.field takes walk or sample/)
+  )
+})
+
+test('a scale bar asked of a layout whose x is not reference bp is named, and one whose x is draws it', () => {
+  const spec: GraphSpec = { width: 600, axis: { show: true } }
+  expect(layout.referenceAxis).toBe(false)
+  expect(withoutSpec(figureSvg(graph, layout, { spec }))).toBe(
+    withoutSpec(figureSvg(graph, layout, { spec: { width: 600 } })),
+  )
+  expect(figureScene(graph, layout, { spec }).fallbacks).toContainEqual(
+    expect.objectContaining({
+      path: 'axis.show',
+      code: 'needs-reference-axis',
+      level: 'inapplicable',
+    }),
+  )
+  const anchored = layoutModeByValue('auto').run(graph, undefined)!
+  expect(
+    figureScene(graph, anchored, { spec }).fallbacks.map(f => f.code),
+  ).not.toContain('needs-reference-axis')
 })

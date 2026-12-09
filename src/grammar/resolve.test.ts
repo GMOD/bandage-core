@@ -38,13 +38,8 @@ const withPlaceholder: Graph = {
   ],
 }
 
-function resolved(spec: GraphSpec, graph: Graph) {
-  const out = resolveGraphSpec(spec, graph)
-  if (!out.spec) {
-    throw new Error(JSON.stringify(out.problems))
-  }
-  return out
-}
+const resolved = (spec: GraphSpec, graph: Graph) =>
+  resolveGraphSpec(spec, graph)
 
 test('an unset colour is by position on an anchored graph, named', () => {
   const { spec, fallbacks } = resolved({}, hbb)
@@ -242,61 +237,6 @@ test("a tube map's nodes are boxes, as long as their width says", () => {
   const { spec } = resolved({ layout: { mode: 'tubemap' } }, hbb)
   expect(spec.nodes?.encoding?.strokeWidth).toBeUndefined()
   expect(spec.nodes?.encoding?.width).toEqual({ scale: { type: 'log' } })
-})
-
-test('the channel a layout mode does not draw is refused, naming the mode', () => {
-  expect(
-    resolveGraphSpec(
-      {
-        layout: { mode: 'tubemap' },
-        nodes: { encoding: { strokeWidth: { value: 3 } } },
-      },
-      hbb,
-    ).problems,
-  ).toEqual([
-    {
-      path: 'nodes.encoding.strokeWidth',
-      message:
-        "is not drawn under layout.mode 'tubemap': a tube map's node is a box, as long as nodes.encoding.width says",
-    },
-  ])
-  expect(
-    resolveGraphSpec(
-      { nodes: { encoding: { width: { scale: { type: 'linear' } } } } },
-      hbb,
-    ).problems?.[0]?.path,
-  ).toBe('nodes.encoding.width')
-})
-
-test("a tube map's fold takes a threshold in bp, since 'auto' is set by a zoom it has none of", () => {
-  expect(
-    resolveGraphSpec(
-      {
-        layout: { mode: 'tubemapref' },
-        transform: [{ type: 'fold', threshold: 'auto' }],
-      },
-      hbb,
-    ).problems,
-  ).toEqual([
-    {
-      path: 'transform[0].threshold',
-      message:
-        "takes a number of bp under layout.mode 'tubemapref': 'auto' is set by the zoom, which a tube map has none of",
-    },
-  ])
-  expect(
-    resolveGraphSpec(
-      {
-        layout: { mode: 'tubemap' },
-        transform: [{ type: 'fold', threshold: 50 }],
-      },
-      hbb,
-    ).problems,
-  ).toBeUndefined()
-  expect(
-    resolveGraphSpec({ transform: [{ type: 'fold', threshold: 'auto' }] }, hbb)
-      .problems,
-  ).toBeUndefined()
 })
 
 test('one walk alone shades along itself, walks together take a family each', () => {
