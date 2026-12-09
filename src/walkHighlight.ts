@@ -167,7 +167,7 @@ export function fadedKey(graph: Graph, lift: WalkLift, walks: string) {
       ? 'other haplotypes'
       : onOthers.size > 0
         ? 'other haplotypes, or no walk'
-        : `nodes and links not on ${walks}`
+        : `not on ${walks}`
     : undefined
 }
 

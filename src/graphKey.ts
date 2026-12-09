@@ -1,5 +1,3 @@
-import { offReferenceKeyText } from '@gmod/gfa-tabix/text'
-
 import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
@@ -562,10 +560,9 @@ export function legended(
 const counted = (n: number, one: string, many: string) =>
   `${groupDigits(n)} ${n === 1 ? one : many}`
 
-// `12 of 40 genes named; zoom in for the rest` where a deeper zoom names
-// genes left off, which the room test knows before any name is placed, so
-// the line comes and goes with the zoom alone; in print, where no zoom is,
-// `12 of 40 genes named` wherever names were left off
+// `12 of 40 genes named` where a deeper zoom names genes left off, which the
+// room test knows before any name is placed, so the line comes and goes with
+// the zoom alone; in print, where no zoom is, wherever names were left off
 export function genesNamedText(
   genesNamed?: GenesNamed,
   medium: KeyMedium = 'app',
@@ -575,10 +572,9 @@ export function genesNamedText(
     (medium === 'app'
       ? genesNamed.deeper > 0
       : genesNamed.named < genesNamed.of)
-  const words = left
+  return left
     ? `${groupDigits(genesNamed.named)} of ${groupDigits(genesNamed.of)} genes named`
     : ''
-  return words && medium === 'app' ? `${words}; zoom in for the rest` : words
 }
 
 function genesNamedUnder(
@@ -736,7 +732,10 @@ function keyValues(
         .slice(0, KEY_SAMPLES)
 }
 
-const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
+const keyRange = (
+  field: string,
+  scale: ColorScale | NumberScale | undefined,
+) =>
   scale?.domainMin === undefined || scale.domainMax === undefined
     ? undefined
     : scale.domainMin === scale.domainMax
@@ -959,14 +958,10 @@ export function graphKey(
   const counts = o.counts ?? true
 
   const offReference = (key: string) =>
-    entry(
-      key,
-      graph.threadFold ? siteOffKey(reference) : offReferenceKeyText(reference),
-      {
-        kind: 'chip',
-        ink: REFERENCE_RAMP_ALT_COLOR,
-      },
-    )
+    entry(key, siteOffKey(reference), {
+      kind: 'chip',
+      ink: REFERENCE_RAMP_ALT_COLOR,
+    })
   const rampEntries: GraphKeyEntry[] =
     ramp && !lifted
       ? [

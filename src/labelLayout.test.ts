@@ -1864,7 +1864,7 @@ test("a gene's name with no free spot within its stack's reach is not drawn and 
   expect(crowded(['hemA']).genes).toEqual([])
 })
 
-// fly's Strn-Mlck threads said "2 of 3 genes named; zoom in for the rest" in
+// fly's Strn-Mlck threads said "2 of 3 genes named" in
 // an uncrowded pane: the third gene's pin lay off the layout's end, past the
 // pane, and no spot by the point the pane drew of it took its name
 test('a gene the pane draws only past its pin, with no spot for its name, is not counted, and one it draws the pin of is', () => {

@@ -258,7 +258,7 @@ test('the faded entry names other haplotypes only where a faded node is drawn an
   expect(faded(graph, [REF, ALT])).toBeUndefined()
   const loose = load(`${GFA}\nS\tx1\tA\nL\tv3\t+\tx1\t+\t0M`, 'GRCh38')
   expect(faded(loose, [REF])).toBe('other haplotypes, or no walk')
-  expect(faded(loose, [REF, ALT])).toBe('nodes and links not on these walks')
+  expect(faded(loose, [REF, ALT])).toBe('not on these walks')
 })
 
 test('a lift leaving out only a node the layout does not place keys no faded node', () => {
@@ -710,12 +710,12 @@ test('the gene outline says how many of the genes shown are named where some are
       e => e.key === 'exon',
     )
   expect(exon({ named: 12, of: 40, deeper: 3 })?.under).toBe(
-    '12 of 40 genes named; zoom in for the rest',
+    '12 of 40 genes named',
   )
   expect(exon({ named: 40, of: 40, deeper: 0 })).not.toHaveProperty('under')
   expect(exon('reserved')).toMatchObject({ under: '', reserved: true })
   expect(genesNamedText({ named: 1200, of: 3400, deeper: 2200 })).toBe(
-    '1,200 of 3,400 genes named; zoom in for the rest',
+    '1,200 of 3,400 genes named',
   )
   expect(genesNamedText({ named: 8, of: 16, deeper: 0 }, 'print')).toBe(
     '8 of 16 genes named',
@@ -730,7 +730,7 @@ test('the key advises zooming in only for genes a deeper zoom names, and print c
     '2 of 3 genes named',
   )
   expect(genesNamedText({ named: 2, of: 3, deeper: 1 })).toBe(
-    '2 of 3 genes named; zoom in for the rest',
+    '2 of 3 genes named',
   )
 })
 
