@@ -1,4 +1,4 @@
-import { readGraphSpec, specPaths } from './read'
+import { readGraphSpec, requirementOf, specPaths } from './read'
 import { LAYOUT_TABLES, unabridgedOf } from './spec'
 
 const shape = {
@@ -783,4 +783,68 @@ test('data.unabridged takes "auto", "all", "none", a list of names or { only }, 
   expect(problems({ only: ['HG002'], also: 1 })).toEqual([
     'data.unabridged.also is no key here: data.unabridged takes only',
   ])
+})
+
+test('a region ends past its start', () => {
+  expect(problemsOf({ data: { region: 'chr6:5-10' } })).toEqual([])
+  expect(
+    ['chr6:10-5', 'chr6:5-5'].flatMap(region =>
+      problemsOf({ data: { region } }).map(p => p.path),
+    ),
+  ).toEqual(['data.region', 'data.region'])
+})
+
+test('amounts under a linear, log or sqrt scale are its two ends, and an ordinal or threshold scale maps to as many as it has values', () => {
+  const widthOver = (scale: unknown) =>
+    problemsOf({
+      nodes: { encoding: { strokeWidth: { field: 'depth', scale } } },
+    }).map(p => p.path)
+  expect(widthOver({ range: [1, 9] })).toEqual([])
+  expect(widthOver({ range: [1, 5, 9] })).toEqual([
+    'nodes.encoding.strokeWidth.scale.range',
+  ])
+  expect(widthOver({ type: 'sqrt', range: [4] })).toEqual([
+    'nodes.encoding.strokeWidth.scale.range',
+  ])
+  expect(widthOver({ type: 'ordinal', range: [1, 5, 9] })).toEqual([])
+  expect(
+    widthOver({ type: 'threshold', domain: [2, 4], range: [1, 5, 9] }),
+  ).toEqual([])
+  expect(
+    problemsOf({
+      threads: { encoding: { strokeWidth: { scale: { range: [1, 2, 3] } } } },
+    }).map(p => p.path),
+  ).toEqual(['threads.encoding.strokeWidth.scale.range'])
+  expect(widthOver({ range: [] })).toEqual([
+    'nodes.encoding.strokeWidth.scale.range',
+  ])
+  expect(
+    problemsOf({
+      tubes: { encoding: { strokeWidth: { scale: { range: [8] } } } },
+    }),
+  ).toEqual([])
+  expect(
+    problemsOf({
+      nodes: {
+        encoding: {
+          color: {
+            field: 'depth',
+            scale: { range: ['#000000', '#888888', '#ffffff'] },
+          },
+        },
+      },
+    }),
+  ).toEqual([])
+})
+
+test('a key is required wherever its part is stated, or only in the one shape of its part that takes it', () => {
+  const need = new Map(specPaths().map(p => [p.path, requirementOf(p)]))
+  expect(need.get('walks[].name')).toBe('always')
+  expect(need.get('transform[].type')).toBe('always')
+  expect(need.get('transform[].threshold')).toBe('in one shape')
+  expect(need.get('transform[].sites')).toBe('never')
+  expect(need.get('transform[].sites[].leaves')).toBe('always')
+  expect(need.get('walks[].passes[].name')).toBe('in one shape')
+  expect(need.get('walks[].passes[].start')).toBe('in one shape')
+  expect(need.get('data.unabridged.only')).toBe('always')
 })

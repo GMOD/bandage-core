@@ -1,3 +1,4 @@
+import { commaNumber } from '../locus'
 import { isCssColor } from './scale'
 import {
   BOX_WIDTH_SCALES,
@@ -459,14 +460,19 @@ const transformStep = through(
   stepOfItsType,
 )
 
+function endsPastStart(region: string) {
+  const m = /^\s*\S+?:([\d,]+)-([\d,]+)\s*$/.exec(region)
+  return !!m && commaNumber(m[2]!) > commaNumber(m[1]!)
+}
+
 const data = shape({
   url: text,
   index: text,
   format: shape({ type: oneOf(DATA_FORMATS) }, { required: ['type'] }),
   region: primitive(
     (value): value is string =>
-      typeof value === 'string' && /^\s*\S+?:[\d,]+-[\d,]+\s*$/.test(value),
-    'a region like chr6:160,614,797-160,647,758',
+      typeof value === 'string' && endsPastStart(value),
+    'a region like chr6:160,614,797-160,647,758, ending past its start',
     'text',
   ),
   reference: text,
@@ -662,6 +668,11 @@ const walkColorOnRamp = through(
   walkColor,
 )
 
+const passSpan = shape(
+  { start: atLeast(0), end: atLeast(0), name: text },
+  { required: ['start', 'end'] },
+)
+
 const walk = shape(
   {
     name: text,
@@ -669,12 +680,7 @@ const walk = shape(
     passes: either(
       value => passNumbers(value).some(pass => pass !== undefined),
       numberedPasses,
-      list(
-        shape(
-          { start: atLeast(0), end: atLeast(0), name: text },
-          { required: ['start', 'end'] },
-        ),
-      ),
+      list(passSpan),
     ),
   },
   { required: ['name'] },
@@ -760,7 +766,21 @@ export interface SpecPath {
   wants: readonly string[]
   // the keys that must stand beside it, one list for each shape that takes it
   required: readonly (readonly string[])[]
+  inEveryShape: boolean
 }
+
+/**
+ * Whether a key must be stated wherever its part is, only in one of the shapes
+ * its part takes, or never
+ *
+ * @category The graph spec
+ */
+export const requirementOf = (p: SpecPath) =>
+  !p.required.some(keys => keys.includes(p.path))
+    ? 'never'
+    : p.inEveryShape && p.required.every(keys => keys.includes(p.path))
+      ? 'always'
+      : 'in one shape'
 
 const leafy = (guard: Guard<unknown>): boolean => {
   const d = descriptions.get(guard)
@@ -781,6 +801,7 @@ function pathsOf(
           values: d.values,
           wants: d.values ? [] : [d.wants],
           required: [required],
+          inEveryShape: true,
         },
       ]
     : d?.kind === 'shape'
@@ -798,10 +819,29 @@ function pathsOf(
                 leaf: 'list',
                 wants: [wantsOf(guard)],
                 required: [required],
+                inEveryShape: true,
               },
             ]
           : pathsOf(d.item, `${path}[]`, required)
-        : (d?.branches ?? []).flatMap(branch => pathsOf(branch, path, required))
+        : branchPaths(d?.branches ?? [], path, required)
+}
+
+function branchPaths(
+  branches: readonly Guard<unknown>[],
+  path: string,
+  required: readonly string[],
+): SpecPath[] {
+  const each = branches.map(branch => pathsOf(branch, path, required))
+  const shapes = each.filter(paths => paths.some(p => p.path !== path))
+  const ownKey = (p: SpecPath) =>
+    /^(\[\])?\.[^.]+$/.test(p.path.slice(path.length))
+  return each.flat().map(p => ({
+    ...p,
+    inEveryShape:
+      p.inEveryShape &&
+      (!ownKey(p) ||
+        shapes.every(paths => paths.some(other => other.path === p.path))),
+  }))
 }
 
 const merged = (paths: SpecPath[]) =>
@@ -815,6 +855,7 @@ const merged = (paths: SpecPath[]) =>
         same.flatMap(p => p.required).map(r => [r.join(), r] as const),
       ).values(),
     ],
+    inEveryShape: same.every(p => p.inEveryShape),
   }))
 
 /**
@@ -902,6 +943,8 @@ const NUMBERED_DOMAIN_TYPES: readonly ScaleType[] = [
 const typeByField = (field: string | undefined): ScaleType =>
   field !== undefined && NOMINAL_FIELDS.includes(field) ? 'ordinal' : 'linear'
 
+const TWO_ENDED_TYPES: readonly ScaleType[] = ['linear', 'log', 'sqrt']
+
 interface ScaledChannel {
   path: string
   scale: ColorScale<string> | NumberScale | undefined
@@ -959,6 +1002,11 @@ function scaledChannels(read: GraphSpec): ScaledChannel[] {
       scale: tubeColor?.scale,
       typeUnset: tubeColor?.field === 'count' ? 'linear' : 'ordinal',
     },
+    {
+      path: 'threads.encoding.strokeWidth',
+      scale: read.threads?.encoding?.strokeWidth?.scale,
+      typeUnset: 'log',
+    },
     ...(read.walks ?? []).map((lifted, i) => {
       const field = lifted.encoding?.color?.field
       return {
@@ -974,6 +1022,7 @@ function scaleDomainProblems(read: GraphSpec): Problem[] {
   return scaledChannels(read).flatMap(({ path, scale, typeUnset }) => {
     const type = scale?.type ?? typeUnset
     const domain = scale?.domain ?? []
+    const range = scale?.range
     const ends = [
       ['domainMin', scale?.domainMin],
       ['domainMid', scale?.domainMid],
@@ -994,6 +1043,17 @@ function scaleDomainProblems(read: GraphSpec): Problem[] {
             {
               path: `${path}.scale.domain`,
               message: `takes numbers above 0 under a log scale, not ${shown(domain)}`,
+            },
+          ]
+        : []),
+      ...(TWO_ENDED_TYPES.includes(type) &&
+      range !== undefined &&
+      range.length !== 2 &&
+      !path.endsWith('.color')
+        ? [
+            {
+              path: `${path}.scale.range`,
+              message: `takes the amounts at its two ends under a ${type} scale, not ${shown(range)}`,
             },
           ]
         : []),

@@ -165,6 +165,22 @@ test('widths by walks in a graph without walks are by depth, named', () => {
   ])
 })
 
+test('a thread width stating a scale alone is by count, on that scale', () => {
+  const fold: GraphSpec = { transform: [{ type: 'fold', threshold: 1000 }] }
+  const folded = transformedGraph(hbb, fold)
+  const threads = (
+    strokeWidth: NonNullable<
+      NonNullable<GraphSpec['threads']>['encoding']
+    >['strokeWidth'],
+  ) =>
+    resolved({ ...fold, threads: { encoding: { strokeWidth } } }, folded).spec
+      .threads?.encoding?.strokeWidth
+  expect(threads({ scale: { type: 'linear', range: [2, 30] } })).toEqual(
+    threads({ field: 'count', scale: { type: 'linear', range: [2, 30] } }),
+  )
+  expect(threads({ value: 4 })).toEqual({ value: 4 })
+})
+
 test('a spec folding walks to threads draws its nodes up to 14 px where it states no width, folded or zoomed in past the fold, and a refused fold 6 px', () => {
   const fold: GraphSpec = { transform: [{ type: 'fold', threshold: 1000 }] }
   const folded = transformedGraph(hbb, fold)

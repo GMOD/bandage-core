@@ -14,6 +14,14 @@ import type {
 } from '../renderer/types.ts'
 import type { FallbackCode } from './fallbacks.ts'
 
+export const REQUIRED_WHERE: Readonly<Record<string, string>> = {
+  'transform[].threshold': 'in a `fold` step',
+  'walks[].passes[].pass': 'in a pass by number',
+  'walks[].passes[].name': 'in a pass by number',
+  'walks[].passes[].start': 'in a pass by span',
+  'walks[].passes[].end': 'in a pass by span',
+}
+
 export function channelOf(path: string) {
   const [, channel, key] = CHANNEL_PATH.exec(path) ?? []
   return channel && key ? { channel, key } : undefined
@@ -32,7 +40,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.format.type':
     "the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses",
   'data.region':
-    'the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over',
+    "the reference region the graph covers, 0-based and half-open, as BED, so a browser's `chr6:160,614,798-160,647,758` is `chr6:160,614,797-160,647,758`: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over",
   'data.reference':
     'the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback',
   'data.haplotypes':
@@ -46,26 +54,26 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.hops':
     "the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it",
   'data.snarls':
-    'which snarls a gbz-base cut keeps whole; `contained` by default, `overlapping` with `rows.show`',
+    'which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`',
   'data.links':
     'the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept',
   'data.resolution':
     "which tier of a walk file a host's adapter reads; by default the host picks by zoom",
   'data.frequencies':
-    'each segment\'s share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks\' counts; the segments the graph does not hold are named as a fallback',
+    'each segment\'s passes per haplotype, 1 where every haplotype walks it once and more where they walk it again, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks\' counts; the segments the graph does not hold are named as a fallback',
   'data.samples.url':
     'a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name',
   'data.nodes.url':
-    'a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field any node channel or `labels.nodes.field` may name',
+    'a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field `nodes.encoding.color` or `labels.nodes.field` may name',
   'data.limits.nodes':
     'the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default',
   'data.limits.bp': 'the longest `data.region` a spec may ask for',
   'transform[].type':
-    'the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`',
+    "the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
   'transform[].threshold':
     "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph",
   'transform[].sites':
-    "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback",
+    "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback, as either is on a graph without walks",
   'transform[].sites[].leaves':
     'the reference position where a site left open leaves the reference',
   'transform[].sites[].rejoins':
@@ -89,7 +97,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'resolve.scale.color':
     '`independent` gives each lifted walk a colour family of its own; `shared` puts every lifted walk on one scale, by `walk` where several are lifted and `progress` where one is',
   'nodes.encoding.color':
-    "the nodes' colour; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
+    "the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
   'nodes.encoding.strokeWidth':
     "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
   'nodes.encoding.width':
@@ -138,7 +146,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'pales a band past its shortest haplotypes; `legend.title` names the pale stretch in the key',
   'sites.ticks.show': "a tick across a band at each haplotype's length",
   'threads.encoding.strokeWidth':
-    "a thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph",
+    "a thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
   'tubes.stat':
     "`identity` draws a tube per walk, `route` one per route, split by the tubes' colour field",
   'tubes.sort': 'orders tubes by route without merging them',
@@ -154,10 +162,11 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     "the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone",
   'walks[].passes[].pass':
     'a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback',
-  'walks[].passes[].name': "the pass's name",
+  'walks[].passes[].name': "the pass's name, which a pass by number must state",
   'walks[].passes[].start':
     'the start of a pass named by its span, for a graph whose repeat copies are nodes of their own',
-  'walks[].passes[].end': 'its end',
+  'walks[].passes[].end':
+    'its end; a span that takes no step of the walk is named as a fallback',
   'rows.show': 'walk rows under a node layout, one bar per haplotype',
   'rows.kept':
     "the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback",
@@ -174,7 +183,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'labels.loops.show':
     'writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop',
   'labels.reference.field':
-    'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`',
+    'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused',
   'labels.reference.value':
     "the reference's name in the key, such as `hg38 chr6`",
   'labels.nodes.field':
@@ -191,7 +200,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'legend.counts':
     "keys counts of haplotypes: a lifted thread's count line and the width entry",
   hover:
-    'what the pointer lights: `nodes` a hovered node, `everything` its links too',
+    'what the pointer lights: `off` nothing, `nodes` a hovered node, `everything` its links too',
   frame:
     "what the drawing is fitted to: `cut`, the region read; `drawing`, what is drawn; `view`, a host's pane, which a figure draws only at the transform a host passes as `view`",
   extent:
@@ -217,7 +226,7 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.scheme.name': 'the scheme, where it is stated as an object',
   'scale.scheme.extent': 'the part of the scheme taken, from 0 to 1',
   'scale.range':
-    'what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest',
+    "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
   'scale.unknown': 'a value outside the domain',
   'scale.invalid':
     'a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency',
@@ -239,8 +248,10 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'panel-unmatched': 'a `facet.sort` name no panel has',
   'segment-unmatched':
     '`data.frequencies` for segments the graph does not hold',
-  'site-unmatched': "a fold step's `sites` span the fold made no site at",
-  'pass-unmatched': 'a `walks[].passes[].pass` past the passes the walk makes',
+  'site-unmatched':
+    "a fold step's `sites` span the fold made no site at, or its `sites` on a graph without walks",
+  'pass-unmatched':
+    'a `walks[].passes[].pass` past the passes the walk makes, or a pass by span that takes no step of the walk',
   'gene-unmatched': 'a `genes.data.names` name no gene read has',
   'fold-nothing':
     'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, or one under the 50 bp walks fold from',
@@ -261,7 +272,8 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing`, `separation` or `linear`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
   'needs-fold':
     '`sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step',
-  'needs-field': '`facet.columns` or `facet.sort` without `facet.field`',
+  'needs-field':
+    "`facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` beside its `value`",
   'needs-walks':
     'a `facet.field` of `walk` or `sample` with fewer than two lifted walks',
   'needs-pass-color': '`walks[].passes` on a walk not coloured by `pass`',

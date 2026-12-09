@@ -135,6 +135,27 @@ const SCALED_CHANNELS = [
   'deletions.encoding.strokeWidth',
 ]
 
+const VALUED_CHANNELS = [
+  ...SCALED_CHANNELS,
+  'threads.encoding.strokeWidth',
+  'tubes.encoding.color',
+  'tubes.encoding.strokeWidth',
+]
+
+function scaleBesideValue(spec: GraphSpec): Unused[] {
+  const channels = [
+    ...VALUED_CHANNELS,
+    ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
+  ]
+  return under(
+    channels
+      .filter(channel => statedAt(spec, `${channel}.value`) !== undefined)
+      .map(channel => `${channel}.scale`),
+    'needs-field',
+    'maps a field, and its channel states one value for every mark',
+  )
+}
+
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -173,6 +194,7 @@ export function inapplicableFallbacks(
 ) {
   return [
     ...unusedByMode(spec, mode, graph),
+    ...scaleBesideValue(spec),
     ...unusedWithoutItsPart(spec),
     ...unknownOffOrdinal(spec, resolved),
   ]

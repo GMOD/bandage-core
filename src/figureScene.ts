@@ -97,8 +97,10 @@ function figureFallbacks(
         ]
       : []),
     ...(stated.walks ?? []).flatMap((walk, i) => {
-      const made = lift?.walks.find(lifted => lifted.name === walk.name)
-        ?.walkPasses?.passes.length
+      const found = lift?.walks.find(
+        lifted => lifted.name === walk.name,
+      )?.walkPasses
+      const made = found?.passes.length
       return (walk.passes ?? []).flatMap((pass, j) =>
         made !== undefined && 'pass' in pass && pass.pass >= made
           ? [
@@ -109,7 +111,16 @@ function figureFallbacks(
                 `is past the ${made} passes the walk makes, numbered from 0`,
               ),
             ]
-          : [],
+          : found?.stated && found.passes[j]?.steps === 0
+            ? [
+                fallbackOf(
+                  stated,
+                  `walks[${i}].passes[${j}]`,
+                  'pass-unmatched',
+                  'takes no step of the walk',
+                ),
+              ]
+            : [],
       )
     }),
     ...(stated.genes?.data?.names ?? []).flatMap((name, i) =>

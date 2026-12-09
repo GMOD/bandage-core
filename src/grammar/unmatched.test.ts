@@ -286,3 +286,51 @@ test('a reference and a row take a bare sample too, the first walk of it and eve
   expect(rows).toMatch(/>EUR1#1<\/text>/)
   expect(rows).toMatch(/>EUR1#2<\/text>/)
 })
+
+test('a pass by span that covers no step of the walk is named, and starts and ends at 0', async () => {
+  const { graph, layout } = await laidOutGraph(GFA, 'toy', ORDERED)
+  const spec: GraphSpec = {
+    ...ORDERED,
+    walks: [
+      {
+        name: 'EUR1#1',
+        ...byPass,
+        passes: [
+          { start: 0, end: 1300, name: 'near' },
+          { start: 50000, end: 60000, name: 'far' },
+        ],
+      },
+    ],
+  }
+  const scene = figureScene(graph, layout, { spec })
+  expect(scene.fallbacks).toContainEqual(
+    expect.objectContaining({
+      path: 'walks[0].passes[1]',
+      code: 'pass-unmatched',
+      level: 'unhonoured',
+    }),
+  )
+  expect(scene.fallbacks.filter(f => f.path === 'walks[0].passes[0]')).toEqual(
+    [],
+  )
+})
+
+test("a fold step's sites on a graph without walks are named", async () => {
+  const walkless = GFA.split('\n')
+    .filter(line => !line.startsWith('W'))
+    .join('\n')
+  const sited = (sites: 'open' | { leaves: number; rejoins: number }[]) => ({
+    ...ORDERED,
+    transform: [{ type: 'fold' as const, threshold: 100, sites }],
+  })
+  for (const spec of [sited('open'), sited([{ leaves: 400, rejoins: 420 }])]) {
+    const { graph, layout } = await laidOutGraph(walkless, 'toy', spec)
+    expect(figureScene(graph, layout, { spec }).fallbacks).toContainEqual(
+      expect.objectContaining({
+        path: 'transform[0].sites',
+        code: 'site-unmatched',
+        level: 'unhonoured',
+      }),
+    )
+  }
+})

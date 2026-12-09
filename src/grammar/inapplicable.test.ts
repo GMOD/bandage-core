@@ -128,6 +128,17 @@ const CASES: readonly Case[] = [
     'needs-fold',
   ],
   [
+    {
+      ...ORDERED,
+      nodes: {
+        encoding: { strokeWidth: { value: 3, scale: { range: [1, 9] } } },
+      },
+    },
+    { ...ORDERED, nodes: { encoding: { strokeWidth: { value: 3 } } } },
+    'nodes.encoding.strokeWidth.scale',
+    'needs-field',
+  ],
+  [
     { ...ORDERED, facet: { columns: 2 } },
     ORDERED,
     'facet.columns',

@@ -68,21 +68,33 @@ function unmatchedSites(spec: GraphSpec, graph: Graph) {
   return (spec.transform ?? []).flatMap((step, i) =>
     step.type === 'fold' &&
     step.sites !== undefined &&
-    step.sites !== 'open' &&
-    graph.threadFold
-      ? step.sites.flatMap((site, j) =>
-          made.has(`${site.leaves}-${site.rejoins}`)
-            ? []
-            : [
-                fallbackOf(
-                  spec,
-                  `transform[${i}].sites[${j}]`,
-                  'site-unmatched',
-                  'spans no site the fold made: none drawn open for it',
-                ),
-              ],
-        )
-      : [],
+    step.sites.length > 0 &&
+    !graph.paths?.length
+      ? [
+          fallbackOf(
+            spec,
+            `transform[${i}].sites`,
+            'site-unmatched',
+            'leaves open the sites a fold of walks makes, and the graph has no walks: none left open',
+          ),
+        ]
+      : step.type === 'fold' &&
+          step.sites !== undefined &&
+          step.sites !== 'open' &&
+          graph.threadFold
+        ? step.sites.flatMap((site, j) =>
+            made.has(`${site.leaves}-${site.rejoins}`)
+              ? []
+              : [
+                  fallbackOf(
+                    spec,
+                    `transform[${i}].sites[${j}]`,
+                    'site-unmatched',
+                    'spans no site the fold made: none drawn open for it',
+                  ),
+                ],
+          )
+        : [],
   )
 }
 

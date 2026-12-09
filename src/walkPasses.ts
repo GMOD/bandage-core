@@ -92,6 +92,8 @@ function assemble(
   return {
     passes: passes.map(pass => ({
       ...pass,
+      start: pass.steps > 0 ? pass.start : 0,
+      end: pass.steps > 0 ? pass.end : 0,
       reversed: pass.reversedBp * 2 > pass.againBp,
     })),
     withinPass: placed.map(piece => Int32Array.from(piece, s => s.within)),

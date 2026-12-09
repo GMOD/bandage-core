@@ -5,11 +5,12 @@ import { GRAPH_DEFAULTS } from '../../src/grammar/defaults.ts'
 import {
   CHANNEL_KEYS,
   FALLBACK_KINDS,
+  REQUIRED_WHERE,
   SPEC_KEYS,
   channelOf,
 } from '../../src/grammar/descriptions.ts'
 import { FALLBACK_CODES, isFallbackCode } from '../../src/grammar/fallbacks.ts'
-import { specPaths } from '../../src/grammar/read.ts'
+import { requirementOf, specPaths } from '../../src/grammar/read.ts'
 import { HOST_DRAWN } from '../../src/grammar/spec.ts'
 import {
   code,
@@ -38,21 +39,30 @@ const defaultAt = (path: string) =>
 
 const isHost = (path: string) => Object.hasOwn(HOST_DRAWN, path)
 
-const isRequired = (p: SpecPath) =>
-  p.required.length > 0 && p.required.every(keys => keys.includes(p.path))
+const requirement = (p: SpecPath) => {
+  const need = requirementOf(p)
+  return need === 'never'
+    ? ''
+    : need === 'always'
+      ? 'required'
+      : `required ${REQUIRED_WHERE[p.path] ?? 'in one of its shapes'}`
+}
 
-function takes(p: SpecPath, paths: readonly SpecPath[]) {
-  const nested = paths.some(o => o.path.startsWith(`${p.path}[]`))
+const nestedUnder = (p: SpecPath, paths: readonly SpecPath[]) =>
+  paths.some(o => o.path.startsWith(`${p.path}[]`))
     ? 'a list of the keys below'
     : paths.some(o => o.path.startsWith(`${p.path}.`))
       ? 'an object of the keys below'
       : undefined
+
+function takes(p: SpecPath, paths: readonly SpecPath[]) {
+  const nested = nestedUnder(p, paths)
   const ways = [
     (p.values ?? []).map(v => code(v)).join(', '),
     ...p.wants,
     ...(nested ? [nested] : []),
   ].filter(Boolean)
-  return `${ways.join(', or ')}${isRequired(p) ? '; required' : ''}`
+  return [ways.join(', or '), requirement(p)].filter(Boolean).join('; ')
 }
 
 const described = (path: string, description = '') =>
@@ -193,24 +203,33 @@ function channelKeysBlock(paths: readonly SpecPath[]) {
       const nested = all.some(m => m.key.startsWith(`${key}.`))
         ? ['an object of the keys below']
         : []
+      const need = specs.every(s => requirementOf(s) === 'always')
+        ? ['required']
+        : []
       return [
         code(key),
-        [values.map(v => code(v)).join(', '), ...wants, ...nested]
-          .filter(Boolean)
-          .join(', or '),
+        [
+          [values.map(v => code(v)).join(', '), ...wants, ...nested]
+            .filter(Boolean)
+            .join(', or '),
+          ...need,
+        ].join('; '),
         CHANNEL_KEYS[key] ?? '',
       ]
     }),
   )
 }
 
-function outlineValue(p: SpecPath) {
+function outlineValue(p: SpecPath, paths: readonly SpecPath[]) {
+  const nested = nestedUnder(p, paths)
   const ways = [
     ...(p.values ?? []).map(v => JSON.stringify(v)),
     ...p.wants,
+    ...(nested ? [nested] : []),
   ].join(' | ')
+  const need = requirement(p).replaceAll('`', '')
   const value = defaultAt(p.path)
-  return `${ways}${isRequired(p) ? ' (required)' : ''}${value === undefined ? '' : ` = ${JSON.stringify(value)}`}`
+  return `${ways}${need ? ` (${need})` : ''}${value === undefined ? '' : ` = ${JSON.stringify(value)}`}`
 }
 
 function outlineBlock(paths: readonly SpecPath[]) {
@@ -222,7 +241,10 @@ function outlineBlock(paths: readonly SpecPath[]) {
     const parts = path.split('.')
     parts.forEach((part, depth) => {
       const prefix = parts.slice(0, depth + 1).join('.')
-      if (!opened.has(prefix)) {
+      const listOf = prefix.endsWith('[]') ? prefix.slice(0, -2) : undefined
+      if (listOf !== undefined && opened.has(listOf)) {
+        opened.add(prefix)
+      } else if (!opened.has(prefix)) {
         opened.add(prefix)
         const pad = '  '.repeat(depth)
         const value =
@@ -230,7 +252,7 @@ function outlineBlock(paths: readonly SpecPath[]) {
             ? ''
             : inside
               ? ` channel${defaultAt(path) === undefined ? '' : ` = ${JSON.stringify(defaultAt(path))}`}`
-              : ` ${outlineValue(p)}`
+              : ` ${outlineValue(p, paths)}`
         lines.push(`${pad}${part}:${value}`)
       }
     })

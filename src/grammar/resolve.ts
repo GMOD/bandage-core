@@ -542,9 +542,14 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
   const folded = context.graph.threadFold?.haplotypes
   const haplotypes = Math.max(1, folded ?? haplotypeCount(context.graph))
   const scale = channel?.scale ?? {}
+  const field =
+    channel?.value === undefined && channel?.scale !== undefined
+      ? 'count'
+      : channel?.field
   const share = scale.type === 'linear'
   const log = {
     ...channel,
+    field,
     scale: {
       domainMin: 1,
       domainMax: haplotypes,
@@ -556,7 +561,7 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
       type: 'log' as const,
     },
   }
-  return channel?.field === undefined
+  return field === undefined
     ? channel
     : share && !folded
       ? named(
@@ -569,6 +574,7 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
       : share
         ? {
             ...channel,
+            field,
             scale: {
               domainMin: 0,
               domainMax: haplotypes,

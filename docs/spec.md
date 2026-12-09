@@ -5,9 +5,11 @@ A graph spec is one JSON object that says how to draw a genome graph.
 plugin's track config and view, panbandage's links and ggbandage. This page
 lists every key the reader (`readGraphSpec` in `src/grammar/read.ts`) accepts.
 
-- Every key is optional. An unset key takes the default in the tables below
+- No key must be stated: one marked required is required where the part it
+  belongs to is stated. An unset key takes the default in the tables below
   (`GRAPH_DEFAULTS` in `src/grammar/defaults.ts`), or the one a host states in
   its place
+- A string is never empty
 - A key the grammar does not have is refused, and the problem names the keys its
   part takes. Every problem in a spec is named at once, by its path
 - A key the grammar does have is never dropped without a word: one the drawing
@@ -45,10 +47,10 @@ data:
   index: a string
   format:
     type: "gfa" | "walks" | "gbz" | "tabix" (required)
-  region: a region like chr6:160,614,797-160,647,758
+  region: a region like chr6:160,614,797-160,647,758, ending past its start
   reference: a string
   haplotypes: a list, each a string
-  unabridged: "auto" | "all" | "none" | a list, each a string
+  unabridged: "auto" | "all" | "none" | a list, each a string | an object of the keys below
     only: a list, each a string (required)
   context: a whole number of 0 or more
   hops: a whole number of 0 or more
@@ -65,9 +67,8 @@ data:
     bp: a whole number of 1 or more
 transform[]:
   type: "fold" | "merge" | "unstrand" (required)
-  threshold: "auto" | a number of 0 or more (required)
-  sites: "open"
-  sites[]:
+  threshold: "auto" | a number of 0 or more (required in a fold step)
+  sites: "open" | a list of the keys below
     leaves: a number (required)
     rejoins: a number (required)
 layout:
@@ -149,10 +150,10 @@ walks[]:
   encoding:
     color: channel
   passes[]:
-    pass: a whole number of 0 or more (required)
-    name: a string
-    start: a number of 0 or more (required)
-    end: a number of 0 or more (required)
+    pass: a whole number of 0 or more (required in a pass by number)
+    name: a string (required in a pass by number)
+    start: a number of 0 or more (required in a pass by span)
+    end: a number of 0 or more (required in a pass by span)
 rows:
   show: true or false = false
   kept: a list, each a string
@@ -205,7 +206,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `height` | a number above 0 | `800` | the figure's maximum height in px; a host's pane or track height |
 | `heightMode` | `fit`, `grow`, `fixed` | `fit` | **Host:** how a drawing placed by a host's window meets the pane's height: `fit` scales the cut's nodes into it, `grow` scales them into `growMaxHeight` and grows the pane to hold them, `fixed` fits the window's reference alone and clips the rest |
 | `growMaxHeight` | a number above 0 | `800` | **Host:** the tallest `grow` makes the pane, in px |
-| `hover` | `off`, `nodes`, `everything` | `nodes` | **Host:** what the pointer lights: `nodes` a hovered node, `everything` its links too |
+| `hover` | `off`, `nodes`, `everything` | `nodes` | **Host:** what the pointer lights: `off` nothing, `nodes` a hovered node, `everything` its links too |
 | `frame` | `view`, `cut`, `drawing` | `cut` | what the drawing is fitted to: `cut`, the region read; `drawing`, what is drawn; `view`, a host's pane, which a figure draws only at the transform a host passes as `view` |
 | `extent` | `fetched`, `view` | `fetched` | **Host:** how much of the cut a host's pane draws: the whole stretch `fetched`, or only what branches inside the `view` |
 
@@ -216,19 +217,19 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.url` | a string |  | **Host:** the graph: a GFA file, a gbz-base database (`.gbz.db`, or `hprc`) or a gfa-to-tabix walk file (`.walks.gz`), as a path or URL |
 | `data.index` | a string |  | **Host:** a gbz-base database's haplotype index, or a walk file's `.idx` directory; by default the one beside `data.url` |
 | `data.format.type` | `gfa`, `walks`, `gbz`, `tabix`; required |  | **Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses |
-| `data.region` | a region like chr6:160,614,797-160,647,758 |  | the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over |
+| `data.region` | a region like chr6:160,614,797-160,647,758, ending past its start |  | the reference region the graph covers, 0-based and half-open, as BED, so a browser's `chr6:160,614,798-160,647,758` is `chr6:160,614,797-160,647,758`: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over |
 | `data.reference` | a string |  | the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback |
 | `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default; and the samples walk rows show, in order. A name no walk of the graph bears is named as a fallback |
 | `data.unabridged` | `auto`, `all`, `none`, or a list, each a string, or an object of the keys below |  | **Host:** the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype |
 | `data.unabridged.only` | a list, each a string; required |  | **Host:** the walks read in full, with no others: names as a list under `data.unabridged` gives them; an empty list reads none |
 | `data.context` | a whole number of 0 or more |  | **Host:** the bp a cut keeps past the region's ends; 1000 in `bandage-figure` |
 | `data.hops` | a whole number of 0 or more |  | **Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it |
-| `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole; `contained` by default, `overlapping` with `rows.show` |
+| `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure` |
 | `data.links` | `walked`, `between` |  | **Host:** the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept |
 | `data.resolution` | `coarse`, `fine` |  | **Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom |
-| `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks' counts; the segments the graph does not hold are named as a fallback |
+| `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's passes per haplotype, 1 where every haplotype walks it once and more where they walk it again, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks' counts; the segments the graph does not hold are named as a fallback |
 | `data.samples.url` | a string; required |  | **Host:** a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name |
-| `data.nodes.url` | a string; required |  | **Host:** a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field any node channel or `labels.nodes.field` may name |
+| `data.nodes.url` | a string; required |  | **Host:** a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field `nodes.encoding.color` or `labels.nodes.field` may name |
 | `data.limits.nodes` | a whole number of 1 or more |  | **Host:** the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default |
 | `data.limits.bp` | a whole number of 1 or more |  | **Host:** the longest `data.region` a spec may ask for |
 
@@ -236,9 +237,9 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `transform[].type` | `fold`, `merge`, `unstrand`; required |  | the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand` |
-| `transform[].threshold` | `auto`, or a number of 0 or more; required |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph |
-| `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback |
+| `transform[].type` | `fold`, `merge`, `unstrand`; required |  | the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone |
+| `transform[].threshold` | `auto`, or a number of 0 or more; required in a `fold` step |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph |
+| `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback, as either is on a graph without walks |
 | `transform[].sites[].leaves` | a number; required |  | the reference position where a site left open leaves the reference |
 | `transform[].sites[].rejoins` | a number; required |  | the reference position where it rejoins the reference |
 
@@ -266,7 +267,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
+| `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
 | `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
 | `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"scale":{"type":"log"}}` | a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there |
 | `nodes.encoding.opacity` | a channel; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least |
@@ -331,7 +332,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph |
+| `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count` |
 
 ### `tubes`
 
@@ -349,10 +350,10 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `walks[].name` | a string; required |  | the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is |
 | `walks[].encoding.color` | a channel; see [Channels](#channels) |  | the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone |
-| `walks[].passes[].pass` | a whole number of 0 or more; required |  | a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback |
-| `walks[].passes[].name` | a string |  | the pass's name |
-| `walks[].passes[].start` | a number of 0 or more; required |  | the start of a pass named by its span, for a graph whose repeat copies are nodes of their own |
-| `walks[].passes[].end` | a number of 0 or more; required |  | its end |
+| `walks[].passes[].pass` | a whole number of 0 or more; required in a pass by number |  | a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback |
+| `walks[].passes[].name` | a string; required in a pass by number |  | the pass's name, which a pass by number must state |
+| `walks[].passes[].start` | a number of 0 or more; required in a pass by span |  | the start of a pass named by its span, for a graph whose repeat copies are nodes of their own |
+| `walks[].passes[].end` | a number of 0 or more; required in a pass by span |  | its end; a span that takes no step of the walk is named as a fallback |
 
 ### `rows`
 
@@ -372,7 +373,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `labels.repeats.show` | true or false | `false` | **Host:** GGV's names over collapsed sites, by repeat family |
 | `labels.shares.show` | true or false | `false` | writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%` |
 | `labels.loops.show` | true or false | `true` | writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop |
-| `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6` |
+| `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused |
 | `labels.reference.value` | a string |  | the reference's name in the key, such as `hg38 chr6` |
 | `labels.nodes.field` | a string |  | writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label |
 
@@ -406,8 +407,9 @@ tags state its depth keep 6 px.
 A channel is `{ field, value, scale, legend }`: `field` maps a column of the
 graph's tables through `scale`, and `value` gives every mark one colour or
 amount. A channel stating only a `scale` is unset, and keeps that scale for the
-default it takes. Each channel takes the keys below; a scale key whose values a
-channel narrows lists them.
+default it takes; a `scale` beside a `value` maps nothing, and is named as a
+fallback. Each channel takes the keys below; a scale key whose values a channel
+narrows lists them.
 
 <!-- generated by scripts/autogen/specDoc.ts: channels -->
 <!-- prettier-ignore-start -->
@@ -450,9 +452,9 @@ nothing, and is refused.
 | `scale.reverse` | true or false | turns the range round |
 | `scale.names` | a list, each a string | names the domain's values in order, in the key |
 | `scale.scheme` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`, or an object of the keys below | a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random` |
-| `scale.scheme.name` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange` | the scheme, where it is stated as an object |
+| `scale.scheme.name` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`; required | the scheme, where it is stated as an object |
 | `scale.scheme.extent` | two values, each a number from 0 to 1 | the part of the scheme taken, from 0 to 1 |
-| `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest |
+| `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last |
 | `scale.unknown` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a value outside the domain |
 | `scale.invalid` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency |
 | `scale.clamp` | true or false | holds a value past the domain at its end |
@@ -467,15 +469,20 @@ The reader also refuses:
 
 - a `transform` whose steps repeat or run out of the order `fold`, `merge`,
   `unstrand`
+- a `data.region` that ends at or before it starts
+- a `nodes.encoding.color.field` or `labels.nodes.field` that is no node field
+  of the grammar's, without `data.nodes`
 - a `facet.field` other than `walk` or `sample`, or a
   `tubes.encoding.color.field` other than `walk`, `sample`, `haplotype` or
   `count`, without `data.samples`
-- a channel stating both `field` and `value`
+- a channel stating both `field` and `value`, or `labels.reference` stating both
+- a `scale.range` of amounts that is not two ends on a `linear`, `log` or `sqrt`
+  scale, but for a tube's width
 - a `scale.domain` holding a name on a `linear`, `log`, `sqrt` or `threshold`
   scale, whether the scale states that type or takes it from its field
 - a `scale.domain`, `domainMin`, `domainMid` or `domainMax` of 0 or less on a
   `log` scale
-- `rainbow` as a walk's scheme beside a field other than `position`
+- `rainbow` as a walk's scheme without the field `position`
 - a `walks[].passes` list that names passes both by span and by number, or a
   number twice
 
@@ -514,8 +521,8 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `haplotype-unmatched` | `unhonoured` | a `rows.kept` or `data.haplotypes` name no walk of the graph bears |
 | `panel-unmatched` | `unhonoured` | a `facet.sort` name no panel has |
 | `segment-unmatched` | `unhonoured` | `data.frequencies` for segments the graph does not hold |
-| `site-unmatched` | `unhonoured` | a fold step's `sites` span the fold made no site at |
-| `pass-unmatched` | `unhonoured` | a `walks[].passes[].pass` past the passes the walk makes |
+| `site-unmatched` | `unhonoured` | a fold step's `sites` span the fold made no site at, or its `sites` on a graph without walks |
+| `pass-unmatched` | `unhonoured` | a `walks[].passes[].pass` past the passes the walk makes, or a pass by span that takes no step of the walk |
 | `gene-unmatched` | `unhonoured` | a `genes.data.names` name no gene read has |
 | `fold-nothing` | `unhonoured` | a fold step that folds nothing: a graph with no reference walk, a threshold of 0, or one under the 50 bp walks fold from |
 | `column-unheld` | `unhonoured` | a node field no node of `data.nodes` has |
@@ -528,7 +535,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing`, `separation` or `linear`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
 | `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step |
-| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field` |
+| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` beside its `value` |
 | `needs-walks` | `inapplicable` | a `facet.field` of `walk` or `sample` with fewer than two lifted walks |
 | `needs-pass-color` | `inapplicable` | `walks[].passes` on a walk not coloured by `pass` |
 | `needs-ordinal-scale` | `inapplicable` | `scale.unknown` on a scale that is not ordinal |
