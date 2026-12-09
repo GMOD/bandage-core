@@ -631,7 +631,7 @@ test('the key names a thread by the picks it holds, its count in the hover', () 
   })
   expect(one).toMatchObject({ strong: 'h4#1' })
   expect(threadLabel({ count: 1, pieces: 2 }, 'HG03654#1')).toBe(
-    'HG03654#1 (2 pieces)',
+    'HG03654#1, 2 pieces here',
   )
   expect(threadLabel({ count: 3 }, 'h2#1')).toBe('3 haplotypes')
 })
@@ -803,7 +803,7 @@ test('a compact key keeps the piece count on a haplotype in pieces, so its piece
     })
       .flatMap(section => section.entries)
       .flatMap(entry => entry.strong ?? []),
-  ).toEqual(['1 haplotype (2 pieces)', '1 haplotype (2 pieces)'])
+  ).toEqual(['1 haplotype, 2 pieces here', '1 haplotype, 2 pieces here'])
 })
 
 test('legend.compact is off by default, and on lays the figure key in two lines', () => {
@@ -1008,7 +1008,7 @@ test('pieces of one contig are threads of their own names, starts and ends, each
   ])
   expect(
     walkKeyEntry(key.walks[0]!, key.walks[0]!.name, undefined).strong,
-  ).toBe('h5#1 (2 pieces)')
+  ).toBe('h5#1, 2 pieces here')
   expect(key.walks.map(w => w.range)).toEqual([
     { contig: 'chr', start: 0, end: 1000 },
     { contig: 'chr', start: 3001, end: 4001 },

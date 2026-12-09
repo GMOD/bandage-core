@@ -15,7 +15,7 @@ export function threadLabel(
     : count > 1
       ? threadCount(thread)
       : thread.pieces
-        ? `${own} (${thread.pieces} pieces)`
+        ? `${own}, ${thread.pieces} pieces here`
         : own
 }
 
