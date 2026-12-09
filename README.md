@@ -100,8 +100,6 @@ names.
     a GFA with `--walks`, for a static web host to serve
   - [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js): reads a region of a
     walk file by URL
-  - [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js): reads a region of a
-    `.gbz.db` database by range request
 - [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core): the tube map
   layout this package draws and extends
 
