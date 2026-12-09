@@ -1277,3 +1277,29 @@ test('a gene on data.reference is named and outlined as its reference says, whic
   ).toHaveLength(1)
   expect(new Set(d.exons.node)).toEqual(new Set(['c+']))
 })
+
+test('a drawing with no extent to fit, a reference of one node of no length, is drawn by figureData as by figureSvg, at the middle of the figure', async () => {
+  const spec: GraphSpec = {
+    layout: { mode: 'auto' },
+    width: 400,
+    height: 200,
+  }
+  const { graph, layout } = await laidOutGraph(
+    [
+      'S\ts1\t*\tLN:i:0',
+      'S\ts2\t*\tLN:i:107',
+      'L\ts1\t+\ts2\t+\t0M',
+      'P\tsm0#0#chr1\ts1+\t*',
+    ].join('\n'),
+    'point',
+    spec,
+  )
+  expect(layout.nodePositions['s1+']).toEqual([
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+  ])
+  const { nodes } = figureData(graph, layout, { spec })
+  expect(nodes.node).toContain('s1+')
+  expect(nodes.x.every(Number.isFinite)).toBe(true)
+  expect(figureSvg(graph, layout, { spec })).toMatch(/<path [^>]*d="M ?200/)
+})

@@ -1,5 +1,5 @@
 import { isBackbone } from './anchoredNodes'
-import { figureRegion, figureScene, shownGenes } from './figureScene'
+import { figureFit, figureRegion, figureScene, shownGenes } from './figureScene'
 import { EXON_COLOR } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
@@ -37,7 +37,7 @@ import { LABEL_PX } from './overlayLabels'
 import { passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { anchorGraph, referenceVisitStarts } from './pathAnchoring'
-import { fitTransform, forceLayout, loadGraph } from './pipeline'
+import { forceLayout, loadGraph } from './pipeline'
 import {
   EDGE_DELETION_COLOR,
   LIFT_BACKDROP_COLOR,
@@ -592,10 +592,7 @@ export function figureData(
   const width = spec.width ?? GRAPH_DEFAULTS.width
   const height = spec.height ?? GRAPH_DEFAULTS.height
   const contigThickness = paint.thickness
-  const fit = fitTransform(bounds, width, height, pixelRows)
-  if (!fit) {
-    throw new Error('the layout drew nothing to fit')
-  }
+  const fit = figureFit(bounds, width, height, pixelRows)
   const axis = axisScaleOf(fit.scale, pixelRows)
 
   const panels: {

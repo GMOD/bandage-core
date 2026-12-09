@@ -8,7 +8,7 @@ import {
   FACET_TITLE_PX,
   facetGrid,
 } from './facetGrid'
-import { figureScene, shownGenes } from './figureScene'
+import { figureFit, figureScene, shownGenes } from './figureScene'
 import { EXON_COLOR, exonOutlineTree, exonStretches } from './genes/exonOutline'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
@@ -48,7 +48,6 @@ import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { pathLegend } from './pathColors'
-import { fitTransform } from './pipeline'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { pathPaletteOf } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
@@ -573,7 +572,7 @@ export function figureSvg(
           translateX: frame.translateX,
           translateY: frame.translateY,
         }
-      : fitTransform(
+      : figureFit(
           bounds,
           w,
           h,
@@ -591,68 +590,68 @@ export function figureSvg(
                 padBottom: FIT_PADDING + laneReach,
               },
         )
-    if (fit) {
-      const axis = frame
-        ? { scaleX: frame.scaleX, scaleY: frame.scaleY, pixelRows }
-        : axisScaleOf(fit.scale, pixelRows)
-      const batch = geometry(highlight, axis)
-      const t = {
-        scaleX: axis.scaleX,
-        scaleY: axis.scaleY,
+    const axis = frame
+      ? { scaleX: frame.scaleX, scaleY: frame.scaleY, pixelRows }
+      : axisScaleOf(fit.scale, pixelRows)
+    const batch = geometry(highlight, axis)
+    const t = {
+      scaleX: axis.scaleX,
+      scaleY: axis.scaleY,
+      translateX: fit.translateX,
+      translateY: fit.translateY,
+    }
+    return {
+      highlight,
+      batch,
+      t,
+      labels: layoutLabels({
+        paneWidth: w,
+        canvasHeight: h,
+        axisScale: axis,
         translateX: fit.translateX,
         translateY: fit.translateY,
-      }
-      return {
-        highlight,
-        batch,
-        t,
-        labels: layoutLabels({
-          paneWidth: w,
-          canvasHeight: h,
-          axisScale: axis,
-          translateX: fit.translateX,
-          translateY: fit.translateY,
-          contigThickness,
-          legendSize: { width: 0, height: 0 },
-          drawnRowLabels: rowLabels,
-          bubbleHalos: halos,
-          genePins: pins,
-          liftedWalks: highlight?.walks.map(walk => walk.name),
-          nodePositions: layout.nodePositions,
-          labelsNodeSizes:
-            !layout.tubeMap && (!highlight || !!graph.threadFold),
-          nodeLengths,
-          labels: spec.labels,
-          nodeShares: nodeShares.texts,
-          linkShares: nodeShares.links,
-          named:
-            rows || layout.tubeMap
-              ? []
-              : nodeNames(
-                  graph,
-                  layout.nodePositions,
-                  spec.labels,
-                  nodesNotDrawn(batch),
-                ),
-          nodeById,
-          graph,
-          drawnInk: batch,
-          alleleDeletions: layout.alleleDeletions ?? [],
-          positionsVersion: 0,
-          folded: batch.collapsed?.nodes,
-          passLabels: facets
+        contigThickness,
+        legendSize: { width: 0, height: 0 },
+        drawnRowLabels: rowLabels,
+        bubbleHalos: halos,
+        genePins: pins,
+        liftedWalks: highlight?.walks.map(walk => walk.name),
+        nodePositions: layout.nodePositions,
+        labelsNodeSizes: !layout.tubeMap && (!highlight || !!graph.threadFold),
+        nodeLengths,
+        labels: spec.labels,
+        nodeShares: nodeShares.texts,
+        linkShares: nodeShares.links,
+        named:
+          rows || layout.tubeMap
             ? []
-            : passLabelCandidates(batch, highlight, t, {
-                width: w,
-                height: h,
-              }),
-        }),
-      }
+            : nodeNames(
+                graph,
+                layout.nodePositions,
+                spec.labels,
+                nodesNotDrawn(batch),
+              ),
+        nodeById,
+        graph,
+        drawnInk: batch,
+        alleleDeletions: layout.alleleDeletions ?? [],
+        positionsVersion: 0,
+        folded: batch.collapsed?.nodes,
+        passLabels: facets
+          ? []
+          : passLabelCandidates(batch, highlight, t, {
+              width: w,
+              height: h,
+            }),
+      }),
     }
-    return undefined
   }
 
-  function drawing(v: ReturnType<typeof view>, w: number, h: number) {
+  function drawing(
+    v: ReturnType<typeof view> | undefined,
+    w: number,
+    h: number,
+  ) {
     if (!v) {
       return ''
     }
@@ -685,14 +684,14 @@ export function figureSvg(
         lift,
         panels: facets?.panels,
         walkLabel: labelOf,
-        nodeSharesOf: writesShare(views.flatMap(v => (v ? v.labels.sizes : [])))
+        nodeSharesOf: writesShare(views.flatMap(v => v.labels.sizes))
           ? nodeShares.of
           : 0,
         compact: !!spec.legend?.compact,
         counts: spec.legend?.counts !== false,
         drawsNodes: !rows && !layout.tubeMap,
         marks: drawnMarks(
-          views.flatMap(v => (v ? [v.batch] : [])),
+          views.map(v => v.batch),
           shown,
         ),
         genePins: pins,
@@ -816,8 +815,8 @@ export function figureSvg(
         const v = view(lift, width, h, frame)
         const key = keyed(
           [v],
-          v?.labels,
-          frame && v ? viewportOf(v.t, v.t, width, h) : undefined,
+          v.labels,
+          frame ? viewportOf(v.t, v.t, width, h) : undefined,
         )
         return {
           drawn: { v, key, h },

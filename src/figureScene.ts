@@ -11,7 +11,7 @@ import {
 import { FACET_BY } from './grammar/spec'
 import { walkRowsExtent } from './layout/walkRowLayout'
 import { pathLegend, walkLabelsOf } from './pathColors'
-import { drawingBounds } from './pipeline'
+import { drawingBounds, fitTransform } from './pipeline'
 import { referenceNameOf } from './reference'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
@@ -180,4 +180,39 @@ export function figureScene(
         axis,
       }),
   }
+}
+
+interface FigureBounds {
+  minX: number
+  minY: number
+  w: number
+  h: number
+}
+
+const centringOffset = (pane: number, least: number, extent: number) =>
+  Number.isFinite(least) && Number.isFinite(extent)
+    ? pane / 2 - least - extent / 2
+    : 0
+
+const centredUnscaled = (
+  bounds: FigureBounds,
+  width: number,
+  height: number,
+) => ({
+  scale: 1,
+  translateX: centringOffset(width, bounds.minX, bounds.w),
+  translateY: centringOffset(height, bounds.minY, bounds.h),
+})
+
+export function figureFit(
+  bounds: FigureBounds,
+  width: number,
+  height: number,
+  pixelRows: boolean,
+  padding?: Parameters<typeof fitTransform>[4],
+) {
+  return (
+    fitTransform(bounds, width, height, pixelRows, padding) ??
+    centredUnscaled(bounds, width, height)
+  )
 }
