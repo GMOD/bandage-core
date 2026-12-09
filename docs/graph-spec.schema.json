@@ -180,7 +180,7 @@
                 "enum": ["fold"]
               },
               "threshold": {
-                "description": "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph",
+                "description": "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph and as `auto` is where it comes to under 50 bp in a figure with no host",
                 "anyOf": [
                   { "enum": ["auto"] },
                   { "type": "number", "minimum": 0 }

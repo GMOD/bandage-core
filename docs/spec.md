@@ -250,7 +250,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `transform[].type` | `fold`, `merge`, `unstrand`; required |  | the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone |
-| `transform[].threshold` | `auto`, or a number of 0 or more; required in a `fold` step |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph |
+| `transform[].threshold` | `auto`, or a number of 0 or more; required in a `fold` step |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph and as `auto` is where it comes to under 50 bp in a figure with no host |
 | `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback, as either is on a graph without walks |
 | `transform[].sites[].leaves` | a number; required |  | the reference position where a site left open leaves the reference |
 | `transform[].sites[].rejoins` | a number; required |  | the reference position where it rejoins the reference |
@@ -432,7 +432,9 @@ amount.
   in the same way
 - `null` turns off a channel that can be off: `nodes.encoding.opacity` fades
   nothing, a lift included, and `sites.encoding.lightness` draws a band one ink
-  throughout. Every other channel refuses `null`
+  throughout. Every other channel refuses `null`. A host whose config reads
+  `null` as a reset, as a JBrowse track's does, states it from a view's spec
+  alone
 
 Each channel takes the keys below; a scale key whose values a channel narrows
 lists them.
@@ -559,12 +561,48 @@ The reader also refuses:
 
 ## Fallbacks
 
-The reader refuses only what is malformed: a key the grammar does not have, a
-value outside its list, a wrong type. Drawing a spec on a graph refuses nothing
-the reader took, and drops no stated key without a word. `resolveGraphSpec` and
-`figureData` return a fallback for each key the drawing was made without, or
-with another value than the spec gave, and `bandage-figure` prints every one but
-a `default` as a warning.
+The reader refuses what is malformed: a key the grammar does not have, a value
+outside its list, a wrong type, a combination no graph could draw. Past the
+reader a drawing is refused only where there is none to make: a figure draws no
+`tubemap`, `tubemapref` or `walkrows` layout, and `bandage-figure` stops with no
+`data.url`, no `data.region` for a cut, a region past `data.limits.bp` and a
+`tabix` index. Everything else the reader took is drawn, and a stated key the
+drawing was made without, or with another value than the spec gave, comes back
+as a fallback from `resolveGraphSpec` and `figureData`. `bandage-figure` prints
+every one but a `default` as a warning.
+
+A test holds this for every key in the tables above but the **Host** ones:
+stated off its default under each of `force`, `anchored`, `ordered` and
+`samplerows`, with and without a fold, lifted walks, the rows and genes, and
+each scale key beside each scale type, a key changes the figure or its tables,
+is named by a fallback, or is one of the keys quiet on purpose:
+
+- **Stated at its default**: the value in the tables above or the one the graph
+  gives it unset, such as a scale's `type`, `scheme` or measured domain; a flag
+  stated `false` that is off unset; `scale.clamp: true`; a width or opacity
+  `scale.type: "linear"`; an opacity `value` of 1; a `domainMid` at the middle
+  of its domain
+- **Read before the drawing, or by a host**: the **Host** keys and `$schema`;
+  `data.haplotypes` without `rows.show`, which a cut keeps; a `data.reference`
+  no walk has on a graph anchored by its tags, which may be a host's assembly
+  name
+- **Nothing in the graph for it to act on**: `scale.invalid` where every mark
+  has a value; a `scale.domain` that holds none of the values drawn; a deletion
+  width's scale where every deletion is walked once; a link's colour or opacity
+  under a lift, where only its arrowheads keep its own ink;
+  `nodes.encoding.opacity` with no walk lifted; `ends.show`, `genes.show`,
+  `labels.loops.show` and `labels.lengths.show` stated `false` where none shows;
+  a width's `scale.names` and `legend` where no thickness key is drawn; a walk
+  by `progress` on an ordinal scale; `frame: "drawing"` where the region is the
+  whole drawing; a `height` the drawing does not reach; `rows.sort` where the
+  rows already stand so; `layout.linear` where every arrow is over a pixel;
+  `resolve.scale.strokeWidth: "independent"` where links and nodes span the same
+  passes
+
+The test draws one graph, so a key another graph leaves nothing to act on may be
+quiet there too. A tube map and walk rows, which a host draws over core's
+layout, are outside it: the resolver names what core's layout does not read
+there, and a host names the rest.
 
 A fallback is `{ path, code, level, stated, drew, reason }`:
 

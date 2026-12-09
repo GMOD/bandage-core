@@ -73,7 +73,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'transform[].type':
     "the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
   'transform[].threshold':
-    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph",
+    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph and as `auto` is where it comes to under 50 bp in a figure with no host",
   'transform[].sites':
     "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback, as either is on a graph without walks",
   'transform[].sites[].leaves':

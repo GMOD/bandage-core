@@ -501,6 +501,9 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - The reader takes `null` on those two and no other, since a line has a width
     and a node a colour, and a channel with no default is off unset
   - An empty channel, `{}`, is the default
+  - Not every host can state it: a JBrowse track's config reads `null` as a
+    reset to its default, so there a channel is turned off from a view's spec
+    alone
 - **`lightness`** is a graph channel: a colour mixed toward the paper, opaque,
   as a site pales past its shortest haplotypes
   - Each site channel takes its own default (`siteEncoding.ts`
@@ -560,15 +563,59 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
 
 ### Fallbacks
 
-- **A stated key is never silent.** The reader refuses what is malformed: a key
-  the grammar does not have, a value outside its list, a wrong type, and what no
-  graph could draw, as a field beside a value
+- **The reader refuses what is malformed**: a key the grammar does not have, a
+  value outside its list, a wrong type, and what no graph could draw, as a field
+  beside a value or `labels.nodes.field` by `lifted`
   - It runs its checks between keys on whatever parts did read (read
     `readableParts`), so one problem hides no other
-- **Past the reader nothing is refused**, since a host that switches layout mode
-  or loads another graph must not have its stored spec turn into an error, and
-  nothing stated is dropped without a word. `resolveGraphSpec` returns
-  `{ spec, fallbacks }`, and `figureScene` adds what only the figure knows
+- **A stated key is never silent, as far as `neverSilent.test.ts` reaches.** It
+  states every key the reader accepts, but the host-drawn and `$schema`, off its
+  default, and holds each to one of three: the figure or its tables differ from
+  the same spec without it, a fallback names it or a key over or under it, or it
+  stands in the test's table of keys quiet on purpose
+  - Each key is tried under the four modes a figure draws, `force`, `anchored`,
+    `ordered` and `samplerows`, bare and with a fold, two lifted walks, the rows
+    and genes together, and under `anchored` with each of the four taken away
+  - Each key of a channel's scale is tried beside each scale type, on an
+    anchored drawing
+  - The converse holds too: a key a fallback calls `inapplicable`, with nothing
+    drawn in its place, leaves the drawing as it was
+  - It draws one graph, so the rule holds for what that graph has: a key another
+    graph leaves nothing to act on may be quiet there. A tube map and walk rows,
+    which a host draws, are held by the tests beside `inapplicable.ts`
+- **Keys quiet on purpose** are the test's `QUIET_ON_PURPOSE`, each with its
+  reason, of three kinds:
+  - Stated at its default: the value `GRAPH_DEFAULTS` holds or the resolver
+    gives it unset on this graph, a flag stated `false` that is off unset,
+    `scale.clamp: true`, a width or opacity `scale.type: 'linear'`, an opacity
+    `value` of 1, the `scheme` its field takes and a `domainMid` at the middle
+    of its domain
+  - Read before core or by a host: the host-drawn keys, `$schema`,
+    `data.haplotypes` without `rows.show`, which a cut keeps, and a
+    `data.reference` no walk has on a graph its tags anchor, as a folded one is,
+    which may be a host's assembly name
+  - Nothing in the graph drawn for it to act on: `scale.invalid` where every
+    mark has a value, a `scale.domain` holding none of the values drawn, a
+    deletion width's scale where every deletion is walked once, a link's colour
+    or opacity under a lift, where only its arrowheads keep its own ink,
+    `nodes.encoding.opacity` with no walk lifted, `ends.show`, `genes.show`,
+    `labels.loops.show` and `labels.lengths.show` stated `false` where none
+    shows, the thickness key's `names` and `legend` where no thickness key is
+    drawn, a walk by `progress` on an ordinal scale, `frame: 'drawing'` where
+    the region is the whole drawing, a `height` the drawing does not reach,
+    `rows.sort` where the rows stand so already, `layout.linear` where every
+    arrow is over a pixel and `resolve.scale.strokeWidth: 'independent'` where
+    links and nodes span the same passes
+- **Past the reader a drawing is refused only where there is none to make**,
+  since a host that switches layout mode or loads another graph must not have
+  its stored spec turn into an error. `resolveGraphSpec` returns
+  `{ spec, fallbacks }` and refuses nothing, and `figureScene` adds what only
+  the figure knows. Two refusals remain, each kept because no other drawing
+  would be the one asked for:
+  - `laidOutGraph` throws for `tubemap`, `tubemapref` and `walkrows`, which a
+    figure does not draw
+  - `bandage-figure` stops with no `data.url`, no `data.region` for a cut, a
+    region past `data.limits.bp` and a `tabix` index (`cliRefusals`)
 - **A fallback is one record on one channel**,
   `{ path, code, level, stated, drew, reason }` (`grammar/fallbacks.ts`)
   - docs/spec.md's [Fallbacks](../docs/spec.md#fallbacks) says what each member
@@ -597,8 +644,10 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   graph as `foldRefusal`, and the resolver names it at the step's `transform[i]`
   - The refusal is foldedCut's, or the step's own where its threshold is 0 or a
     number under `THREAD_FOLD_MIN_BP`
-  - `auto` under it draws the walks whole with no word, as a host zoomed in past
-    its fold does
+  - `auto` under it draws the walks whole, with no word from the resolver, as a
+    host zoomed in past its fold does. The step records why on the graph as
+    `autoFoldShortfall`, and a figure with no host, which has no zoom, names it
+    `fold-nothing` (`figureScene`), unless it draws a pane at its `view`
 
 ### Tube maps
 
