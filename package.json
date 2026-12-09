@@ -48,8 +48,9 @@
     "test:watch": "vitest",
     "bench": "vitest bench --run",
     "autogen": "node scripts/autogen.ts",
+    "smoke": "node scripts/smoke-cli.mjs",
     "prepack": "pnpm build",
-    "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && scripts/claims-gate.sh",
+    "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm smoke && scripts/claims-gate.sh",
     "version": "node scripts/version.mjs",
     "postversion": "git push --follow-tags"
   },
