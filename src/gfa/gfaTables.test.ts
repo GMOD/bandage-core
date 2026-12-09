@@ -145,3 +145,19 @@ test('a GFA of P lines counts the segments its reference passes more than once a
   )
   expect(graph.revisited).toBe(1)
 })
+
+test.each(['chr1:100-106', 'grch38#1#chr6:100-106', 'grch38#1#chr6:101-106'])(
+  'the P line %s is written back under the name it has',
+  name => {
+    const text = gfa(
+      'S\ta\tACGT',
+      'S\tb\tAC',
+      'L\ta\t+\tb\t+\t0M',
+      `P\t${name}\ta+,b+\t*`,
+    )
+    expect(graphTablesGFA(gfaTables(text)).split('\n').at(-1)).toBe(
+      `P\t${name}\ta+,b+\t*`,
+    )
+    expectSameGraph(text)
+  },
+)

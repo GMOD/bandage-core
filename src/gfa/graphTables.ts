@@ -732,8 +732,9 @@ function graphGaps(t: GapTable, ids: ArrayLike<string>) {
  *
  * The tables as GFA text: a header that states their `revisited` where they
  * have one, S lines in table order, a placeholder's tagged `nl:i:1`, then L
- * lines, then a W line per walk, or a P line for a walk whose name has fewer
- * than three PanSN parts
+ * lines, then a W line per walk, or a P line for a walk a P line stated,
+ * under the name it has, and for one whose name has fewer than three PanSN
+ * parts
  *
  * @category Loading a graph
  */
@@ -742,7 +743,7 @@ export function graphTablesGFA({
   links,
   walks,
   revisited,
-}: Pick<GraphTables, 'nodes' | 'links' | 'walks'> &
+}: Pick<GfaTables, 'nodes' | 'links' | 'walks'> &
   Partial<Pick<GraphTables, 'revisited'>>) {
   const { names } = nodes
   const lines = [
@@ -770,7 +771,8 @@ export function graphTablesGFA({
   }
   for (let p = 0; p < walks.names.length; p++) {
     const name = walks.names[p]!
-    const fields = panSNFields(name)
+    const stated = walks.pLines?.[p] === 1
+    const fields = stated ? undefined : panSNFields(name)
     const start = walks.starts[p]!
     const end = walks.ends[p]!
     const steps = []
@@ -780,7 +782,7 @@ export function graphTablesGFA({
     lines.push(
       fields
         ? `W\t${fields.sample}\t${fields.haplotype}\t${fields.contig}\t${end >= start ? `${start}\t${end}` : '*\t*'}\t${steps.map(([id, rev]) => (rev ? '<' : '>') + id).join('')}`
-        : `P\t${pLineName(name, start, end)}\t${steps.map(([id, rev]) => id + (rev ? '-' : '+')).join(',')}\t*`,
+        : `P\t${stated ? name : pLineName(name, start, end)}\t${steps.map(([id, rev]) => id + (rev ? '-' : '+')).join(',')}\t*`,
     )
   }
   return lines.join('\n')
