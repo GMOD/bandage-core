@@ -11,7 +11,7 @@ import {
   walkLayerOf,
   walkSpecOf,
 } from './resolve'
-import { UNIFORM_COLOR } from './scale'
+import { UNIFORM_COLOR, compileColorScale, compileWidthScale } from './scale'
 
 import type { Graph } from '../types'
 import type { WalkLayer } from '../walkEncoding'
@@ -86,6 +86,76 @@ test('a stated domain stays as stated', () => {
   expect(spec.nodes?.encoding?.color?.scale).toMatchObject({
     domainMin: 1,
     domainMax: 2,
+  })
+})
+
+const zeroDepth: Graph = {
+  name: 'unwalked',
+  nodes: [
+    { id: 'a+', name: 'a', length: 10, depth: 0 },
+    { id: 'b+', name: 'b', length: 20, depth: 3 },
+    { id: 'c+', name: 'c', length: 30, depth: 12 },
+  ],
+  edges: [
+    { from: 'a+', to: 'b+' },
+    { from: 'b+', to: 'c+' },
+  ],
+}
+
+test("a log scale's measured domain starts at the least value above zero, where it started at 0 and every width was NaN", () => {
+  const byLog = { field: 'depth', scale: { type: 'log' } } as const
+  const { spec } = resolved(
+    {
+      nodes: {
+        encoding: { color: byLog, strokeWidth: byLog, opacity: byLog },
+      },
+      links: {
+        encoding: {
+          color: { field: 'skipped', scale: { type: 'log' } },
+          strokeWidth: { field: 'skipped', scale: { type: 'log' } },
+          opacity: { field: 'skipped', scale: { type: 'log' } },
+        },
+      },
+      deletions: { encoding: { strokeWidth: byLog } },
+    },
+    zeroDepth,
+  )
+  const nodes = spec.nodes?.encoding
+  const links = spec.links?.encoding
+  expect(nodes?.color?.scale).toMatchObject({ domainMin: 3, domainMax: 12 })
+  expect(nodes?.strokeWidth?.scale).toMatchObject({ domainMin: 3 })
+  expect(nodes?.opacity?.scale).toMatchObject({ domainMin: 3 })
+  for (const scale of [
+    links?.color?.scale,
+    links?.strokeWidth?.scale,
+    links?.opacity?.scale,
+    spec.deletions?.encoding?.strokeWidth?.scale,
+  ]) {
+    expect(scale?.domainMin).toBeGreaterThan(0)
+  }
+  const px = compileWidthScale(nodes?.strokeWidth?.scale)
+  expect([0, 3, 12].map(depth => px(depth))).toEqual([0.5, 1, 6])
+  const linkColor = compileColorScale(links?.color?.scale)
+  expect(Number.isFinite(linkColor(0))).toBe(true)
+})
+
+test('a log scale keeps the domain it states', () => {
+  const { spec } = resolved(
+    {
+      nodes: {
+        encoding: {
+          strokeWidth: {
+            field: 'depth',
+            scale: { type: 'log', domainMin: 2, domainMax: 50 },
+          },
+        },
+      },
+    },
+    zeroDepth,
+  )
+  expect(spec.nodes?.encoding?.strokeWidth?.scale).toMatchObject({
+    domainMin: 2,
+    domainMax: 50,
   })
 })
 

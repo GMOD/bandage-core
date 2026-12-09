@@ -15,6 +15,7 @@ import {
   LINK_NUMBER_FIELDS,
   NODE_FIELDS,
   NODE_NUMBER_FIELDS,
+  NOMINAL_FIELDS,
   REFERENCE_LABEL_FIELDS,
   RESOLUTIONS,
   FACET_BY,
@@ -37,7 +38,7 @@ import {
   WALK_COLOR_SCHEMES,
 } from './spec'
 
-import type { GraphSpec } from './spec'
+import type { ColorScale, GraphSpec, NumberScale, ScaleType } from './spec'
 
 export interface Problem {
   path: string
@@ -860,6 +861,127 @@ function nodeFieldProblems(read: GraphSpec) {
   )
 }
 
+const NUMBERED_DOMAIN_TYPES: readonly ScaleType[] = [
+  'linear',
+  'log',
+  'sqrt',
+  'threshold',
+]
+
+const typeByField = (field: string | undefined): ScaleType =>
+  field !== undefined && NOMINAL_FIELDS.includes(field) ? 'ordinal' : 'linear'
+
+interface ScaledChannel {
+  path: string
+  scale: ColorScale<string> | NumberScale | undefined
+  typeUnset: ScaleType
+}
+
+// typeUnset is the type the resolver gives a scale that states none
+function scaledChannels(read: GraphSpec): ScaledChannel[] {
+  const nodeEncoding = read.nodes?.encoding
+  const linkEncoding = read.links?.encoding
+  const nodeColorField = nodeEncoding?.color?.field
+  const tubeColor = read.tubes?.encoding?.color
+  return [
+    {
+      path: 'nodes.encoding.color',
+      scale: nodeEncoding?.color?.scale,
+      typeUnset:
+        nodeColorField === undefined ||
+        NODE_FIELDS.some(known => known === nodeColorField)
+          ? typeByField(nodeColorField)
+          : 'ordinal',
+    },
+    {
+      path: 'nodes.encoding.strokeWidth',
+      scale: nodeEncoding?.strokeWidth?.scale,
+      typeUnset: 'linear',
+    },
+    {
+      path: 'nodes.encoding.opacity',
+      scale: nodeEncoding?.opacity?.scale,
+      typeUnset: 'linear',
+    },
+    {
+      path: 'links.encoding.color',
+      scale: linkEncoding?.color?.scale,
+      typeUnset: typeByField(linkEncoding?.color?.field),
+    },
+    {
+      path: 'links.encoding.strokeWidth',
+      scale: linkEncoding?.strokeWidth?.scale,
+      typeUnset: 'linear',
+    },
+    {
+      path: 'links.encoding.opacity',
+      scale: linkEncoding?.opacity?.scale,
+      typeUnset: 'linear',
+    },
+    {
+      path: 'deletions.encoding.strokeWidth',
+      scale: read.deletions?.encoding?.strokeWidth?.scale,
+      typeUnset: 'linear',
+    },
+    {
+      path: 'tubes.encoding.color',
+      scale: tubeColor?.scale,
+      typeUnset: tubeColor?.field === 'count' ? 'linear' : 'ordinal',
+    },
+    ...(read.walks ?? []).map((lifted, i) => {
+      const field = lifted.encoding?.color?.field
+      return {
+        path: `walks[${i}].encoding.color`,
+        scale: lifted.encoding?.color?.scale,
+        typeUnset: field === 'pass' ? 'ordinal' : typeByField(field),
+      }
+    }),
+  ]
+}
+
+function scaleDomainProblems(read: GraphSpec): Problem[] {
+  return scaledChannels(read).flatMap(({ path, scale, typeUnset }) => {
+    const type = scale?.type ?? typeUnset
+    const domain = scale?.domain ?? []
+    const ends = [
+      ['domainMin', scale?.domainMin],
+      ['domainMid', scale?.domainMid],
+      ['domainMax', scale?.domainMax],
+    ] as const
+    return [
+      ...(NUMBERED_DOMAIN_TYPES.includes(type) &&
+      domain.some(value => typeof value !== 'number')
+        ? [
+            {
+              path: `${path}.scale.domain`,
+              message: `takes numbers under a ${type} scale, not ${shown(domain)}: only an ordinal scale's domain names values`,
+            },
+          ]
+        : []),
+      ...(type === 'log' && domain.some(value => Number(value) <= 0)
+        ? [
+            {
+              path: `${path}.scale.domain`,
+              message: `takes numbers above 0 under a log scale, not ${shown(domain)}`,
+            },
+          ]
+        : []),
+      ...(type === 'log'
+        ? ends.flatMap(([key, end]) =>
+            end !== undefined && end <= 0
+              ? [
+                  {
+                    path: `${path}.scale.${key}`,
+                    message: `takes a number above 0 under a log scale, not ${end}`,
+                  },
+                ]
+              : [],
+          )
+        : []),
+    ]
+  })
+}
+
 /**
  * Reads a spec, refusing a key the grammar does not have, and returns the spec
  * or its problems
@@ -878,6 +1000,7 @@ export function readGraphSpec(value: unknown) {
           ...transformProblems(read.transform),
           ...sampleFieldProblems(read),
           ...nodeFieldProblems(read),
+          ...scaleDomainProblems(read),
         ]
       : []),
   ]

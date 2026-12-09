@@ -440,8 +440,8 @@ nothing, and is refused.
 | `field` | `order`, `depth`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `haplotypes`, `count`, `walk`, `pass`, `progress`, `position`, or a string | the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both |
 | `value` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | one colour or amount for every mark |
 | `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names |
-| `scale.domain` | a list, each a string or a number | an ordinal scale's values, or a threshold scale's cuts |
-| `scale.domainMin` | a number | a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position` |
+| `scale.domain` | a list, each a string or a number | an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log` |
+| `scale.domainMin` | a number | a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range |
 | `scale.domainMax` | a number | a continuous domain's top |
 | `scale.domainMid` | a number | the value a ramp's middle stop sits at |
 | `scale.reverse` | true or false | turns the range round |
@@ -449,7 +449,7 @@ nothing, and is refused.
 | `scale.scheme` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`, or an object of the keys below | a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random` |
 | `scale.scheme.name` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange` | the scheme, where it is stated as an object |
 | `scale.scheme.extent` | two values, each a number from 0 to 1 | the part of the scheme taken, from 0 to 1 |
-| `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme` |
+| `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest |
 | `scale.unknown` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a value outside the domain |
 | `scale.invalid` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency |
 | `scale.clamp` | true or false | holds a value past the domain at its end |
@@ -468,6 +468,10 @@ The reader also refuses:
   `tubes.encoding.color.field` other than `walk`, `sample`, `haplotype` or
   `count`, without `data.samples`
 - a channel stating both `field` and `value`
+- a `scale.domain` holding a name on a `linear`, `log`, `sqrt` or `threshold`
+  scale, whether the scale states that type or takes it from its field
+- a `scale.domain`, `domainMin`, `domainMid` or `domainMax` of 0 or less on a
+  `log` scale
 - `rainbow` as a walk's scheme beside a field other than `position`
 - a `walks[].passes` list that names passes both by span and by number, or a
   number twice

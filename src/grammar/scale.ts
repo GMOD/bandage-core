@@ -147,20 +147,28 @@ type Curve = keyof typeof curves
 const curveOf = (type: NumberScale['type']): Curve =>
   type === 'log' || type === 'sqrt' ? type : 'linear'
 
+const LOG_DOMAIN_FLOOR = 1
+
 function domainEnds(scale: ColorScale | NumberScale, from: number) {
   const numbers = (scale.domain ?? []).map(Number)
+  const lo = scale.domainMin ?? numbers[0] ?? from
   return {
-    lo: scale.domainMin ?? numbers[0] ?? from,
+    lo: scale.type === 'log' && !(lo > 0) ? LOG_DOMAIN_FLOOR : lo,
     hi: scale.domainMax ?? numbers.at(-1) ?? 1,
   }
 }
 
 function fraction(scale: ColorScale | NumberScale, flat: number, from = 0) {
-  const f = curves[curveOf(scale.type)]
+  const curve = curves[curveOf(scale.type)]
   const { lo, hi } = domainEnds(scale, from)
+  const f = scale.type === 'log' ? (v: number) => curve(v > 0 ? v : lo) : curve
   const mid = scale.domainMid
-  const span = (a: number, b: number) => (v: number) =>
-    f(b) === f(a) ? flat : (f(v) - f(a)) / (f(b) - f(a))
+  const span = (a: number, b: number) => {
+    const length = f(b) - f(a)
+    return Number.isFinite(length) && length !== 0
+      ? (v: number) => (f(v) - f(a)) / length
+      : () => flat
+  }
   const t =
     mid === undefined
       ? span(lo, hi)
@@ -321,7 +329,7 @@ function proportional(scale: NumberScale, width: boolean) {
   const high = range.at(-1) ?? low
   const anchored = width && scale.type !== 'log'
   const from = anchored ? 0 : low
-  const t = fraction(scale, 0, scale.type === 'log' ? 1 : 0)
+  const t = fraction(scale, 0)
   const clamp = scale.clamp ?? true
   return (v: number) => {
     const px = from + (high - from) * t(v)
@@ -363,10 +371,20 @@ function compileNumbers(scale: NumberScale, width: boolean) {
       : numberOf(value)
 }
 
+const isContinuous = (type: NumberScale['type']) =>
+  type === undefined || type === 'linear' || type === 'log' || type === 'sqrt'
+
+function thinToWide(scale: NumberScale): NumberScale {
+  const range = scale.range ?? []
+  return isContinuous(scale.type) && range[0]! > range.at(-1)!
+    ? { ...scale, range: range.toReversed(), reverse: !scale.reverse }
+    : scale
+}
+
 // Linear and sqrt widths run from zero, drawn as a hairline beneath the range;
 // a log width runs between the range's ends
 export const compileWidthScale = (scale: NumberScale = {}) =>
-  compileNumbers(scale, true)
+  compileNumbers(thinToWide(scale), true)
 
 export const compileUnitScale = (scale: NumberScale = {}) =>
   compileNumbers(scale, false)

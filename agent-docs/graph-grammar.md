@@ -166,7 +166,16 @@ Each holds for every host that draws through core.
   walk, and the key's stops are that scale's
 - **Scale types** add `sqrt`, whose default domain centres on the
   length-weighted mean depth, as by-depth widths do. A width scale maps zero to
-  a hairline beneath its range, as unwalked nodes draw at 0.5 px
+  a hairline beneath its range, as unwalked nodes draw at 0.5 px, and reads its
+  range thin to wide, so a range stated wide to thin is the scale reversed
+- **A `log` scale's domain lies above zero.** The resolver measures its bottom
+  as the field's least value above zero, the reader refuses a stated `domain`,
+  `domainMin`, `domainMid` or `domainMax` of 0 or less, and a value of 0 or less
+  draws at the bottom of the range
+- **A domain holds numbers on every scale but an ordinal one**, whose domain
+  names values: the reader refuses a name in the domain of a `linear`, `log`,
+  `sqrt` or `threshold` scale, by the type the scale states or the one its field
+  gives it
 - **A stated `range` wins over `scheme`** on every colour scale type: a ramp
   runs through the range's colours, an ordinal scale deals them, and a threshold
   scale paints its bins with them. The scheme colours only where no range is

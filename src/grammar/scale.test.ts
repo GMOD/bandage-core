@@ -405,6 +405,58 @@ describe('compiled scales', () => {
   })
 })
 
+test('a log width over a domain that starts at zero is a width for every value, where each was NaN', () => {
+  const px = compileWidthScale({
+    type: 'log',
+    domainMin: 0,
+    domainMax: 4,
+    range: [1, 6],
+  })
+  const widths = [1, 2, 3, 4].map(depth => px(depth))
+  expect(widths.every(width => Number.isFinite(width))).toBe(true)
+  expect(widths).toEqual(widths.toSorted((a, b) => a - b))
+  expect(widths.at(-1)).toBe(6)
+  expect(px(0)).toBeLessThanOrEqual(1)
+})
+
+test('a log opacity leaves a value of zero at the bottom of its range, clamped or not', () => {
+  const scale = {
+    type: 'log',
+    domainMin: 1,
+    domainMax: 100,
+    range: [0.2, 1],
+  } as const
+  expect(compileUnitScale(scale)(0)).toBe(0.2)
+  expect(compileUnitScale({ ...scale, clamp: false })(0)).toBe(0.2)
+})
+
+test('a width range stated wide to thin draws the least value widest, where every value drew the wide end', () => {
+  const px = compileWidthScale({ domainMin: 0, domainMax: 4, range: [6, 1] })
+  const turned = compileWidthScale({
+    domainMin: 0,
+    domainMax: 4,
+    range: [1, 6],
+    reverse: true,
+  })
+  const widths = [1, 2, 3, 4].map(depth => px(depth))
+  expect(widths).toEqual([1, 2, 3, 4].map(depth => turned(depth)))
+  expect(widths).toEqual([4.5, 3, 1.5, 1])
+})
+
+test('a colour scale paints a value whatever its domain: a log scale from zero, and a linear one over names, threw in the gradient', () => {
+  const fromZero = compileColorScale({
+    type: 'log',
+    domainMin: 0,
+    domainMax: 1000,
+    scheme: 'length',
+  })
+  expect(fromZero(0)).toBe(fromZero(1))
+  expect(fromZero(-5)).toBe(fromZero(1))
+  expect(fromZero(1000)).not.toBe(fromZero(1))
+  const overNames = compileColorScale({ type: 'linear', domain: ['a', 'b'] })
+  expect(overNames(3)).toBe(overNames(7))
+})
+
 test('a random scale paints a value outside its stated domain in unknown, as an ordinal scale does', () => {
   const random = compileColorScale({
     type: 'ordinal',

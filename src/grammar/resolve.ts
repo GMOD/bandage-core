@@ -96,6 +96,31 @@ function extent(values: readonly (number | string | undefined)[]) {
     : { min: 0, max: 1 }
 }
 
+const leastPositive = (values: readonly FieldValue[]) =>
+  values.reduce<number>(
+    (least, v) => (typeof v === 'number' && v > 0 && v < least ? v : least),
+    Number.POSITIVE_INFINITY,
+  )
+
+const UNMEASURED_LOG_FLOOR = 1
+
+function aboveZeroUnderLog<S extends ColorScale | NumberScale>(
+  scale: S,
+  values: () => readonly FieldValue[],
+): S {
+  const startsAtZero =
+    scale.type === 'log' &&
+    scale.domainMin !== undefined &&
+    scale.domainMin <= 0
+  const least = startsAtZero ? leastPositive(values()) : undefined
+  return least === undefined
+    ? scale
+    : {
+        ...scale,
+        domainMin: Number.isFinite(least) ? least : UNMEASURED_LOG_FLOOR,
+      }
+}
+
 const nodeValues = (field: NodeColumn, context: Context) =>
   loaded(context.graph).map(node => nodeValue(node, field, context.fields))
 
@@ -190,20 +215,25 @@ function nodeColor(
     ? stated
     : {
         ...stated,
-        scale: {
-          ...(continuous && !hasDomain(scale)
-            ? colorDomain(field, context)
-            : {}),
-          ...(type === 'ordinal' && !isNodeField(field) && !scale.domain
-            ? { domain: columnValues(field, context) }
-            : {}),
-          type,
-          ...(defaultScheme(field) && !scale.range
-            ? { scheme: defaultScheme(field) }
-            : {}),
-          ...(INVALID_COLORS[field] ? { invalid: INVALID_COLORS[field] } : {}),
-          ...scale,
-        },
+        scale: aboveZeroUnderLog(
+          {
+            ...(continuous && !hasDomain(scale)
+              ? colorDomain(field, context)
+              : {}),
+            ...(type === 'ordinal' && !isNodeField(field) && !scale.domain
+              ? { domain: columnValues(field, context) }
+              : {}),
+            type,
+            ...(defaultScheme(field) && !scale.range
+              ? { scheme: defaultScheme(field) }
+              : {}),
+            ...(INVALID_COLORS[field]
+              ? { invalid: INVALID_COLORS[field] }
+              : {}),
+            ...scale,
+          },
+          () => nodeValues(field, context),
+        ),
       }
 }
 
@@ -296,6 +326,8 @@ function nodeWidth(
   const hidden = counted && countsPasses && passesUncounted(graph)
   const scale = channel.scale ?? {}
   const linear = isDepthLinear(channel)
+  const field = channel.field
+  const values = () => (field === undefined ? [] : nodeValues(field, context))
   return channel.field === undefined
     ? channel
     : linear && !counted
@@ -325,29 +357,36 @@ function nodeWidth(
             : channel.field === 'frequency'
               ? {
                   ...channel,
-                  scale: {
-                    domainMin: 0,
-                    domainMax: DEPTH_SPREAD,
-                    range: widthRange(channel, thickness),
-                    invalid: thickness,
-                    ...scale,
-                  },
+                  scale: aboveZeroUnderLog(
+                    {
+                      domainMin: 0,
+                      domainMax: DEPTH_SPREAD,
+                      range: widthRange(channel, thickness),
+                      invalid: thickness,
+                      ...scale,
+                    },
+                    values,
+                  ),
                 }
               : {
                   ...channel,
-                  scale: {
-                    ...(hasDomain(scale)
-                      ? {}
-                      : {
-                          domainMin: 0,
-                          domainMax: extent(nodeValues(channel.field, context))
-                            .max,
-                        }),
-                    range: widthRange(channel, thickness),
-                    ...scale,
-                  },
+                  scale: aboveZeroUnderLog(
+                    {
+                      ...(hasDomain(scale)
+                        ? {}
+                        : { domainMin: 0, domainMax: extent(values()).max }),
+                      range: widthRange(channel, thickness),
+                      ...scale,
+                    },
+                    values,
+                  ),
                 }
 }
+
+const linkValues = (field: LinkField, context: Context) =>
+  context.graph.edges.map((edge, i) =>
+    LINK_ACCESSORS[field](edge, i, context.fields),
+  )
 
 function linkWidth(
   channel: NonNullable<LinkEncoding['strokeWidth']>,
@@ -356,6 +395,7 @@ function linkWidth(
 ): NumberChannel<LinkNumberField> {
   const { graph } = context
   const scale = channel.scale ?? {}
+  const values = () => linkValues(channel.field ?? 'depth', context)
   const shareNodes = context.shared && isDepthLinear(nodes) && nodes?.scale
   return channel.field === undefined
     ? channel
@@ -372,29 +412,19 @@ function linkWidth(
         ? { ...channel, scale: { ...shareNodes, ...scale } }
         : {
             ...channel,
-            scale: {
-              domainMin: 0,
-              domainMax: isDepthLinear(channel)
-                ? mostPasses(graph, false)
-                : extent(
-                    graph.edges.map((edge, i) =>
-                      LINK_ACCESSORS[channel.field ?? 'depth'](
-                        edge,
-                        i,
-                        context.fields,
-                      ),
-                    ),
-                  ).max,
-              range: [MIN_WALKS_PX, nodeThickness(nodes)],
-              ...scale,
-            },
+            scale: aboveZeroUnderLog(
+              {
+                domainMin: 0,
+                domainMax: isDepthLinear(channel)
+                  ? mostPasses(graph, false)
+                  : extent(values()).max,
+                range: [MIN_WALKS_PX, nodeThickness(nodes)],
+                ...scale,
+              },
+              values,
+            ),
           }
 }
-
-const linkValues = (field: LinkField, context: Context) =>
-  context.graph.edges.map((edge, i) =>
-    LINK_ACCESSORS[field](edge, i, context.fields),
-  )
 
 const LINK_DEFAULT_SCHEMES: Partial<Record<LinkField, Scheme>> = {
   depth: 'depth',
@@ -415,16 +445,21 @@ function linkColor(
     ? channel
     : {
         ...channel,
-        scale: {
-          ...(continuous && !hasDomain(scale)
-            ? { domainMin: min, domainMax: max }
-            : {}),
-          type,
-          ...(scale.range
-            ? {}
-            : { scheme: type === 'ordinal' ? 'random' : (scheme ?? 'depth') }),
-          ...scale,
-        },
+        scale: aboveZeroUnderLog(
+          {
+            ...(continuous && !hasDomain(scale)
+              ? { domainMin: min, domainMax: max }
+              : {}),
+            type,
+            ...(scale.range
+              ? {}
+              : {
+                  scheme: type === 'ordinal' ? 'random' : (scheme ?? 'depth'),
+                }),
+            ...scale,
+          },
+          () => linkValues(field, context),
+        ),
       }
 }
 
@@ -440,12 +475,15 @@ function opacity<F extends string>(
       ? { ...channel, scale: { domainMin: 0, domainMax: 1, ...channel.scale } }
       : {
           ...channel,
-          scale: {
-            domainMin: min,
-            domainMax: max,
-            range: [FADED_ALPHA, 1],
-            ...channel.scale,
-          },
+          scale: aboveZeroUnderLog(
+            {
+              domainMin: min,
+              domainMax: max,
+              range: [FADED_ALPHA, 1],
+              ...channel.scale,
+            },
+            () => values(field),
+          ),
         }
 }
 
@@ -464,12 +502,15 @@ function deletionWidth(
         encoding: {
           strokeWidth: {
             ...channel,
-            scale: {
-              domainMin: 0,
-              domainMax: extent(linkValues(field, context)).max,
-              range: [connector, connector * DELETION_SPREAD],
-              ...channel.scale,
-            },
+            scale: aboveZeroUnderLog(
+              {
+                domainMin: 0,
+                domainMax: extent(linkValues(field, context)).max,
+                range: [connector, connector * DELETION_SPREAD],
+                ...channel.scale,
+              },
+              () => linkValues(field, context),
+            ),
           },
         },
       }

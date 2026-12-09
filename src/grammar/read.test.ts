@@ -404,6 +404,85 @@ test('an opacity is a share of full ink, from 0 to 1, for nodes and links alike'
   }
 })
 
+test("a linear, log, sqrt or threshold scale's domain is numbers, stated or taken from its field, and only an ordinal scale's names values", () => {
+  const colorBy = (field: string, scale: object) => ({
+    nodes: { encoding: { color: { field, scale } } },
+  })
+  for (const type of ['linear', 'log', 'sqrt', 'threshold']) {
+    expect(problemsOf(colorBy('depth', { type, domain: ['a', 'b'] }))).toEqual([
+      {
+        path: 'nodes.encoding.color.scale.domain',
+        message: `takes numbers under a ${type} scale, not ["a","b"]: only an ordinal scale's domain names values`,
+      },
+    ])
+    expect(problemsOf(colorBy('depth', { type, domain: [2, 4] }))).toEqual([])
+  }
+  expect(
+    problemsOf(colorBy('depth', { domain: ['a', 'b'] })).map(p => p.path),
+  ).toEqual(['nodes.encoding.color.scale.domain'])
+  expect(problemsOf(colorBy('node', { domain: ['a', 'b'] }))).toEqual([])
+  expect(
+    problemsOf({
+      data: { nodes: { url: 'nodes.tsv' } },
+      ...colorBy('class', { domain: ['flank', 'repeat'] }),
+    }),
+  ).toEqual([])
+  expect(
+    problemsOf(colorBy('depth', { type: 'ordinal', domain: ['a', 'b'] })),
+  ).toEqual([])
+  expect(
+    problemsOf({
+      links: {
+        encoding: {
+          color: { field: 'depth', scale: { domain: ['low', 'high'] } },
+          strokeWidth: { field: 'depth', scale: { domain: ['low', 'high'] } },
+        },
+      },
+    }).map(p => p.path),
+  ).toEqual([
+    'links.encoding.color.scale.domain',
+    'links.encoding.strokeWidth.scale.domain',
+  ])
+  expect(
+    problemsOf({
+      links: {
+        encoding: { color: { field: 'from', scale: { domain: ['a'] } } },
+      },
+    }),
+  ).toEqual([])
+})
+
+test("a log scale's stated domain lies above zero", () => {
+  const widthOver = (scale: object) => ({
+    nodes: { encoding: { strokeWidth: { field: 'depth', scale } } },
+  })
+  expect(problemsOf(widthOver({ type: 'log', domainMin: 0 }))).toEqual([
+    {
+      path: 'nodes.encoding.strokeWidth.scale.domainMin',
+      message: 'takes a number above 0 under a log scale, not 0',
+    },
+  ])
+  expect(
+    problemsOf(
+      widthOver({ type: 'log', domainMin: -1, domainMid: 0, domainMax: 0 }),
+    ).map(p => p.path),
+  ).toEqual([
+    'nodes.encoding.strokeWidth.scale.domainMin',
+    'nodes.encoding.strokeWidth.scale.domainMid',
+    'nodes.encoding.strokeWidth.scale.domainMax',
+  ])
+  expect(problemsOf(widthOver({ type: 'log', domain: [0, 100] }))).toEqual([
+    {
+      path: 'nodes.encoding.strokeWidth.scale.domain',
+      message: 'takes numbers above 0 under a log scale, not [0,100]',
+    },
+  ])
+  expect(
+    problemsOf(widthOver({ type: 'log', domainMin: 1, domainMax: 100 })),
+  ).toEqual([])
+  expect(problemsOf(widthOver({ type: 'linear', domainMin: 0 }))).toEqual([])
+})
+
 test("specPaths lists every path the reader accepts, from the reader's own guards, with its table's values and the keys that must stand beside it", () => {
   const paths = new Map(specPaths().map(p => [p.path, p]))
   expect(paths.get('layout.mode')?.values).toEqual([...LAYOUT_TABLES.mode])

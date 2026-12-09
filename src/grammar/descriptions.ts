@@ -195,9 +195,10 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   value: 'one colour or amount for every mark',
   'scale.type':
     'unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names',
-  'scale.domain': "an ordinal scale's values, or a threshold scale's cuts",
+  'scale.domain':
+    "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
   'scale.domainMin':
-    "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`",
+    "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
   'scale.domainMax': "a continuous domain's top",
   'scale.domainMid': "the value a ramp's middle stop sits at",
   'scale.reverse': 'turns the range round',
@@ -207,7 +208,7 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.scheme.name': 'the scheme, where it is stated as an object',
   'scale.scheme.extent': 'the part of the scheme taken, from 0 to 1',
   'scale.range':
-    'what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`',
+    'what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest',
   'scale.unknown': 'a value outside the domain',
   'scale.invalid':
     'a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency',
