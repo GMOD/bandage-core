@@ -36,14 +36,16 @@ for (const cli of ['dist/cli/figure.js', 'dist/cli/fold.js']) {
 
 execFileSync('tsc', ['-p', 'tsconfig.build.json'], { stdio: 'inherit' })
 
-// The source imports extensionless, as a bundler resolves them, and tsc copies
-// that into the declarations. A consumer on node16/nodenext resolution cannot
-// follow `./pipeline`, so each relative specifier gets the `.js` (or
-// `/index.js`) naming the declaration file beside it.
-function withExtension(file, spec) {
-  if (spec.endsWith('.js')) {
-    return spec
+// The source imports extensionless or by `./file.ts`, as a bundler resolves
+// them, and tsc copies that into the declarations. A consumer on
+// node16/nodenext resolution cannot follow `./pipeline` or `./pipeline.ts`, so
+// each relative specifier gets the `.js` (or `/index.js`) naming the
+// declaration file beside it.
+function withExtension(file, stated) {
+  if (stated.endsWith('.js')) {
+    return stated
   }
+  const spec = stated.replace(/\.ts$/, '')
   const base = path.resolve(path.dirname(file), spec)
   if (existsSync(`${base}.d.ts`)) {
     return `${spec}.js`
@@ -51,7 +53,7 @@ function withExtension(file, spec) {
   if (existsSync(path.join(base, 'index.d.ts'))) {
     return `${spec}/index.js`
   }
-  throw new Error(`${file}: cannot resolve ${spec}`)
+  throw new Error(`${file}: cannot resolve ${stated}`)
 }
 
 for (const entry of readdirSync('dist/types', {
