@@ -62,6 +62,9 @@ dropped without a word ([A stated key is never silent](#fallbacks)).
   as one node
 - **Tube map**: the `tubemap` and `tubemapref` layout modes, sequenceTubeMap's
   drawing, where each walk is a **tube** through boxed nodes
+- **Route**: the nodes a walk steps through, step for step and strand for
+  strand. Walks on one route share a tube under `tubes.stat: 'route'`
+  (`tubeMap/bundle.ts`), and the reference keeps a tube of its own
 - **Key**: the drawn legend, which the `legend` part sets
 - **Fallback**: a record of a stated key the drawing was made without, or with
   another value
