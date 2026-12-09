@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { formatLocus, parseLocus } from './locus'
 
 test('a locus is 1-based and closed, in either range form or as one base', () => {
@@ -20,4 +22,17 @@ test('a locus that starts at 0 or ends before it starts reads as none', () => {
   expect(parseLocus('chr6:0-10')).toBeUndefined()
   expect(parseLocus('chr6:20-10')).toBeUndefined()
   expect(parseLocus('chr6')).toBeUndefined()
+})
+
+test("the README's example reads the KIV-2 locus docs/cli.md names, 0-based and half-open", () => {
+  const [, start = '', end = ''] =
+    /getGraphForRange\(\s*'chr6',\s*([\d_]+),\s*([\d_]+)/.exec(
+      readFileSync('README.md', 'utf8'),
+    ) ?? []
+  const locus = /chr6:[\d,]+-[\d,]+/.exec(readFileSync('docs/cli.md', 'utf8'))
+  expect({
+    refName: 'chr6',
+    start: Number(start.replaceAll('_', '')),
+    end: Number(end.replaceAll('_', '')),
+  }).toEqual(parseLocus(locus?.[0] ?? ''))
 })

@@ -38,7 +38,7 @@ const walks = new WalkFile({
 const refName = 'GRCh38#0#chr6'
 const { tables } = await walks.getGraphForRange(
   'chr6',
-  160_614_798,
+  160_614_797,
   160_647_758,
   {
     haplotypes: ['HG00097', 'HG01960', 'HG00133'],
