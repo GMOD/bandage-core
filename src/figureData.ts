@@ -139,6 +139,7 @@ interface EdgeRow {
   lifted: boolean
   width: number
   depth: number
+  haplotypes: number | null
   skipped: number
   deletion: boolean
   // a skip drawn as one solid arch, as a graph with walks draws them
@@ -763,6 +764,7 @@ export function figureData(
     lifted: [],
     width: [],
     depth: [],
+    haplotypes: [],
     skipped: [],
     deletion: [],
     arch: [],
@@ -827,11 +829,16 @@ export function figureData(
       progress: walk.passProgress.get(id)?.[visit],
       place: placeOn(walk, id, visit),
     }
-  const linkNumber = (field: 'depth' | 'skipped', index: number) => {
+  const linkValue = (
+    field: 'depth' | 'haplotypes' | 'skipped',
+    index: number,
+  ) => {
     const link = graph.edges[index]
     const value = link && LINK_ACCESSORS[field](link, index, fields)
-    return typeof value === 'number' ? value : 0
+    return typeof value === 'number' ? value : null
   }
+  const linkNumber = (field: 'depth' | 'skipped', index: number) =>
+    linkValue(field, index) ?? 0
 
   const batches: RenderBatch[] = []
   for (const { highlight, name: panel, firstKeyRow } of panels) {
@@ -916,6 +923,7 @@ export function figureData(
             lifted: b.faded !== true,
             width: b.thickness * 2,
             depth: linkNumber('depth', edge),
+            haplotypes: linkValue('haplotypes', edge),
             skipped: linkNumber('skipped', edge),
             deletion: b.skip === true,
             arch: b.arch === true,
@@ -1282,6 +1290,7 @@ export function figureData(
       order: column('order'),
       length: column('length'),
       depth: column('depth'),
+      haplotypes: column('haplotypes'),
       rank: column('rank'),
       position: column('position'),
       frequency: column('frequency'),

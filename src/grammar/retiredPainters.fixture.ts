@@ -12,7 +12,6 @@ import {
   haplotypeCount,
   meanDepth,
   mostPasses,
-  nodeFrequency,
   passesUncounted,
 } from '../nodeWidths'
 import { PATH_LIGHTNESS, PATH_SATURATION, nameHue } from '../pathColors'
@@ -313,8 +312,11 @@ function frequencyFactor(f: number) {
   return Math.min(MAX_FACTOR, Math.max(MIN_FREQUENCY_FACTOR, f))
 }
 
+// passes per haplotype, as a width by frequency drew before it counted each
+// haplotype once
 function frequencyWidthFactor(node: GraphNode, haplotypes: number) {
-  const f = nodeFrequency(node, haplotypes)
+  const f =
+    node.frequency ?? (haplotypes > 0 ? node.depth / haplotypes : undefined)
   return f === undefined ? 1 : frequencyFactor(f)
 }
 

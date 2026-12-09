@@ -393,15 +393,20 @@ test('walks lifted together where one repeats key a thread per pass, apart from 
   expect(Math.hypot(end[0]!, end[1]!)).toBeGreaterThan(0)
 })
 
-test('the node table gives each node its share of the haplotypes', async () => {
+test('the node table gives each node the haplotypes through it and its share of them all, never above 1', async () => {
   const d = await gfaFigureData(read('ecoli_pggb_subgraph.gfa'), 'ecoli', {
     layout: { mode: 'anchored' },
     nodes: { encoding: { strokeWidth: { field: 'frequency' } } },
   })
   const frequency = d.nodeInfo.frequency as number[]
   expect(frequency.every(f => f > 0)).toBe(true)
-  expect(Math.max(...frequency)).toBeGreaterThanOrEqual(1)
+  expect(Math.max(...frequency)).toBe(1)
   expect(Math.min(...frequency)).toBeLessThan(1)
+  const haplotypes = d.nodeInfo.haplotypes as number[]
+  expect(frequency).toEqual(haplotypes.map(n => n / Math.max(...haplotypes)))
+  expect(haplotypes.every((n, i) => n <= Number(d.nodeInfo.depth[i]))).toBe(
+    true,
+  )
 })
 
 test('a frequency table names segments over what the walks give', async () => {
@@ -1134,6 +1139,9 @@ test("a lane row carries the progress and position its lane's colour reads at th
   d.edges.edge.forEach((edge, i) => {
     const link = graph.edges[edge]!
     expect(d.edges.depth[i]).toBe(LINK_ACCESSORS.depth(link, edge, fields))
+    expect(d.edges.haplotypes[i]).toBe(
+      LINK_ACCESSORS.haplotypes(link, edge, fields),
+    )
     expect(d.edges.skipped[i]).toBe(LINK_ACCESSORS.skipped(link, edge, fields))
   })
 })

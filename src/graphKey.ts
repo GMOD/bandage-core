@@ -705,6 +705,7 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   node: 'node',
   order: 'load order',
   depth: 'depth',
+  haplotypes: 'haplotypes',
   length: 'length',
   rank: 'rank',
   position: 'position',

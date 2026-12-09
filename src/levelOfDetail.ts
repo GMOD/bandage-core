@@ -1,9 +1,8 @@
 import { isBackbone, isLoadedBackbone, readsAsReference } from './anchoredNodes'
 import { departureTails } from './gfa/departures'
-import { haplotypeIndex, haplotypeOf } from './nodeWidths'
-import { panSNHaplotype } from './pansn'
+import { haplotypesByNode } from './nodeWidths'
 import { polylinePx } from './util/geometry'
-import { addTo, pushTo } from './util/groups'
+import { pushTo } from './util/groups'
 import { partitionPoint } from './util/partitionPoint'
 import { weakMemo } from './util/weakMemo'
 import { MAX_ZOOM } from './zoomLimits'
@@ -149,37 +148,13 @@ const endTouched = (
   leaving: boolean,
 ) => (leaving === readsAsReference(node, strand) ? 'end' : 'start')
 
-function walksByNode(graph: Graph) {
-  const haplotypes = haplotypeIndex(graph)
-  const byName = new Map<string, number>()
-  const byNode = new Map<string, Set<number>>()
-  for (const path of graph.paths ?? []) {
-    const walk = haplotypes.get(haplotypeOf(path)) ?? 0
-    byName.set(path.name, walk)
-    for (const id of path.nodeIds) {
-      addTo(byNode, id, walk)
-    }
-  }
-  const walkNamed = (name: string) =>
-    byName.get(name) ?? haplotypes.get(panSNHaplotype(name) ?? name)
-  for (const node of graph.nodes) {
-    for (const { path } of node.departureVisits ?? []) {
-      const walk = walkNamed(path)
-      if (walk !== undefined) {
-        addTo(byNode, node.id, walk)
-      }
-    }
-  }
-  return { total: haplotypes.size, byNode, walkNamed }
-}
-
 function unitsOf(
   graph: Graph,
   deletions: ReadonlyMap<number, string[]> | undefined,
   hiddenEdges: ReadonlySet<number> | undefined,
 ) {
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
-  const { total, byNode, walkNamed } = walksByNode(graph)
+  const { total, byNode, walkNamed } = haplotypesByNode(graph)
   const parent = new Map<string, string>()
   for (const node of graph.nodes) {
     if (!isBackbone(node)) {

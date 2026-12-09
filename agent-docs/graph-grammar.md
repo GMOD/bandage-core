@@ -128,7 +128,8 @@ docs/spec.md and in docs/cli.md.
   - Add it to the tables of the channels that take it, `NODE_COLOR_FIELDS`,
     `NODE_WIDTH_FIELDS`, `LINK_NUMBER_FIELDS` and the like, which type the
     channels too
-  - Add its accessor in `fields.ts`, which `figureData`'s columns read too
+  - Add its accessor in `fields.ts`, which `figureData`'s columns read too, and
+    what it is to `FIELD_KINDS` in `descriptions.ts`, where a key takes it
   - A node field that is a column of a `data.nodes` table needs no code
 - **A scheme or a scale type.** Add it to `SCHEMES` or `SCALE_TYPES` in
   `spec.ts` and compile it in `scale.ts`. ggbandage builds a
@@ -154,6 +155,7 @@ Auto-generated from the field tables in `spec.ts` and the reader's answer to eac
 | Nodes | `node` | `nodes.encoding.color`, `labels.nodes` |
 | Nodes | `order` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
 | Nodes | `depth` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
+| Nodes | `haplotypes` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
 | Nodes | `length` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
 | Nodes | `rank` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
 | Nodes | `position` | `nodes.encoding.color`, `labels.nodes` |
@@ -163,6 +165,7 @@ Auto-generated from the field tables in `spec.ts` and the reader's answer to eac
 | Links | `from` | `links.encoding.color` |
 | Links | `to` | `links.encoding.color` |
 | Links | `depth` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity`, `deletions.encoding.strokeWidth` |
+| Links | `haplotypes` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity` |
 | Links | `skipped` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity`, `deletions.encoding.strokeWidth` |
 | Links | `lifted` | none: a column only |
 | Lanes | `walk` | `walks[].encoding.color` |
@@ -202,11 +205,11 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 | `exons` | `gene`, `node`, `stretch`, `x`, `y` |
 | `labels` | `kind`, `item`, `text`, `size`, `x`, `y`, `x1`, `y1`, `x2`, `y2`, `color` |
 | `nodes` | `panel`, `node`, `stroke`, `mark`, `x`, `y`, `color`, `alpha`, `lifted`, `width`, `walk`, `lane`, `pass`, `slot`, `visit`, `progress`, `position`, `start`, `end`, `nx`, `ny`, `offset` |
-| `edges` | `panel`, `edge`, `from`, `to`, `curve`, `mark`, `x0`, `y0`, `cx0`, `cy0`, `cx1`, `cy1`, `x1`, `y1`, `color`, `alpha`, `lifted`, `width`, `depth`, `skipped`, `deletion`, `arch`, `turn`, `along`, `walk`, `lane`, `pass`, `slot`, `visit`, `progress`, `position`, `nx`, `ny`, `offset`, `nx1`, `ny1`, `offset1` |
+| `edges` | `panel`, `edge`, `from`, `to`, `curve`, `mark`, `x0`, `y0`, `cx0`, `cy0`, `cx1`, `cy1`, `x1`, `y1`, `color`, `alpha`, `lifted`, `width`, `depth`, `haplotypes`, `skipped`, `deletion`, `arch`, `turn`, `along`, `walk`, `lane`, `pass`, `slot`, `visit`, `progress`, `position`, `nx`, `ny`, `offset`, `nx1`, `ny1`, `offset1` |
 | `arrows` | `panel`, `mark`, `edge`, `walk`, `lane`, `node`, `against`, `x`, `y`, `angle`, `length`, `halfWidth`, `color`, `alpha`, `lifted`, `halo` |
 | `tips` | `panel`, `node`, `mark`, `x`, `y`, `angle`, `back`, `side`, `width`, `color`, `alpha`, `lifted` |
 | `sites` | `site`, `refName`, `start`, `end`, `bp`, `x`, `y`, `count`, `total`, `nodes`, `links`, `laneNodes`, `laneLinks` |
-| `nodeInfo` | `node`, `name`, `order`, `length`, `depth`, `rank`, `position`, `frequency`, `lifted`, `backbone`, `referenceVisits` |
+| `nodeInfo` | `node`, `name`, `order`, `length`, `depth`, `haplotypes`, `rank`, `position`, `frequency`, `lifted`, `backbone`, `referenceVisits` |
 | `rowLabels` | `label`, `y` |
 <!-- prettier-ignore-end -->
 <!-- end generated: tables -->
@@ -215,17 +218,37 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
   point of each drawn stroke. A node's fields:
   - `order`: load order
   - `depth`: the passes the walks make, each haplotype once in a fold to threads
+  - `haplotypes`: the haplotypes whose walks pass it, each once however often it
+    passes, NA without walks
   - `length`
   - `rank`: NA without SR tags
   - `position`: NA off the reference
-  - `frequency`: `data.frequencies`, else an AF tag, else depth over haplotypes
+  - `frequency`: `data.frequencies`, else an AF tag, else `haplotypes` over all
+    the graph's haplotypes, so never above 1
   - `lifted`
 - **`position` is an interval field**, painted along a node from its `start` to
   its `end`. A reference node a position ramp paints in pieces has rows in
   `nodes` per piece, each with its own `start` and `end` and `position` its
   middle
-- **Links.** `from`, `to`, `depth`, `skipped` (reference bp a deletion skips)
-  and `lifted` are on every row of the `edges` table
+- **Links.** `from`, `to`, `depth` (steps the walks take along it), `haplotypes`
+  (the haplotypes whose walks take it, each once), `skipped` (reference bp a
+  deletion skips) and `lifted` are on every row of the `edges` table
+- **`depth` counts passes, `haplotypes` counts haplotypes, and `frequency` is a
+  share.** `haplotypes` is a number field of every node and link channel that
+  takes `depth`, and a column of `nodeInfo` and `edges`
+  - A node's and a link's `depth` is the steps the walks take, a walk that
+    passes twice counted twice. `haplotypes` counts each haplotype once, however
+    often it passes and however many records it is in (`nodeWidths.ts`
+    `nodeHaplotypes`, `linkHaplotypes`, over `haplotypesByNode`, which the
+    level-of-detail sites count by too)
+  - `frequency` is `haplotypes` over all the graph's haplotypes, where it was
+    `depth` over them and read 191% on a node of C4's repeat that 89 haplotypes
+    pass 170 times. An `AF` tag or a `data.frequencies` entry still stands in
+    its place, as stated, whatever it states
+  - On a fold to threads `depth` already counts each haplotype once, so the two
+    agree there
+  - docs/spec.md's Fields table, generated from `FIELD_KINDS`, says what every
+    field measures and which keys take it
 - **Lanes** are the rows of `nodes` and `edges` a lifted walk's lane draws, one
   per pass through a node. An edge row's values are those at the node the link
   leaves

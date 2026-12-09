@@ -114,6 +114,9 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | Export | What it does |
 | --- | --- |
 | `placeholderHoverText(node, abridged, medium)` | A hollow node's hover in the reader's words for its walk among the cut's `abridged.walks`: `not read yet`, `not read, to make room for the others`, `too large to read in this region` or `sequence could not be read` by the walk's `status`, and `not read` under the `'print'` medium, which is what a GFA file's length-only node and a figure take |
+| `nodeFrequency(node, graph)` | The share of the graph's haplotypes that pass a node, from 0 to 1: its AF tag, or the haplotypes through it over all of them, and none with neither |
+| `nodeHaplotypes(node, graph)` | The haplotypes whose walks pass a node, each once however often it passes: on a fold to threads the node's depth, which counts them so, and none in a graph without walks |
+| `linkHaplotypes(edge, graph)` | The haplotypes whose walks take a link, each once however often it crosses |
 | `facetLifts(graph, lift, stated)` | Splits a highlight into one per haplotype, for a panel each in the order its `walks` names them, from the spec as stated |
 | `walkLift(graph, spec, picks)` | Highlights the resolved spec's `walks`: draws each along the nodes it passes through, colored from its start to its end, and fades the rest of the graph |
 | `walkKey(walk, reference, medium)` | The text of a highlighted haplotype's key: its coordinates, its length compared with the reference, and the sequence not drawn |

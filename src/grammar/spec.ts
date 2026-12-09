@@ -27,13 +27,21 @@ export const NODE_FIELDS = [
   'node',
   'order',
   'depth',
+  'haplotypes',
   'length',
   'rank',
   'position',
   'frequency',
   'lifted',
 ] as const
-export const LINK_FIELDS = ['from', 'to', 'depth', 'skipped', 'lifted'] as const
+export const LINK_FIELDS = [
+  'from',
+  'to',
+  'depth',
+  'haplotypes',
+  'skipped',
+  'lifted',
+] as const
 export const LANE_FIELDS = [
   'walk',
   'lane',
@@ -76,6 +84,7 @@ export const NODE_COLOR_FIELDS = [
   'node',
   'order',
   'depth',
+  'haplotypes',
   'length',
   'rank',
   'position',
@@ -84,13 +93,20 @@ export const NODE_COLOR_FIELDS = [
 export const NODE_WIDTH_FIELDS = [
   'order',
   'depth',
+  'haplotypes',
   'length',
   'rank',
   'frequency',
 ] as const
 export const NODE_NUMBER_FIELDS = [...NODE_WIDTH_FIELDS, 'lifted'] as const
-export const LINK_COLOR_FIELDS = ['from', 'to', 'depth', 'skipped'] as const
-export const LINK_NUMBER_FIELDS = ['depth', 'skipped'] as const
+export const LINK_COLOR_FIELDS = [
+  'from',
+  'to',
+  'depth',
+  'haplotypes',
+  'skipped',
+] as const
+export const LINK_NUMBER_FIELDS = ['depth', 'haplotypes', 'skipped'] as const
 export const DELETION_WIDTH_FIELDS = ['depth', 'skipped'] as const
 export const SITE_WIDTH_FIELDS = ['reaching', 'haplotypes'] as const
 export const SITE_LIGHTNESS_FIELDS = ['reaching'] as const
@@ -145,6 +161,7 @@ export const NODE_DEFAULT_SCHEMES: readonly (readonly [NodeField, Scheme])[] = [
   ['node', 'random'],
   ['order', 'wheel'],
   ['depth', 'depth'],
+  ['haplotypes', 'depth'],
   ['rank', 'rank'],
   ['length', 'length'],
   ['position', 'rainbow'],

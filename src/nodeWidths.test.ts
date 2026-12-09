@@ -1,4 +1,10 @@
-import { haplotypeCount, walkLaneWidthPx, withFrequencies } from './nodeWidths'
+import {
+  haplotypeCount,
+  nodeFrequency,
+  nodeHaplotypes,
+  walkLaneWidthPx,
+  withFrequencies,
+} from './nodeWidths'
 import { loadGraph } from './pipeline'
 import { graphPaint, nodeInk } from './renderer/graphPaint'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -58,21 +64,28 @@ function graphOf(nodes: GraphNode[], walks: string[]): Graph {
   }
 }
 
-test('a node every haplotype passes once draws full width by frequency', () => {
+test('a node every haplotype passes draws full width by frequency, however often each passes, where a repeat every haplotype walks twice drew twice the width', () => {
   const nodes = [
-    { id: 'a+', name: 'a', length: 10, depth: 4 },
+    { id: 'a+', name: 'a', length: 10, depth: 5 },
     { id: 'b+', name: 'b', length: 10, depth: 2 },
     { id: 'c+', name: 'c', length: 10, depth: 8 },
   ]
   // two records of HG002#1 are one haplotype
-  const g = graphOf(nodes, [
-    'HG002#1#a',
-    'HG002#1#b',
-    'HG002#2#a',
-    'GRCh38#0#chr1',
-    'CHM13#0#chr1',
-  ])
+  const g: Graph = {
+    name: 'g',
+    nodes,
+    edges: [],
+    paths: [
+      { name: 'HG002#1#a', nodeIds: ['a+', 'c+', 'c+'] },
+      { name: 'HG002#1#b', nodeIds: ['a+', 'b+'] },
+      { name: 'HG002#2#a', nodeIds: ['a+', 'b+', 'c+', 'c+'] },
+      { name: 'GRCh38#0#chr1', nodeIds: ['a+', 'c+', 'c+'] },
+      { name: 'CHM13#0#chr1', nodeIds: ['a+', 'c+', 'c+'] },
+    ],
+  }
   expect(haplotypeCount(g)).toBe(4)
+  expect(nodes.map(n => nodeHaplotypes(n, g))).toEqual([4, 2, 4])
+  expect(nodes.map(n => nodeFrequency(n, g))).toEqual([1, 0.5, 1])
   const ink = nodeInk(
     g,
     new Map(nodes.map(n => [n.id, n])),
@@ -80,7 +93,7 @@ test('a node every haplotype passes once draws full width by frequency', () => {
   )
   expect(ink.halfWidthPx('a+')).toBe(3)
   expect(ink.halfWidthPx('b+')).toBe(1.5)
-  expect(ink.halfWidthPx('c+')).toBe(6)
+  expect(ink.halfWidthPx('c+')).toBe(3)
 })
 
 test('by frequency a thread fold shares each node among its haplotypes, not its threads', () => {

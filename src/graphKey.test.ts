@@ -1173,7 +1173,7 @@ test('walks with nodes not loaded draw no thickness, and the key keys none', () 
   expect(thicknessKey(held)).toBeUndefined()
 })
 
-// frequency is depth over the haplotypes, so a node every haplotype passes
+// frequency counts the haplotypes that pass, so a node every haplotype passes
 // drew narrower beside a placeholder and keyed "50% of haplotypes"
 test('by frequency with nodes not loaded and no AF tag draws no thickness, as depth does', () => {
   const held = withNodes(load(NINE, 'GRCh38'), name =>

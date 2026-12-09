@@ -1,10 +1,11 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
 import { deletionEdges } from '../deletionEdges'
 import {
-  haplotypeCount,
   haplotypeOf,
+  linkHaplotypes,
   linkPasses,
   nodeFrequency,
+  nodeHaplotypes,
 } from '../nodeWidths'
 import { panSNSample } from '../pansn'
 import { referenceMidpoints } from '../referenceSpan'
@@ -27,7 +28,6 @@ export interface FieldContext {
   graph: Graph
   order: ReadonlyMap<string, number>
   midpoints: ReadonlyMap<string, number>
-  haplotypes: number
   skipped: () => ReadonlyMap<number, number>
   liftedNodes?: ReadonlySet<string>
   liftedLinks?: ReadonlySet<number>
@@ -42,7 +42,6 @@ export function fieldContext(
     graph,
     order: new Map(graph.nodes.map((node, i) => [node.id, i])),
     midpoints: referenceMidpoints(graph),
-    haplotypes: haplotypeCount(graph),
     skipped: () => {
       skipped ??= new Map(deletionEdges(graph).map(d => [d.edgeIndex, d.bp]))
       return skipped
@@ -62,11 +61,12 @@ export const NODE_ACCESSORS: Record<
   node: node => node.id,
   order: (node, { order }) => order.get(node.id),
   depth: node => node.depth,
+  haplotypes: (node, { graph }) => nodeHaplotypes(node, graph),
   length: node => node.length,
   rank: node => node.stable?.rank,
   position: (node, { midpoints }) =>
     isBackbone(node) ? midpoints.get(node.id) : undefined,
-  frequency: (node, { haplotypes }) => nodeFrequency(node, haplotypes),
+  frequency: (node, { graph }) => nodeFrequency(node, graph),
   lifted: (node, { liftedNodes }) => liftedOf(liftedNodes, node.id),
 }
 
@@ -96,6 +96,7 @@ export const LINK_ACCESSORS: Record<
   from: edge => edge.from,
   to: edge => edge.to,
   depth: edge => linkPasses(edge),
+  haplotypes: (edge, _index, { graph }) => linkHaplotypes(edge, graph),
   skipped: (_edge, index, { skipped }) => skipped().get(index) ?? 0,
   lifted: (_edge, index, { liftedLinks }) => liftedOf(liftedLinks, index),
 }

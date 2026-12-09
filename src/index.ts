@@ -70,6 +70,8 @@ export {
   haplotypeCount,
   meanDepth,
   nodeFrequency,
+  nodeHaplotypes,
+  linkHaplotypes,
   linkPasses,
   mostPasses,
   withFrequencies,

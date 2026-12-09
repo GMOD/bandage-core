@@ -456,6 +456,7 @@ function linkWidth(
 
 const LINK_DEFAULT_SCHEMES: Partial<Record<LinkColorField, Scheme>> = {
   depth: 'depth',
+  haplotypes: 'depth',
   skipped: 'length',
 }
 

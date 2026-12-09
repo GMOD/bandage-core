@@ -62,7 +62,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.resolution':
     "which tier of a walk file a host's adapter reads; by default the host picks by zoom",
   'data.frequencies':
-    'each segment\'s passes per haplotype, 1 where every haplotype walks it once and more where they walk it again, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks\' counts; the segments the graph does not hold are named as a fallback',
+    'each segment\'s frequency, by segment name, such as `{ "146684935": 0.5 }`, which stands as stated in place of its `AF` tag and of the share its walks give: a share of the haplotypes, or passes per haplotype, above 1 where they walk it again; the segments the graph does not hold are named as a fallback',
   'data.samples.url':
     'a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name',
   'data.nodes.url':
@@ -211,7 +211,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
 
 export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   field:
-    "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+    "the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both",
   value: 'one colour or amount for every mark',
   'scale.type':
     'unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names',
@@ -238,22 +238,28 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
 }
 
 export const FIELD_KINDS: Readonly<Record<string, string>> = {
-  'Nodes: node': "the node's name",
+  'Nodes: node': "the node's id: its name and the strand it is drawn in",
   'Nodes: order': 'its place in the order the graph lists its nodes, from 0',
-  'Nodes: depth': 'the walks through it, or the depth its tags state',
+  'Nodes: depth':
+    'the passes the walks make through it, a walk that passes twice counted twice, or the depth its tags state; on a graph folded to threads, its haplotypes',
+  'Nodes: haplotypes':
+    'the haplotypes whose walks pass it, each counted once however often it passes; none in a graph without walks',
   'Nodes: length': 'its length in bp',
   'Nodes: rank':
-    'its stable rank, as an `SR` tag states it: 0 on the reference',
+    'its stable rank, 0 on the reference: as an `SR` tag states it, or, on a graph anchored by its reference walk, 0 where that walk steps on it; a graph nothing anchors has none',
   'Nodes: position':
     'the reference bp of its middle; a node off the reference has none',
   'Nodes: frequency':
-    'its passes per haplotype: its `AF` tag or `data.frequencies`, else its depth over the haplotypes',
+    'the share of the haplotypes that pass it, `haplotypes` over all the haplotypes of the graph, never above 1; its `AF` tag or its `data.frequencies` entry stands in its place, as stated',
   'Nodes: lifted':
     '1 where a lifted walk takes it or no walk is lifted, else 0',
   'Nodes: data.nodes': "the node's value in that column of the node table",
   'Links: from': 'the node it leaves',
   'Links: to': 'the node it enters',
-  'Links: depth': 'the walks that take it',
+  'Links: depth':
+    'the steps the walks take along it, a walk that crosses twice counted twice; on a graph folded to threads, its haplotypes',
+  'Links: haplotypes':
+    'the haplotypes whose walks take it, each counted once; none in a graph without walks',
   'Links: skipped': 'the reference bp it skips, 0 where it skips none',
   'Lanes: walk': "the lifted walk's name",
   'Lanes: pass': 'which of its passes through a repeat the walk is on, from 0',

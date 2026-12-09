@@ -239,7 +239,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure` |
 | `data.links` | `walked`, `between` |  | **Host:** the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept |
 | `data.resolution` | `coarse`, `fine` |  | **Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom |
-| `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's passes per haplotype, 1 where every haplotype walks it once and more where they walk it again, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks' counts; the segments the graph does not hold are named as a fallback |
+| `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's frequency, by segment name, such as `{ "146684935": 0.5 }`, which stands as stated in place of its `AF` tag and of the share its walks give: a share of the haplotypes, or passes per haplotype, above 1 where they walk it again; the segments the graph does not hold are named as a fallback |
 | `data.samples.url` | a string; required |  | **Host:** a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name |
 | `data.nodes.url` | a string; required |  | **Host:** a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field `nodes.encoding.color` or `labels.nodes.field` may name |
 | `data.limits.nodes` | a whole number of 1 or more |  | **Host:** the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default |
@@ -442,12 +442,12 @@ lists them.
 | Channel | `field` | `value` | `scale` | `legend` |
 | --- | --- | --- | --- | --- |
 | `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
-| `nodes.encoding.strokeWidth` | `order`, `depth`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
+| `nodes.encoding.strokeWidth` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
 | `nodes.encoding.width` |  |  | `type` (`log`, `linear`, `identity`) |  |
-| `nodes.encoding.opacity` | `order`, `depth`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
-| `links.encoding.color` | `from`, `to`, `depth`, `skipped` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown` | `title`, `descending` |
-| `links.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
-| `links.encoding.opacity` | `depth`, `skipped` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
+| `nodes.encoding.opacity` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
+| `links.encoding.color` | `from`, `to`, `depth`, `haplotypes`, `skipped` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown` | `title`, `descending` |
+| `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
+| `links.encoding.opacity` | `depth`, `haplotypes`, `skipped` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `deletions.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `sites.encoding.strokeWidth` | `reaching`, `haplotypes` |  |  |  |
 | `sites.encoding.lightness` | `reaching` |  |  | `title` |
@@ -468,7 +468,7 @@ nothing, and is refused.
 <!-- prettier-ignore-start -->
 | Key | Takes | What it does |
 | --- | --- | --- |
-| `field` | `order`, `depth`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `haplotypes`, `count`, `walk`, `pass`, `progress`, `position`, or a string | the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both |
+| `field` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `count`, `walk`, `pass`, `progress`, `position`, or a string | the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both |
 | `value` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | one colour or amount for every mark |
 | `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names |
 | `scale.domain` | a list, each a string or a number | an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log` |
@@ -495,22 +495,29 @@ Each field a channel, `labels.nodes` or `facet` may name. A field is a column of
 one of the graph's tables: a node's, a link's, a lifted walk's steps', a folded
 site's, a thread's, or a walk's as a row or a tube.
 
+`depth` counts passes and `haplotypes` counts haplotypes: a node of a repeat
+that the walks of 89 haplotypes pass 170 times has `depth` 170, `haplotypes` 89
+and `frequency` 1, the share of the haplotypes that pass it, which is never
+above 1.
+
 <!-- generated by scripts/autogen/specDoc.ts: fields -->
 <!-- prettier-ignore-start -->
 | Field | Keys that take it | What it is |
 | --- | --- | --- |
-| `node` | `nodes.encoding.color`, `labels.nodes` | the node's name |
+| `node` | `nodes.encoding.color`, `labels.nodes` | the node's id: its name and the strand it is drawn in |
 | `order` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its place in the order the graph lists its nodes, from 0 |
-| `depth` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the walks through it, or the depth its tags state |
+| `depth` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the passes the walks make through it, a walk that passes twice counted twice, or the depth its tags state; on a graph folded to threads, its haplotypes |
+| `haplotypes` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the haplotypes whose walks pass it, each counted once however often it passes; none in a graph without walks |
 | `length` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its length in bp |
-| `rank` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its stable rank, as an `SR` tag states it: 0 on the reference |
+| `rank` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its stable rank, 0 on the reference: as an `SR` tag states it, or, on a graph anchored by its reference walk, 0 where that walk steps on it; a graph nothing anchors has none |
 | `position` | `nodes.encoding.color`, `labels.nodes` | the reference bp of its middle; a node off the reference has none |
-| `frequency` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its passes per haplotype: its `AF` tag or `data.frequencies`, else its depth over the haplotypes |
+| `frequency` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the share of the haplotypes that pass it, `haplotypes` over all the haplotypes of the graph, never above 1; its `AF` tag or its `data.frequencies` entry stands in its place, as stated |
 | `lifted` | `nodes.encoding.opacity`, `labels.nodes` | 1 where a lifted walk takes it or no walk is lifted, else 0 |
 | a column of `data.nodes` | `nodes.encoding.color`, `labels.nodes` | the node's value in that column of the node table |
 | `from` | `links.encoding.color` | the node it leaves |
 | `to` | `links.encoding.color` | the node it enters |
-| `depth` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity`, `deletions.encoding.strokeWidth` | the walks that take it |
+| `depth` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity`, `deletions.encoding.strokeWidth` | the steps the walks take along it, a walk that crosses twice counted twice; on a graph folded to threads, its haplotypes |
+| `haplotypes` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity` | the haplotypes whose walks take it, each counted once; none in a graph without walks |
 | `skipped` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity`, `deletions.encoding.strokeWidth` | the reference bp it skips, 0 where it skips none |
 | `walk` | `walks[].encoding.color` | the lifted walk's name |
 | `pass` | `walks[].encoding.color` | which of its passes through a repeat the walk is on, from 0 |

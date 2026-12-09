@@ -76,7 +76,7 @@ export const NODE_WIDTH_PRESETS: readonly Preset<
     value: 'frequency',
     label: 'By frequency',
     description:
-      'As wide as the share of haplotypes that pass a node, or its AF tag: full width at 100%, half at 50%, and, unfolded, wider where a haplotype passes it more than once. One width where some haplotypes are length only and no AF tag is stated.',
+      'As wide as the share of haplotypes that pass a node, each counted once however often it passes, or its AF tag: full width at 100%, half at 50%. One width where some haplotypes are length only and no AF tag is stated.',
     channel: { field: 'frequency' },
   },
   {

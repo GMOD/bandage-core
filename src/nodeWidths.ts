@@ -1,4 +1,5 @@
 import { panSNHaplotype } from './pansn'
+import { addTo } from './util/groups'
 import { weakMemo } from './util/weakMemo'
 
 import type { Run } from './levelOfDetail'
@@ -42,12 +43,84 @@ export function haplotypeCount(graph: Graph) {
   return graph.threadFold?.haplotypes ?? haplotypeIndex(graph).size
 }
 
-// The node's passes per haplotype: its AF tag, or its depth over the
-// haplotypes. Above 1 where a haplotype passes the node more than once, as
-// through a repeat's copies; undefined with neither.
-export function nodeFrequency(node: GraphNode, haplotypes: number) {
+// Each node's haplotypes, by their index in haplotypeIndex: those with a walk
+// that steps on it, or reaches it through a departure's own steps
+export function haplotypesByNode(graph: Graph) {
+  const haplotypes = haplotypeIndex(graph)
+  const byName = new Map<string, number>()
+  const byNode = new Map<string, Set<number>>()
+  for (const path of graph.paths ?? []) {
+    const walk = haplotypes.get(haplotypeOf(path)) ?? 0
+    byName.set(path.name, walk)
+    for (const id of path.nodeIds) {
+      addTo(byNode, id, walk)
+    }
+  }
+  const walkNamed = (name: string) =>
+    byName.get(name) ?? haplotypes.get(panSNHaplotype(name) ?? name)
+  for (const node of graph.nodes) {
+    for (const { path } of node.departureVisits ?? []) {
+      const walk = walkNamed(path)
+      if (walk !== undefined) {
+        addTo(byNode, node.id, walk)
+      }
+    }
+  }
+  return { total: haplotypes.size, byNode, walkNamed }
+}
+
+const throughCache = weakMemo<Graph, ReturnType<typeof haplotypesByNode>>()
+
+const haplotypesThrough = (graph: Graph) =>
+  throughCache(graph, [], () => haplotypesByNode(graph))
+
+const hasWalks = (graph: Graph) => !!graph.paths?.length
+
+/**
+ * The haplotypes whose walks pass a node, each once however often it passes:
+ * on a fold to threads the node's depth, which counts them so, and none in a
+ * graph without walks
+ *
+ * @category Haplotypes
+ */
+export function nodeHaplotypes(node: GraphNode, graph: Graph) {
+  return !hasWalks(graph)
+    ? undefined
+    : graph.threadFold
+      ? node.depth
+      : (haplotypesThrough(graph).byNode.get(node.id)?.size ?? 0)
+}
+
+/**
+ * The haplotypes whose walks take a link, each once however often it crosses
+ *
+ * @category Haplotypes
+ */
+export function linkHaplotypes(edge: GraphEdge, graph: Graph) {
+  return !hasWalks(graph)
+    ? undefined
+    : graph.threadFold
+      ? linkPasses(edge)
+      : new Set(
+          (edge.pathIds ?? []).flatMap(name => {
+            const walk = haplotypesThrough(graph).walkNamed(name)
+            return walk === undefined ? [] : [walk]
+          }),
+        ).size
+}
+
+/**
+ * The share of the graph's haplotypes that pass a node, from 0 to 1: its AF
+ * tag, or the haplotypes through it over all of them, and none with neither
+ *
+ * @category Haplotypes
+ */
+export function nodeFrequency(node: GraphNode, graph: Graph) {
+  const through = nodeHaplotypes(node, graph)
+  const all = haplotypeCount(graph)
   return (
-    node.frequency ?? (haplotypes > 0 ? node.depth / haplotypes : undefined)
+    node.frequency ??
+    (through !== undefined && all > 0 ? through / all : undefined)
   )
 }
 

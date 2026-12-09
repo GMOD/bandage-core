@@ -307,11 +307,11 @@ test('a node colour field the grammar does not have is not offered lifted, which
     {
       path: 'nodes.encoding.color.field',
       message:
-        'takes one of node, order, depth, length, rank, position, frequency, or a column of data.nodes',
+        'takes one of node, order, depth, haplotypes, length, rank, position, frequency, or a column of data.nodes',
     },
   ])
   expect(problemsOf({ labels: { nodes: { field: 'gc' } } })[0]?.message).toBe(
-    'takes one of node, order, depth, length, rank, position, frequency, lifted, or a column of data.nodes',
+    'takes one of node, order, depth, haplotypes, length, rank, position, frequency, lifted, or a column of data.nodes',
   )
 })
 
