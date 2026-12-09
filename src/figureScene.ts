@@ -22,7 +22,7 @@ import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
 import type { FigureOptions } from './figure'
-import type { ResolvedGraphSpec } from './grammar/spec'
+import type { GraphSpec, ResolvedGraphSpec } from './grammar/spec'
 import type { ReadoutFit } from './layout/walkRowLayout'
 import type { Graph, LayoutResult } from './types'
 import type { AxisScale } from './util/geometry'
@@ -30,7 +30,7 @@ import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 export type FigureSceneOptions = Pick<
   FigureOptions,
-  'spec' | 'walkRows' | 'walkRowPitch' | 'view'
+  'spec' | 'walkRows' | 'walkRowPitch' | 'view' | 'genes'
 >
 
 // The window a spec's data was cut for, which the anchored layouts and the
@@ -48,6 +48,83 @@ export function shownGenes<G extends { name: string }>(
     : names
       ? genes.filter(gene => names.includes(gene.name))
       : [...genes]
+}
+
+// What only the figure can say a stated key went without: its layout's axis,
+// a host's view and walk rows, the passes a lifted walk makes and the genes
+// it was handed
+function figureFallbacks(
+  stated: GraphSpec,
+  layout: LayoutResult,
+  o: FigureSceneOptions,
+  lift: WalkLift | undefined,
+) {
+  const facetField = stated.facet?.field
+  const genes = o.genes?.map(gene => gene.name)
+  return [
+    ...(stated.frame === 'view' && !o.view
+      ? [
+          fallbackOf(
+            stated,
+            'frame',
+            'needs-view',
+            "frames a host's pane, which a figure draws at the view transform the host passes beside the spec as `view`: fitted to the cut",
+            'cut',
+          ),
+        ]
+      : []),
+    ...(facetField !== undefined &&
+    !o.walkRows &&
+    !FACET_BY.some(field => field === facetField)
+      ? [
+          fallbackOf(
+            stated,
+            'facet.field',
+            'needs-walk-rows',
+            "is a sample table column, which sections a host's walk rows: a figure that draws nodes splits by walk or sample, so one drawing",
+          ),
+        ]
+      : []),
+    ...(stated.axis?.show === true && !layout.referenceAxis
+      ? [
+          fallbackOf(
+            stated,
+            'axis.show',
+            'needs-reference-axis',
+            'draws a scale bar where x is reference bp, which it is not in this layout',
+            false,
+          ),
+        ]
+      : []),
+    ...(stated.walks ?? []).flatMap((walk, i) => {
+      const made = lift?.walks.find(lifted => lifted.name === walk.name)
+        ?.walkPasses?.passes.length
+      return (walk.passes ?? []).flatMap((pass, j) =>
+        made !== undefined && 'pass' in pass && pass.pass >= made
+          ? [
+              fallbackOf(
+                stated,
+                `walks[${i}].passes[${j}]`,
+                'pass-unmatched',
+                `numbers a pass the walk does not make: it makes ${made}, from 0`,
+              ),
+            ]
+          : [],
+      )
+    }),
+    ...(stated.genes?.data?.names ?? []).flatMap((name, i) =>
+      genes === undefined || genes.includes(name)
+        ? []
+        : [
+            fallbackOf(
+              stated,
+              `genes.data.names[${i}]`,
+              'gene-unmatched',
+              "names no gene read on the graph's reference: none drawn for it",
+            ),
+          ],
+    ),
+  ]
 }
 
 // What figureSvg and figureData both draw from: the spec as resolved on the
@@ -72,45 +149,8 @@ export function figureScene(
         walks: walkNamesMatched(threaded.walks, graph).walks,
       }
     : threaded
-  const { spec, fallbacks: resolverFallbacks } = resolveGraphSpec(stated, graph)
-  const facetField = stated.facet?.field
-  const fallbacks = [
-    ...resolverFallbacks,
-    ...(stated.frame === 'view' && !o.view
-      ? [
-          fallbackOf(
-            stated,
-            'frame',
-            'needs-view',
-            "frames a host's pane, which a figure draws at the view transform the host passes beside the spec as `view`: fitted to the cut",
-            'cut',
-          ),
-        ]
-      : []),
-    ...(facetField !== undefined &&
-    !o.walkRows &&
-    !FACET_BY.some(field => field === facetField)
-      ? [
-          fallbackOf(
-            stated,
-            'facet.field',
-            'needs-walk-rows',
-            `is a sample table column, which sections a host's walk rows: a figure that draws nodes splits by walk or sample, so one drawing`,
-          ),
-        ]
-      : []),
-    ...(stated.axis?.show === true && !layout.referenceAxis
-      ? [
-          fallbackOf(
-            stated,
-            'axis.show',
-            'needs-reference-axis',
-            'draws a scale bar where x is reference bp, which it is not in this layout',
-            false,
-          ),
-        ]
-      : []),
-  ]
+  const resolved = resolveGraphSpec(stated, graph)
+  const { spec } = resolved
   const region = figureRegion(spec)
   const rows = o.walkRows
   const bounds = drawingBounds(layout, {
@@ -131,6 +171,10 @@ export function figureScene(
   const lift = layout.tubeMap
     ? undefined
     : walkLift(graph, spec, threads && threadPicks(threads))
+  const fallbacks = [
+    ...resolved.fallbacks,
+    ...figureFallbacks(stated, layout, o, lift),
+  ]
   const facet = facetSettingOf(spec.facet)
   const panels =
     facet.field && lift && lift.walks.length > 1

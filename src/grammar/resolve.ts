@@ -13,7 +13,12 @@ import {
   mostPasses,
   passesUncounted,
 } from '../nodeWidths'
-import { anchoredAlong, isReferenceWalk, pathOrigin } from '../pathAnchoring'
+import {
+  anchoredAlong,
+  isReferenceWalk,
+  pathOrigin,
+  walkNamed,
+} from '../pathAnchoring'
 import { MAX_PATH_COLORS, pathColorsLegible } from '../pathColors'
 import {
   FADED_ALPHA,
@@ -44,6 +49,7 @@ import { inapplicableFallbacks } from './inapplicable.ts'
 import { graphSpecOf } from './read'
 import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
 import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
+import { panelsSorted, unmatchedFallbacks } from './unmatched.ts'
 
 import type { Graph, GraphPath } from '../types'
 import type { WalkEncoding, WalkLayer, WalkScheme } from '../walkEncoding'
@@ -765,38 +771,23 @@ const holds = (paths: readonly GraphPath[] | undefined, name: string) =>
     path => pathOrigin(path.name).name === pathOrigin(name).name,
   )
 
-function firstPieces(graph: Graph) {
-  const pieces = new Map<string, string>()
-  for (const { name } of graph.paths ?? []) {
-    const origin = pathOrigin(name).name
-    if (!pieces.has(origin)) {
-      pieces.set(origin, name)
-    }
-  }
-  return pieces
-}
-
 export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
-  const pieces = [...firstPieces(graph)]
+  const pathNames = (graph.paths ?? []).map(path => path.name)
   const context = { fallbacks: new Array<Fallback>(), spec: { walks } }
-  const matched = walks.map((walk, i) => {
-    const begun = pieces.filter(([origin]) =>
-      origin.startsWith(`${walk.name}#`),
-    )
-    return holds(graph.paths, walk.name)
-      ? walk
-      : begun.length === 1
-        ? { ...walk, name: begun[0]![1] }
-        : named(
-            context,
-            `walks[${i}].name`,
-            begun.length ? 'walk-ambiguous' : 'walk-unmatched',
-            begun.length
-              ? `begins ${begun.length} walks, ${begun.map(([origin]) => origin).join(', ')}: none lifted; name one in full`
-              : 'names no walk in the graph: not lifted',
-            walk,
-            null,
-          )
+  const matched = walks.map((stated, i) => {
+    const { walk, begun } = walkNamed(pathNames, stated.name)
+    return walk === undefined
+      ? named(
+          context,
+          `walks[${i}].name`,
+          begun.length ? 'walk-ambiguous' : 'walk-unmatched',
+          begun.length
+            ? `begins ${begun.length} walks, ${begun.join(', ')}: none lifted; name one in full`
+            : 'names no walk in the graph: not lifted',
+          stated,
+          null,
+        )
+      : { ...stated, name: walk }
   })
   return { walks: matched, fallbacks: context.fallbacks }
 }
@@ -1030,27 +1021,40 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     },
     walks: walkColors(matched.walks, context),
   }
-  const lifted = new Set(
-    (resolved.walks ?? []).flatMap(walk =>
-      holds(graph.paths, walk.name) ? [pathOrigin(walk.name).name] : [],
-    ),
-  ).size
+  const liftedWalks = [
+    ...new Map(
+      (resolved.walks ?? []).flatMap(walk =>
+        holds(graph.paths, walk.name)
+          ? [[pathOrigin(walk.name).name, walk.name] as const]
+          : [],
+      ),
+    ).values(),
+  ]
   const facetField = spec.facet?.field
+  const splitsByWalks =
+    !boxes &&
+    mode !== 'walkrows' &&
+    (facetField === 'walk' || facetField === 'sample')
+  const panels =
+    splitsByWalks && liftedWalks.length > 1
+      ? panelsSorted(spec, liftedWalks, graph)
+      : undefined
   return {
-    spec: resolved,
+    spec: panels
+      ? { ...resolved, facet: { ...resolved.facet, sort: panels.sort } }
+      : resolved,
     fallbacks: [
       ...context.fallbacks,
+      ...unmatchedFallbacks(spec, graph),
+      ...(panels?.fallbacks ?? []),
       ...inapplicableFallbacks(spec, resolved, mode, graph),
-      ...(!boxes &&
-      mode !== 'walkrows' &&
-      (facetField === 'walk' || facetField === 'sample') &&
-      lifted < 2
+      ...(splitsByWalks && !panels
         ? [
             fallbackOf(
               spec,
               'facet.field',
               'needs-walks',
-              `splits by two or more lifted walks, and walks lifts ${lifted}: one drawing`,
+              `splits by two or more lifted walks, and walks lifts ${liftedWalks.length}: one drawing`,
             ),
           ]
         : []),

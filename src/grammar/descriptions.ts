@@ -26,9 +26,9 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.region':
     'the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over',
   'data.reference':
-    'the path the graph is drawn along, by its name or its sample; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback',
+    'the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback',
   'data.haplotypes':
-    'the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order',
+    "the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default; and the samples walk rows show, in order. A name no walk of the graph bears is named as a fallback",
   'data.unabridged':
     'the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype',
   'data.unabridged.only':
@@ -44,7 +44,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.resolution':
     "which tier of a walk file a host's adapter reads; by default the host picks by zoom",
   'data.frequencies':
-    'each segment\'s share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks\' counts',
+    'each segment\'s share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks\' counts; the segments the graph does not hold are named as a fallback',
   'data.samples.url':
     'a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name',
   'data.nodes.url':
@@ -55,9 +55,9 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'transform[].type':
     'the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`',
   'transform[].threshold':
-    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback",
+    "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph",
   'transform[].sites':
-    "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span",
+    "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback",
   'transform[].sites[].leaves':
     'the reference position where a site left open leaves the reference',
   'transform[].sites[].rejoins':
@@ -73,7 +73,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'layout.separation':
     'the gap between disconnected parts of the graph, as a multiple of the default',
   'layout.along':
-    "the walk the layout is drawn along, `data.reference`'s by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout. It moves no node of a graph whose segments carry `SN`, `SO` and `SR` tags, and a walk the layout does not follow is named as a fallback",
+    'the walk the layout is drawn along, named as `data.reference` names its own, which it is by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout. It moves no node of a graph whose segments carry `SN`, `SO` and `SR` tags, and a walk the layout does not follow is named as a fallback',
   'layout.linear':
     'passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px',
   'resolve.scale.strokeWidth':
@@ -113,7 +113,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'genes.data.format.type':
     "the file's format, where its name or contents do not show it; `gff3` and `gtf` are read alike, so either names a GFF3 or a GTF file",
   'genes.data.names':
-    'the genes drawn, by name as the file writes it, every one by default',
+    'the genes drawn, by name as the file writes it, every one by default; a name no gene read has is named as a fallback',
   'genes.data.hubs': 'JBrowse `config.json` URLs a host reads genes from',
   'genes.data.assembly': 'the assembly a host reads genes for',
   'genes.data.contigs':
@@ -141,18 +141,18 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'tubes.encoding.strokeWidth':
     "a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for",
   'walks[].name':
-    "the walk lifted, in full or by the start of one walk's name up to a `#`, as `HG00097#1`; a name that begins several walks, or none, lifts nothing and is warned of",
+    "the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is",
   'walks[].encoding.color':
     "the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone",
   'walks[].passes[].pass':
-    'a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once',
+    'a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback',
   'walks[].passes[].name': "the pass's name",
   'walks[].passes[].start':
     'the start of a pass named by its span, for a graph whose repeat copies are nodes of their own',
   'walks[].passes[].end': 'its end',
   'rows.show': 'walk rows under a node layout, one bar per haplotype',
   'rows.kept':
-    "the samples or `sample#haplotype`s the rows show, in order; `lifted` stands for the lifted walks' haplotypes",
+    "the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback",
   'rows.sort': 'stacks each row under the one it shares the most sequence with',
   'rows.ribbons.show':
     'joins each row to the next where they walk the same nodes, lavender where backwards',
@@ -174,7 +174,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'facet.field':
     'a panel per `walk`, in the order `walks` names them, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws',
   'facet.columns': 'panels across; fitted unset',
-  'facet.sort': 'the panels to put first, in order',
+  'facet.sort':
+    'the panels to put first, in order: each a walk as `walks[].name` names one, or under `sample` a sample; a name no panel has is named as a fallback',
   'legend.show': 'draws the key',
   'legend.placement':
     "lines the key above the drawing, or lays it over the drawing's top left",

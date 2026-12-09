@@ -60,6 +60,24 @@ function readPathName(pathName: string, stepsBp?: number) {
 
 export const pathOrigin = (pathName: string) => readPathName(pathName)
 
+// The walk a name names, for every key that names one: in full, by one of its
+// pieces, or by the start of one walk's PanSN name up to a `#`. `begun` lists
+// the walks a name that settles on none begins
+export function walkNamed(pathNames: readonly string[], asked: string) {
+  const firstPieces = new Map(
+    pathNames.toReversed().map(name => [pathOrigin(name).name, name]),
+  )
+  const begun = [...firstPieces].filter(([origin]) =>
+    origin.startsWith(`${asked}#`),
+  )
+  const walk = firstPieces.has(pathOrigin(asked).name)
+    ? asked
+    : begun.length === 1
+      ? begun[0]![1]
+      : undefined
+  return { walk, begun: begun.map(([origin]) => origin).toReversed() }
+}
+
 // A P line's path name and where it starts on that path, as gfa-to-tabix's
 // read_path_name reads them once the bp of its steps are known: odgi's
 // `:start-end` only where the steps span it, beneath it vg's `[start]` or
@@ -170,10 +188,19 @@ export function chooseReferencePath(
   anchorPaths: PathOrigin[],
   preferred: string | undefined,
 ) {
-  const named = anchorPaths.find(
-    p => p.sample === preferred || p.name === preferred,
+  const walk =
+    preferred === undefined
+      ? undefined
+      : walkNamed(
+          anchorPaths.map(path => path.name),
+          preferred,
+        ).walk
+  const named = walk === undefined ? undefined : pathOrigin(walk).name
+  return (
+    anchorPaths.find(path => pathOrigin(path.name).name === named) ??
+    anchorPaths.find(path => path.sample === preferred) ??
+    anchorPaths[0]
   )
-  return named ?? anchorPaths[0]
 }
 
 // Rank on a path-derived graph is the one distinction the paths support: on the

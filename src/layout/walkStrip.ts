@@ -1,4 +1,5 @@
 import { el, elOf } from '../el'
+import { haplotypeNamed } from '../grammar/unmatched.ts'
 import { LABEL_CHAR_PX } from '../overlayLabels'
 import { pathOrigin } from '../pathAnchoring'
 import { partitionPoint } from '../util/partitionPoint'
@@ -64,12 +65,12 @@ interface StripSpec {
 // for the lifted walks' haplotypes, and else data.haplotypes'
 function keptRows(spec: StripSpec) {
   const kept = spec.rows?.kept ?? []
-  const lifted = (spec.walks ?? []).map(walk =>
-    walk.name.split('#').slice(0, 2).join('#'),
-  )
+  const lifted = (spec.walks ?? []).map(walk => haplotypeNamed(walk.name))
   return kept.length > 0
-    ? kept.flatMap(name => (name === 'lifted' ? lifted : [name]))
-    : spec.data?.haplotypes && [...spec.data.haplotypes]
+    ? kept.flatMap(name =>
+        name === 'lifted' ? lifted : [haplotypeNamed(name)],
+      )
+    : spec.data?.haplotypes?.map(haplotypeNamed)
 }
 
 // rows.sort shared: each row under the one it shares the most sequence with

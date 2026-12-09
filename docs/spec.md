@@ -214,8 +214,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.index` | a string |  | **Host:** a gbz-base database's haplotype index, or a walk file's `.idx` directory; by default the one beside `data.url` |
 | `data.format.type` | `gfa`, `walks`, `gbz`, `tabix`; required |  | **Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses |
 | `data.region` | a region like chr6:160,614,797-160,647,758 |  | the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over |
-| `data.reference` | a string |  | the path the graph is drawn along, by its name or its sample; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback |
-| `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order |
+| `data.reference` | a string |  | the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback |
+| `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default; and the samples walk rows show, in order. A name no walk of the graph bears is named as a fallback |
 | `data.unabridged` | `auto`, `all`, `none`, or a list, each a string, or an object of the keys below |  | **Host:** the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype |
 | `data.unabridged.only` | a list, each a string; required |  | **Host:** the walks read in full, with no others: names as a list under `data.unabridged` gives them; an empty list reads none |
 | `data.context` | a whole number of 0 or more |  | **Host:** the bp a cut keeps past the region's ends; 1000 in `bandage-figure` |
@@ -223,7 +223,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole; `contained` by default, `overlapping` with `rows.show` |
 | `data.links` | `walked`, `between` |  | **Host:** the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept |
 | `data.resolution` | `coarse`, `fine` |  | **Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom |
-| `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks' counts |
+| `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's share of haplotypes, by segment name, such as `{ "146684935": 0.5 }`, over its `AF` tag and the walks' counts; the segments the graph does not hold are named as a fallback |
 | `data.samples.url` | a string; required |  | **Host:** a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name |
 | `data.nodes.url` | a string; required |  | **Host:** a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field any node channel or `labels.nodes.field` may name |
 | `data.limits.nodes` | a whole number of 1 or more |  | **Host:** the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default |
@@ -234,8 +234,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `transform[].type` | `fold`, `merge`, `unstrand`; required |  | the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand` |
-| `transform[].threshold` | `auto`, or a number of 0 or more; required |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback |
-| `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span |
+| `transform[].threshold` | `auto`, or a number of 0 or more; required |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph |
+| `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback |
 | `transform[].sites[].leaves` | a number; required |  | the reference position where a site left open leaves the reference |
 | `transform[].sites[].rejoins` | a number; required |  | the reference position where it rejoins the reference |
 
@@ -249,7 +249,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `layout.spread` | `auto`, `open`, `wide`, `compress` | `auto` | how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` and `wide` give every allele a drawn length, `compress` pulls node lengths toward the mean |
 | `layout.spacing` | a number above 0 | `1` | the length of links, as a multiple of the default |
 | `layout.separation` | a number above 0 | `1` | the gap between disconnected parts of the graph, as a multiple of the default |
-| `layout.along` | a string |  | the walk the layout is drawn along, `data.reference`'s by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout. It moves no node of a graph whose segments carry `SN`, `SO` and `SR` tags, and a walk the layout does not follow is named as a fallback |
+| `layout.along` | a string |  | the walk the layout is drawn along, named as `data.reference` names its own, which it is by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout. It moves no node of a graph whose segments carry `SN`, `SO` and `SR` tags, and a walk the layout does not follow is named as a fallback |
 | `layout.linear` | true or false | `false` | passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px |
 
 ### `resolve`
@@ -302,7 +302,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `genes.data.url` | a string |  | **Host:** a GFF3, GTF or BED file or URL, plain, gzipped or bgzipped |
 | `genes.data.index` | a string |  | **Host:** a bgzipped file's `.tbi` or `.csi`, with which only the graph's stretch of the reference is read |
 | `genes.data.format.type` | `gff3`, `gtf`, `bed`; required |  | **Host:** the file's format, where its name or contents do not show it; `gff3` and `gtf` are read alike, so either names a GFF3 or a GTF file |
-| `genes.data.names` | a list, each a string |  | the genes drawn, by name as the file writes it, every one by default |
+| `genes.data.names` | a list, each a string |  | the genes drawn, by name as the file writes it, every one by default; a name no gene read has is named as a fallback |
 | `genes.data.hubs` | a list, each a string |  | **Host:** JBrowse `config.json` URLs a host reads genes from |
 | `genes.data.assembly` | a string |  | **Host:** the assembly a host reads genes for |
 | `genes.data.contigs` | an object whose values are each a string |  | **Host:** the gene source's name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }` |
@@ -344,9 +344,9 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `walks[].name` | a string; required |  | the walk lifted, in full or by the start of one walk's name up to a `#`, as `HG00097#1`; a name that begins several walks, or none, lifts nothing and is warned of |
+| `walks[].name` | a string; required |  | the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is |
 | `walks[].encoding.color` | a channel; see [Channels](#channels) |  | the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone |
-| `walks[].passes[].pass` | a whole number of 0 or more; required |  | a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once |
+| `walks[].passes[].pass` | a whole number of 0 or more; required |  | a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback |
 | `walks[].passes[].name` | a string |  | the pass's name |
 | `walks[].passes[].start` | a number of 0 or more; required |  | the start of a pass named by its span, for a graph whose repeat copies are nodes of their own |
 | `walks[].passes[].end` | a number of 0 or more; required |  | its end |
@@ -356,7 +356,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `rows.show` | true or false | `false` | walk rows under a node layout, one bar per haplotype |
-| `rows.kept` | a list, each a string |  | the samples or `sample#haplotype`s the rows show, in order; `lifted` stands for the lifted walks' haplotypes |
+| `rows.kept` | a list, each a string |  | the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback |
 | `rows.sort` | `shared` |  | stacks each row under the one it shares the most sequence with |
 | `rows.ribbons.show` | true or false | `false` | joins each row to the next where they walk the same nodes, lavender where backwards |
 | `rows.blocks.show` | true or false | `false` | letters the blocks of nodes off the reference that two or more rows walk |
@@ -379,7 +379,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `facet.field` | a string |  | a panel per `walk`, in the order `walks` names them, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws |
 | `facet.columns` | a whole number of 1 or more |  | panels across; fitted unset |
-| `facet.sort` | a list, each a string |  | the panels to put first, in order |
+| `facet.sort` | a list, each a string |  | the panels to put first, in order: each a walk as `walks[].name` names one, or under `sample` a sample; a name no panel has is named as a fallback |
 
 ### `legend`
 

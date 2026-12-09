@@ -273,7 +273,7 @@ test("a fold that folds nothing leaves the graph its reason, which figureData na
   ])
 })
 
-test('a fold stated under the 50 bp walks fold to threads from folds nothing and says why, where auto under it and a fold to 0 draw whole with no word', async () => {
+test('a fold stated under the 50 bp walks fold to threads from, or to 0, folds nothing and says why, where auto under it draws whole with no word, as a host zoomed in past its fold does', async () => {
   const under = run(sites, [{ type: 'fold', threshold: 49 }])
   expect(under.threadFold).toBeUndefined()
   expect(under.foldRefusal).toBe(
@@ -282,7 +282,10 @@ test('a fold stated under the 50 bp walks fold to threads from folds nothing and
   expect(run(sites, [{ type: 'fold', threshold: 50 }]).threadFold).toBeDefined()
   expect(autoFoldBp(sites, {})).toBeLessThan(50)
   expect(run(sites, [{ type: 'fold', threshold: 'auto' }])).toBe(sites)
-  expect(run(sites, [{ type: 'fold', threshold: 0 }])).toBe(sites)
+  expect(run(sites, [{ type: 'fold', threshold: 0 }])).toEqual({
+    ...sites,
+    foldRefusal: 'nothing is under a threshold of 0 bp',
+  })
   const spec: GraphSpec = {
     layout: { mode: 'auto' },
     transform: [{ type: 'fold', threshold: 49 }],

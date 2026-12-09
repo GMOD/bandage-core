@@ -57,12 +57,11 @@ function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
     cut?.foldRefusal ??
     (cut && underThreadFold(graph, step.threshold)
       ? `walks fold to threads from ${THREAD_FOLD_MIN_BP} bp, and its threshold is ${step.threshold} bp`
-      : undefined)
-  return !cut
-    ? (specTubeMapFold(graph, spec)?.graph ?? graph)
-    : foldRefusal === undefined
-      ? cut.graph
-      : { ...cut.graph, foldRefusal }
+      : step.threshold === 0
+        ? 'nothing is under a threshold of 0 bp'
+        : undefined)
+  const drawn = cut ? cut.graph : (specTubeMapFold(graph, spec)?.graph ?? graph)
+  return foldRefusal === undefined ? drawn : { ...drawn, foldRefusal }
 }
 
 function stepStrands(graph: Graph) {
