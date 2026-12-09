@@ -310,6 +310,37 @@ test('walk rows in a strip sit under the drawing, labelled and keyed', () => {
   )
 })
 
+test("a figure handed a spec and no rows reads the strip rows.show asks for off the graph, kept and ordered as rows says, where it drew none and said nothing; a strip a host hands is drawn as handed, and a host's pane at its view draws only that", () => {
+  const rowCount = (svg: string) =>
+    svg.match(/data-testid="graph-walk-row"/g)?.length ?? 0
+  const shown = (rows: GraphSpec['rows']) =>
+    figureSvg(graph, layout, { spec: { width: 600, rows } })
+  expect(rowCount(shown(undefined))).toBe(0)
+  expect(rowCount(shown({ kept: ['alt#2'] }))).toBe(0)
+  expect(rowCount(shown({ show: true }))).toBe(2)
+  const kept = shown({ show: true, kept: ['alt#2'] })
+  expect(rowCount(kept)).toBe(1)
+  expect(kept).toMatch(/>alt#2<\/text>/)
+  expect(kept).not.toMatch(/>alt#1<\/text>/)
+  const handed = walkRows(graph, undefined)!
+  expect(
+    rowCount(
+      figureSvg(graph, layout, {
+        spec: { width: 600, rows: { show: true } },
+        walkStrip: { rows: { ...handed, rows: handed.rows.slice(0, 1) } },
+      }),
+    ),
+  ).toBe(1)
+  expect(
+    rowCount(
+      figureSvg(graph, layout, {
+        spec: { width: 600, height: 300, rows: { show: true } },
+        view: { scaleX: 3, scaleY: 3, translateX: 40, translateY: 120 },
+      }),
+    ),
+  ).toBe(0)
+})
+
 test('the walk-rows key names the boxes by the annotation given', () => {
   const rows = walkRows(graph, undefined)!
   const svg = figureSvg(graph, layout, {

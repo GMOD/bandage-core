@@ -32,6 +32,7 @@ import {
 import { walkRowLabels } from './layout/walkRowLayout'
 import { walkRowPartTrees } from './layout/walkRowPaint'
 import {
+  specWalkStrip,
   stripGeneGaps,
   walkStripFrame,
   walkStripLabelsTree,
@@ -121,7 +122,9 @@ export interface FigureOptions {
   // what the rows' boxes are, singular, for the key: 'gene' unless named
   rowAnnotation?: string
   // the walk rows a host read for the spec's rows.show, in a strip under a
-  // layout that draws nodes, with their genes
+  // layout that draws nodes, with their genes. Unset, a figure that draws
+  // nodes reads the strip rows.show asks for off the graph itself, unless it
+  // draws a host's pane at its `view`, whose strip is the host's to hand
   walkStrip?: {
     rows: WalkRows
     rowGenes?: Map<string, RowGene[]>
@@ -362,7 +365,9 @@ function settled<P, T>(
 
 /**
  * An SVG file of the drawing, with highlighted haplotypes, a panel per
- * haplotype, genes and a key
+ * haplotype, genes, a key and, under a layout that draws nodes, the walk rows
+ * the spec's `rows.show` asks for, read off the graph unless a host hands its
+ * own as `walkStrip`
  *
  * @category Figures
  */
@@ -404,8 +409,14 @@ export function figureSvg(
   const rampInterval = paint.positionDomain
   const genesShown = spec.genes?.show !== false
   const rowGenes = genesShown ? o.rowGenes : undefined
-  const stripGenes = genesShown ? o.walkStrip?.rowGenes : undefined
   const genes = shownGenes(o.genes, spec)
+  const drawsNodes = !rows && !layout.tubeMap
+  const strip =
+    o.walkStrip ??
+    (drawsNodes && !o.view
+      ? specWalkStrip(graph, spec, region, genes)
+      : undefined)
+  const stripGenes = genesShown ? strip?.rowGenes : undefined
   const pins: GenePin[] =
     genes.length && !layout.tubeMap && !rows
       ? genePins(graph, genes, layout.nodePositions, layout.stranded)
@@ -839,10 +850,9 @@ export function figureSvg(
     }
     height = header + h
   }
-  const strip = o.walkStrip
   const bars = facets
     ? []
-    : passBars(lift, strip && !rows && !layout.tubeMap ? strip.rows : undefined)
+    : passBars(lift, strip && drawsNodes ? strip.rows : undefined)
   for (const bar of bars) {
     parts.push(
       `<svg y="${height}" width="${width}" height="${PASS_BAR_HEIGHT}">${serializeEl(
@@ -851,7 +861,7 @@ export function figureSvg(
     )
     height += PASS_BAR_HEIGHT
   }
-  if (strip && !rows && !layout.tubeMap) {
+  if (strip && drawsNodes) {
     const frame = walkStripFrame(strip.rows, { width })
     const inks = liftedRowInks(
       facets

@@ -2,10 +2,19 @@ import { el, elOf } from '../el'
 import { LABEL_CHAR_PX } from '../overlayLabels'
 import { pathOrigin } from '../pathAnchoring'
 import { partitionPoint } from '../util/partitionPoint'
-import { barEnd, boxesGenes, rowPitch, rowSpan } from './walkRowDraw'
+import {
+  barEnd,
+  boxesGenes,
+  genesOnRow,
+  placeRowGenes,
+  rowPitch,
+  rowSpan,
+} from './walkRowDraw'
 import { READOUT_ROOM, longestBar } from './walkRowLayout'
-import { alongRow, contigAlong } from './walkRows'
+import { sharedRowOrder } from './walkRowLinks'
+import { alongRow, contigAlong, filterSamples, walkRows } from './walkRows'
 
+import type { GeneModel } from '../genes/genePins'
 import type { GraphSpec } from '../grammar/spec'
 import type { LayoutMode } from '../layoutModes'
 import type { Graph, GraphNode } from '../types'
@@ -42,6 +51,69 @@ export function walkStripApplies(o: {
     !o.popped &&
     !o.host &&
     o.walks > 1
+  )
+}
+
+interface StripSpec {
+  rows?: GraphSpec['rows']
+  data?: { haplotypes?: readonly string[] }
+  walks?: readonly { name: string }[]
+}
+
+// rows.kept's samples or sample#haplotypes in its order, `lifted` standing
+// for the lifted walks' haplotypes, and else data.haplotypes'
+function keptRows(spec: StripSpec) {
+  const kept = spec.rows?.kept ?? []
+  const lifted = (spec.walks ?? []).map(walk =>
+    walk.name.split('#').slice(0, 2).join('#'),
+  )
+  return kept.length > 0
+    ? kept.flatMap(name => (name === 'lifted' ? lifted : [name]))
+    : spec.data?.haplotypes && [...spec.data.haplotypes]
+}
+
+// rows.sort shared: each row under the one it shares the most sequence with
+function sharedOrder<R extends WalkRow>(reference: R, rows: readonly R[]) {
+  const all = [reference, ...rows]
+  return sharedRowOrder(all).flatMap(i => (i > 0 ? [all[i]!] : []))
+}
+
+// The strip a spec's rows.show asks for, read off the graph: the rows
+// rows.kept keeps, in rows.sort's order, the reference row boxing `genes`
+export function specWalkStrip(
+  graph: Graph,
+  spec: StripSpec,
+  region: { start: number; end: number } | undefined,
+  genes: GeneModel[],
+) {
+  const rowSpec = spec.rows
+  const compared =
+    rowSpec?.ribbons?.show === true ||
+    rowSpec?.blocks?.show === true ||
+    rowSpec?.sort === 'shared'
+  const bars = rowSpec?.show
+    ? walkRows(graph, region, undefined, compared ? { visits: true } : {})
+    : undefined
+  const kept = bars && filterSamples(bars.rows, keptRows(spec))
+  const rows = bars &&
+    kept && {
+      ...bars,
+      rows:
+        rowSpec?.sort === 'shared' ? sharedOrder(bars.reference, kept) : kept,
+    }
+  const rowGenes =
+    rows && genes.length > 0
+      ? placeRowGenes(
+          [rows.reference],
+          new Map([[rows.reference.name, genesOnRow(rows.reference, genes)]]),
+        )
+      : undefined
+  return (
+    rows && {
+      rows,
+      rowGenes,
+      rowGeneGaps: rowGenes && { untracked: rows.rows.length, unread: 0 },
+    }
   )
 }
 

@@ -96,7 +96,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `FOLD_PX` | The px of the view under which `foldedCut` folds a cut to `auto` |
 | `foldedCut(graph, foldBelowBp, options)` | A cut folded to threads under `bp`, or its small alleles folded into the reference where it has no walks. A fold to `auto` folds under `FOLD_PX` px of the view |
 | `transformedGraph(graph, spec)` | The graph a spec's `transform` makes of a loaded one: the fold to threads, or a tube map's fold under its modes, the merge of chains and the drop of strand, in that order |
-| `figureSvg(graph, layout, o)` | An SVG file of the drawing, with highlighted haplotypes, a panel per haplotype, genes and a key |
+| `figureSvg(graph, layout, o)` | An SVG file of the drawing, with highlighted haplotypes, a panel per haplotype, genes, a key and, under a layout that draws nodes, the walk rows the spec's `rows.show` asks for, read off the graph unless a host hands its own as `walkStrip` |
 | `figureData(graph, layout, o)` | The same drawing as `figureSvg` as tables of coordinates, which ggbandage draws in ggplot2, each drawn row with the `mark` that painted it and the grammar's fields as columns ([Fields are table columns](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md#fields-are-table-columns)) |
 | `gfaFigureData(text, name, given)` | `figureData` from GFA text and a graph spec |
 | `laidOutGraph(source, name, given, nodeTable)` | The graph and the layout a graph spec asks for, from GFA text or a region read from a walk file, its `transform` run before layout, to pass to `figureSvg` or `figureData`. It throws an error for a spec the grammar does not read and a `layout.mode` that draws no nodes |

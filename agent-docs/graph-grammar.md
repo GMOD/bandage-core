@@ -299,6 +299,11 @@ Each holds for every host that draws through core.
   before core is handed a graph. The CLI refuses every host-drawn key it neither
   reads nor draws, the pane's keys and `genes.data`'s `hubs`, `assembly` and
   `track` among them (hostRefusals, docs/cli.md). Every other key core draws
+- **A figure draws the strip `rows.show` asks for** under a layout that draws
+  nodes: `figureSvg` reads the rows off the graph, kept and ordered as
+  `rows.kept` and `rows.sort` say (walkStrip `specWalkStrip`). A host hands the
+  rows its pane shows as `walkStrip`, and a figure drawn at a host's `view`
+  draws only the strip the host hands, since it draws that pane
 - **A figure's key** follows `legend`: `show: false` draws none, the walk
   strip's included, `placement: 'column'` lines it above the drawing and
   `'overlay'` lays it over the drawing's top left on a pale backing
