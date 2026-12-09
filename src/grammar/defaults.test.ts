@@ -5,6 +5,7 @@ import { ENGINE_DEFAULTS } from '../pipeline'
 import { FADED_ALPHA } from '../renderer/colorBits'
 import { GRAPH_DEFAULTS, statedSpec, withDefaults } from './defaults'
 import { readGraphSpec } from './read'
+import { GRAPH_SPEC_SCHEMA } from './spec.ts'
 
 test('the defaults read as a spec', () => {
   expect(readGraphSpec(GRAPH_DEFAULTS)).toEqual({ spec: GRAPH_DEFAULTS })
@@ -52,6 +53,14 @@ test("a stated channel replaces the default's whole, scale and all", () => {
   expect(spec.nodes?.encoding?.opacity).toEqual(
     GRAPH_DEFAULTS.nodes.encoding.opacity,
   )
+})
+
+test('the stated-only writer carries a $schema the spec states and writes none of its own', () => {
+  expect(statedSpec({})).toEqual({})
+  expect(statedSpec({ $schema: GRAPH_SPEC_SCHEMA, width: 900 })).toEqual({
+    $schema: GRAPH_SPEC_SCHEMA,
+    width: 900,
+  })
 })
 
 test('the stated-only writer keeps only what differs from the defaults', () => {

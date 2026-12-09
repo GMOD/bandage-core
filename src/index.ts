@@ -662,6 +662,7 @@ export {
   EXTENTS,
   FRAMES,
   GENE_FORMATS,
+  GRAPH_SPEC_SCHEMA,
   HOVERS,
   LANE_FIELDS,
   LAYOUT_TABLES,
@@ -734,8 +735,8 @@ export type {
   NamedPass,
   WalkSpec,
 } from './grammar/spec'
-export { graphSpecOf, readGraphSpec } from './grammar/read'
-export type { Problem } from './grammar/read'
+export { graphSpecOf, readGraphSpec, specJsonSchema } from './grammar/read'
+export type { JsonSchema, Problem } from './grammar/read'
 export {
   GRAPH_DEFAULTS,
   GROW_MAX_HEIGHT,

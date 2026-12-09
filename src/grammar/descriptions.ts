@@ -28,6 +28,8 @@ export function channelOf(path: string) {
 }
 
 export const SPEC_KEYS: Readonly<Record<string, string>> = {
+  $schema:
+    "the address of the spec's JSON Schema, `https://raw.githubusercontent.com/GMOD/bandage-core/main/docs/graph-spec.schema.json`, which an editor checks and completes the spec against as it is written. The reader carries the string and reads nothing from it",
   width: "the figure's width in px",
   height: "the figure's maximum height in px; a host's pane or track height",
   heightMode:

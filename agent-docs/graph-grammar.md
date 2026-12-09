@@ -272,6 +272,25 @@ Auto-generated from the marks in `renderer/types.ts` and `MARK_KINDS` in `descri
 Each holds for every host that draws through core. docs/spec.md has each key's
 values; a ruling here says why a key is spelled as it is, or what is drawn.
 
+### The schema
+
+- **`$schema` points an editor at the spec's JSON Schema**, `GRAPH_SPEC_SCHEMA`,
+  `https://raw.githubusercontent.com/GMOD/bandage-core/main/docs/graph-spec.schema.json`.
+  The reader carries the string and reads nothing from it, whatever it names,
+  and `statedSpec` writes none
+  - The grammar makes no promise yet about old specs: an old key is an unknown
+    key (ADR-001). It will name versions once its keys stop moving
+  - No drawing reads `$schema`, so `everyKeyDrawn.test.ts` holds it apart from
+    the keys that must draw
+- **The JSON Schema is generated from the reader's guards** (`specJsonSchema`,
+  `scripts/autogen/specSchema.ts`), with each key's description and default:
+  keys, types, enumerated values, number bounds, required keys and a channel's
+  field or value
+  - It leaves to the reader the syntax of a colour, the order of transform
+    steps, a field that is a column of `data.samples` or `data.nodes`, a domain
+    that suits its scale type, a walk scheme that suits its field and a list of
+    passes named one way
+
 ### Data and transform
 
 - **`data` holds the read.** `url` and `format` as Vega-Lite's, and the graph's
@@ -619,8 +638,9 @@ Under `src/grammar/`:
 - `spec.ts`: `GraphSpec`, `HOST_DRAWN`, and the runtime tables of fields, scale
   types and schemes that GGV builds its config schemas from
 - `read.ts`: `readGraphSpec(unknown)`, a spec or a list of `{ path, message }`,
-  refusing every key it does not have; `graphSpecOf`, the same, throwing; and
-  `specPaths`, every key the reader accepts, which the generated docs read
+  refusing every key it does not have; `graphSpecOf`, the same, throwing;
+  `specPaths`, every key the reader accepts, which the generated docs read; and
+  `specJsonSchema`, the same guards as a JSON Schema
 - `defaults.ts`: `GRAPH_DEFAULTS`, and the stated-only writer, `statedSpec`
 - `channels.ts`: the px a width channel draws at, `NODE_PX`, `LINK_PX` and the
   by-depth and by-frequency ranges

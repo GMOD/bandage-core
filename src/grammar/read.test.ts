@@ -1,5 +1,5 @@
 import { readGraphSpec, requirementOf, specPaths } from './read'
-import { LAYOUT_TABLES, unabridgedOf } from './spec'
+import { GRAPH_SPEC_SCHEMA, LAYOUT_TABLES, unabridgedOf } from './spec'
 
 const shape = {
   width: 1600,
@@ -847,4 +847,22 @@ test('a key is required wherever its part is stated, or only in the one shape of
   expect(need.get('walks[].passes[].name')).toBe('in one shape')
   expect(need.get('walks[].passes[].start')).toBe('in one shape')
   expect(need.get('data.unabridged.only')).toBe('always')
+})
+
+test('a spec names its JSON Schema as $schema, for an editor to check it against, and the reader carries the string whatever it names', () => {
+  expect(GRAPH_SPEC_SCHEMA).toBe(
+    'https://raw.githubusercontent.com/GMOD/bandage-core/main/docs/graph-spec.schema.json',
+  )
+  for (const $schema of [
+    GRAPH_SPEC_SCHEMA,
+    './graph-spec.schema.json',
+    'https://example.org/my-own.schema.json',
+  ]) {
+    expect(readGraphSpec({ $schema, width: 900 })).toEqual({
+      spec: { $schema, width: 900 },
+    })
+  }
+  expect(readGraphSpec({ $schema: 1 }).problems).toEqual([
+    { path: '$schema', message: 'takes a string, not 1' },
+  ])
 })

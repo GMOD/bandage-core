@@ -128,7 +128,10 @@ silent).
 - **Old spellings**: no host lifts or translates them. An old key is an unknown
   key, refused in a spec, a link, a figure spec, a config or a session like any
   other, and a reader's saved preferences start over. With no users yet, a
-  fallback would only carry spellings nothing else speaks
+  fallback would only carry spellings nothing else speaks. Amended 2026-12-09: a
+  spec may name its JSON Schema as `$schema`, which an editor checks it against
+  as it is written; the reader carries the key and reads nothing from it, so it
+  changes nothing here
 
 ## Rejected
 

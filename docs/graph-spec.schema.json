@@ -1,0 +1,2030 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/GMOD/bandage-core/main/docs/graph-spec.schema.json",
+  "title": "Graph spec",
+  "description": "How a genome graph is drawn, as bandage-core's reader takes it (docs/spec.md). Generated from the reader's guards by pnpm autogen: its keys, their types and their enumerated values. The reader also checks the syntax of a colour, a region that ends past its start, the order of transform steps, a field that is a column of data.samples or data.nodes, a scale domain that suits its scale type, the two amounts a linear, log or sqrt scale runs between, a walk scheme that suits its field, a list of passes named one way.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "the address of the spec's JSON Schema, `https://raw.githubusercontent.com/GMOD/bandage-core/main/docs/graph-spec.schema.json`, which an editor checks and completes the spec against as it is written. The reader carries the string and reads nothing from it",
+      "type": "string",
+      "minLength": 1
+    },
+    "width": {
+      "description": "the figure's width in px",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 1200
+    },
+    "height": {
+      "description": "the figure's maximum height in px; a host's pane or track height",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 800
+    },
+    "heightMode": {
+      "description": "**Host:** how a drawing placed by a host's window meets the pane's height: `fit` scales the cut's nodes into it, `grow` scales them into `growMaxHeight` and grows the pane to hold them, `fixed` fits the window's reference alone and clips the rest",
+      "enum": ["fit", "grow", "fixed"],
+      "default": "fit"
+    },
+    "growMaxHeight": {
+      "description": "**Host:** the tallest `grow` makes the pane, in px",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 800
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "**Host:** the graph: a GFA file, a gbz-base database (`.gbz.db`, or `hprc`) or a gfa-to-tabix walk file (`.walks.gz`), as a path or URL",
+          "type": "string",
+          "minLength": 1
+        },
+        "index": {
+          "description": "**Host:** a gbz-base database's haplotype index, or a walk file's `.idx` directory; by default the one beside `data.url`",
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "description": "**Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses",
+              "enum": ["gfa", "walks", "gbz", "tabix"]
+            }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        "region": {
+          "description": "the reference region the graph covers, 0-based and half-open, as BED, so a browser's `chr6:160,614,798-160,647,758` is `chr6:160,614,797-160,647,758`: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over",
+          "type": "string",
+          "pattern": "^\\s*\\S+?:([\\d,]+)-([\\d,]+)\\s*$"
+        },
+        "reference": {
+          "description": "the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback",
+          "type": "string",
+          "minLength": 1
+        },
+        "haplotypes": {
+          "description": "the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default; and the samples walk rows show, in order. A name no walk of the graph bears is named as a fallback",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "unabridged": {
+          "description": "**Host:** the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `\"auto\"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `\"auto\"` does; `{ \"only\": [\"HG002\"] }` reads the walks its list names and no others; `\"all\"` every walk; `\"none\"` none. A walk named, or every walk under `\"all\"`, that does not fit fails a figure, as does a name that matches no haplotype",
+          "anyOf": [
+            { "enum": ["auto", "all", "none"] },
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "only": {
+                      "description": "**Host:** the walks read in full, with no others: names as a list under `data.unabridged` gives them; an empty list reads none",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    }
+                  },
+                  "required": ["only"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "array",
+                  "items": { "type": "string", "minLength": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "context": {
+          "description": "**Host:** the bp a cut keeps past the region's ends; 1000 in `bandage-figure`",
+          "type": "integer",
+          "minimum": 0
+        },
+        "hops": {
+          "description": "**Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it",
+          "type": "integer",
+          "minimum": 0
+        },
+        "snarls": {
+          "description": "**Host:** which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`",
+          "enum": ["none", "contained", "overlapping"]
+        },
+        "links": {
+          "description": "**Host:** the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept",
+          "enum": ["walked", "between"]
+        },
+        "resolution": {
+          "description": "**Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom",
+          "enum": ["coarse", "fine"]
+        },
+        "frequencies": {
+          "description": "each segment's passes per haplotype, 1 where every haplotype walks it once and more where they walk it again, by segment name, such as `{ \"146684935\": 0.5 }`, over its `AF` tag and the walks' counts; the segments the graph does not hold are named as a fallback",
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "samples": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "**Host:** a sample table, whose columns `facet.field` and `tubes.encoding.color.field` may name",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": ["url"],
+          "additionalProperties": false
+        },
+        "nodes": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "**Host:** a node table: a TSV whose header starts `node`, a row per node by its segment name, each other column a node field `nodes.encoding.color` or `labels.nodes.field` may name",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": ["url"],
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "description": "**Host:** the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default",
+              "type": "integer",
+              "minimum": 1
+            },
+            "bp": {
+              "description": "**Host:** the longest `data.region` a spec may ask for",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "transform": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "description": "the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
+                "enum": ["fold"]
+              },
+              "threshold": {
+                "description": "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host, so under a tube map, which has no zoom, it folds nothing and is named as a fallback. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph",
+                "anyOf": [
+                  { "enum": ["auto"] },
+                  { "type": "number", "minimum": 0 }
+                ]
+              },
+              "sites": {
+                "description": "the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback, as either is on a graph without walks",
+                "anyOf": [
+                  { "enum": ["open"] },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "leaves": {
+                          "description": "the reference position where a site left open leaves the reference",
+                          "type": "number"
+                        },
+                        "rejoins": {
+                          "description": "the reference position where it rejoins the reference",
+                          "type": "number"
+                        }
+                      },
+                      "required": ["leaves", "rejoins"],
+                      "additionalProperties": false
+                    }
+                  }
+                ]
+              }
+            },
+            "required": ["type", "threshold"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "description": "the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
+                "enum": ["merge", "unstrand"]
+              }
+            },
+            "required": ["type"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "default": []
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "description": "the layout: `force`, force-directed; `auto`, anchored, x reference bp; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
+          "enum": [
+            "auto",
+            "samplerows",
+            "walkrows",
+            "ordered",
+            "tubemap",
+            "tubemapref",
+            "force"
+          ],
+          "default": "force"
+        },
+        "engine": {
+          "description": "the force engine: Bandage's FMMM, or stress, which holds the reference straight",
+          "enum": ["fmmm", "stress"],
+          "default": "fmmm"
+        },
+        "quality": {
+          "description": "FMMM's iteration budget, fastest to best",
+          "enum": [0, 1, 2, 3, 4],
+          "default": 2
+        },
+        "spread": {
+          "description": "how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` and `wide` give every allele a drawn length, `compress` pulls node lengths toward the mean",
+          "enum": ["auto", "open", "wide", "compress"],
+          "default": "auto"
+        },
+        "spacing": {
+          "description": "the length of links, as a multiple of the default",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "separation": {
+          "description": "the gap between disconnected parts of the graph, as a multiple of the default",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "along": {
+          "description": "the walk the layout is drawn along, named as `data.reference` names its own, which it is by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout. It moves no node of a graph whose segments carry `SN`, `SO` and `SR` tags, and a walk the layout does not follow is named as a fallback",
+          "type": "string",
+          "minLength": 1
+        },
+        "linear": {
+          "description": "passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "resolve": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "object",
+          "properties": {
+            "strokeWidth": {
+              "description": "whether nodes and links by walks share one width scale",
+              "enum": ["shared", "independent"],
+              "default": "shared"
+            },
+            "color": {
+              "description": "`independent` gives each lifted walk a colour family of its own; `shared` puts every lifted walk on one scale, by `walk` where several are lifted and `progress` where one is",
+              "enum": ["shared", "independent"],
+              "default": "independent"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "nodes": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "description": "the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "string",
+                  "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "scheme": {
+                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "rainbow",
+                            "wheel",
+                            "random",
+                            "rank",
+                            "depth",
+                            "length",
+                            "grey",
+                            "blue",
+                            "red",
+                            "purple",
+                            "green",
+                            "orange"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "description": "the scheme, where it is stated as an object",
+                              "enum": [
+                                "rainbow",
+                                "wheel",
+                                "random",
+                                "rank",
+                                "depth",
+                                "length",
+                                "grey",
+                                "blue",
+                                "red",
+                                "purple",
+                                "green",
+                                "orange"
+                              ]
+                            },
+                            "extent": {
+                              "description": "the part of the scheme taken, from 0 to 1",
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "required": ["name"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                      }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    },
+                    "invalid": {
+                      "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] }
+            },
+            "strokeWidth": {
+              "description": "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["order", "depth", "length", "rank", "frequency"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": { "type": "number", "minimum": 0 }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "invalid": {
+                      "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "clamp": {
+                      "description": "holds a value past the domain at its end",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] },
+              "default": {
+                "field": "depth",
+                "scale": { "type": "linear", "range": [1, 6] }
+              }
+            },
+            "width": {
+              "description": "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there",
+              "type": "object",
+              "properties": {
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": ["log", "linear", "identity"]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "default": { "scale": { "type": "log" } }
+            },
+            "opacity": {
+              "description": "fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": [
+                    "order",
+                    "depth",
+                    "length",
+                    "rank",
+                    "frequency",
+                    "lifted"
+                  ]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": { "type": "number", "minimum": 0, "maximum": 1 }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "invalid": {
+                      "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "clamp": {
+                      "description": "holds a value past the domain at its end",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] },
+              "default": { "field": "lifted", "scale": { "range": [0.3, 1] } }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "links": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "draws the links",
+          "type": "boolean",
+          "default": true
+        },
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "description": "the links' colour; grey unset",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["from", "to", "depth", "skipped"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "string",
+                  "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "scheme": {
+                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "rainbow",
+                            "wheel",
+                            "random",
+                            "rank",
+                            "depth",
+                            "length",
+                            "grey",
+                            "blue",
+                            "red",
+                            "purple",
+                            "green",
+                            "orange"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "description": "the scheme, where it is stated as an object",
+                              "enum": [
+                                "rainbow",
+                                "wheel",
+                                "random",
+                                "rank",
+                                "depth",
+                                "length",
+                                "grey",
+                                "blue",
+                                "red",
+                                "purple",
+                                "green",
+                                "orange"
+                              ]
+                            },
+                            "extent": {
+                              "description": "the part of the scheme taken, from 0 to 1",
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "required": ["name"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                      }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] }
+            },
+            "strokeWidth": {
+              "description": "a link's width, as wide as the walks that take it by default, on the nodes' scale under `resolve.scale.strokeWidth: shared`",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["depth", "skipped"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": { "type": "number", "minimum": 0 }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "clamp": {
+                      "description": "holds a value past the domain at its end",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] },
+              "default": {
+                "field": "depth",
+                "scale": { "type": "linear", "range": [1, 6] }
+              }
+            },
+            "opacity": {
+              "description": "fades links by a field, or all to a `value`; full ink unset",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["depth", "skipped"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": { "type": "number", "minimum": 0, "maximum": 1 }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "clamp": {
+                      "description": "holds a value past the domain at its end",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "deletions": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends",
+          "type": "boolean",
+          "default": true
+        },
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "strokeWidth": {
+              "description": "a deletion's width; unset, 2.2 links wide where dashed and as wide as a link of its walks where arched",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["depth", "skipped"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": { "type": "number", "minimum": 0 }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "clamp": {
+                      "description": "holds a value past the domain at its end",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "bubbles": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "marks each bubble with a halo over its nodes and a name",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "paths": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "draws each path in a colour of its own, for up to 16 paths",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ends": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "an arrow tip where a line's sequence continues outside the region",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "strip": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "**Host:** the reference strip over a drawing in a linear view",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "axis": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "a scale bar at the lower right, on a layout whose x is reference bp",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "genes": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "draws the genes `genes.data` names",
+          "type": "boolean",
+          "default": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "**Host:** a GFF3, GTF or BED file or URL, plain, gzipped or bgzipped",
+              "type": "string",
+              "minLength": 1
+            },
+            "index": {
+              "description": "**Host:** a bgzipped file's `.tbi` or `.csi`, with which only the graph's stretch of the reference is read",
+              "type": "string",
+              "minLength": 1
+            },
+            "format": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "description": "**Host:** the file's format, where its name or contents do not show it; `gff3` and `gtf` are read alike, so either names a GFF3 or a GTF file",
+                  "enum": ["gff3", "gtf", "bed"]
+                }
+              },
+              "required": ["type"],
+              "additionalProperties": false
+            },
+            "names": {
+              "description": "the genes drawn, by name as the file writes it, every one by default; a name no gene read has is named as a fallback",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "hubs": {
+              "description": "**Host:** JBrowse `config.json` URLs a host reads genes from",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "assembly": {
+              "description": "**Host:** the assembly a host reads genes for",
+              "type": "string",
+              "minLength": 1
+            },
+            "contigs": {
+              "description": "**Host:** the gene source's name for each graph contig it names differently, such as `{ \"chr6\": \"NC_000006.12\" }`",
+              "type": "object",
+              "additionalProperties": { "type": "string", "minLength": 1 }
+            },
+            "track": {
+              "description": "**Host:** the track a host reads genes from",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "repeats": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "track": {
+              "description": "**Host:** the tandem repeat track GGV's walk rows measure between",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "key": {
+          "description": "**Host:** the repeat array GGV's walk rows tile by",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "sites": {
+      "type": "object",
+      "properties": {
+        "small": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "draws every site however small; by default a site too small to see at the figure's scale is left out",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "strokeWidth": {
+              "description": "a folded site's band: by `haplotypes`, as thick as every haplotype through it, or by `reaching`, as thick at each point as the haplotypes at least that long",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["reaching", "haplotypes"]
+                }
+              },
+              "additionalProperties": false,
+              "default": { "field": "haplotypes" }
+            },
+            "lightness": {
+              "description": "pales a band past its shortest haplotypes; `legend.title` names the pale stretch in the key",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["reaching"]
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "default": { "field": "reaching" }
+            }
+          },
+          "additionalProperties": false
+        },
+        "ticks": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "a tick across a band at each haplotype's length",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "threads": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "strokeWidth": {
+              "description": "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["count"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": ["log", "linear"]
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": { "type": "number", "minimum": 0 }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] },
+              "default": { "field": "count", "scale": { "type": "log" } }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "tubes": {
+      "type": "object",
+      "properties": {
+        "stat": {
+          "description": "`identity` draws a tube per walk, `route` one per route, split by the tubes' colour field",
+          "enum": ["identity", "route"],
+          "default": "identity"
+        },
+        "sort": {
+          "description": "orders tubes by route without merging them",
+          "enum": ["route"]
+        },
+        "arrows": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "arrowheads along each stretch a walk runs right to left through a box",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "description": "the tubes' colour, by `walk`, `sample`, `haplotype`, `count` or a `data.samples` column; the walks' colours unset",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "string",
+                  "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "scheme": {
+                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "rainbow",
+                            "wheel",
+                            "random",
+                            "rank",
+                            "depth",
+                            "length",
+                            "grey",
+                            "blue",
+                            "red",
+                            "purple",
+                            "green",
+                            "orange"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "description": "the scheme, where it is stated as an object",
+                              "enum": [
+                                "rainbow",
+                                "wheel",
+                                "random",
+                                "rank",
+                                "depth",
+                                "length",
+                                "grey",
+                                "blue",
+                                "red",
+                                "purple",
+                                "green",
+                                "orange"
+                              ]
+                            },
+                            "extent": {
+                              "description": "the part of the scheme taken, from 0 to 1",
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "required": ["name"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                      }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    },
+                    "invalid": {
+                      "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] }
+            },
+            "strokeWidth": {
+              "description": "a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                  "enum": ["count"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "enum": ["linear", "log"]
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "type": "array",
+                      "items": { "type": "number", "minimum": 0 }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] },
+              "default": { "field": "count" }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "walks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is",
+            "type": "string",
+            "minLength": 1
+          },
+          "encoding": {
+            "type": "object",
+            "properties": {
+              "color": {
+                "description": "the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone",
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                    "enum": ["walk", "pass", "progress", "position"]
+                  },
+                  "value": {
+                    "description": "one colour or amount for every mark",
+                    "type": "string",
+                    "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                  },
+                  "scale": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                        "enum": [
+                          "ordinal",
+                          "linear",
+                          "log",
+                          "sqrt",
+                          "threshold",
+                          "identity"
+                        ]
+                      },
+                      "domain": {
+                        "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            { "type": "string", "minLength": 1 },
+                            { "type": "number" }
+                          ]
+                        }
+                      },
+                      "domainMin": {
+                        "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                        "type": "number"
+                      },
+                      "domainMax": {
+                        "description": "a continuous domain's top",
+                        "type": "number"
+                      },
+                      "domainMid": {
+                        "description": "the value a ramp's middle stop sits at",
+                        "type": "number"
+                      },
+                      "reverse": {
+                        "description": "turns the range round",
+                        "type": "boolean"
+                      },
+                      "names": {
+                        "description": "names the domain's values in order, in the key",
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1 }
+                      },
+                      "scheme": {
+                        "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "grey",
+                              "blue",
+                              "red",
+                              "purple",
+                              "green",
+                              "orange",
+                              "rainbow"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "the scheme, where it is stated as an object",
+                                "enum": [
+                                  "grey",
+                                  "blue",
+                                  "red",
+                                  "purple",
+                                  "green",
+                                  "orange",
+                                  "rainbow"
+                                ]
+                              },
+                              "extent": {
+                                "description": "the part of the scheme taken, from 0 to 1",
+                                "type": "array",
+                                "items": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            },
+                            "required": ["name"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "range": {
+                        "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                        }
+                      },
+                      "unknown": {
+                        "description": "a value outside the domain",
+                        "type": "string",
+                        "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                      },
+                      "invalid": {
+                        "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                        "type": "string",
+                        "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "legend": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "description": "names the channel's one key entry, or heads its several",
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "descending": {
+                        "description": "lists the key's entries highest first",
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false,
+                "not": { "required": ["field", "value"] }
+              }
+            },
+            "additionalProperties": false
+          },
+          "passes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pass": {
+                      "description": "a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback",
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "description": "the pass's name, which a pass by number must state",
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["pass", "name"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": {
+                      "description": "the start of a pass named by its span, for a graph whose repeat copies are nodes of their own",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "end": {
+                      "description": "its end; a span that takes no step of the walk is named as a fallback",
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "description": "the pass's name, which a pass by number must state",
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["start", "end"],
+                  "additionalProperties": false
+                }
+              }
+            ]
+          }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      }
+    },
+    "rows": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "walk rows under a node layout, one bar per haplotype",
+          "type": "boolean",
+          "default": false
+        },
+        "kept": {
+          "description": "the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "sort": {
+          "description": "stacks each row under the one it shares the most sequence with",
+          "enum": ["shared"]
+        },
+        "ribbons": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "joins each row to the next where they walk the same nodes, lavender where backwards",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "blocks": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "letters the blocks of nodes off the reference that two or more rows walk",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "labels": {
+      "type": "object",
+      "properties": {
+        "lengths": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only its share",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "repeats": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "**Host:** GGV's names over collapsed sites, by repeat family",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "shares": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%`",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "loops": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "reference": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "description": "names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused",
+              "enum": ["assembly", "walk"]
+            },
+            "value": {
+              "description": "the reference's name in the key, such as `hg38 chr6`",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "not": { "required": ["field", "value"] }
+        },
+        "nodes": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "description": "writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "facet": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "description": "a panel per `walk`, in the order `walks` names them, or by `sample` a row per sample and a column per haplotype, under a node layout; a section per value of a `data.samples` column under a row layout, which a host draws",
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "description": "panels across; fitted unset",
+          "type": "integer",
+          "minimum": 1
+        },
+        "sort": {
+          "description": "the panels to put first, in order: each a walk as `walks[].name` names one, or under `sample` a sample; a name no panel has is named as a fallback",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "legend": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "description": "draws the key",
+          "type": "boolean",
+          "default": true
+        },
+        "placement": {
+          "description": "lines the key above the drawing, or lays it over the drawing's top left",
+          "enum": ["column", "overlay"],
+          "default": "column"
+        },
+        "compact": {
+          "description": "lays the key in two lines where it can",
+          "type": "boolean",
+          "default": false
+        },
+        "counts": {
+          "description": "keys counts of haplotypes: a lifted thread's count line and the width entry",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "hover": {
+      "description": "**Host:** what the pointer lights: `off` nothing, `nodes` a hovered node, `everything` its links too",
+      "enum": ["off", "nodes", "everything"],
+      "default": "nodes"
+    },
+    "frame": {
+      "description": "what the drawing is fitted to: `cut`, the region read; `drawing`, what is drawn; `view`, a host's pane, which a figure draws only at the transform a host passes as `view`",
+      "enum": ["view", "cut", "drawing"],
+      "default": "cut"
+    },
+    "extent": {
+      "description": "**Host:** how much of the cut a host's pane draws: the whole stretch `fetched`, or only what branches inside the `view`",
+      "enum": ["fetched", "view"],
+      "default": "fetched"
+    }
+  },
+  "additionalProperties": false
+}

@@ -54,11 +54,14 @@ type Guard<T> = (
 
 type Leaf = 'bool' | 'text' | 'number' | 'color' | 'pair' | 'keyed'
 
+export type JsonSchema = Readonly<Record<string, unknown>>
+
 type Described =
   | {
       kind: 'leaf'
       leaf: Leaf
       wants: string
+      schema: JsonSchema
       values?: readonly (string | number)[]
     }
   | {
@@ -67,7 +70,11 @@ type Described =
       required: readonly string[]
     }
   | { kind: 'list'; item: Guard<unknown> }
-  | { kind: 'either'; branches: readonly Guard<unknown>[] }
+  | {
+      kind: 'either'
+      branches: readonly Guard<unknown>[]
+      alsoHolds?: JsonSchema
+    }
 
 const descriptions = new WeakMap<Guard<unknown>, Described>()
 
@@ -87,8 +94,41 @@ function wantsOf(guard: Guard<unknown>): string {
         : 'an object'
 }
 
-const through = <G extends Guard<unknown>>(guard: G, inner: Guard<unknown>) =>
-  described(guard, { kind: 'either', branches: [inner] })
+const through = <G extends Guard<unknown>>(
+  guard: G,
+  inner: Guard<unknown>,
+  alsoHolds?: JsonSchema,
+) => described(guard, { kind: 'either', branches: [inner], alsoHolds })
+
+function schemaOf(guard: Guard<unknown>): JsonSchema {
+  const d = descriptions.get(guard)
+  const branches =
+    d?.kind === 'either'
+      ? [...new Map(d.branches.map(schemaOf).map(s => [shown(s), s])).values()]
+      : []
+  return d?.kind === 'leaf'
+    ? d.schema
+    : d?.kind === 'shape'
+      ? {
+          type: 'object',
+          properties: Object.fromEntries(
+            Object.entries(d.fields).map(([key, field]) => [
+              key,
+              schemaOf(field),
+            ]),
+          ),
+          ...(d.required.length > 0 ? { required: d.required } : {}),
+          additionalProperties: false,
+        }
+      : d?.kind === 'list'
+        ? { type: 'array', items: schemaOf(d.item) }
+        : d?.kind === 'either'
+          ? {
+              ...(branches.length === 1 ? branches[0] : { anyOf: branches }),
+              ...d.alsoHolds,
+            }
+          : {}
+}
 
 type Guarded<G> = G extends Guard<infer T> ? T : never
 
@@ -116,12 +156,13 @@ function primitive<T>(
   test: (value: unknown) => value is T,
   wants: string,
   leaf: Leaf,
+  schema: JsonSchema,
 ): Guard<T> {
   return described(
     (value, path, problems): value is T =>
       test(value) ||
       fail(problems, path, `takes ${wants}, not ${shown(value)}`),
-    { kind: 'leaf', leaf, wants },
+    { kind: 'leaf', leaf, wants, schema },
   )
 }
 
@@ -129,18 +170,20 @@ const bool = primitive(
   (value): value is boolean => typeof value === 'boolean',
   'true or false',
   'bool',
+  { type: 'boolean' },
 )
 
 const text = primitive(
   (value): value is string => typeof value === 'string' && value !== '',
   'a string',
   'text',
+  { type: 'string', minLength: 1 },
 )
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
-const num = primitive(finite, 'a number', 'number')
+const num = primitive(finite, 'a number', 'number', { type: 'number' })
 
 const atLeast = (least: number, whole = false) =>
   primitive(
@@ -148,24 +191,30 @@ const atLeast = (least: number, whole = false) =>
       finite(value) && value >= least && (!whole || Number.isInteger(value)),
     `${whole ? 'a whole number' : 'a number'} of ${least} or more`,
     'number',
+    { type: whole ? 'integer' : 'number', minimum: least },
   )
 
 const positive = primitive(
   (value): value is number => finite(value) && value > 0,
   'a number above 0',
   'number',
+  { type: 'number', exclusiveMinimum: 0 },
 )
 
 const unit = primitive(
   (value): value is number => finite(value) && value >= 0 && value <= 1,
   'a number from 0 to 1',
   'number',
+  { type: 'number', minimum: 0, maximum: 1 },
 )
+
+const COLOR_WANTS = 'a colour as #rrggbb, rgb() or hsl()'
 
 const color = primitive(
   (value): value is string => typeof value === 'string' && isCssColor(value),
-  'a colour as #rrggbb, rgb() or hsl()',
+  COLOR_WANTS,
   'color',
+  { type: 'string', $comment: `${COLOR_WANTS}, which the reader checks` },
 )
 
 function oneOf<const T extends string | number>(
@@ -176,7 +225,7 @@ function oneOf<const T extends string | number>(
     (value, path, problems): value is T =>
       values.some(v => v === value) ||
       fail(problems, path, `takes ${wants}, not ${shown(value)}`),
-    { kind: 'leaf', leaf: 'text', wants, values },
+    { kind: 'leaf', leaf: 'text', wants, values, schema: { enum: values } },
   )
 }
 
@@ -200,7 +249,17 @@ function pair<T>(guard: Guard<T>): Guard<readonly [T, T]> {
             .map((item, i) => guard(item, `${path}[${i}]`, problems))
             .every(Boolean)
         : fail(problems, path, `takes two values, not ${shown(value)}`),
-    { kind: 'leaf', leaf: 'pair', wants: `two values, each ${wantsOf(guard)}` },
+    {
+      kind: 'leaf',
+      leaf: 'pair',
+      wants: `two values, each ${wantsOf(guard)}`,
+      schema: {
+        type: 'array',
+        items: schemaOf(guard),
+        minItems: 2,
+        maxItems: 2,
+      },
+    },
   )
 }
 
@@ -216,6 +275,7 @@ function keyed<T>(guard: Guard<T>): Guard<Readonly<Record<string, T>>> {
       kind: 'leaf',
       leaf: 'keyed',
       wants: `an object whose values are each ${wantsOf(guard)}`,
+      schema: { type: 'object', additionalProperties: schemaOf(guard) },
     },
   )
 }
@@ -352,6 +412,7 @@ function oneState<T extends { field?: unknown; value?: unknown }>(
           'holds a field or a value: a written field paints, so the value would go unread',
         )),
     guard,
+    { not: { required: ['field', 'value'] } },
   )
 }
 
@@ -460,8 +521,10 @@ const transformStep = through(
   stepOfItsType,
 )
 
+const REGION = /^\s*\S+?:([\d,]+)-([\d,]+)\s*$/
+
 function endsPastStart(region: string) {
-  const m = /^\s*\S+?:([\d,]+)-([\d,]+)\s*$/.exec(region)
+  const m = REGION.exec(region)
   return !!m && commaNumber(m[2]!) > commaNumber(m[1]!)
 }
 
@@ -474,6 +537,7 @@ const data = shape({
       typeof value === 'string' && endsPastStart(value),
     'a region like chr6:160,614,797-160,647,758, ending past its start',
     'text',
+    { type: 'string', pattern: REGION.source },
   ),
   reference: text,
   haplotypes: list(text),
@@ -719,6 +783,7 @@ const legendPart = shape({
 })
 
 const spec = shape({
+  $schema: text,
   width: positive,
   height: positive,
   heightMode: oneOf(LAYOUT_TABLES.heightMode),
@@ -865,6 +930,16 @@ const merged = (paths: SpecPath[]) =>
  */
 export function specPaths() {
   return merged(pathsOf(spec, '', []))
+}
+
+/**
+ * The keys, types and enumerated values the spec reader accepts, as a JSON
+ * Schema read off its own guards
+ *
+ * @category The graph spec
+ */
+export function specJsonSchema() {
+  return schemaOf(spec)
 }
 
 const stepOrder = (type: string) =>

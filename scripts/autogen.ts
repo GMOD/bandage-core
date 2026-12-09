@@ -16,6 +16,17 @@ runAutogen([
     ],
   },
   {
+    name: 'spec schema',
+    argv: [
+      'node',
+      '--experimental-transform-types',
+      '--no-warnings',
+      '--import',
+      '@jbrowse/autogen/register',
+      'scripts/autogen/specSchema.ts',
+    ],
+  },
+  {
     name: 'grammar fields',
     argv: [
       'node',

@@ -604,12 +604,21 @@ async function drawsSomething(p: SpecPath) {
   return false
 }
 
-const hostDrawn = (path: string) => Object.hasOwn(HOST_DRAWN, path)
+const SCHEMA_KEY = '$schema'
+
+const hostDrawn = (path: string) =>
+  Object.hasOwn(HOST_DRAWN, path) || path === SCHEMA_KEY
 
 test('the host-drawn list names keys the reader accepts, each key alone and no part whole', () => {
   for (const host of Object.keys(HOST_DRAWN)) {
     expect(PATHS.some(p => p.path === host)).toBe(true)
   }
+})
+
+test("$schema names the spec's JSON Schema for an editor, which the reader carries and no drawing reads", () => {
+  expect(PATHS.some(p => p.path === SCHEMA_KEY)).toBe(true)
+  expect(hostDrawn(SCHEMA_KEY)).toBe(true)
+  expect(Object.hasOwn(HOST_DRAWN, SCHEMA_KEY)).toBe(false)
 })
 
 test.each(PATHS.filter(p => !hostDrawn(p.path)).map(p => [p.path, p] as const))(

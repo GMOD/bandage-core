@@ -15,6 +15,15 @@ import type { TrackFit } from '../trackFit'
 import type { WalkScheme } from '../walkEncoding'
 import type { Unabridged } from '@gmod/gfa-tabix'
 
+/**
+ * The address of the graph spec's JSON Schema, which a spec's `$schema` names
+ * for an editor to check the spec against as it is written
+ *
+ * @category The graph spec
+ */
+export const GRAPH_SPEC_SCHEMA =
+  'https://raw.githubusercontent.com/GMOD/bandage-core/main/docs/graph-spec.schema.json'
+
 export const NODE_FIELDS = [
   'node',
   'order',
@@ -342,6 +351,7 @@ export interface WalkSpec<S extends string = WalkScheme> {
 }
 
 export interface GraphSpec<S extends string = WalkScheme> {
+  $schema?: string
   width?: number
   height?: number
   heightMode?: TrackFit
