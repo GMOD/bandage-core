@@ -314,6 +314,14 @@ Each holds for every host that draws through core.
   node and link opacity by a field as a bar of their ink under `Opacity`
   (`opacity`), and a deletion's width by a field at the widest and narrowest
   skip drawn, under link thickness
+- **A classed colour scale is keyed by class.** A node or link colour on a
+  `threshold` or `ordinal` scale keys a chip for each class the drawing holds,
+  up to eight, under the channel's name or its `legend.title` as heading: a
+  threshold class by its bounds, `under 2`, `2 to under 5`, `5 or more`, and an
+  ordinal class by its value, either by `scale.names` where stated; then `other`
+  for the values an ordinal domain leaves to `unknown`, and `no <field>` in the
+  `invalid` colour where a mark has no value. A scale of more classes keeps the
+  bar
 
 ## Core
 

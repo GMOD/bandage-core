@@ -177,13 +177,13 @@ function fraction(scale: ColorScale | NumberScale, flat: number, from = 0) {
   return scale.reverse ? (v: number) => 1 - t(v) : t
 }
 
-const thresholdCuts = (domain: ColorScale['domain']) =>
+export const thresholdCuts = (domain: ColorScale['domain']) =>
   (domain ?? [])
     .map(Number)
     .filter(cut => Number.isFinite(cut))
     .toSorted((a, b) => a - b)
 
-const binOf = (cuts: readonly number[], v: number) => {
+export const binOf = (cuts: readonly number[], v: number) => {
   const bin = cuts.findIndex(cut => v < cut)
   return bin === -1 ? cuts.length : bin
 }
@@ -303,6 +303,14 @@ function randomColor(scale: ColorScale) {
       : hashAbgr(keyOf(value))
 }
 
+export const lacksColorValue = (
+  type: ColorScale['type'] = 'linear',
+  value: FieldValue,
+) =>
+  value === undefined ||
+  value === '' ||
+  (type !== 'ordinal' && type !== 'identity' && Number.isNaN(Number(value)))
+
 export function compileColorScale(scale: ColorScale = {}) {
   const invalid = colorOr(scale.invalid, MISSING_COLOR)
   const type = scale.type ?? 'linear'
@@ -316,11 +324,7 @@ export function compileColorScale(scale: ColorScale = {}) {
           ? thresholdColor(scale)
           : continuousColor(scale)
   return (value: FieldValue) =>
-    value === undefined ||
-    value === '' ||
-    (type !== 'ordinal' && type !== 'identity' && Number.isNaN(Number(value)))
-      ? invalid
-      : colorOf(value)
+    lacksColorValue(type, value) ? invalid : colorOf(value)
 }
 
 function proportional(scale: NumberScale, width: boolean) {

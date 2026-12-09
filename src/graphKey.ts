@@ -5,7 +5,14 @@ import { deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS, nodeValue } from './grammar/fields'
-import { compileWidthScale, cssAbgr, hashesValues } from './grammar/scale'
+import {
+  binOf,
+  compileWidthScale,
+  cssAbgr,
+  hashesValues,
+  lacksColorValue,
+  thresholdCuts,
+} from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { MIN_WALKS_PX, laneWidthPx, walksRevisit } from './nodeWidths'
@@ -62,6 +69,7 @@ import type { GenePin } from './genes/genePins'
 import type { FieldValue } from './grammar/scale'
 import type {
   ChannelLegend,
+  ColorChannel,
   ColorScale,
   ResolvedGraphSpec,
   LinkField,
@@ -788,6 +796,102 @@ function channelEntry(
   }
 }
 
+const CLASS_CHIPS = 8
+
+interface KeyClass {
+  text: string
+  member: FieldValue
+}
+
+function thresholdClasses(
+  field: string,
+  scale: ColorScale,
+  values: readonly FieldValue[],
+): KeyClass[] {
+  const cuts = thresholdCuts(scale.domain)
+  const cut = (i: number) => fieldValueText(field, cuts[i]!)
+  const bounds = (bin: number) =>
+    cuts.length === 0
+      ? 'every value'
+      : bin === 0
+        ? `under ${cut(0)}`
+        : bin === cuts.length
+          ? `${cut(bin - 1)} or more`
+          : `${cut(bin - 1)} to under ${cut(bin)}`
+  const firstIn = new Map<number, FieldValue>()
+  for (const value of values) {
+    const bin = binOf(cuts, Number(value))
+    if (!firstIn.has(bin)) {
+      firstIn.set(bin, value)
+    }
+  }
+  return [...firstIn]
+    .toSorted(([a], [b]) => a - b)
+    .map(([bin, member]) => ({
+      text: scale.names?.[bin] ?? bounds(bin),
+      member,
+    }))
+}
+
+function ordinalClasses(
+  scale: ColorScale,
+  values: readonly FieldValue[],
+): KeyClass[] {
+  const domain = (scale.domain ?? []).map(String)
+  const drawn = [...new Set(values.map(String))]
+  const outside = drawn.filter(value => !domain.includes(value))
+  const sharesUnknown = scale.unknown !== undefined && domain.length > 0
+  return [
+    ...domain.flatMap((value, i) =>
+      drawn.includes(value)
+        ? [{ text: scale.names?.[i] ?? value, member: value }]
+        : [],
+    ),
+    ...(sharesUnknown
+      ? outside.slice(0, 1).map(member => ({ text: 'other', member }))
+      : outside.map(member => ({ text: member, member }))),
+  ]
+}
+
+// A threshold or ordinal colour scale as a chip per class the drawing holds,
+// under a heading, and one for the marks with no value; undefined for any
+// other scale, and one of more classes than a key lists
+function classedEntries(
+  key: string,
+  heading: string,
+  field: string,
+  channel: ColorChannel,
+  values: readonly FieldValue[],
+  inkAt: (value: FieldValue) => number,
+): GraphKeyEntry[] | undefined {
+  const scale = channel.scale ?? {}
+  const valued = values.filter(value => !lacksColorValue(scale.type, value))
+  const classes =
+    scale.type === 'threshold'
+      ? thresholdClasses(field, scale, valued)
+      : scale.type === 'ordinal'
+        ? ordinalClasses(scale, valued)
+        : undefined
+  const chip = (id: string, text: string, member: FieldValue) =>
+    entry(`${key}-${id}`, text, { kind: 'chip', ink: onPaper(inkAt(member)) })
+  const chips = (classes ?? []).map(({ text, member }, i) =>
+    chip(String(i), text, member),
+  )
+  return classes === undefined || classes.length > CLASS_CHIPS
+    ? undefined
+    : [
+        {
+          key: `${key}-title`,
+          text: '',
+          strong: channel.legend?.title ?? heading,
+        },
+        ...(channel.legend?.descending === true ? chips.toReversed() : chips),
+        ...(valued.length < values.length
+          ? [chip('none', `no ${fieldWords(field)}`, undefined)]
+          : []),
+      ]
+}
+
 // The deepest and shallowest of the `shown` nodes, or every node, deepest
 // first; one where they share a depth, none where there are none
 function depthEnds(graph: Graph, shown?: ReadonlySet<string>) {
@@ -992,15 +1096,30 @@ export function graphKey(
     nodeColorField !== 'position' &&
     !lifted &&
     (layout.tubeMap ? paint.tinted : drawsNodes && o.marks.plainNode)
-      ? [
-          hashesValues(nodeColor.scale)
-            ? hashedEntry(
+      ? hashesValues(nodeColor.scale)
+        ? legended(
+            [
+              hashedEntry(
                 'node-color',
                 nodeColorField,
                 drawnNodeValues(nodeColorField)(),
                 paint.colorAt,
-              )
-            : channelEntry(
+              ),
+            ],
+            nodeColor,
+            'node-color',
+          )
+        : (classedEntries(
+            'node-color',
+            `nodes by ${fieldWords(nodeColorField)}`,
+            nodeColorField,
+            nodeColor,
+            drawnNodeValues(nodeColorField)(),
+            paint.colorAt,
+          ) ??
+          legended(
+            [
+              channelEntry(
                 'node-color',
                 `nodes by ${fieldWords(nodeColorField)}`,
                 nodeColorField,
@@ -1008,7 +1127,10 @@ export function graphKey(
                 drawnNodeValues(nodeColorField),
                 paint.colorAt,
               ),
-        ]
+            ],
+            nodeColor,
+            'node-color',
+          ))
       : []
 
   const walksLabel = (lift: WalkLift) =>
@@ -1228,17 +1350,29 @@ export function graphKey(
   const linksDrawn = drawsNodes && !lifted && o.marks.plainLink
   const linkColorField = links?.color?.field
   const linkColorEntries: GraphKeyEntry[] =
-    linksDrawn && linkColorField
-      ? [
-          channelEntry(
-            'link-color',
-            `links by ${FIELD_WORDS[linkColorField]}`,
-            linkColorField,
-            links.color?.scale,
-            linkValues(linkColorField),
-            value => paint.linkColorAt(value),
-          ),
-        ]
+    linksDrawn && linkColorField && links.color
+      ? (classedEntries(
+          'link-color',
+          `links by ${FIELD_WORDS[linkColorField]}`,
+          linkColorField,
+          links.color,
+          linkValues(linkColorField)(),
+          value => paint.linkColorAt(value),
+        ) ??
+        legended(
+          [
+            channelEntry(
+              'link-color',
+              `links by ${FIELD_WORDS[linkColorField]}`,
+              linkColorField,
+              links.color.scale,
+              linkValues(linkColorField),
+              value => paint.linkColorAt(value),
+            ),
+          ],
+          links.color,
+          'link-color',
+        ))
       : []
   const linkOpacityField = links?.opacity?.field
   const linkOpacityEntries: GraphKeyEntry[] =
@@ -1409,16 +1543,12 @@ export function graphKey(
     {
       id: 'node-color',
       group: 'Color',
-      entries: legended(nodeColorEntries, nodeColor, 'node-color'),
+      entries: nodeColorEntries,
     },
     {
       id: 'link-color',
       group: 'Color',
-      entries: legended(
-        linkColorEntries,
-        o.spec.links?.encoding?.color,
-        'link-color',
-      ),
+      entries: linkColorEntries,
     },
     { id: 'walks', group: 'Walks', entries: walkEntries },
     {

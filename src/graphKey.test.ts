@@ -10,6 +10,7 @@ import { figureSvg } from './figure'
 import { departureTable } from './gfa/departures'
 import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
+import { cssAbgr } from './grammar/scale'
 import {
   absentHaplotypesText,
   drawnMarks,
@@ -2245,6 +2246,178 @@ test("a node colour's legend titles its entry and a compact key keeps it on the 
   const compact = keyOf(DEEP, { spec }, { compact: true })
   expect(compact[0]?.id).toBe('node-color')
   expect(compact[0]?.newLine).toBeUndefined()
+})
+
+const chipsOf = (keyed: readonly GraphKeyEntry[]) =>
+  keyed.flatMap(e =>
+    e.swatch?.kind === 'chip' ? [{ text: e.text, ink: e.swatch.ink }] : [],
+  )
+
+function strokeInkOf(g: Graph, spec: GraphSpec, node: string) {
+  const { batch } = drawn(g, { spec })
+  const run = batch.nodeStrokeRuns.get(`${node}+`)
+  return run && batch.nodeStrokes[run.start]?.color
+}
+
+test('a threshold colour scale keys a chip for each class a node falls in, named by its bounds under the channel as heading, where one bar ran between two of its colours and named no cut', () => {
+  const byDepth = (scale: object, legend?: object): GraphSpec => ({
+    nodes: {
+      encoding: {
+        color: {
+          field: 'depth',
+          scale: {
+            type: 'threshold',
+            domain: [2, 5],
+            range: ['#cccccc', '#f39c12', '#c0392b'],
+            ...scale,
+          },
+          ...(legend ? { legend } : {}),
+        },
+      },
+    },
+  })
+  const spec = byDepth({})
+  const { entries: keyed } = sectionOf(spec, 'node-color')!
+  expect(keyed[0]).toEqual({
+    key: 'node-color-title',
+    text: '',
+    strong: 'nodes by depth',
+  })
+  expect(chipsOf(keyed)).toEqual([
+    { text: 'under 2', ink: cssAbgr('#cccccc') },
+    { text: '2 to under 5', ink: cssAbgr('#f39c12') },
+    { text: '5 or more', ink: cssAbgr('#c0392b') },
+  ])
+  expect(keyed).toHaveLength(4)
+  expect(strokeInkOf(DEEP, spec, 'a1')).toBe(cssAbgr('#cccccc'))
+  expect(strokeInkOf(DEEP, spec, 'v3')).toBe(cssAbgr('#f39c12'))
+  expect(strokeInkOf(DEEP, spec, 'v1')).toBe(cssAbgr('#c0392b'))
+  expect(
+    chipsOf(sectionOf(byDepth({ domain: [2, 9] }), 'node-color')!.entries).map(
+      chip => chip.text,
+    ),
+  ).toEqual(['under 2', '2 to under 9'])
+  const named = sectionOf(
+    byDepth(
+      { names: ['one walk', 'some', 'every walk'] },
+      { title: 'walks through', descending: true },
+    ),
+    'node-color',
+  )!.entries
+  expect(named[0]?.strong).toBe('walks through')
+  expect(chipsOf(named).map(chip => chip.text)).toEqual([
+    'every walk',
+    'some',
+    'one walk',
+  ])
+  const layout = layoutModeByValue('ordered').run(DEEP, undefined)!
+  const svg = figureSvg(DEEP, layout, { spec })
+  expect(svg).toContain('2 to under 5')
+  expect(svg).not.toContain('<linearGradient')
+})
+
+test("an ordinal colour scale keys a chip for each value drawn, in its domain's order under its names, one for the values its domain leaves to unknown and one for the nodes with no value", () => {
+  const classOf: Readonly<Record<string, string>> = {
+    v1: 'flank',
+    v2: 'repeat',
+    v3: 'repeat',
+    v4: 'spacer',
+  }
+  const classed = withNodes(DEEP, name =>
+    classOf[name] ? { fields: { class: classOf[name] } } : {},
+  )
+  const byClass = (scale: object): GraphSpec => ({
+    data: { nodes: { url: 'nodes.tsv' } },
+    nodes: { encoding: { color: { field: 'class', scale } } },
+  })
+  const keyed = (spec: GraphSpec) =>
+    keyOf(classed, { spec }).find(section => section.id === 'node-color')!
+      .entries
+  const spec = byClass({
+    domain: ['repeat', 'flank', 'spacer'],
+    range: ['#d62728', '#1f77b4', '#2ca02c'],
+    invalid: '#dddddd',
+  })
+  expect(keyed(spec)[0]?.strong).toBe('nodes by class')
+  expect(chipsOf(keyed(spec))).toEqual([
+    { text: 'repeat', ink: cssAbgr('#d62728') },
+    { text: 'flank', ink: cssAbgr('#1f77b4') },
+    { text: 'spacer', ink: cssAbgr('#2ca02c') },
+    { text: 'no class', ink: cssAbgr('#dddddd') },
+  ])
+  expect(strokeInkOf(classed, spec, 'a1')).toBe(cssAbgr('#dddddd'))
+  expect(strokeInkOf(classed, spec, 'v1')).toBe(cssAbgr('#1f77b4'))
+  expect(
+    chipsOf(
+      keyed(
+        byClass({
+          domain: ['repeat', 'flank'],
+          names: ['KIV-2 repeat', 'flanking'],
+          range: ['#d62728', '#1f77b4'],
+          unknown: '#000000',
+        }),
+      ),
+    ).map(chip => chip.text),
+  ).toEqual(['KIV-2 repeat', 'flanking', 'other', 'no class'])
+  expect(chipsOf(keyed(byClass({}))).map(chip => chip.text)).toEqual([
+    'flank',
+    'repeat',
+    'spacer',
+    'no class',
+  ])
+})
+
+test('an ordinal scale of more classes than a key lists keeps its bar, and a continuous scale its bar and range', () => {
+  const many = withNodes(DEEP, name => ({ fields: { id: name } }))
+  const nine = {
+    ...many,
+    nodes: [
+      ...many.nodes,
+      ...['x1', 'x2', 'x3', 'x4'].map(name => ({
+        ...many.nodes[0]!,
+        id: `${name}+`,
+        name,
+        fields: { id: name },
+      })),
+    ],
+  }
+  const byId: GraphSpec = {
+    data: { nodes: { url: 'nodes.tsv' } },
+    nodes: { encoding: { color: { field: 'id' } } },
+  }
+  const entriesOf = (g: Graph) =>
+    keyOf(g, { spec: byId }).find(section => section.id === 'node-color')!
+      .entries
+  expect(chipsOf(entriesOf(many))).toHaveLength(5)
+  expect(entriesOf(nine)).toHaveLength(1)
+  expect(entriesOf(nine)[0]?.swatch?.kind).toBe('scale')
+})
+
+test('links coloured on a threshold scale key a chip per class drawn, as nodes do', () => {
+  const spec: GraphSpec = {
+    links: {
+      encoding: {
+        color: {
+          field: 'depth',
+          scale: {
+            type: 'threshold',
+            domain: [2, 4],
+            range: ['#cccccc', '#f39c12', '#c0392b'],
+          },
+        },
+      },
+    },
+  }
+  const { entries: keyed } = sectionOf(spec, 'link-color')!
+  expect(keyed[0]?.strong).toBe('links by depth')
+  expect(chipsOf(keyed).map(chip => chip.text)).toEqual([
+    'under 2',
+    '2 to under 4',
+    '4 or more',
+  ])
+  expect(plainLinks(spec).map(curve => curve.color)).toEqual(
+    expect.arrayContaining(chipsOf(keyed).map(chip => chip.ink)),
+  )
 })
 
 test('link opacity by a field keys a bar of link ink faded as the links are drawn', () => {
