@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 
 import { genePins } from './genes/genePins.ts'
 import { gfaGraph } from './gfa/gfaTables'
-import { resolvedSpecOf } from './grammar/resolve.ts'
+import { resolveGraphSpec, resolvedSpecOf } from './grammar/resolve.ts'
 import { trimToWindow } from './layout/trimToWindow.ts'
 import { tubeMapTracks } from './layout/tubeMapLayout.ts'
 import { walkRows } from './layout/walkRows'
@@ -519,4 +519,37 @@ describe('a record that reads its contig from its end', () => {
       end: 5300,
     })
   })
+})
+
+// Not yet so: every reader that groups records by pathOrigin(...).name files
+// both under hg#1#ctg, the name less any range
+test.fails('two P lines that differ only in a range their steps do not span are two walks, each with its row and its lift', () => {
+  const twoRecords = loadGraph(
+    [
+      'S\ta\t*\tLN:i:100',
+      'S\tb\t*\tLN:i:200',
+      'S\tc\t*\tLN:i:700',
+      'S\td\t*\tLN:i:300',
+      'S\te\t*\tLN:i:700',
+      'L\ta\t+\tb\t+\t0M',
+      'L\tb\t+\tc\t+\t0M',
+      'L\tc\t+\td\t+\t0M',
+      'L\td\t+\te\t+\t0M',
+      'P\tgrch38#1#chr6:1001-3000\ta+,b+,c+,d+,e+\t*',
+      'P\thg#1#ctg:1001-2000\ta+,b+,c+\t*',
+      'P\thg#1#ctg:5001-6000\td+,e+\t*',
+    ].join('\n'),
+    'two records',
+  )
+  const names = ['hg#1#ctg:1001-2000', 'hg#1#ctg:5001-6000']
+  expect(names.map(name => twoRecords.pathVisits?.pathIndex(name))).toEqual([
+    1, 2,
+  ])
+  expect(walkRows(twoRecords)?.rows.map(row => row.name)).toEqual(names)
+  expect(
+    resolveGraphSpec(
+      { walks: names.map(name => ({ name })) },
+      twoRecords,
+    ).fallbacks.map(fallback => fallback.code),
+  ).not.toContain('walk-repeated')
 })
