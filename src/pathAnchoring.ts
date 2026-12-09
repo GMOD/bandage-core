@@ -1,6 +1,7 @@
-import { REFERENCE_RANK, isAnchored } from './anchoredNodes'
-import { panSNSample } from './pansn'
+import { REFERENCE_RANK, isAnchored, isBackbone } from './anchoredNodes'
+import { panSNMatchesPrefix, panSNSample } from './pansn'
 import { PathVisitsBuilder } from './pathVisits'
+import { wellKnownSample } from './reference.ts'
 import { groupBy } from './util/groups'
 
 import type { AnchoredNode } from './anchoredNodes'
@@ -323,6 +324,25 @@ export function anchorGraph(graph: Graph, preferred: string | undefined) {
   }
   const referencePath = taggedReferencePath(graph)
   return referencePath ? { ...graph, referencePath } : graph
+}
+
+const namesWalk = (walk: string, asked: string) =>
+  panSNMatchesPrefix(walk, asked) ||
+  wellKnownSample(asked) === panSNSample(walk)
+
+export function anchoredAlong(graph: Graph, asked: string) {
+  const tagged = graph.anchoredBy === 'tags'
+  const along = tagged
+    ? (graph.referencePath ?? graph.nodes.find(isBackbone)?.stable.refName)
+    : graph.anchorPaths && chooseReferencePath(graph.anchorPaths, asked)?.name
+  return {
+    tagged,
+    along,
+    alongIsAsked: along !== undefined && namesWalk(along, asked),
+    askedIsAWalk: !!graph.anchorPaths?.some(path =>
+      namesWalk(path.name, asked),
+    ),
+  }
 }
 
 // The path an rGFA's rank-0 segments name as their SN, where the graph has it:

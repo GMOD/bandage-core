@@ -13,7 +13,7 @@ import {
   mostPasses,
   passesUncounted,
 } from '../nodeWidths'
-import { isReferenceWalk, pathOrigin } from '../pathAnchoring'
+import { anchoredAlong, isReferenceWalk, pathOrigin } from '../pathAnchoring'
 import { MAX_PATH_COLORS, pathColorsLegible } from '../pathColors'
 import {
   FADED_ALPHA,
@@ -741,6 +741,28 @@ export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
   return { walks: matched, fallbacks }
 }
 
+// A host may hand a tag-anchored graph its assembly's name as data.reference
+function anchorFallback(
+  graph: Graph,
+  path: 'data.reference' | 'layout.along',
+  asked: string | undefined,
+  drawn: string,
+): Fallback[] {
+  const anchor = asked === undefined ? undefined : anchoredAlong(graph, asked)
+  const mayBeAnAssembly =
+    path === 'data.reference' && !!anchor?.tagged && !anchor.askedIsAWalk
+  return anchor?.along !== undefined && !anchor.alongIsAsked && !mayBeAnAssembly
+    ? [
+        {
+          path,
+          reason: anchor.tagged
+            ? `is not the walk the graph's SN tags place its segments on: ${drawn} along ${anchor.along}`
+            : `names no walk in the graph: ${drawn} along ${anchor.along}`,
+        },
+      ]
+    : []
+}
+
 function walkColors(walks: readonly WalkSpec[], context: Context) {
   const { graph } = context
   const seen = new Set<string>()
@@ -857,6 +879,8 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   const matched = walkNamesMatched(full.walks ?? [], graph)
   const fold = (full.transform ?? []).findIndex(step => step.type === 'fold')
   context.fallbacks.push(
+    ...anchorFallback(graph, 'data.reference', full.data?.reference, 'drawn'),
+    ...anchorFallback(graph, 'layout.along', full.layout?.along, 'laid out'),
     ...matched.fallbacks,
     ...(graph.foldRefusal !== undefined && fold >= 0
       ? [

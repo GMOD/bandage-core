@@ -444,3 +444,76 @@ test("a lifted walk's stated scale type, domain and scheme extent, and its legen
     legend: { title: 'Along HG00097' },
   })
 })
+
+// a 5 kb insertion h takes for b, on a graph placed by SN tags or by its walks
+const anchoredBy = (tags: boolean) =>
+  [
+    `S\ta\t*\tLN:i:100${tags ? '\tSN:Z:ref#0#chr1\tSO:i:0\tSR:i:0' : ''}`,
+    `S\tb\t*\tLN:i:200${tags ? '\tSN:Z:ref#0#chr1\tSO:i:100\tSR:i:0' : ''}`,
+    `S\tc\t*\tLN:i:300${tags ? '\tSN:Z:ref#0#chr1\tSO:i:300\tSR:i:0' : ''}`,
+    `S\tx\t*\tLN:i:5000${tags ? '\tSN:Z:h#1#ctg\tSO:i:100\tSR:i:1' : ''}`,
+    'L\ta\t+\tb\t+\t0M',
+    'L\tb\t+\tc\t+\t0M',
+    'L\ta\t+\tx\t+\t0M',
+    'L\tx\t+\tc\t+\t0M',
+    'W\tref\t0\tchr1\t0\t600\t>a>b>c',
+    'W\th\t1\tctg\t0\t5400\t>a>x>c',
+  ].join('\n')
+
+const anchorFallbacks = (tags: boolean, spec: GraphSpec) =>
+  resolved(
+    spec,
+    loadGraph(anchoredBy(tags), 'anchored', {
+      referencePath: spec.data?.reference,
+    }),
+  ).fallbacks.filter(
+    fallback =>
+      fallback.path === 'data.reference' || fallback.path === 'layout.along',
+  )
+
+test('a reference or a layout walk the graph is not drawn along is named, with the walk it is', () => {
+  expect(
+    anchorFallbacks(false, {
+      data: { reference: 'nobody' },
+      layout: { along: 'noone' },
+    }),
+  ).toEqual([
+    {
+      path: 'data.reference',
+      reason: 'names no walk in the graph: drawn along ref#0#chr1',
+    },
+    {
+      path: 'layout.along',
+      reason: 'names no walk in the graph: laid out along ref#0#chr1',
+    },
+  ])
+  expect(
+    anchorFallbacks(true, {
+      data: { reference: 'h#1#ctg' },
+      layout: { along: 'h' },
+    }),
+  ).toEqual([
+    {
+      path: 'data.reference',
+      reason:
+        "is not the walk the graph's SN tags place its segments on: drawn along ref#0#chr1",
+    },
+    {
+      path: 'layout.along',
+      reason:
+        "is not the walk the graph's SN tags place its segments on: laid out along ref#0#chr1",
+    },
+  ])
+})
+
+test.each([
+  [false, { data: { reference: 'h' }, layout: { along: 'ref#0#chr1' } }],
+  [false, { data: { reference: 'h#1#ctg' }, layout: { along: 'h' } }],
+  [true, { data: { reference: 'ref' }, layout: { along: 'ref#0' } }],
+  [true, { data: { reference: 'GRCh38' } }],
+])(
+  'a reference and a layout walk the graph lies along, and an assembly named for a graph placed by its tags, are not (tags %s, %j)',
+  (tags, spec) => {
+    expect(anchorFallbacks(tags, spec)).toEqual([])
+  },
+)

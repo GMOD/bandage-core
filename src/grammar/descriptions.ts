@@ -26,7 +26,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.region':
     'the reference region the graph covers, 0-based and half-open, as BED: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over',
   'data.reference':
-    'the path the graph is drawn along; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample',
+    'the path the graph is drawn along, by its name or its sample; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback',
   'data.haplotypes':
     'the haplotypes a cut keeps, by sample (`HG002`) or haplotype (`HG002#1`), every one by default; and the samples walk rows show, in order',
   'data.unabridged':
@@ -73,7 +73,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'layout.separation':
     'the gap between disconnected parts of the graph, as a multiple of the default',
   'layout.along':
-    "the walk the layout is drawn along, `data.reference`'s by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout",
+    "the walk the layout is drawn along, `data.reference`'s by default; it moves nodes only, so specs that differ in their reference or genes but state one `along` share one layout. It moves no node of a graph whose segments carry `SN`, `SO` and `SR` tags, and a walk the layout does not follow is named as a fallback",
   'layout.linear':
     'passes the force engine its linear-layout option, and draws strand arrows only where a layout unit is over 1 px, where they otherwise draw from 0.45 px',
   'resolve.scale.strokeWidth':
