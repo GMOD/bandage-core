@@ -422,6 +422,29 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
     ).toEqual([5, 15, 5])
   })
 
+  test("under tubes.stat 'route' every route states its count, a route of one walk 1, so on a log scale a tube is never thinner than one of fewer walks: a lone walk's route stated none and drew 15 px beside three walks' 8", () => {
+    const routed = (strokeWidth: object) =>
+      drawn({ tubes: { stat: 'route', encoding: { strokeWidth } } }).layout
+        .tracks
+    const log = routed({ field: 'count', scale: { type: 'log' } })
+    expect(log.map(track => track.count)).toEqual([1, 3, 1])
+    const [one, three] = log.map(track => track.width)
+    expect(three).toBeGreaterThan(one!)
+    expect(log.map(track => Math.round(track.width))).toEqual([4, 8, 4])
+    expect(
+      routed({ field: 'count', scale: { type: 'linear' } }).map(
+        track => track.width,
+      ),
+    ).toEqual([15, 45, 15])
+    expect(
+      drawn({
+        tubes: {
+          encoding: { strokeWidth: { field: 'count', scale: { type: 'log' } } },
+        },
+      }).layout.tracks.map(track => track.count),
+    ).toEqual([undefined, undefined, undefined, undefined, undefined])
+  })
+
   test("nodes.encoding.width's scale sets a box's length along the map", () => {
     const boxes = (spec: GraphSpec) =>
       drawn({ layout: { mode: 'tubemap' }, ...spec }).layout.nodes.map(

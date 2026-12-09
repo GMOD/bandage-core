@@ -108,7 +108,7 @@ export function pathSteps(graph: Graph): PathStep[][] {
 // track 0 and orders every other node around it. A step reads its node in
 // reverse where the path walks the segment against the strand the node is
 // drawn in.
-export function tubeMapTracks(graph: Graph): InputTrack[] {
+export function tubeMapTracks(graph: Graph, routes = false): InputTrack[] {
   const steps = pathSteps(graph)
   const tracks = (graph.paths ?? []).flatMap((path, index) => {
     const sequence = steps[index]!.map(s => stepName(s.node, s.strand))
@@ -120,7 +120,11 @@ export function tubeMapTracks(graph: Graph): InputTrack[] {
             sequence,
             sourceTrackID: 0,
             type: 'haplotype' as const,
-            ...(path.members ? { count: path.members.length } : {}),
+            ...(path.members
+              ? { count: path.members.length }
+              : routes
+                ? { count: 1 }
+                : {}),
           },
         ]
       : []
@@ -478,7 +482,7 @@ function routed(graph: Graph, spec: ResolvedGraphSpec, samples?: SampleTable) {
 function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
   const graph = routed(given, spec, o.samples)
   const paths = graph.paths ?? []
-  const tracks = tubeMapTracks(graph)
+  const tracks = tubeMapTracks(graph, spec.tubes?.stat === 'route')
   const reads = graph.reads
     ? tubeMapReads(graph, graph.reads, paths.length)
     : []
