@@ -27,5 +27,4 @@ export const SITE_PALE_KEY = 'not every haplotype this long'
 export const SITE_TICK_KEY = 'tick: a length'
 export const siteGroupTickKey = (belowBp: number) =>
   `tick: a length, within ${formatBp(belowBp)}`
-export const siteOffKey = (reference: string) =>
-  `not on ${reference}`
+export const siteOffKey = (reference: string) => `not on ${reference}`

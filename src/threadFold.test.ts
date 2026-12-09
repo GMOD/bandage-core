@@ -803,10 +803,7 @@ test('a compact key keeps the piece count on a haplotype in pieces, so its piece
     })
       .flatMap(section => section.entries)
       .flatMap(entry => entry.strong ?? []),
-  ).toEqual([
-    '1 haplotype (2 pieces)',
-    '1 haplotype (2 pieces)',
-  ])
+  ).toEqual(['1 haplotype (2 pieces)', '1 haplotype (2 pieces)'])
 })
 
 test('legend.compact is off by default, and on lays the figure key in two lines', () => {
