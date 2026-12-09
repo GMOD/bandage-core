@@ -105,7 +105,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'nodes.encoding.width':
     "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there",
   'nodes.encoding.opacity':
-    'fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least',
+    'fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included',
   'links.show': 'draws the links',
   'links.encoding.color': "the links' colour; grey unset",
   'links.encoding.strokeWidth':
@@ -145,7 +145,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'sites.encoding.strokeWidth':
     "a folded site's band: by `haplotypes`, as thick as every haplotype through it, or by `reaching`, as thick at each point as the haplotypes at least that long",
   'sites.encoding.lightness':
-    'pales a band past its shortest haplotypes; `legend.title` names the pale stretch in the key',
+    'pales a band of one width past its shortest haplotypes; `legend.title` names the pale stretch in the key, and `null` draws the band one ink throughout. A band by `reaching` steps down in width, so its lightness is named as a fallback',
   'sites.ticks.show': "a tick across a band at each haplotype's length",
   'threads.encoding.strokeWidth':
     "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
@@ -309,7 +309,9 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'needs-fold':
     '`sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step',
   'needs-field':
-    "`facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` beside its `value`",
+    "`facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset",
+  'needs-plain-band':
+    '`sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales',
   'needs-walks':
     'a `facet.field` of `walk` or `sample` with fewer than two lifted walks, or `threads` with none',
   'needs-pass-color': '`walks[].passes` on a walk not coloured by `pass`',

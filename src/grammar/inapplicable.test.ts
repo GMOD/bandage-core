@@ -144,7 +144,10 @@ const CASES: readonly Case[] = [
       transform: [{ type: 'fold', threshold: 20 }],
       threads: { encoding: { strokeWidth: { value: 20 } } },
     },
-    { layout: { mode: 'anchored' }, transform: [{ type: 'fold', threshold: 20 }] },
+    {
+      layout: { mode: 'anchored' },
+      transform: [{ type: 'fold', threshold: 20 }],
+    },
     'threads',
     'needs-walks',
   ],
@@ -360,4 +363,41 @@ test('a tube map names none of its own keys, nor the walks and facet a host draw
     facet: { field: 'walk' },
   })
   expect(fallbacks.filter(f => f.level === 'inapplicable')).toEqual([])
+})
+
+const FOLDED: GraphSpec = {
+  ...ORDERED,
+  transform: [{ type: 'fold', threshold: 500 }],
+}
+
+test('a lightness stated beside a band by reaching is named, since a stepped band pales nothing, and null or an unset lightness is not', () => {
+  const named = (spec: GraphSpec) =>
+    resolveGraphSpec(spec, transformedGraph(loadGraph(GFA, 'toy'), spec))
+      .fallbacks.filter(f => f.code === 'needs-plain-band')
+      .map(({ path, level, reason }) => [path, level, reason])
+  const stepped = { strokeWidth: { field: 'reaching' } } as const
+  expect(
+    named({
+      ...FOLDED,
+      sites: {
+        encoding: { ...stepped, lightness: { legend: { title: 'short' } } },
+      },
+    }),
+  ).toEqual([
+    [
+      'sites.encoding.lightness',
+      'inapplicable',
+      "pales a band of one width past its shortest haplotypes, and sites.encoding.strokeWidth by 'reaching' steps the band down in width",
+    ],
+  ])
+  expect(named({ ...FOLDED, sites: { encoding: stepped } })).toEqual([])
+  expect(
+    named({ ...FOLDED, sites: { encoding: { ...stepped, lightness: null } } }),
+  ).toEqual([])
+  expect(
+    named({
+      ...FOLDED,
+      sites: { encoding: { lightness: { legend: { title: 'short' } } } },
+    }),
+  ).toEqual([])
 })

@@ -543,7 +543,7 @@ const descendingEntry = (e: GraphKeyEntry): GraphKeyEntry => ({
 // the legend's title, which heads them where they are several
 export function legended(
   entries: readonly GraphKeyEntry[],
-  channel: Legended | undefined,
+  channel: Legended | null | undefined,
   key: string,
 ): GraphKeyEntry[] {
   const names = channel?.scale?.names ?? []

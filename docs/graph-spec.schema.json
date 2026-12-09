@@ -590,113 +590,122 @@
               "default": { "scale": { "type": "log" } }
             },
             "opacity": {
-              "description": "fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least",
-              "type": "object",
-              "properties": {
-                "field": {
-                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
-                  "enum": [
-                    "order",
-                    "depth",
-                    "length",
-                    "rank",
-                    "frequency",
-                    "lifted"
-                  ]
-                },
-                "value": {
-                  "description": "one colour or amount for every mark",
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
-                },
-                "scale": {
+              "description": "fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included",
+              "anyOf": [
+                { "type": "null" },
+                {
                   "type": "object",
                   "properties": {
-                    "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                    "field": {
+                      "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
                       "enum": [
-                        "ordinal",
-                        "linear",
-                        "log",
-                        "sqrt",
-                        "threshold",
-                        "identity"
+                        "order",
+                        "depth",
+                        "length",
+                        "rank",
+                        "frequency",
+                        "lifted"
                       ]
                     },
-                    "domain": {
-                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
-                      "type": "array",
-                      "items": {
-                        "anyOf": [
-                          { "type": "string", "minLength": 1 },
-                          { "type": "number" }
-                        ]
-                      }
-                    },
-                    "domainMin": {
-                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
-                      "type": "number"
-                    },
-                    "domainMax": {
-                      "description": "a continuous domain's top",
-                      "type": "number"
-                    },
-                    "domainMid": {
-                      "description": "the value a ramp's middle stop sits at",
-                      "type": "number"
-                    },
-                    "reverse": {
-                      "description": "turns the range round",
-                      "type": "boolean"
-                    },
-                    "names": {
-                      "description": "names the domain's values in order, in the key",
-                      "type": "array",
-                      "items": { "type": "string", "minLength": 1 }
-                    },
-                    "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
-                      "type": "array",
-                      "items": { "type": "number", "minimum": 0, "maximum": 1 }
-                    },
-                    "unknown": {
-                      "description": "a value outside the domain",
+                    "value": {
+                      "description": "one colour or amount for every mark",
                       "type": "number",
                       "minimum": 0,
                       "maximum": 1
                     },
-                    "invalid": {
-                      "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 1
+                    "scale": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                          "enum": [
+                            "ordinal",
+                            "linear",
+                            "log",
+                            "sqrt",
+                            "threshold",
+                            "identity"
+                          ]
+                        },
+                        "domain": {
+                          "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              { "type": "string", "minLength": 1 },
+                              { "type": "number" }
+                            ]
+                          }
+                        },
+                        "domainMin": {
+                          "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                          "type": "number"
+                        },
+                        "domainMax": {
+                          "description": "a continuous domain's top",
+                          "type": "number"
+                        },
+                        "domainMid": {
+                          "description": "the value a ramp's middle stop sits at",
+                          "type": "number"
+                        },
+                        "reverse": {
+                          "description": "turns the range round",
+                          "type": "boolean"
+                        },
+                        "names": {
+                          "description": "names the domain's values in order, in the key",
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1 }
+                        },
+                        "range": {
+                          "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "unknown": {
+                          "description": "a value outside the domain",
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "invalid": {
+                          "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "clamp": {
+                          "description": "holds a value past the domain at its end",
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
                     },
-                    "clamp": {
-                      "description": "holds a value past the domain at its end",
-                      "type": "boolean"
+                    "legend": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "description": "names the channel's one key entry, or heads its several",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "descending": {
+                          "description": "lists the key's entries highest first",
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
-                  "additionalProperties": false
-                },
-                "legend": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "description": "names the channel's one key entry, or heads its several",
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "descending": {
-                      "description": "lists the key's entries highest first",
-                      "type": "boolean"
-                    }
-                  },
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "not": { "required": ["field", "value"] }
                 }
-              },
-              "additionalProperties": false,
-              "not": { "required": ["field", "value"] },
+              ],
               "default": { "field": "lifted", "scale": { "range": [0.3, 1] } }
             }
           },
@@ -1346,26 +1355,31 @@
               "default": { "field": "haplotypes" }
             },
             "lightness": {
-              "description": "pales a band past its shortest haplotypes; `legend.title` names the pale stretch in the key",
-              "type": "object",
-              "properties": {
-                "field": {
-                  "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
-                  "enum": ["reaching"]
-                },
-                "legend": {
+              "description": "pales a band of one width past its shortest haplotypes; `legend.title` names the pale stretch in the key, and `null` draws the band one ink throughout. A band by `reaching` steps down in width, so its lightness is named as a fallback",
+              "anyOf": [
+                { "type": "null" },
+                {
                   "type": "object",
                   "properties": {
-                    "title": {
-                      "description": "names the channel's one key entry, or heads its several",
-                      "type": "string",
-                      "minLength": 1
+                    "field": {
+                      "description": "the column of the graph's tables the channel maps through its scale; a channel holds a field or a value, not both",
+                      "enum": ["reaching"]
+                    },
+                    "legend": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "description": "names the channel's one key entry, or heads its several",
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "additionalProperties": false
                 }
-              },
-              "additionalProperties": false,
+              ],
               "default": { "field": "reaching" }
             }
           },

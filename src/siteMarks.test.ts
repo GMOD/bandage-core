@@ -500,13 +500,28 @@ test('every channel a drawn site encoding states, where a drawn band varies in i
   }
 })
 
-test('a site encoding with no strokeWidth stated is the plain band, and a stated strokeWidth is kept as stated', () => {
+test('each channel of a site encoding takes its own default: the plain band where no strokeWidth is stated, and a band pale past its shortest haplotypes unless lightness is null', () => {
   expect(siteEncodingOf(undefined)).toEqual(PLAIN_SITE)
   expect(siteEncodingOf({})).toEqual(PLAIN_SITE)
-  expect(siteEncodingOf(STEPPED_SITE)).toEqual(STEPPED_SITE)
-  expect(siteEncodingOf({ strokeWidth: { field: 'haplotypes' } })).toEqual({
-    strokeWidth: { field: 'haplotypes' },
+  expect(siteEncodingOf({ strokeWidth: { field: 'haplotypes' } })).toEqual(
+    PLAIN_SITE,
+  )
+  expect(siteEncodingOf({ lightness: { legend: { title: 'short' } } })).toEqual(
+    PLAIN_SITE,
+  )
+  expect(siteEncodingOf(STEPPED_SITE)).toEqual({
+    strokeWidth: { field: 'reaching' },
+    lightness: { field: 'reaching' },
   })
+  expect(siteEncodingOf({ lightness: null })).toEqual({
+    strokeWidth: { field: 'haplotypes' },
+    lightness: null,
+  })
+  for (const stated of [undefined, {}, STEPPED_SITE, { lightness: null }]) {
+    expect(siteEncodingOf(siteEncodingOf(stated))).toEqual(
+      siteEncodingOf(stated),
+    )
+  }
   const unstated = drawSite(foldOf(), {})
   const plain = drawSite(foldOf(undefined, 500, 'haplotypes'), {})
   expect(unstated.site.length).toBe(plain.site.length)

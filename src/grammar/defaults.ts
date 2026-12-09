@@ -91,11 +91,23 @@ type Plain = Readonly<Record<string, unknown>>
 const isPlain = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const isChannel = (path: readonly string[]) => path.at(-2) === 'encoding'
+
 // what is stated or defaulted whole: a channel, a walk, a list
 const isWhole = (path: readonly string[]) =>
-  path.at(-2) === 'encoding' || path.at(-1) === 'data'
+  isChannel(path) || path.at(-1) === 'data'
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+const mapsAField = (channel: Plain) =>
+  channel.field !== undefined || channel.value !== undefined
+
+const membersOf = (value: unknown) => (isPlain(value) ? value : {})
+
+const scaleOver = (stated: Plain, defaults: Plain) =>
+  stated.scale === undefined && defaults.scale === undefined
+    ? {}
+    : { scale: { ...membersOf(defaults.scale), ...membersOf(stated.scale) } }
 
 function merged(stated: unknown, defaults: unknown, path: string[]): unknown {
   return stated === undefined
@@ -106,7 +118,13 @@ function merged(stated: unknown, defaults: unknown, path: string[]): unknown {
             key => [key, merged(stated[key], defaults[key], [...path, key])],
           ),
         )
-      : stated
+      : isPlain(stated) &&
+          isPlain(defaults) &&
+          isChannel(path) &&
+          !mapsAField(stated) &&
+          mapsAField(defaults)
+        ? { ...defaults, ...stated, ...scaleOver(stated, defaults) }
+        : stated
 }
 
 function differs(stated: unknown, defaults: unknown, path: string[]): unknown {
@@ -126,8 +144,9 @@ function differs(stated: unknown, defaults: unknown, path: string[]): unknown {
       : stated
 }
 
-// A channel, a part's `data` and a list are stated whole, so a channel stated
-// with a field of its own takes none of the default channel's scale
+// A part's `data`, a list and a channel stating a field or a value are stated
+// whole; a channel stating neither keeps its default's field, its scale keys
+// laid over the default's
 export function withDefaults(spec: GraphSpec) {
   return graphSpecOf(merged(spec, GRAPH_DEFAULTS, []))
 }

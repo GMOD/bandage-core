@@ -542,14 +542,9 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
   const folded = context.graph.threadFold?.haplotypes
   const haplotypes = Math.max(1, folded ?? haplotypeCount(context.graph))
   const scale = channel?.scale ?? {}
-  const field =
-    channel?.value === undefined && channel?.scale !== undefined
-      ? 'count'
-      : channel?.field
   const share = scale.type === 'linear'
   const log = {
     ...channel,
-    field,
     scale: {
       domainMin: 1,
       domainMax: haplotypes,
@@ -561,7 +556,7 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
       type: 'log' as const,
     },
   }
-  return field === undefined
+  return channel?.field === undefined
     ? channel
     : share && !folded
       ? named(
@@ -574,7 +569,6 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
       : share
         ? {
             ...channel,
-            field,
             scale: {
               domainMin: 0,
               domainMax: haplotypes,
@@ -998,7 +992,9 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     ...(boxes
       ? { strokeWidth: undefined, width: encoding.width }
       : { strokeWidth, width: undefined }),
-    opacity: opacity(encoding.opacity, field => nodeValues(field, context)),
+    opacity:
+      encoding.opacity &&
+      opacity(encoding.opacity, field => nodeValues(field, context)),
   }
   const linkChannel = full.links?.encoding?.strokeWidth
   const resolved: ResolvedGraphSpec = {

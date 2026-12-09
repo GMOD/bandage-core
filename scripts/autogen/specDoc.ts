@@ -75,16 +75,21 @@ const shownDefault = (path: string) => {
   return value === undefined ? '' : code(value)
 }
 
+const canBeOff = (p: SpecPath) => p.leaf === 'off'
+
 // a row per key, a channel's own keys standing as one row for the channel
 function partRows(paths: readonly SpecPath[]) {
   const rows = new Map<string, SpecPath | undefined>()
   for (const p of paths) {
     const channel = channelOf(p.path)?.channel
-    rows.set(channel ?? p.path, channel ? undefined : p)
+    rows.set(channel ?? p.path, channel || canBeOff(p) ? undefined : p)
   }
+  const offs = new Set(paths.filter(canBeOff).map(p => p.path))
   return [...rows].map(([path, spec]) => [
     code(path),
-    spec ? takes(spec, paths) : 'a channel; see [Channels](#channels)',
+    spec
+      ? takes(spec, paths)
+      : `a channel${offs.has(path) ? ', or `null` for none' : ''}; see [Channels](#channels)`,
     shownDefault(path),
     described(path, SPEC_KEYS[path]),
   ])
@@ -252,8 +257,8 @@ function outlineBlock(paths: readonly SpecPath[]) {
         const value =
           depth < parts.length - 1
             ? ''
-            : inside
-              ? ` channel${defaultAt(path) === undefined ? '' : ` = ${JSON.stringify(defaultAt(path))}`}`
+            : inside || canBeOff(p)
+              ? ` channel${canBeOff(p) ? ' | null' : ''}${defaultAt(path) === undefined ? '' : ` = ${JSON.stringify(defaultAt(path))}`}`
               : ` ${outlineValue(p, paths)}`
         lines.push(`${pad}${part}:${value}`)
       }

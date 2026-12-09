@@ -15,7 +15,7 @@ import { UNIFORM_COLOR, compileColorScale, compileWidthScale } from './scale'
 
 import type { Graph } from '../types'
 import type { WalkLayer } from '../walkEncoding'
-import type { GraphSpec, WalkSpec } from './spec'
+import type { GraphSpec, ResolvedGraphSpec, WalkSpec } from './spec'
 
 const hbb = loadGraph(readFileSync('test_data/hprc_hbb.gfa', 'utf8'), 'hbb', {
   referencePath: 'GRCh38',
@@ -574,3 +574,105 @@ test.each([
     expect(anchorFallbacks(tags, spec)).toEqual([])
   },
 )
+
+test("a node width stating only a scale keeps depth and widens: the walks' widths over the range it states, where every node drew at the range's top", () => {
+  const stated = resolved(
+    { nodes: { encoding: { strokeWidth: { scale: { range: [1, 10] } } } } },
+    hbb,
+  )
+  const unset = resolved({}, hbb)
+  expect(stated.spec.nodes?.encoding?.strokeWidth).toEqual({
+    ...unset.spec.nodes?.encoding?.strokeWidth,
+    scale: {
+      ...unset.spec.nodes?.encoding?.strokeWidth?.scale,
+      range: [1, 10],
+    },
+  })
+  expect(stated.spec.nodes?.encoding?.strokeWidth?.field).toBe('depth')
+  const widthOf = (spec: ResolvedGraphSpec) =>
+    compileWidthScale(spec.nodes?.encoding?.strokeWidth?.scale)
+  const most = Math.max(...hbb.nodes.map(node => node.depth))
+  expect(widthOf(unset.spec)(most)).toBe(6)
+  expect(widthOf(stated.spec)(most)).toBe(10)
+  expect(widthOf(stated.spec)(1)).toBeLessThan(widthOf(stated.spec)(most))
+  expect(stated.fallbacks.filter(f => f.level !== 'default')).toEqual([])
+})
+
+test("a link width, a node opacity and a thread width stating only a scale each keep their default's field", () => {
+  const { spec } = resolved(
+    {
+      links: { encoding: { strokeWidth: { scale: { range: [1, 3] } } } },
+      nodes: { encoding: { opacity: { scale: { range: [0.6, 1] } } } },
+      threads: { encoding: { strokeWidth: { scale: { range: [4, 8] } } } },
+    },
+    hbb,
+  )
+  expect(spec.links?.encoding?.strokeWidth).toMatchObject({
+    field: 'depth',
+    scale: { type: 'linear', range: [1, 3] },
+  })
+  expect(spec.nodes?.encoding?.opacity).toMatchObject({
+    field: 'lifted',
+    scale: { range: [0.6, 1] },
+  })
+  expect(spec.threads?.encoding?.strokeWidth).toMatchObject({
+    field: 'count',
+    scale: { type: 'log', range: [4, 8] },
+  })
+})
+
+test('a scale on a channel that maps no field is named: one with no field unset, one stating a value, and a node colour on a graph with no anchor', () => {
+  const scale = { domainMin: 0, domainMax: 9 }
+  const { fallbacks } = resolved(
+    {
+      links: { encoding: { color: { scale: { scheme: 'length' } } } },
+      deletions: { encoding: { strokeWidth: { scale: { range: [2, 5] } } } },
+      nodes: {
+        encoding: {
+          color: { scale },
+          strokeWidth: { value: 4, scale: { range: [1, 10] } },
+        },
+      },
+    },
+    unanchored,
+  )
+  expect(
+    fallbacks
+      .filter(f => f.code === 'needs-field')
+      .map(({ path, level, reason }) => [path, level, reason]),
+  ).toEqual([
+    [
+      'nodes.encoding.strokeWidth.scale',
+      'inapplicable',
+      'maps a field, and its channel states one value for every mark',
+    ],
+    ...[
+      'nodes.encoding.color.scale',
+      'links.encoding.color.scale',
+      'deletions.encoding.strokeWidth.scale',
+    ].map(path => [
+      path,
+      'inapplicable',
+      'maps a field, and its channel states none and has none unset',
+    ]),
+  ])
+  expect(
+    resolved({ nodes: { encoding: { color: { scale } } } }, hbb).fallbacks.map(
+      f => f.code,
+    ),
+  ).not.toContain('needs-field')
+})
+
+test('a node opacity of null fades nothing, a lift included, and stays null as resolved', () => {
+  const lifted = { walks: [{ name: hbb.paths![1]!.name }] }
+  expect(resolved(lifted, hbb).spec.nodes?.encoding?.opacity).toMatchObject({
+    field: 'lifted',
+    scale: { range: [0.3, 1] },
+  })
+  const off = resolved(
+    { ...lifted, nodes: { encoding: { opacity: null } } },
+    hbb,
+  )
+  expect(off.spec.nodes?.encoding?.opacity).toBeNull()
+  expect(off.fallbacks.filter(f => f.level !== 'default')).toEqual([])
+})

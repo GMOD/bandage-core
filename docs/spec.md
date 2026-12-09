@@ -22,8 +22,10 @@ lists every key the reader (`readGraphSpec` in `src/grammar/read.ts`) accepts.
 - A key the grammar does have is never dropped without a word: one the drawing
   has no use for, or the graph cannot draw as stated, is named as a
   [fallback](#fallbacks)
-- A channel, a part's `data` and a list are stated whole: a channel stated with
-  a field of its own takes none of the default channel's scale
+- A part's `data` and a list are stated whole, and so is a channel that states a
+  `field` or a `value`: it takes none of the default channel's scale. A channel
+  that states neither keeps its default's field, with the scale keys it states
+  laid over the default's ([Channels](#channels))
 - Keys marked **Host** are read by a host before core gets a graph, or drawn by
   a host's pane (`HOST_DRAWN` in `src/grammar/spec.ts`). Core's figure draws no
   part of them, and `bandage-figure` draws without those it does not read, each
@@ -98,7 +100,7 @@ nodes:
     color: channel
     strokeWidth: channel = {"field":"depth","scale":{"type":"linear","range":[1,6]}}
     width: channel = {"scale":{"type":"log"}}
-    opacity: channel = {"field":"lifted","scale":{"range":[0.3,1]}}
+    opacity: channel | null = {"field":"lifted","scale":{"range":[0.3,1]}}
 links:
   show: true or false = true
   encoding:
@@ -140,7 +142,7 @@ sites:
     show: true or false = false
   encoding:
     strokeWidth: channel = {"field":"haplotypes"}
-    lightness: channel = {"field":"reaching"}
+    lightness: channel | null = {"field":"reaching"}
   ticks:
     show: true or false = false
 threads:
@@ -280,7 +282,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
 | `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
 | `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"scale":{"type":"log"}}` | a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there |
-| `nodes.encoding.opacity` | a channel; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least |
+| `nodes.encoding.opacity` | a channel, or `null` for none; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included |
 
 ### `links`
 
@@ -335,7 +337,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `sites.small.show` | true or false | `false` | draws every site however small; by default a site too small to see at the figure's scale is left out |
 | `sites.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"haplotypes"}` | a folded site's band: by `haplotypes`, as thick as every haplotype through it, or by `reaching`, as thick at each point as the haplotypes at least that long |
-| `sites.encoding.lightness` | a channel; see [Channels](#channels) | `{"field":"reaching"}` | pales a band past its shortest haplotypes; `legend.title` names the pale stretch in the key |
+| `sites.encoding.lightness` | a channel, or `null` for none; see [Channels](#channels) | `{"field":"reaching"}` | pales a band of one width past its shortest haplotypes; `legend.title` names the pale stretch in the key, and `null` draws the band one ink throughout. A band by `reaching` steps down in width, so its lightness is named as a fallback |
 | `sites.ticks.show` | true or false | `false` | a tick across a band at each haplotype's length |
 
 ### `threads`
@@ -416,10 +418,24 @@ tags state its depth keep 6 px.
 
 A channel is `{ field, value, scale, legend }`: `field` maps a column of the
 graph's tables through `scale`, and `value` gives every mark one colour or
-amount. A channel stating only a `scale` is unset, and keeps that scale for the
-default it takes; a `scale` beside a `value` maps nothing, and is named as a
-fallback. Each channel takes the keys below; a scale key whose values a channel
-narrows lists them.
+amount.
+
+- A channel stating neither `field` nor `value` keeps its default's field, with
+  the scale keys it states laid over the default's:
+  `{ "nodes": { "encoding": { "strokeWidth": { "scale": { "range": [1, 10] } } } } }`
+  draws nodes by `depth` on the default linear scale, 1 to 10 px wide
+- A channel with no field unset draws as unset, and a `scale` it states is named
+  as a `needs-field` [fallback](#fallbacks): a link's colour and opacity, a
+  deletion's width, a tube's colour, and a node's colour on a graph with no
+  anchor, which is one colour
+- A channel stating a `value` draws that value, and a `scale` beside it is named
+  in the same way
+- `null` turns off a channel that can be off: `nodes.encoding.opacity` fades
+  nothing, a lift included, and `sites.encoding.lightness` draws a band one ink
+  throughout. Every other channel refuses `null`
+
+Each channel takes the keys below; a scale key whose values a channel narrows
+lists them.
 
 <!-- generated by scripts/autogen/specDoc.ts: channels -->
 <!-- prettier-ignore-start -->
@@ -583,7 +599,8 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing`, `separation` or `linear`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
 | `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step |
-| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` beside its `value` |
+| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset |
+| `needs-plain-band` | `inapplicable` | `sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales |
 | `needs-walks` | `inapplicable` | a `facet.field` of `walk` or `sample` with fewer than two lifted walks, or `threads` with none |
 | `needs-pass-color` | `inapplicable` | `walks[].passes` on a walk not coloured by `pass` |
 | `needs-ordinal-scale` | `inapplicable` | `scale.unknown` on a scale that is not ordinal |

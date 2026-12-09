@@ -32,6 +32,7 @@ export const FALLBACK_CODES = {
   'needs-walks': 'inapplicable',
   'needs-pass-color': 'inapplicable',
   'needs-ordinal-scale': 'inapplicable',
+  'needs-plain-band': 'inapplicable',
   'needs-reference-axis': 'inapplicable',
   'needs-view': 'inapplicable',
   'needs-walk-rows': 'inapplicable',

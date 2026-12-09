@@ -29,18 +29,16 @@ export const PLAIN_SITE: SiteEncoding = {
   lightness: { field: 'reaching' },
 }
 
-// A stated site encoding as a fold draws it: its width's field with its
-// lightness, or the plain band where it states no width by a field
+// A stated site encoding as a fold draws it, each channel its own: the
+// width's field, by haplotypes unset, and the lightness, by reaching unless
+// stated null
 export function siteEncodingOf(stated: SiteEncoding | undefined): SiteEncoding {
-  const field = stated?.strokeWidth?.field
-  return field
-    ? {
-        strokeWidth: { field },
-        ...(stated.lightness?.field === 'reaching'
-          ? { lightness: { field: 'reaching' } }
-          : {}),
-      }
-    : PLAIN_SITE
+  return {
+    strokeWidth: {
+      field: stated?.strokeWidth?.field ?? PLAIN_SITE.strokeWidth?.field,
+    },
+    lightness: stated?.lightness === null ? null : PLAIN_SITE.lightness,
+  }
 }
 
 // The site encoding a drawing draws: the fold's, with ticks where the spec
@@ -56,7 +54,8 @@ export function drawnSiteEncoding(
     folded.strokeWidth?.field === 'haplotypes' ||
     isDepthLinear(spec.nodes?.encoding?.strokeWidth)
   return {
-    ...(counted ? folded : PLAIN_SITE),
+    ...folded,
+    ...(counted ? {} : { strokeWidth: PLAIN_SITE.strokeWidth }),
     ticks: !!spec.sites?.ticks?.show,
   }
 }

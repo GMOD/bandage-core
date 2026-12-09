@@ -379,7 +379,9 @@ function candidates(p: SpecPath): readonly unknown[] {
             ? [{ b: 0.5, '28634322': 0.5 }]
             : p.leaf === 'list'
               ? listed(LISTS, p.path)
-              : [...(p.values ?? []), ...listed(TEXTS, p.path)]
+              : p.leaf === 'off'
+                ? [null]
+                : [...(p.values ?? []), ...listed(TEXTS, p.path)]
 }
 
 type Plain = Readonly<Record<string, unknown>>
@@ -481,12 +483,25 @@ function valueVariants(p: SpecPath) {
 
 // Each value a key takes, with what it needs to mean anything: the keys that
 // must stand beside it, a field of its channel and a scale type, each drawn
-// against that setting alone
+// against that setting alone, and a channel's field against the channel at a
+// constant, or turned off where it takes no value
 function variants(p: SpecPath) {
-  const constant = p.path.endsWith('.field')
-    ? byPath.get(`${p.path.slice(0, -'.field'.length)}.value`)
+  const channel = p.path.endsWith('.field')
+    ? p.path.slice(0, -'.field'.length)
     : undefined
-  const chosen = constant ? fieldVariants(p, constant) : valueVariants(p)
+  const constant = channel ? byPath.get(`${channel}.value`) : undefined
+  const turnedOff =
+    channel && byPath.get(channel)?.leaf === 'off'
+      ? setAt({}, stepsOf(channel), null)
+      : undefined
+  const chosen = constant
+    ? fieldVariants(p, constant)
+    : turnedOff
+      ? candidates(p).map(value => ({
+          base: turnedOff,
+          variant: setAt({}, stepsOf(p.path), value),
+        }))
+      : valueVariants(p)
   return fillersOf(p).flatMap(fillers =>
     chosen.map(({ base, variant }) => ({ fillers, base, variant })),
   )

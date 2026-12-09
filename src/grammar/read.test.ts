@@ -887,3 +887,33 @@ test('the anchored layout is layout.mode anchored, and auto, which named it, is 
     },
   ])
 })
+
+test('null turns off the two channels that can be off, a node opacity and a site lightness, and is no channel anywhere else', () => {
+  const off = {
+    nodes: { encoding: { opacity: null } },
+    sites: { encoding: { lightness: null } },
+  }
+  expect(readGraphSpec(off)).toEqual({ spec: off })
+  expect(
+    readGraphSpec({
+      nodes: { encoding: { strokeWidth: null, color: null } },
+      links: { encoding: { opacity: null } },
+      sites: { encoding: { strokeWidth: null } },
+    }).problems,
+  ).toEqual([
+    {
+      path: 'nodes.encoding.strokeWidth',
+      message: 'takes an object, not null',
+    },
+    { path: 'nodes.encoding.color', message: 'takes an object, not null' },
+    { path: 'links.encoding.opacity', message: 'takes an object, not null' },
+    {
+      path: 'sites.encoding.strokeWidth',
+      message: 'takes an object, not null',
+    },
+  ])
+  expect(specPaths().filter(p => p.leaf === 'off')).toMatchObject([
+    { path: 'nodes.encoding.opacity' },
+    { path: 'sites.encoding.lightness' },
+  ])
+})

@@ -299,7 +299,7 @@ export interface NodeEncoding {
   color?: ColorChannel<NodeColumn>
   strokeWidth?: NumberChannel<NodeNumberField>
   width?: BoxWidth
-  opacity?: NumberChannel<NodeNumberField>
+  opacity?: NumberChannel<NodeNumberField> | null
 }
 
 export interface LinkColorChannel<F extends string = string> extends Omit<
@@ -393,7 +393,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
         SiteChannel<(typeof SITE_WIDTH_FIELDS)[number]>,
         'legend'
       >
-      lightness?: SiteChannel<(typeof SITE_LIGHTNESS_FIELDS)[number]>
+      lightness?: SiteChannel<(typeof SITE_LIGHTNESS_FIELDS)[number]> | null
     }
     ticks?: Shown
   }

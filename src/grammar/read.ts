@@ -52,7 +52,7 @@ type Guard<T> = (
   problems: Problem[],
 ) => value is T
 
-type Leaf = 'bool' | 'text' | 'number' | 'color' | 'pair' | 'keyed'
+type Leaf = 'bool' | 'text' | 'number' | 'color' | 'pair' | 'keyed' | 'off'
 
 export type JsonSchema = Readonly<Record<string, unknown>>
 
@@ -291,6 +291,13 @@ function either<A, B>(
     { kind: 'either', branches: [a, b] },
   )
 }
+
+const off = primitive((value): value is null => value === null, 'null', 'off', {
+  type: 'null',
+})
+
+const orOff = <T>(channel: Guard<T>) =>
+  either(value => value === null, off, channel)
 
 function refusing<T>(
   guard: Guard<T>,
@@ -600,7 +607,7 @@ const nodes = shape({
     ),
     strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
     width: shape({ scale: shape({ type: oneOf(BOX_WIDTH_SCALES) }) }),
-    opacity: numberChannel(NODE_NUMBER_FIELDS, {}, unit),
+    opacity: orOff(numberChannel(NODE_NUMBER_FIELDS, {}, unit)),
   }),
 })
 
@@ -643,7 +650,7 @@ const sites = shape({
   small: shownPart,
   encoding: shape({
     strokeWidth: siteWidth,
-    lightness: siteLightness,
+    lightness: orOff(siteLightness),
   }),
   ticks: shownPart,
 })

@@ -368,9 +368,10 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   `legend.descending` lists them highest first, and `scale.names` names the
   domain's values in order
 - **Sites keep their own words.** A site's band is one of two encodings
-  (`siteEncoding.ts`): `STEPPED_SITE`, `strokeWidth` by `reaching`, or
-  `PLAIN_SITE`, `strokeWidth` by `haplotypes` and `lightness` by `reaching`. So
-  `band` is no key of the grammar, and names only tubemap-core's stat
+  (`siteEncoding.ts`): `STEPPED_SITE`, `strokeWidth` by `reaching`, which steps
+  down in width, or `PLAIN_SITE`, `strokeWidth` by `haplotypes` and `lightness`
+  by `reaching`, one width that pales. So `band` is no key of the grammar, and
+  names only tubemap-core's stat
 - **A spec folding walks to threads draws its nodes thick.** Where it states a
   fold step and no `nodes.encoding.strokeWidth`, and the graph has walks and no
   depth tags, the resolver widens the default by-walks scale's range to 1 to 14
@@ -429,12 +430,36 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   off-reference nodes charcoal under `position`, unranked grey under `rank`, a
   node without a frequency at full width. `unknown` is a value outside the
   domain
-- **A node colour stating only a `scale`** is unset, and takes the unset colour
-  with its scale kept: `{ scale: { domainMin, domainMax } }` is the position
-  ramp over that domain on an anchored graph, one colour on a graph with no
-  anchor
+- **A channel stating neither `field` nor `value` keeps its default's field**,
+  with the scale keys it states laid over the default's, on every channel
+  (`defaults.ts` `merged`)
+  - `nodes.encoding.strokeWidth: { scale: { range: [1, 10] } }` is by `depth` on
+    the default linear scale over 1 to 10 px, where it drew every node 10 px
+    wide, and a thread's `{ scale: { type: 'linear' } }` is by `count`
+  - A channel that states a field or a value is stated whole and takes none of
+    the default's scale
+  - A node colour's default is the graph's:
+    `{ scale: { domainMin, domainMax } }` is the position ramp over that domain
+    on an anchored graph, one colour on a graph with no anchor
+  - Where a channel maps no field, a link's colour and opacity, a deletion's
+    width, a tube's colour, that unanchored node colour, or any channel stating
+    a `value`, a `scale` it states is named `needs-field` (`inapplicable.ts`
+    `scaleWithNothingToMap`, and `scaleBesideValue` for a value)
+- **`null` turns off a channel that can be off**: `nodes.encoding.opacity`,
+  which then fades nothing, a lift included, and `sites.encoding.lightness`,
+  whose band is then one ink throughout
+  - The reader takes `null` on those two and no other, since a line has a width
+    and a node a colour, and a channel with no default is off unset
+  - An empty channel, `{}`, is the default
 - **`lightness`** is a graph channel: a colour mixed toward the paper, opaque,
   as a site pales past its shortest haplotypes
+  - Each site channel takes its own default (`siteEncoding.ts`
+    `siteEncodingOf`): the width is by `haplotypes` unset, and the lightness by
+    `reaching` unless stated `null`, whatever the width states, where a width
+    stated by a field dropped the lightness with it, so stating the default
+    width changed the drawing
+  - A band by `reaching` steps down in width and pales nothing, so a lightness
+    stated beside it is named `needs-plain-band`
 - **`opacity`** is a share of full ink, from 0 to 1, with one meaning for nodes
   and links: a `value` fades every node or link to it, and a field fades each by
   its value, from the bottom of `scale.range` at the field's least to its top

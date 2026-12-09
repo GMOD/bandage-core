@@ -128,6 +128,13 @@ function unusedWithoutItsPart(spec: GraphSpec): Unused[] {
           'is not drawn while legend.show is false',
         )
       : []),
+    ...(spec.sites?.encoding?.strokeWidth?.field === 'reaching'
+      ? under(
+          ['sites.encoding.lightness'],
+          'needs-plain-band',
+          "pales a band of one width past its shortest haplotypes, and sites.encoding.strokeWidth by 'reaching' steps the band down in width",
+        )
+      : []),
   ]
 }
 
@@ -162,6 +169,32 @@ function scaleBesideValue(spec: GraphSpec): Unused[] {
   )
 }
 
+const statesNeither = (spec: GraphSpec, channel: string) =>
+  ['field', 'value'].every(
+    member => statedAt(spec, `${channel}.${member}`) === undefined,
+  )
+
+function scaleWithNothingToMap(
+  spec: GraphSpec,
+  resolved: ResolvedGraphSpec,
+): Unused[] {
+  const channels = [
+    ...VALUED_CHANNELS,
+    ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
+  ]
+  return under(
+    channels
+      .filter(
+        channel =>
+          statesNeither(spec, channel) &&
+          statedAt(resolved, `${channel}.field`) === undefined,
+      )
+      .map(channel => `${channel}.scale`),
+    'needs-field',
+    'maps a field, and its channel states none and has none unset',
+  )
+}
+
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -188,7 +221,7 @@ function unknownOffOrdinal(
 }
 
 export const asksForSomething = (stated: unknown) =>
-  stated !== undefined && stated !== false
+  stated !== undefined && stated !== false && stated !== null
 
 // The stated keys this drawing has no use for: another layout mode's, or one
 // whose own part the spec leaves off
@@ -202,6 +235,7 @@ export function inapplicableFallbacks(
     ...unusedByMode(spec, mode, graph),
     ...scaleBesideValue(spec),
     ...unusedWithoutItsPart(spec),
+    ...scaleWithNothingToMap(spec, resolved),
     ...unknownOffOrdinal(spec, resolved),
   ]
     .filter(({ path }) => asksForSomething(statedAt(spec, path)))

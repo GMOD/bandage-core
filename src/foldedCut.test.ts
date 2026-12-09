@@ -218,7 +218,7 @@ test('a site is one band by default, at its longest length and holding each, a n
   expect(
     foldedCut(graph, 500, { encoding: STEPPED_SITE }).graph.threadFold
       ?.encoding,
-  ).toEqual(STEPPED_SITE)
+  ).toEqual({ ...STEPPED_SITE, lightness: PLAIN_SITE.lightness })
   const site = band.graph.nodes.find(node => node.alleleLengths)!.site!
   expect(offReference(foldedCut(graph, 500, { sites: [site] }))).toEqual([
     [600, undefined],

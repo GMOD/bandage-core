@@ -103,3 +103,62 @@ test('a channel differing in one member is written whole', () => {
     },
   })
 })
+
+test("a channel stating neither a field nor a value keeps its default's field, its scale keys laid over the default's", () => {
+  expect(
+    withDefaults({
+      nodes: { encoding: { strokeWidth: { scale: { range: [1, 10] } } } },
+    }).nodes?.encoding?.strokeWidth,
+  ).toEqual({ field: 'depth', scale: { type: 'linear', range: [1, 10] } })
+  expect(
+    withDefaults({
+      threads: { encoding: { strokeWidth: { scale: { type: 'linear' } } } },
+    }).threads?.encoding?.strokeWidth,
+  ).toEqual({ field: 'count', scale: { type: 'linear' } })
+  expect(
+    withDefaults({
+      nodes: { encoding: { opacity: { scale: { range: [0.6, 1] } } } },
+    }).nodes?.encoding?.opacity,
+  ).toEqual({ field: 'lifted', scale: { range: [0.6, 1] } })
+  expect(
+    withDefaults({
+      sites: { encoding: { lightness: { legend: { title: 'short' } } } },
+    }).sites?.encoding?.lightness,
+  ).toEqual({ field: 'reaching', legend: { title: 'short' } })
+  expect(
+    withDefaults({ nodes: { encoding: { strokeWidth: {} } } }).nodes?.encoding
+      ?.strokeWidth,
+  ).toEqual(GRAPH_DEFAULTS.nodes.encoding.strokeWidth)
+})
+
+test("a channel stating a field or a value takes none of the default's scale, and one with no field by default is kept as stated", () => {
+  expect(
+    withDefaults({
+      nodes: {
+        encoding: { strokeWidth: { value: 4, scale: { range: [1, 10] } } },
+      },
+    }).nodes?.encoding?.strokeWidth,
+  ).toEqual({ value: 4, scale: { range: [1, 10] } })
+  expect(
+    withDefaults({
+      links: { encoding: { color: { scale: { scheme: 'length' } } } },
+    }).links?.encoding?.color,
+  ).toEqual({ scale: { scheme: 'length' } })
+  expect(
+    withDefaults({
+      nodes: { encoding: { width: { scale: { type: 'identity' } } } },
+    }).nodes?.encoding?.width,
+  ).toEqual({ scale: { type: 'identity' } })
+})
+
+test('null turns off a channel that can be off, and the stated-only writer keeps it', () => {
+  const off = {
+    nodes: { encoding: { opacity: null } },
+    sites: { encoding: { lightness: null } },
+  }
+  const full = withDefaults(off)
+  expect(full.nodes?.encoding?.opacity).toBeNull()
+  expect(full.sites?.encoding?.lightness).toBeNull()
+  expect(full.sites?.encoding?.strokeWidth).toEqual({ field: 'haplotypes' })
+  expect(statedSpec(full)).toEqual(off)
+})
