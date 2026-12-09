@@ -1,11 +1,11 @@
 # Audit leftovers: open items
 
-Status on 2026-12-09, after 28.0.0. None of these is being worked on. Delete
+Status on 2026-12-09, after 28.0.1. None of these is being worked on. Delete
 this page once each is shipped or dropped.
 
-Done since the audit (on main, not yet pushed): `pnpm smoke` runs the built CLIs
-in CI and `preversion` (1040eebe), and a pass by span that covers no step of the
-walk takes no palette slot, no bundle count and no pass-table row (892c41d8).
+Done since the audit, released in 28.0.1: `pnpm smoke` runs the built CLIs in CI
+and `preversion` (1040eebe), and a pass by span that covers no step of the walk
+takes no palette slot, no bundle count and no pass-table row (892c41d8).
 
 ## Two P lines that differ only in an unspanned range draw as one walk
 
