@@ -1,8 +1,10 @@
-// agent-docs/graph-grammar.md's field and table blocks: each field with the
-// keys the reader accepts it under (readGraphSpec, probed field by field), and
-// each table figureData returns with its columns, read off a drawn graph
+// agent-docs/graph-grammar.md's field, table and mark blocks: each field with
+// the keys the reader accepts it under (readGraphSpec, probed field by field),
+// each table figureData returns with its columns, read off a drawn graph, and
+// each mark with the tables that hold it
 
 import { gfaFigureData } from '../../src/figureData.ts'
+import { MARK_KINDS } from '../../src/grammar/descriptions.ts'
 import { readGraphSpec, specPaths } from '../../src/grammar/read.ts'
 import {
   LANE_FIELDS,
@@ -12,6 +14,12 @@ import {
   THREAD_FIELDS,
   TUBE_FIELDS,
 } from '../../src/grammar/spec.ts'
+import {
+  ARROW_MARKS,
+  LINK_MARKS,
+  NODE_MARKS,
+  TIP_MARKS,
+} from '../../src/renderer/types.ts'
 import {
   code,
   markdownTable,
@@ -183,10 +191,39 @@ async function tablesBlock() {
   ].join('\n\n')
 }
 
+const MARKS_OF_TABLE: Record<string, readonly string[]> = {
+  nodes: NODE_MARKS,
+  edges: LINK_MARKS,
+  arrows: ARROW_MARKS,
+  tips: TIP_MARKS,
+}
+
+function marksBlock() {
+  return [
+    sourceHeader({
+      what: 'the marks in `renderer/types.ts` and `MARK_KINDS` in `descriptions.ts`',
+      path: 'src/renderer/types.ts',
+      url: 'https://github.com/GMOD/bandage-core/blob/main/src/renderer/types.ts',
+    }),
+    markdownTable(
+      ['Mark', 'Tables', 'What it painted'],
+      Object.entries(MARK_KINDS).map(([mark, kind]) => [
+        code(mark),
+        Object.entries(MARKS_OF_TABLE)
+          .filter(([, marks]) => marks.includes(mark))
+          .map(([table]) => code(table))
+          .join(', '),
+        kind,
+      ]),
+    ),
+  ].join('\n\n')
+}
+
 export async function grammarDocBlocks() {
   return [
     { file: FILE, name: 'fields', content: fieldsBlock() },
     { file: FILE, name: 'tables', content: await tablesBlock() },
+    { file: FILE, name: 'marks', content: marksBlock() },
   ]
 }
 

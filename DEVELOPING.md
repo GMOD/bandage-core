@@ -28,10 +28,10 @@ pnpm build         # dist/ with declarations
   then runs CI, consumers included, and publishes to npm with trusted publishing
   only if it passes. When a consumer fails, push its side to `core-next` and
   rerun the failed jobs
-- `pnpm autogen` rewrites the generated blocks of `docs/spec.md`, `docs/cli.md`
-  and `docs/api.md`, and a test fails where one is stale. `docs/api.md` lists
-  each export whose TSDoc has a `@category` tag, under the heading it names,
-  with the TSDoc's first paragraph
+- `pnpm autogen` rewrites the generated blocks of `docs/spec.md`, `docs/cli.md`,
+  `docs/api.md` and `agent-docs/graph-grammar.md`, and a test fails where one is
+  stale. `docs/api.md` lists each export whose TSDoc has a `@category` tag,
+  under the heading it names, with the TSDoc's first paragraph
 - The docs' pictures are redrawn from their sources:
   `node scripts/render-figures.mjs` draws every spec in `figures/` after
   `pnpm build`, and `node scripts/render-diagrams.mjs` every Graphviz source in

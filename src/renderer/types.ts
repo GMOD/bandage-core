@@ -12,15 +12,23 @@ import type { BezierCurve } from '../util/geometry'
 // (jbrowse-plugin-graphgenomeviewer's
 // agent-docs/reference/GRAPH_SCALE_AND_LOD.md).
 
-export type NodeMark =
-  | 'node'
-  | 'run'
-  | 'placeholder'
-  | 'lane'
-  | 'site'
-  | 'tick'
-  | 'stripe'
-export type LinkMark = 'link' | 'run' | 'deletion' | 'lane' | 'stripe'
+export const NODE_MARKS = [
+  'node',
+  'run',
+  'placeholder',
+  'lane',
+  'site',
+  'tick',
+  'stripe',
+] as const
+export const LINK_MARKS = ['link', 'run', 'deletion', 'lane', 'stripe'] as const
+export const ARROW_MARKS = ['link', 'lane'] as const
+export const TIP_MARKS = ['tip'] as const
+
+export type NodeMark = (typeof NODE_MARKS)[number]
+export type LinkMark = (typeof LINK_MARKS)[number]
+export type ArrowMark = (typeof ARROW_MARKS)[number]
+export type TipMark = (typeof TIP_MARKS)[number]
 
 // One stroke per edge, or one per path crossing it under paths.show.
 export interface EdgeCurveBatch {

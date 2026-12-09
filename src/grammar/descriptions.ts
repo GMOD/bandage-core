@@ -6,6 +6,12 @@
 const CHANNEL_PATH = /^(.*\.encoding\.[A-Za-z]+)\.(.+)$/
 
 // A path inside a channel, split into the channel and its own key
+import type {
+  ArrowMark,
+  LinkMark,
+  NodeMark,
+  TipMark,
+} from '../renderer/types.ts'
 import type { FallbackCode } from './fallbacks.ts'
 
 export function channelOf(path: string) {
@@ -268,4 +274,19 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     "a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false",
   'walk-repeated': 'a walk `walks` names twice',
   'color-shared': 'a walk\'s own colour under `resolve.scale.color: "shared"`',
+}
+
+export const MARK_KINDS: Readonly<
+  Record<NodeMark | LinkMark | ArrowMark | TipMark, string>
+> = {
+  node: "a node, by the nodes' encoding",
+  link: "a link, by the links' encoding",
+  deletion: "a deletion, by the deletions' encoding",
+  run: "a node or link in a run through folded sites, at the run's width",
+  placeholder: 'a node standing for sequence not loaded',
+  lane: "a lifted walk's lane",
+  site: "a folded site's band",
+  tick: 'a tick across a band or lane',
+  stripe: "a path's stripe, under `paths.show`",
+  tip: "a line end's tip",
 }

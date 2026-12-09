@@ -386,7 +386,8 @@ function thinToWide(scale: NumberScale): NumberScale {
 }
 
 // Linear and sqrt widths run from zero, drawn as a hairline beneath the range;
-// a log width runs between the range's ends
+// a log width runs between the range's ends, and draws 0 or less at the
+// hairline
 export const compileWidthScale = (scale: NumberScale = {}) =>
   compileNumbers(thinToWide(scale), true)
 

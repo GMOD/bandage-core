@@ -67,10 +67,12 @@ import type { RowInk } from './layout/rowInks'
 import type { Fold } from './levelOfDetail'
 import type { NodeTable } from './nodeTable'
 import type {
+  ArrowMark,
   LaneSlide,
   LinkMark,
   NodeMark,
   RenderBatch,
+  TipMark,
 } from './renderer/types'
 import type { Graph, GraphNode, LayoutResult } from './types'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
@@ -315,7 +317,7 @@ interface SiteRow {
 interface TipRow {
   panel: string
   node: string
-  mark: 'tip'
+  mark: TipMark
   x: number
   y: number
   angle: number
@@ -329,7 +331,7 @@ interface TipRow {
 
 interface ArrowRow {
   panel: string
-  mark: 'link' | 'lane'
+  mark: ArrowMark
   edge: number | null
   walk: string | null
   lane: number | null

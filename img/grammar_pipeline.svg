@@ -12,12 +12,12 @@
 <g id="clust1" class="cluster">
 <title>cluster_laid</title>
 <path fill="none" stroke="#999999" d="M88.12,-228.5C88.12,-228.5 278.12,-228.5 278.12,-228.5 284.12,-228.5 290.12,-234.5 290.12,-240.5 290.12,-240.5 290.12,-423.25 290.12,-423.25 290.12,-429.25 284.12,-435.25 278.12,-435.25 278.12,-435.25 88.12,-435.25 88.12,-435.25 82.12,-435.25 76.12,-429.25 76.12,-423.25 76.12,-423.25 76.12,-240.5 76.12,-240.5 76.12,-234.5 82.12,-228.5 88.12,-228.5"/>
-<text xml:space="preserve" text-anchor="middle" x="167.38" y="-421.75" font-family="Helvetica,sans-Serif" font-size="10.00">laidOutGraph(source, name, spec)</text>
+<text xml:space="preserve" text-anchor="middle" x="116.38" y="-421.75" font-family="Helvetica,sans-Serif" font-size="10.00">laidOutGraph</text>
 </g>
 <g id="clust2" class="cluster">
 <title>cluster_scene</title>
 <path fill="none" stroke="#999999" d="M69.12,-60C69.12,-60 297.12,-60 297.12,-60 303.12,-60 309.12,-66 309.12,-72 309.12,-72 309.12,-187.75 309.12,-187.75 309.12,-193.75 303.12,-199.75 297.12,-199.75 297.12,-199.75 69.12,-199.75 69.12,-199.75 63.12,-199.75 57.12,-193.75 57.12,-187.75 57.12,-187.75 57.12,-72 57.12,-72 57.12,-66 63.12,-60 69.12,-60"/>
-<text xml:space="preserve" text-anchor="middle" x="152.88" y="-186.25" font-family="Helvetica,sans-Serif" font-size="10.00">figureScene(graph, layout, { spec })</text>
+<text xml:space="preserve" text-anchor="middle" x="93.62" y="-186.25" font-family="Helvetica,sans-Serif" font-size="10.00">figureScene</text>
 </g>
 <!-- hosts -->
 <g id="node1" class="node">
