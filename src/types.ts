@@ -45,7 +45,8 @@ export interface GraphNode {
   // own steps that no fragment of theirs holds there, which `depth` counts
   // beside the fragments' steps (gfa/departures.ts ownStepRuns)
   departureVisits?: PathVisit[]
-  // set on a node foldThreads merged: the names of the nodes it holds
+  // set on a node a fold or a merge step made of several: the names of the
+  // nodes it holds
   members?: string[]
   // set on a node foldThreads drew for alleles of near lengths at one site,
   // or a tube-map fold box whose carriers' copies differ in length: the least

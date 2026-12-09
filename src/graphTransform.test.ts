@@ -169,6 +169,14 @@ test('a merged chain stops where a walk starts or ends and where the reference d
   expect(run(within, [{ type: 'merge' }])).toBe(within)
 })
 
+test('a merge step lists on each node it made the nodes it holds, so a host finds the chain a node went into', () => {
+  const merged = run(loadGraph(ENDS.join('\n'), 'ends'), [{ type: 'merge' }])
+  expect(merged.nodes.map(node => [node.name, node.members])).toEqual([
+    ['x', undefined],
+    ['a', ['a', 'b']],
+  ])
+})
+
 test('a merge step leaves a graph with no chain as it was', () => {
   expect(run(sites, [{ type: 'merge' }])).toBe(sites)
 })

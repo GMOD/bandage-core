@@ -162,9 +162,20 @@ export function mergedChains(graph: Graph): Graph {
     ),
   )
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
-  const nodes = merged.nodes.map(node =>
-    runs.has(node.id) ? { ...byId.get(node.id), ...node } : byId.get(node.id)!,
-  )
+  const namesHeld = (id: string) => {
+    const held = byId.get(id)
+    return held ? [held.name, ...(held.members ?? [])] : []
+  }
+  const nodes = merged.nodes.map(node => {
+    const run = runs.get(node.id)
+    return run
+      ? {
+          ...byId.get(node.id),
+          ...node,
+          members: [...new Set(run.flatMap(namesHeld))],
+        }
+      : byId.get(node.id)!
+  })
   const sides = graph.edges.map(strandSides)
   const edges = new Map<string, GraphEdge>()
   graph.edges.forEach((edge, i) => {
