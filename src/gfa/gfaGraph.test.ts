@@ -1,3 +1,4 @@
+import { mergeRuns } from '../layout/mergeRuns.ts'
 import { pathLegend } from '../pathColors'
 import { gfaGraph } from './gfaTables'
 
@@ -543,4 +544,14 @@ test('a line cut short or malformed states nothing: an S line with no name, and 
   const graph = gfaGraph('S\nS\ta\tACGT\nW\ts\t0\tc\t0\t4\tx>a')
   expect(graph.nodes.map(node => node.id)).toEqual(['a+'])
   expect(graph.paths).toBeUndefined()
+})
+
+test('a link naming a segment no S line declares is left out', () => {
+  const graph = gfaGraph(
+    ['S\ta\tACGT', 'S\tb\tAC', 'L\ta\t+\tb\t+\t0M', 'L\tb\t+\tc\t+\t0M'].join(
+      '\n',
+    ),
+  )
+  expect(graph.edges.map(edge => [edge.from, edge.to])).toEqual([['a+', 'b+']])
+  expect(mergeRuns(graph).runs).toEqual(new Map([['a+', ['a+', 'b+']]]))
 })

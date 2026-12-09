@@ -352,12 +352,16 @@ function tableOrientation(
   return orientSegments(n.names, backbone, l, reversals)
 }
 
-// The links with each one's first statement only, either way round (as
-// linkKey.ts keys them). A link is the two node ends it
+// The links between declared segments, with each one's first statement only,
+// either way round (as linkKey.ts keys them). A link is the two node ends it
 // joins, whichever way round it is spelled: the end it leaves its first node
 // by and the end it enters its second by
-function distinctLinks(l: GraphTables['links'], nodeCount: number) {
-  const ends = 2 * nodeCount
+function distinctLinks({
+  nodes,
+  links: l,
+}: Pick<GraphTables, 'nodes' | 'links'>) {
+  const declared = nodes.lengths.length
+  const ends = 2 * nodes.names.length
   const linked = new Set<number>()
   const kept: number[] = []
   for (let i = 0; i < l.from.length; i++) {
@@ -365,7 +369,7 @@ function distinctLinks(l: GraphTables['links'], nodeCount: number) {
     const leaves = 2 * l.from[i]! + (strands & 1)
     const enters = 2 * l.to[i]! + (strands & 2 ? 0 : 1)
     const key = Math.min(leaves, enters) * ends + Math.max(leaves, enters)
-    if (!linked.has(key)) {
+    if (l.from[i]! < declared && l.to[i]! < declared && !linked.has(key)) {
       linked.add(key)
       kept.push(i)
     }
@@ -392,7 +396,7 @@ export function tableNodeIds(
     tables.nodes.names,
     tableOrientation({
       ...tables,
-      links: distinctLinks(tables.links, tables.nodes.names.length),
+      links: distinctLinks(tables),
     }),
   )
 }
@@ -412,7 +416,7 @@ export function graphFromTables(
   name = 'Imported GFA',
 ): Graph {
   const count = n.names.length
-  const l = distinctLinks(links, count)
+  const l = distinctLinks({ nodes: n, links })
   const declared = n.lengths.length
   const drawnWalks: number[] = []
   for (let p = 0; p < w.names.length; p++) {
