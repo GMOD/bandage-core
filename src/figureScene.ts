@@ -117,9 +117,6 @@ export function figureScene(
   const lift = layout.tubeMap
     ? undefined
     : walkLift(graph, spec, threads && threadPicks(threads))
-  const unmatchedWalks = layout.tubeMap
-    ? []
-    : [...new Set(walkNames)].filter(name => !lift?.names.has(name))
   const facet = facetSettingOf(spec.facet)
   const panels =
     facet.field && lift && lift.walks.length > 1
@@ -159,7 +156,6 @@ export function figureScene(
     walkNames,
     lift,
     drawPaths,
-    unmatchedWalks,
     fallbacks,
     facet,
     facets,

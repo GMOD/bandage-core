@@ -792,7 +792,12 @@ export {
   walkLayerOf,
   walkSpecOf,
 } from './grammar/resolve'
-export type { Fallback } from './grammar/resolve'
+export { FALLBACK_CODES, FALLBACK_LEVELS } from './grammar/fallbacks.ts'
+export type {
+  Fallback,
+  FallbackCode,
+  FallbackLevel,
+} from './grammar/fallbacks.ts'
 export {
   LANE_COLOR_PRESETS,
   LINK_WIDTH_PRESETS,

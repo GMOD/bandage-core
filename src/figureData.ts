@@ -586,7 +586,6 @@ export function figureData(
     keyText,
     nodeById,
     geometry,
-    unmatchedWalks,
     fallbacks,
   } = figureScene(graph, layout, o)
   const width = spec.width ?? GRAPH_DEFAULTS.width
@@ -1256,7 +1255,6 @@ export function figureData(
     exons: exons.out,
     labels: labels.out,
     walkNames: [...new Set((graph.paths ?? []).map(p => p.name))],
-    unmatchedWalks,
     fallbacks,
     nodes: nodes.out,
     edges: edges.out,

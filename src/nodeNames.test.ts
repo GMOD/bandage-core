@@ -83,6 +83,10 @@ test('a column no node has falls back to unset, and says so', async () => {
   const missing = { ...spec, labels: { nodes: { field: 'nickname' } } }
   expect(resolveGraphSpec(missing, graph).fallbacks).toContainEqual({
     path: 'labels.nodes.field',
+    code: 'column-unheld',
+    level: 'unhonoured',
+    stated: 'nickname',
+    drew: null,
     reason:
       'names nickname, which no node of data.nodes has, so it draws as unset',
   })

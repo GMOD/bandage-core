@@ -220,20 +220,24 @@ Each holds for every host that draws through core.
 - **`walks[].name`** names a walk in full, or by a prefix of one walk's PanSN
   name at a `#`, as `HG00097#1` for `HG00097#1#CM094067.1`, which the resolver
   expands to that walk's name. A prefix several walks begin, or none, is left as
-  stated, lifts nothing and is named as a fallback; `figureData` returns every
-  name that lifted no walk as `unmatchedWalks`, for a host to warn of
-- **Fallbacks reach the reader.** `figureData` returns every fallback the
-  resolver took as `fallbacks`, `{ path, reason }`, beside `unmatchedWalks`, and
-  `bandage-figure` prints each one on a key the spec states as a warning; a
-  fallback on a key left unset only names the default the graph took. A
-  `data.reference` or `layout.along` the graph is not drawn along is named with
-  the walk it is: one no walk has, or any other on a graph its `SN` tags place,
-  but for a reference no walk has there, which may be an assembly's name. A fold
-  step that folds nothing records why on the graph as `foldRefusal`
-  (foldedCut's, or the step's own where its threshold is a number under
-  `THREAD_FOLD_MIN_BP`, the 50 bp walks fold to threads from; `auto` under it
-  draws the walks whole with no word, as a host zoomed in past its fold does),
-  and the resolver names it at the step's `transform[i]`
+  stated, lifts nothing and is named as a fallback, `walk-ambiguous` or
+  `walk-unmatched`
+- **Fallbacks reach the reader, by one channel.** `resolveGraphSpec` and
+  `figureData` return every fallback as
+  `{ path, code, level, stated, drew, reason }` (grammar/fallbacks.ts): `code` a
+  stable word for the kind, `level` `default` for what the graph decided on a
+  key left unset and `unhonoured` for a stated key this graph could not draw as
+  stated, `stated` the value the spec gave, `drew` what was drawn in its place,
+  and `reason` the sentence a reader is shown after the path. `bandage-figure`
+  prints every one but a `default` as a warning. A `data.reference` or
+  `layout.along` the graph is not drawn along is named with the walk it is: one
+  no walk has, or any other on a graph its `SN` tags place, but for a reference
+  no walk has there, which may be an assembly's name. A fold step that folds
+  nothing records why on the graph as `foldRefusal` (foldedCut's, or the step's
+  own where its threshold is a number under `THREAD_FOLD_MIN_BP`, the 50 bp
+  walks fold to threads from; `auto` under it draws the walks whole with no
+  word, as a host zoomed in past its fold does), and the resolver names it at
+  the step's `transform[i]`
 - **`walks[].passes[]`** names passes by span, `{ start, end, name }`, the trips
   of a walk whose repeat copies are nodes of their own, or by number,
   `{ pass, name }`, the trips core finds, numbered from 0 as the lane rows'

@@ -415,9 +415,20 @@ test("a walk named by a PanSN prefix at a '#' takes the one walk it begins, and 
   expect(fallbacks.filter(f => f.path.startsWith('walks'))).toEqual([
     {
       path: 'walks[1].name',
+      code: 'walk-ambiguous',
+      level: 'unhonoured',
+      stated: 's',
+      drew: null,
       reason: 'begins 2 walks, s#1#c, s#2#c: none lifted; name one in full',
     },
-    { path: 'walks[2].name', reason: 'names no walk in the graph: not lifted' },
+    {
+      path: 'walks[2].name',
+      code: 'walk-unmatched',
+      level: 'unhonoured',
+      stated: 't',
+      drew: null,
+      reason: 'names no walk in the graph: not lifted',
+    },
   ])
 })
 
@@ -475,6 +486,10 @@ test('paths shown are coloured only where a drawing can tell them apart: past MA
   expect(many.spec.paths).toEqual({ show: false })
   expect(many.fallbacks).toContainEqual({
     path: 'paths.show',
+    code: 'paths-uncoloured',
+    level: 'unhonoured',
+    stated: true,
+    drew: false,
     reason: '20 paths are past the 16 colours a drawing can tell apart',
   })
   const none = resolved({ paths: { show: true } }, unanchored)
@@ -550,10 +565,18 @@ test('a reference or a layout walk the graph is not drawn along is named, with t
   ).toEqual([
     {
       path: 'data.reference',
+      code: 'walk-unmatched',
+      level: 'unhonoured',
+      stated: 'nobody',
+      drew: 'ref#0#chr1',
       reason: 'names no walk in the graph: drawn along ref#0#chr1',
     },
     {
       path: 'layout.along',
+      code: 'walk-unmatched',
+      level: 'unhonoured',
+      stated: 'noone',
+      drew: 'ref#0#chr1',
       reason: 'names no walk in the graph: laid out along ref#0#chr1',
     },
   ])
@@ -562,14 +585,22 @@ test('a reference or a layout walk the graph is not drawn along is named, with t
       data: { reference: 'h#1#ctg' },
       layout: { along: 'h' },
     }),
-  ).toEqual([
+  ).toMatchObject([
     {
       path: 'data.reference',
+      code: 'anchored-by-tags',
+      level: 'unhonoured',
+      stated: 'h#1#ctg',
+      drew: 'ref#0#chr1',
       reason:
         "is not the walk the graph's SN tags place its segments on: drawn along ref#0#chr1",
     },
     {
       path: 'layout.along',
+      code: 'anchored-by-tags',
+      level: 'unhonoured',
+      stated: 'h',
+      drew: 'ref#0#chr1',
       reason:
         "is not the walk the graph's SN tags place its segments on: laid out along ref#0#chr1",
     },

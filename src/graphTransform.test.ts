@@ -226,7 +226,7 @@ test('a figure folded to threads lifts the thread a walk it names rides, as a ho
   }
   const { graph, layout } = await laidOutGraph(SITES, 'sites', spec)
   const scene = figureScene(graph, layout, { spec })
-  expect(scene.unmatchedWalks).toEqual([])
+  expect(scene.fallbacks.map(f => f.code)).not.toContain('walk-unmatched')
   expect(scene.lift?.walks.map(w => [w.count, w.picked])).toEqual([
     [2, ['h3#1#chr']],
   ])
@@ -247,13 +247,29 @@ test("a fold that folds nothing leaves the graph its reason, which figureData na
     layout: spec.layout,
   })
   expect(figureData(unfolded, layout, { spec }).fallbacks).toEqual([
-    { path: 'walks[0].name', reason: 'names no walk in the graph: not lifted' },
+    {
+      path: 'walks[0].name',
+      code: 'walk-unmatched',
+      level: 'unhonoured',
+      stated: 'nobody',
+      drew: null,
+      reason: 'names no walk in the graph: not lifted',
+    },
     {
       path: 'transform[0]',
+      code: 'fold-nothing',
+      level: 'unhonoured',
+      stated: { type: 'fold', threshold: 500 },
+      drew: null,
       reason:
         'folds nothing: the graph has no reference walk, so the walks draw unfolded',
     },
-    expect.objectContaining({ path: 'nodes.encoding.color' }),
+    expect.objectContaining({
+      path: 'nodes.encoding.color',
+      code: 'color-default',
+      level: 'default',
+      stated: null,
+    }),
   ])
 })
 
@@ -274,6 +290,10 @@ test('a fold stated under the 50 bp walks fold to threads from folds nothing and
   const { graph, layout } = await laidOutGraph(SITES, 'sites', spec)
   expect(figureData(graph, layout, { spec }).fallbacks).toContainEqual({
     path: 'transform[0]',
+    code: 'fold-nothing',
+    level: 'unhonoured',
+    stated: { type: 'fold', threshold: 49 },
+    drew: null,
     reason:
       'folds nothing: walks fold to threads from 50 bp, and its threshold is 49 bp, so the walks draw unfolded',
   })

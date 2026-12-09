@@ -1,0 +1,71 @@
+export const FALLBACK_LEVELS = [
+  'default',
+  'unhonoured',
+  'inapplicable',
+] as const
+
+export type FallbackLevel = (typeof FALLBACK_LEVELS)[number]
+
+export const FALLBACK_CODES = {
+  'color-default': 'default',
+  'walk-unmatched': 'unhonoured',
+  'walk-ambiguous': 'unhonoured',
+  'anchored-by-tags': 'unhonoured',
+  'fold-nothing': 'unhonoured',
+  'column-unheld': 'unhonoured',
+  'no-walks': 'unhonoured',
+  'no-depth': 'unhonoured',
+  'passes-uncounted': 'unhonoured',
+  'paths-uncoloured': 'unhonoured',
+  'widths-uncounted': 'unhonoured',
+  'graph-unfolded': 'unhonoured',
+} as const satisfies Record<string, FallbackLevel>
+
+export type FallbackCode = keyof typeof FALLBACK_CODES
+
+/**
+ * A key the drawing was made without, or with another value than the spec
+ * gave; `reason` reads after `path`
+ */
+export interface Fallback {
+  path: string
+  code: FallbackCode
+  level: FallbackLevel
+  stated: unknown
+  drew: unknown
+  reason: string
+}
+
+const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isList = (value: unknown): value is readonly unknown[] =>
+  Array.isArray(value)
+
+const stepInto = (value: unknown, key: string) =>
+  isList(value) ? value[Number(key)] : isPlain(value) ? value[key] : undefined
+
+// the value a spec states at a path, as `walks[2].name`
+export const statedAt = (spec: unknown, path: string) =>
+  path
+    .split(/[.[\]]/)
+    .filter(key => key !== '')
+    .reduce<unknown>(stepInto, spec)
+
+export function fallbackOf(
+  spec: unknown,
+  path: string,
+  code: FallbackCode,
+  reason: string,
+  drew: unknown = null,
+): Fallback {
+  const stated = statedAt(spec, path)
+  return {
+    path,
+    code,
+    level: stated === undefined ? 'default' : FALLBACK_CODES[code],
+    stated: stated ?? null,
+    drew,
+    reason,
+  }
+}

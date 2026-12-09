@@ -133,7 +133,7 @@ test('a figure lays its drawing out once where the key leaves its pane as it was
   built.mockRestore()
 })
 
-test('a scene names the walks it was asked to lift that the graph holds none of, each once', () => {
+test('a scene names each walk it was asked to lift that the graph holds none of among its fallbacks, with the name stated', () => {
   const asked = [
     { name: 'ref#0#chr' },
     { name: 'alt#1#chrTYPO' },
@@ -142,8 +142,14 @@ test('a scene names the walks it was asked to lift that the graph holds none of,
     { name: 'HG002#1#chr' },
   ]
   const unmatched = (spec: GraphSpec) =>
-    figureScene(graph, layout, { spec }).unmatchedWalks
-  expect(unmatched({ walks: asked })).toEqual(['alt#1#chrTYPO', 'HG002#1#chr'])
+    figureScene(graph, layout, { spec })
+      .fallbacks.filter(fallback => fallback.code === 'walk-unmatched')
+      .map(fallback => fallback.stated)
+  expect(unmatched({ walks: asked })).toEqual([
+    'alt#1#chrTYPO',
+    'alt#1#chrTYPO',
+    'HG002#1#chr',
+  ])
   expect(unmatched({ walks })).toEqual([])
   expect(unmatched({})).toEqual([])
   expect(unmatched({ walks: [{ name: 'none#0#chr' }] })).toEqual(['none#0#chr'])

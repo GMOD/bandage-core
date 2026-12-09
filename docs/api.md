@@ -78,7 +78,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `statedSpec(spec)` | The spec as written down: only what differs from `GRAPH_DEFAULTS` |
 | `nodeThickness(channel)` | The thickness read back off a width channel |
 | `widthAt(channel, px)` | A width channel stated `px` thick, its field over the range the resolver gives it there |
-| `resolveGraphSpec(spec, graph)` | The spec as drawn on a graph: every default filled, each domain measured, the walk lanes' colours assigned and each fallback named |
+| `resolveGraphSpec(spec, graph)` | The spec as drawn on a graph: every default filled, each domain measured and the walk lanes' colours assigned, and beside it each fallback taken, as `{ path, code, level, stated, drew, reason }` |
 | `resolvedSpecOf(value, graph)` | Reads a spec and resolves it on a graph, as `graphSpecOf` then `resolveGraphSpec` |
 | `specPaths()` (`grammar/read`) | Every path the spec reader accepts, from its own guards |
 | `HOST_DRAWN` (`grammar/spec`) | The spec keys a host draws or reads rather than core, each with why |

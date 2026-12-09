@@ -2,36 +2,21 @@ import { CUT_PRESETS, WalkFile, missedWalks } from '@gmod/gfa-tabix'
 import { missedErrorText, unmatchedText } from '@gmod/gfa-tabix/text'
 
 import { parseRegion } from '../gbzCut'
-import { NO_WALK_NAMED } from '../grammar/resolve'
+import { statedAt } from '../grammar/fallbacks.ts'
 import { HOST_DRAWN, unabridgedOf } from '../grammar/spec'
 import { panSNSample } from '../pansn'
 
+import type { Fallback } from '../grammar/fallbacks.ts'
 import type { Problem } from '../grammar/read'
-import type { Fallback } from '../grammar/resolve'
 import type { GraphData, GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
 import type { AbridgedCut } from '@gmod/gfa-tabix'
 
 export const isUrl = (s: string) => /^https?:\/\//.test(s)
 
-const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const isList = (value: unknown): value is readonly unknown[] =>
-  Array.isArray(value)
-
-const stepInto = (value: unknown, key: string) =>
-  isList(value) ? value[Number(key)] : isPlain(value) ? value[key] : undefined
-
-const stated = (spec: GraphSpec, at: string) =>
-  at
-    .split(/[.[\]]/)
-    .filter(key => key !== '')
-    .reduce<unknown>(stepInto, spec)
-
 // whether the spec states a key, as `walks[2].name`
 export const states = (spec: GraphSpec, at: string) =>
-  stated(spec, at) !== undefined
+  statedAt(spec, at) !== undefined
 
 const WALKS_LISTED = 4
 
@@ -42,19 +27,18 @@ function walksOf(graph: Graph, name: string) {
     : `${name}'s walks, for it has none`
 }
 
-// A line for each fallback the resolver took on a key the spec states: one on
-// a key left unset only names the default the graph took
+// A line for each stated key the drawing was made without: a default the
+// graph took for an unset key is no warning
 export function fallbackWarnings(
   fallbacks: readonly Fallback[],
-  spec: GraphSpec,
   graph: Graph,
   name: string,
 ) {
   return fallbacks
-    .filter(({ path }) => states(spec, path))
-    .map(({ path, reason }) =>
-      reason === NO_WALK_NAMED
-        ? `${path} ${reason}; ${JSON.stringify(stated(spec, path))} is none of ${walksOf(graph, name)}`
+    .filter(({ level }) => level !== 'default')
+    .map(({ path, code, stated, reason }) =>
+      code === 'walk-unmatched' && path.startsWith('walks[')
+        ? `${path} ${reason}; ${JSON.stringify(stated)} is none of ${walksOf(graph, name)}`
         : `${path} ${reason}`,
     )
 }

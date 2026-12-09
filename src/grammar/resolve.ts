@@ -38,6 +38,7 @@ import {
   widthRange,
 } from './channels'
 import { GRAPH_DEFAULTS, withDefaults } from './defaults'
+import { fallbackOf } from './fallbacks.ts'
 import { LINK_ACCESSORS, fieldContext, isNodeField, nodeValue } from './fields'
 import { graphSpecOf, refused } from './read'
 import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
@@ -45,6 +46,7 @@ import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 
 import type { Graph, GraphPath } from '../types'
 import type { WalkEncoding, WalkLayer, WalkScheme } from '../walkEncoding'
+import type { Fallback, FallbackCode } from './fallbacks.ts'
 import type { FieldContext } from './fields'
 import type { Problem } from './read'
 import type { FieldValue } from './scale'
@@ -69,14 +71,10 @@ import type {
   WalkSpec,
 } from './spec'
 
-export interface Fallback {
-  path: string
-  reason: string
-}
-
 export const OFF_REFERENCE_COLOR = abgrHex(cssAbgr(REFERENCE_RAMP_ALT_CSS) ?? 0)
 
 interface Context {
+  spec: GraphSpec
   graph: Graph
   fields: FieldContext
   region?: { start: number; end: number }
@@ -194,6 +192,7 @@ function nodeColor(
       : named(
           context,
           'nodes.encoding.color',
+          'color-default',
           anchored
             ? 'unset: the graph is anchored, so by position on the reference'
             : boxes
@@ -239,31 +238,36 @@ function nodeColor(
 
 // The node channels that name a column no node of the graph has: a column
 // the node table lacks, or a table the host did not read
-function unheldColumns(
-  graph: Graph,
-  channels: readonly (readonly [string, NodeColumn | undefined])[],
-) {
+function unheldColumns({ graph, spec }: Context) {
+  const channels = [
+    ['nodes.encoding.color.field', spec.nodes?.encoding?.color?.field],
+    ['labels.nodes.field', spec.labels?.nodes?.field],
+  ] as const
   return channels.flatMap(([path, field]) =>
     field === undefined ||
     isNodeField(field) ||
     graph.nodes.some(node => node.fields?.[field] !== undefined)
       ? []
       : [
-          {
+          fallbackOf(
+            spec,
             path,
-            reason: `names ${field}, which no node of data.nodes has, so it draws as unset`,
-          },
+            'column-unheld',
+            `names ${field}, which no node of data.nodes has, so it draws as unset`,
+          ),
         ],
   )
 }
 
 function named<T>(
-  context: Pick<Context, 'fallbacks'>,
+  context: Pick<Context, 'fallbacks' | 'spec'>,
   path: string,
+  code: FallbackCode,
   reason: string,
   value: T,
+  drew: unknown = value,
 ) {
-  context.fallbacks.push({ path, reason })
+  context.fallbacks.push(fallbackOf(context.spec, path, code, reason, drew))
   return value
 }
 
@@ -273,10 +277,12 @@ function pathsShown(paths: GraphSpec['paths'], context: Context) {
     ? named(
         context,
         'paths.show',
+        'paths-uncoloured',
         count === 0
           ? 'the graph has no paths to colour'
           : `${count} paths are past the ${MAX_PATH_COLORS} colours a drawing can tell apart`,
         { ...paths, show: false },
+        false,
       )
     : paths
 }
@@ -284,9 +290,10 @@ function pathsShown(paths: GraphSpec['paths'], context: Context) {
 const uniform = <F extends string>(
   context: Context,
   path: string,
+  code: FallbackCode,
   reason: string,
   value: number,
-): NumberChannel<F> => named(context, path, reason, { value })
+): NumberChannel<F> => named(context, path, code, reason, { value })
 
 const mostNodePasses = (graph: Graph) =>
   loaded(graph).reduce((most, node) => Math.max(most, node.depth), 1)
@@ -306,6 +313,7 @@ function depthSqrt(
     : uniform(
         context,
         'nodes.encoding.strokeWidth',
+        'no-depth',
         'by depth where no node has any: one width',
         thickness,
       )
@@ -334,11 +342,18 @@ function nodeWidth(
       ? named(
           context,
           path,
+          'no-walks',
           'by walks in a graph without walks: by depth',
           depthSqrt({ field: 'depth' }, context, thickness),
         )
       : hidden
-        ? uniform(context, path, ONE_WIDTH_NOTE_TEXT, thickness)
+        ? uniform(
+            context,
+            path,
+            'passes-uncounted',
+            ONE_WIDTH_NOTE_TEXT,
+            thickness,
+          )
         : linear
           ? {
               ...channel,
@@ -403,6 +418,7 @@ function linkWidth(
       ? uniform(
           context,
           'links.encoding.strokeWidth',
+          graph.paths?.length ? 'passes-uncounted' : 'no-walks',
           graph.paths?.length
             ? ONE_WIDTH_NOTE_TEXT
             : 'by walks in a graph without walks: one width',
@@ -540,6 +556,7 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
       ? named(
           context,
           'threads.encoding.strokeWidth',
+          'graph-unfolded',
           'a share of the haplotypes in a graph not folded: by log',
           log,
         )
@@ -759,11 +776,9 @@ function firstPieces(graph: Graph) {
   return pieces
 }
 
-export const NO_WALK_NAMED = 'names no walk in the graph: not lifted'
-
 export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
   const pieces = [...firstPieces(graph)]
-  const fallbacks: Fallback[] = []
+  const context = { fallbacks: new Array<Fallback>(), spec: { walks } }
   const matched = walks.map((walk, i) => {
     const begun = pieces.filter(([origin]) =>
       origin.startsWith(`${walk.name}#`),
@@ -773,35 +788,41 @@ export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
       : begun.length === 1
         ? { ...walk, name: begun[0]![1] }
         : named(
-            { fallbacks },
+            context,
             `walks[${i}].name`,
+            begun.length ? 'walk-ambiguous' : 'walk-unmatched',
             begun.length
               ? `begins ${begun.length} walks, ${begun.map(([origin]) => origin).join(', ')}: none lifted; name one in full`
-              : NO_WALK_NAMED,
+              : 'names no walk in the graph: not lifted',
             walk,
+            null,
           )
   })
-  return { walks: matched, fallbacks }
+  return { walks: matched, fallbacks: context.fallbacks }
 }
 
 // A host may hand a tag-anchored graph its assembly's name as data.reference
 function anchorFallback(
-  graph: Graph,
+  { graph, spec }: Context,
   path: 'data.reference' | 'layout.along',
-  asked: string | undefined,
   drawn: string,
 ): Fallback[] {
+  const asked =
+    path === 'data.reference' ? spec.data?.reference : spec.layout?.along
   const anchor = asked === undefined ? undefined : anchoredAlong(graph, asked)
   const mayBeAnAssembly =
     path === 'data.reference' && !!anchor?.tagged && !anchor.askedIsAWalk
   return anchor?.along !== undefined && !anchor.alongIsAsked && !mayBeAnAssembly
     ? [
-        {
+        fallbackOf(
+          spec,
           path,
-          reason: anchor.tagged
+          anchor.tagged ? 'anchored-by-tags' : 'walk-unmatched',
+          anchor.tagged
             ? `is not the walk the graph's SN tags place its segments on: ${drawn} along ${anchor.along}`
             : `names no walk in the graph: ${drawn} along ${anchor.along}`,
-        },
+          anchor.along,
+        ),
       ]
     : []
 }
@@ -862,11 +883,13 @@ function siteWidth(
     ? named(
         context,
         'sites.encoding.strokeWidth',
+        'widths-uncounted',
         'reaching, where node widths count no haplotypes: by haplotypes',
         {
           ...sites,
           encoding: { ...sites.encoding, strokeWidth: byHaplotypes },
         },
+        byHaplotypes,
       )
     : sites
 }
@@ -901,8 +924,9 @@ function modeProblems(spec: GraphSpec, mode: string) {
 }
 
 /**
- * The spec as drawn on a graph: every default filled, each domain measured, the
- * walk lanes' colours assigned and each fallback named
+ * The spec as drawn on a graph: every default filled, each domain measured and
+ * the walk lanes' colours assigned, and beside it each fallback taken, as
+ * `{ path, code, level, stated, drew, reason }`
  *
  * @category The graph spec
  */
@@ -912,6 +936,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   const { boxes, problems } = modeProblems(spec, mode)
   const region = full.data?.region ? parseRegion(full.data.region) : undefined
   const context: Context = {
+    spec,
     graph,
     fields: fieldContext(graph),
     region,
@@ -922,26 +947,23 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   const matched = walkNamesMatched(full.walks ?? [], graph)
   const fold = (full.transform ?? []).findIndex(step => step.type === 'fold')
   context.fallbacks.push(
-    ...anchorFallback(graph, 'data.reference', full.data?.reference, 'drawn'),
-    ...anchorFallback(graph, 'layout.along', full.layout?.along, 'laid out'),
+    ...anchorFallback(context, 'data.reference', 'drawn'),
+    ...anchorFallback(context, 'layout.along', 'laid out'),
     ...matched.fallbacks,
     ...(graph.foldRefusal !== undefined && fold >= 0
       ? [
-          {
-            path: `transform[${fold}]`,
-            reason: `folds nothing: ${graph.foldRefusal}, so the walks draw unfolded`,
-          },
+          fallbackOf(
+            spec,
+            `transform[${fold}]`,
+            'fold-nothing',
+            `folds nothing: ${graph.foldRefusal}, so the walks draw unfolded`,
+          ),
         ]
       : []),
   )
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
-  context.fallbacks.push(
-    ...unheldColumns(graph, [
-      ['nodes.encoding.color.field', spec.nodes?.encoding?.color?.field],
-      ['labels.nodes.field', spec.labels?.nodes?.field],
-    ]),
-  )
+  context.fallbacks.push(...unheldColumns(context))
   // a spec drawing walks as threads draws its nodes as thick as a lone thread
   // and more, where it states no width and there are walks to count, whether
   // or not this cut folds anything, so zooming in past the fold keeps the
