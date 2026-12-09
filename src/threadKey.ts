@@ -15,7 +15,7 @@ export function threadLabel(
     : count > 1
       ? threadCount(thread)
       : thread.pieces
-        ? `${own}, one of its ${thread.pieces} pieces here`
+        ? `${own} (${thread.pieces} pieces)`
         : own
 }
 
@@ -28,4 +28,4 @@ export const SITE_TICK_KEY = 'tick: a length'
 export const siteGroupTickKey = (belowBp: number) =>
   `tick: a length, within ${formatBp(belowBp)}`
 export const siteOffKey = (reference: string) =>
-  `not on ${reference}'s path: sequence not compared`
+  `not on ${reference}`

@@ -631,7 +631,7 @@ test('the key names a thread by the picks it holds, its count in the hover', () 
   })
   expect(one).toMatchObject({ strong: 'h4#1' })
   expect(threadLabel({ count: 1, pieces: 2 }, 'HG03654#1')).toBe(
-    'HG03654#1, one of its 2 pieces here',
+    'HG03654#1 (2 pieces)',
   )
   expect(threadLabel({ count: 3 }, 'h2#1')).toBe('3 haplotypes')
 })
@@ -695,7 +695,7 @@ test('an inversion shorter than the fold folds away with the reference it invert
   ).not.toContainEqual(expect.stringMatching(/not drawn|inverts/))
 })
 
-test('under the reference ramp the off-reference chip says the fold does not compare its sequence, and without the ramp no swatchless note does', () => {
+test('under the reference ramp an off-reference chip names the reference its sequence is not on, and without the ramp no row does', () => {
   const { graph } = folded(
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
@@ -719,9 +719,9 @@ test('under the reference ramp the off-reference chip says the fold does not com
       referenceName: 'chr',
     })
       .flatMap(section => section.entries)
-      .filter(entry => entry.text.includes('not compared'))
+      .filter(entry => entry.key === 'off')
       .map(entry => [entry.key, entry.text, entry.swatch?.kind]),
-  ).toEqual([['off', "not on chr's path: sequence not compared", 'chip']])
+  ).toEqual([['off', 'not on chr', 'chip']])
   for (const compact of [false, true]) {
     expect(
       graphKey(graph, layout, {
@@ -731,7 +731,7 @@ test('under the reference ramp the off-reference chip says the fold does not com
         compact,
       })
         .flatMap(section => section.entries)
-        .filter(entry => entry.text.includes('not compared')),
+        .filter(entry => entry.key === 'off'),
     ).toEqual([])
   }
 })
@@ -804,8 +804,8 @@ test('a compact key keeps the piece count on a haplotype in pieces, so its piece
       .flatMap(section => section.entries)
       .flatMap(entry => entry.strong ?? []),
   ).toEqual([
-    '1 haplotype, one of its 2 pieces here',
-    '1 haplotype, one of its 2 pieces here',
+    '1 haplotype (2 pieces)',
+    '1 haplotype (2 pieces)',
   ])
 })
 
@@ -1011,7 +1011,7 @@ test('pieces of one contig are threads of their own names, starts and ends, each
   ])
   expect(
     walkKeyEntry(key.walks[0]!, key.walks[0]!.name, undefined).strong,
-  ).toBe('h5#1, one of its 2 pieces here')
+  ).toBe('h5#1 (2 pieces)')
   expect(key.walks.map(w => w.range)).toEqual([
     { contig: 'chr', start: 0, end: 1000 },
     { contig: 'chr', start: 3001, end: 4001 },
