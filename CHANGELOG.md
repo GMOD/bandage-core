@@ -1,3 +1,14 @@
+## [28.0.1](https://github.com/GMOD/bandage-core/compare/v28.0.0...v28.0.1) (2026-12-09)
+
+### Documentation
+
+- Docs/spec.md says what the values it listed bare do: data.snarls' none, contained and overlapping, as gbz-base's cut fills them; data.resolution's fine and coarse; layout.spread's wide beside open; and scale.type's ordinal, linear, log, sqrt and threshold, with identity on a width. scripts/layout-lab/cut-gbz.mjs's usage states the KIV-2 window from 160614797, the 0-based start the script passes on, where it gave the browser's 160614798 ([c5af8f2](https://github.com/GMOD/bandage-core/commit/c5af8f2d8834056f0d9a95b04308ff40c35b875b))
+
+### Other Changes
+
+- Pnpm smoke runs the built bandage-figure on figures/kiv2_walks.json and bandage-fold on its GFA (scripts/smoke-cli.mjs), and fails on a nonzero exit, an SVG that does not open and close as one with a path drawn, or a folded GFA with no header or segment. CI's build job runs it after pnpm build, and preversion before the claims gate, so a bundle that builds but throws as it loads, as an import cycle's uninitialized binding does, stops a push and a release where only running dist/cli/figure.js by hand caught one. A ReferenceError planted at the top of the chunk holding the layout modes turns it red ([1040eeb](https://github.com/GMOD/bandage-core/commit/1040eebec6987d44a5e57ced2ef35fbb7e3dd652))
+- A pass stated by a span that covers no step of the walk takes no colour of the pass palette and counts toward no bundle (walkPasses liftedPasses and assemble), and the pass bar and figureData's passes table leave it out, numbering a bundle's passes by those drawn, with no bar for a walk none of whose stated passes is drawn (passBar passBars). Listing an empty span first gave the passes drawn the colours a palette one longer hands out, seven spans of which one is empty bundled the six drawn into one colour, and the table kept a row 'far · 0 bp'. The pass-unmatched fallback still names it. everyKeyDrawn's walks[].passes[].start held only through that row, its filler end of 0 making every span empty, so the fixture's first end is 5000, which covers the toy walk ([892c41d](https://github.com/GMOD/bandage-core/commit/892c41d8d1160a847ccbcdbd42b267850b5e42d7))
+
 ## [28.0.0](https://github.com/GMOD/bandage-core/compare/v27.2.2...v28.0.0) (2026-12-09)
 
 ### Documentation
