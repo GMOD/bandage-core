@@ -1,3 +1,26 @@
+## [27.2.2](https://github.com/GMOD/bandage-core/compare/v27.2.1...v27.2.2) (2026-12-09)
+
+### Documentation
+
+- Docs/api.md is generated: each main export carries a one-line TSDoc with a @category naming its heading, and scripts/autogen/apiDoc.ts writes the tables from those and the parameter names, through TypeScript 7.1's API, so typescript moves to 7.1.0-beta. A comment an export already had stays as its TSDoc's second paragraph, which the page leaves out. The staleness test replaces the one that checked the hand-written names against the index ([434f16b](https://github.com/GMOD/bandage-core/commit/434f16b801a6f043a851d01caae59bf74b40033d))
+- Docs/api.md's tables come from @jbrowse/autogen 1.2.3's api-tables, the generator this repo carried, so scripts/autogen/apiDoc.ts only names the headings and the files. An export the index does not reach is listed by file, so HOST_DRAWN follows specPaths ([7fab0db](https://github.com/GMOD/bandage-core/commit/7fab0db9f94ea68fb260741feccc74348ed37f29))
+
+### Other Changes
+
+- The drawing reference loses its four ASCII sketches, whose prose and Graphviz diagram already say what they drew, and takes in the walk rows and departures page, so docs/ holds five pages. Parts loaded as a length only join Placeholders, where the key and nl:i:1 notes they repeated already were ([7823d2a](https://github.com/GMOD/bandage-core/commit/7823d2a7b9a4b14693cbdc367caa47e9e097064b))
+- The README's Genes section points to docs/genes.md for its worked example in place of restating its spec and reading, and cli.md drops what genes.md and DEVELOPING.md already say about genes in walk rows, gene contigs and redrawing the figures. genes.md splits its layoutLabels bullet into what it takes and what it returns ([bf1d03e](https://github.com/GMOD/bandage-core/commit/bf1d03e576f3b5747abe63d3f5e112270aaaca8a))
+- Dependencies move to their latest: graph-fmmm-layout 1.1.0, graph-fold 2.2.0, tubemap-core 5.0.0, generic-filehandle2 2.7.1, oxlint 1.96.0 and tsrs 7.1.0-rc.1 ([291d1b3](https://github.com/GMOD/bandage-core/commit/291d1b324fa8c9a50487d37b581990229c49d120))
+- The README's See also describes tubemap-core as the tube map layout this package draws and extends, since bandage-core imports it ([c75289b](https://github.com/GMOD/bandage-core/commit/c75289bf371bfd8baca8757a5b7fbd5930467867))
+- TypeScript moves to the 7.1 release candidate, 7.1.1-rc, whose API docs/api.md is generated through, exempt from the release-age quarantine with its native binaries, whose name pattern cannot pin a version ([ee2d95f](https://github.com/GMOD/bandage-core/commit/ee2d95f19e94a5e48093d4a7abc72f05c44b523a))
+- @jbrowse/autogen moves to 2.0.0, whose generators read TypeScript 7.1 ([40c0145](https://github.com/GMOD/bandage-core/commit/40c01450b5ee29d72d3334e2a1ed0bcfa7c0b053))
+- The README says bandage-core reads a region of a gbz-base database as well as GFA and walk files, and docs/api.md lists openGbz and cutGbzRegion under Loading a graph, where neither mentioned the gbz-base reader the package exports ([0b637c7](https://github.com/GMOD/bandage-core/commit/0b637c78e39757a1f8e81a16ceb15972df93b52a))
+- Before a version bump, scripts/claims-gate.sh packs the package and runs gfa-to-tabix's claims gate on ada with the tarball in place of the published one, on the plugin's and panbandage's routes and on jb2hubs main's page, and a red gate stops the release ([f66aaed](https://github.com/GMOD/bandage-core/commit/f66aaed61336226e64b5b27c75fdf0f000cc73ca))
+- @jbrowse/graph-fold moves to 3.0.0, and each ThreadEvent carries the branch's form, so a consumer tells a walk end, a repeat, an overhang or a junction of kind other apart where kind alone said other ([ea9e451](https://github.com/GMOD/bandage-core/commit/ea9e451d0cad5beaeb596d1eb371b226ce6b2a5b))
+- Four key rows say less: a short deletion's row, the off-reference chip, a haplotype in pieces and compressed lengths ([0f88c2f](https://github.com/GMOD/bandage-core/commit/0f88c2ff8a8689f02d214ee66cf4c8b8fd02ae21))
+- The key drops its zoom instruction, names an off-reference chip the same with or without a fold, and says lengths are not to scale ([f8438c2](https://github.com/GMOD/bandage-core/commit/f8438c2cbffffa44f270ac0a130a35bb7dbdfb9b))
+- Format the key files ([6764756](https://github.com/GMOD/bandage-core/commit/676475677c2fb8eb2c3c54b7c710020dfbc32623))
+- A haplotype in pieces keeps 'here' in its key row, since the count is the window's ([c32b931](https://github.com/GMOD/bandage-core/commit/c32b931394f540d131627d2814396fcd8508a352))
+
 ## [27.2.1](https://github.com/GMOD/bandage-core/compare/v27.2.0...v27.2.1) (2026-12-07)
 
 ### Other Changes
