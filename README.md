@@ -88,21 +88,22 @@ names.
 
 ## See also
 
-- [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix): writes the walk files
-  from a GFA with `--walks`, for a static web host to serve
-- [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js): reads a region of a
-  walk file by URL in node and the browser
-- [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
-  these graphs in JBrowse 2
-- [panbandage](https://github.com/GMOD/panbandage): these graphs in a web
-  browser
-- [ggbandage](https://github.com/GMOD/ggbandage) (R): Bandage-style figures in
-  ggplot2
+- Apps that draw with bandage-core
+  - [panbandage](https://github.com/GMOD/panbandage): in a web browser
+  - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
+    in JBrowse 2, with
+    [pangenome tutorials](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
+  - [ggbandage](https://github.com/GMOD/ggbandage) (R): Bandage-style figures in
+    ggplot2
+- Where the graphs come from
+  - [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix): writes walk files from
+    a GFA with `--walks`, for a static web host to serve
+  - [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js): reads a region of a
+    walk file by URL
+  - [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js): reads a region of a
+    `.gbz.db` database by range request
 - [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core): the tube map
   layout this package draws and extends
-- [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
-- [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js): range-request reader
-  for `.gbz.db` databases, which bandage-core also reads
 
 ## License
 
