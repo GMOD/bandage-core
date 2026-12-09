@@ -759,6 +759,8 @@ function firstPieces(graph: Graph) {
   return pieces
 }
 
+export const NO_WALK_NAMED = 'names no walk in the graph: not lifted'
+
 export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
   const pieces = [...firstPieces(graph)]
   const fallbacks: Fallback[] = []
@@ -775,7 +777,7 @@ export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
             `walks[${i}].name`,
             begun.length
               ? `begins ${begun.length} walks, ${begun.map(([origin]) => origin).join(', ')}: none lifted; name one in full`
-              : 'names no walk in the graph: not lifted',
+              : NO_WALK_NAMED,
             walk,
           )
   })

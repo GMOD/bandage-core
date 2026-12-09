@@ -419,8 +419,16 @@ const span = shape(
 const foldStep = shape(
   {
     type: oneOf(['fold']),
-    threshold: either(isString, oneOf(['auto']), atLeast(0)),
-    sites: either(isString, oneOf(['open']), list(span)),
+    threshold: refusing(either(isString, oneOf(['auto']), atLeast(0)), value =>
+      value === 'auto' || (finite(value) && value >= 0)
+        ? undefined
+        : `takes "auto" or a number of 0 or more, not ${shown(value)}`,
+    ),
+    sites: refusing(either(isString, oneOf(['open']), list(span)), value =>
+      value === 'open' || Array.isArray(value)
+        ? undefined
+        : `takes "open" or a list of { leaves, rejoins }, not ${shown(value)}`,
+    ),
   },
   { required: ['type', 'threshold'] },
 )
@@ -430,10 +438,25 @@ const bareStep = shape(
   { required: ['type'] },
 )
 
-const transformStep = either(
+const stepOfItsType = either(
   value => isPlain(value) && value.type === 'fold',
   foldStep,
   bareStep,
+)
+
+const isStepType = (type: unknown) =>
+  TRANSFORM_STEPS.some(step => step === type)
+
+const transformStep = through(
+  (value, path, problems): value is Guarded<typeof stepOfItsType> =>
+    isPlain(value) && value.type !== undefined && !isStepType(value.type)
+      ? fail(
+          problems,
+          at(path, 'type'),
+          `takes one of ${TRANSFORM_STEPS.map(step => shown(step)).join(', ')}, not ${shown(value.type)}`,
+        )
+      : stepOfItsType(value, path, problems),
+  stepOfItsType,
 )
 
 const data = shape({
@@ -846,16 +869,24 @@ function sampleFieldProblems(read: GraphSpec) {
 function nodeFieldProblems(read: GraphSpec) {
   const tabled = read.data?.nodes !== undefined
   const named = [
-    ['nodes.encoding.color.field', read.nodes?.encoding?.color?.field],
-    ['labels.nodes.field', read.labels?.nodes?.field],
-  ] as const
-  return named.flatMap(([path, field]) =>
+    {
+      path: 'nodes.encoding.color.field',
+      field: read.nodes?.encoding?.color?.field,
+      taken: NODE_FIELDS.filter(known => ONLY_FADED[known] === undefined),
+    },
+    {
+      path: 'labels.nodes.field',
+      field: read.labels?.nodes?.field,
+      taken: NODE_FIELDS,
+    },
+  ]
+  return named.flatMap(({ path, field, taken }) =>
     field === undefined || tabled || NODE_FIELDS.some(known => known === field)
       ? []
       : [
           {
             path,
-            message: `takes one of ${NODE_FIELDS.join(', ')}, or a column of data.nodes`,
+            message: `takes one of ${taken.join(', ')}, or a column of data.nodes`,
           },
         ],
   )

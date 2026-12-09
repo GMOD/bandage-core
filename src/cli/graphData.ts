@@ -2,11 +2,14 @@ import { CUT_PRESETS, WalkFile, missedWalks } from '@gmod/gfa-tabix'
 import { missedErrorText, unmatchedText } from '@gmod/gfa-tabix/text'
 
 import { parseRegion } from '../gbzCut'
+import { NO_WALK_NAMED } from '../grammar/resolve'
 import { HOST_DRAWN, unabridgedOf } from '../grammar/spec'
 import { panSNSample } from '../pansn'
 
 import type { Problem } from '../grammar/read'
+import type { Fallback } from '../grammar/resolve'
 import type { GraphData, GraphSpec } from '../grammar/spec'
+import type { Graph } from '../types'
 import type { AbridgedCut } from '@gmod/gfa-tabix'
 
 export const isUrl = (s: string) => /^https?:\/\//.test(s)
@@ -20,12 +23,41 @@ const isList = (value: unknown): value is readonly unknown[] =>
 const stepInto = (value: unknown, key: string) =>
   isList(value) ? value[Number(key)] : isPlain(value) ? value[key] : undefined
 
-// whether the spec states a key, as `walks[2].name`
-export const states = (spec: GraphSpec, at: string) =>
+const stated = (spec: GraphSpec, at: string) =>
   at
     .split(/[.[\]]/)
     .filter(key => key !== '')
-    .reduce<unknown>(stepInto, spec) !== undefined
+    .reduce<unknown>(stepInto, spec)
+
+// whether the spec states a key, as `walks[2].name`
+export const states = (spec: GraphSpec, at: string) =>
+  stated(spec, at) !== undefined
+
+const WALKS_LISTED = 4
+
+function walksOf(graph: Graph, name: string) {
+  const walks = [...new Set((graph.paths ?? []).map(path => path.name))]
+  return walks.length > 0
+    ? `${name}'s walks, ${walks.slice(0, WALKS_LISTED).join(', ')}${walks.length > WALKS_LISTED ? ', …' : ''}`
+    : `${name}'s walks, for it has none`
+}
+
+// A line for each fallback the resolver took on a key the spec states: one on
+// a key left unset only names the default the graph took
+export function fallbackWarnings(
+  fallbacks: readonly Fallback[],
+  spec: GraphSpec,
+  graph: Graph,
+  name: string,
+) {
+  return fallbacks
+    .filter(({ path }) => states(spec, path))
+    .map(({ path, reason }) =>
+      reason === NO_WALK_NAMED
+        ? `${path} ${reason}; ${JSON.stringify(stated(spec, path))} is none of ${walksOf(graph, name)}`
+        : `${path} ${reason}`,
+    )
+}
 
 // The format data.format names, or else the one its url does: a gbz-base
 // database, `hprc`, or a walk file; any other url is GFA text

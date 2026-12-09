@@ -247,6 +247,63 @@ test('transform steps run once each, in the order fold, merge, unstrand', () => 
   )
 })
 
+test('a step of a type the grammar does not have is told every type it has, fold among them, and nothing of the keys beside it', () => {
+  expect(problemsOf({ transform: [{ type: 'folds', threshold: 5 }] })).toEqual([
+    {
+      path: 'transform[0].type',
+      message: 'takes one of "fold", "merge", "unstrand", not "folds"',
+    },
+  ])
+  expect(problemsOf({ transform: [{ type: 'merges' }] })).toEqual([
+    {
+      path: 'transform[0].type',
+      message: 'takes one of "fold", "merge", "unstrand", not "merges"',
+    },
+  ])
+  expect(problemsOf({ transform: [{ threshold: 5 }] })).toContainEqual({
+    path: 'transform[0].type',
+    message: 'is required',
+  })
+})
+
+test('a fold is told its threshold takes "auto" or a number, and its sites "open" or a list, whichever it got wrong', () => {
+  const foldOf = (step: object) => ({ transform: [{ type: 'fold', ...step }] })
+  for (const threshold of ['Auto', -5, true]) {
+    expect(problemsOf(foldOf({ threshold }))).toEqual([
+      {
+        path: 'transform[0].threshold',
+        message: `takes "auto" or a number of 0 or more, not ${JSON.stringify(threshold)}`,
+      },
+    ])
+  }
+  expect(problemsOf(foldOf({ threshold: 'auto' }))).toEqual([])
+  expect(problemsOf(foldOf({ threshold: 0 }))).toEqual([])
+  expect(problemsOf(foldOf({ threshold: 5, sites: 'opened' }))).toEqual([
+    {
+      path: 'transform[0].sites',
+      message: 'takes "open" or a list of { leaves, rejoins }, not "opened"',
+    },
+  ])
+  expect(
+    problemsOf(foldOf({ threshold: 5, sites: [{ leaves: 1 }] }))[0]?.path,
+  ).toBe('transform[0].sites[0].rejoins')
+})
+
+test('a node colour field the grammar does not have is not offered lifted, which a colour refuses, and a label field is', () => {
+  expect(
+    problemsOf({ nodes: { encoding: { color: { field: 'gc' } } } }),
+  ).toEqual([
+    {
+      path: 'nodes.encoding.color.field',
+      message:
+        'takes one of node, order, depth, length, rank, position, frequency, or a column of data.nodes',
+    },
+  ])
+  expect(problemsOf({ labels: { nodes: { field: 'gc' } } })[0]?.message).toBe(
+    'takes one of node, order, depth, length, rank, position, frequency, lifted, or a column of data.nodes',
+  )
+})
+
 test('a facet or tube field outside the row fields needs a sample table', () => {
   expect(problemsOf({ facet: { field: 'superpopulation' } })[0]?.path).toBe(
     'facet.field',

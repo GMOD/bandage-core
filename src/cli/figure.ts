@@ -24,14 +24,13 @@ import { decodeText } from './decodeText'
 import {
   checkHonoured,
   dataFormat,
+  fallbackWarnings,
   isUrl,
   readWalkFile,
-  states,
   unabridgedRefusal,
 } from './graphData'
 
 import type { GeneModel } from '../genes/genePins'
-import type { Fallback } from '../grammar/resolve'
 import type { GeneData, GraphData, GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
 import type { ByteSource } from '@gmod/gbz-base'
@@ -150,29 +149,6 @@ async function siblingIndex(db: string) {
   return sibling && (await exists(sibling)) ? sibling : undefined
 }
 
-function warnUnmatchedWalks(unmatched: string[], graph: Graph, name: string) {
-  if (unmatched.length) {
-    const names = [...new Set((graph.paths ?? []).map(p => p.name))]
-    const shown = names.slice(0, 4).join(', ')
-    console.warn(
-      `bandage-figure: no walk in ${name} is named ${unmatched.join(', ')}` +
-        (names.length
-          ? `; it has ${shown}${names.length > 4 ? ', …' : ''}`
-          : '; it has no walks'),
-    )
-  }
-}
-
-// Each fallback the resolver took on a key the spec states: one on a key left
-// unset only names the default the graph took
-function warnFallbacks(fallbacks: readonly Fallback[], spec: GraphSpec) {
-  for (const { path: at, reason } of fallbacks.filter(f =>
-    states(spec, f.path),
-  )) {
-    console.warn(`bandage-figure: ${at} ${reason}`)
-  }
-}
-
 const refuse = (message: string): never => {
   throw new Error(message)
 }
@@ -250,8 +226,14 @@ async function renderSpec(spec: GraphSpec, base: string) {
   const abridged = 'abridged' in source ? source.abridged : undefined
   const figure = { ...options, abridged }
   const scene = figureScene(graph, layout, figure)
-  warnFallbacks(scene.fallbacks, spec)
-  warnUnmatchedWalks(scene.unmatchedWalks, graph, source.name)
+  for (const warning of fallbackWarnings(
+    scene.fallbacks,
+    spec,
+    graph,
+    source.name,
+  )) {
+    console.warn(`bandage-figure: ${warning}`)
+  }
   if (abridged && hollowWalks(abridged).length > 0) {
     console.warn(`bandage-figure: ${hollowNoteText(abridged)}`)
   }

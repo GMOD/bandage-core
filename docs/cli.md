@@ -164,7 +164,8 @@ reads genes from the one file `genes.data.url` names, with its
 <!-- end generated: host keys -->
 
 - `bandage-figure` warns about a name under `walks` that no walk in the graph
-  has, and draws the figure without it
+  has, in one line that lists the graph's first walks, and draws the figure
+  without it
 - It warns of each fallback it takes on a key the spec states, such as a fold
   step that folds nothing or `paths.show` with more paths than colors tell
   apart, naming the key and what it drew instead

@@ -3,11 +3,14 @@ import path from 'node:path'
 
 import { hollowByHaplotype, hollowWalks } from '@gmod/gfa-tabix'
 
+import { resolveGraphSpec } from '../grammar/resolve'
+import { loadGraph } from '../pipeline'
 import { specFigureInputs } from '../specFigure'
 import {
   checkHonoured,
   cliRefusals,
   dataFormat,
+  fallbackWarnings,
   hostRefusals,
   readWalkFile,
   unabridgedRefusal,
@@ -387,4 +390,40 @@ test('bandage-figure refuses the host-drawn keys a spec states, and says why no 
       labels: { lengths: { show: false } },
     }),
   ).toEqual([])
+})
+
+const FIVE_WALKS = [
+  'S\ta\tACGT',
+  'S\tb\tAC',
+  'L\ta\t+\tb\t+\t0M',
+  'W\tREF\t0\tchr1\t0\t6\t>a>b',
+  ...['EUR1\t1\tctg1', 'EUR1\t2\tctg2', 'AFR1\t1\tctg3', 'AFR1\t2\tctg4'].map(
+    walk => `W\t${walk}\t0\t6\t>a>b`,
+  ),
+].join('\n')
+
+function warningsOf(spec: GraphSpec, gfa = FIVE_WALKS) {
+  const graph = loadGraph(gfa, 'toy.gfa')
+  const { fallbacks = [] } = resolveGraphSpec(spec, graph)
+  return fallbackWarnings(fallbacks, spec, graph, 'toy.gfa')
+}
+
+test('a walk name no walk has is warned of once, in one line with the walks the graph does have, where a second line repeated it', () => {
+  expect(warningsOf({ walks: [{ name: 'EUR1#1' }, { name: 'NOPE' }] })).toEqual(
+    [
+      'walks[1].name names no walk in the graph: not lifted; "NOPE" is none of toy.gfa\'s walks, REF#0#chr1, EUR1#1#ctg1, EUR1#2#ctg2, AFR1#1#ctg3, …',
+    ],
+  )
+  expect(warningsOf({ walks: [{ name: 'EUR1' }] })).toEqual([
+    'walks[0].name begins 2 walks, EUR1#1#ctg1, EUR1#2#ctg2: none lifted; name one in full',
+  ])
+  expect(
+    warningsOf({ walks: [{ name: 'NOPE' }] }, 'S\ta\tACGT\nS\tb\tAC'),
+  ).toEqual([
+    'walks[0].name names no walk in the graph: not lifted; "NOPE" is none of toy.gfa\'s walks, for it has none',
+  ])
+})
+
+test('a fallback on a key the spec leaves unset is no warning', () => {
+  expect(warningsOf({})).toEqual([])
 })
