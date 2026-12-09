@@ -40,3 +40,6 @@ pnpm build         # dist/ with declarations
   `img/`, which needs `dot`
 - `GraphTables` mirrors graph-walks', and `typecheck/graphWalks.ts` fails the
   typecheck when the two differ
+- `GraphSpec` in `src/grammar/spec.ts` is written by hand, and
+  `typecheck/graphSpec.ts` fails the typecheck, at the key, when it and the type
+  the reader's guards narrow to differ

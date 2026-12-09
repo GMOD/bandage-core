@@ -13,7 +13,6 @@ import type { LayoutModeValue } from '../layoutModeValues'
 import type { LayoutQuality } from '../layoutQualities'
 import type { TrackFit } from '../trackFit'
 import type { WalkScheme } from '../walkEncoding'
-import type { Unabridged } from '@gmod/gfa-tabix'
 
 /**
  * The address of the graph spec's JSON Schema, which a spec's `$schema` names
@@ -73,15 +72,25 @@ export const NOMINAL_FIELDS: readonly string[] = [
   'haplotype',
 ]
 
-export const NODE_NUMBER_FIELDS = [
+export const NODE_COLOR_FIELDS = [
+  'node',
+  'order',
+  'depth',
+  'length',
+  'rank',
+  'position',
+  'frequency',
+] as const
+export const NODE_WIDTH_FIELDS = [
   'order',
   'depth',
   'length',
   'rank',
   'frequency',
-  'lifted',
 ] as const
-export const LINK_NUMBER_FIELDS = ['depth', 'skipped', 'lifted'] as const
+export const NODE_NUMBER_FIELDS = [...NODE_WIDTH_FIELDS, 'lifted'] as const
+export const LINK_COLOR_FIELDS = ['from', 'to', 'depth', 'skipped'] as const
+export const LINK_NUMBER_FIELDS = ['depth', 'skipped'] as const
 export const DELETION_WIDTH_FIELDS = ['depth', 'skipped'] as const
 export const SITE_WIDTH_FIELDS = ['reaching', 'haplotypes'] as const
 export const SITE_LIGHTNESS_FIELDS = ['reaching'] as const
@@ -90,7 +99,10 @@ export const TUBE_WIDTH_SCALES = ['linear', 'log'] as const
 export const THREAD_WIDTH_SCALES = ['log', 'linear'] as const
 export const BOX_WIDTH_SCALES = ['log', 'linear', 'identity'] as const
 
+export type NodeColorField = (typeof NODE_COLOR_FIELDS)[number]
+export type NodeWidthField = (typeof NODE_WIDTH_FIELDS)[number]
 export type NodeNumberField = (typeof NODE_NUMBER_FIELDS)[number]
+export type LinkColorField = (typeof LINK_COLOR_FIELDS)[number]
 export type LinkNumberField = (typeof LINK_NUMBER_FIELDS)[number]
 
 export const SCALE_TYPES = [
@@ -199,22 +211,38 @@ export interface NumberScale extends ScaleCommon {
   clamp?: boolean
 }
 
-export interface ColorChannel<
-  F extends string = string,
-  S extends string = Scheme,
-> {
+/**
+ * A channel's members with its field and its value held apart: it maps a
+ * field, draws a value, or states neither
+ *
+ * @category The graph spec
+ */
+export type FieldOrValue<Members> =
+  | (Omit<Members, 'value'> & { value?: never })
+  | (Omit<Members, 'field'> & { field?: never })
+
+interface ColorChannelMembers<F extends string, Scale> {
   field?: F
   value?: string
-  scale?: ColorScale<S>
+  scale?: Scale
   legend?: ChannelLegend
 }
 
-export interface NumberChannel<F extends string = string> {
+interface NumberChannelMembers<F extends string, Scale> {
   field?: F
   value?: number
-  scale?: NumberScale
+  scale?: Scale
   legend?: ChannelLegend
 }
+
+export type ColorChannel<
+  F extends string = string,
+  S extends string = Scheme,
+> = FieldOrValue<ColorChannelMembers<F, ColorScale<S>>>
+
+export type NumberChannel<F extends string = string> = FieldOrValue<
+  NumberChannelMembers<F, NumberScale>
+>
 
 export interface SiteChannel<F extends string> {
   field?: F
@@ -236,7 +264,7 @@ export interface FoldStep {
   sites?: 'open' | readonly SiteSpan[]
 }
 
-export type TransformStep = FoldStep | { type: 'merge' } | { type: 'unstrand' }
+export type TransformStep = FoldStep | { type: 'merge' | 'unstrand' }
 
 export interface GraphData {
   url?: string
@@ -245,7 +273,10 @@ export interface GraphData {
   region?: string
   reference?: string
   haplotypes?: readonly string[]
-  unabridged?: Unabridged
+  unabridged?:
+    | (typeof UNABRIDGED_WORDS)[number]
+    | readonly string[]
+    | { only: readonly string[] }
   context?: number
   hops?: number
   snarls?: (typeof SNARLS)[number]
@@ -268,23 +299,23 @@ export interface LayoutSpec {
   linear?: boolean
 }
 
-export interface TubeWidth {
+export type TubeWidth = FieldOrValue<{
   field?: (typeof TUBE_WIDTH_FIELDS)[number]
   value?: number
   scale?: {
     type?: (typeof TUBE_WIDTH_SCALES)[number]
     range?: readonly number[]
   }
-}
+}>
 
-export interface ThreadWidth {
+export type ThreadWidth = FieldOrValue<{
   field?: ThreadField
   value?: number
   scale?: {
     type?: (typeof THREAD_WIDTH_SCALES)[number]
     range?: readonly number[]
   }
-}
+}>
 
 // a tube map box's length along the map
 export interface BoxWidth {
@@ -297,27 +328,21 @@ export type NodeColumn = NodeField | (string & {})
 
 export interface NodeEncoding {
   color?: ColorChannel<NodeColumn>
-  strokeWidth?: NumberChannel<NodeNumberField>
+  strokeWidth?: NumberChannel<NodeWidthField>
   width?: BoxWidth
   opacity?: NumberChannel<NodeNumberField> | null
 }
 
-export interface LinkColorChannel<F extends string = string> extends Omit<
-  ColorChannel<F>,
-  'scale'
-> {
-  scale?: Omit<ColorScale, 'invalid'>
-}
+export type LinkColorChannel<F extends string = string> = FieldOrValue<
+  ColorChannelMembers<F, Omit<ColorScale, 'invalid'>>
+>
 
-export interface LinkNumberChannel<F extends string = string> extends Omit<
-  NumberChannel<F>,
-  'scale'
-> {
-  scale?: Omit<NumberScale, 'invalid'>
-}
+export type LinkNumberChannel<F extends string = string> = FieldOrValue<
+  NumberChannelMembers<F, Omit<NumberScale, 'invalid'>>
+>
 
 export interface LinkEncoding {
-  color?: LinkColorChannel<LinkField>
+  color?: LinkColorChannel<LinkColorField>
   strokeWidth?: LinkNumberChannel<LinkNumberField>
   opacity?: LinkNumberChannel<LinkNumberField>
 }
@@ -406,9 +431,11 @@ export interface GraphSpec<S extends string = WalkScheme> {
     // arrowheads along a stretch a walk runs right to left through a box
     arrows?: Shown
     encoding?: {
-      color?: Omit<ColorChannel, 'legend' | 'scale'> & {
+      color?: FieldOrValue<{
+        field?: string
+        value?: string
         scale?: Omit<ColorScale, 'names'>
-      }
+      }>
       strokeWidth?: TubeWidth
     }
   }
@@ -425,10 +452,10 @@ export interface GraphSpec<S extends string = WalkScheme> {
     repeats?: Shown
     shares?: Shown
     loops?: Shown
-    reference?: {
+    reference?: FieldOrValue<{
       field?: (typeof REFERENCE_LABEL_FIELDS)[number]
       value?: string
-    }
+    }>
     nodes?: { field?: NodeColumn }
   }
   facet?: { field?: string; columns?: number; sort?: readonly string[] }

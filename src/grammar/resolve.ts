@@ -61,12 +61,13 @@ import type {
   ColorScale,
   GraphSpec,
   LinkEncoding,
+  LinkColorField,
   LinkField,
   NamedPass,
   NodeEncoding,
   NodeColumn,
   LinkNumberField,
-  NodeNumberField,
+  NodeWidthField,
   NumberChannel,
   NumberedPass,
   NumberScale,
@@ -189,7 +190,11 @@ function nodeColor(
 ): ColorChannel<NodeColumn> {
   const anchored = !!context.graph.anchoredBy && !boxes
   const implied: ColorChannel<NodeColumn> = anchored
-    ? { field: 'position' }
+    ? {
+        field: 'position',
+        ...(channel?.scale ? { scale: channel.scale } : {}),
+        ...(channel?.legend ? { legend: channel.legend } : {}),
+      }
     : { value: UNIFORM_COLOR }
   const unset = channel?.field === undefined && channel?.value === undefined
   const stated =
@@ -204,7 +209,7 @@ function nodeColor(
             : boxes
               ? "unset: a tube map's tubes take the walks' colours, so its boxes one"
               : 'unset: the graph is not anchored, so one colour',
-          anchored ? { ...channel, ...implied } : implied,
+          implied,
         )
   const field = stated.field
   const scale = stated.scale ?? {}
@@ -219,7 +224,8 @@ function nodeColor(
   return field === undefined
     ? stated
     : {
-        ...stated,
+        field,
+        ...(stated.legend ? { legend: stated.legend } : {}),
         scale: aboveZeroUnderLog(
           {
             ...(continuous && !hasDomain(scale)
@@ -305,10 +311,10 @@ const mostNodePasses = (graph: Graph) =>
   loaded(graph).reduce((most, node) => Math.max(most, node.depth), 1)
 
 function depthSqrt(
-  channel: NumberChannel<NodeNumberField>,
+  channel: NumberChannel<NodeWidthField>,
   context: Context,
   thickness: number,
-): NumberChannel<NodeNumberField> {
+): NumberChannel<NodeWidthField> {
   const mean = meanDepth(context.graph)
   const scale = channel.scale ?? {}
   return mean > 0
@@ -326,9 +332,9 @@ function depthSqrt(
 }
 
 function nodeWidth(
-  channel: NumberChannel<NodeNumberField>,
+  channel: NumberChannel<NodeWidthField>,
   context: Context,
-): NumberChannel<NodeNumberField> {
+): NumberChannel<NodeWidthField> {
   const { graph } = context
   const path = 'nodes.encoding.strokeWidth'
   const counted = !!graph.paths?.length && !graph.depthStated
@@ -448,15 +454,15 @@ function linkWidth(
           }
 }
 
-const LINK_DEFAULT_SCHEMES: Partial<Record<LinkField, Scheme>> = {
+const LINK_DEFAULT_SCHEMES: Partial<Record<LinkColorField, Scheme>> = {
   depth: 'depth',
   skipped: 'length',
 }
 
 function linkColor(
-  channel: ColorChannel<LinkField> | undefined,
+  channel: LinkEncoding['color'],
   context: Context,
-): ColorChannel<LinkField> | undefined {
+): LinkEncoding['color'] {
   const field = channel?.field
   const scale = channel?.scale ?? {}
   const type = scale.type ?? (field ? typeOf(field) : 'linear')

@@ -8,7 +8,7 @@ import type {
   WalkColorField,
   LinkNumberField,
   NodeField,
-  NodeNumberField,
+  NodeWidthField,
   NumberChannel,
   ThreadField,
 } from './spec'
@@ -56,7 +56,7 @@ export const NODE_COLOR_PRESETS: readonly Preset<ColorChannel<NodeField>>[] = [
 ]
 
 export const NODE_WIDTH_PRESETS: readonly Preset<
-  NumberChannel<NodeNumberField>
+  NumberChannel<NodeWidthField>
 >[] = [
   {
     value: 'walks',

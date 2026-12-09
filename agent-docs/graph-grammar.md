@@ -109,7 +109,9 @@ The tests under `src/grammar/` fail until a change is complete. Run
 docs/spec.md and in docs/cli.md.
 
 - **A key.**
-  - Add it to `GraphSpec` in `spec.ts` and to the reader's guards in `read.ts`
+  - Add it to `GraphSpec` in `spec.ts` and to the reader's guards in `read.ts`.
+    `typecheck/graphSpec.ts` fails `pnpm typecheck` at the key until the two
+    agree
   - Give it one line in `descriptions.ts`, and a default in `defaults.ts` where
     it has one. `descriptions.test.ts` holds every key the reader accepts to be
     described
@@ -123,8 +125,9 @@ docs/spec.md and in docs/cli.md.
 - **A field.**
   - Add it to its rows' table in `spec.ts`: `NODE_FIELDS`, `LINK_FIELDS`,
     `LANE_FIELDS`, `SITE_FIELDS`, `THREAD_FIELDS` or `ROW_FIELDS`
-  - Add it to the tables of the channels that take it, `NODE_NUMBER_FIELDS` and
-    the like
+  - Add it to the tables of the channels that take it, `NODE_COLOR_FIELDS`,
+    `NODE_WIDTH_FIELDS`, `LINK_NUMBER_FIELDS` and the like, which type the
+    channels too
   - Add its accessor in `fields.ts`, which `figureData`'s columns read too
   - A node field that is a column of a `data.nodes` table needs no code
 - **A scheme or a scale type.** Add it to `SCHEMES` or `SCALE_TYPES` in
@@ -353,10 +356,34 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   its own source, `data`, beside the keys docs/spec.md lists for it. A plain
   link is always a cubic Bézier and a deletion always an arch, so a key with one
   value that changes nothing is refused as any unknown key is
+  - A part holds what else is its own alone: `tubes` its `stat`, `sort` and
+    `arrows`; `sites` its `small` and `ticks`; `rows` its `kept`, `sort`,
+    `ribbons` and `blocks`; `repeats` its `key`; a `walks` entry its `name` and
+    `passes`; `labels` a `show` for each kind of label and the `field` or
+    `value` a node's or the reference's name is read from; `facet` its `field`,
+    `columns` and `sort`
+  - `nodes`, `sites`, `threads` and `tubes` take no `show`, since the layout
+    mode and the fold step decide whether they are drawn
+- **The types say what the reader reads.** `GraphSpec` in `spec.ts` is written
+  by hand, and `typecheck/graphSpec.ts` holds it identical, key by key and
+  member by member, to the type the reader's guards narrow to (`ReadGraphSpec`),
+  so a value `spec.ts` types and the reader refuses, or the reverse, fails
+  `pnpm typecheck` at its key
+  - A channel is `FieldOrValue`: it maps a field, draws a value or states
+    neither, and a channel stating both is a type error as it is a reader's
+    refusal
+  - What stays the reader's alone is what a type cannot say of a value or of two
+    keys together: a number's bounds, a colour's syntax, the order of transform
+    steps, a field that needs `data.samples` or `data.nodes`, and `rainbow`
+    beside `position`
 - **Every line's width is `strokeWidth`.** Nodes, links, sites, threads and
   tubes are drawn as lines, which ADR-240 widens by `strokeWidth`, and ggplot2
   by `linewidth`. `range` is in px; R divides by `.pt`
 - **A channel takes only the keys something draws.**
+  - A scale takes one set of keys whatever its type, and a key its type does not
+    read is named: `scale.unknown` off an ordinal scale is
+    `needs-ordinal-scale`, and a `scale` on a channel that maps no field
+    `needs-field`
   - A site's band is drawn by its fields, set when the graph folds:
     `sites.encoding.strokeWidth` takes only its `field`, and `lightness` its
     `field` and a `legend.title` for the pale stretch's key
@@ -473,6 +500,13 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - Under a lift the lifted nodes and links draw as their walks' lanes and the
     rest fade, so a colour or width by `lifted` would draw nothing, and is
     refused
+  - The nodes' opacity by `lifted` fades the links no lifted walk takes with the
+    nodes, so no link channel takes `lifted` either, an opacity included
+  - `lifted` stays a column of the node and edge tables (`NODE_FIELDS`,
+    `LINK_FIELDS`). The fields a channel takes are tables of their own,
+    `NODE_COLOR_FIELDS`, `NODE_WIDTH_FIELDS`, `NODE_NUMBER_FIELDS` for the
+    opacity, `LINK_COLOR_FIELDS` and `LINK_NUMBER_FIELDS`, and only the
+    opacity's holds it
 - **One rule names a walk** under every key that takes one (pathAnchoring
   `walkNamed`): in full, by one of its pieces, or by a prefix of one walk's
   PanSN name at a `#`, as `HG00097#1` for `HG00097#1#CM094067.1`, which the

@@ -1,5 +1,16 @@
 import { readGraphSpec, requirementOf, specPaths } from './read'
-import { GRAPH_SPEC_SCHEMA, LAYOUT_TABLES, unabridgedOf } from './spec'
+import {
+  GRAPH_SPEC_SCHEMA,
+  LAYOUT_TABLES,
+  LINK_COLOR_FIELDS,
+  LINK_FIELDS,
+  LINK_NUMBER_FIELDS,
+  NODE_COLOR_FIELDS,
+  NODE_FIELDS,
+  NODE_NUMBER_FIELDS,
+  NODE_WIDTH_FIELDS,
+  unabridgedOf,
+} from './spec'
 
 const shape = {
   width: 1600,
@@ -916,4 +927,24 @@ test('null turns off the two channels that can be off, a node opacity and a site
     { path: 'nodes.encoding.opacity' },
     { path: 'sites.encoding.lightness' },
   ])
+})
+
+test("each channel's field table is the fields the reader takes there, and lifted, a column of the node and link tables, is in the node opacity's alone", () => {
+  const taken = (path: string) => specPaths().find(p => p.path === path)?.values
+  expect(taken('nodes.encoding.strokeWidth.field')).toEqual(NODE_WIDTH_FIELDS)
+  expect(taken('nodes.encoding.opacity.field')).toEqual(NODE_NUMBER_FIELDS)
+  expect(taken('links.encoding.color.field')).toEqual(LINK_COLOR_FIELDS)
+  expect(taken('links.encoding.strokeWidth.field')).toEqual(LINK_NUMBER_FIELDS)
+  expect(taken('links.encoding.opacity.field')).toEqual(LINK_NUMBER_FIELDS)
+  expect(NODE_FIELDS).toContain('lifted')
+  expect(LINK_FIELDS).toContain('lifted')
+  expect(
+    [
+      NODE_COLOR_FIELDS,
+      NODE_WIDTH_FIELDS,
+      NODE_NUMBER_FIELDS,
+      LINK_COLOR_FIELDS,
+      LINK_NUMBER_FIELDS,
+    ].map(fields => fields.some(field => field === 'lifted')),
+  ).toEqual([false, false, true, false, false])
 })

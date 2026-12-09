@@ -12,10 +12,12 @@ import {
   HOVERS,
   LAYOUT_TABLES,
   LEGEND_PLACEMENTS,
-  LINK_FIELDS,
+  LINK_COLOR_FIELDS,
   LINK_NUMBER_FIELDS,
+  NODE_COLOR_FIELDS,
   NODE_FIELDS,
   NODE_NUMBER_FIELDS,
+  NODE_WIDTH_FIELDS,
   NOMINAL_FIELDS,
   REFERENCE_LABEL_FIELDS,
   RESOLUTIONS,
@@ -39,7 +41,14 @@ import {
   WALK_COLOR_SCHEMES,
 } from './spec'
 
-import type { ColorScale, GraphSpec, NumberScale, ScaleType } from './spec'
+import type {
+  ColorScale,
+  FieldOrValue,
+  GraphSpec,
+  NodeColumn,
+  NumberScale,
+  ScaleType,
+} from './spec'
 
 export interface Problem {
   path: string
@@ -399,17 +408,16 @@ function fieldOf<const F extends string>(
   fields: readonly F[],
   reasons: Readonly<Record<string, string>>,
 ) {
-  return refusing(
-    oneOf(fields.filter(field => reasons[field] === undefined)),
-    value => (typeof value === 'string' ? reasons[value] : undefined),
+  return refusing(oneOf(fields), value =>
+    typeof value === 'string' ? reasons[value] : undefined,
   )
 }
 
 function oneState<T extends { field?: unknown; value?: unknown }>(
   guard: Guard<T>,
-): Guard<T> {
+): Guard<FieldOrValue<T>> {
   return through(
-    (value, path, problems): value is T =>
+    (value, path, problems): value is FieldOrValue<T> =>
       guard(value, path, problems) &&
       (value.field === undefined ||
         value.value === undefined ||
@@ -452,6 +460,8 @@ function numberChannel<const F extends string>(
     }),
   )
 }
+
+const nodeColumn: Guard<NodeColumn> = text
 
 const ONLY_FADED: Readonly<Record<string, string>> = {
   lifted:
@@ -597,7 +607,7 @@ const nodes = shape({
   encoding: shape({
     color: oneState(
       shape({
-        field: refusing(text, value =>
+        field: refusing(nodeColumn, value =>
           typeof value === 'string' ? ONLY_FADED[value] : undefined,
         ),
         value: color,
@@ -605,7 +615,7 @@ const nodes = shape({
         legend,
       }),
     ),
-    strokeWidth: numberChannel(NODE_NUMBER_FIELDS, ONLY_FADED),
+    strokeWidth: numberChannel(NODE_WIDTH_FIELDS, ONLY_FADED),
     width: shape({ scale: shape({ type: oneOf(BOX_WIDTH_SCALES) }) }),
     opacity: orOff(numberChannel(NODE_NUMBER_FIELDS, {}, unit)),
   }),
@@ -616,7 +626,7 @@ const links = shape({
   encoding: shape({
     color: oneState(
       shape({
-        field: fieldOf(LINK_FIELDS, ONLY_FADED),
+        field: fieldOf(LINK_COLOR_FIELDS, ONLY_FADED),
         value: color,
         scale: shape(colorScaleFields(SCHEMES)),
         legend,
@@ -779,7 +789,7 @@ const labels = shape({
   reference: oneState(
     shape({ field: oneOf(REFERENCE_LABEL_FIELDS), value: text }),
   ),
-  nodes: shape({ field: text }),
+  nodes: shape({ field: nodeColumn }),
 })
 
 const facet = shape({
@@ -835,6 +845,8 @@ const spec = shape({
   frame: oneOf(FRAMES),
   extent: oneOf(EXTENTS),
 })
+
+export type ReadGraphSpec = Guarded<typeof spec>
 
 export interface SpecPath {
   path: string
@@ -1001,7 +1013,7 @@ function nodeFieldProblems(read: GraphSpec) {
     {
       path: 'nodes.encoding.color.field',
       field: read.nodes?.encoding?.color?.field,
-      taken: NODE_FIELDS.filter(known => ONLY_FADED[known] === undefined),
+      taken: NODE_COLOR_FIELDS,
     },
     {
       path: 'labels.nodes.field',
