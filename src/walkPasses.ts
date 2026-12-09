@@ -31,11 +31,18 @@ export interface WalkPasses {
 
 export const MOST_PASS_THREADS = 6
 
-type Stepped = Pick<WalkHighlight, 'routeSteps' | 'passes'>
+type Stepped = Pick<WalkHighlight, 'routeSteps' | 'passes'> &
+  Partial<Pick<WalkHighlight, 'readsFromEnd'>>
 
 type Placed = RouteStep & { within: number }
 
+const alongContig = (walk: Stepped, placed: readonly (readonly Placed[])[]) =>
+  walk.readsFromEnd
+    ? placed.toReversed().flatMap(piece => piece.toReversed())
+    : placed.flat()
+
 function assemble(
+  walk: Stepped,
   placed: readonly (readonly Placed[])[],
   lengthOf: (id: string) => number,
   count: number,
@@ -50,44 +57,45 @@ function assemble(
     againBp: 0,
     reversedBp: 0,
   }))
-  const visitPass = new Map<string, number[]>()
+  const passOf = ({ id, within }: Placed) => (onPass(id) ? within : -1)
   const firstStrand = new Map<string, string>()
   const runs: WalkPasses['runs'] = []
-  const stepPass = placed.map(piece =>
-    Int32Array.from(piece, ({ id, strand, start, within }) => {
-      const at = onPass(id) ? within : -1
-      const bp = lengthOf(id)
-      const run = runs.at(-1)
-      if (at >= 0 && run?.pass === at && run.end === start) {
-        run.end = start + bp
-      } else if (at >= 0) {
-        runs.push({ pass: at, start, end: start + bp })
-      }
-      const first = firstStrand.get(id)
-      pushTo(visitPass, id, at)
-      if (first === undefined) {
-        firstStrand.set(id, strand)
-      }
-      const pass = passes[within]
-      if (pass) {
-        pass.start = Math.min(pass.start, start)
-        pass.end = Math.max(pass.end, start + bp)
-        pass.steps++
-        pass.repeatBp += at >= 0 ? bp : 0
-        pass.againBp += at >= 0 && first !== undefined ? bp : 0
-        pass.reversedBp +=
-          at >= 0 && first !== undefined && first !== strand ? bp : 0
-      }
-      return at
-    }),
-  )
+  for (const step of alongContig(walk, placed)) {
+    const { id, strand, start, within } = step
+    const at = passOf(step)
+    const bp = lengthOf(id)
+    const run = runs.at(-1)
+    if (at >= 0 && run?.pass === at && run.end === start) {
+      run.end = start + bp
+    } else if (at >= 0) {
+      runs.push({ pass: at, start, end: start + bp })
+    }
+    const first = firstStrand.get(id)
+    if (first === undefined) {
+      firstStrand.set(id, strand)
+    }
+    const pass = passes[within]
+    if (pass) {
+      pass.start = Math.min(pass.start, start)
+      pass.end = Math.max(pass.end, start + bp)
+      pass.steps++
+      pass.repeatBp += at >= 0 ? bp : 0
+      pass.againBp += at >= 0 && first !== undefined ? bp : 0
+      pass.reversedBp +=
+        at >= 0 && first !== undefined && first !== strand ? bp : 0
+    }
+  }
+  const visitPass = new Map<string, number[]>()
+  for (const step of placed.flat()) {
+    pushTo(visitPass, step.id, passOf(step))
+  }
   return {
     passes: passes.map(pass => ({
       ...pass,
       reversed: pass.reversedBp * 2 > pass.againBp,
     })),
     withinPass: placed.map(piece => Int32Array.from(piece, s => s.within)),
-    stepPass,
+    stepPass: placed.map(piece => Int32Array.from(piece, passOf)),
     visitPass,
     runs,
     bundled: count > MOST_PASS_THREADS,
@@ -103,26 +111,24 @@ export function passesOf(walk: Stepped, lengthOf: (id: string) => number) {
   let pass = -1
   let stepped = new Set<string>()
   let pending: Placed[] = []
-  for (const piece of placed) {
-    for (const step of piece) {
-      if (again(step.id)) {
-        if (pass < 0 || stepped.has(step.id)) {
-          pass++
-          stepped = new Set()
-        } else {
-          for (const between of pending) {
-            between.within = pass
-          }
+  for (const step of alongContig(walk, placed)) {
+    if (again(step.id)) {
+      if (pass < 0 || stepped.has(step.id)) {
+        pass++
+        stepped = new Set()
+      } else {
+        for (const between of pending) {
+          between.within = pass
         }
-        pending = []
-        stepped.add(step.id)
-        step.within = pass
-      } else if (pass >= 0) {
-        pending.push(step)
       }
+      pending = []
+      stepped.add(step.id)
+      step.within = pass
+    } else if (pass >= 0) {
+      pending.push(step)
     }
   }
-  return assemble(placed, lengthOf, pass + 1, again, false)
+  return assemble(walk, placed, lengthOf, pass + 1, again, false)
 }
 
 // each step takes the stated span its middle falls in
@@ -140,7 +146,7 @@ export function statedPasses(
       }
     }),
   )
-  return assemble(placed, lengthOf, spans.length, () => true, true)
+  return assemble(walk, placed, lengthOf, spans.length, () => true, true)
 }
 
 export function walkPassesOf(

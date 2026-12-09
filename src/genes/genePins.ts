@@ -1,6 +1,6 @@
 import { REFERENCE_RANK, isAnchored } from '../anchoredNodes'
 import { polylineSlice } from '../layout/mergeRuns'
-import { pathOrigin, recordWalk } from '../pathAnchoring'
+import { pathOrigin, recordWalk, stepsAlongContig } from '../pathAnchoring'
 import { ownStrand, svgPath } from '../util/geometry'
 import { pushTo } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
@@ -203,14 +203,17 @@ function steppedInside(
   const stepped = new Map<string, number>()
   for (const path of graph.paths ?? []) {
     if (recordWalk(graph.pathVisits, path.name) === gene.refName) {
-      let at = path.start ?? pathOrigin(path.name).start
-      for (const id of path.nodeIds) {
-        const end = at + (lengths.get(id) ?? 0)
-        const inside = Math.min(end, gene.end) - Math.max(at, gene.start)
+      const lengthOf = (id: string) => lengths.get(id) ?? 0
+      for (const { id, start } of stepsAlongContig(
+        path,
+        lengthOf,
+        path.start ?? pathOrigin(path.name).start,
+      )) {
+        const inside =
+          Math.min(start + lengthOf(id), gene.end) - Math.max(start, gene.start)
         if (inside > 0) {
           stepped.set(id, (stepped.get(id) ?? 0) + inside)
         }
-        at = end
       }
     }
   }

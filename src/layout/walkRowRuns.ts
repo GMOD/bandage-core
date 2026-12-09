@@ -239,11 +239,19 @@ function graphPieces(graph: Graph): Pieces {
     visits && stepVisits(visits, heads, id => segmentNames.get(id))
   heads.forEach((path, p) => {
     from[p] = steps.length
-    path.nodeIds.forEach((id, i) => {
-      steps.push(indexOf(id))
+    const stepped = path.nodeIds.map((id, i) => {
       const at = visited?.[p]?.[i] ?? -1
-      reversed.push(at < 0 || !visits ? -1 : visits.reversed[at] ? 1 : 0)
+      const readsReversed = at >= 0 && visits?.reversed[at] === 1
+      return {
+        node: indexOf(id),
+        reversed:
+          at < 0 || !visits ? -1 : readsReversed === !path.readsFromEnd ? 1 : 0,
+      }
     })
+    for (const step of path.readsFromEnd ? stepped.toReversed() : stepped) {
+      steps.push(step.node)
+      reversed.push(step.reversed)
+    }
     to[p] = steps.length
   })
   for (const path of heads) {
@@ -258,7 +266,10 @@ function graphPieces(graph: Graph): Pieces {
     : undefined
   heads.forEach((path, p) => {
     if (path.refStarts) {
-      refStarts?.set(path.refStarts, from[p])
+      refStarts?.set(
+        path.readsFromEnd ? path.refStarts.toReversed() : path.refStarts,
+        from[p],
+      )
     }
   })
   return {
@@ -281,7 +292,13 @@ function graphPieces(graph: Graph): Pieces {
         ...gap,
         segments: gap.segments.map(segment => ({
           ...segment,
-          nodes: segment.nodes.map(indexOf),
+          nodes: (gap.readsFromEnd
+            ? segment.nodes.toReversed()
+            : segment.nodes
+          ).map(indexOf),
+          reversed: gap.readsFromEnd
+            ? segment.reversed.map(reads => !reads)
+            : segment.reversed,
         })),
       })),
     ),

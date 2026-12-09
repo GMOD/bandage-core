@@ -15,6 +15,8 @@ import {
   recordWalk,
   referenceCopies,
   spanStated,
+  stepStarts,
+  stepsAlongContig,
 } from './pathAnchoring'
 import { rampPieces } from './referenceRampCss'
 import { FADED_ALPHA, NOT_LOADED_COLOR, abgrHex } from './renderer/colorBits'
@@ -77,6 +79,7 @@ export interface WalkHighlight {
   // whether its nodes are drawn at the walk's own lengths, as they are on any
   // graph not folded to threads
   ownLengths: boolean
+  readsFromEnd: boolean
   spansStated: boolean
   // bp of the gaps between its pieces that a walk-file cut's departures say
   // the graph lacks, or are its own sequence the cut did not read
@@ -316,20 +319,25 @@ function highlightOf(
       return (gap?.segments ?? []).flatMap(x => {
         const start = at
         at += x.bp
+        const stretch: GraphPath = {
+          name,
+          nodeIds: x.nodes,
+          start,
+          end: start + x.bp,
+          ...(gap?.readsFromEnd ? { readsFromEnd: true } : {}),
+        }
         return x.kind === 'steps' && x.nodes.length > 0
-          ? [
-              stranded(
-                { name, nodeIds: x.nodes, start, end: start + x.bp },
-                x.reversed,
-              ),
-            ]
+          ? [stranded(stretch, x.reversed)]
           : []
       })
     },
   )
-  const walked = [...pieces, ...attached].sort(
+  const alongContig = [...pieces, ...attached].sort(
     (a, b) => (a.start ?? 0) - (b.start ?? 0) || endOf(a) - endOf(b),
   )
+  const readsFromEnd =
+    alongContig.length > 0 && alongContig.every(piece => piece.readsFromEnd)
+  const walked = readsFromEnd ? alongContig.toReversed() : alongContig
   const bp = walked.reduce((sum, piece) => sum + bpOf(piece), 0)
   const unloaded = (id: string) => byId.get(id)?.placeholder === true
   // from the first piece's start to the furthest piece's end, gaps included
@@ -373,17 +381,21 @@ function highlightOf(
   const steppedOn = new Set<GraphPath>(attached)
   const routeSteps: RouteStep[][] = []
   let previous: GraphPath | undefined
+  const abuts = (lower: GraphPath, upper: GraphPath) =>
+    lower.start !== undefined && endOf(lower) === upper.start
   for (const piece of walked) {
-    if (extent) {
-      before = Math.max(before, (piece.start ?? 0) - extent.start)
-    }
+    const pieceStart = !extent
+      ? before
+      : piece.readsFromEnd
+        ? (piece.start ?? 0) - extent.start
+        : Math.max(before, (piece.start ?? 0) - extent.start)
+    const starts = stepStarts(piece, lengthOf, pieceStart)
     const steps: RouteStep[] = []
     routeSteps.push(steps)
     const joins =
       previous !== undefined &&
       (steppedOn.has(previous) || steppedOn.has(piece)) &&
-      previous.start !== undefined &&
-      endOf(previous) === piece.start
+      (readsFromEnd ? abuts(piece, previous) : abuts(previous, piece))
     const last = previous?.nodeIds.at(-1)
     const lastStrand = previous && strandsOf.get(previous)?.at(-1)
     const strands = strandsOf.get(piece)
@@ -406,10 +418,10 @@ function highlightOf(
           edgeIndexes.add(index)
         }
       }
-      const length = lengthOf(id)
-      steps.push({ id, strand: strands?.[i] ?? ownStrand(id), start: before })
-      const at = span > 0 ? (before + length / 2) / span : 0
-      if (!progress.has(id)) {
+      const start = starts[i]!
+      steps.push({ id, strand: strands?.[i] ?? ownStrand(id), start })
+      const at = span > 0 ? (start + lengthOf(id) / 2) / span : 0
+      if (readsFromEnd || !progress.has(id)) {
         progress.set(id, at)
       }
       const seen = passProgress.get(id)
@@ -421,8 +433,8 @@ function highlightOf(
         passProgress.set(id, [at])
         backwards.set(id, [turned])
       }
-      before += length
     })
+    before = pieceStart + bpOf(piece)
     previous = piece
   }
   const link = closingLink(walked, attached.length, routeSteps, linkAt)
@@ -478,6 +490,7 @@ function highlightOf(
     range,
     extent,
     ownLengths: !graph.threadFold,
+    readsFromEnd,
     spansStated: walked.every(piece => spanStated(piece, bpOf(piece))),
     nodeIds,
     edgeIndexes,
@@ -624,7 +637,7 @@ function laneColors(
           ? passInk(walkPasses, passed?.[visit] ?? -1)
           : colorAt(valueAt(t, at?.[visit])),
     )
-    colors.set(id, each[0]!)
+    colors.set(id, each.at(walk.readsFromEnd ? -1 : 0)!)
     passColors.set(id, each)
   }
   return {
@@ -651,11 +664,14 @@ function graphPlacement(graph: Graph, byId: Map<string, GraphNode>) {
     .sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
   const backbone = graph.nodes.filter(isBackbone)
   const startsOf = new Map<string, number[]>()
+  const lengthOf = (id: string) => byId.get(id)?.length ?? 0
   for (const record of records) {
-    let pos = record.start ?? 0
-    for (const id of record.nodeIds) {
-      pushTo(startsOf, id, pos)
-      pos += byId.get(id)?.length ?? 0
+    for (const { id, start } of stepsAlongContig(
+      record,
+      lengthOf,
+      record.start ?? 0,
+    )) {
+      pushTo(startsOf, id, start)
     }
   }
   const stepped = backbone.filter(node => startsOf.has(node.id))
@@ -714,13 +730,14 @@ export function referencePlaces(
     // a route's piece is a record's own steps, or a stretch attached between
     // two, which lies where the walk reaches it
     const record = placing.recordOf.get(piece)
-    let pos = record
-      ? (record.start ?? 0)
-      : (walk.extent?.start ?? 0) + (walk.routeSteps[p]?.[0]?.start ?? 0)
-    piece.forEach((id, k) => {
-      own[at] = pos
+    const recordStarts =
+      record &&
+      stepStarts(record, id => byId.get(id)?.length ?? 0, record.start ?? 0)
+    const from = walk.extent?.start ?? 0
+    piece.forEach((_, k) => {
+      own[at] =
+        recordStarts?.[k] ?? from + (walk.routeSteps[p]?.[k]?.start ?? 0)
       stated[at++] = record?.refStarts?.[k] ?? Number.NaN
-      pos += byId.get(id)?.length ?? 0
     })
   })
   const placed = new Float64Array(ids.length)

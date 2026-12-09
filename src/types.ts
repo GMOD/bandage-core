@@ -152,10 +152,11 @@ export interface GraphPath {
   // how many it has
   pieces?: number
   // set on a walk-file cut's walk from its tables: the bp of the walk the cut
-  // read but kept out, before its first step and after its last, 0 where it
-  // kept all; absent where the source states none, as GFA text does
+  // read but kept out, before its start on its contig and after its end, 0
+  // where it kept all; absent where the source states none, as GFA text does
   trimmedBefore?: number
   trimmedAfter?: number
+  readsFromEnd?: true
   // the steps of the walk's pieces a walk-file cut did not load
   abridgedSteps?: number
   // set on a walk-file cut's walk from its tables: where each step lies on

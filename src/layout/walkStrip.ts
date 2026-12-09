@@ -1,7 +1,7 @@
 import { el, elOf } from '../el'
 import { haplotypeNamed } from '../grammar/unmatched.ts'
 import { LABEL_CHAR_PX } from '../overlayLabels'
-import { pathOrigin } from '../pathAnchoring'
+import { pathOrigin, stepsAlongContig } from '../pathAnchoring'
 import { partitionPoint } from '../util/partitionPoint'
 import {
   barEnd,
@@ -203,13 +203,15 @@ function spansOf(graph: Graph, name: string) {
   if (pieces.every(p => p.start !== undefined)) {
     spans = { ids: [], starts: [], ends: [] }
     for (const piece of [...pieces].sort((a, b) => a.start! - b.start!)) {
-      let pos = piece.start!
-      for (const id of piece.nodeIds) {
-        const len = lengthOf.get(id) ?? 0
+      const length = (id: string) => lengthOf.get(id) ?? 0
+      for (const { id, start } of stepsAlongContig(
+        piece,
+        length,
+        piece.start!,
+      )) {
         spans.ids.push(id)
-        spans.starts.push(pos)
-        spans.ends.push(pos + len)
-        pos += len
+        spans.starts.push(start)
+        spans.ends.push(start + length(id))
       }
     }
   }

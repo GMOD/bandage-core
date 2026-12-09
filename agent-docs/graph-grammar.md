@@ -94,7 +94,10 @@ Each holds for every host that draws through core.
   where a walk starts or ends and where the reference does, so every walk keeps
   its length, and unstrand reads every walk forward, turning round one that
   reads most of its bp reversed, and joins every link end to start, so two links
-  that differed by strand alone are one band
+  that differed by strand alone are one band. A turned walk keeps its start and
+  end and is marked `readsFromEnd`: its first step lies at its contig's end, and
+  every reader that places a walk's steps on its contig counts them from there,
+  so its progress, key, walk row, pass bars and genes lie where they do unturned
 - **`stat`** is ggplot2's, on a part: `identity` draws each walk; `route` draws
   one tube per route, a route's walks split by the tubes' colour field.
   `sort: 'route'` orders tubes by route without merging them. tubemap-core's

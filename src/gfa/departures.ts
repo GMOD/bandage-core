@@ -270,6 +270,7 @@ export interface GraphGap {
   edge: number
   start: number
   end: number
+  readsFromEnd?: true
   segments: (Omit<GapSegment, 'nodes'> & { nodes: string[] })[]
 }
 

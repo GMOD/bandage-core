@@ -1,8 +1,12 @@
 import { figureData, laidOutGraph } from './figureData'
 import { figureScene } from './figureScene'
+import { genePins } from './genes/genePins.ts'
 import { autoFoldBp, transformedGraph } from './graphTransform'
+import { walkRows } from './layout/walkRows.ts'
+import { passBars } from './passBar.ts'
 import { loadGraph } from './pipeline'
 import { drawnSpec } from './renderer/specFixtures.fixture'
+import { stepVisits } from './stepVisits.ts'
 import { foldThreads } from './threadFold'
 import { foldTubeMap } from './tubeMap/fold'
 import { walkLift } from './walkHighlight'
@@ -299,5 +303,169 @@ test('a fold stated under the 50 bp walks fold to threads from, or to 0, folds n
     drew: null,
     reason:
       'folds nothing: walks fold to threads from 50 bp, and its threshold is 49 bp, so the walks draw unfolded',
+  })
+})
+
+// r and t are stored on the reverse strand: r is c x b a along its contig
+// from ctg:5000, x an insertion; t goes round c b twice
+const REVERSE_STORED = [
+  'S\ta\t*\tLN:i:100',
+  'S\tb\t*\tLN:i:200',
+  'S\tc\t*\tLN:i:700',
+  'S\tx\t*\tLN:i:50',
+  'L\ta\t+\tb\t+\t0M',
+  'L\tb\t+\tc\t+\t0M',
+  'L\tb\t+\tx\t+\t0M',
+  'L\tx\t+\tc\t+\t0M',
+  'L\tc\t+\tb\t+\t0M',
+  'W\tref\t0\tchr1\t0\t1000\t>a>b>c',
+  'W\tfwd\t1\tf\t0\t1050\t>a>b>x>c',
+  'W\tr\t1\tctg\t5000\t6050\t<c<x<b<a',
+  'W\tt\t1\trep\t0\t1900\t<c<b<c<b<a',
+]
+const reverseStored = loadGraph(REVERSE_STORED.join('\n'), 'reverse')
+const turned = run(reverseStored, [{ type: 'unstrand' }])
+const TURNED_WALKS = ['r#1#ctg', 't#1#rep']
+
+const sorted = (values: Map<string, number[]>) =>
+  new Map([...values].map(([id, each]) => [id, each.toSorted((a, b) => a - b)]))
+
+describe('a walk unstrand turns round keeps its coordinates', () => {
+  test('it reads its contig from its end, with its start and end as stored', () => {
+    expect(
+      turned.paths?.map(path => [path.name, path.readsFromEnd, path.start]),
+    ).toEqual([
+      ['ref#0#chr1', undefined, 0],
+      ['fwd#1#f', undefined, 0],
+      ['r#1#ctg', true, 5000],
+      ['t#1#rep', true, 0],
+    ])
+    expect(turned.paths?.[2]?.nodeIds).toEqual(['a+', 'b+', 'x+', 'c+'])
+  })
+
+  test.each(TURNED_WALKS)(
+    "%s's progress ramp and colours land where they do unturned, the key's start colour at its contig's start",
+    name => {
+      const plain = lifted(reverseStored, name)!
+      const lane = lifted(turned, name)!
+      expect(lane.progress).toEqual(plain.progress)
+      expect(sorted(lane.passProgress)).toEqual(sorted(plain.passProgress))
+      expect(lane.colors).toEqual(plain.colors)
+      expect(Math.min(...lane.progress.values())).toBe(lane.progress.get('c+'))
+      expect(lane.range).toEqual(plain.range)
+    },
+  )
+
+  test('every walk row lands where it does unturned', () => {
+    expect(walkRows(turned)).toEqual(walkRows(reverseStored))
+  })
+
+  test('each step keeps the visit that lies where it does', () => {
+    const t = turned.paths!.find(path => path.name === 't#1#rep')!
+    const byId = new Map(turned.nodes.map(node => [node.id, node]))
+    const visit = stepVisits(turned.pathVisits!, [t], id => byId.get(id)?.name)
+    expect(
+      t.nodeIds.map((id, i) => [id, turned.pathVisits!.start[visit[0]![i]!]]),
+    ).toEqual([
+      ['a+', 1800],
+      ['b+', 1600],
+      ['c+', 900],
+      ['b+', 700],
+      ['c+', 0],
+    ])
+  })
+
+  test("a gene on a turned reference counts the walk's bp under it on the nodes they lie on", () => {
+    const along = (graph: Graph) => {
+      const [pin] = genePins(
+        graph,
+        [
+          {
+            name: 'G',
+            refName: 'r#1#ctg',
+            start: 5700,
+            end: 5950,
+            strand: 1,
+            exons: [{ start: 5700, end: 5950 }],
+          },
+        ],
+        {
+          'x+': [
+            { x: 0, y: 0 },
+            { x: 50, y: 0 },
+          ],
+        },
+      )
+      return pin?.walkedOver
+    }
+    const onR = loadGraph(REVERSE_STORED.join('\n'), 'reverse', {
+      referencePath: 'r#1#ctg',
+    })
+    expect(along(onR)).toEqual(
+      new Map([
+        ['x+', 50],
+        ['b+', 200],
+      ]),
+    )
+    expect(along(run(onR, [{ type: 'unstrand' }]))).toEqual(along(onR))
+  })
+
+  test('its pass bar lands where it does unturned, passes numbered along its contig', () => {
+    const bars = (graph: Graph) =>
+      passBars(
+        walkLift(
+          graph,
+          drawnSpec(graph, {
+            walks: [
+              { name: 't#1#rep', encoding: { color: { field: 'pass' } } },
+            ],
+          }),
+        ),
+      )
+    expect(bars(reverseStored)[0]?.runs.map(bar => bar.start)).toEqual([0, 900])
+    expect(bars(turned)).toEqual(bars(reverseStored))
+  })
+
+  test('a walk in pieces joins the ends that abut on its contig', () => {
+    const pieces: Graph = {
+      ...loadGraph(
+        [
+          ...REVERSE_STORED.slice(0, 11),
+          'W\tp\t1\tq\t0\t700\t<c',
+          'W\tp\t1\tq\t750\t1050\t<b<a',
+        ].join('\n'),
+        'pieces',
+      ),
+      gaps: [
+        {
+          name: 'p#1#q',
+          edge: 0,
+          start: 700,
+          end: 750,
+          segments: [
+            {
+              kind: 'steps',
+              bp: 50,
+              missingBp: 0,
+              before: 0,
+              after: 0,
+              nodes: ['x+'],
+              reversed: [true],
+            },
+          ],
+        },
+      ],
+    }
+    const links = (graph: Graph) =>
+      [...lifted(graph, 'p#1#q')!.edgeIndexes]
+        .map(i => `${graph.edges[i]!.from} ${graph.edges[i]!.to}`)
+        .toSorted()
+    expect(links(pieces)).toEqual(['a+ b+', 'b+ x+', 'x+ c+'])
+    const unstranded = run(pieces, [{ type: 'unstrand' }])
+    expect(links(unstranded)).toEqual(links(pieces))
+    expect(lifted(unstranded, 'p#1#q')!.progress).toEqual(
+      lifted(pieces, 'p#1#q')!.progress,
+    )
+    expect(walkRows(unstranded)).toEqual(walkRows(pieces))
   })
 })

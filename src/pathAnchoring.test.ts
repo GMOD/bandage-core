@@ -12,12 +12,15 @@ import {
   chooseReferencePath,
   pathOrigin,
   pathRecord,
+  stepStarts,
+  stepsAlongContig,
+  stretchSpan,
 } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { threadFoldInput } from './threadFold.ts'
 import { walkLift } from './walkHighlight.ts'
 
-import type { Graph } from './types'
+import type { Graph, GraphPath } from './types'
 
 function fixture(file: string) {
   return gfaGraph(
@@ -479,5 +482,41 @@ describe.each([
       ],
     }
     expect(genePins(graph, [gene], positions)[0]?.anchored).toBeCloseTo(2 / 3)
+  })
+})
+
+describe('a record that reads its contig from its end', () => {
+  const lengths = new Map([
+    ['a+', 100],
+    ['b+', 200],
+    ['c+', 700],
+  ])
+  const lengthOf = (id: string) => lengths.get(id) ?? 0
+  const stored: GraphPath = {
+    name: 'h#1#ctg',
+    nodeIds: ['a+', 'b+', 'c+'],
+    start: 5000,
+    end: 6000,
+  }
+  const record: GraphPath = { ...stored, readsFromEnd: true }
+
+  test('its steps start where they lie, the first at its end', () => {
+    expect(stepStarts(record, lengthOf, 5000)).toEqual([5900, 5700, 5000])
+    expect(stepsAlongContig(record, lengthOf, 5000)).toEqual([
+      { id: 'c+', start: 5000 },
+      { id: 'b+', start: 5700 },
+      { id: 'a+', start: 5900 },
+    ])
+  })
+
+  test('a stretch of its steps spans the contig they lie on', () => {
+    expect(stretchSpan({}, record, lengthOf, 0, 1)).toEqual({
+      start: 5700,
+      end: 6000,
+    })
+    expect(stretchSpan({}, stored, lengthOf, 0, 1)).toEqual({
+      start: 5000,
+      end: 5300,
+    })
   })
 })

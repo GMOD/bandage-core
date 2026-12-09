@@ -11,6 +11,7 @@ import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { specTubeMapFold } from './tubeMap/fold'
 import { ownStrand, strandSides } from './util/geometry'
+import { pushTo } from './util/groups.ts'
 
 import type { GraphGap } from './gfa/departures'
 import type { FoldStep, GraphSpec, TransformStep } from './grammar/spec'
@@ -380,7 +381,12 @@ export function unstranded(graph: Graph): Graph {
             segments: visits.segments,
             offsets: visits.offsets,
             path: visits.path,
-            start: visits.start,
+            start: turnedVisitStarts(
+              visits,
+              paths,
+              turned,
+              stepVisits(visits, paths, id => byId.get(id)?.name),
+            ),
             reversed: new Uint8Array(visits.reversed.length),
             paths: visits.paths,
             samples: visits.samples,
@@ -389,30 +395,56 @@ export function unstranded(graph: Graph): Graph {
       : {}),
     ...(graph.gaps
       ? {
-          gaps: graph.gaps.map(gap => ({
-            ...gap,
-            segments: gap.segments.map(segment => ({
-              ...segment,
-              nodes: turnedWalks.has(pathOrigin(gap.name).name)
-                ? segment.nodes.toReversed()
-                : segment.nodes,
-              reversed: segment.reversed.map(() => false),
-            })),
-          })),
+          gaps: graph.gaps.map((gap): GraphGap => {
+            const isTurned = turnedWalks.has(pathOrigin(gap.name).name)
+            return {
+              ...gap,
+              ...(isTurned ? { readsFromEnd: true } : {}),
+              segments: gap.segments.map(segment => ({
+                ...segment,
+                nodes: isTurned ? segment.nodes.toReversed() : segment.nodes,
+                reversed: segment.reversed.map(() => false),
+              })),
+            }
+          }),
         }
       : {}),
   }
 }
 
 function turnedPath(path: GraphPath): GraphPath {
-  const { nodeIds, refStarts, trimmedBefore, trimmedAfter, ...rest } = path
+  const { nodeIds, refStarts } = path
   return {
-    ...rest,
+    ...path,
     nodeIds: nodeIds.toReversed(),
     ...(refStarts ? { refStarts: refStarts.slice().reverse() } : {}),
-    ...(trimmedAfter === undefined ? {} : { trimmedBefore: trimmedAfter }),
-    ...(trimmedBefore === undefined ? {} : { trimmedAfter: trimmedBefore }),
+    readsFromEnd: true,
   }
+}
+
+// stepVisits hands a node's visits to a record's steps in the order filed
+function turnedVisitStarts(
+  visits: PathVisits,
+  paths: readonly GraphPath[],
+  turned: readonly boolean[],
+  visitOf: readonly Int32Array[],
+) {
+  const start = visits.start.slice()
+  paths.forEach((path, p) => {
+    const visitsTo = new Map<string, number[]>()
+    path.nodeIds.forEach((id, i) => {
+      const visit = visitOf[p]?.[i] ?? -1
+      if (turned[p] && visit >= 0) {
+        pushTo(visitsTo, id, visit)
+      }
+    })
+    for (const own of visitsTo.values()) {
+      own.forEach((visit, k) => {
+        start[visit] = visits.start[own[own.length - 1 - k]!]!
+      })
+    }
+  })
+  return start
 }
 
 const drawsBoxes = (spec: GraphSpec) =>

@@ -135,7 +135,11 @@ export function stretchSpan(
 ) {
   const bp = (from: number, to: number) =>
     path.nodeIds.slice(from, to).reduce((sum, id) => sum + lengthOf(id), 0)
-  const start = path.start === undefined ? undefined : path.start + bp(0, first)
+  const start =
+    path.start === undefined
+      ? undefined
+      : path.start +
+        (path.readsFromEnd ? bp(last + 1, path.nodeIds.length) : bp(0, first))
   const agrees =
     !graph.threadFold && spanStated(path, bp(0, path.nodeIds.length))
   return {
@@ -143,6 +147,31 @@ export function stretchSpan(
     end:
       agrees && start !== undefined ? start + bp(first, last + 1) : undefined,
   }
+}
+
+export function stepStarts(
+  record: Pick<GraphPath, 'nodeIds' | 'readsFromEnd'>,
+  lengthOf: (id: string) => number,
+  recordStart: number,
+) {
+  const lengths = record.nodeIds.map(lengthOf)
+  const bp = lengths.reduce((sum, length) => sum + length, 0)
+  let stepped = 0
+  return lengths.map(length => {
+    const before = stepped
+    stepped += length
+    return recordStart + (record.readsFromEnd ? bp - stepped : before)
+  })
+}
+
+export function stepsAlongContig(
+  record: Pick<GraphPath, 'nodeIds' | 'readsFromEnd'>,
+  lengthOf: (id: string) => number,
+  recordStart: number,
+) {
+  const starts = stepStarts(record, lengthOf, recordStart)
+  const steps = record.nodeIds.map((id, i) => ({ id, start: starts[i]! }))
+  return record.readsFromEnd ? steps.toReversed() : steps
 }
 
 export interface PathSteps {
@@ -412,7 +441,13 @@ export function trimOrigins(
     return path && stretch
       ? {
           ...o,
-          start: o.start + bp(path.nodeIds, stretch.first),
+          start:
+            o.start +
+            (path.readsFromEnd
+              ? bp(path.nodeIds) -
+                bp(path.nodeIds, stretch.first) -
+                bp(stretch.nodeIds)
+              : bp(path.nodeIds, stretch.first)),
           length: bp(stretch.nodeIds),
         }
       : o
