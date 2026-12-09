@@ -311,6 +311,39 @@ test('opacity by lifted fades what no lifted walk takes', () => {
   expect(opacity(1)).toBe(1)
 })
 
+describe('a colour as a spec writes it', () => {
+  test.each([
+    ['#f00', '#ff0000'],
+    ['#f008', '#ff000088'],
+    ['rgb(255, 0, 0)', '#ff0000'],
+    ['rgb(100%, 0%, 0%)', '#ff0000'],
+    ['rgb(300, -5, 0)', '#ff0000'],
+    ['rgba(255, 0, 0, 0.5)', '#ff000080'],
+    ['rgb(255 0 0 / 50%)', '#ff000080'],
+    ['rgba(255, 0, 0, 7)', '#ff0000'],
+    ['hsl(0, 100%, 50%)', '#ff0000'],
+    ['hsl(360deg 100% 50%)', '#ff0000'],
+    ['hsl(-120, 100%, 50%)', '#0000ff'],
+    ['hsl(0, 150%, 50%)', '#ff0000'],
+  ])('- %s reads as %s', (css, hex) => {
+    expect(cssAbgr(css)).toBe(cssAbgr(hex))
+  })
+
+  test.each([
+    'red',
+    '#ff00f',
+    'rgb(12abc, 3, 4)',
+    'rgb(100%, 0, 0)',
+    'rgb(1, 2)',
+    'rgb(1, 2, 3, 4, 5)',
+    'hsl(0.5turn 50% 50%)',
+    'hsl(120, 50, 50)',
+    'hsl(120, 50%, 50%, 10deg)',
+  ])('- %s is no colour', css => {
+    expect(cssAbgr(css)).toBeUndefined()
+  })
+})
+
 describe('compiled scales', () => {
   test('an ordinal scale deals its range by domain, then by arrival', () => {
     const colorOf = compileColorScale({
