@@ -35,7 +35,7 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 | --- | --- |
 | `forceLayout(given, settings, engine, fit)` | Bandage's force-directed layout as the spec's `layout` and `deletions` ask, or with `layout: { engine: 'stress' }` a stress layout that keeps the reference in a straight line. `fit` is the pane size the drawing will be fitted to |
 | `ENGINE_DEFAULTS` | What the engine reads where the spec leaves it out: engine, quality, linear, spread, spacing, separation and deletions |
-| `LAYOUT_MODES` | Every layout, with its label: `auto` (anchored), `ordered`, `samplerows`, `walkrows`, `tubemap`, `tubemapref` and `force` |
+| `LAYOUT_MODES` | Every layout, with its label: `anchored`, `ordered`, `samplerows`, `walkrows`, `tubemap`, `tubemapref` and `force` |
 | `layoutModeByValue(value)` | The layout along the reference a mode names. Its `run(graph, region)` gives the layout, or `undefined` when that layout cannot draw the graph |
 | `loadBandage` | Loads the WebAssembly module of Bandage's layout ahead of time; otherwise the first force layout loads it |
 <!-- prettier-ignore-end -->

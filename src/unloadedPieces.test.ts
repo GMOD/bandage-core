@@ -329,7 +329,7 @@ test('a walk-rows figure gives the row names a gutter of their own', async () =>
 test('a row name in a figure sits on a backing of its own, over whatever the drawing runs under it', async () => {
   const { tables, region } = await cut('blocks', 'c', 60, 120)
   const graph = loadGraph(tables, 'cut', { referencePath: 'R#0#c' })
-  const layout = layoutModeByValue('auto').run(graph, region)!
+  const layout = layoutModeByValue('anchored').run(graph, region)!
   const svg = figureSvg(graph, layout, {
     spec: { width: 900, data: { region: `c:${region.start}-${region.end}` } },
   })
@@ -842,7 +842,7 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
   for (const node of graph.nodes.filter(n => !n.placeholder)) {
     expect(stretchedPaint.color(node)).toBe(paint.color(node))
   }
-  const layout = layoutModeByValue('auto').run(graph, undefined)!
+  const layout = layoutModeByValue('anchored').run(graph, undefined)!
   for (const node of placeholders) {
     const [from, to] = layout.nodePositions[node.id]!
     expect(Math.abs(to!.x - from!.x)).toBeGreaterThan(0)
@@ -887,9 +887,13 @@ test('a node layout draws a placeholder as a hollow node of its bp under every s
     'cut',
   )
   expect(
-    figureSvg(allLoaded, layoutModeByValue('auto').run(allLoaded, undefined)!, {
-      spec: { width: 600 },
-    }),
+    figureSvg(
+      allLoaded,
+      layoutModeByValue('anchored').run(allLoaded, undefined)!,
+      {
+        spec: { width: 600 },
+      },
+    ),
   ).not.toContain('sequence not read')
 })
 

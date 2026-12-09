@@ -47,7 +47,7 @@ const LIFTED: GraphSpec = {
   walks: [{ name: 'EUR1#1' }, { name: 'AFR1#1' }, { name: 'EUR1#2' }],
 }
 const FOLDED: GraphSpec = {
-  layout: { mode: 'auto' },
+  layout: { mode: 'anchored' },
   transform: [{ type: 'fold', threshold: 100 }],
 }
 const byPass = { encoding: { color: { field: 'pass' } } } as const
@@ -234,12 +234,12 @@ const sameDrawing = async (a: GraphSpec, b: GraphSpec) =>
 
 test("one rule names a walk under every key that takes one: EUR1#1, the start of one walk's name, is EUR1#1#ctg1 as a lifted walk, the walk a layout runs along, the reference, a panel put first and a row kept", async () => {
   const along = (name: string): GraphSpec => ({
-    layout: { mode: 'auto', along: name },
+    layout: { mode: 'anchored', along: name },
   })
   expect(await sameDrawing(along('EUR1#1'), along('EUR1#1#ctg1'))).toBe(true)
   expect(await sameDrawing(along('EUR1#1'), along('REF#0#chr1'))).toBe(false)
   const reference = (name: string): GraphSpec => ({
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { reference: name },
   })
   expect(await sameDrawing(reference('EUR1#1'), reference('EUR1#1#ctg1'))).toBe(
@@ -274,7 +274,7 @@ test("one rule names a walk under every key that takes one: EUR1#1, the start of
 
 test('a reference and a row take a bare sample too, the first walk of it and every haplotype of it', async () => {
   const reference = (name: string): GraphSpec => ({
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { reference: name },
   })
   expect(await sameDrawing(reference('EUR1'), reference('EUR1#1#ctg1'))).toBe(

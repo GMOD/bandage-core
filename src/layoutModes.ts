@@ -35,7 +35,7 @@ export const FORCE_LAYOUT_LABEL = 'Force-directed layout'
 // disagree.
 //
 // `run` returning undefined means "this mode can't draw this graph" and hands
-// off to the remote Bandage FMMM engine. 'auto' uses it when a GFA has no
+// off to the remote Bandage FMMM engine. 'anchored' uses it when a GFA has no
 // rank-0 backbone — neither declared in rGFA tags nor derivable from P/W lines
 // (pathAnchoring.ts) — and 'force' is simply the mode that always takes it.
 export interface LayoutMode {
@@ -85,7 +85,7 @@ const hasAlleles = (graph: Graph) =>
   hasBackbone(graph) && graph.nodes.some(isOffReference)
 
 /**
- * Every layout, with its label: `auto` (anchored), `ordered`, `samplerows`,
+ * Every layout, with its label: `anchored`, `ordered`, `samplerows`,
  * `walkrows`, `tubemap`, `tubemapref` and `force`
  *
  * `satisfies` rather than a `: LayoutMode[]` annotation: the annotation widened
@@ -96,7 +96,7 @@ const hasAlleles = (graph: Graph) =>
  */
 export const LAYOUT_MODES = [
   {
-    value: 'auto',
+    value: 'anchored',
     label: 'Anchored',
     description:
       'x is reference bp, one row per stable rank. Needs rGFA tags or a reference path.',
@@ -202,8 +202,8 @@ export function modeUsesLayoutEngine(value: string, graph: Graph) {
  */
 export function layoutModeByValue(value: string) {
   // An unknown value can only come from a snapshot written by a build that had
-  // a mode this one doesn't. It falls back to 'auto' rather than to the model's
-  // own default of 'force', because 'auto' declines any graph it cannot draw and
+  // a mode this one doesn't. It falls back to 'anchored' rather than to the model's
+  // own default of 'force', because 'anchored' declines any graph it cannot draw and
   // hands off to force anyway, so this is the fallback that covers both.
   return LAYOUT_MODES.find(m => m.value === value) ?? LAYOUT_MODES[0]
 }

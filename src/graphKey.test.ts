@@ -1802,7 +1802,7 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
         ...BY_POSITION,
         data: { region: 'chr:0-75000' },
       },
-      layout: layoutModeByValue('auto').run(g, undefined)!,
+      layout: layoutModeByValue('anchored').run(g, undefined)!,
     }),
   ],
   ['a lifted walk', graph, g => ({ lift: lifting(g, [ALT]) })],
@@ -1837,7 +1837,7 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
     UNLOADED,
     g => ({
       lift: lifting(g, ['R#0#chr']),
-      layout: layoutModeByValue('auto').run(g, undefined)!,
+      layout: layoutModeByValue('anchored').run(g, undefined)!,
     }),
   ],
   [
@@ -1845,7 +1845,7 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
     UNLOADED,
     g => ({
       lift: lifting(g, ['A#1#chr']),
-      layout: layoutModeByValue('auto').run(g, undefined)!,
+      layout: layoutModeByValue('anchored').run(g, undefined)!,
     }),
   ],
   ['a dashed skip under the ramp', SKIPPED, () => ({ spec: BY_POSITION })],

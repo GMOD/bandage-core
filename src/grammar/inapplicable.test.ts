@@ -140,11 +140,11 @@ const CASES: readonly Case[] = [
   ],
   [
     {
-      layout: { mode: 'auto' },
+      layout: { mode: 'anchored' },
       transform: [{ type: 'fold', threshold: 20 }],
       threads: { encoding: { strokeWidth: { value: 20 } } },
     },
-    { layout: { mode: 'auto' }, transform: [{ type: 'fold', threshold: 20 }] },
+    { layout: { mode: 'anchored' }, transform: [{ type: 'fold', threshold: 20 }] },
     'threads',
     'needs-walks',
   ],

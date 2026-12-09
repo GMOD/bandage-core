@@ -1,6 +1,6 @@
 // apart from layoutModes, so the grammar's tables load no layout
 export const LAYOUT_MODE_VALUES = [
-  'auto',
+  'anchored',
   'samplerows',
   'walkrows',
   'ordered',

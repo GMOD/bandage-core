@@ -98,8 +98,8 @@ itself, `bandage-figure` adds:
   and CHM13
 - `genes.data.url` names a GFF3, GTF or BED file, read from the spec's folder
   when relative. [Genes](genes.md) has a worked example
-- `layout.mode` is `force`, `auto`, `ordered` or `samplerows`: a figure draws no
-  layout without nodes, such as walk rows alone or a tube map
+- `layout.mode` is `force`, `anchored`, `ordered` or `samplerows`: a figure
+  draws no layout without nodes, such as walk rows alone or a tube map
 
 A walk file stores the longest stretches of some haplotypes apart, and a cut
 draws a haplotype whose stretch it did not read as length only, hollow.

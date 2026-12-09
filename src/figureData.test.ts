@@ -49,7 +49,7 @@ function lengths(table: Record<string, unknown[]>) {
 
 test('every column of a table is one row long per row', async () => {
   const d = await gfaFigureData(read('ecoli_rgfa_slice.gfa'), 'ecoli', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
   })
   for (const table of [
     d.nodes,
@@ -66,7 +66,7 @@ test('every column of a table is one row long per row', async () => {
 
 test('an anchored layout states its reference axis and its rows', async () => {
   const d = await gfaFigureData(read('ecoli_rgfa_slice.gfa'), 'ecoli', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
   })
   expect(d.meta.referenceAxis).toBe(true)
   expect(d.meta.pixelRows).toBe(true)
@@ -278,7 +278,7 @@ test('a spec is refused its layout where no mode of that name draws nodes, and i
   const text = read('ecoli_pggb_subgraph.gfa')
   const laid = (spec: string) => gfaFigureData(text, 'ecoli', JSON.parse(spec))
   const noLayout = (layout: string) =>
-    `a figure draws no "${layout}" layout: one of auto, samplerows, ordered, force`
+    `a figure draws no "${layout}" layout: one of anchored, samplerows, ordered, force`
   await expect(laid('{ "layout": { "mode": "spiral" } }')).rejects.toThrow(
     'layout.mode takes one of',
   )
@@ -395,7 +395,7 @@ test('walks lifted together where one repeats key a thread per pass, apart from 
 
 test('the node table gives each node its share of the haplotypes', async () => {
   const d = await gfaFigureData(read('ecoli_pggb_subgraph.gfa'), 'ecoli', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     nodes: { encoding: { strokeWidth: { field: 'frequency' } } },
   })
   const frequency = d.nodeInfo.frequency as number[]
@@ -411,7 +411,7 @@ test('a frequency table names segments over what the walks give', async () => {
     .find(l => l.startsWith('S\t'))!
     .split('\t')[1]!
   const d = await gfaFigureData(text, 'ecoli', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { frequencies: { [name]: 0.125 } },
   })
   expect(d.nodeInfo.frequency[d.nodeInfo.name.indexOf(name)]).toBe(0.125)
@@ -492,7 +492,7 @@ test('the key says what the shares count only where the labels write one', async
     'W\th1\t1\tchr\t0\t120000\t>r1>x>r2',
   ].join('\n')
   const { graph, layout } = await laidOutGraph(gfa, 'shares', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { reference: 'ref#0#chr' },
   })
   const figure = (walks?: WalkSpec[]) => {
@@ -615,7 +615,7 @@ W\tA\t1\tchr\t0\t120000\t>r1>p1>r3`
 
 test("the labels table places the canvas's labels: a placeholder's length always, every node's with lengths on", async () => {
   const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { reference: 'R' },
   })
   const width = 900
@@ -672,7 +672,7 @@ test("a gene's name is labelled with its leader to its pin, and the inks are the
   const { graph, layout } = await laidOutGraph(
     read('ecoli_rgfa_slice.gfa'),
     'ecoli',
-    { layout: { mode: 'auto' } },
+    { layout: { mode: 'anchored' } },
   )
   const { refName, start, end } = graphBackbone(graph)!.contigs[0]!
   const d = figureData(graph, layout, {
@@ -1070,7 +1070,7 @@ const rowsWhere =
 
 test('each row names the painter that drew it, and a position ramp draws a reference node as pieces each with its own interval', async () => {
   const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { reference: 'R' },
   })
   const plain = figureData(graph, layout)
@@ -1109,7 +1109,7 @@ test('each row names the painter that drew it, and a position ramp draws a refer
 
 test("a lane row carries the progress and position its lane's colour reads at that visit, and an edge row its link's depth and skipped bp", async () => {
   const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { reference: 'R' },
   })
   const d = figureData(graph, layout, {
@@ -1159,7 +1159,7 @@ test('a skip is drawn as a deletion, its rows carrying the reference bp it skips
 
 test('a walk named by its sample and haplotype is lifted as the walk it begins, and a name that begins no walk comes back among the fallbacks for a host to warn of', async () => {
   const { graph, layout } = await laidOutGraph(UNLOADED, 'unloaded', {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     data: { reference: 'R' },
   })
   const d = figureData(graph, layout, {
@@ -1215,7 +1215,7 @@ W\tref\t0\tchr\t0\t2500\t>a>b>d
 W\th1\t1\tchr\t0\t2800\t>a>c>d`
   const xOf = async (spec: GraphSpec) => {
     const { layout } = await laidOutGraph(gfa, 'along', {
-      layout: { mode: 'auto', ...spec.layout },
+      layout: { mode: 'anchored', ...spec.layout },
       data: { reference: 'ref#0#chr' },
     })
     return layout.nodePositions['d+']?.[0]?.x
@@ -1282,7 +1282,7 @@ test('a gene on data.reference is named and outlined as its reference says, whic
 
 test('a drawing with no extent to fit, a reference of one node of no length, is drawn by figureData as by figureSvg, at the middle of the figure', async () => {
   const spec: GraphSpec = {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     width: 400,
     height: 200,
   }

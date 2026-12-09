@@ -331,6 +331,17 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   settings; a graph's layout computes the positions every mark is drawn at, as
   ggraph's `layout =` and Vega's force transform do. A part's `show` feeds it:
   shown deletions are laid out, which moves nodes
+- **`auto` means automatic, and the anchored layout is `anchored`.** `auto`
+  names what the drawing works out for itself: a fold's `threshold` from the
+  zoom, `layout.spread` from the nodes' bp, `data.unabridged` from what fits
+  - The layout whose x is reference bp, a row per stable rank, is
+    `layout.mode: 'anchored'`, the label its entry in `LAYOUT_MODES` has, and
+    the default mode stays `force`
+  - `auto`, which named it, is refused as any value outside the list is, and the
+    refusal adds 'the anchored layout, which "auto" named, is "anchored"'. The
+    hint lifts nothing: the spec is still refused
+  - `layoutModeByValue` still gives the anchored layout for a name no mode has,
+    so a host's stored `auto` lays out as it did
 
 ### Parts and channels
 

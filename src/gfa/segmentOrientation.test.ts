@@ -149,7 +149,8 @@ test('the order and spelling of the L lines change no layout', async () => {
   const graphs = variants.map(lines => loadGraph(text(lines), 'cut'))
   const layouts = await Promise.all(
     graphs.map(async graph => ({
-      anchored: layoutModeByValue('auto').run(graph, undefined)!.nodePositions,
+      anchored: layoutModeByValue('anchored').run(graph, undefined)!
+        .nodePositions,
       stress: (
         await forceLayout(
           graph,

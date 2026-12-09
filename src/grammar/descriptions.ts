@@ -81,7 +81,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'transform[].sites[].rejoins':
     'the reference position where it rejoins the reference',
   'layout.mode':
-    "the layout: `force`, force-directed; `auto`, anchored, x reference bp; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
+    "the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
   'layout.engine':
     "the force engine: Bandage's FMMM, or stress, which holds the reference straight",
   'layout.quality': "FMMM's iteration budget, fastest to best",

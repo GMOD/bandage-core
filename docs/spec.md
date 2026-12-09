@@ -80,7 +80,7 @@ transform[]:
     leaves: a number (required)
     rejoins: a number (required)
 layout:
-  mode: "auto" | "samplerows" | "walkrows" | "ordered" | "tubemap" | "tubemapref" | "force" = "force"
+  mode: "anchored" | "samplerows" | "walkrows" | "ordered" | "tubemap" | "tubemapref" | "force" = "force"
   engine: "fmmm" | "stress" = "fmmm"
   quality: 0 | 1 | 2 | 3 | 4 = 2
   spread: "auto" | "open" | "wide" | "compress" = "auto"
@@ -256,7 +256,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `layout.mode` | `auto`, `samplerows`, `walkrows`, `ordered`, `tubemap`, `tubemapref`, `force` | `force` | the layout: `force`, force-directed; `auto`, anchored, x reference bp; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp |
+| `layout.mode` | `anchored`, `samplerows`, `walkrows`, `ordered`, `tubemap`, `tubemapref`, `force` | `force` | the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp |
 | `layout.engine` | `fmmm`, `stress` | `fmmm` | the force engine: Bandage's FMMM, or stress, which holds the reference straight |
 | `layout.quality` | `0`, `1`, `2`, `3`, `4` | `2` | FMMM's iteration budget, fastest to best |
 | `layout.spread` | `auto`, `open`, `wide`, `compress` | `auto` | how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` and `wide` give every allele a drawn length, `compress` pulls node lengths toward the mean |

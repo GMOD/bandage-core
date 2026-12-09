@@ -220,7 +220,7 @@ test('the steps run in order, fold, merge then unstrand, and a figure laid out f
   const nodes = async (transform: GraphSpec['transform']) => {
     const { graph, layout } = await laidOutGraph(CHAIN, 'chain', {
       data: { reference: 'ref#0#chr' },
-      layout: { mode: 'auto' },
+      layout: { mode: 'anchored' },
       transform,
     })
     return new Set(figureData(graph, layout).nodes.node).size
@@ -232,7 +232,7 @@ test('the steps run in order, fold, merge then unstrand, and a figure laid out f
 test('a figure folded to threads lifts the thread a walk it names rides, as a host lifts its picks', async () => {
   const spec: GraphSpec = {
     data: { reference: 'ref#0#chr' },
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     transform: [{ type: 'fold', threshold: 500 }],
     walks: [{ name: 'h3#1#chr' }],
   }
@@ -299,7 +299,7 @@ test('a fold stated under the 50 bp walks fold to threads from, or to 0, folds n
     foldRefusal: 'nothing is under a threshold of 0 bp',
   })
   const spec: GraphSpec = {
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     transform: [{ type: 'fold', threshold: 49 }],
   }
   const { graph, layout } = await laidOutGraph(SITES, 'sites', spec)

@@ -214,7 +214,7 @@ function inkSpan(svg: string) {
 // layout whose x is reference bp fits to the window at all
 test('fitted to the drawing, a figure ignores how wide the window was', () => {
   const region = { refName: 'chr', start: 0, end: 900 }
-  const anchored = layoutModeByValue('auto').run(graph, region)!
+  const anchored = layoutModeByValue('anchored').run(graph, region)!
   expect(anchored.referenceAxis).toBe(true)
   const data = { region: 'chr:0-900' }
   const windowed = figureSvg(graph, anchored, { spec: { width: 600, data } })
@@ -520,7 +520,7 @@ W\tA\t1\tchr\t0\t120000\t>r1>p1>r3`
 // "539 bp" beside a curl at SV-del-100k+ that was a 3 kb skip
 test("a figure writes the length of every node but the reference's by default, and a placeholder's alone with node lengths off", () => {
   const unloaded = anchorGraph(gfaGraph(UNLOADED), 'R')
-  const unloadedLayout = layoutModeByValue('auto').run(unloaded, undefined)!
+  const unloadedLayout = layoutModeByValue('anchored').run(unloaded, undefined)!
   const svg = figureSvg(unloaded, unloadedLayout)
   expect(svg).toContain('length only: sequence not read</text>')
   expect(svg).not.toContain('yet')
@@ -550,7 +550,7 @@ test('a figure writes one length for two placeholders drawn on one loop, none wh
     ),
     'R',
   )
-  const laid = layoutModeByValue('auto').run(twin, undefined)!
+  const laid = layoutModeByValue('anchored').run(twin, undefined)!
   const ids = Object.keys(laid.nodePositions)
   const [start] = laid.nodePositions[ids.find(id => id.startsWith('r2'))!]!
   const drawn = (units: number) =>
@@ -895,7 +895,7 @@ describe('a figure draws each part its spec shows, and leaves out each it hides'
 
   test('the axis is the scale bar along a reference axis', () => {
     const region = { refName: 'chr', start: 0, end: 900 }
-    const anchored = layoutModeByValue('auto').run(graph, region)!
+    const anchored = layoutModeByValue('anchored').run(graph, region)!
     const spec: GraphSpec = { width: 600, data: { region: 'chr:0-900' } }
     expect(
       figureSvg(graph, anchored, { spec: { ...spec, axis: { show: true } } }),
@@ -982,7 +982,7 @@ test('a scale bar asked of a layout whose x is not reference bp is named, and on
       level: 'inapplicable',
     }),
   )
-  const anchored = layoutModeByValue('auto').run(graph, undefined)!
+  const anchored = layoutModeByValue('anchored').run(graph, undefined)!
   expect(
     figureScene(graph, anchored, { spec }).fallbacks.map(f => f.code),
   ).not.toContain('needs-reference-axis')

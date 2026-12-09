@@ -7,7 +7,7 @@ someone loads a file that needs it.
 
 - An rGFA can tag rank 0 segments on more than one contig (`SN`). Each contig
   counts its offset (`SO`) from 0.
-- The layouts that use reference bp as x (`auto`, `samplerows`, `walkrows`,
+- The layouts that use reference bp as x (`anchored`, `samplerows`, `walkrows`,
   `tubemapref`) place a backbone node at x = offset, whatever its contig. So
   chr1 and chr2 are drawn over the same x.
 - The reference strip and the position ramp read the same single bp axis, so
@@ -57,7 +57,7 @@ someone loads a file that needs it.
 - Add the guard the ADR lists as "Refuse". When the backbone is on more than one
   contig:
   - the reference-bp modes are not `available`
-  - `auto` falls through to the force layout
+  - `anchored` falls through to the force layout
 - The hook is `hasBackbone` and its neighbours in `src/layoutModes.ts`. The
   backbone's contigs come from `src/reference.ts` (`BackboneContig`).
 

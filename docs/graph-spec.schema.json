@@ -233,9 +233,9 @@
       "type": "object",
       "properties": {
         "mode": {
-          "description": "the layout: `force`, force-directed; `auto`, anchored, x reference bp; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
+          "description": "the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
           "enum": [
-            "auto",
+            "anchored",
             "samplerows",
             "walkrows",
             "ordered",

@@ -569,8 +569,14 @@ const data = shape({
   limits: shape({ nodes: atLeast(1, true), bp: atLeast(1, true) }),
 })
 
+const layoutMode = oneOf(LAYOUT_TABLES.mode)
+
 const layout = shape({
-  mode: oneOf(LAYOUT_TABLES.mode),
+  mode: refusing(layoutMode, value =>
+    value === 'auto'
+      ? `takes ${wantsOf(layoutMode)}, not "auto": the anchored layout, which "auto" named, is "anchored"`
+      : undefined,
+  ),
   engine: oneOf(LAYOUT_TABLES.engine),
   quality: oneOf(LAYOUT_TABLES.quality),
   spread: oneOf(LAYOUT_TABLES.spread),

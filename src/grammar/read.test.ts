@@ -379,7 +379,7 @@ test('a problem at one key hides none between the keys that did read: a misspelt
       nodes: {
         encoding: { color: { field: 'gc' }, strokeWidth: { value: -1 } },
       },
-      layuot: { mode: 'auto' },
+      layuot: { mode: 'anchored' },
       walks: [{}],
       facet: { field: 'population' },
     }),
@@ -864,5 +864,26 @@ test('a spec names its JSON Schema as $schema, for an editor to check it against
   }
   expect(readGraphSpec({ $schema: 1 }).problems).toEqual([
     { path: '$schema', message: 'takes a string, not 1' },
+  ])
+})
+
+test('the anchored layout is layout.mode anchored, and auto, which named it, is refused with the name it has now', () => {
+  expect(LAYOUT_TABLES.mode).toContain('anchored')
+  expect(readGraphSpec({ layout: { mode: 'anchored' } }).spec).toEqual({
+    layout: { mode: 'anchored' },
+  })
+  expect(readGraphSpec({ layout: { mode: 'auto' } }).problems).toEqual([
+    {
+      path: 'layout.mode',
+      message:
+        'takes one of "anchored", "samplerows", "walkrows", "ordered", "tubemap", "tubemapref", "force", not "auto": the anchored layout, which "auto" named, is "anchored"',
+    },
+  ])
+  expect(readGraphSpec({ layout: { mode: 'radial' } }).problems).toEqual([
+    {
+      path: 'layout.mode',
+      message:
+        'takes one of "anchored", "samplerows", "walkrows", "ordered", "tubemap", "tubemapref", "force", not "radial"',
+    },
   ])
 })

@@ -10,7 +10,7 @@ const rowsOf = async (rows: GraphSpec['rows'], walks?: GraphSpec['walks']) =>
   (
     await specFigureInputs(HBB, 'hbb', {
       data: { reference: 'GRCh38', region: 'chr11:5225460-5228501' },
-      layout: { mode: 'auto' },
+      layout: { mode: 'anchored' },
       rows,
       ...(walks ? { walks } : {}),
     })
@@ -51,7 +51,7 @@ test('the reference row boxes the genes genes.data.names lists, every gene where
       'hbb',
       {
         data: { reference: 'GRCh38', region: 'chr11:5225460-5228501' },
-        layout: { mode: 'auto' },
+        layout: { mode: 'anchored' },
         rows: { show: true },
         genes,
       },

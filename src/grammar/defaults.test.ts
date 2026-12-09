@@ -68,13 +68,13 @@ test('the stated-only writer keeps only what differs from the defaults', () => {
   expect(
     statedSpec(
       withDefaults({
-        layout: { mode: 'auto' },
+        layout: { mode: 'anchored' },
         legend: { compact: true },
         nodes: { encoding: { color: { field: 'depth' } } },
       }),
     ),
   ).toEqual({
-    layout: { mode: 'auto' },
+    layout: { mode: 'anchored' },
     legend: { compact: true },
     nodes: { encoding: { color: { field: 'depth' } } },
   })

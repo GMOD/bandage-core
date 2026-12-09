@@ -116,7 +116,7 @@ const sourceOf = (
 ): Source => ({
   name,
   graph,
-  base: { width: 640, height: 420, data, layout: { mode: 'auto' } },
+  base: { width: 640, height: 420, data, layout: { mode: 'anchored' } },
 })
 
 const toy = sourceOf('toy', () => Promise.resolve(TOY), {
