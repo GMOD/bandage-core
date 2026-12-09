@@ -111,10 +111,10 @@ Each holds for every host that draws through core.
   the default, `linear`, 100 bp a character, or `identity`, a base a character)
   and `tubes.arrows.show`, on by default: arrowheads along each stretch a walk
   runs right to left through a box, so an inversion does not read as a detour.
-  tubemap-core 5.0 takes the same words in its `TubeMapSpec`: tubeMapLayout
-  hands it the merge and unstrand steps, the box width with a linear scale's
-  `domain` and `range` stated, and the tube width with `count` as its
-  `frequency`; it also takes `walks` and `facet: { field: 'walk' }`. Its
+  tubemap-core 6.0 takes the same words in its `TubeMapSpec`: tubeMapLayout
+  hands it the merge and unstrand steps, the box width's scale type and the tube
+  width by `count`, the walks a track stands for, which a bundled track states
+  as its `count`; it also takes `walks` and `facet: { field: 'walk' }`. Its
   `liftedWalkNames` resolves `walks[].name` as `walkNamesMatched` does, names
   compared after `pathOrigin` (ported as `walkOrigin`), against the haplotypes
   the host shows, so a hidden walk lifts nothing. A walk facet gives each lifted

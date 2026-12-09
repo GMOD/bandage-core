@@ -120,7 +120,7 @@ export function tubeMapTracks(graph: Graph): InputTrack[] {
             sequence,
             sourceTrackID: 0,
             type: 'haplotype' as const,
-            ...(path.members ? { freq: path.members.length } : {}),
+            ...(path.members ? { count: path.members.length } : {}),
           },
         ]
       : []
@@ -369,10 +369,6 @@ function mergesPlaceholder(graph: Graph, walks: readonly InputTrack[]) {
   })
 }
 
-// sequenceTubeMap's character, which a box by a linear width gives 100 bp
-const CHARACTER_PX = 8.401
-const LINEAR_BOX_BP = 100
-
 // A tube's value for the field its colour is by: a row field or a sample
 // table column of the walk it carries, or how many walks it stands for
 function tubeValue(path: GraphPath, field: string, samples?: SampleTable) {
@@ -416,9 +412,6 @@ function statedTubeColors(
   return values.map(value => channel.value ?? abgrToCssRgba(scale(value)))
 }
 
-// The resolved spec as tubemap-core's: the merge and unstrand steps, a box's
-// width, and a tube's, a value or by `count`, tubemap-core's `frequency`, the
-// range's top one walk's width, unstated as wide as the walks allow
 function tubeMapSpecOf(
   spec: ResolvedGraphSpec,
   { merge, px }: { merge: boolean; px: number },
@@ -436,13 +429,7 @@ function tubeMapSpecOf(
       encoding: {
         width:
           box === 'linear'
-            ? {
-                scale: {
-                  type: 'linear',
-                  domain: [0, LINEAR_BOX_BP],
-                  range: [0, CHARACTER_PX],
-                },
-              }
+            ? { scale: { type: 'linear' } }
             : box === 'identity'
               ? { scale: { type: 'identity' } }
               : { scale: { type: 'log' } },
@@ -454,9 +441,9 @@ function tubeMapSpecOf(
           tube?.value !== undefined
             ? { value: tube.value }
             : tube?.scale?.type === 'log'
-              ? { field: 'frequency', scale: { type: 'log', invalid: walkPx } }
+              ? { field: 'count', scale: { type: 'log', invalid: walkPx } }
               : {
-                  field: 'frequency',
+                  field: 'count',
                   scale: { type: 'linear', domain: [0, 1], range: [0, walkPx] },
                 },
       },

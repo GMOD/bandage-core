@@ -59,9 +59,9 @@
     "@gmod/gfa-tabix": "^13.2.4",
     "@gmod/tabix": "^3.13.1",
     "@jbrowse/graph-fmmm-layout": "1.1.0",
-    "@jbrowse/graph-fold": "^3.0.0",
+    "@jbrowse/graph-fold": "^4.0.0",
     "@jbrowse/graph-stress-layout": "^1.1.0",
-    "@jbrowse/tubemap-core": "^5.0.0"
+    "@jbrowse/tubemap-core": "^6.0.0"
   },
   "devDependencies": {
     "@jbrowse/autogen": "^2.0.0",

@@ -24,14 +24,14 @@ importers:
         specifier: 1.1.0
         version: 1.1.0
       '@jbrowse/graph-fold':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^4.0.0
+        version: 4.0.0
       '@jbrowse/graph-stress-layout':
         specifier: ^1.1.0
         version: 1.1.0
       '@jbrowse/tubemap-core':
-        specifier: ^5.0.0
-        version: 5.0.0
+        specifier: ^6.0.0
+        version: 6.0.0
     devDependencies:
       '@jbrowse/autogen':
         specifier: ^2.0.0
@@ -267,8 +267,8 @@ packages:
     resolution: {integrity: sha512-lCrMFwpqBmolL0Tb/WDNuyvMNAUx5nUINCYdhcQUFNOZHxMEZiqIZ+XI3vVmMMu0uZxBzwnEkN/LkvWuBfBvDA==}
     engines: {node: '>=20'}
 
-  '@jbrowse/graph-fold@3.0.0':
-    resolution: {integrity: sha512-K//w1aBHIFrj4v3UFyGfDlbj+gvuOAZBBb2HDKcM492zpaS/bor1KC+TeQR5TXW6NlqpVFQC1bV+WWgZeZ9zpQ==}
+  '@jbrowse/graph-fold@4.0.0':
+    resolution: {integrity: sha512-MXHWVE0O+Seey8k/F7A/K2R+rK6qz4iNnsrpjHQVZIh/PD9DuxHYKfdJ4TSGytmjizPw87x1roFDIj2W25rROg==}
 
   '@jbrowse/graph-stress-layout@1.1.0':
     resolution: {integrity: sha512-qP/VqpFViuCs1XUaXZdvbmfisCdl7Ti4MRn+7G2TqEgRLtQ0ZWkcMnkXqo049+qbiYE2ggFdYTLkwTYlAxYnIQ==}
@@ -278,8 +278,8 @@ packages:
     resolution: {integrity: sha512-zToC0THd94TGr4cWMp9eOCRB8eeN004ncajZzVOoM8WEWV90YMTX5SX9zY6Nk1hhY7ASKWnfOmguXt7SoXaLzw==}
     engines: {node: '>=22'}
 
-  '@jbrowse/tubemap-core@5.0.0':
-    resolution: {integrity: sha512-+97Xgu7jF0EWBtdlE2WrnUZ8mlOYE2i5hIcy4yNHOWUZ1Mtt7VbsUWKKU+I5C7wfPLaincTeQMJlsZoiU38OyQ==}
+  '@jbrowse/tubemap-core@6.0.0':
+    resolution: {integrity: sha512-Yda5SaH9+R80iOcAqz6qAd/XJvdckDagrpM8SrIz3psLu4h2nnRZAlahGBL922y5va/YUyg8hjB8bUvrUoiq5A==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1497,13 +1497,13 @@ snapshots:
 
   '@jbrowse/graph-fmmm-layout@1.1.0': {}
 
-  '@jbrowse/graph-fold@3.0.0': {}
+  '@jbrowse/graph-fold@4.0.0': {}
 
   '@jbrowse/graph-stress-layout@1.1.0': {}
 
   '@jbrowse/quick-lru@8.0.0': {}
 
-  '@jbrowse/tubemap-core@5.0.0': {}
+  '@jbrowse/tubemap-core@6.0.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
