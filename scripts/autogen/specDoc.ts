@@ -4,9 +4,11 @@
 import { GRAPH_DEFAULTS } from '../../src/grammar/defaults.ts'
 import {
   CHANNEL_KEYS,
+  FALLBACK_KINDS,
   SPEC_KEYS,
   channelOf,
 } from '../../src/grammar/descriptions.ts'
+import { FALLBACK_CODES, isFallbackCode } from '../../src/grammar/fallbacks.ts'
 import { specPaths } from '../../src/grammar/read.ts'
 import { HOST_DRAWN } from '../../src/grammar/spec.ts'
 import {
@@ -236,6 +238,17 @@ function outlineBlock(paths: readonly SpecPath[]) {
   return ['```text', ...lines, '```'].join('\n')
 }
 
+function fallbacksBlock() {
+  return markdownTable(
+    ['Code', 'Level', 'What it names'],
+    Object.keys(FALLBACK_KINDS).flatMap(kind =>
+      isFallbackCode(kind)
+        ? [[code(kind), code(FALLBACK_CODES[kind]), FALLBACK_KINDS[kind]]]
+        : [],
+    ),
+  )
+}
+
 export function specDocBlocks() {
   const paths = specPaths()
   return [
@@ -243,6 +256,7 @@ export function specDocBlocks() {
     { file: FILE, name: 'keys', content: keysBlock(paths) },
     { file: FILE, name: 'channels', content: channelsBlock(paths) },
     { file: FILE, name: 'channel keys', content: channelKeysBlock(paths) },
+    { file: FILE, name: 'fallbacks', content: fallbacksBlock() },
   ]
 }
 

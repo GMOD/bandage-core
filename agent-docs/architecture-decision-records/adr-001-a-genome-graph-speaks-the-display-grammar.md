@@ -36,6 +36,10 @@ panbandage link and an R call could not state the same drawing.
 
 One spec, `GraphSpec`, in the vocabulary of jbrowse ADR-238, 240, 241 and 257.
 Core reads it, refusing an unknown key, and resolves it against the graph.
+Resolving refuses nothing the reader took and drops no stated key without a
+word: a key the drawing has no use for, or the graph cannot draw as stated, is
+named as a fallback (amended 2026-12-09; graph-grammar.md, A stated key is never
+silent).
 
 - **Parts.** `nodes`, `links`, `deletions`, `bubbles`, `paths`, `ends`, `strip`,
   `axis`, `genes`, `repeats`, `sites`, `threads`, `tubes`, `walks`, `rows`,

@@ -106,7 +106,7 @@ function figureFallbacks(
                 stated,
                 `walks[${i}].passes[${j}]`,
                 'pass-unmatched',
-                `numbers a pass the walk does not make: it makes ${made}, from 0`,
+                `is past the ${made} passes the walk makes, numbered from 0`,
               ),
             ]
           : [],

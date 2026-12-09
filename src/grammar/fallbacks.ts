@@ -42,6 +42,9 @@ export const FALLBACK_CODES = {
 
 export type FallbackCode = keyof typeof FALLBACK_CODES
 
+export const isFallbackCode = (code: string): code is FallbackCode =>
+  Object.hasOwn(FALLBACK_CODES, code)
+
 /**
  * A key the drawing was made without, or with another value than the spec
  * gave; `reason` reads after `path`

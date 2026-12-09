@@ -13,7 +13,8 @@ and the [Rulings](#rulings) here say how each part is spelled and drawn today.
 [docs/spec.md](../docs/spec.md) lists every key with what it takes, its default
 and what it does, generated from the reader. A key the grammar does not have is
 refused, with the keys its part takes named, and no host translates another
-spelling.
+spelling. A key the grammar does have is never dropped without a word
+([A stated key is never silent](#rulings)).
 
 ## Fields are table columns
 
@@ -216,25 +217,64 @@ Each holds for every host that draws through core.
 - **A tube map's boxes take one colour unless the spec colours them**: its tubes
   carry the walks' colours, so an anchored graph's position ramp is not the
   unset colour there as it is for nodes and walk rows. A tube map's fold takes a
-  threshold in bp: `auto` is set by a zoom it has none of
-- **`walks[].name`** names a walk in full, or by a prefix of one walk's PanSN
-  name at a `#`, as `HG00097#1` for `HG00097#1#CM094067.1`, which the resolver
-  expands to that walk's name. A prefix several walks begin, or none, is left as
-  stated, lifts nothing and is named as a fallback, `walk-ambiguous` or
-  `walk-unmatched`
-- **Fallbacks reach the reader, by one channel.** `resolveGraphSpec` and
-  `figureData` return every fallback as
-  `{ path, code, level, stated, drew, reason }` (grammar/fallbacks.ts): `code` a
-  stable word for the kind, `level` `default` for what the graph decided on a
-  key left unset and `unhonoured` for a stated key this graph could not draw as
-  stated, `stated` the value the spec gave, `drew` what was drawn in its place,
-  and `reason` the sentence a reader is shown after the path. `bandage-figure`
-  prints every one but a `default` as a warning. A `data.reference` or
+  threshold in bp: `auto` is set by a zoom it has none of, so it folds nothing
+  there and is named `mode-inapplicable`
+- **One rule names a walk** under every key that takes one (pathAnchoring
+  `walkNamed`): in full, by one of its pieces, or by a prefix of one walk's
+  PanSN name at a `#`, as `HG00097#1` for `HG00097#1#CM094067.1`, which the
+  resolver expands to that walk's name. So `walks[].name`, `layout.along`,
+  `data.reference`, `facet.sort`, `rows.kept` and `data.haplotypes` read one
+  name alike. Some take a wider form too, deliberately: `data.reference` and
+  `layout.along` a bare sample, for its first walk, as a host hands an
+  assembly's name; `rows.kept` and `data.haplotypes` a sample, for every
+  haplotype of it, since a row is a haplotype's; and `facet.sort` under `sample`
+  a sample, since the panels are samples there
+- **A stated key is never silent.** The reader refuses what is malformed: a key
+  the grammar does not have, a value outside its list, a wrong type, and what no
+  graph could draw, as a field beside a value. It runs its checks between keys
+  on whatever parts did read (read `readableParts`), so one problem hides no
+  other. Past the reader nothing is refused, since a host that switches layout
+  mode or loads another graph must not have its stored spec turn into an error,
+  and nothing stated is dropped without a word: `resolveGraphSpec` returns
+  `{ spec, fallbacks }`, each fallback
+  `{ path, code, level, stated, drew, reason }` (grammar/fallbacks.ts), and
+  `figureScene` adds what only the figure knows. `code` is a stable kebab-case
+  word for the kind, `FALLBACK_CODES` holds every one with its level and
+  `FALLBACK_KINDS` what each names, from which docs/spec.md's table is
+  generated. `stated` is the value the spec gave and `drew` what was drawn in
+  its place, `null` where there is none, and `reason` the sentence a reader is
+  shown after the path. One channel carries them all: a walk name no walk has is
+  a `walk-unmatched` fallback, with no list of names beside it, and
+  `bandage-figure` prints every fallback but a `default` as a warning. `level`
+  is:
+  - `inapplicable`, a well-formed key this drawing has no use for: another
+    layout mode's (`mode-inapplicable`, `engine-inapplicable`), or one whose own
+    part is off or missing (`needs-fold`, `needs-field`, `needs-walks`,
+    `needs-pass-color`, `needs-ordinal-scale`, `needs-reference-axis`,
+    `needs-view`, `needs-walk-rows`, `not-shown`, `walk-repeated`,
+    `color-shared`). The drawing is made without it (grammar/inapplicable.ts). A
+    key stated `false` asks for nothing, so it is never one
+  - `unhonoured`, a well-formed key this graph cannot draw as stated: a name
+    that matches nothing (`walk-unmatched`, `walk-ambiguous`,
+    `haplotype-unmatched`, `panel-unmatched`, `segment-unmatched`,
+    `site-unmatched`, `pass-unmatched`, `gene-unmatched`, grammar/unmatched.ts),
+    a reference its `SN` tags overrule (`anchored-by-tags`), a fold that folds
+    nothing (`fold-nothing`), a field with no data (`column-unheld`, `no-walks`,
+    `no-depth`, `passes-uncounted`, `paths-uncoloured`, `widths-uncounted`,
+    `graph-unfolded`)
+  - `default`, what the graph decided for a key the spec leaves unset, whatever
+    the code: the unset node colour (`color-default`), or any of the above on a
+    default
+- **What a host draws over core's tube map is not core's to name.** A tube map
+  has no figure in core: a host draws its lifted walks and its facet panels over
+  `tubeMapLayout`, so `walks` and `facet` under `tubemap` and `tubemapref` are
+  the host's keys there, and the resolver names neither
+- **Where a reference and a fold fall back.** A `data.reference` or
   `layout.along` the graph is not drawn along is named with the walk it is: one
   no walk has, or any other on a graph its `SN` tags place, but for a reference
   no walk has there, which may be an assembly's name. A fold step that folds
   nothing records why on the graph as `foldRefusal` (foldedCut's, or the step's
-  own where its threshold is a number under `THREAD_FOLD_MIN_BP`, the 50 bp
+  own where its threshold is 0 or a number under `THREAD_FOLD_MIN_BP`, the 50 bp
   walks fold to threads from; `auto` under it draws the walks whole with no
   word, as a host zoomed in past its fold does), and the resolver names it at
   the step's `transform[i]`
@@ -271,9 +311,9 @@ Each holds for every host that draws through core.
   rows are the drawing. `ribbons` and `blocks` are the rows' own parts
 - **`facet`** splits by `walk` or `sample` under a node layout, each panel its
   own layout, and sections walk rows by a sample table column under a row
-  layout, which a host draws: core's figure refuses a column where it draws
-  nodes, and `haplotype` is no facet. `columns` is the graph's, as
-  `facet_wrap(ncol =)`
+  layout, which a host draws: core's figure, where it draws nodes, draws one
+  drawing for a column and names it `needs-walk-rows`, and `haplotype` is no
+  facet. `columns` is the graph's, as `facet_wrap(ncol =)`
 - **Parts have no `mark`.** A part's keys are `show`, `encoding` and, where it
   reads its own, `data`. A plain link is always a cubic Bézier and a deletion
   always an arch, so a key with one value that changes nothing is refused as any
@@ -295,9 +335,9 @@ Each holds for every host that draws through core.
   are), `repeats.data.track`, `repeats.key` and `frame: 'view'`: a figure has no
   pointer, no scroll, no pane to fit and no linear view, and draws
   `frame: 'view'` only at the view transform a host passes beside the spec,
-  refusing it without one. A host's adapter or the CLI reads `data.url`,
-  `data.index`, `data.format.type`, `data.unabridged`, `data.context`,
-  `data.hops`, `data.snarls`, `data.links`, `data.resolution`,
+  fitting the cut and naming it `needs-view` without one. A host's adapter or
+  the CLI reads `data.url`, `data.index`, `data.format.type`, `data.unabridged`,
+  `data.context`, `data.hops`, `data.snarls`, `data.links`, `data.resolution`,
   `data.samples.url`, `data.limits.nodes`, `data.limits.bp` and `genes.data`'s
   `url`, `index`, `format.type`, `contigs`, `hubs`, `assembly` and `track`
   before core is handed a graph. The CLI refuses every host-drawn key it neither

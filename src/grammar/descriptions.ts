@@ -6,6 +6,8 @@
 const CHANNEL_PATH = /^(.*\.encoding\.[A-Za-z]+)\.(.+)$/
 
 // A path inside a channel, split into the channel and its own key
+import type { FallbackCode } from './fallbacks.ts'
+
 export function channelOf(path: string) {
   const [, channel, key] = CHANNEL_PATH.exec(path) ?? []
   return channel && key ? { channel, key } : undefined
@@ -216,4 +218,54 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.clamp': 'holds a value past the domain at its end',
   'legend.title': "names the channel's one key entry, or heads its several",
   'legend.descending': "lists the key's entries highest first",
+}
+
+export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
+  'color-default':
+    '`nodes.encoding.color` left unset: by `position` on an anchored graph, one colour on any other',
+  'walk-unmatched':
+    'a name no walk has, under `walks[].name`, `layout.along` or `data.reference`',
+  'walk-ambiguous': 'a `walks[].name` that begins several walks',
+  'anchored-by-tags':
+    "a `data.reference` or `layout.along` other than the walk a graph's `SN` tags place its segments on",
+  'haplotype-unmatched':
+    'a `rows.kept` or `data.haplotypes` name no walk of the graph bears',
+  'panel-unmatched': 'a `facet.sort` name no panel has',
+  'segment-unmatched':
+    '`data.frequencies` for segments the graph does not hold',
+  'site-unmatched': "a fold step's `sites` span the fold made no site at",
+  'pass-unmatched': 'a `walks[].passes[].pass` past the passes the walk makes',
+  'gene-unmatched': 'a `genes.data.names` name no gene read has',
+  'fold-nothing':
+    'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, or one under the 50 bp walks fold from',
+  'column-unheld': 'a node field no node of `data.nodes` has',
+  'no-walks': 'widths by walks in a graph without walks',
+  'no-depth': 'widths by depth where no node has any',
+  'passes-uncounted':
+    'widths by walks where nodes read as length only hide passes',
+  'paths-uncoloured':
+    '`paths.show` with no paths, or more than a drawing can tell apart',
+  'widths-uncounted':
+    'site bands by `reaching` where node widths count no haplotypes',
+  'graph-unfolded':
+    'thread widths as a share of the haplotypes on a graph not folded',
+  'mode-inapplicable':
+    "another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows",
+  'engine-inapplicable':
+    "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing`, `separation` or `linear`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
+  'needs-fold':
+    '`sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step',
+  'needs-field': '`facet.columns` or `facet.sort` without `facet.field`',
+  'needs-walks':
+    'a `facet.field` of `walk` or `sample` with fewer than two lifted walks',
+  'needs-pass-color': '`walks[].passes` on a walk not coloured by `pass`',
+  'needs-ordinal-scale': '`scale.unknown` on a scale that is not ordinal',
+  'needs-reference-axis': '`axis.show` on a layout whose x is not reference bp',
+  'needs-view': '`frame: "view"` in a figure handed no view transform',
+  'needs-walk-rows':
+    'a sample table column as `facet.field` in a figure that draws nodes',
+  'not-shown':
+    "a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false",
+  'walk-repeated': 'a walk `walks` names twice',
+  'color-shared': 'a walk\'s own colour under `resolve.scale.color: "shared"`',
 }

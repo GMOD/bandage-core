@@ -560,7 +560,9 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
  * The same drawing as `figureSvg` as tables of coordinates, which ggbandage
  * draws in ggplot2, each drawn row with the `mark` that painted it and the
  * grammar's fields as columns ([Fields are table
- * columns](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md#fields-are-table-columns))
+ * columns](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md#fields-are-table-columns)),
+ * and as `fallbacks` each stated key the drawing was made without
+ * ([Fallbacks](https://github.com/GMOD/bandage-core/blob/main/docs/spec.md#fallbacks))
  *
  * @category Figures
  */

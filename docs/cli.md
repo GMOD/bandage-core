@@ -166,9 +166,10 @@ reads genes from the one file `genes.data.url` names, with its
 - `bandage-figure` warns about a name under `walks` that no walk in the graph
   has, in one line that lists the graph's first walks, and draws the figure
   without it
-- It warns of each fallback it takes on a key the spec states, such as a fold
-  step that folds nothing or `paths.show` with more paths than colors tell
-  apart, naming the key and what it drew instead
+- It warns of each stated key the drawing was made without, such as a fold step
+  that folds nothing, `tubes` under a layout that is no tube map or `rows.kept`
+  without `rows.show`, naming the key and why. [Fallbacks](spec.md#fallbacks)
+  lists every kind. A default the graph took for a key left unset is no warning
 - `bandage-figure` saves the spec and its own version, such as
   `@jbrowse/bandage-core@4.0.25`, in each SVG's `<metadata>`. To draw the figure
   again, run that version on the spec:
