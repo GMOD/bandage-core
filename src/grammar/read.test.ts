@@ -357,6 +357,48 @@ test('every problem in a spec is listed, not only the first', () => {
   ).toHaveLength(3)
 })
 
+test('a problem at one key hides none between the keys that did read: a misspelt key, a wrong value and a missing one each stand beside a field and a domain the grammar does not take', () => {
+  const paths = (value: unknown) => problemsOf(value).map(p => p.path)
+  expect(
+    paths({
+      transform: [{ type: 'fold', threshold: 'Auto' }],
+      nodes: { encoding: { color: { field: 'gc' } } },
+      links: {
+        encoding: {
+          color: { field: 'depth', scale: { type: 'linear', domain: ['a'] } },
+        },
+      },
+    }),
+  ).toEqual([
+    'transform[0].threshold',
+    'nodes.encoding.color.field',
+    'links.encoding.color.scale.domain',
+  ])
+  expect(
+    paths({
+      nodes: {
+        encoding: { color: { field: 'gc' }, strokeWidth: { value: -1 } },
+      },
+      layuot: { mode: 'auto' },
+      walks: [{}],
+      facet: { field: 'population' },
+    }),
+  ).toEqual([
+    'nodes.encoding.strokeWidth.value',
+    'layuot',
+    'walks[0].name',
+    'facet.field',
+    'nodes.encoding.color.field',
+  ])
+  expect(
+    paths({
+      transform: [{ type: 'merge' }, { type: 'fold' }],
+      labels: { nodes: { field: 'gc' } },
+    }),
+  ).toEqual(['transform[1].threshold', 'labels.nodes.field'])
+  expect(paths('force')).toEqual([''])
+})
+
 test("a walk's passes are spans or numbers from 0, each with its name, never both and no number twice", () => {
   const passes = (list: unknown[]) =>
     problemsOf({ walks: [{ name: 'w', passes: list }] })

@@ -73,7 +73,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | --- | --- |
 | `graphPaint(spec, graph)` | A resolved spec compiled against its graph: each node's colour and width, each link's width and a thread's width by its count |
 | `graphSpecOf(value)` | Reads a spec as `readGraphSpec` does, and throws with every problem listed |
-| `readGraphSpec(value)` | Reads a spec, refusing a key the grammar does not have, and returns the spec or its problems |
+| `readGraphSpec(value)` | Reads a spec, refusing a key the grammar does not have, and returns the spec or its problems, those between the keys that did read among them |
 | `GRAPH_DEFAULTS` | The value every unset key of a spec takes |
 | `statedSpec(spec)` | The spec as written down: only what differs from `GRAPH_DEFAULTS` |
 | `nodeThickness(channel)` | The thickness read back off a width channel |

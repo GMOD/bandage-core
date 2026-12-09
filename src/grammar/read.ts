@@ -1013,9 +1013,53 @@ function scaleDomainProblems(read: GraphSpec): Problem[] {
   })
 }
 
+const objectKeys = (path: string) =>
+  path
+    .split('[')[0]!
+    .split('.')
+    .filter(key => key !== '')
+
+const valueUnder = (value: unknown, keys: readonly string[]) =>
+  keys.reduce<unknown>(
+    (held, key) => (isPlain(held) ? held[key] : undefined),
+    value,
+  )
+
+function withoutKey(value: unknown, keys: readonly string[]): unknown {
+  const [key, ...rest] = keys
+  return key === undefined || !isPlain(value)
+    ? value
+    : rest.length === 0
+      ? Object.fromEntries(Object.entries(value).filter(([k]) => k !== key))
+      : { ...value, [key]: withoutKey(value[key], rest) }
+}
+
+const PRUNING_ROUNDS = 8
+
+// A problem at a key the spec lacks, as a required one, lies with its parent
+function readableParts(
+  value: unknown,
+  problems: readonly Problem[],
+  rounds = PRUNING_ROUNDS,
+): GraphSpec | undefined {
+  const cut = problems.reduce<unknown>((left, { path }) => {
+    const keys = objectKeys(path)
+    return withoutKey(
+      left,
+      valueUnder(left, keys) === undefined ? keys.slice(0, -1) : keys,
+    )
+  }, value)
+  const left: Problem[] = []
+  return spec(cut, '', left)
+    ? cut
+    : rounds > 0 && isPlain(cut)
+      ? readableParts(cut, left, rounds - 1)
+      : undefined
+}
+
 /**
  * Reads a spec, refusing a key the grammar does not have, and returns the spec
- * or its problems
+ * or its problems, those between the keys that did read among them
  *
  * @category The graph spec
  */
@@ -1024,14 +1068,15 @@ export function readGraphSpec(value: unknown) {
   const read: GraphSpec | undefined = spec(value, '', problems)
     ? value
     : undefined
+  const parts = read ?? readableParts(value, problems)
   const all = [
     ...problems,
-    ...(read
+    ...(parts
       ? [
-          ...transformProblems(read.transform),
-          ...sampleFieldProblems(read),
-          ...nodeFieldProblems(read),
-          ...scaleDomainProblems(read),
+          ...transformProblems(parts.transform),
+          ...sampleFieldProblems(parts),
+          ...nodeFieldProblems(parts),
+          ...scaleDomainProblems(parts),
         ]
       : []),
   ]
