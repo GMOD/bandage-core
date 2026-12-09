@@ -1,0 +1,35 @@
+digraph grammar {
+  rankdir=TB; nodesep=0.3; ranksep=0.4;
+  node [shape=box, style=rounded, fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=10];
+
+  hosts [shape=plaintext, label="GraphGenomeViewer config · panbandage settings and links\nbandage-figure spec · ggbandage"];
+  read [label="readGraphSpec\nrefuses a malformed spec"];
+  source [label="host adapter or CLI\nreads data.url, format, region …", style="rounded,dashed"];
+
+  subgraph cluster_laid {
+    label="laidOutGraph(source, name, spec)"; labeljust=l; fontname="Helvetica"; fontsize=10; style=rounded; color=gray60;
+    load [label="loadGraph\nanchored on data.reference"];
+    transform [label="transformedGraph\nfold · merge · unstrand"];
+    layout [label="layout.mode, or the force engine\nalong layout.along"];
+    load -> transform -> layout;
+  }
+
+  subgraph cluster_scene {
+    label="figureScene(graph, layout, { spec })"; labeljust=l; fontname="Helvetica"; fontsize=10; style=rounded; color=gray60;
+    resolve [label="resolveGraphSpec(spec, graph)\ndomains · walk families · fallbacks"];
+    paint [label="graphPaint\nscales compiled: value → colour, px, ink"];
+    resolve -> paint;
+  }
+
+  svg [label="buildGeometry\nfigureSvg"];
+  data [label="figureData tables\nggbandage"];
+  key [label="key · reference strip\nhit test"];
+
+  hosts -> read;
+  read -> source [style=dashed, label=" host-read data keys"];
+  source -> load [style=dashed, label=" GFA text or tables"];
+  read -> load [label=" stated spec"];
+  layout -> resolve [label=" graph and layout"];
+  paint -> svg; paint -> data; paint -> key;
+}

@@ -310,10 +310,11 @@ The key describes exactly what the pane shows.
   clip the drawing, pass the width you paint
 - `figureSvg` and `figureData` key the whole drawing
 - A node or link colour on a `threshold` or `ordinal` scale is keyed as a chip
-  for each class the drawing holds, up to eight, under the channel's name: a
-  threshold class by its bounds, `2 to under 5`, an ordinal class by its value,
-  or by `scale.names`, with `no depth` in the `invalid` colour where a mark has
-  no value. Any other colour scale is keyed as one bar over its range
+  for each class the drawing holds, up to eight, under the channel's name or its
+  `legend.title`: a threshold class by its bounds, `2 to under 5`, an ordinal
+  class by its value, or by `scale.names`, with `no depth` in the `invalid`
+  colour where a mark has no value. Any other colour scale is keyed as one bar
+  over its range
 - A `skip` or `lineEnd` swatch (`isMotifSwatch`) is a motif wider than the other
   swatches: `keyMotif(swatch)` gives its node blocks and its strokes in css px
   about the line's middle, which every key paints as given. `motifSvg` writes a
