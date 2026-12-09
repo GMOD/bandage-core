@@ -3,9 +3,8 @@
 @jbrowse/bandage-core lays out and draws pangenome graphs for the
 [JBrowse graph plugin](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer),
 [panbandage](https://github.com/GMOD/panbandage) and
-[ggbandage](https://github.com/GMOD/ggbandage). It reads GFA, or a region of a
-[gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) walk file or a
-[gbz-base](https://github.com/GMOD/gbz-base-js) database, and draws with
+[ggbandage](https://github.com/GMOD/ggbandage). It reads GFA or a region of a
+[gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) walk file, and draws with
 Bandage's force-directed layout or along the reference genome, to a canvas, an
 SVG file or tables for another plotting library.
 
@@ -89,6 +88,10 @@ names.
 
 ## See also
 
+- [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix): writes the walk files
+  from a GFA with `--walks`, for a static web host to serve
+- [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js): reads a region of a
+  walk file by URL in node and the browser
 - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
   these graphs in JBrowse 2
 - [panbandage](https://github.com/GMOD/panbandage): these graphs in a web
@@ -98,6 +101,9 @@ names.
 - [@jbrowse/tubemap-core](https://github.com/GMOD/tubemap-core): the tube map
   layout this package draws and extends
 - [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
+- [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js): range-request reader
+  for `.gbz.db` databases, an older source of these graphs that bandage-core
+  still reads
 
 ## License
 
