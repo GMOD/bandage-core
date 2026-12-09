@@ -110,12 +110,52 @@ function passStarts(
   })
 }
 
+function chainBreaks(graph: Graph, strands: readonly Strand[][]) {
+  const linkAt = new Map(
+    graph.edges.map((edge, i) => {
+      const stated = statedStrands(edge)
+      return [linkKey(edge.from, stated.from, edge.to, stated.to), i] as const
+    }),
+  )
+  const visits = new Map<string, number>()
+  const crossings = new Int32Array(graph.edges.length)
+  ;(graph.paths ?? []).forEach((path, p) => {
+    path.nodeIds.forEach((id, i) => {
+      visits.set(id, (visits.get(id) ?? 0) + 1)
+      const from = path.nodeIds[i - 1]
+      const link =
+        from === undefined
+          ? undefined
+          : linkAt.get(linkKey(from, strands[p]![i - 1], id, strands[p]![i]))
+      if (link !== undefined) {
+        crossings[link]!++
+      }
+    })
+  })
+  const backbone = new Set(graph.nodes.filter(isBackbone).map(node => node.id))
+  const everyVisitCrosses = (edge: GraphEdge, i: number) =>
+    crossings[i] === (visits.get(edge.from) ?? 0) &&
+    crossings[i] === (visits.get(edge.to) ?? 0)
+  const leavesReference = (edge: GraphEdge) =>
+    backbone.has(edge.from) !== backbone.has(edge.to)
+  return new Set(
+    graph.edges.flatMap((edge, i) =>
+      everyVisitCrosses(edge, i) && !leavesReference(edge) ? [] : [i],
+    ),
+  )
+}
+
 // The merge step: each of mergeRuns' chains one node, stepped once a pass
 export function mergedChains(graph: Graph): Graph {
   const placeholders = new Set(
     graph.nodes.filter(node => node.placeholder).map(node => node.id),
   )
-  const { graph: merged, runs } = mergeRuns(graph, placeholders)
+  const strands = stepStrands(graph)
+  const { graph: merged, runs } = mergeRuns(
+    graph,
+    placeholders,
+    chainBreaks(graph, strands),
+  )
   const runOf = new Map(
     [...runs].flatMap(([head, members]) =>
       members.map((id, index) => [id, { head, index }] as const),
@@ -157,7 +197,6 @@ export function mergedChains(graph: Graph): Graph {
       )
     }
   })
-  const strands = stepStrands(graph)
   const visits = graph.pathVisits
   const at = visits
     ? stepVisits(visits, graph.paths ?? [], id => byId.get(id)?.name)

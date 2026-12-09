@@ -134,6 +134,37 @@ test('a merge step draws each chain with no branch between as one node, its leng
   expect(lifted(merged, 'rev#1#chr')!.backwards.get('x2+')).toEqual([true])
 })
 
+// The reference walks a b from chr1:1000; h comes in over x, off the reference
+const ENDS = [
+  'S\tx\t*\tLN:i:100',
+  'S\ta\t*\tLN:i:50',
+  'S\tb\t*\tLN:i:50',
+  'L\tx\t+\ta\t+\t0M',
+  'L\ta\t+\tb\t+\t0M',
+  'W\tref\t0\tchr1\t1000\t1100\t>a>b',
+  'W\th\t1\tctg\t0\t200\t>x>a>b',
+]
+
+test('a merged chain stops where a walk starts or ends and where the reference does, so each walk keeps its length', () => {
+  const merged = run(loadGraph(ENDS.join('\n'), 'ends'), [{ type: 'merge' }])
+  expect(
+    merged.nodes.map(node => [node.id, node.length, node.stable?.rank]),
+  ).toEqual([
+    ['x+', 100, 1],
+    ['a+', 100, 0],
+  ])
+  expect(merged.nodes[1]?.stable?.start).toBe(1000)
+  expect(merged.paths?.map(path => path.nodeIds)).toEqual([
+    ['a+'],
+    ['x+', 'a+'],
+  ])
+  const within = loadGraph(
+    [...ENDS, 'W\tk\t1\tctg2\t0\t50\t>b'].join('\n'),
+    'within',
+  )
+  expect(run(within, [{ type: 'merge' }])).toBe(within)
+})
+
 test('a merge step leaves a graph with no chain as it was', () => {
   expect(run(sites, [{ type: 'merge' }])).toBe(sites)
 })

@@ -89,10 +89,11 @@ Each holds for every host that draws through core.
   through the fold step (specTubeMapFold). Core runs them in transformedGraph,
   which laidOutGraph calls: the fold is foldedCut (foldThreads over graph-fold,
   `auto` at FOLD_PX of the figure's px over `data.region`), the merge is
-  mergeRuns' chains with the walks stepping each once a pass, and unstrand reads
-  every walk forward, turning round one that reads most of its bp reversed, and
-  joins every link end to start, so two links that differed by strand alone are
-  one band
+  mergeRuns' chains with the walks stepping each once a pass, a chain stopping
+  where a walk starts or ends and where the reference does, so every walk keeps
+  its length, and unstrand reads every walk forward, turning round one that
+  reads most of its bp reversed, and joins every link end to start, so two links
+  that differed by strand alone are one band
 - **`stat`** is ggplot2's, on a part: `identity` draws each walk; `route` draws
   one tube per route, a route's walks split by the tubes' colour field.
   `sort: 'route'` orders tubes by route without merging them. tubemap-core's

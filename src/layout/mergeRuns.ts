@@ -32,6 +32,7 @@ function flip(strand: '+' | '-') {
 export function mergeRuns(
   graph: Graph,
   alone: ReadonlySet<string> = new Set(),
+  apart: ReadonlySet<number> = new Set(),
 ): MergedRuns {
   const sides = graph.edges.map(strandSides)
   // node side -> indexes of the edges attached there
@@ -53,6 +54,7 @@ export function mergeRuns(
     const edge = graph.edges[ei]!
     return edge.from === a &&
       edge.to !== a &&
+      !apart.has(ei) &&
       !alone.has(a) &&
       !alone.has(edge.to) &&
       sides[ei]!.from === 'end' &&
