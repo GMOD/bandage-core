@@ -146,7 +146,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'pales a band past its shortest haplotypes; `legend.title` names the pale stretch in the key',
   'sites.ticks.show': "a tick across a band at each haplotype's length",
   'threads.encoding.strokeWidth':
-    "a thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
+    "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
   'tubes.stat':
     "`identity` draws a tube per walk, `route` one per route, split by the tubes' colour field",
   'tubes.sort': 'orders tubes by route without merging them',
@@ -235,6 +235,40 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'legend.descending': "lists the key's entries highest first",
 }
 
+export const FIELD_KINDS: Readonly<Record<string, string>> = {
+  'Nodes: node': "the node's name",
+  'Nodes: order': 'its place in the order the graph lists its nodes, from 0',
+  'Nodes: depth': 'the walks through it, or the depth its tags state',
+  'Nodes: length': 'its length in bp',
+  'Nodes: rank':
+    'its stable rank, as an `SR` tag states it: 0 on the reference',
+  'Nodes: position':
+    'the reference bp of its middle; a node off the reference has none',
+  'Nodes: frequency':
+    'its passes per haplotype: its `AF` tag or `data.frequencies`, else its depth over the haplotypes',
+  'Nodes: lifted':
+    '1 where a lifted walk takes it or no walk is lifted, else 0',
+  'Nodes: data.nodes': "the node's value in that column of the node table",
+  'Links: from': 'the node it leaves',
+  'Links: to': 'the node it enters',
+  'Links: depth': 'the walks that take it',
+  'Links: skipped': 'the reference bp it skips, 0 where it skips none',
+  'Lanes: walk': "the lifted walk's name",
+  'Lanes: pass': 'which of its passes through a repeat the walk is on, from 0',
+  'Lanes: progress': 'how far along the walk the step lies',
+  'Lanes: position': 'the reference bp the step lies at',
+  'Sites: reaching':
+    'at each point along a site, the haplotypes whose allele is at least that long',
+  'Sites: haplotypes': 'every haplotype through the site',
+  'Threads: count': 'the haplotypes a thread stands for',
+  'Rows and tubes: walk': "the walk's name",
+  'Rows and tubes: sample': "the walk's sample, as its PanSN name gives it",
+  'Rows and tubes: haplotype': "the walk's `sample#haplotype`",
+  'Rows and tubes: count': 'the walks a tube stands for',
+  'Rows and tubes: data.samples':
+    "the value in that column of the sample table for the walk's sample",
+}
+
 export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'color-default':
     '`nodes.encoding.color` left unset: by `position` on an anchored graph, one colour on any other',
@@ -275,7 +309,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'needs-field':
     "`facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` beside its `value`",
   'needs-walks':
-    'a `facet.field` of `walk` or `sample` with fewer than two lifted walks',
+    'a `facet.field` of `walk` or `sample` with fewer than two lifted walks, or `threads` with none',
   'needs-pass-color': '`walks[].passes` on a walk not coloured by `pass`',
   'needs-ordinal-scale': '`scale.unknown` on a scale that is not ordinal',
   'needs-reference-axis': '`axis.show` on a layout whose x is not reference bp',

@@ -139,6 +139,16 @@ const CASES: readonly Case[] = [
     'needs-field',
   ],
   [
+    {
+      layout: { mode: 'auto' },
+      transform: [{ type: 'fold', threshold: 20 }],
+      threads: { encoding: { strokeWidth: { value: 20 } } },
+    },
+    { layout: { mode: 'auto' }, transform: [{ type: 'fold', threshold: 20 }] },
+    'threads',
+    'needs-walks',
+  ],
+  [
     { ...ORDERED, facet: { columns: 2 } },
     ORDERED,
     'facet.columns',

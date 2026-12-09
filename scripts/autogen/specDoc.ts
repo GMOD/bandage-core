@@ -5,6 +5,7 @@ import { GRAPH_DEFAULTS } from '../../src/grammar/defaults.ts'
 import {
   CHANNEL_KEYS,
   FALLBACK_KINDS,
+  FIELD_KINDS,
   REQUIRED_WHERE,
   SPEC_KEYS,
   channelOf,
@@ -12,6 +13,7 @@ import {
 import { FALLBACK_CODES, isFallbackCode } from '../../src/grammar/fallbacks.ts'
 import { requirementOf, specPaths } from '../../src/grammar/read.ts'
 import { HOST_DRAWN } from '../../src/grammar/spec.ts'
+import { fieldRows } from './grammarDoc.ts'
 import {
   code,
   markdownTable,
@@ -260,6 +262,22 @@ function outlineBlock(paths: readonly SpecPath[]) {
   return ['```text', ...lines, '```'].join('\n')
 }
 
+export const describedFields = () => fieldRows().filter(row => row.keys !== '')
+
+export const fieldKindOf = (row: { rows: string; name: string }) =>
+  `${row.rows}: ${row.name}`
+
+function fieldsBlock() {
+  return markdownTable(
+    ['Field', 'Keys that take it', 'What it is'],
+    describedFields().map(row => [
+      row.field,
+      row.keys,
+      FIELD_KINDS[fieldKindOf(row)] ?? '',
+    ]),
+  )
+}
+
 function fallbacksBlock() {
   return markdownTable(
     ['Code', 'Level', 'What it names'],
@@ -278,6 +296,7 @@ export function specDocBlocks() {
     { file: FILE, name: 'keys', content: keysBlock(paths) },
     { file: FILE, name: 'channels', content: channelsBlock(paths) },
     { file: FILE, name: 'channel keys', content: channelKeysBlock(paths) },
+    { file: FILE, name: 'fields', content: fieldsBlock() },
     { file: FILE, name: 'fallbacks', content: fallbacksBlock() },
   ]
 }

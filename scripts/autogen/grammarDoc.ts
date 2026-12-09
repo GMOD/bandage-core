@@ -115,11 +115,28 @@ const keysTaking = (keys: readonly string[], field: string, data?: object) =>
     .map(key => code(key.replace(/\.field$/, '')))
     .join(', ')
 
-function fieldsBlock() {
+export function fieldRows() {
   const fieldKeys = specPaths()
     .map(p => p.path)
     .filter(path => path.endsWith('.field'))
   const keysOf = (rows: Rows) => fieldKeys.filter(key => rowsOf(key) === rows)
+  return ROW_NAMES.flatMap(rows => [
+    ...FIELDS[rows].map(field => ({
+      rows,
+      name: field,
+      field: code(field),
+      keys: keysTaking(keysOf(rows), field),
+    })),
+    ...TABLES.filter(table => table.rows === rows).map(table => ({
+      rows,
+      name: table.name,
+      field: `a column of ${code(table.name)}`,
+      keys: keysTaking(keysOf(rows), A_COLUMN, table.data),
+    })),
+  ])
+}
+
+function fieldsBlock() {
   return [
     sourceHeader({
       what: "the field tables in `spec.ts` and the reader's answer to each field under each key",
@@ -127,17 +144,10 @@ function fieldsBlock() {
     }),
     markdownTable(
       ['Rows', 'Field', 'Keys that take it'],
-      ROW_NAMES.flatMap(rows => [
-        ...FIELDS[rows].map(field => [
-          rows,
-          code(field),
-          keysTaking(keysOf(rows), field) || 'none: a column only',
-        ]),
-        ...TABLES.filter(table => table.rows === rows).map(table => [
-          rows,
-          `a column of ${code(table.name)}`,
-          keysTaking(keysOf(rows), A_COLUMN, table.data),
-        ]),
+      fieldRows().map(({ rows, field, keys }) => [
+        rows,
+        field,
+        keys || 'none: a column only',
       ]),
     ),
   ].join('\n\n')

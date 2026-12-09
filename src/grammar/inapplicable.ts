@@ -87,13 +87,19 @@ const hasFold = (spec: GraphSpec) =>
 
 function unusedWithoutItsPart(spec: GraphSpec): Unused[] {
   return [
-    ...(hasFold(spec)
-      ? []
-      : under(
+    ...(!hasFold(spec)
+      ? under(
           ['sites.encoding', 'sites.ticks.show', 'threads'],
           'needs-fold',
           'is drawn on a graph folded to threads, and transform has no fold step',
-        )),
+        )
+      : spec.walks?.length
+        ? []
+        : under(
+            ['threads'],
+            'needs-walks',
+            "is the width of a lifted walk's thread, and walks lifts none",
+          )),
     ...(spec.facet?.field === undefined
       ? under(
           ['facet.columns', 'facet.sort'],
