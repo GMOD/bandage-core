@@ -56,11 +56,11 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.hops':
     "the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` draws without it and names it as a fallback",
   'data.snarls':
-    'which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`',
+    'which snarls a gbz-base cut keeps whole: `none`; `contained`, those that start and end inside the cut; or `overlapping`, also those that start inside it and end outside, and the one the whole cut lies in. `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`',
   'data.links':
     'the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept',
   'data.resolution':
-    "which tier of a walk file a host's adapter reads; by default the host picks by zoom",
+    "which tier of a walk file a host's adapter reads: `fine`, the graph itself, or `coarse`, the coarser one it keeps for a view zoomed out; by default the host picks by zoom",
   'data.frequencies':
     'each segment\'s frequency, by segment name, such as `{ "146684935": 0.5 }`, which stands as stated in place of its `AF` tag and of the share its walks give: a share of the haplotypes, or passes per haplotype, above 1 where they walk it again; the segments the graph does not hold are named as a fallback',
   'data.samples.url':
@@ -86,7 +86,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     "the force engine: Bandage's FMMM, or stress, which holds the reference straight",
   'layout.quality': "FMMM's iteration budget, fastest to best",
   'layout.spread':
-    'how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` and `wide` give every allele a drawn length, `compress` pulls node lengths toward the mean',
+    'how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` gives every allele a drawn length and `wide` a longer one, `compress` pulls node lengths toward the mean',
   'layout.spacing': 'the length of links, as a multiple of the default',
   'layout.separation':
     'the gap between disconnected parts of the graph, as a multiple of the default',
@@ -214,7 +214,7 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
     "the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both",
   value: 'one colour or amount for every mark',
   'scale.type':
-    'unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names',
+    "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
   'scale.domain':
     "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
   'scale.domainMin':

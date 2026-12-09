@@ -3,7 +3,7 @@
 // has no walks, so a tube map needs this one.
 //
 //   node scripts/layout-lab/cut-gbz.mjs out/ micb=chr6:31492000-31514000 \
-//     kiv2=chr6:160614798-160647758
+//     kiv2=chr6:160614797-160647758
 //
 // Each window is cut as the track cuts it for a tube map: the window alone, one
 // hop of context, the eight haplotypes of the README's figures.

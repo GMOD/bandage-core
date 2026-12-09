@@ -109,7 +109,7 @@
           "minimum": 0
         },
         "snarls": {
-          "description": "**Host:** which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`",
+          "description": "**Host:** which snarls a gbz-base cut keeps whole: `none`; `contained`, those that start and end inside the cut; or `overlapping`, also those that start inside it and end outside, and the one the whole cut lies in. `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`",
           "enum": ["none", "contained", "overlapping"]
         },
         "links": {
@@ -117,7 +117,7 @@
           "enum": ["walked", "between"]
         },
         "resolution": {
-          "description": "**Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom",
+          "description": "**Host:** which tier of a walk file a host's adapter reads: `fine`, the graph itself, or `coarse`, the coarser one it keeps for a view zoomed out; by default the host picks by zoom",
           "enum": ["coarse", "fine"]
         },
         "frequencies": {
@@ -256,7 +256,7 @@
           "default": 2
         },
         "spread": {
-          "description": "how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` and `wide` give every allele a drawn length, `compress` pulls node lengths toward the mean",
+          "description": "how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` gives every allele a drawn length and `wide` a longer one, `compress` pulls node lengths toward the mean",
           "enum": ["auto", "open", "wide", "compress"],
           "default": "auto"
         },
@@ -331,7 +331,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -492,7 +492,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -586,7 +586,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["log", "linear", "identity"]
                     }
                   },
@@ -625,7 +625,7 @@
                       "type": "object",
                       "properties": {
                         "type": {
-                          "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                          "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                           "enum": [
                             "ordinal",
                             "linear",
@@ -750,7 +750,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -899,7 +899,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -998,7 +998,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -1110,7 +1110,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -1430,7 +1430,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["log", "linear"]
                     },
                     "range": {
@@ -1496,7 +1496,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -1630,7 +1630,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["linear", "log"]
                     },
                     "range": {
@@ -1682,7 +1682,7 @@
                     "type": "object",
                     "properties": {
                       "type": {
-                        "description": "unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names",
+                        "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                         "enum": [
                           "ordinal",
                           "linear",
