@@ -1,4 +1,4 @@
-import { pathOrigin } from './pathAnchoring'
+import { recordWalk } from './pathAnchoring'
 
 import type { PathVisits } from './pathVisits'
 import type { GraphPath } from './types'
@@ -27,7 +27,7 @@ export function stepVisits(
     return slot
   }
   const walks = records.map(record =>
-    visits.pathIndex(pathOrigin(record.name).name),
+    visits.pathIndex(recordWalk(visits, record.name)),
   )
   const cursor = offsets.slice()
   const outOfOrder = new Uint8Array(visits.size)

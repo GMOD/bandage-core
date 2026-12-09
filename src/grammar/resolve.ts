@@ -13,7 +13,7 @@ import {
   mostPasses,
   passesUncounted,
 } from '../nodeWidths'
-import { pathOrigin } from '../pathAnchoring'
+import { isReferenceWalk, pathOrigin } from '../pathAnchoring'
 import { MAX_PATH_COLORS, pathColorsLegible } from '../pathColors'
 import {
   FADED_ALPHA,
@@ -701,9 +701,6 @@ function sharedLaneChannel(
             },
           }
 }
-
-const isReferenceWalk = (graph: Graph, name: string) =>
-  !!graph.referencePath && pathOrigin(name).name === graph.referencePath
 
 const holds = (paths: readonly GraphPath[] | undefined, name: string) =>
   (paths ?? []).some(

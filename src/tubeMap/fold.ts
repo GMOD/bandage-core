@@ -1,7 +1,7 @@
 import { isBackbone } from '../anchoredNodes'
 import { BOX_MODES } from '../grammar/spec'
 import { pathSteps } from '../layout/tubeMapLayout'
-import { pathOrigin } from '../pathAnchoring'
+import { recordWalk } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
 import { partitionPoint } from '../util/partitionPoint'
 
@@ -456,7 +456,7 @@ export function foldTubeMap(
     })
     structural(gaps.at(-1)!)
 
-    const visitName = pathOrigin(path.name).name
+    const visitName = recordWalk(graph.pathVisits, path.name)
     let pos = 0
     steps.forEach(({ node, strand }, i) => {
       depth.set(node.id, (depth.get(node.id) ?? 0) + 1)

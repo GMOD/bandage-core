@@ -1,6 +1,10 @@
 import { readFileSync } from 'fs'
 
+import { genePins } from './genes/genePins.ts'
 import { gfaGraph } from './gfa/gfaTables'
+import { resolvedSpecOf } from './grammar/resolve.ts'
+import { trimToWindow } from './layout/trimToWindow.ts'
+import { tubeMapTracks } from './layout/tubeMapLayout.ts'
 import { walkRows } from './layout/walkRows'
 import {
   anchorFromPaths,
@@ -10,6 +14,8 @@ import {
   pathRecord,
 } from './pathAnchoring'
 import { loadGraph } from './pipeline'
+import { threadFoldInput } from './threadFold.ts'
+import { walkLift } from './walkHighlight.ts'
 
 import type { Graph } from './types'
 
@@ -49,6 +55,17 @@ test('adds a vg subrange to the GBZ fragment it counts from', () => {
   expect(pathOrigin('HG002#1#5[100-200]')).toEqual({
     name: 'HG002#1#5',
     start: 100,
+  })
+})
+
+test('reads a vg subpath that states only its start, and a range under a range', () => {
+  expect(pathOrigin('grch38#1#chr6[1000]')).toEqual({
+    name: 'grch38#1#chr6',
+    start: 1000,
+  })
+  expect(pathOrigin('B97#0#chr8#145994[10-20]:3-8')).toEqual({
+    name: 'B97#0#chr8',
+    start: 146007,
   })
 })
 
@@ -378,5 +395,89 @@ test("a graph anchored by tags on a walk that is not its first counts the first'
   expect(anchorFromPaths(tagged, 'A')).toMatchObject({
     referencePath: 'A#0#chr1',
     revisited: 0,
+  })
+})
+
+// hap reads b reversed; each name is filed as pathRecord reads it over the
+// 1000 bp of its steps
+function inversion(reference: string, haplotype: string) {
+  return loadGraph(
+    [
+      'S\ta\t*\tLN:i:100',
+      'S\tb\t*\tLN:i:200',
+      'S\tc\t*\tLN:i:700',
+      'L\ta\t+\tb\t+\t0M',
+      'L\tb\t+\tc\t+\t0M',
+      'L\ta\t+\tb\t-\t0M',
+      'L\tb\t-\tc\t+\t0M',
+      `P\t${reference}\ta+,b+,c+\t*`,
+      `P\t${haplotype}\ta+,b-,c+\t*`,
+    ].join('\n'),
+    'inversion',
+  )
+}
+
+describe.each([
+  ['a 0-based span', 'grch38#1#chr6:1000-2000', 'hg002#1#ctg:0-1000'],
+  ['a 1-based closed span', 'grch38#1#chr6:1001-2000', 'hg002#1#ctg:1-1000'],
+  ['a start alone', 'grch38#1#chr6[1000]', 'hg002#1#ctg[0]'],
+])('P lines named with %s', (_, reference, haplotype) => {
+  const graph = inversion(reference, haplotype)
+
+  test('a tube map track reads the inverted step reversed', () => {
+    expect(tubeMapTracks(graph).map(track => track.sequence)).toEqual([
+      ['a+', 'b+', 'c+'],
+      ['a+', '-b+', 'c+'],
+    ])
+  })
+
+  test('a walk row counts the inverted bp', () => {
+    expect(walkRows(graph)?.rows.map(row => row.reversedBp)).toEqual([200])
+  })
+
+  test('a lift names the reference and takes the walk its own links', () => {
+    const spec = { walks: [{ name: reference }, { name: haplotype }] }
+    const lift = walkLift(graph, resolvedSpecOf(spec, graph))
+    const walks = lift?.walks ?? []
+    expect(walks.map(walk => walk.reference)).toEqual([true, false])
+    expect(walks.map(walk => [...walk.edgeIndexes])).toEqual([
+      [0, 1],
+      [2, 3],
+    ])
+    expect(walks[1]?.backwards.get('b+')).toEqual([true])
+  })
+
+  test('a fold to threads finds the reference', () => {
+    expect(threadFoldInput(graph)).not.toHaveProperty('reason')
+  })
+
+  test('a trimmed window keeps each step its strand', () => {
+    const trimmed = trimToWindow(graph, {
+      start: graph.nodes[1]!.stable!.start,
+      end: graph.nodes[1]!.stable!.start + 200,
+    })
+    expect(tubeMapTracks(trimmed).map(track => track.sequence)).toEqual([
+      ['b+'],
+      ['-b+'],
+    ])
+  })
+
+  test('a gene is held by its own nodes as far as the reference walks it', () => {
+    const { refName, start } = graph.nodes[0]!.stable!
+    const gene = {
+      name: 'G',
+      refName,
+      start,
+      end: start + 300,
+      strand: 1,
+      exons: [{ start, end: start + 300 }],
+    }
+    const positions = {
+      'b+': [
+        { x: 0, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    }
+    expect(genePins(graph, [gene], positions)[0]?.anchored).toBeCloseTo(2 / 3)
   })
 })

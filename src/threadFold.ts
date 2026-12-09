@@ -5,7 +5,7 @@ import { linkKey } from './gfa/linkKey'
 import { END_KINDS } from './gfa/walkRuns'
 import { referenceWalkName } from './layout/walkRowRuns'
 import { panSNContig, panSNFields } from './pansn'
-import { pathOrigin } from './pathAnchoring'
+import { pathOrigin, walkOriginName } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
@@ -192,10 +192,12 @@ function pathEnds(paths: readonly GraphPath[], reference: string | undefined) {
 export function threadFoldInput(graph: Graph) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const reference = graph.referencePath ?? referenceWalkName(graph)
+  const origin =
+    reference === undefined ? undefined : walkOriginName(graph, reference)
   const paths = graph.paths ?? []
   const walked = paths.filter(path => path.nodeIds.length > 0)
   const referenceAt = walked.findIndex(
-    path => pathOrigin(path.name).name === reference,
+    path => pathOrigin(path.name).name === origin,
   )
   const first = walked[referenceAt]
   const firstNode = first && byId.get(first.nodeIds[0]!)
@@ -294,7 +296,7 @@ export function threadFoldInput(graph: Graph) {
             records.map(({ path }) => path),
             reference,
           ),
-          referenceRevisits: referenceRevisits(graph, reference),
+          referenceRevisits: referenceRevisits(graph, origin),
           referenceGoesOn: {
             start: (first.trimmedBefore ?? 0) > 0,
             end: (first.trimmedAfter ?? 0) > 0,

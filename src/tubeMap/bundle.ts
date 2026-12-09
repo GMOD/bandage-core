@@ -1,6 +1,6 @@
 import { pathSteps } from '../layout/tubeMapLayout'
 import { referenceWalkName } from '../layout/walkRows'
-import { pathOrigin } from '../pathAnchoring'
+import { pathOrigin, recordWalk } from '../pathAnchoring'
 import { compareIds } from '../util/canonicalOrder'
 import { pushTo } from '../util/groups'
 
@@ -64,7 +64,9 @@ export function bundleRoutes(
       walks.length > 1 ? { ...path, members: walks } : path,
     ),
   )
-  const keptWalks = new Set(ordered.map(b => b.walks[0]!))
+  const keptWalks = new Set(
+    kept.map(path => recordWalk(graph.pathVisits, path.name)),
+  )
   return {
     ...graph,
     paths: kept,

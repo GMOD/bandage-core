@@ -12,8 +12,10 @@ import { panSNContig, panSNFields, panSNHaplotype, panSNSample } from '../pansn'
 import {
   pathOrigin,
   placeOnReference,
+  recordWalk,
   referenceCopies,
   spanStated,
+  walkOriginName,
 } from '../pathAnchoring'
 import { stepVisits } from '../stepVisits'
 import { compareIds } from '../util/canonicalOrder'
@@ -185,10 +187,10 @@ function stretchIndex(all: Stretch[]) {
 type Stretches = ReturnType<typeof stretchIndex>
 
 export function referenceWalkName(
-  graph: Pick<Graph, 'nodes' | 'paths' | 'referencePath'>,
+  graph: Pick<Graph, 'nodes' | 'paths' | 'pathVisits' | 'referencePath'>,
 ) {
-  return referenceOf(
-    (graph.paths ?? []).map(p => pathOrigin(p.name).name),
+  const filed = referenceOf(
+    (graph.paths ?? []).map(p => recordWalk(graph.pathVisits, p.name)),
     graph.referencePath,
     new Set(
       graph.nodes.flatMap(n =>
@@ -196,6 +198,7 @@ export function referenceWalkName(
       ),
     ),
   )
+  return filed === undefined ? undefined : walkOriginName(graph, filed)
 }
 
 function graphPieces(graph: Graph): Pieces {

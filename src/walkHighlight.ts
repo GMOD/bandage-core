@@ -9,8 +9,10 @@ import { countLaneWidthPx, countLanes } from './nodeWidths'
 import { onOtherWalks } from './otherWalks'
 import { panSNContig } from './pansn'
 import {
+  isReferenceWalk,
   pathOrigin,
   placeOnReference,
+  recordWalk,
   referenceCopies,
   spanStated,
 } from './pathAnchoring'
@@ -171,9 +173,6 @@ export function fadedKey(graph: Graph, lift: WalkLift, walks: string) {
     : undefined
 }
 
-const isReference = (graph: Graph, name: string) =>
-  !!graph.referencePath && pathOrigin(name).name === graph.referencePath
-
 // The records of one walk in the order they lie on its contig: a cut hands a
 // haplotype back as one W line per piece of its walk inside the cut's nodes,
 // and vg names each piece with its own range
@@ -218,20 +217,24 @@ function recordStrands(
 ) {
   const visits = graph.pathVisits
   const next = visits?.replay()
-  const walk = visits?.pathIndex(origin) ?? -1
+  const records = (graph.paths ?? []).filter(
+    path => pathOrigin(path.name).name === origin,
+  )
+  const walk =
+    visits && records[0]
+      ? visits.pathIndex(recordWalk(visits, records[0].name))
+      : -1
   const strands = new Map<GraphPath, Strand[]>()
-  for (const path of graph.paths ?? []) {
-    if (pathOrigin(path.name).name === origin) {
-      strands.set(
-        path,
-        path.nodeIds.map(id => {
-          const node = byId.get(id)
-          const at =
-            visits && next && node ? next(visits.slot(node.name), walk) : -1
-          return at >= 0 && visits ? visits.strand(at) : ownStrand(id)
-        }),
-      )
-    }
+  for (const path of records) {
+    strands.set(
+      path,
+      path.nodeIds.map(id => {
+        const node = byId.get(id)
+        const at =
+          visits && next && node ? next(visits.slot(node.name), walk) : -1
+        return at >= 0 && visits ? visits.strand(at) : ownStrand(id)
+      }),
+    )
   }
   return strands
 }
@@ -468,7 +471,7 @@ function highlightOf(
     end = piece.start === undefined ? undefined : piece.start + bpOf(piece)
   })
   rowEnds.forEach(countOwn)
-  const reference = isReference(graph, name)
+  const reference = isReferenceWalk(graph, name)
   return {
     name,
     reference,

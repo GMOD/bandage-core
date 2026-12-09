@@ -32,32 +32,16 @@ import type { Graph, GraphNode, GraphPath, PathOrigin } from './types'
 //
 // Anchored on the digits rather than on a trailing colon, because a stable name
 // may legitimately contain one (the same hazard gfaParser's tag splitting has).
-const RANGE_SUFFIX = /:(\d+)-\d+$/
-const VG_FRAGMENT = /^([^#]*#[^#]*#[^#[]*)#(\d+)(?:\[(\d+)-\d+\])?$/
-const VG_SUBRANGE = /\[(\d+)-\d+\]$/
-
-export function pathOrigin(pathName: string) {
-  const fragment = VG_FRAGMENT.exec(pathName)
-  if (fragment) {
-    return { name: fragment[1]!, start: +fragment[2]! + +(fragment[3] ?? 0) }
-  }
-  const match = RANGE_SUFFIX.exec(pathName) ?? VG_SUBRANGE.exec(pathName)
-  return match
-    ? { name: pathName.slice(0, match.index), start: +match[1]! }
-    : { name: pathName, start: 0 }
-}
-
-// A P line's path name and where it starts on that path, as gfa-to-tabix's
-// read_path_name reads them once the bp of its steps are known: odgi's
-// `:start-end` only where the steps span it, beneath it vg's `[start]` or
-// `[start-end]`, beneath that the digits of a fourth `#` field, the starts
-// adding up. A suffix the steps do not span is part of the name, and a name
-// with none is its own coordinates from 0. It ends its start plus its bp.
-export function pathRecord(pathName: string, bp: number) {
-  const spans = (start: string, end: string | undefined) =>
-    end !== undefined && +end - +start === bp
+function readPathName(pathName: string, stepsBp?: number) {
+  const spans = (start: string, end: string) =>
+    stepsBp === undefined || +end - +start === stepsBp
   const colon = /:(\d+)-(\d+)$/.exec(pathName)
-  const cut = colon && bp > 0 && spans(colon[1]!, colon[2]) ? colon : undefined
+  const cut =
+    colon &&
+    (stepsBp === undefined || stepsBp > 0) &&
+    spans(colon[1]!, colon[2]!)
+      ? colon
+      : undefined
   const uncut = cut ? pathName.slice(0, cut.index) : pathName
   const piece = /\[(\d+)(?:-(\d+))?\]$/.exec(uncut)
   const bracket =
@@ -67,10 +51,46 @@ export function pathRecord(pathName: string, bp: number) {
   const whole = bracket ? uncut.slice(0, bracket.index) : uncut
   const field =
     whole.split('#').length === 4 ? /#(\d+)$/.exec(whole) : undefined
-  const name = field ? whole.slice(0, field.index) : whole
-  const start = +(cut?.[1] ?? 0) + +(bracket?.[1] ?? 0) + +(field?.[1] ?? 0)
+  return {
+    name: field ? whole.slice(0, field.index) : whole,
+    start: +(cut?.[1] ?? 0) + +(bracket?.[1] ?? 0) + +(field?.[1] ?? 0),
+  }
+}
+
+export const pathOrigin = (pathName: string) => readPathName(pathName)
+
+// A P line's path name and where it starts on that path, as gfa-to-tabix's
+// read_path_name reads them once the bp of its steps are known: odgi's
+// `:start-end` only where the steps span it, beneath it vg's `[start]` or
+// `[start-end]`, beneath that the digits of a fourth `#` field, the starts
+// adding up. A suffix the steps do not span is part of the name, and a name
+// with none is its own coordinates from 0. It ends its start plus its bp.
+export function pathRecord(pathName: string, bp: number) {
+  const { name, start } = readPathName(pathName, bp)
   return { name, start, end: start + bp }
 }
+
+// A suffix its steps do not span is part of a record's name (pathRecord)
+export const recordWalk = (visits: PathVisits | undefined, name: string) =>
+  visits !== undefined && visits.pathIndex(name) >= 0
+    ? name
+    : pathOrigin(name).name
+
+type FiledWalks = Pick<Graph, 'paths' | 'pathVisits'>
+
+export function walkOriginName(graph: FiledWalks, walk: string) {
+  const record = graph.paths?.find(
+    path => recordWalk(graph.pathVisits, path.name) === walk,
+  )
+  return record ? pathOrigin(record.name).name : walk
+}
+
+export const isReferenceWalk = (
+  graph: FiledWalks & Pick<Graph, 'referencePath'>,
+  name: string,
+) =>
+  graph.referencePath !== undefined &&
+  pathOrigin(name).name === walkOriginName(graph, graph.referencePath)
 
 export function spanStated(
   record: { start?: number; end?: number },
@@ -335,7 +355,9 @@ export function trimOrigins(
     }
     return sum
   }
-  const byOrigin = groupBy(graph.paths ?? [], p => pathOrigin(p.name).name)
+  const byOrigin = groupBy(graph.paths ?? [], p =>
+    recordWalk(graph.pathVisits, p.name),
+  )
   return graph.anchorPaths.map(o => {
     const pieces = byOrigin.get(o.name)
     const path = pieces?.length === 1 ? pieces[0]! : undefined
