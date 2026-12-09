@@ -38,6 +38,8 @@ export const FALLBACK_CODES = {
   'not-shown': 'inapplicable',
   'walk-repeated': 'inapplicable',
   'color-shared': 'inapplicable',
+  'host-drawn': 'inapplicable',
+  'source-inapplicable': 'inapplicable',
 } as const satisfies Record<string, FallbackLevel>
 
 export type FallbackCode = keyof typeof FALLBACK_CODES

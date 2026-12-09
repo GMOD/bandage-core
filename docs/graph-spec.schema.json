@@ -50,7 +50,7 @@
           "type": "object",
           "properties": {
             "type": {
-              "description": "**Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses",
+              "description": "**Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` stops at",
               "enum": ["gfa", "walks", "gbz", "tabix"]
             }
           },
@@ -104,7 +104,7 @@
           "minimum": 0
         },
         "hops": {
-          "description": "**Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it",
+          "description": "**Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` draws without it and names it as a fallback",
           "type": "integer",
           "minimum": 0
         },

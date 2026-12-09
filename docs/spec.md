@@ -26,7 +26,8 @@ lists every key the reader (`readGraphSpec` in `src/grammar/read.ts`) accepts.
   a field of its own takes none of the default channel's scale
 - Keys marked **Host** are read by a host before core gets a graph, or drawn by
   a host's pane (`HOST_DRAWN` in `src/grammar/spec.ts`). Core's figure draws no
-  part of them, and `bandage-figure` refuses those it does not read
+  part of them, and `bandage-figure` draws without those it does not read, each
+  named as a [fallback](#fallbacks), so it draws a spec a host wrote
 - `[]` in a path is each item of a list: `walks[].name` is the `name` of each
   entry in `walks`
 - [Genes](genes.md) explains the `genes` keys with a worked example: the file
@@ -225,14 +226,14 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `data.url` | a string |  | **Host:** the graph: a GFA file, a gbz-base database (`.gbz.db`, or `hprc`) or a gfa-to-tabix walk file (`.walks.gz`), as a path or URL |
 | `data.index` | a string |  | **Host:** a gbz-base database's haplotype index, or a walk file's `.idx` directory; by default the one beside `data.url` |
-| `data.format.type` | `gfa`, `walks`, `gbz`, `tabix`; required |  | **Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses |
+| `data.format.type` | `gfa`, `walks`, `gbz`, `tabix`; required |  | **Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` stops at |
 | `data.region` | a region like chr6:160,614,797-160,647,758, ending past its start |  | the reference region the graph covers, 0-based and half-open, as BED, so a browser's `chr6:160,614,798-160,647,758` is `chr6:160,614,797-160,647,758`: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over |
 | `data.reference` | a string |  | the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback |
 | `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default; and the samples walk rows show, in order. A name no walk of the graph bears is named as a fallback |
 | `data.unabridged` | `auto`, `all`, `none`, or a list, each a string, or an object of the keys below |  | **Host:** the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype |
 | `data.unabridged.only` | a list, each a string; required |  | **Host:** the walks read in full, with no others: names as a list under `data.unabridged` gives them; an empty list reads none |
 | `data.context` | a whole number of 0 or more |  | **Host:** the bp a cut keeps past the region's ends; 1000 in `bandage-figure` |
-| `data.hops` | a whole number of 0 or more |  | **Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it |
+| `data.hops` | a whole number of 0 or more |  | **Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` draws without it and names it as a fallback |
 | `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure` |
 | `data.links` | `walked`, `between` |  | **Host:** the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept |
 | `data.resolution` | `coarse`, `fine` |  | **Host:** which tier of a walk file a host's adapter reads; by default the host picks by zoom |
@@ -592,5 +593,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `not-shown` | `inapplicable` | a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false |
 | `walk-repeated` | `inapplicable` | a walk `walks` names twice |
 | `color-shared` | `inapplicable` | a walk's own colour under `resolve.scale.color: "shared"` |
+| `host-drawn` | `inapplicable` | a key a host's pane draws or its adapter reads, stated to `bandage-figure`, which has neither: `hover`, `extent`, `heightMode`, `strip.show`, `data.hops`, `data.resolution`, `data.samples`, `genes.data.hubs` and the rest of [its list](cli.md) |
+| `source-inapplicable` | `inapplicable` | a `data` key that picks what another kind of source reads, stated to `bandage-figure`: `data.index`, `context` or `limits` beside a GFA file, which is read whole, `data.links` or `data.unabridged` beside anything but a walk file, `data.snarls` beside anything but a gbz-base database |
 <!-- prettier-ignore-end -->
 <!-- end generated: fallbacks -->

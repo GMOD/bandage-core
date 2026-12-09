@@ -8,10 +8,10 @@ import { loadGraph } from '../pipeline'
 import { specFigureInputs } from '../specFigure'
 import {
   checkHonoured,
+  cliFallbacks,
   cliRefusals,
   dataFormat,
   fallbackWarnings,
-  hostRefusals,
   readWalkFile,
   unabridgedRefusal,
 } from './graphData'
@@ -257,9 +257,18 @@ const WALKS = { url: 'a.GRCh38.walks.gz', region: 'chr1:0-1000' }
 const refusedPaths = (spec: GraphSpec) =>
   cliRefusals(spec).map(refusal => refusal.path)
 
+const leftOut = (spec: GraphSpec) =>
+  cliFallbacks(spec).map(({ path: key, code, level }) => ({ key, code, level }))
+
+const unused = (key: string, code = 'source-inapplicable') => ({
+  key,
+  code,
+  level: 'inapplicable',
+})
+
 test('every data key each format reads is honoured', () => {
-  expect(
-    refusedPaths({
+  const honoured: GraphSpec[] = [
+    {
       data: {
         ...GFA,
         format: { type: 'gfa' },
@@ -269,10 +278,8 @@ test('every data key each format reads is honoured', () => {
         frequencies: { s1: 0.5 },
       },
       rows: { show: true },
-    }),
-  ).toEqual([])
-  expect(
-    refusedPaths({
+    },
+    {
       data: {
         ...GBZ,
         format: { type: 'gbz' },
@@ -283,10 +290,8 @@ test('every data key each format reads is honoured', () => {
         snarls: 'none',
         limits: { nodes: 10, bp: 1000 },
       },
-    }),
-  ).toEqual([])
-  expect(
-    refusedPaths({
+    },
+    {
       data: {
         ...WALKS,
         format: { type: 'walks' },
@@ -298,8 +303,12 @@ test('every data key each format reads is honoured', () => {
         links: 'between',
         limits: { nodes: 10, bp: 1000 },
       },
-    }),
-  ).toEqual([])
+    },
+  ]
+  for (const spec of honoured) {
+    expect(refusedPaths(spec)).toEqual([])
+    expect(leftOut(spec)).toEqual([])
+  }
 })
 
 test.each([
@@ -311,9 +320,6 @@ test.each([
   ['a GFA file', GFA, 'data.haplotypes', { haplotypes: ['HG002'] }],
   ['a GFA file', GFA, 'data.limits.nodes', { limits: { nodes: 10 } }],
   ['a GFA file', GFA, 'data.limits.bp', { limits: { bp: 1000 } }],
-  ['a GFA file', GFA, 'data.hops', { hops: 1 }],
-  ['a GFA file', GFA, 'data.resolution', { resolution: 'fine' }],
-  ['a GFA file', GFA, 'data.samples', { samples: { url: 's.tsv' } }],
   ['a gbz database', GBZ, 'data.links', { links: 'walked' }],
   [
     'a gbz database',
@@ -321,20 +327,48 @@ test.each([
     'data.unabridged',
     { unabridged: { only: ['HG002'] } },
   ],
+  ['a walk file', WALKS, 'data.snarls', { snarls: 'contained' }],
+] satisfies [string, GraphData, string, GraphData][])(
+  '%s is read without %s, which picks what another kind of source reads, and it is named as a fallback',
+  (_, source, key, keys) => {
+    const spec = { data: { ...source, ...keys } }
+    expect(refusedPaths(spec)).toEqual([])
+    expect(leftOut(spec)).toEqual([unused(key)])
+  },
+)
+
+test.each([
+  ['a GFA file', GFA],
+  ['a gbz database', GBZ],
+  ['a walk file', WALKS],
+] satisfies [string, GraphData][])(
+  "%s is read without the keys a host's adapter reads, each named as a host-drawn fallback",
+  (_, source) => {
+    const spec: GraphSpec = {
+      data: {
+        ...source,
+        hops: 1,
+        resolution: 'coarse',
+        samples: { url: 's.tsv' },
+      },
+    }
+    expect(refusedPaths(spec)).toEqual([])
+    expect(leftOut(spec)).toEqual([
+      unused('data.hops', 'host-drawn'),
+      unused('data.resolution', 'host-drawn'),
+      unused('data.samples', 'host-drawn'),
+    ])
+  },
+)
+
+test.each([
   ['a gbz database', GBZ, 'data.limits.bp', { limits: { bp: 999 } }],
   ['a gbz database', GBZ, 'data.region', { region: undefined }],
-  ['a gbz database', GBZ, 'data.hops', { hops: 1 }],
-  ['a gbz database', GBZ, 'data.resolution', { resolution: 'coarse' }],
-  ['a gbz database', GBZ, 'data.samples', { samples: { url: 's.tsv' } }],
-  ['a walk file', WALKS, 'data.snarls', { snarls: 'contained' }],
   ['a walk file', WALKS, 'data.limits.bp', { limits: { bp: 999 } }],
   ['a walk file', WALKS, 'data.region', { region: undefined }],
-  ['a walk file', WALKS, 'data.hops', { hops: 1 }],
-  ['a walk file', WALKS, 'data.resolution', { resolution: 'coarse' }],
-  ['a walk file', WALKS, 'data.samples', { samples: { url: 's.tsv' } }],
   ['no file', {}, 'data.url', {}],
 ] satisfies [string, GraphData, string, GraphData][])(
-  '%s refuses %s',
+  '%s refuses %s, without which no figure can be made as asked',
   (_, source, refused, keys) => {
     expect(refusedPaths({ data: { ...source, ...keys } })).toEqual([refused])
   },
@@ -359,33 +393,114 @@ test("gfa-to-tabix's node and link index is refused, naming the formats read", (
   )
 })
 
-test('the CLI throws before any read, naming each key it cannot honour and why', () => {
+test('the CLI throws before any read only where no figure can be made, naming each key and why', () => {
+  expect(() => {
+    checkHonoured({ data: { region: 'chr1:0-1000' } })
+  }).toThrow(
+    'the spec asks what bandage-figure cannot honour: data.url is missing, and names the graph bandage-figure reads',
+  )
   expect(() => {
     checkHonoured({
       data: { ...GFA, links: 'between', samples: { url: 's' } },
+      hover: 'everything',
     })
-  }).toThrow(
-    'the spec asks what bandage-figure cannot honour: data.links picks the links a walk-file cut keeps, and a GFA file is read whole, with every link; data.samples is a sample table, which bandage-figure does not read',
-  )
-  expect(() => {
-    checkHonoured({ data: GFA })
   }).not.toThrow()
 })
 
-test('bandage-figure refuses the host-drawn keys a spec states, and says why no genes draw from hubs alone', () => {
+test('a key bandage-figure draws without is a warning that says why, where it stopped the figure', () => {
+  const spec: GraphSpec = {
+    data: { ...GFA, links: 'between', samples: { url: 's' }, hops: 2 },
+  }
+  expect(cliFallbacks(spec)).toEqual([
+    {
+      path: 'data.links',
+      code: 'source-inapplicable',
+      level: 'inapplicable',
+      stated: 'between',
+      drew: null,
+      reason:
+        'picks the links a walk-file cut keeps, and a GFA file is read whole, with every link',
+    },
+    {
+      path: 'data.hops',
+      code: 'host-drawn',
+      level: 'inapplicable',
+      stated: 2,
+      drew: null,
+      reason:
+        "counts the link hops a cut of a tabix segment index follows past the region, which GGV's GfaTabixAdapter reads, and a GFA file is read whole",
+    },
+    {
+      path: 'data.samples',
+      code: 'host-drawn',
+      level: 'inapplicable',
+      stated: { url: 's' },
+      drew: null,
+      reason: 'is a sample table, which bandage-figure does not read',
+    },
+  ])
   expect(
-    hostRefusals({
-      hover: 'nodes',
-      strip: { show: true },
-      repeats: { key: 'KIV-2' },
-      genes: { data: { hubs: ['hub.txt'], contigs: { chr6: 'NC_000006.12' } } },
-    }).map(p => p.path),
-  ).toEqual(['hover', 'strip.show', 'repeats.key', 'genes.data.hubs'])
+    fallbackWarnings(cliFallbacks(spec), loadGraph(FIVE_WALKS, 'toy.gfa'), ''),
+  ).toEqual([
+    'data.links picks the links a walk-file cut keeps, and a GFA file is read whole, with every link',
+    "data.hops counts the link hops a cut of a tabix segment index follows past the region, which GGV's GfaTabixAdapter reads, and a GFA file is read whole",
+    'data.samples is a sample table, which bandage-figure does not read',
+  ])
+})
+
+test("a spec a host's pane wrote is drawn by bandage-figure, each key only a host draws named as a host-drawn fallback, and one stated false as nothing", () => {
+  const pane: GraphSpec = {
+    data: GFA,
+    hover: 'everything',
+    extent: 'view',
+    heightMode: 'grow',
+    growMaxHeight: 600,
+    strip: { show: true },
+    labels: { repeats: { show: false } },
+    repeats: { key: 'KIV-2' },
+    genes: { data: { hubs: ['hub.txt'], contigs: { chr6: 'NC_000006.12' } } },
+  }
+  expect(() => {
+    checkHonoured(pane)
+  }).not.toThrow()
   expect(
-    hostRefusals({ genes: { data: { hubs: ['hub.txt'] } } })[0]?.message,
-  ).toMatch(/so no genes draw$/)
+    cliFallbacks(pane).map(({ path: key, reason }) => [key, reason]),
+  ).toEqual([
+    [
+      'heightMode',
+      "is a host's to draw (a host's pane fits its height to the drawing), and bandage-figure draws no pane",
+    ],
+    [
+      'growMaxHeight',
+      "is a host's to draw (a host's pane grows to it, under heightMode), and bandage-figure draws no pane",
+    ],
+    [
+      'hover',
+      "is a host's to draw (what the pointer lights in a host's pane), and bandage-figure draws no pane",
+    ],
+    [
+      'extent',
+      "is a host's to draw (how much of the cut a host's pane scrolls over), and bandage-figure draws no pane",
+    ],
+    [
+      'strip.show',
+      "is a host's to draw (the reference strip over a drawing in a linear view), and bandage-figure draws no pane",
+    ],
+    [
+      'repeats.key',
+      "is a host's to draw (the repeat array GGV's walk rows tile by), and bandage-figure draws no pane",
+    ],
+    [
+      'genes.data.hubs',
+      'names the track hubs a host reads genes from, and bandage-figure reads genes from genes.data.url alone, which the spec does not name, so no genes draw',
+    ],
+  ])
+  expect(cliFallbacks(pane).map(({ code, level }) => [code, level])).toEqual(
+    Array.from({ length: 7 }, () => ['host-drawn', 'inapplicable']),
+  )
   expect(
-    hostRefusals({
+    cliFallbacks({
+      data: GFA,
       genes: { data: { url: 'genes.gff3', contigs: { chr6: 'NC_000006.12' } } },
       labels: { lengths: { show: false } },
     }),

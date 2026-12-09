@@ -194,9 +194,11 @@ it.
 - `genes.data.names`
 
 `genes.data.hubs`, `genes.data.assembly` and `genes.data.track` name a gene
-track that a host app reads through JBrowse. `bandage-figure` stops on a spec
-that states any of them, with an error that names the key. `bandage-figure`
-draws no tube map, so gene rows over a tube map are seen in a host app.
+track that a host app reads through JBrowse. `bandage-figure` draws a spec that
+states any of them without it, and warns that it reads genes from
+`genes.data.url` alone, and that no genes draw where the spec names no such
+file. `bandage-figure` draws no tube map, so gene rows over a tube map are seen
+in a host app.
 
 [spec.md](spec.md#genes) lists every `genes` key with what it takes.
 

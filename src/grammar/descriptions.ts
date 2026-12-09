@@ -40,7 +40,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.index':
     "a gbz-base database's haplotype index, or a walk file's `.idx` directory; by default the one beside `data.url`",
   'data.format.type':
-    "the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` refuses",
+    "the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` stops at",
   'data.region':
     "the reference region the graph covers, 0-based and half-open, as BED, so a browser's `chr6:160,614,798-160,647,758` is `chr6:160,614,797-160,647,758`: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over",
   'data.reference':
@@ -54,7 +54,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.context':
     "the bp a cut keeps past the region's ends; 1000 in `bandage-figure`",
   'data.hops':
-    "the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` refuses it",
+    "the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` draws without it and names it as a fallback",
   'data.snarls':
     'which snarls a gbz-base cut keeps whole; `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`',
   'data.links':
@@ -322,6 +322,10 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     "a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false",
   'walk-repeated': 'a walk `walks` names twice',
   'color-shared': 'a walk\'s own colour under `resolve.scale.color: "shared"`',
+  'host-drawn':
+    "a key a host's pane draws or its adapter reads, stated to `bandage-figure`, which has neither: `hover`, `extent`, `heightMode`, `strip.show`, `data.hops`, `data.resolution`, `data.samples`, `genes.data.hubs` and the rest of [its list](cli.md)",
+  'source-inapplicable':
+    'a `data` key that picks what another kind of source reads, stated to `bandage-figure`: `data.index`, `context` or `limits` beside a GFA file, which is read whole, `data.links` or `data.unabridged` beside anything but a walk file, `data.snarls` beside anything but a gbz-base database',
 }
 
 export const MARK_KINDS: Readonly<

@@ -1,10 +1,15 @@
 // docs/cli.md's generated blocks: the example spec as figures/ holds it, what
 // bandage-figure does with each `data` key for each kind of graph, asked of
-// its own checks (cliRefusals), and the host's keys it refuses (HOST_REFUSED)
+// its own checks (cliRefusals, cliFallbacks), and the host's keys it draws
+// without (HOST_ONLY)
 
 import { readFileSync } from 'node:fs'
 
-import { HOST_REFUSED, cliRefusals } from '../../src/cli/graphData.ts'
+import {
+  HOST_ONLY,
+  cliFallbacks,
+  cliRefusals,
+} from '../../src/cli/graphData.ts'
 import {
   code,
   markdownTable,
@@ -56,7 +61,7 @@ export const PROBES: readonly Probe[] = [
         data: { ...data, haplotypes: ['HG002'] },
         rows: { show: true },
       }),
-      cell: 'used for the walk rows alone, so refused without `rows.show`',
+      cell: 'used for the walk rows alone, so not used without `rows.show`',
     },
   },
   { key: 'data.snarls', spec: stating({ snarls: 'contained' }) },
@@ -78,12 +83,18 @@ export const PROBES: readonly Probe[] = [
 
 const refuses = (spec: GraphSpec) => cliRefusals(spec).length > 0
 
-const cellOf = ({ spec, relaxed }: Probe, data: GraphData) =>
-  refuses(spec(data))
-    ? relaxed && !refuses(relaxed.spec(data))
-      ? relaxed.cell
-      : 'refused'
-    : 'used'
+const leavesOut = (spec: GraphSpec) => cliFallbacks(spec).length > 0
+
+function cellOf({ spec, relaxed }: Probe, data: GraphData) {
+  const stated = spec(data)
+  const eased = relaxed?.spec(data)
+  const outcome = refuses(stated)
+    ? { cell: 'refused', easedToo: eased && refuses(eased) }
+    : leavesOut(stated)
+      ? { cell: 'not used', easedToo: eased && leavesOut(eased) }
+      : { cell: 'used', easedToo: true }
+  return relaxed && outcome.easedToo === false ? relaxed.cell : outcome.cell
+}
 
 function dataBlock() {
   const rows = PROBES.map(probe => ({
@@ -106,7 +117,7 @@ function dataBlock() {
 const hostBlock = () =>
   markdownTable(
     ['Key', 'What it is'],
-    HOST_REFUSED.map(([key, why]) => [code(key), why]),
+    HOST_ONLY.map(([key, why]) => [code(key), why]),
   )
 
 const exampleBlock = () =>

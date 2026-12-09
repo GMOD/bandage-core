@@ -74,13 +74,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `graphPaint(spec, graph)` | A resolved spec compiled against its graph: each node's colour and width, each link's width and a thread's width by its count |
 | `GRAPH_SPEC_SCHEMA` | The address of the graph spec's JSON Schema, which a spec's `$schema` names for an editor to check the spec against as it is written |
 | `graphSpecOf(value)` | Reads a spec as `readGraphSpec` does, and throws with every problem listed |
-| `graphSpecOf(value)` | Reads a spec as `readGraphSpec` does, and throws with every problem listed |
-| `graphSpecOf(value)` | Reads a spec as `readGraphSpec` does, and throws with every problem listed |
 | `readGraphSpec(value)` | Reads a spec, refusing a key the grammar does not have, and returns the spec or its problems, those between the keys that did read among them |
-| `readGraphSpec(value)` | Reads a spec, refusing a key the grammar does not have, and returns the spec or its problems, those between the keys that did read among them |
-| `readGraphSpec(value)` | Reads a spec, refusing a key the grammar does not have, and returns the spec or its problems, those between the keys that did read among them |
-| `specJsonSchema()` | The keys, types and enumerated values the spec reader accepts, as a JSON Schema read off its own guards |
-| `specJsonSchema()` | The keys, types and enumerated values the spec reader accepts, as a JSON Schema read off its own guards |
 | `specJsonSchema()` | The keys, types and enumerated values the spec reader accepts, as a JSON Schema read off its own guards |
 | `GRAPH_DEFAULTS` | The value every unset key of a spec takes |
 | `statedSpec(spec)` | The spec as written down: only what differs from `GRAPH_DEFAULTS` |
@@ -88,10 +82,6 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `widthAt(channel, px)` | A width channel stated `px` thick, its field over the range the resolver gives it there |
 | `resolveGraphSpec(spec, graph)` | The spec as drawn on a graph: every default filled, each domain measured and the walk lanes' colours assigned, and beside it each fallback taken, as `{ path, code, level, stated, drew, reason }` |
 | `resolvedSpecOf(value, graph)` | Reads a spec and resolves it on a graph, as `graphSpecOf` then `resolveGraphSpec` |
-| `requirementOf(p)` (`grammar/read`) | Whether a key must be stated wherever its part is, only in one of the shapes its part takes, or never |
-| `specPaths()` (`grammar/read`) | Every path the spec reader accepts, from its own guards |
-| `requirementOf(p)` (`grammar/read`) | Whether a key must be stated wherever its part is, only in one of the shapes its part takes, or never |
-| `specPaths()` (`grammar/read`) | Every path the spec reader accepts, from its own guards |
 | `requirementOf(p)` (`grammar/read`) | Whether a key must be stated wherever its part is, only in one of the shapes its part takes, or never |
 | `specPaths()` (`grammar/read`) | Every path the spec reader accepts, from its own guards |
 | `HOST_DRAWN` (`grammar/spec`) | The spec keys a host draws or reads rather than core, each with why |

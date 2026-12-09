@@ -117,8 +117,9 @@ docs/spec.md and in docs/cli.md.
     its tables or its tube map draw for some value, and every value of its table
     to draw apart from each other value and from the key left unset
 - **A key only a host draws.** Add it to `HOST_DRAWN` in `spec.ts` by its whole
-  path, with what the host does with it. `bandage-figure` then refuses it
-  (`hostRefusals`), unless `CLI_READS` in `cli/graphData.ts` lists it
+  path, with what the host does with it. `bandage-figure` then draws without it
+  and names it `host-drawn` (`cliFallbacks`), unless `CLI_READS` in
+  `cli/graphData.ts` lists it
 - **A field.**
   - Add it to its rows' table in `spec.ts`: `NODE_FIELDS`, `LINK_FIELDS`,
     `LANE_FIELDS`, `SITE_FIELDS`, `THREAD_FIELDS` or `ROW_FIELDS`
@@ -303,7 +304,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
 - **`data.hops`** is the other measure, a whole number of link hops a cut of a
   `tabix` segment index follows past the region, as GGV's `GfaTabixAdapter` cuts
   by segment. Only a host with such a cut reads it, and `bandage-figure`, whose
-  cuts keep bp, refuses it for every source it reads
+  cuts keep bp, draws without it for every source it reads and names it
+  `host-drawn`
 - **`transform`** holds the steps that run on the graph before layout. Each runs
   at most once, in the order `fold`, `merge`, `unstrand`, and the reader refuses
   any other order
@@ -496,8 +498,10 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
 - **`level`** is one of three:
   - `inapplicable`, a well-formed key this drawing has no use for: another
     layout mode's, or one whose own part is off or missing
-    (`grammar/inapplicable.ts`). The drawing is made without it. A key stated
-    `false` asks for nothing, so it is never one
+    (`grammar/inapplicable.ts`), or one the entry point drawing it has no use
+    for, `bandage-figure`'s `host-drawn` and `source-inapplicable`
+    (`cli/graphData.ts` `cliFallbacks`). The drawing is made without it. A key
+    stated `false` asks for nothing, so it is never one
   - `unhonoured`, a well-formed key this graph cannot draw as stated: a name
     that matches nothing (`grammar/unmatched.ts`), a reference its `SN` tags
     overrule, a fold that folds nothing, a field with no data
@@ -616,7 +620,7 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
 - **`HOST_DRAWN` in `spec.ts` lists them**, each by its whole path, so a key no
   host reads cannot hide under a part one does. docs/spec.md marks each
   **Host**, and docs/cli.md's tables say which `bandage-figure` reads and which
-  it refuses
+  it draws without
 - **A host's pane draws** `hover`, `extent`, `heightMode`, `growMaxHeight`,
   `strip.show`, `labels.repeats.show` (GGV's names over repeats, off unless
   stated as GGV's are), `repeats.data.track` and `repeats.key`: a figure has no
@@ -624,6 +628,17 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
 - **A host's adapter or the CLI reads** the keys of `data` and `genes.data` that
   say where a source is and how much of it to read, before core is handed a
   graph
+- **A host-drawn key is never a refusal where no host draws it**, so
+  `bandage-figure` draws a spec a pane wrote (`cliFallbacks`, `HOST_ONLY`)
+  - It draws without every host-drawn key it neither reads nor draws, the pane's
+    keys, `genes.data`'s `hubs`, `assembly` and `track`, `data.hops`,
+    `data.resolution` and `data.samples` among them, and names each as a
+    `host-drawn` fallback
+  - A `data` key that picks what another kind of source reads, as `data.context`
+    beside a GFA file read whole, is drawn without as `source-inapplicable`
+  - It stops only where no figure can be made as asked (`cliRefusals`): no
+    `data.url`, no `data.region` for a cut, a region past `data.limits.bp`, a
+    `tabix` index
 - **Every other key core draws.** `everyKeyDrawn.test.ts` holds each to change
   what core's figure, its tables or its tube map draw for some value: no value
   the reader accepts draws as another or as nothing

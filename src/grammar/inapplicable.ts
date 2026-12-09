@@ -187,7 +187,7 @@ function unknownOffOrdinal(
   })
 }
 
-const asksForSomething = (stated: unknown) =>
+export const asksForSomething = (stated: unknown) =>
   stated !== undefined && stated !== false
 
 // The stated keys this drawing has no use for: another layout mode's, or one

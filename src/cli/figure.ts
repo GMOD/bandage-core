@@ -23,6 +23,7 @@ import { specFigureInputs } from '../specFigure'
 import { decodeText } from './decodeText'
 import {
   checkHonoured,
+  cliFallbacks,
   dataFormat,
   fallbackWarnings,
   isUrl,
@@ -226,7 +227,11 @@ async function renderSpec(spec: GraphSpec, base: string) {
   const abridged = 'abridged' in source ? source.abridged : undefined
   const figure = { ...options, abridged }
   const scene = figureScene(graph, layout, figure)
-  for (const warning of fallbackWarnings(scene.fallbacks, graph, source.name)) {
+  for (const warning of fallbackWarnings(
+    [...cliFallbacks(spec), ...scene.fallbacks],
+    graph,
+    source.name,
+  )) {
     console.warn(`bandage-figure: ${warning}`)
   }
   if (abridged && hollowWalks(abridged).length > 0) {
