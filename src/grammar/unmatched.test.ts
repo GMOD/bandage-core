@@ -334,3 +334,39 @@ test("a fold step's sites on a graph without walks are named", async () => {
     )
   }
 })
+
+test('a figure with no host names what only it can know: genes picked where it was handed none, and a fold to auto that comes to under the 50 bp walks fold from, which a pane at its view leaves to its zoom', async () => {
+  const picked: GraphSpec = {
+    ...ORDERED,
+    genes: { data: { names: ['GENEA'] } },
+  }
+  const drawn = await drawing(picked)
+  expect(drawn.svg).toBe((await drawing(ORDERED)).svg)
+  expect(drawn.fallbacks).toContainEqual(
+    expect.objectContaining({
+      path: 'genes.data.names',
+      code: 'needs-genes',
+      level: 'inapplicable',
+    }),
+  )
+  const auto: GraphSpec = {
+    ...ORDERED,
+    transform: [{ type: 'fold', threshold: 'auto' }],
+  }
+  const { graph, layout, fallbacks } = await drawing(auto)
+  expect(fallbacks).toContainEqual(
+    expect.objectContaining({
+      path: 'transform[0]',
+      code: 'fold-nothing',
+      level: 'unhonoured',
+      reason:
+        "folds nothing: walks fold to threads from 50 bp, and 'auto' is 10 bp at this figure's width over its region, with no host's zoom to set it",
+    }),
+  )
+  expect(
+    figureScene(graph, layout, {
+      spec: { ...auto, width: 600, height: 300 },
+      view: { scaleX: 1, scaleY: 1, translateX: 0, translateY: 0 },
+    }).fallbacks.map(f => f.code),
+  ).not.toContain('fold-nothing')
+})

@@ -160,7 +160,7 @@ Auto-generated from the field tables in `spec.ts` and the reader's answer to eac
 | Nodes | `rank` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
 | Nodes | `position` | `nodes.encoding.color`, `labels.nodes` |
 | Nodes | `frequency` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
-| Nodes | `lifted` | `nodes.encoding.opacity`, `labels.nodes` |
+| Nodes | `lifted` | `nodes.encoding.opacity` |
 | Nodes | a column of `data.nodes` | `nodes.encoding.color`, `labels.nodes` |
 | Links | `from` | `links.encoding.color` |
 | Links | `to` | `links.encoding.color` |

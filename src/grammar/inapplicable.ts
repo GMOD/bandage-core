@@ -1,4 +1,6 @@
-import { modeUsesLayoutEngine } from '../layoutModes.ts'
+import { isBackbone } from '../anchoredNodes.ts'
+import { ROWS_MODE } from '../layoutModeValues.ts'
+import { layoutModeByValue, modeUsesLayoutEngine } from '../layoutModes.ts'
 import { fallbackOf, statedAt } from './fallbacks.ts'
 import { BOX_MODES } from './spec.ts'
 
@@ -13,13 +15,14 @@ interface Unused {
   drew?: unknown
 }
 
+const FIGURE_MODES = ['anchored', 'ordered', 'samplerows']
+
 const ENGINE_KEYS = [
   'layout.engine',
   'layout.quality',
   'layout.spread',
   'layout.spacing',
   'layout.separation',
-  'layout.linear',
 ]
 
 const under = (
@@ -30,7 +33,7 @@ const under = (
 
 function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
   const boxes = BOX_MODES.some(m => m === mode)
-  const drawsNodes = !boxes && mode !== 'walkrows'
+  const drawsNodes = !boxes && mode !== ROWS_MODE
   const picture = boxes ? 'tubes through boxes' : 'a bar for each walk'
   const autoFold = (spec.transform ?? []).findIndex(
     step => step.type === 'fold' && step.threshold === 'auto',
@@ -82,10 +85,70 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
   ]
 }
 
+function unavailableMode(mode: string, graph: Graph): Unused[] {
+  const figured = FIGURE_MODES.some(m => m === mode)
+  return figured && !layoutModeByValue(mode).available(graph)
+    ? under(
+        ['layout.mode'],
+        'mode-unavailable',
+        `cannot lay out this graph, which has ${graph.nodes.some(isBackbone) ? 'no node off its reference' : 'no reference'}: laid out by force`,
+      ).map(unused => ({ ...unused, drew: 'force' }))
+    : []
+}
+
+function unusedUnderALift(
+  spec: GraphSpec,
+  resolved: ResolvedGraphSpec,
+  lifted: number,
+  graph: Graph,
+): Unused[] {
+  const fadesByLifted = resolved.nodes?.encoding?.opacity?.field === 'lifted'
+  return lifted === 0
+    ? [
+        ...under(
+          spec.resolve?.scale?.color === 'shared'
+            ? ['resolve.scale.color']
+            : [],
+          'needs-walks',
+          'puts every lifted walk on one colour scale, and no walk is lifted',
+        ),
+      ]
+    : [
+        ...under(
+          resolved.nodes?.encoding?.color?.field === 'position'
+            ? []
+            : ['nodes.encoding.color.scale', 'nodes.encoding.color.legend'],
+          'lifted-over',
+          'paints no node while a walk is lifted: what a lifted walk takes draws as the walk, and the rest in one faded ink',
+        ),
+        ...(fadesByLifted
+          ? []
+          : [
+              {
+                path: 'nodes.encoding.opacity',
+                code: 'lifted-over' as const,
+                reason:
+                  "fades nothing while a walk is lifted unless by 'lifted': what no lifted walk takes draws at full ink",
+                drew: { value: 1 },
+              },
+            ]),
+        ...under(
+          graph.threadFold ? ['deletions.encoding'] : [],
+          'lifted-over',
+          'is not drawn while a walk is lifted on a graph folded to threads, where a skip draws as the threads that take it',
+        ),
+        ...under(
+          graph.threadFold ? [] : ['labels.shares.show'],
+          'lifted-over',
+          'writes no share while a walk is lifted on a graph not folded, where no length is written',
+        ),
+      ]
+}
+
 const hasFold = (spec: GraphSpec) =>
   (spec.transform ?? []).some(step => step.type === 'fold')
 
-function unusedWithoutItsPart(spec: GraphSpec): Unused[] {
+function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
   return [
     ...(!hasFold(spec)
       ? under(
@@ -107,7 +170,7 @@ function unusedWithoutItsPart(spec: GraphSpec): Unused[] {
           'arranges panels, and no facet.field splits the drawing into any',
         )
       : []),
-    ...(spec.rows?.show === true
+    ...(spec.rows?.show === true || mode === ROWS_MODE
       ? []
       : under(
           ['rows.kept', 'rows.sort', 'rows.ribbons.show', 'rows.blocks.show'],
@@ -155,18 +218,22 @@ const VALUED_CHANNELS = [
   'tubes.encoding.strokeWidth',
 ]
 
+const oneValueDrawn = (channel: string, value: unknown): Unused => ({
+  path: `${channel}.scale`,
+  code: 'needs-field',
+  reason: `maps a field, and ${channel} has none to map: it draws every mark at the one value ${JSON.stringify(value)}`,
+  drew: { value },
+})
+
 function scaleBesideValue(spec: GraphSpec): Unused[] {
   const channels = [
     ...VALUED_CHANNELS,
     ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
   ]
-  return under(
-    channels
-      .filter(channel => statedAt(spec, `${channel}.value`) !== undefined)
-      .map(channel => `${channel}.scale`),
-    'needs-field',
-    'maps a field, and its channel states one value for every mark',
-  )
+  return channels.flatMap(channel => {
+    const value = statedAt(spec, `${channel}.value`)
+    return value === undefined ? [] : [oneValueDrawn(channel, value)]
+  })
 }
 
 const statesNeither = (spec: GraphSpec, channel: string) =>
@@ -182,17 +249,22 @@ function scaleWithNothingToMap(
     ...VALUED_CHANNELS,
     ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
   ]
-  return under(
-    channels
-      .filter(
-        channel =>
-          statesNeither(spec, channel) &&
-          statedAt(resolved, `${channel}.field`) === undefined,
-      )
-      .map(channel => `${channel}.scale`),
-    'needs-field',
-    'maps a field, and its channel states none and has none unset',
-  )
+  return channels
+    .filter(
+      channel =>
+        statesNeither(spec, channel) &&
+        statedAt(resolved, `${channel}.field`) === undefined,
+    )
+    .map(channel => {
+      const value = statedAt(resolved, `${channel}.value`)
+      return value === undefined
+        ? {
+            path: `${channel}.scale`,
+            code: 'needs-field' as const,
+            reason: `maps a field, and ${channel} has none to map: none is stated and none is its default`,
+          }
+        : oneValueDrawn(channel, value)
+    })
 }
 
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -220,23 +292,115 @@ function unknownOffOrdinal(
   })
 }
 
+const KEYED_BY_CLASS = ['nodes.encoding.color', 'links.encoding.color']
+
+const CONTINUOUS = ['domainMin', 'domainMax', 'domainMid', 'reverse', 'clamp']
+
+const article = (word: string) => (/^[aeio]/.test(word) ? 'an' : 'a')
+
+// a walk's scheme is its colour family, whatever its scale
+const keysUnreadBy = (type: string, channel: string) =>
+  type === 'identity'
+    ? [
+        ...CONTINUOUS,
+        'domain',
+        'range',
+        channel.startsWith('walks[') ? 'scheme.extent' : 'scheme',
+      ]
+    : type === 'ordinal' || type === 'threshold'
+      ? CONTINUOUS
+      : []
+
+function unreadByScaleType(
+  spec: GraphSpec,
+  resolved: ResolvedGraphSpec,
+): Unused[] {
+  const channels = [
+    ...SCALED_CHANNELS,
+    ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
+  ]
+  return channels.flatMap(channel => {
+    const scale = statedAt(resolved, `${channel}.scale`)
+    const type =
+      isPlain(scale) && typeof scale.type === 'string' ? scale.type : 'linear'
+    const domainless = !(isPlain(scale) && Array.isArray(scale.domain))
+    return [
+      ...under(
+        keysUnreadBy(type, channel).map(key => `${channel}.scale.${key}`),
+        'scale-unread',
+        `is not read by ${article(type)} ${type} scale`,
+      ),
+      ...(type === 'threshold' && domainless
+        ? [
+            {
+              path: `${channel}.scale`,
+              code: 'needs-domain' as const,
+              reason:
+                'is a threshold scale and states no domain to cut at: one class',
+              drew: 'one class',
+            },
+          ]
+        : []),
+      ...under(
+        type === 'ordinal' && domainless && channel.endsWith('.color')
+          ? [
+              `${channel}.scale.unknown`,
+              ...(KEYED_BY_CLASS.includes(channel)
+                ? [`${channel}.scale.names`]
+                : []),
+            ]
+          : [],
+        'needs-domain',
+        "is read against an ordinal scale's domain, and the scale states none",
+      ),
+    ]
+  })
+}
+
+const scaleOf = (channel: unknown) =>
+  isPlain(channel) && isPlain(channel.scale) ? channel.scale : undefined
+
+function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
+  const nodes = scaleOf(resolved.nodes?.encoding?.strokeWidth)
+  const links = scaleOf(resolved.links?.encoding?.strokeWidth)
+  const shared =
+    resolved.resolve?.scale?.strokeWidth !== 'independent' &&
+    nodes !== undefined &&
+    links !== undefined &&
+    nodes.domainMax === links.domainMax &&
+    nodes.type === links.type
+  return shared
+    ? under(
+        [
+          'links.encoding.strokeWidth.legend',
+          'links.encoding.strokeWidth.scale.names',
+        ],
+        'key-shared',
+        "is keyed with the nodes' thickness, which links share under resolve.scale.strokeWidth 'shared'",
+      )
+    : []
+}
+
 export const asksForSomething = (stated: unknown) =>
   stated !== undefined && stated !== false && stated !== null
 
-// The stated keys this drawing has no use for: another layout mode's, or one
-// whose own part the spec leaves off
 export function inapplicableFallbacks(
   spec: GraphSpec,
   resolved: ResolvedGraphSpec,
   mode: string,
   graph: Graph,
+  lifted: number,
 ) {
   return [
+    ...unavailableMode(mode, graph),
     ...unusedByMode(spec, mode, graph),
     ...scaleBesideValue(spec),
-    ...unusedWithoutItsPart(spec),
+    ...unusedWithoutItsPart(spec, mode),
+    ...unusedUnderALift(spec, resolved, lifted, graph),
     ...scaleWithNothingToMap(spec, resolved),
     ...unknownOffOrdinal(spec, resolved),
+    ...unreadByScaleType(spec, resolved),
+    ...linkKeySharedWithNodes(resolved),
   ]
     .filter(({ path }) => asksForSomething(statedAt(spec, path)))
     .map(({ path, code, reason, drew }) =>

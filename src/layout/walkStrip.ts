@@ -61,8 +61,6 @@ interface StripSpec {
   walks?: readonly { name: string }[]
 }
 
-// rows.kept's samples or sample#haplotypes in its order, `lifted` standing
-// for the lifted walks' haplotypes, and else data.haplotypes'
 function keptRows(spec: StripSpec) {
   const kept = spec.rows?.kept ?? []
   const lifted = (spec.walks ?? []).map(walk => haplotypeNamed(walk.name))
@@ -73,14 +71,11 @@ function keptRows(spec: StripSpec) {
     : spec.data?.haplotypes?.map(haplotypeNamed)
 }
 
-// rows.sort shared: each row under the one it shares the most sequence with
 function sharedOrder<R extends WalkRow>(reference: R, rows: readonly R[]) {
   const all = [reference, ...rows]
   return sharedRowOrder(all).flatMap(i => (i > 0 ? [all[i]!] : []))
 }
 
-// The strip a spec's rows.show asks for, read off the graph: the rows
-// rows.kept keeps, in rows.sort's order, the reference row boxing `genes`
 export function specWalkStrip(
   graph: Graph,
   spec: StripSpec,

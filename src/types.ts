@@ -220,6 +220,8 @@ export interface Graph {
   // the unfolded graph's departures name, which the fold keeps no table of
   // why a fold step left the walks unfolded (foldedCut's foldRefusal)
   foldRefusal?: string
+  // why a fold to `auto` folded no walk, which only a figure with no zoom names
+  autoFoldShortfall?: string
   threadFold?: {
     belowBp: number
     haplotypes: number

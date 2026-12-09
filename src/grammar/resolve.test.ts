@@ -639,22 +639,28 @@ test('a scale on a channel that maps no field is named: one with no field unset,
   expect(
     fallbacks
       .filter(f => f.code === 'needs-field')
-      .map(({ path, level, reason }) => [path, level, reason]),
+      .map(({ path, level, reason, drew }) => [path, level, reason, drew]),
   ).toEqual([
     [
       'nodes.encoding.strokeWidth.scale',
       'inapplicable',
-      'maps a field, and its channel states one value for every mark',
+      'maps a field, and nodes.encoding.strokeWidth has none to map: it draws every mark at the one value 4',
+      { value: 4 },
     ],
-    ...[
+    [
       'nodes.encoding.color.scale',
-      'links.encoding.color.scale',
-      'deletions.encoding.strokeWidth.scale',
-    ].map(path => [
-      path,
       'inapplicable',
-      'maps a field, and its channel states none and has none unset',
-    ]),
+      'maps a field, and nodes.encoding.color has none to map: it draws every mark at the one value "#3498db"',
+      { value: '#3498db' },
+    ],
+    ...['links.encoding.color', 'deletions.encoding.strokeWidth'].map(
+      channel => [
+        `${channel}.scale`,
+        'inapplicable',
+        `maps a field, and ${channel} has none to map: none is stated and none is its default`,
+        null,
+      ],
+    ),
   ])
   expect(
     resolved({ nodes: { encoding: { color: { scale } } } }, hbb).fallbacks.map(

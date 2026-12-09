@@ -37,12 +37,15 @@ export function autoFoldBp(graph: Graph, spec: GraphSpec) {
   return Math.round((FOLD_PX * span) / (spec.width ?? GRAPH_DEFAULTS.width))
 }
 
-const underThreadFold = (graph: Graph, threshold: FoldStep['threshold']) =>
-  typeof threshold === 'number' &&
-  threshold > 0 &&
+const walksStayUnfolded = (graph: Graph, threshold: number) =>
   threshold < THREAD_FOLD_MIN_BP &&
   !graph.reads &&
   !!graph.paths?.some(path => path.nodeIds.length > 0)
+
+const underThreadFold = (graph: Graph, threshold: FoldStep['threshold']) =>
+  typeof threshold === 'number' &&
+  threshold > 0 &&
+  walksStayUnfolded(graph, threshold)
 
 function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
   const threshold =
@@ -62,7 +65,15 @@ function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
         ? 'nothing is under a threshold of 0 bp'
         : undefined)
   const drawn = cut ? cut.graph : (specTubeMapFold(graph, spec)?.graph ?? graph)
-  return foldRefusal === undefined ? drawn : { ...drawn, foldRefusal }
+  const autoFoldShortfall =
+    cut && step.threshold === 'auto' && walksStayUnfolded(graph, threshold)
+      ? `walks fold to threads from ${THREAD_FOLD_MIN_BP} bp, and 'auto' is ${threshold} bp at this figure's width over its region`
+      : undefined
+  return foldRefusal !== undefined
+    ? { ...drawn, foldRefusal }
+    : autoFoldShortfall === undefined
+      ? drawn
+      : { ...drawn, autoFoldShortfall }
 }
 
 function stepStrands(graph: Graph) {

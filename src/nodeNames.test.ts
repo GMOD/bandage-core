@@ -73,7 +73,7 @@ test('the reader takes a column only where data.nodes names a table', () => {
     {
       path: 'labels.nodes.field',
       message:
-        'takes one of node, order, depth, haplotypes, length, rank, position, frequency, lifted, or a column of data.nodes',
+        'takes one of node, order, depth, haplotypes, length, rank, position, frequency, or a column of data.nodes',
     },
   ])
 })

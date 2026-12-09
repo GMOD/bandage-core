@@ -1,3 +1,4 @@
+import { ROWS_MODE } from '../layoutModeValues.ts'
 import { panSNMatchesPrefix, panSNSample } from '../pansn.ts'
 import { pathOrigin, walkNamed } from '../pathAnchoring.ts'
 import { fallbackOf } from './fallbacks.ts'
@@ -6,18 +7,19 @@ import type { Graph } from '../types.ts'
 import type { Fallback } from './fallbacks.ts'
 import type { GraphSpec } from './spec.ts'
 
-// A row is a haplotype's, so a walk named in full or by a piece names its
-// haplotype's row, and a sample every haplotype of it
 export const haplotypeNamed = (name: string) =>
   pathOrigin(name).name.split('#').slice(0, 2).join('#')
 
 const pathNames = (graph: Graph) => (graph.paths ?? []).map(path => path.name)
 
+const rowsDrawn = (spec: GraphSpec) =>
+  spec.rows?.show === true || spec.layout?.mode === ROWS_MODE
+
 function unmatchedHaplotypes(spec: GraphSpec, graph: Graph) {
   const origins = pathNames(graph).map(name => pathOrigin(name).name)
   const lists = [
     ['data.haplotypes', spec.data?.haplotypes ?? []],
-    ['rows.kept', spec.rows?.show === true ? (spec.rows.kept ?? []) : []],
+    ['rows.kept', rowsDrawn(spec) ? (spec.rows?.kept ?? []) : []],
   ] as const
   return lists.flatMap(([path, names]) =>
     names.flatMap((name, i) =>
@@ -98,8 +100,6 @@ function unmatchedSites(spec: GraphSpec, graph: Graph) {
   )
 }
 
-// facet.sort's names as the panels': a walk by the rule every key names one
-// by, and under `sample` a sample, or a walk for its sample
 export function panelsSorted(
   spec: GraphSpec,
   liftedWalks: readonly string[],

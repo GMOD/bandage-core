@@ -725,24 +725,36 @@ const fieldValueText = (field: string, value: number) =>
       ? `${roundDepth(value * 100)}%`
       : groupDigits(roundDepth(value))
 
+const isContinuous = (scale: ColorScale | NumberScale | undefined) =>
+  scale?.type === undefined ||
+  scale.type === 'linear' ||
+  scale.type === 'log' ||
+  scale.type === 'sqrt'
+
 function keyValues(
   scale: ColorScale | NumberScale | undefined,
   values: () => readonly FieldValue[],
 ) {
-  const min = scale?.domainMin
-  const max = scale?.domainMax
+  const min = isContinuous(scale) ? scale?.domainMin : undefined
+  const max = isContinuous(scale) ? scale?.domainMax : undefined
   return min !== undefined && max !== undefined
     ? Array.from(
         { length: KEY_SAMPLES },
         (_, i) => min + ((max - min) * i) / (KEY_SAMPLES - 1),
       )
-    : [...new Set(scale?.domain ?? values())]
+    : [
+        ...new Set(
+          (scale?.type === 'identity' ? undefined : scale?.domain) ?? values(),
+        ),
+      ]
         .filter(value => value !== '')
         .slice(0, KEY_SAMPLES)
 }
 
 const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
-  scale?.domainMin === undefined || scale.domainMax === undefined
+  !isContinuous(scale) ||
+  scale?.domainMin === undefined ||
+  scale.domainMax === undefined
     ? undefined
     : scale.domainMin === scale.domainMax
       ? fieldValueText(field, scale.domainMin)

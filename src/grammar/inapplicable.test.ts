@@ -98,12 +98,6 @@ const CASES: readonly Case[] = [
     'engine-inapplicable',
   ],
   [
-    { layout: { mode: 'ordered', linear: true } },
-    ORDERED,
-    'layout.linear',
-    'engine-inapplicable',
-  ],
-  [
     { layout: { engine: 'stress', quality: 4 } },
     { layout: { engine: 'stress' } },
     'layout.quality',
@@ -265,7 +259,74 @@ const CASES: readonly Case[] = [
   ],
 ]
 
-test.each(CASES)(
+const MORE_CASES: readonly Case[] = [
+  [
+    {
+      ...LIFTED,
+      nodes: { encoding: { color: { ...byDepth, scale: { reverse: true } } } },
+    },
+    { ...LIFTED, nodes: { encoding: { color: byDepth } } },
+    'nodes.encoding.color.scale',
+    'lifted-over',
+  ],
+  [
+    { ...ORDERED, resolve: { scale: { color: 'shared' } } },
+    ORDERED,
+    'resolve.scale.color',
+    'needs-walks',
+  ],
+  [
+    {
+      ...ORDERED,
+      nodes: {
+        encoding: {
+          color: { ...byDepth, scale: { type: 'ordinal', domainMid: 3 } },
+        },
+      },
+    },
+    {
+      ...ORDERED,
+      nodes: {
+        encoding: { color: { ...byDepth, scale: { type: 'ordinal' } } },
+      },
+    },
+    'nodes.encoding.color.scale.domainMid',
+    'scale-unread',
+  ],
+  [
+    {
+      ...ORDERED,
+      nodes: {
+        encoding: {
+          color: { ...byDepth, scale: { type: 'ordinal', unknown: '#000000' } },
+        },
+      },
+    },
+    {
+      ...ORDERED,
+      nodes: {
+        encoding: { color: { ...byDepth, scale: { type: 'ordinal' } } },
+      },
+    },
+    'nodes.encoding.color.scale.unknown',
+    'needs-domain',
+  ],
+  [
+    {
+      ...ORDERED,
+      links: {
+        encoding: {
+          strokeWidth: { ...byDepth, legend: { title: 'Taken by' } },
+        },
+      },
+    },
+    { ...ORDERED, links: { encoding: { strokeWidth: byDepth } } },
+    'links.encoding.strokeWidth.legend',
+    'key-shared',
+  ],
+]
+
+test.each([...CASES, ...MORE_CASES])(
   '%j draws as %j does, and names %s as %s',
   async (stated, baseline, path, code) => {
     const drawn = await drawing(stated)
@@ -400,4 +461,80 @@ test('a lightness stated beside a band by reaching is named, since a stepped ban
       sites: { encoding: { lightness: { legend: { title: 'short' } } } },
     }),
   ).toEqual([])
+})
+
+test('under walkrows, where the rows are the drawing, no rows key is named for want of rows.show, and a row kept that no walk bears is', () => {
+  const spec: GraphSpec = {
+    layout: { mode: 'walkrows' },
+    rows: {
+      kept: ['EUR1', 'NOPE'],
+      sort: 'shared',
+      ribbons: { show: true },
+      blocks: { show: true },
+    },
+  }
+  const { fallbacks } = resolveGraphSpec(spec, loadGraph(GFA, 'toy'))
+  expect(fallbacks.map(f => f.code)).not.toContain('not-shown')
+  expect(
+    fallbacks.filter(f => f.path.startsWith('rows')).map(f => [f.path, f.code]),
+  ).toEqual([['rows.kept[1]', 'haplotype-unmatched']])
+})
+
+test('a scale over a channel that draws one value, stated or a default a host laid under it, says the channel has no field to map and names the value drawn', () => {
+  const scale = { type: 'log' } as const
+  const { fallbacks } = resolveGraphSpec(
+    { nodes: { encoding: { strokeWidth: { value: 12, scale } } } },
+    loadGraph(GFA, 'toy'),
+  )
+  expect(fallbacks.filter(f => f.code === 'needs-field')).toEqual([
+    {
+      path: 'nodes.encoding.strokeWidth.scale',
+      code: 'needs-field',
+      level: 'inapplicable',
+      stated: scale,
+      drew: { value: 12 },
+      reason:
+        'maps a field, and nodes.encoding.strokeWidth has none to map: it draws every mark at the one value 12',
+    },
+  ])
+})
+
+test('a key drawn as something else says what: a threshold scale with no cuts one class, a log scale over progress one colour, a mode that cannot lay the graph out force', () => {
+  const walked = loadGraph(GFA, 'toy')
+  const named = (spec: GraphSpec, graph = walked) =>
+    resolveGraphSpec(spec, graph)
+      .fallbacks.filter(f => f.drew !== null && f.level !== 'default')
+      .map(({ path, code, level, drew }) => [path, code, level, drew])
+  expect(
+    named({
+      nodes: {
+        encoding: { color: { ...byDepth, scale: { type: 'threshold' } } },
+      },
+    }),
+  ).toEqual([
+    ['nodes.encoding.color.scale', 'needs-domain', 'inapplicable', 'one class'],
+  ])
+  expect(
+    named({
+      walks: [
+        {
+          name: 'EUR1#1',
+          encoding: { color: { field: 'progress', scale: { type: 'log' } } },
+        },
+      ],
+    }),
+  ).toEqual([
+    [
+      'walks[0].encoding.color.scale',
+      'log-from-zero',
+      'unhonoured',
+      'one colour',
+    ],
+  ])
+  expect(
+    named(
+      { layout: { mode: 'anchored' } },
+      loadGraph('S\ta\tACGT\nS\tb\tAC\nL\ta\t+\tb\t+\t0M', 'bare'),
+    ),
+  ).toEqual([['layout.mode', 'mode-unavailable', 'unhonoured', 'force']])
 })

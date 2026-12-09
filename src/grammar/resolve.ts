@@ -183,6 +183,11 @@ const hasDomain = (scale: ColorScale | NumberScale) =>
   scale.domain !== undefined ||
   (scale.domainMin !== undefined && scale.domainMax !== undefined)
 
+const unlessStated = (
+  scale: ColorScale | NumberScale,
+  ends: { domainMin: number; domainMax: number },
+) => (hasDomain(scale) ? {} : ends)
+
 function nodeColor(
   channel: ColorChannel<NodeColumn> | undefined,
   context: Context,
@@ -320,7 +325,14 @@ function depthSqrt(
   return mean > 0
     ? {
         ...channel,
-        scale: { ...depthSqrtScale(mean, thickness), ...scale, type: 'sqrt' },
+        scale: {
+          ...depthSqrtScale(mean, thickness),
+          ...(scale.domain === undefined
+            ? {}
+            : { domainMin: undefined, domainMax: undefined }),
+          ...scale,
+          type: 'sqrt',
+        },
       }
     : uniform(
         context,
@@ -370,10 +382,12 @@ function nodeWidth(
           ? {
               ...channel,
               scale: {
-                domainMin: 0,
-                domainMax: context.shared
-                  ? mostPasses(graph)
-                  : mostNodePasses(graph),
+                ...unlessStated(scale, {
+                  domainMin: 0,
+                  domainMax: context.shared
+                    ? mostPasses(graph)
+                    : mostNodePasses(graph),
+                }),
                 range: [MIN_WALKS_PX, NODE_PX],
                 ...scale,
                 type: 'linear',
@@ -436,16 +450,18 @@ function linkWidth(
             : 'by walks in a graph without walks: one width',
           LINK_PX,
         )
-      : isDepthLinear(channel) && shareNodes
+      : isDepthLinear(channel) && shareNodes && !hasDomain(scale)
         ? { ...channel, scale: { ...shareNodes, ...scale } }
         : {
             ...channel,
             scale: aboveZeroUnderLog(
               {
-                domainMin: 0,
-                domainMax: isDepthLinear(channel)
-                  ? mostPasses(graph, false)
-                  : extent(values()).max,
+                ...unlessStated(scale, {
+                  domainMin: 0,
+                  domainMax: isDepthLinear(channel)
+                    ? mostPasses(graph, false)
+                    : extent(values()).max,
+                }),
                 range: [MIN_WALKS_PX, nodeThickness(nodes)],
                 ...scale,
               },
@@ -506,8 +522,10 @@ function opacity<F extends string>(
           ...channel,
           scale: aboveZeroUnderLog(
             {
-              domainMin: min,
-              domainMax: max,
+              ...unlessStated(channel.scale ?? {}, {
+                domainMin: min,
+                domainMax: max,
+              }),
               range: [FADED_ALPHA, 1],
               ...channel.scale,
             },
@@ -713,7 +731,7 @@ function laneChannel(
           scale: {
             ...(field === 'position'
               ? { ...positionDomain(context), invalid: OFF_REFERENCE_COLOR }
-              : { domainMin: 0, domainMax: 1 }),
+              : unlessStated(scale, { domainMin: 0, domainMax: 1 })),
             ...scale,
             type: scale.type ?? 'linear',
             scheme:
@@ -893,6 +911,20 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
           ]
         : [],
     ),
+    ...lifted.flatMap(({ walk, at }) => {
+      const color = colors.get(walk.name)
+      return color?.field === 'progress' && color.scale?.type === 'log'
+        ? [
+            fallbackOf(
+              spec,
+              `walks[${at}].encoding.color.scale`,
+              'log-from-zero',
+              'is a log scale over progress, which runs from 0 where a log scale cannot start: one colour',
+              'one colour',
+            ),
+          ]
+        : []
+    }),
     ...lifted.flatMap(({ walk, at }) =>
       walk.passes?.length && colors.get(walk.name)?.field !== 'pass'
         ? [
@@ -1056,7 +1088,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
       ...context.fallbacks,
       ...unmatchedFallbacks(spec, graph),
       ...(panels?.fallbacks ?? []),
-      ...inapplicableFallbacks(spec, resolved, mode, graph),
+      ...inapplicableFallbacks(spec, resolved, mode, graph, liftedWalks.length),
       ...(splitsByWalks && !panels
         ? [
             fallbackOf(

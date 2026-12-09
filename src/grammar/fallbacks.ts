@@ -25,6 +25,8 @@ export const FALLBACK_CODES = {
   'paths-uncoloured': 'unhonoured',
   'widths-uncounted': 'unhonoured',
   'graph-unfolded': 'unhonoured',
+  'mode-unavailable': 'unhonoured',
+  'log-from-zero': 'unhonoured',
   'mode-inapplicable': 'inapplicable',
   'engine-inapplicable': 'inapplicable',
   'needs-fold': 'inapplicable',
@@ -36,6 +38,11 @@ export const FALLBACK_CODES = {
   'needs-reference-axis': 'inapplicable',
   'needs-view': 'inapplicable',
   'needs-walk-rows': 'inapplicable',
+  'needs-genes': 'inapplicable',
+  'needs-domain': 'inapplicable',
+  'scale-unread': 'inapplicable',
+  'lifted-over': 'inapplicable',
+  'key-shared': 'inapplicable',
   'not-shown': 'inapplicable',
   'walk-repeated': 'inapplicable',
   'color-shared': 'inapplicable',
@@ -48,10 +55,7 @@ export type FallbackCode = keyof typeof FALLBACK_CODES
 export const isFallbackCode = (code: string): code is FallbackCode =>
   Object.hasOwn(FALLBACK_CODES, code)
 
-/**
- * A key the drawing was made without, or with another value than the spec
- * gave; `reason` reads after `path`
- */
+// `reason` reads after `path`
 export interface Fallback {
   path: string
   code: FallbackCode
@@ -70,7 +74,6 @@ const isList = (value: unknown): value is readonly unknown[] =>
 const stepInto = (value: unknown, key: string) =>
   isList(value) ? value[Number(key)] : isPlain(value) ? value[key] : undefined
 
-// the value a spec states at a path, as `walks[2].name`
 export const statedAt = (spec: unknown, path: string) =>
   path
     .split(/[.[\]]/)

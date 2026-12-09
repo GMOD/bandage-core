@@ -789,7 +789,11 @@ const labels = shape({
   reference: oneState(
     shape({ field: oneOf(REFERENCE_LABEL_FIELDS), value: text }),
   ),
-  nodes: shape({ field: nodeColumn }),
+  nodes: shape({
+    field: refusing(nodeColumn, value =>
+      typeof value === 'string' ? ONLY_FADED[value] : undefined,
+    ),
+  }),
 })
 
 const facet = shape({
@@ -1018,7 +1022,7 @@ function nodeFieldProblems(read: GraphSpec) {
     {
       path: 'labels.nodes.field',
       field: read.labels?.nodes?.field,
-      taken: NODE_FIELDS,
+      taken: NODE_COLOR_FIELDS,
     },
   ]
   return named.flatMap(({ path, field, taken }) =>

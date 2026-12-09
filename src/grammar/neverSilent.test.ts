@@ -1,0 +1,503 @@
+import { figureSvg } from '../figure.ts'
+import { figureData } from '../figureData.ts'
+import { specFigureInputs } from '../specFigure.ts'
+import { GRAPH_DEFAULTS } from './defaults.ts'
+import {
+  FOLD_500,
+  PATHS,
+  candidates,
+  channelOf,
+  digest,
+  fieldsOf,
+  fillersOf,
+  isPlain,
+  lift,
+  merged,
+  setAt,
+  stepsOf,
+} from './everyKey.fixture.ts'
+import { statedAt } from './fallbacks.ts'
+import { readGraphSpec } from './read.ts'
+import { HOST_DRAWN } from './spec.ts'
+
+import type { GeneModel } from '../genes/genePins.ts'
+import type { Fallback } from './fallbacks.ts'
+import type { SpecPath } from './read.ts'
+import type { GraphSpec } from './spec.ts'
+
+const OWN = { w: 1000, x: 1010, y: 2000, z: 4000 }
+
+const RICH = [
+  'S\ta\t*\tLN:i:1000',
+  'S\ts\t*\tLN:i:1',
+  'S\tt\t*\tLN:i:1',
+  'S\tb\t*\tLN:i:2000',
+  'S\te\t*\tLN:i:300',
+  'S\tc\t*\tLN:i:1000',
+  'S\td\t*\tLN:i:1000',
+  'S\tf\t*\tLN:i:500',
+  ...Object.entries(OWN).map(([name, bp]) => `S\t${name}\t*\tLN:i:${bp}`),
+  ...[
+    ['a', 's'],
+    ['a', 't'],
+    ['a', 'c'],
+    ['s', 'b'],
+    ['t', 'b'],
+    ['b', 'e'],
+    ['e', 'c'],
+    ['b', 'c'],
+    ['s', 'c'],
+    ['t', 'c'],
+    ['c', 'd'],
+    ['d', 'f'],
+    ...Object.keys(OWN).flatMap(name => [
+      ['c', name],
+      [name, 'd'],
+    ]),
+  ].map(([from, to]) => `L\t${from}\t+\t${to}\t+\t0M`),
+  'L\ts\t+\tb\t-\t0M',
+  'L\tb\t-\te\t+\t0M',
+  'W\tref\t0\tchr\t0\t5801\t>a>s>b>e>c>d>f',
+  'W\th1\t1\tchr\t0\t6501\t>a>t>b>c>w>d>f',
+  'W\th1\t2\tchr\t0\t4511\t>a>t>c>x>d>f',
+  'W\th2\t1\tchr\t0\t5501\t>a>t>c>y>d>f',
+  'W\th4\t1\tchr\t0\t9801\t>a>s<b>e>c>z>d>f',
+  'W\th5\t1\tchr\t0\t6801\t>a>s>b>e>c>w>d>f',
+  'W\th6\t1\tchr\t0\t7801\t>a>s>b>e>c>y>d>f',
+  'W\th7\t1\tchr\t0\t6801\t>a>s>b>e>c>w>d>f',
+  'W\th8\t1\tchr\t0\t3500\t>a>c>d>f',
+].join('\n')
+
+const gene = (name: string, start: number, end: number): GeneModel => ({
+  name,
+  refName: 'ref#0#chr',
+  start,
+  end,
+  strand: 1,
+  exons: [{ start, end }],
+})
+
+const GENES = [gene('TOY1', 200, 3800), gene('TOY2', 4400, 5200)]
+
+const FIGURE_MODES = ['force', 'anchored', 'ordered', 'samplerows'] as const
+
+const PREREQUISITES = {
+  fold: { transform: FOLD_500 },
+  walks: { walks: lift(['h1#1', 'h2#1']) },
+  rows: { rows: { show: true } },
+  genes: {},
+} satisfies Record<string, GraphSpec>
+
+type Prerequisite = keyof typeof PREREQUISITES
+
+const ALL: readonly Prerequisite[] = ['fold', 'walks', 'rows', 'genes']
+
+interface Scene {
+  name: string
+  mode: (typeof FIGURE_MODES)[number]
+  has: readonly Prerequisite[]
+  spec: GraphSpec
+}
+
+const sceneOf = (mode: Scene['mode'], has: readonly Prerequisite[]): Scene => ({
+  name: `${mode} with ${has.join(', ') || 'nothing'}`,
+  mode,
+  has,
+  spec: has.reduce<GraphSpec>(
+    (spec, prerequisite) => Object.assign(spec, PREREQUISITES[prerequisite]),
+    {
+      width: 640,
+      height: 420,
+      data: { reference: 'ref#0#chr', region: 'chr:0-5801' },
+      layout: { mode },
+    },
+  ),
+})
+
+const SCENES: readonly Scene[] = [
+  ...FIGURE_MODES.flatMap(mode => [sceneOf(mode, []), sceneOf(mode, ALL)]),
+  ...ALL.map(left =>
+    sceneOf(
+      'anchored',
+      ALL.filter(p => p !== left),
+    ),
+  ),
+]
+
+const drawings = new Map<
+  string,
+  Promise<Awaited<ReturnType<typeof draw>> | undefined>
+>()
+
+async function draw(scene: Scene, spec: GraphSpec) {
+  const inputs = await specFigureInputs(RICH, 'rich', spec, () =>
+    Promise.resolve(scene.has.includes('genes') ? GENES : undefined),
+  )
+  const svg = figureSvg(inputs.graph, inputs.layout, inputs.options).replace(
+    /<metadata>.*?<\/metadata>/,
+    '',
+  )
+  const { meta, fallbacks, ...tables } = figureData(
+    inputs.graph,
+    inputs.layout,
+    inputs.options,
+  )
+  const { spec: resolved, ...drawnMeta } = meta
+  return {
+    drawing: digest(svg + JSON.stringify({ drawnMeta, tables })),
+    fallbacks,
+    resolved,
+  }
+}
+
+function drawn(scene: Scene, spec: GraphSpec) {
+  const key = `${scene.name}\t${JSON.stringify(spec)}`
+  const out = drawings.get(key) ?? draw(scene, spec).catch(() => undefined)
+  drawings.set(key, out)
+  return out
+}
+
+const defaultAt = (path: string) =>
+  stepsOf(path).reduce<unknown>(
+    (at, step) => (isPlain(at) ? at[step] : undefined),
+    GRAPH_DEFAULTS,
+  )
+
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b)
+
+const statedPath = (path: string) => path.replaceAll('[]', '[0]')
+
+const PREFERRED_FIELDS = ['depth', 'count', 'progress', 'reaching']
+
+function channelBase(p: SpecPath) {
+  const channel = channelOf(p.path)
+  const fields = channel ? fieldsOf(channel) : []
+  const field =
+    PREFERRED_FIELDS.find(preferred => fields.includes(preferred)) ?? fields[0]
+  return channel && field !== undefined
+    ? setAt({}, stepsOf(`${channel}.field`), field)
+    : {}
+}
+
+const NUMBERS_TRIED = 3
+
+const tried = (p: SpecPath) =>
+  p.leaf === 'number' && !p.values?.length
+    ? candidates(p)
+        .filter(value => value !== 0 && value !== 1)
+        .slice(0, NUMBERS_TRIED)
+    : candidates(p)
+
+function statements(p: SpecPath) {
+  const base = channelBase(p)
+  const fallback = defaultAt(p.path)
+  return fillersOf(p).flatMap(fillers =>
+    tried(p)
+      .filter(value => !sameValue(value, fallback))
+      .map(value => ({
+        fillers,
+        base,
+        value,
+        variant: setAt(base, stepsOf(p.path), value),
+      })),
+  )
+}
+
+interface Cell {
+  scene: Scene
+  path: string
+  value: unknown
+  resolved: unknown
+}
+
+const without =
+  (prerequisite: Prerequisite) =>
+  ({ scene }: Cell) =>
+    !scene.has.includes(prerequisite)
+
+const having =
+  (prerequisite: Prerequisite) =>
+  ({ scene }: Cell) =>
+    scene.has.includes(prerequisite)
+
+const stating =
+  (...values: unknown[]) =>
+  ({ value }: Cell) =>
+    values.some(stated => sameValue(stated, value))
+
+const schemeName = (scheme: unknown) => (isPlain(scheme) ? scheme.name : scheme)
+
+const scaleOf = ({ path, resolved }: Cell) =>
+  statedAt(resolved, statedPath(path).replace(/\.scale\..*$/, '.scale'))
+
+const namingItsScheme = (cell: Cell) => {
+  const scale = scaleOf(cell)
+  return isPlain(scale) && schemeName(scale.scheme) === schemeName(cell.value)
+}
+
+const atItsMiddle = (cell: Cell) => {
+  const scale = scaleOf(cell)
+  return (
+    isPlain(scale) &&
+    typeof scale.domainMin === 'number' &&
+    typeof scale.domainMax === 'number' &&
+    cell.value ===
+      (scale.type === 'log'
+        ? Math.sqrt(scale.domainMin * scale.domainMax)
+        : (scale.domainMin + scale.domainMax) / 2)
+  )
+}
+
+const QUIET_ON_PURPOSE: readonly {
+  keys: RegExp
+  when?: (cell: Cell) => boolean
+  why: string
+}[] = [
+  {
+    keys: /\.scale\.clamp$/,
+    when: stating(true),
+    why: 'the default: a scale holds a value past its domain at the end',
+  },
+  {
+    keys: /\.(strokeWidth|opacity)\.scale\.type$/,
+    when: stating('linear'),
+    why: 'the default: a width or opacity scale is linear',
+  },
+  {
+    keys: /\.opacity\.value$/,
+    when: stating(1),
+    why: 'the default: a mark draws at full ink',
+  },
+  {
+    keys: /\.scale\.scheme(\.name)?$/,
+    when: namingItsScheme,
+    why: "the default: the scheme its channel's field takes unset",
+  },
+  {
+    keys: /\.scale\.domainMid$/,
+    when: atItsMiddle,
+    why: "the default: a ramp's middle stop sits midway through its domain",
+  },
+  {
+    keys: /^data\.haplotypes$/,
+    when: without('rows'),
+    why: 'a cut keeps them before core is handed a graph, and core reads them for the walk rows alone',
+  },
+  {
+    keys: /^data\.reference$/,
+    when: having('fold'),
+    why: "a reference no walk has, on a graph anchored by tags as a folded one is, may be a host's assembly name",
+  },
+  {
+    keys: /\.scale\.domain$/,
+    when: cell => {
+      const scale = scaleOf(cell)
+      return (
+        isPlain(scale) &&
+        (scale.type === 'ordinal' ||
+          (scale.type === 'threshold' && cell.path.startsWith('walks[]')))
+      )
+    },
+    why: 'a domain that holds none of the values drawn: an ordinal one deals them as it would unstated, and a threshold one cuts none',
+  },
+  {
+    keys: /^walks\[\]\.encoding\.color\.scale\.type$/,
+    when: stating('ordinal', 'log'),
+    why: 'a walk by progress draws one colour on an ordinal scale with no domain, as on a log one, which is named',
+  },
+  {
+    keys: /\.scale\.invalid$/,
+    why: 'paints a mark its field has no value for, and every mark of this graph has one',
+  },
+  {
+    keys: /^deletions\.encoding\.strokeWidth\.(scale|legend)\./,
+    why: 'the deletions this graph draws are each walked once, at the bottom of the range whatever the scale',
+  },
+  {
+    keys: /^nodes\.encoding\.opacity$/,
+    when: without('walks'),
+    why: 'fades what no lifted walk takes, and no walk is lifted',
+  },
+  {
+    keys: /^(ends|genes|labels\.(loops|lengths))\.show$/,
+    when: stating(false),
+    why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, no loop or length is written',
+  },
+  {
+    keys: /^layout\.linear$/,
+    why: 'draws strand arrows only where a layout unit is over 1 px, which is every arrow of this drawing',
+  },
+  {
+    keys: /^links\.encoding\.(color|opacity)\./,
+    when: having('walks'),
+    why: 'under a lift a link no lifted walk takes draws in the one faded ink, and only its arrowheads keep its own, of which this drawing has none',
+  },
+  {
+    keys: /\.strokeWidth\.(scale\.names|legend\.(title|descending))$/,
+    why: 'names the entries of the thickness key, which is drawn where widths count walks on a linear scale',
+  },
+  {
+    keys: /^frame$/,
+    when: stating('drawing'),
+    why: 'the region read is the whole drawing, so fitting either is one fit',
+  },
+  {
+    keys: /^height$/,
+    why: 'a maximum the drawing does not reach',
+  },
+  {
+    keys: /^rows\.sort$/,
+    why: 'the rows of this graph already stand in the order sharing gives them',
+  },
+  {
+    keys: /^resolve\.scale\.strokeWidth$/,
+    why: 'links measured apart from nodes span the same passes on this graph',
+  },
+]
+
+const quiet = (cell: Cell) =>
+  QUIET_ON_PURPOSE.some(
+    ({ keys, when }) => keys.test(cell.path) && (when?.(cell) ?? true),
+  )
+
+const names = (fallback: Fallback, path: string) =>
+  fallback.level !== 'default' &&
+  (fallback.path === path ||
+    path.startsWith(`${fallback.path}.`) ||
+    path.startsWith(`${fallback.path}[`) ||
+    fallback.path.startsWith(`${path}.`) ||
+    fallback.path.startsWith(`${path}[`))
+
+const read = (scene: Scene, fillers: unknown, part: unknown) =>
+  readGraphSpec(merged(merged(fillers, scene.spec), part)).spec
+
+const innermostList = (path: string) =>
+  path.includes('[]') ? path.slice(0, path.lastIndexOf('[]')) : undefined
+
+// a pass's number must stand beside its name, so it is tried against no entry
+function withoutItsList(fillers: unknown, path: string) {
+  const list = innermostList(path)
+  return list === undefined ? fillers : setAt(fillers, stepsOf(list), undefined)
+}
+
+const inapplicableAt = (fallback: Fallback, path: string) =>
+  fallback.level === 'inapplicable' &&
+  fallback.drew === null &&
+  (fallback.path === path ||
+    path.startsWith(`${fallback.path}.`) ||
+    path.startsWith(`${fallback.path}[`))
+
+interface Statement {
+  fillers: unknown
+  base: unknown
+  value: unknown
+  variant: unknown
+}
+
+// untrue: a fallback calls the key inapplicable, yet the drawing changed
+async function verdict(scene: Scene, p: SpecPath, statement: Statement) {
+  const { fillers, base, value, variant } = statement
+  const path = statedPath(p.path)
+  const stated = read(scene, fillers, variant)
+  const baseline =
+    read(scene, fillers, base) ??
+    read(scene, withoutItsList(fillers, p.path), base) ??
+    scene.spec
+  const after =
+    stated && !sameValue(stated, baseline)
+      ? await drawn(scene, stated)
+      : undefined
+  const before = await drawn(scene, baseline)
+  const unset = before && statedAt(before.resolved, path)
+  const changed = !!after && !!before && after.drawing !== before.drawing
+  return !after || !before
+    ? undefined
+    : changed
+      ? after.fallbacks.some(fallback => inapplicableAt(fallback, path)) &&
+        !before.fallbacks.some(fallback => inapplicableAt(fallback, path))
+        ? 'untrue'
+        : undefined
+      : after.fallbacks.some(fallback => names(fallback, path)) ||
+          sameValue(unset, value) ||
+          (value === false && unset === undefined) ||
+          quiet({ scene, path: p.path, value, resolved: before.resolved })
+        ? undefined
+        : 'silent'
+}
+
+async function failuresIn(
+  scene: Scene,
+  p: SpecPath,
+  stated: readonly Statement[],
+) {
+  const failures: string[] = []
+  for (const statement of stated) {
+    const failure = await verdict(scene, p, statement)
+    if (failure) {
+      failures.push(
+        `${failure}: ${JSON.stringify(statement.variant)} over ${JSON.stringify(statement.base)}`,
+      )
+    }
+  }
+  return failures
+}
+
+const SCHEMA_KEY = '$schema'
+
+const KEYS = PATHS.filter(
+  p => !Object.hasOwn(HOST_DRAWN, p.path) && p.path !== SCHEMA_KEY,
+)
+
+test.each(SCENES.map(scene => [scene.name, scene] as const))(
+  'in %s every stated key changes the drawing, is named or is quiet on purpose, and none named inapplicable changes it',
+  async (_, scene) => {
+    const failures: string[] = []
+    for (const p of KEYS) {
+      failures.push(...(await failuresIn(scene, p, statements(p))))
+    }
+    expect(failures).toEqual([])
+  },
+  600_000,
+)
+
+const TYPED_SCALES = [
+  { type: 'ordinal' },
+  { type: 'threshold', domain: [0.5, 2] },
+  { type: 'threshold' },
+  { type: 'log' },
+  { type: 'sqrt' },
+  { type: 'identity' },
+]
+
+const BARE = sceneOf('anchored', [])
+
+function scaleStatements(p: SpecPath): Statement[] {
+  const channel = channelOf(p.path)
+  const field = channel ? channelBase(p) : {}
+  return channel && p.path.includes('.scale.')
+    ? fillersOf(p).flatMap(fillers =>
+        TYPED_SCALES.flatMap(scale => {
+          const base = setAt(field, stepsOf(`${channel}.scale`), scale)
+          return tried(p).map(value => ({
+            fillers,
+            base,
+            value,
+            variant: setAt(base, stepsOf(p.path), value),
+          }))
+        }),
+      )
+    : []
+}
+
+test.each(
+  KEYS.filter(p => scaleStatements(p).length > 0).map(
+    p => [p.path, p] as const,
+  ),
+)(
+  '%s beside each scale type changes the drawing, is named or is quiet on purpose',
+  async (_, p) => {
+    expect(await failuresIn(BARE, p, scaleStatements(p))).toEqual([])
+  },
+  600_000,
+)

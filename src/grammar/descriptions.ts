@@ -296,7 +296,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     'a `walks[].passes[].pass` past the passes the walk makes, or a pass by span that takes no step of the walk',
   'gene-unmatched': 'a `genes.data.names` name no gene read has',
   'fold-nothing':
-    'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, or one under the 50 bp walks fold from',
+    'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp',
   'column-unheld': 'a node field no node of `data.nodes` has',
   'no-walks': 'widths by walks in a graph without walks',
   'no-depth': 'widths by depth where no node has any',
@@ -308,10 +308,12 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     'site bands by `reaching` where node widths count no haplotypes',
   'graph-unfolded':
     'thread widths as a share of the haplotypes on a graph not folded',
+  'mode-unavailable':
+    'a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference: laid out by force',
   'mode-inapplicable':
     "another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows",
   'engine-inapplicable':
-    "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing`, `separation` or `linear`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
+    "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
   'needs-fold':
     '`sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step',
   'needs-field':
@@ -319,13 +321,24 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'needs-plain-band':
     '`sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales',
   'needs-walks':
-    'a `facet.field` of `walk` or `sample` with fewer than two lifted walks, or `threads` with none',
+    'a `facet.field` of `walk` or `sample` with fewer than two lifted walks, and `resolve.scale.color: "shared"` or `threads` with none',
   'needs-pass-color': '`walks[].passes` on a walk not coloured by `pass`',
   'needs-ordinal-scale': '`scale.unknown` on a scale that is not ordinal',
   'needs-reference-axis': '`axis.show` on a layout whose x is not reference bp',
   'needs-view': '`frame: "view"` in a figure handed no view transform',
   'needs-walk-rows':
     'a sample table column as `facet.field` in a figure that draws nodes',
+  'log-from-zero':
+    'a `log` scale on a walk coloured by `progress`, which runs from 0 where a log scale cannot start: one colour',
+  'needs-genes': '`genes.data.names` in a figure handed no genes',
+  'needs-domain':
+    'a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none',
+  'scale-unread':
+    'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme`, for a walk its `extent` alone, on an identity one',
+  'lifted-over':
+    'what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one',
+  'key-shared':
+    'a link width\'s `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"`',
   'not-shown':
     "a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false",
   'walk-repeated': 'a walk `walks` names twice',

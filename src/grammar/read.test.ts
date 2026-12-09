@@ -300,19 +300,22 @@ test('a fold is told its threshold takes "auto" or a number, and its sites "open
   ).toBe('transform[0].sites[0].rejoins')
 })
 
-test('a node colour field the grammar does not have is not offered lifted, which a colour refuses, and a label field is', () => {
+test('a node colour or label field the grammar does not have is not offered lifted, which each refuses: lifted is drawn as node opacity alone', () => {
+  const offered =
+    'takes one of node, order, depth, haplotypes, length, rank, position, frequency, or a column of data.nodes'
   expect(
     problemsOf({ nodes: { encoding: { color: { field: 'gc' } } } }),
-  ).toEqual([
+  ).toEqual([{ path: 'nodes.encoding.color.field', message: offered }])
+  expect(problemsOf({ labels: { nodes: { field: 'gc' } } })).toEqual([
+    { path: 'labels.nodes.field', message: offered },
+  ])
+  expect(problemsOf({ labels: { nodes: { field: 'lifted' } } })).toEqual([
     {
-      path: 'nodes.encoding.color.field',
+      path: 'labels.nodes.field',
       message:
-        'takes one of node, order, depth, haplotypes, length, rank, position, frequency, or a column of data.nodes',
+        'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
     },
   ])
-  expect(problemsOf({ labels: { nodes: { field: 'gc' } } })[0]?.message).toBe(
-    'takes one of node, order, depth, haplotypes, length, rank, position, frequency, lifted, or a column of data.nodes',
-  )
 })
 
 test('a facet or tube field outside the row fields needs a sample table', () => {

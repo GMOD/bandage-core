@@ -11,6 +11,7 @@ import {
 } from './grammar/resolve'
 import { FACET_BY } from './grammar/spec'
 import { walkRowsExtent } from './layout/walkRowLayout'
+import { walkNamed } from './pathAnchoring.ts'
 import { pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds, fitTransform } from './pipeline'
 import { referenceNameOf } from './reference'
@@ -26,6 +27,7 @@ import type { GraphSpec, ResolvedGraphSpec } from './grammar/spec'
 import type { ReadoutFit } from './layout/walkRowLayout'
 import type { Graph, LayoutResult } from './types'
 import type { AxisScale } from './util/geometry'
+import type { WalkLayer } from './walkEncoding.ts'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 export type FigureSceneOptions = Pick<
@@ -55,13 +57,37 @@ export function shownGenes<G extends { name: string }>(
 // it was handed
 function figureFallbacks(
   stated: GraphSpec,
+  graph: Graph,
   layout: LayoutResult,
   o: FigureSceneOptions,
   lift: WalkLift | undefined,
 ) {
   const facetField = stated.facet?.field
   const genes = o.genes?.map(gene => gene.name)
+  const autoFold = (stated.transform ?? []).findIndex(
+    step => step.type === 'fold' && step.threshold === 'auto',
+  )
   return [
+    ...(autoFold >= 0 && !o.view && graph.autoFoldShortfall !== undefined
+      ? [
+          fallbackOf(
+            stated,
+            `transform[${autoFold}]`,
+            'fold-nothing',
+            `folds nothing: ${graph.autoFoldShortfall}, with no host's zoom to set it`,
+          ),
+        ]
+      : []),
+    ...(stated.genes?.data?.names !== undefined && genes === undefined
+      ? [
+          fallbackOf(
+            stated,
+            'genes.data.names',
+            'needs-genes',
+            'picks among the genes a figure is handed beside its spec, and it was handed none',
+          ),
+        ]
+      : []),
     ...(stated.frame === 'view' && !o.view
       ? [
           fallbackOf(
@@ -148,11 +174,27 @@ export function figureScene(
   rowsFit?: ReadoutFit,
 ) {
   const given = graphSpecOf(o.spec ?? {})
+  const heldNames = (graph.paths ?? []).flatMap(path => [
+    path.name,
+    ...(path.members ?? []),
+  ])
+  const named = given.walks?.map(walk => ({
+    ...walk,
+    name: walkNamed(heldNames, walk.name).walk ?? walk.name,
+  }))
   const threads = graph.threadFold
-    ? threadLayers(graph, (given.walks ?? []).map(walkLayerOf))
+    ? threadLayers(graph, (named ?? []).map(walkLayerOf))
     : undefined
+  const statedWalk = (layer: WalkLayer) =>
+    named?.find(walk => walk.name === (layer.picked?.[0] ?? layer.walk))
   const threaded = threads
-    ? { ...given, walks: threads.map(walkSpecOf) }
+    ? {
+        ...given,
+        walks: threads.map(layer => ({
+          ...(statedWalk(layer) ?? walkSpecOf(layer)),
+          name: layer.walk,
+        })),
+      }
     : given
   const stated = threaded.walks
     ? {
@@ -184,7 +226,7 @@ export function figureScene(
     : walkLift(graph, spec, threads && threadPicks(threads))
   const fallbacks = [
     ...resolved.fallbacks,
-    ...figureFallbacks(stated, layout, o, lift),
+    ...figureFallbacks(stated, graph, layout, o, lift),
   ]
   const facet = facetSettingOf(spec.facet)
   const panels =

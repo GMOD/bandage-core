@@ -293,7 +293,12 @@ test('a fold stated under the 50 bp walks fold to threads from, or to 0, folds n
   )
   expect(run(sites, [{ type: 'fold', threshold: 50 }]).threadFold).toBeDefined()
   expect(autoFoldBp(sites, {})).toBeLessThan(50)
-  expect(run(sites, [{ type: 'fold', threshold: 'auto' }])).toBe(sites)
+  const auto = run(sites, [{ type: 'fold', threshold: 'auto' }])
+  expect(auto.foldRefusal).toBeUndefined()
+  expect(auto).toEqual({
+    ...sites,
+    autoFoldShortfall: `walks fold to threads from 50 bp, and 'auto' is ${autoFoldBp(sites, {})} bp at this figure's width over its region`,
+  })
   expect(run(sites, [{ type: 'fold', threshold: 0 }])).toEqual({
     ...sites,
     foldRefusal: 'nothing is under a threshold of 0 bp',

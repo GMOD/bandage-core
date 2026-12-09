@@ -10,3 +10,5 @@ export const LAYOUT_MODE_VALUES = [
 ] as const
 
 export type LayoutModeValue = (typeof LAYOUT_MODE_VALUES)[number]
+
+export const ROWS_MODE: LayoutModeValue = 'walkrows'
