@@ -36,7 +36,7 @@ export function passBars(lift: WalkLift | undefined, shown?: WalkRows) {
   return (lift?.walks ?? []).flatMap(walk => {
     const drawn = walk.walkPasses
     const ink = liftedRowInks([walk])[0]
-    return drawn?.passes.length &&
+    return drawn?.passes.some(pass => pass.steps > 0) &&
       !rows.some(
         row =>
           walkNamesRow(walk.name, row) && !!ink && rowShowsPasses(ink, row),
@@ -51,17 +51,20 @@ export function passBars(lift: WalkLift | undefined, shown?: WalkRows) {
               ...run,
               ink: passInk(drawn, run.pass),
             })),
-            passes: drawn.passes.map((pass, i) => ({
-              pass: i,
-              start: pass.start,
-              end: pass.end,
-              repeatBp: pass.repeatBp,
-              againBp: pass.againBp,
-              reversedBp: pass.reversedBp,
-              text: drawn.bundled ? `${i + 1}` : pass.title,
-              ink: pass.ink,
-              reversed: pass.reversed,
-            })),
+            passes: drawn.passes
+              .map((pass, i) => ({ ...pass, i }))
+              .filter(pass => pass.steps > 0)
+              .map((pass, n) => ({
+                pass: pass.i,
+                start: pass.start,
+                end: pass.end,
+                repeatBp: pass.repeatBp,
+                againBp: pass.againBp,
+                reversedBp: pass.reversedBp,
+                text: drawn.bundled ? `${n + 1}` : pass.title,
+                ink: pass.ink,
+                reversed: pass.reversed,
+              })),
             bundled: drawn.bundled,
           },
         ]

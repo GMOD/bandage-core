@@ -16,6 +16,7 @@ import {
 import { walkHighlight, walkLift } from './walkHighlight'
 import {
   MOST_PASS_THREADS,
+  liftedPasses,
   passesOf,
   statedPasses,
   walkPassesOf,
@@ -251,6 +252,23 @@ test('past MOST_PASS_THREADS passes a walk bundles them', () => {
   expect(passesFor(MOST_PASS_THREADS).passes).toHaveLength(MOST_PASS_THREADS)
   expect(passesFor(MOST_PASS_THREADS).bundled).toBe(false)
   expect(passesFor(MOST_PASS_THREADS + 1).bundled).toBe(true)
+})
+
+test('a stated span that takes no step counts toward no bundle and takes no colour', () => {
+  const { walk, lengthOf } = stepped('>f1>a>b>c>d>f2')
+  const steps = [0, 10, 14, 18, 22, 26, 36]
+  const covering = steps.slice(1).map((end, i) => ({ start: steps[i]!, end }))
+  const empty = { start: 100, end: 200 }
+  const inks = (stated: typeof covering) =>
+    liftedPasses(statedPasses(walk, lengthOf, stated), 0xff0000ff, true)
+  const alone = inks(covering)
+  const withEmpty = inks([empty, ...covering])
+  expect(covering).toHaveLength(MOST_PASS_THREADS)
+  expect(withEmpty.bundled).toBe(false)
+  expect(withEmpty.passes[0]!.ink).toBe(withEmpty.ownInk)
+  expect(withEmpty.passes.slice(1).map(p => p.ink)).toEqual(
+    alone.passes.map(p => p.ink),
+  )
 })
 
 // every pair of the colours apart by at least `gap` in OKLab

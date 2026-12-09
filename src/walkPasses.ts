@@ -100,7 +100,7 @@ function assemble(
     stepPass: placed.map(piece => Int32Array.from(piece, passOf)),
     visitPass,
     runs,
-    bundled: count > MOST_PASS_THREADS,
+    bundled: passes.filter(pass => pass.steps > 0).length > MOST_PASS_THREADS,
     stated,
   }
 }
@@ -182,13 +182,15 @@ export function liftedPasses(
   taken: readonly string[] = [],
 ): LiftedPasses {
   const { passes, bundled } = found
+  let drawn = 0
+  const slots = passes.map(pass => (pass.steps > 0 ? drawn++ : -1))
   const inks = passPalette(
     abgrHex(ownInk),
-    bundled ? 1 : passes.length,
+    bundled ? 1 : drawn,
     lanes,
     taken,
   ).map(hexAbgr)
-  const bundle = `${passes.length} passes`
+  const bundle = `${drawn} passes`
   return {
     ...found,
     passes: passes.map((pass, i) => {
@@ -200,7 +202,7 @@ export function liftedPasses(
           bundled || !ownLengths
             ? label
             : `${label} · ${formatBp(pass.repeatBp)}`,
-        ink: inks[bundled ? 0 : i] ?? ownInk,
+        ink: inks[bundled ? 0 : (slots[i] ?? -1)] ?? ownInk,
       }
     }),
     ownInk,

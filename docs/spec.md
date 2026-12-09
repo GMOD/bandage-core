@@ -365,7 +365,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `walks[].passes[].pass` | a whole number of 0 or more; required in a pass by number |  | a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback |
 | `walks[].passes[].name` | a string; required in a pass by number |  | the pass's name, which a pass by number must state |
 | `walks[].passes[].start` | a number of 0 or more; required in a pass by span |  | the start of a pass named by its span, for a graph whose repeat copies are nodes of their own |
-| `walks[].passes[].end` | a number of 0 or more; required in a pass by span |  | its end; a span that takes no step of the walk is named as a fallback |
+| `walks[].passes[].end` | a number of 0 or more; required in a pass by span |  | its end; a span that takes no step of the walk is named as a fallback, and draws nothing, takes no colour of the palette and no row of the pass table |
 
 ### `rows`
 

@@ -330,6 +330,9 @@ export const TEXTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
 
 export const NUMBERS = [0, 0.5, 1, 3, 20, 1500, 5000]
 
+export const FIRST_NUMBERS: readonly (readonly [RegExp, readonly number[]])[] =
+  [[/^walks\[\]\.passes\[\]\.end$/, [5000]]]
+
 export const LISTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
   [
     /\.scale\.range$/,
@@ -362,7 +365,12 @@ export function candidates(p: SpecPath): readonly unknown[] {
   return p.leaf === 'bool'
     ? [true, false]
     : p.leaf === 'number'
-      ? [...(p.values ?? []), ...NUMBERS]
+      ? [
+          ...(FIRST_NUMBERS.find(([pattern]) => pattern.test(p.path))?.[1] ??
+            []),
+          ...(p.values ?? []),
+          ...NUMBERS,
+        ]
       : p.leaf === 'color'
         ? ['#ff0000', '#00aa00']
         : p.leaf === 'pair'

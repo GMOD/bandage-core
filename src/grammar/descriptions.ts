@@ -168,7 +168,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'walks[].passes[].start':
     'the start of a pass named by its span, for a graph whose repeat copies are nodes of their own',
   'walks[].passes[].end':
-    'its end; a span that takes no step of the walk is named as a fallback',
+    'its end; a span that takes no step of the walk is named as a fallback, and draws nothing, takes no colour of the palette and no row of the pass table',
   'rows.show': 'walk rows under a node layout, one bar per haplotype',
   'rows.kept':
     "the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback",

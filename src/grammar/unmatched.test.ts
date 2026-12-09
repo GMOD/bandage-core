@@ -1,5 +1,5 @@
 import { figureSvg } from '../figure.ts'
-import { laidOutGraph } from '../figureData.ts'
+import { figureData, laidOutGraph } from '../figureData.ts'
 import { figureScene } from '../figureScene.ts'
 import { transformedGraph } from '../graphTransform.ts'
 import { tubeMapLayout } from '../layout/tubeMapLayout.ts'
@@ -313,6 +313,33 @@ test('a pass by span that covers no step of the walk is named, and starts and en
   expect(scene.fallbacks.filter(f => f.path === 'walks[0].passes[0]')).toEqual(
     [],
   )
+})
+
+test('a pass by span that covers no step of the walk takes no colour and no row of the pass table', async () => {
+  const near = { start: 0, end: 1300, name: 'near' }
+  const far = { start: 50000, end: 60000, name: 'far' }
+  const tables = async (
+    passes: { start: number; end: number; name: string }[],
+  ) => {
+    const spec: GraphSpec = {
+      ...ORDERED,
+      walks: [{ name: 'EUR1#1', ...byPass, passes }],
+    }
+    const { graph, layout } = await laidOutGraph(GFA, 'toy', spec)
+    return figureData(graph, layout, { spec }).passes
+  }
+  const alone = await tables([near])
+  const after = await tables([far, near])
+  expect(after.text).toEqual(alone.text)
+  expect(after.color).toEqual(alone.color)
+  expect(after.pass).toEqual([1])
+
+  const spec: GraphSpec = {
+    ...ORDERED,
+    walks: [{ name: 'EUR1#1', ...byPass, passes: [far] }],
+  }
+  const { graph, layout } = await laidOutGraph(GFA, 'toy', spec)
+  expect(figureData(graph, layout, { spec }).passBars.walk).toEqual([])
 })
 
 test("a fold step's sites on a graph without walks are named", async () => {

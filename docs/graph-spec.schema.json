@@ -1845,7 +1845,7 @@
                       "minimum": 0
                     },
                     "end": {
-                      "description": "its end; a span that takes no step of the walk is named as a fallback",
+                      "description": "its end; a span that takes no step of the walk is named as a fallback, and draws nothing, takes no colour of the palette and no row of the pass table",
                       "type": "number",
                       "minimum": 0
                     },
