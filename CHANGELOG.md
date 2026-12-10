@@ -1,3 +1,10 @@
+## [28.3.0](https://github.com/GMOD/bandage-core/compare/v28.2.0...v28.3.0) (2026-12-10)
+
+### Other Changes
+
+- FigureData's exon rows give their panel and inner, the px each outline clears on its node: the node's ink or the lifted lanes on it where wider, and a gap, the width of the figure's inner mask strokes, so a host outlines exons as the SVG figure does. figure.ts and figureData share batchInk for a batch's node ink and exonInnerPx for the width, and EXON_LINE_PX and exonInnerPx are exported ([32ff3c0](https://github.com/GMOD/bandage-core/commit/32ff3c0120420444f7caa7d7bb953dba0ef35654))
+- ExonInnerPx stays internal: figureData's exon rows give hosts the width ([1e89272](https://github.com/GMOD/bandage-core/commit/1e8927229a6acdf3f390514586d88f9a3ba14612))
+
 ## [28.2.0](https://github.com/GMOD/bandage-core/compare/v28.1.0...v28.2.0) (2026-12-10)
 
 ### Other Changes
