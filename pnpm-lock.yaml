@@ -15,8 +15,8 @@ importers:
         specifier: ^1.1.0
         version: 1.1.0
       '@gmod/gfa-tabix':
-        specifier: ^13.2.4
-        version: 13.2.4
+        specifier: ^13.4.0
+        version: 13.4.0
       '@gmod/tabix':
         specifier: ^3.13.1
         version: 3.13.1
@@ -30,8 +30,8 @@ importers:
         specifier: ^1.1.0
         version: 1.1.0
       '@jbrowse/tubemap-core':
-        specifier: ^6.0.0
-        version: 6.0.0
+        specifier: ^6.3.0
+        version: 6.3.0
     devDependencies:
       '@jbrowse/autogen':
         specifier: ^2.0.0
@@ -241,8 +241,8 @@ packages:
     resolution: {integrity: sha512-Le+Rpj9Jp7GAOpo05XwYFhZbsakhC6TOfaslgW7F72xm2q6Z11dwDZwZFd0S93x2bgbasvO7S3Zr1oL+QBf2SA==}
     hasBin: true
 
-  '@gmod/gfa-tabix@13.2.4':
-    resolution: {integrity: sha512-ZBTA/e5S0MaJ/mZSUBCZCn2AllJw7t2//uDHsznYQejtOxsbHcDLu8NJD/ajLkG/dyWRQohYea/AV5cSCbB6lA==}
+  '@gmod/gfa-tabix@13.4.0':
+    resolution: {integrity: sha512-GzaQTfthStx4JFCq41trIDZIwfHO0iyKIeTueLayeCOcIaWz6PyvGQQv546Zfge05455S/hQ0wqdsavhj7y5Hg==}
     engines: {node: '>=20'}
 
   '@gmod/gfa@1.1.0':
@@ -278,8 +278,8 @@ packages:
     resolution: {integrity: sha512-zToC0THd94TGr4cWMp9eOCRB8eeN004ncajZzVOoM8WEWV90YMTX5SX9zY6Nk1hhY7ASKWnfOmguXt7SoXaLzw==}
     engines: {node: '>=22'}
 
-  '@jbrowse/tubemap-core@6.0.0':
-    resolution: {integrity: sha512-Yda5SaH9+R80iOcAqz6qAd/XJvdckDagrpM8SrIz3psLu4h2nnRZAlahGBL922y5va/YUyg8hjB8bUvrUoiq5A==}
+  '@jbrowse/tubemap-core@6.3.0':
+    resolution: {integrity: sha512-y/SnZCA4VpG9hJkBQNNbqtTKKAN/UO+1iROkDQpLlD9RBZAfE0Bv3wFDowRPN+pu6/zVDtoFCclNNl1o446c0w==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1474,7 +1474,7 @@ snapshots:
     dependencies:
       generic-filehandle2: 2.7.1
 
-  '@gmod/gfa-tabix@13.2.4':
+  '@gmod/gfa-tabix@13.4.0':
     dependencies:
       '@gmod/bgzf-filehandle': 6.8.5
       '@gmod/shared-read-cache': 2.1.0
@@ -1503,7 +1503,7 @@ snapshots:
 
   '@jbrowse/quick-lru@8.0.0': {}
 
-  '@jbrowse/tubemap-core@6.0.0': {}
+  '@jbrowse/tubemap-core@6.3.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
