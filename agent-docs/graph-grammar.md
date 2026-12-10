@@ -551,11 +551,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   default, and holds each to one of three: the figure or its tables differ from
   the same spec without it, a fallback names it or a key over or under it, or it
   stands in the test's table of keys quiet on purpose
-  - Each key is tried under the four modes a figure draws, `force`, `anchored`,
-    `ordered` and `samplerows`, bare and with a fold, two lifted walks, the rows
-    and genes together, and under `anchored` with each of the four taken away
-  - Each key of a channel's scale is tried beside each scale type, on an
-    anchored drawing
+  - Each key is tried under every layout mode a figure draws, and each key of a
+    channel's scale beside each scale type
   - The converse holds too: a key a fallback calls `inapplicable`, with nothing
     drawn in its place, leaves the drawing as it was
   - It draws one graph, so the rule holds for what that graph has: a key another
