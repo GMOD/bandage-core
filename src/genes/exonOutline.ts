@@ -52,12 +52,8 @@ export const exonInkPx =
       : own
   }
 
-/**
- * The px width each exon outline clears on a node: its ink, the lifted lanes
- * on it where wider, and a gap round them
- *
- * @category Genes and variants
- */
+// The px width each exon outline clears on a node: its ink, the lifted lanes
+// on it where wider, and a gap round them
 export function exonInnerPx(
   halfWidthPx: (nodeId: string) => number,
   lift?: ExonLift,

@@ -489,7 +489,6 @@ export type { UnlabelledPlaceholders } from './graphLabels'
 export {
   EXON_COLOR,
   EXON_LINE_PX,
-  exonInnerPx,
   exonOutlineTree,
   exonStretches,
 } from './genes/exonOutline'
