@@ -3,6 +3,7 @@ import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
+import { offPathText } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS, nodeValue } from './grammar/fields'
 import {
@@ -53,7 +54,6 @@ import {
   SITE_PALE_KEY,
   SITE_TICK_KEY,
   siteGroupTickKey,
-  siteOffKey,
   threadCount,
   threadLabel,
 } from './threadKey'
@@ -1070,7 +1070,7 @@ export function graphKey(
   const counts = o.counts ?? true
 
   const offReference = (key: string) =>
-    entry(key, siteOffKey(reference), {
+    entry(key, offPathText(reference), {
       kind: 'chip',
       ink: REFERENCE_RAMP_ALT_COLOR,
     })

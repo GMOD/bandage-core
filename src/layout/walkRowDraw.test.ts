@@ -613,7 +613,7 @@ test('the key says the colours are the graph’s alignment', () => {
   })
   expect(key.map(e => e.label)).toEqual([
     "on GRCh38's path",
-    "sequence not on GRCh38's path",
+    "off GRCh38's path",
     "walked against GRCh38's direction",
     'not drawn',
     'gene',
@@ -1762,7 +1762,7 @@ describe('rows in the lifted walks colours', () => {
     expect(named.map(e => e.label)).toEqual(
       expect.arrayContaining([
         "on GRCh38 chr1's path",
-        "sequence not on GRCh38 chr1's path",
+        "off GRCh38 chr1's path",
       ]),
     )
   })

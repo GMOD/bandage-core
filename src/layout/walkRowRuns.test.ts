@@ -2156,10 +2156,8 @@ describe("tables that state each step's pass", () => {
         ),
         { referenceName: 'ref' },
       )[1]!.label
-    expect(offLabel(7000)).toBe(
-      "sequence not on ref's path, or ref from elsewhere",
-    )
-    expect(offLabel(Number.NaN)).toBe("sequence not on ref's path")
+    expect(offLabel(7000)).toBe("off ref's path, or ref from elsewhere")
+    expect(offLabel(Number.NaN)).toBe("off ref's path")
   })
 
   test('a walk row reads the count its tables or Graph state, and the option overrides it', () => {

@@ -721,7 +721,7 @@ test('under the reference ramp an off-reference chip names the reference its seq
       .flatMap(section => section.entries)
       .filter(entry => entry.key === 'off')
       .map(entry => [entry.key, entry.text, entry.swatch?.kind]),
-  ).toEqual([['off', 'not on chr', 'chip']])
+  ).toEqual([['off', "off chr's path", 'chip']])
   for (const compact of [false, true]) {
     expect(
       graphKey(graph, layout, {

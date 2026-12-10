@@ -1,5 +1,3 @@
-import { offReferenceKeyText } from '@gmod/gfa-tabix/text'
-
 import { abridgedKeyText } from '../abridgedKey'
 import { el, elOf } from '../el'
 import { nameable } from '../genes/geneNames'
@@ -1056,7 +1054,7 @@ export function walkRowsKey(
               kind: 'bar',
               fill: o.ramp ? REFERENCE_RAMP_ALT_CSS : OFF_REFERENCE,
             },
-            label: `${offReferenceKeyText(reference)}${elsewhere ? `, or ${reference} ${FROM_ELSEWHERE_TEXT}` : ''}`,
+            label: `${offPathText(reference)}${elsewhere ? `, or ${reference} ${FROM_ELSEWHERE_TEXT}` : ''}`,
           },
         ]
       : []
