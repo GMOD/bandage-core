@@ -17,6 +17,7 @@ import {
   layoutScaling,
 } from './layout/drawnScale'
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
+import { heldApart, heldArches } from './layout/heldApart'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -279,13 +280,17 @@ export async function forceLayout(
   const sized = fitOrAssumed(fit)
   const s = engineSettingsOf(settings)
   const spread = spreadFor(s.spread)
-  const { shown: deletions, hidden: dropped } = deletionDrawing(
+  const { shown, hidden } = deletionDrawing(
     graph,
     deletionEdges(graph),
     s.deletions,
   )
+  const apart = heldApart(graph)
+  const deletions = shown.filter(d => !apart.links.has(d.edgeIndex))
+  const dropped = new Set([...hidden, ...apart.links])
+  const tied = { ...graph, edges: [...graph.edges, ...apart.ties] }
   const routedWith = (feet: readonly PaddedFoot[]) => {
-    const routed = withDeletionRoutes(graph, [...deletions, ...feet], dropped)
+    const routed = withDeletionRoutes(tied, [...deletions, ...feet], dropped)
     const merged = mergeRuns(routed.graph, routed.ids)
     const runs = {
       ...merged.graph,
@@ -304,7 +309,7 @@ export async function forceLayout(
     ),
   )
   const feet = footRoutes(
-    paddedFeet(graph),
+    paddedFeet(graph).filter(foot => !apart.links.has(foot.edgeIndex)),
     drawnLengthOf(unpadded.runs, spread),
     nodes =>
       [...new Set(nodes.map(id => runOf.get(id) ?? id))].reduce(
@@ -360,7 +365,14 @@ export async function forceLayout(
       : positions,
     routed.routes,
   )
-  const { deletionRoutes } = routedPositions
+  const deletionRoutes = {
+    ...routedPositions.deletionRoutes,
+    ...heldArches(
+      graph,
+      routedPositions.nodePositions,
+      shown.flatMap(d => (apart.links.has(d.edgeIndex) ? [d.edgeIndex] : [])),
+    ),
+  }
   const tails = departureTails(given)
   const referenceStraight = s.engine === 'stress'
   const placed = referenceStraight
@@ -390,7 +402,7 @@ export async function forceLayout(
             ),
           }
         : {}),
-      ...(deletions.length || feet.length
+      ...(shown.length || feet.length
         ? { deletionRoutes, extent: layoutExtent(deletionRoutes) }
         : {}),
     },

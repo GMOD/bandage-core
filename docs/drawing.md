@@ -61,6 +61,12 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   link does and calls nothing a deletion, since a haplotype that takes it may
   carry new sequence nearby
 - A plain link has no key line
+- A cut of an rGFA that follows links past its window takes in reference
+  segments far along the reference without the reference between, joined only by
+  the links that reached them. A force layout holds each such piece at its end
+  of the reference with links only the engine sees, keeps its own links out of
+  the engine, and draws its skips as flat-topped arches over what they skip
+  (`heldApart`, `heldArches`)
 - A reference node some walks read against the reference carries no mark of its
   own. The links that turn strand into and out of it are painted over the nodes
   with their heads, and a hover on the node names the haplotypes that read it so
