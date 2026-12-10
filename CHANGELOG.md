@@ -1,3 +1,9 @@
+## [28.4.0](https://github.com/GMOD/bandage-core/compare/v28.3.0...v28.4.0) (2026-12-10)
+
+### Other Changes
+
+- A gene the drawing holds under 98% of is labelled "TNXB (part shown)", where it gave two lengths with nothing saying what they measured, "TNXB · 13.5 of 68.2 kb", and gave none where the two rounded alike though part was missing; the label is never cut to "TNXB …", which hid that only part is shown, and stands where a leader reaches. geneCoverageNote gives the amounts, "13.5 of 68.2 kb", for a host's hover, for every gene under GENE_WHOLE, with more digits where one decimal reads the two alike, "1.35 of 1.38 Mb". The deletion key reads "(short ones solid)" for "; solid if short", and img/figure_kiv2_genes.svg is drawn again from its spec ([f55d3e4](https://github.com/GMOD/bandage-core/commit/f55d3e4518158786270ac20fa5942a94bdc2582c))
+
 ## [28.3.0](https://github.com/GMOD/bandage-core/compare/v28.2.0...v28.3.0) (2026-12-10)
 
 ### Other Changes
