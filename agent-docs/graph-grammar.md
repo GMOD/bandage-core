@@ -115,9 +115,8 @@ docs/spec.md and in docs/cli.md.
   - Give it one line in `descriptions.ts`, and a default in `defaults.ts` where
     it has one. `descriptions.test.ts` holds every key the reader accepts to be
     described
-  - Make it draw. `everyKeyDrawn.test.ts` holds it to change what core's figure,
-    its tables or its tube map draw for some value, and every value of its table
-    to draw apart from each other value and from the key left unset
+  - Make it draw. `everyKeyDrawn.test.ts` fails until every value it takes draws
+    apart from the others ([Host-drawn keys](#host-drawn-keys))
 - **A key only a host draws.** Add it to `HOST_DRAWN` in `spec.ts` by its whole
   path, with what the host does with it. `bandage-figure` then draws without it
   and names it `host-drawn` (`cliFallbacks`), unless `CLI_READS` in
@@ -214,41 +213,28 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 <!-- prettier-ignore-end -->
 <!-- end generated: tables -->
 
+docs/spec.md's Fields table, generated from `FIELD_KINDS`, says what every field
+measures. What it leaves out:
+
 - **Nodes.** `nodeInfo` has one row per node, and the `nodes` table a row per
-  point of each drawn stroke. A node's fields:
-  - `order`: load order
-  - `depth`: the passes the walks make, each haplotype once in a fold to threads
-  - `haplotypes`: the haplotypes whose walks pass it, each once however often it
-    passes, NA without walks
-  - `length`
-  - `rank`: NA without SR tags
-  - `position`: NA off the reference
-  - `frequency`: `data.frequencies`, else an AF tag, else `haplotypes` over all
-    the graph's haplotypes, so never above 1
-  - `lifted`
+  point of each drawn stroke. `rank` is NA without SR tags, `position` NA off
+  the reference and `haplotypes` NA without walks
+- **Links.** Every link field is on every row of the `edges` table
+- **`depth` counts passes, `haplotypes` counts haplotypes, and `frequency` is a
+  share.**
+  - A node's and a link's `depth` is the steps the walks take, a walk that
+    passes twice counted twice
+  - `haplotypes` counts each haplotype once, however often it passes and however
+    many records it is in (`nodeWidths.ts` `nodeHaplotypes`, `linkHaplotypes`)
+  - `frequency` is `data.frequencies`, else an `AF` tag, else `haplotypes` over
+    all the graph's haplotypes. The computed share is never above 1; a stated
+    one stands as stated
+  - On a fold to threads `depth` already counts each haplotype once, so it
+    agrees with `haplotypes` there
 - **`position` is an interval field**, painted along a node from its `start` to
   its `end`. A reference node a position ramp paints in pieces has rows in
   `nodes` per piece, each with its own `start` and `end` and `position` its
   middle
-- **Links.** `from`, `to`, `depth` (steps the walks take along it), `haplotypes`
-  (the haplotypes whose walks take it, each once), `skipped` (reference bp a
-  deletion skips) and `lifted` are on every row of the `edges` table
-- **`depth` counts passes, `haplotypes` counts haplotypes, and `frequency` is a
-  share.** `haplotypes` is a number field of every node and link channel that
-  takes `depth`, and a column of `nodeInfo` and `edges`
-  - A node's and a link's `depth` is the steps the walks take, a walk that
-    passes twice counted twice. `haplotypes` counts each haplotype once, however
-    often it passes and however many records it is in (`nodeWidths.ts`
-    `nodeHaplotypes`, `linkHaplotypes`, over `haplotypesByNode`, which the
-    level-of-detail sites count by too)
-  - `frequency` is `haplotypes` over all the graph's haplotypes, where it was
-    `depth` over them and read 191% on a node of C4's repeat that 89 haplotypes
-    pass 170 times. An `AF` tag or a `data.frequencies` entry still stands in
-    its place, as stated, whatever it states
-  - On a fold to threads `depth` already counts each haplotype once, so the two
-    agree there
-  - docs/spec.md's Fields table, generated from `FIELD_KINDS`, says what every
-    field measures and which keys take it
 - **Lanes** are the rows of `nodes` and `edges` a lifted walk's lane draws, one
   per pass through a node. An edge row's values are those at the node the link
   leaves
@@ -260,8 +246,20 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
     A lane's `position` is where its walk row places the visit on the reference
   - `start` and `end`: the node's length around `position`, or a ramp piece's
     own
-- **Marks.** Every drawn row's `mark` names what painted it. `mark` is a column,
-  and no part takes a `mark` key
+- **Sites.** `reaching` and `haplotypes` are read off a folded site's node. The
+  `sites` table has a row per site folded as too small to draw, where
+  `sites.small.show` is off; its `count` and `total` are the shown haplotypes
+  that step a site and all of them
+- **Threads, rows and tubes.** A thread's `count`, and a row's or tube's `walk`,
+  `sample` (PanSN's sample), `haplotype` (`sample#haplotype`, a string) and
+  `data.samples` columns, are columns of no table `figureData` returns
+- **Resolved columns.** `color`, `alpha` and `width` stay, for `I()` and for
+  hosts that do not map. ggplot2 reserves `colour`, `alpha`, `size`, `x`, `y`
+  and `group` as aesthetics; ggbandage's layers set `inherit.aes = FALSE`, so
+  the columns are safe
+
+Every drawn row's `mark` names what painted it. `mark` is a column, and no part
+takes a `mark` key:
 
 <!-- generated by scripts/autogen/grammarDoc.ts: marks -->
 <!-- prettier-ignore-start -->
@@ -281,18 +279,6 @@ Auto-generated from the marks in `renderer/types.ts` and `MARK_KINDS` in `descri
 | `tip` | `tips` | a line end's tip |
 <!-- prettier-ignore-end -->
 <!-- end generated: marks -->
-
-- **Sites.** `reaching` and `haplotypes` are read off a folded site's node. The
-  `sites` table has a row per site folded as too small to draw, where
-  `sites.small.show` is off; its `count` and `total` are the shown haplotypes
-  that step a site and all of them
-- **Threads, rows and tubes.** A thread's `count`, and a row's or tube's `walk`,
-  `sample` (PanSN's sample), `haplotype` (`sample#haplotype`, a string) and
-  `data.samples` columns, are columns of no table `figureData` returns
-- **Resolved columns.** `color`, `alpha` and `width` stay, for `I()` and for
-  hosts that do not map. ggplot2 reserves `colour`, `alpha`, `size`, `x`, `y`
-  and `group` as aesthetics; ggbandage's layers set `inherit.aes = FALSE`, so
-  the columns are safe
 
 ## Rulings
 
@@ -365,11 +351,10 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - The layout whose x is reference bp, a row per stable rank, is
     `layout.mode: 'anchored'`, the label its entry in `LAYOUT_MODES` has, and
     the default mode stays `force`
-  - `auto`, which named it, is refused as any value outside the list is, and the
-    refusal adds 'the anchored layout, which "auto" named, is "anchored"'. The
-    hint lifts nothing: the spec is still refused
-  - `layoutModeByValue` still gives the anchored layout for a name no mode has,
-    so a host's stored `auto` lays out as it did
+  - `layout.mode: 'auto'` is refused as any value outside the list is, with a
+    hint that names `anchored`
+  - `layoutModeByValue` gives the anchored layout for a name no mode has, so a
+    host's stored `auto` still lays out anchored
 
 ### Parts and channels
 
@@ -379,12 +364,6 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   its own source, `data`, beside the keys docs/spec.md lists for it. A plain
   link is always a cubic Bézier and a deletion always an arch, so a key with one
   value that changes nothing is refused as any unknown key is
-  - A part holds what else is its own alone: `tubes` its `stat`, `sort` and
-    `arrows`; `sites` its `small` and `ticks`; `rows` its `kept`, `sort`,
-    `ribbons` and `blocks`; `repeats` its `key`; a `walks` entry its `name` and
-    `passes`; `labels` a `show` for each kind of label and the `field` or
-    `value` a node's or the reference's name is read from; `facet` its `field`,
-    `columns` and `sort`
   - `nodes`, `sites`, `threads` and `tubes` take no `show`, since the layout
     mode and the fold step decide whether they are drawn
 - **The types say what the reader reads.** `GraphSpec` in `spec.ts` is written
@@ -484,8 +463,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   with the scale keys it states laid over the default's, on every channel
   (`defaults.ts` `merged`)
   - `nodes.encoding.strokeWidth: { scale: { range: [1, 10] } }` is by `depth` on
-    the default linear scale over 1 to 10 px, where it drew every node 10 px
-    wide, and a thread's `{ scale: { type: 'linear' } }` is by `count`
+    the default linear scale over 1 to 10 px, and a thread's
+    `{ scale: { type: 'linear' } }` is by `count`
   - A channel that states a field or a value is stated whole and takes none of
     the default's scale
   - A node colour's default is the graph's:
@@ -508,9 +487,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   as a site pales past its shortest haplotypes
   - Each site channel takes its own default (`siteEncoding.ts`
     `siteEncodingOf`): the width is by `haplotypes` unset, and the lightness by
-    `reaching` unless stated `null`, whatever the width states, where a width
-    stated by a field dropped the lightness with it, so stating the default
-    width changed the drawing
+    `reaching` unless stated `null`, whatever the width states, so stating the
+    default width leaves the drawing as it was
   - A band by `reaching` steps down in width and pales nothing, so a lightness
     stated beside it is named `needs-plain-band`
 - **`opacity`** is a share of full ink, from 0 to 1, with one meaning for nodes
@@ -583,29 +561,17 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - It draws one graph, so the rule holds for what that graph has: a key another
     graph leaves nothing to act on may be quiet there. A tube map and walk rows,
     which a host draws, are held by the tests beside `inapplicable.ts`
-- **Keys quiet on purpose** are the test's `QUIET_ON_PURPOSE`, each with its
-  reason, of three kinds:
-  - Stated at its default: the value `GRAPH_DEFAULTS` holds or the resolver
-    gives it unset on this graph, a flag stated `false` that is off unset,
-    `scale.clamp: true`, a width or opacity `scale.type: 'linear'`, an opacity
-    `value` of 1, the `scheme` its field takes and a `domainMid` at the middle
-    of its domain
+- **Keys quiet on purpose** are the test's `QUIET_ON_PURPOSE`, which lists each
+  with its reason. They are of three kinds:
+  - Stated at its default, as `scale.clamp: true`, an opacity `value` of 1 or a
+    flag stated `false` that is off unset
   - Read before core or by a host: the host-drawn keys, `$schema`,
     `data.haplotypes` without `rows.show`, which a cut keeps, and a
-    `data.reference` no walk has on a graph its tags anchor, as a folded one is,
-    which may be a host's assembly name
-  - Nothing in the graph drawn for it to act on: `scale.invalid` where every
-    mark has a value, a `scale.domain` holding none of the values drawn, a
-    deletion width's scale where every deletion is walked once, a link's colour
-    or opacity under a lift, where only its arrowheads keep its own ink,
-    `nodes.encoding.opacity` with no walk lifted, `ends.show`, `genes.show`,
-    `labels.loops.show` and `labels.lengths.show` stated `false` where none
-    shows, the thickness key's `names` and `legend` where no thickness key is
-    drawn, a walk by `progress` on an ordinal scale, `frame: 'drawing'` where
-    the region is the whole drawing, a `height` the drawing does not reach,
-    `rows.sort` where the rows stand so already, `layout.linear` where every
-    arrow is over a pixel and `resolve.scale.strokeWidth: 'independent'` where
-    links and nodes span the same passes
+    `data.reference` no walk has on a graph its tags anchor, which may be a
+    host's assembly name
+  - Nothing in the graph drawn for it to act on, as `scale.invalid` where every
+    mark has a value, `nodes.encoding.opacity` with no walk lifted or
+    `rows.sort` where the rows stand so already
 - **Past the reader a drawing is refused only where there is none to make**,
   since a host that switches layout mode or loads another graph must not have
   its stored spec turn into an error. `resolveGraphSpec` returns
@@ -767,9 +733,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
     `host-drawn` fallback
   - A `data` key that picks what another kind of source reads, as `data.context`
     beside a GFA file read whole, is drawn without as `source-inapplicable`
-  - It stops only where no figure can be made as asked (`cliRefusals`): no
-    `data.url`, no `data.region` for a cut, a region past `data.limits.bp`, a
-    `tabix` index
+  - It stops only where no figure can be made as asked, the `cliRefusals` listed
+    under [Fallbacks](#fallbacks)
 - **Every other key core draws.** `everyKeyDrawn.test.ts` holds each to change
   what core's figure, its tables or its tube map draw for some value: no value
   the reader accepts draws as another or as nothing
