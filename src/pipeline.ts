@@ -171,7 +171,8 @@ const COMPONENT_SEPARATION = 15
 // the engine ever reads it as. An anchored graph also carries a seed per node,
 // the backbone along x, and asks the engine not to rotate components: FMMM
 // then keeps the reference's coarse shape instead of curling it into a C
-// (ADR-042).
+// (ADR-042). A graph with no reference has no seeds to hold its shape, and
+// asks for FMMM's iterations scaled to its size instead.
 export function engineRequest(
   graph: Graph,
   scaling: LayoutScaling,
@@ -212,7 +213,7 @@ export function engineRequest(
       linearLayout: s.linear,
       ...spaced.opts,
       componentSeparation: COMPONENT_SEPARATION * s.separation,
-      ...(anchored ? { rotateComponents: false } : {}),
+      ...(anchored ? { rotateComponents: false } : { iterations: 'scaled' }),
       engine: s.engine,
     },
   }

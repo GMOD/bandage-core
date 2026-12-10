@@ -178,6 +178,17 @@ test('an anchored graph seeds FMMM four times as far out as stress', () => {
   expect(seeds('fmmm')).toEqual(stress.map(([x, y]) => [x! * 4, y! * 4]))
 })
 
+test('only a graph with no reference asks FMMM for iterations scaled to it', () => {
+  const unanchored: Graph = {
+    ...anchored,
+    nodes: anchored.nodes.map(({ stable, ...node }) => node),
+  }
+  const iterations = (cut: Graph) =>
+    engineRequest(cut, layoutScaling(cut), engine).options.iterations
+  expect(iterations(unanchored)).toBe('scaled')
+  expect(iterations(anchored)).toBeUndefined()
+})
+
 test('an engine no build has is the default engine to the seeds, the request and the cache key alike', () => {
   const written = JSON.parse(
     '{ "layout": { "engine": "Stress" } }',
