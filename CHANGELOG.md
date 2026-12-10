@@ -1,3 +1,9 @@
+## [29.1.1](https://github.com/GMOD/bandage-core/compare/v29.1.0...v29.1.1) (2026-12-10)
+
+### Other Changes
+
+- Reference held apart from the window is found at its segments' full extent, so a clipped cut's reference beside the window is no longer taken for a piece; the window is the run of reference with the most segments, not the widest; and only a piece's links to reference across its gap stay out of the layout, its own and its alleles' links staying in, with a tie across every gap, where a piece whose neighbour it was linked to was left with no link in the layout at all. An arch clears every line it crosses, not only the points inside it, so MHC class II's 86 kb arch now leaves the red end of the reference clear of the grey loop ([c60e7f5](https://github.com/GMOD/bandage-core/commit/c60e7f586b8b51aaf0e27bd97ce055681f24c2aa))
+
 ## [29.1.0](https://github.com/GMOD/bandage-core/compare/v29.0.0...v29.1.0) (2026-12-10)
 
 ### Other Changes
