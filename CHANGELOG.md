@@ -1,3 +1,11 @@
+## [29.1.0](https://github.com/GMOD/bandage-core/compare/v29.0.0...v29.1.0) (2026-12-10)
+
+### Other Changes
+
+- A graph with no reference, such as an assembly graph, asks FMMM for iterations scaled to its size (graph-fmmm-layout 1.2.1), so its long contigs unfold instead of curling or crossing the hub; anchored cuts, held by their seeds, draw as before ([f1a5981](https://github.com/GMOD/bandage-core/commit/f1a5981c7854bc376fafde6d1f16646067ef4925))
+- A force layout of an rGFA cut keeps reference the cut reached past a gap at its end of the reference, held by links only the engine sees, keeps that piece's links out of the engine and arches its skips over what they skip, so MHC class II's 86 kb skip from 24 kb before the window spans the reference instead of dangling to a lone red dot, and AMY1's upstream segment leaves the copy hub; a reference read off paths, which leaves a gap wherever it passes a segment twice, is left as it was ([661717c](https://github.com/GMOD/bandage-core/commit/661717c9884767b820bcfa4342fe095ff179aae0))
+- A skip in a graph without walks is dashed at its link's width, where it was 2.2 links wide, so a chain of short nodes off the reference, thick blocks joined by thin links, no longer reads as one, as KIV-2's four-node chain beside its 22.2 kb skip did; a skip is as wide as its link dashed or arched, as a graph with walks already drew it, the key's dashed swatch is a link wide to match, and deletions.encoding.strokeWidth still sets it ([b465e1a](https://github.com/GMOD/bandage-core/commit/b465e1ae408d6d037bd487151120fc2f4864233d))
+
 ## [29.0.0](https://github.com/GMOD/bandage-core/compare/v28.4.0...v29.0.0) (2026-12-10)
 
 ### Other Changes
