@@ -21,7 +21,12 @@ import {
   writesShare,
 } from './graphLabels'
 import { HALO_FACTOR } from './halo'
-import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
+import {
+  GENE_LABEL_STYLE,
+  exonOutlinePieces,
+  geneLeader,
+  layoutLabels,
+} from './labelLayout'
 import { FIT_PADDING } from './layout/fitAssumptions'
 import { liftedRowInks } from './layout/rowInks'
 import {
@@ -49,7 +54,7 @@ import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { pathLegend } from './pathColors'
-import { referenceLabel } from './reference'
+import { keyReferenceName } from './reference'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { pathPaletteOf } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
@@ -332,7 +337,7 @@ function bubbleChip(x: number, y: number, w: number, text: string) {
 }
 
 function chip(x: number, y: number, w: number, name: string, note: string) {
-  return `<rect x="${x - w / 2}" y="${y - LABEL_PX - LABEL_PAD + 2}" width="${w}" height="${LABEL_PX + LABEL_PAD * 2 - 2}" rx="3" fill="#fff" fill-opacity="0.85"/><text x="${x}" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="${LABEL_PX}" fill="${GENE_INK}" text-anchor="middle"><tspan font-style="italic" font-weight="600">${escapeAttr(name)}</tspan>${note ? escapeAttr(note) : ''}</text>`
+  return `<rect x="${x - w / 2}" y="${y - LABEL_PX - LABEL_PAD + 2}" width="${w}" height="${LABEL_PX + LABEL_PAD * 2 - 2}" rx="3" fill="${GENE_LABEL_STYLE.backing}" fill-opacity="${GENE_LABEL_STYLE.backingOpacity}"/><text x="${x}" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="${LABEL_PX}" fill="${GENE_INK}" text-anchor="middle"><tspan font-style="italic" font-weight="600">${escapeAttr(name)}</tspan>${note ? escapeAttr(note) : ''}</text>`
 }
 
 // a node's length on a pale backing, as the plugin's exported SVG writes it
@@ -405,7 +410,7 @@ export function figureSvg(
   } = figureScene(graph, layout, o, {
     widthPx: width - nameGutter - FIT_PADDING,
   })
-  const rowsReference = referenceName ?? referenceLabel(graph, region)
+  const rowsReference = keyReferenceName(graph, region, referenceName)
   const contigThickness = paint.thickness
   const pixelRows = layout.pixelRows ?? false
   const rampInterval = paint.positionDomain

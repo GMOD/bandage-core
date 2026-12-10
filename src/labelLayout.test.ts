@@ -1461,6 +1461,16 @@ test('a gene the cut carries only part of is labelled partly in view, and its no
   ).toEqual(['LPA (partly in view)'])
 })
 
+// A gene none of whose reference span is drawn is pinned where its walks run,
+// and its sequence may be drawn there as shared nodes
+test('a gene the drawing holds none of its reference span of is named alone', () => {
+  const at = { x: 300, y: 200 }
+  const elsewhere = { ...pin(at), covered: 0 }
+  expect(
+    layoutLabels(source({ genePins: [elsewhere] })).genes.map(l => l.text),
+  ).toEqual([elsewhere.gene.name])
+})
+
 // 1.35 of PRKN's 1.38 Mb reads "1.4 of 1.4 Mb" at one decimal, but the
 // drawing still lacks 2% of it
 test('a gene the cut lacks part of is labelled partly in view where its amounts read the same', () => {

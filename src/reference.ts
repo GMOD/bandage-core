@@ -162,6 +162,13 @@ export function referenceLabel(graph: Graph, region?: { refName: string }) {
   return contig && (sample ? `${sample} ${contig}` : contig)
 }
 
+// What a key calls the reference: the name a host gives, else referenceLabel's
+export const keyReferenceName = (
+  graph: Graph,
+  region?: { refName: string },
+  referenceName?: string,
+) => referenceName ?? referenceLabel(graph, region) ?? 'the reference'
+
 // What the drawing calls its reference: labels.reference's value, else the
 // field it names, the backbone's walk or its assembly, else referenceLabel's
 export function referenceNameOf(

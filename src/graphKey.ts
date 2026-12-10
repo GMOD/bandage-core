@@ -17,7 +17,7 @@ import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { MIN_WALKS_PX, laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix } from './pansn'
-import { referenceLabel } from './reference'
+import { keyReferenceName } from './reference'
 import {
   RAMP_PIECE_DEG,
   REFERENCE_RAMP_LIGHTNESS,
@@ -423,7 +423,7 @@ function lineMeetsView(
 export interface GraphKeyOptions {
   // the window the graph was cut for, which names the reference
   region?: { refName: string }
-  // what the key calls the reference, referenceLabel's where absent
+  // what the key calls the reference, keyReferenceName's where absent
   referenceName?: string
   // the resolved spec the drawing was drawn with: the position ramp, the
   // node and link widths and the site encoding the key names
@@ -1057,8 +1057,7 @@ export function graphKey(
   layout: Pick<LayoutResult, 'tubeMap' | 'compressed'>,
   o: GraphKeyOptions,
 ) {
-  const reference =
-    o.referenceName ?? referenceLabel(graph, o.region) ?? 'the reference'
+  const reference = keyReferenceName(graph, o.region, o.referenceName)
   const label = o.walkLabel ?? ((name: string) => name)
   const drawsNodes = o.drawsNodes ?? !layout.tubeMap
   const lifts = o.panels ?? (o.lift ? [o.lift] : [])
@@ -1444,15 +1443,20 @@ export function graphKey(
           .filter(Number.isFinite)
       : []
   const deletionEnds = deletionValues.length
-    ? [...new Set([Math.max(...deletionValues), Math.min(...deletionValues)])]
+    ? [
+        ...new Set([
+          deletionValues.reduce((a, b) => Math.max(a, b)),
+          deletionValues.reduce((a, b) => Math.min(a, b)),
+        ]),
+      ]
     : []
   const deletionInk = o.marks.archSkip
     ? EDGE_DEFAULT_COLOR
     : EDGE_DELETION_COLOR
   const deletionText = (values: readonly number[]) =>
-    `${deletionField === 'skipped' ? 'skips' : 'skip depth'} ${values
-      .map(value => fieldValueText(deletionField ?? 'depth', value))
-      .join(' to ')}`
+    deletionField === 'skipped'
+      ? `skips ${values.map(formatBp).join(' to ')}`
+      : `skip, ${values.length > 1 ? `${groupDigits(roundDepth(values[0]!))} to ` : ''}${walksUnit(graph, roundDepth(values.at(-1)!))}`
   const deletionWidthEntries: GraphKeyEntry[] =
     compact && deletionEnds.length > 0
       ? [

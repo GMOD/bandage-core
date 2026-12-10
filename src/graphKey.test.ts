@@ -2470,6 +2470,20 @@ test("a deletion's width by a field keys the thickest and thinnest skips drawn, 
   expect(compact.map(e => e.text)).toEqual(['skips 2 bp to 5 bp'])
 })
 
+test("a deletion's width by depth keys its skips by the walks that take them, in the thickness rows' words", () => {
+  const spec: GraphSpec = {
+    deletions: { encoding: { strokeWidth: { field: 'depth' } } },
+  }
+  const widthTexts = (compact: boolean) =>
+    sectionOf(spec, 'link-width', { compact })!
+      .entries.filter(e => e.key.startsWith('deletion-width'))
+      .map(e => e.text)
+  expect(widthTexts(false).length).toBeGreaterThan(0)
+  for (const text of [...widthTexts(false), ...widthTexts(true)]) {
+    expect(text).toMatch(/^skip, (\d+ to )?\d+ walks?$/)
+  }
+})
+
 test("a channel's legend titles its key, its descending order reverses it, and its scale's names name its domain's values", () => {
   const opacityOf = (opacity: GraphSpec['links']) =>
     sectionOf({ links: opacity }, 'opacity')!.entries

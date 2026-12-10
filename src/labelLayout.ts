@@ -199,6 +199,10 @@ function amountOf(bp: number, digits = 1) {
   return { value: +(bp / per).toFixed(per === 1 ? 0 : digits), unit }
 }
 
+// A gene's name on the drawing stands on a pale backing with no frame,
+// so gold stays the exons' alone
+export const GENE_LABEL_STYLE = { backing: '#fff', backingOpacity: 0.85 }
+
 // The share of a gene's span under which the drawing names it partly in view
 export const GENE_WHOLE = 0.98
 
@@ -345,8 +349,9 @@ export function exonOutlinePieces(
 
 // The name of each gene namedGenePins names under its pin, or above it where
 // the gene's node runs on under the pin or the spots under it are taken, with
-// "(partly in view)" where the drawing holds under GENE_WHOLE of it, in byRank's
-// order. A name over another node reads as that node's, and over an
+// "(partly in view)" where the drawing holds some but under GENE_WHOLE of its
+// reference span, and nothing more where it holds none and the pin stands on
+// the nodes most walked over it, in byRank's order. A name over another node reads as that node's, and over an
 // exon outline hides it, so it moves: down or up a row, or sideways, never
 // further than its stack reaches, and is not drawn where it finds no spot
 // there or labelsWithRoom leaves it no room. It may cover the gene's own
@@ -385,8 +390,10 @@ export function geneLabelCandidates(
       const { pin, name } = named
       const { x, y } = screen(pin.at)
       const outline = exonPieces([pin], screen, () => rim)
-      const partial = pin.covered < GENE_WHOLE
-      const text = partial ? `${name} (partly in view)` : name
+      const text =
+        pin.covered > 0 && pin.covered < GENE_WHOLE
+          ? `${name} (partly in view)`
+          : name
       return {
         item: named,
         pinned,

@@ -457,6 +457,7 @@ export {
 export { ROW_HEIGHT_PX } from './layout/rowSpacing'
 
 export {
+  GENE_LABEL_STYLE,
   HALO_FACTOR,
   LEGEND_INSET_PX,
   exonOutlinePieces,
@@ -504,6 +505,7 @@ export {
   featuresOnBackbone,
   graphBackbone,
   refNameBinding,
+  keyReferenceName,
   referenceLabel,
   referenceNameOf,
   wellKnownSample,

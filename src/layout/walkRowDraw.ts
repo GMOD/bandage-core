@@ -18,7 +18,7 @@ import {
   bpText,
 } from '../gfa/departures'
 import { LABEL_CHAR_PX } from '../overlayLabels'
-import { panSNContig, panSNSample } from '../pansn'
+import { panSNContig } from '../pansn'
 import {
   RAMP_GRADIENT_CSS,
   RAMP_GRADIENT_STOPS,
@@ -1026,14 +1026,14 @@ export function walkRowsKey(
     // the drawn rows' pitch, which leaves out the on-path strip where rows
     // are too close to draw it; without it the key names the strip
     pitch?: { rowPx?: number; barPx?: number }
-    // the reference as the graph's key names it, `GRCh38 chr6`; by default
-    // the reference row's sample
-    referenceName?: string
-  } = {},
+    // the reference as the graph's key names it, keyReferenceName's
+    // `GRCh38 chr6`
+    referenceName: string
+  },
 ): KeyEntry[] {
   const noun = o.annotation ?? 'gene'
   const rows = [bars.reference, ...bars.rows]
-  const reference = o.referenceName ?? panSNSample(bars.reference.label)
+  const reference = o.referenceName
   const elsewhere = rows.some(row => row.runs.some(run => run.fromElsewhere))
   const ownGap = ownGapText(reference, bars.reference.revisited)
   const inks = o.inks ?? []
@@ -1522,15 +1522,17 @@ export function coalesceRuns(runs: WalkRun[], pxPerBp: number, marked = false) {
   return out
 }
 
-// A gene's box with no side where it runs on past the bar
-function openBoxPath({ x, y, w, h, cutStart, cutEnd }: GeneBox) {
+// A gene's box, with no side where it runs on past the bar
+function geneBoxPath({ x, y, w, h, cutStart, cutEnd }: GeneBox) {
   const x1 = x + w
   const y1 = y + h
   return cutStart
     ? cutEnd
       ? `M${x},${y}H${x1}M${x},${y1}H${x1}`
       : `M${x},${y}H${x1}V${y1}H${x}`
-    : `M${x1},${y}H${x}V${y1}H${x1}`
+    : cutEnd
+      ? `M${x1},${y}H${x}V${y1}H${x1}`
+      : `M${x},${y}H${x1}V${y1}H${x}Z`
 }
 
 function geneTree(box: GeneBox, y: number, barPx: number) {
@@ -1546,22 +1548,12 @@ function geneTree(box: GeneBox, y: number, barPx: number) {
         opacity: 0.35,
       }),
     ),
-    box.cutStart || box.cutEnd
-      ? el('path', {
-          d: openBoxPath(box),
-          fill: 'none',
-          stroke: GENE_INK,
-          'stroke-width': 1.5,
-        })
-      : el('rect', {
-          x: box.x,
-          y: box.y,
-          width: box.w,
-          height: box.h,
-          fill: 'none',
-          stroke: GENE_INK,
-          'stroke-width': 1.5,
-        }),
+    el('path', {
+      d: geneBoxPath(box),
+      fill: 'none',
+      stroke: GENE_INK,
+      'stroke-width': 1.5,
+    }),
     box.label?.leader &&
       el('line', {
         ...box.label.leader,

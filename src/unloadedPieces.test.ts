@@ -230,7 +230,9 @@ test('a run not loaded draws as a loaded run off the path, flat or under the ram
   expect(notLoaded.unloaded).toBe(true)
   expect(runPaint(notLoaded, undefined)).toEqual({ fill: OFF_REFERENCE })
   expect(runPaint(notLoaded, ramp)).toEqual({ fill: REFERENCE_RAMP_ALT_CSS })
-  expect(walkRowsKey(unloaded.rows)).toEqual(walkRowsKey(loaded.rows))
+  expect(walkRowsKey(unloaded.rows, { referenceName: 'GRCh38' })).toEqual(
+    walkRowsKey(loaded.rows, { referenceName: 'GRCh38' }),
+  )
   for (const scaleX of [5, 0.05]) {
     for (const each of [undefined, ramp]) {
       const drawn = ({ rows }: typeof unloaded) =>
@@ -273,7 +275,9 @@ test('under a node layout the walk strip draws a run not loaded hollow, as the g
   ).toContain(`fill="${NOT_LOADED_FILL_CSS}" stroke="${NOT_LOADED_CSS}"`)
   expect(serializeEl(walkRowsTree(rows, frame))).not.toContain(NOT_LOADED_CSS)
   expect(
-    walkRowsKey(rows, { markUnloaded: true }).map(entry => entry.label),
+    walkRowsKey(rows, { referenceName: 'GRCh38', markUnloaded: true }).map(
+      entry => entry.label,
+    ),
   ).toContain(hollowKeyText('app', 'loadable'))
 })
 
@@ -574,7 +578,7 @@ test('the shared row order compares no row with a run not loaded, and the key sa
   expect(labels(loaded.ordered)).toEqual(['G#1', 'E#1', 'F#1'])
   expect(labels(unloaded.ordered)).toEqual(['G#1', 'F#1', 'E#1'])
   const notes = (rows: WalkRows, comparing?: { fetchLimit: number }) =>
-    walkRowsKey(rows, { comparing })
+    walkRowsKey(rows, { referenceName: 'GRCh38', comparing })
       .filter(entry => entry.note)
       .map(entry => entry.label)
   expect(notes(unloaded.bars, { fetchLimit: 64 })).toEqual([

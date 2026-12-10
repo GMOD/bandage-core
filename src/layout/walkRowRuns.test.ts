@@ -343,7 +343,9 @@ test('a stretch away from the window draws as a break at most one width, and the
   // GRCh38 elsewhere or were left out of graph; W's 7 kb away hold 500 bp of
   // its own
   expect(
-    walkRowsKey(rows).filter(e => e.label.startsWith('away from')),
+    walkRowsKey(rows, { referenceName: 'ref' }).filter(e =>
+      e.label.startsWith('away from'),
+    ),
   ).toMatchObject([{ label: 'away from the window' }])
 })
 
@@ -2152,6 +2154,7 @@ describe("tables that state each step's pass", () => {
         walkRowsOf(
           walkRowRuns(stating([0, Number.NaN, stated, 4000]), firstPass)!,
         ),
+        { referenceName: 'ref' },
       )[1]!.label
     expect(offLabel(7000)).toBe(
       "sequence not on ref's path, or ref from elsewhere",

@@ -40,13 +40,15 @@ without `genes`, it has:
   leave the reference have none, because the file annotates GRCh38 and those
   nodes are not on it
 - **A pin named `LPA (partly in view)`**, because the graph holds 35 kb of the
-  gene's 132.8 kb. A gene that lies whole in the graph is labelled with its name
-  alone
+  gene's 132.8 kb. A gene the graph holds 98% or more of is labelled with its
+  name alone, and so is one the graph holds none of, pinned where its walks run
+  instead
 - **A key entry**, `exon`, beside the gold outline
 - **A box named LPA on the GRCh38 row** of the walk rows, open at both ends
-  since the gene runs on past the bar. The rows' key adds `gene` and
-  `no gene track for 3 rows`, because the file has no genes for the other three
-  haplotypes
+  since the gene runs on past the bar. A box is open wherever its gene goes past
+  the bar, even by 1 bp, so a row's box can be open where the graph's label is
+  the name alone. The rows' key adds `gene` and `no gene track for 3 rows`,
+  because the file has no genes for the other three haplotypes
 
 The graph's reference is `GRCh38#0#chr6` and the file writes `chr6`, so the spec
 needs no `genes.data.contigs`. With the index, `bandage-figure` reads the 35 kb

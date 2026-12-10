@@ -508,11 +508,14 @@ test("a gap of the walk's bp off the reference reads as its own, or off the refe
   )
   const keyLabels = (revisited: number) => {
     const bars = rows()
-    return walkRowsKey({
-      ...bars,
-      reference: { ...bars.reference, revisited },
-      rows: [{ ...bars.rows[0]!, runs }],
-    }).map(e => e.label)
+    return walkRowsKey(
+      {
+        ...bars,
+        reference: { ...bars.reference, revisited },
+        rows: [{ ...bars.rows[0]!, runs }],
+      },
+      { referenceName: 'GRCh38' },
+    ).map(e => e.label)
   }
   expect(keyLabels(0)).toContain('own sequence not drawn')
   expect(keyLabels(2)).toContain("off GRCh38's path and not drawn")
@@ -604,7 +607,10 @@ test('a walk whose contig starts and ends inside the window states its length ex
 })
 
 test('the key says the colours are the graph’s alignment', () => {
-  const key = walkRowsKey(rows(), { genes: { untracked: 2, unread: 0 } })
+  const key = walkRowsKey(rows(), {
+    referenceName: 'GRCh38',
+    genes: { untracked: 2, unread: 0 },
+  })
   expect(key.map(e => e.label)).toEqual([
     "on GRCh38's path",
     "sequence not on GRCh38's path",
@@ -646,14 +652,17 @@ test('a stretch walked against the reference draws chevrons, the readout states 
     ).match(/<polyline /g)?.length ?? 0
   expect(chevrons(inverted)).toBeGreaterThan(0)
   expect(chevrons(bars.rows.find(r => r.label === 'HG2#2')!)).toBeGreaterThan(0)
-  expect(walkRowsKey(bars).map(e => e.label)).toContain(
-    "walked against GRCh38's direction",
-  )
   expect(
-    walkRowsKey({
-      ...bars,
-      rows: bars.rows.filter(r => !r.runs.some(run => run.reversed)),
-    }).map(e => e.label),
+    walkRowsKey(bars, { referenceName: 'GRCh38' }).map(e => e.label),
+  ).toContain("walked against GRCh38's direction")
+  expect(
+    walkRowsKey(
+      {
+        ...bars,
+        rows: bars.rows.filter(r => !r.runs.some(run => run.reversed)),
+      },
+      { referenceName: 'GRCh38' },
+    ).map(e => e.label),
   ).not.toContain("walked against GRCh38's direction")
 })
 
@@ -861,6 +870,7 @@ test('chevrons never sit on ink off the reference, however narrow', () => {
 
 test('the key names the boxes by the annotation the host read', () => {
   const key = walkRowsKey(rows(), {
+    referenceName: 'GRCh38',
     genes: { untracked: 2, unread: 1 },
     annotation: 'TE',
   })
@@ -921,14 +931,25 @@ test("a gene's box is open on each side where the gene runs on past the bar, and
     )
   const boxOf = (start: number, end: number) =>
     /<g class="row-gene".*?<\/g>/.exec(svgOf(start, end))![0]
-  const whole = boxOf(515, 525)
-  expect(whole).toContain('<rect x=')
-  expect(whole).not.toContain('<path')
-  const sides = (box: string) =>
-    / d="([^"]+)"/.exec(box)![1]!.split('V').length - 1
-  expect(sides(boxOf(400, 515))).toBe(1)
-  expect(sides(boxOf(515, 900))).toBe(1)
-  expect(sides(boxOf(400, 900))).toBe(0)
+  const pathOf = (start: number, end: number) =>
+    / d="([^"]+)"/.exec(boxOf(start, end))![1]!
+  const xs = (d: string) =>
+    [...d.matchAll(/[MH](-?[\d.]+)/g)].map(m => Number(m[1]))
+  const sidesAt = (d: string) =>
+    [...d.matchAll(/(-?[\d.]+)V/g)].map(m => Number(m[1]))
+  const whole = pathOf(515, 525)
+  expect(whole.endsWith('Z')).toBe(true)
+  const cutAtStart = pathOf(400, 515)
+  expect(sidesAt(cutAtStart)).toEqual([
+    xs(cutAtStart).reduce((a, b) => Math.max(a, b)),
+  ])
+  expect(cutAtStart).not.toContain('Z')
+  const cutAtEnd = pathOf(515, 900)
+  expect(sidesAt(cutAtEnd)).toEqual([
+    xs(cutAtEnd).reduce((a, b) => Math.min(a, b)),
+  ])
+  expect(cutAtEnd).not.toContain('Z')
+  expect(sidesAt(pathOf(400, 900))).toEqual([])
 })
 
 test('rows fill their room down past a pixel, losing labels, readouts and gaps as they crowd', () => {
@@ -1007,6 +1028,16 @@ test('ticks, a call and genes skip a break', () => {
   expect(placed.get(row.name)!.map(g => [g.name, g.start, g.end])).toEqual([
     ['OVER', 500, 2050],
   ])
+  const cut = placeRowGenes(
+    [row],
+    new Map([[row.name, [gene('INTO', 500, 3000), gene('OUT', 3000, 6500)]]]),
+  ).get(row.name)!
+  expect(
+    cut.map(g => [g.name, g.start, g.end, !!g.cutStart, !!g.cutEnd]),
+  ).toEqual([
+    ['INTO', 500, 1000, false, true],
+    ['OUT', 1050, 1550, true, false],
+  ])
 })
 
 test('a dense row keeps its call inside the row, and marks a disagreeing call red', () => {
@@ -1061,6 +1092,7 @@ test('gene boxes fit the rows’ pitch, and crowded rows draw none', () => {
 
 test('crowded rows say their genes are left out, and nothing else of them', () => {
   const key = walkRowsKey(rows(), {
+    referenceName: 'GRCh38',
     genes: { crowded: true, untracked: 2, unread: 0 },
   })
   expect(key.map(e => e.label).slice(-1)).toEqual([
@@ -1071,7 +1103,10 @@ test('crowded rows say their genes are left out, and nothing else of them', () =
 
 test('under the reference ramp the SVG key paints its on-path swatch as the ramp', () => {
   const { tree } = walkRowsKeyTree(
-    walkRowsKey(rows(), { ramp: { start: 0, end: 100 } }),
+    walkRowsKey(rows(), {
+      referenceName: 'GRCh38',
+      ramp: { start: 0, end: 100 },
+    }),
     0,
     0,
   )
@@ -1700,6 +1735,7 @@ describe('rows in the lifted walks colours', () => {
     const reference = 'GRCh38'
     const strip = `grey above: on ${reference}'s path`
     const labels = walkRowsKey(bars, {
+      referenceName: 'GRCh38',
       inks,
       ramp: { start: 1000, end: 1050 },
     }).map(e => e.label)
@@ -1709,14 +1745,19 @@ describe('rows in the lifted walks colours', () => {
       ...bars,
       rows: bars.rows.filter(r => r.name === 'HG1#1#ctg1'),
     }
-    const lifted = walkRowsKey(onlyLifted, { inks }).map(e => e.label)
+    const lifted = walkRowsKey(onlyLifted, {
+      referenceName: 'GRCh38',
+      inks,
+    }).map(e => e.label)
     expect(lifted).toContain(strip)
     expect(lifted).not.toContain(`on ${reference}'s path`)
     expect(lifted.some(l => l.startsWith(`off ${reference}`))).toBe(false)
-    expect(walkRowsKey(bars).map(e => e.label)).not.toContain(strip)
+    expect(
+      walkRowsKey(bars, { referenceName: 'GRCh38' }).map(e => e.label),
+    ).not.toContain(strip)
   })
 
-  test("the key names the reference as the graph's key does where given it, else by the reference row's sample, never its PanSN name", () => {
+  test("the key names the reference as the graph's key does", () => {
     const named = walkRowsKey(bars, { referenceName: 'GRCh38 chr1' })
     expect(named.map(e => e.label)).toEqual(
       expect.arrayContaining([
@@ -1724,9 +1765,6 @@ describe('rows in the lifted walks colours', () => {
         "sequence not on GRCh38 chr1's path",
       ]),
     )
-    expect(
-      walkRowsKey(bars).some(e => e.label.includes(bars.reference.label)),
-    ).toBe(false)
   })
 
   test('the key names the strip only at a pitch the rows draw it at', () => {
@@ -1736,13 +1774,17 @@ describe('rows in the lifted walks colours', () => {
       'graph-walk-on-path',
     )
     expect(
-      walkRowsKey(bars, { inks, pitch: dense }).map(e => e.label),
+      walkRowsKey(bars, { referenceName: 'GRCh38', inks, pitch: dense }).map(
+        e => e.label,
+      ),
     ).not.toContain(strip)
     expect(serializeEl(walkRowsTree(bars, frame, { inks }))).toContain(
       'graph-walk-on-path',
     )
     expect(
-      walkRowsKey(bars, { inks, pitch: frame }).map(e => e.label),
+      walkRowsKey(bars, { referenceName: 'GRCh38', inks, pitch: frame }).map(
+        e => e.label,
+      ),
     ).toContain(strip)
     expect(drawsOnPathStrip({})).toBe(true)
   })
@@ -1915,11 +1957,14 @@ test("the key's gap swatch is as tall as the gap drawn where two causes share it
     ],
   })
   const gapsKeyed = (cause?: 'unread') =>
-    walkRowsKey({
-      origin: 0,
-      reference: row('ref', []),
-      rows: [row('h', [gap(cause)])],
-    }).flatMap(entry => (entry.swatch.kind === 'gap' ? [entry.swatch.px] : []))
+    walkRowsKey(
+      {
+        origin: 0,
+        reference: row('ref', []),
+        rows: [row('h', [gap(cause)])],
+      },
+      { referenceName: 'GRCh38' },
+    ).flatMap(entry => (entry.swatch.kind === 'gap' ? [entry.swatch.px] : []))
   expect(gapsKeyed('unread')).toEqual([gapStyle('unread').px])
   expect(gapsKeyed()).toEqual([gapStyle(undefined).px])
   expect(gapStyle('unread').px).not.toBe(gapStyle(undefined).px)

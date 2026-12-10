@@ -267,7 +267,9 @@ test('a gap across W lines is the bp the departure says the graph lacks', () => 
   expect(walkRowReadout(row, rows.reference)).toBe(
     '5.0 kb, of which 1.0 kb left out of graph',
   )
-  expect(walkRowsKey(rows).map(e => e.label)).toContain('left out of graph')
+  expect(
+    walkRowsKey(rows, { referenceName: 'GRCh38' }).map(e => e.label),
+  ).toContain('left out of graph')
   expect(row.departures).toEqual([departure({ missingBp: 1000 })])
 })
 
@@ -326,7 +328,9 @@ test('the key gives one entry to each way a gap draws', () => {
   const { rows } = gapOf(
     twoFragments([departure({ missingBp: 600 })], { before: 200 }),
   )
-  const gaps = walkRowsKey(rows).filter(e => e.swatch.kind === 'gap')
+  const gaps = walkRowsKey(rows, { referenceName: 'GRCh38' }).filter(
+    e => e.swatch.kind === 'gap',
+  )
   expect(gaps.map(e => [e.label, e.swatch])).toEqual([
     ['left out of graph', { kind: 'gap', fill: MISSING_INK, px: MISSING_PX }],
     [
@@ -390,7 +394,9 @@ test('a row with a departure the writer placed says so in its hover, the key add
   expect(walkRowReadout(row, rows.reference)).toBe(
     '5.0 kb, of which 1.0 kb left out of graph · placement choice',
   )
-  expect(walkRowsKey(rows).find(e => e.note)).toBeUndefined()
+  expect(
+    walkRowsKey(rows, { referenceName: 'GRCh38' }).find(e => e.note),
+  ).toBeUndefined()
   expect(
     gapOf(twoFragments([departure({ missingBp: 1000 })])).row.placementChoice,
   ).toBeUndefined()
@@ -483,7 +489,9 @@ test('a gap no departure read across is drawn away from the window, its text say
   expect(walkRowReadout(row, rows.reference)).toBe(
     '5.0 kb of its contig, of which 1.0 kb not drawn or left out of graph',
   )
-  expect(walkRowsKey(rows).map(e => e.label)).toContain('away from the window')
+  expect(
+    walkRowsKey(rows, { referenceName: 'GRCh38' }).map(e => e.label),
+  ).toContain('away from the window')
 })
 
 // HG002 and HG003 leave the reference after node 2 for node 6 and rejoin at
