@@ -75,7 +75,7 @@ outlines the reference's exons in gold and names each gene.
 [Genes](docs/genes.md) works through this example, the file formats and contig
 names.
 
-![The KIV-2 graph with the reference coloured red to violet by position, gold outlines along it and a gold-edged label LPA · 35 of 132.8 kb. Four walk rows below, where the GRCh38 row has a box labelled LPA](img/figure_kiv2_genes.svg)
+![The KIV-2 graph with the reference coloured red to violet by position, gold outlines along it and a gold-edged label LPA (part shown). Four walk rows below, where the GRCh38 row has a box labelled LPA](img/figure_kiv2_genes.svg)
 
 ## Docs
 

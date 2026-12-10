@@ -240,7 +240,7 @@ test("a gene's name keeps its place over a length that would stand where it does
   )
   const named = withPins([lpa])
   expect(named.genes.map(l => [l.text, l.x, l.y])).toEqual([
-    ['LPA · 32.8 of 132.8 kb', 300, 124],
+    ['LPA (part shown)', 300, 124],
   ])
   expect(named.sizes.map(l => l.text)).toEqual(['30 kb'])
   expect(named.unlabelled).toEqual({
@@ -1447,7 +1447,7 @@ test("the key's column holds the pane's height under the key too", () => {
   expect(layoutLabels(source({ ...below, ...key })).sizes).toEqual([])
 })
 
-test('a gene the cut carries only part of says how much, in its own unit', () => {
+test('a gene the cut carries only part of is labelled part shown, and its note says how much in its own unit', () => {
   const at = { x: 300, y: 200 }
   const lpa = {
     ...pin(at),
@@ -1458,7 +1458,22 @@ test('a gene the cut carries only part of says how much, in its own unit', () =>
   expect(geneCoverageNote(pin(at))).toBeUndefined()
   expect(
     layoutLabels(source({ genePins: [lpa] })).genes.map(l => l.text),
-  ).toEqual(['LPA · 35 of 132.8 kb'])
+  ).toEqual(['LPA (part shown)'])
+})
+
+// 1.35 of PRKN's 1.38 Mb reads "1.4 of 1.4 Mb" at one decimal, but the
+// drawing still lacks 2% of it
+test('a gene the cut lacks part of is labelled part shown where its amounts read the same', () => {
+  const at = { x: 300, y: 200 }
+  const prkn = {
+    ...pin(at),
+    gene: { ...pin(at).gene, name: 'PRKN', start: 0, end: 1_380_350 },
+    covered: 1_352_000 / 1_380_350,
+  }
+  expect(geneCoverageNote(prkn)).toBe('1.35 of 1.38 Mb')
+  expect(
+    layoutLabels(source({ genePins: [prkn] })).genes.map(l => l.text),
+  ).toEqual(['PRKN (part shown)'])
 })
 
 // sv-31's window, 8.2 kb inside PRKN's 1.38 Mb, was labelled "PRKN · 0 of
@@ -1474,7 +1489,9 @@ test('a gene the cut holds a sliver of says how much in the unit of the sliver, 
   expect(geneCoverageNote(gene(5603, 3))).toBe('3 bp of 5.6 kb')
   expect(geneCoverageNote(gene(5603, 1000))).toBe('1 of 5.6 kb')
   expect(geneCoverageNote(gene(20_000_000, 19_000_000))).toBe('19 of 20 Mb')
-  expect(geneCoverageNote(gene(1_380_350, 1_352_000))).toBeUndefined()
+  expect(geneCoverageNote(gene(1_380_350, 1_352_000))).toBe('1.35 of 1.38 Mb')
+  expect(geneCoverageNote(gene(10, 9.75))).toBe('9 of 10 bp')
+  expect(geneCoverageNote(gene(1_380_350, 1_360_000))).toBeUndefined()
 })
 
 // `pangenome/pggb_bubble_tier` labelled K12's IS5 node `oppA`: oppA's chip
@@ -2771,7 +2788,7 @@ test('a name pinned at the edge of the pane slides by half its width, so its not
       },
     }),
   ).genes
-  expect(label?.text).toBe('CELF4 · 71.8 of 323 kb')
+  expect(label?.text).toBe('CELF4 (part shown)')
   expect(label!.x - label!.w / 2).toBe(0)
 })
 

@@ -281,7 +281,7 @@ const gene = (name: string, refName: string, start: number, end: number) => ({
   exons: [{ start, end }],
 })
 
-test('a name says how much of its gene the drawing holds only where part of the gene lies outside it', () => {
+test('a name says its gene is partial only where part of the gene lies outside the drawing', () => {
   const pins = genePins(
     WALKED,
     [
@@ -297,9 +297,9 @@ test('a name says how much of its gene the drawing holds only where part of the 
     [HAPLOTYPE],
   )
   expect(texts).toEqual([
-    'OWNPAST · HG00097#1 · 1.6 of 2 kb',
+    'OWNPAST · HG00097#1 (part shown)',
     'OWNWHOLE · HG00097#1',
-    'PAST · 500 bp of 1 kb',
+    'PAST (part shown)',
     'WHOLE',
   ])
   expect(pins.map(p => [p.gene.name, p.onReference, p.walks])).toEqual([

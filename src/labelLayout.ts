@@ -193,23 +193,39 @@ export interface GenesNamed {
   deeper: number
 }
 
-function amountOf(bp: number) {
+function amountOf(bp: number, digits = 1) {
   const [per, unit] =
     bp >= 999_500 ? [1_000_000, 'Mb'] : bp >= 999.5 ? [1000, 'kb'] : [1, 'bp']
-  return { value: +(bp / per).toFixed(per === 1 ? 0 : 1), unit }
+  return { value: +(bp / per).toFixed(per === 1 ? 0 : digits), unit }
 }
 
-// How much of a gene the drawing holds, when that is not all of it, each
-// amount in its own unit and a unit they share said once: `35 of 132.8 kb`,
-// `8.2 kb of 1.4 Mb`. None where the two read the same. On the reference that
-// is the drawn backbone's share, on a haplotype's own contig its walk
-// records' share
+// The share of a gene's span under which the drawing names it part shown
+export const GENE_WHOLE = 0.98
+
+// How much of a gene the drawing holds, when that is under GENE_WHOLE of it,
+// each amount in its own unit and a unit they share said once: `35 of 132.8
+// kb`, `8.2 kb of 1.4 Mb`, for a host's hover; the label says only `(part
+// shown)`. Where one decimal reads the two alike it gives more, `1.35 of 1.38
+// Mb`, and a held bp count rounding up to the whole is given one less. On the
+// reference that is the drawn backbone's share, on a haplotype's own contig
+// its walk records' share
 export function geneCoverageNote(pin: GenePin) {
   const length = pin.gene.end - pin.gene.start
-  const held = amountOf(pin.covered * length)
-  const whole = amountOf(length)
-  return pin.covered >= 0.98 ||
-    (held.value === whole.value && held.unit === whole.unit)
+  const heldBp = pin.covered * length
+  const apart = [1, 2, 3]
+    .map(digits => ({
+      held: amountOf(heldBp, digits),
+      whole: amountOf(length, digits),
+    }))
+    .find(
+      ({ held, whole }) =>
+        held.value !== whole.value || held.unit !== whole.unit,
+    ) ?? {
+    held: { value: Math.ceil(length) - 1, unit: 'bp' },
+    whole: amountOf(length),
+  }
+  const { held, whole } = apart
+  return pin.covered >= GENE_WHOLE
     ? undefined
     : held.unit === whole.unit
       ? `${held.value} of ${whole.value} ${whole.unit}`
@@ -329,8 +345,8 @@ export function exonOutlinePieces(
 
 // The name of each gene namedGenePins names under its pin, or above it where
 // the gene's node runs on under the pin or the spots under it are taken, with
-// how much of the gene the drawing holds where it holds less than all, in
-// byRank's order. A name over another node reads as that node's, and over an
+// "(part shown)" where the drawing holds under GENE_WHOLE of it, in byRank's
+// order. A name over another node reads as that node's, and over an
 // exon outline hides it, so it moves: down or up a row, or sideways, never
 // further than its stack reaches, and is not drawn where it finds no spot
 // there or labelsWithRoom leaves it no room. It may cover the gene's own
@@ -369,8 +385,8 @@ export function geneLabelCandidates(
       const { pin, name } = named
       const { x, y } = screen(pin.at)
       const outline = exonPieces([pin], screen, () => rim)
-      const note = geneCoverageNote(pin)
-      const text = note ? `${name} · ${note}` : name
+      const partial = pin.covered < GENE_WHOLE
+      const text = partial ? `${name} (part shown)` : name
       return {
         item: named,
         pinned,
@@ -378,7 +394,6 @@ export function geneLabelCandidates(
         y: y + contigThickness + GENE_PIN_DROP_PX,
         flipY: y - contigThickness - GENE_PIN_DROP_PX + LABEL_PX,
         text,
-        fallback: note ? `${name} …` : undefined,
         stack: GENE_STACK,
         slide: labelWidth(text) / 2,
         nearest: { x, y },

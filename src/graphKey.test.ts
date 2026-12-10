@@ -373,7 +373,7 @@ test('without walks one skip row keys the dashes and the short solid arches toge
     }).find(section => section.id === 'skips')?.entries
   expect(rowOf(true, true)).toHaveLength(1)
   expect(rowOf(true, true)?.[0]).toMatchObject({
-    text: 'deletion from GRCh38 chr6; solid if short',
+    text: 'deletion from GRCh38 chr6 (short ones solid)',
     swatch: { dashed: true },
   })
   expect(rowOf(false, true)).toHaveLength(1)

@@ -1518,7 +1518,7 @@ export function graphKey(
           entry(
             'deletion',
             o.marks.dashedSkip && o.marks.shortSkip
-              ? `${deletionKey(reference)}; solid if short`
+              ? `${deletionKey(reference)} (short ones solid)`
               : deletionKey(reference),
             {
               kind: 'skip',
