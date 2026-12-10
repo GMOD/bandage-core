@@ -1,3 +1,10 @@
+## [28.2.0](https://github.com/GMOD/bandage-core/compare/v28.1.0...v28.2.0) (2026-12-10)
+
+### Other Changes
+
+- @gmod/gfa-tabix ^13.4.1, whose forms decide a chain's orientation from its stretches along the reference that have length, so a point on the reference no longer turns a walk's covered stretches round, with its release-age exclusion ([1687575](https://github.com/GMOD/bandage-core/commit/16875757a7125cc5d43caa1f43c015cea0b8b572))
+- Node fields walk, sample and haplotype hold the one value every walk stepping on a node has, none where walks of several values, none or a walk that states none step on it, or where the cut did not load every step of every walk (a walks-unloaded fallback says so), so nodes.encoding.color.field = "sample" colours each insertion one sample alone takes in its colour; their ordinal domain is measured, as a node table column's is, and the key names them as the sole walk, sample or haplotype. labels.loops.encoding.color states a loop's names' colour by a value, or by a field whose one value among the loop's walks the nodes are coloured by, read off those nodes' fills, inside the scale's domain; it defaults to labels.loops.field where nodes are coloured by that field, and the resolved spec states it. This replaces 28.1.0's colour from any one stroke colour, a data column's or a lane's, and LabelLayoutSource.nodeColorColumn becomes nodeColor, the node colour channel. labels.loops' keys are named not-shown under labels.loops.show false, needs-walks on a graph with none and needs-field without labels.loops.field, a node table column a node field stands in for is named column-shadowed, and a numeric node field's ordinal domain runs in numeric order ([7434c24](https://github.com/GMOD/bandage-core/commit/7434c240b8d46e4b70064bc28d66769429802da8))
+
 ## [28.1.0](https://github.com/GMOD/bandage-core/compare/v28.0.2...v28.1.0) (2026-12-10)
 
 ### Other Changes
