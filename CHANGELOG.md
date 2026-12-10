@@ -1,3 +1,10 @@
+## [28.0.2](https://github.com/GMOD/bandage-core/compare/v28.0.1...v28.0.2) (2026-12-10)
+
+### Other Changes
+
+- Dependencies move to their latest: gfa-tabix 13.4.0 and tubemap-core 6.3.0, ranges and lockfile both, with gfa-tabix 13.4.0 let past the release-age wait like the earlier ones ([c2dabac](https://github.com/GMOD/bandage-core/commit/c2dabacb9d572120d7166f4e50ae0ff1bb3e3d86))
+- Dependencies move to their latest: graph-fmmm-layout 1.1.1, whose linear layout sorts names in natural order and reads a link joining two ends or two starts as upstream for the node placed second, so RHD under layout.linear runs left to right again where 1.1.0 folded it into a hairpin; @jbrowse/autogen 2.0.1, oxfmt 0.82.0, oxlint 1.97.0 and tsrs 7.1.0-rc.2 ([56b1205](https://github.com/GMOD/bandage-core/commit/56b12051e949d6313eb6987f31024969df992d20))
+
 ## [28.0.1](https://github.com/GMOD/bandage-core/compare/v28.0.0...v28.0.1) (2026-12-09)
 
 ### Documentation
