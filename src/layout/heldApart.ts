@@ -1,6 +1,7 @@
 import { isBackbone } from '../anchoredNodes'
 import { compareValues } from '../util/canonicalOrder'
 import { strandSides } from '../util/geometry'
+import { unclipped } from './trimToWindow'
 
 import type { AnchoredNode } from '../anchoredNodes'
 import type { Graph, GraphEdge, NodeSegment } from '../types'
@@ -9,43 +10,57 @@ import type { Graph, GraphEdge, NodeSegment } from '../types'
 // reached them join to the drawing. Only an rGFA's reference has no gap but
 // where the cut left reference out: one read off a path has a gap wherever it
 // passes a segment a second time.
-export function heldApart(graph: Graph) {
+export function heldApart(cut: Graph) {
+  const graph = unclipped(cut)
   const pieces = new Set<string>()
+  const runOf = new Map<string, string>()
   const ties: GraphEdge[] = []
   if (graph.anchoredBy === 'tags') {
     const linked = new Set(
       graph.edges.flatMap(e => [`${e.from} ${e.to}`, `${e.to} ${e.from}`]),
     )
-    for (const contig of contigs(graph)) {
+    contigs(graph).forEach((contig, c) => {
       const runs = coverageRuns(contig)
       const main = runs.indexOf(
-        runs.reduce((widest, run) => (span(run) > span(widest) ? run : widest)),
+        runs.reduce((best, run) =>
+          run.length > best.length ||
+          (run.length === best.length && span(run) > span(best))
+            ? run
+            : best,
+        ),
       )
-      const tie = (from: AnchoredNode, to: AnchoredNode) => {
-        if (!linked.has(`${from.id} ${to.id}`)) {
-          ties.push({ from: from.id, to: to.id })
-        }
-      }
       runs.forEach((run, r) => {
+        for (const node of run) {
+          runOf.set(node.id, `${c} ${r}`)
+        }
         if (r !== main) {
           for (const node of run) {
             pieces.add(node.id)
           }
           run.slice(1).forEach((node, i) => {
-            tie(run[i]!, node)
+            if (!linked.has(`${run[i]!.id} ${node.id}`)) {
+              ties.push({ from: run[i]!.id, to: node.id })
+            }
           })
-          if (r < main) {
-            tie(run.at(-1)!, runs[r + 1]![0]!)
-          } else {
-            tie(runs[r - 1]!.at(-1)!, run[0]!)
-          }
+          ties.push(
+            r < main
+              ? { from: run.at(-1)!.id, to: runs[r + 1]![0]!.id }
+              : { from: runs[r - 1]!.at(-1)!.id, to: run[0]!.id },
+          )
         }
       })
-    }
+    })
   }
   const links = new Set<number>()
   graph.edges.forEach((edge, ei) => {
-    if (pieces.has(edge.from) || pieces.has(edge.to)) {
+    const from = runOf.get(edge.from)
+    const to = runOf.get(edge.to)
+    if (
+      (pieces.has(edge.from) || pieces.has(edge.to)) &&
+      from !== undefined &&
+      to !== undefined &&
+      from !== to
+    ) {
       links.add(ei)
     }
   })
@@ -95,7 +110,7 @@ export function heldArches(
   positions: Record<string, NodeSegment[]>,
   skips: readonly number[],
 ) {
-  const ink = Object.values(positions).flat()
+  const lines = Object.values(positions)
   const routes: Record<number, NodeSegment[]> = {}
   for (const edgeIndex of skips) {
     const edge = graph.edges[edgeIndex]!
@@ -110,13 +125,26 @@ export function heldArches(
       const uy = chord === 0 ? 0 : (b.y - a.y) / chord
       let above = 0
       let below = 0
-      for (const p of ink) {
-        const along = (p.x - a.x) * ux + (p.y - a.y) * uy
-        if (along > 0 && along < chord) {
-          const perp = (p.x - a.x) * -uy + (p.y - a.y) * ux
-          above = Math.max(above, perp)
-          below = Math.max(below, -perp)
-        }
+      const along = (p: NodeSegment) => (p.x - a.x) * ux + (p.y - a.y) * uy
+      const perp = (p: NodeSegment) => (p.x - a.x) * -uy + (p.y - a.y) * ux
+      const reach = (h: number) => {
+        above = Math.max(above, h)
+        below = Math.max(below, -h)
+      }
+      for (const line of lines) {
+        line.forEach((q, k) => {
+          const p = line[k - 1] ?? q
+          const [s0, s1] = [along(p), along(q)]
+          const [h0, h1] = [perp(p), perp(q)]
+          const lo = Math.max(0, Math.min(s0, s1))
+          const hi = Math.min(chord, Math.max(s0, s1))
+          if (lo < hi || (lo === hi && lo > 0 && lo < chord)) {
+            const at = (t: number) =>
+              s1 === s0 ? h0 : h0 + ((h1 - h0) * (t - s0)) / (s1 - s0)
+            reach(at(lo))
+            reach(at(hi))
+          }
+        })
       }
       const side = above <= below ? 1 : -1
       const height = Math.max(
