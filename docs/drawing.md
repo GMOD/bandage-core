@@ -55,11 +55,13 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   `ALONG_STRETCH_PX`) is drawn as an arch instead
 - With walks, every skip is one solid arch in link ink at its walks' width,
   painted over the nodes (`arch` on the stroke). Without walks, as the rGFA
-  track draws, a skip long on screen is dashed and a short one is a solid arch
-  in the same ink. The key's row is the skip's arch alone, solid with walks and
-  dashed where any skip is dashed, `skips part of GRCh38 chr6`. It says what the
-  link does and calls nothing a deletion, since a haplotype that takes it may
-  carry new sequence nearby
+  track draws, a skip long on screen is dashed as wide as its link and a short
+  one is a solid arch in the same ink. Thin dashes keep a chain of short nodes
+  off the reference, thick blocks joined by thin links, from reading as a skip.
+  The key's row is the skip's arch alone, solid with walks and dashed where any
+  skip is dashed, `skips part of GRCh38 chr6`. It says what the link does and
+  calls nothing a deletion, since a haplotype that takes it may carry new
+  sequence nearby
 - A plain link has no key line
 - A cut of an rGFA that follows links past its window takes in reference
   segments far along the reference without the reference between, joined only by

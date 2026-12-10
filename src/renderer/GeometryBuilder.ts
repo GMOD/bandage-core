@@ -2187,7 +2187,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const ribbonThickness = connectorThickness / 2
     const edgeThickness =
       (dashed || arched
-        ? paint.deletionWidth(edge, ei, dashed)
+        ? paint.deletionWidth(edge, ei)
         : paint.linkWidth(edge, ei)) / 2
     const skips = isDeletion || (!plainLink && !!deletions?.has(ei))
 

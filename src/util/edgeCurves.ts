@@ -32,8 +32,7 @@ const MIN_DASHED_SKIP_PX = 3 * DELETION_DASH_PX
 // Whether a skip whose span on screen is `span` px holds full dashes
 export const skipDashes = (span: number) => span >= MIN_DASHED_SKIP_PX
 
-// How much higher each skip nesting another rises than the highest it nests:
-// a dashed skip's width at the default connector, 4.4 px, rounded up
+// How much higher each skip nesting another rises than the highest it nests
 export const SKIP_LEVEL_PX = 5
 // with walks a skip too short on screen for full dashes rises at least this
 // share of its span, so a stroke a third of that span still reads as an arch

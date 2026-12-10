@@ -1094,7 +1094,7 @@
           "type": "object",
           "properties": {
             "strokeWidth": {
-              "description": "a deletion's width; unset, 2.2 links wide where dashed and as wide as a link of its walks where arched",
+              "description": "a deletion's width; unset, as wide as its link, dashed or arched",
               "type": "object",
               "properties": {
                 "field": {

@@ -797,7 +797,7 @@ test('in a graph without walks, a skip drawn as its plain link is painted after 
       },
       10,
       4,
-      linksByWalks,
+      { deletions: { encoding: { strokeWidth: { value: 3 } } } },
     ),
     axis: iso(),
     deletions: new Map([

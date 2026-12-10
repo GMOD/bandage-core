@@ -17,13 +17,13 @@ test('a skip draws its own arch alone, rising from its start to its end, as wide
   }
 })
 
-test('a dashed skip follows the solid arch in 3 px dashes, as the drawing dashes it', () => {
+test('a dashed skip follows the solid arch in link-wide dashes, as the drawing dashes it', () => {
   const solid = keyMotif({ kind: 'skip', ink: INK, dashed: false })
   const dashed = keyMotif({ kind: 'skip', ink: INK, dashed: true })
   expect(solid.strokes[0]!.dash).toBeUndefined()
   expect(dashed.strokes[0]!.points).toEqual(solid.strokes[0]!.points)
   expect(dashed.strokes[0]!.dash).toEqual([4, 3])
-  expect(dashed.strokes[0]!.width).toBe(3)
+  expect(dashed.strokes[0]!.width).toBe(2)
   expect(motifPath(solid.strokes[0]!)).toMatch(/^M0,3C4,-6 /)
 })
 
@@ -51,7 +51,7 @@ test("a motif's svg holds a rect a node and a path a stroke, in hex inks with th
   expect(
     motifSvg(keyMotif({ kind: 'skip', ink: 0x80112233, dashed: true })),
   ).toContain(
-    'stroke="#332211" stroke-opacity="0.502" stroke-width="3" stroke-dasharray="4 3"',
+    'stroke="#332211" stroke-opacity="0.502" stroke-width="2" stroke-dasharray="4 3"',
   )
 })
 

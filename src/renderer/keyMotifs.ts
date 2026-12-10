@@ -1,3 +1,4 @@
+import { LINK_PX } from '../grammar/channels'
 import { abgrAlpha, abgrHex, packAbgr } from './colorBits'
 import { tipArms, tipStroke } from './looseEnds'
 
@@ -26,7 +27,6 @@ const ARCH_SPREAD_PX = 4
 const LINE_END_STUB_PX = 17
 const LINE_END_HALF_WIDTH = 0.75
 const ARCH_STROKE_PX = 1.5
-const DASHED_STROKE_PX = 3
 const DASH: readonly [number, number] = [4, 3]
 
 interface Point {
@@ -77,7 +77,7 @@ function skipMotif(ink: number, dashed: boolean) {
         {
           ink,
           curve: true,
-          width: dashed ? DASHED_STROKE_PX : ARCH_STROKE_PX,
+          width: dashed ? LINK_PX : ARCH_STROKE_PX,
           ...(dashed ? { dash: DASH } : {}),
         },
       ),

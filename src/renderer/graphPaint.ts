@@ -1,5 +1,5 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
-import { DELETION_SPREAD, LINK_PX, nodeThickness } from '../grammar/channels'
+import { LINK_PX, nodeThickness } from '../grammar/channels'
 import {
   LINK_ACCESSORS,
   NODE_ACCESSORS,
@@ -209,9 +209,8 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
       const ink = flatColor(linkEncoding?.color) ?? fallback
       return alpha === undefined ? ink : fadeAbgr(ink, alpha)
     },
-    deletionWidth: (edge: GraphEdge, index: number, dashed: boolean) =>
-      deletionWidth(edge, index) ??
-      (dashed ? connector * DELETION_SPREAD : linkWidthOf(edge, index)),
+    deletionWidth: (edge: GraphEdge, index: number) =>
+      deletionWidth(edge, index) ?? linkWidthOf(edge, index),
     threadWidth: (count: number) =>
       threadPx(threadChannel?.field === undefined ? undefined : count),
     fadedAlpha:

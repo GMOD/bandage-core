@@ -288,7 +288,7 @@ test('a graph of one walk draws it contigThickness thick', () => {
   expect(linkWidth(batch, 0)).toBe(9)
 })
 
-test('walks draw uniform while a walk holds nodes not loaded, and by depth in a graph without walks, whose skips draw as thick as they always have', () => {
+test('walks draw uniform while a walk holds nodes not loaded, and by depth in a graph without walks, whose dashed skips draw a link wide', () => {
   const held = {
     ...fork,
     nodes: [
@@ -306,7 +306,7 @@ test('walks draw uniform while a walk holds nodes not loaded, and by depth in a 
   expect(nodeWidth(depth, 'A+')).toBe(
     nodeWidth(forkDrawing('depth', 'uniform', walkless), 'A+'),
   )
-  expect(linkWidth(depth, 2)).toBe(4.4)
+  expect(linkWidth(depth, 2)).toBe(2)
 })
 
 test('handles empty node positions gracefully', () => {
@@ -1204,7 +1204,7 @@ describe('arrowhead placement', () => {
     }
   })
 
-  test('in a graph without walks, as the rGFA track draws, a skip shorter than three dashes on screen is one plain stroke with no head, and a dashed one is thicker', () => {
+  test('in a graph without walks, as the rGFA track draws, a skip shorter than three dashes on screen is one plain stroke with no head, and a dashed one is as wide as it', () => {
     for (const scale of [0.6, 2.7, 3.2]) {
       const { strokes, heads } = skipAt(scale, [], simpleGraph)
       expect(strokes).toHaveLength(1)
@@ -1214,7 +1214,7 @@ describe('arrowhead placement', () => {
     }
     const { strokes } = skipAt(4, [], simpleGraph)
     expect(strokes.length).toBeGreaterThanOrEqual(2)
-    expect(strokes.every(s => s.thickness === 2.2 && s.dashed)).toBe(true)
+    expect(strokes.every(s => s.thickness === 1 && s.dashed)).toBe(true)
   })
 
   test('deletions.encoding.strokeWidth sets how thick a deletion is drawn, dashed or arched', () => {
