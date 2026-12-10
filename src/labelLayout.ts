@@ -7,10 +7,12 @@ import {
 } from './drawnInk'
 import { EXON_RIM_PX, exonInkPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
-import { isNodeField } from './grammar/fields'
+import { soleRowValues } from './grammar/fields'
+import { cssAbgr } from './grammar/scale'
 import {
   LABEL_DEFAULTS,
   loopLabelCandidates,
+  loopNamesOf,
   geneLeaderBudget,
   placeSizeLabels,
   rowLabelBox,
@@ -47,11 +49,12 @@ import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { Frame, InkBatch, InkCover, Piece } from './drawnInk'
 import type { NamedGenePin } from './genes/geneNames'
 import type { GeneModel, GenePin } from './genes/genePins'
-import type { GraphSpec } from './grammar/spec'
+import type { GraphSpec, NodeEncoding } from './grammar/spec'
 import type {
   GraphLabel,
   LengthInk,
   LoopBeside,
+  WalkLoop,
   NodeKinds,
   UnlabelledPlaceholders,
 } from './graphLabels'
@@ -150,9 +153,10 @@ export interface LabelLayoutSource {
   passLabels?: LabelCandidate<PassLabelItem>[]
   // RenderBatch.collapsed's nodes, which carry no label
   folded: ReadonlySet<string> | undefined
-  // the column of the node table that colours the nodes, where one does, so
-  // a loop whose every node has a value in it is named in its one colour
-  nodeColorColumn?: string
+  // the spec's node colour, as resolved, whose field a loop naming its walks
+  // by the same field is named in the colour of, where its value is in the
+  // scale's domain
+  nodeColor?: NodeEncoding['color']
 }
 
 // where a small variant's tick stands, its foot just above its nodes
@@ -734,62 +738,63 @@ function byExtent<T>(items: T[], extent: (item: T) => number) {
 // biggest event first, each on its mark or not at all
 const LOOP_NAMES_MAX = 3
 
-export const colorColumn = (spec: Pick<GraphSpec, 'nodes'>) => {
-  const field = spec.nodes?.encoding?.color?.field
-  return field === undefined || isNodeField(field) ? undefined : field
-}
-
-const nodesByIdCache = weakMemo<
-  readonly GraphNode[],
-  ReadonlyMap<string, GraphNode>
->()
-
-// Whether every node of a loop has a value in the column colouring nodes, so
-// its colour is not the one a node with none takes
-function valuedIn(m: LabelLayoutSource, nodes: ReadonlySet<string>) {
-  const column = m.nodeColorColumn
-  const graphNodes = m.graph?.nodes ?? []
-  const byId = nodesByIdCache(
-    graphNodes,
-    [],
-    () => new Map(graphNodes.map(n => [n.id, n])),
-  )
-  return (
-    column !== undefined &&
-    [...nodes].every(id => {
-      const value = byId.get(id)?.fields?.[column]
-      return value !== undefined && value !== ''
-    })
-  )
-}
-
-// The one colour a loop's strokes are drawn in, where the walks or a column of
-// the node table give it; none where they give it several, or the colour
-// says nothing of the loop
-function loopColor(m: LabelLayoutSource, nodes: ReadonlySet<string>) {
-  const colors = new Set<number>()
-  let byWalk = false
-  const ink = m.drawnInk
-  for (const id of nodes) {
-    const { start, count } = ink?.nodeStrokeRuns.get(id) ?? {
-      start: 0,
-      count: 0,
-    }
-    for (const stroke of ink?.nodeStrokes.slice(start, start + count) ?? []) {
-      if (
-        !stroke.faded &&
-        !stroke.pale &&
-        !stroke.placeholder &&
-        !stroke.band &&
-        stroke.tick === undefined
-      ) {
-        colors.add(stroke.color)
-        byWalk ||= stroke.walk !== undefined
+// The colour labels.loops.encoding.color gives a loop naming its walks: its
+// value; or, by a field, unstated where the nodes are coloured by the field
+// the loop names its walks by, the colour the nodes take whose only walkers
+// share the one value of that field the loop's walks have, read off their
+// drawn fills, a lifted walk's lane left out. None where the loop's walks
+// have several values, the value is outside the scale's domain, or no node of
+// the loop is coloured by that value alone
+function loopColorOf(m: LabelLayoutSource) {
+  const loops = m.labels?.loops
+  const channel = loops?.encoding?.color
+  const constant =
+    channel?.value === undefined ? undefined : cssAbgr(channel.value)
+  const nodesBy = m.nodeColor?.field
+  const domain = m.nodeColor?.scale?.domain?.map(String)
+  const field =
+    channel?.field ??
+    (channel === undefined && loops?.field === nodesBy
+      ? loops?.field
+      : undefined)
+  const graph = m.graph
+  return (loop: WalkLoop) => {
+    const ink = field === undefined ? undefined : m.drawnInk
+    const [value, ...others] =
+      field === undefined ? [] : loopNamesOf(loop, field)
+    const colors = new Set<number>()
+    if (
+      graph &&
+      ink &&
+      field !== undefined &&
+      field === nodesBy &&
+      value !== undefined &&
+      others.length === 0 &&
+      (domain === undefined || domain.includes(value))
+    ) {
+      const sole = soleRowValues(graph, field)
+      for (const id of loop.drawn) {
+        const { start, count } =
+          sole.get(id) === value
+            ? (ink.nodeStrokeRuns.get(id) ?? { start: 0, count: 0 })
+            : { start: 0, count: 0 }
+        for (const stroke of ink.nodeStrokes.slice(start, start + count)) {
+          if (
+            stroke.walk === undefined &&
+            !stroke.faded &&
+            !stroke.pale &&
+            !stroke.placeholder &&
+            !stroke.band &&
+            stroke.tick === undefined
+          ) {
+            colors.add(stroke.color)
+          }
+        }
       }
     }
+    const [color] = colors
+    return constant ?? (colors.size === 1 ? color : undefined)
   }
-  const [color] = colors
-  return colors.size === 1 && (byWalk || valuedIn(m, nodes)) ? color : undefined
 }
 
 export function layoutLabels(m: LabelLayoutSource): LabelLayout {
@@ -896,7 +901,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
             field: loopField,
             max: m.labels?.loops?.max ?? LOOP_NAMES_MAX,
           },
-          colorOf: nodes => loopColor(m, nodes),
+          colorOf: loopColorOf(m),
           axis: m.axisScale,
           translateX,
           translateY,

@@ -302,7 +302,7 @@ test('a fold is told its threshold takes "auto" or a number, and its sites "open
 
 test('a node colour or label field the grammar does not have is not offered lifted, which each refuses: lifted is drawn as node opacity alone', () => {
   const offered =
-    'takes one of node, order, depth, haplotypes, length, rank, position, frequency, or a column of data.nodes'
+    'takes one of node, order, depth, haplotypes, length, rank, position, frequency, walk, sample, haplotype, or a column of data.nodes'
   expect(
     problemsOf({ nodes: { encoding: { color: { field: 'gc' } } } }),
   ).toEqual([{ path: 'nodes.encoding.color.field', message: offered }])

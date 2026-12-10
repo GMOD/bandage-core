@@ -169,6 +169,16 @@ export const ENCODED: GraphSpec = {
   links: { encoding: { strokeWidth: { field: 'skipped' } } },
 }
 
+// loops named by one field of the walks over nodes coloured by another
+const loopsColouredBy = (
+  field: 'walk' | 'sample' | 'haplotype',
+  namedBy: 'walk' | 'haplotype',
+): GraphSpec => ({
+  ...sites.base,
+  nodes: { encoding: { color: { field } } },
+  labels: { loops: { field: namedBy } },
+})
+
 // The drawings a key is tried in, each a source and a spec that draws some
 // part: walks lifted, folded to threads, the strip of rows, panels, widths by
 // fields, the force engines and the tube maps
@@ -236,6 +246,10 @@ export const SCENES = {
     sites,
     { ...sites.base, labels: { loops: { field: 'haplotype' } } },
   ],
+  loopsBy_walk: [sites, loopsColouredBy('walk', 'haplotype')],
+  loopsBy_sample: [sites, loopsColouredBy('sample', 'haplotype')],
+  loopsBy_haplotype: [sites, loopsColouredBy('haplotype', 'walk')],
+
   passSpans: [
     toy,
     {
@@ -305,6 +319,10 @@ export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
   [/^facet\./, ['facets']],
   [/^layout\./, ['toy', 'stress', 'fmmm', 'hbb', 'tubes']],
   [/^labels\.loops\.max$/, ['loopNames']],
+  [
+    /^labels\.loops\.encoding\./,
+    ['loopNames', 'loopsBy_walk', 'loopsBy_sample', 'loopsBy_haplotype'],
+  ],
   [/^(nodes|links|deletions|labels|legend|resolve)\./, DRAWN],
 ]
 

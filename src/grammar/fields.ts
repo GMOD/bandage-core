@@ -7,8 +7,9 @@ import {
   nodeFrequency,
   nodeHaplotypes,
 } from '../nodeWidths'
-import { panSNSample } from '../pansn'
+import { isGenericSample, panSNSample } from '../pansn'
 import { referenceMidpoints } from '../referenceSpan'
+import { weakMemo } from '../util/weakMemo'
 import { NODE_FIELDS, ROW_FIELDS } from './spec'
 
 import type { Site } from '../levelOfDetail'
@@ -54,6 +55,77 @@ export function fieldContext(
 const liftedOf = <K>(lifted: ReadonlySet<K> | undefined, key: K) =>
   !lifted || lifted.has(key) ? 1 : 0
 
+// The walks a record stands for: a bundled route's members, a folded
+// thread's walks where it states where each lies, else its own
+export const walkNamesOf = (walk: GraphPath) =>
+  walk.members ??
+  (walk.memberSpans ? Object.keys(walk.memberSpans) : [walk.name])
+
+const soleCache = () =>
+  weakMemo<readonly GraphNode[], ReadonlyMap<string, string>>()
+
+const soleCaches: Record<RowField, ReturnType<typeof soleCache>> = {
+  walk: soleCache(),
+  sample: soleCache(),
+  haplotype: soleCache(),
+}
+
+// Whether the graph holds every step of every walk: a walk-file cut may
+// leave steps unloaded or stand nodes for others, so a walk may step on a
+// node no loaded step of its says it does
+export const walksWhole = (graph: Pick<Graph, 'nodes' | 'paths'>) =>
+  !(graph.paths ?? []).some(path => path.abridgedSteps) &&
+  !graph.nodes.some(node => node.placeholder)
+
+const sampleOf = (path: GraphPath) => path.sample ?? panSNSample(path.name)
+
+// A walk's value of a row field as its record states it: a sample or
+// haplotype only where a W line or a PanSN name gives one, and no generic
+// sample such as _gbwt_ref
+function statedRowValue(path: GraphPath, name: string, field: RowField) {
+  const record = name === path.name ? path : { name, nodeIds: [] }
+  const stated =
+    field === 'walk' ||
+    ((record.sample !== undefined || name.includes('#')) &&
+      !isGenericSample(sampleOf(record)))
+  return stated ? String(rowValue(record, field) ?? '') : ''
+}
+
+// Each node's value of a row field where every walk stepping on it has the
+// one value, as a sample whose haplotypes alone take an insertion; a node no
+// walk steps on, or walks of several values do, has none, as has every node
+// where the graph does not hold every walk whole. A folded thread standing
+// for more haplotypes than it names has none either, as the rest may hold
+// another value
+export function soleRowValues(
+  graph: Pick<Graph, 'nodes' | 'paths'>,
+  field: RowField,
+) {
+  return soleCaches[field](graph.nodes, [graph.paths], () => {
+    const values = new Map<string, Set<string>>()
+    for (const path of walksWhole(graph) ? (graph.paths ?? []) : []) {
+      const names = walkNamesOf(path)
+      const own = new Set(names.map(name => statedRowValue(path, name, field)))
+      if ((path.count ?? 1) > names.length) {
+        own.add('')
+      }
+      for (const id of path.nodeIds) {
+        const held = values.get(id) ?? new Set<string>()
+        for (const value of own) {
+          held.add(value)
+        }
+        values.set(id, held)
+      }
+    }
+    return new Map(
+      [...values].flatMap(([id, held]) => {
+        const [value = ''] = held
+        return held.size === 1 && value !== '' ? [[id, value] as const] : []
+      }),
+    )
+  })
+}
+
 export const NODE_ACCESSORS: Record<
   NodeField,
   (node: GraphNode, context: FieldContext) => FieldValue
@@ -68,6 +140,10 @@ export const NODE_ACCESSORS: Record<
     isBackbone(node) ? midpoints.get(node.id) : undefined,
   frequency: (node, { graph }) => nodeFrequency(node, graph),
   lifted: (node, { liftedNodes }) => liftedOf(liftedNodes, node.id),
+  walk: (node, { graph }) => soleRowValues(graph, 'walk').get(node.id),
+  sample: (node, { graph }) => soleRowValues(graph, 'sample').get(node.id),
+  haplotype: (node, { graph }) =>
+    soleRowValues(graph, 'haplotype').get(node.id),
 }
 
 export const isNodeField = (field: string): field is NodeField =>
@@ -149,8 +225,6 @@ export const THREAD_ACCESSORS: Record<
 
 export type SampleTable = ReadonlyMap<string, Readonly<Record<string, string>>>
 
-const sampleOf = (path: GraphPath) => path.sample ?? panSNSample(path.name)
-
 export const ROW_ACCESSORS: Record<RowField, (path: GraphPath) => FieldValue> =
   {
     walk: path => path.name,
@@ -158,7 +232,7 @@ export const ROW_ACCESSORS: Record<RowField, (path: GraphPath) => FieldValue> =
     haplotype: path => haplotypeOf(path),
   }
 
-const isRowField = (field: string): field is RowField =>
+export const isRowField = (field: string): field is RowField =>
   ROW_FIELDS.some(f => f === field)
 
 // A row's value for one of the row fields, or for a column of the sample

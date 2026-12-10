@@ -1953,13 +1953,36 @@
               "default": true
             },
             "field": {
-              "description": "writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`, in the colour the loop is drawn in where a data column or the walks colour it; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named",
+              "description": "writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named",
               "enum": ["walk", "sample", "haplotype"]
             },
             "max": {
               "description": "the most names a loop writes before counting the rest as `+N`; 3 by default",
               "type": "integer",
               "minimum": 1
+            },
+            "encoding": {
+              "type": "object",
+              "properties": {
+                "color": {
+                  "description": "the colour a loop's names are written in: a `value`, a colour as `#rrggbb`, `rgb()` or `hsl()`; or a `field`, `walk`, `sample` or `haplotype`, which writes them in the colour the nodes take that only walks of the loop's one value of it step on, where `nodes.encoding.color.field` is that field. By default `labels.loops.field` where the nodes are coloured by it. A loop whose walks have several values, or with no node so coloured, is named in the lengths' ink",
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "description": "the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both",
+                      "enum": ["walk", "sample", "haplotype"]
+                    },
+                    "value": {
+                      "description": "one colour or amount for every mark",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "not": { "required": ["field", "value"] }
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

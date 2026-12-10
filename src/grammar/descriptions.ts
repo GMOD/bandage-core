@@ -185,7 +185,9 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'labels.loops.show':
     'writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop',
   'labels.loops.field':
-    "writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`, in the colour the loop is drawn in where a data column or the walks colour it; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named",
+    "writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named",
+  'labels.loops.encoding.color':
+    "the colour a loop's names are written in: a `value`, a colour as `#rrggbb`, `rgb()` or `hsl()`; or a `field`, `walk`, `sample` or `haplotype`, which writes them in the colour the nodes take that only walks of the loop's one value of it step on, where `nodes.encoding.color.field` is that field. By default `labels.loops.field` where the nodes are coloured by it. A loop whose walks have several values, or with no node so coloured, is named in the lengths' ink",
   'labels.loops.max':
     'the most names a loop writes before counting the rest as `+N`; 3 by default',
   'labels.reference.field':
@@ -257,6 +259,12 @@ export const FIELD_KINDS: Readonly<Record<string, string>> = {
     'the share of the haplotypes that pass it, `haplotypes` over all the haplotypes of the graph, never above 1; its `AF` tag or its `data.frequencies` entry stands in its place, as stated',
   'Nodes: lifted':
     '1 where a lifted walk takes it or no walk is lifted, else 0',
+  'Nodes: walk':
+    'the walk stepping on it where only one does; none where several walks or none do, or the cut did not load every step of every walk',
+  'Nodes: sample':
+    "the sample of the walks stepping on it where they all have one, as on an insertion one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk",
+  'Nodes: haplotype':
+    'the `sample#haplotype` of the walks stepping on it where they all have one, read as `sample` is; none where several haplotypes or none do, or a walk states none',
   'Nodes: data.nodes': "the node's value in that column of the node table",
   'Links: from': 'the node it leaves',
   'Links: to': 'the node it enters',
@@ -302,6 +310,10 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'fold-nothing':
     'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp',
   'column-unheld': 'a node field no node of `data.nodes` has',
+  'walks-unloaded':
+    'a node field of the one walk, sample or haplotype stepping on a node, on a cut that did not load every step of every walk',
+  'column-shadowed':
+    "a column of `data.nodes` named as one of the grammar's node fields, which stands in for it in a channel and the node tables",
   'no-walks': 'widths by walks in a graph without walks',
   'no-depth': 'widths by depth where no node has any',
   'passes-uncounted':

@@ -1,5 +1,5 @@
 import { isBackbone } from './anchoredNodes'
-import { rowValue } from './grammar/fields'
+import { rowValue, walkNamesOf } from './grammar/fields'
 import { polylinePointAt } from './layout/mergeRuns'
 import { SMALL_SITE_PX } from './levelOfDetail'
 import { grown, insideFrame, labelWidth } from './overlayLabels'
@@ -905,12 +905,6 @@ export interface LoopNames {
   max: number
 }
 
-// The walks a record stands for: a bundled route's members, a folded
-// thread's walks where it states where each lies, else its own
-const walkNamesOf = (walk: GraphPath) =>
-  walk.members ??
-  (walk.memberSpans ? Object.keys(walk.memberSpans) : [walk.name])
-
 const foldsSeveral = (walk: GraphPath) => (walk.count ?? 1) > 1
 
 const FIELD_PLURALS: Record<RowField, string> = {
@@ -924,21 +918,31 @@ const FIELD_PLURALS: Record<RowField, string> = {
 // more, then how many there are. A thread folding several walks, and a walk
 // whose own loop the loop draws over, take no name: they are counted as
 // similar, as each steps on nodes of its own
+const valuesOf = (walks: readonly GraphPath[], field: RowField) =>
+  walks.flatMap(walk =>
+    walkNamesOf(walk)
+      .map(name =>
+        String(
+          rowValue(name === walk.name ? walk : { name, nodeIds: [] }, field) ??
+            '',
+        ),
+      )
+      .filter(value => value !== ''),
+  )
+
+// The values of a row field of the walks stepping on exactly a loop's nodes,
+// each once, a thread folding several walks left out
+export const loopNamesOf = (loop: WalkLoop, field: RowField) => [
+  ...new Set(
+    valuesOf(
+      loop.walks.filter(w => !foldsSeveral(w)),
+      field,
+    ),
+  ),
+]
+
 export function loopNameTexts(loop: WalkLoop, { field, max }: LoopNames) {
-  const valuesOf = (walks: readonly GraphPath[]) =>
-    walks.flatMap(walk =>
-      walkNamesOf(walk)
-        .map(name =>
-          String(
-            rowValue(
-              name === walk.name ? walk : { name, nodeIds: [] },
-              field,
-            ) ?? '',
-          ),
-        )
-        .filter(value => value !== ''),
-    )
-  const names = [...new Set(valuesOf(loop.walks.filter(w => !foldsSeveral(w))))]
+  const names = loopNamesOf(loop, field)
   const nearWalks = [...loop.walks.filter(foldsSeveral), ...loop.similar]
   const unlisted = nearWalks.reduce(
     (sum, walk) =>
@@ -946,8 +950,8 @@ export function loopNameTexts(loop: WalkLoop, { field, max }: LoopNames) {
     0,
   )
   const near =
-    new Set(valuesOf(nearWalks).filter(value => !names.includes(value))).size +
-    unlisted
+    new Set(valuesOf(nearWalks, field).filter(value => !names.includes(value)))
+      .size + unlisted
   const similar = near > 0 ? ` +${near} similar` : ''
   const first = (k: number) =>
     `${names.slice(0, k).join(', ')}${names.length > k ? ` +${names.length - k}` : ''}${similar}`
@@ -1082,8 +1086,8 @@ export function loopLabelCandidates({
   lengths: boolean
   // where stated, a loop writes the names of its walks before its length
   names?: LoopNames
-  // the one colour a set of nodes is drawn in, where a field gives it one
-  colorOf?: (nodes: ReadonlySet<string>) => number | undefined
+  // the colour labels.loops.encoding.color gives a loop naming its walks
+  colorOf?: (loop: WalkLoop) => number | undefined
 }) {
   const { scaleX, scaleY } = axis
   const drawnLines = loopLinesCache(nodePositions, [loops], () =>
@@ -1130,7 +1134,7 @@ export function loopLabelCandidates({
       screen(polylinePointAt(line, fraction)),
     ).filter(p => onPane(p, pane))
     const [middle] = spots
-    const color = nameTexts.length > 0 ? colorOf?.(loop.drawn) : undefined
+    const color = nameTexts.length > 0 ? colorOf?.(loop) : undefined
     if (middle && written.length > 0) {
       const total = ends.at(-1) ?? 0
       const middleNode =

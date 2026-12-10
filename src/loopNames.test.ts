@@ -1,4 +1,5 @@
 import { figureData, laidOutGraph } from './figureData'
+import { soleRowValues } from './grammar/fields'
 import { loopNameTexts, walkLoops } from './graphLabels'
 import { nodeTableFromText } from './nodeTable'
 
@@ -155,32 +156,76 @@ const labelRows = (d: ReturnType<typeof figureData>) =>
     color: d.labels.color[i],
   }))
 
-test('a loop named by its walks writes in the colour a node table column gives it, and the table reaches nodeInfo', async () => {
-  const spec = {
-    data: { reference: 'ref', nodes: { url: 'alleles.tsv' } },
-    nodes: { encoding: { color: { field: 'allele' } } },
-    labels: { lengths: { show: false }, loops: { field: 'sample' as const } },
-  }
-  const table = nodeTableFromText('node\tallele\nx\tins\n')
-  const { graph, layout } = await laidOutGraph(MOTH, 'moth', spec, table)
-  const d = figureData(graph, layout, { spec })
-  const named = labelRows(d).find(row => row.text === 's1, s2')
-  expect(named?.color).toMatch(/^#[0-9a-f]{6}$/)
-  expect(d.nodeInfo).toHaveProperty('allele')
+const bySample = {
+  data: { reference: 'ref' },
+  nodes: { encoding: { color: { field: 'sample' as const } } },
+  labels: { lengths: { show: false }, loops: { field: 'sample' as const } },
+}
+
+const colourOf = async (gfa: string, spec: object, text: string) => {
+  const { graph, layout } = await laidOutGraph(gfa, 'loops', spec)
+  return labelRows(figureData(graph, layout, { spec })).find(
+    row => row.text === text,
+  )?.color
+}
+
+const ONE = [
+  'S\ta\t*\tLN:i:20000',
+  'S\tb\t*\tLN:i:20000',
+  'S\tx\t*\tLN:i:15000',
+  'S\ty\t*\tLN:i:15000',
+  'L\ta\t+\tb\t+\t0M',
+  'L\ta\t+\tx\t+\t0M',
+  'L\tx\t+\ty\t+\t0M',
+  'L\ty\t+\tb\t+\t0M',
+  'L\ta\t+\ty\t+\t0M',
+  'W\tref\t0\tchr\t0\t40000\t>a>b',
+  'W\ts1\t1\tchr\t0\t70000\t>a>x>y>b',
+].join('\n')
+
+test('a node walked by one sample alone has it as its sample field, and a node walked by several has none', async () => {
+  const shared = `${ONE}\nW\ts2\t1\tchr\t0\t55000\t>a>y>b`
+  const { graph } = await laidOutGraph(shared, 'loops', bySample)
+  const sole = soleRowValues(graph, 'sample')
+  expect(sole.get('x+')).toBe('s1')
+  expect(sole.has('y+')).toBe(false)
+  expect(sole.has('a+')).toBe(false)
 })
 
-test("a loop whose nodes have no value in the colouring column is named in the lengths' ink", async () => {
-  const spec = {
-    data: { reference: 'ref', nodes: { url: 'alleles.tsv' } },
-    nodes: { encoding: { color: { field: 'allele' } } },
-    labels: { lengths: { show: false }, loops: { field: 'sample' as const } },
-  }
-  const table = nodeTableFromText('node\tallele\na\tref\n')
-  const { graph, layout } = await laidOutGraph(MOTH, 'moth', spec, table)
-  const named = labelRows(figureData(graph, layout, { spec })).find(
-    row => row.text === 's1, s2',
+test('a loop named by its walks takes the colour the nodes are given for its one sample, by default where the nodes are coloured by sample', async () => {
+  expect(await colourOf(ONE, bySample, 's1')).toMatch(/^#[0-9a-f]{6}$/)
+  const shared = `${ONE}\nW\ts2\t1\tchr\t0\t55000\t>a>y>b`
+  expect(await colourOf(shared, bySample, 's1 +1 similar')).toBe(
+    await colourOf(ONE, bySample, 's1'),
   )
-  expect(named?.color).toBe('')
+})
+
+test("a loop is named in the lengths' ink where the nodes are coloured by another field, its walks have two samples, or a value states its colour", async () => {
+  const byLength = {
+    ...bySample,
+    nodes: { encoding: { color: { field: 'length' as const } } },
+  }
+  expect(await colourOf(ONE, byLength, 's1')).toBe('')
+  const two = `${ONE}\nW\ts2\t1\tchr\t0\t70000\t>a>x>y>b`
+  expect(await colourOf(two, bySample, 's1, s2')).toBe('')
+  const stated = {
+    ...byLength,
+    labels: {
+      ...bySample.labels,
+      loops: {
+        field: 'sample' as const,
+        encoding: { color: { value: '#c00000' } },
+      },
+    },
+  }
+  expect(await colourOf(ONE, stated, 's1')).toBe('#c00000')
+})
+
+test('the node table reaches nodeInfo', async () => {
+  const spec = { data: { reference: 'ref', nodes: { url: 'alleles.tsv' } } }
+  const table = nodeTableFromText('node\tallele\nx\tins\n')
+  const { graph, layout } = await laidOutGraph(MOTH, 'moth', spec, table)
+  expect(figureData(graph, layout, { spec }).nodeInfo).toHaveProperty('allele')
 })
 
 test('with lengths off and no labels.loops.field, a loop writes nothing, a name of its nodes included', async () => {
@@ -194,4 +239,117 @@ test('with lengths off and no labels.loops.field, a loop writes nothing, a name 
   expect(
     rows.filter(row => row.kind === 'length' || row.kind === 'loop'),
   ).toEqual([])
+})
+
+test("a lifted walk's lane does not colour a loop's names", async () => {
+  const lifted = { ...bySample, walks: [{ name: 's1#1' }] }
+  const unlifted = await colourOf(ONE, bySample, 's1')
+  const color = await colourOf(ONE, lifted, 's1')
+  expect([undefined, '', unlifted]).toContain(color)
+})
+
+test('an ordinal domain of numbers measured from the nodes runs in numeric order', async () => {
+  const gfa = [
+    'S\ta\t*\tLN:i:2',
+    'S\tb\t*\tLN:i:10',
+    'S\tc\t*\tLN:i:9',
+    'L\ta\t+\tb\t+\t0M',
+    'L\tb\t+\tc\t+\t0M',
+  ].join('\n')
+  const spec = {
+    nodes: {
+      encoding: {
+        color: {
+          field: 'length' as const,
+          scale: { type: 'ordinal' as const },
+        },
+      },
+    },
+  }
+  const { graph, layout } = await laidOutGraph(gfa, 'ordinal', spec)
+  expect(
+    figureData(graph, layout, { spec }).meta.spec.nodes?.encoding?.color?.scale
+      ?.domain,
+  ).toEqual(['2', '9', '10'])
+})
+
+test('a node has no sole walker where a walk has steps the cut did not load, or names no sample', () => {
+  const nodes = [A, B, off('x', 5000)]
+  const whole = graphOf(nodes, [walk('s1', ['x'])])
+  expect(soleRowValues(whole, 'sample').get('x')).toBe('s1')
+  const abridged = graphOf(nodes, [walk('s1', ['x'], { abridgedSteps: 1 })])
+  expect(soleRowValues(abridged, 'sample').size).toBe(0)
+  const plain = graphOf(nodes, [{ name: 'path1', nodeIds: ['a', 'x', 'b'] }])
+  expect(soleRowValues(plain, 'sample').size).toBe(0)
+  expect(soleRowValues(plain, 'walk').get('x')).toBe('path1')
+  const generic = graphOf(nodes, [
+    { name: '_gbwt_ref#0#chr', nodeIds: ['a', 'x', 'b'] },
+  ])
+  expect(soleRowValues(generic, 'sample').size).toBe(0)
+})
+
+test('the resolved spec states the loop names’ colour where the nodes are coloured by their field, and a sample outside a stated domain names its loop in ink', async () => {
+  const { graph, layout } = await laidOutGraph(ONE, 'loops', bySample)
+  expect(
+    figureData(graph, layout, { spec: bySample }).meta.spec.labels?.loops
+      ?.encoding,
+  ).toEqual({ color: { field: 'sample' } })
+  const outside = {
+    ...bySample,
+    nodes: {
+      encoding: {
+        color: {
+          field: 'sample' as const,
+          scale: { domain: ['s9'], unknown: '#a3a3a3' },
+        },
+      },
+    },
+  }
+  expect(await colourOf(ONE, outside, 's1')).toBe('')
+})
+
+test('loop names turned off by labels.loops.show, and a node table column a node field shadows, are named', async () => {
+  const hidden = {
+    ...bySample,
+    labels: { loops: { show: false, field: 'sample' as const } },
+  }
+  const { graph, layout } = await laidOutGraph(ONE, 'loops', hidden)
+  expect(
+    figureData(graph, layout, { spec: hidden }).fallbacks.map(f => [
+      f.path,
+      f.code,
+    ]),
+  ).toContainEqual(['labels.loops.field', 'not-shown'])
+  const tabled = { data: { reference: 'ref', nodes: { url: 't.tsv' } } }
+  const shadowed = await laidOutGraph(
+    ONE,
+    'loops',
+    tabled,
+    nodeTableFromText('node\tsample\nx\tmine\n'),
+  )
+  expect(
+    figureData(shadowed.graph, shadowed.layout, { spec: tabled }).fallbacks.map(
+      f => f.code,
+    ),
+  ).toContain('column-shadowed')
+})
+
+test('a node table column of numbers keeps its values in text order as an ordinal domain', async () => {
+  const spec = {
+    data: { nodes: { url: 'n.tsv' } },
+    nodes: { encoding: { color: { field: 'grp' } } },
+  }
+  const gfa = ['S\ta\t*\tLN:i:2', 'S\tb\t*\tLN:i:10', 'S\tc\t*\tLN:i:9'].join(
+    '\n',
+  )
+  const { graph, layout } = await laidOutGraph(
+    gfa,
+    'columns',
+    spec,
+    nodeTableFromText('node\tgrp\na\t2\nb\t10\nc\t9\n'),
+  )
+  expect(
+    figureData(graph, layout, { spec }).meta.spec.nodes?.encoding?.color?.scale
+      ?.domain,
+  ).toEqual(['10', '2', '9'])
 })

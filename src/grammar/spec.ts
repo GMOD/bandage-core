@@ -33,6 +33,9 @@ export const NODE_FIELDS = [
   'position',
   'frequency',
   'lifted',
+  'walk',
+  'sample',
+  'haplotype',
 ] as const
 export const LINK_FIELDS = [
   'from',
@@ -89,6 +92,9 @@ export const NODE_COLOR_FIELDS = [
   'rank',
   'position',
   'frequency',
+  'walk',
+  'sample',
+  'haplotype',
 ] as const
 export const NODE_WIDTH_FIELDS = [
   'order',
@@ -159,6 +165,9 @@ export const WALK_COLOR_SCHEMES: readonly WalkScheme[] = WALK_SCHEMES.map(
 
 export const NODE_DEFAULT_SCHEMES: readonly (readonly [NodeField, Scheme])[] = [
   ['node', 'random'],
+  ['walk', 'wheel'],
+  ['sample', 'wheel'],
+  ['haplotype', 'wheel'],
   ['order', 'wheel'],
   ['depth', 'depth'],
   ['haplotypes', 'depth'],
@@ -468,7 +477,13 @@ export interface GraphSpec<S extends string = WalkScheme> {
     lengths?: Shown
     repeats?: Shown
     shares?: Shown
-    loops?: Shown & { field?: RowField; max?: number }
+    loops?: Shown & {
+      field?: RowField
+      max?: number
+      encoding?: {
+        color?: FieldOrValue<{ field?: RowField; value?: string }>
+      }
+    }
     reference?: FieldOrValue<{
       field?: (typeof REFERENCE_LABEL_FIELDS)[number]
       value?: string

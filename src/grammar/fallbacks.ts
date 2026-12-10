@@ -19,6 +19,8 @@ export const FALLBACK_CODES = {
   'gene-unmatched': 'unhonoured',
   'fold-nothing': 'unhonoured',
   'column-unheld': 'unhonoured',
+  'column-shadowed': 'unhonoured',
+  'walks-unloaded': 'unhonoured',
   'no-walks': 'unhonoured',
   'no-depth': 'unhonoured',
   'passes-uncounted': 'unhonoured',

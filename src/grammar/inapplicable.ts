@@ -163,13 +163,6 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
             'needs-walks',
             "is the width of a lifted walk's thread, and walks lifts none",
           )),
-    ...(spec.labels?.loops?.field === undefined
-      ? under(
-          ['labels.loops.max'],
-          'needs-field',
-          'counts the names a loop writes, and no labels.loops.field names any',
-        )
-      : []),
     ...(spec.facet?.field === undefined
       ? under(
           ['facet.columns', 'facet.sort'],
@@ -331,6 +324,9 @@ function unreadByScaleType(
     const type =
       isPlain(scale) && typeof scale.type === 'string' ? scale.type : 'linear'
     const domainless = !(isPlain(scale) && Array.isArray(scale.domain))
+    // a domain measured from the drawing holds every value drawn, so a value
+    // outside it is painted only where the spec states one
+    const unstated = !Array.isArray(statedAt(spec, `${channel}.scale.domain`))
     return [
       ...under(
         keysUnreadBy(type, channel).map(key => `${channel}.scale.${key}`),
@@ -349,10 +345,10 @@ function unreadByScaleType(
           ]
         : []),
       ...under(
-        type === 'ordinal' && domainless && channel.endsWith('.color')
+        type === 'ordinal' && channel.endsWith('.color')
           ? [
-              `${channel}.scale.unknown`,
-              ...(KEYED_BY_CLASS.includes(channel)
+              ...(unstated ? [`${channel}.scale.unknown`] : []),
+              ...(domainless && KEYED_BY_CLASS.includes(channel)
                 ? [`${channel}.scale.names`]
                 : []),
             ]
@@ -391,6 +387,43 @@ function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
 export const asksForSomething = (stated: unknown) =>
   stated !== undefined && stated !== false && stated !== null
 
+// labels.loops' names and their colour, which need walks to name, a field
+// to name them by, and for a colour by field the nodes coloured by that field
+function unusedLoopNames(
+  spec: GraphSpec,
+  resolved: ResolvedGraphSpec,
+  graph: Graph,
+): Unused[] {
+  const loops = spec.labels?.loops
+  const byField = loops?.encoding?.color?.field
+  const nodesBy = resolved.nodes?.encoding?.color?.field
+  return loops?.show === false
+    ? under(
+        ['labels.loops.field', 'labels.loops.max', 'labels.loops.encoding'],
+        'not-shown',
+        'is not written while labels.loops.show is false',
+      )
+    : !graph.paths?.length
+      ? under(
+          ['labels.loops.field', 'labels.loops.max', 'labels.loops.encoding'],
+          'needs-walks',
+          "names a loop's walks, and the graph has none",
+        )
+      : loops?.field === undefined
+        ? under(
+            ['labels.loops.max', 'labels.loops.encoding'],
+            'needs-field',
+            'shapes the names a loop writes, and no labels.loops.field names any',
+          )
+        : byField !== undefined && byField !== nodesBy
+          ? under(
+              ['labels.loops.encoding.color.field'],
+              'needs-field',
+              `colours a loop's names as the nodes ${byField} colours, and nodes.encoding.color maps ${nodesBy ?? 'no field'}`,
+            )
+          : []
+}
+
 export function inapplicableFallbacks(
   spec: GraphSpec,
   resolved: ResolvedGraphSpec,
@@ -408,6 +441,7 @@ export function inapplicableFallbacks(
     ...unknownOffOrdinal(spec, resolved),
     ...unreadByScaleType(spec, resolved),
     ...linkKeySharedWithNodes(resolved),
+    ...unusedLoopNames(spec, resolved, graph),
   ]
     .filter(({ path }) => asksForSomething(statedAt(spec, path)))
     .map(({ path, code, reason, drew }) =>

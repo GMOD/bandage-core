@@ -21,12 +21,7 @@ import {
   writesShare,
 } from './graphLabels'
 import { HALO_FACTOR } from './halo'
-import {
-  colorColumn,
-  exonOutlinePieces,
-  geneLeader,
-  layoutLabels,
-} from './labelLayout'
+import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
 import { FIT_PADDING } from './layout/fitAssumptions'
 import { liftedRowInks } from './layout/rowInks'
 import {
@@ -671,7 +666,7 @@ export function figureSvg(
         alleleDeletions: layout.alleleDeletions ?? [],
         positionsVersion: 0,
         folded: batch.collapsed?.nodes,
-        nodeColorColumn: colorColumn(spec),
+        nodeColor: spec.nodes?.encoding?.color,
         passLabels: facets
           ? []
           : passLabelCandidates(batch, highlight, t, {

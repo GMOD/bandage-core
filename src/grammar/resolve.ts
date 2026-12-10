@@ -44,7 +44,14 @@ import {
 } from './channels'
 import { GRAPH_DEFAULTS, withDefaults } from './defaults'
 import { fallbackOf } from './fallbacks.ts'
-import { LINK_ACCESSORS, fieldContext, isNodeField, nodeValue } from './fields'
+import {
+  LINK_ACCESSORS,
+  fieldContext,
+  isNodeField,
+  isRowField,
+  nodeValue,
+  walksWhole,
+} from './fields'
 import { inapplicableFallbacks } from './inapplicable.ts'
 import { graphSpecOf } from './read'
 import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
@@ -165,14 +172,24 @@ function colorDomain(field: NodeColumn, context: Context) {
 }
 
 // A node table column's values, each once, in order
-const columnValues = (field: NodeColumn, context: Context) =>
-  [
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+// A field's values, each once: a node field of the grammar's whose values are
+// all numbers in numeric order, else in code-point order, as a column of the
+// node table always is
+function columnValues(field: NodeColumn, context: Context) {
+  const values = [
     ...new Set(
       nodeValues(field, context).flatMap(value =>
         value === undefined || value === '' ? [] : [String(value)],
       ),
     ),
-  ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  ]
+  const numbers = values.map(Number)
+  return isNodeField(field) && numbers.every(Number.isFinite)
+    ? values.toSorted((x, y) => Number(x) - Number(y))
+    : values.toSorted(byText)
+}
 
 const INVALID_COLORS: Readonly<Partial<Record<string, string>>> = {
   position: OFF_REFERENCE_COLOR,
@@ -236,7 +253,7 @@ function nodeColor(
             ...(continuous && !hasDomain(scale)
               ? colorDomain(field, context)
               : {}),
-            ...(type === 'ordinal' && !isNodeField(field) && !scale.domain
+            ...(type === 'ordinal' && field !== 'node' && !scale.domain
               ? { domain: columnValues(field, context) }
               : {}),
             type,
@@ -274,6 +291,38 @@ function unheldColumns({ graph, spec }: Context) {
           ),
         ],
   )
+}
+
+// The node table's columns a node channel names that are named as a node
+// field of the grammar's, which the channel reads in their place
+function shadowedColumns({ graph, spec }: Context) {
+  const columns = new Set(graph.nodes.flatMap(n => Object.keys(n.fields ?? {})))
+  return [...columns]
+    .filter(column => isNodeField(column))
+    .map(column =>
+      fallbackOf(
+        spec,
+        'data.nodes',
+        'column-shadowed',
+        `has a column ${column}, which the grammar's node field of that name stands in for, in a channel naming it and in the node tables`,
+      ),
+    )
+}
+
+// A node colour by the one walk, sample or haplotype stepping on each node,
+// which a cut that did not load every step of every walk cannot say
+function soleUnstated({ graph, spec }: Context) {
+  const field = spec.nodes?.encoding?.color?.field
+  return field !== undefined && isRowField(field) && !walksWhole(graph)
+    ? [
+        fallbackOf(
+          spec,
+          'nodes.encoding.color.field',
+          'walks-unloaded',
+          `colours no node by ${field}: the cut did not load every step of every walk, so another may step on a node`,
+        ),
+      ]
+    : []
 }
 
 function named<T>(
@@ -1007,7 +1056,11 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   )
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
-  context.fallbacks.push(...unheldColumns(context))
+  context.fallbacks.push(
+    ...unheldColumns(context),
+    ...shadowedColumns(context),
+    ...soleUnstated(context),
+  )
   // a spec drawing walks as threads draws its nodes as thick as a lone thread
   // and more, where it states no width and there are walks to count, whether
   // or not this cut folds anything, so zooming in past the fold keeps the
@@ -1036,8 +1089,21 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
       opacity(encoding.opacity, field => nodeValues(field, context)),
   }
   const linkChannel = full.links?.encoding?.strokeWidth
+  const loops = full.labels?.loops
+  const loopsColored =
+    loops?.field !== undefined &&
+    loops.encoding?.color === undefined &&
+    color.field === loops.field
   const resolved: ResolvedGraphSpec = {
     ...full,
+    ...(loopsColored
+      ? {
+          labels: {
+            ...full.labels,
+            loops: { ...loops, encoding: { color: { field: loops.field } } },
+          },
+        }
+      : {}),
     nodes: { ...full.nodes, encoding: nodes },
     links: {
       ...full.links,

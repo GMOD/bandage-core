@@ -184,6 +184,8 @@ labels:
     show: true or false = true
     field: "walk" | "sample" | "haplotype"
     max: a whole number of 1 or more
+    encoding:
+      color: channel
   reference:
     field: "assembly" | "walk"
     value: a string
@@ -387,8 +389,9 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `labels.repeats.show` | true or false | `false` | **Host:** GGV's names over collapsed sites, by repeat family |
 | `labels.shares.show` | true or false | `false` | writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%` |
 | `labels.loops.show` | true or false | `true` | writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop |
-| `labels.loops.field` | `walk`, `sample`, `haplotype` |  | writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`, in the colour the loop is drawn in where a data column or the walks colour it; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named |
+| `labels.loops.field` | `walk`, `sample`, `haplotype` |  | writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named |
 | `labels.loops.max` | a whole number of 1 or more |  | the most names a loop writes before counting the rest as `+N`; 3 by default |
+| `labels.loops.encoding.color` | a channel; see [Channels](#channels) |  | the colour a loop's names are written in: a `value`, a colour as `#rrggbb`, `rgb()` or `hsl()`; or a `field`, `walk`, `sample` or `haplotype`, which writes them in the colour the nodes take that only walks of the loop's one value of it step on, where `nodes.encoding.color.field` is that field. By default `labels.loops.field` where the nodes are coloured by it. A loop whose walks have several values, or with no node so coloured, is named in the lengths' ink |
 | `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused |
 | `labels.reference.value` | a string |  | the reference's name in the key, such as `hg38 chr6` |
 | `labels.nodes.field` | a string |  | writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label |
@@ -461,6 +464,7 @@ lists them.
 | `tubes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `scheme`, `range`, `unknown`, `invalid` |  |
 | `tubes.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`linear`, `log`), `range` |  |
 | `walks[].encoding.color` | `walk`, `pass`, `progress`, `position` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme` (`grey`, `blue`, `red`, `purple`, `green`, `orange`, `rainbow`), `range`, `unknown`, `invalid` | `title`, `descending` |
+| `labels.loops.encoding.color` | `walk`, `sample`, `haplotype` | a colour as #rrggbb, rgb() or hsl() |  |  |
 <!-- prettier-ignore-end -->
 <!-- end generated: channels -->
 
@@ -474,7 +478,7 @@ nothing, and is refused.
 <!-- prettier-ignore-start -->
 | Key | Takes | What it does |
 | --- | --- | --- |
-| `field` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `count`, `walk`, `pass`, `progress`, `position`, or a string | the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both |
+| `field` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `count`, `walk`, `pass`, `progress`, `position`, `sample`, `haplotype`, or a string | the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both |
 | `value` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | one colour or amount for every mark |
 | `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is |
 | `scale.domain` | a list, each a string or a number | an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log` |
@@ -519,6 +523,9 @@ above 1.
 | `position` | `nodes.encoding.color`, `labels.nodes` | the reference bp of its middle; a node off the reference has none |
 | `frequency` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the share of the haplotypes that pass it, `haplotypes` over all the haplotypes of the graph, never above 1; its `AF` tag or its `data.frequencies` entry stands in its place, as stated |
 | `lifted` | `nodes.encoding.opacity` | 1 where a lifted walk takes it or no walk is lifted, else 0 |
+| `walk` | `nodes.encoding.color`, `labels.nodes` | the walk stepping on it where only one does; none where several walks or none do, or the cut did not load every step of every walk |
+| `sample` | `nodes.encoding.color`, `labels.nodes` | the sample of the walks stepping on it where they all have one, as on an insertion one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk |
+| `haplotype` | `nodes.encoding.color`, `labels.nodes` | the `sample#haplotype` of the walks stepping on it where they all have one, read as `sample` is; none where several haplotypes or none do, or a walk states none |
 | a column of `data.nodes` | `nodes.encoding.color`, `labels.nodes` | the node's value in that column of the node table |
 | `from` | `links.encoding.color` | the node it leaves |
 | `to` | `links.encoding.color` | the node it enters |
@@ -532,9 +539,9 @@ above 1.
 | `reaching` | `sites.encoding.strokeWidth`, `sites.encoding.lightness` | at each point along a site, the haplotypes whose allele is at least that long |
 | `haplotypes` | `sites.encoding.strokeWidth` | every haplotype through the site |
 | `count` | `threads.encoding.strokeWidth` | the haplotypes a thread stands for |
-| `walk` | `tubes.encoding.color`, `labels.loops`, `facet` | the walk's name |
-| `sample` | `tubes.encoding.color`, `labels.loops`, `facet` | the walk's sample, as its PanSN name gives it |
-| `haplotype` | `tubes.encoding.color`, `labels.loops` | the walk's `sample#haplotype` |
+| `walk` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` | the walk's name |
+| `sample` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` | the walk's sample, as its PanSN name gives it |
+| `haplotype` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color` | the walk's `sample#haplotype` |
 | `count` | `tubes.encoding.color`, `tubes.encoding.strokeWidth` | the walks a tube stands for |
 | a column of `data.samples` | `tubes.encoding.color`, `facet` | the value in that column of the sample table for the walk's sample |
 <!-- prettier-ignore-end -->
@@ -639,6 +646,8 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `gene-unmatched` | `unhonoured` | a `genes.data.names` name no gene read has |
 | `fold-nothing` | `unhonoured` | a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp |
 | `column-unheld` | `unhonoured` | a node field no node of `data.nodes` has |
+| `walks-unloaded` | `unhonoured` | a node field of the one walk, sample or haplotype stepping on a node, on a cut that did not load every step of every walk |
+| `column-shadowed` | `unhonoured` | a column of `data.nodes` named as one of the grammar's node fields, which stands in for it in a channel and the node tables |
 | `no-walks` | `unhonoured` | widths by walks in a graph without walks |
 | `no-depth` | `unhonoured` | widths by depth where no node has any |
 | `passes-uncounted` | `unhonoured` | widths by walks where nodes read as length only hide passes |

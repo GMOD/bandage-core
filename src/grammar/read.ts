@@ -790,6 +790,9 @@ const labels = shape({
     show: bool,
     field: oneOf(ROW_FIELDS),
     max: atLeast(1, true),
+    encoding: shape({
+      color: oneState(shape({ field: oneOf(ROW_FIELDS), value: color })),
+    }),
   }),
   reference: oneState(
     shape({ field: oneOf(REFERENCE_LABEL_FIELDS), value: text }),

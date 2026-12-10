@@ -20,12 +20,7 @@ import {
   writesShare,
 } from './graphLabels'
 import { transformedGraph } from './graphTransform'
-import {
-  colorColumn,
-  exonOutlinePieces,
-  geneLeader,
-  layoutLabels,
-} from './labelLayout'
+import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
 import { layoutEngine } from './layoutEngines'
 import { LAYOUT_MODES, layoutModeByValue } from './layoutModes'
@@ -1038,7 +1033,7 @@ export function figureData(
     alleleDeletions: layout.alleleDeletions ?? [],
     positionsVersion: 0,
     folded: fold?.nodes,
-    nodeColorColumn: colorColumn(spec),
+    nodeColor: spec.nodes?.encoding?.color,
     passLabels:
       facets || !batches[0]
         ? []
@@ -1235,6 +1230,9 @@ export function figureData(
     rank: column('rank'),
     position: column('position'),
     frequency: column('frequency'),
+    walk: column('walk'),
+    sample: column('sample'),
+    haplotype: column('haplotype'),
     lifted: graph.nodes.map(n => !lift || lift.nodeIds.has(n.id)),
     backbone: graph.nodes.map(n => isBackbone(n)),
     referenceVisits: graph.nodes.map(n =>

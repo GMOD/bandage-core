@@ -160,6 +160,9 @@ Auto-generated from the field tables in `spec.ts` and the reader's answer to eac
 | Nodes | `position` | `nodes.encoding.color`, `labels.nodes` |
 | Nodes | `frequency` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` |
 | Nodes | `lifted` | `nodes.encoding.opacity` |
+| Nodes | `walk` | `nodes.encoding.color`, `labels.nodes` |
+| Nodes | `sample` | `nodes.encoding.color`, `labels.nodes` |
+| Nodes | `haplotype` | `nodes.encoding.color`, `labels.nodes` |
 | Nodes | a column of `data.nodes` | `nodes.encoding.color`, `labels.nodes` |
 | Links | `from` | `links.encoding.color` |
 | Links | `to` | `links.encoding.color` |
@@ -178,9 +181,9 @@ Auto-generated from the field tables in `spec.ts` and the reader's answer to eac
 | Sites | `count` | none: a column only |
 | Sites | `total` | none: a column only |
 | Threads | `count` | `threads.encoding.strokeWidth` |
-| Rows and tubes | `walk` | `tubes.encoding.color`, `labels.loops`, `facet` |
-| Rows and tubes | `sample` | `tubes.encoding.color`, `labels.loops`, `facet` |
-| Rows and tubes | `haplotype` | `tubes.encoding.color`, `labels.loops` |
+| Rows and tubes | `walk` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` |
+| Rows and tubes | `sample` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` |
+| Rows and tubes | `haplotype` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color` |
 | Rows and tubes | `count` | `tubes.encoding.color`, `tubes.encoding.strokeWidth` |
 | Rows and tubes | a column of `data.samples` | `tubes.encoding.color`, `facet` |
 <!-- prettier-ignore-end -->
@@ -208,7 +211,7 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 | `arrows` | `panel`, `mark`, `edge`, `walk`, `lane`, `node`, `against`, `x`, `y`, `angle`, `length`, `halfWidth`, `color`, `alpha`, `lifted`, `halo` |
 | `tips` | `panel`, `node`, `mark`, `x`, `y`, `angle`, `back`, `side`, `width`, `color`, `alpha`, `lifted` |
 | `sites` | `site`, `refName`, `start`, `end`, `bp`, `x`, `y`, `count`, `total`, `nodes`, `links`, `laneNodes`, `laneLinks` |
-| `nodeInfo` | `node`, `name`, `order`, `length`, `depth`, `haplotypes`, `rank`, `position`, `frequency`, `lifted`, `backbone`, `referenceVisits` |
+| `nodeInfo` | `node`, `name`, `order`, `length`, `depth`, `haplotypes`, `rank`, `position`, `frequency`, `walk`, `sample`, `haplotype`, `lifted`, `backbone`, `referenceVisits` |
 | `rowLabels` | `label`, `y` |
 <!-- prettier-ignore-end -->
 <!-- end generated: tables -->
