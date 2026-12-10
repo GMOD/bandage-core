@@ -1,3 +1,9 @@
+## [28.1.0](https://github.com/GMOD/bandage-core/compare/v28.0.2...v28.1.0) (2026-12-10)
+
+### Other Changes
+
+- Labels.loops.field names each loop by the walks stepping on exactly its nodes, either way along them, by walk, sample or haplotype, before its length: up to labels.loops.max names (3 by default), then +N, then a count. A folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar in the same units and never named, and a value already named is not counted again. Where no spot along the loop is free, the names stand beside its middle on a leader, near it or nowhere, as a node's name does. A loop naming its walks writes in the one colour it is drawn in where the walks colour it, or the node table column colouring the nodes gives every node of it a value; LabelLayoutSource.nodeColorColumn, from colorColumn(spec), says which column that is. figureData's nodeInfo carries the node table's columns, so ggbandage maps a node colour by one, where autoplot stopped with "object not found" ([d89c1d4](https://github.com/GMOD/bandage-core/commit/d89c1d4e575b6ec0de4b3d34f055eabdd72ae0eb))
+
 ## [28.0.2](https://github.com/GMOD/bandage-core/compare/v28.0.1...v28.0.2) (2026-12-10)
 
 ### Other Changes
