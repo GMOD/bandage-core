@@ -1,4 +1,5 @@
 import { isBackbone } from './anchoredNodes'
+import { rowValue } from './grammar/fields'
 import { polylinePointAt } from './layout/mergeRuns'
 import { SMALL_SITE_PX } from './levelOfDetail'
 import { grown, insideFrame, labelWidth } from './overlayLabels'
@@ -11,7 +12,7 @@ import { segmentInBox } from './util/hitDetection'
 import { weakMemo } from './util/weakMemo'
 
 import type { InkOwner } from './drawnInk'
-import type { GraphSpec } from './grammar/spec'
+import type { GraphSpec, RowField } from './grammar/spec'
 import type { Box, TakeBox } from './overlayLabels'
 import type {
   AlleleDeletion,
@@ -159,6 +160,8 @@ export interface GraphLabel {
   text: string
   // the share of haplotypes it writes, where it writes one
   share?: string
+  // the one colour its loop is drawn in, where it names the loop's walks
+  color?: number
   // screen pixels, already through the transform the canvas draws with: the
   // collision test needs them anyway, and returning layout units would have the
   // caller redo the arithmetic that decided which labels there are
@@ -492,6 +495,17 @@ export interface SizeLabelCandidate {
   // the ink a length along the node may cover: the strokes of the nodes it
   // names, its own and those whose middles lie on its node's
   own: (piece: InkOwner) => boolean
+  // a loop naming its walks: what may stand beside it where nothing along it
+  // is free
+  beside?: LoopBeside
+}
+
+export interface LoopBeside {
+  node: string
+  texts: string[]
+  color?: number
+  drawn: ReadonlySet<string>
+  at: Point
 }
 
 // The zoom past which a length at `p` no longer crowds one ranked above it at
@@ -733,6 +747,10 @@ export interface WalkLoop {
   most: number
   // the nodes of every walk's loop drawn over it, its own included
   drawn: Set<string>
+  // the walks stepping on exactly its nodes, and those whose own loop it
+  // draws over, each once
+  walks: GraphPath[]
+  similar: GraphPath[]
 }
 
 const loopsCache = weakMemo<GraphNode[], WalkLoop[]>()
@@ -744,9 +762,16 @@ const loopsCache = weakMemo<GraphNode[], WalkLoop[]>()
 export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
   return loopsCache(graph.nodes, [graph.paths], () => {
     const byId = new Map(graph.nodes.map(node => [node.id, node]))
-    const seen = new Set<string>()
-    const runs: { nodes: string[]; bp: number; least: number; most: number }[] =
-      []
+    const runs = new Map<
+      string,
+      {
+        nodes: string[]
+        bp: number
+        least: number
+        most: number
+        walks: Set<GraphPath>
+      }
+    >()
     for (const path of graph.paths ?? []) {
       let nodes: string[] = []
       let bp = 0
@@ -757,10 +782,16 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
       for (const id of path.nodeIds) {
         const node = byId.get(id)
         if (node && isBackbone(node)) {
-          const key = nodes.join(' ')
-          if (met && loaded && nodes.length > 0 && !seen.has(key)) {
-            seen.add(key)
-            runs.push({ nodes, bp, least, most })
+          const forward = nodes.join(' ')
+          const backward = nodes.toReversed().join(' ')
+          const key = forward < backward ? forward : backward
+          if (met && loaded && nodes.length > 0) {
+            const run = runs.get(key)
+            if (run) {
+              run.walks.add(path)
+            } else {
+              runs.set(key, { nodes, bp, least, most, walks: new Set([path]) })
+            }
           }
           met = true
           nodes = []
@@ -778,7 +809,7 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
         }
       }
     }
-    runs.sort(
+    const sorted = [...runs.values()].sort(
       (a, b) =>
         b.bp - a.bp ||
         compareIds(a.nodes[0] ?? '', b.nodes[0] ?? '') ||
@@ -786,7 +817,7 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
     )
     const loops: WalkLoop[] = []
     const loopsHolding = new Map<string, number[]>()
-    for (const run of runs) {
+    for (const run of sorted) {
       const shared = new Map<number, number>()
       for (const id of new Set(run.nodes)) {
         for (const at of loopsHolding.get(id) ?? []) {
@@ -804,11 +835,22 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
         for (const id of run.nodes) {
           loop.drawn.add(id)
         }
+        for (const walk of run.walks) {
+          if (!loop.walks.includes(walk) && !loop.similar.includes(walk)) {
+            loop.similar.push(walk)
+          }
+        }
       } else {
         for (const id of new Set(run.nodes)) {
           pushTo(loopsHolding, id, loops.length)
         }
-        loops.push({ ...run, drawn: new Set(run.nodes) })
+        const { walks, ...drawnRun } = run
+        loops.push({
+          ...drawnRun,
+          drawn: new Set(run.nodes),
+          walks: [...walks],
+          similar: [],
+        })
       }
     }
     return loops
@@ -856,6 +898,67 @@ export function formatBpSpan(least: number, most: number) {
         : fixed(least) === fixed(most)
           ? `${fixed(most)} ${highUnit}`
           : `${fixed(least)}\u2013${fixed(most)} ${highUnit}`
+}
+
+export interface LoopNames {
+  field: RowField
+  max: number
+}
+
+// The walks a record stands for: a bundled route's members, a folded
+// thread's walks where it states where each lies, else its own
+const walkNamesOf = (walk: GraphPath) =>
+  walk.members ??
+  (walk.memberSpans ? Object.keys(walk.memberSpans) : [walk.name])
+
+const foldsSeveral = (walk: GraphPath) => (walk.count ?? 1) > 1
+
+const FIELD_PLURALS: Record<RowField, string> = {
+  walk: 'walks',
+  sample: 'samples',
+  haplotype: 'haplotypes',
+}
+
+// What a loop's names may write, longest first: the names of the walks
+// stepping on exactly its nodes, then the first `max` of them and how many
+// more, then how many there are. A thread folding several walks, and a walk
+// whose own loop the loop draws over, take no name: they are counted as
+// similar, as each steps on nodes of its own
+export function loopNameTexts(loop: WalkLoop, { field, max }: LoopNames) {
+  const valuesOf = (walks: readonly GraphPath[]) =>
+    walks.flatMap(walk =>
+      walkNamesOf(walk)
+        .map(name =>
+          String(
+            rowValue(
+              name === walk.name ? walk : { name, nodeIds: [] },
+              field,
+            ) ?? '',
+          ),
+        )
+        .filter(value => value !== ''),
+    )
+  const names = [...new Set(valuesOf(loop.walks.filter(w => !foldsSeveral(w))))]
+  const nearWalks = [...loop.walks.filter(foldsSeveral), ...loop.similar]
+  const unlisted = nearWalks.reduce(
+    (sum, walk) =>
+      sum + Math.max(0, (walk.count ?? 1) - walkNamesOf(walk).length),
+    0,
+  )
+  const near =
+    new Set(valuesOf(nearWalks).filter(value => !names.includes(value))).size +
+    unlisted
+  const similar = near > 0 ? ` +${near} similar` : ''
+  const first = (k: number) =>
+    `${names.slice(0, k).join(', ')}${names.length > k ? ` +${names.length - k}` : ''}${similar}`
+  return names.length === 0
+    ? []
+    : [
+        ...(names.length <= max ? [first(names.length)] : [first(max)]),
+        ...(names.length > 1
+          ? [`${names.length} ${FIELD_PLURALS[field]}${similar}`]
+          : []),
+      ]
 }
 
 const distance = (a: NodeSegment, b: NodeSegment) =>
@@ -952,6 +1055,8 @@ export function loopLabelCandidates({
   pxPerBp,
   ink,
   lengths,
+  names: walkNames,
+  colorOf,
   axis,
   translateX,
   translateY,
@@ -975,6 +1080,10 @@ export function loopLabelCandidates({
   ink: LengthInk
   // whether lengths are written; where not, a loop writes its share alone
   lengths: boolean
+  // where stated, a loop writes the names of its walks before its length
+  names?: LoopNames
+  // the one colour a set of nodes is drawn in, where a field gives it one
+  colorOf?: (nodes: ReadonlySet<string>) => number | undefined
 }) {
   const { scaleX, scaleY } = axis
   const drawnLines = loopLinesCache(nodePositions, [loops], () =>
@@ -1003,12 +1112,26 @@ export function loopLabelCandidates({
       : share
         ? `${length} · ${share}`
         : length
-    const halfW = labelHalfWidth(text)
+    const nameTexts = walkNames
+      ? loopNameTexts(loop, walkNames).map(said =>
+          text === '' ? said : `${said} · ${text}`,
+        )
+      : []
+    const written =
+      nameTexts.length > 0
+        ? nameTexts
+        : text === ''
+          ? []
+          : named === undefined
+            ? [text]
+            : [`${text} · ${named}`, text]
+    const halfW = Math.min(...written.map(labelHalfWidth))
     const spots = LENGTH_SPOTS.map(fraction =>
       screen(polylinePointAt(line, fraction)),
     ).filter(p => onPane(p, pane))
     const [middle] = spots
-    if (middle && text !== '') {
+    const color = nameTexts.length > 0 ? colorOf?.(loop.drawn) : undefined
+    if (middle && written.length > 0) {
       const total = ends.at(-1) ?? 0
       const middleNode =
         loop.nodes[ends.findIndex(end => end >= total / 2)] ?? loop.nodes[0]!
@@ -1016,13 +1139,12 @@ export function loopLabelCandidates({
       const copy = seen.get(pair) ?? 0
       seen.set(pair, copy + 1)
       const key = `loop:${pair}${copy ? `#${copy}` : ''}`
-      const labels = (
-        named === undefined ? [text] : [`${text} · ${named}`, text]
-      ).map(written => ({
+      const labels = written.map(said => ({
         key,
         node: middleNode,
-        text: written,
+        text: said,
         ...(share ? { share } : {}),
+        ...(color === undefined ? {} : { color }),
       }))
       const { drawn } = loop
       const own = ({ node, edge }: InkOwner) =>
@@ -1065,6 +1187,17 @@ export function loopLabelCandidates({
             ? pastTip(labels, onScreen, pane)
             : along,
         own,
+        ...(shows && nameTexts.length > 0
+          ? {
+              beside: {
+                node: middleNode,
+                texts: nameTexts,
+                ...(color === undefined ? {} : { color }),
+                drawn,
+                at: middle,
+              },
+            }
+          : {}),
       })
     }
   }

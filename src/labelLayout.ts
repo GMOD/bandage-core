@@ -7,6 +7,7 @@ import {
 } from './drawnInk'
 import { EXON_RIM_PX, exonInkPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
+import { isNodeField } from './grammar/fields'
 import {
   LABEL_DEFAULTS,
   loopLabelCandidates,
@@ -50,6 +51,7 @@ import type { GraphSpec } from './grammar/spec'
 import type {
   GraphLabel,
   LengthInk,
+  LoopBeside,
   NodeKinds,
   UnlabelledPlaceholders,
 } from './graphLabels'
@@ -148,6 +150,9 @@ export interface LabelLayoutSource {
   passLabels?: LabelCandidate<PassLabelItem>[]
   // RenderBatch.collapsed's nodes, which carry no label
   folded: ReadonlySet<string> | undefined
+  // the column of the node table that colours the nodes, where one does, so
+  // a loop whose every node has a value in it is named in its one colour
+  nodeColorColumn?: string
 }
 
 // where a small variant's tick stands, its foot just above its nodes
@@ -169,6 +174,8 @@ export interface LabelLayout {
   passes: PlacedLabel<PassLabelItem>[]
   names: PlacedNodeName[]
   sizes: GraphLabel[]
+  // loops naming their walks beside them, where nothing along them was free
+  loopNames: PlacedLabel<LoopBeside>[]
   // the placeholders on the pane left without a length, which the key counts
   unlabelled?: UnlabelledPlaceholders
   genesNamed?: GenesNamed
@@ -725,6 +732,66 @@ function byExtent<T>(items: T[], extent: (item: T) => number) {
 // The order is what survives a crowd: the bubbles' names, the genes', a
 // lifted walk's passes', then the lengths of nodes, loops and skips, the
 // biggest event first, each on its mark or not at all
+const LOOP_NAMES_MAX = 3
+
+export const colorColumn = (spec: Pick<GraphSpec, 'nodes'>) => {
+  const field = spec.nodes?.encoding?.color?.field
+  return field === undefined || isNodeField(field) ? undefined : field
+}
+
+const nodesByIdCache = weakMemo<
+  readonly GraphNode[],
+  ReadonlyMap<string, GraphNode>
+>()
+
+// Whether every node of a loop has a value in the column colouring nodes, so
+// its colour is not the one a node with none takes
+function valuedIn(m: LabelLayoutSource, nodes: ReadonlySet<string>) {
+  const column = m.nodeColorColumn
+  const graphNodes = m.graph?.nodes ?? []
+  const byId = nodesByIdCache(
+    graphNodes,
+    [],
+    () => new Map(graphNodes.map(n => [n.id, n])),
+  )
+  return (
+    column !== undefined &&
+    [...nodes].every(id => {
+      const value = byId.get(id)?.fields?.[column]
+      return value !== undefined && value !== ''
+    })
+  )
+}
+
+// The one colour a loop's strokes are drawn in, where the walks or a column of
+// the node table give it; none where they give it several, or the colour
+// says nothing of the loop
+function loopColor(m: LabelLayoutSource, nodes: ReadonlySet<string>) {
+  const colors = new Set<number>()
+  let byWalk = false
+  const ink = m.drawnInk
+  for (const id of nodes) {
+    const { start, count } = ink?.nodeStrokeRuns.get(id) ?? {
+      start: 0,
+      count: 0,
+    }
+    for (const stroke of ink?.nodeStrokes.slice(start, start + count) ?? []) {
+      if (
+        !stroke.faded &&
+        !stroke.pale &&
+        !stroke.placeholder &&
+        !stroke.band &&
+        stroke.tick === undefined
+      ) {
+        colors.add(stroke.color)
+        byWalk ||= stroke.walk !== undefined
+      }
+    }
+  }
+  const [color] = colors
+  return colors.size === 1 && (byWalk || valuedIn(m, nodes)) ? color : undefined
+}
+
 export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const { paneWidth: width, canvasHeight: height, translateX, translateY } = m
   const { scaleX, scaleY } = m.axisScale
@@ -812,6 +879,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     m.labels?.loops?.show !== false
       ? walkLoops(m.graph)
       : []
+  const loopField = m.labels?.loops?.field
   const loopCandidates =
     m.nodePositions && m.graph && loops.length > 0 && batch()
       ? loopLabelCandidates({
@@ -824,6 +892,11 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           pxPerBp,
           ink: lengths,
           lengths: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
+          names: loopField && {
+            field: loopField,
+            max: m.labels?.loops?.max ?? LOOP_NAMES_MAX,
+          },
+          colorOf: nodes => loopColor(m, nodes),
           axis: m.axisScale,
           translateX,
           translateY,
@@ -961,6 +1034,17 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     take,
     lengths.under,
   ).map(({ label }) => label)
+  const written = new Set(sizes.map(label => label.key))
+  const loopNames = placeLabels(
+    loopCandidates.flatMap(({ id, beside }) =>
+      beside && !written.has(id)
+        ? [besideLoop(beside, m.contigThickness, otherNodeUnder)]
+        : [],
+    ),
+    frame,
+    take,
+    reserved,
+  )
   return {
     bubbles,
     ticks,
@@ -968,6 +1052,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     passes,
     names,
     sizes,
+    loopNames,
     unlabelled: unlabelledPlaceholders(sizeCandidates, sizes, m.nodeLengths),
     genesNamed: genesNamedOf(geneCandidates, genes, piles, roomed),
   }
@@ -1045,6 +1130,33 @@ function placeNodeNames(
       ...(leader ? { leader: leader(x, y) } : {}),
     })),
   ]
+}
+
+// A loop's names beside its middle as a node's name stands beside its node,
+// near it or nowhere, off other nodes, the count of its walks where their
+// names do not fit
+function besideLoop(
+  beside: LoopBeside,
+  thick: number,
+  otherNodeUnder: (box: Box, own: (nodeId: string) => boolean) => boolean,
+): LabelCandidate<LoopBeside> {
+  const { at, texts, drawn } = beside
+  const [text = '', fallback] = texts
+  return {
+    item: beside,
+    x: at.x,
+    y: at.y + thick + GENE_PIN_DROP_PX,
+    flipY: at.y - thick - GENE_PIN_DROP_PX + LABEL_PX,
+    text,
+    ...(fallback === undefined ? {} : { fallback }),
+    stack: GENE_STACK,
+    slide: labelWidth(text) / 2,
+    nearest: at,
+    near: true,
+    leader: (x: number, y: number) => geneLeader({ x, y }, at, thick),
+    cost: (box: Box) =>
+      otherNodeUnder(grown(box, thick / 2), id => drawn.has(id)) ? UNFIT : 0,
+  }
 }
 
 const screenOf =

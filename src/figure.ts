@@ -21,7 +21,12 @@ import {
   writesShare,
 } from './graphLabels'
 import { HALO_FACTOR } from './halo'
-import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
+import {
+  colorColumn,
+  exonOutlinePieces,
+  geneLeader,
+  layoutLabels,
+} from './labelLayout'
 import { FIT_PADDING } from './layout/fitAssumptions'
 import { liftedRowInks } from './layout/rowInks'
 import {
@@ -335,9 +340,9 @@ function chip(x: number, y: number, w: number, name: string, note: string) {
 }
 
 // a node's length on a pale backing, as the plugin's exported SVG writes it
-function sizeChip(x: number, y: number, text: string) {
+function sizeChip(x: number, y: number, text: string, ink = SIZE_INK) {
   const w = text.length * SIZE_PX * 0.56 + 6
-  return `<rect x="${x - w / 2}" y="${y - SIZE_PX * 0.65}" width="${w}" height="${SIZE_PX * 1.3}" rx="3" fill="#fff" fill-opacity="0.8"/><text x="${x}" y="${y + SIZE_PX * 0.35}" font-family="Helvetica, Arial, sans-serif" font-size="${SIZE_PX}" fill="${SIZE_INK}" text-anchor="middle">${escapeAttr(text)}</text>`
+  return `<rect x="${x - w / 2}" y="${y - SIZE_PX * 0.65}" width="${w}" height="${SIZE_PX * 1.3}" rx="3" fill="#fff" fill-opacity="0.8"/><text x="${x}" y="${y + SIZE_PX * 0.35}" font-family="Helvetica, Arial, sans-serif" font-size="${SIZE_PX}" fill="${ink}" text-anchor="middle">${escapeAttr(text)}</text>`
 }
 
 // a node's name on a white backing, centred on the node
@@ -523,7 +528,25 @@ export function figureSvg(
       )
     }
     for (const label of labels.sizes) {
-      out.push(sizeChip(label.x, label.y, label.text))
+      out.push(
+        sizeChip(
+          label.x,
+          label.y,
+          label.text,
+          label.color === undefined ? SIZE_INK : abgrHex(label.color),
+        ),
+      )
+    }
+    for (const { item, x, y, w: cw, text, leader } of labels.loopNames) {
+      const ink = item.color === undefined ? SIZE_INK : abgrHex(item.color)
+      const line = leader?.(x, y)
+      out.push(
+        line
+          ? `<line x1="${line.x1}" x2="${line.x2}" y1="${line.y1}" y2="${line.y2}" stroke="${ink}" stroke-width="0.8"/>`
+          : '',
+        `<rect x="${x - cw / 2}" y="${y - LABEL_PX - LABEL_PAD + 2}" width="${cw}" height="${LABEL_PX + LABEL_PAD * 2 - 2}" rx="3" fill="#fff" fill-opacity="0.85"/>`,
+        `<text x="${x}" y="${y}" ${FONT} fill="${ink}" text-anchor="middle">${escapeAttr(text)}</text>`,
+      )
     }
     for (const { x, y, text, leader } of labels.names) {
       out.push(
@@ -648,6 +671,7 @@ export function figureSvg(
         alleleDeletions: layout.alleleDeletions ?? [],
         positionsVersion: 0,
         folded: batch.collapsed?.nodes,
+        nodeColorColumn: colorColumn(spec),
         passLabels: facets
           ? []
           : passLabelCandidates(batch, highlight, t, {

@@ -459,6 +459,7 @@ export { ROW_HEIGHT_PX } from './layout/rowSpacing'
 export {
   HALO_FACTOR,
   LEGEND_INSET_PX,
+  colorColumn,
   exonOutlinePieces,
   geneCoverageNote,
   geneLeader,

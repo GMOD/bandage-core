@@ -66,6 +66,7 @@ const ROWS_OF_PART: Record<string, Rows | undefined> = {
   threads: 'Threads',
   tubes: 'Rows and tubes',
   facet: 'Rows and tubes',
+  'labels.loops': 'Rows and tubes',
   'labels.reference': undefined,
 }
 

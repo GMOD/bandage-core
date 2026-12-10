@@ -163,6 +163,13 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
             'needs-walks',
             "is the width of a lifted walk's thread, and walks lifts none",
           )),
+    ...(spec.labels?.loops?.field === undefined
+      ? under(
+          ['labels.loops.max'],
+          'needs-field',
+          'counts the names a loop writes, and no labels.loops.field names any',
+        )
+      : []),
     ...(spec.facet?.field === undefined
       ? under(
           ['facet.columns', 'facet.sort'],

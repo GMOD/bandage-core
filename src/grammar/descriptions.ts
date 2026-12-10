@@ -184,6 +184,10 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%`',
   'labels.loops.show':
     'writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop',
+  'labels.loops.field':
+    "writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`, in the colour the loop is drawn in where a data column or the walks colour it; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named",
+  'labels.loops.max':
+    'the most names a loop writes before counting the rest as `+N`; 3 by default',
   'labels.reference.field':
     'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused',
   'labels.reference.value':

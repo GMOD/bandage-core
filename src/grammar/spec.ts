@@ -468,7 +468,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
     lengths?: Shown
     repeats?: Shown
     shares?: Shown
-    loops?: Shown
+    loops?: Shown & { field?: RowField; max?: number }
     reference?: FieldOrValue<{
       field?: (typeof REFERENCE_LABEL_FIELDS)[number]
       value?: string

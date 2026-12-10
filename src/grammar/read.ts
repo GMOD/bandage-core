@@ -20,6 +20,7 @@ import {
   NODE_WIDTH_FIELDS,
   NOMINAL_FIELDS,
   REFERENCE_LABEL_FIELDS,
+  ROW_FIELDS,
   RESOLUTIONS,
   FACET_BY,
   ROW_SORTS,
@@ -785,7 +786,11 @@ const labels = shape({
   lengths: shownPart,
   repeats: shownPart,
   shares: shownPart,
-  loops: shownPart,
+  loops: shape({
+    show: bool,
+    field: oneOf(ROW_FIELDS),
+    max: atLeast(1, true),
+  }),
   reference: oneState(
     shape({ field: oneOf(REFERENCE_LABEL_FIELDS), value: text }),
   ),

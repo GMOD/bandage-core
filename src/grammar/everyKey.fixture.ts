@@ -232,6 +232,10 @@ export const SCENES = {
     { ...sites.base, transform: FOLD_500, walks: lift(['h1#1', 'h8#1']) },
   ],
   revisitLifted: [revisit, { ...revisit.base, walks: lift(['HG002#1']) }],
+  loopNames: [
+    sites,
+    { ...sites.base, labels: { loops: { field: 'haplotype' } } },
+  ],
   passSpans: [
     toy,
     {
@@ -300,6 +304,7 @@ export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
   [/^rows\./, ['rows', 'hbbRows']],
   [/^facet\./, ['facets']],
   [/^layout\./, ['toy', 'stress', 'fmmm', 'hbb', 'tubes']],
+  [/^labels\.loops\.max$/, ['loopNames']],
   [/^(nodes|links|deletions|labels|legend|resolve)\./, DRAWN],
 ]
 

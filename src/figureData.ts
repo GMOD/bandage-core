@@ -20,7 +20,12 @@ import {
   writesShare,
 } from './graphLabels'
 import { transformedGraph } from './graphTransform'
-import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
+import {
+  colorColumn,
+  exonOutlinePieces,
+  geneLeader,
+  layoutLabels,
+} from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
 import { layoutEngine } from './layoutEngines'
 import { LAYOUT_MODES, layoutModeByValue } from './layoutModes'
@@ -214,7 +219,7 @@ interface ExonRow {
 // placeholder's first, a gene's name, a bubble's, at the middle of its text,
 // `size` px tall, with the leader to what a gene's name names
 interface LabelRow {
-  kind: 'placeholder' | 'length' | 'gene' | 'bubble' | 'pass' | 'name'
+  kind: 'placeholder' | 'length' | 'loop' | 'gene' | 'bubble' | 'pass' | 'name'
   item: string
   text: string
   size: number
@@ -224,7 +229,7 @@ interface LabelRow {
   y1: number | null
   x2: number | null
   y2: number | null
-  // a pass's colour, '' for the rest
+  // a pass's colour, or that of a loop naming its walks, '' for the rest
   color: string
 }
 
@@ -1033,6 +1038,7 @@ export function figureData(
     alleleDeletions: layout.alleleDeletions ?? [],
     positionsVersion: 0,
     folded: fold?.nodes,
+    nodeColorColumn: colorColumn(spec),
     passLabels:
       facets || !batches[0]
         ? []
@@ -1096,6 +1102,18 @@ export function figureData(
       label.node,
       label.text,
       label,
+      undefined,
+      label.color === undefined ? '' : abgrHex(label.color),
+    )
+  }
+  for (const { item, x, y, text, leader } of placed.loopNames) {
+    pushLabel(
+      'loop',
+      item.node,
+      text,
+      { x, y: y - LABEL_PX * BASELINE_TO_MIDDLE },
+      leader?.(x, y),
+      item.color === undefined ? '' : abgrHex(item.color),
     )
   }
   for (const name of placed.names) {
@@ -1207,6 +1225,28 @@ export function figureData(
   const startsOf = referenceVisitStarts(graph)
   const column = (field: keyof typeof NODE_ACCESSORS) =>
     graph.nodes.map(n => NODE_ACCESSORS[field](n, fields) ?? null)
+  const builtIn = {
+    node: column('node'),
+    name: graph.nodes.map(n => n.name),
+    order: column('order'),
+    length: column('length'),
+    depth: column('depth'),
+    haplotypes: column('haplotypes'),
+    rank: column('rank'),
+    position: column('position'),
+    frequency: column('frequency'),
+    lifted: graph.nodes.map(n => !lift || lift.nodeIds.has(n.id)),
+    backbone: graph.nodes.map(n => isBackbone(n)),
+    referenceVisits: graph.nodes.map(n =>
+      isBackbone(n) ? startsOf(n).length : 0,
+    ),
+  }
+  const tableColumns = Object.fromEntries(
+    [...new Set(graph.nodes.flatMap(n => Object.keys(n.fields ?? {})))].map(
+      name => [name, graph.nodes.map(n => n.fields?.[name] ?? null)],
+    ),
+  )
+  const nodeInfo = { ...tableColumns, ...builtIn }
   return {
     meta: {
       generator: `@jbrowse/bandage-core@${version}`,
@@ -1282,24 +1322,10 @@ export function figureData(
         }
       : {}),
     // one row per node, its grammar fields beside its name, whether it is on
-    // the reference and how often the reference visits it. `position` is
+    // the reference and how often the reference visits it, then each column
+    // of the node table no field of the grammar's is named. `position` is
     // empty off the reference, as the grammar's field is
-    nodeInfo: {
-      node: column('node'),
-      name: graph.nodes.map(n => n.name),
-      order: column('order'),
-      length: column('length'),
-      depth: column('depth'),
-      haplotypes: column('haplotypes'),
-      rank: column('rank'),
-      position: column('position'),
-      frequency: column('frequency'),
-      lifted: graph.nodes.map(n => !lift || lift.nodeIds.has(n.id)),
-      backbone: graph.nodes.map(n => isBackbone(n)),
-      referenceVisits: graph.nodes.map(n =>
-        isBackbone(n) ? startsOf(n).length : 0,
-      ),
-    },
+    nodeInfo,
     rowLabels: {
       label: (layout.rowLabels ?? []).map(r => r.label),
       y: (layout.rowLabels ?? []).map(r => r.y),

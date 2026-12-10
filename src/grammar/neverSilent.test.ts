@@ -325,6 +325,10 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, no loop or length is written',
   },
   {
+    keys: /^labels\.loops\.(field|max)$/,
+    why: 'names the walks of a loop, and no loop of this drawing has room for their names, along it or beside it, or more walks than the most it names',
+  },
+  {
     keys: /^layout\.linear$/,
     why: 'draws strand arrows only where a layout unit is over 1 px, which is every arrow of this drawing',
   },

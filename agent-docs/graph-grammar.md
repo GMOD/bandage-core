@@ -178,9 +178,9 @@ Auto-generated from the field tables in `spec.ts` and the reader's answer to eac
 | Sites | `count` | none: a column only |
 | Sites | `total` | none: a column only |
 | Threads | `count` | `threads.encoding.strokeWidth` |
-| Rows and tubes | `walk` | `tubes.encoding.color`, `facet` |
-| Rows and tubes | `sample` | `tubes.encoding.color`, `facet` |
-| Rows and tubes | `haplotype` | `tubes.encoding.color` |
+| Rows and tubes | `walk` | `tubes.encoding.color`, `labels.loops`, `facet` |
+| Rows and tubes | `sample` | `tubes.encoding.color`, `labels.loops`, `facet` |
+| Rows and tubes | `haplotype` | `tubes.encoding.color`, `labels.loops` |
 | Rows and tubes | `count` | `tubes.encoding.color`, `tubes.encoding.strokeWidth` |
 | Rows and tubes | a column of `data.samples` | `tubes.encoding.color`, `facet` |
 <!-- prettier-ignore-end -->

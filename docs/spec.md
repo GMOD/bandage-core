@@ -182,6 +182,8 @@ labels:
     show: true or false = false
   loops:
     show: true or false = true
+    field: "walk" | "sample" | "haplotype"
+    max: a whole number of 1 or more
   reference:
     field: "assembly" | "walk"
     value: a string
@@ -385,6 +387,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `labels.repeats.show` | true or false | `false` | **Host:** GGV's names over collapsed sites, by repeat family |
 | `labels.shares.show` | true or false | `false` | writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%` |
 | `labels.loops.show` | true or false | `true` | writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop |
+| `labels.loops.field` | `walk`, `sample`, `haplotype` |  | writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`, in the colour the loop is drawn in where a data column or the walks colour it; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named |
+| `labels.loops.max` | a whole number of 1 or more |  | the most names a loop writes before counting the rest as `+N`; 3 by default |
 | `labels.reference.field` | `assembly`, `walk` |  | names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused |
 | `labels.reference.value` | a string |  | the reference's name in the key, such as `hg38 chr6` |
 | `labels.nodes.field` | a string |  | writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label |
@@ -528,9 +532,9 @@ above 1.
 | `reaching` | `sites.encoding.strokeWidth`, `sites.encoding.lightness` | at each point along a site, the haplotypes whose allele is at least that long |
 | `haplotypes` | `sites.encoding.strokeWidth` | every haplotype through the site |
 | `count` | `threads.encoding.strokeWidth` | the haplotypes a thread stands for |
-| `walk` | `tubes.encoding.color`, `facet` | the walk's name |
-| `sample` | `tubes.encoding.color`, `facet` | the walk's sample, as its PanSN name gives it |
-| `haplotype` | `tubes.encoding.color` | the walk's `sample#haplotype` |
+| `walk` | `tubes.encoding.color`, `labels.loops`, `facet` | the walk's name |
+| `sample` | `tubes.encoding.color`, `labels.loops`, `facet` | the walk's sample, as its PanSN name gives it |
+| `haplotype` | `tubes.encoding.color`, `labels.loops` | the walk's `sample#haplotype` |
 | `count` | `tubes.encoding.color`, `tubes.encoding.strokeWidth` | the walks a tube stands for |
 | a column of `data.samples` | `tubes.encoding.color`, `facet` | the value in that column of the sample table for the walk's sample |
 <!-- prettier-ignore-end -->
