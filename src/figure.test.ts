@@ -388,7 +388,7 @@ test('one figure draws as it did', async () => {
   ).toMatchFileSnapshot('__snapshots__/figure_walks.svg')
 })
 
-test('a figure keys the arches it draws as deletions from the reference, over three reference nodes, however short', () => {
+test('a figure keys the arches it draws as skipping part of the reference, by the arch alone, however short', () => {
   const skipped = anchorGraph(
     gfaGraph(`${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr\t0\t7\t>v1>v3`),
     'ref',
@@ -397,13 +397,13 @@ test('a figure keys the arches it draws as deletions from the reference, over th
   for (const width of [600, 120]) {
     const svg = figureSvg(skipped, skippedLayout, { spec: { width } })
     expect(svg).toMatch(
-      /<path d="M7,3C11,-6 20,-6 24,3" fill="none"[^>]*\/><\/g><text[^>]*>deletion from ref chr</,
+      /<g transform="translate\(0 9\)"><path d="M0,3C4,-6 14,-6 18,3" fill="none"[^>]*\/><\/g><text[^>]*>skips part of ref chr</,
     )
     expect(svg).not.toContain('stroke-dasharray')
     expect(svg).not.toContain('solid where too short')
   }
   const plain = figureSvg(graph, layout, { spec: { width: 600 } })
-  expect(plain).not.toMatch(/deletion from [^<]+/)
+  expect(plain).not.toMatch(/skips part of [^<]+/)
 })
 
 test("at a host's frame a figure draws that pane: its height, the drawing where the frame puts it, and the key of what it shows", () => {
@@ -422,14 +422,14 @@ test("at a host's frame a figure draws that pane: its height, the drawing where 
   expect(framed).toContain(
     `M${+(first!.x * 3 + 40).toFixed(1)} ${+(first!.y * 3 + 120).toFixed(1)}L`,
   )
-  expect(framed).toMatch(/deletion from [^<]+/)
+  expect(framed).toMatch(/skips part of [^<]+/)
   const past = figureSvg(skipped, skippedLayout, {
     spec: { width: 600, height: 300 },
     view: { ...frame, translateX: -10_000 },
   })
-  expect(past).not.toMatch(/deletion from [^<]+/)
+  expect(past).not.toMatch(/skips part of [^<]+/)
   expect(figureSvg(skipped, skippedLayout, { spec: { width: 600 } })).toMatch(
-    /deletion from [^<]+/,
+    /skips part of [^<]+/,
   )
 })
 
@@ -478,8 +478,8 @@ test('a figure split into panels keys the skips once, above the grid, only when 
       facet: { field: 'sample' },
     },
   })
-  expect(svg.match(/deletion from [^<]+/g)).toHaveLength(1)
-  const keyAt = svg.search(/deletion from [^<]+/)
+  expect(svg.match(/skips part of [^<]+/g)).toHaveLength(1)
+  const keyAt = svg.search(/skips part of [^<]+/)
   expect(keyAt).toBeLessThan(svg.indexOf('<svg x="'))
   expect(
     Math.min(
@@ -495,12 +495,12 @@ test('a figure split into panels keys the skips once, above the grid, only when 
     },
   })
   expect(allTake).toContain('<svg x="')
-  expect(allTake).not.toMatch(/deletion from [^<]+/)
+  expect(allTake).not.toMatch(/skips part of [^<]+/)
   expect(
     figureSvg(graph, layout, {
       spec: { width: 600, walks, facet: { field: 'sample' } },
     }),
-  ).not.toMatch(/deletion from [^<]+/)
+  ).not.toMatch(/skips part of [^<]+/)
 })
 
 // R walks three reference nodes; A leaves it for a 75 kb loop the cut did not

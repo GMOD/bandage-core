@@ -49,14 +49,12 @@ export const MIN_DELETION_BP = 1
 
 // What a key calls a skip, by the reference it skips
 export const deletionKey = (reference?: string) =>
-  `deletion from ${reference ?? 'the reference'}`
+  `skips part of ${reference ?? 'the reference'}`
 
 // What a hover over a skip says, in the key's words, with how many bp it skips
 // where it knows
 export const deletionHoverText = (bp: string | undefined, reference?: string) =>
-  bp
-    ? `deletion of ${bp} from ${reference ?? 'the reference'}`
-    : deletionKey(reference)
+  bp ? `skips ${bp} of ${reference ?? 'the reference'}` : deletionKey(reference)
 
 export interface DeletionEdge {
   // index into graph.edges, which is what the renderer keys its curve ranges by

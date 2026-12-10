@@ -418,14 +418,12 @@ test('the closable links are the candidates a search finds already joined', () =
 })
 
 test("a skip's hover names it in the key's words, with its bp where it has them", () => {
-  expect(deletionKey('GRCh38 chr5')).toBe('deletion from GRCh38 chr5')
+  expect(deletionKey('GRCh38 chr5')).toBe('skips part of GRCh38 chr5')
   expect(deletionHoverText('1,839 bp', 'GRCh38 chr5')).toBe(
-    'deletion of 1,839 bp from GRCh38 chr5',
+    'skips 1,839 bp of GRCh38 chr5',
   )
   expect(deletionHoverText(undefined, 'GRCh38 chr5')).toBe(
-    'deletion from GRCh38 chr5',
+    'skips part of GRCh38 chr5',
   )
-  expect(deletionHoverText('50 bp')).toBe(
-    'deletion of 50 bp from the reference',
-  )
+  expect(deletionHoverText('50 bp')).toBe('skips 50 bp of the reference')
 })

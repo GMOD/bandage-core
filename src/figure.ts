@@ -9,7 +9,7 @@ import {
   facetGrid,
 } from './facetGrid'
 import { figureFit, figureScene, shownGenes } from './figureScene'
-import { EXON_COLOR, exonOutlineTree, exonStretches } from './genes/exonOutline'
+import { exonOutlineTree, exonStretches } from './genes/exonOutline'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { graphSpecOf } from './grammar/read'
@@ -49,6 +49,7 @@ import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { pathLegend } from './pathColors'
+import { referenceLabel } from './reference'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { pathPaletteOf } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
@@ -331,7 +332,7 @@ function bubbleChip(x: number, y: number, w: number, text: string) {
 }
 
 function chip(x: number, y: number, w: number, name: string, note: string) {
-  return `<rect x="${x - w / 2}" y="${y - LABEL_PX - LABEL_PAD + 2}" width="${w}" height="${LABEL_PX + LABEL_PAD * 2 - 2}" rx="3" fill="#fff" fill-opacity="0.85" stroke="${EXON_COLOR}"/><text x="${x}" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="${LABEL_PX}" fill="${GENE_INK}" text-anchor="middle"><tspan font-style="italic" font-weight="600">${escapeAttr(name)}</tspan>${note ? escapeAttr(note) : ''}</text>`
+  return `<rect x="${x - w / 2}" y="${y - LABEL_PX - LABEL_PAD + 2}" width="${w}" height="${LABEL_PX + LABEL_PAD * 2 - 2}" rx="3" fill="#fff" fill-opacity="0.85"/><text x="${x}" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="${LABEL_PX}" fill="${GENE_INK}" text-anchor="middle"><tspan font-style="italic" font-weight="600">${escapeAttr(name)}</tspan>${note ? escapeAttr(note) : ''}</text>`
 }
 
 // a node's length on a pale backing, as the plugin's exported SVG writes it
@@ -404,6 +405,7 @@ export function figureSvg(
   } = figureScene(graph, layout, o, {
     widthPx: width - nameGutter - FIT_PADDING,
   })
+  const rowsReference = referenceName ?? referenceLabel(graph, region)
   const contigThickness = paint.thickness
   const pixelRows = layout.pixelRows ?? false
   const rampInterval = paint.positionDomain
@@ -747,6 +749,7 @@ export function figureSvg(
     }
     if (rows) {
       walkRowsKey(rows, {
+        referenceName: rowsReference,
         ramp: rampInterval,
         genes: rowGenes?.size ? o.rowGeneGaps : undefined,
         annotation: o.rowAnnotation,
@@ -883,6 +886,7 @@ export function figureSvg(
     )
     const key = walkRowsKeyTree(
       walkRowsKey(strip.rows, {
+        referenceName: rowsReference,
         inks,
         ramp: rampInterval,
         genes: stripGeneGaps(frame, stripGenes, strip.rowGeneGaps),

@@ -56,11 +56,10 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 - With walks, every skip is one solid arch in link ink at its walks' width,
   painted over the nodes (`arch` on the stroke). Without walks, as the rGFA
   track draws, a skip long on screen is dashed and a short one is a solid arch
-  in the same ink. The key's row is the skip's arch, solid or dashed, from the
-  end of one reference node over a second to a third,
-  `deletion from GRCh38 chr6`, and where both are drawn the dashed arch,
-  `deletion from GRCh38 chr6, solid where too short to dash`. The key draws its
-  nodes at successive places on the position ramp where it keys one
+  in the same ink. The key's row is the skip's arch alone, solid with walks and
+  dashed where any skip is dashed, `skips part of GRCh38 chr6`. It says what the
+  link does and calls nothing a deletion, since a haplotype that takes it may
+  carry new sequence nearby
 - A plain link has no key line
 - A reference node some walks read against the reference carries no mark of its
   own. The links that turn strand into and out of it are painted over the nodes
@@ -316,13 +315,13 @@ The key describes exactly what the pane shows.
   colour where a mark has no value. Any other colour scale is keyed as one bar
   over its range
 - A `skip` or `lineEnd` swatch (`isMotifSwatch`) is a motif wider than the other
-  swatches: `keyMotif(swatch)` gives its node blocks and its strokes in css px
-  about the line's middle, which every key paints as given. `motifSvg` writes a
-  motif as SVG markup and `motifPath` one stroke as path data, and
-  `figureData`'s `meta.graphKeyMarks` lists them a row a point
+  swatches: `keyMotif(swatch)` gives its node blocks, none for a skip, and its
+  strokes in css px about the line's middle, which every key paints as given.
+  `motifSvg` writes a motif as SVG markup and `motifPath` one stroke as path
+  data, and `figureData`'s `meta.graphKeyMarks` lists them a row a point
 - A hover over a skip names it in the key's words,
   `deletionHoverText('1,839 bp', 'GRCh38 chr5')`,
-  `deletion of 1,839 bp from GRCh38 chr5`
+  `skips 1,839 bp of GRCh38 chr5`
 - If the pane grows to fit the key, size it for the whole layout, not each view,
   so panning never resizes it. A taller key scrolls
 

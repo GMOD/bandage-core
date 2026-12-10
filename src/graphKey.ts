@@ -489,25 +489,21 @@ export const RAMP_KEY_STOPS: KeyStop[] = Array.from(
   }),
 )
 
-const KEY_NODE_RAMP_AT = [0.1, 0.45, 0.8] as const
+const KEY_NODE_RAMP_AT = 0.8
 
-// The reference nodes a skip's or line end's swatch draws: at successive
-// places on the position ramp where the key has one, faded with the strokes
-// over them under a lift, else a grey no other entry uses
-function keyNodeInks(ramped: boolean, lifted: boolean, fadedAlpha: number) {
-  const ink = (at: number) =>
-    ramped
-      ? packHsl(
-          rampHueAt(at),
-          REFERENCE_RAMP_SATURATION,
-          REFERENCE_RAMP_LIGHTNESS,
-        )
-      : lifted
-        ? fadeAbgr(KEY_NODE_INK, fadedAlpha)
-        : KEY_NODE_INK
-  const [a, b, c] = KEY_NODE_RAMP_AT
-  return [ink(a), ink(b), ink(c)] as const
-}
+// The reference node a line end's swatch draws: a place on the position ramp
+// where the key has one, faded with the strokes over it under a lift, else a
+// grey no other entry uses
+const keyNodeInk = (ramped: boolean, lifted: boolean, fadedAlpha: number) =>
+  ramped
+    ? packHsl(
+        rampHueAt(KEY_NODE_RAMP_AT),
+        REFERENCE_RAMP_SATURATION,
+        REFERENCE_RAMP_LIGHTNESS,
+      )
+    : lifted
+      ? fadeAbgr(KEY_NODE_INK, fadedAlpha)
+      : KEY_NODE_INK
 
 const entry = (
   key: string,
@@ -1454,7 +1450,7 @@ export function graphKey(
     ? EDGE_DEFAULT_COLOR
     : EDGE_DELETION_COLOR
   const deletionText = (values: readonly number[]) =>
-    `${deletionField === 'skipped' ? 'deletion of' : 'deletion depth'} ${values
+    `${deletionField === 'skipped' ? 'skips' : 'skip depth'} ${values
       .map(value => fieldValueText(deletionField ?? 'depth', value))
       .join(' to ')}`
   const deletionWidthEntries: GraphKeyEntry[] =
@@ -1493,14 +1489,13 @@ export function graphKey(
           },
         ]
       : []
-  const nodeInks = keyNodeInks(rampEntries.length > 0, lifted, fadedAlpha)
   const lineEndEntries: GraphKeyEntry[] =
     drawsNodes && o.marks.ends
       ? [
           entry('line-end', LINE_END_KEY, {
             kind: 'lineEnd',
             ink: THREAD_INK,
-            node: nodeInks[2],
+            node: keyNodeInk(rampEntries.length > 0, lifted, fadedAlpha),
           }),
         ]
       : []
@@ -1510,23 +1505,15 @@ export function graphKey(
           kind: 'skip',
           ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
           dashed: false,
-          nodes: nodeInks,
         }),
       ]
     : o.marks.dashedSkip || o.marks.shortSkip
       ? [
-          entry(
-            'deletion',
-            o.marks.dashedSkip && o.marks.shortSkip
-              ? `${deletionKey(reference)} (short ones solid)`
-              : deletionKey(reference),
-            {
-              kind: 'skip',
-              ink: skipInk,
-              dashed: o.marks.dashedSkip,
-              nodes: nodeInks,
-            },
-          ),
+          entry('deletion', deletionKey(reference), {
+            kind: 'skip',
+            ink: skipInk,
+            dashed: o.marks.dashedSkip,
+          }),
         ]
       : []
 

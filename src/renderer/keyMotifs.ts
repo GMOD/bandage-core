@@ -8,7 +8,6 @@ export type KeyMotifSwatch =
       kind: 'skip'
       ink: number
       dashed: boolean
-      nodes: readonly [number, number, number]
     }
   | { kind: 'lineEnd'; ink: number; node: number }
 
@@ -21,8 +20,8 @@ export const KEY_NODE_INK = packAbgr(210, 210, 214, 255)
 
 const NODE_PX = 7
 const NODE_HEIGHT_PX = 6
-const NODE_GAP_PX = 5
 const ARCH_RISE_PX = 9
+const ARCH_SPAN_PX = 18
 const ARCH_SPREAD_PX = 4
 const LINE_END_STUB_PX = 17
 const LINE_END_HALF_WIDTH = 0.75
@@ -61,27 +60,19 @@ const stroke = (
   ink: o.ink,
 })
 
-function skipMotif(
-  ink: number,
-  dashed: boolean,
-  nodes: readonly [number, number, number],
-) {
+function skipMotif(ink: number, dashed: boolean) {
   const middle = ARCH_RISE_PX / 3
-  const from = { x: NODE_PX, y: middle }
-  const to = { x: 2 * NODE_PX + 2 * NODE_GAP_PX, y: middle }
   const top = middle - ARCH_RISE_PX
   return {
-    width: 3 * NODE_PX + 2 * NODE_GAP_PX,
-    blocks: nodes.map((node, i) =>
-      block(i * (NODE_PX + NODE_GAP_PX), middle, node),
-    ),
+    width: ARCH_SPAN_PX,
+    blocks: [],
     strokes: [
       stroke(
         [
-          from,
-          { x: from.x + ARCH_SPREAD_PX, y: top },
-          { x: to.x - ARCH_SPREAD_PX, y: top },
-          to,
+          { x: 0, y: middle },
+          { x: ARCH_SPREAD_PX, y: top },
+          { x: ARCH_SPAN_PX - ARCH_SPREAD_PX, y: top },
+          { x: ARCH_SPAN_PX, y: middle },
         ],
         {
           ink,
@@ -122,7 +113,7 @@ function lineEndMotif(ink: number, node: number) {
 
 export const keyMotif = (swatch: KeyMotifSwatch) =>
   swatch.kind === 'skip'
-    ? skipMotif(swatch.ink, swatch.dashed, swatch.nodes)
+    ? skipMotif(swatch.ink, swatch.dashed)
     : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>

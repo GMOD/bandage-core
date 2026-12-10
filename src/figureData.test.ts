@@ -441,8 +441,8 @@ test('the dashed key is there only when a drawn deletion stays dashed', async ()
     ).meta
     return graphKey.text.find((_, i) => graphKey.key[i] === 'deletion')
   }
-  expect(await keyOf()).toMatch(/^deletion from .+$/)
-  expect(await keyOf(['ref#0#chr'])).toMatch(/^deletion from .+$/)
+  expect(await keyOf()).toMatch(/^skips part of .+$/)
+  expect(await keyOf(['ref#0#chr'])).toMatch(/^skips part of .+$/)
   expect(await keyOf(['a#1#c'])).toBeUndefined()
 })
 
@@ -460,12 +460,7 @@ test("the figure data holds each motif swatch's blocks and strokes as keyMotif d
     await gfaFigureData(gfa, 'skip', { layout: { engine: 'stress' } })
   ).meta
   const row = graphKey.key.indexOf('deletion')
-  const motif = keyMotif({
-    kind: 'skip',
-    ink: 0,
-    dashed: false,
-    nodes: [0, 0, 0],
-  })
+  const motif = keyMotif({ kind: 'skip', ink: 0, dashed: false })
   expect(graphKey.motifWidth[row]).toBe(motif.width)
   const parts = (shape: string) =>
     graphKeyMarks.part.filter(

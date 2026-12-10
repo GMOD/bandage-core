@@ -199,13 +199,13 @@ function amountOf(bp: number, digits = 1) {
   return { value: +(bp / per).toFixed(per === 1 ? 0 : digits), unit }
 }
 
-// The share of a gene's span under which the drawing names it part shown
+// The share of a gene's span under which the drawing names it partly in view
 export const GENE_WHOLE = 0.98
 
 // How much of a gene the drawing holds, when that is under GENE_WHOLE of it,
 // each amount in its own unit and a unit they share said once: `35 of 132.8
-// kb`, `8.2 kb of 1.4 Mb`, for a host's hover; the label says only `(part
-// shown)`. Where one decimal reads the two alike it gives more, `1.35 of 1.38
+// kb`, `8.2 kb of 1.4 Mb`, for a host's hover; the label says only `(partly
+// in view)`. Where one decimal reads the two alike it gives more, `1.35 of 1.38
 // Mb`, and a held bp count rounding up to the whole is given one less. On the
 // reference that is the drawn backbone's share, on a haplotype's own contig
 // its walk records' share
@@ -345,7 +345,7 @@ export function exonOutlinePieces(
 
 // The name of each gene namedGenePins names under its pin, or above it where
 // the gene's node runs on under the pin or the spots under it are taken, with
-// "(part shown)" where the drawing holds under GENE_WHOLE of it, in byRank's
+// "(partly in view)" where the drawing holds under GENE_WHOLE of it, in byRank's
 // order. A name over another node reads as that node's, and over an
 // exon outline hides it, so it moves: down or up a row, or sideways, never
 // further than its stack reaches, and is not drawn where it finds no spot
@@ -386,7 +386,7 @@ export function geneLabelCandidates(
       const { x, y } = screen(pin.at)
       const outline = exonPieces([pin], screen, () => rim)
       const partial = pin.covered < GENE_WHOLE
-      const text = partial ? `${name} (part shown)` : name
+      const text = partial ? `${name} (partly in view)` : name
       return {
         item: named,
         pinned,

@@ -6,7 +6,7 @@ gold on the nodes that hold it and each gene is named at a pin. In walk rows,
 the reference row has a box around each gene. Over a tube map, a host app draws
 the genes in rows above the tubes.
 
-![LPA's KIV-2 repeat as a force-directed graph over four walk rows. Gold outlines mark LPA's exons along the rainbow-coloured reference, a gold-edged label reads LPA (part shown), and the GRCh38 row below has a box labelled LPA around its whole bar](../img/figure_kiv2_genes.svg)
+![LPA's KIV-2 repeat as a force-directed graph over four walk rows. Gold outlines mark LPA's exons along the rainbow-coloured reference, a label reads LPA (partly in view), and the GRCh38 row below has a box labelled LPA along its whole bar, open at both ends](../img/figure_kiv2_genes.svg)
 
 ## A worked example
 
@@ -39,13 +39,14 @@ without `genes`, it has:
 - **Gold outlines** where an LPA exon lies on a reference node. The loops that
   leave the reference have none, because the file annotates GRCh38 and those
   nodes are not on it
-- **A pin named `LPA (part shown)`**, because the graph holds 35 kb of the
+- **A pin named `LPA (partly in view)`**, because the graph holds 35 kb of the
   gene's 132.8 kb. A gene that lies whole in the graph is labelled with its name
   alone
 - **A key entry**, `exon`, beside the gold outline
-- **A box named LPA on the GRCh38 row** of the walk rows. The rows' key adds
-  `gene` and `no gene track for 3 rows`, because the file has no genes for the
-  other three haplotypes
+- **A box named LPA on the GRCh38 row** of the walk rows, open at both ends
+  since the gene runs on past the bar. The rows' key adds `gene` and
+  `no gene track for 3 rows`, because the file has no genes for the other three
+  haplotypes
 
 The graph's reference is `GRCh38#0#chr6` and the file writes `chr6`, so the spec
 needs no `genes.data.contigs`. With the index, `bandage-figure` reads the 35 kb

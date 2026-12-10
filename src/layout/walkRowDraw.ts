@@ -18,7 +18,7 @@ import {
   bpText,
 } from '../gfa/departures'
 import { LABEL_CHAR_PX } from '../overlayLabels'
-import { panSNContig } from '../pansn'
+import { panSNContig, panSNSample } from '../pansn'
 import {
   RAMP_GRADIENT_CSS,
   RAMP_GRADIENT_STOPS,
@@ -696,6 +696,9 @@ export interface RowGene {
   start: number
   end: number
   exons: { start: number; end: number }[]
+  // the gene runs on past the bar's end or into a break on that side
+  cutStart?: true
+  cutEnd?: true
 }
 
 // The backbone's genes on a row's own contig, which a multi-contig backbone
@@ -737,13 +740,20 @@ export function placeRowGenes(
     placed.set(
       row.name,
       genes
-        .map(g => ({
-          name: g.name,
-          ...clip(alongRow(axis, g.start, g.end)),
-          exons: g.exons
-            .map(e => clip(alongRow(axis, e.start, e.end)))
-            .filter(e => e.end > e.start),
-        }))
+        .map(g => {
+          const along = alongRow(axis, g.start, g.end)
+          const { start, end } = clip(along)
+          return {
+            name: g.name,
+            start,
+            end,
+            ...(start > along.start ? { cutStart: true as const } : {}),
+            ...(end < along.end ? { cutEnd: true as const } : {}),
+            exons: g.exons
+              .map(e => clip(alongRow(axis, e.start, e.end)))
+              .filter(e => e.end > e.start),
+          }
+        })
         .filter(g => g.end > g.start)
         .sort((a, b) => a.start - b.start),
     )
@@ -770,6 +780,9 @@ export interface GeneBox {
   w: number
   h: number
   exons: { x: number; w: number }[]
+  // a side left open where the gene runs on past it
+  cutStart?: true
+  cutEnd?: true
   // the name centred on the box where it lands on no other name, names that
   // fit their boxes first; or, on a row that names genes above it, over the
   // box with a leader down to it where it cannot stand inside
@@ -950,6 +963,8 @@ export function rowGeneBoxes(
     y: top,
     w: box.w,
     h: barPx + 2 * pad,
+    ...(box.g.cutStart ? { cutStart: box.g.cutStart } : {}),
+    ...(box.g.cutEnd ? { cutEnd: box.g.cutEnd } : {}),
     exons: box.g.exons.map(e => ({
       x: X(e.start),
       w: Math.max(1, X(e.end) - X(e.start)),
@@ -1011,11 +1026,14 @@ export function walkRowsKey(
     // the drawn rows' pitch, which leaves out the on-path strip where rows
     // are too close to draw it; without it the key names the strip
     pitch?: { rowPx?: number; barPx?: number }
+    // the reference as the graph's key names it, `GRCh38 chr6`; by default
+    // the reference row's sample
+    referenceName?: string
   } = {},
 ): KeyEntry[] {
   const noun = o.annotation ?? 'gene'
   const rows = [bars.reference, ...bars.rows]
-  const reference = bars.reference.label
+  const reference = o.referenceName ?? panSNSample(bars.reference.label)
   const elsewhere = rows.some(row => row.runs.some(run => run.fromElsewhere))
   const ownGap = ownGapText(reference, bars.reference.revisited)
   const inks = o.inks ?? []
@@ -1031,7 +1049,7 @@ export function walkRowsKey(
                   ramp: true,
                 }
               : { kind: 'bar', fill: ON_REFERENCE },
-            label: `on ${bars.reference.label}'s path`,
+            label: `on ${reference}'s path`,
           },
           {
             swatch: {
@@ -1504,6 +1522,17 @@ export function coalesceRuns(runs: WalkRun[], pxPerBp: number, marked = false) {
   return out
 }
 
+// A gene's box with no side where it runs on past the bar
+function openBoxPath({ x, y, w, h, cutStart, cutEnd }: GeneBox) {
+  const x1 = x + w
+  const y1 = y + h
+  return cutStart
+    ? cutEnd
+      ? `M${x},${y}H${x1}M${x},${y1}H${x1}`
+      : `M${x},${y}H${x1}V${y1}H${x}`
+    : `M${x1},${y}H${x}V${y1}H${x1}`
+}
+
 function geneTree(box: GeneBox, y: number, barPx: number) {
   return elOf('g', { class: 'row-gene', 'data-testid': 'graph-walk-gene' }, [
     el('title', {}, box.name),
@@ -1517,15 +1546,22 @@ function geneTree(box: GeneBox, y: number, barPx: number) {
         opacity: 0.35,
       }),
     ),
-    el('rect', {
-      x: box.x,
-      y: box.y,
-      width: box.w,
-      height: box.h,
-      fill: 'none',
-      stroke: GENE_INK,
-      'stroke-width': 1.5,
-    }),
+    box.cutStart || box.cutEnd
+      ? el('path', {
+          d: openBoxPath(box),
+          fill: 'none',
+          stroke: GENE_INK,
+          'stroke-width': 1.5,
+        })
+      : el('rect', {
+          x: box.x,
+          y: box.y,
+          width: box.w,
+          height: box.h,
+          fill: 'none',
+          stroke: GENE_INK,
+          'stroke-width': 1.5,
+        }),
     box.label?.leader &&
       el('line', {
         ...box.label.leader,

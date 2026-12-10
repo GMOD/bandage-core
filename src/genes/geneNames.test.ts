@@ -297,9 +297,9 @@ test('a name says its gene is partial only where part of the gene lies outside t
     [HAPLOTYPE],
   )
   expect(texts).toEqual([
-    'OWNPAST · HG00097#1 (part shown)',
+    'OWNPAST · HG00097#1 (partly in view)',
     'OWNWHOLE · HG00097#1',
-    'PAST (part shown)',
+    'PAST (partly in view)',
     'WHOLE',
   ])
   expect(pins.map(p => [p.gene.name, p.onReference, p.walks])).toEqual([

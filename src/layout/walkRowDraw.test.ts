@@ -109,14 +109,21 @@ test('genes land at their contig offsets, those off the bar dropped', () => {
   ])
 })
 
-test('a gene longer than its bar is cut to it', () => {
+test('a gene longer than its bar is cut to it, and says so at each cut end', () => {
   const bars = rows()
   const placed = placeRowGenes(
     bars.rows,
     new Map([['HG1#1#ctg1', [gene('LONG', 400, 900)]]]),
   )
   expect(placed.get('HG1#1#ctg1')).toEqual([
-    { name: 'LONG', start: 0, end: 25, exons: [{ start: 0, end: 25 }] },
+    {
+      name: 'LONG',
+      start: 0,
+      end: 25,
+      cutStart: true,
+      cutEnd: true,
+      exons: [{ start: 0, end: 25 }],
+    },
   ])
 })
 
@@ -126,7 +133,14 @@ test('a gene with no exons in the cut keeps its line on the row', () => {
     new Map([['HG1#1#ctg1', [{ ...gene('INTRON', 400, 900), exons: [] }]]]),
   )
   expect(placed.get('HG1#1#ctg1')).toEqual([
-    { name: 'INTRON', start: 0, end: 25, exons: [] },
+    {
+      name: 'INTRON',
+      start: 0,
+      end: 25,
+      cutStart: true,
+      cutEnd: true,
+      exons: [],
+    },
   ])
 })
 
@@ -501,7 +515,7 @@ test("a gap of the walk's bp off the reference reads as its own, or off the refe
     }).map(e => e.label)
   }
   expect(keyLabels(0)).toContain('own sequence not drawn')
-  expect(keyLabels(2)).toContain("off GRCh38#0's path and not drawn")
+  expect(keyLabels(2)).toContain("off GRCh38's path and not drawn")
 })
 
 test('a partial walk states a lower bound and why it stops', () => {
@@ -592,9 +606,9 @@ test('a walk whose contig starts and ends inside the window states its length ex
 test('the key says the colours are the graph’s alignment', () => {
   const key = walkRowsKey(rows(), { genes: { untracked: 2, unread: 0 } })
   expect(key.map(e => e.label)).toEqual([
-    "on GRCh38#0's path",
-    "sequence not on GRCh38#0's path",
-    "walked against GRCh38#0's direction",
+    "on GRCh38's path",
+    "sequence not on GRCh38's path",
+    "walked against GRCh38's direction",
     'not drawn',
     'gene',
     'no gene track for 2 rows',
@@ -633,14 +647,14 @@ test('a stretch walked against the reference draws chevrons, the readout states 
   expect(chevrons(inverted)).toBeGreaterThan(0)
   expect(chevrons(bars.rows.find(r => r.label === 'HG2#2')!)).toBeGreaterThan(0)
   expect(walkRowsKey(bars).map(e => e.label)).toContain(
-    "walked against GRCh38#0's direction",
+    "walked against GRCh38's direction",
   )
   expect(
     walkRowsKey({
       ...bars,
       rows: bars.rows.filter(r => !r.runs.some(run => run.reversed)),
     }).map(e => e.label),
-  ).not.toContain("walked against GRCh38#0's direction")
+  ).not.toContain("walked against GRCh38's direction")
 })
 
 test('a scale bar takes a round length about as wide as asked', () => {
@@ -881,6 +895,40 @@ test('the SVG draws every row with its genes', () => {
   expect(svg.match(/<g class="row-gene"/g)).toHaveLength(1)
   expect(svg).toContain('>C1</text>')
   expect(svg.match(/<text /g)).toHaveLength(1 + 1 + bars.rows.length)
+})
+
+test("a gene's box is open on each side where the gene runs on past the bar, and closed where it ends on the bar", () => {
+  const bars = rows()
+  const svgOf = (start: number, end: number) =>
+    serializeEl(
+      walkRowsTree(
+        bars,
+        {
+          scaleX: 10,
+          scaleY: 1,
+          translateX: -10_000,
+          translateY: 20,
+          width: 800,
+          height: 400,
+        },
+        {
+          rowGenes: placeRowGenes(
+            bars.rows,
+            new Map([['HG1#1#ctg1', [gene('G', start, end)]]]),
+          ),
+        },
+      ),
+    )
+  const boxOf = (start: number, end: number) =>
+    /<g class="row-gene".*?<\/g>/.exec(svgOf(start, end))![0]
+  const whole = boxOf(515, 525)
+  expect(whole).toContain('<rect x=')
+  expect(whole).not.toContain('<path')
+  const sides = (box: string) =>
+    / d="([^"]+)"/.exec(box)![1]!.split('V').length - 1
+  expect(sides(boxOf(400, 515))).toBe(1)
+  expect(sides(boxOf(515, 900))).toBe(1)
+  expect(sides(boxOf(400, 900))).toBe(0)
 })
 
 test('rows fill their room down past a pixel, losing labels, readouts and gaps as they crowd', () => {
@@ -1649,7 +1697,7 @@ describe('rows in the lifted walks colours', () => {
   })
 
   test('the key names the strip, and keeps the reference ramp while a row takes it', () => {
-    const reference = bars.reference.label
+    const reference = 'GRCh38'
     const strip = `grey above: on ${reference}'s path`
     const labels = walkRowsKey(bars, {
       inks,
@@ -1668,8 +1716,21 @@ describe('rows in the lifted walks colours', () => {
     expect(walkRowsKey(bars).map(e => e.label)).not.toContain(strip)
   })
 
+  test("the key names the reference as the graph's key does where given it, else by the reference row's sample, never its PanSN name", () => {
+    const named = walkRowsKey(bars, { referenceName: 'GRCh38 chr1' })
+    expect(named.map(e => e.label)).toEqual(
+      expect.arrayContaining([
+        "on GRCh38 chr1's path",
+        "sequence not on GRCh38 chr1's path",
+      ]),
+    )
+    expect(
+      walkRowsKey(bars).some(e => e.label.includes(bars.reference.label)),
+    ).toBe(false)
+  })
+
   test('the key names the strip only at a pitch the rows draw it at', () => {
-    const strip = onPathStripText(bars.reference.label)
+    const strip = onPathStripText('GRCh38')
     const dense = { ...frame, rowPx: 8, barPx: 5 }
     expect(serializeEl(walkRowsTree(bars, dense, { inks }))).not.toContain(
       'graph-walk-on-path',

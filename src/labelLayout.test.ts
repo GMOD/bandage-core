@@ -240,7 +240,7 @@ test("a gene's name keeps its place over a length that would stand where it does
   )
   const named = withPins([lpa])
   expect(named.genes.map(l => [l.text, l.x, l.y])).toEqual([
-    ['LPA (part shown)', 300, 124],
+    ['LPA (partly in view)', 300, 124],
   ])
   expect(named.sizes.map(l => l.text)).toEqual(['30 kb'])
   expect(named.unlabelled).toEqual({
@@ -1447,7 +1447,7 @@ test("the key's column holds the pane's height under the key too", () => {
   expect(layoutLabels(source({ ...below, ...key })).sizes).toEqual([])
 })
 
-test('a gene the cut carries only part of is labelled part shown, and its note says how much in its own unit', () => {
+test('a gene the cut carries only part of is labelled partly in view, and its note says how much in its own unit', () => {
   const at = { x: 300, y: 200 }
   const lpa = {
     ...pin(at),
@@ -1458,12 +1458,12 @@ test('a gene the cut carries only part of is labelled part shown, and its note s
   expect(geneCoverageNote(pin(at))).toBeUndefined()
   expect(
     layoutLabels(source({ genePins: [lpa] })).genes.map(l => l.text),
-  ).toEqual(['LPA (part shown)'])
+  ).toEqual(['LPA (partly in view)'])
 })
 
 // 1.35 of PRKN's 1.38 Mb reads "1.4 of 1.4 Mb" at one decimal, but the
 // drawing still lacks 2% of it
-test('a gene the cut lacks part of is labelled part shown where its amounts read the same', () => {
+test('a gene the cut lacks part of is labelled partly in view where its amounts read the same', () => {
   const at = { x: 300, y: 200 }
   const prkn = {
     ...pin(at),
@@ -1473,7 +1473,7 @@ test('a gene the cut lacks part of is labelled part shown where its amounts read
   expect(geneCoverageNote(prkn)).toBe('1.35 of 1.38 Mb')
   expect(
     layoutLabels(source({ genePins: [prkn] })).genes.map(l => l.text),
-  ).toEqual(['PRKN (part shown)'])
+  ).toEqual(['PRKN (partly in view)'])
 })
 
 // sv-31's window, 8.2 kb inside PRKN's 1.38 Mb, was labelled "PRKN · 0 of
@@ -2788,7 +2788,7 @@ test('a name pinned at the edge of the pane slides by half its width, so its not
       },
     }),
   ).genes
-  expect(label?.text).toBe('CELF4 (part shown)')
+  expect(label?.text).toBe('CELF4 (partly in view)')
   expect(label!.x - label!.w / 2).toBe(0)
 })
 
