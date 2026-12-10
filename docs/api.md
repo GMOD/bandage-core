@@ -155,6 +155,8 @@ lists the strings.
 | `backboneGenes(graph, source)` | The genes of a GFF3, GTF or BED file on the graph's reference, from the file's text or an indexed file such as |
 | `graphBubbles(graph, span)` | The graph's bubbles (variant sites), found along the reference, or as superbubbles without one |
 | `EXON_COLOR` | The gold of the exon outlines |
+| `EXON_LINE_PX` | The px width of an exon outline's line |
+| `exonInnerPx(halfWidthPx, lift)` | The px width each exon outline clears on a node: its ink, the lifted lanes on it where wider, and a gap round them |
 | `exonOutlineTree(stretches, o)` | The gold outlines round `exonStretches` as an element tree |
 | `exonStretches(pins, halfWidthPx, lift, pathOf, folded)` | The stretches of node under exons |
 | `genePins(graph, genes, positions, stranded)` | Where each gene lies on the laid-out nodes. `stranded` is the layout's own `stranded`, which a force layout sets |

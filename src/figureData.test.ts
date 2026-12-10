@@ -1068,6 +1068,70 @@ test('with walks lifted across a folded site, a gene over a reference node the l
   expect(outlined('hidden')).toBe(2 * 2)
 })
 
+test("each exon row gives its panel and the px its outline clears, the width of the SVG figure's inner strokes, past the lifted lanes on the node", () => {
+  const graph = loadGraph(
+    [
+      `S\tr1\t${'A'.repeat(10_000)}`,
+      `S\tr2\t${'A'.repeat(10_000)}`,
+      'L\tr1\t+\tr2\t+\t0M',
+      'W\tR\t0\tchr\t0\t20000\t>r1>r2',
+      'W\tA\t1\tchr\t0\t20000\t>r1>r2',
+      'W\tB\t1\tchr\t0\t20000\t>r1>r2',
+    ].join('\n'),
+    'skip',
+    { referencePath: 'R' },
+  )
+  const layout = {
+    nodePositions: {
+      'r1+': [
+        { x: 0, y: 0 },
+        { x: 10_000, y: 0 },
+      ],
+      'r2+': [
+        { x: 10_000, y: 0 },
+        { x: 20_000, y: 0 },
+      ],
+    },
+  }
+  const genes = [
+    {
+      name: 'G',
+      refName: 'R#0#chr',
+      start: 2_000,
+      end: 18_000,
+      strand: 1,
+      exons: [{ start: 2_000, end: 18_000 }],
+    },
+  ]
+  const innerStrokes = (spec: GraphSpec) =>
+    new Set(
+      [
+        ...(
+          /<mask[\s\S]*?<\/mask>/.exec(
+            figureSvg(graph, layout, { genes, spec }),
+          )?.[0] ?? ''
+        ).matchAll(/stroke="#000" stroke-width="([\d.]+)"/g),
+      ].map(m => Number(m[1])),
+    )
+  const plain = figureData(graph, layout, { genes, spec: {} })
+  const walks = [{ name: 'R#0#chr' }, { name: 'A#1#chr' }, { name: 'B#1#chr' }]
+  const lifted = figureData(graph, layout, { genes, spec: { walks } })
+  expect(new Set(lifted.exons.panel)).toEqual(new Set(['']))
+  expect(Math.min(...lifted.exons.inner)).toBeGreaterThan(
+    Math.max(...plain.exons.inner),
+  )
+  expect(new Set(lifted.exons.inner)).toEqual(innerStrokes({ walks }))
+  expect(new Set(plain.exons.inner)).toEqual(innerStrokes({}))
+  const faceted = figureData(graph, layout, {
+    genes,
+    spec: { walks, facet: { field: 'walk' } },
+  })
+  expect(new Set(faceted.exons.panel)).toEqual(new Set(faceted.panels.panel))
+  expect(faceted.exons.panel.length).toBe(
+    lifted.exons.panel.length * faceted.panels.panel.length,
+  )
+})
+
 const rowsWhere =
   (keep: (i: number) => boolean) =>
   <V>(column: readonly V[]) =>

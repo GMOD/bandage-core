@@ -204,7 +204,7 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 | `passRuns` | `walk`, `pass`, `start`, `end`, `color` |
 | `passBars` | `walk`, `bp`, `ownLengths` |
 | `pins` | `gene`, `label`, `x`, `y`, `covered`, `bp` |
-| `exons` | `gene`, `node`, `stretch`, `x`, `y` |
+| `exons` | `panel`, `gene`, `node`, `stretch`, `x`, `y`, `inner` |
 | `labels` | `kind`, `item`, `text`, `size`, `x`, `y`, `x1`, `y1`, `x2`, `y2`, `color` |
 | `nodes` | `panel`, `node`, `stroke`, `mark`, `x`, `y`, `color`, `alpha`, `lifted`, `width`, `walk`, `lane`, `pass`, `slot`, `visit`, `progress`, `position`, `start`, `end`, `nx`, `ny`, `offset` |
 | `edges` | `panel`, `edge`, `from`, `to`, `curve`, `mark`, `x0`, `y0`, `cx0`, `cy0`, `cx1`, `cy1`, `x1`, `y1`, `color`, `alpha`, `lifted`, `width`, `depth`, `haplotypes`, `skipped`, `deletion`, `arch`, `turn`, `along`, `walk`, `lane`, `pass`, `slot`, `visit`, `progress`, `position`, `nx`, `ny`, `offset`, `nx1`, `ny1`, `offset1` |

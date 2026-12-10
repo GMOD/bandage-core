@@ -232,6 +232,23 @@ const paints = weakMemo<ResolvedGraphSpec, GraphPaint>()
 export const graphPaint = (spec: ResolvedGraphSpec, graph: Graph) =>
   paints(spec, [graph], () => compilePaint(spec, graph))
 
+// How far each node's ink reaches as a batch draws it: lanes counted where
+// walks fold into threads, and a folded run reaching as far as the run
+export const batchInk = (
+  graph: Graph,
+  nodeById: ReadonlyMap<string, GraphNode> | undefined,
+  spec: ResolvedGraphSpec,
+  lift: { walks: readonly CountedLane[] } | undefined,
+  batch: { collapsed?: { through?: ReadonlyMap<string, Run> } },
+) =>
+  nodeInk(
+    graph,
+    nodeById,
+    spec,
+    graph.threadFold ? (lift?.walks ?? 0) : 0,
+    batch.collapsed?.through,
+  )
+
 // How far each node's ink reaches from its centreline, for the hit test. With
 // `lanes` lifted walks, their number or the walks where they state counts, it
 // draws as that many lanes side by side; a reference node `through` a run of

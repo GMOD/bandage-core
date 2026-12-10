@@ -1,6 +1,6 @@
 import { isBackbone } from './anchoredNodes'
 import { figureFit, figureRegion, figureScene, shownGenes } from './figureScene'
-import { EXON_COLOR } from './genes/exonOutline'
+import { EXON_COLOR, exonInnerPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
@@ -51,7 +51,7 @@ import {
   abgrHex,
   fadeAbgr,
 } from './renderer/colorBits'
-import { graphFields } from './renderer/graphPaint'
+import { batchInk, graphFields } from './renderer/graphPaint'
 import { isMotifSwatch, keyMotif } from './renderer/keyMotifs'
 import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
@@ -201,13 +201,16 @@ interface PinRow {
   bp: number
 }
 
-// a point of an exon's stretch of node, one `stretch` per polyline
+// a point of an exon's stretch of node, one `stretch` per polyline, in each
+// panel that draws the node; `inner` is the px its outline clears
 interface ExonRow {
+  panel: string
   gene: string
   node: string
   stretch: number
   x: number
   y: number
+  inner: number
 }
 
 // a label the figure places, as the canvas places it: a node's length, a
@@ -682,14 +685,16 @@ export function figureData(
     bp: [],
   })
   const exons = columns<ExonRow>({
+    panel: [],
     gene: [],
     node: [],
     stretch: [],
     x: [],
     y: [],
+    inner: [],
   })
   let stretch = 0
-  const exonRows: ExonRow[] = []
+  const exonRows: Omit<ExonRow, 'panel' | 'inner'>[] = []
   const genes = shownGenes(o.genes, spec)
   const pinned = genes.length
     ? genePins(graph, genes, layout.nodePositions, layout.stranded)
@@ -844,6 +849,16 @@ export function figureData(
   for (const { highlight, name: panel, firstKeyRow } of panels) {
     const batch = geometry(highlight, axis)
     batches.push(batch)
+    const innerPx = exonInnerPx(
+      batchInk(graph, nodeById, spec, highlight, batch).halfWidthPx,
+      highlight,
+    )
+    const hidden = nodesNotDrawn(batch)
+    for (const row of exonRows) {
+      if (!hidden.has(row.node)) {
+        exons.push({ ...row, panel, inner: innerPx(row.node) })
+      }
+    }
     const keyRowOf = (walk?: number) =>
       walk === undefined ? null : firstKeyRow + walk
     const walkNameOf = (walk?: number) =>
@@ -999,11 +1014,6 @@ export function figureData(
   for (const batch of batches) {
     for (const id of nodesNotDrawn(batch)) {
       notDrawn.add(id)
-    }
-  }
-  for (const row of exonRows) {
-    if (!notDrawn.has(row.node)) {
-      exons.push(row)
     }
   }
 

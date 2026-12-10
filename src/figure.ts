@@ -52,7 +52,7 @@ import { pathLegend } from './pathColors'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { pathPaletteOf } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
-import { nodeInk } from './renderer/graphPaint'
+import { batchInk } from './renderer/graphPaint'
 import { isMotifSwatch, keyMotif, motifSvg } from './renderer/keyMotifs'
 import {
   LANE_HEAD_HALO_PX,
@@ -460,13 +460,7 @@ export function figureSvg(
         halo =>
           `<path d="${screenPath(halo.path, t)}" fill="none" stroke="${BUBBLE_HALO_COLOR}" stroke-opacity="${HALO_OPACITY}" stroke-width="${contigThickness * HALO_FACTOR}" stroke-linecap="round" stroke-linejoin="round"/>`,
       )
-    const drawnInk = nodeInk(
-      graph,
-      nodeById,
-      spec,
-      graph.threadFold ? (highlight?.walks ?? 0) : 0,
-      batch.collapsed?.through,
-    )
+    const drawnInk = batchInk(graph, nodeById, spec, highlight, batch)
     const notDrawn = nodesNotDrawn(batch)
     const outlines = exonOutlineTree(
       exonStretches(

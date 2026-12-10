@@ -17,7 +17,12 @@ import type { GenePin } from './genePins'
  */
 export const EXON_COLOR = '#daa520'
 const EXON_GAP_PX = 1
-const EXON_LINE_PX = 2
+/**
+ * The px width of an exon outline's line
+ *
+ * @category Genes and variants
+ */
+export const EXON_LINE_PX = 2
 // how far an outline reaches past its node's ink
 export const EXON_RIM_PX = EXON_GAP_PX + EXON_LINE_PX
 
@@ -48,6 +53,20 @@ export const exonInkPx =
   }
 
 /**
+ * The px width each exon outline clears on a node: its ink, the lifted lanes
+ * on it where wider, and a gap round them
+ *
+ * @category Genes and variants
+ */
+export function exonInnerPx(
+  halfWidthPx: (nodeId: string) => number,
+  lift?: ExonLift,
+) {
+  const inkPx = exonInkPx(halfWidthPx, lift)
+  return (nodeId: string) => inkPx(nodeId) + 2 * EXON_GAP_PX
+}
+
+/**
  * The stretches of node under exons
  *
  * @category Genes and variants
@@ -59,7 +78,7 @@ export function exonStretches(
   pathOf: (d: string) => string = d => d,
   folded?: ReadonlySet<string>,
 ): ExonStretch[] {
-  const inkPx = exonInkPx(halfWidthPx, lift)
+  const innerPx = exonInnerPx(halfWidthPx, lift)
   return pins.flatMap(pin =>
     pin.exonsByNode.flatMap(({ nodeId, d }) =>
       folded?.has(nodeId)
@@ -68,7 +87,7 @@ export function exonStretches(
             {
               key: `${pin.gene.name}-${pin.gene.refName}-${pin.gene.start}-${nodeId}`,
               d: pathOf(d),
-              inner: inkPx(nodeId) + 2 * EXON_GAP_PX,
+              inner: innerPx(nodeId),
             },
           ],
     ),
