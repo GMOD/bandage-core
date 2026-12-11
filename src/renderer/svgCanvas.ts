@@ -1,6 +1,9 @@
 // A canvas whose 2D context writes what it is asked to draw as SVG. It speaks
-// the handful of Canvas2D calls Canvas2DRenderer makes, so the renderer that
+// the handful of Canvas2D calls Canvas2DRenderer and drawTubeMap make, so what
 // paints the screen also writes a vector figure, in Node as in a browser.
+
+import { escapeAttr } from '../el'
+import { LABEL_CHAR_PX, LABEL_PX } from '../overlayLabels'
 
 const n = (v: number) => +v.toFixed(1)
 const alpha = (v: number) => +v.toFixed(3)
@@ -20,8 +23,10 @@ function paint(css: string) {
   return { color: `rgb(${m[1]},${m[2]},${m[3]})`, opacity }
 }
 
-function paintAttrs(kind: 'fill' | 'stroke', css: string) {
-  const { color, opacity } = paint(css)
+function paintAttrs(kind: 'fill' | 'stroke', css: string, globalAlpha = 1) {
+  const parsed = paint(css)
+  const { color } = parsed
+  const opacity = parsed.opacity * globalAlpha
   return `${kind}="${color}"${opacity < 1 ? ` ${kind}-opacity="${alpha(opacity)}"` : ''}`
 }
 
@@ -79,6 +84,17 @@ export function svgCanvas(width: number, height: number) {
       })
       .join('')
   }
+  const text = (value: string, x: number, y: number, attrs: string) => {
+    if (finite(x, y)) {
+      const [, px, family] = /([\d.]+)px (.*)/.exec(ctx.font) ?? []
+      const anchor = ctx.textAlign === 'center' ? 'middle' : 'start'
+      const baseline =
+        ctx.textBaseline === 'middle' ? ' dominant-baseline="central"' : ''
+      out.push(
+        `<text x="${n(x)}" y="${n(y)}" font-size="${px}" font-family="${family}" text-anchor="${anchor}"${baseline} ${attrs}>${escapeAttr(value)}</text>`,
+      )
+    }
+  }
   const ctx = {
     canvas: undefined as unknown,
     vector: true,
@@ -87,6 +103,10 @@ export function svgCanvas(width: number, height: number) {
     lineWidth: 1,
     lineCap: 'butt',
     lineJoin: 'miter',
+    globalAlpha: 1,
+    font: `${LABEL_PX}px sans-serif`,
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
     beginPath() {
       subpaths = []
     },
@@ -119,6 +139,19 @@ export function svgCanvas(width: number, height: number) {
         ]).d += `C${n(cx0)} ${n(cy0)} ${n(cx1)} ${n(cy1)} ${n(x)} ${n(y)}`
       }
     },
+    quadraticCurveTo(cx: number, cy: number, x: number, y: number) {
+      if (finite(cx, cy, x, y)) {
+        reach([cx, cy, x, y]).d += `Q${n(cx)} ${n(cy)} ${n(x)} ${n(y)}`
+      }
+    },
+    rect(x: number, y: number, w: number, h: number) {
+      if (finite(x, y, w, h)) {
+        start(x, y)
+        reach([x + w, y]).d += `H${n(x + w)}`
+        reach([x + w, y + h]).d += `V${n(y + h)}`
+        reach([x, y + h]).d += `H${n(x)}Z`
+      }
+    },
     closePath() {
       const s = subpaths.at(-1)
       if (s) {
@@ -131,16 +164,30 @@ export function svgCanvas(width: number, height: number) {
       const d = pathData(ctx.lineCap !== 'butt')
       if (d) {
         out.push(
-          `<path d="${d}" fill="none" ${paintAttrs('stroke', ctx.strokeStyle)} stroke-width="${n(ctx.lineWidth)}" stroke-linecap="${ctx.lineCap}" stroke-linejoin="${ctx.lineJoin}"/>`,
+          `<path d="${d}" fill="none" ${paintAttrs('stroke', ctx.strokeStyle, ctx.globalAlpha)} stroke-width="${n(ctx.lineWidth)}" stroke-linecap="${ctx.lineCap}" stroke-linejoin="${ctx.lineJoin}"/>`,
         )
       }
     },
     fill() {
       const d = pathData(false)
       if (d) {
-        out.push(`<path d="${d}" ${paintAttrs('fill', ctx.fillStyle)}/>`)
+        out.push(
+          `<path d="${d}" ${paintAttrs('fill', ctx.fillStyle, ctx.globalAlpha)}/>`,
+        )
       }
     },
+    fillText(value: string, x: number, y: number) {
+      text(value, x, y, paintAttrs('fill', ctx.fillStyle, ctx.globalAlpha))
+    },
+    strokeText(value: string, x: number, y: number) {
+      text(
+        value,
+        x,
+        y,
+        `fill="none" ${paintAttrs('stroke', ctx.strokeStyle, ctx.globalAlpha)} stroke-width="${n(ctx.lineWidth)}"`,
+      )
+    },
+    measureText: (value: string) => ({ width: value.length * LABEL_CHAR_PX }),
     beginOpacityGroup(opacity: number) {
       out.push(`<g opacity="${alpha(opacity)}">`)
     },

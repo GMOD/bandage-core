@@ -6,6 +6,7 @@ import { figureSvg } from './figure'
 import { figureData } from './figureData'
 import { figureScene } from './figureScene'
 import { gfaGraph } from './gfa/gfaTables'
+import { tubeMapLayout } from './layout/tubeMapLayout'
 import { walkRows } from './layout/walkRows'
 import { layoutModeByValue } from './layoutModes'
 import { anchorGraph } from './pathAnchoring'
@@ -985,4 +986,28 @@ test('a scale bar asked of a layout whose x is not reference bp is named, and on
   expect(
     figureScene(graph, anchored, { spec }).fallbacks.map(f => f.code),
   ).not.toContain('needs-reference-axis')
+})
+
+test('a figure of a tube map paints each tube in its stated colour', () => {
+  const forked = gfaGraph(
+    'S\t1\tACGT\nS\t2\tA\nS\t3\tC\nS\t4\tGGTT\nL\t1\t+\t2\t+\t0M\nL\t1\t+\t3\t+\t0M\nL\t2\t+\t4\t+\t0M\nL\t3\t+\t4\t+\t0M\nP\ta\t1+,2+,4+\t*\nP\tb\t1+,3+,4+\t*',
+  )
+  const spec = {
+    layout: { mode: 'tubemap' },
+    tubes: {
+      encoding: {
+        color: {
+          field: 'walk',
+          scale: {
+            type: 'ordinal',
+            domain: ['a', 'b'],
+            range: ['#ff0000', '#00ff00'],
+          },
+        },
+      },
+    },
+  } satisfies GraphSpec
+  const svg = figureSvg(forked, tubeMapLayout(forked, spec)!, { spec })
+  expect(svg).toMatch(/#ff0000|rgba?\(255, ?0, ?0/)
+  expect(svg).toMatch(/#00ff00|rgba?\(0, ?255, ?0/)
 })

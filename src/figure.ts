@@ -68,6 +68,8 @@ import {
 } from './renderer/laneHeads'
 import { svgCanvas } from './renderer/svgCanvas'
 import { THREAD_PX } from './renderer/walkLanes'
+import { drawTubeMap, tubeMapPicture } from './tubeMap/draw'
+import { tubeMapFrame } from './tubeMap/frame'
 import { pushAll } from './util/groups'
 import { version } from './version'
 import { axisScaleOf, viewportOf } from './viewport'
@@ -419,6 +421,7 @@ export function figureSvg(
   const rowGenes = genesShown ? o.rowGenes : undefined
   const genes = shownGenes(o.genes, spec)
   const drawsNodes = !rows && !layout.tubeMap
+  const tubePicture = layout.tubeMap && tubeMapPicture(layout.tubeMap)
   const strip =
     o.walkStrip ??
     (drawsNodes && !o.view
@@ -688,10 +691,20 @@ export function figureSvg(
       return ''
     }
     const { canvas, markup } = svgCanvas(w, h)
-    const renderer = new Canvas2DRenderer(canvas)
-    renderer.uploadGeometry(v.batch)
-    renderer.updateTransform({ ...v.t, dpr: 1 })
-    renderer.render([1, 1, 1, 1])
+    if (layout.tubeMap && tubePicture) {
+      drawTubeMap(canvas.getContext('2d')!, tubePicture, {
+        ...tubeMapFrame(layout.tubeMap, {
+          ...v.t,
+          usableHeight: h - FIT_PADDING * 2,
+        }),
+        width: w,
+      })
+    } else {
+      const renderer = new Canvas2DRenderer(canvas)
+      renderer.uploadGeometry(v.batch)
+      renderer.updateTransform({ ...v.t, dpr: 1 })
+      renderer.render([1, 1, 1, 1])
+    }
     return markup() + overlays(v.highlight, v.t, v.labels, w, h, v.batch)
   }
 
