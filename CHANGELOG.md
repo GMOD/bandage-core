@@ -1,3 +1,9 @@
+## [29.1.3](https://github.com/GMOD/bandage-core/compare/v29.1.2...v29.1.3) (2026-12-11)
+
+### Other Changes
+
+- @gmod/gfa-tabix ^14.0.0, whose forms key every site, so an edge site's no calls read as no call and no longer as the reference ([1d460c8](https://github.com/GMOD/bandage-core/commit/1d460c89dae7aa09bf5a5035600081a63c10b630))
+
 ## [29.1.2](https://github.com/GMOD/bandage-core/compare/v29.1.1...v29.1.2) (2026-12-11)
 
 ### Other Changes
