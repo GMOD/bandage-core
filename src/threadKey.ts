@@ -3,7 +3,7 @@ import { formatBp, groupDigits } from './graphLabels'
 import type { GraphPath } from './types'
 
 // What a key or a hover calls a thread: the picks of a host's it holds by
-// their own names, else its haplotype count, or the one walk it is
+// their own names, each once, else its haplotype count, or the one walk it is
 export function threadLabel(
   thread: Pick<GraphPath, 'count' | 'pieces'>,
   own: string,
@@ -11,7 +11,7 @@ export function threadLabel(
 ) {
   const count = thread.count ?? 1
   return picked.length > 0 && count > 1
-    ? picked.join(', ')
+    ? [...new Set(picked)].join(', ')
     : count > 1
       ? threadCount(thread)
       : thread.pieces

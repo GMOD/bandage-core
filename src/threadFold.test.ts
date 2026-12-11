@@ -635,6 +635,9 @@ test('the key names a thread by the picks it holds, its count in the hover', () 
     'HG03654#1, 2 pieces here',
   )
   expect(threadLabel({ count: 3 }, 'h2#1')).toBe('3 haplotypes')
+  expect(
+    threadLabel({ count: 70 }, 'h2#1', ['HG00128#1', 'HG00128#1', 'HG00140#2']),
+  ).toBe('HG00128#1, HG00140#2')
 })
 
 test('a pick that shares a thread spans its own contig stretch', () => {
