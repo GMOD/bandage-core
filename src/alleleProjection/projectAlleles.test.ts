@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 
 import { isOffReference } from '../anchoredNodes'
 import { gfaGraph } from '../gfa/gfaTables'
+import { maxOf, minOf } from '../util/minMax'
 import { projectAlleles } from './projectAlleles'
 
 // The real four-strain minigraph slice, not invented coordinates: K12 is the
@@ -26,10 +27,8 @@ test('anchors alleles on the reference and places each node within its run', () 
     expect(allele.refSpan).toBeGreaterThanOrEqual(0)
     expect(allele.nodeIds.length).toBeGreaterThan(0)
     expect(allele.nodeOffsets).toHaveLength(allele.nodeIds.length)
-    expect(Math.min(...allele.nodeOffsets)).toBe(0)
-    expect(allele.pathLength).toBeGreaterThanOrEqual(
-      Math.max(...allele.nodeOffsets),
-    )
+    expect(minOf(allele.nodeOffsets)).toBe(0)
+    expect(allele.pathLength).toBeGreaterThanOrEqual(maxOf(allele.nodeOffsets))
   }
   for (let i = 1; i < alleles.length; i++) {
     expect(alleles[i]!.start).toBeGreaterThanOrEqual(alleles[i - 1]!.start)

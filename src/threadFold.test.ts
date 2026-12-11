@@ -46,6 +46,7 @@ import {
   threadsThrough,
 } from './threadFold'
 import { threadLabel } from './threadKey'
+import { maxOf } from './util/minMax'
 import { encodedColor } from './walkEncoding'
 import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
@@ -1265,7 +1266,7 @@ test("countLaneWidth 'share' draws each thread as wide as its share of the fold'
     expect(widths[i]).toBeCloseTo(paint.threadWidth(walk.count!))
   })
   const counts = lift.walks.map(walk => walk.count!)
-  const widest = counts.indexOf(Math.max(...counts))
+  const widest = counts.indexOf(maxOf(counts))
   expect(countLanes(lift.walks)!.widths[widest]).toBeCloseTo(
     (SHARE_LANE_PX * counts[widest]!) / of,
   )

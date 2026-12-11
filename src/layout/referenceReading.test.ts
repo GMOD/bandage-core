@@ -12,6 +12,7 @@ import { layoutEngine } from '../layoutEngines'
 import { forceLayout, loadGraph } from '../pipeline'
 import { foldTubeMap } from '../tubeMap/fold'
 import { ownStrand, strandSides } from '../util/geometry'
+import { maxOf, minOf } from '../util/minMax'
 import { readAlongReference } from './referenceReading'
 
 import type { LayoutEngineKind } from '../layoutEngines'
@@ -383,9 +384,9 @@ test("figureSvg outlines an exon at the end of its node the reference reads it f
     svg.slice(svg.indexOf('<mask id="exons0"'), svg.indexOf('</mask>')),
   )
   const ink = xsOf(svg)
-  const left = Math.min(...ink)
+  const left = minOf(ink)
   expect(exon.length).toBeGreaterThan(0)
-  expect(Math.max(...exon)).toBeLessThan(left + (Math.max(...ink) - left) / 10)
+  expect(maxOf(exon)).toBeLessThan(left + (maxOf(ink) - left) / 10)
 })
 
 test('FMMM is handed a request as it is given and its lines come back as it laid them', async () => {

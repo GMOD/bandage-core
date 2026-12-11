@@ -1,10 +1,10 @@
 import { joinCuts } from './gbzJoin'
 
 const seq = 'ACGTACGTAC'
-const segments = (...ids: number[]) => ids.map(id => `S\t${id}\t${seq}`)
+const segments = (ids: number[]) => ids.map(id => `S\t${id}\t${seq}`)
 const walk = (name: string, start: number, ids: number[]) =>
   `W\t${name.replaceAll('#', '\t')}\t${start}\t${start + ids.length * seq.length}\t${ids.map(id => `>${id}`).join('')}`
-const gfa = (...lines: string[]) => `${lines.join('\n')}\n`
+const gfa = (...lines: (string | string[])[]) => `${lines.flat().join('\n')}\n`
 // the links of a run of nodes, each of which a cut holding both ends writes
 const chain = (...ids: number[]) =>
   ids.slice(1).map((id, i) => `L\t${ids[i]}\t+\t${id}\t+\t0M`)
@@ -21,15 +21,15 @@ const pathStartsAt =
 // Two fragments of GRCh38 chr6, and HG002#1 bridging the gap between them
 const first = gfa(
   'H\tVN:Z:1.1\tRS:Z:GRCh38',
-  ...segments(1, 2, 3, 4),
-  ...chain(1, 2, 3, 4),
+  segments([1, 2, 3, 4]),
+  chain(1, 2, 3, 4),
   walk('GRCh38#0#chr6', 100, [1, 2]),
   walk('HG002#1#chr6', 500, [1, 2, 3, 4]),
 )
 const second = gfa(
   'H\tVN:Z:1.1\tRS:Z:GRCh38',
-  ...segments(3, 4, 5, 6),
-  ...chain(3, 4, 5, 6),
+  segments([3, 4, 5, 6]),
+  chain(3, 4, 5, 6),
   walk('GRCh38#0#chr6', 200, [5, 6]),
   walk('HG002#1#chr6', 520, [3, 4, 5, 6]),
 )
@@ -51,14 +51,14 @@ test('a walk bridging two fragments is joined where its pieces overlap', () => {
 // link between them
 const meeting = [
   gfa(
-    ...segments(1, 2),
-    ...chain(1, 2),
+    segments([1, 2]),
+    chain(1, 2),
     walk('GRCh38#0#chr6', 100, [1]),
     walk('HG003#1#chr6', 500, [1, 2]),
   ),
   gfa(
-    ...segments(5, 6),
-    ...chain(5, 6),
+    segments([5, 6]),
+    chain(5, 6),
     walk('GRCh38#0#chr6', 200, [6]),
     walk('HG003#1#chr6', 520, [5, 6]),
   ),
@@ -91,14 +91,14 @@ test("the reference's pieces in another cut fold into its own walks", () => {
   const joined = joinCuts(
     [
       gfa(
-        ...segments(1, 2, 5),
-        ...chain(1, 2),
+        segments([1, 2, 5]),
+        chain(1, 2),
         walk('GRCh38#0#chr6', 100, [1, 2]),
         walk('GRCh38#0#chr6', 200, [5]),
       ),
       gfa(
-        ...segments(2, 5, 6),
-        ...chain(5, 6),
+        segments([2, 5, 6]),
+        chain(5, 6),
         walk('GRCh38#0#chr6', 200, [5, 6]),
         walk('GRCh38#0#chr6', 110, [2]),
       ),
@@ -117,14 +117,14 @@ test('a link a walk takes backwards where its pieces join is not written again',
   const joined = joinCuts(
     [
       gfa(
-        ...segments(4, 5),
-        ...chain(4, 5),
+        segments([4, 5]),
+        chain(4, 5),
         walk('GRCh38#0#chr6', 310, [4, 5]),
         'W\tHG005\t1\tchr6\t0\t20\t<5<4',
       ),
       gfa(
-        ...segments(3, 4),
-        ...chain(3, 4),
+        segments([3, 4]),
+        chain(3, 4),
         walk('GRCh38#0#chr6', 300, [3, 4]),
         'W\tHG005\t1\tchr6\t10\t30\t<4<3',
       ),
@@ -146,16 +146,16 @@ test('segments, links and headers appear once', () => {
 
 test('a piece inside another is dropped, and pieces apart stay apart', () => {
   const inside = gfa(
-    ...segments(2, 3, 5, 6),
-    ...chain(2, 3),
-    ...chain(5, 6),
+    segments([2, 3, 5, 6]),
+    chain(2, 3),
+    chain(5, 6),
     walk('GRCh38#0#chr6', 200, [5, 6]),
     walk('HG002#1#chr6', 510, [2, 3]),
     walk('HG002#2#chr6', 900, [5, 6]),
   )
   const apart = gfa(
-    ...segments(1, 2, 3, 4),
-    ...chain(1, 2, 3, 4),
+    segments([1, 2, 3, 4]),
+    chain(1, 2, 3, 4),
     walk('GRCh38#0#chr6', 100, [1, 2]),
     walk('HG002#1#chr6', 500, [1, 2, 3, 4]),
     walk('HG002#2#chr6', 700, [1, 2]),
@@ -170,10 +170,10 @@ test('a piece inside another is dropped, and pieces apart stay apart', () => {
 test('a segment with no sequence or LN tag is 0 bp', () => {
   const cut = (end: number, body: string) =>
     gfa(
-      ...segments(1, 3),
+      segments([1, 3]),
       'S\t2\t*',
       'L\t1\t-\t2\t-\t0M',
-      ...chain(1, 3),
+      chain(1, 3),
       walk('GRCh38#0#chr6', 100, [1]),
       `W\tHG002\t1\tchr6\t500\t${end}\t${body}`,
     )
@@ -188,7 +188,7 @@ test('a segment with no sequence or LN tag is 0 bp', () => {
 test("each cut's unnamed walks are numbered on from the cut before's", () => {
   const unnamed = (ref: number, ids: number[]) =>
     gfa(
-      ...segments(...ids),
+      segments(ids),
       walk('GRCh38#0#chr6', ref, ids),
       walk('unknown#1#chr6', 0, ids),
       walk('unknown#2#chr6', 0, ids),

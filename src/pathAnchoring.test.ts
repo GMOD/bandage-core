@@ -18,6 +18,7 @@ import {
 } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { threadFoldInput } from './threadFold.ts'
+import { minOf } from './util/minMax'
 import { walkLift } from './walkHighlight.ts'
 
 import type { Graph, GraphPath } from './types'
@@ -168,7 +169,7 @@ describe('pggb subgraph', () => {
     const onSakai = anchorFromPaths(fixture('ecoli_pggb_subgraph.gfa'), 'Sakai')
     expect(onSakai.referencePath).toBe('Sakai#1#chr')
     const backbone = onSakai.nodes.filter(n => n.stable?.rank === 0)
-    expect(Math.min(...backbone.map(n => n.stable!.start))).toBe(1133973)
+    expect(minOf(backbone.map(n => n.stable!.start))).toBe(1133973)
   })
 
   // Re-anchoring reads the recorded walk, so it must not depend on having been

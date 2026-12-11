@@ -6,6 +6,7 @@ import {
 import {
   REFERENCE_RAMP_ALT_COLOR,
   hslToRgb,
+  opaqueAbgr,
   packAbgr,
 } from './renderer/colorBits'
 
@@ -279,7 +280,7 @@ export function encodedColor(encoding: WalkEncoding, t?: number) {
   const { field, scheme, value, darkest, shade = BASE_T } = encoding
   const rgb = hexRgb(value)
   return rgb
-    ? packAbgr(...rgb, 255)
+    ? opaqueAbgr(rgb)
     : flatField(field)
       ? schemeColor(scheme, shade)
       : t === undefined
@@ -303,7 +304,7 @@ export function encodingStops(encoding: WalkEncoding) {
         {
           offset: 0,
           color: `rgb(${rgb.join(', ')})`,
-          abgr: packAbgr(...rgb, 255),
+          abgr: opaqueAbgr(rgb),
         },
       ]
     : flatField(field)

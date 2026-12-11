@@ -11,6 +11,7 @@ import { bundleRoutes } from '../tubeMap/bundle'
 import { stepName, tubeMapReads } from '../tubeMap/reads'
 import { ownStrand, strandSides } from '../util/geometry'
 import { addTo, groupBy } from '../util/groups'
+import { maxOf, minOf } from '../util/minMax'
 import { referenceWalkName } from './walkRows'
 
 import type { SampleTable } from '../grammar/fields'
@@ -132,7 +133,9 @@ export function tubeMapTracks(graph: Graph, routes = false): InputTrack[] {
   const name = referenceWalkName(graph)
   const reference = tracks.findIndex(t => pathOrigin(t.name).name === name)
   if (reference > 0) {
-    tracks.unshift(...tracks.splice(reference, 1))
+    for (const moved of tracks.splice(reference, 1)) {
+      tracks.unshift(moved)
+    }
   }
   return tracks
 }
@@ -401,8 +404,8 @@ function statedTubeColors(
   const scale = compileColorScale(
     counted
       ? {
-          domainMin: Math.min(...numbers),
-          domainMax: Math.max(...numbers),
+          domainMin: minOf(numbers),
+          domainMax: maxOf(numbers),
           scheme: 'depth',
           ...channel.scale,
         }

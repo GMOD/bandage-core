@@ -9,6 +9,7 @@ import { drawnSpec } from './renderer/specFixtures.fixture'
 import { stepVisits } from './stepVisits.ts'
 import { foldThreads } from './threadFold'
 import { foldTubeMap } from './tubeMap/fold'
+import { minOf } from './util/minMax'
 import { walkLift } from './walkHighlight'
 
 import type { GraphSpec } from './grammar/spec'
@@ -364,7 +365,7 @@ describe('a walk unstrand turns round keeps its coordinates', () => {
       expect(lane.progress).toEqual(plain.progress)
       expect(sorted(lane.passProgress)).toEqual(sorted(plain.passProgress))
       expect(lane.colors).toEqual(plain.colors)
-      expect(Math.min(...lane.progress.values())).toBe(lane.progress.get('c+'))
+      expect(minOf(lane.progress.values())).toBe(lane.progress.get('c+'))
       expect(lane.range).toEqual(plain.range)
     },
   )
@@ -481,4 +482,17 @@ describe('a walk unstrand turns round keeps its coordinates', () => {
     )
     expect(walkRows(unstranded)).toEqual(walkRows(pieces))
   })
+})
+
+test("an auto fold over 300,000 reference nodes takes FOLD_PX of the figure's px in bp of their span", () => {
+  const nodes = Array.from({ length: 300_000 }, (_, i) => ({
+    id: `${i}+`,
+    name: `${i}`,
+    length: 10,
+    depth: 1,
+    stable: { refName: 'chr', start: i * 10, rank: 0 },
+  }))
+  expect(autoFoldBp({ name: 'long', nodes, edges: [] }, { width: 1000 })).toBe(
+    30_000,
+  )
 })

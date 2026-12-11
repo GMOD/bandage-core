@@ -43,6 +43,7 @@ import { keyMotif } from './renderer/keyMotifs'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
+import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf, keyedView } from './viewport'
 import { walkLift } from './walkHighlight'
 
@@ -2464,8 +2465,8 @@ test("a deletion's width by a field keys the thickest and thinnest skips drawn, 
   ])
   expect(
     widths.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : 0)),
-  ).toEqual([Math.max(...px), Math.min(...px)])
-  expect(Math.max(...px)).toBeGreaterThan(Math.min(...px))
+  ).toEqual([maxOf(px), minOf(px)])
+  expect(maxOf(px)).toBeGreaterThan(minOf(px))
   const compact = sectionOf(spec, 'link-width', { compact: true })!.entries
   expect(compact.map(e => e.text)).toEqual(['skips 2 bp to 5 bp'])
 })

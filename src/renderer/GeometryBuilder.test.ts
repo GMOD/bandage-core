@@ -1,6 +1,7 @@
 import { loadGraph } from '../pipeline'
 import { RAMP_PIECE_DEG } from '../referenceRampCss'
 import { findHoveredEdge } from '../util/hitDetection'
+import { maxOf, minOf } from '../util/minMax'
 import { Canvas2DRenderer } from './Canvas2DRenderer'
 import {
   EDGE_DEFAULT_COLOR,
@@ -399,7 +400,7 @@ test('stripes divide the node width rather than inflating it', () => {
   const plain = buildGeometry(carriageOpts)
 
   const halfWidth = (batch: RenderBatch) =>
-    Math.max(...batch.nodeStrokes.map(stroke => stroke.thickness))
+    maxOf(batch.nodeStrokes.map(stroke => stroke.thickness))
   // three stripes of a third the width each, laid across the same 12 units
   expect(halfWidth(striped)).toBe(halfWidth(plain) / 3)
 })
@@ -420,7 +421,7 @@ test('the stripe offset is in world units, so zoom does not fan them apart', () 
     const ys = batch.nodeStrokes
       .slice(run.start, run.start + run.count)
       .flatMap(stroke => stroke.points.map(p => p.y))
-    return Math.max(...ys) - Math.min(...ys)
+    return maxOf(ys) - minOf(ys)
   }
   // the stripes are laid across a width stated in screen px, so in world units
   // they must spread twice as far when the view is drawn at half the zoom

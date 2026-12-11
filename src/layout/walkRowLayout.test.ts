@@ -3,6 +3,7 @@ import { readFileSync } from 'fs'
 import { backboneNodes } from '../anchoredNodes'
 import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
+import { maxOf } from '../util/minMax'
 import { walkRowLayout } from './walkRowLayout'
 
 function pggbGraph() {
@@ -57,7 +58,7 @@ test('with a region, row 0 keeps only the backbone nodes overlapping it', () => 
 test('a region past every backbone node falls back to all of them', () => {
   const graph = pggbGraph()
   const backbone = backboneNodes(graph)
-  const last = Math.max(...backbone.map(n => n.stable.start + n.length))
+  const last = maxOf(backbone.map(n => n.stable.start + n.length))
   const { nodePositions } = walkRowLayout(graph, {
     start: last + 1000,
     end: last + 2000,

@@ -342,7 +342,7 @@ describe("a lane takes the pass a walk file's tables state for a step", () => {
 })
 
 describe('a lane takes the place a node is tagged with', () => {
-  const tagged = (...walks: string[]) =>
+  const tagged = (...walks: (string | string[])[]) =>
     loadGraph(
       [
         'H\tVN:Z:1.1',
@@ -351,7 +351,7 @@ describe('a lane takes the place a node is tagged with', () => {
             `S\t${id}\t*\tLN:i:100\tSN:Z:chr1\tSO:i:${1000 + 100 * i}\tSR:i:0`,
         ),
         'S\tx\t*\tLN:i:50',
-        ...walks,
+        ...walks.flat(),
       ].join('\n'),
       'tagged',
     )
@@ -384,9 +384,9 @@ describe('a lane takes the place a node is tagged with', () => {
   }
 
   test('where no walk is the one the tags name', () => {
-    expectLanesOnTags(tagged(...HAPLOTYPES))
+    expectLanesOnTags(tagged(HAPLOTYPES))
     expectLanesOnTags(
-      tagged(...HAPLOTYPES, 'W\tGRCh38\t0\tchr1\t1000\t1400\t>a>b>c>d'),
+      tagged(HAPLOTYPES, 'W\tGRCh38\t0\tchr1\t1000\t1400\t>a>b>c>d'),
     )
   })
 
@@ -397,10 +397,8 @@ describe('a lane takes the place a node is tagged with', () => {
   })
 
   test("past the end of the cut's reference walk", () => {
-    expectLanesOnTags(
-      tagged('W\tchr1\t0\tchr1\t1100\t1300\t>b>c', ...HAPLOTYPES),
-    )
-    expectLanesOnTags(tagged('P\tchr1:1100-1300\tb+,c+\t*', ...HAPLOTYPES))
+    expectLanesOnTags(tagged('W\tchr1\t0\tchr1\t1100\t1300\t>b>c', HAPLOTYPES))
+    expectLanesOnTags(tagged('P\tchr1:1100-1300\tb+,c+\t*', HAPLOTYPES))
   })
 })
 

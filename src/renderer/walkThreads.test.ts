@@ -1,5 +1,6 @@
 import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
+import { maxOf, minOf } from '../util/minMax'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
 import { drawnSpec } from './specFixtures.fixture'
@@ -172,8 +173,8 @@ test('walks lifted together that never repeat join each link to its own lane at 
 })
 
 const bandAt = (strokes: { offsetX?: number; thickness: number }[]) =>
-  Math.max(...strokes.map(s => s.offsetX! + s.thickness)) -
-  Math.min(...strokes.map(s => s.offsetX! - s.thickness))
+  maxOf(strokes.map(s => s.offsetX! + s.thickness)) -
+  minOf(strokes.map(s => s.offsetX! - s.thickness))
 
 test('a band of threads never grows wider than MAX_BAND_PX, but for the floor under its outer threads, and its key says when it thins', () => {
   const names = Array.from({ length: 19 }, (_, i) => `d${i}`)
@@ -575,8 +576,8 @@ test.each([
   ({ across, out, scale }) => {
     expect(across * scale).toBeLessThan(bandWidthPx([1, 2]))
     const { strokes, loopIds } = loopDrawn(across, out, scale)
-    const deepest = Math.max(
-      ...loopIds.slice(8, -8).flatMap(id =>
+    const deepest = maxOf(
+      loopIds.slice(8, -8).flatMap(id =>
         strokes(id)
           .filter(t => t.walk !== undefined)
           .flatMap(t => t.points.map(p => insideLoop(p, across, out))),
@@ -615,7 +616,7 @@ test('a walk that steps a stretch out and back again keeps its band on the nodes
       .filter(t => t.walk !== undefined)
       .map(t => t.points[0]!.y)
     expect(threads).toHaveLength(3)
-    expect(Math.min(...threads) + Math.max(...threads)).toBeCloseTo(0, 5)
+    expect(minOf(threads) + maxOf(threads)).toBeCloseTo(0, 5)
   }
 })
 
@@ -651,7 +652,7 @@ test('a lifted walk over a deletion draws one solid lane, eased as on any link',
 test('a viewport only a thread reaches still draws that thread, as an unculled build does', () => {
   const edge = 0
   const all = drawn(DUP, ['ref#0#chr', 'dup#1#chr']).links(edge)
-  const outer = Math.max(...all.map(l => Math.abs(l.curves[0]!.y0)))
+  const outer = maxOf(all.map(l => Math.abs(l.curves[0]!.y0)))
   const viewportBounds = { minX: 12, maxX: 18, minY: outer - 0.5, maxY: 99 }
   const culled = drawn(DUP, ['ref#0#chr', 'dup#1#chr'], flat, {
     viewportBounds,

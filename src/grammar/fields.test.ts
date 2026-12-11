@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib'
 
 import { haplotypeCount } from '../nodeWidths'
 import { loadGraph } from '../pipeline'
+import { maxOf, minOf } from '../util/minMax'
 import {
   LINK_ACCESSORS,
   NODE_ACCESSORS,
@@ -120,15 +121,15 @@ test("haplotypes counts each haplotype once where depth counts every pass, so fr
   expect(of('haplotypes')[repeat]).toBe(89)
   expect(of('frequency')[repeat]).toBe(1)
   expect(170 / 89).toBeCloseTo(1.91)
-  expect(Math.max(...of('frequency'))).toBe(1)
-  expect(Math.min(...of('frequency'))).toBeGreaterThan(0)
+  expect(maxOf(of('frequency'))).toBe(1)
+  expect(minOf(of('frequency'))).toBeGreaterThan(0)
   expect(of('haplotypes').every((n, i) => n <= of('depth')[i]!)).toBe(true)
   const links = c4.edges.map((edge, i) => ({
     depth: Number(LINK_ACCESSORS.depth(edge, i, context)),
     haplotypes: Number(LINK_ACCESSORS.haplotypes(edge, i, context)),
   }))
-  expect(Math.max(...links.map(link => link.depth))).toBe(170)
-  expect(Math.max(...links.map(link => link.haplotypes))).toBe(89)
+  expect(maxOf(links.map(link => link.depth))).toBe(170)
+  expect(maxOf(links.map(link => link.haplotypes))).toBe(89)
   expect(links.every(link => link.haplotypes <= link.depth)).toBe(true)
 })
 

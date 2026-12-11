@@ -3,6 +3,7 @@ import { stressLayout } from '@jbrowse/graph-stress-layout'
 import { isBackbone } from '../anchoredNodes'
 import { gfaGraph } from '../gfa/gfaTables'
 import { engineRequest, forceLayout } from '../pipeline'
+import { maxOf, minOf } from '../util/minMax'
 import { layoutScaling } from './drawnScale'
 
 import type { EngineRequest, EngineSettings } from '../pipeline'
@@ -144,13 +145,11 @@ test('components stack apart, and an unseeded one lies along x', () => {
   const p = nodePositions['p+']!
   const q = nodePositions['q+']!
   const spanY = (pts: typeof p) =>
-    Math.max(...pts.map(v => v.y)) - Math.min(...pts.map(v => v.y))
+    maxOf(pts.map(v => v.y)) - minOf(pts.map(v => v.y))
   const spanX = (pts: typeof p) =>
-    Math.max(...pts.map(v => v.x)) - Math.min(...pts.map(v => v.x))
+    maxOf(pts.map(v => v.x)) - minOf(pts.map(v => v.x))
   expect(spanY(p)).toBeLessThan(spanX(p) / 10)
-  expect(
-    Math.min(...q.map(v => v.y)) - Math.max(...p.map(v => v.y)),
-  ).toBeCloseTo(30, 5)
+  expect(minOf(q.map(v => v.y)) - maxOf(p.map(v => v.y))).toBeCloseTo(30, 5)
 })
 
 test('forceLayout takes the stress engine through the same pipeline', async () => {

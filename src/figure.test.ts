@@ -12,6 +12,7 @@ import { anchorGraph } from './pathAnchoring'
 import { graphBackbone } from './reference'
 import * as geometryBuilder from './renderer/GeometryBuilder'
 import { LANE_HEADS_AGAINST_KEY } from './renderer/laneHeads'
+import { maxOf, minOf } from './util/minMax'
 import { version } from './version'
 
 import type { GraphSpec } from './grammar/spec'
@@ -164,9 +165,9 @@ test('a key too wide for the figure wraps onto more lines above the drawing', ()
   expect(header).toContain(LANE_HEADS_AGAINST_KEY)
   expect(keys).toHaveLength(walks.length + 1)
   expect(new Set(keys.map(k => k.y)).size).toBeGreaterThan(1)
-  expect(Math.max(...keys.map(k => k.x))).toBeLessThan(200)
+  expect(maxOf(keys.map(k => k.x))).toBeLessThan(200)
   const drawingAt = Number(/<svg y="([\d.]+)"/.exec(svg)![1])
-  expect(drawingAt).toBeGreaterThanOrEqual(Math.max(...keys.map(k => k.y)) + 16)
+  expect(drawingAt).toBeGreaterThanOrEqual(maxOf(keys.map(k => k.y)) + 16)
 })
 
 test('by sample, a sample takes a row and its haplotypes the columns', () => {
@@ -207,7 +208,7 @@ function inkSpan(svg: string) {
   const xs = [...svg.matchAll(/<path d="([^"]+)"/g)].flatMap(m =>
     [...m[1]!.matchAll(/[ML](-?[\d.]+) /g)].map(p => Number(p[1])),
   )
-  return Math.max(...xs) - Math.min(...xs)
+  return maxOf(xs) - minOf(xs)
 }
 
 // A popped bubble is a sliver of the window it was cut from, and only a
@@ -286,7 +287,7 @@ test('a walk-rows key too wide for the figure wraps entry by entry', () => {
   ].map(m => ({ x: Number(m[1]), y: Number(m[2]) }))
   expect(keys.length).toBeGreaterThan(1)
   expect(new Set(keys.map(k => k.y)).size).toBeGreaterThan(1)
-  expect(Math.max(...keys.map(k => k.x))).toBeLessThan(200)
+  expect(maxOf(keys.map(k => k.x))).toBeLessThan(200)
 })
 
 test('walk rows in a strip sit under the drawing, labelled and keyed', () => {
@@ -482,9 +483,7 @@ test('a figure split into panels keys the skips once, above the grid, only when 
   const keyAt = svg.search(/skips part of [^<]+/)
   expect(keyAt).toBeLessThan(svg.indexOf('<svg x="'))
   expect(
-    Math.min(
-      ...[...svg.matchAll(/<svg x="\d+" y="(\d+)"/g)].map(m => Number(m[1])),
-    ),
+    minOf([...svg.matchAll(/<svg x="\d+" y="(\d+)"/g)].map(m => Number(m[1]))),
   ).toBeGreaterThan(FACET_TITLE_PX)
 
   const allTake = figureSvg(skipped, skippedLayout, {

@@ -2,6 +2,7 @@
 
 import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
+import { maxOf, minOf } from '../util/minMax'
 import { walkLift } from '../walkHighlight'
 import {
   Canvas2DRenderer,
@@ -390,7 +391,7 @@ describe('nodes of nearly one depth', () => {
     expect(lineWidths).toEqual([2 * 7, 2 * 5.75])
     for (const width of widths) {
       const drawn = lineWidths.map(w => w / 2)
-      const nearest = Math.min(...drawn.map(d => Math.abs(d - width)))
+      const nearest = minOf(drawn.map(d => Math.abs(d - width)))
       expect(nearest).toBeLessThanOrEqual(step / 2)
     }
   })
@@ -836,7 +837,7 @@ describe('a thickness is css pixels, whatever the device ratio', () => {
     renderer.render([1, 1, 1, 1])
     const xs = points.map(p => p.x)
     return {
-      spanPx: Math.max(...xs) - Math.min(...xs),
+      spanPx: maxOf(xs) - minOf(xs),
       edgeWidth: lineWidths[0]!,
       nodeWidth: lineWidths[1]!,
     }
@@ -872,7 +873,7 @@ test('a canvas past the backing-store limit draws the same picture, coarser', ()
     renderer.render([1, 1, 1, 1])
     const xs = points.map(p => p.x)
     const fit = 8192 / 10000
-    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(180 * fit, 5)
+    expect(maxOf(xs) - minOf(xs)).toBeCloseTo(180 * fit, 5)
     expect(lineWidths[1]).toBeCloseTo(20 * fit, 5)
   } finally {
     vi.unstubAllGlobals()
@@ -888,10 +889,7 @@ test('a resize past the backing-store limit after the transform still fits', () 
     renderer.resize(5000, 100)
     renderer.render([1, 1, 1, 1])
     const xs = points.map(p => p.x)
-    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(
-      180 * (8192 / 10000),
-      5,
-    )
+    expect(maxOf(xs) - minOf(xs)).toBeCloseTo(180 * (8192 / 10000), 5)
   } finally {
     vi.unstubAllGlobals()
   }

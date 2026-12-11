@@ -30,6 +30,7 @@ import { abgrHex } from './renderer/colorBits'
 import { graphFields } from './renderer/graphPaint'
 import { keyMotif } from './renderer/keyMotifs'
 import { drawnSpec } from './renderer/specFixtures.fixture'
+import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
 import { encodingStops } from './walkEncoding'
 import { walkLift } from './walkHighlight'
@@ -152,8 +153,8 @@ test('a panel per walk, its walk lifted and the rest faded', async () => {
   expect(d.panels.key[1]).not.toMatch(/reversed/)
   const alphas = (panel: string) =>
     new Set(d.nodes.alpha.filter((_, i) => d.nodes.panel[i] === panel))
-  expect(Math.min(...alphas('K12'))).toBeLessThan(1)
-  expect(Math.max(...alphas('K12'))).toBe(1)
+  expect(minOf(alphas('K12'))).toBeLessThan(1)
+  expect(maxOf(alphas('K12'))).toBe(1)
 })
 
 test('each lifted walk is keyed with its colour stops as hex', async () => {
@@ -400,10 +401,10 @@ test('the node table gives each node the haplotypes through it and its share of 
   })
   const frequency = d.nodeInfo.frequency as number[]
   expect(frequency.every(f => f > 0)).toBe(true)
-  expect(Math.max(...frequency)).toBe(1)
-  expect(Math.min(...frequency)).toBeLessThan(1)
+  expect(maxOf(frequency)).toBe(1)
+  expect(minOf(frequency)).toBeLessThan(1)
   const haplotypes = d.nodeInfo.haplotypes as number[]
-  expect(frequency).toEqual(haplotypes.map(n => n / Math.max(...haplotypes)))
+  expect(frequency).toEqual(haplotypes.map(n => n / maxOf(haplotypes)))
   expect(haplotypes.every((n, i) => n <= Number(d.nodeInfo.depth[i]))).toBe(
     true,
   )
@@ -1112,9 +1113,7 @@ test("each exon row gives its panel and the px its outline clears, the width of 
   const walks = [{ name: 'R#0#chr' }, { name: 'A#1#chr' }, { name: 'B#1#chr' }]
   const lifted = figureData(graph, layout, { genes, spec: { walks } })
   expect(new Set(lifted.exons.panel)).toEqual(new Set(['']))
-  expect(Math.min(...lifted.exons.inner)).toBeGreaterThan(
-    Math.max(...plain.exons.inner),
-  )
+  expect(minOf(lifted.exons.inner)).toBeGreaterThan(maxOf(plain.exons.inner))
   expect(new Set(lifted.exons.inner)).toEqual(innerStrokes({ walks }))
   expect(new Set(plain.exons.inner)).toEqual(innerStrokes({}))
   const faceted = figureData(graph, layout, {

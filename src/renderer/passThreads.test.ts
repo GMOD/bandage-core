@@ -1,5 +1,6 @@
 import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
+import { minOf } from '../util/minMax'
 import {
   NO_VALUE_COLOR,
   TOGETHER_DARKEST,
@@ -261,7 +262,7 @@ test.each([
           .filter(s => s.walk === lane)
           .reduce<{ stroke?: NodeStroke; px: number }>(
             (best, s) => {
-              const px = Math.min(...ends(s).map(p => gap(p, endOf(b))))
+              const px = minOf(ends(s).map(p => gap(p, endOf(b))))
               return px < best.px ? { stroke: s, px } : best
             },
             { px: Infinity },

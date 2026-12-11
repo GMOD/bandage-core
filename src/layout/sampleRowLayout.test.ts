@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 
 import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph } from '../pathAnchoring'
+import { maxOf } from '../util/minMax'
 import { ROW_HEIGHT_PX } from './rowSpacing'
 import { sampleRowLayout } from './sampleRowLayout'
 
@@ -112,7 +113,7 @@ test('a pure insertion does not advance along the reference axis', () => {
   // so nothing is drawn outside the window the backbone defines, give or take
   // that marker
   const xs = Object.values(nodePositions).flatMap(segs => segs.map(s => s.x))
-  expect(Math.max(...xs)).toBeLessThanOrEqual(1015)
+  expect(maxOf(xs)).toBeLessThanOrEqual(1015)
 })
 
 // The other side of the same rule: a deletion does consume reference, so it

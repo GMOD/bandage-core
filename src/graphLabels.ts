@@ -9,6 +9,7 @@ import { compareIds } from './util/canonicalOrder'
 import { polylinePx } from './util/geometry'
 import { pushTo } from './util/groups'
 import { segmentInBox } from './util/hitDetection'
+import { minOf } from './util/minMax'
 import { weakMemo } from './util/weakMemo'
 
 import type { InkOwner } from './drawnInk'
@@ -1129,7 +1130,7 @@ export function loopLabelCandidates({
           : named === undefined
             ? [text]
             : [`${text} · ${named}`, text]
-    const halfW = Math.min(...written.map(labelHalfWidth))
+    const halfW = minOf(written.map(labelHalfWidth))
     const spots = LENGTH_SPOTS.map(fraction =>
       screen(polylinePointAt(line, fraction)),
     ).filter(p => onPane(p, pane))

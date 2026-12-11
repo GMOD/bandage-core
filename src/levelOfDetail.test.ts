@@ -11,6 +11,7 @@ import { nodeInk } from './renderer/graphPaint'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { baseEdgeCurves } from './util/edgeCurves'
 import { findHoveredEdge, findHoveredNode } from './util/hitDetection'
+import { minOf } from './util/minMax'
 import { walkLift } from './walkHighlight'
 import { MAX_ZOOM } from './zoomLimits'
 
@@ -1271,7 +1272,7 @@ describe('with walks lifted, a lane across a folded site', () => {
       expect(strays(crossing)).toEqual([])
     })
     for (const { before, ends } of crossings(bent(-60))) {
-      expect(Math.min(...ends.map(p => p.y))).toBeLessThan(before.y - 30)
+      expect(minOf(ends.map(p => p.y))).toBeLessThan(before.y - 30)
     }
   })
 })
@@ -1885,7 +1886,9 @@ describe('the drawing through a folded site', () => {
       steps.ref!.push(`>s${i}`)
       steps.odd!.push(i % 2 ? `>a${i}` : `>s${i}`)
       steps.even!.push(i % 2 ? `>s${i}` : `>a${i}`)
-      steps.skip!.push(...(i === 1 ? [] : [`>s${i}`]))
+      if (i !== 1) {
+        steps.skip!.push(`>s${i}`)
+      }
     }
     lines.push(
       `L\ts${count}\t+\tr13\t+\t0M`,

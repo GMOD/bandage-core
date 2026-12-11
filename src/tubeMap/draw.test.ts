@@ -82,16 +82,15 @@ test('the pointer names the tube it is over, a read before the tube under it', (
   const picture = tubeMapPicture(drawing())
   const [haplotypes, reads] = picture.layers
   const over =
-    (px: number, py: number) =>
+    ([px, py]: readonly [number, number]) =>
     (r: NonNullable<typeof reads>['rects'][number]) =>
       r.x0 <= px && px <= r.x1 && r.y0 <= py && py <= r.y1
   const [rx, ry] = middle(reads!.rects[0]!)
   const read = tubeMapTrackAt(picture, identity, rx, ry)
-  expect(reads!.rects.some(r => r.id === read && over(rx, ry)(r))).toBe(true)
-  const tube = haplotypes!.rects.find(
-    h => !reads!.rects.some(over(...middle(h))),
-  )!
-  expect(tubeMapTrackAt(picture, identity, ...middle(tube))).toBe(tube.id)
+  expect(reads!.rects.some(r => r.id === read && over([rx, ry])(r))).toBe(true)
+  const tube = haplotypes!.rects.find(h => !reads!.rects.some(over(middle(h))))!
+  const [tx, ty] = middle(tube)
+  expect(tubeMapTrackAt(picture, identity, tx, ty)).toBe(tube.id)
   expect(tubeMapTrackAt(picture, identity, -1e6, -1e6)).toBeUndefined()
 })
 
@@ -99,13 +98,14 @@ test('the pointer finds a mismatch mark while the marks are drawn', () => {
   const picture = tubeMapPicture(drawing())
   const mark = picture.mismatches.find(m => m.kind === 'substitution')!
   expect(mark).toBeDefined()
-  const at = [(mark.x0 + mark.x1) / 2, mark.y + mark.height / 2] as const
-  expect(tubeMapMismatchAt(picture, identity, ...at)).toMatchObject({
+  const x = (mark.x0 + mark.x1) / 2
+  const y = mark.y + mark.height / 2
+  expect(tubeMapMismatchAt(picture, identity, x, y)).toMatchObject({
     kind: 'substitution',
     readId: mark.readId,
   })
   const squeezed = { ...identity, yScale: 0.1 }
-  expect(tubeMapMismatchAt(picture, squeezed, ...at)).toBeUndefined()
+  expect(tubeMapMismatchAt(picture, squeezed, x, y)).toBeUndefined()
 })
 
 // every stroke's colour, from a context that accepts any other call

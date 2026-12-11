@@ -5,6 +5,9 @@ export function packAbgr(r: number, g: number, b: number, a: number) {
   return ((a << 24) | (b << 16) | (g << 8) | r) >>> 0
 }
 
+export const opaqueAbgr = ([r, g, b]: readonly [number, number, number]) =>
+  packAbgr(r, g, b, 255)
+
 export function abgrRed(c: number) {
   return c & 0xff
 }
@@ -159,15 +162,15 @@ export function packHsl(h: number, s: number, l: number, a = 1) {
 // so the colour states one fact a reader can check: the reference path does not
 // visit this node.
 const REFERENCE_RAMP_ALT_RGB = [60, 65, 72] as const
-export const REFERENCE_RAMP_ALT_COLOR = packAbgr(...REFERENCE_RAMP_ALT_RGB, 255)
+export const REFERENCE_RAMP_ALT_COLOR = opaqueAbgr(REFERENCE_RAMP_ALT_RGB)
 export const REFERENCE_RAMP_ALT_CSS = `rgb(${REFERENCE_RAMP_ALT_RGB.join(', ')})`
 // A stretch whose nodes a cut didn't load is no sequence on the ramp, no exon
 // and no allele off the reference, so it is drawn hollow in an untinted grey
 // lighter than the off-reference charcoal
 const NOT_LOADED_RGB = [128, 128, 128] as const
 const NOT_LOADED_FILL_RGB = [244, 244, 244] as const
-export const NOT_LOADED_COLOR = packAbgr(...NOT_LOADED_RGB, 255)
+export const NOT_LOADED_COLOR = opaqueAbgr(NOT_LOADED_RGB)
 export const NOT_LOADED_CSS = `rgb(${NOT_LOADED_RGB.join(', ')})`
-export const NOT_LOADED_FILL_COLOR = packAbgr(...NOT_LOADED_FILL_RGB, 255)
+export const NOT_LOADED_FILL_COLOR = opaqueAbgr(NOT_LOADED_FILL_RGB)
 export const NOT_LOADED_FILL_CSS = `rgb(${NOT_LOADED_FILL_RGB.join(', ')})`
 export const NOT_LOADED_RIM_PX = 1.5

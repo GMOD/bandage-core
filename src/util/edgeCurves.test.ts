@@ -3,6 +3,7 @@ import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { EdgeSpatialIndex } from './SpatialIndex'
 import { SKIP_LEVEL_PX, baseEdgeCurves, runsAlong } from './edgeCurves'
 import { curvePointAt, distanceToSegment } from './geometry'
+import { maxOf } from './minMax'
 
 import type { DeletionRoutes } from '../layout/deletionRoutes'
 import type { Graph, GraphNode, NodeSegment } from '../types'
@@ -59,8 +60,8 @@ test('a row layout and an isotropic one at the same scales are derived apart', (
   }
   const skipped = new Map([[0, ['mid+']]])
   const farthest = (pixelRows: boolean) =>
-    Math.max(
-      ...baseEdgeCurves(positions, graph, { ...iso, pixelRows }, skipped, 0)
+    maxOf(
+      baseEdgeCurves(positions, graph, { ...iso, pixelRows }, skipped, 0)
         .get(0)!
         .map(c => Math.abs(c.cy0)),
     )
@@ -312,7 +313,7 @@ describe('skips at one site', () => {
       Array.from({ length: steps + 1 }, (_, k) => curvePointAt(c, k / steps)),
     )
   const heightPx = (curves: BezierCurve[]) =>
-    Math.max(...points(curves).map(p => Math.abs(p.y) * scale))
+    maxOf(points(curves).map(p => Math.abs(p.y) * scale))
   // inside the loop an arc closes with its chord, by ray casting
   const enclosedBy = (curves: BezierCurve[], q: { x: number; y: number }) => {
     const loop = points(curves, 1024)

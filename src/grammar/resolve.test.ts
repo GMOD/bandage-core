@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { transformedGraph } from '../graphTransform'
 import { MIN_WALKS_PX, THREAD_CONTIG_THICKNESS } from '../nodeWidths'
 import { loadGraph } from '../pipeline'
+import { maxOf } from '../util/minMax'
 import { NODE_PX, nodeThickness, widthAt } from './channels'
 import { readGraphSpec } from './read'
 import {
@@ -233,7 +234,7 @@ test('links share the nodes’ width scale unless resolve keeps them apart', () 
     hbb,
   ).spec
   expect(apart.links?.encoding?.strokeWidth?.scale?.domainMax).toBe(
-    Math.max(1, ...hbb.edges.map(e => e.pathIds?.length ?? 0)),
+    Math.max(1, maxOf(hbb.edges.map(e => e.pathIds?.length ?? 0))),
   )
 })
 
@@ -591,7 +592,7 @@ test("a node width stating only a scale keeps depth and widens: the walks' width
   expect(stated.spec.nodes?.encoding?.strokeWidth?.field).toBe('depth')
   const widthOf = (spec: ResolvedGraphSpec) =>
     compileWidthScale(spec.nodes?.encoding?.strokeWidth?.scale)
-  const most = Math.max(...hbb.nodes.map(node => node.depth))
+  const most = maxOf(hbb.nodes.map(node => node.depth))
   expect(widthOf(unset.spec)(most)).toBe(6)
   expect(widthOf(stated.spec)(most)).toBe(10)
   expect(widthOf(stated.spec)(1)).toBeLessThan(widthOf(stated.spec)(most))
@@ -681,4 +682,18 @@ test('a node opacity of null fades nothing, a lift included, and stays null as r
   )
   expect(off.spec.nodes?.encoding?.opacity).toBeNull()
   expect(off.fallbacks.filter(f => f.level !== 'default')).toEqual([])
+})
+
+test('a spec colours 300,000 nodes by a field', () => {
+  const nodes = Array.from({ length: 300_000 }, (_, i) => ({
+    id: `${i}+`,
+    name: `${i}`,
+    length: 1,
+    depth: i,
+  }))
+  const many: Graph = { name: 'many', nodes, edges: [] }
+  expect(
+    resolved({ nodes: { encoding: { color: { field: 'depth' } } } }, many).spec
+      .nodes?.encoding?.color,
+  ).toMatchObject({ field: 'depth' })
 })

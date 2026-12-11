@@ -1,5 +1,7 @@
 import { departureTable } from '../gfa/departures'
 import { loadGraph } from '../pipeline'
+import { pushAll } from '../util/groups'
+import { maxOf } from '../util/minMax'
 import {
   sharedRowOrder,
   sharedRuns,
@@ -96,7 +98,7 @@ function pairwiseOrder(all: WalkRow[]) {
       const bar = bars[i]
       return last && bar ? sharedBp(last, bar) : 0
     })
-    order.push(rest.splice(shared.indexOf(Math.max(...shared)), 1)[0]!)
+    order.push(rest.splice(shared.indexOf(maxOf(shared)), 1)[0]!)
   }
   return order
 }
@@ -331,11 +333,12 @@ test('the runs two rows share pair each lower visit with the first open run it c
       const i = pick(out.length + 1)
       const piece = out.slice(i, i + 1 + pick(6))
       const r = rand()
-      out.splice(
-        i,
-        r < 0.5 ? piece.length : 0,
-        ...(r < 0.25 ? [] : r < 0.5 ? piece.reverse() : [...piece, ...piece]),
+      const after = out.splice(i).slice(r < 0.5 ? piece.length : 0)
+      pushAll(
+        out,
+        r < 0.25 ? [] : r < 0.5 ? piece.reverse() : [...piece, ...piece],
       )
+      pushAll(out, after)
     }
     return out
   }

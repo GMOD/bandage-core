@@ -1,4 +1,5 @@
 import { isBackbone } from './anchoredNodes'
+import { maxOf } from './util/minMax'
 
 import type { Graph } from './types'
 
@@ -18,7 +19,7 @@ function sideBySide(lanes: Iterable<number>) {
 
 // how many lanes wide a node's slots reach
 const slotsWide = (slots: ReadonlyMap<number, number>) =>
-  2 * Math.max(0, ...[...slots.values()].map(Math.abs)) + 1
+  2 * Math.max(0, maxOf([...slots.values()].map(Math.abs))) + 1
 
 // The reference nodes a walk keeps a place on: those it visits, and each run
 // of those it does not that is shorter than `held` bp, a gap between its
@@ -145,10 +146,12 @@ function planAlong(
         id,
         Math.max(
           slotsWide(own),
-          ...beside.map(n => {
-            const theirs = slots.get(n)
-            return theirs ? slotsWide(theirs) : 0
-          }),
+          maxOf(
+            beside.map(n => {
+              const theirs = slots.get(n)
+              return theirs ? slotsWide(theirs) : 0
+            }),
+          ),
         ),
       ]
     }),

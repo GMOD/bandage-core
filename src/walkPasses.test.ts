@@ -3,6 +3,7 @@ import { anchorGraph } from './pathAnchoring'
 import { abgrHex } from './renderer/colorBits'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { threadsPasses } from './renderer/walkLanes'
+import { minOf } from './util/minMax'
 import {
   PASS_FROM_PASS,
   PASS_FROM_WALK,
@@ -349,7 +350,7 @@ test('where no hue left keeps both distances, a pass takes the one that breaks t
   const crowd = PASS_HUES.slice(2)
   const [picked] = passPalette(own, 1, crowd)
   const slack = (hue: string) =>
-    Math.min(...[own, ...crowd].map(c => oklabGap(hue, c) - PASS_FROM_WALK))
+    minOf([own, ...crowd].map(c => oklabGap(hue, c) - PASS_FROM_WALK))
   const best = PASS_HUES.reduce((most, hue) =>
     slack(hue) > slack(most) ? hue : most,
   )

@@ -1,3 +1,4 @@
+import { minOf } from '../util/minMax'
 import { archSeeds, closedStretches, likeEndJoins } from './archSeeds'
 
 import type { GraphEdge } from '../types'
@@ -135,7 +136,7 @@ test('a stretch that is most of the window is arched no higher than 0.3 of a qua
     [...ref, alt],
     [...chain(ref), rightToRight('1+', '11+')],
   )
-  const deepest = Math.min(...moved.map(n => n.y ?? 0))
+  const deepest = minOf(moved.map(n => n.y ?? 0))
   expect(ids(moved)).toEqual(['3+', '4+', '5+', '6+', '7+', '8+', '9+', '10+'])
   expect(deepest).toBeGreaterThanOrEqual(-0.3 * 0.25 * 11 * STEP)
   expect(deepest).toBeLessThan(-0.3 * 0.2 * 11 * STEP)

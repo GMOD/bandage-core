@@ -11,6 +11,7 @@ import {
   selfLinkOf,
   translateCurves,
 } from './geometry'
+import { maxOf, minOf } from './minMax'
 
 import type { BezierCurve } from './geometry'
 
@@ -87,8 +88,8 @@ describe('dashCurves', () => {
     expect(near.length).toBeGreaterThan(0)
     for (const dash of near) {
       const xs = dash.flatMap(c => [c.x0, c.cx0, c.cx1, c.x1])
-      expect(Math.max(...xs)).toBeGreaterThanOrEqual(bounds.minX)
-      expect(Math.min(...xs)).toBeLessThanOrEqual(bounds.maxX)
+      expect(maxOf(xs)).toBeGreaterThanOrEqual(bounds.minX)
+      expect(minOf(xs)).toBeLessThanOrEqual(bounds.maxX)
     }
   })
 

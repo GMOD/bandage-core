@@ -14,7 +14,7 @@ function expectSameGraph(text: string) {
   ])
 }
 
-const gfa = (...lines: string[]) => `${lines.join('\n')}\n`
+const gfa = (...lines: (string | string[])[]) => `${lines.flat().join('\n')}\n`
 
 test('a gbz-base cut reads as the text converts', () => {
   expectSameGraph(
@@ -101,7 +101,7 @@ test('a link stated twice, either way round, is one edge, its first statement', 
 
 test('every GFA reads into tables: P lines, GFA2, a segment declared twice, and the tags a drawing reads', () => {
   const base = ['S\t1\tA', 'S\t2\tC', 'L\t1\t+\t2\t+\t0M']
-  const graphOf = (extra: string) => gfaGraph(gfa(...base, extra))
+  const graphOf = (extra: string) => gfaGraph(gfa(base, extra))
   expect(graphOf('P\tp1\t1+,2+\t*').paths?.map(p => p.name)).toEqual(['p1'])
   expect(graphOf('S\t1\tG').nodes.map(n => n.name)).toEqual(['1', '2'])
   expect(graphOf('S\t3\tA\tSM:Z:K12.1').nodes[2]!.samples).toEqual(['K12.1'])
@@ -119,7 +119,7 @@ test("a GFA's tables count the segments its reference's walks pass more than onc
   expect(
     gfaTables(
       gfa(
-        ...segments,
+        segments,
         'W\tHG1\t1\tc\t0\t40\t>c>c>d>d',
         'W\tGRCh38\t0\tchr1\t0\t40\t>a>b>a>b>b',
         'W\tGRCh38\t0\tchr1\t50\t70\t>c>d',
@@ -128,10 +128,9 @@ test("a GFA's tables count the segments its reference's walks pass more than onc
     ).revisited,
   ).toBe(3)
   expect(
-    gfaTables(gfa(...segments, 'W\tGRCh38\t0\tchr1\t0\t40\t>a>b>c>d'))
-      .revisited,
+    gfaTables(gfa(segments, 'W\tGRCh38\t0\tchr1\t0\t40\t>a>b>c>d')).revisited,
   ).toBe(0)
-  expect(gfaTables(gfa(...segments)).revisited).toBeNaN()
+  expect(gfaTables(gfa(segments)).revisited).toBeNaN()
 })
 
 test('a GFA of P lines counts the segments its reference passes more than once as its W lines would', () => {

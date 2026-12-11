@@ -1,6 +1,7 @@
 import { figureSvg } from '../figure.ts'
 import { figureData } from '../figureData.ts'
 import { specFigureInputs } from '../specFigure.ts'
+import { pushAll } from '../util/groups'
 import { GRAPH_DEFAULTS } from './defaults.ts'
 import {
   FOLD_500,
@@ -458,7 +459,7 @@ test.each(SCENES.map(scene => [scene.name, scene] as const))(
   async (_, scene) => {
     const failures: string[] = []
     for (const p of KEYS) {
-      failures.push(...(await failuresIn(scene, p, statements(p))))
+      pushAll(failures, await failuresIn(scene, p, statements(p)))
     }
     expect(failures).toEqual([])
   },

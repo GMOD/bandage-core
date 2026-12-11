@@ -1,7 +1,7 @@
 import { isBackbone } from '../anchoredNodes'
 import { compareIds } from '../util/canonicalOrder'
 import { strandSides } from '../util/geometry'
-import { pushTo } from '../util/groups'
+import { pushAll, pushTo } from '../util/groups'
 import { coversGraph } from './bubbleHalos'
 import { bubbleSegmentIds } from './bubbleLabel'
 import {
@@ -248,7 +248,7 @@ function allSuperbubbles(graph: Graph) {
     const read = pair.map(f =>
       sameWay && (f.source & 1) === 0 ? reversed(f) : f,
     )
-    found.push(...read)
+    pushAll(found, read)
     if (read.length === 2) {
       twins.set(read[0]!, read[1]!).set(read[1]!, read[0]!)
     }

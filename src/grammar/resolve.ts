@@ -25,6 +25,8 @@ import {
   REFERENCE_RAMP_ALT_CSS,
   abgrHex,
 } from '../renderer/colorBits'
+import { pushAll } from '../util/groups'
+import { maxOf, minOf } from '../util/minMax'
 import {
   WALK_SCHEMES,
   oklab,
@@ -104,7 +106,7 @@ function extent(values: readonly (number | string | undefined)[]) {
     typeof v === 'number' && Number.isFinite(v) ? [v] : [],
   )
   return numbers.length > 0
-    ? { min: Math.min(...numbers), max: Math.max(...numbers) }
+    ? { min: minOf(numbers), max: maxOf(numbers) }
     : { min: 0, max: 1 }
 }
 
@@ -687,7 +689,7 @@ export function walkLayerOf(walk: WalkSpec<Scheme>): WalkLayer {
   const field = color?.field ? WALK_FIELD_OF[color.field] : undefined
   const spans = (walk.passes ?? []).filter(isSpan)
   const numbered = (walk.passes ?? []).filter(isNumbered)
-  const most = Math.max(-1, ...numbered.map(({ pass }) => pass))
+  const most = Math.max(-1, maxOf(numbered.map(({ pass }) => pass)))
   return {
     walk: walk.name,
     color: {
@@ -932,7 +934,7 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
       shared ?? laneChannel(encodings[i]!, walk.encoding?.color, context),
     ]),
   )
-  context.fallbacks.push(
+  pushAll(context.fallbacks, [
     ...walks.flatMap((_, at) => {
       const first = origins.indexOf(origins[at])
       return origins[at] !== undefined && first !== at
@@ -986,7 +988,7 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
           ]
         : [],
     ),
-  )
+  ])
   return walks.map((walk): WalkSpec<Scheme> => {
     const color = colors.get(walk.name)
     return color ? { ...walk, encoding: { ...walk.encoding, color } } : walk
@@ -1039,7 +1041,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   }
   const matched = walkNamesMatched(full.walks ?? [], graph)
   const fold = (full.transform ?? []).findIndex(step => step.type === 'fold')
-  context.fallbacks.push(
+  pushAll(context.fallbacks, [
     ...anchorFallback(context, 'data.reference', 'drawn'),
     ...anchorFallback(context, 'layout.along', 'laid out'),
     ...matched.fallbacks,
@@ -1053,14 +1055,14 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
           ),
         ]
       : []),
-  )
+  ])
   const encoding = full.nodes?.encoding ?? {}
   const color = nodeColor(spec.nodes?.encoding?.color, context, boxes)
-  context.fallbacks.push(
+  pushAll(context.fallbacks, [
     ...unheldColumns(context),
     ...shadowedColumns(context),
     ...soleUnstated(context),
-  )
+  ])
   // a spec drawing walks as threads draws its nodes as thick as a lone thread
   // and more, where it states no width and there are walks to count, whether
   // or not this cut folds anything, so zooming in past the fold keeps the

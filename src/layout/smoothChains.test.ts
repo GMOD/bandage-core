@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import { gfaGraph } from '../gfa/gfaTables'
 import { forceLayout } from '../pipeline'
+import { maxOf } from '../util/minMax'
 import { smoothChain } from './smoothChains'
 
 import type { LayoutEngine } from '../pipeline'
@@ -33,8 +34,8 @@ test('a sharp corner becomes a curve through the points placed', () => {
   for (const p of line) {
     expect(smooth).toContainEqual(p)
   }
-  expect(Math.max(...turns(line))).toBe(90)
-  expect(Math.max(...turns(smooth))).toBeLessThan(20)
+  expect(maxOf(turns(line))).toBe(90)
+  expect(maxOf(turns(smooth))).toBeLessThan(20)
 })
 
 test('a force layout draws what its engine bent as a curve', async () => {
@@ -50,5 +51,5 @@ test('a force layout draws what its engine bent as a curve', async () => {
       duration: 0,
     })
   const { result } = await forceLayout(graph, {}, engine)
-  expect(Math.max(...turns(result.nodePositions['1+']!))).toBeLessThan(20)
+  expect(maxOf(turns(result.nodePositions['1+']!))).toBeLessThan(20)
 })

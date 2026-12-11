@@ -1,4 +1,4 @@
-import { isBackbone } from './anchoredNodes'
+import { backboneSpan, isBackbone } from './anchoredNodes'
 import { FOLD_PX, THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 import { parseRegion } from './gbzCut'
 import { linkKey } from './gfa/linkKey'
@@ -26,14 +26,16 @@ const statedStrands = (edge: GraphEdge) => ({
   to: edge.toStrand ?? ownStrand(edge.to),
 })
 
+function unregionedSpan(graph: Graph) {
+  const backbone = graph.nodes.filter(isBackbone)
+  return backbone.length
+    ? backboneSpan(backbone)
+    : graph.nodes.reduce((bp, n) => bp + n.length, 0)
+}
+
 export function autoFoldBp(graph: Graph, spec: GraphSpec) {
   const region = spec.data?.region ? parseRegion(spec.data.region) : undefined
-  const backbone = graph.nodes.filter(isBackbone)
-  const reference = backbone.length
-    ? Math.max(...backbone.map(n => n.stable.start + n.length)) -
-      Math.min(...backbone.map(n => n.stable.start))
-    : graph.nodes.reduce((bp, n) => bp + n.length, 0)
-  const span = region ? region.end - region.start : reference
+  const span = region ? region.end - region.start : unregionedSpan(graph)
   return Math.round((FOLD_PX * span) / (spec.width ?? GRAPH_DEFAULTS.width))
 }
 

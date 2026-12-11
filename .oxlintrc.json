@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "jsPlugins": ["./oxlint-rules.mjs"],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -15,6 +16,7 @@
     "node": true
   },
   "rules": {
+    "local/no-spread-arguments": "error",
     "eslint/no-unused-vars": [
       "error",
       {
@@ -141,6 +143,7 @@
     }
   ],
   "ignorePatterns": [
+    "oxlint-rules.mjs",
     "dist",
     "build.mjs",
     "scripts",

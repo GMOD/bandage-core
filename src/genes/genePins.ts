@@ -2,7 +2,7 @@ import { REFERENCE_RANK, isAnchored } from '../anchoredNodes'
 import { polylineSlice } from '../layout/mergeRuns'
 import { pathOrigin, recordWalk, stepsAlongContig } from '../pathAnchoring'
 import { ownStrand, svgPath } from '../util/geometry'
-import { pushTo } from '../util/groups'
+import { pushAll, pushTo } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
 
 import type { AnchoredNode } from '../anchoredNodes'
@@ -142,7 +142,7 @@ function anchoredByRefName(graph: Graph) {
           .set(refName, { passes: [], reach: 0, reference: false })
           .get(refName)!
       entry.reference ||= node.stable.rank === REFERENCE_RANK
-      entry.passes.push(...passesOf(graph, node))
+      pushAll(entry.passes, passesOf(graph, node))
       entry.reach = Math.max(entry.reach, node.length)
     }
   }
@@ -375,7 +375,7 @@ export function genePins(
         const passed = exonsByNode.find(e => e.nodeId === node.id)
         if (passed) {
           passed.d += nodeParts.join('')
-          passed.stretches.push(...stretches)
+          pushAll(passed.stretches, stretches)
         } else {
           exonsByNode.push({
             nodeId: node.id,

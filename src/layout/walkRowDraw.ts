@@ -1326,10 +1326,10 @@ export function walkRowsKeyTree(
     const rampId = `${idPrefix}-ramp-${i}`
     const ramp =
       !e.note && e.swatch.kind === 'bar' && e.swatch.ramp
-        ? el(
+        ? elOf(
             'linearGradient',
             { id: rampId },
-            ...RAMP_GRADIENT_STOPS.map(s =>
+            RAMP_GRADIENT_STOPS.map(s =>
               el('stop', { offset: s.offset, 'stop-color': s.color }),
             ),
           )

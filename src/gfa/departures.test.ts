@@ -50,7 +50,7 @@ const W = (
     `W\t${name.replaceAll('#', '\t')}\t${start}\t${end}\t${steps}`,
     ...tags,
   ].join('\t')
-const gfa = (...lines: string[]) => `${lines.join('\n')}\n`
+const gfa = (...lines: (string | string[])[]) => `${lines.flat().join('\n')}\n`
 
 const REFERENCE = 'GRCh38#0#chr1'
 
@@ -80,8 +80,8 @@ function twoFragments(
   const tables = gfaTables(
     gfa(
       'H\tVN:Z:1.1',
-      ...S(1, 2, 3, 4, 5),
-      ...L([1, 2], [2, 3], [3, 4], [4, 5]),
+      S(1, 2, 3, 4, 5),
+      L([1, 2], [2, 3], [3, 4], [4, 5]),
       W(REFERENCE, 0, 5000, '>1>2>3>4>5'),
       W('HG002#1#chr1', 0, 2000, '>1>2'),
       W('HG002#1#chr1', 3000, 5000, '>4>5'),
@@ -250,7 +250,7 @@ test("a walk-file cut's departures and trimmed bp stay off the GFA it writes", (
 // gfa-to-tabix 2's cuts wrote what lay past a walk as `ws`/`we` tags
 test('W-line tags are no reason to read a GFA as text', () => {
   const text = gfa(
-    ...S(1, 2),
+    S(1, 2),
     W('A#1#c', 0, 1000, '>1', 'ws:Z:end'),
     W('B#1#c', 0, 1000, '>2'),
   )
@@ -406,8 +406,8 @@ test('a contig stored back to front reads in stored order, meeting the parts of 
   const tables = gfaTables(
     gfa(
       'H\tVN:Z:1.1',
-      ...S(1, 2, 3, 4, 5, 6, 7),
-      ...L([1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]),
+      S(1, 2, 3, 4, 5, 6, 7),
+      L([1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]),
       W(REFERENCE, 0, 7000, '>1>2>3>4>5>6>7'),
       W('HG002#1#chr1', 0, 3000, '<7<6<5'),
       W('HG002#1#chr1', 4000, 7000, '<3<2<1'),
@@ -502,8 +502,8 @@ function departedThroughSix(): GraphTables {
   const tables = gfaTables(
     gfa(
       'H\tVN:Z:1.1',
-      ...S(1, 2, 3, 4, 5, 6),
-      ...L([1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 4]),
+      S(1, 2, 3, 4, 5, 6),
+      L([1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 4]),
       W(REFERENCE, 0, 5000, '>1>2>3>4>5'),
       W('HG002#1#chr1', 0, 2000, '>1>2'),
       W('HG002#1#chr1', 3000, 5000, '>4>5'),
@@ -584,8 +584,8 @@ test("a departure's own steps take the links of their strands, not another link 
   const tables = gfaTables(
     gfa(
       'H\tVN:Z:1.1',
-      ...S(1, 2, 3, 4, 5, 6),
-      ...L([1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 4]),
+      S(1, 2, 3, 4, 5, 6),
+      L([1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 4]),
       'L\t2\t+\t6\t-\t0M',
       'L\t6\t-\t4\t+\t0M',
       W(REFERENCE, 0, 5000, '>1>2>3>4>5'),
@@ -624,8 +624,8 @@ test("a departure's broken own steps take the links either side of the break, no
   const tables = gfaTables(
     gfa(
       'H\tVN:Z:1.1',
-      ...S(1, 2, 3, 4, 5, 6, 7),
-      ...L([1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 7], [7, 4]),
+      S(1, 2, 3, 4, 5, 6, 7),
+      L([1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 7], [7, 4]),
       W(REFERENCE, 0, 5000, '>1>2>3>4>5'),
       W('HG002#1#chr1', 0, 2000, '>1>2'),
       W('HG002#1#chr1', 4000, 6000, '>4>5'),

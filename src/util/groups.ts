@@ -7,6 +7,12 @@ export function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V) {
   }
 }
 
+export function pushAll<T>(target: T[], items: Iterable<T>) {
+  for (const item of items) {
+    target.push(item)
+  }
+}
+
 export function addTo<K, V>(map: Map<K, Set<V>>, key: K, value: V) {
   const set = map.get(key)
   if (set) {

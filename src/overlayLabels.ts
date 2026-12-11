@@ -168,8 +168,10 @@ export function occupancy(frame: Frame, reserved: Box[] = []): TakeBox {
     const taken = path ? [box, path] : [box]
     const took = free(taken, leader)
     if (took) {
-      placed.push(...taken)
-      labels.push(...taken.map(t => ({ box: t, leader })))
+      for (const t of taken) {
+        placed.push(t)
+        labels.push({ box: t, leader })
+      }
       if (leader) {
         leaders.push(leader)
       }

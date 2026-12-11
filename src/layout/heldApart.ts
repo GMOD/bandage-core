@@ -1,6 +1,7 @@
 import { isBackbone } from '../anchoredNodes'
 import { compareValues } from '../util/canonicalOrder'
 import { strandSides } from '../util/geometry'
+import { maxOf } from '../util/minMax'
 import { unclipped } from './trimToWindow'
 
 import type { AnchoredNode } from '../anchoredNodes'
@@ -97,8 +98,7 @@ function coverageRuns(nodes: AnchoredNode[]) {
   return runs
 }
 
-const span = (run: AnchoredNode[]) =>
-  Math.max(...run.map(end)) - run[0]!.stable.start
+const span = (run: AnchoredNode[]) => maxOf(run.map(end)) - run[0]!.stable.start
 
 const ARCH_SHARE = 0.12
 const ARCH_CLEARANCE = 1.15

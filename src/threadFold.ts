@@ -12,6 +12,7 @@ import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { threadCount, threadLabel } from './threadKey'
 import { pushTo } from './util/groups'
+import { maxOf, minOf } from './util/minMax'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
@@ -334,8 +335,8 @@ function memberSpansOf(records: readonly ThreadWalk[]) {
               [
                 origin,
                 {
-                  start: Math.min(...held.map(({ start }) => start)),
-                  end: Math.max(...ends),
+                  start: minOf(held.map(({ start }) => start)),
+                  end: maxOf(ends),
                 },
               ],
             ]

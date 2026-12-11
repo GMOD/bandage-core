@@ -68,6 +68,7 @@ import {
 } from './renderer/laneHeads'
 import { svgCanvas } from './renderer/svgCanvas'
 import { THREAD_PX } from './renderer/walkLanes'
+import { pushAll } from './util/groups'
 import { version } from './version'
 import { axisScaleOf, viewportOf } from './viewport'
 
@@ -803,7 +804,7 @@ export function figureSvg(
     )
     const { grid, key } = laidOut
     if (!keyOver) {
-      parts.push(...key.markup)
+      pushAll(parts, key.markup)
     }
     panels.forEach((panel, i) => {
       const cell = place.cells[i]!
@@ -861,7 +862,7 @@ export function figureSvg(
     )
     const { v, key, h } = laidOut
     if (!keyOver) {
-      parts.push(...key.markup)
+      pushAll(parts, key.markup)
     }
     parts.push(
       `<svg y="${header}" width="${width}" height="${h}">${drawing(v, width, h)}</svg>`,

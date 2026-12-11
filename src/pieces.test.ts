@@ -17,7 +17,7 @@ const L = (...pairs: [number, number][]) =>
   pairs.map(([a, b]) => `L\t${a}\t+\t${b}\t+\t0M`)
 const W = (name: string, start: number, end: number, steps: string) =>
   `W\t${name.replaceAll('#', '\t')}\t${start}\t${end}\t${steps}`
-const gfa = (...lines: string[]) => `${lines.join('\n')}\n`
+const gfa = (...lines: (string | string[])[]) => `${lines.flat().join('\n')}\n`
 const nodeNames = (
   ids: Set<string>,
   graph: { nodes: { id: string; name: string }[] },
@@ -30,8 +30,8 @@ const nodeNames = (
 // HG002#1 leaves the cut between 2 and 4 through a node the cut does not hold
 const leavesAndReturns = gfa(
   'H\tVN:Z:1.1\tRS:Z:GRCh38',
-  ...S(1, 2, 3, 4, 5),
-  ...L([1, 2], [2, 3], [3, 4], [4, 5]),
+  S(1, 2, 3, 4, 5),
+  L([1, 2], [2, 3], [3, 4], [4, 5]),
   W('GRCh38#0#chr1', 0, 5000, '>1>2>3>4>5'),
   W('HG002#1#chr1', 0, 2000, '>1>2'),
   W('HG002#1#chr1', 3000, 5000, '>4>5'),
@@ -63,8 +63,8 @@ test("a lifted walk's key states what all its pieces carry", () => {
 // HG004 is two paths that meet at the gap
 const twoFragments = gfa(
   'H\tVN:Z:1.1\tRS:Z:GRCh38',
-  ...S(1, 2, 3, 4, 5),
-  ...L([1, 2], [2, 3], [3, 4], [4, 5]),
+  S(1, 2, 3, 4, 5),
+  L([1, 2], [2, 3], [3, 4], [4, 5]),
   W('GRCh38#0#chr1', 0, 2000, '>1>2'),
   W('GRCh38#0#chr1', 3000, 5000, '>4>5'),
   W('HG003#1#chr1', 0, 5000, '>1>2>3>4>5'),

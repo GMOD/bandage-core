@@ -1,6 +1,7 @@
 import { pathOrigin } from './pathAnchoring'
 import { PathVisits, PathVisitsBuilder } from './pathVisits'
 import { stepVisits } from './stepVisits'
+import { pushAll } from './util/groups'
 
 interface Record {
   name: string
@@ -45,7 +46,7 @@ function refiled(visits: PathVisits, order: (block: number[]) => number[]) {
     for (let i = visits.offsets[s]!; i < visits.offsets[s + 1]!; i++) {
       block.push(i)
     }
-    kept.push(...order(block))
+    pushAll(kept, order(block))
     offsets.push(kept.length)
   })
   return new PathVisits({
