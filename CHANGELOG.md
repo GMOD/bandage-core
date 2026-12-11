@@ -1,3 +1,11 @@
+## [29.1.2](https://github.com/GMOD/bandage-core/compare/v29.1.1...v29.1.2) (2026-12-11)
+
+### Other Changes
+
+- No call in bandage-core spreads an array into its arguments, so a graph of more than about 130,000 loaded nodes or reference segments no longer throws "Maximum call stack size exceeded" when a spec is resolved (a field scale's extent), when a fold is set to 'auto' (which now measures the reference only when the spec gives no region) or anywhere else a min, max or push took the whole array: min and max fold through minOf and maxOf in src/util/minMax.ts, pushes go through pushAll in src/util/groups.ts, and the local/no-spread-arguments lint rule, the one graph-walks runs, keeps them out of src and tests alike ([681f91e](https://github.com/GMOD/bandage-core/commit/681f91ebd8d498ca970d2ecce38f0b82536aec1b))
+- A thread's label names each picked haplotype once: two picked walks of one haplotype, such as two contigs of HG00128#1, both read as its name, so a lane said "HG00128#1, HG00128#1" where it now says "HG00128#1" ([1712b5e](https://github.com/GMOD/bandage-core/commit/1712b5ed6e5533bb089c2e1ce42749c17ccf8996))
+- FigureSvg paints a tube map's tubes, in the colours tubes.encoding.color states, where it drew only grey node bars and thin links ([8a5e0c1](https://github.com/GMOD/bandage-core/commit/8a5e0c1e1113f9cd3a7e28100baa99cb6eee1af2))
+
 ## [29.1.1](https://github.com/GMOD/bandage-core/compare/v29.1.0...v29.1.1) (2026-12-10)
 
 ### Other Changes
