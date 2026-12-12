@@ -40,9 +40,11 @@ without `genes`, it has:
   leave the reference have none, because the file annotates GRCh38 and those
   nodes are not on it
 - **A pin named `LPA (partly in view)`**, because the graph holds 35 kb of the
-  gene's 132.8 kb. A gene the graph holds 98% or more of is labelled with its
-  name alone, and so is one the graph holds none of, pinned where its walks run
-  instead
+  gene's 132.8 kb. A gene held in part is pinned on its outlined exon nearest
+  its middle, and one whose drawn part holds no exon, a window between two of
+  its exons, is labelled `tai (intron in view)`. A gene the graph holds 98% or
+  more of is labelled with its name alone, and so is one the graph holds none
+  of, pinned where its walks run instead
 - **A key entry**, `exon`, beside the gold outline
 - **A box named LPA on the GRCh38 row** of the walk rows, open at both ends
   since the gene runs on past the bar. A box is open wherever its gene goes past

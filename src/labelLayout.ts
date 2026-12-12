@@ -7,6 +7,7 @@ import {
 } from './drawnInk'
 import { EXON_RIM_PX, exonInkPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
+import { GENE_WHOLE, partlyHeld } from './genes/genePins'
 import { soleRowValues } from './grammar/fields'
 import { cssAbgr } from './grammar/scale'
 import {
@@ -203,16 +204,13 @@ function amountOf(bp: number, digits = 1) {
 // so gold stays the exons' alone
 export const GENE_LABEL_STYLE = { backing: '#fff', backingOpacity: 0.85 }
 
-// The share of a gene's span under which the drawing names it partly in view
-export const GENE_WHOLE = 0.98
-
 // How much of a gene the drawing holds, when that is under GENE_WHOLE of it,
 // each amount in its own unit and a unit they share said once: `35 of 132.8
-// kb`, `8.2 kb of 1.4 Mb`, for a host's hover; the label says only `(partly
-// in view)`. Where one decimal reads the two alike it gives more, `1.35 of 1.38
-// Mb`, and a held bp count rounding up to the whole is given one less. On the
-// reference that is the drawn backbone's share, on a haplotype's own contig
-// its walk records' share
+// kb`, `8.2 kb of 1.4 Mb`, for a host's hover; the label says only what
+// geneLabelText words. Where one decimal reads the two alike it gives more,
+// `1.35 of 1.38 Mb`, and a held bp count rounding up to the whole is given one
+// less. On the reference that is the drawn backbone's share, on a haplotype's
+// own contig its walk records' share
 export function geneCoverageNote(pin: GenePin) {
   const length = pin.gene.end - pin.gene.start
   const heldBp = pin.covered * length
@@ -347,18 +345,29 @@ export function exonOutlinePieces(
   )
 }
 
-// The name of each gene namedGenePins names under its pin, or above it where
-// the gene's node runs on under the pin or the spots under it are taken, with
-// "(partly in view)" where the drawing holds some but under GENE_WHOLE of its
-// reference span, and nothing more where it holds none and the pin stands on
-// the nodes most walked over it, in byRank's order. A name over another node reads as that node's, and over an
-// exon outline hides it, so it moves: down or up a row, or sideways, never
-// further than its stack reaches, and is not drawn where it finds no spot
-// there or labelsWithRoom leaves it no room. It may cover the gene's own
-// stretch of reference only where no exon is outlined. It pays INK_COST to
-// cover links and threads, and its leader passes under no other name and
-// crosses as few leaders as it can. A gene whose pin the pane does not show
-// is pinned where shownPin finds it, not `pinned` at its own, and one the
+// A gene's name with what of it the drawing holds: "(partly in view)" where
+// that is some but under GENE_WHOLE of its span, "(intron in view)" where no
+// exon of it is drawn, as where a range read finds none in the window, so the
+// gene runs on past both sides; nothing more where the drawing holds it whole,
+// or none of it and the pin stands on the nodes most walked over it
+export function geneLabelText({ pin, name }: NamedGenePin) {
+  return partlyHeld(pin)
+    ? pin.exonsByNode.length === 0
+      ? `${name} (intron in view)`
+      : `${name} (partly in view)`
+    : name
+}
+
+// The name of each gene namedGenePins names, worded by geneLabelText, under its
+// pin, or above it where the gene's node runs on under the pin or the spots
+// under it are taken, in byRank's order. A name over another node reads as that
+// node's, and over an exon outline hides it, so it moves: down or up a row, or
+// sideways, never further than its stack reaches, and is not drawn where it
+// finds no spot there or labelsWithRoom leaves it no room. It may cover the
+// gene's own stretch of reference only where no exon is outlined. It pays
+// INK_COST to cover links and threads, and its leader passes under no other
+// name and crosses as few leaders as it can. A gene whose pin the pane does not
+// show is pinned where shownPin finds it, not `pinned` at its own, and one the
 // pane shows nothing of is not named.
 export function geneLabelCandidates(
   pins: GenePin[],
@@ -387,13 +396,10 @@ export function geneLabelCandidates(
           : [{ named: { ...named, pin: { ...named.pin, at } }, pinned: false }]
     })
     .map(({ named, pinned }) => {
-      const { pin, name } = named
+      const { pin } = named
       const { x, y } = screen(pin.at)
       const outline = exonPieces([pin], screen, () => rim)
-      const text =
-        pin.covered > 0 && pin.covered < GENE_WHOLE
-          ? `${name} (partly in view)`
-          : name
+      const text = geneLabelText(named)
       return {
         item: named,
         pinned,

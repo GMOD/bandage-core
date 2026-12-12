@@ -463,6 +463,7 @@ export {
   LEGEND_INSET_PX,
   exonOutlinePieces,
   geneCoverageNote,
+  geneLabelText,
   geneLeader,
   genesForDeeperZoom,
   layoutLabels,

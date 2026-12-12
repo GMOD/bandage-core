@@ -138,16 +138,60 @@ test('pins recomputed for a dragged node read no walk step again', () => {
     ])
   expect(summary(0)).toEqual([
     ['REF', 100, 2, 1],
-    ['OWN', 300, 1, 0.775],
+    ['OWN', 275, 1, 0.775],
   ])
   const firstReads = stepReads
   expect(firstReads).toBeGreaterThan(0)
   expect(summary(30)).toEqual([
     ['REF', 130, 2, 1],
-    ['OWN', 330, 1, 0.775],
+    ['OWN', 305, 1, 0.775],
   ])
   expect(summary(60)[0]![1]).toBe(160)
   expect(stepReads).toBe(firstReads)
+})
+
+// tai spans chr2L:9,166,777-9,250,211, and a 50 kb window inside it was
+// pinned at its midpoint, on intron 700 px from its one outlined exon
+test('a gene the drawing holds part of is pinned on its drawn exon nearest its midpoint, and a whole gene at its midpoint', () => {
+  const graph: Graph = {
+    name: 'g',
+    nodes: [
+      anchored('r1', 0, 1000),
+      anchored('r2', 1000, 1000),
+      anchored('r3', 2000, 1000),
+    ],
+    edges: [],
+  }
+  const exons = [
+    { start: 100, end: 200 },
+    { start: 2500, end: 2600 },
+    { start: 9000, end: 9500 },
+  ]
+  const positions = along(['r1', 'r2', 'r3'], 0)
+  const [partly, whole] = genePins(
+    graph,
+    [
+      {
+        name: 'PART',
+        refName: 'chr1',
+        start: 0,
+        end: 10_000,
+        strand: 1,
+        exons,
+      },
+      {
+        name: 'WHOLE',
+        refName: 'chr1',
+        start: 0,
+        end: 3000,
+        strand: 1,
+        exons: exons.slice(0, 2),
+      },
+    ],
+    positions,
+  )
+  expect(partly!.at).toEqual({ x: 255, y: 0 })
+  expect(whole!.at).toEqual({ x: 150, y: 0 })
 })
 
 // HG00097#1 at chr1:103,540,000-103,780,000: two records of one contig with

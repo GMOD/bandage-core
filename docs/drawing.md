@@ -237,9 +237,11 @@ the text beside their walk rows ends with `· not compared`.
 - `layoutLabels` needs walks from `graph` and the painted batch as `drawnInk`.
   Use `sameInkOnPane` to skip relayout when a rebuilt batch looks the same
 - Genes are named at their pin, or the nearest visible point. A gene partly in
-  the cut says how much is drawn: `8.2 kb of 1.4 Mb`. Later copies of a
-  collapsed repeat get exons but no name (`GenePin.anchored`). [Genes](genes.md)
-  covers gene files and what they add to each layout
+  the cut is pinned on its drawn exon nearest its middle, labelled by
+  `geneLabelText` as `(partly in view)`, or `(intron in view)` where no exon of
+  it is drawn, and its hover says how much is drawn: `8.2 kb of 1.4 Mb`. Later
+  copies of a collapsed repeat get exons but no name (`GenePin.anchored`).
+  [Genes](genes.md) covers gene files and what they add to each layout
 
 ## Small sites
 

@@ -215,6 +215,7 @@ test("a gene's name keeps its place over a length that would stand where it does
   const lpa = {
     ...pin(at),
     gene: { ...pin(at).gene, name: 'LPA', start: 0, end: 132_800 },
+    exonsByNode: [exonOn('bb', 100, 110, 100)],
     covered: 32_800 / 132_800,
   }
   const withPins = (genePins: GenePin[]) =>
@@ -1452,6 +1453,7 @@ test('a gene the cut carries only part of is labelled partly in view, and its no
   const lpa = {
     ...pin(at),
     gene: { ...pin(at).gene, name: 'LPA', start: 0, end: 132_800 },
+    exonsByNode: [exonOn('bb', 290, 310, 200)],
     covered: 35_000 / 132_800,
   }
   expect(geneCoverageNote(lpa)).toBe('35 of 132.8 kb')
@@ -1459,6 +1461,21 @@ test('a gene the cut carries only part of is labelled partly in view, and its no
   expect(
     layoutLabels(source({ genePins: [lpa] })).genes.map(l => l.text),
   ).toEqual(['LPA (partly in view)'])
+})
+
+// A 50 kb window inside tai's 83 kb was labelled "tai (partly in view)" with
+// no exon outlined, which did not say the window lies between two exons
+test('a gene the drawing holds only intron of is labelled intron in view, and its note still says how much', () => {
+  const at = { x: 300, y: 200 }
+  const tai = {
+    ...pin(at),
+    gene: { ...pin(at).gene, name: 'tai', start: 0, end: 83_434 },
+    covered: 50_000 / 83_434,
+  }
+  expect(geneCoverageNote(tai)).toBe('50 of 83.4 kb')
+  expect(
+    layoutLabels(source({ genePins: [tai] })).genes.map(l => l.text),
+  ).toEqual(['tai (intron in view)'])
 })
 
 // A gene none of whose reference span is drawn is pinned where its walks run,
@@ -1478,6 +1495,7 @@ test('a gene the cut lacks part of is labelled partly in view where its amounts 
   const prkn = {
     ...pin(at),
     gene: { ...pin(at).gene, name: 'PRKN', start: 0, end: 1_380_350 },
+    exonsByNode: [exonOn('bb', 290, 310, 200)],
     covered: 1_352_000 / 1_380_350,
   }
   expect(geneCoverageNote(prkn)).toBe('1.35 of 1.38 Mb')
@@ -2785,6 +2803,7 @@ test('a name pinned at the edge of the pane slides by half its width, so its not
   const celf4 = {
     ...pin(at),
     gene: { ...pin(at).gene, name: 'CELF4', end: 323_000 },
+    exonsByNode: [exonOn('bb', 200, 210, 200)],
     covered: 71_800 / 323_000,
   }
   const [label] = layoutLabels(
