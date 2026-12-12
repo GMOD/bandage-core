@@ -241,6 +241,7 @@ export {
   LINE_END_KEY,
   RAMP_KEY_STOPS,
   drawnMarks,
+  foldedSitesText,
   genesNamedText,
   graphKey,
   tooSmallText,

@@ -14,6 +14,7 @@ import { cssAbgr } from './grammar/scale'
 import {
   absentHaplotypesText,
   drawnMarks,
+  foldedSitesText,
   genesNamedText,
   graphKey,
   tooSmallText,
@@ -1617,6 +1618,7 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
     ...(skips.length > 0 ? ['deletion'] : []),
     ...(batch.nodeStrokes.some(n => n.placeholder) ? ['not-shown'] : []),
     ...(widths.size > 1 ? ['width-thickest', 'width-thinnest'] : []),
+    ...(batch.collapsed?.sites.length ? ['folded'] : []),
   ])
   const keyed = new Set(
     sections.flatMap(section => section.entries.map(entry => entry.key)),
@@ -1894,19 +1896,21 @@ test('the census fails on a planted extra entry and on a planted missing one', (
 
 // the owner keys no small site at overview: what a drawing folds as too small
 // to draw has no line, folded or drawn whole
-test('the key has no line for the nodes and skips a drawing folds as too small to draw, nor for a skip too short to arch', () => {
+test('the key names the sites a drawing folds in one line, and has none for a skip too short to arch', () => {
   const { layout, batch } = drawn(SMALL, smallSites())
   expect(batch.collapsed?.sites.map(s => s.nodes)).toEqual([['a1+'], []])
   const keyed = graphKey(SMALL, layout, {
     spec: sceneSpec(SMALL),
     marks: drawnMarks([batch]),
   })
-  expect(keyed.flatMap(s => s.entries.map(e => e.text))).not.toContainEqual(
-    expect.stringMatching(/not drawn|too small/),
-  )
+  const lines = keyed.flatMap(s => s.entries.map(e => e.text))
+  expect(lines.filter(text => text.includes('folded'))).toEqual([
+    '2 sites under 12 bp folded, 1 carried by most haplotypes',
+  ])
+  expect(lines).not.toContainEqual(expect.stringMatching(/not drawn|too small/))
   expect(
     texts(SMALL, { ...smallSites(), spec: SMALL_NODES }),
-  ).not.toContainEqual(expect.stringMatching(/not drawn|too small/))
+  ).not.toContainEqual(expect.stringMatching(/folded|not drawn|too small/))
   expect(census(keyed, batch, smallSites())).toEqual({ extra: [], missing: [] })
 })
 
@@ -1969,7 +1973,7 @@ const foldOf = (sites: Site[], pxPerBp = 1): Fold => ({
   shortSkips: new Map(),
 })
 
-test("the drawing's counts of what it folds are its folded nodes and skip links, each once, however many sites or panels hold them, and no key line says them", () => {
+test("the drawing's counts of what it folds are its folded nodes and skip links, each once, however many sites or panels hold them, and the key's one line counts the sites", () => {
   const fold = foldOf([
     site(['a1', 'a2'], [1, 2, 3]),
     site(['a3'], [4, 5]),
@@ -1985,10 +1989,10 @@ test("the drawing's counts of what it folds are its folded nodes and skip links,
   ])
   expect(said(skipsOnly)).toBe('1 skip under 3 bp not drawn')
   expect(
-    graphKey(SMALL, {}, { spec: sceneSpec(SMALL), marks }).flatMap(
-      s => s.entries,
+    graphKey(SMALL, {}, { spec: sceneSpec(SMALL), marks }).flatMap(s =>
+      s.entries.map(e => e.text),
     ),
-  ).toEqual([])
+  ).toEqual(['4 sites under 3 bp folded, 4 carried by most haplotypes'])
   // the N is the fold's threshold, SMALL_SITE_PX at the reference's px a bp
   const at18 = drawnMarks([
     {
@@ -2534,4 +2538,22 @@ test("a channel's legend titles its key, its descending order reverses it, and i
     'link-width',
   )!.entries
   expect(widths[0]).toMatchObject({ text: '', strong: 'Skips' })
+})
+
+test('the key rounds the bound folded sites are under up to two figures, so it stays true of each', () => {
+  expect(
+    [
+      [1, 0, 3],
+      [3, 0, 2557],
+      [23, 4, 10_243],
+      [2, 1, 100_001],
+    ].map(([sites = 0, common = 0, bp = 0]) =>
+      foldedSitesText(sites, common, bp),
+    ),
+  ).toEqual([
+    '1 site under 3 bp folded',
+    '3 sites under 2.6 kb folded',
+    '23 sites under 11 kb folded, 4 carried by most haplotypes',
+    '2 sites under 110 kb folded, 1 carried by most haplotypes',
+  ])
 })

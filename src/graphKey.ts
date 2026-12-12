@@ -250,6 +250,7 @@ export function drawnMarks(
     foldedNodes: new Set<string>(),
     foldedSkips: new Set<number>(),
     foldedUnderBp: 0,
+    foldedSites: new Map<string, boolean>(),
     nodes: undefined as Set<string> | undefined,
     view,
   }
@@ -300,6 +301,12 @@ export function drawnMarks(
     )
     for (const edge of shortSkips.keys()) {
       marks.foldedSkips.add(edge)
+    }
+    for (const site of sites) {
+      marks.foldedSites.set(
+        `${site.nodes.join(' ')}|${site.edges.join(' ')}`,
+        2 * site.count > site.total,
+      )
     }
     marks.foldedUnderBp = Math.max(
       marks.foldedUnderBp,
@@ -1038,8 +1045,33 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
           row.key,
         ),
       )
-    : []
+    : o.marks.foldedSites.size > 0
+      ? [
+          entry(
+            'folded',
+            foldedSitesText(
+              o.marks.foldedSites.size,
+              [...o.marks.foldedSites.values()].filter(Boolean).length,
+              o.marks.foldedUnderBp,
+            ),
+          ),
+        ]
+      : []
 }
+
+const roundedUp = (bp: number) => {
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(bp)) - 1)
+  return Math.ceil(bp / step) * step
+}
+
+export const foldedSitesText = (
+  sites: number,
+  common: number,
+  underBp: number,
+) =>
+  `${counted(sites, 'site', 'sites')} under ${formatBp(roundedUp(underBp))} folded${
+    common > 0 ? `, ${groupDigits(common)} carried by most haplotypes` : ''
+  }`
 
 // a box the tube map draws whose node the ramp does not place
 function tubeBoxOffRamp(

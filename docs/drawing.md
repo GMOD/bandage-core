@@ -248,8 +248,10 @@ At overview, the drawing shows structure, not every SNP.
 ![buildGeometry with small sites hidden produces batch.collapsed, which feeds findHoveredNode and findHoveredEdge, layoutLabels, exonStretches and figureData](../img/drawing_hidden.svg)
 
 - By default, `buildGeometry` hides a site (an off-reference piece or a skip)
-  whose bp comes to less than `SMALL_SITE_PX` at the reference's px per bp,
-  however long the layout draws it. A spec's `sites: { small: { show: true } }`
+  whose bp comes to less than `collapsed.smallPx` at the reference's px per bp,
+  however long the layout draws it: `SMALL_SITE_PX` in most layouts, and in a
+  force layout 2π node thicknesses (`smallSitePx`), since a loop shorter than
+  that cannot clear the reference. A spec's `sites: { small: { show: true } }`
   draws every node
 - Never hidden: the reference, links that turn it back on itself, unwalked
   parts, strand flips, pieces reaching another reference or an unloaded node,
@@ -261,11 +263,13 @@ At overview, the drawing shows structure, not every SNP.
   once during a zoom
 - `figureData`'s `meta.notDrawn` says `N nodes and M skips under B bp not drawn`
   when anything in view is hidden or a skip in view is too short on screen to
-  arch, in either mode (`collapsed.shortSkips`), and no key line does. A host
-  gets the same text from `drawnMarks` and `tooSmallText`. With walks, each skip
-  is drawn as its arch or counted there, never both or neither. Everything
-  counted is under B bp, and every site and skip of B bp or more is drawn.
-  Hidden nodes get no labels and push none aside
+  arch, in either mode (`collapsed.shortSkips`). A host gets the same text from
+  `drawnMarks` and `tooSmallText`. The key's one line counts the hidden sites in
+  view, `23 sites under 11 kb folded, 4 carried by most haplotypes`
+  (`foldedSitesText`), its bound rounded up. With walks, each skip is drawn as
+  its arch or counted there, never both or neither. Everything counted is under
+  B bp, and every site and skip of B bp or more is drawn. Hidden nodes get no
+  labels and push none aside
 - Pass the batch's `collapsed` to `findHoveredNode` and `findHoveredEdge`, and
   its nodes to `layoutLabels` as `folded`. `exonStretches` takes
   `nodesNotDrawn(batch)` so exons aren't outlined on hidden nodes. `figureData`
