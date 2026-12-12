@@ -820,40 +820,33 @@ const headInBounds = (
 
 // The offset-zero curve of every edge, from the one place that derives it —
 // shared with the hit index, which draws its boxes from the same objects.
-const sharedCurvesOf = ({
-  nodePositions,
-  graph,
-  axis,
-  deletions,
-  version = 0,
-  deletionRoutes,
-  stranded,
-}: BuildOptions) =>
+const smallPxOf = ({ graph, spec }: BuildOptions) =>
+  spec.layout?.mode === 'force' && !graph.threadFold && !spec.sites?.small?.show
+    ? smallSitePx(graphPaint(spec, graph).widest)
+    : SMALL_SITE_PX
+
+const sharedCurvesOf = (options: BuildOptions) =>
   baseEdgeCurves(
-    nodePositions,
-    graph,
-    axis,
-    deletions,
-    version,
-    deletionRoutes,
-    stranded,
+    options.nodePositions,
+    options.graph,
+    options.axis,
+    options.deletions,
+    options.version ?? 0,
+    options.deletionRoutes,
+    options.stranded,
+    smallPxOf(options),
   )
 
-const sitesFold = (
-  { graph, nodePositions, axis, deletions, hiddenEdges, spec }: BuildOptions,
-  curves: EdgeCurves,
-) =>
-  !spec.sites?.small?.show
+const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>
+  !options.spec.sites?.small?.show
     ? foldedSites(
-        graph,
-        nodePositions,
-        axis,
+        options.graph,
+        options.nodePositions,
+        options.axis,
         curves,
-        deletions,
-        hiddenEdges,
-        spec.layout?.mode === 'force' && !graph.threadFold
-          ? smallSitePx(graphPaint(spec, graph).widestDrawn)
-          : SMALL_SITE_PX,
+        options.deletions,
+        options.hiddenEdges,
+        smallPxOf(options),
       )
     : NO_FOLD
 

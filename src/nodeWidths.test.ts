@@ -37,6 +37,28 @@ test('a node with no lifted walks reaches half its width', () => {
   expect(ink.maxHalfWidthPx).toBe(3)
 })
 
+test('the farthest any node reaches is half the widest node drawn, not the last px of a stated range', () => {
+  const deep: GraphNode = { id: 'b+', name: 'b', length: 10, depth: 5 }
+  const graph: Graph = { name: 'g', nodes: [node, deep], edges: [] }
+  const thinning: GraphSpec = {
+    nodes: {
+      encoding: {
+        strokeWidth: {
+          field: 'depth',
+          scale: { type: 'linear', range: [18, 1] },
+        },
+      },
+    },
+  }
+  const ink = nodeInk(
+    graph,
+    new Map(graph.nodes.map(n => [n.id, n])),
+    drawnSpec(graph, thinning),
+  )
+  expect(ink.halfWidthPx('b+')).toBeGreaterThan(ink.halfWidthPx('a+'))
+  expect(ink.maxHalfWidthPx).toBe(ink.halfWidthPx('b+'))
+})
+
 test('lifted walks reach as far as the lanes are drawn', () => {
   // three 4 px lanes where the node is 6 px wide
   expect(walkLaneWidthPx(6, 3)).toBe(4)

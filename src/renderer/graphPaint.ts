@@ -191,8 +191,7 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
     widthAt: widthPx,
     thickness,
     widest:
-      widthChannel?.value ?? widthChannel?.scale?.range?.at(-1) ?? thickness,
-    widestDrawn: maxOf(graph.nodes.map(widthOf)),
+      graph.nodes.length > 0 ? maxOf(graph.nodes.map(widthOf)) : thickness,
     linkWidth: linkWidthOf,
     connector,
     // a link's ink, its own colour and opacity where the spec states them

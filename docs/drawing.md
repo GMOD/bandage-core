@@ -256,6 +256,9 @@ At overview, the drawing shows structure, not every SNP.
   force layout 2π times the widest node drawn (`smallSitePx`), since a loop
   shorter than that cannot clear the reference. A spec's
   `sites: { small: { show: true } }` draws every node
+- A skip under `collapsed.smallPx` lifts no arch over it: `baseEdgeCurves` takes
+  that limit as `smallPx`, and `findHoveredEdge` reads it from the `collapsed`
+  it is passed
 - Never hidden: the reference, links that turn it back on itself, in a graph
   with walks the parts no shown walk steps, strand flips, pieces reaching
   another reference or an unloaded node, structure leading out of the cut, and

@@ -138,6 +138,8 @@ export function baseEdgeCurves(
   routes?: DeletionRoutes,
   // LayoutResult.stranded: links join the ends their strands name
   stranded = false,
+  // the px a skip is folded under, Fold.smallPx: a skip under it lifts no arch
+  smallPx = SMALL_SITE_PX,
 ): EdgeCurves {
   return cache(
     nodePositions,
@@ -215,13 +217,13 @@ export function baseEdgeCurves(
         )
         const { spans, levels, alone } = sitesCache(
           deletions,
-          [graph, pxPerBp],
+          [graph, pxPerBp, smallPx],
           () =>
             skipSites(
               deletionEdges(graph).filter(
                 d =>
                   deletions.has(d.edgeIndex) &&
-                  (d.end - d.start) * pxPerBp >= SMALL_SITE_PX,
+                  (d.end - d.start) * pxPerBp >= smallPx,
               ),
             ),
         )

@@ -1162,6 +1162,63 @@ test("a skip's arch in a graph without walks rises no higher for the skips insid
   expect(over.rise).toBe(alone.rise)
 })
 
+test("a skip's arch in a force layout rises no higher for the skips inside it over SMALL_SITE_PX that fold under 2π node thicknesses, and rises for them with small sites shown", () => {
+  const nested = (inside: string[]) =>
+    gfaGraph(
+      [
+        'S\tr1\t*\tLN:i:1000\tSN:Z:chr\tSO:i:0\tSR:i:0',
+        'S\tt1\t*\tLN:i:2000\tSN:Z:chr\tSO:i:1000\tSR:i:0',
+        'S\tt2\t*\tLN:i:500\tSN:Z:chr\tSO:i:3000\tSR:i:0',
+        'S\tt3\t*\tLN:i:500\tSN:Z:chr\tSO:i:3500\tSR:i:0',
+        'S\tr3\t*\tLN:i:3000\tSN:Z:chr\tSO:i:4000\tSR:i:0',
+        'S\tr4\t*\tLN:i:1000\tSN:Z:chr\tSO:i:7000\tSR:i:0',
+        'L\tr1\t+\tt1\t+\t0M',
+        'L\tt1\t+\tt2\t+\t0M',
+        'L\tt2\t+\tt3\t+\t0M',
+        'L\tt3\t+\tr3\t+\t0M',
+        'L\tr3\t+\tr4\t+\t0M',
+        'L\tr1\t+\tr4\t+\t0M',
+        ...inside,
+      ].join('\n'),
+    )
+  const positions = {
+    'r1+': at(0, 1000),
+    't1+': at(1000, 3000),
+    't2+': at(3000, 3500),
+    't3+': at(3500, 4000),
+    'r3+': at(4000, 7000),
+    'r4+': at(7000, 8000),
+  }
+  const rise = (graph: Graph, spec?: GraphSpec) => {
+    const batch = build(graph, positions, 0.01, spec ? { spec } : {})
+    const run = batch.edgeCurveRuns.get(edgeIndex(graph, 'r1+', 'r4+'))!
+    return {
+      folded: batch.collapsed?.sites.length,
+      rise: minOf(
+        batch.edgeCurves
+          .slice(run.start, run.start + run.count)
+          .flatMap(stroke => stroke.curves)
+          .flatMap(c => [c.cy0, c.cy1]),
+      ),
+    }
+  }
+  const inside = [
+    'L\tr1\t+\tt2\t+\t0M',
+    'L\tr1\t+\tt3\t+\t0M',
+    'L\tr1\t+\tr3\t+\t0M',
+  ]
+  const alone = rise(nested([]))
+  const over = rise(nested(inside))
+  const shown = rise(nested(inside), SMALL_SITES)
+  expect(2000 * 0.01).toBeGreaterThan(SMALL_SITE_PX)
+  expect(3000 * 0.01).toBeLessThan(smallSitePx(NODE_PX))
+  expect(alone.folded).toBe(0)
+  expect(over.folded).toBe(3)
+  expect(over.rise).toBe(alone.rise)
+  expect(shown.folded).toBe(0)
+  expect(shown.rise).not.toBe(alone.rise)
+})
+
 test('the fold follows the skips the drawing holds and hides, on the same graph and curves', () => {
   const { graph, positions } = skip(1)
   const axis = { scaleX: 0.01, scaleY: 0.01 }

@@ -107,6 +107,7 @@ function getEdgeSpatialIndex(
   deletions: Map<number, string[]> | undefined,
   routes: DeletionRoutes | undefined,
   stranded: boolean | undefined,
+  smallPx: number | undefined,
 ) {
   return edgeCache(
     nodePositions,
@@ -120,6 +121,7 @@ function getEdgeSpatialIndex(
       deletions,
       routes,
       stranded,
+      smallPx,
     ],
     () =>
       new EdgeSpatialIndex(
@@ -131,6 +133,7 @@ function getEdgeSpatialIndex(
         version,
         routes,
         stranded,
+        smallPx,
       ),
   )
 }
@@ -308,6 +311,7 @@ export function findHoveredEdge(
     deletions,
     deletionRoutes,
     stranded,
+    collapsed?.smallPx,
   )
   const candidates = edgeIndex.query(
     graphX,

@@ -330,6 +330,7 @@ export class EdgeSpatialIndex {
     version = 0,
     routes?: DeletionRoutes,
     stranded = false,
+    smallPx?: number,
   ) {
     this.edgeCurves = baseEdgeCurves(
       nodePositions,
@@ -339,6 +340,7 @@ export class EdgeSpatialIndex {
       version,
       routes,
       stranded,
+      smallPx,
     )
     const boxes: {
       ei: number
