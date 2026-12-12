@@ -280,7 +280,11 @@ function unitsOf(
           walks.add(walk)
         }
       }
-      if (walks.size > 0 && !fromNode.placeholder && !toNode.placeholder) {
+      if (
+        (walks.size > 0 || total === 0) &&
+        !fromNode.placeholder &&
+        !toNode.placeholder
+      ) {
         skips.push({
           nodes: [],
           edges: [edge],
@@ -311,7 +315,7 @@ function unitsOf(
       !tied &&
       (ends.size === 2 || component.feet.length === 1) &&
       (!tail || component.nodes.every(id => nodeById.get(id)?.placeholder)) &&
-      walks.size > 0
+      (walks.size > 0 || total === 0)
     ) {
       units.push({
         ...component,

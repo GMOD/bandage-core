@@ -2480,6 +2480,7 @@ test("a deletion's width by a field keys the thickest and thinnest skips drawn, 
 test("a deletion's width by a field keys no skip the fold leaves undrawn", () => {
   const spec: GraphSpec = {
     layout: { mode: 'force' },
+    nodes: { encoding: { strokeWidth: { value: 18 } } },
     deletions: { encoding: { strokeWidth: { field: 'skipped' } } },
   }
   const { batch } = drawn(DEEP, { spec })

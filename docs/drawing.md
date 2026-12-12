@@ -253,12 +253,13 @@ At overview, the drawing shows structure, not every SNP.
 - By default, `buildGeometry` hides a site (an off-reference piece or a skip)
   whose bp comes to less than `collapsed.smallPx` at the reference's px per bp,
   however long the layout draws it: `SMALL_SITE_PX` in most layouts, and in a
-  force layout 2π node thicknesses (`smallSitePx`), since a loop shorter than
-  that cannot clear the reference. A spec's `sites: { small: { show: true } }`
-  draws every node
-- Never hidden: the reference, links that turn it back on itself, unwalked
-  parts, strand flips, pieces reaching another reference or an unloaded node,
-  structure leading out of the cut, and anything of 0 bp
+  force layout 2π times the widest node drawn (`smallSitePx`), since a loop
+  shorter than that cannot clear the reference. A spec's
+  `sites: { small: { show: true } }` draws every node
+- Never hidden: the reference, links that turn it back on itself, in a graph
+  with walks the parts no shown walk steps, strand flips, pieces reaching
+  another reference or an unloaded node, structure leading out of the cut, and
+  anything of 0 bp
 - Overlapping hidden sites merge into a run, drawn as one even reference line
   (`collapsed.through`, `collapsed.bridges`). Lifted walks cross a run as one
   plain lane

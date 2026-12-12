@@ -1068,6 +1068,47 @@ test('a site no shown walk steps is never folded: an allele is drawn, and a skip
   }
 })
 
+test('a graph without walks, which has no haplotype to step a site, folds an allele and a skip by their bp alone, and draws them again with small sites shown', () => {
+  const graph = gfaGraph(
+    [
+      'S\tr1\t*\tLN:i:1000\tSN:Z:chr\tSO:i:0\tSR:i:0',
+      'S\tr2\t*\tLN:i:1\tSN:Z:chr\tSO:i:1000\tSR:i:0',
+      'S\tr3\t*\tLN:i:1000\tSN:Z:chr\tSO:i:1001\tSR:i:0',
+      'S\tr4\t*\tLN:i:1\tSN:Z:chr\tSO:i:2001\tSR:i:0',
+      'S\tr5\t*\tLN:i:1000\tSN:Z:chr\tSO:i:2002\tSR:i:0',
+      'S\ta1\t*\tLN:i:1\tSN:Z:alt\tSO:i:0\tSR:i:1',
+      'L\tr1\t+\tr2\t+\t0M',
+      'L\tr2\t+\tr3\t+\t0M',
+      'L\tr3\t+\tr4\t+\t0M',
+      'L\tr4\t+\tr5\t+\t0M',
+      'L\tr1\t+\ta1\t+\t0M',
+      'L\ta1\t+\tr3\t+\t0M',
+      'L\tr3\t+\tr5\t+\t0M',
+    ].join('\n'),
+  )
+  const positions = {
+    'r1+': at(0, 1000),
+    'r2+': at(1000, 1001),
+    'r3+': at(1001, 2001),
+    'r4+': at(2001, 2002),
+    'r5+': at(2002, 3002),
+    'a1+': at(1000, 1001, 1),
+  }
+  const skipLink = edgeIndex(graph, 'r3+', 'r5+')
+  const batch = build(graph, positions, 0.01)
+  expect(folded(batch)).toEqual(['a1+'])
+  expect(drawnNodes(batch).has('a1+')).toBe(false)
+  expect(batch.collapsed?.sites.map(site => [site.bp, site.count])).toEqual([
+    [2, 0],
+    [1, 0],
+  ])
+  expect(batch.edgeCurveRuns.has(skipLink)).toBe(false)
+  const shown = build(graph, positions, 0.01, { spec: SMALL_SITES })
+  expect(folded(shown)).toEqual([])
+  expect(drawnNodes(shown).has('a1+')).toBe(true)
+  expect(shown.edgeCurveRuns.has(skipLink)).toBe(true)
+})
+
 test('the fold follows the skips the drawing holds and hides, on the same graph and curves', () => {
   const { graph, positions } = skip(1)
   const axis = { scaleX: 0.01, scaleY: 0.01 }

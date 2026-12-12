@@ -852,7 +852,7 @@ const sitesFold = (
         deletions,
         hiddenEdges,
         spec.layout?.mode === 'force' && !graph.threadFold
-          ? smallSitePx(graphPaint(spec, graph).widest)
+          ? smallSitePx(graphPaint(spec, graph).widestDrawn)
           : SMALL_SITE_PX,
       )
     : NO_FOLD

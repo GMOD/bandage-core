@@ -19,6 +19,7 @@ import {
   walkLaneWidthPx,
 } from '../nodeWidths'
 import { rampPieces } from '../referenceRampCss'
+import { maxOf } from '../util/minMax'
 import { weakMemo } from '../util/weakMemo'
 import { NOT_LOADED_COLOR, fadeAbgr } from './colorBits'
 
@@ -191,6 +192,7 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
     thickness,
     widest:
       widthChannel?.value ?? widthChannel?.scale?.range?.at(-1) ?? thickness,
+    widestDrawn: maxOf(graph.nodes.map(widthOf)),
     linkWidth: linkWidthOf,
     connector,
     // a link's ink, its own colour and opacity where the spec states them

@@ -849,7 +849,10 @@ describe('the reference-position ramp', () => {
       graph: deepGraph,
       nodeById: new Map(deepNodes.map(n => [n.id, n])),
       axis: iso(),
-      spec: positionSpec(deepGraph, { start: 0, end: 1000 }),
+      spec: {
+        ...positionSpec(deepGraph, { start: 0, end: 1000 }),
+        sites: { small: { show: true } },
+      },
     })
     expect(nodeColor(batch, 'deep7+')).toBe(nodeColor(batch, 'deep0+'))
     expect(nodeColor(batch, 'deep7+')).toBe(packAbgr(60, 65, 72, 255))
