@@ -1,6 +1,8 @@
 # ADR-007: The default drawings keep their knots
 
-**Status:** accepted, 2026-12-12
+**Status:** accepted, 2026-12-12. C4's arch and CFH's curl are answered by
+[ADR-008](adr-008-a-long-skip-and-a-short-allele-are-laid-out-as-long-as-the-reference-they-skip.md),
+which also tried the first two items under "Not tried".
 
 ## Context
 

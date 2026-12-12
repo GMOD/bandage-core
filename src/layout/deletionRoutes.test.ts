@@ -57,7 +57,7 @@ test('a deletion link runs through a node of its own, strands kept', () => {
   expect(routed.edges).not.toContainEqual(graph.edges[deletions[0]!.edgeIndex])
 })
 
-test('routes over their budget shrink alike to fit it', () => {
+const routeLengths = (reference: number, budget = Infinity) => {
   const deletions = deletionEdges(graph)
   const { routes } = withDeletionRoutes(graph, deletions)
   const opts = {
@@ -66,13 +66,28 @@ test('routes over their budget shrink alike to fit it', () => {
     nodeSegmentLength: 20,
     edgeLength: 5,
   }
-  const lengthsAt = (budget: number) =>
-    routeNodes(graph, deletions, routes, bp => bp, opts, budget).map(
-      n => n.length,
-    )
-  // 1 -> 3 skips 2's 20 kb, so its route wants 10 kb
-  expect(lengthsAt(Infinity)).toEqual([10_000])
-  expect(lengthsAt(2500)).toEqual([2500])
+  return routeNodes(
+    graph,
+    deletions,
+    routes,
+    bp => bp,
+    opts,
+    budget,
+    reference,
+  ).map(n => n.length)
+}
+
+test('a route is as long as its skip from 18% of the reference, half as long under 9%, and between them between', () => {
+  // 1 -> 3 skips 2's 20 kb
+  expect(routeLengths(36_000)).toEqual([20_000])
+  expect(routeLengths(20_000 / 0.18)).toEqual([20_000])
+  expect(routeLengths(20_000 / 0.135)).toEqual([15_000])
+  expect(routeLengths(20_000 / 0.09)).toEqual([10_000])
+  expect(routeLengths(1_000_000)).toEqual([10_000])
+})
+
+test('routes over their budget shrink alike to fit it', () => {
+  expect(routeLengths(36_000, 2500)).toEqual([2500])
 })
 
 test('a route node never merges into a run', () => {
@@ -108,10 +123,11 @@ test('a force layout lays the deletion out as a route between its ends', async (
   expect(nearest(route!.at(-1)!, to)).toBeLessThan(
     nearest(route!.at(-1)!, from),
   )
-  // half the skipped reference, give or take the simulation
+  // 20 kb of 36 kb, so as long as the skipped reference, give or take the
+  // simulation
   const skipped = length(result.nodePositions['2+']!)
-  expect(length(route!)).toBeGreaterThan(skipped * 0.25)
-  expect(length(route!)).toBeLessThan(skipped * 0.75)
+  expect(length(route!)).toBeGreaterThan(skipped * 0.75)
+  expect(length(route!)).toBeLessThan(skipped * 1.25)
   expect(result.extent).toBeDefined()
 })
 

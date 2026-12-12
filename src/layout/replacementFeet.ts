@@ -1,18 +1,19 @@
-import { isLoadedBackbone, readsAsReference } from '../anchoredNodes'
+import {
+  isBackbone,
+  isLoadedBackbone,
+  readsAsReference,
+} from '../anchoredNodes'
 import { linkKey } from '../gfa/linkKey'
 import { referenceVisits } from '../pathAnchoring'
 import { stepVisits } from '../stepVisits'
 import { ownStrand } from '../util/geometry'
 import { addTo } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
+import { loopsOf } from './drawnScale'
 import { unclipped } from './trimToWindow'
 
 import type { AnchoredNode } from '../anchoredNodes'
 import type { Graph } from '../types'
-
-// An allele far shorter than the reference it replaces is padded by route
-// nodes on its links to this share of that reference, drawn dashed
-export const PADDED_SHARE = 0.5
 
 interface Skipped {
   refName: string
@@ -76,11 +77,88 @@ function loadedReference(nodes: readonly AnchoredNode[]) {
   }
 }
 
-// The first and last links of each walk's run off the reference that is a
-// forward skip under PADDED_SHARE of what it replaces, unless a run
-// replacing less takes them. Nothing without walks or on a collapsed repeat.
+// The links an allele shorter than the reference it replaces is padded on, by
+// route nodes drawn dashed, to the length of that reference
 export function paddedFeet(cut: Graph) {
   const graph = unclipped(cut)
+  return graph.paths?.length ? walkFeet(graph) : linkFeet(graph)
+}
+
+// Without walks an allele is a group of nodes off the reference that two
+// links join to it, one where the replaced stretch opens and one where it
+// closes
+function linkFeet(graph: Graph): PaddedFoot[] {
+  const byId = new Map(graph.nodes.map(n => [n.id, n]))
+  const loadedBetween = loadedReference(graph.nodes.filter(isLoadedBackbone))
+  const groups = loopsOf(graph)
+  const groupOf = new Map(
+    groups.flatMap((members, group) =>
+      members.map(member => [member.id, group] as const),
+    ),
+  )
+  const joins = groups.map(
+    (): { link: number; anchor: AnchoredNode; opens: boolean }[] => [],
+  )
+  graph.edges.forEach((edge, link) => {
+    const from = byId.get(edge.from)
+    const leaves = !!from && isBackbone(from)
+    const anchor = leaves ? from : byId.get(edge.to)
+    const group = groupOf.get(leaves ? edge.to : edge.from)
+    if (anchor && isBackbone(anchor) && group !== undefined) {
+      const strand = leaves
+        ? (edge.fromStrand ?? ownStrand(edge.from))
+        : (edge.toStrand ?? ownStrand(edge.to))
+      joins[group]!.push({
+        link,
+        anchor,
+        opens: readsAsReference(anchor, strand) === leaves,
+      })
+    }
+  })
+  return groups
+    .flatMap((members, group) => {
+      const found = joins[group]!
+      const opens = found.find(join => join.opens)?.anchor
+      const closes = found.find(join => !join.opens)?.anchor
+      const skipped =
+        found.length === 2 &&
+        isLoadedBackbone(opens) &&
+        isLoadedBackbone(closes) &&
+        opens.stable.refName === closes.stable.refName &&
+        closes.stable.start > opens.stable.start + opens.length &&
+        members.every(member => !member.placeholder)
+          ? {
+              refName: opens.stable.refName,
+              start: opens.stable.start + opens.length,
+              end: closes.stable.start,
+            }
+          : undefined
+      const replacedBp = skipped ? loadedBetween(skipped) : 0
+      const ownBp = members.reduce((sum, member) => sum + member.length, 0)
+      return skipped && ownBp < replacedBp
+        ? found.map(({ link }) => {
+            const edge = graph.edges[link]!
+            return {
+              edgeIndex: link,
+              from: edge.from,
+              to: edge.to,
+              ...(edge.fromStrand ? { fromStrand: edge.fromStrand } : {}),
+              ...(edge.toStrand ? { toStrand: edge.toStrand } : {}),
+              ...skipped,
+              replacedBp,
+              nodes: members.map(member => member.id),
+              sameStretch: true,
+            }
+          })
+        : []
+    })
+    .sort((a, b) => a.edgeIndex - b.edgeIndex)
+}
+
+// With walks, the first and last links of each walk's run off the reference
+// that is a forward skip shorter than what it replaces, unless a run replacing
+// less takes them. Nothing on a collapsed repeat.
+function walkFeet(graph: Graph) {
   const byId = new Map(graph.nodes.map(n => [n.id, n]))
   const visits = graph.pathVisits
   const visitsOf = referenceVisits(graph)
@@ -140,7 +218,7 @@ export function paddedFeet(cut: Graph) {
         (sum, id) => sum + (byId.get(id)?.length ?? 0),
         0,
       )
-      const padded = ownBp < replacedBp * PADDED_SHARE
+      const padded = ownBp < replacedBp
       for (const link of runLinks) {
         replacing.set(
           link,
@@ -195,8 +273,12 @@ export function paddedFeet(cut: Graph) {
   return [...feet.values()].sort((a, b) => a.edgeIndex - b.edgeIndex)
 }
 
-// The padded feet whose route on the engine's scale is at least the engine's
-// shortest node, each with that route's drawn length
+// The engine draws its shortest nodes longer than asked: an arm of three at
+// `least` came out 1.23 times the reference it was padded to
+const SHORTEST_ROUTE_IN_ENGINE_MINIMUMS = 2
+
+// The padded feet whose route on the engine's scale the engine draws at the
+// length asked, each with that route's drawn length
 export function footRoutes(
   feet: readonly PaddedFoot[],
   drawnOf: (bp: number) => number,
@@ -204,8 +286,9 @@ export function footRoutes(
   least: number,
 ) {
   return feet.flatMap(foot => {
-    const drawn =
-      (drawnOf(foot.replacedBp) * PADDED_SHARE - ownDrawn(foot.nodes)) / 2
-    return drawn >= least ? [{ ...foot, drawn }] : []
+    const drawn = (drawnOf(foot.replacedBp) - ownDrawn(foot.nodes)) / 2
+    return drawn >= SHORTEST_ROUTE_IN_ENGINE_MINIMUMS * least
+      ? [{ ...foot, drawn }]
+      : []
   })
 }

@@ -89,12 +89,14 @@ const fiveWith = (walk: string, reference = '>r1>r2>r3>r4>r5') =>
     'five',
   )
 
-test('an allele under half the reference it replaces pads both its links to the reference, one over half none', () => {
-  expect(named(replacement(2))).toEqual([
+test('an allele shorter than the reference it replaces pads both its links to the reference, one as long none', () => {
+  const feet = [
     ['r1', 'x', 1839],
     ['x', 'r3', 1839],
-  ])
-  expect(named(replacement(1000))).toEqual([])
+  ]
+  expect(named(replacement(2))).toEqual(feet)
+  expect(named(replacement(1000))).toEqual(feet)
+  expect(named(replacement(1839))).toEqual([])
 })
 
 test('a skip forward on one pass is padded, and a tandem duplication, an inversion and a revisited node, each with a 1 bp junction, are not', () => {
@@ -119,20 +121,92 @@ test('a walk that reads the reference in reverse is padded, whichever order the 
   expect(named({ ...graph, paths: graph.paths?.toReversed() })).toEqual(feet)
 })
 
-test('a graph without walks pads nothing', () => {
-  const rgfa = gfaGraph(
+// 1,839 bp of chr5 between 2 kb flanks, with `own` off the reference
+const withoutWalks = (own: [string, number][], links: string[]) =>
+  gfaGraph(
     [
       'S\tr1\t*\tLN:i:2000\tSN:Z:chr5\tSO:i:0\tSR:i:0',
       'S\tr2\t*\tLN:i:1839\tSN:Z:chr5\tSO:i:2000\tSR:i:0',
       'S\tr3\t*\tLN:i:2000\tSN:Z:chr5\tSO:i:3839\tSR:i:0',
-      'S\tx\t*\tLN:i:2\tSN:Z:HG01109#1#c\tSO:i:0\tSR:i:1',
+      ...own.map(
+        ([name, bp]) =>
+          `S\t${name}\t*\tLN:i:${bp}\tSN:Z:HG01109#1#c\tSO:i:0\tSR:i:1`,
+      ),
       'L\tr1\t+\tr2\t+\t0M',
       'L\tr2\t+\tr3\t+\t0M',
-      'L\tr1\t+\tx\t+\t0M',
-      'L\tx\t+\tr3\t+\t0M',
+      ...links,
     ].join('\n'),
   )
-  expect(paddedFeet(rgfa)).toEqual([])
+
+test('without walks, nodes off the reference that two links join to it, shorter than the reference between, pad both links', () => {
+  expect(
+    named(
+      withoutWalks([['x', 2]], ['L\tr1\t+\tx\t+\t0M', 'L\tx\t+\tr3\t+\t0M']),
+    ),
+  ).toEqual([
+    ['r1', 'x', 1839],
+    ['x', 'r3', 1839],
+  ])
+  expect(
+    named(
+      withoutWalks(
+        [
+          ['x', 2],
+          ['y', 1000],
+        ],
+        ['L\tr1\t+\tx\t+\t0M', 'L\tx\t+\ty\t+\t0M', 'L\ty\t+\tr3\t+\t0M'],
+      ),
+    ),
+  ).toEqual([
+    ['r1', 'x', 1839],
+    ['y', 'r3', 1839],
+  ])
+})
+
+test('without walks, a link written from the other strand pads as the same link does', () => {
+  const feet = paddedFeet(
+    withoutWalks([['x', 2]], ['L\tr3\t-\tx\t-\t0M', 'L\tx\t-\tr1\t-\t0M']),
+  )
+  expect(feet.map(f => [f.edgeIndex, f.start, f.end, f.replacedBp])).toEqual([
+    [2, 2000, 3839, 1839],
+    [3, 2000, 3839, 1839],
+  ])
+})
+
+test.each<[string, [string, number][], string[]]>([
+  [
+    'an allele as long as the reference between',
+    [['x', 1839]],
+    ['L\tr1\t+\tx\t+\t0M', 'L\tx\t+\tr3\t+\t0M'],
+  ],
+  [
+    'nodes a third link joins to the reference',
+    [['x', 2]],
+    ['L\tr1\t+\tx\t+\t0M', 'L\tx\t+\tr3\t+\t0M', 'L\tr2\t+\tx\t+\t0M'],
+  ],
+  ['an insertion', [['x', 2]], ['L\tr2\t+\tx\t+\t0M', 'L\tx\t+\tr3\t+\t0M']],
+  [
+    'a tandem duplication',
+    [['x', 2]],
+    ['L\tr2\t+\tx\t+\t0M', 'L\tx\t+\tr2\t+\t0M'],
+  ],
+  ['an inversion', [['x', 2]], ['L\tr1\t+\tx\t+\t0M', 'L\tx\t+\tr2\t-\t0M']],
+  ['a tail', [['x', 2]], ['L\tr1\t+\tx\t+\t0M']],
+])('without walks, %s pads nothing', (_, own, links) => {
+  expect(paddedFeet(withoutWalks(own, links))).toEqual([])
+})
+
+test('without walks, a 2 bp replacement of 1.8 kb gets a route on each link', async () => {
+  const { result } = await forceLayout(
+    withoutWalks([['x', 2]], ['L\tr1\t+\tx\t+\t0M', 'L\tx\t+\tr3\t+\t0M']),
+    settings,
+    engine,
+  )
+  expect(
+    Object.keys(result.deletionRoutes ?? {})
+      .map(Number)
+      .toSorted((a, b) => a - b),
+  ).toEqual([2, 3])
 })
 
 test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, and its feet lie apart on screen', async () => {
@@ -152,8 +226,8 @@ test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, and its fee
     length(routes[2]!) +
     length(routes[3]!) +
     length(result.nodePositions[id('x')]!)
-  expect(arm).toBeGreaterThan(replaced * 0.3)
-  expect(arm).toBeLessThan(replaced * 0.8)
+  expect(arm).toBeGreaterThan(replaced * 0.75)
+  expect(arm).toBeLessThan(replaced * 1.25)
   expect(Math.hypot(leave.x - rejoin.x, leave.y - rejoin.y)).toBeGreaterThan(
     replaced * 0.2,
   )
@@ -517,7 +591,9 @@ async function drawnAtFit(graph: Graph, widestPx = NODE_PX) {
 // review 4: 13 bp eight of nine walks carry in place of 4 kb, about 29 px of
 // reference at the fit, had both feet left out under their 6 px strokes and
 // was drawn about 10 px from each reference end, joined to neither; 4 kb now
-// folds there, under 2π strokes, so 6 kb, about 44 px, is the shortest drawn
+// folds there, under 2π strokes, so 6 kb, about 44 px, is the shortest drawn.
+// Padded to the whole of what it replaces, each foot spans over the three
+// strokes an arch needs at either width
 test.each([8, 1])(
   'at the fit, a short allele %i of 8 haplotypes carry in place of 6 kb is drawn linked to the reference at each end, in px',
   async carriers => {
@@ -582,8 +658,8 @@ test.each([8, 1])(
         drawn.at(-1)!.y - drawn[0]!.y,
       )
       const stroke = strokes[0]!.thickness * 2
-      expect(span < 3 * stroke).toBe(carriers === 8)
-      expect(strokes.every(s => s.skip === true)).toBe(carriers === 1)
+      expect(span).toBeGreaterThan(3 * stroke)
+      expect(strokes.every(s => s.skip === true)).toBe(true)
     }
   },
   60_000,

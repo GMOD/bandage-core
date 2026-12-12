@@ -43,7 +43,7 @@ import type { PaddedFoot } from './layout/replacementFeet'
 import type { LayoutEngineKind } from './layoutEngines'
 import type { LayoutQuality } from './layoutQualities'
 import type { ReferenceSpan } from './referenceSpan'
-import type { Graph, LayoutResult, NodeSegment } from './types'
+import type { Graph, GraphNode, LayoutResult, NodeSegment } from './types'
 
 // The graph a view draws, from GFA text to layouts, with no host in it: the
 // GraphGenomeView model and a standalone page both drive this.
@@ -325,6 +325,11 @@ export async function forceLayout(
       ? scaledAs
       : layoutScaling(runs, spread, loopFloor(sized))
   const drawnOf = drawnLengthOf(runs, spread)
+  const drawnTotal = (nodes: readonly GraphNode[]) =>
+    nodes.reduce(
+      (sum, n) => sum + drawnNodeLength(engineScaling.opts, n.length),
+      0,
+    )
   const { result, duration } = await engine(
     engineRequest(
       merged.graph,
@@ -338,10 +343,8 @@ export async function forceLayout(
             routed.routes,
             drawnOf,
             engineScaling.opts,
-            engineScaling.nodes.reduce(
-              (sum, n) => sum + drawnNodeLength(engineScaling.opts, n.length),
-              0,
-            ),
+            drawnTotal(engineScaling.nodes),
+            drawnTotal(engineScaling.nodes.filter(isBackbone)),
             feet,
           ),
         ],

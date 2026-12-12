@@ -53,6 +53,14 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   Branching links, skips and strand-flipping links always keep their heads
 - A skip whose route would lie over the nodes it skips (within
   `ALONG_STRETCH_PX`) is drawn as an arch instead
+- A force layout lays a skip out as a node of its own. Where the reference it
+  skips is under 9% of the reference drawn, the node is half as long as that
+  reference, which draws as a ring on the skip. From 18% it is as long, so the
+  two draw as a lens and the reference stays level (`routeShareOfSkip`)
+- An allele shorter than the reference it replaces is laid out as long as that
+  reference, the difference drawn as a skip at each end (`paddedFeet`). Without
+  walks, an allele is a group of nodes off the reference that two links join to
+  it
 - With walks, every skip is one solid arch in link ink at its walks' width,
   painted over the nodes (`arch` on the stroke). Without walks, as the rGFA
   track draws, a skip long on screen is dashed as wide as its link and a short

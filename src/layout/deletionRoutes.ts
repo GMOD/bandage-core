@@ -8,11 +8,27 @@ import type { BandageScaleOpts } from './drawnScale'
 
 // A deletion is a bubble whose own arm is a bare link. A force layout runs that
 // link through a node of its own, so the simulation makes room for the arm like
-// any other and the drawing follows where it went. The node is half as long as
-// the reference it skips: long enough to read as a route, short enough to read
-// as the shortcut it is. Its id starts with ROUTE_ID, which the stress
-// engine's placement arches over the backbone.
-const ROUTE_FRACTION = 0.5
+// any other and the drawing follows where it went. Its id starts with ROUTE_ID,
+// which the stress engine's placement arches over the backbone.
+//
+// The node of a skip that is a small share of the reference is half as long as
+// what it skips, which draws as a ring on it. From a large share it is as
+// long, so the two draw as a lens and the reference stays level (ADR-008).
+const SMALL_SKIP_ROUTE = 0.5
+const SMALL_SKIP_SHARE_OF_REFERENCE = 0.09
+const LARGE_SKIP_SHARE_OF_REFERENCE = 0.18
+
+export function routeShareOfSkip(shareOfReference: number) {
+  const t = Math.min(
+    1,
+    Math.max(
+      0,
+      (shareOfReference - SMALL_SKIP_SHARE_OF_REFERENCE) /
+        (LARGE_SKIP_SHARE_OF_REFERENCE - SMALL_SKIP_SHARE_OF_REFERENCE),
+    ),
+  )
+  return SMALL_SKIP_ROUTE + (1 - SMALL_SKIP_ROUTE) * t * t * (3 - 2 * t)
+}
 
 export type DeletionRoutes = Record<number, NodeSegment[]>
 
@@ -78,8 +94,10 @@ export function withDeletionRoutes(
 }
 
 // The route nodes as the engine takes them, each `length` in whatever unit
-// `opts` turns into drawn length: a deletion's half the reference it skips,
-// a padded foot's the drawn length it wants. Together they draw no longer
+// `opts` turns into drawn length. A deletion's is its skip's drawn length
+// times `routeShareOfSkip` of the share that is of `reference`, the reference's
+// drawn length, and a padded foot's the drawn length it wants. Together they
+// draw no longer
 // than `budget`, the drawn length of everything else laid out, shrunk alike
 // to fit: the engine's work grows with drawn length, and a cut with hundreds
 // of deletions to segments far along the reference, as a collapsed repeat's
@@ -91,17 +109,20 @@ export function routeNodes(
   drawnOf: (bp: number) => number,
   opts: BandageScaleOpts,
   budget: number,
+  reference: number,
   feet: { edgeIndex: number; drawn: number }[] = [],
 ): GraphNode[] {
   const lengths = new Map(graph.nodes.map(n => [n.id, n.length]))
   const routed = [
-    ...deletions.map(d => ({
-      edgeIndex: d.edgeIndex,
-      drawn:
-        drawnOf(
-          d.bypassed.reduce((sum, id) => sum + (lengths.get(id) ?? 0), 0),
-        ) * ROUTE_FRACTION,
-    })),
+    ...deletions.map(d => {
+      const skip = drawnOf(
+        d.bypassed.reduce((sum, id) => sum + (lengths.get(id) ?? 0), 0),
+      )
+      return {
+        edgeIndex: d.edgeIndex,
+        drawn: skip * routeShareOfSkip(skip / reference),
+      }
+    }),
     ...feet,
   ]
   const wanted = routed.map(({ drawn }) =>
