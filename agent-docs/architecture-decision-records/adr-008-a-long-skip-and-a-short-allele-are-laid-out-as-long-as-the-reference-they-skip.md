@@ -49,8 +49,11 @@
   then shortens the routes: KIR's two 14.7 kb skips, 15% of its reference each,
   were 7% of what is drawn and stayed at half.
 - **The share in px at the pane's fit.** Not built. A layout under the default
-  spread is the same at every pane size (`engineKey`), and with a px rule a host
-  would lay the graph out again at each resize.
+  spread is filed under one key at every pane size (`engineKey`), and with a px
+  rule a host would lay the graph out again at each resize. An anchored graph's
+  loops already turn clear of other ink in px at the fit (`standClear`, ADR-006),
+  so a fresh layout at 100 px of height and at 800 differs there, and a host
+  that resizes keeps the layout it first drew.
 - **A padded route down to the engine's shortest node.** The engine draws its
   shortest nodes longer than asked. An arm of two such routes and a 13 bp allele
   came out 1.23 times the 1,262 bp of reference it replaces. With routes from
