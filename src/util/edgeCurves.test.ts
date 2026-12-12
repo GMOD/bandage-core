@@ -75,7 +75,7 @@ test('a row layout and an isotropic one at the same scales are derived apart', (
 // whole construction was mostly work the geometry pass had just done. Asserted
 // by object identity rather than by shape, because equal-looking curves derived
 // twice is exactly the state this replaced.
-test('the drawing and the hit index draw from the same curve objects', () => {
+test('the drawing and a hit index given its smallPx draw from the same curve objects, and another smallPx derives its own', () => {
   const positions = layout()
   const batch = buildGeometry({
     nodePositions: positions,
@@ -112,6 +112,7 @@ test('the drawing and the hit index draw from the same curve objects', () => {
   expect(smallPx).toBe(smallSitePx(10))
   expect(batch.edgeCurves[0]!.curves).toBe(shared.get(0))
   expect(index.getCurves(0)).toBe(shared.get(0))
+  expect(baseEdgeCurves(positions, graph, iso, undefined, 0)).not.toBe(shared)
 })
 
 // A zoom changes the curve — control-point extension is clamped in screen terms

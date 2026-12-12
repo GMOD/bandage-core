@@ -536,7 +536,7 @@ export function referencePxPerBpAt(
   )
 }
 
-export const deepestAxis = (axis: AxisScale): AxisScale => ({
+const deepestAxis = (axis: AxisScale): AxisScale => ({
   ...axis,
   scaleX: MAX_ZOOM,
   scaleY: axis.pixelRows ? axis.scaleY : MAX_ZOOM,
@@ -549,6 +549,32 @@ export const foldLinePx = (
   deepestPxPerBp: number,
   smallPx: number,
 ) => (bp * deepestPxPerBp >= smallPx ? smallPx : SMALL_SITE_PX)
+
+const deepestPxPerBpCache = weakMemo<Record<string, NodeSegment[]>, number>()
+
+// The reference's px a bp at the deepest zoom of an axis, held apart from its
+// px a bp at the axis so that neither replaces the other
+export function deepestReferencePxPerBpAt(
+  nodes: readonly GraphNode[],
+  positions: Record<string, NodeSegment[]>,
+  axis: AxisScale,
+  version = 0,
+) {
+  const deepest = deepestAxis(axis)
+  return deepestPxPerBpCache(
+    positions,
+    [nodes, deepest.scaleX, deepest.scaleY, version],
+    () => {
+      const backbone = nodes.filter(isLoadedBackbone)
+      return referencePxPerBp(
+        backbone.map(node => node.id),
+        backbone.reduce((sum, node) => sum + node.length, 0),
+        positions,
+        deepest,
+      )
+    },
+  )
+}
 
 const unitsFor = (
   graph: Graph,

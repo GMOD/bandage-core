@@ -1,7 +1,7 @@
 import { deletionEdges, edgeCurvesOf } from '../deletionEdges'
 import {
   SMALL_SITE_PX,
-  deepestAxis,
+  deepestReferencePxPerBpAt,
   foldLinePx,
   referencePxPerBpAt,
 } from '../levelOfDetail'
@@ -143,7 +143,8 @@ export function baseEdgeCurves(
   routes?: DeletionRoutes,
   // LayoutResult.stranded: links join the ends their strands name
   stranded = false,
-  // the px a skip is folded under, Fold.smallPx: a skip under it lifts no arch
+  // Fold.smallPx: a skip under the line the fold holds it to, foldLinePx,
+  // lifts no arch
   smallPx = SMALL_SITE_PX,
 ): EdgeCurves {
   return cache(
@@ -221,10 +222,10 @@ export function baseEdgeCurves(
           axis,
           version,
         )
-        const deepestPxPerBp = referencePxPerBpAt(
+        const deepestPxPerBp = deepestReferencePxPerBpAt(
           graph.nodes,
           nodePositions,
-          deepestAxis(axis),
+          axis,
           version,
         )
         const { spans, levels, alone } = sitesCache(

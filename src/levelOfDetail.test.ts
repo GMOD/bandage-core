@@ -19,7 +19,7 @@ import { nodeInk } from './renderer/graphPaint'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { baseEdgeCurves } from './util/edgeCurves'
 import { findHoveredEdge, findHoveredNode } from './util/hitDetection'
-import { minOf } from './util/minMax'
+import { maxOf, minOf } from './util/minMax'
 import { walkLift } from './walkHighlight'
 import { MAX_ZOOM } from './zoomLimits'
 
@@ -1206,11 +1206,11 @@ describe("a skip's arch in a force layout, over three nested skips of 20, 25 and
       folded: batch.collapsed?.sites.length,
       rise:
         scale *
-        minOf(
+        maxOf(
           batch.edgeCurves
             .slice(run.start, run.start + run.count)
             .flatMap(stroke => stroke.curves)
-            .flatMap(c => [c.cy0, c.cy1]),
+            .flatMap(c => [Math.abs(c.cy0), Math.abs(c.cy1)]),
         ),
     }
   }
@@ -1227,7 +1227,7 @@ describe("a skip's arch in a force layout, over three nested skips of 20, 25 and
     expect(over.folded).toBe(3)
     expect(over.rise).toBe(alone.rise)
     expect(shown.folded).toBe(0)
-    expect(shown.rise).not.toBe(alone.rise)
+    expect(shown.rise).toBeGreaterThan(alone.rise)
     expect(rise(graph, positions, 0.01)).toEqual(over)
   })
 
@@ -1238,7 +1238,9 @@ describe("a skip's arch in a force layout, over three nested skips of 20, 25 and
     const shown = rise(graph, positions, MAX_ZOOM, SMALL_SITES)
     expect(drawn.folded).toBe(0)
     expect(drawn.rise).toBe(shown.rise)
-    expect(drawn.rise).not.toBe(rise(nested([]), positions, MAX_ZOOM).rise)
+    expect(drawn.rise).toBeGreaterThan(
+      rise(nested([]), positions, MAX_ZOOM).rise,
+    )
   })
 })
 
