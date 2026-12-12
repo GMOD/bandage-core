@@ -1,3 +1,23 @@
+## [30.2.0](https://github.com/GMOD/bandage-core/compare/v30.1.0...v30.2.0) (2026-12-12)
+
+### Other Changes
+
+- In a force layout an allele too small to draw in place of reference that is not draws as one skip of that reference: MHC class II's 1 bp node in place of 24 kb and CFH's 2.5 kb in place of 31.1 kb were a dark dot between two dashed links, and are one dashed arch, CFH's labelled 31.1 kb ([8e711b5](https://github.com/GMOD/bandage-core/commit/8e711b5fdae6fab4f9c7d90c1fdf23578c4751a8))
+
+  A skip allele (collapsed.skipAlleles, by each of its links) is a chain of nodes off the reference whose two links to it the layout routed, as it routes a forward replacement's (ADR-008's paddedFeet), whose own bp comes to under the fold's line at the reference's px a bp while the reference between its attachments does not. Its nodes are left out, its first link along the reference draws both links as one line from the reference to the reference, straight across where the allele was, marked a skip, and its second link draws nothing. The layout and its routes are as before.
+
+  It is not taken on a thread fold, with small sites shown, with a walk lifted, with a ribbon a walk, with links not shown or one of its links hidden, or where the deepest zoom would not draw the allele again. A duplication's links are not routed, so it is never one, and a layout other than force routes nothing.
+
+  - The pointer finds each half as its own link, whose hover text is the replaced reference, and neither the links between the allele's nodes nor the nodes.
+  - figureData lists the one line under the first link, from the reference node it leaves to the one it rejoins, with the reference bp it skips, and neither the second link nor the nodes.
+  - layoutLabels labels it where its source passes skipAlleles, as it passes folded; bandage-figure does.
+
+  Of 15 loci at 1000 px and the six figures in figures/, MHC class II and CFH change. CFH draws no node off the reference at overview: its 8 kb allele in place of 19.3 kb is under its 16 kb limit as well.
+
+  The tests of padded feet in replacementFeet.test.ts keep each link's own checks with small sites shown and add the one line's beside them.
+
+  A subagent review of the first cut found it took a duplication's links as a skip (RHD drew 15), left an allele out with nothing in its place where its links were hidden, and found the links between the allele's nodes under the pointer; routing-only alleles and the checks above answer each.
+
 ## [30.1.0](https://github.com/GMOD/bandage-core/compare/v30.0.0...v30.1.0) (2026-12-12)
 
 ### Other Changes
