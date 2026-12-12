@@ -1,3 +1,44 @@
+## [30.1.0](https://github.com/GMOD/bandage-core/compare/v30.0.0...v30.1.0) (2026-12-12)
+
+### Other Changes
+
+- A skip's arch in a graph without walks rises no higher for the skips inside it under 3 px, which since 1028b3c8 fold: it rose a level for each, as it did when such a graph folded nothing, and bowed over links no longer drawn ([6990404](https://github.com/GMOD/bandage-core/commit/699040481f0d7be89efc9d2db7e5806bfc48e97d))
+
+  The arch levels leave out a skip under SMALL_SITE_PX at the reference's px a bp on every graph, as they did only on one with walks. With sites.small.show a graph without walks now levels its arches as one with walks does, so a skip under 3 px lifts no arch over it. The gallery's default drawings are unchanged, their arches following the force layout's routes; a skip between 3 px and a force layout's 2π limit still folds and still lifts the arch over it, with walks or without, as before.
+- A skip's arch in a force layout rises no higher for the skips inside it that fold under 2π node thicknesses, so CFH's 84.7 kb arch draws a level lower, and hover reaches as far as the widest node drawn ([8cd2973](https://github.com/GMOD/bandage-core/commit/8cd29732fb2c0aeef2868d40905b5a46ee80c07d))
+
+  69904048 left the arch levels counting every skip of 3 px or more, while a force layout folds skips up to 2π times the widest node (37.7 px at the default 6 px). An arch therefore still rose a level for each folded skip between the two. baseEdgeCurves now takes the fold's limit as smallPx, GeometryBuilder passes the limit it folds by, and findHoveredEdge reads it from the collapsed it is given, so the hit index tests the arch drawn. With sites.small.show the limit stays 3 px and such skips lift the arch as before. A caller that passes no smallPx, as the JBrowse plugin's fitViews does, gets 3 px.
+
+  Of the gallery's five graphs without walks in force and ordered layouts and the figures in figures/, only CFH's force drawing changes.
+
+  graphPaint's widest is now the widest node drawn, which 1028b3c8 added beside it as widestDrawn. nodeInk's maxHalfWidthPx read the last px of the width scale's range, which is wider than any node where none reaches it and thinner than the widest where the range's last px is not its largest.
+- A force layout lays a skip of 18% of the reference or more out as long as the reference it skips, and an allele shorter than the reference it replaces as long as that reference, with walks or, without them, read off the links (ADR-008), so C4's reference no longer arches over its 32.7 kb deletion, CFH's no longer curls round the 2.5 kb and 8 kb alleles at its right end, and MHC class II's runs level past a short allele: of 64 drawings a locus (32 FMMM seeds, in the pipeline's order and shuffled) all 64 change at C4, CFH, chr1 paths, KIR, MHC class II, GAP571, KIV-2, yeast chr1 and E. coli rGFA, seed 1 included, and none at AMY1, HBB, the chrY palindrome, RHD, E. coli pggb or the assembly graph. A skip under 9% of the reference keeps a route half as long, so C4's 6.4 kb skip stays a ring, a padded route is at least twice the engine's shortest node, and the figures in img/ draw as before ([897583e](https://github.com/GMOD/bandage-core/commit/897583ed60ae3d980422189621174afca262bbb4))
+- A skip's arch follows the spec's small-sites switch on one graph and layout: since 8cd29732 it kept the height of whichever setting drew first, until the next zoom ([1635954](https://github.com/GMOD/bandage-core/commit/1635954b347bf481f39d286662bc8b50b6dad46b))
+
+  baseEdgeCurves held its curves against the positions, axis and deletions but not the smallPx that levels them, so showing small sites, hiding them or changing the widest node's width on a layout already drawn reused the other setting's arches, and a caller passing no smallPx before a force build left the build with arches levelled at 3 px. smallPx is now in the key. Found by subagent review.
+
+  A skip the fold draws because no zoom lifts it to 2π node thicknesses now lifts the arch over it: the arch levels took every skip under smallPx as folded, where the fold holds such a skip to SMALL_SITE_PX. Both read the line from foldLinePx.
+
+  The test that the drawing and the hit index share curve objects passes the hit index the drawing's collapsed.smallPx, as findHoveredEdge does.
+- StandClear reads its ink from cells it finds by number and keeps each group's cells, and gives up on a turn once it costs as much as the best so far: a reference with a touching loop at each of 800 junctions is placed in about 1 s where it took 6 ([8f13c3c](https://github.com/GMOD/bandage-core/commit/8f13c3c9bc8d580ad35daf1870eb1aa05075cef5))
+
+  Each sample asked the ink twice, building a string key for every cell it looked in, and taking a group's ink away read every cell of the drawing. A sample now asks once, looking first in the cells within the touching width for ink that touches and further only where it found none near.
+
+  Of 400 random drawings with loops at random turns, half of them at negative coordinates, 6,396 loops moved and each drawing comes out as it did. One case differs: a sample within a rounding error below a cell's edge skipped the next cell, since the cell was found by dividing the shifted coordinate, and so missed ink there. It is now seen, so a loop that lay over such ink unturned is turned; no random drawing held one.
+- StandClear's tests record which turn a loop takes, so a change to its ink index or its cost shows: a tail's first turn clear of ink within three touching widths, the same at negative coordinates, a tail ringed by ink taking the turn that crosses least, three loops on one foot placed in turn, 40 loops at random turns, and ink a rounding error past a cell's edge ([6bda7ba](https://github.com/GMOD/bandage-core/commit/6bda7ba72671ecbc0e433705ca8b8f15ce19c4fb))
+
+  The five tests before these asked only that a turned loop end off the ink. A copy of standClear that never looked past the cells beside a sample, one that emptied every group's ink from a cell a moved group shared, one that looked a cell to the side, and one that gave up on a turn at half the best cost each passed them; each now fails. The version before 8f13c3c9 passes all but the cell's-edge test, which is the one drawing that commit changed.
+- The arch tests measure an arch's peak and say it rises, the shared-curves test fails without smallPx in the key, and the reference's px a bp at the deepest zoom has a memo of its own ([b724b29](https://github.com/GMOD/bandage-core/commit/b724b29f2dbac150bda0109aa27ac0e3e2d898c2))
+
+  From a subagent review of 1635954b, which found its code right and these around it wrong:
+
+  - The tests of an arch over nested skips took the least control-point y, which falls as the arch rises, and asserted only that it differed. They take the farthest control point and assert the arch is higher.
+  - The test that the drawing and the hit index share curve objects passed with smallPx out of the key. It now also asserts that a call with another smallPx derives its own curves.
+  - baseEdgeCurves asked referencePxPerBpAt for a second axis, and that memo holds one entry a layout, so labelLayout's call after it missed on every zoom step and drag frame. deepestReferencePxPerBpAt holds the deepest zoom's value apart, and deepestAxis is private again.
+  - docs/drawing.md and the smallPx parameter said a skip under smallPx lifts no arch. A skip no zoom draws that long is held to SMALL_SITE_PX, by foldLinePx.
+
+  The arch levels and the fold still differ, as before 1635954b, for a skip under 3 px at every zoom (drawn, lifts nothing), a skip between copies of a repeat (deletionEdges measures the nearest pair of visits, the fold stable.start), a thread fold (folded by bp, levelled by px) and a skip the fold never weighs.
+
 ## [30.0.0](https://github.com/GMOD/bandage-core/compare/v29.1.3...v30.0.0) (2026-12-12)
 
 ### Other Changes
