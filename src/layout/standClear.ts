@@ -26,6 +26,9 @@ const TURNS = Array.from({ length: 23 }, (_, i) => {
   return ((i % 2 === 0 ? k : -k) * Math.PI) / 12
 })
 const REFERENCE = -1
+const APART = 0
+const NEAR = 1
+const TOUCHING = 2
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -58,50 +61,91 @@ const turned = (p: NodeSegment, about: Point, angle: number) => {
   }
 }
 
+interface Mark {
+  p: Point
+  owner: number
+}
+
 class Ink {
-  private cells = new Map<string, { p: Point; owner: number }[]>()
+  private columns = new Map<number, Map<number, Mark[]>>()
+  private cellsOf = new Map<number, Set<Mark[]>>()
 
   constructor(private cell: number) {}
 
-  private key(x: number, y: number) {
-    return `${Math.floor(x / this.cell)},${Math.floor(y / this.cell)}`
+  private cellAt(cx: number, cy: number) {
+    const column = this.columns.get(cx) ?? new Map<number, Mark[]>()
+    const cell = column.get(cy) ?? []
+    this.columns.set(cx, column)
+    column.set(cy, cell)
+    return cell
   }
 
   add(owner: number, points: readonly Point[]) {
+    const cells = this.cellsOf.get(owner) ?? new Set<Mark[]>()
+    this.cellsOf.set(owner, cells)
     for (const p of points) {
-      const key = this.key(p.x, p.y)
-      const cell = this.cells.get(key)
-      if (cell) {
-        cell.push({ p, owner })
-      } else {
-        this.cells.set(key, [{ p, owner }])
-      }
+      const cell = this.cellAt(
+        Math.floor(p.x / this.cell),
+        Math.floor(p.y / this.cell),
+      )
+      cell.push({ p, owner })
+      cells.add(cell)
     }
   }
 
   remove(owner: number) {
-    for (const [key, cell] of this.cells) {
-      if (cell.some(e => e.owner === owner)) {
-        this.cells.set(
-          key,
-          cell.filter(e => e.owner !== owner),
-        )
+    for (const cell of this.cellsOf.get(owner) ?? []) {
+      let kept = 0
+      for (const mark of cell) {
+        if (mark.owner !== owner) {
+          cell[kept] = mark
+          kept++
+        }
       }
+      cell.length = kept
     }
+    this.cellsOf.delete(owner)
   }
 
-  near(p: Point, owner: number, radius: number) {
-    const reach = Math.ceil(radius / this.cell)
-    const offsets = Array.from({ length: 2 * reach + 1 }, (_, i) => i - reach)
-    return offsets.some(dx =>
-      offsets.some(dy =>
-        (
-          this.cells.get(
-            this.key(p.x + dx * this.cell, p.y + dy * this.cell),
-          ) ?? []
-        ).some(e => e.owner !== owner && distance(e.p, p) < radius),
-      ),
-    )
+  private leastSeen(
+    p: Point,
+    owner: number,
+    rings: { from: number; to: number },
+    enough: number,
+  ) {
+    const cx = Math.floor(p.x / this.cell)
+    const cy = Math.floor(p.y / this.cell)
+    let least = Infinity
+    for (let dx = -rings.to; dx <= rings.to && least >= enough; dx++) {
+      const column = this.columns.get(cx + dx)
+      for (let dy = -rings.to; dy <= rings.to && least >= enough; dy++) {
+        const cell =
+          Math.max(Math.abs(dx), Math.abs(dy)) >= rings.from
+            ? (column?.get(cy + dy) ?? [])
+            : []
+        for (let i = 0; i < cell.length && least >= enough; i++) {
+          const mark = cell[i]!
+          least =
+            mark.owner === owner ? least : Math.min(least, distance(mark.p, p))
+        }
+      }
+    }
+    return least
+  }
+
+  closeness(p: Point, owner: number, touching: number, near: number) {
+    const beside = Math.ceil(touching / this.cell)
+    const close = this.leastSeen(p, owner, { from: 0, to: beside }, touching)
+    const least =
+      close < near
+        ? close
+        : this.leastSeen(
+            p,
+            owner,
+            { from: beside + 1, to: Math.ceil(near / this.cell) },
+            near,
+          )
+    return least < touching ? TOUCHING : least < near ? NEAR : APART
   }
 }
 
@@ -183,30 +227,45 @@ export function standClear(
     .sort((a, b) => b.reach - a.reach)
   for (const g of standing) {
     const foot = Math.max(2 * clear, FOOT_SHARE_OF_REACH * g.reach)
-    const costOf = (at: NodeSegment[][]) => {
-      const points = at
-        .flatMap(line => sampled(line, clear / 2))
-        .filter(p => distance(p, g.about) > foot)
-      const touches = points.filter(p => ink.near(p, g.index, clear)).length
-      return {
-        at,
-        touches,
-        cost:
-          TOUCH_WEIGHT * touches +
-          points.filter(p =>
-            ink.near(p, g.index, NEAR_IN_TOUCHING_WIDTHS * clear),
-          ).length,
+    const costOf = (at: NodeSegment[][], under: number) => {
+      let touches = 0
+      let cost = 0
+      for (let l = 0; l < at.length && cost < under; l++) {
+        const points = sampled(at[l]!, clear / 2)
+        for (let i = 0; i < points.length && cost < under; i++) {
+          const p = points[i]!
+          if (distance(p, g.about) > foot) {
+            const closeness = ink.closeness(
+              p,
+              g.index,
+              clear,
+              NEAR_IN_TOUCHING_WIDTHS * clear,
+            )
+            touches += closeness === TOUCHING ? 1 : 0
+            cost +=
+              closeness === TOUCHING
+                ? TOUCH_WEIGHT + 1
+                : closeness === NEAR
+                  ? 1
+                  : 0
+          }
+        }
       }
+      return { at, touches, cost }
     }
     const lines = g.members.map(id => placed[id]!)
-    const now = costOf(lines)
+    const now = costOf(lines, Infinity)
     const best =
       now.touches < FEWEST_TOUCHES_SEEN
         ? now
-        : TURNS.map(turn =>
-            costOf(lines.map(line => line.map(p => turned(p, g.about, turn)))),
-          ).reduce((a, b) => (b.cost < a.cost ? b : a))
-    if (best.touches < now.touches && best.cost < now.cost) {
+        : TURNS.reduce((least, turn) => {
+            const turnedTo = costOf(
+              lines.map(line => line.map(p => turned(p, g.about, turn))),
+              least.cost,
+            )
+            return turnedTo.cost < least.cost ? turnedTo : least
+          }, now)
+    if (best.touches < now.touches) {
       ink.remove(g.index)
       g.members.forEach((id, i) => {
         const line = best.at[i]!
