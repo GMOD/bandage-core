@@ -197,10 +197,9 @@ test('a node writes its length unless the host turns lengths off, a placeholder 
   expect(lengths(true)).toEqual(['75 kb', '900 bp', '700 bp'])
 })
 
-// At KIV-2 (chr6:160,616,004-160,646,753) LPA's name, placed first and slid
-// left, took a box 0.1 px into the loop's "11.1 kb"; the name keeps its place
-// and the key counts the length
-test("a gene's name keeps its place over a length that would stand where it does, a placeholder's too", () => {
+// At KIV-2 (chr6:160,616,004-160,646,753) LPA's name, pinned on its first
+// exon, stood on the loop's "11.1 kb", and the key counted the length
+test("a gene's name pinned on an exon takes another spot of its stack where it would leave a placeholder loop beside it no length, so both are written", () => {
   const nodes = [
     { id: 'bb', name: 'bb', length: 30_000, depth: 8 },
     {
@@ -215,7 +214,7 @@ test("a gene's name keeps its place over a length that would stand where it does
   const lpa = {
     ...pin(at),
     gene: { ...pin(at).gene, name: 'LPA', start: 0, end: 132_800 },
-    exonsByNode: [exonOn('bb', 100, 110, 100)],
+    exonsByNode: [exonOn('bb', 295, 305, 100)],
     covered: 32_800 / 132_800,
   }
   const withPins = (genePins: GenePin[]) =>
@@ -236,19 +235,25 @@ test("a gene's name keeps its place over a length that would stand where it does
         nodeById: new Map(nodes.map(n => [n.id, n])),
       }),
     )
-  expect(new Set(withPins([]).sizes.map(l => l.text))).toEqual(
+  const alone = withPins([])
+  expect(new Set(alone.sizes.map(l => l.text))).toEqual(
     new Set(['30 kb', '11.1 kb']),
   )
   const named = withPins([lpa])
-  expect(named.genes.map(l => [l.text, l.x, l.y])).toEqual([
-    ['LPA (partly in view)', 300, 124],
-  ])
-  expect(named.sizes.map(l => l.text)).toEqual(['30 kb'])
-  expect(named.unlabelled).toEqual({
-    count: 1,
-    smallest: 11_084,
-    largest: 11_084,
-  })
+  const [label] = named.genes
+  expect(label?.text).toBe('LPA (partly in view)')
+  expect(label!.y).toBeGreaterThan(at.y)
+  expect(new Set(named.sizes.map(l => l.text))).toEqual(
+    new Set(['30 kb', '11.1 kb']),
+  )
+  const loopLength = named.sizes.find(l => l.text === '11.1 kb')!
+  expect(
+    overlaps(
+      boxAt(label!.x, label!.y, label!.w),
+      boxAt(loopLength.x, loopLength.y, labelWidth(loopLength.text)),
+    ),
+  ).toBe(false)
+  expect(named.unlabelled).toBeUndefined()
 })
 
 const lengthsOf = (lengths: number[]) =>

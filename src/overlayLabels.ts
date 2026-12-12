@@ -32,9 +32,9 @@ export interface LabelCandidate<T> {
   // `y`
   flipY?: number
   // what standing in a box costs the label, in px added to the box's distance
-  // from where it would stand: 0 by default, UNFIT where it may stand only
-  // for want of any other spot
-  cost?: (box: Box) => number
+  // from where it would stand, with its leader there: 0 by default, UNFIT
+  // where it may stand only for want of any other spot
+  cost?: (box: Box, leader?: Leader) => number
   // how far sideways, in px, the label may move to find a box on a row
   slide?: number
   // where no row from `y` or `flipY` takes it at no cost, the label stands at
@@ -121,7 +121,7 @@ export function grown(box: Box, by: number) {
 }
 
 // whether a leader runs under a box or along its edge
-const crosses = ({ x1, y1, x2, y2 }: Leader, box: Box) =>
+export const crosses = ({ x1, y1, x2, y2 }: Leader, box: Box) =>
   segmentMeetsBox({ x: x1, y: y1 }, { x: x2, y: y2 }, grown(box, GRAZE_PX))
 
 // A leader may run under or along a label standing over the point it runs to,
@@ -270,7 +270,7 @@ export function placeLabels<T>(
       const box = boxAt(x, y, w)
       const leader = c.leader?.(x, y)
       const cost =
-        (insideFrame(box, frame) ? (c.cost?.(box) ?? 0) : Infinity) +
+        (insideFrame(box, frame) ? (c.cost?.(box, leader) ?? 0) : Infinity) +
         (leader ? CROSSING_PX * take.crossings(leader) : 0)
       if (distance + cost < (best?.score ?? under)) {
         if (take.free(box, leader)) {

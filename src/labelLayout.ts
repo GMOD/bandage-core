@@ -34,9 +34,11 @@ import {
   LABEL_PAD,
   LABEL_PX,
   UNFIT,
+  crosses,
   grown,
   labelWidth,
   occupancy,
+  overlaps,
   placeLabels,
 } from './overlayLabels'
 import { compareIds } from './util/canonicalOrder'
@@ -55,6 +57,7 @@ import type {
   GraphLabel,
   LengthInk,
   LoopBeside,
+  SizeLabelCandidate,
   WalkLoop,
   NodeKinds,
   UnlabelledPlaceholders,
@@ -96,6 +99,10 @@ const INK_COST: Record<InkCover, number> = {
   parting: 1e6,
   skip: UNFIT,
 }
+// what a gene's name pays, in px of leader, to stand where it or its leader
+// leaves a length no spot: more than any spot of its stack, less than a thread
+// parting from its reference
+const LENGTH_DISPLACED_COST = 200
 // a gene's name drops a row or two rather than vanish under a bubble's
 const GENE_STACK = 2
 // structural variants inside one array sit side by side at a zoom that shows
@@ -981,29 +988,6 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
 
   const deepest = MAX_ZOOM / Math.abs(scaleX)
   const names = placeNodeNames(m, frame, take, reserved, otherNodeUnder)
-  const { candidates: geneCandidates, roomed } = genesWithRoom(
-    m,
-    otherNodeUnder,
-    inkUnder,
-  )
-  const shown = roomed.filter(roomNow)
-  const piles = new Map(shown.map(({ c, pile }) => [c.item, pile]))
-  const genes = placeLabels(
-    shown.map(({ c, pile }) =>
-      pile.length > 0
-        ? {
-            ...c,
-            text: `${c.text} +${pile.length}`,
-            fallback: `${c.item.name} +${pile.length}`,
-          }
-        : c,
-    ),
-    frame,
-    take,
-    reserved,
-    budget,
-  )
-  const passes = placeLabels(m.passLabels ?? [], frame, take, reserved)
   const skipped = m.graph ? skippedBpOf(m.graph) : new Map<number, number>()
   const skipInk = m.labelsNodeSizes && skipped.size > 0 ? batch() : undefined
   const skipCandidates =
@@ -1050,23 +1034,51 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
         .sort(lengthRank)
         .map(({ c }) => c)
     : []
-  const sizes = placeSizeLabels(
-    labelsWithRoom(
-      ranked,
-      {
-        at: c => c.middle,
-        room: c => c.room,
-        kept: () => false,
-        lanes: LENGTH_LANES,
-        parted: lengthsParted(m.axisScale),
-      },
-      deepest,
-    )
-      .filter(roomNow)
-      .map(({ c }) => c),
+  const lengthsShown = labelsWithRoom(
+    ranked,
+    {
+      at: c => c.middle,
+      room: c => c.room,
+      kept: () => false,
+      lanes: LENGTH_LANES,
+      parted: lengthsParted(m.axisScale),
+    },
+    deepest,
+  )
+    .filter(roomNow)
+    .map(({ c }) => c)
+  const displaces = displacedLengths(lengthsShown, take, lengths.under)
+  const { candidates: geneCandidates, roomed } = genesWithRoom(
+    m,
+    otherNodeUnder,
+    inkUnder,
+  )
+  const shown = roomed.filter(roomNow)
+  const piles = new Map(shown.map(({ c, pile }) => [c.item, pile]))
+  const genes = placeLabels(
+    shown.map(({ c, pile }) => {
+      const sparing = {
+        ...c,
+        cost: (box: Box, leader?: Leader) =>
+          c.cost(box) + (displaces(box, leader) ? LENGTH_DISPLACED_COST : 0),
+      }
+      return pile.length > 0
+        ? {
+            ...sparing,
+            text: `${c.text} +${pile.length}`,
+            fallback: `${c.item.name} +${pile.length}`,
+          }
+        : sparing
+    }),
+    frame,
     take,
-    lengths.under,
-  ).map(({ label }) => label)
+    reserved,
+    budget,
+  )
+  const passes = placeLabels(m.passLabels ?? [], frame, take, reserved)
+  const sizes = placeSizeLabels(lengthsShown, take, lengths.under).map(
+    ({ label }) => label,
+  )
   const written = new Set(sizes.map(label => label.key))
   const loopNames = placeLabels(
     loopCandidates.flatMap(({ id, beside }) =>
@@ -1090,6 +1102,70 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     genesNamed: genesNamedOf(geneCandidates, genes, piles, roomed),
   }
 }
+
+// Whether a box, with its leader, would cover every spot a length about to be
+// written could take: those along its mark free now and over no ink but its
+// own
+function displacedLengths(
+  candidates: readonly SizeLabelCandidate[],
+  take: TakeBox,
+  under: LengthInk['under'],
+) {
+  const cells = new Map<string, SizeLabelCandidate[]>()
+  for (const c of candidates) {
+    const cellKeys = new Set(
+      c.along.flatMap(({ box }) =>
+        boxCells(box).map(([cx, cy]) => `${cx} ${cy}`),
+      ),
+    )
+    for (const key of cellKeys) {
+      pushTo(cells, key, c)
+    }
+  }
+  const inkFree = new Map<SizeLabelCandidate, SizeLabelCandidate['along']>()
+  const clearOfInk = (c: SizeLabelCandidate) => {
+    let spots = inkFree.get(c)
+    if (!spots) {
+      spots = c.along.filter(({ box }) => !under(box, c.own))
+      inkFree.set(c, spots)
+    }
+    return spots
+  }
+  return (box: Box, leader?: Leader) => {
+    const near = new Set(
+      boxCells(leader ? spanning(box, leader) : box).flatMap(
+        ([cx, cy]) => cells.get(`${cx} ${cy}`) ?? [],
+      ),
+    )
+    return [...near].some(c => {
+      const open = clearOfInk(c).filter(spot => take.free(spot.box))
+      return (
+        open.length > 0 &&
+        open.every(
+          spot =>
+            overlaps(spot.box, box) || (!!leader && crosses(leader, spot.box)),
+        )
+      )
+    })
+  }
+}
+
+function boxCells(box: Box) {
+  const out: [number, number][] = []
+  for (let cx = cellOf(box.x0); cx <= cellOf(box.x1); cx++) {
+    for (let cy = cellOf(box.y0); cy <= cellOf(box.y1); cy++) {
+      out.push([cx, cy])
+    }
+  }
+  return out
+}
+
+const spanning = (box: Box, { x1, y1, x2, y2 }: Leader) => ({
+  x0: Math.min(box.x0, x1, x2),
+  x1: Math.max(box.x1, x1, x2),
+  y0: Math.min(box.y0, y1, y2),
+  y1: Math.max(box.y1, y1, y2),
+})
 
 export interface PlacedNodeName {
   node: string

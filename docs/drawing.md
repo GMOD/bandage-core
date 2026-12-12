@@ -228,7 +228,8 @@ the text beside their walk rows ends with `· not compared`.
   On a row layout, a node drawn too short for its length writes it just past its
   tip on its row. A length is dropped where one ranked above it lies within half
   its width (on a row layout, where their boxes overlap), so zooming in only
-  adds lengths, and gene names take their room before any length
+  adds lengths. Gene names take their room before any length, but move within
+  their stack rather than leave a length no spot
 - A skip drawn as an arch writes the reference bp it leaves out, `18.1 kb`, with
   its share where shares show, `18.1 kb · 30%`
 - A loop where a walk leaves the reference and returns (`walkLoops`) shows its
