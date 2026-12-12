@@ -1,5 +1,10 @@
 import { deletionEdges, edgeCurvesOf } from '../deletionEdges'
-import { SMALL_SITE_PX, referencePxPerBpAt } from '../levelOfDetail'
+import {
+  SMALL_SITE_PX,
+  deepestAxis,
+  foldLinePx,
+  referencePxPerBpAt,
+} from '../levelOfDetail'
 import { APEX_FRACTION, curvePointAt, pointsNearPolyline } from './geometry'
 import { groupBy } from './groups'
 import { partitionPoint } from './partitionPoint'
@@ -152,6 +157,7 @@ export function baseEdgeCurves(
       routes,
       stranded,
       version,
+      smallPx,
     ],
     () => {
       const curves = new EdgeCurves()
@@ -215,15 +221,22 @@ export function baseEdgeCurves(
           axis,
           version,
         )
+        const deepestPxPerBp = referencePxPerBpAt(
+          graph.nodes,
+          nodePositions,
+          deepestAxis(axis),
+          version,
+        )
         const { spans, levels, alone } = sitesCache(
           deletions,
-          [graph, pxPerBp, smallPx],
+          [graph, pxPerBp, deepestPxPerBp, smallPx],
           () =>
             skipSites(
               deletionEdges(graph).filter(
                 d =>
                   deletions.has(d.edgeIndex) &&
-                  (d.end - d.start) * pxPerBp >= smallPx,
+                  (d.end - d.start) * pxPerBp >=
+                    foldLinePx(d.end - d.start, deepestPxPerBp, smallPx),
               ),
             ),
         )

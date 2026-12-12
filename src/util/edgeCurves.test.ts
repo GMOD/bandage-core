@@ -1,3 +1,4 @@
+import { smallSitePx } from '../levelOfDetail'
 import { buildGeometry } from '../renderer/GeometryBuilder'
 import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { EdgeSpatialIndex } from './SpatialIndex'
@@ -76,7 +77,6 @@ test('a row layout and an isotropic one at the same scales are derived apart', (
 // twice is exactly the state this replaced.
 test('the drawing and the hit index draw from the same curve objects', () => {
   const positions = layout()
-  const shared = baseEdgeCurves(positions, graph, iso, undefined, 0)
   const batch = buildGeometry({
     nodePositions: positions,
     graph,
@@ -87,7 +87,29 @@ test('the drawing and the hit index draw from the same curve objects', () => {
     }),
     axis: iso,
   })
-  const index = new EdgeSpatialIndex(positions, graph, false, iso)
+  const smallPx = batch.collapsed?.smallPx
+  const shared = baseEdgeCurves(
+    positions,
+    graph,
+    iso,
+    undefined,
+    0,
+    undefined,
+    false,
+    smallPx,
+  )
+  const index = new EdgeSpatialIndex(
+    positions,
+    graph,
+    false,
+    iso,
+    undefined,
+    0,
+    undefined,
+    false,
+    smallPx,
+  )
+  expect(smallPx).toBe(smallSitePx(10))
   expect(batch.edgeCurves[0]!.curves).toBe(shared.get(0))
   expect(index.getCurves(0)).toBe(shared.get(0))
 })

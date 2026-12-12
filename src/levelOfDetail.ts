@@ -536,6 +536,20 @@ export function referencePxPerBpAt(
   )
 }
 
+export const deepestAxis = (axis: AxisScale): AxisScale => ({
+  ...axis,
+  scaleX: MAX_ZOOM,
+  scaleY: axis.pixelRows ? axis.scaleY : MAX_ZOOM,
+})
+
+// The px a site of `bp` folds under: `smallPx` where the deepest zoom draws
+// it that long, and SMALL_SITE_PX where no zoom does
+export const foldLinePx = (
+  bp: number,
+  deepestPxPerBp: number,
+  smallPx: number,
+) => (bp * deepestPxPerBp >= smallPx ? smallPx : SMALL_SITE_PX)
+
 const unitsFor = (
   graph: Graph,
   deletions: ReadonlyMap<number, string[]> | undefined,
@@ -567,16 +581,11 @@ function foldOf(
     hiddenEdges,
   )
   const pxPerBp = referencePxPerBp(backbone, backboneBp, positions, axis)
-  const deepest = {
-    ...axis,
-    scaleX: MAX_ZOOM,
-    scaleY: axis.pixelRows ? axis.scaleY : MAX_ZOOM,
-  }
   const deepestPxPerBp = referencePxPerBp(
     backbone,
     backboneBp,
     positions,
-    deepest,
+    deepestAxis(axis),
   )
   const nodes = new Set<string>()
   const edges = new Set<number>()
@@ -591,7 +600,7 @@ function foldOf(
     // on a thread fold, by the fold's own threshold, so one number says what
     // is drawn
     const [refName] = unit.refNames
-    const px = unit.bp * deepestPxPerBp >= smallPx ? smallPx : SMALL_SITE_PX
+    const px = foldLinePx(unit.bp, deepestPxPerBp, smallPx)
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
       : unit.bp * pxPerBp < px && unit.bp * deepestPxPerBp >= px

@@ -1162,7 +1162,7 @@ test("a skip's arch in a graph without walks rises no higher for the skips insid
   expect(over.rise).toBe(alone.rise)
 })
 
-test("a skip's arch in a force layout rises no higher for the skips inside it over SMALL_SITE_PX that fold under 2π node thicknesses, and rises for them with small sites shown", () => {
+describe("a skip's arch in a force layout, over three nested skips of 20, 25 and 30 px at 0.01 px a bp", () => {
   const nested = (inside: string[]) =>
     gfaGraph(
       [
@@ -1181,42 +1181,65 @@ test("a skip's arch in a force layout rises no higher for the skips inside it ov
         ...inside,
       ].join('\n'),
     )
-  const positions = {
-    'r1+': at(0, 1000),
-    't1+': at(1000, 3000),
-    't2+': at(3000, 3500),
-    't3+': at(3500, 4000),
-    'r3+': at(4000, 7000),
-    'r4+': at(7000, 8000),
-  }
-  const rise = (graph: Graph, spec?: GraphSpec) => {
-    const batch = build(graph, positions, 0.01, spec ? { spec } : {})
-    const run = batch.edgeCurveRuns.get(edgeIndex(graph, 'r1+', 'r4+'))!
-    return {
-      folded: batch.collapsed?.sites.length,
-      rise: minOf(
-        batch.edgeCurves
-          .slice(run.start, run.start + run.count)
-          .flatMap(stroke => stroke.curves)
-          .flatMap(c => [c.cy0, c.cy1]),
-      ),
-    }
-  }
   const inside = [
     'L\tr1\t+\tt2\t+\t0M',
     'L\tr1\t+\tt3\t+\t0M',
     'L\tr1\t+\tr3\t+\t0M',
   ]
-  const alone = rise(nested([]))
-  const over = rise(nested(inside))
-  const shown = rise(nested(inside), SMALL_SITES)
-  expect(2000 * 0.01).toBeGreaterThan(SMALL_SITE_PX)
-  expect(3000 * 0.01).toBeLessThan(smallSitePx(NODE_PX))
-  expect(alone.folded).toBe(0)
-  expect(over.folded).toBe(3)
-  expect(over.rise).toBe(alone.rise)
-  expect(shown.folded).toBe(0)
-  expect(shown.rise).not.toBe(alone.rise)
+  const laid = (unitsPerBp: number) => ({
+    'r1+': at(0, 1000 * unitsPerBp),
+    't1+': at(1000 * unitsPerBp, 3000 * unitsPerBp),
+    't2+': at(3000 * unitsPerBp, 3500 * unitsPerBp),
+    't3+': at(3500 * unitsPerBp, 4000 * unitsPerBp),
+    'r3+': at(4000 * unitsPerBp, 7000 * unitsPerBp),
+    'r4+': at(7000 * unitsPerBp, 8000 * unitsPerBp),
+  })
+  const rise = (
+    graph: Graph,
+    positions: Record<string, NodeSegment[]>,
+    scale: number,
+    spec?: GraphSpec,
+  ) => {
+    const batch = build(graph, positions, scale, spec ? { spec } : {})
+    const run = batch.edgeCurveRuns.get(edgeIndex(graph, 'r1+', 'r4+'))!
+    return {
+      folded: batch.collapsed?.sites.length,
+      rise:
+        scale *
+        minOf(
+          batch.edgeCurves
+            .slice(run.start, run.start + run.count)
+            .flatMap(stroke => stroke.curves)
+            .flatMap(c => [c.cy0, c.cy1]),
+        ),
+    }
+  }
+
+  test('rises no higher for them where they fold under 2π node thicknesses, rises for them with small sites shown, and follows the spec on one graph and layout', () => {
+    const positions = laid(1)
+    const alone = rise(nested([]), positions, 0.01)
+    const graph = nested(inside)
+    const over = rise(graph, positions, 0.01)
+    const shown = rise(graph, positions, 0.01, SMALL_SITES)
+    expect(2000 * 0.01).toBeGreaterThan(SMALL_SITE_PX)
+    expect(3000 * 0.01).toBeLessThan(smallSitePx(NODE_PX))
+    expect(alone.folded).toBe(0)
+    expect(over.folded).toBe(3)
+    expect(over.rise).toBe(alone.rise)
+    expect(shown.folded).toBe(0)
+    expect(shown.rise).not.toBe(alone.rise)
+    expect(rise(graph, positions, 0.01)).toEqual(over)
+  })
+
+  test('rises for them at the deepest zoom, where they are drawn because no zoom lifts them to 2π node thicknesses', () => {
+    const positions = laid(0.01 / MAX_ZOOM)
+    const graph = nested(inside)
+    const drawn = rise(graph, positions, MAX_ZOOM)
+    const shown = rise(graph, positions, MAX_ZOOM, SMALL_SITES)
+    expect(drawn.folded).toBe(0)
+    expect(drawn.rise).toBe(shown.rise)
+    expect(drawn.rise).not.toBe(rise(nested([]), positions, MAX_ZOOM).rise)
+  })
 })
 
 test('the fold follows the skips the drawing holds and hides, on the same graph and curves', () => {
