@@ -207,9 +207,12 @@ export function baseEdgeCurves(
       }
       if (deletions) {
         const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
-        const pxPerBp = walked
-          ? referencePxPerBpAt(graph.nodes, nodePositions, axis, version)
-          : 0
+        const pxPerBp = referencePxPerBpAt(
+          graph.nodes,
+          nodePositions,
+          axis,
+          version,
+        )
         const { spans, levels, alone } = sitesCache(
           deletions,
           [graph, pxPerBp],
@@ -218,7 +221,7 @@ export function baseEdgeCurves(
               deletionEdges(graph).filter(
                 d =>
                   deletions.has(d.edgeIndex) &&
-                  (d.end - d.start) * pxPerBp >= (walked ? SMALL_SITE_PX : 0),
+                  (d.end - d.start) * pxPerBp >= SMALL_SITE_PX,
               ),
             ),
         )
