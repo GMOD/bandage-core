@@ -15,7 +15,7 @@ import {
   thresholdCuts,
 } from './grammar/scale'
 import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
-import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
+import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { MIN_WALKS_PX, laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix } from './pansn'
 import { keyReferenceName } from './reference'
@@ -306,6 +306,7 @@ export function drawnMarks(
       foldedUnderBp({
         sites,
         pxPerBp: collapsed?.pxPerBp ?? 0,
+        smallPx: collapsed?.smallPx ?? SMALL_SITE_PX,
         shortSkips,
         ...(collapsed?.belowBp === undefined
           ? {}
@@ -1431,6 +1432,7 @@ export function graphKey(
   const deletionValues =
     deletionField && drawsNodes && (o.marks.archSkip || o.marks.dashedSkip)
       ? deletionEdges(graph)
+          .filter(d => !o.marks.foldedSkips.has(d.edgeIndex))
           .map(d =>
             Number(
               LINK_ACCESSORS[deletionField](

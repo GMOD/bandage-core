@@ -24,12 +24,7 @@ import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
 import { layoutEngine } from './layoutEngines'
 import { LAYOUT_MODES, layoutModeByValue } from './layoutModes'
-import {
-  NO_FOLD,
-  SMALL_SITE_PX,
-  foldedUnderBp,
-  nodesNotDrawn,
-} from './levelOfDetail'
+import { NO_FOLD, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { NODE_NAME_PX, nodeNames } from './nodeNames'
 import { withNodeTable } from './nodeTable'
 import { withFrequencies } from './nodeWidths'
@@ -1295,7 +1290,7 @@ export function figureData(
         ? {
             smallSites: {
               mode: 'hidden',
-              px: SMALL_SITE_PX,
+              px: fold.smallPx,
               bp: foldedUnderBp(fold) || null,
             },
           }

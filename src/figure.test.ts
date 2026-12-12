@@ -397,7 +397,9 @@ test('a figure keys the arches it draws as skipping part of the reference, by th
   )
   const skippedLayout = layoutModeByValue('ordered').run(skipped, undefined)!
   for (const width of [600, 120]) {
-    const svg = figureSvg(skipped, skippedLayout, { spec: { width } })
+    const svg = figureSvg(skipped, skippedLayout, {
+      spec: { width, layout: { mode: 'ordered' } },
+    })
     expect(svg).toMatch(
       /<g transform="translate\(0 9\)"><path d="M0,3C4,-6 14,-6 18,3" fill="none"[^>]*\/><\/g><text[^>]*>skips part of ref chr</,
     )

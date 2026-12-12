@@ -169,7 +169,7 @@ test('a walk running against the reference draws a whole lane beside it', () => 
     specOf(anchored, 5, 2, ['ref#0#chr', 'inv#1#chr']),
   )!
   const batch = buildGeometry({
-    axis: { scaleX: 1, scaleY: 1 },
+    axis: { scaleX: 2, scaleY: 2 },
     nodePositions: positions,
     graph: anchored,
     nodeById: new Map(anchored.nodes.map(n => [n.id, n])),

@@ -6,7 +6,13 @@ import {
 import { edgeCurvesOf } from '../deletionEdges'
 import { linkKey } from '../gfa/linkKey'
 import { polylineSlice } from '../layout/mergeRuns'
-import { NO_FOLD, SMALL_SITE_PX, foldedSites, skipBpOf } from '../levelOfDetail'
+import {
+  NO_FOLD,
+  SMALL_SITE_PX,
+  foldedSites,
+  skipBpOf,
+  smallSitePx,
+} from '../levelOfDetail'
 import { runWidthPx, countLanes, walkLaneWidthPx } from '../nodeWidths'
 import { onOtherWalks } from '../otherWalks'
 import { PATH_LIGHTNESS, PATH_SATURATION, pathHueAt } from '../pathColors'
@@ -838,7 +844,17 @@ const sitesFold = (
   curves: EdgeCurves,
 ) =>
   !spec.sites?.small?.show
-    ? foldedSites(graph, nodePositions, axis, curves, deletions, hiddenEdges)
+    ? foldedSites(
+        graph,
+        nodePositions,
+        axis,
+        curves,
+        deletions,
+        hiddenEdges,
+        spec.layout?.mode === 'force' && !graph.threadFold
+          ? smallSitePx(graphPaint(spec, graph).widest)
+          : SMALL_SITE_PX,
+      )
     : NO_FOLD
 
 const archlessCache = weakMemo<EdgeCurves, ReadonlySet<number>>()

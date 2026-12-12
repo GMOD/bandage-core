@@ -113,18 +113,18 @@ describe('linksAlongNodes', () => {
 const graph = anchorGraph(
   gfaGraph(
     [
-      'S\tA\tAAAAAAAAAA',
+      'S\tA\tA',
       'S\tX\tCCCCCCCCCC',
       'S\tY\tGGGGGGGGGG',
       'S\tZ\tTTTTTTTTTT',
-      'S\tD\tAAAAAAAAAA',
+      'S\tD\tA',
       'L\tA\t+\tD\t+\t0M',
       'L\tA\t+\tX\t+\t0M',
       'L\tX\t+\tY\t+\t0M',
       'L\tY\t+\tZ\t+\t0M',
       'L\tX\t+\tZ\t+\t0M',
       'L\tZ\t+\tD\t+\t0M',
-      'W\tref\t0\tchr\t0\t20\t>A>D',
+      'W\tref\t0\tchr\t0\t2\t>A>D',
       'W\talt\t1\tchr\t0\t*\t>A>X>Z>D',
       'W\tins\t1\tchr\t0\t*\t>A>X>Y>Z>D',
     ].join('\n'),
@@ -217,18 +217,18 @@ test("a lane's link that another walk's lane, on a node laid across it, would co
   const crossed = anchorGraph(
     gfaGraph(
       [
-        'S\tA\tAAAAAAAAAA',
+        'S\tA\tA',
         'S\tX\tCCCCCCCCCC',
         'S\tY\tGGGGGGGGGG',
         'S\tZ\tTTTTTTTTTT',
-        'S\tD\tAAAAAAAAAA',
+        'S\tD\tA',
         'L\tA\t+\tD\t+\t0M',
         'L\tA\t+\tX\t+\t0M',
         'L\tX\t+\tZ\t+\t0M',
         'L\tZ\t+\tD\t+\t0M',
         'L\tA\t+\tY\t+\t0M',
         'L\tY\t+\tD\t+\t0M',
-        'W\tref\t0\tchr\t0\t20\t>A>D',
+        'W\tref\t0\tchr\t0\t2\t>A>D',
         'W\talt\t1\tchr\t0\t*\t>A>X>Z>D',
         'W\tcross\t1\tchr\t0\t*\t>A>Y>D',
       ].join('\n'),

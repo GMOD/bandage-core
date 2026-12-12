@@ -2,7 +2,15 @@ import { drawnAlongStable, isAnchored } from './anchoredNodes'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { departureTable, departureTails } from './gfa/departures'
 import { gfaGraph } from './gfa/gfaTables'
-import { SMALL_SITE_PX, foldedSites, foldedUnderBp } from './levelOfDetail'
+import { NODE_PX } from './grammar/channels'
+import {
+  LOOP_DIAMETER_TUBES,
+  SMALL_SITE_PX,
+  SMALL_SITE_TUBES,
+  foldedSites,
+  foldedUnderBp,
+  smallSitePx,
+} from './levelOfDetail'
 import { haplotypeCount } from './nodeWidths'
 import { anchorGraph } from './pathAnchoring'
 import { buildGeometry, geometryFold } from './renderer/GeometryBuilder'
@@ -82,7 +90,7 @@ const DEPTH_AT_24: GraphSpec = {
     encoding: {
       strokeWidth: {
         field: 'depth',
-        scale: { type: 'sqrt', range: [7.2, 72] },
+        scale: { type: 'sqrt', range: [7.2, 60] },
       },
     },
   },
@@ -132,6 +140,14 @@ function snp(
   }
 }
 
+const shrunk = (positions: Record<string, NodeSegment[]>, by: number) =>
+  Object.fromEntries(
+    Object.entries(positions).map(([id, line]) => [
+      id,
+      line.map(p => ({ x: p.x / by, y: p.y / by })),
+    ]),
+  )
+
 // a skip over r2, `bp` long, between 1 kb flanks
 function skip(bp: number, walks = ['W\tdel\t1\tchr\t0\t*\t>r1>r3']) {
   const graph = load([
@@ -158,10 +174,80 @@ test('a site is small under SMALL_SITE_PX, which is 3 px', () => {
   expect(SMALL_SITE_PX).toBe(3)
 })
 
+describe('in a force layout a site is small under SMALL_SITE_TUBES node thicknesses, and never under SMALL_SITE_PX', () => {
+  test('SMALL_SITE_TUBES is 2π, so a loop at the limit is two tubes across: 12π px at the default node thickness', () => {
+    expect(SMALL_SITE_TUBES).toBe(LOOP_DIAMETER_TUBES * Math.PI)
+    expect(LOOP_DIAMETER_TUBES).toBe(2)
+    expect(smallSitePx(NODE_PX)).toBeCloseTo(12 * Math.PI)
+    expect(smallSitePx(0.02)).toBe(SMALL_SITE_PX)
+  })
+
+  test('a site drawing 12 px, over SMALL_SITE_PX and under 2π tubes, folds at the default node thickness and is drawn under a hairline', () => {
+    const { graph, positions } = snp(1, 1, undefined, 0)
+    const thick = build(graph, positions, 6)
+    expect(2 * thick.collapsed!.pxPerBp).toBe(12)
+    expect(thick.collapsed?.smallPx).toBe(smallSitePx(NODE_PX))
+    expect(folded(thick)).toEqual(['a1+'])
+    expect(drawnNodes(thick).has('a1+')).toBe(false)
+    const thin = build(graph, positions, 6, { spec: hairline })
+    expect(thin.collapsed?.smallPx).toBe(SMALL_SITE_PX)
+    expect(folded(thin)).toEqual([])
+    expect(drawnNodes(thin).has('a1+')).toBe(true)
+  })
+
+  test('a stated thicker node raises the limit to 2π of its thickness', () => {
+    const { graph, positions } = snp(1, 1, undefined, 0)
+    const wide: GraphSpec = {
+      nodes: { encoding: { strokeWidth: { value: 12 } } },
+    }
+    const at40 = build(graph, positions, 20, { spec: wide })
+    expect(at40.collapsed?.smallPx).toBeCloseTo(24 * Math.PI)
+    expect(folded(at40)).toEqual(['a1+'])
+    expect(folded(build(graph, positions, 20))).toEqual([])
+    expect(folded(build(graph, positions, 40, { spec: wide }))).toEqual([])
+  })
+
+  test("the fold states its limit, and the key's N is the bp that comes to it", () => {
+    const { graph, positions } = snp(1, 1, undefined, 0)
+    const fold = build(graph, positions, 6).collapsed!
+    expect(fold.smallPx).toBe(smallSitePx(NODE_PX))
+    expect(foldedUnderBp(fold)).toBe(Math.ceil((12 * Math.PI) / 6))
+    const thin = build(graph, positions, 1, { spec: hairline }).collapsed!
+    expect(thin.sites).toHaveLength(1)
+    expect(foldedUnderBp(thin)).toBe(SMALL_SITE_PX)
+  })
+
+  test('a site the deepest zoom draws over SMALL_SITE_PX but under 2π tubes never folds, and folds under a hairline', () => {
+    const { graph, positions } = snp(1, 1)
+    const far = shrunk(positions, 10)
+    expect((2 * MAX_ZOOM) / 10).toBeGreaterThanOrEqual(SMALL_SITE_PX)
+    expect((2 * MAX_ZOOM) / 10).toBeLessThan(smallSitePx(NODE_PX))
+    for (const scale of [1, MAX_ZOOM]) {
+      expect(folded(build(graph, far, scale))).toEqual([])
+    }
+    expect(folded(build(graph, far, 1, { spec: hairline }))).toEqual(['a1+'])
+    expect(folded(build(graph, far, MAX_ZOOM, { spec: hairline }))).toEqual([])
+  })
+
+  test('a layout other than force folds under SMALL_SITE_PX at any node thickness', () => {
+    const { graph, positions } = snp(1, 1, undefined, 0)
+    const batch = build(graph, positions, 6, {
+      spec: { layout: { mode: 'ordered' } },
+    })
+    expect(batch.collapsed?.smallPx).toBe(SMALL_SITE_PX)
+    expect(folded(batch)).toEqual([])
+    expect(
+      folded(
+        build(graph, positions, 1, { spec: { layout: { mode: 'ordered' } } }),
+      ),
+    ).toEqual(['a1+'])
+  })
+})
+
 // The fold measured a piece as drawn, and the force layout draws a node
 // shorter than its bp, which folded a 312 bp insertion at R100k-01, and
 // longer, which drew a 3 bp site as a curl at overview
-describe("a piece folds by its bp at the reference's px a bp, under SMALL_SITE_PX, whatever length it is drawn", () => {
+describe("a piece folds by its bp at the reference's px a bp, under the fold's limit, whatever length it is drawn", () => {
   test.each([
     [1, 1, 1.49, true],
     [1, 1, 1.51, false],
@@ -201,7 +287,7 @@ describe("a piece folds by its bp at the reference's px a bp, under SMALL_SITE_P
     const { graph, positions } = skip(2)
     for (const [scale, isFolded] of [
       [0.5, true],
-      [10, false],
+      [20, false],
     ] as const) {
       const batch = build(graph, positions, scale)
       expect(batch.collapsed?.sites.map(s => s.edges)).toEqual(
@@ -224,8 +310,10 @@ describe("a piece folds by its bp at the reference's px a bp, under SMALL_SITE_P
       ],
       'r3+': at(1000, 2000),
     }
-    const batch = build(graph, looped, 0.003)
-    expect(1000 * batch.collapsed!.pxPerBp).toBeGreaterThan(SMALL_SITE_PX)
+    const batch = build(graph, looped, 0.03)
+    expect(1000 * batch.collapsed!.pxPerBp).toBeGreaterThan(
+      batch.collapsed!.smallPx,
+    )
     expect(batch.collapsed?.sites).toEqual([])
     // its ends together on screen, it holds no arch, draws as its link and
     // is counted under a bound over its bp
@@ -236,7 +324,7 @@ describe("a piece folds by its bp at the reference's px a bp, under SMALL_SITE_P
 
   // R100k-01: a 312 bp insertion, drawn a few px long by the force layout,
   // folded at a 100 kb window where its bp comes to 3 px
-  test('a 312 bp insertion drawn a px long at a 100 kb window, where its bp comes to over SMALL_SITE_PX, is drawn', () => {
+  test("a 312 bp insertion drawn a px long at a 100 kb window, where its bp comes to over the fold's limit, is drawn", () => {
     const graph = load([
       `S\tr1\t${bases(50_000)}`,
       `S\tr2\t${bases(50_000)}`,
@@ -253,9 +341,10 @@ describe("a piece folds by its bp at the reference's px a bp, under SMALL_SITE_P
       'i1+': at(50_000, 50_100, 10),
     }
     const scale = 1000 / 100_000
-    const batch = build(graph, positions, scale)
-    expect(100 * scale).toBeLessThan(SMALL_SITE_PX)
-    expect(312 * batch.collapsed!.pxPerBp).toBeGreaterThanOrEqual(SMALL_SITE_PX)
+    const batch = build(graph, positions, scale, { spec: hairline })
+    const { pxPerBp, smallPx } = batch.collapsed!
+    expect(100 * scale).toBeLessThan(smallPx)
+    expect(312 * pxPerBp).toBeGreaterThanOrEqual(smallPx)
     expect(folded(batch)).toEqual([])
     expect(drawnNodes(batch).has('i1+')).toBe(true)
   })
@@ -331,8 +420,8 @@ test("the reference's link drawn along a run of folded sites is the reference, n
     'r2+': at(1000, 1001),
     'r3+': at(1031, 1032),
     'r4+': at(1032, 2032),
-    'a1+': at(1000, 1031, 0.5),
-    'b1+': at(1001, 1032, -0.5),
+    'a1+': at(1000, 1031, 0.05),
+    'b1+': at(1001, 1032, -0.05),
   }
   const link = edgeIndex(graph, 'r2+', 'r3+')
   const alongAt = (scale: number) => {
@@ -350,7 +439,7 @@ test("the reference's link drawn along a run of folded sites is the reference, n
   const zoomedOut = alongAt(0.1)
   expect(zoomedOut.batch.collapsed?.bridges.has(link)).toBe(true)
   expect(zoomedOut.along).toBe(false)
-  const zoomedIn = alongAt(2)
+  const zoomedIn = alongAt(20)
   expect(zoomedIn.batch.collapsed?.sites).toEqual([])
   expect(zoomedIn.along).toBe(true)
 })
@@ -402,32 +491,28 @@ test('nothing of no bp folds, since no zoom would draw it again', () => {
 
 test('a site folds only where the deepest zoom draws it again', () => {
   const { graph, positions } = snp(1, 1)
-  const shrunk = (by: number) =>
-    Object.fromEntries(
-      Object.entries(positions).map(([id, line]) => [
-        id,
-        line.map(p => ({ x: p.x / by, y: p.y / by })),
-      ]),
-    )
-  expect((2 * MAX_ZOOM) / 10).toBeGreaterThanOrEqual(SMALL_SITE_PX)
-  expect((2 * MAX_ZOOM) / 1000).toBeLessThan(SMALL_SITE_PX)
-  expect(folded(build(graph, shrunk(10), 1))).toEqual(['a1+'])
-  expect(folded(build(graph, shrunk(10), MAX_ZOOM))).toEqual([])
+  const zoomedOut = build(graph, shrunk(positions, 5), 1)
+  const { smallPx } = zoomedOut.collapsed!
+  expect((2 * MAX_ZOOM) / 5).toBeGreaterThanOrEqual(smallPx)
+  expect((2 * MAX_ZOOM) / 1000).toBeLessThan(smallPx)
+  expect(folded(zoomedOut)).toEqual(['a1+'])
+  expect(folded(build(graph, shrunk(positions, 5), MAX_ZOOM))).toEqual([])
   for (const scale of [1, MAX_ZOOM]) {
-    const batch = build(graph, shrunk(1000), scale)
+    const batch = build(graph, shrunk(positions, 1000), scale)
     expect(folded(batch)).toEqual([])
     expect(drawnNodes(batch).has('a1+')).toBe(true)
   }
 })
 
-test('a site at exactly SMALL_SITE_PX is drawn', () => {
+test("a site at exactly the fold's limit is drawn", () => {
   const { graph, positions } = snp(2, 2, undefined, 0)
-  const exact = build(graph, positions, 0.75)
-  expect(exact.collapsed?.pxPerBp).toBe(0.75)
-  expect(4 * 0.75).toBe(SMALL_SITE_PX)
+  const scale = build(graph, positions).collapsed!.smallPx / 4
+  const exact = build(graph, positions, scale)
+  expect(exact.collapsed?.pxPerBp).toBe(scale)
+  expect(4 * scale).toBe(exact.collapsed?.smallPx)
   expect(folded(exact)).toEqual([])
   expect(drawnNodes(exact).has('a1+')).toBe(true)
-  expect(folded(build(graph, positions, 0.7499))).toEqual(['a1+'])
+  expect(folded(build(graph, positions, scale - 0.0001))).toEqual(['a1+'])
 })
 
 // `count` 1 bp SNPs, each between 200 bp of reference, laid out two ways: a
@@ -492,7 +577,7 @@ function snpRun(count: number) {
 test('identical sites laid alike, anywhere along the reference, all fold or all stay', () => {
   const { graph, straight } = snpRun(12)
   const counts = new Set<number>()
-  for (let i = 0; i <= 60; i++) {
+  for (let i = 0; i <= 80; i++) {
     counts.add(folded(build(graph, straight, 0.02 * 1.1 ** i)).length)
   }
   expect(counts).toEqual(new Set([12, 0]))
@@ -501,7 +586,7 @@ test('identical sites laid alike, anywhere along the reference, all fold or all 
 test('identical sites laid differently, drawn at different lengths, fold together by their bp', () => {
   const { graph, winding } = snpRun(12)
   const counts = new Set<number>()
-  for (let i = 0; i <= 60; i++) {
+  for (let i = 0; i <= 80; i++) {
     counts.add(folded(build(graph, winding, 0.02 * 1.1 ** i)).length)
   }
   expect(counts).toEqual(new Set([12, 0]))
@@ -516,9 +601,7 @@ test("every folded site is under the key's N, the fold's threshold, and every si
       expect(bp).toBeLessThan(under)
     }
     expect(fold.sites.length === 0 || 2 < under).toBe(true)
-    expect(fold.sites.length > 0 || 2 * fold.pxPerBp >= SMALL_SITE_PX).toBe(
-      true,
-    )
+    expect(fold.sites.length > 0 || 2 * fold.pxPerBp >= fold.smallPx).toBe(true)
   }
 })
 
@@ -526,7 +609,7 @@ test('under a monotone zoom each node changes state once at most, zooming in dra
   const { graph, winding } = snpRun(12)
   const changes = new Map<string, number>()
   let before = new Set<string>()
-  const scales = Array.from({ length: 80 }, (_, i) => 0.01 * 1.08 ** i)
+  const scales = Array.from({ length: 110 }, (_, i) => 0.01 * 1.08 ** i)
   for (const scale of scales) {
     const now = new Set(build(graph, winding, scale).collapsed?.nodes)
     for (const id of graph.nodes.map(n => n.id)) {
@@ -589,9 +672,10 @@ test('a not-loaded placeholder under the threshold folds with what hangs from it
   expect(folded(folding)).toEqual(['a1+', 'a2+', 'p1+'])
   expect(folding.collapsed?.sites).toMatchObject([{ bp: 23, count: 1 }])
   expect(drawnNodes(folding)).toEqual(new Set(['r1+', 'r2+', 'r3+']))
-  expect(folded(build(small.graph, small.positions, 3 / 23 + 0.001))).toEqual(
-    [],
-  )
+  const drawnFrom = folding.collapsed!.smallPx / 23
+  expect(
+    folded(build(small.graph, small.positions, drawnFrom + 0.001)),
+  ).toEqual([])
   const large = placeholder(5000)
   expect(folded(build(large.graph, large.positions, 0.1))).toEqual([])
 })
@@ -799,21 +883,22 @@ describe('a piece attached at one end folds only where the cut holds the rest of
     }
   })
 
-  test("a departure from past the cut whose way back the cut did not load folds by the bp it states at the reference's px a bp, and is drawn again from where that comes to SMALL_SITE_PX", () => {
+  test("a departure from past the cut whose way back the cut did not load folds by the bp it states at the reference's px a bp, and is drawn again from where that comes to the fold's limit", () => {
     const graph = visited(-93_000, notLoaded)
     expect(graph.nodes.find(n => n.id === 't+')).toMatchObject({
       length: 2,
       placeholder: true,
     })
     expect([...departureTails(graph)]).toEqual(['t+'])
-    for (const scale of [0.01, 1.4999]) {
+    const drawnFrom = build(graph, positions, 0.01).collapsed!.smallPx / 2
+    for (const scale of [0.01, drawnFrom - 0.0001]) {
       const batch = build(graph, positions, scale)
       expect(batch.collapsed?.sites).toMatchObject([
         { nodes: ['t+'], bp: 2, count: 1 },
       ])
       expect(drawnNodes(batch).has('t+')).toBe(false)
     }
-    for (const scale of [1.5, MAX_ZOOM]) {
+    for (const scale of [drawnFrom, MAX_ZOOM]) {
       const batch = build(graph, positions, scale)
       expect(batch.collapsed?.sites).toEqual([])
       expect(drawnNodes(batch).has('t+')).toBe(true)
@@ -996,9 +1081,15 @@ test('the fold follows the skips the drawing holds and hides, on the same graph 
     held: typeof deletions | undefined,
     hidden?: Set<number>,
   ) =>
-    foldedSites(graph, positions, axis, curves, held, hidden).sites.map(
-      s => s.edges,
-    )
+    foldedSites(
+      graph,
+      positions,
+      axis,
+      curves,
+      held,
+      hidden,
+      SMALL_SITE_PX,
+    ).sites.map(s => s.edges)
   const curves = curvesAt(0)
   expect(skipsOf(curves, deletions)).toEqual([[2]])
   expect(skipsOf(curves, deletions, new Set([2]))).toEqual([])
@@ -1079,7 +1170,7 @@ test('with walks lifted, a lane stepping a folded site runs straight along the r
   const wide = Object.fromEntries(
     Object.entries(positions).map(([id, line]) => [
       id,
-      line.map(p => ({ x: p.x / 50, y: p.y })),
+      line.map(p => ({ x: p.x / 5, y: p.y })),
     ]),
   )
   const into = edgeIndex(graph, 'r1+', 'a1+')
@@ -1139,7 +1230,7 @@ test('with walks lifted, no lane is drawn on a link inside a folded piece', () =
 })
 
 test("with walks lifted, each lane across a folded site leaves it as far to the side as it came in, by the reference's lanes there", () => {
-  const { graph, positions } = snp(1, 1, [
+  const { graph, positions } = snp(2, 2, [
     'W\talt\t1\tchr\t0\t*\t>r1>a1>r3',
     'W\tw\t2\tchr\t0\t*\t>r1>r2>r3',
     'W\tw\t3\tchr\t0\t*\t>r1>r2>r3',
@@ -1286,7 +1377,7 @@ test('the heads along a lift follow the fold on one graph, layout and lift', () 
   const wide = Object.fromEntries(
     Object.entries(positions).map(([id, line]) => [
       id,
-      line.map(p => ({ x: p.x / 50, y: p.y })),
+      line.map(p => ({ x: p.x / 5, y: p.y })),
     ]),
   )
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
@@ -1500,7 +1591,7 @@ describe('the drawing through a folded site', () => {
       `S\tr1\t${bases(1000)}`,
       'S\tr2\tC',
       'S\tr3\tC',
-      `S\tr4\t${bases(300)}`,
+      `S\tr4\t${bases(400)}`,
       `S\tr5\t${bases(1000)}`,
       'S\ta1\tT',
       'L\tr1\t+\tr2\t+\t0M',
@@ -1510,7 +1601,7 @@ describe('the drawing through a folded site', () => {
       'L\tr1\t+\ta1\t+\t0M',
       'L\ta1\t+\tr3\t+\t0M',
       'L\tr2\t+\tr5\t+\t0M',
-      'W\tref\t0\tchr\t0\t2302\t>r1>r2>r3>r4>r5',
+      'W\tref\t0\tchr\t0\t2402\t>r1>r2>r3>r4>r5',
       'W\tw\t1\tchr\t0\t*\t>r1>a1>r3>r4>r5',
       'W\tw\t2\tchr\t0\t*\t>r1>r2>r5',
     ])
@@ -1521,8 +1612,8 @@ describe('the drawing through a folded site', () => {
         { x: 1001, y: 5 },
       ],
       'r3+': at(1001, 1002),
-      'r4+': at(1002, 1302),
-      'r5+': at(1302, 2302),
+      'r4+': at(1002, 1402),
+      'r5+': at(1402, 2402),
       'a1+': at(1000, 1001, 2),
     }
     const out = edgeIndex(skipping, 'r2+', 'r5+')
@@ -1618,10 +1709,10 @@ describe('the drawing through a folded site', () => {
   })
 
   test('zoomed in past the fold every reference node and link is drawn at its own thickness', () => {
-    const drawn = build(graph, positions, 50, {
+    const drawn = build(graph, positions, MAX_ZOOM, {
       spec: { ...DEPTH, ...SMALL_SITES },
     })
-    const batch = build(graph, positions, 50, { spec: DEPTH })
+    const batch = build(graph, positions, MAX_ZOOM, { spec: DEPTH })
     expect(folded(batch)).toEqual([])
     expect(batch.collapsed?.through.size).toBe(0)
     expect(batch.collapsed?.bridges.size).toBe(0)
@@ -1739,7 +1830,7 @@ describe('the drawing through a folded site', () => {
   })
 
   test('a lifted lane across a folded site is as wide as on the reference it crosses from, not as on the allele that is not drawn', () => {
-    const { graph: snpGraph, positions: snpAt } = snp(1, 1, [
+    const { graph: snpGraph, positions: snpAt } = snp(2, 2, [
       'W\talt\t1\tchr\t0\t*\t>r1>a1>r3',
       'W\tw\t2\tchr\t0\t*\t>r1>r2>r3',
       'W\tw\t3\tchr\t0\t*\t>r1>r2>r3',

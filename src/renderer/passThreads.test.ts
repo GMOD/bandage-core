@@ -62,7 +62,7 @@ const SEGMENTS = [
   `S\tb\tGGGG${ON_REF(14)}`,
   `S\tc\tTTTT${ON_REF(18)}`,
   `S\td\tAAAA${ON_REF(22)}`,
-  'S\tx\tCCCC',
+  `S\tx\t${'C'.repeat(80)}`,
   `S\tf2\tGGGGGGGGGG${ON_REF(26)}`,
   'W\tref\t0\tchr\t0\t36\t>f1>a>b>c>d>f2',
 ].join('\n')
@@ -215,7 +215,8 @@ const gap = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y)
 
 // The middle copy lacks b, so at a zoom where the band follows the walk
-// smoothed, b's second visit runs on the third thread
+// smoothed, b's second visit runs on the third thread; x, 80 bp, is long
+// enough there not to fold
 test.each([
   ['a straight drawing', STRAIGHT],
   ['a ring', RING],

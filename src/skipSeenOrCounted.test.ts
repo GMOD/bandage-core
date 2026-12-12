@@ -3,7 +3,7 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureScene } from './figureScene'
 import { gfaGraph } from './gfa/gfaTables'
 import { layoutEngine } from './layoutEngines'
-import { foldedUnderBp } from './levelOfDetail'
+import { SMALL_SITE_PX, SMALL_SITE_TUBES, foldedUnderBp } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
 import { fitTransform, forceLayout, loadGraph } from './pipeline'
 import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
@@ -82,6 +82,7 @@ function accountOf(batch: RenderBatch, skips: DeletionEdge[]) {
     ? foldedUnderBp({
         sites: fold.sites,
         pxPerBp: fold.pxPerBp,
+        smallPx: fold.smallPx,
         shortSkips: fold.shortSkips,
         ...(fold.belowBp === undefined ? {} : { belowBp: fold.belowBp }),
       })
@@ -140,7 +141,7 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
     },
   )
 
-  test('on the hosted HPRC walks at chr2:90,391,794-90,397,920, laid by FMMM, fitted to 1090 x 329 px and zoomed in twice and four times, in either small-sites mode, where each counted short skip keeps its plain link under the nodes', async () => {
+  test("on the hosted HPRC walks at chr2:90,391,794-90,397,920, laid by FMMM, its nodes thin enough that the fold's limit is SMALL_SITE_PX, fitted to 1090 x 329 px and zoomed in twice and four times, in either small-sites mode, where each counted short skip keeps its plain link under the nodes", async () => {
     const graph = hostedWindow()
     const pane = { width: 1090, height: 329 }
     const { result: layout } = await forceLayout(
@@ -151,7 +152,14 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
     )
     for (const smallSites of MODES) {
       const scene = figureScene(graph, layout, {
-        spec: { sites: { small: { show: smallSites === 'nodes' } } },
+        spec: {
+          nodes: {
+            encoding: {
+              strokeWidth: { value: SMALL_SITE_PX / SMALL_SITE_TUBES },
+            },
+          },
+          sites: { small: { show: smallSites === 'nodes' } },
+        },
       })
       const fit = fitTransform(scene.bounds, pane.width, pane.height, false)!
       expect(scene.drawnDeletions.shown).toHaveLength(32)
@@ -177,7 +185,7 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
 })
 
 // the owner: a dashed arch over a short span looks bad
-test.each([12, 60])(
+test.each([40, 60])(
   'with walks a skip spanning %d px is one unbroken stroke in link ink, as thick as a link of its walks, with its head in link ink',
   px => {
     const scale = px / 475

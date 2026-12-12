@@ -13,6 +13,7 @@ import { EXON_COLOR } from './genes/exonOutline'
 import { genesOverNode } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { gfaTables } from './gfa/gfaTables'
+import { NODE_PX } from './grammar/channels'
 import { LINK_ACCESSORS } from './grammar/fields'
 import { laneFieldOf } from './grammar/resolve'
 import { RAMP_KEY_STOPS } from './graphKey'
@@ -22,7 +23,7 @@ import { liftedRowInks, rowInkAt } from './layout/rowInks'
 import { walkRows } from './layout/walkRows'
 import { layoutEngine } from './layoutEngines'
 import { layoutModeByValue } from './layoutModes'
-import { SMALL_SITE_PX } from './levelOfDetail'
+import { smallSitePx } from './levelOfDetail'
 import { LABEL_PX } from './overlayLabels'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
@@ -699,7 +700,8 @@ test("a gene's name is labelled with its leader to its pin, and the inks are the
 })
 
 // a 1 bp SNP taken by one of three walks and a 1 bp deletion taken by two,
-// each under 3 px at a 1200 px fit of a 2 kb reference
+// each under the force layout's four node widths at a 1200 px fit of a 2 kb
+// reference
 test('the sites table lists each folded site, its nodes and links each once and none drawn, and meta states the mode and threshold', () => {
   const graph = loadGraph(
     [
@@ -774,7 +776,7 @@ test('the sites table lists each folded site, its nodes and links each once and 
     expect(d.edges.edge).not.toContain(edge)
   }
   expect(d.meta.smallSites?.mode).toBe('hidden')
-  expect(d.meta.smallSites?.px).toBe(SMALL_SITE_PX)
+  expect(d.meta.smallSites?.px).toBe(smallSitePx(NODE_PX))
   // the fold's threshold, over every site folded
   expect(d.meta.smallSites?.bp).toBeGreaterThan(
     (d.sites?.bp ?? []).reduce((a, b) => Math.max(a, b), 0),

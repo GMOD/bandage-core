@@ -14,6 +14,11 @@ import type { EdgeCurves } from './util/edgeCurves'
 import type { AxisScale } from './util/geometry'
 
 export const SMALL_SITE_PX = 3
+export const LOOP_DIAMETER_TUBES = 2
+export const SMALL_SITE_TUBES = LOOP_DIAMETER_TUBES * Math.PI
+
+export const smallSitePx = (tubePx: number) =>
+  Math.max(SMALL_SITE_PX, SMALL_SITE_TUBES * tubePx)
 
 export type SmallSites = 'hidden' | 'nodes'
 
@@ -66,6 +71,7 @@ export interface Fold {
   edges: ReadonlySet<number>
   siteOf: ReadonlyMap<string, Site>
   pxPerBp: number
+  smallPx: number
   // on a thread fold, the fold's threshold, which every folded site is under
   belowBp?: number
   // the reference nodes lying between a folded site's attachments
@@ -112,6 +118,7 @@ export const NO_FOLD: Fold = {
   edges: new Set(),
   siteOf: new Map(),
   pxPerBp: 0,
+  smallPx: SMALL_SITE_PX,
   within: new Map(),
   through: new Map(),
   bridges: new Map(),
@@ -547,6 +554,7 @@ function foldOf(
   curves: EdgeCurves,
   deletions: ReadonlyMap<number, string[]> | undefined,
   hiddenEdges: ReadonlySet<number> | undefined,
+  smallPx: number,
 ): Fold {
   const { units, total, backbone, backboneBp, references } = unitsFor(
     graph,
@@ -580,8 +588,7 @@ function foldOf(
     const [refName] = unit.refNames
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
-      : unit.bp * pxPerBp < SMALL_SITE_PX &&
-        unit.bp * deepestPxPerBp >= SMALL_SITE_PX
+      : unit.bp * pxPerBp < smallPx && unit.bp * deepestPxPerBp >= smallPx
     if (
       refName !== undefined &&
       unit.refNames.size === 1 &&
@@ -619,6 +626,7 @@ function foldOf(
     edges,
     siteOf,
     pxPerBp,
+    smallPx,
     ...(graph.threadFold ? { belowBp: graph.threadFold.belowBp } : {}),
     within: within(sites, references),
     through: reference.nodes,
@@ -634,14 +642,15 @@ const foldCache = weakMemo<EdgeCurves, Fold>()
 export const foldedUnderBp = ({
   sites,
   pxPerBp,
+  smallPx,
   shortSkips,
   belowBp,
-}: Pick<Fold, 'sites' | 'pxPerBp' | 'shortSkips' | 'belowBp'>) =>
+}: Pick<Fold, 'sites' | 'pxPerBp' | 'smallPx' | 'shortSkips' | 'belowBp'>) =>
   Array.from(shortSkips.values()).reduce(
     (under, { bp }) => Math.max(under, bp + 1),
     sites.length === 0
       ? 0
-      : (belowBp ?? (pxPerBp > 0 ? Math.ceil(SMALL_SITE_PX / pxPerBp) : 0)),
+      : (belowBp ?? (pxPerBp > 0 ? Math.ceil(smallPx / pxPerBp) : 0)),
   )
 
 // The sites too small to draw at this scale: a pure function of the graph,
@@ -653,8 +662,12 @@ export function foldedSites(
   curves: EdgeCurves,
   deletions: ReadonlyMap<number, string[]> | undefined,
   hiddenEdges: ReadonlySet<number> | undefined,
+  smallPx: number,
 ) {
-  return foldCache(curves, [graph, positions, deletions, hiddenEdges], () =>
-    foldOf(graph, positions, axis, curves, deletions, hiddenEdges),
+  return foldCache(
+    curves,
+    [graph, positions, deletions, hiddenEdges, smallPx],
+    () =>
+      foldOf(graph, positions, axis, curves, deletions, hiddenEdges, smallPx),
   )
 }

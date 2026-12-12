@@ -3,6 +3,8 @@ import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 import { deletionDrawing, deletionEdges } from '../deletionEdges'
 import { figureData } from '../figureData'
 import { gfaGraph } from '../gfa/gfaTables'
+import { NODE_PX } from '../grammar/channels'
+import { MIN_WALKS_PX } from '../nodeWidths'
 import {
   drawingBounds,
   fitTransform,
@@ -254,7 +256,8 @@ test.each([1262, 13_267])(
 
 // SV-del-100k+ at its fit: a 3,146 bp skip over 1 bp skips the fold hid drew
 // a teardrop 28 px across over 20 px of the reference it skips, and an arm
-// under 33 px across followed its route wherever the layout bent it
+// under 33 px across followed its route wherever the layout bent it; nodes up
+// to 2 px keep the 6.3 kb skip here, about 22 px, over the fold's limit
 test('at the fit, a padded arm and a skip over folded skips each draw within the reference between their feet, measured in px', async () => {
   // flanks of 2 kb pieces between SNPs, which keep them apart as the
   // engine lays them, as a hosted cut's are
@@ -338,12 +341,18 @@ test('at the fit, a padded arm and a skip over folded skips each draw within the
     spec: drawnSpec(graph, {
       nodes: {
         encoding: {
-          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+          strokeWidth: {
+            field: 'depth',
+            scale: { type: 'linear', range: [MIN_WALKS_PX, 2] },
+          },
         },
       },
       links: {
         encoding: {
-          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+          strokeWidth: {
+            field: 'depth',
+            scale: { type: 'linear', range: [MIN_WALKS_PX, NODE_PX] },
+          },
         },
       },
     }),
@@ -464,8 +473,9 @@ function snpWindow(middle: [string, number][], pieces: number) {
 
 const steps = (ids: readonly string[]) => ids.map(id => `>${id}`).join('')
 
-// a graph laid out and built at the fit of a 1090 x 300 px pane, by walks
-async function drawnAtFit(graph: Graph) {
+// a graph laid out and built at the fit of a 1090 x 300 px pane, by walks,
+// its nodes up to `widestPx` thick and its links up to NODE_PX
+async function drawnAtFit(graph: Graph, widestPx = NODE_PX) {
   const pane = { width: 1090, height: 300 }
   const { result } = await forceLayout(graph, settings, engine, pane)
   const fit = fitTransform(
@@ -484,12 +494,18 @@ async function drawnAtFit(graph: Graph) {
     spec: drawnSpec(graph, {
       nodes: {
         encoding: {
-          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+          strokeWidth: {
+            field: 'depth',
+            scale: { type: 'linear', range: [MIN_WALKS_PX, widestPx] },
+          },
         },
       },
       links: {
         encoding: {
-          strokeWidth: { field: 'depth', scale: { type: 'linear' } },
+          strokeWidth: {
+            field: 'depth',
+            scale: { type: 'linear', range: [MIN_WALKS_PX, NODE_PX] },
+          },
         },
       },
     }),
@@ -500,11 +516,12 @@ async function drawnAtFit(graph: Graph) {
 
 // review 4: 13 bp eight of nine walks carry in place of 4 kb, about 29 px of
 // reference at the fit, had both feet left out under their 6 px strokes and
-// was drawn about 10 px from each reference end, joined to neither
+// was drawn about 10 px from each reference end, joined to neither; 4 kb now
+// folds there, under 2π strokes, so 6 kb, about 44 px, is the shortest drawn
 test.each([8, 1])(
-  'at the fit, a short allele %i of 8 haplotypes carry in place of 4 kb is drawn linked to the reference at each end, in px',
+  'at the fit, a short allele %i of 8 haplotypes carry in place of 6 kb is drawn linked to the reference at each end, in px',
   async carriers => {
-    const { names, last, lines } = snpWindow([['r', 4000]], 30)
+    const { names, last, lines } = snpWindow([['r', 6000]], 30)
     const graph = loadGraph(
       [
         ...lines,
@@ -574,7 +591,8 @@ test.each([8, 1])(
 
 // review 4: a 2.5 kb deletion eight of nine walks take, about 15 px across at
 // the fit, was left out, and the thick reference stopped at a gap the
-// hairline of the skipped reference alone crossed
+// hairline of the skipped reference alone crossed; with nodes up to 2 px it
+// is over the fold's limit and short enough to hold no arch
 test.each([8, 1])(
   'at the fit, a short deletion %i of 8 haplotypes take is drawn as a link joining the flanks, at its walks width, plain when it holds no arch',
   async carriers => {
@@ -592,7 +610,7 @@ test.each([8, 1])(
       ].join('\n'),
       `deletion carried by ${carriers}`,
     )
-    const { result, fit, batch } = await drawnAtFit(graph)
+    const { result, fit, batch } = await drawnAtFit(graph, 2)
     const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
     const at = (p: { x: number; y: number }) => ({
       x: p.x * fit.scale,
@@ -617,7 +635,7 @@ test.each([8, 1])(
     expect(nearest(at(result.nodePositions[id(last)]!.at(-1)!))).toBeLessThan(2)
     expect(nearest(at(result.nodePositions[id('b0')]![0]!))).toBeLessThan(2)
     expect(strokes[0]!.thickness * 2).toBeCloseTo(
-      Math.max(1, (6 * carriers) / 9),
+      Math.max(MIN_WALKS_PX, (NODE_PX * carriers) / 9),
       5,
     )
     expect(strokes.every(s => s.skip === true)).toBe(carriers === 1)

@@ -117,6 +117,7 @@ const SMALL_NODES: GraphSpec = { sites: { small: { show: true } } }
 
 const sceneSpec = (g: Graph, s: Scene = {}) =>
   drawnSpec(g, {
+    layout: { mode: 'ordered' },
     ...s.spec,
     nodes: {
       encoding: {
@@ -1960,6 +1961,7 @@ const foldOf = (sites: Site[], pxPerBp = 1): Fold => ({
   edges: new Set(sites.flatMap(s => s.edges)),
   siteOf: new Map(),
   pxPerBp,
+  smallPx: 3,
   within: new Map(),
   through: new Map(),
   bridges: new Map(),
@@ -2469,6 +2471,23 @@ test("a deletion's width by a field keys the thickest and thinnest skips drawn, 
   expect(maxOf(px)).toBeGreaterThan(minOf(px))
   const compact = sectionOf(spec, 'link-width', { compact: true })!.entries
   expect(compact.map(e => e.text)).toEqual(['skips 2 bp to 5 bp'])
+})
+
+test("a deletion's width by a field keys no skip the fold leaves undrawn", () => {
+  const spec: GraphSpec = {
+    layout: { mode: 'force' },
+    deletions: { encoding: { strokeWidth: { field: 'skipped' } } },
+  }
+  const { batch } = drawn(DEEP, { spec })
+  const skips = batch.edgeCurves.filter(c => c.skip)
+  const widths = sectionOf(spec, 'link-width')!.entries.filter(e =>
+    e.key.startsWith('deletion-width'),
+  )
+  expect(batch.collapsed?.sites.some(s => s.nodes.length === 0)).toBe(true)
+  expect(widths.map(e => e.text)).toEqual(['skips 5 bp'])
+  expect(
+    widths.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : 0)),
+  ).toEqual([2 * skips[0]!.thickness])
 })
 
 test("a deletion's width by depth keys its skips by the walks that take them, in the thickness rows' words", () => {
