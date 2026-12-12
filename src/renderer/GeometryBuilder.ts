@@ -73,7 +73,13 @@ import {
 
 import type { ResolvedGraphSpec } from '../grammar/spec'
 import type { DeletionRoutes } from '../layout/deletionRoutes'
-import type { Fold, Run as FoldRun, ShortSkip, Site } from '../levelOfDetail'
+import type {
+  Fold,
+  Run as FoldRun,
+  ShortSkip,
+  Site,
+  SkipAllele,
+} from '../levelOfDetail'
 import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
@@ -847,8 +853,61 @@ const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>
         options.deletions,
         options.hiddenEdges,
         smallPxOf(options),
+        !options.highlight?.walks.length &&
+          options.spec.paths?.show !== true &&
+          options.spec.links?.show !== false
+          ? options.deletionRoutes
+          : undefined,
       )
     : NO_FOLD
+
+const backwards = (curves: readonly BezierCurve[]) =>
+  curves
+    .map(c => ({
+      x0: c.x1,
+      y0: c.y1,
+      cx0: c.cx1,
+      cy0: c.cy1,
+      cx1: c.cx0,
+      cy1: c.cy0,
+      x1: c.x0,
+      y1: c.y0,
+    }))
+    .reverse()
+
+// A skip allele's two links as one line from the reference to the reference,
+// straight across the allele left out between them
+function skipAlleleCurves(
+  { nodes, edges: [opening, closing] }: SkipAllele,
+  graph: Graph,
+  curves: EdgeCurves,
+) {
+  const own = new Set(nodes)
+  const out = curves.get(opening)
+  const back = curves.get(closing)
+  const leaving =
+    out && (own.has(graph.edges[opening]!.to) ? out : backwards(out))
+  const rejoining =
+    back && (own.has(graph.edges[closing]!.from) ? back : backwards(back))
+  const end = leaving?.at(-1)
+  const start = rejoining?.[0]
+  return leaving && rejoining && end && start
+    ? [
+        ...leaving,
+        {
+          x0: end.x1,
+          y0: end.y1,
+          cx0: end.x1,
+          cy0: end.y1,
+          cx1: start.x0,
+          cy1: start.y0,
+          x1: start.x0,
+          y1: start.y0,
+        },
+        ...rejoining,
+      ]
+    : undefined
+}
 
 const archlessCache = weakMemo<EdgeCurves, ReadonlySet<number>>()
 
@@ -2137,8 +2196,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const edge = graph.edges[ei]!
     const fromSegments = nodePositions[edge.from]!
     const toSegments = nodePositions[edge.to]!
-    const plainLink = archlessLinks.has(ei)
+    const skipAllele = collapse.skipAlleles.get(ei)
+    const alleleSkip =
+      skipAllele?.edges[0] === ei
+        ? skipAlleleCurves(skipAllele, graph, sharedCurves)
+        : undefined
+    if (skipAllele && !alleleSkip) {
+      continue
+    }
+    const plainLink = !alleleSkip && archlessLinks.has(ei)
     const baseCurves =
+      alleleSkip ??
       (plainLink
         ? edgeCurvesOf(
             nodePositions,
@@ -2148,7 +2216,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             undefined,
             stranded ?? false,
           )
-        : undefined) ?? sharedCurves.get(ei)!
+        : undefined) ??
+      sharedCurves.get(ei)!
 
     const numPaths = edge.pathIds?.length ?? 0
     const onWalk = highlight?.edgeIndexes.has(ei) ?? false
@@ -2183,7 +2252,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       continue
     }
 
-    const isDeletion = !plainLink && sharedCurves.arcs.has(ei)
+    const isDeletion = !!alleleSkip || (!plainLink && sharedCurves.arcs.has(ei))
     // With walks every arced skip is one solid arch in link ink, as thick as
     // a link of its walks; without, as the rGFA track draws, one long on
     // screen is dashed
@@ -2284,6 +2353,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const arrowOn = (curves: BezierCurve[]) => {
       const head =
         showArrows &&
+        !alleleSkip &&
         (headed || !isDeletion) &&
         !plainLink &&
         !headsDropped.has(ei)
@@ -2460,7 +2530,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           edgeFaded ? LIFT_BACKDROP_COLOR : nodeInk(fromNode),
         )
       } else {
-        const drawn = meetingDrawnNodes(baseCurves, edge.from, edge.to)
+        const drawn = meetingDrawnNodes(
+          baseCurves,
+          alleleSkip && skipAllele ? skipAllele.from : edge.from,
+          alleleSkip && skipAllele ? skipAllele.to : edge.to,
+        )
         stroke(drawn, skips ? 'deletion' : 'link', edgeThickness, edgeColor)
         arrowOn(drawn)
       }

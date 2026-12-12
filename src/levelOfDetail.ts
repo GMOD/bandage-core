@@ -65,8 +65,25 @@ export interface ShortSkip {
   bp: number
 }
 
+// An allele too small to draw in place of reference that is not, each of its
+// two links to the reference routed by a force layout: its nodes are left out
+// and the two links draw as one skip of that reference, `edges[0]` leaving
+// `from` and `edges[1]` rejoining at `to`
+export interface SkipAllele {
+  nodes: string[]
+  edges: [number, number]
+  from: string
+  to: string
+  refName: string
+  start: number
+  end: number
+  bp: number
+}
+
 export interface Fold {
   sites: Site[]
+  // each skip allele by its links, those between its nodes too
+  skipAlleles: ReadonlyMap<number, SkipAllele>
   shortSkips: ReadonlyMap<number, ShortSkip>
   nodes: ReadonlySet<string>
   edges: ReadonlySet<number>
@@ -114,6 +131,7 @@ export function nodesNotDrawn(
 
 export const NO_FOLD: Fold = {
   sites: [],
+  skipAlleles: new Map(),
   shortSkips: new Map(),
   nodes: new Set(),
   edges: new Set(),
@@ -600,6 +618,7 @@ function foldOf(
   deletions: ReadonlyMap<number, string[]> | undefined,
   hiddenEdges: ReadonlySet<number> | undefined,
   smallPx: number,
+  routes: Readonly<Record<number, unknown>> | undefined,
 ): Fold {
   const { units, total, backbone, backboneBp, references } = unitsFor(
     graph,
@@ -617,6 +636,7 @@ function foldOf(
   const edges = new Set<number>()
   const siteOf = new Map<string, Site>()
   const sites: Site[] = []
+  const joined = new Map<number, SkipAllele>()
   for (const unit of units) {
     const feet = unit.feet.flatMap(foot => {
       const point = footPoint(curves, foot)
@@ -658,11 +678,69 @@ function foldOf(
       for (const edge of unit.edges) {
         edges.add(edge)
       }
+    } else {
+      const [first, second] = unit.feet
+      const [from, to] = unit.attachments
+      const spanBp = spread(unit.attachments)
+      const alleleBp = unit.bp - spanBp
+      const line = foldLinePx(alleleBp, deepestPxPerBp, smallPx)
+      const own = new Set(unit.nodes)
+      const outside = (foot: Foot) => {
+        const edge = graph.edges[foot.edge]!
+        return own.has(edge.from) ? edge.to : edge.from
+      }
+      if (
+        routes &&
+        !graph.threadFold &&
+        refName !== undefined &&
+        unit.refNames.size === 1 &&
+        unit.nodes.length > 0 &&
+        first &&
+        second &&
+        unit.feet.length === 2 &&
+        feet.length === 2 &&
+        from !== undefined &&
+        to !== undefined &&
+        routes[first.edge] !== undefined &&
+        routes[second.edge] !== undefined &&
+        unit.edges.every(edge => !hiddenEdges?.has(edge)) &&
+        unit.nodes.every(
+          id =>
+            positions[id]?.length &&
+            unit.edges.filter(edge => {
+              const link = graph.edges[edge]!
+              return link.from === id || link.to === id
+            }).length === 2,
+        ) &&
+        alleleBp * pxPerBp < line &&
+        alleleBp * deepestPxPerBp >= line &&
+        spanBp * pxPerBp >= foldLinePx(spanBp, deepestPxPerBp, smallPx)
+      ) {
+        const [opening, closing] =
+          from <= to ? [first, second] : [second, first]
+        const skip: SkipAllele = {
+          nodes: unit.nodes,
+          edges: [opening.edge, closing.edge],
+          from: outside(opening),
+          to: outside(closing),
+          refName,
+          start: least(unit.attachments),
+          end: most(unit.attachments),
+          bp: spanBp,
+        }
+        for (const id of unit.nodes) {
+          nodes.add(id)
+        }
+        for (const edge of unit.edges) {
+          joined.set(edge, skip)
+        }
+      }
     }
   }
   const reference = through(sites, references)
   return {
     sites,
+    skipAlleles: joined,
     shortSkips: NO_FOLD.shortSkips,
     nodes,
     edges,
@@ -713,11 +791,25 @@ export function foldedSites(
   deletions: ReadonlyMap<number, string[]> | undefined,
   hiddenEdges: ReadonlySet<number> | undefined,
   smallPx: number,
+  // a force layout's routes, where an allele too small to draw in place of
+  // reference that is not draws as a skip of that reference: one whose two
+  // links to the reference the layout routed, as it does a forward
+  // replacement's (paddedFeet)
+  routes?: Readonly<Record<number, unknown>>,
 ) {
   return foldCache(
     curves,
-    [graph, positions, deletions, hiddenEdges, smallPx],
+    [graph, positions, deletions, hiddenEdges, smallPx, routes],
     () =>
-      foldOf(graph, positions, axis, curves, deletions, hiddenEdges, smallPx),
+      foldOf(
+        graph,
+        positions,
+        axis,
+        curves,
+        deletions,
+        hiddenEdges,
+        smallPx,
+        routes,
+      ),
   )
 }

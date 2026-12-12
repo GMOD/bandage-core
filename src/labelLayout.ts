@@ -62,6 +62,7 @@ import type {
   NodeKinds,
   UnlabelledPlaceholders,
 } from './graphLabels'
+import type { Fold } from './levelOfDetail'
 import type { NodeName } from './nodeNames'
 import type {
   Box,
@@ -159,6 +160,8 @@ export interface LabelLayoutSource {
   passLabels?: LabelCandidate<PassLabelItem>[]
   // RenderBatch.collapsed's nodes, which carry no label
   folded: ReadonlySet<string> | undefined
+  // RenderBatch.collapsed's skipAlleles, each labelled as a skip is
+  skipAlleles?: Fold['skipAlleles']
   // the spec's node colour, as resolved, whose field a loop naming its walks
   // by the same field is named in the colour of, where its value is in the
   // scale's domain
@@ -981,7 +984,12 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
 
   const deepest = MAX_ZOOM / Math.abs(scaleX)
   const names = placeNodeNames(m, frame, take, reserved, otherNodeUnder)
-  const skipped = m.graph ? skippedBpOf(m.graph) : new Map<number, number>()
+  const skipped = new Map(m.graph ? skippedBpOf(m.graph) : [])
+  for (const [edge, skip] of m.skipAlleles ?? []) {
+    if (skip.edges[0] === edge) {
+      skipped.set(edge, skip.bp)
+    }
+  }
   const skipInk = m.labelsNodeSizes && skipped.size > 0 ? batch() : undefined
   const skipCandidates =
     skipInk && m.graph

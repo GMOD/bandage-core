@@ -333,7 +333,8 @@ export function findHoveredEdge(
       toSegments?.length &&
       baseCurves &&
       !hiddenEdges?.has(edgeIdx) &&
-      !collapsed?.edges.has(edgeIdx)
+      !collapsed?.edges.has(edgeIdx) &&
+      collapsed?.skipAlleles.get(edgeIdx)?.edges.includes(edgeIdx) !== false
     ) {
       const numPaths = edge.pathIds?.length ?? 0
       // The same offsets GeometryBuilder drew the ribbons at, from the one

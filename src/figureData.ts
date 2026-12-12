@@ -907,6 +907,7 @@ export function figureData(
         const b = batch.edgeCurves[i]!
         const n = b.curves.length
         const link = graph.edges[edge]
+        const joined = batch.collapsed?.skipAlleles.get(edge)
         const walk = b.walk === undefined ? undefined : highlight?.walks[b.walk]
         const atLane = link && laneAt(walk, link.from, b.visit ?? 0)
         const start = b.normal && { normal: b.normal, offsetX: b.offsetX ?? 0 }
@@ -923,8 +924,8 @@ export function figureData(
           edges.push({
             panel,
             edge,
-            from: link?.from ?? '',
-            to: link?.to ?? '',
+            from: joined?.from ?? link?.from ?? '',
+            to: joined?.to ?? link?.to ?? '',
             curve: i,
             mark: b.mark,
             ...c,
@@ -934,7 +935,7 @@ export function figureData(
             width: b.thickness * 2,
             depth: linkNumber('depth', edge),
             haplotypes: linkValue('haplotypes', edge),
-            skipped: linkNumber('skipped', edge),
+            skipped: joined?.bp ?? linkNumber('skipped', edge),
             deletion: b.skip === true,
             arch: b.arch === true,
             turn: b.turn === true,

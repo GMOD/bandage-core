@@ -671,6 +671,7 @@ export function figureSvg(
         alleleDeletions: layout.alleleDeletions ?? [],
         positionsVersion: 0,
         folded: batch.collapsed?.nodes,
+        skipAlleles: batch.collapsed?.skipAlleles,
         nodeColor: spec.nodes?.encoding?.color,
         passLabels: facets
           ? []

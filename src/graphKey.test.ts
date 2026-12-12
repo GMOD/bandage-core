@@ -1961,6 +1961,7 @@ const site = (nodes: string[], edges: number[], bp = 2): Site => ({
 
 const foldOf = (sites: Site[], pxPerBp = 1): Fold => ({
   sites,
+  skipAlleles: new Map(),
   nodes: new Set(sites.flatMap(s => s.nodes)),
   edges: new Set(sites.flatMap(s => s.edges)),
   siteOf: new Map(),

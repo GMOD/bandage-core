@@ -209,7 +209,7 @@ test('without walks, a 2 bp replacement of 1.8 kb gets a route on each link', as
   ).toEqual([2, 3])
 })
 
-test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, and its feet lie apart on screen', async () => {
+test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, its feet lie apart on screen, and the two links draw as one skip where small sites are not shown', async () => {
   const graph = replacement(2)
   const { result } = await forceLayout(graph, settings, engine)
   const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
@@ -231,35 +231,53 @@ test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, and its fee
   expect(Math.hypot(leave.x - rejoin.x, leave.y - rejoin.y)).toBeGreaterThan(
     replaced * 0.2,
   )
-  const batch = buildGeometry({
-    ...layoutGeometryInputs(
-      result,
-      deletionDrawing(graph, deletionEdges(graph), true),
-    ),
-    graph,
-    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    spec: drawnSpec(graph),
-    axis: { scaleX: 1, scaleY: 1 },
-  })
-  const stroke = (edge: number) =>
-    batch.edgeCurves[batch.edgeCurveRuns.get(edge)!.start]!
-  expect([2, 3].map(edge => stroke(edge).skip)).toEqual([true, true])
+  const drawn = (show: boolean) =>
+    buildGeometry({
+      ...layoutGeometryInputs(
+        result,
+        deletionDrawing(graph, deletionEdges(graph), true),
+      ),
+      graph,
+      nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+      spec: drawnSpec(graph, { sites: { small: { show } } }),
+      axis: { scaleX: 1, scaleY: 1 },
+    })
+  const batch = drawn(false)
+  const shown = drawn(true)
+  const stroke = (edge: number, of = batch) =>
+    of.edgeCurves[of.edgeCurveRuns.get(edge)!.start]!
+  expect([2, 3].map(edge => stroke(edge, shown).skip)).toEqual([true, true])
+  expect(stroke(2).skip).toBe(true)
+  expect(batch.edgeCurveRuns.has(3)).toBe(false)
+  expect(batch.collapsed?.skipAlleles.get(3)?.edges).toEqual([2, 3])
   expect([0, 1].map(edge => stroke(edge).skip)).toEqual([undefined, undefined])
 })
 
 // figure data read a padded foot as a plain link, so ggbandage painted it
 // under the nodes, where it paints no skip
-test('figure data marks a routed padded foot a skip, as it is drawn', async () => {
+test('figure data marks a routed padded foot a skip, as it is drawn, and the one line a 2 bp replacement of 1.8 kb draws a skip of 1.8 kb under its first link', async () => {
   const graph = replacement(2)
   const { result } = await forceLayout(graph, settings, engine)
+  const shown = figureData(graph, result, {
+    spec: { sites: { small: { show: true } } },
+  }).edges
+  expect(
+    [0, 1, 2, 3].map(edge =>
+      shown.edge.some((drawn, i) => drawn === edge && shown.deletion[i]),
+    ),
+  ).toEqual([false, false, true, true])
   const { edges } = figureData(graph, result)
+  const line = edges.edge.indexOf(2)
+  const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
+  expect(edges.skipped[line]).toBe(1839)
+  expect([edges.from[line], edges.to[line]]).toEqual([id('r1'), id('r3')])
   const skips = new Set(edges.edge.filter((_, i) => edges.deletion[i]))
   expect(Object.keys(result.deletionRoutes ?? {}).map(Number)).toEqual([2, 3])
   expect([0, 1, 2, 3].map(edge => skips.has(edge))).toEqual([
     false,
     false,
     true,
-    true,
+    false,
   ])
 })
 
@@ -405,33 +423,37 @@ test('at the fit, a padded arm and a skip over folded skips each draw within the
     false,
   )!
   const axis = { scaleX: fit.scale, scaleY: fit.scale }
-  const batch = buildGeometry({
-    ...layoutGeometryInputs(
-      result,
-      deletionDrawing(graph, deletionEdges(graph), true),
-    ),
-    graph,
-    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    spec: drawnSpec(graph, {
-      nodes: {
-        encoding: {
-          strokeWidth: {
-            field: 'depth',
-            scale: { type: 'linear', range: [MIN_WALKS_PX, 2] },
+  const drawnWith = (show: boolean) =>
+    buildGeometry({
+      ...layoutGeometryInputs(
+        result,
+        deletionDrawing(graph, deletionEdges(graph), true),
+      ),
+      graph,
+      nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+      spec: drawnSpec(graph, {
+        sites: { small: { show } },
+        nodes: {
+          encoding: {
+            strokeWidth: {
+              field: 'depth',
+              scale: { type: 'linear', range: [MIN_WALKS_PX, 2] },
+            },
           },
         },
-      },
-      links: {
-        encoding: {
-          strokeWidth: {
-            field: 'depth',
-            scale: { type: 'linear', range: [MIN_WALKS_PX, NODE_PX] },
+        links: {
+          encoding: {
+            strokeWidth: {
+              field: 'depth',
+              scale: { type: 'linear', range: [MIN_WALKS_PX, NODE_PX] },
+            },
           },
         },
-      },
-    }),
-    axis,
-  })
+      }),
+      axis,
+    })
+  const batch = drawnWith(false)
+  const shown = drawnWith(true)
   const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
   const edgeOf = (from: string, to: string) =>
     graph.edges.findIndex(e => e.from === id(from) && e.to === id(to))
@@ -447,9 +469,9 @@ test('at the fit, a padded arm and a skip over folded skips each draw within the
       ...ids.flatMap(name => result.nodePositions[id(name)]!),
       result.nodePositions[id(to)]![0]!,
     ]) * fit.scale
-  const drawnPx = (edge: number) => {
-    const run = batch.edgeCurveRuns.get(edge)!
-    return batch.edgeCurves
+  const drawnPx = (edge: number, of = batch) => {
+    const run = of.edgeCurveRuns.get(edge)!
+    return of.edgeCurves
       .slice(run.start, run.start + run.count)
       .flatMap(stroke => stroke.curves)
       .flatMap(c =>
@@ -464,13 +486,13 @@ test('at the fit, a padded arm and a skip over folded skips each draw within the
   }
   // the most a link strays past its feet along their chord, or off it by
   // more than the chord is long
-  const overChord = (from: string, to: string, edge: number) => {
+  const overChord = (from: string, to: string, edge: number, of = batch) => {
     const a = px(result.nodePositions[id(from)]!.at(-1)!)
     const b = px(result.nodePositions[id(to)]![0]!)
     const chord = Math.hypot(b.x - a.x, b.y - a.y)
     const ux = (b.x - a.x) / chord
     const uy = (b.y - a.y) / chord
-    const over = drawnPx(edge).reduce((most, p) => {
+    const over = drawnPx(edge, of).reduce((most, p) => {
       const along = (p.x - a.x) * ux + (p.y - a.y) * uy
       const across = Math.abs((p.y - a.y) * ux - (p.x - a.x) * uy)
       return Math.max(most, -along, along - chord, across - chord)
@@ -488,19 +510,24 @@ test('at the fit, a padded arm and a skip over folded skips each draw within the
     ['x', 'm'],
   ] as const) {
     const arm = edgeOf(from, to)
-    expect(batch.edgeCurveRuns.has(arm)).toBe(true)
-    const { chord, over } = overChord(from, to, arm)
+    expect(shown.edgeCurveRuns.has(arm)).toBe(true)
+    const { chord, over } = overChord(from, to, arm, shown)
     expect(chord).toBeLessThan(33)
     expect(over).toBeLessThan(0.01)
-    expect(extent(drawnPx(arm))).toBeLessThan(replacedPx)
+    expect(extent(drawnPx(arm, shown))).toBeLessThan(replacedPx)
   }
   expect(
     extent([
-      ...drawnPx(edgeOf(last, 'x')),
+      ...drawnPx(edgeOf(last, 'x'), shown),
       ...result.nodePositions[id('x')]!.map(px),
-      ...drawnPx(edgeOf('x', 'm')),
+      ...drawnPx(edgeOf('x', 'm'), shown),
     ]),
   ).toBeLessThan(replacedPx)
+  const line = edgeOf(last, 'x')
+  expect(batch.edgeCurveRuns.has(line)).toBe(true)
+  expect(batch.edgeCurveRuns.has(edgeOf('x', 'm'))).toBe(false)
+  expect(overChord(last, 'm', line).over).toBeLessThan(0.05)
+  expect(extent(drawnPx(line))).toBeLessThan(replacedPx)
 
   const skip = edgeOf('m', 'b0')
   expect(batch.edgeCurveRuns.has(skip)).toBe(true)
@@ -549,7 +576,7 @@ const steps = (ids: readonly string[]) => ids.map(id => `>${id}`).join('')
 
 // a graph laid out and built at the fit of a 1090 x 300 px pane, by walks,
 // its nodes up to `widestPx` thick and its links up to NODE_PX
-async function drawnAtFit(graph: Graph, widestPx = NODE_PX) {
+async function drawnAtFit(graph: Graph, widestPx = NODE_PX, show = false) {
   const pane = { width: 1090, height: 300 }
   const { result } = await forceLayout(graph, settings, engine, pane)
   const fit = fitTransform(
@@ -566,6 +593,7 @@ async function drawnAtFit(graph: Graph, widestPx = NODE_PX) {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: drawnSpec(graph, {
+      sites: { small: { show } },
       nodes: {
         encoding: {
           strokeWidth: {
@@ -613,7 +641,8 @@ test.each([8, 1])(
       ].join('\n'),
       `carried by ${carriers}`,
     )
-    const { result, fit, batch } = await drawnAtFit(graph)
+    const { result, fit, batch: joined } = await drawnAtFit(graph)
+    const { batch } = await drawnAtFit(graph, NODE_PX, true)
     const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
     const at = (p: { x: number; y: number }) => ({
       x: p.x * fit.scale,
@@ -623,13 +652,20 @@ test.each([8, 1])(
       const line = result.nodePositions[id(name)]!
       return [at(line[0]!), at(line.at(-1)!)]
     }
+    const linkOf = (from: string, to: string) =>
+      graph.edges.findIndex(e => e.from === id(from) && e.to === id(to))
+    expect(joined.edgeCurveRuns.has(linkOf('x', 'b0'))).toBe(false)
+    const line = joined.edgeCurveRuns.get(linkOf(last, 'x'))!
+    expect(
+      joined.edgeCurves
+        .slice(line.start, line.start + line.count)
+        .every(stroke => stroke.skip === true),
+    ).toBe(true)
     for (const [from, to] of [
       [last, 'x'],
       ['x', 'b0'],
     ] as const) {
-      const edge = graph.edges.findIndex(
-        e => e.from === id(from) && e.to === id(to),
-      )
+      const edge = linkOf(from, to)
       const run = batch.edgeCurveRuns.get(edge)
       expect(run).toBeDefined()
       const strokes = batch.edgeCurves.slice(

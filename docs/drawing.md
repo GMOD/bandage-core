@@ -268,6 +268,23 @@ At overview, the drawing shows structure, not every SNP.
   it: `collapsed.smallPx`, or `SMALL_SITE_PX` where no zoom draws the skip that
   long. `baseEdgeCurves` takes the limit as `smallPx`, and `findHoveredEdge`
   reads it from the `collapsed` it is passed
+- In a force layout, an allele shorter than the reference it replaces, whose two
+  links to that reference the layout routed
+  ([ADR-008](../agent-docs/architecture-decision-records/adr-008-a-long-skip-and-a-short-allele-are-laid-out-as-long-as-the-reference-they-skip.md)),
+  draws as one skip of that reference where its own bp comes to under the limit
+  and the reference it replaces does not (`collapsed.skipAlleles`). Its nodes
+  are left out, its first link draws both as one line from the reference to the
+  reference, and its second link draws nothing. The skip is labelled and keyed
+  as any other, each half is found under the pointer as its own link, and figure
+  data lists the one line under the first link with the reference bp it skips.
+  MHC class II's 1 bp node in place of 24 kb and CFH's 2.5 kb in place of 31.1
+  kb draw so at overview
+- A skip allele is not taken on a thread fold, with small sites shown, with a
+  walk lifted, with a ribbon a walk, with links not shown or one of its links
+  hidden, or where the deepest zoom would not draw the allele again. A
+  duplication's links are not routed, so it is never one. A host's
+  `layoutLabels` labels it where the host passes `skipAlleles`, as it passes
+  `folded`
 - Never hidden: the reference, links that turn it back on itself, in a graph
   with walks the parts no shown walk steps, strand flips, pieces reaching
   another reference or an unloaded node, structure leading out of the cut, and

@@ -1162,6 +1162,126 @@ test("a skip's arch in a graph without walks rises no higher for the skips insid
   expect(over.rise).toBe(alone.rise)
 })
 
+describe('a 500 bp allele in place of 6 kb of reference, each of its links routed by a force layout', () => {
+  const { graph } = snp(500, 6000, undefined, 0)
+  const positions = {
+    'r1+': at(0, 1000),
+    'r2+': at(1000, 7000),
+    'r3+': at(7000, 8000),
+    'a1+': at(3750, 4250, 1500),
+  }
+  const opening = edgeIndex(graph, 'r1+', 'a1+')
+  const closing = edgeIndex(graph, 'a1+', 'r3+')
+  const routed = {
+    deletionRoutes: {
+      [opening]: [
+        { x: 1000, y: 0 },
+        { x: 2000, y: 1500 },
+        { x: 3750, y: 1500 },
+      ],
+      [closing]: [
+        { x: 4250, y: 1500 },
+        { x: 6000, y: 1500 },
+        { x: 7000, y: 0 },
+      ],
+    },
+  }
+  const skipOf = (batch: ReturnType<typeof build>) =>
+    batch.collapsed?.skipAlleles.get(opening)
+
+  test('draws as one skip of the 6 kb where the allele comes to under 2π node thicknesses and the reference does not', () => {
+    const batch = build(graph, positions, 0.01, routed)
+    expect(500 * 0.01).toBeLessThan(smallSitePx(NODE_PX))
+    expect(6000 * 0.01).toBeGreaterThan(smallSitePx(NODE_PX))
+    expect(batch.collapsed?.sites).toEqual([])
+    expect(skipOf(batch)).toEqual({
+      nodes: ['a1+'],
+      edges: [opening, closing],
+      from: 'r1+',
+      to: 'r3+',
+      refName: 'ref#0#chr',
+      start: 1000,
+      end: 7000,
+      bp: 6000,
+    })
+    expect(batch.collapsed?.skipAlleles.get(closing)).toBe(skipOf(batch))
+    expect(drawnNodes(batch).has('a1+')).toBe(false)
+    expect(batch.edgeCurveRuns.has(closing)).toBe(false)
+    const run = batch.edgeCurveRuns.get(opening)!
+    const strokes = batch.edgeCurves.slice(run.start, run.start + run.count)
+    expect(strokes.every(stroke => stroke.skip)).toBe(true)
+    const first = strokes[0]!.curves[0]!
+    const last = strokes.at(-1)!.curves.at(-1)!
+    expect(Math.hypot(first.x0 - 1000, first.y0)).toBeLessThan(1)
+    expect(Math.hypot(last.x1 - 7000, last.y1)).toBeLessThan(1)
+  })
+
+  test('draws the allele and its two links where the allele comes to 2π node thicknesses', () => {
+    const batch = build(graph, positions, 0.1, routed)
+    expect(500 * 0.1).toBeGreaterThan(smallSitePx(NODE_PX))
+    expect(skipOf(batch)).toBeUndefined()
+    expect(drawnNodes(batch).has('a1+')).toBe(true)
+    expect(batch.edgeCurveRuns.has(opening)).toBe(true)
+    expect(batch.edgeCurveRuns.has(closing)).toBe(true)
+  })
+
+  test.each([
+    ['with small sites shown', { ...routed, spec: SMALL_SITES }],
+    [
+      'with a walk lifted',
+      { ...routed, highlight: lifted(graph, [{ name: 'alt' }]) },
+    ],
+    ['with a ribbon a walk', { ...routed, spec: { paths: { show: true } } }],
+    ['with links not shown', { ...routed, spec: { links: { show: false } } }],
+    [
+      'with one of its links hidden',
+      { ...routed, hiddenEdges: new Set([closing]) },
+    ],
+    ['with no route', {}],
+    [
+      'with a route on one link alone, as a link of a duplication has none',
+      { deletionRoutes: { [opening]: routed.deletionRoutes[opening]! } },
+    ],
+  ])('draws the allele %s', (_, more) => {
+    const batch = build(graph, positions, 0.01, more)
+    expect(skipOf(batch)).toBeUndefined()
+    expect(drawnNodes(batch).has('a1+')).toBe(true)
+  })
+
+  test('is found under the pointer on either link, and its hidden node is not', () => {
+    const batch = build(graph, positions, 0.01, routed)
+    const axis = { scaleX: 0.01, scaleY: 0.01 }
+    const edgeAt = (x: number, y: number) =>
+      findHoveredEdge(
+        positions,
+        graph,
+        x,
+        y,
+        axis,
+        false,
+        0,
+        undefined,
+        undefined,
+        routed.deletionRoutes,
+        false,
+        batch.collapsed,
+      )
+    expect(edgeAt(2900, 1500)).toBe(opening)
+    expect(edgeAt(5100, 1500)).toBe(closing)
+    expect(
+      findHoveredNode(
+        positions,
+        4000,
+        1500,
+        axis,
+        0,
+        undefined,
+        batch.collapsed,
+      ),
+    ).toBeNull()
+  })
+})
+
 describe("a skip's arch in a force layout, over three nested skips of 20, 25 and 30 px at 0.01 px a bp", () => {
   const nested = (inside: string[]) =>
     gfaGraph(
