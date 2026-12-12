@@ -119,3 +119,216 @@ test("a bubble's arm, whose feet stand apart, is left where it is", () => {
   const positions = { 'b0+': line(0, 100), 'b1+': line(300, 400), 'ins+': arm }
   expect(standClear(graph, positions, [], fit)['ins+']).toEqual(arm)
 })
+
+const WIDE = 1120
+const JUNCTIONS = 16
+
+const junction = (i: number) => (WIDE * i) / (JUNCTIONS + 1)
+
+const wideGraph = (loops: readonly number[]): Graph => ({
+  name: 'wide',
+  nodes: [
+    ...Array.from({ length: JUNCTIONS + 1 }, (_, i) =>
+      node(`w${i}`, i * 100, 0),
+    ),
+    ...loops.map((_, k) => node(`loop${k}`, 0, 1)),
+  ],
+  edges: [
+    ...Array.from({ length: JUNCTIONS }, (_, i) => ({
+      from: `w${i}+`,
+      to: `w${i + 1}+`,
+    })),
+    ...loops.flatMap((at, k) => [
+      { from: `w${at - 1}+`, to: `loop${k}+` },
+      { from: `loop${k}+`, to: `w${at}+` },
+    ]),
+  ],
+})
+
+const wideBackbone = (dx = 0, dy = 0) =>
+  Object.fromEntries(
+    Array.from({ length: JUNCTIONS + 1 }, (_, i) => [
+      `w${i}+`,
+      [
+        { x: dx + junction(i), y: dy },
+        { x: dx + junction(i + 1), y: dy },
+      ],
+    ]),
+  )
+
+const tailFrom = (foot: NodeSegment, angle: number, length = 100) => [
+  foot,
+  {
+    x: foot.x + length * Math.cos(angle),
+    y: foot.y + length * Math.sin(angle),
+  },
+]
+
+const loopFrom = (foot: NodeSegment, angle: number, radius: number) =>
+  Array.from({ length: 41 }, (_, i) => {
+    const t = angle + Math.PI + (2 * Math.PI * i) / 40
+    return {
+      x: foot.x + radius * (Math.cos(angle) + Math.cos(t)),
+      y: foot.y + radius * (Math.sin(angle) + Math.sin(t)),
+    }
+  })
+
+const middle = (points: readonly NodeSegment[]) => ({
+  x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
+  y: points.reduce((sum, p) => sum + p.y, 0) / points.length,
+})
+
+const TURN = Math.PI / 12
+
+const turnsTaken = (
+  before: readonly NodeSegment[],
+  after: readonly NodeSegment[],
+  foot: NodeSegment,
+) => {
+  const heading = (points: readonly NodeSegment[]) =>
+    Math.atan2(middle(points).y - foot.y, middle(points).x - foot.x)
+  const turns = Math.round((heading(after) - heading(before)) / TURN)
+  return ((((turns + 11) % 24) + 24) % 24) - 11
+}
+
+const seeded = (seed: number) => {
+  let state = seed
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296
+    return state / 4294967296
+  }
+}
+
+test('a tail along the reference takes the first turn that leaves no ink within three touching widths, not the first that only stops touching', () => {
+  const foot = { x: junction(8), y: 0 }
+  const along = tailFrom(foot, 0)
+  const placed = standClear(
+    wideGraph([8]),
+    { ...wideBackbone(), 'loop0+': along },
+    [],
+    fit,
+  )
+  expect(turnsTaken(along, placed['loop0+']!, foot)).toBe(3)
+})
+
+test('a drawing at negative coordinates is turned as the same drawing at the origin is', () => {
+  const [dx, dy] = [-50321.7, -7777.3]
+  const foot = { x: dx + junction(8), y: dy }
+  const along = tailFrom(foot, 0)
+  const placed = standClear(
+    wideGraph([8]),
+    { ...wideBackbone(dx, dy), 'loop0+': along },
+    [],
+    fit,
+  )
+  expect(turnsTaken(along, placed['loop0+']!, foot)).toBe(3)
+})
+
+test('a tail a rounding error short of ink in the next cell over is turned off it', () => {
+  const x = 14.999999999999998
+  const tail = [
+    { x, y: 0 },
+    { x, y: 100 },
+  ]
+  const arc = [
+    { x: 17, y: 30 },
+    { x: 17, y: 100 },
+  ]
+  const placed = standClear(
+    graph,
+    {
+      'b0+': [
+        { x: 0, y: 0 },
+        { x: 15, y: 0 },
+      ],
+      'b1+': [
+        { x: 15, y: 0 },
+        { x: WIDE, y: 0 },
+      ],
+      'ins+': tail,
+    },
+    [arc],
+    fit,
+  )
+  expect(placed['ins+']).not.toEqual(tail)
+})
+
+test('of three loops lying over each other on one foot the longest turns first, the next turns against where it went, and the last stays', () => {
+  const foot = { x: junction(8), y: 0 }
+  const loops = [60, 58, 56].map(radius => loopFrom(foot, Math.PI / 2, radius))
+  const placed = standClear(
+    wideGraph([8, 8, 8]),
+    {
+      ...wideBackbone(),
+      ...Object.fromEntries(loops.map((loop, k) => [`loop${k}+`, loop])),
+    },
+    [],
+    fit,
+  )
+  const turns = loops.map((loop, k) =>
+    turnsTaken(loop, placed[`loop${k}+`]!, foot),
+  )
+  expect(turns).toEqual([12, 7, 0])
+})
+
+test('loops of many sizes at random turns along one reference, some over each other, each take the turn recorded here', () => {
+  const random = seeded(7)
+  const loops = Array.from({ length: 40 }, () => {
+    const at = 1 + Math.floor(random() * JUNCTIONS)
+    return {
+      at,
+      line: loopFrom(
+        { x: junction(at), y: 0 },
+        random() * 2 * Math.PI,
+        15 + random() * 60,
+      ),
+    }
+  })
+  const placed = standClear(
+    wideGraph(loops.map(loop => loop.at)),
+    {
+      ...wideBackbone(),
+      ...Object.fromEntries(loops.map((loop, k) => [`loop${k}+`, loop.line])),
+    },
+    [],
+    fit,
+  )
+  expect(
+    loops.map((loop, k) =>
+      turnsTaken(loop.line, placed[`loop${k}+`]!, {
+        x: junction(loop.at),
+        y: 0,
+      }),
+    ),
+  ).toEqual([
+    8, 4, -6, -1, 5, -7, -2, 3, -11, 1, 3, -11, 0, 10, -1, -10, -11, 0, -1, -3,
+    -1, 5, 8, 6, -4, 0, 0, 5, 1, -1, 1, 2, -1, 3, 0, 8, 2, 5, 0, -2,
+  ])
+})
+
+const ringAbout = (
+  centre: NodeSegment,
+  radius: number,
+  from = 0,
+  to = 2 * Math.PI,
+) =>
+  Array.from({ length: 181 }, (_, i) => {
+    const t = from + ((to - from) * i) / 180
+    return {
+      x: centre.x + radius * Math.cos(t),
+      y: centre.y + radius * Math.sin(t),
+    }
+  })
+
+test('a tail ringed by ink on every side takes the turn that crosses least of it, though turns tried sooner cross some', () => {
+  const foot = { x: junction(8), y: 0 }
+  const along = tailFrom(foot, 0)
+  const gap = { from: (140 * Math.PI) / 180, to: (460 * Math.PI) / 180 }
+  const placed = standClear(
+    wideGraph([8]),
+    { ...wideBackbone(), 'loop0+': along },
+    [ringAbout(foot, 40), ringAbout(foot, 70, gap.from, gap.to)],
+    fit,
+  )
+  expect(turnsTaken(along, placed['loop0+']!, foot)).toBe(8)
+})
