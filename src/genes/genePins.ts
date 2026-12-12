@@ -41,9 +41,8 @@ export interface GenePin {
   // where the name goes: the point at the gene's midpoint, or the nearest
   // point inside the gene where the midpoint is not in the cut; on a gene the
   // drawing holds only part of, the middle of its drawn exon nearest its
-  // midpoint, so the name points at an outline; on a reference copy with no
-  // drawn node of its own, the middle of the drawn node the reference walks
-  // most of it over
+  // midpoint; on a reference copy with no drawn node of its own, the middle of
+  // the drawn node the reference walks most of it over
   at: NodeSegment
   // how much of the gene's span the drawing holds, so a label can say when a
   // gene runs off it: on the reference, the drawn backbone's share; on a
@@ -254,6 +253,36 @@ export const GENE_WHOLE = 0.98
 export const partlyHeld = (pin: { covered: number }) =>
   pin.covered > 0 && pin.covered < GENE_WHOLE
 
+function drawnExonMiddleNearest(
+  drawnExons: Iterable<
+    { a: number; b: number; pass: AnchoredPass; line: NodeSegment[] }[]
+  >,
+  mid: number,
+  stranded: boolean,
+) {
+  let best: { distance: number; at: NodeSegment | undefined } | undefined
+  for (const pieces of drawnExons) {
+    const middle =
+      (pieces.reduce((least, p) => Math.min(least, p.a), Infinity) +
+        pieces.reduce((most, p) => Math.max(most, p.b), -Infinity)) /
+      2
+    const onPiece = (p: (typeof pieces)[number]) =>
+      Math.min(Math.max(middle, p.a), p.b)
+    const piece = pieces.reduce((nearest, p) =>
+      Math.abs(onPiece(p) - middle) < Math.abs(onPiece(nearest) - middle)
+        ? p
+        : nearest,
+    )
+    const distance = Math.abs(middle - mid)
+    if (!best || distance < best.distance) {
+      const offset = onPiece(piece) - piece.pass.start
+      const [along] = alongLine(piece.pass, offset, offset, stranded)
+      best = { distance, at: polylineSlice(piece.line, along, along)[0] }
+    }
+  }
+  return best?.at
+}
+
 // Whether the drawn nodes anchored on a gene hold at least half its stretch
 export const heldOnOwnNodes = (pin: { anchored: number }) => pin.anchored >= 0.5
 
@@ -323,8 +352,10 @@ export function genePins(
     const body: GenePin['body'] = []
     let at: NodeSegment | undefined
     let atDistance = Infinity
-    let exonAt: NodeSegment | undefined
-    let exonAtDistance = Infinity
+    const drawnExons = new Map<
+      number,
+      { a: number; b: number; pass: AnchoredPass; line: NodeSegment[] }[]
+    >()
     let covered = 0
     const key = spanKey(gene)
     const under = known.walks.has(key) ? undefined : new Set<string>()
@@ -361,7 +392,7 @@ export function genePins(
       covered += Math.min(nodeEnd, gene.end) - Math.max(nodeStart, gene.start)
       const nodeParts: string[] = []
       const stretches: NodeSegment[][] = []
-      for (const exon of gene.exons) {
+      for (const [k, exon] of gene.exons.entries()) {
         const a = Math.max(exon.start, nodeStart)
         const b = Math.min(exon.end, nodeEnd)
         if (b <= a) {
@@ -373,11 +404,7 @@ export function genePins(
           b - nodeStart,
           stranded,
         )
-        const exonMid = (a + b) / 2
-        if (Math.abs(exonMid - mid) < exonAtDistance) {
-          exonAtDistance = Math.abs(exonMid - mid)
-          exonAt = polylineSlice(line, (from + to) / 2, (from + to) / 2)[0]
-        }
+        pushTo(drawnExons, k, { a, b, pass, line })
         const stretch = polylineSlice(line, from, to)
         if (stretch.length === 1) {
           stretch.push({ ...stretch[0]! })
@@ -414,6 +441,7 @@ export function genePins(
         at = polylineSlice(line, along, along)[0]
       }
     }
+    const exonAt = drawnExonMiddleNearest(drawnExons.values(), mid, stranded)
     at ??= reference
       ? mostWalkedPoint(walkedOverOf(known, graph, gene), positions)
       : undefined

@@ -150,8 +150,45 @@ test('pins recomputed for a dragged node read no walk step again', () => {
   expect(stepReads).toBe(firstReads)
 })
 
-// tai spans chr2L:9,166,777-9,250,211, and a 50 kb window inside it was
-// pinned at its midpoint, on intron 700 px from its one outlined exon
+test('an exon over two nodes pins a gene held in part at the middle of its whole drawn extent, read the way the reference steps each node, not at the middle of a sliver on one node', () => {
+  const graph: Graph = {
+    name: 'g',
+    nodes: [
+      {
+        ...anchored('r1', 0, 1000),
+        stable: { refName: 'chr1', start: 0, rank: 0, strand: '-' },
+      },
+      anchored('r2', 1000, 1000),
+    ],
+    edges: [],
+  }
+  const [pin] = genePins(
+    graph,
+    [
+      {
+        name: 'SPLIT',
+        refName: 'chr1',
+        start: 0,
+        end: 10_000,
+        strand: 1,
+        exons: [{ start: 500, end: 1100 }],
+      },
+    ],
+    {
+      r1: [
+        { x: 100, y: 0 },
+        { x: 0, y: 0 },
+      ],
+      r2: [
+        { x: 100, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    },
+    true,
+  )
+  expect(pin!.at).toEqual({ x: 80, y: 0 })
+})
+
 test('a gene the drawing holds part of is pinned on its drawn exon nearest its midpoint, and a whole gene at its midpoint', () => {
   const graph: Graph = {
     name: 'g',

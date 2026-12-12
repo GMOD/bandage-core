@@ -197,52 +197,58 @@ test('a node writes its length unless the host turns lengths off, a placeholder 
   expect(lengths(true)).toEqual(['75 kb', '900 bp', '700 bp'])
 })
 
-// At KIV-2 (chr6:160,616,004-160,646,753) LPA's name, pinned on its first
-// exon, stood on the loop's "11.1 kb", and the key counted the length
-test("a gene's name pinned on an exon takes another spot of its stack where it would leave a placeholder loop beside it no length, so both are written", () => {
-  const nodes = [
-    { id: 'bb', name: 'bb', length: 30_000, depth: 8 },
-    {
-      id: 'loop',
-      name: 'loop',
-      length: 11_084,
-      depth: 1,
-      placeholder: true as const,
-    },
-  ]
-  const at = { x: 300, y: 100 }
+const loopNodes = [
+  { id: 'bb', name: 'bb', length: 30_000, depth: 8 },
+  {
+    id: 'loop',
+    name: 'loop',
+    length: 11_084,
+    depth: 1,
+    placeholder: true as const,
+  },
+]
+
+function lpaBesideLoop(
+  y: number,
+  canvasHeight: number,
+  named: boolean,
+  exon = { x0: 295, x1: 305 },
+) {
+  const at = { x: 300, y }
   const lpa = {
     ...pin(at),
     gene: { ...pin(at).gene, name: 'LPA', start: 0, end: 132_800 },
-    exonsByNode: [exonOn('bb', 295, 305, 100)],
+    exonsByNode: [exonOn('bb', exon.x0, exon.x1, y)],
     covered: 32_800 / 132_800,
   }
-  const withPins = (genePins: GenePin[]) =>
-    layoutLabels(
-      source({
-        genePins,
-        nodePositions: {
-          bb: [
-            { x: 100, y: 100 },
-            { x: 500, y: 100 },
-          ],
-          loop: [
-            { x: 250, y: 134 },
-            { x: 350, y: 134 },
-          ],
-        },
-        nodeLengths: new Map(nodes.map(n => [n.id, n.length])),
-        nodeById: new Map(nodes.map(n => [n.id, n])),
-      }),
-    )
-  const alone = withPins([])
-  expect(new Set(alone.sizes.map(l => l.text))).toEqual(
-    new Set(['30 kb', '11.1 kb']),
+  return layoutLabels(
+    source({
+      canvasHeight,
+      genePins: named ? [lpa] : [],
+      nodePositions: {
+        bb: [
+          { x: 100, y },
+          { x: 500, y },
+        ],
+        loop: [
+          { x: 250, y: y + 34 },
+          { x: 350, y: y + 34 },
+        ],
+      },
+      nodeLengths: new Map(loopNodes.map(n => [n.id, n.length])),
+      nodeById: new Map(loopNodes.map(n => [n.id, n])),
+    }),
   )
-  const named = withPins([lpa])
+}
+
+test("a gene's name pinned on an exon takes another spot of its stack where it would leave a placeholder loop beside it no length, so both are written", () => {
+  expect(
+    new Set(lpaBesideLoop(100, 400, false).sizes.map(l => l.text)),
+  ).toEqual(new Set(['30 kb', '11.1 kb']))
+  const named = lpaBesideLoop(100, 400, true)
   const [label] = named.genes
   expect(label?.text).toBe('LPA (partly in view)')
-  expect(label!.y).toBeGreaterThan(at.y)
+  expect(label!.y).toBeGreaterThan(100)
   expect(new Set(named.sizes.map(l => l.text))).toEqual(
     new Set(['30 kb', '11.1 kb']),
   )
@@ -254,6 +260,22 @@ test("a gene's name pinned on an exon takes another spot of its stack where it w
     ),
   ).toBe(false)
   expect(named.unlabelled).toBeUndefined()
+})
+
+test("a gene's name with no other spot than over a placeholder loop's length keeps its place, and the key counts the length", () => {
+  expect(lpaBesideLoop(20, 80, false).sizes.map(l => l.text)).toContain(
+    '11.1 kb',
+  )
+  const named = lpaBesideLoop(20, 80, true, { x0: 100, x1: 500 })
+  expect(named.genes.map(l => [l.text, l.x, l.y])).toEqual([
+    ['LPA (partly in view)', 300, 44],
+  ])
+  expect(named.sizes.map(l => l.text)).not.toContain('11.1 kb')
+  expect(named.unlabelled).toEqual({
+    count: 1,
+    smallest: 11_084,
+    largest: 11_084,
+  })
 })
 
 const lengthsOf = (lengths: number[]) =>
@@ -1468,8 +1490,6 @@ test('a gene the cut carries only part of is labelled partly in view, and its no
   ).toEqual(['LPA (partly in view)'])
 })
 
-// A 50 kb window inside tai's 83 kb was labelled "tai (partly in view)" with
-// no exon outlined, which did not say the window lies between two exons
 test('a gene the drawing holds only intron of is labelled intron in view, and its note still says how much', () => {
   const at = { x: 300, y: 200 }
   const tai = {

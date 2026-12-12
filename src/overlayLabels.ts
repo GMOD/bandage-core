@@ -78,6 +78,7 @@ export interface TakeBox {
   (box: Box, path?: Box, leader?: Leader): boolean
   free: (box: Box, leader?: Leader) => boolean
   crossings: (leader: Leader) => number
+  taken: () => number
 }
 
 export function labelWidth(text: string) {
@@ -182,6 +183,7 @@ export function occupancy(frame: Frame, reserved: Box[] = []): TakeBox {
     free: (box: Box, leader?: Leader) => free([box], leader),
     crossings: (leader: Leader) =>
       leaders.filter(l => linesCross(l, leader)).length,
+    taken: () => placed.length,
   })
 }
 

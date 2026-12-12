@@ -99,10 +99,8 @@ const INK_COST: Record<InkCover, number> = {
   parting: 1e6,
   skip: UNFIT,
 }
-// what a gene's name pays, in px of leader, to stand where it or its leader
-// leaves a length no spot: more than any spot of its stack, less than a thread
-// parting from its reference
 const LENGTH_DISPLACED_COST = 200
+const LEADER_GRAZE_PX = 2
 // a gene's name drops a row or two rather than vanish under a bubble's
 const GENE_STACK = 2
 // structural variants inside one array sit side by side at a zoom that shows
@@ -352,11 +350,6 @@ export function exonOutlinePieces(
   )
 }
 
-// A gene's name with what of it the drawing holds: "(partly in view)" where
-// that is some but under GENE_WHOLE of its span, "(intron in view)" where no
-// exon of it is drawn, as where a range read finds none in the window, so the
-// gene runs on past both sides; nothing more where the drawing holds it whole,
-// or none of it and the pin stands on the nodes most walked over it
 export function geneLabelText({ pin, name }: NamedGenePin) {
   return partlyHeld(pin)
     ? pin.exonsByNode.length === 0
@@ -1047,7 +1040,6 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   )
     .filter(roomNow)
     .map(({ c }) => c)
-  const displaces = displacedLengths(lengthsShown, take, lengths.under)
   const { candidates: geneCandidates, roomed } = genesWithRoom(
     m,
     otherNodeUnder,
@@ -1055,12 +1047,19 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   )
   const shown = roomed.filter(roomNow)
   const piles = new Map(shown.map(({ c, pile }) => [c.item, pile]))
+  const displaces = once(() =>
+    displacedLengths(lengthsShown, take, lengths.under),
+  )
   const genes = placeLabels(
     shown.map(({ c, pile }) => {
       const sparing = {
         ...c,
-        cost: (box: Box, leader?: Leader) =>
-          c.cost(box) + (displaces(box, leader) ? LENGTH_DISPLACED_COST : 0),
+        cost: (box: Box, leader?: Leader) => {
+          const cost = c.cost(box)
+          return cost < UNFIT && displaces()(box, leader)
+            ? cost + LENGTH_DISPLACED_COST
+            : cost
+        },
       }
       return pile.length > 0
         ? {
@@ -1103,68 +1102,103 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   }
 }
 
-// Whether a box, with its leader, would cover every spot a length about to be
-// written could take: those along its mark free now and over no ink but its
-// own
 function displacedLengths(
   candidates: readonly SizeLabelCandidate[],
   take: TakeBox,
   under: LengthInk['under'],
 ) {
-  const cells = new Map<string, SizeLabelCandidate[]>()
+  const cells = new Map<string, Spots[]>()
   for (const c of candidates) {
-    const cellKeys = new Set(
-      c.along.flatMap(({ box }) =>
-        boxCells(box).map(([cx, cy]) => `${cx} ${cy}`),
-      ),
-    )
-    for (const key of cellKeys) {
-      pushTo(cells, key, c)
+    const spots = c.along.map(({ box }) => box)
+    const bounds = spots.reduce(spanningBoxes, spots[0] ?? emptyBox)
+    const entry = { c, spots, bounds }
+    for (let cx = cellOf(bounds.x0); cx <= cellOf(bounds.x1); cx++) {
+      for (let cy = cellOf(bounds.y0); cy <= cellOf(bounds.y1); cy++) {
+        pushTo(cells, `${cx} ${cy}`, entry)
+      }
     }
   }
-  const inkFree = new Map<SizeLabelCandidate, SizeLabelCandidate['along']>()
-  const clearOfInk = (c: SizeLabelCandidate) => {
-    let spots = inkFree.get(c)
-    if (!spots) {
-      spots = c.along.filter(({ box }) => !under(box, c.own))
-      inkFree.set(c, spots)
+  const inkFree = new Map<Box, boolean>()
+  const freeAt = new Map<Box, { taken: number; free: boolean }>()
+  const isOpen = (c: SizeLabelCandidate, spot: Box) => {
+    let clear = inkFree.get(spot)
+    if (clear === undefined) {
+      clear = !under(spot, c.own)
+      inkFree.set(spot, clear)
     }
-    return spots
+    const taken = take.taken()
+    const known = freeAt.get(spot)
+    const free = known?.taken === taken ? known.free : take.free(spot)
+    freeAt.set(spot, { taken, free })
+    return clear && free
   }
-  return (box: Box, leader?: Leader) => {
-    const near = new Set(
-      boxCells(leader ? spanning(box, leader) : box).flatMap(
-        ([cx, cy]) => cells.get(`${cx} ${cy}`) ?? [],
-      ),
-    )
-    return [...near].some(c => {
-      const open = clearOfInk(c).filter(spot => take.free(spot.box))
-      return (
-        open.length > 0 &&
-        open.every(
+  const covers = (
+    box: Box,
+    leader: { line: Leader; bounds: Box } | undefined,
+    { c, spots, bounds }: Spots,
+  ) => {
+    const near = (b: Box) =>
+      overlaps(b, box) || (!!leader && overlaps(b, leader.bounds))
+    const hits = near(bounds)
+      ? spots.map(
           spot =>
-            overlaps(spot.box, box) || (!!leader && crosses(leader, spot.box)),
+            overlaps(spot, box) ||
+            (!!leader &&
+              overlaps(spot, leader.bounds) &&
+              crosses(leader.line, spot)),
         )
-      )
-    })
+      : []
+    return (
+      hits.includes(true) &&
+      spots.every((spot, i) => hits[i] === true || !isOpen(c, spot)) &&
+      spots.some((spot, i) => hits[i] === true && isOpen(c, spot))
+    )
   }
-}
-
-function boxCells(box: Box) {
-  const out: [number, number][] = []
-  for (let cx = cellOf(box.x0); cx <= cellOf(box.x1); cx++) {
-    for (let cy = cellOf(box.y0); cy <= cellOf(box.y1); cy++) {
-      out.push([cx, cy])
+  return (box: Box, line?: Leader) => {
+    const leader = line && {
+      line,
+      bounds: grown(
+        spanningBoxes(
+          { x0: line.x1, x1: line.x1, y0: line.y1, y1: line.y1 },
+          { x0: line.x2, x1: line.x2, y0: line.y2, y1: line.y2 },
+        ),
+        LEADER_GRAZE_PX,
+      ),
     }
+    const reach = leader ? spanningBoxes(box, leader.bounds) : box
+    let displaced = false
+    for (
+      let cx = cellOf(reach.x0);
+      cx <= cellOf(reach.x1) && !displaced;
+      cx++
+    ) {
+      for (
+        let cy = cellOf(reach.y0);
+        cy <= cellOf(reach.y1) && !displaced;
+        cy++
+      ) {
+        displaced = !!cells
+          .get(`${cx} ${cy}`)
+          ?.some(entry => covers(box, leader, entry))
+      }
+    }
+    return displaced
   }
-  return out
 }
 
-const spanning = (box: Box, { x1, y1, x2, y2 }: Leader) => ({
-  x0: Math.min(box.x0, x1, x2),
-  x1: Math.max(box.x1, x1, x2),
-  y0: Math.min(box.y0, y1, y2),
-  y1: Math.max(box.y1, y1, y2),
+interface Spots {
+  c: SizeLabelCandidate
+  spots: Box[]
+  bounds: Box
+}
+
+const emptyBox = { x0: 0, x1: 0, y0: 0, y1: 0 }
+
+const spanningBoxes = (a: Box, b: Box) => ({
+  x0: Math.min(a.x0, b.x0),
+  x1: Math.max(a.x1, b.x1),
+  y0: Math.min(a.y0, b.y0),
+  y1: Math.max(a.y1, b.y1),
 })
 
 export interface PlacedNodeName {
