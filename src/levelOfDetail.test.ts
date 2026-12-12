@@ -217,16 +217,17 @@ describe('in a force layout a site is small under SMALL_SITE_TUBES node thicknes
     expect(foldedUnderBp(thin)).toBe(SMALL_SITE_PX)
   })
 
-  test('a site the deepest zoom draws over SMALL_SITE_PX but under 2π tubes never folds, and folds under a hairline', () => {
+  test('a site the deepest zoom draws over SMALL_SITE_PX but under 2π tubes folds under SMALL_SITE_PX, as under a hairline, and the key bounds it by that line', () => {
     const { graph, positions } = snp(1, 1)
     const far = shrunk(positions, 10)
     expect((2 * MAX_ZOOM) / 10).toBeGreaterThanOrEqual(SMALL_SITE_PX)
     expect((2 * MAX_ZOOM) / 10).toBeLessThan(smallSitePx(NODE_PX))
-    for (const scale of [1, MAX_ZOOM]) {
-      expect(folded(build(graph, far, scale))).toEqual([])
+    for (const spec of [undefined, hairline]) {
+      const fit = build(graph, far, 1, spec && { spec }).collapsed!
+      expect(fit.sites.map(site => site.px)).toEqual([SMALL_SITE_PX])
+      expect(foldedUnderBp(fit)).toBe(Math.ceil(SMALL_SITE_PX / fit.pxPerBp))
+      expect(folded(build(graph, far, MAX_ZOOM, spec && { spec }))).toEqual([])
     }
-    expect(folded(build(graph, far, 1, { spec: hairline }))).toEqual(['a1+'])
-    expect(folded(build(graph, far, MAX_ZOOM, { spec: hairline }))).toEqual([])
   })
 
   test('a layout other than force folds under SMALL_SITE_PX at any node thickness', () => {

@@ -50,6 +50,7 @@ export interface Site {
   start: number
   end: number
   bp: number
+  px?: number
   x: number
   y: number
   count: number
@@ -586,9 +587,10 @@ function foldOf(
     // on a thread fold, by the fold's own threshold, so one number says what
     // is drawn
     const [refName] = unit.refNames
+    const px = unit.bp * deepestPxPerBp >= smallPx ? smallPx : SMALL_SITE_PX
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
-      : unit.bp * pxPerBp < smallPx && unit.bp * deepestPxPerBp >= smallPx
+      : unit.bp * pxPerBp < px && unit.bp * deepestPxPerBp >= px
     if (
       refName !== undefined &&
       unit.refNames.size === 1 &&
@@ -604,6 +606,7 @@ function foldOf(
         start: least(unit.attachments),
         end: most(unit.attachments),
         bp: unit.bp,
+        ...(graph.threadFold ? {} : { px }),
         ...mean(feet),
         count: unit.walks.length,
         total,
@@ -650,7 +653,15 @@ export const foldedUnderBp = ({
     (under, { bp }) => Math.max(under, bp + 1),
     sites.length === 0
       ? 0
-      : (belowBp ?? (pxPerBp > 0 ? Math.ceil(smallPx / pxPerBp) : 0)),
+      : (belowBp ??
+          (pxPerBp > 0
+            ? Math.ceil(
+                sites.reduce(
+                  (line, site) => Math.max(line, site.px ?? smallPx),
+                  0,
+                ) / pxPerBp,
+              )
+            : 0)),
   )
 
 // The sites too small to draw at this scale: a pure function of the graph,
