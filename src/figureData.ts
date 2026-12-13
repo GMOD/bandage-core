@@ -267,7 +267,9 @@ interface GraphKeyRow {
   color: string
   alpha: number
   stops: string
+  // a width's px, or a wedge's at its thick end, `fromPx` at its thin
   px: number | null
+  fromPx: number | null
   motifWidth: number | null
   rim: string
   rimPx: number | null
@@ -467,6 +469,7 @@ function graphKeyTable(sections: GraphKeySection[]) {
     alpha: [],
     stops: [],
     px: [],
+    fromPx: [],
     motifWidth: [],
     rim: [],
     rimPx: [],
@@ -489,7 +492,13 @@ function graphKeyTable(sections: GraphKeySection[]) {
           swatch?.kind === 'scale'
             ? swatch.stops.map(s => abgrHex(s.ink)).join(',')
             : '',
-        px: swatch?.kind === 'width' ? swatch.px : null,
+        px:
+          swatch?.kind === 'width'
+            ? swatch.px
+            : swatch?.kind === 'wedge'
+              ? swatch.toPx
+              : null,
+        fromPx: swatch?.kind === 'wedge' ? swatch.fromPx : null,
         motifWidth: isMotifSwatch(swatch) ? keyMotif(swatch).width : null,
         rim: swatch?.kind === 'hollow' ? abgrHex(swatch.rim) : '',
         rimPx: swatch?.kind === 'hollow' ? swatch.rimPx : null,

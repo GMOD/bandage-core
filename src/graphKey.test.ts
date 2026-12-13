@@ -817,10 +817,17 @@ test('a mark drawn under the key is keyed', () => {
   expect(skips).toEqual(['skips part of GRCh38 chr6'])
 })
 
+// GRCh38 and ref2 take v1>v2>v3 and del skips v2, so the links alt leaves
+// unlit carry 2 walks and 1
+const UNEVEN = load(
+  `${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr6\t0\t7\t>v1>v3\nW\tref2\t1\tchr6\t0\t9\t>v1>v2>v3`,
+  'GRCh38',
+)
+
 // Y-rand-10's pane showed the reference's nodes, walked by GRCh38 alone,
 // drawn as one walk is; the six haplotypes' walks stepped only four nodes
 // at the cut's left end, off the pane, and the key said "7 walks | 1 walk"
-test('the node thicknesses keyed are the thickest and thinnest the view shows', () => {
+test('the node thickness keyed runs from the thinnest to the thickest the view shows', () => {
   const { layout, batch } = drawn(graph)
   const idOf = (name: string) => graph.nodes.find(n => n.name === name)!.id
   const thicknesses = (view?: Bounds) =>
@@ -830,7 +837,7 @@ test('the node thicknesses keyed are the thickest and thinnest the view shows', 
     })
       .find(section => section.id === 'node-width')
       ?.entries.map(entry => entry.text)
-  expect(thicknesses()).toEqual(['depth 2', 'depth 1'])
+  expect(thicknesses()).toEqual(['depth 1 to 2'])
   expect(thicknesses(middleOf(layout, idOf('a1')))).toEqual(['depth 1'])
   expect(thicknesses(middleOf(layout, idOf('v1')))).toEqual(['depth 2'])
 })
@@ -856,7 +863,7 @@ test("the nodes vary in thickness by the whole drawing, not by a viewport's cull
 test("the thickness keys give the scale's two ends, links only where they widen by walks", () => {
   const thick = keyOf(graph).find(s => s.id === 'node-width')!
   expect(thick.group).toBe('Node thickness')
-  expect(thick.entries.map(e => e.text)).toEqual(['depth 2', 'depth 1'])
+  expect(thick.entries.map(e => e.text)).toEqual(['depth 1 to 2'])
   const ids = (g: Graph) => keyOf(g).map(section => section.id)
   expect(
     keyOf(graph, {
@@ -868,10 +875,10 @@ test("the thickness keys give the scale's two ends, links only where they widen 
   )
   expect(ids(graph)).not.toContain('link-width')
   expect(
-    keyOf(graph, { spec: LINKS_BY_WALKS })
+    keyOf(UNEVEN, { spec: LINKS_BY_WALKS })
       .find(s => s.id === 'link-width')!
       .entries.map(e => e.text),
-  ).toEqual(['1 walk'])
+  ).toEqual(['1 to 2 walks'])
 })
 
 test('under a lift the node and link thickness swatches are in the ink and fade the unlit nodes and links are drawn in', () => {
@@ -885,12 +892,12 @@ test('under a lift the node and link thickness swatches are in the ink and fade 
       },
       walks: [{ name: ALT }],
     }
-    const lift = walkLift(graph, sceneSpec(graph, { spec }))
+    const lift = walkLift(UNEVEN, sceneSpec(UNEVEN, { spec }))
     const scene: Scene = { lift, spec }
-    const { layout, batch } = drawn(graph, scene)
-    const key = graphKey(graph, layout, {
+    const { layout, batch } = drawn(UNEVEN, scene)
+    const key = graphKey(UNEVEN, layout, {
       lift,
-      spec: sceneSpec(graph, scene),
+      spec: sceneSpec(UNEVEN, scene),
       marks: drawnMarks([batch]),
     })
     const drawnInks = new Set(
@@ -902,13 +909,12 @@ test('under a lift the node and link thickness swatches are in the ink and fade 
       .filter(s => s.id === 'node-width' || s.id === 'link-width')
       .flatMap(s => s.entries)
     expect(thicknesses.map(e => e.text)).toEqual([
-      'depth 2',
-      'depth 1',
-      '1 walk',
+      'depth 1 to 4',
+      '1 to 2 walks',
     ])
     expect(drawnInks.size).toBe(1)
     expect(
-      thicknesses.map(e => e.swatch?.kind === 'width' && e.swatch.ink),
+      thicknesses.map(e => e.swatch?.kind === 'wedge' && e.swatch.ink),
     ).toEqual(thicknesses.map(() => [...drawnInks][0]))
   }
 })
@@ -924,8 +930,9 @@ test('a compact key keys the nodes in one thickness entry, in the ink the unlit 
   const s: Scene = { lift: lifting(graph, [ALT]), spec: LINKS_BY_WALKS }
   const faded = drawn(graph, s).batch.nodeStrokes.find(n => n.faded)!
   const full = widthRows(graph, s)
-  expect(full.map(e => e.text)).toEqual(['depth 2', 'depth 1', '1 walk'])
+  expect(full.map(e => e.text)).toEqual(['depth 1 to 2'])
   expect(full[0]!.swatch).toMatchObject({
+    kind: 'wedge',
     ink: fadeAbgr(faded.color, FADED_ALPHA),
   })
   expect(widthRows(graph, s, { compact: true })).toEqual([
@@ -936,13 +943,6 @@ test('a compact key keys the nodes in one thickness entry, in the ink the unlit 
     widthRows(even, { ...s, lift: lifting(even, [ALT]) }, { compact: true }),
   ).toEqual([])
 })
-
-// GRCh38 and ref2 take v1>v2>v3 and del skips v2, so the links alt leaves
-// unlit carry 2 walks and 1
-const UNEVEN = load(
-  `${GFA}\nL\tv1\t+\tv3\t+\t0M\nW\tdel\t1\tchr6\t0\t7\t>v1>v3\nW\tref2\t1\tchr6\t0\t9\t>v1>v2>v3`,
-  'GRCh38',
-)
 
 test('a compact key keys the links in one thickness entry where the unlit links vary in width', () => {
   const even: Scene = { lift: lifting(graph, [ALT]), spec: LINKS_BY_WALKS }
@@ -958,7 +958,7 @@ test('a compact key keys the links in one thickness entry where the unlit links 
       key: 'link-width',
       text: 'links 1 to 2 walks',
       swatch: {
-        kind: 'width',
+        kind: 'wedge',
         ink: fadeAbgr(batch.edgeCurves.find(e => e.faded)!.color, FADED_ALPHA),
       },
     },
@@ -1085,25 +1085,45 @@ const thicknessKey = (
     },
   }).find(s => s.id === 'node-width')
 
-const scaleOf = (section?: GraphKeySection) =>
-  section?.entries.map(e => [
-    e.text,
-    e.swatch?.kind === 'width' ? Math.round(e.swatch.px * 100) / 100 : NaN,
-  ])
+const hundredth = (px: number) => Math.round(px * 100) / 100
 
-test('nodes and links by walks key one thickness: the most passes at contigThickness, half and one', () => {
+const scaleOf = (section?: GraphKeySection) =>
+  section?.entries.map(e =>
+    e.swatch?.kind === 'wedge'
+      ? [e.text, hundredth(e.swatch.fromPx), hundredth(e.swatch.toPx)]
+      : [e.text, NaN, NaN],
+  )
+
+test('nodes and links by walks key one thickness wedge, from one walk to the most passes at contigThickness', () => {
   const nine = load(NINE, 'GRCh38')
   const thick = thicknessKey(nine)
   expect(thick?.group).toBe('Thickness')
-  expect(scaleOf(thick)).toEqual([
-    ['9 walks', 6],
-    ['5 walks', 3.33],
-    ['1 walk', 1],
-  ])
+  expect(scaleOf(thick)).toEqual([['1 to 9 walks', 1, 6]])
   expect(keyOf(nine, { spec: BY_WALKS }).map(s => s.id)).not.toContain(
     'link-width',
   )
   expect(thicknessKey(nine, {})?.group).toBe('Node thickness')
+})
+
+test('a descending legend on a node width by walks keys the thick end first, in text and in the wedge', () => {
+  const spec: GraphSpec = {
+    nodes: {
+      encoding: {
+        strokeWidth: {
+          field: 'depth',
+          scale: { type: 'linear' },
+          legend: { descending: true },
+        },
+      },
+    },
+  }
+  const [entry] = keyOf(load(NINE, 'GRCh38'), { spec }).find(
+    s => s.id === 'node-width',
+  )!.entries
+  expect(entry?.text).toBe('9 walks to 1')
+  expect(
+    entry?.swatch?.kind === 'wedge' && entry.swatch.fromPx > entry.swatch.toPx,
+  ).toBe(true)
 })
 
 test('a walks thickness scale is keyed only where the drawn nodes vary in thickness', () => {
@@ -1118,16 +1138,16 @@ test('a walks thickness scale is keyed only where the drawn nodes vary in thickn
     'GRCh38',
   )
   const widths = (g: Graph) =>
-    entries(g, { spec: NODES_BY_WALKS }).filter(e => e.swatch?.kind === 'width')
+    entries(g, { spec: NODES_BY_WALKS }).filter(
+      e => e.swatch?.kind === 'wedge' || e.swatch?.kind === 'width',
+    )
   expect(widths(even)).toEqual([])
   expect(widths(graph).length).toBeGreaterThan(0)
 })
 
-test('the thinnest walks swatch says how many walks its 1 px floor holds', () => {
+test('the walks wedge starts at the 1 px floor and ends at the thickest, whatever contigThickness is', () => {
   expect(scaleOf(thicknessKey(load(NINE, 'GRCh38'), {}, 3))).toEqual([
-    ['9 walks', 3],
-    ['5 walks', 1.67],
-    ['1 to 3 walks', 1],
+    ['1 to 9 walks', 1, 3],
   ])
 })
 
@@ -1150,11 +1170,7 @@ test('a walk stepping a node twice keys passes, not walks', () => {
     ].join('\n'),
     'twice',
   )
-  expect(scaleOf(thicknessKey(twice))).toEqual([
-    ['4 walk passes', 6],
-    ['2 walk passes', 3],
-    ['1 walk pass', 1.5],
-  ])
+  expect(scaleOf(thicknessKey(twice))).toEqual([['1 to 4 walk passes', 1.5, 6]])
 })
 
 test('walks with nodes not loaded draw no thickness, and the key keys none', () => {
@@ -1182,7 +1198,7 @@ test('by frequency with nodes not loaded and no AF tag draws no thickness, as de
   ).toBeDefined()
 })
 
-test('a node no walk steps has no pass and draws as a hairline by walks, with no 0 walks row: the 1 walk row is the thinnest keyed', () => {
+test('a node no walk steps has no pass and draws as a hairline by walks, and the walks wedge starts at 1 walk, not 0', () => {
   const stray = load(`${GFA}\nS\tu1\tAAA\nL\tv3\t+\tu1\t+\t0M`, 'GRCh38')
   const u1 = stray.nodes.find(n => n.name === 'u1')!
   expect(u1.depth).toBe(0)
@@ -1199,20 +1215,19 @@ test('a node no walk steps has no pass and draws as a hairline by walks, with no
   const run = rebuilt.nodeStrokeRuns.get(u1.id)!
   expect(2 * rebuilt.nodeStrokes[run.start]!.thickness).toBe(0.5)
   expect(scaleOf(thicknessKey(stray))?.map(([text]) => text)).toEqual([
-    '2 walks',
-    '1 walk',
+    '1 to 2 walks',
   ])
 })
 
 // A cut can list a link no walk drawn takes, such as another haplotype's skip
 // from v1 to v3, or a circle's closing link, which draws at the floor of the
 // walk thickness scale
-test('a link no drawn walk takes keys no row of its own: the thinnest row is the floor', () => {
+test('a link no drawn walk takes keys no end of its own: the links keyed are one walk wide, as a plain width', () => {
   const skipped = load(`${GFA}\nL\tv1\t+\tv3\t+\t0M`, 'GRCh38')
   const rows = keyOf(skipped, { spec: LINKS_BY_WALKS }).find(
     s => s.id === 'link-width',
   )!.entries
-  expect(rows.map(e => e.text)).toEqual(['1 walk'])
+  expect(rows.map(e => [e.text, e.swatch?.kind])).toEqual([['1 walk', 'width']])
 })
 
 // The walk takes a+ to b+ and b+ to c+, and the inversion links between the
@@ -1227,13 +1242,13 @@ L\tb\t+\tc\t+\t0M
 L\tb\t-\tc\t+\t0M
 W\tref\t0\tchr1\t0\t9\t>a>b>c`
 
-test('an inversion link no walk takes keys no "0 walks" row beside the link the walk takes', () => {
+test('an inversion link no walk takes keys the one walk the link the walk takes is drawn at, as a plain width, with no "0 walks"', () => {
   const inversions = load(INVERSIONS, 'ref')
   expect(
     keyOf(inversions, { spec: LINKS_BY_WALKS })
       .find(s => s.id === 'link-width')!
-      .entries.map(e => e.text),
-  ).toEqual(['1 walk'])
+      .entries.map(e => [e.text, e.swatch?.kind]),
+  ).toEqual([['1 walk', 'width']])
 })
 
 // A circle's P line stops short of its closing link, c+ to a+, which counts
@@ -1248,7 +1263,7 @@ L\ta\t+\tc\t+\t0M
 P\tone\ta+,b+,c+\t*
 P\ttwo\ta+,c+\t*`
 
-test("a lifted circle's thickness rows end at 1 walk, with no row for its closing link's 0 passes", () => {
+test("a lifted circle's thickness wedge starts at 1 walk, with no end for its closing link's 0 passes", () => {
   const circle = load(CIRCLE, 'one')
   const key = keyOf(circle, {
     spec: BY_WALKS,
@@ -1256,7 +1271,7 @@ test("a lifted circle's thickness rows end at 1 walk, with no row for its closin
   })
   expect(
     key.find(s => s.id === 'node-width')?.entries.map(e => e.text),
-  ).toEqual(['2 walks', '1 walk'])
+  ).toEqual(['1 to 2 walks'])
   expect(
     key.flatMap(s => s.entries).filter(e => e.text.startsWith('0 ')),
   ).toEqual([])
@@ -1295,7 +1310,7 @@ test('link thickness is not keyed where a ribbon per walk draws the links', () =
     })
       .find(s => s.id === 'link-width')
       ?.entries.map(e => e.text)
-  expect(linkWidths(false)).toEqual(['2 walks', '1 walk'])
+  expect(linkWidths(false)).toEqual(['1 to 2 walks'])
   expect(linkWidths(true)).toBeUndefined()
 })
 
@@ -1311,9 +1326,7 @@ test('a node more records than walks step is keyed by its walk passes', () => {
   )
   expect(pieces.paths).toHaveLength(3)
   expect(thicknessKey(pieces)?.entries.map(e => e.text)).toEqual([
-    '3 walk passes',
-    '2 walk passes',
-    '1 walk pass',
+    '1 to 3 walk passes',
   ])
 })
 
@@ -1341,16 +1354,10 @@ test('depths are keyed as depths, stated or counted from walks', () => {
     keyOf(g)
       .find(s => s.id === 'node-width')
       ?.entries.map(e => e.text)
-  expect(thicknesses(loadGraph(stated, 'stated'))).toEqual([
-    'depth 40',
-    'depth 12',
-  ])
+  expect(thicknesses(loadGraph(stated, 'stated'))).toEqual(['depth 12 to 40'])
   expect(loadGraph(walked, 'walked').depthStated).toBeUndefined()
-  expect(thicknesses(loadGraph(walked, 'walked'))).toEqual([
-    'depth 2',
-    'depth 1',
-  ])
-  expect(thicknesses(load(walked, 'GRCh38'))).toEqual(['depth 2', 'depth 1'])
+  expect(thicknesses(loadGraph(walked, 'walked'))).toEqual(['depth 1 to 2'])
+  expect(thicknesses(load(walked, 'GRCh38'))).toEqual(['depth 1 to 2'])
 })
 
 // R100k-02: none of the eight haplotypes asked for has a step in the window,
@@ -1526,7 +1533,7 @@ test('the key groups digits the same whatever the host locale', () => {
       keyOf({ ...graph, paths: [] })
         .find(s => s.id === 'node-width')
         ?.entries.map(e => e.text),
-    ).toEqual(['depth 2', 'depth 1'])
+    ).toEqual(['depth 1 to 2'])
   } finally {
     asked.mockRestore()
   }
@@ -1648,7 +1655,7 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
     ...(batch.arrows.some(a => a.walk !== undefined) ? ['lane-heads'] : []),
     ...(skips.length > 0 ? ['deletion'] : []),
     ...(batch.nodeStrokes.some(n => n.placeholder) ? ['not-shown'] : []),
-    ...(widths.size > 1 ? ['width-thickest', 'width-thinnest'] : []),
+    ...(widths.size > 1 ? ['width'] : []),
     ...(batch.collapsed?.sites.length ? ['folded'] : []),
   ])
   const keyed = new Set(
@@ -2488,7 +2495,7 @@ test('node opacity by a field keys a bar of node ink faded as the nodes are draw
   ).toBeUndefined()
 })
 
-test("a deletion's width by a field keys the thickest and thinnest skips drawn, as wide as they are stroked", () => {
+test("a deletion's width by a field keys one wedge from the thinnest skip drawn to the thickest, as wide as they are stroked", () => {
   const spec: GraphSpec = {
     deletions: { encoding: { strokeWidth: { field: 'skipped' } } },
   }
@@ -2498,12 +2505,13 @@ test("a deletion's width by a field keys the thickest and thinnest skips drawn, 
   const skips = drawn(DEEP, { spec }).batch.edgeCurves.filter(c => c.skip)
   const px = skips.map(c => 2 * c.thickness)
   expect(widths.map(e => [e.key, e.text])).toEqual([
-    ['deletion-width-thickest', 'skips 5 bp'],
-    ['deletion-width-thinnest', 'skips 2 bp'],
+    ['deletion-width', 'skips 2 bp to 5 bp'],
   ])
   expect(
-    widths.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : 0)),
-  ).toEqual([maxOf(px), minOf(px)])
+    widths.map(e =>
+      e.swatch?.kind === 'wedge' ? [e.swatch.fromPx, e.swatch.toPx] : [],
+    ),
+  ).toEqual([[minOf(px), maxOf(px)]])
   expect(maxOf(px)).toBeGreaterThan(minOf(px))
   const compact = sectionOf(spec, 'link-width', { compact: true })!.entries
   expect(compact.map(e => e.text)).toEqual(['skips 2 bp to 5 bp'])
@@ -2521,7 +2529,9 @@ test("a deletion's width by a field keys no skip the fold leaves undrawn", () =>
     e.key.startsWith('deletion-width'),
   )
   expect(batch.collapsed?.sites.some(s => s.nodes.length === 0)).toBe(true)
-  expect(widths.map(e => e.text)).toEqual(['skips 5 bp'])
+  expect(widths.map(e => [e.key, e.text])).toEqual([
+    ['deletion-width', 'skips 5 bp'],
+  ])
   expect(
     widths.map(e => (e.swatch?.kind === 'width' ? e.swatch.px : 0)),
   ).toEqual([2 * skips[0]!.thickness])
@@ -2570,7 +2580,10 @@ test("a channel's legend titles its key, its descending order reverses it, and i
     },
     'link-width',
   )!.entries
-  expect(widths[0]).toMatchObject({ text: '', strong: 'Skips' })
+  expect(widths[0]).toMatchObject({
+    text: 'skips 2 bp to 5 bp',
+    strong: 'Skips',
+  })
 })
 
 test('the key rounds the bound folded sites are under up to two figures, so it stays true of each', () => {

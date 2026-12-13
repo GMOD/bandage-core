@@ -22,7 +22,7 @@ import {
   sharesShortKey,
 } from './graphLabels'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
-import { MIN_WALKS_PX, laneWidthPx, walksRevisit } from './nodeWidths'
+import { laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix } from './pansn'
 import { keyReferenceName } from './reference'
 import {
@@ -114,6 +114,8 @@ export type GraphKeySwatch =
   | { kind: 'chip'; ink: number }
   // a node or link as thick as the drawing makes it, `px` across
   | { kind: 'width'; ink: number; px: number }
+  // a scale of thicknesses, tapering from `fromPx` across to `toPx`
+  | { kind: 'wedge'; ink: number; fromPx: number; toPx: number }
   // a node the cut did not load, hollow in its rim
   | { kind: 'hollow'; ink: number; rim: number; rimPx: number }
   // a link's plain stroke
@@ -550,7 +552,8 @@ const descendingEntry = (e: GraphKeyEntry): GraphKeyEntry => ({
 
 // A channel's entries as its legend and scale state them: its domain's
 // values under the scale's names, highest first where descending, and under
-// the legend's title, which heads them where they are several
+// the legend's title, which heads them where they are several and leads a
+// wedge's range
 export function legended(
   entries: readonly GraphKeyEntry[],
   channel: Legended | null | undefined,
@@ -571,7 +574,11 @@ export function legended(
   return title === undefined || ordered.length === 0
     ? ordered
     : ordered.length === 1
-      ? [{ ...ordered[0]!, text: title }]
+      ? [
+          ordered[0]!.swatch?.kind === 'wedge'
+            ? { ...ordered[0]!, strong: title }
+            : { ...ordered[0]!, text: title },
+        ]
       : [{ key: `${key}-title`, text: '', strong: title }, ...ordered]
 }
 
@@ -686,26 +693,47 @@ const walksUnit = (graph: Graph, n: number) =>
       ? counted(n, 'walk pass', 'walk passes')
       : counted(n, 'walk', 'walks')
 
-// The most passes a width by walks spans, half and one, each as wide as
-// the channel draws it; the thinnest swatch says how many passes the
-// MIN_WALKS_PX floor holds
-export function walkScaleEntries(graph: Graph, channel: NumberChannel) {
+// What a thickness runs over, least to most, and how wide each end is drawn
+export interface WidthRange {
+  lead?: string
+  ends: readonly [string, string]
+  tail?: string
+  fromPx: number
+  toPx: number
+}
+
+// The passes a width by walks spans, one to the most, and how wide the
+// channel draws each end
+export function walkScaleEnds(
+  graph: Graph,
+  channel: NumberChannel,
+): WidthRange {
   const most = channel.scale?.domainMax ?? 1
   const px = compileWidthScale(channel.scale)
-  const perPass = px(most) / most
-  const floorHolds = Math.max(1, Math.floor(MIN_WALKS_PX / perPass + 1e-9))
-  return [most, Math.round(most / 2), 1]
-    .filter((n, i, ns) => ns.indexOf(n) === i && (n === 1 || n > floorHolds))
-    .map(n => ({
-      key: `width-${n === 1 ? 1 : n === most ? 'most' : 'half'}`,
-      text:
-        n === 1 && floorHolds > 1
-          ? graph.threadFold
-            ? `${groupDigits(floorHolds)} or fewer haplotypes`
-            : `1 to ${walksUnit(graph, floorHolds)}`
-          : walksUnit(graph, n),
-      px: px(n),
-    }))
+  return { ends: ['1', walksUnit(graph, most)], fromPx: px(1), toPx: px(most) }
+}
+
+// One thickness as a bar, a range of them as a wedge from its thin end to
+// its thick, thick end first where the channel's legend is descending
+export function widthRangeEntry(
+  key: string,
+  { lead = '', ends, tail = '', fromPx, toPx }: WidthRange,
+  ink: number,
+  channel?: Legended | null,
+): GraphKeyEntry {
+  const descending = channel?.legend?.descending === true
+  return fromPx === toPx
+    ? entry(key, `${lead}${ends[1]}${tail}`, { kind: 'width', ink, px: toPx })
+    : entry(
+        key,
+        `${lead}${(descending ? ends.toReversed() : ends).join(' to ')}${tail}`,
+        {
+          kind: 'wedge',
+          ink,
+          fromPx: descending ? toPx : fromPx,
+          toPx: descending ? fromPx : toPx,
+        },
+      )
 }
 
 const KEY_SAMPLES = 9
@@ -932,7 +960,7 @@ function depthEnds(graph: Graph, shown?: ReadonlySet<string>) {
   return min < max ? [max, min] : min === max ? [max] : []
 }
 
-const FREQUENCY_SHARES = [1, 0.5, 0.1]
+const FREQUENCY_ENDS = [0.1, 1] as const
 
 const keyStops = (walk: LiftedWalk) =>
   liftedStops(walk).map(({ offset, abgr }) => ({
@@ -1295,113 +1323,80 @@ export function graphKey(
   ]
 
   // under a lift, the marks a thickness keys are drawn in the faded backdrop
-  const widthEntry = (key: string, text: string, px: number, ink: number) =>
-    entry(key, text, { kind: 'width', ink: lifted ? fadedInk : ink, px })
+  const keyInk = (ink: number) => (lifted ? fadedInk : ink)
+  const rangeEntry = (
+    key: string,
+    range: WidthRange,
+    ink: number,
+    channel?: Legended | null,
+  ) => widthRangeEntry(key, range, keyInk(ink), channel)
   const nodeChannel = o.spec.nodes?.encoding?.strokeWidth ?? {}
   const linkChannel = o.spec.links?.encoding?.strokeWidth ?? {}
   const linearDepth = isDepthLinear(nodeChannel)
-  const sqrtDepth =
-    nodeChannel.field === 'depth' && nodeChannel.scale?.type === 'sqrt'
-  const byFrequency = nodeChannel.field === 'frequency'
-  const depths = depthEnds(graph, o.marks.nodes).map(depth => ({
-    depth,
-    widthPx: paint.widthAt(depth),
-  }))
-  const frequencies = FREQUENCY_SHARES.map(f => ({
-    label: `${f * 100}%`,
-    widthPx: paint.widthAt(f),
-  }))
-  const walksScale = walkScaleEntries(graph, nodeChannel)
+  const [deepest, shallowest = deepest] = depthEnds(graph, o.marks.nodes)
+  const frequencyEnds = [
+    `${FREQUENCY_ENDS[0] * 100}%`,
+    `${FREQUENCY_ENDS[1] * 100}%`,
+  ] as const
   const linksByWalks = isDepthLinear(linkChannel) && !o.marks.ribbons
-  const nodeWidthEntries: GraphKeyEntry[] = !drawsNodes
-    ? []
-    : linearDepth &&
-        (o.marks.widthsVary || (linksByWalks && o.marks.linkWidthsVary))
-      ? walksScale.map(({ key, text, px }) =>
-          widthEntry(key, text, px, REFERENCE_RAMP_ALT_COLOR),
-        )
-      : !o.marks.widthsVary
-        ? []
-        : byFrequency
-          ? frequencies.map(({ label: share, widthPx }) =>
-              widthEntry(
-                `width-${share}`,
-                graph.nodes.some(n => n.frequency !== undefined)
-                  ? `AF ${share}`
-                  : `${share} of haplotypes`,
-                widthPx,
-                REFERENCE_RAMP_ALT_COLOR,
-              ),
-            )
-          : sqrtDepth
-            ? depths.map(({ depth, widthPx }, i) =>
-                widthEntry(
-                  i === 0 ? 'width-thickest' : 'width-thinnest',
-                  `depth ${groupDigits(roundDepth(depth))}`,
-                  widthPx,
-                  REFERENCE_RAMP_ALT_COLOR,
-                ),
-              )
-            : []
-  const linksWithNodes = drawsNodes && linearDepth && linksByWalks
-  const linkWidthEntries: GraphKeyEntry[] = !drawsNodes
-    ? []
-    : linksByWalks && !linksWithNodes
-      ? walkScaleEntries(graph, linkChannel).map(({ key, text, px }) =>
-          widthEntry(`link-${key}`, text, px, EDGE_DEFAULT_COLOR),
-        )
-      : []
-  const walksRange = (channel: NumberChannel) =>
-    `1 to ${walksUnit(graph, channel.scale?.domainMax ?? 1)}`
-  const nodeRange = linearDepth
-    ? { px: walksScale[0]!.px, text: walksRange(nodeChannel) }
-    : byFrequency
+  const nodeRange: WidthRange | undefined = linearDepth
+    ? walkScaleEnds(graph, nodeChannel)
+    : nodeChannel.field === 'frequency'
       ? {
-          px: frequencies[0]!.widthPx,
-          text: graph.nodes.some(n => n.frequency !== undefined)
-            ? `AF ${frequencies.at(-1)!.label} to ${frequencies[0]!.label}`
-            : `${frequencies.at(-1)!.label} to ${frequencies[0]!.label} of haplotypes`,
+          ...(graph.nodes.some(n => n.frequency !== undefined)
+            ? { lead: 'AF ' }
+            : { tail: ' of haplotypes' }),
+          ends: frequencyEnds,
+          fromPx: paint.widthAt(FREQUENCY_ENDS[0]),
+          toPx: paint.widthAt(FREQUENCY_ENDS[1]),
         }
-      : sqrtDepth && depths[0]
+      : nodeChannel.field === 'depth' &&
+          nodeChannel.scale?.type === 'sqrt' &&
+          deepest !== undefined &&
+          shallowest !== undefined
         ? {
-            px: depths[0].widthPx,
-            text: `depth ${depths
-              .map(({ depth }) => groupDigits(roundDepth(depth)))
-              .toReversed()
-              .join(' to ')}`,
+            lead: 'depth ',
+            ends: [
+              groupDigits(roundDepth(shallowest)),
+              groupDigits(roundDepth(deepest)),
+            ],
+            fromPx: paint.widthAt(shallowest),
+            toPx: paint.widthAt(deepest),
           }
         : undefined
-  const shortNodeWidth =
+  const linksWithNodes = drawsNodes && linearDepth && linksByWalks
+  const nodeWidthEntries =
     drawsNodes &&
     nodeRange &&
     (o.marks.widthsVary || (linksWithNodes && o.marks.linkWidthsVary))
       ? [
-          widthEntry(
+          rangeEntry(
             'width',
-            nodeRange.text,
-            nodeRange.px,
+            nodeRange,
             REFERENCE_RAMP_ALT_COLOR,
+            o.spec.nodes?.encoding?.strokeWidth,
           ),
         ]
       : []
-  const shortLinkWidth =
+  const linkRange = walkScaleEnds(graph, linkChannel)
+  const linkWidthEntries =
     drawsNodes && linksByWalks && !linksWithNodes && o.marks.linkWidthsVary
       ? [
-          widthEntry(
+          rangeEntry(
             'link-width',
-            `links ${walksRange(linkChannel)}`,
-            walkScaleEntries(graph, linkChannel)[0]!.px,
+            compact ? { ...linkRange, lead: 'links ' } : linkRange,
             EDGE_DEFAULT_COLOR,
+            o.spec.links?.encoding?.strokeWidth,
           ),
         ]
       : []
   const nodeEntries = legended(
-    !counts ? [] : compact ? shortNodeWidth : nodeWidthEntries,
+    !counts ? [] : nodeWidthEntries,
     o.spec.nodes?.encoding?.strokeWidth,
     'node-width',
   )
   const linkEntries = legended(
-    !counts ? [] : compact ? shortLinkWidth : linkWidthEntries,
+    !counts ? [] : linkWidthEntries,
     o.spec.links?.encoding?.strokeWidth,
     'link-width',
   )
@@ -1505,28 +1500,33 @@ export function graphKey(
   const deletionInk = o.marks.archSkip
     ? EDGE_DEFAULT_COLOR
     : EDGE_DELETION_COLOR
-  const deletionText = (values: readonly number[]) =>
-    deletionField === 'skipped'
-      ? `skips ${values.map(formatBp).join(' to ')}`
-      : `skip, ${values.length > 1 ? `${groupDigits(roundDepth(values[0]!))} to ` : ''}${walksUnit(graph, roundDepth(values.at(-1)!))}`
-  const deletionWidthEntries: GraphKeyEntry[] =
-    compact && deletionEnds.length > 0
-      ? [
-          widthEntry(
+  const [deletionMost, deletionLeast = deletionMost] = deletionEnds
+  const deletionWidthEntries =
+    deletionMost === undefined || deletionLeast === undefined
+      ? []
+      : [
+          rangeEntry(
             'deletion-width',
-            deletionText(deletionEnds.toReversed()),
-            paint.deletionWidthAt(deletionEnds[0]),
+            {
+              ...(deletionField === 'skipped'
+                ? {
+                    lead: 'skips ',
+                    ends: [formatBp(deletionLeast), formatBp(deletionMost)],
+                  }
+                : {
+                    lead: 'skip, ',
+                    ends: [
+                      groupDigits(roundDepth(deletionLeast)),
+                      walksUnit(graph, roundDepth(deletionMost)),
+                    ],
+                  }),
+              fromPx: paint.deletionWidthAt(deletionLeast),
+              toPx: paint.deletionWidthAt(deletionMost),
+            },
             deletionInk,
+            o.spec.deletions?.encoding?.strokeWidth,
           ),
         ]
-      : deletionEnds.map((value, i) =>
-          widthEntry(
-            i === 0 ? 'deletion-width-thickest' : 'deletion-width-thinnest',
-            deletionText([value]),
-            paint.deletionWidthAt(value),
-            deletionInk,
-          ),
-        )
 
   const skipInk = lifted
     ? fadeAbgr(EDGE_DELETION_COLOR, fadedAlpha)

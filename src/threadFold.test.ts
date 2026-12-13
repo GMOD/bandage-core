@@ -5,12 +5,7 @@ import { gfaTables } from './gfa/gfaTables'
 import { isDepthLinear } from './grammar/channels'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { walkSpecOf } from './grammar/resolve'
-import {
-  drawnMarks,
-  graphKey,
-  walkKeyEntry,
-  walkScaleEntries,
-} from './graphKey'
+import { drawnMarks, graphKey, walkKeyEntry, walkScaleEnds } from './graphKey'
 import {
   NO_SHARES,
   formatShare,
@@ -296,11 +291,12 @@ test('by walks, a link counts the haplotypes of the threads through it on the sc
   expect(
     linkPasses(graph.edges.find(e => e.from === 'a+' && e.to === 'c+')!),
   ).toBe(2)
-  const scale = walkScaleEntries(
-    graph,
-    drawnSpec(graph, BY_WALKS).nodes?.encoding?.strokeWidth ?? {},
-  ).map(e => e.text)
-  expect(scale[0]).toBe('5 haplotypes')
+  expect(
+    walkScaleEnds(
+      graph,
+      drawnSpec(graph, BY_WALKS).nodes?.encoding?.strokeWidth ?? {},
+    ).ends,
+  ).toEqual(['1', '5 haplotypes'])
 })
 
 // chr20:29,987,920-30,037,920 read 104 walk records for 101 haplotypes, and
@@ -342,11 +338,11 @@ W\th5\t1\tother\t0\t2001\t>a>t>c`,
   )!
   expect([linkPasses(skip), skip.pathIds]).toEqual([3, ['h2#1#chr']])
   expect(
-    walkScaleEntries(
+    walkScaleEnds(
       graph,
       drawnSpec(graph, BY_WALKS).nodes?.encoding?.strokeWidth ?? {},
-    ).map(e => e.text)[0],
-  ).toBe('6 haplotypes')
+    ).ends,
+  ).toEqual(['1', '6 haplotypes'])
 })
 
 // chr4:100,317,555: one node was 141227952~141228227 in one read and
@@ -872,7 +868,7 @@ test('legend.counts is on by default, and off keys no haplotype count, neither a
   const counted = (text: string) => /\d+ haplotypes?\b|depth/.test(text)
   expect(GRAPH_DEFAULTS.legend.counts).toBe(true)
   for (const compact of [false, true]) {
-    expect(keyTexts({ compact }).filter(counted).length).toBeGreaterThan(1)
+    expect(keyTexts({ compact }).filter(counted).length).toBeGreaterThan(0)
     const uncounted = keyTexts({ compact, counts: false })
     expect(uncounted.filter(counted)).toEqual([])
     expect(uncounted).toContain('other haplotypes')

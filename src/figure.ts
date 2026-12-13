@@ -175,7 +175,9 @@ const inkAttrs = (attr: 'fill' | 'stroke', ink: number) => {
 const swatchPx = (swatch: GraphKeySwatch | undefined) =>
   !swatch
     ? 0
-    : swatch.kind === 'scale' || swatch.kind === 'width'
+    : swatch.kind === 'scale' ||
+        swatch.kind === 'width' ||
+        swatch.kind === 'wedge'
       ? BAR_PX
       : isMotifSwatch(swatch)
         ? Math.max(SWATCH_PX, keyMotif(swatch).width)
@@ -220,6 +222,10 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
       return `<rect x="4" y="4" width="10" height="10" rx="2" ${inkAttrs('fill', swatch.ink)}/>`
     case 'width':
       return `<rect y="${9 - swatch.px / 2}" width="${BAR_PX}" height="${swatch.px}" ${inkAttrs('fill', swatch.ink)}/>`
+    case 'wedge': {
+      const base = 9 + swatch.toPx / 2
+      return `<path d="M0,${base}H${BAR_PX}v${-swatch.toPx}L0,${base - swatch.fromPx}Z" ${inkAttrs('fill', swatch.ink)}/>`
+    }
     case 'hollow':
       return `<rect x="1" y="5" width="${SWATCH_PX - 2}" height="8" rx="4" ${inkAttrs('fill', swatch.ink)} ${inkAttrs('stroke', swatch.rim)} stroke-width="${swatch.rimPx}"/>`
     case 'line':
