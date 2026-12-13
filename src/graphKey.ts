@@ -14,7 +14,13 @@ import {
   lacksColorValue,
   thresholdCuts,
 } from './grammar/scale'
-import { formatBp, groupDigits, sharesKey, sharesShortKey } from './graphLabels'
+import {
+  formatBp,
+  groupDigits,
+  roundDepth,
+  sharesKey,
+  sharesShortKey,
+} from './graphLabels'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { MIN_WALKS_PX, laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix } from './pansn'
@@ -927,9 +933,6 @@ function depthEnds(graph: Graph, shown?: ReadonlySet<string>) {
 }
 
 const FREQUENCY_SHARES = [1, 0.5, 0.1]
-
-const roundDepth = (depth: number) =>
-  depth >= 10 ? Math.round(depth) : Math.round(depth * 10) / 10
 
 const keyStops = (walk: LiftedWalk) =>
   liftedStops(walk).map(({ offset, abgr }) => ({

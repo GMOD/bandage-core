@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest'
 
 import {
   edgeHoverText,
+  nodeDepthText,
   nodeEndLabel,
   nodeHoverName,
   regionLabel,
@@ -271,4 +272,21 @@ test('an allele is placed by the reference stretch it replaces, or the two refer
   expect(
     replacedStretchText('GRCh38 chr1', { start: 196817006, end: 196817006 }),
   ).toBe('between GRCh38 chr1:196,817,006 and 196,817,007')
+})
+
+// A segment with no depth tag was hovered as "depth 1.0", a depth no file
+// states, beside its rank, which is no reader's word for anything
+test("a hover states a node's depth only where the file states depth, as the key rounds it", () => {
+  const hovered = (gfa: string) => {
+    const graph = loadGraph(gfa, 'depths')
+    return graph.nodes.map(node => [node.name, nodeDepthText(graph, node)])
+  }
+  expect(hovered('S\ta\tACGT\nS\tb\tAC\nL\ta\t+\tb\t+\t0M')).toEqual([
+    ['a', undefined],
+    ['b', undefined],
+  ])
+  expect(hovered('S\ta\tACGT\tDP:f:2.46\nS\tb\tAC\tDP:f:1234.5')).toEqual([
+    ['a', 'depth 2.5'],
+    ['b', 'depth 1,235'],
+  ])
 })

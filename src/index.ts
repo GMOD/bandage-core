@@ -52,6 +52,7 @@ export { cutsWholeWalks, walkStripApplies } from './layout/walkStrip'
 export type { ForceLayoutCache } from './layout/forceCache'
 export {
   edgeHoverText,
+  nodeDepthText,
   placeholderHoverText,
   placeholderWalk,
   regionLabel,

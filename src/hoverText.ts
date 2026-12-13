@@ -2,7 +2,7 @@ import { hollowHoverText } from '@gmod/gfa-tabix/text'
 
 import { hollowWalkOf } from './abridgedKey'
 import { isBackbone } from './anchoredNodes'
-import { formatBpSpan, groupDigits } from './graphLabels'
+import { formatBpSpan, groupDigits, roundDepth } from './graphLabels'
 import { paddedFeet } from './layout/replacementFeet'
 import { panSNHaplotype } from './pansn'
 import { sampleContigLabel } from './reference'
@@ -63,6 +63,20 @@ export function nodeHoverName(
 ) {
   return graph?.threadFold && !isBackbone(node) ? undefined : node.name
 }
+
+/**
+ * A node's depth as a hover states it, `depth 2.5`, rounded as the key rounds
+ * it; none where the file states no depth, whose nodes' depth is a default
+ *
+ * @category Drawing to a canvas
+ */
+export const nodeDepthText = (
+  graph: Pick<Graph, 'depthStated'> | undefined,
+  node: Pick<GraphNode, 'depth'>,
+) =>
+  graph?.depthStated
+    ? `depth ${groupDigits(roundDepth(node.depth))}`
+    : undefined
 
 const readExtentCache = weakMemo<
   readonly GraphNode[],

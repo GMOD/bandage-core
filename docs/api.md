@@ -49,6 +49,7 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 | --- | --- |
 | `drawingBounds(layout, opts)` | The size of the drawing |
 | `fitTransform(bounds, paneWidth, paneHeight, pixelRows, options)` | The zoom and offset that fit the drawing to a pane |
+| `nodeDepthText(graph, node)` | A node's depth as a hover states it, `depth 2.5`, rounded as the key rounds it; none where the file states no depth, whose nodes' depth is a default |
 | `layoutGeometryInputs(layout, drawing, o)` | The options to `buildGeometry` that come from the layout |
 | `buildGeometry(given)` | Turns a layout into the shapes to draw, as the resolved spec under `spec` says |
 | `Canvas2DRenderer` | Draws `buildGeometry`'s shapes to a canvas, with `uploadGeometry`, `updateTransform` and `render` |

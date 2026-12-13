@@ -181,6 +181,9 @@ export function groupDigits(n: number) {
   return String(n).replace(/\B(?=(\d{3})+$)/g, ',')
 }
 
+export const roundDepth = (depth: number) =>
+  depth >= 10 ? Math.round(depth) : Math.round(depth * 10) / 10
+
 // bp in the unit that reads. Deliberately coarse: a label is a glance, and
 // "12,345 bp" costs twice the width of "12 kb" to say the same thing at the
 // scale a pangenome allele lives at.
