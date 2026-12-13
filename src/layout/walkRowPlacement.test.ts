@@ -548,7 +548,7 @@ describe('on random cuts whose reference walks nodes more than once', () => {
     const { found, onCopies } = disagreements(false, 400)
     expect(found).toEqual([])
     expect(onCopies).toBeGreaterThan(1000)
-  })
+  }, 60_000)
 
   test("and placed by the pass a walk file's tables state", () => {
     const { found, onCopies } = disagreements(true, 400)

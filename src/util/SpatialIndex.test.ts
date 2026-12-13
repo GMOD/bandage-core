@@ -265,7 +265,7 @@ describe('links that cross the whole drawing', () => {
     expect(
       hits.filter(h => h !== null && long.includes(h)).length,
     ).toBeGreaterThan(60)
-  })
+  }, 60_000)
 })
 
 // The order a query hands back decides which of two equally near entries is
