@@ -1322,8 +1322,8 @@ export function graphKey(
     ...(absent ? [entry('absent', absent)] : []),
   ]
 
-  // under a lift, the marks a thickness keys are drawn in the faded backdrop
-  const keyInk = (ink: number) => (lifted ? fadedInk : ink)
+  // under a lift, a thickness is keyed in the backdrop's ink at full strength
+  const keyInk = (ink: number) => (lifted ? LIFT_BACKDROP_COLOR : ink)
   const rangeEntry = (
     key: string,
     range: WidthRange,

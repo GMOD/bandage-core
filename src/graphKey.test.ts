@@ -881,7 +881,7 @@ test("the thickness keys give the scale's two ends, links only where they widen 
   ).toEqual(['1 to 2 walks'])
 })
 
-test('under a lift the node and link thickness swatches are in the ink and fade the unlit nodes and links are drawn in', () => {
+test('under a lift the node and link thickness swatches are in the ink of the unlit nodes and links, unfaded whatever their fade', () => {
   for (const liftFade of [FADED_ALPHA, 0.6]) {
     const spec: GraphSpec = {
       ...LINKS_BY_WALKS,
@@ -903,7 +903,7 @@ test('under a lift the node and link thickness swatches are in the ink and fade 
     const drawnInks = new Set(
       [...batch.nodeStrokes, ...batch.edgeCurves]
         .filter(stroke => stroke.faded)
-        .map(stroke => fadeAbgr(stroke.color, liftFade)),
+        .map(stroke => stroke.color),
     )
     const thicknesses = key
       .filter(s => s.id === 'node-width' || s.id === 'link-width')
@@ -926,14 +926,14 @@ const widthRows = (g: Graph, s: Scene, o: Partial<GraphKeyOptions> = {}) =>
     )
     .flatMap(section => section.entries)
 
-test('a compact key keys the nodes in one thickness entry, in the ink the unlit nodes are drawn in, where they vary in width, and none where they do not', () => {
+test('a compact key keys the nodes in one thickness entry, in the ink of the unlit nodes unfaded, where they vary in width, and none where they do not', () => {
   const s: Scene = { lift: lifting(graph, [ALT]), spec: LINKS_BY_WALKS }
   const faded = drawn(graph, s).batch.nodeStrokes.find(n => n.faded)!
   const full = widthRows(graph, s)
   expect(full.map(e => e.text)).toEqual(['depth 1 to 2'])
   expect(full[0]!.swatch).toMatchObject({
     kind: 'wedge',
-    ink: fadeAbgr(faded.color, FADED_ALPHA),
+    ink: faded.color,
   })
   expect(widthRows(graph, s, { compact: true })).toEqual([
     { key: 'width', text: 'depth 1 to 2', swatch: full[0]!.swatch },
@@ -959,7 +959,7 @@ test('a compact key keys the links in one thickness entry where the unlit links 
       text: 'links 1 to 2 walks',
       swatch: {
         kind: 'wedge',
-        ink: fadeAbgr(batch.edgeCurves.find(e => e.faded)!.color, FADED_ALPHA),
+        ink: batch.edgeCurves.find(e => e.faded)!.color,
       },
     },
   ])
