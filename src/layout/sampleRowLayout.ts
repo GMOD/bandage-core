@@ -25,6 +25,8 @@ import type { Graph, LayoutResult, RowLabel } from '../types'
 // Positions come from `projectAlleles`, which derives them from the stable
 // coordinates and the L-lines alone. rGFA has no W/P records to consult, so
 // anything requiring walks could not run on the format the graph tracks read.
+// A walk-file cut adds its departures, whose breakpoints span a run the cut
+// holds one anchor of or none (departureAlleles).
 //
 // What a row means differs with where the coordinates came from, and the
 // difference is not cosmetic. On rGFA a segment's SN names the assembly that

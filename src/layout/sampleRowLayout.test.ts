@@ -1,6 +1,9 @@
 import { readFileSync } from 'fs'
 
+import { WalkFile } from '@gmod/gfa-tabix'
+
 import { gfaGraph } from '../gfa/gfaTables'
+import { graphFromTables } from '../gfa/graphTables'
 import { anchorGraph } from '../pathAnchoring'
 import { maxOf } from '../util/minMax'
 import { ROW_HEIGHT_PX } from './rowSpacing'
@@ -329,3 +332,40 @@ test('a segment no path visits does not take the layout down', () => {
   const rows = layout.rowLabels!.length
   expect(layout.nodePositions['s9+']![0]!.y).toBe(rows * ROW_HEIGHT_PX)
 })
+
+// shortcut.GRCh38.gfa: HG002 leaves GRCh38 at chr1:1500 for 100 bp of its own
+// and rejoins at 4000. A walk-file cut of chr1:3800-4400, or of chr1:2600-3400
+// with 1 kb of context, holds that 100 bp node and its link to the rejoin and
+// nothing of the reference it leaves from, so only the departure says what the
+// node replaces
+async function shortcutCut(start: number, end: number, context: number) {
+  const reader = new WalkFile({
+    walksPath: 'test_data/walks8/shortcut.GRCh38.walks.gz',
+  })
+  const { graph, kept, fragments, departures } = await reader.getCutForRange(
+    'GRCh38#0#chr1',
+    start,
+    end,
+    { context },
+  )
+  return graphFromTables(graph.tables(kept, fragments, departures))
+}
+
+test.each([
+  { start: 3800, end: 4400, context: 0 },
+  { start: 2600, end: 3400, context: 1000 },
+])(
+  "a walk-file departure's own steps span the reference between its breakpoints, in $start-$end",
+  async ({ start, end, context }) => {
+    const layout = sampleRowLayout(await shortcutCut(start, end, context), {
+      start,
+      end,
+    })!
+    const y = layout.rowLabels!.find(r => r.label === 'HG002')!.y
+    expect(layout.nodePositions['20+']).toEqual([
+      { x: 1500, y },
+      { x: 4000, y },
+    ])
+    expect(layout.alleleDeletions).toEqual([{ nodeIds: ['20+'], bp: 2400 }])
+  },
+)

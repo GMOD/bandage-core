@@ -28,3 +28,4 @@ build drawnedge drawnedge.R.gfa --refs R --tile 10000 --abridge-steps 3
 build interleaved interleaved.R.gfa --refs R --tile 10 --stay 0 --abridge-steps 3
 build strand strand.R.gfa --refs R --tile 1000
 build orient orient.GRCh38.gfa --refs GRCh38 --tile 1000
+build shortcut shortcut.GRCh38.gfa --refs GRCh38 --tile 1000

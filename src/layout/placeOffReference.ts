@@ -1,3 +1,4 @@
+import { departureAlleles } from '../alleleProjection/departureAlleles'
 import { projectAlleles } from '../alleleProjection/projectAlleles'
 import { MIN_DELETION_BP } from '../deletionEdges'
 import { buildNeighbors } from '../referenceSpan'
@@ -49,7 +50,11 @@ export function placeOffReference({
 }: PlaceArgs): AlleleDeletion[] {
   const minSpan = span * MIN_ALLELE_SPAN_FRACTION
   const graph = { ...given, edges: canonicalEdgeOrder(given.edges) }
-  const alleles = projectAlleles(graph)
+  const projected = projectAlleles(graph)
+  const alleles = [
+    ...projected,
+    ...departureAlleles(graph, new Set(projected.flatMap(a => a.nodeIds))),
+  ]
   const byId = new Map(graph.nodes.map(n => [n.id, n]))
   // Alleles standing in for more reference than they carry. Collected here
   // rather than derived by the label pass, because the reason they need saying
