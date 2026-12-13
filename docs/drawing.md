@@ -342,8 +342,10 @@ lit lane through the band at the lengths its haplotypes have there, and
 
 The fold also counts the sites it merges into the reference, those where every
 walk's own sequence and every skip of the reference is under its threshold, in
-`graph.threadFold.foldedSites`, and the key says them in the one line a fold of
-a graph with no walks writes,
+`graph.threadFold.foldedSites`. A site counts as folded only where no walk draws
+a branch at it, and a run the fold drops or trims is part of the site between
+the steps around it, never a site of its own. The key says them in the one line
+a fold of a graph with no walks writes,
 `661 sites under 6.4 kb folded, 81 carried by most haplotypes`. The count is the
 fold's whole window, not only what is in view.
 

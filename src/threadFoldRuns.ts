@@ -1,6 +1,6 @@
 import { foldRuns } from '@jbrowse/graph-fold'
 
-import { countFoldedSites, runDetours } from './foldedSites'
+import { foldedSitesOf } from './foldedSites'
 import { referenceOf, walkPathName } from './gfa/graphTables'
 import { groupDigits } from './graphLabels'
 import { pathOrigin } from './pathAnchoring'
@@ -163,7 +163,6 @@ export function foldThreadRunsInput(
   const threads = (
     kept: Folded<ThreadWalk>,
     {
-      input,
       walks,
       refName,
       referencePath,
@@ -178,7 +177,7 @@ export function foldThreadRunsInput(
       tracks: walks,
       departing,
       sites,
-      foldedSites: countFoldedSites(runDetours(input), belowBp, kept),
+      foldedSites: foldedSitesOf(kept),
       encoding,
       ownRuns,
       referenceGoesOn,
