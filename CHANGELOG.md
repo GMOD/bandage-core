@@ -1,3 +1,13 @@
+## [31.0.0](https://github.com/GMOD/bandage-core/compare/v30.3.0...v31.0.0) (2026-12-13)
+
+### Other Changes
+
+- A node a W line with `*` for its start places keeps its place along that walk's steps for the layouts, and states no contig location: its stable coordinate carries startUnstated, statedLocus gives none, a deletion's hover says how much it skips and not where, a fold's hover gives its length alone, and no gene binds to or pins onto it. Before, such a walk read as starting at 0, so hovers, gene pins and deletion text named contig positions the file never stated ([d9c6d6d](https://github.com/GMOD/bandage-core/commit/d9c6d6d14462bdfb647d7dda4035d83dca2df108))
+- A node's hover states its share of the haplotypes drawn under how many walk it, "60% of the 5 haplotypes drawn", or "all of the haplotypes drawn", and linkShareText gives a link's hover the same share of those that take it, where before a hover gave the count alone and a link's none. The haplotypes drawn are counted as the hover counts a node's walkers, each walk a bundled route stands for and each walk reaching a node through a departure, and no share is stated where a walk has steps the cut did not load ([d8c5e07](https://github.com/GMOD/bandage-core/commit/d8c5e07f4ee7f7f2888a499f7125fe0d10c9d18e))
+- The claims gate stages jb2hubs' hubtools beside the website folder, as jb2hubs' own claimsGate.sh hands it to gfa-to-tabix's gate-ada.sh, which reads it there since 5617bd6: staged inside website/, it went unread, and the page's run could not resolve hubtools/guards and hubtools/lanePitch, so the hubs sweep wrote nothing and every plant failed ([4f88b10](https://github.com/GMOD/bandage-core/commit/4f88b10cb9c2d676c380569adf02a04bfe3d125c))
+- The key gives a thickness scale as one wedge, thin end to thick, beside its range, "1 to 4 walks", "depth 1 to 2", "skips 2 bp to 5 bp", where it listed the thickest, the half and the thinnest as three bars, or a skip's two ends as two. A wedge swatch carries the px of both ends, a descending legend draws it thick end first, a legend's title leads its range, and a scale of one width keeps its plain bar. Link thickness is keyed only where the drawn links vary in width, as node thickness is ([093baf1](https://github.com/GMOD/bandage-core/commit/093baf1406f34fbbf8c4dc9791305cd744907d57))
+- Under a lift a thickness is keyed in the backdrop's ink at full strength, where it took the backdrop's fade and a wedge 1.5 px at its thin end read as a sliver ([b4ca824](https://github.com/GMOD/bandage-core/commit/b4ca82498c7f8fd9be0ec10e6a9aa52a29336a53))
+
 ## [30.3.0](https://github.com/GMOD/bandage-core/compare/v30.2.0...v30.3.0) (2026-12-13)
 
 ### Other Changes
