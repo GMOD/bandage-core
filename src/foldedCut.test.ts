@@ -65,6 +65,7 @@ test('a graph with walks folds to threads, each with its count, at the view’s 
     walks: 4,
     stepless: 0,
     departing: [],
+    foldedSites: { count: 1, common: 0 },
     encoding: PLAIN_SITE,
   })
   expect(cut.unfoldedGraph).toBe(graph)

@@ -204,6 +204,7 @@ test('a thread is the walks of one route, with their count and names, the ones t
     walks: 5,
     stepless: 0,
     departing: [],
+    foldedSites: { count: 1, common: 0 },
     encoding: {
       strokeWidth: { field: 'haplotypes' },
       lightness: { field: 'reaching' },
@@ -838,7 +839,11 @@ test('legend.compact is off by default, and on lays the figure key in two lines'
   expect(withoutMetadata(svg(false))).toBe(withoutMetadata(svg()))
   expect(keyLines(svg(true))).toEqual([
     ['2 haplotypes', '1 haplotype', 'other haplotypes', LANE_HEADS_AGAINST_KEY],
-    ['%: of the 5 haplotypes drawn', '1 to 5 haplotypes'],
+    [
+      '%: of the 5 haplotypes drawn',
+      '1 site under 500 bp folded',
+      '1 to 5 haplotypes',
+    ],
   ])
 })
 

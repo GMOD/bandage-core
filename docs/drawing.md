@@ -340,6 +340,13 @@ length, under one width at each group's length short of the end, and across a
 lit lane through the band at the lengths its haplotypes have there, and
 `graphKey` reads the same spec so its entries follow what is drawn.
 
+The fold also counts the sites it merges into the reference, those where every
+walk's own sequence and every skip of the reference is under its threshold, in
+`graph.threadFold.foldedSites`, and the key says them in the one line a fold of
+a graph with no walks writes,
+`661 sites under 6.4 kb folded, 81 carried by most haplotypes`. The count is the
+fold's whole window, not only what is in view.
+
 A band node carries `alleleLengths`, each length its haplotypes have with their
 count, which the hover lists, `siteGroups`, the nodes the site would draw open,
 and `threadLengths`, the lengths each thread's haplotypes have there. A lit

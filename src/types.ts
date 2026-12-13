@@ -229,6 +229,8 @@ export interface Graph {
     stepless: number
     departing: string[]
     sites?: FoldStep['sites']
+    // the sites it merged into the reference, and those most haplotypes carry
+    foldedSites?: { count: number; common: number }
     // the site encoding the fold drew its bands for (siteEncoding.ts)
     encoding?: SiteEncoding
   }

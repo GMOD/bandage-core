@@ -502,6 +502,16 @@ const liftedThread = (graph: Graph, member: string) => {
 }
 
 test.each(indelFolds())(
+  "folded from %s, the fold counts h1's 5 bp insertion as the one site it merges, carried by 1 of 4 haplotypes",
+  (_, fold) => {
+    expect(fold.folded && fold.graph.threadFold?.foldedSites).toEqual({
+      count: 1,
+      common: 0,
+    })
+  },
+)
+
+test.each(indelFolds())(
   "folded from %s over an indel under the fold, a thread of one record writes its record's start and end",
   (_, fold) => {
     const graph = fold.folded ? fold.graph : undefined

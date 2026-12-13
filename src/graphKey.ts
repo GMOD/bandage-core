@@ -1035,16 +1035,31 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
         row.varies(o.marks),
     ),
   )
+  const threadFolded = graph.threadFold?.foldedSites
   return graph.threadFold
-    ? channels.flatMap(row =>
-        legended(
-          [entry(row.key, row.text(graph, site), row.swatch?.(o.marks))],
-          row.channel === 'lightness'
-            ? o.spec.sites?.encoding?.lightness
-            : undefined,
-          row.key,
+    ? [
+        ...(threadFolded && threadFolded.count > 0
+          ? [
+              entry(
+                'folded',
+                foldedSitesText(
+                  threadFolded.count,
+                  threadFolded.common,
+                  graph.threadFold.belowBp,
+                ),
+              ),
+            ]
+          : []),
+        ...channels.flatMap(row =>
+          legended(
+            [entry(row.key, row.text(graph, site), row.swatch?.(o.marks))],
+            row.channel === 'lightness'
+              ? o.spec.sites?.encoding?.lightness
+              : undefined,
+            row.key,
+          ),
         ),
-      )
+      ]
     : o.marks.foldedSites.size > 0
       ? [
           entry(

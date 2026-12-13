@@ -1,5 +1,6 @@
 import { bpLabel, foldGraph } from '@jbrowse/graph-fold'
 
+import { countFoldedSites, stepDetours } from './foldedSites'
 import { departureTable } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
 import { END_KINDS } from './gfa/walkRuns'
@@ -458,6 +459,7 @@ export function foldedGraph(
     stepless = 0,
     departing = [],
     sites,
+    foldedSites,
     encoding,
     ownRuns,
     referenceGoesOn,
@@ -469,6 +471,7 @@ export function foldedGraph(
     stepless?: number
     departing?: readonly string[]
     sites?: FoldStep['sites']
+    foldedSites?: { count: number; common: number }
     encoding?: SiteEncoding
     ownRuns?: OwnRows
     // the sides on which the read holds the reference's steps past the
@@ -803,6 +806,7 @@ export function foldedGraph(
       stepless,
       departing: [...new Set(departing)],
       sites,
+      ...(foldedSites ? { foldedSites } : {}),
       encoding: siteEncoding,
     },
   }
@@ -890,6 +894,7 @@ export function foldThreads(
   const threads = (
     kept: FoldedThreads,
     {
+      nodes,
       tracks,
       refName,
       referencePath,
@@ -905,6 +910,11 @@ export function foldThreads(
       stepless,
       departing: graph.departures?.names,
       sites,
+      foldedSites: countFoldedSites(
+        stepDetours(nodes, tracks),
+        belowBp,
+        kept.haplotypes,
+      ),
       encoding,
       ownRuns: graph.departures,
       referenceGoesOn,

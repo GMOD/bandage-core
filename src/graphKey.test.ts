@@ -1403,20 +1403,23 @@ test('the haplotypes asked for that the cut holds no step of are counted under t
   )
 })
 
+const FOLD_TOY_SEGMENTS = [
+  'S\ta\t*\tLN:i:1000',
+  'S\ts\t*\tLN:i:1',
+  'S\tt\t*\tLN:i:1',
+  'S\tb\t*\tLN:i:2000',
+  'S\tc\t*\tLN:i:1000',
+  'L\ta\t+\ts\t+\t0M',
+  'L\ta\t+\tt\t+\t0M',
+  'L\ts\t+\tb\t+\t0M',
+  'L\tt\t+\tb\t+\t0M',
+  'L\tb\t+\tc\t+\t0M',
+  'L\ts\t+\tc\t+\t0M',
+  'L\tt\t+\tc\t+\t0M',
+]
 const foldToy = loadGraph(
   [
-    'S\ta\t*\tLN:i:1000',
-    'S\ts\t*\tLN:i:1',
-    'S\tt\t*\tLN:i:1',
-    'S\tb\t*\tLN:i:2000',
-    'S\tc\t*\tLN:i:1000',
-    'L\ta\t+\ts\t+\t0M',
-    'L\ta\t+\tt\t+\t0M',
-    'L\ts\t+\tb\t+\t0M',
-    'L\tt\t+\tb\t+\t0M',
-    'L\tb\t+\tc\t+\t0M',
-    'L\ts\t+\tc\t+\t0M',
-    'L\tt\t+\tc\t+\t0M',
+    ...FOLD_TOY_SEGMENTS,
     'W\tref\t0\tchr\t0\t4001\t>a>s>b>c',
     'W\th1\t1\tchr\t0\t4001\t>a>t>b>c',
     'W\th2\t1\tchr\t0\t2001\t>a>t>c',
@@ -1440,6 +1443,34 @@ test('a thread fold counts the haplotypes riding a thread as walked', () => {
   expect(
     absentHaplotypesText(fold.graph, ['h1#1', 'h2#1', 'h3#1'], 'chr'),
   ).toBeUndefined()
+})
+
+// The 1 bp s or t is a site under the fold; b, 2 kb, is one over it. The
+// fold-threshold gate read a thread fold's drawing as hiding sites under a
+// zoom's threshold with no word said
+test('a thread fold names the sites it merges into the reference in one key line, as a fold of a graph with no walks does', () => {
+  const foldedLines = (g: Graph) => {
+    const fold = foldThreads(g, 500)
+    return fold.folded
+      ? texts(fold.graph).filter(text => text.includes('folded'))
+      : [fold.reason]
+  }
+  const mostCarry = loadGraph(
+    [
+      ...FOLD_TOY_SEGMENTS,
+      'W\tref\t0\tchr\t0\t4001\t>a>s>b>c',
+      'W\th1\t1\tchr\t0\t4001\t>a>t>b>c',
+      'W\th2\t1\tchr\t0\t4001\t>a>t>b>c',
+      'W\th3\t1\tchr\t0\t4001\t>a>t>b>c',
+      'W\th4\t1\tchr\t0\t2001\t>a>s>c',
+    ].join('\n'),
+    'most',
+    { referencePath: 'ref#0#chr' },
+  )
+  expect(foldedLines(foldToy)).toEqual(['1 site under 500 bp folded'])
+  expect(foldedLines(mostCarry)).toEqual([
+    '1 site under 500 bp folded, 1 carried by most haplotypes',
+  ])
 })
 
 // R100k-02: unfolded, "5 have no step on GRCh38 chr1 here and 3 have no walk
