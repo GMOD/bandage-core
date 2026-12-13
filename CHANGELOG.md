@@ -1,3 +1,9 @@
+## [31.0.1](https://github.com/GMOD/bandage-core/compare/v31.0.0...v31.0.1) (2026-12-13)
+
+### Other Changes
+
+- EdgeHoverText's deletion states where as a field that may be undefined, so a host reading text.deletion.bp and text.deletion.where typechecks as before 31.0.0, where leaving where out on a start the file does not state made the deletion's type a union its two members share no field of ([b0d4001](https://github.com/GMOD/bandage-core/commit/b0d4001ce920fb230e52a875d1f1fa7a04ad3775))
+
 ## [31.0.0](https://github.com/GMOD/bandage-core/compare/v30.3.0...v31.0.0) (2026-12-13)
 
 ### Other Changes
