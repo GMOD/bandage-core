@@ -146,6 +146,28 @@ function chainBreaks(graph: Graph, strands: readonly Strand[][]) {
       }
     })
   })
+  const departures = graph.departures
+  const stepOf = (j: number) => {
+    const id = graph.nodes[departures?.steps[j] ?? -1]?.id
+    return id === undefined
+      ? undefined
+      : {
+          id,
+          strand: departures?.reversed[j] ? flip(ownStrand(id)) : ownStrand(id),
+        }
+  }
+  const brokenLinks = new Set(
+    Array.from(departures?.breakAt ?? []).flatMap((at, k) => {
+      const first = departures?.offsets[k] ?? 0
+      const from = at > 0 ? stepOf(first + at - 1) : undefined
+      const to = at > 0 ? stepOf(first + at) : undefined
+      const link =
+        from &&
+        to &&
+        linkAt.get(linkKey(from.id, from.strand, to.id, to.strand))
+      return link === undefined ? [] : [link]
+    }),
+  )
   const backbone = new Set(graph.nodes.filter(isBackbone).map(node => node.id))
   const everyVisitCrosses = (edge: GraphEdge, i: number) =>
     crossings[i] === (visits.get(edge.from) ?? 0) &&
@@ -154,7 +176,11 @@ function chainBreaks(graph: Graph, strands: readonly Strand[][]) {
     backbone.has(edge.from) !== backbone.has(edge.to)
   return new Set(
     graph.edges.flatMap((edge, i) =>
-      everyVisitCrosses(edge, i) && !leavesReference(edge) ? [] : [i],
+      everyVisitCrosses(edge, i) &&
+      !leavesReference(edge) &&
+      !brokenLinks.has(i)
+        ? []
+        : [i],
     ),
   )
 }

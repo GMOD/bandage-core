@@ -4,10 +4,11 @@ import { hostedTables } from '../../test_data/hosted/hostedTables'
 import { figureData } from '../figureData'
 import { departureTable } from '../gfa/departures'
 import { END_KINDS } from '../gfa/walkRuns'
+import { mergedChains } from '../graphTransform'
 import { layoutModeByValue } from '../layoutModes'
 import { foldThreadRuns } from '../threadFoldRuns'
 import { buildGeometry } from './GeometryBuilder'
-import { tipArms, tipStroke } from './looseEnds'
+import { continuingEnds, tipArms, tipStroke } from './looseEnds'
 import { drawnSpec } from './specFixtures.fixture'
 
 import type { EndKind } from '../gfa/walkRuns'
@@ -391,6 +392,36 @@ test('a departure from past the cut whose steps break in two is marked where it 
     { node: 'a+', x: 1000, y: 200 },
     { node: 'a+', x: 1040, y: 200 },
     { node: 'b+', x: 1500, y: 200 },
+  ])
+})
+
+test('merging chains keeps a departure apart where its steps break, though a link joins the two pieces into one chain, so the break is still marked either side', () => {
+  const graph: Graph = {
+    name: 'broken in a chain',
+    nodes: [
+      reference(0, 'r1+'),
+      reference(1000, 'r2+'),
+      { id: 'a+', name: 'a', length: 40, depth: 1 },
+      { id: 'b+', name: 'b', length: 40, depth: 1 },
+    ],
+    edges: [
+      { from: 'r1+', to: 'r2+' },
+      { from: 'a+', to: 'b+' },
+      { from: 'b+', to: 'r2+' },
+    ],
+    paths: [{ name: 'ref', nodeIds: ['r1+', 'r2+'] }],
+    departures: departure({
+      leavePos: -93_000,
+      rejoinPos: 1000,
+      steps: [2, 3],
+      reversed: [0, 0],
+      breakAt: 1,
+    }),
+  }
+  expect(continuingEnds(mergedChains(graph))).toEqual([
+    { node: 'a+', side: 'start' },
+    { node: 'a+', side: 'end' },
+    { node: 'b+', side: 'start' },
   ])
 })
 
