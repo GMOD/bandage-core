@@ -26,6 +26,7 @@ export function departureAlleles(
       if (
         nodes.length > 0 &&
         departure.breakAt === undefined &&
+        departure.missingBp === 0 &&
         (kind === 'forward' || kind === 'adjacent') &&
         nodes.every(
           (node): node is AnchoredNode =>

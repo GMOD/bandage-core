@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 
 import { WalkFile } from '@gmod/gfa-tabix'
 
+import { departureAlleles } from '../alleleProjection/departureAlleles'
 import { gfaGraph } from '../gfa/gfaTables'
 import { graphFromTables } from '../gfa/graphTables'
 import { mergedChains } from '../graphTransform'
@@ -351,6 +352,20 @@ async function shortcutCut(start: number, end: number, context: number) {
   )
   return graphFromTables(graph.tables(kept, fragments, departures))
 }
+
+test("a walk-file departure whose own sequence partly lies between its contig's W lines projects no allele from the steps the cut holds", async () => {
+  const cut = await shortcutCut(3800, 4400, 0)
+  const departures = cut.departures!
+  const missing = {
+    ...cut,
+    departures: {
+      ...departures,
+      missingBp: departures.missingBp.map(() => 50),
+    },
+  }
+  expect(departureAlleles(cut, new Set())).toHaveLength(1)
+  expect(departureAlleles(missing, new Set())).toEqual([])
+})
 
 test.each([
   { start: 3800, end: 4400, context: 0, merge: false },
