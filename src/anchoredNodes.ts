@@ -27,6 +27,18 @@ export function isBackbone(node: GraphNode): node is AnchoredNode {
   return node.stable?.rank === REFERENCE_RANK
 }
 
+// How many contigs the backbone's nodes lie on, each counting its bp from 0
+export const backboneContigCount = (graph: Pick<Graph, 'nodes'>) =>
+  new Set(
+    graph.nodes.flatMap(node =>
+      isBackbone(node) ? [node.stable.refName] : [],
+    ),
+  ).size
+
+// Whether reference bp is one axis: a backbone on one contig
+export const hasOneContigBackbone = (graph: Pick<Graph, 'nodes'>) =>
+  backboneContigCount(graph) === 1
+
 export const isLoadedBackbone = (
   node: GraphNode | undefined,
 ): node is AnchoredNode => !!node && isBackbone(node) && !node.placeholder

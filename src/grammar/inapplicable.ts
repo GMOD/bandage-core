@@ -1,4 +1,4 @@
-import { isBackbone } from '../anchoredNodes.ts'
+import { backboneContigCount } from '../anchoredNodes.ts'
 import { ROWS_MODE } from '../layoutModeValues.ts'
 import { layoutModeByValue, modeUsesLayoutEngine } from '../layoutModes.ts'
 import { fallbackOf, statedAt } from './fallbacks.ts'
@@ -85,13 +85,22 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
   ]
 }
 
+function unavailableBecause(graph: Graph) {
+  const contigs = backboneContigCount(graph)
+  return contigs > 1
+    ? `whose reference lies on ${contigs} contigs`
+    : contigs === 1
+      ? 'which has no node off its reference'
+      : 'which has no reference'
+}
+
 function unavailableMode(mode: string, graph: Graph): Unused[] {
   const figured = FIGURE_MODES.some(m => m === mode)
   return figured && !layoutModeByValue(mode).available(graph)
     ? under(
         ['layout.mode'],
         'mode-unavailable',
-        `cannot lay out this graph, which has ${graph.nodes.some(isBackbone) ? 'no node off its reference' : 'no reference'}: laid out by force`,
+        `cannot lay out this graph, ${unavailableBecause(graph)}: laid out by force`,
       ).map(unused => ({ ...unused, drew: 'force' }))
     : []
 }

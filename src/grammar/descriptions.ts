@@ -325,7 +325,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'graph-unfolded':
     'thread widths as a share of the haplotypes on a graph not folded',
   'mode-unavailable':
-    'a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference: laid out by force',
+    'a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference or one whose reference lies on more than one contig: laid out by force',
   'mode-inapplicable':
     "another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows",
   'engine-inapplicable':

@@ -1,6 +1,6 @@
 import { forward, isReverse, layoutTubeMap } from '@jbrowse/tubemap-core'
 
-import { isBackbone } from '../anchoredNodes'
+import { hasOneContigBackbone, isBackbone } from '../anchoredNodes'
 import { rowValue } from '../grammar/fields'
 import { compileColorScale } from '../grammar/scale'
 import { pathOrigin } from '../pathAnchoring'
@@ -629,7 +629,7 @@ function tubeMapColumns(graph: Graph, layout: TubeMapLayout): TubeMapColumn[] {
 }
 
 export function hasTubeMapBackbone(graph: Graph) {
-  return hasTubeMapPaths(graph) && graph.nodes.some(isBackbone)
+  return hasTubeMapPaths(graph) && hasOneContigBackbone(graph)
 }
 
 /**

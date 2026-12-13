@@ -1,4 +1,4 @@
-import { isBackbone, isOffReference } from './anchoredNodes'
+import { hasOneContigBackbone, isOffReference } from './anchoredNodes'
 import { anchoredLayout } from './layout/anchoredLayout'
 import { orderedLayout } from './layout/orderedLayout'
 import { sampleRowLayout } from './layout/sampleRowLayout'
@@ -78,7 +78,7 @@ export interface LayoutMode {
   drawsNodes: boolean
 }
 
-const hasBackbone = (graph: Graph) => graph.nodes.some(isBackbone)
+const hasBackbone = hasOneContigBackbone
 const hasWalks = (graph: Graph) =>
   hasBackbone(graph) && (graph.paths?.length ?? 0) > 1
 const hasAlleles = (graph: Graph) =>
@@ -99,8 +99,9 @@ export const LAYOUT_MODES = [
     value: 'anchored',
     label: 'Anchored',
     description:
-      'x is reference bp, one row per stable rank. Needs rGFA tags or a reference path.',
-    run: (graph, region) => anchoredLayout(graph, region),
+      'x is reference bp, one row per stable rank. Needs rGFA tags or a reference path, on one contig.',
+    run: (graph, region) =>
+      hasBackbone(graph) ? anchoredLayout(graph, region) : undefined,
     cutMargins: true,
     wholeWalks: false,
     available: hasBackbone,
@@ -111,9 +112,11 @@ export const LAYOUT_MODES = [
     value: 'samplerows',
     label: 'Sample rows',
     description:
-      'x is reference bp, one row per contributing assembly. Needs rGFA tags or a reference path.',
+      'x is reference bp, one row per contributing assembly. Needs rGFA tags or a reference path, on one contig.',
     run: (graph, region, inputs?) =>
-      sampleRowLayout(graph, region, inputs?.keepRows),
+      hasAlleles(graph)
+        ? sampleRowLayout(graph, region, inputs?.keepRows)
+        : undefined,
     cutMargins: true,
     wholeWalks: false,
     available: hasAlleles,
@@ -124,8 +127,9 @@ export const LAYOUT_MODES = [
     value: 'walkrows',
     label: 'Walk rows',
     description:
-      "x is each walk's own bp: one bar per haplotype, blue on the reference's path and purple off it, so a repeat expansion reads as bar length, and each bar boxes its haplotype's own genes where the session has them. Needs a reference and two or more walks.",
-    run: walkRowLayout,
+      "x is each walk's own bp: one bar per haplotype, blue on the reference's path and purple off it, so a repeat expansion reads as bar length, and each bar boxes its haplotype's own genes where the session has them. Needs a reference on one contig and two or more walks.",
+    run: (graph, region) =>
+      hasWalks(graph) ? walkRowLayout(graph, region) : undefined,
     cutMargins: false,
     wholeWalks: true,
     available: hasWalks,
@@ -136,8 +140,8 @@ export const LAYOUT_MODES = [
     value: 'ordered',
     label: 'Ordered',
     description:
-      'x is reference order, not bp: every node gets room, bubbles read as lenses. Needs rGFA tags or a reference path.',
-    run: graph => orderedLayout(graph),
+      'x is reference order, not bp: every node gets room, bubbles read as lenses. Needs rGFA tags or a reference path, on one contig.',
+    run: graph => (hasBackbone(graph) ? orderedLayout(graph) : undefined),
     cutMargins: false,
     wholeWalks: false,
     available: hasBackbone,
@@ -161,9 +165,11 @@ export const LAYOUT_MODES = [
     value: 'tubemapref',
     label: 'Tube map on reference',
     description:
-      'The tube map with each column at the reference bp it covers, so the tubes line up with the tracks around them. Needs P or W lines and a reference path.',
+      'The tube map with each column at the reference bp it covers, so the tubes line up with the tracks around them. Needs P or W lines and a reference path on one contig.',
     run: (graph, _region?, inputs?) =>
-      tubeMapReferenceLayout(graph, inputs?.spec, inputs),
+      hasTubeMapBackbone(graph)
+        ? tubeMapReferenceLayout(graph, inputs?.spec, inputs)
+        : undefined,
     cutMargins: true,
     wholeWalks: false,
     available: hasTubeMapBackbone,
