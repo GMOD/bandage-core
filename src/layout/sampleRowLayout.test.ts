@@ -4,6 +4,7 @@ import { WalkFile } from '@gmod/gfa-tabix'
 
 import { gfaGraph } from '../gfa/gfaTables'
 import { graphFromTables } from '../gfa/graphTables'
+import { mergedChains } from '../graphTransform'
 import { anchorGraph } from '../pathAnchoring'
 import { maxOf } from '../util/minMax'
 import { ROW_HEIGHT_PX } from './rowSpacing'
@@ -352,15 +353,16 @@ async function shortcutCut(start: number, end: number, context: number) {
 }
 
 test.each([
-  { start: 3800, end: 4400, context: 0 },
-  { start: 2600, end: 3400, context: 1000 },
+  { start: 3800, end: 4400, context: 0, merge: false },
+  { start: 2600, end: 3400, context: 1000, merge: false },
+  { start: 2600, end: 3400, context: 1000, merge: true },
 ])(
-  "a walk-file departure's own steps span the reference between its breakpoints, in $start-$end",
-  async ({ start, end, context }) => {
-    const layout = sampleRowLayout(await shortcutCut(start, end, context), {
-      start,
-      end,
-    })!
+  "a walk-file departure's own steps span the reference between its breakpoints, in $start-$end, chains merged $merge",
+  async ({ start, end, context, merge }) => {
+    const cut = await shortcutCut(start, end, context)
+    const graph = merge ? mergedChains(cut) : cut
+    expect(graph.nodes.length < cut.nodes.length).toBe(merge)
+    const layout = sampleRowLayout(graph, { start, end })!
     const y = layout.rowLabels!.find(r => r.label === 'HG002')!.y
     expect(layout.nodePositions['20+']).toEqual([
       { x: 1500, y },
