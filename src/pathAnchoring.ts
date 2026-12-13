@@ -257,6 +257,7 @@ function anchorNode(
   visits: PathVisits,
   reference: number,
   samplesOf: (slot: number) => string[],
+  unstated: ReadonlySet<string>,
 ): GraphNode {
   const slot = visits.slot(node.name)
   if (slot < 0 || visits.offsets[slot] === visits.offsets[slot + 1]) {
@@ -264,13 +265,15 @@ function anchorNode(
   }
   const own = visits.firstBy(slot, reference)
   const anchor = own >= 0 ? own : visits.firstByName(slot)
+  const refName = visits.paths[visits.path[anchor]!]!
   return {
     ...node,
     stable: {
-      refName: visits.paths[visits.path[anchor]!]!,
+      refName,
       start: visits.start[anchor]!,
       rank: own >= 0 ? REFERENCE_RANK : OFF_REFERENCE_RANK,
       strand: visits.strand(anchor),
+      ...(unstated.has(refName) ? { startUnstated: true } : {}),
     },
     samples: samplesOf(slot),
   }
@@ -353,6 +356,9 @@ export function anchorFromPaths(graph: Graph, preferred: string | undefined) {
     return graph
   }
   const samplesOf = sampleSorter(pathVisits)
+  const unstated = new Set(
+    anchorPaths.filter(path => path.startUnstated).map(path => path.name),
+  )
   const referenceIndex = pathVisits.pathIndex(reference.name)
   const counted = graph.referencePath ?? anchorPaths[0]?.name
   const recount =
@@ -363,7 +369,7 @@ export function anchorFromPaths(graph: Graph, preferred: string | undefined) {
   return {
     ...graph,
     nodes: graph.nodes.map(node =>
-      anchorNode(node, pathVisits, referenceIndex, samplesOf),
+      anchorNode(node, pathVisits, referenceIndex, samplesOf, unstated),
     ),
     anchoredBy: 'paths',
     referencePath: reference.name,

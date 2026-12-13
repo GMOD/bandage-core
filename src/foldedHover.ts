@@ -30,7 +30,7 @@ export function foldedNodeTitle(
   const length = nodeLengthText(node)
   const open = readEdgeSides(graph, node)
   const onReference = graph.nodes.find(isBackbone)
-  return isBackbone(node)
+  return isBackbone(node) && !node.stable.startUnstated
     ? open.start && open.end
       ? `${referenceOf(node.stable.refName)}, starts left of the view and ends right of it`
       : open.start
@@ -38,7 +38,7 @@ export function foldedNodeTitle(
         : open.end
           ? `${referenceOf(node.stable.refName)}, from ${groupDigits(node.stable.start + 1)}; ends right of the view`
           : `${length}, ${referenceOf(node.stable.refName)}:${groupDigits(node.stable.start + 1)}-${groupDigits(node.stable.start + node.length)}`
-    : node.replaces && onReference
+    : node.replaces && onReference && !onReference.stable.startUnstated
       ? `${length}, ${replacedStretchText(referenceOf(onReference.stable.refName), node.replaces)}`
       : length
 }

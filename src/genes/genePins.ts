@@ -135,7 +135,7 @@ function passesOf(graph: Graph, node: AnchoredNode) {
 function anchoredByRefName(graph: Graph) {
   const byRefName = new Map<string, RefNameNodes>()
   for (const node of graph.nodes) {
-    if (isAnchored(node)) {
+    if (isAnchored(node) && !node.stable.startUnstated) {
       const { refName } = node.stable
       const entry =
         byRefName.get(refName) ??

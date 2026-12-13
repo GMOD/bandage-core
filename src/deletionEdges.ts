@@ -68,6 +68,7 @@ export interface DeletionEdge {
   refName: string
   start: number
   end: number
+  startUnstated?: true
   bp: number
   // Backbone node ids whose reference interval lies inside the skipped span:
   // the route a haplotype taking this edge does NOT take. An anchored layout
@@ -409,6 +410,7 @@ function backboneLinks(cut: Graph) {
       edgeIndex,
       edge,
       refName: from.stable.refName,
+      startUnstated: from.stable.startUnstated,
       span: skippedSpan(
         edge,
         from,
@@ -429,7 +431,7 @@ function backboneLinks(cut: Graph) {
  */
 export function deletionEdges(cut: Graph): DeletionEdge[] {
   const { links, backbone, copies } = backboneLinks(cut)
-  return links.flatMap(({ edgeIndex, edge, refName, span }) => {
+  return links.flatMap(({ edgeIndex, edge, refName, startUnstated, span }) => {
     const bp = span ? span.end - span.start : 0
     return span &&
       bp >= MIN_DELETION_BP &&
@@ -444,6 +446,7 @@ export function deletionEdges(cut: Graph): DeletionEdge[] {
             refName,
             start: span.start,
             end: span.end,
+            ...(startUnstated ? { startUnstated } : {}),
             bp,
             bypassed: bypassedNodes(
               backbone.get(refName),

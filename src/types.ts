@@ -16,6 +16,7 @@ export interface StableCoordinate {
   start: number
   rank: number
   strand?: '+' | '-'
+  startUnstated?: true
 }
 
 export interface GraphNode {
@@ -178,6 +179,7 @@ export interface PathOrigin {
   start: number
   // bp the path covers, summed over its steps
   length: number
+  startUnstated?: true
 }
 
 // One visit a path makes to one segment. A path may visit the same segment more

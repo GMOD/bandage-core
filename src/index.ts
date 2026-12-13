@@ -57,6 +57,7 @@ export {
   placeholderWalk,
   regionLabel,
   skipAt,
+  statedLocus,
 } from './hoverText'
 export { layoutGeometryInputs } from './renderer/geometryInputs'
 

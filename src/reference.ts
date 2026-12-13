@@ -22,6 +22,7 @@ export interface BackboneContig {
   contig: string
   start: number
   end: number
+  startUnstated?: true
 }
 
 export interface Backbone {
@@ -136,6 +137,7 @@ export function graphBackbone(graph: Graph): Backbone | undefined {
           contig: panSNContig(refName),
           start,
           end,
+          ...(node.stable.startUnstated ? { startUnstated: true } : {}),
         })
       }
     }
@@ -288,7 +290,7 @@ export function featuresOnBackbone<T extends { refName: string }>(
   aliases?: Record<string, string>,
 ): T[] {
   const bind = refNameBinding(
-    backbone.contigs.map(c => c.refName),
+    backbone.contigs.filter(c => !c.startUnstated).map(c => c.refName),
     aliases,
   )
   return features.flatMap(f => {

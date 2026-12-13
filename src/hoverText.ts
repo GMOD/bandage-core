@@ -46,7 +46,7 @@ export function edgeHoverText(
             ? {}
             : {
                 bp: `${groupDigits(skip.end - skip.start)} bp`,
-                where: regionLabel(skip),
+                ...(skip.startUnstated ? {} : { where: regionLabel(skip) }),
               },
       }
     : {
@@ -76,6 +76,22 @@ export const nodeDepthText = (
 ) =>
   graph?.depthStated
     ? `depth ${groupDigits(roundDepth(node.depth))}`
+    : undefined
+
+/**
+ * Where a node lies on its contig, for a hover to print or a link to open:
+ * none where nothing anchors it, or where the walk that places it states no
+ * start (a W line's `*`), whose `stable.start` counts bp along that walk
+ *
+ * @category Loading a graph
+ */
+export const statedLocus = (node: Pick<GraphNode, 'stable' | 'length'>) =>
+  node.stable && !node.stable.startUnstated
+    ? {
+        refName: node.stable.refName,
+        start: node.stable.start,
+        end: node.stable.start + node.length,
+      }
     : undefined
 
 const readExtentCache = weakMemo<
@@ -135,7 +151,10 @@ export function nodeEndLabel(
 ) {
   const open = readEdgeSides(graph, node)
   const atStart = (side === 'from') === (strand === '-')
-  const where = isBackbone(node) && sampleContigLabel(node.stable.refName)
+  const where =
+    isBackbone(node) &&
+    !node.stable.startUnstated &&
+    sampleContigLabel(node.stable.refName)
   return !graph?.threadFold
     ? `${node.name}${strand}`
     : isBackbone(node) && where

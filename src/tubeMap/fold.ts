@@ -217,7 +217,7 @@ function mergeReference(
           length: bp1 - bp0,
           depth: 0,
           stable: {
-            refName: first.stable.refName,
+            ...first.stable,
             start: bp0,
             rank: 0,
             strand: '+',
@@ -344,7 +344,7 @@ export function foldTubeMap(
         length: gap.bp,
         depth: 0,
         stable: {
-          refName: backbone[0]!.stable.refName,
+          ...backbone[0]!.stable,
           start:
             [gap.a, gap.b].find(Number.isFinite) ?? backbone[0]!.stable.start,
           rank: 1,

@@ -19,6 +19,7 @@ interface Skipped {
   refName: string
   start: number
   end: number
+  startUnstated?: true
 }
 
 export interface PaddedFoot extends Skipped {
@@ -50,7 +51,12 @@ function forwardSkip(
     passesOf(leave) === 1 &&
     passesOf(rejoin) === 1 &&
     end > start
-    ? { refName: leave.stable.refName, start, end }
+    ? {
+        refName: leave.stable.refName,
+        start,
+        end,
+        ...(leave.stable.startUnstated ? { startUnstated: true } : {}),
+      }
     : undefined
 }
 

@@ -1,8 +1,11 @@
 import { hostedTables } from '../test_data/hosted/hostedTables'
+import { isBackbone } from './anchoredNodes'
 import { bubbleSubgraph } from './bubbles/popBubble'
+import { deletionEdges } from './deletionEdges'
 import { figureData, walkRowInks } from './figureData'
 import { gfaGraph, gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
+import { edgeHoverText, statedLocus } from './hoverText'
 import { liftedRowInks, rowInkAt } from './layout/rowInks'
 import { trimToWindow } from './layout/trimToWindow'
 import { placeRowGenes } from './layout/walkRowDraw'
@@ -13,6 +16,7 @@ import { layoutModeByValue } from './layoutModes'
 import { panSNContig } from './pansn'
 import { passBars } from './passBar'
 import { loadGraph } from './pipeline'
+import { featuresOnBackbone, graphBackbone } from './reference'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
 import { walkLift } from './walkHighlight'
@@ -55,6 +59,9 @@ const NAMED = [
   'P\thg#ctg:100-2200\ta+,c+,i+\t*',
   'P\tplain\ta+,i+,c+\t*',
 ].join('\n')
+
+const nodeNamed = (graph: Graph, name: string) =>
+  graph.nodes.find(node => node.name === name)!
 
 const lifted = (graph: Graph, member: string) => {
   const path = graph.paths?.find(
@@ -411,4 +418,75 @@ test('folded to threads, no row has a contig axis, since the fold draws its step
   expect(hosted.length).toBeGreaterThan(0)
   expect(hosted.filter(row => row.axis)).toEqual([])
   expect(hosted.filter(row => row.bp > 0 && !row.along)).toEqual([])
+})
+
+// the reference's W line states no start, so its nodes lie along it and
+// nowhere on `chr`; `hg` skips b
+const STARRED_REFERENCE = [
+  'S\ta\t*\tLN:i:1000',
+  'S\tb\t*\tLN:i:100',
+  'S\tc\t*\tLN:i:1000',
+  'L\ta\t+\tb\t+\t0M',
+  'L\tb\t+\tc\t+\t0M',
+  'L\ta\t+\tc\t+\t0M',
+  'W\tref\t0\tchr\t*\t*\t>a>b>c',
+  'W\thg\t1\tchr\t500\t2500\t>a>c',
+].join('\n')
+
+test('a reference W line with no start lays its nodes out along its steps and states no contig location for any of them', () => {
+  const graph = loadGraph(STARRED_REFERENCE, 'starred.gfa')
+  const backbone = graph.nodes.filter(isBackbone)
+  expect(backbone.map(node => [node.name, node.stable.start])).toEqual([
+    ['a', 0],
+    ['b', 1000],
+    ['c', 1100],
+  ])
+  expect(graph.nodes.map(statedLocus)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+  ])
+  const stated = loadGraph(
+    STARRED_REFERENCE.replace('chr\t*\t*', 'chr\t200\t2300'),
+    'stated.gfa',
+  )
+  expect(statedLocus(nodeNamed(stated, 'b'))).toEqual({
+    refName: 'ref#0#chr',
+    start: 1200,
+    end: 1300,
+  })
+})
+
+test('a deletion on a reference with no stated start says how much it skips and not where', () => {
+  const hover = (text: string) => {
+    const graph = loadGraph(text, 'starred.gfa')
+    const [skip] = deletionEdges(graph)
+    return skip && edgeHoverText(graph.edges[skip.edgeIndex]!, skip)
+  }
+  expect(hover(STARRED_REFERENCE)).toEqual({ deletion: { bp: '100 bp' } })
+  expect(
+    hover(STARRED_REFERENCE.replace('chr\t*\t*', 'chr\t200\t2300')),
+  ).toEqual({
+    deletion: { bp: '100 bp', where: 'ref#0#chr:1,201-1,300' },
+  })
+})
+
+test('an allele placed on a walk with no stated start has no contig location, where one on a walk that states its start has', () => {
+  const graph = starred.text
+  expect(statedLocus(nodeNamed(graph, 'i2'))).toBeUndefined()
+  expect(statedLocus(nodeNamed(graph, 'i3'))).toEqual({
+    refName: 'h3#1#ctg3',
+    start: 1700,
+    end: 3700,
+  })
+})
+
+test('no gene binds to a reference that states no start', () => {
+  const genes = [{ refName: 'chr', start: 1000, end: 1100 }]
+  const on = (text: string) =>
+    featuresOnBackbone(genes, graphBackbone(loadGraph(text, 'starred.gfa'))!)
+  expect(on(STARRED_REFERENCE)).toEqual([])
+  expect(on(STARRED_REFERENCE.replace('chr\t*\t*', 'chr\t200\t2300'))).toEqual([
+    { refName: 'ref#0#chr', start: 1000, end: 1100 },
+  ])
 })

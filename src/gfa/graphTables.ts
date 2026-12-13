@@ -657,6 +657,7 @@ export function graphFromTables(
       sample: visitSample,
       start,
       length: pos - start,
+      ...(head.end === undefined ? { startUnstated: true } : {}),
     })
   }
   for (const { walk, steps, held, reversed } of departed) {
