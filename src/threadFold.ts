@@ -910,11 +910,7 @@ export function foldThreads(
       stepless,
       departing: graph.departures?.names,
       sites,
-      foldedSites: countFoldedSites(
-        stepDetours(nodes, tracks),
-        belowBp,
-        kept.haplotypes,
-      ),
+      foldedSites: countFoldedSites(stepDetours(nodes, tracks), belowBp, kept),
       encoding,
       ownRuns: graph.departures,
       referenceGoesOn,

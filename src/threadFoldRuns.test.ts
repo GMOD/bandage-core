@@ -422,56 +422,74 @@ const WALKS = [
   ['h3#1#ctg3', 50, 3350, ['a', 'c', 'f', 'd']],
 ] as const
 
-const LINKS = [
-  ['a', 'b'],
-  ['b', 'c'],
-  ['a', 'c'],
-  ['c', 'd'],
-  ['c', 'e'],
-  ['e', 'd'],
-  ['c', 'f'],
-  ['f', 'd'],
-] as const
+type TableNode = readonly [name: string, bp: number, at: number]
+type TableWalk = readonly [
+  name: string,
+  start: number,
+  end: number,
+  route: readonly string[],
+]
 
-function indelTables(): GraphTables {
-  const index = new Map<string, number>(NODES.map(([name], i) => [name, i]))
-  const steps = WALKS.flatMap(([, , , route]) =>
-    route.map(name => index.get(name)!),
-  )
+function tablesOf(
+  nodes: readonly TableNode[],
+  walks: readonly TableWalk[],
+): GraphTables {
+  const index = new Map<string, number>(nodes.map(([name], i) => [name, i]))
+  const nodeOf = (step: string) => index.get(step.replace(/^-/, ''))!
+  const against = (step: string) => (step.startsWith('-') ? 1 : 0)
+  const routes = walks.map(([, , , route]) => route)
+  const steps = routes.flat()
   const offsets = [0]
-  for (const [, , , route] of WALKS) {
+  for (const route of routes) {
     offsets.push(offsets.at(-1)! + route.length)
   }
-  const onReference = (i: number) => !Number.isNaN(NODES[i]![2])
+  const links = [
+    ...new Map(
+      routes.flatMap(route =>
+        route.slice(1).map((step, k) => {
+          const from = route[k]!
+          const link = [
+            nodeOf(from),
+            nodeOf(step),
+            against(from) | (2 * against(step)),
+          ] as const
+          return [`${from} ${step}`, link] as const
+        }),
+      ),
+    ).values(),
+  ]
+  const onReference = (i: number) => !Number.isNaN(nodes[i]![2])
   return {
     nodes: {
-      names: NODES.map(([name]) => name),
-      lengths: Int32Array.from(NODES, ([, bp]) => bp),
-      refs: Int32Array.from(NODES, (_, i) => (onReference(i) ? 0 : -1)),
-      starts: Float64Array.from(NODES, ([, , at], i) =>
+      names: nodes.map(([name]) => name),
+      lengths: Int32Array.from(nodes, ([, bp]) => bp),
+      refs: Int32Array.from(nodes, (_, i) => (onReference(i) ? 0 : -1)),
+      starts: Float64Array.from(nodes, ([, , at], i) =>
         onReference(i) ? at : 0,
       ),
-      ranks: Int32Array.from(NODES, (_, i) => (onReference(i) ? 0 : 1)),
+      ranks: Int32Array.from(nodes, (_, i) => (onReference(i) ? 0 : 1)),
       refNames: ['ref#0#chr'],
     },
     links: {
-      from: Int32Array.from(LINKS, ([from]) => index.get(from)!),
-      to: Int32Array.from(LINKS, ([, to]) => index.get(to)!),
-      strands: new Uint8Array(LINKS.length),
+      from: Int32Array.from(links, ([from]) => from),
+      to: Int32Array.from(links, ([, to]) => to),
+      strands: Uint8Array.from(links, ([, , strands]) => strands),
     },
     walks: {
-      names: WALKS.map(([name]) => name),
-      starts: Float64Array.from(WALKS, ([, start]) => start),
-      ends: Float64Array.from(WALKS, ([, , end]) => end),
+      names: walks.map(([name]) => name),
+      starts: Float64Array.from(walks, ([, start]) => start),
+      ends: Float64Array.from(walks, ([, , end]) => end),
       offsets: Int32Array.from(offsets),
-      steps: Int32Array.from(steps),
-      reversed: new Uint8Array(steps.length),
-      refStarts: Float64Array.from(steps, i => NODES[i]![2]),
+      steps: Int32Array.from(steps, nodeOf),
+      reversed: Uint8Array.from(steps, against),
+      refStarts: Float64Array.from(steps, step => nodes[nodeOf(step)]![2]),
     },
     departures: departureTable(),
     revisited: 0,
   }
 }
+
+const indelTables = () => tablesOf(NODES, WALKS)
 
 const indelFolds = () => {
   const tables = indelTables()
@@ -485,6 +503,79 @@ const indelFolds = () => {
     ['a cut', foldThreads(loadGraph(tables, 'toy'), 50, { sites: 'open' })],
   ] as const
 }
+
+const cutAndRunsFolds = (
+  nodes: readonly TableNode[],
+  walks: readonly TableWalk[],
+  belowBp: number,
+) => {
+  const tables = tablesOf(nodes, walks)
+  return [
+    foldThreads(loadGraph(tables, 'toy'), belowBp),
+    foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), belowBp),
+  ]
+}
+
+const keptAndFolded = (
+  fold: ReturnType<typeof foldThreads> | ReturnType<typeof foldThreadRuns>,
+) =>
+  fold.folded
+    ? {
+        kept: fold.events.map(({ form, refStart, refEnd }) => [
+          form,
+          refStart,
+          refEnd,
+        ]),
+        folded: fold.graph.threadFold?.foldedSites,
+      }
+    : fold.reason
+
+test('a reversed run the fold draws as one inversion over its whole extent folds no site in it, cut or runs', () => {
+  const folds = cutAndRunsFolds(
+    [
+      ['a', 1000, 0],
+      ['b1', 4900, 1000],
+      ['b2', 50, 5900],
+      ['c', 1000, 5950],
+    ],
+    [
+      ['ref#0#chr', 0, 6950, ['a', 'b1', 'b2', 'c']],
+      ['h1#1#ctg1', 0, 6950, ['a', '-b2', '-b1', 'c']],
+    ],
+    1000,
+  )
+  expect(folds.map(keptAndFolded)).toEqual(
+    folds.map(() => ({
+      kept: [['inversion', 1000, 5950]],
+      folded: { count: 0, common: 0 },
+    })),
+  )
+})
+
+test('a short reversed run the fold drops inside one detour folds no site of its own, cut or runs', () => {
+  const folds = cutAndRunsFolds(
+    [
+      ['a', 1000, 0],
+      ['m', 600, 1000],
+      ['b', 10, 1600],
+      ['n', 600, 1610],
+      ['c', 1000, 2210],
+      ['x', 800, Number.NaN],
+      ['y', 800, Number.NaN],
+    ],
+    [
+      ['ref#0#chr', 0, 3210, ['a', 'm', 'b', 'n', 'c']],
+      ['h1#1#ctg1', 0, 3610, ['a', 'x', '-b', 'y', 'c']],
+    ],
+    1000,
+  )
+  expect(folds.map(keptAndFolded)).toEqual(
+    folds.map(() => ({
+      kept: [['detour', 1000, 2210]],
+      folded: { count: 0, common: 0 },
+    })),
+  )
+})
 
 const liftedThread = (graph: Graph, member: string) => {
   const path = graph.paths?.find(p => p.members?.includes(member))

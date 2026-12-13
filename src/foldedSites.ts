@@ -1,7 +1,13 @@
 import type { ThreadTrack, ThreadWalk } from './threadFold'
-import type { InputNode, RunsInput } from '@jbrowse/graph-fold'
+import type {
+  Folded,
+  InputNode,
+  RunsInput,
+  WalkFields,
+} from '@jbrowse/graph-fold'
 
 interface Detour {
+  walk: number
   haplotype: string
   leaves: number
   rejoins: number
@@ -10,14 +16,28 @@ interface Detour {
 
 // The sites a thread fold merges into the reference, each by where its walks
 // leave and rejoin it, every walk there under `belowBp` of its own sequence
-// and of reference it skips, and how many of them most of `haplotypes` carry
+// and of reference it skips and outside every branch of its own `fold` drew,
+// and how many of them most of the fold's haplotypes carry
 export function countFoldedSites(
   detours: readonly Detour[],
   belowBp: number,
-  haplotypes: number,
+  fold: Pick<Folded<WalkFields>, 'branches' | 'walks' | 'haplotypes'>,
 ) {
+  const insideDrawn = ({ walk, leaves, rejoins }: Detour) => {
+    const lo = Math.min(leaves, rejoins)
+    const hi = Math.max(leaves, rejoins)
+    const track = fold.walks[walk]?.track
+    return fold.branches.some(
+      ({ tracks, refStart, refEnd }) =>
+        track !== undefined &&
+        tracks.includes(track) &&
+        (Math.max(lo, refStart) < Math.min(hi, refEnd) ||
+          (refStart < lo && hi < refEnd)),
+    )
+  }
   const bySite = new Map<string, { carriers: Set<string>; under: boolean }>()
-  for (const { haplotype, leaves, rejoins, ownBp } of detours) {
+  const merged = detours.filter(detour => !insideDrawn(detour))
+  for (const { haplotype, leaves, rejoins, ownBp } of merged) {
     const lo = Math.min(leaves, rejoins)
     const hi = Math.max(leaves, rejoins)
     const key = `${lo}:${hi}`
@@ -29,7 +49,8 @@ export function countFoldedSites(
   const folded = [...bySite.values()].filter(site => site.under)
   return {
     count: folded.length,
-    common: folded.filter(site => 2 * site.carriers.size > haplotypes).length,
+    common: folded.filter(site => 2 * site.carriers.size > fold.haplotypes)
+      .length,
   }
 }
 
@@ -51,7 +72,7 @@ export function stepDetours(
     }
     at += bp(name)
   }
-  return others.flatMap(({ haplotype, sequence }) => {
+  return others.flatMap(({ haplotype, sequence }, other) => {
     const detours: Detour[] = []
     let last: { name: string; start: number } | undefined
     let ownBp = 0
@@ -65,7 +86,7 @@ export function stepDetours(
           const leaves = forward ? last.start + bp(last.name) : last.start
           const rejoins = forward ? start : start + bp(name)
           if (ownBp > 0 || leaves !== rejoins) {
-            detours.push({ haplotype, leaves, rejoins, ownBp })
+            detours.push({ walk: other + 1, haplotype, leaves, rejoins, ownBp })
           }
         }
         last = { name, start }
@@ -90,7 +111,7 @@ export function runDetours({
       const rejoins = against[k] ? end(k) : starts[k]!
       const ownBp = offBefore[k]!
       if (ownBp > 0 || leaves !== rejoins) {
-        detours.push({ haplotype, leaves, rejoins, ownBp })
+        detours.push({ walk: t + 1, haplotype, leaves, rejoins, ownBp })
       }
     }
     return detours

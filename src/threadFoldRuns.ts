@@ -178,11 +178,7 @@ export function foldThreadRunsInput(
       tracks: walks,
       departing,
       sites,
-      foldedSites: countFoldedSites(
-        runDetours(input),
-        belowBp,
-        kept.haplotypes,
-      ),
+      foldedSites: countFoldedSites(runDetours(input), belowBp, kept),
       encoding,
       ownRuns,
       referenceGoesOn,
