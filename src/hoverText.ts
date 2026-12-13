@@ -46,7 +46,7 @@ export function edgeHoverText(
             ? {}
             : {
                 bp: `${groupDigits(skip.end - skip.start)} bp`,
-                ...(skip.startUnstated ? {} : { where: regionLabel(skip) }),
+                where: skip.startUnstated ? undefined : regionLabel(skip),
               },
       }
     : {
