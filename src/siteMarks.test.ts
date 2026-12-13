@@ -609,8 +609,9 @@ test("every entry of the key for a fold's sites is at most eight words, with no 
 
 test("a band's hover gives each length its haplotypes have, the most carried first, eight at most", () => {
   const graph = foldOf()
-  expect(foldedNodeLines(graph, siteOf(graph)!).slice(0, 6)).toEqual([
+  expect(foldedNodeLines(graph, siteOf(graph)!).slice(0, 7)).toEqual([
     '8 haplotypes',
+    '89% of the 9 haplotypes drawn',
     '1,000 bp: 3 haplotypes',
     '2,000 bp: 2 haplotypes',
     '1,010 bp: 1 haplotype',

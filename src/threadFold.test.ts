@@ -242,6 +242,7 @@ test('a node is as deep as the haplotypes that walk 1 bp of it or more', () => {
   expect(threadsThrough(graph, 's+').map(t => t.name)).toContain('h1#1#chr')
   expect(foldedNodeLines(graph, graph.nodes[1]!)).toEqual([
     '2 haplotypes',
+    '40% of the 5 haplotypes drawn',
     'h4#1, ref',
   ])
 })
@@ -251,6 +252,7 @@ test('a node of the graph drawn unfolded hovers as a folded node does, the haplo
   expect(foldedNodeTitle(whole, t)).toBe('1 bp')
   expect(foldedNodeLines(whole, t)).toEqual([
     '3 haplotypes',
+    '60% of the 5 haplotypes drawn',
     'h1#1, h2#1, h3#1',
   ])
 })
@@ -276,6 +278,7 @@ test('a node drawn unfolded counts every haplotype that passes it: a walk steppi
   } as unknown as Graph
   expect(foldedNodeLines(graph, node)).toEqual([
     '4 haplotypes',
+    'all of the haplotypes drawn',
     'A#1, B#1, C#1, D#1',
   ])
 })
@@ -382,11 +385,13 @@ test("a folded node's hover states its length and span, how many haplotypes walk
   ])
   expect(foldedNodeLines(graph, node('b+'))).toEqual([
     '3 haplotypes',
+    '60% of the 5 haplotypes drawn',
     '1 haplotype runs through this opposite to ref: h4#1',
     '2 haplotypes run through this as ref does: h1#1, ref',
   ])
   expect(foldedNodeLines(graph, node('c+'))).toEqual([
     '5 haplotypes',
+    'all of the haplotypes drawn',
     'h1#1, h2#1, h3#1, h4#1, ref',
   ])
   expect(
@@ -1572,7 +1577,11 @@ test('the haplotypes a hover lists opposite to the reference are among those tha
     ...b,
     walkedBy: (b.walkedBy ?? []).filter(name => name !== 'h4#1'),
   })
-  expect(lines).toEqual(['2 haplotypes', 'h1#1, ref'])
+  expect(lines).toEqual([
+    '2 haplotypes',
+    '40% of the 5 haplotypes drawn',
+    'h1#1, ref',
+  ])
   expect(lines.join('\n')).not.toContain('h4#1')
 })
 
@@ -1586,6 +1595,7 @@ test('where every haplotype but the reference runs opposite to it, the reference
     }),
   ).toEqual([
     '2 haplotypes',
+    '40% of the 5 haplotypes drawn',
     '1 haplotype runs through this opposite to ref: h4#1',
     '1 haplotype runs through this as ref does: ref',
   ])

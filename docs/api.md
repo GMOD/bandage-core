@@ -128,6 +128,8 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `hollowStatusOf(abridged)` | Merges a list of hollow walks to one status, as the reader's `hollowByHaplotype` merges a haplotype's, for a list's entry such as a name asked for. The key does not use it |
 | `hollowWalkOf(abridged, name)` | The hollow walk of a cut's `abridged` that a walk or haplotype name stands for |
 | `unabridgedOf(options)` | What a walk-file read takes as `unabridged` for a spec's `data.unabridged`: `'auto'`, `'all'`, `'none'`, a list of names or `{ only }` |
+| `nodeShareText(graph, node)` (`foldedHover`) | A node's share of the haplotypes drawn, as its hover states it under how many walk it: `20% of the 60 haplotypes drawn`, or `all of the haplotypes drawn`; none where a walk has steps the cut did not load |
+| `linkShareText(graph, edge)` (`foldedHover`) | A link's share of the haplotypes drawn, as its hover states it under what it joins or skips: `20% of the 60 haplotypes drawn`, or `all of the haplotypes drawn`; none where a walk has steps the cut did not load |
 <!-- prettier-ignore-end -->
 <!-- end generated: Haplotypes -->
 

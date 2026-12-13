@@ -1,18 +1,95 @@
 import { walksAgainstReference } from './againstReference'
 import { isBackbone } from './anchoredNodes'
-import { groupDigits } from './graphLabels'
+import { formatShare, groupDigits } from './graphLabels'
 import { nodeLengthText, readEdgeSides, replacedStretchText } from './hoverText'
+import { linkPasses } from './nodeWidths'
 import { panSNContig, panSNSample } from './pansn'
 import { haplotypeName } from './threadFold'
+import { weakMemo } from './util/weakMemo'
 import { walksThrough } from './walksThrough'
 
-import type { Graph, GraphNode } from './types'
+import type { Graph, GraphEdge, GraphNode } from './types'
 
 // the most names a hover lists in a line
 const HOVER_NAMES = 8
 
 const haplotypes = (n: number) =>
   `${groupDigits(n)} ${n === 1 ? 'haplotype' : 'haplotypes'}`
+
+const everyStepLoaded = (graph: Graph) =>
+  !graph.paths?.some(path => path.abridgedSteps) &&
+  !graph.nodes.some(node => node.placeholder)
+
+const membersCache = weakMemo<Graph, ReadonlyMap<string, readonly string[]>>()
+
+const membersOf = (graph: Graph) =>
+  membersCache(
+    graph,
+    [],
+    () =>
+      new Map(
+        (graph.paths ?? []).map(path => [
+          path.name,
+          path.members ?? [path.name],
+        ]),
+      ),
+  )
+
+const drawnCache = weakMemo<Graph, number>()
+
+const haplotypesDrawn = (graph: Graph) =>
+  drawnCache(graph, [], () =>
+    graph.threadFold
+      ? graph.threadFold.haplotypes
+      : new Set([
+          ...(graph.paths ?? [])
+            .filter(path => path.nodeIds.length > 0)
+            .flatMap(path => (path.members ?? [path.name]).map(haplotypeName)),
+          ...graph.nodes.flatMap(node =>
+            (node.departureVisits ?? []).map(visit =>
+              haplotypeName(visit.path),
+            ),
+          ),
+        ]).size,
+  )
+
+function shareOfDrawn(graph: Graph, walkers: number) {
+  const drawn = haplotypesDrawn(graph)
+  return drawn < 2 || walkers === 0 || !everyStepLoaded(graph)
+    ? undefined
+    : walkers >= drawn
+      ? 'all of the haplotypes drawn'
+      : `${formatShare(walkers, drawn)} of the ${groupDigits(drawn)} haplotypes drawn`
+}
+
+const linkWalkers = (graph: Graph, edge: GraphEdge) =>
+  graph.threadFold
+    ? linkPasses(edge)
+    : new Set(
+        (edge.pathIds ?? []).flatMap(name =>
+          (membersOf(graph).get(name) ?? [name]).map(haplotypeName),
+        ),
+      ).size
+
+/**
+ * A node's share of the haplotypes drawn, as its hover states it under how
+ * many walk it: `20% of the 60 haplotypes drawn`, or `all of the haplotypes
+ * drawn`; none where a walk has steps the cut did not load
+ *
+ * @category Haplotypes
+ */
+export const nodeShareText = (graph: Graph, node: GraphNode) =>
+  shareOfDrawn(graph, walkersOf(graph, node).size)
+
+/**
+ * A link's share of the haplotypes drawn, as its hover states it under what
+ * it joins or skips: `20% of the 60 haplotypes drawn`, or `all of the haplotypes
+ * drawn`; none where a walk has steps the cut did not load
+ *
+ * @category Haplotypes
+ */
+export const linkShareText = (graph: Graph, edge: GraphEdge) =>
+  shareOfDrawn(graph, linkWalkers(graph, edge))
 
 const referenceOf = (refName: string) =>
   `${panSNSample(refName)} ${panSNContig(refName)}`
@@ -70,16 +147,15 @@ function walkersOf(graph: Graph, node: GraphNode): ReadonlySet<string> {
   if (node.walkedBy) {
     return new Set(node.walkedBy)
   }
-  const byName = new Map((graph.paths ?? []).map(path => [path.name, path]))
   return new Set(
     walksThrough(graph, node).flatMap(({ name }) =>
-      (byName.get(name)?.members ?? [name]).map(haplotypeName),
+      (membersOf(graph).get(name) ?? [name]).map(haplotypeName),
     ),
   )
 }
 
-// The lines under a folded node's head: how many haplotypes walk it, each
-// length a collapsed site's have, then
+// The lines under a folded node's head: how many haplotypes walk it and
+// their share of those drawn, each length a collapsed site's have, then
 // who: those of them that run through it opposite to the reference, by name
 // and how many, and the rest by name, and how many more
 export function foldedNodeLines(graph: Graph, node: GraphNode) {
@@ -99,8 +175,10 @@ export function foldedNodeLines(graph: Graph, node: GraphNode) {
       ? `${names.slice(0, HOVER_NAMES).join(', ')} and ${groupDigits(names.length - HOVER_NAMES)} more`
       : names.join(', ')
   const more = rest.length - HOVER_NAMES
+  const share = shareOfDrawn(graph, walkers.size)
   return [
     haplotypes(walkers.size),
+    ...(share ? [share] : []),
     ...siteLengthLines(node),
     ...(against.length > 0
       ? [
