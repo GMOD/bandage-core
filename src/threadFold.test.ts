@@ -866,11 +866,14 @@ test('legend.counts is on by default, and off keys no haplotype count, neither a
       ),
     ].map(([, inner = '']) => inner.replaceAll(/<[^>]+>/g, ''))
   const counted = (text: string) => /\d+ haplotypes?\b|depth/.test(text)
+  const foldLine = (text: string) => /\d sites? under .* folded/.test(text)
   expect(GRAPH_DEFAULTS.legend.counts).toBe(true)
   for (const compact of [false, true]) {
     expect(keyTexts({ compact }).filter(counted).length).toBeGreaterThan(0)
     const uncounted = keyTexts({ compact, counts: false })
     expect(uncounted.filter(counted)).toEqual([])
+    expect(keyTexts({ compact }).filter(foldLine).length).toBe(1)
+    expect(uncounted.filter(foldLine)).toEqual([])
     expect(uncounted).toContain('other haplotypes')
     expect(uncounted.some(text => text.includes('not drawn'))).toBe(false)
   }

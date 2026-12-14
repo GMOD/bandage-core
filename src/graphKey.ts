@@ -481,8 +481,8 @@ export interface GraphKeyOptions {
   // then the shares, the skips and what is not drawn, each entry short, and a
   // thickness only where the marks it keys vary in width
   compact?: boolean
-  // false: no entry counts haplotypes, neither a lifted thread's line nor a
-  // thickness, for a host whose own rows give each count; a thread whose
+  // false: no entry counts, neither a lifted thread's line, a thickness nor
+  // the folded sites, for a host whose own rows give each count; a thread whose
   // colour is one value with a legend title is keyed by that title alone, once
   // per colour and title, where a lane of that colour is drawn
   counts?: boolean
@@ -1074,9 +1074,10 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
     ),
   )
   const threadFolded = graph.threadFold?.foldedSites
+  const keysCounts = o.counts ?? true
   return graph.threadFold
     ? [
-        ...(threadFolded && threadFolded.count > 0
+        ...(keysCounts && threadFolded && threadFolded.count > 0
           ? [
               entry(
                 'folded',
@@ -1098,7 +1099,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
           ),
         ),
       ]
-    : o.marks.foldedSites.size > 0
+    : keysCounts && o.marks.foldedSites.size > 0
       ? [
           entry(
             'folded',
