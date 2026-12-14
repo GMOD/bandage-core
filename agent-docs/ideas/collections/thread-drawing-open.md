@@ -1,11 +1,16 @@
+---
+name: thread-drawing-open
+description: Four open problems of thread drawing - threads crossing where a band splits (would reopen ADR-003), bunching round small loops, the innermost thread closing to a point, and rings of long nodes drawn as polygons.
+---
+
 # Thread drawing: open problems
 
-Status on 2026-12-02, after 18.2.0. None of these is being worked on.
+Found by 2026-12-02 (18.2.0) and still open on 2026-12-14. None is being worked on.
 
 ## Threads of different walks cross where a band splits
 
 - Walks stack in lifted order on every node
-  ([ADR-003](architecture-decision-records/adr-003-slot-order-stays-walk-order.md)),
+  ([ADR-003](../../architecture-decision-records/adr-003-slot-order-stays-walk-order.md)),
   so where a band splits and a walk heads to the far side of another, their
   threads cross.
 - Ordering each shared stretch from its own two ends put the forced swaps in the
@@ -21,7 +26,7 @@ Status on 2026-12-02, after 18.2.0. None of these is being worked on.
 
 - Round such a loop every node gets much the same normal, so there is no side to
   move a band to
-  ([ADR-005](architecture-decision-records/adr-005-bands-make-room-where-a-walk-doubles-back.md)).
+  ([ADR-005](../../architecture-decision-records/adr-005-bands-make-room-where-a-walk-doubles-back.md)).
 - Shortening the normals' reach round small loops turned them with the loop but
   made threads on the C4 syng graph fold back on their walks. ADR-005's options
   section has the numbers.

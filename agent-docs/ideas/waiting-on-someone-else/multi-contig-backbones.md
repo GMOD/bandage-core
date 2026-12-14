@@ -1,3 +1,8 @@
+---
+name: multi-contig-backbones
+description: Layouts in reference bp refuse an rGFA whose rank 0 segments lie on several contigs; an unmerged branch drew them end to end. Taken up when a real graph needs it.
+---
+
 # Multi-contig backbones: parked
 
 An rGFA can tag rank 0 segments on more than one contig (`SN`), each counting
