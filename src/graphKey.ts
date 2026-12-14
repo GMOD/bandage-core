@@ -110,8 +110,9 @@ export type GraphKeySwatch =
   | { kind: 'scale'; stops: KeyStop[] }
   // a walk's one colour, as a short bar
   | { kind: 'swatch'; ink: number }
-  // a colour alone, as a square chip
-  | { kind: 'chip'; ink: number }
+  // a colour alone, as a square chip, ringed in `rim` where the colour alone
+  // is too pale to see
+  | { kind: 'chip'; ink: number; rim?: number }
   // a node or link as thick as the drawing makes it, `px` across
   | { kind: 'width'; ink: number; px: number }
   // a scale of thicknesses, tapering from `fromPx` across to `toPx`
@@ -248,6 +249,7 @@ export function drawnMarks(
     linkWidthsVary: false,
     ribbons: false,
     passes: new Map<number, Set<number>>(),
+    laneInks: new Set<number>(),
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
@@ -365,6 +367,9 @@ export function drawnMarks(
       if (pass > 0) {
         marks.threads = true
       }
+      if (walk !== undefined) {
+        marks.laneInks.add(color)
+      }
     }
     for (const strokes of [edgeCurves, shownStrokes]) {
       for (const { walk, walkPass = -1 } of strokes) {
@@ -477,7 +482,9 @@ export interface GraphKeyOptions {
   // thickness only where the marks it keys vary in width
   compact?: boolean
   // false: no entry counts haplotypes, neither a lifted thread's line nor a
-  // thickness, for a host whose own rows give each count
+  // thickness, for a host whose own rows give each count; a thread whose
+  // colour is one value with a legend title is keyed by that title alone, once
+  // per colour and title, where a lane of that colour is drawn
   counts?: boolean
   abridged?: KeyedAbridged
   medium?: KeyMedium
@@ -1242,7 +1249,11 @@ export function graphKey(
         entry(
           'faded',
           fadedTexts.size > 1 ? "not on the panel's walk" : [...fadedTexts][0]!,
-          { kind: 'chip', ink: fadedInk },
+          {
+            kind: 'chip',
+            ink: fadedInk,
+            ...(fadedAlpha < FADED_ALPHA ? { rim: LIFT_BACKDROP_COLOR } : {}),
+          },
         ),
       ]
     : lifted && o.marks.plainLink
@@ -1285,14 +1296,23 @@ export function graphKey(
       ? []
       : (o.lift?.walks ?? []).flatMap((w, lane) => {
           const own = walkKeyEntry(w, label(w.name), walkReference, o.medium)
-          const walkEntry =
-            legended(
-              [own],
-              o.spec.walks?.find(walk => walk.name === w.name)?.encoding?.color,
-              `walk-${w.name}`,
-            )[0] ?? own
+          const channel = o.spec.walks?.find(walk => walk.name === w.name)
+            ?.encoding?.color
+          const walkEntry = legended([own], channel, `walk-${w.name}`)[0] ?? own
+          const title = channel?.legend?.title
+          const [only, ...more] = keyStops(w)
           return !counts && w.count !== undefined
-            ? []
+            ? title !== undefined &&
+              only &&
+              more.length === 0 &&
+              o.marks.laneInks.has(only.ink)
+              ? [
+                  entry(`walk-title-${only.ink}-${title}`, title, {
+                    kind: 'swatch',
+                    ink: only.ink,
+                  }),
+                ]
+              : []
             : [
                 compact && w.count !== undefined
                   ? { ...walkEntry, strong: threadLabel(w, threadCount(w)) }
@@ -1320,7 +1340,7 @@ export function graphKey(
         ]
       : []),
     ...(absent ? [entry('absent', absent)] : []),
-  ]
+  ].filter((e, i, all) => all.findIndex(other => other.key === e.key) === i)
 
   // under a lift, a thickness is keyed in the backdrop's ink at full strength
   const keyInk = (ink: number) => (lifted ? LIFT_BACKDROP_COLOR : ink)

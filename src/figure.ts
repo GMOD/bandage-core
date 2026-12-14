@@ -219,7 +219,7 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
     case 'swatch':
       return `<rect y="5" width="${SWATCH_PX}" height="8" rx="2" ${inkAttrs('fill', swatch.ink)}/>`
     case 'chip':
-      return `<rect x="4" y="4" width="10" height="10" rx="2" ${inkAttrs('fill', swatch.ink)}/>`
+      return `<rect x="4" y="4" width="10" height="10" rx="2" ${inkAttrs('fill', swatch.ink)}${swatch.rim === undefined ? '' : ` ${inkAttrs('stroke', swatch.rim)} stroke-width="1"`}/>`
     case 'width':
       return `<rect y="${9 - swatch.px / 2}" width="${BAR_PX}" height="${swatch.px}" ${inkAttrs('fill', swatch.ink)}/>`
     case 'wedge': {

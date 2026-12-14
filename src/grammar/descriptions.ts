@@ -206,7 +206,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     "lines the key above the drawing, or lays it over the drawing's top left",
   'legend.compact': 'lays the key in two lines where it can',
   'legend.counts':
-    "keys counts of haplotypes: a lifted thread's count line and the width entry",
+    "keys counts of haplotypes: a lifted thread's count line and the width entry; false keys a lifted thread whose colour is one value only by that colour's `legend.title`, one entry per colour and title drawn, as a host that names its own rows states it",
   hover:
     'what the pointer lights: `off` nothing, `nodes` a hovered node, `everything` its links too',
   frame:

@@ -411,7 +411,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `legend.show` | true or false | `true` | draws the key |
 | `legend.placement` | `column`, `overlay` | `column` | lines the key above the drawing, or lays it over the drawing's top left |
 | `legend.compact` | true or false | `false` | lays the key in two lines where it can |
-| `legend.counts` | true or false | `true` | keys counts of haplotypes: a lifted thread's count line and the width entry |
+| `legend.counts` | true or false | `true` | keys counts of haplotypes: a lifted thread's count line and the width entry; false keys a lifted thread whose colour is one value only by that colour's `legend.title`, one entry per colour and title drawn, as a host that names its own rows states it |
 <!-- prettier-ignore-end -->
 <!-- end generated: keys -->
 

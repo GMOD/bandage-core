@@ -876,6 +876,106 @@ test('legend.counts is on by default, and off keys no haplotype count, neither a
   }
 })
 
+test('with legend.counts off, a lit thread whose colour states a legend title is keyed by it in its colour, once per colour and title however many threads share them, and the others fade ringed where paler than the default', () => {
+  const { graph } = folded()
+  const layout = layoutModeByValue('ordered').run(graph, undefined)!
+  const [first, second, third] = threadWalks(graph, [
+    'h1#1#chr',
+    'h3#1#chr',
+    'h4#1#chr',
+  ])
+  const lit = (
+    walk: WalkSpec | undefined,
+    value: string,
+    title: string,
+  ): WalkSpec => ({
+    name: walk!.name,
+    encoding: { color: { value, legend: { title } } },
+  })
+  const svg = (fadedTo?: number) =>
+    figureSvg(graph, layout, {
+      spec: {
+        walks: [
+          lit(first, '#3484b6', 'GRCh38'),
+          lit(second, '#dd7d32', '33 kb inversion'),
+          lit(third, '#dd7d32', '33 kb inversion'),
+        ],
+        width: 2000,
+        legend: { compact: true, counts: false },
+        ...(fadedTo === undefined
+          ? {}
+          : {
+              nodes: {
+                encoding: {
+                  opacity: { field: 'lifted', scale: { range: [fadedTo, 1] } },
+                },
+              },
+            }),
+      },
+    })
+  const keys = (markup: string) =>
+    [
+      ...markup.matchAll(
+        /<g transform="translate\([\d.]+ [\d.]+\)" font-family="[^"]+" font-size="11">(.*?)<\/g>/g,
+      ),
+    ].map(([, inner = '']) => ({
+      text: inner.replaceAll(/<[^>]+>/g, ''),
+      swatch: /<rect [^>]*>/.exec(inner)?.[0] ?? '',
+    }))
+  const titled = keys(svg()).filter(k =>
+    ['GRCh38', '33 kb inversion'].includes(k.text),
+  )
+  expect(titled.map(k => k.text)).toEqual(['GRCh38', '33 kb inversion'])
+  expect(titled[0]!.swatch).toContain('fill="#3484b6"')
+  expect(titled[1]!.swatch).toContain('fill="#dd7d32"')
+  const others = (markup: string) =>
+    keys(markup).find(k => k.text === 'other haplotypes')!.swatch
+  expect(others(svg())).not.toContain('stroke=')
+  expect(others(svg(0.6))).not.toContain('stroke=')
+  expect(others(svg(0.2))).toContain('stroke="#a0a0a0"')
+})
+
+test('with legend.counts off, a titled thread is keyed only where a lane of its one colour is drawn', () => {
+  const { graph } = folded()
+  const layout = layoutModeByValue('ordered').run(graph, undefined)!
+  const [thread] = threadWalks(graph, ['h3#1#chr'])
+  const titled = (color: WalkSpec['encoding']) =>
+    drawnSpec(graph, {
+      walks: [{ name: thread!.name, ...(color ? { encoding: color } : {}) }],
+      legend: { counts: false },
+    })
+  const spec = titled({ color: { value: '#dd7d32', legend: { title: 'row' } } })
+  const keyed = (keySpec: typeof spec, drawn: boolean) => {
+    const lift = walkLift(graph, keySpec)!
+    const batch = buildGeometry({
+      graph,
+      nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+      nodePositions: layout.nodePositions,
+      spec: keySpec,
+      axis: { scaleX: 0.1, scaleY: 0.1 },
+      highlight: lift,
+    })
+    return graphKey(graph, layout, {
+      marks: drawnMarks(drawn ? [batch] : []),
+      spec: keySpec,
+      lift,
+      counts: false,
+    })
+      .flatMap(section => section.entries)
+      .map(entry => entry.text)
+  }
+  expect(keyed(spec, true)).toContain('row')
+  expect(keyed(spec, false)).not.toContain('row')
+  expect(
+    keyed(
+      titled({
+        color: { field: 'progress', legend: { title: 'row' } },
+      }),
+      true,
+    ),
+  ).not.toContain('row')
+})
+
 test('a haplotype in two walks says so on the thread that is one of them', () => {
   const pieces = `${GFA}\nW\th4\t1\tother\t0\t1000\t>c`
   const { graph } = folded(

@@ -2057,7 +2057,7 @@
           "default": false
         },
         "counts": {
-          "description": "keys counts of haplotypes: a lifted thread's count line and the width entry",
+          "description": "keys counts of haplotypes: a lifted thread's count line and the width entry; false keys a lifted thread whose colour is one value only by that colour's `legend.title`, one entry per colour and title drawn, as a host that names its own rows states it",
           "type": "boolean",
           "default": true
         }
