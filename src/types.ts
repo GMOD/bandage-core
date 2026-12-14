@@ -140,6 +140,9 @@ export interface GraphPath {
   // set on a record bundleRoutes kept for a route several walks take: the
   // walks it stands for, its own first
   members?: string[]
+  // set on a record a host renamed, such as a lit row's lane of a thread: the
+  // walk in pathVisits it follows
+  walk?: string
   // set on a thread of foldThreads: the haplotypes that take it, each once
   // however many of its records the thread holds, which its lane is as wide
   // as, and in words the least and most bp of differences under the fold's

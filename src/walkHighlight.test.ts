@@ -668,6 +668,58 @@ test("a lifted walk's lane lies on the links it steps, not on another orientatio
   expect(linksOf(selfies, inverted!.edgeIndexes)).not.toContain('r4+ r5+')
 })
 
+// HAPA's record split into lit rows' lanes the way a host does: each renamed,
+// members the row's walks, walk the record's own name or the one given
+function rowLanes(rows: Record<string, string[]>, walk = 'HAPA#1#ctgA') {
+  const selfies = anchorGraph(gfaGraph(SELFIES), 'GRCh38')
+  return {
+    ...selfies,
+    paths: (selfies.paths ?? []).flatMap(path =>
+      path.name === 'HAPA#1#ctgA'
+        ? Object.entries(rows).map(([row, members]) => ({
+            ...path,
+            name: `HAPA#1#ctgA · ${row}`,
+            members,
+            walk,
+          }))
+        : [path],
+    ),
+  }
+}
+
+test("a lit row's lane reads its strands from the walk it follows", () => {
+  const lanes = rowLanes({ 2: ['HAPA#1#ctgA'] })
+  const [inverted] = walkLift(
+    lanes,
+    drawnSpec(lanes, { walks: [{ name: 'HAPA#1#ctgA · 2' }] }),
+  )!.walks
+  const links = linksOf(lanes, inverted!.edgeIndexes)
+  expect(links).toEqual(expect.arrayContaining(['r4+ r5-', 'r5- r6+']))
+  expect(links).not.toContain('r4+ r5+')
+})
+
+test("a lit row's lane without the walk it follows among its members reads its strands from that walk", () => {
+  const lanes = rowLanes({ 2: ['HAPA#1#ctgA'], other: ['HAPC#1#ctgC'] })
+  const [inverted] = walkLift(
+    lanes,
+    drawnSpec(lanes, { walks: [{ name: 'HAPA#1#ctgA · other' }] }),
+  )!.walks
+  const links = linksOf(lanes, inverted!.edgeIndexes)
+  expect(links).toEqual(expect.arrayContaining(['r4+ r5-', 'r5- r6+']))
+  expect(links).not.toContain('r4+ r5+')
+})
+
+test("a lit row's lane whose walk carries a range reads its strands from that walk", () => {
+  const lanes = rowLanes({ 2: ['HAPA#1#ctgA'] }, 'HAPA#1#ctgA:0-20000')
+  const [inverted] = walkLift(
+    lanes,
+    drawnSpec(lanes, { walks: [{ name: 'HAPA#1#ctgA · 2' }] }),
+  )!.walks
+  const links = linksOf(lanes, inverted!.edgeIndexes)
+  expect(links).toEqual(expect.arrayContaining(['r4+ r5-', 'r5- r6+']))
+  expect(links).not.toContain('r4+ r5+')
+})
+
 // up reads b after a, down reads them both reversed, b first: two links join
 // a and b, a's end to b's start and b's end to a's start
 const BOTH_WAYS = `S\ta\tAAAA

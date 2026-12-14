@@ -1,5 +1,5 @@
 import { isBackbone, overlapsWindow } from '../anchoredNodes'
-import { recordWalk, stretchSpan, trimOrigins } from '../pathAnchoring'
+import { pathWalk, stretchSpan, trimOrigins } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
 import { stepVisits } from '../stepVisits'
 
@@ -110,7 +110,7 @@ function trimVisits(
   const visited = stepVisits(visits, paths, segmentOf)
   const out = new PathVisitsBuilder()
   paths.forEach((path, p) => {
-    const origin = visits.pathIndex(recordWalk(visits, path.name))
+    const origin = visits.pathIndex(pathWalk(visits, path))
     const span = spans[p]
     path.nodeIds.forEach((id, i) => {
       const at = visited[p]?.[i] ?? -1

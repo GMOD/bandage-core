@@ -1,4 +1,4 @@
-import { recordWalk } from './pathAnchoring'
+import { pathWalk } from './pathAnchoring'
 
 import type { PathVisits } from './pathVisits'
 import type { GraphPath } from './types'
@@ -12,7 +12,7 @@ import type { GraphPath } from './types'
 // steps are replayed instead, each walk's visits there searched for.
 export function stepVisits(
   visits: PathVisits,
-  records: readonly Pick<GraphPath, 'name' | 'nodeIds'>[],
+  records: readonly Pick<GraphPath, 'name' | 'nodeIds' | 'walk'>[],
   segmentOf: (id: string) => string | undefined,
 ) {
   const { offsets, path } = visits
@@ -27,7 +27,7 @@ export function stepVisits(
     return slot
   }
   const walks = records.map(record =>
-    visits.pathIndex(recordWalk(visits, record.name)),
+    visits.pathIndex(pathWalk(visits, record)),
   )
   const cursor = offsets.slice()
   const outOfOrder = new Uint8Array(visits.size)

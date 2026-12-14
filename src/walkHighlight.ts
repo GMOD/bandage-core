@@ -11,8 +11,8 @@ import { panSNContig } from './pansn'
 import {
   isReferenceWalk,
   pathOrigin,
+  pathWalk,
   placeOnReference,
-  recordWalk,
   referenceCopies,
   spanStated,
   stepStarts,
@@ -224,9 +224,7 @@ function recordStrands(
     path => pathOrigin(path.name).name === origin,
   )
   const walk =
-    visits && records[0]
-      ? visits.pathIndex(recordWalk(visits, records[0].name))
-      : -1
+    visits && records[0] ? visits.pathIndex(pathWalk(visits, records[0])) : -1
   const strands = new Map<GraphPath, Strand[]>()
   for (const path of records) {
     strands.set(
@@ -790,7 +788,8 @@ function pickedRange(
 
 /**
  * Highlights the resolved spec's `walks`: draws each along the nodes it passes
- * through, colored from its start to its end, and fades the rest of the graph
+ * through, colored from its start to its end, and fades the rest of the graph;
+ * a renamed record reads its steps from the walk its `walk` names
  *
  * The resolved spec's walks lifted together, each lane in the colour its
  * channel compiles to, a thread as wide as the spec's thread width says and

@@ -95,6 +95,11 @@ export const recordWalk = (visits: PathVisits | undefined, name: string) =>
     ? name
     : pathOrigin(name).name
 
+export const pathWalk = (
+  visits: PathVisits | undefined,
+  path: Pick<GraphPath, 'name' | 'walk'>,
+) => recordWalk(visits, path.walk ?? path.name)
+
 type FiledWalks = Pick<Graph, 'paths' | 'pathVisits'>
 
 export function walkOriginName(graph: FiledWalks, walk: string) {

@@ -1,6 +1,6 @@
 import { REFERENCE_RANK, isAnchored } from '../anchoredNodes'
 import { polylineSlice } from '../layout/mergeRuns'
-import { pathOrigin, recordWalk, stepsAlongContig } from '../pathAnchoring'
+import { pathOrigin, pathWalk, stepsAlongContig } from '../pathAnchoring'
 import { ownStrand, svgPath } from '../util/geometry'
 import { pushAll, pushTo } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
@@ -169,7 +169,7 @@ function walkStretches(graph: Graph, lengths: Map<string, number>) {
       (sum, id) => sum + (lengths.get(id) ?? 0),
       start,
     )
-    pushTo(records, recordWalk(graph.pathVisits, path.name), { start, end })
+    pushTo(records, pathWalk(graph.pathVisits, path), { start, end })
   }
   const stretches = new Map<string, Interval[]>()
   for (const [contig, intervals] of records) {
@@ -203,7 +203,7 @@ function steppedInside(
 ) {
   const stepped = new Map<string, number>()
   for (const path of graph.paths ?? []) {
-    if (recordWalk(graph.pathVisits, path.name) === gene.refName) {
+    if (pathWalk(graph.pathVisits, path) === gene.refName) {
       const lengthOf = (id: string) => lengths.get(id) ?? 0
       for (const { id, start } of stepsAlongContig(
         path,
