@@ -1,3 +1,16 @@
+## [31.1.0](https://github.com/GMOD/bandage-core/compare/v31.0.1...v31.1.0) (2026-12-15)
+
+### Other Changes
+
+- A renamed record follows the walk its `walk` names, so a lit row's lane reads its strands ([23055d5](https://github.com/GMOD/bandage-core/commit/23055d587b79cc91cf359c1d1e2745a8181daffc))
+
+  A host that renames a record, such as jb2hubs' lanes "<thread> · <row>" for a lit row, left it with no walk in pathVisits: every step read its node's own strand, and a lit inversion row lit none of its inversion links (RHD 33 kb, GSTT1 2.2 kb). GraphPath.walk names the walk such a record follows; pathWalk reads a record's walk from it, else from the record's own name, either way as recordWalk does, so a range-suffixed name still resolves. The highlight's strands, stepVisits, trimToWindow, genePins and bundleRoutes find a record's walk through it.
+- With legend.counts off, a lit thread of one colour is keyed by its colour's legend title, one entry per colour and title where a lane of that colour is drawn, so a host that names its own rows can name them in the key; the faded-haplotypes chip is ringed where its fade is paler than the default and the fill alone would not show ([3f73c0c](https://github.com/GMOD/bandage-core/commit/3f73c0c4347147bccbc428c9da526d0e6e3354fd))
+
+  A host passing no title gets the key it got before. drawnMarks gains laneInks, the colours of the lanes drawn.
+- With legend.counts off the key writes no folded-sites line: "N sites under 1 kb folded, M carried by most haplotypes" counts sites and says what most haplotypes carry, and a host that sets counts off states no count; with counts on the line is as before ([0809cdb](https://github.com/GMOD/bandage-core/commit/0809cdb765d11c98bf98f8583dd102b8526416e5))
+- Graph-fold 4.1.1: a short first run is kept where the walk's own sequence follows it, so the join it was dropped from is drawn (HG03942#1 at AMY1 under a 2,500 bp fold, where a hover counted 12 haplotypes for 13) ([3116a30](https://github.com/GMOD/bandage-core/commit/3116a301c9f903b3eb7a9bc5384837bb1b2edd84))
+
 ## [31.0.1](https://github.com/GMOD/bandage-core/compare/v31.0.0...v31.0.1) (2026-12-13)
 
 ### Other Changes
