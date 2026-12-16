@@ -1,3 +1,20 @@
+## [31.2.1](https://github.com/GMOD/bandage-core/compare/v31.2.0...v31.2.1) (2026-12-16)
+
+### Other Changes
+
+- A step's straightness is measured on its nodes, not its lane ([8a8c9bf](https://github.com/GMOD/bandage-core/commit/8a8c9bf2decf2bfeccf65b7bbf781e73ec5f43dd))
+
+  threads.reversed: step leaves a run whose line is not straight on the band, and
+  measured the lit thread's lane for it. A lane that changes places with its
+  neighbour's along the run moves a few px across, which over a short run is a
+  large share of its length: at GSTT1 a 3 px move over 10.5 px refused the step
+  to the row "GSTT1 gene, 2.2 kb inversion", which then drew with no mark at all.
+  The nodes' own lines are measured now, and the step lies along them where the
+  lane ends on the other side of the band. Over 43 inversion rows in 19 HPRC
+  windows, three rows gain their step, all at GSTT1, one step at chr9:42.64 Mb
+  that sloped 1.5 px lies flat, and the other 39 drawings are byte for byte the
+  same.
+
 ## [31.2.0](https://github.com/GMOD/bandage-core/compare/v31.1.0...v31.2.0) (2026-12-16)
 
 ### Other Changes
