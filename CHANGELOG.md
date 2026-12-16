@@ -1,3 +1,24 @@
+## [31.2.0](https://github.com/GMOD/bandage-core/compare/v31.1.0...v31.2.0) (2026-12-16)
+
+### Other Changes
+
+- `threads.minWidth` floors a lit thread of counted haplotypes ([9e359e9](https://github.com/GMOD/bandage-core/commit/9e359e98d52875153c90f935b263a1f4129411f9))
+
+  A counted lane is never drawn or laid out thinner than threads.minWidth px, so
+  a row of few haplotypes (RHD's 33 kb inversion, 9 of 463) shows beside the
+  reference's lane. Lanes are laid side by side at the floored widths, so one
+  never covers its neighbour. Unset, a lane is as wide as its count says; a
+  thread of passes keeps its own widths, and with no walk lit nothing changes.
+- `threads.reversed: step` lifts a lit thread off the band over a run it reads the other way, where the layout holds the reference straight ([5453a94](https://github.com/GMOD/bandage-core/commit/5453a94f3e9931f4aa8f80a5789caf8fb7126bea))
+
+  An inversion adds no node, so under a lift its thread lay along the band beside
+  the others with heads as its only mark. With step the thread leaves the band at
+  the run's first base, runs above it at the run's own length and rejoins it at
+  the last, with a few heads for the way every lit thread runs. A run drawn under
+  8 px long waits for a zoom. Under FMMM, which bends an inverted run into a loop
+  or squashes it, step marks nothing. heads stays the default, so a spec that
+  states no threads.reversed draws as before.
+
 ## [31.1.0](https://github.com/GMOD/bandage-core/compare/v31.0.1...v31.1.0) (2026-12-15)
 
 ### Other Changes
