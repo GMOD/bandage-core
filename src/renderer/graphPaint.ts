@@ -212,8 +212,13 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
     },
     deletionWidth: (edge: GraphEdge, index: number) =>
       deletionWidth(edge, index) ?? linkWidthOf(edge, index),
+    // never under threads.minWidth, so the lanes laid side by side by these
+    // widths leave a lane of few haplotypes its own room
     threadWidth: (count: number) =>
-      threadPx(threadChannel?.field === undefined ? undefined : count),
+      Math.max(
+        spec.threads?.minWidth ?? 0,
+        threadPx(threadChannel?.field === undefined ? undefined : count),
+      ),
     fadedAlpha:
       opacity?.field === 'lifted' ? compileUnitScale(opacity.scale)(0) : 1,
   }

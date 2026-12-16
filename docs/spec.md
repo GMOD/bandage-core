@@ -146,6 +146,7 @@ sites:
   ticks:
     show: true or false = false
 threads:
+  minWidth: a number of 0 or more
   encoding:
     strokeWidth: channel = {"field":"count","scale":{"type":"log"}}
 tubes:
@@ -348,6 +349,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
+| `threads.minWidth` | a number of 0 or more |  | the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths |
 | `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count` |
 
 ### `tubes`

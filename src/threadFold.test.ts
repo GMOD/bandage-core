@@ -1005,7 +1005,7 @@ test('count lanes widen by the log of the count and keep their places', () => {
   expect(lanes.offsets[2]).toBeCloseTo(lanes.band / 2 - one / 2)
 })
 
-function lanesOf(graph: Graph, contigThickness: number) {
+function lanesOf(graph: Graph, contigThickness: number, spec?: GraphSpec) {
   let x = 0
   const nodePositions: Record<string, NodeSegment[]> = {}
   for (const node of graph.nodes) {
@@ -1021,10 +1021,11 @@ function lanesOf(graph: Graph, contigThickness: number) {
     graph,
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec: drawnSpec(graph, {
+      ...spec,
       ...depthAt(contigThickness),
       sites: { small: { show: true } },
     }),
-    highlight: lifted(graph, allWalks(graph)),
+    highlight: lifted(graph, allWalks(graph), spec),
   })
   return {
     batch,
@@ -1054,6 +1055,35 @@ test('a thread is as wide as its count on every node, and runs straight', () => 
   expect(thick.lanes('a+')).toEqual(a)
   expect(thick.lanes('b+')).toEqual(thin.lanes('b+'))
   expect(thin.batch.countedLanes).toBe(true)
+})
+
+test('threads.minWidth floors a counted lane and lays the lanes side by side at the floored widths; unset, a lane is as wide as its count says', () => {
+  const { graph } = folded()
+  const thin = (minWidth?: number): GraphSpec => ({
+    threads: {
+      ...(minWidth === undefined ? {} : { minWidth }),
+      encoding: {
+        strokeWidth: {
+          field: 'count',
+          scale: { type: 'linear', range: [0.5, 2] },
+        },
+      },
+    },
+  })
+  const unset = lanesOf(graph, 5, thin()).lanes('a+')
+  expect(unset.every(l => l.thickness * 2 <= 2)).toBe(true)
+  const floored = lanesOf(graph, 5, thin(6)).lanes('a+')
+  expect(floored.every(l => l.thickness * 2 >= 6)).toBe(true)
+  const across = floored.toSorted((a, b) => a.y - b.y)
+  for (let i = 1; i < across.length; i++) {
+    const a = across[i - 1]!
+    const b = across[i]!
+    expect(b.y - b.thickness).toBeGreaterThanOrEqual(a.y + a.thickness - 1e-9)
+  }
+  const plain = JSON.stringify(lanesOf(graph, 5).batch)
+  expect(
+    JSON.stringify(lanesOf(graph, 5, { threads: { minWidth: 0 } }).batch),
+  ).toBe(plain)
 })
 
 test('lanes of walks with no count split their node as before', () => {

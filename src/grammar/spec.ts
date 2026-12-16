@@ -449,6 +449,9 @@ export interface GraphSpec<S extends string = WalkScheme> {
     ticks?: Shown
   }
   threads?: {
+    // the least width, in px, a lit thread of counted haplotypes is drawn
+    // and laid out at
+    minWidth?: number
     encoding?: { strokeWidth?: ThreadWidth }
   }
   tubes?: {

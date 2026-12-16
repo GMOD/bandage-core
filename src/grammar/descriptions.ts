@@ -147,6 +147,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'sites.encoding.lightness':
     'pales a band of one width past its shortest haplotypes; `legend.title` names the pale stretch in the key, and `null` draws the band one ink throughout. A band by `reaching` steps down in width, so its lightness is named as a fallback',
   'sites.ticks.show': "a tick across a band at each haplotype's length",
+  'threads.minWidth':
+    'the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths',
   'threads.encoding.strokeWidth':
     "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
   'tubes.stat':

@@ -667,6 +667,7 @@ const sites = shape({
 })
 
 const threads = shape({
+  minWidth: atLeast(0),
   encoding: shape({
     strokeWidth: oneState(
       shape({

@@ -356,6 +356,10 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'the rows of this graph already stand in the order sharing gives them',
   },
   {
+    keys: /^threads\.minWidth$/,
+    why: 'the least width a lit thread is drawn at, which every lit thread of this drawing already reaches, or no thread is lit',
+  },
+  {
     keys: /^resolve\.scale\.strokeWidth$/,
     why: 'links measured apart from nodes span the same passes on this graph',
   },
