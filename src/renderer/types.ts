@@ -87,6 +87,9 @@ export interface NodeStroke {
   offsets?: number[]
   placeholder?: true
   faded?: true
+  // a stretch of a step (threads.reversed 'step'), lifted off the band: its
+  // points run the way the walk reads them
+  stepped?: true
   // on a collapsed site's stroke: that it is the site's band, the haplotypes
   // a step of it stands for, and that it is the band's pale stretch; or the
   // length a tick across the band or a lane through it marks, and that it
@@ -112,6 +115,8 @@ export interface Arrowhead {
   pass?: number
   node?: string
   against?: boolean
+  // one of the few heads threads.reversed 'step' draws (inversionSteps.ts)
+  step?: true
   halo?: boolean
   faded?: true
 }

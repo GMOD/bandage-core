@@ -242,6 +242,16 @@ export const SCENES = {
     { ...sites.base, transform: FOLD_500, walks: lift(['h1#1', 'h8#1']) },
   ],
   revisitLifted: [revisit, { ...revisit.base, walks: lift(['HG002#1']) }],
+  // h4 reads b backwards between a and e, which ref reads forwards
+  inverted: [toy, { ...toy.base, walks: lift(['ref#0', 'h4#1']) }],
+  invertedForce: [
+    toy,
+    {
+      ...toy.base,
+      layout: { mode: 'force' },
+      walks: lift(['ref#0', 'h4#1']),
+    },
+  ],
   loopNames: [
     sites,
     { ...sites.base, labels: { loops: { field: 'haplotype' } } },
@@ -289,6 +299,7 @@ export const DRAWN: readonly Scene[] = [
 export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
   [/^nodes\.encoding\.width\./, ['tubes', 'tubesRef', 'hbbTubes']],
   [/^tubes\./, ['tubes', 'routes', 'tubesRef', 'hbbTubes']],
+  [/^threads\.reversed$/, ['inverted', 'invertedForce']],
   [
     /^(sites|threads)\./,
     [

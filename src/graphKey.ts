@@ -51,6 +51,7 @@ import {
   packHsl,
 } from './renderer/colorBits'
 import { graphPaint, rampFraction } from './renderer/graphPaint'
+import { STEP_HEADS_KEY } from './renderer/inversionSteps'
 import { KEY_NODE_INK } from './renderer/keyMotifs'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { passesKey } from './renderer/walkLanes'
@@ -253,6 +254,7 @@ export function drawnMarks(
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
+    stepHeads: false,
     ends: false,
     paleBand: undefined as { ink: number; px: number } | undefined,
     lengthTicks: false,
@@ -378,8 +380,10 @@ export function drawnMarks(
         }
       }
     }
-    for (const { walk, against, halo } of arrows) {
-      if (walk !== undefined) {
+    for (const { walk, against, halo, step } of arrows) {
+      if (walk !== undefined && step) {
+        marks.stepHeads = true
+      } else if (walk !== undefined) {
         marks.headsAgainst ||= !!against
         marks.headsAlong ||= !against
         marks.headsHaloed ||= !!halo
@@ -1338,6 +1342,15 @@ export function graphKey(
             o.marks.headsAlong ? LANE_HEADS_KEY : LANE_HEADS_AGAINST_KEY,
             { kind: 'heads', ink: THREAD_INK, haloed: o.marks.headsHaloed },
           ),
+        ]
+      : []),
+    ...(lifted && o.marks.stepHeads
+      ? [
+          entry('step-heads', STEP_HEADS_KEY, {
+            kind: 'heads',
+            ink: THREAD_INK,
+            haloed: false,
+          }),
         ]
       : []),
     ...(absent ? [entry('absent', absent)] : []),

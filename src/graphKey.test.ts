@@ -1652,7 +1652,10 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
           : []
       }),
     ),
-    ...(batch.arrows.some(a => a.walk !== undefined) ? ['lane-heads'] : []),
+    ...(batch.arrows.some(a => a.walk !== undefined && !a.step)
+      ? ['lane-heads']
+      : []),
+    ...(batch.arrows.some(a => a.step) ? ['step-heads'] : []),
     ...(skips.length > 0 ? ['deletion'] : []),
     ...(batch.nodeStrokes.some(n => n.placeholder) ? ['not-shown'] : []),
     ...(widths.size > 1 ? ['width'] : []),

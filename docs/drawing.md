@@ -425,6 +425,40 @@ trip.
   `ownLengths` is true, and along the route drawn on a graph folded to threads,
   where its runs colour no walk row
 
+## A run read the other way
+
+An inversion adds no node: a haplotype that carries one reads a run of the
+reference's nodes backwards. `threads.reversed` says how a lit thread (a walk
+the spec's `walks` lifts) shows it.
+
+- `heads`, the default: heads on the thread's lane wherever it reads a node
+  backwards
+- `step`: the thread leaves the band at the run's first base, runs above it and
+  rejoins it at the run's last base. The step is exactly as long as the run is
+  drawn. It goes below the band where a link or node is in the way above, and
+  further out where another thread's step is there already
+- Under `step` the heads say which way each lit thread runs: one on the step, or
+  two past 300 px, one on each other lit thread straight across from it, and one
+  on every lit thread just outside each end of the run. The key names them
+  "direction each line runs"
+
+`step` needs a layout that holds the reference straight (`anchored`,
+`samplerows`, `ordered` and the `stress` engine). FMMM bends an inverted run
+into a loop, or squashes a short one flat, and there `step` marks nothing.
+
+A run drawn under 8 px long gets no step until a zoom draws it longer. Nor does
+one where a variant lies inside the inversion, or where the walk visits one of
+its nodes again. Where the walk also skips reference at the inversion's edge,
+its thread is absent there. A walk whose first and last reference steps both
+read backwards lies the other way on its contig, and has no runs.
+
+`threads.minWidth` floors a thread's width, so a row of few haplotypes shows
+beside the reference's lane. It then looks wider than its share of the
+haplotypes.
+
+`renderer/inversionSteps.ts` finds the runs and places the steps and heads
+([ADR-009](../agent-docs/architecture-decision-records/adr-009-a-lit-thread-steps-off-a-run-it-reads-the-other-way.md)).
+
 ## Exporting what a pane shows
 
 Pass `figureSvg` the pane's size as the spec's `width` and `height`, and its

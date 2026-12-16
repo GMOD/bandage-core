@@ -146,6 +146,7 @@ sites:
   ticks:
     show: true or false = false
 threads:
+  reversed: "step" | "heads"
   minWidth: a number of 0 or more
   encoding:
     strokeWidth: channel = {"field":"count","scale":{"type":"log"}}
@@ -349,6 +350,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
+| `threads.reversed` | `step`, `heads` |  | how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), and over a run with no clear side, it marks nothing |
 | `threads.minWidth` | a number of 0 or more |  | the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths |
 | `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count` |
 
@@ -659,7 +661,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `mode-unavailable` | `unhonoured` | a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference or one whose reference lies on more than one contig: laid out by force |
 | `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
-| `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step |
+| `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks`, `threads.encoding` or `threads.minWidth` where `transform` has no fold step |
 | `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset |
 | `needs-plain-band` | `inapplicable` | `sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales |
 | `needs-walks` | `inapplicable` | a `facet.field` of `walk` or `sample` with fewer than two lifted walks, and `resolve.scale.color: "shared"` or `threads` with none |

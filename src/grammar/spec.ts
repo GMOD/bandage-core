@@ -186,6 +186,9 @@ export const GENE_FORMATS = ['gff3', 'gtf', 'bed'] as const
 export const TRANSFORM_STEPS = ['fold', 'merge', 'unstrand'] as const
 export const STATS = ['identity', 'route'] as const
 export const TUBE_SORTS = ['route'] as const
+// how a lit thread shows a run it reads against the reference
+export const THREAD_REVERSED = ['step', 'heads'] as const
+export type ThreadReversed = (typeof THREAD_REVERSED)[number]
 export const ROW_SORTS = ['shared'] as const
 export const LEGEND_PLACEMENTS = ['column', 'overlay'] as const
 export const HOVERS = ['off', 'nodes', 'everything'] as const
@@ -449,6 +452,10 @@ export interface GraphSpec<S extends string = WalkScheme> {
     ticks?: Shown
   }
   threads?: {
+    // how a lit thread shows a run of reference nodes it reads the other way:
+    // `heads` on its lane, the default, or `step`, lifted off the band over
+    // the run where the layout holds the reference straight
+    reversed?: ThreadReversed
     // the least width, in px, a lit thread of counted haplotypes is drawn
     // and laid out at
     minWidth?: number

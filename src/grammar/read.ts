@@ -31,6 +31,7 @@ import {
   SNARLS,
   STATS,
   THREAD_FIELDS,
+  THREAD_REVERSED,
   THREAD_WIDTH_SCALES,
   TRANSFORM_STEPS,
   TUBE_FIELDS,
@@ -667,6 +668,7 @@ const sites = shape({
 })
 
 const threads = shape({
+  reversed: oneOf(THREAD_REVERSED),
   minWidth: atLeast(0),
   encoding: shape({
     strokeWidth: oneState(

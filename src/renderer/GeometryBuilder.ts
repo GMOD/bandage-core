@@ -25,6 +25,7 @@ import {
   spanPx,
 } from '../util/edgeCurves'
 import {
+  curvePointAt,
   dashSpans,
   ownStrand,
   pathRibbonOffsets,
@@ -43,10 +44,19 @@ import {
   NOT_LOADED_RIM_PX,
   abgrToCssRgba,
   fadeAbgr,
+  mixAbgr,
   packAbgr,
   packHsl,
 } from './colorBits'
 import { graphPaint } from './graphPaint'
+import {
+  STEP_HEAD_PX,
+  longEnough,
+  nearby,
+  stepHeads,
+  stepOver,
+  stepRuns,
+} from './inversionSteps'
 import { LANE_HEAD_LENGTH, laneHeadPlacer, laneHeadWidth } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
 import {
@@ -84,6 +94,7 @@ import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
 import type { RouteStep, WalkLift } from '../walkHighlight'
+import type { LanePiece, Line, Step } from './inversionSteps'
 import type {
   Arrowhead,
   EdgeCurveBatch,
@@ -802,8 +813,24 @@ const stepsCache = weakMemo<WalkLift, ReturnType<typeof walkSteps>>()
 // placed over the whole walk, so a pan never moves a head
 const walkWideCache = weakMemo<
   WalkLift,
-  { heads: Arrowhead[]; strokes: Map<string, NodeStroke[]> }
+  {
+    heads: Arrowhead[]
+    strokes: Map<string, NodeStroke[]>
+    // lane, node and visit to the step that carries the thread there
+    stepOf: Map<string, Step>
+    // the links that turn a stepped thread off the band and back, by their
+    // two steps' keys
+    turns: Set<string>
+  }
 >()
+
+// whether the layout holds the reference straight, as the anchored and
+// ordered modes and the stress engine do, and FMMM does not
+const straightLayout = (spec: ResolvedGraphSpec) =>
+  (spec.layout?.mode ?? 'force') !== 'force' || spec.layout?.engine === 'stress'
+
+// points a link's curve is read at for a step to keep clear of it
+const ARC_SAMPLES = 16
 // spread along each whole run of links, so a pan never moves a head either
 const droppedHeadsCache = weakMemo<EdgeCurves, ReadonlySet<number>>()
 const NO_HEADS_DROPPED: ReadonlySet<number> = new Set()
@@ -1293,6 +1320,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
   const liftedWalks = highlight?.walks ?? []
   const threaded = threadsPasses(liftedWalks)
+  const stepping = spec.threads?.reversed === 'step'
   const lanePasses = liftedWalks.map(w => w.mostPasses)
   const thinned = threaded ? bandScale(lanePasses) : 1
   const counted = threaded ? undefined : countLanes(liftedWalks)
@@ -1394,7 +1422,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const drawn = threaded ? [turns[visitOf(lane, nodeId, thread)]] : turns
     const against = drawn.every(turned => turned === true)
     const along = drawn.every(turned => turned !== true)
-    return against || (along && walk?.encoding.field === 'pass')
+    // under threads.reversed 'step' a backward lane carries no heads of its
+    // own, the few a step draws saying which way every lit thread runs; a
+    // thread coloured by pass keeps its heads, which tell its passes apart
+    const byPass = walk?.encoding.field === 'pass'
+    return (against && (byPass || !stepping)) || (along && byPass)
       ? place({
           points: stroke.points,
           ...around(
@@ -1987,6 +2019,211 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       return { behind: run(-1).toReversed(), ahead: run(1) }
     }
   }
+  // the reference position a reference node ends at
+  const endOf = (id: string) => {
+    const node = nodeById.get(id)
+    return node && isBackbone(node)
+      ? node.stable.start + node.length
+      : undefined
+  }
+  // each lit walk's runs of reference nodes it reads the other way, as its
+  // lane's pieces over them; a run with a node that draws no lane, or that the
+  // walk visits again (a stretch it doubles back over, no inversion), is left
+  // out
+  const opposedRuns = (lanedOf: (nodeId: string) => LanedStroke[]) =>
+    liftedWalks.flatMap((walk, lane) => {
+      if (walk.encoding.field === 'pass') {
+        return []
+      }
+      const visits = new Map<string, number>()
+      const pieces = walk.routeSteps.map(piece =>
+        piece.map(({ id, strand }) => {
+          const visit = visits.get(id) ?? 0
+          visits.set(id, visit + 1)
+          const node = nodeById.get(id)
+          const onReference = node !== undefined && isBackbone(node)
+          return {
+            id,
+            visit,
+            onReference,
+            start: onReference ? node.stable.start : undefined,
+            back: onReference && strand !== (node.stable.strand ?? '+'),
+          }
+        }),
+      )
+      return stepRuns(pieces).flatMap(({ piece, from, to }) => {
+        const steps = pieces[piece]!.slice(from, to + 1)
+        const laned = steps.flatMap(({ id }) =>
+          lanedOf(id).filter(s => s.lane === lane),
+        )
+        // read backwards, each node ends where the one before it starts: a
+        // skip between two is a deletion the step would draw over
+        const whole = steps.every(
+          ({ id }, i) =>
+            visits.get(id) === 1 &&
+            (i === 0 || endOf(id) === steps[i - 1]!.start),
+        )
+        const before = pieces[piece]![from - 1]
+        const after = pieces[piece]![to + 1]
+        return whole && laned.length === steps.length
+          ? [
+              {
+                lane,
+                steps,
+                strokes: laned.map(({ stroke }) => stroke),
+                // the links to the reference either side, which run the
+                // length of the step and which its feet stand for. Where
+                // the walk skips reference at the run's edge, its thread is
+                // absent there. A link to a node off the reference, an
+                // insertion at the edge, is drawn
+                turns: [
+                  ...(before?.onReference &&
+                  endOf(before.id)! <= steps.at(-1)!.start!
+                    ? [[before, steps[0]!] as const]
+                    : []),
+                  ...(after?.onReference && after.start! >= endOf(steps[0]!.id)!
+                    ? [[steps.at(-1)!, after] as const]
+                    : []),
+                ],
+              },
+            ]
+          : []
+      })
+    })
+  const stepKey = (lane: number, id: string, visit: number) =>
+    ridingKey(lane, id, threaded ? visit : 0)
+  const toPx = ({ x, y }: Point) => ({ x: x * scale, y: y * scale * yToX })
+  const toWorld = ({ x, y }: Point) => ({
+    x: x / scale,
+    y: y / (scale * yToX),
+  })
+  // threads.reversed 'step' (inversionSteps.ts): each lit walk's run of the
+  // reference read the other way lifted off the band, its strokes there
+  // replaced by the step's, and the few heads that say which way each lit
+  // thread runs
+  const stepsOf = (lanedOf: (nodeId: string) => LanedStroke[]) => {
+    const strokes = new Map<string, NodeStroke[]>()
+    const stepOf = new Map<string, Step>()
+    const turns = new Set<string>()
+    const runs = stepping && straightLayout(spec) ? opposedRuns(lanedOf) : []
+    if (runs.length === 0) {
+      return { strokes, stepOf, turns, heads: [] }
+    }
+    const inks = new Map<number, number>()
+    const pieces = Object.keys(nodePositions).flatMap(id =>
+      lanedOf(id).map(({ stroke, lane, thread }): LanePiece => {
+        inks.set(lane, stroke.color)
+        return {
+          lane,
+          id,
+          points: stroke.points.map(toPx),
+          halfWidth: stroke.thickness,
+          back:
+            liftedWalks[lane]?.backwards.get(id)?.[
+              visitOf(lane, id, thread)
+            ] === true,
+        }
+      }),
+    )
+    // the nodes drawn, as lines a step keeps clear of
+    const nodeLines = new Map<string, Line>()
+    for (const [id, segments] of Object.entries(nodePositions)) {
+      const node = nodeById.get(id)
+      if (node && !collapse.nodes.has(id)) {
+        nodeLines.set(id, {
+          points: segments.map(toPx),
+          halfWidth: widthOf(node) / 2,
+        })
+      }
+    }
+    const links = [...sharedCurves].flatMap(([ei, curves]) =>
+      hiddenEdges?.has(ei) || collapse.edges.has(ei)
+        ? []
+        : [
+            {
+              points: curves.flatMap(curve =>
+                Array.from({ length: ARC_SAMPLES + 1 }, (_, k) =>
+                  toPx(curvePointAt(curve, k / ARC_SAMPLES)),
+                ),
+              ),
+              halfWidth: 1,
+            },
+          ],
+    )
+    const steps: Step[] = []
+    const piecesNear = nearby(pieces)
+    const unlitNear = nearby([...nodeLines.values(), ...links])
+    for (const run of runs) {
+      const { lane } = run
+      const own = new Set(run.steps.map(({ id }) => id))
+      const ends = run.strokes.flatMap(({ points }) =>
+        [points[0]!, points.at(-1)!].map(toPx),
+      )
+      if (!longEnough(ends)) {
+        continue
+      }
+      const local = piecesNear(ends)
+      const onRun = local.filter(p => own.has(p.id))
+      const others = local.filter(p => p.lane !== lane)
+      const unlit = unlitNear(ends)
+      const placed = nearby(
+        steps.map(({ top, halfWidth }) => ({ points: top, halfWidth })),
+      )(ends)
+      const over = run.steps.map(({ id }) =>
+        onRun.find(p => p.id === id && p.lane === lane)!,
+      )
+      const band = [
+        ...onRun,
+        ...[...own].flatMap(id => nodeLines.get(id) ?? []),
+      ]
+      // past two threads, one stepped above and one below, beyond them
+      const step =
+        stepOver(over, [...others, ...placed], unlit, band) ??
+        stepOver(over, others, unlit, [...band, ...placed])
+      if (!step) {
+        continue
+      }
+      steps.push(step)
+      step.nodes.forEach(({ id, points }, k) => {
+        const {
+          normals: _n,
+          offsets: _o,
+          offsetX: _x,
+          ...plain
+        } = run.strokes[k]!
+        pushTo(strokes, id, {
+          ...plain,
+          points: points.map(toWorld),
+          stepped: true,
+        })
+        stepOf.set(stepKey(lane, id, 0), step)
+      })
+      for (const [from, to] of run.turns) {
+        const a = stepKey(lane, from.id, from.visit)
+        const b = stepKey(lane, to.id, to.visit)
+        turns.add(`${a}\n${b}`)
+        turns.add(`${b}\n${a}`)
+      }
+    }
+    const length = STEP_HEAD_PX * LANE_HEAD_LENGTH
+    const heads = stepHeads(
+      steps,
+      pieces.filter(p => !stepOf.has(stepKey(p.lane, p.id, 0))),
+    ).map(({ lane, x, y, angle, onStep }): Arrowhead => ({
+      ...toWorld({
+        x: x + (Math.cos(angle) * length) / 2,
+        y: y + (Math.sin(angle) * length) / 2,
+      }),
+      angle,
+      length,
+      halfWidth: STEP_HEAD_PX / 2,
+      color: mixAbgr(inks.get(lane)!, packAbgr(0, 0, 0, 255), 0.8),
+      walk: lane,
+      step: true,
+      ...(onStep ? {} : { halo: true }),
+    }))
+    return { strokes, stepOf, turns, heads }
+  }
   const headsMayShow = (nodeId: string) =>
     liftedWalks.some(
       walk =>
@@ -2011,6 +2248,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           spec,
           drawPaths,
           collapse,
+          stepping ? sharedCurves : undefined,
+          stepping ? hiddenEdges : undefined,
         ],
         () => {
           const place = laneHeadPlacer(scale, yToX)
@@ -2035,15 +2274,25 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             return held
           }
           const around = walkAround(lanedOf)
+          const stepped = stepsOf(lanedOf)
           for (const nodeId of Object.keys(nodePositions)) {
-            const laned = headsMayShow(nodeId) ? lanedOf(nodeId) : []
-            if (laned.length) {
-              strokes.set(
-                nodeId,
-                laned.flatMap(({ stroke, lane }) =>
+            // a lane under a step is drawn by the step
+            const lifted = stepped.strokes.get(nodeId) ?? []
+            const laned = (
+              headsMayShow(nodeId) || lifted.length ? lanedOf(nodeId) : []
+            ).filter(
+              ({ lane, thread }) =>
+                !stepped.stepOf.has(
+                  stepKey(lane, nodeId, visitOf(lane, nodeId, thread)),
+                ),
+            )
+            if (laned.length || lifted.length) {
+              strokes.set(nodeId, [
+                ...laned.flatMap(({ stroke, lane }) =>
                   lanePieces(stroke, lane, nodeId),
                 ),
-              )
+                ...lifted,
+              ])
             }
             for (const { stroke, lane, thread } of laned) {
               for (const head of headsOn(
@@ -2058,7 +2307,12 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
               }
             }
           }
-          return { heads, strokes }
+          return {
+            heads: [...heads, ...stepped.heads],
+            strokes,
+            stepOf: stepped.stepOf,
+            turns: stepped.turns,
+          }
         },
       )
     : undefined
@@ -2391,6 +2645,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           continue
         }
         for (const [pass, toPass] of threadPairs(lane, edge)) {
+          // a link between two nodes of one step, or turning the thread off
+          // the band or back, is drawn by the step
+          const a = stepKey(lane, edge.from, visitOf(lane, edge.from, pass))
+          const b = stepKey(lane, edge.to, visitOf(lane, edge.to, toPass))
+          const step = walkWide?.stepOf.get(a)
+          if (
+            (step && step === walkWide?.stepOf.get(b)) ||
+            walkWide?.turns.has(`${a}\n${b}`)
+          ) {
+            continue
+          }
           const from = laneEndOf(
             edge.from,
             fromFrames,

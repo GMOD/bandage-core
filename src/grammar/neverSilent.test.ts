@@ -356,6 +356,10 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'the rows of this graph already stand in the order sharing gives them',
   },
   {
+    keys: /^threads\.reversed$/,
+    why: 'marks a run a lit walk reads the other way from the reference, and no lit walk of this drawing reads one',
+  },
+  {
     keys: /^threads\.minWidth$/,
     why: 'the least width a lit thread is drawn at, which every lit thread of this drawing already reaches, or no thread is lit',
   },

@@ -1,7 +1,10 @@
 # ADR-004: Threads stay on their nodes
 
 **Status:** accepted, 2026-11-20; amended by
-[ADR-005](adr-005-bands-make-room-where-a-walk-doubles-back.md), 2026-12-01
+[ADR-005](adr-005-bands-make-room-where-a-walk-doubles-back.md), 2026-12-01;
+excepted by
+[ADR-009](adr-009-a-lit-thread-steps-off-a-run-it-reads-the-other-way.md),
+2026-12-16, for a lit run read the other way
 
 ## Context
 

@@ -118,7 +118,7 @@ const CASES: readonly Case[] = [
   [
     { ...LIFTED, threads: { encoding: { strokeWidth: { value: 3 } } } },
     LIFTED,
-    'threads',
+    'threads.encoding',
     'needs-fold',
   ],
   [

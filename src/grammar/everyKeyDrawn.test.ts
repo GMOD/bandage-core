@@ -94,6 +94,12 @@ function contextsOf(p: SpecPath) {
   return fillersOf(p).flatMap(fillers => bases.map(base => ({ fillers, base })))
 }
 
+// Keys whose default the code states and GRAPH_DEFAULTS does not, which
+// would echo it into every resolved spec: each value here draws as unset
+const CODE_DEFAULTS: Record<string, readonly unknown[]> = {
+  'threads.reversed': ['heads'],
+}
+
 const pairKey = (a: number, b: number) => `${a}|${b}`
 
 // The values of a key's table that no scene draws, the pairs no scene draws
@@ -109,7 +115,9 @@ async function valuesApart(p: SpecPath) {
     ),
   )
   const inert = new Set(
-    values.flatMap((value, i) => (value === fallback ? [] : [i])),
+    values.flatMap((value, i) =>
+      value === fallback || CODE_DEFAULTS[p.path]?.includes(value) ? [] : [i],
+    ),
   )
   const coRead = new Set<string>()
   const settled = () =>

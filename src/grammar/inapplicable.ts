@@ -161,7 +161,12 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
   return [
     ...(!hasFold(spec)
       ? under(
-          ['sites.encoding', 'sites.ticks.show', 'threads'],
+          [
+            'sites.encoding',
+            'sites.ticks.show',
+            'threads.encoding',
+            'threads.minWidth',
+          ],
           'needs-fold',
           'is drawn on a graph folded to threads, and transform has no fold step',
         )

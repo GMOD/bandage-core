@@ -147,6 +147,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'sites.encoding.lightness':
     'pales a band of one width past its shortest haplotypes; `legend.title` names the pale stretch in the key, and `null` draws the band one ink throughout. A band by `reaching` steps down in width, so its lightness is named as a fallback',
   'sites.ticks.show': "a tick across a band at each haplotype's length",
+  'threads.reversed':
+    'how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), and over a run with no clear side, it marks nothing',
   'threads.minWidth':
     'the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths',
   'threads.encoding.strokeWidth':
@@ -333,7 +335,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'engine-inapplicable':
     "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
   'needs-fold':
-    '`sites.encoding`, `sites.ticks` or `threads` where `transform` has no fold step',
+    '`sites.encoding`, `sites.ticks`, `threads.encoding` or `threads.minWidth` where `transform` has no fold step',
   'needs-field':
     "`facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset",
   'needs-plain-band':
