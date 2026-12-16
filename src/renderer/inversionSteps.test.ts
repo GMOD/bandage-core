@@ -10,6 +10,7 @@ import { axisScaleOf } from '../viewport'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
 import { layoutGeometryInputs } from './geometryInputs'
+import { stepOver } from './inversionSteps'
 import { drawnWindow } from './inversionWindows.fixture'
 import { drawnSpec } from './specFixtures.fixture'
 
@@ -19,6 +20,8 @@ const WINDOWS: [string, [number, number] | undefined, number][] = [
   ['flna', [154347245, 154384868], 1],
   ['rhd', [25329028, 25362422], 1],
   ['gstt1', [23969581, 23971741], 1],
+  // its lane changes places with the reference's along the inversion
+  ['gstt1-gene', [23969581, 23971741], 1],
   ['chr16-20.50', [20501377, 20522346], 1],
   ['chrX-101.61', [101602193, 101611599], 1],
   ['chr21-40.03', [40028842, 40033181], 2],
@@ -367,4 +370,37 @@ test('three threads with the same inversion each step, none over another', () =>
     )
   })
   expect(new Set(tops.map(y => Math.round(y * 1000))).size).toBe(3)
+})
+
+test('a step lies along its nodes where its lane ends on the other side of the band', () => {
+  const step = stepOver(
+    [
+      {
+        lane: 0,
+        id: 'n',
+        back: false,
+        halfWidth: 1.5,
+        points: [
+          { x: 0, y: 1.5 },
+          { x: 5, y: 1.5 },
+          { x: 5.5, y: -1.5 },
+          { x: 10.5, y: -1.5 },
+        ],
+        centre: [
+          { x: 0, y: 0 },
+          { x: 10.5, y: 0 },
+        ],
+      },
+    ],
+    [],
+    [],
+    [],
+  )!
+  expect(step.way).toEqual({ x: 1, y: 0 })
+  expect(step.top[0].y).toBe(step.top[1].y)
+  expect(step.top.map(p => p.x)).toEqual([0, 10.5])
+  expect(step.ends).toEqual([
+    { x: 0, y: 1.5 },
+    { x: 10.5, y: -1.5 },
+  ])
 })

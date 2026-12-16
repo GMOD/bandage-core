@@ -20,6 +20,9 @@ export interface LanePiece {
   halfWidth: number
   // the walk reads the node against the order it is drawn
   back: boolean
+  // the node's own line, where the lane changes places with its neighbours
+  // along the node and so runs less straight than the node does
+  centre?: readonly Point[]
 }
 
 export interface Line {
@@ -88,7 +91,7 @@ const TWO_HEADS_PX = 300
 const OUTSIDE_PX = 25
 const STAGGER_PX = 13
 const TRIES = 4
-// a run whose line is longer than its chord by this is not straight
+// a run whose nodes' line is longer than its chord by this is not straight
 const STRAIGHT = 1.02
 
 /**
@@ -200,11 +203,31 @@ export interface Step {
   top: readonly [Point, Point]
 }
 
+// The way a run's nodes lie, where they lie straight. A lane crossing to its
+// neighbour's other side moves a few px across the run, which over a short one
+// is a large share of its length, so the nodes' own lines are measured and not
+// the lane's
+function wayOf(run: readonly LanePiece[]) {
+  const line = run.flatMap(({ centre, points, back }) => {
+    const own = centre ?? points
+    return back ? own.toReversed() : own
+  })
+  const drawn = line.reduce(
+    (sum, p, i) => sum + (i > 0 ? gap(line[i - 1]!, p) : 0),
+    0,
+  )
+  const chord = minus(line.at(-1)!, line[0]!)
+  const length = Math.hypot(chord.x, chord.y)
+  return length > 0 && drawn <= length * STRAIGHT
+    ? { x: chord.x / length, y: chord.y / length }
+    : undefined
+}
+
 /**
  * `run` (one lane's pieces in the walk's order) lifted off the band: up the
  * screen unless a line of `lit` or `unlit` is in the way there and none is
- * below. Undefined where the run does not lie straight, or a lit line is in
- * the way on both sides
+ * below. Undefined where the run's nodes do not lie straight, or a lit line is
+ * in the way on both sides
  */
 export function stepOver(
   run: readonly LanePiece[],
@@ -220,17 +243,10 @@ export function stepOver(
   if (!first || !last) {
     return undefined
   }
-  const length = gap(first, last)
-  const drawn = line.reduce(
-    (sum, p, i) => sum + (i > 0 ? gap(line[i - 1]!, p) : 0),
-    0,
-  )
-  if (length === 0 || drawn > length * STRAIGHT) {
+  const way = wayOf(run)
+  const length = way ? dot(minus(last, first), way) : 0
+  if (!way || length <= 0) {
     return undefined
-  }
-  const way = {
-    x: (last.x - first.x) / length,
-    y: (last.y - first.y) / length,
   }
   const left = { x: way.y, y: -way.x }
   const up =
@@ -253,7 +269,10 @@ export function stepOver(
     const corners: Corner[] = [
       { ...first, s: 0 },
       { ...plus(plus(first, way, lean), side, lift), s: lean },
-      { ...plus(plus(last, way, -lean), side, lift), s: length - lean },
+      {
+        ...plus(plus(first, way, length - lean), side, lift),
+        s: length - lean,
+      },
       { ...last, s: length },
     ]
     const top = [corners[1]!, corners[2]!] as const

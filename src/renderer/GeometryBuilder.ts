@@ -2169,9 +2169,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       const placed = nearby(
         steps.map(({ top, halfWidth }) => ({ points: top, halfWidth })),
       )(ends)
-      const over = run.steps.map(({ id }) =>
-        onRun.find(p => p.id === id && p.lane === lane)!,
-      )
+      const over = run.steps.map(({ id }) => ({
+        ...onRun.find(p => p.id === id && p.lane === lane)!,
+        centre: nodeLines.get(id)?.points,
+      }))
       const band = [
         ...onRun,
         ...[...own].flatMap(id => nodeLines.get(id) ?? []),
