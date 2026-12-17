@@ -18,7 +18,11 @@ import type { BezierCurve } from './util/geometry'
 // `keeping` walks run r1 r2 r3 and `skipping` ones r1 r3, every one lifted but
 // the last `unlifted` of them; r2 is 400 px long, and the layout routes the
 // skip 14 px over it
-function lifted(keeping: number, skipping: number, unlifted = 0) {
+function lifted(
+  keeping: number,
+  skipping: number,
+  { unlifted = 0, bow = 0 } = {},
+) {
   const names = [
     ...Array.from({ length: keeping }, (_, i) => ['k', i, '>r1>r2>r3']),
     ...Array.from({ length: skipping }, (_, i) => ['s', i, '>r1>r3']),
@@ -53,7 +57,11 @@ function lifted(keeping: number, skipping: number, unlifted = 0) {
   ]
   const nodePositions = {
     'r1+': at(0, 100),
-    'r2+': at(110, 510),
+    'r2+': [
+      { x: 110, y: 0 },
+      { x: 310, y: bow },
+      { x: 510, y: 0 },
+    ],
     'r3+': at(520, 620),
   }
   const deletionRoutes = {
@@ -115,8 +123,18 @@ test.each([
 )
 
 test('a skip no lifted walk takes keeps the course the layout gave it', () => {
-  const { skips } = lifted(3, 1, 1)
+  const { skips } = lifted(3, 1, { unlifted: 1 })
   expect(minOf(middle(skips[0]!.curves))).toBeGreaterThan(-20)
+})
+
+test('a skip is left on its course where the stretch it skips bows clear of it, and rises only by what is wanting where that bows less', () => {
+  const rise = (bow: number) =>
+    -minOf(middle(lifted(3, 1, { bow }).skips[0]!.curves))
+  const level = rise(0)
+  expect(rise(120)).toBeLessThan(20)
+  expect(rise(10)).toBeLessThan(level - 5)
+  expect(rise(10)).toBeGreaterThan(level - 15)
+  expect(rise(-120)).toBeLessThan(20)
 })
 
 test("a lifted skip's lanes are painted under the nodes, so where they cross the lanes of the walks that have the stretch those stay whole", () => {

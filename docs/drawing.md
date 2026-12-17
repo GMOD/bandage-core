@@ -64,10 +64,11 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   walks, an allele is a group of nodes off the reference that two links join to
   it
 - A skip a lifted walk takes arches clear of the lanes side by side there
-  (`clearancePx`), and is painted under the nodes (`under` on the stroke), so
-  the lanes of the walks that have the stretch stay whole where the skip's cross
-  them. Give `baseEdgeCurves` the same `laneBandOf` where a curve is worked out
-  apart from the drawing, as a fit does
+  (`clearancePx`), less what the stretch it skips bows off it already, and is
+  painted under the nodes (`under` on the stroke), so the lanes of the walks
+  that have the stretch stay whole where the skip's cross them. Give
+  `baseEdgeCurves` the same `laneBandOf` where a curve is worked out apart from
+  the drawing, as a fit does
 - With walks, every skip is one solid arch in link ink at its walks' width,
   painted over the nodes (`arch` on the stroke). Without walks, every skip is a
   solid stroke in near-black deletion ink as wide as its link, and

@@ -118,9 +118,9 @@ export function runsAlong(
   return near * 2 > all
 }
 
-// The side, as farthestPx signs it, away from where the skipped nodes lean off
-// the skip's chord, or the route's own side where they lie along it
-function archSide(
+// How far the skipped nodes stray from the skip's chord at their farthest, in
+// screen px signed as farthestPx signs it
+function leanPx(
   curves: BezierCurve[],
   bypassed: readonly string[],
   nodePositions: Record<string, NodeSegment[]>,
@@ -134,6 +134,18 @@ function archSide(
       lean = Math.abs(off) > Math.abs(lean) ? off : lean
     }
   }
+  return lean
+}
+
+// The side, as farthestPx signs it, away from where the skipped nodes lean off
+// the skip's chord, or the route's own side where they lie along it
+function archSide(
+  curves: BezierCurve[],
+  bypassed: readonly string[],
+  nodePositions: Record<string, NodeSegment[]>,
+  axis: AxisScale,
+) {
+  const lean = leanPx(curves, bypassed, nodePositions, axis)
   return Math.abs(lean) >= 1
     ? -Math.sign(lean)
     : Math.sign(farthestPx(curves, axis, REACH_SAMPLES)) || ROUTES_ARCH_ABOVE
@@ -315,16 +327,21 @@ export function baseEdgeCurves(
       if (lanes && walked) {
         const rise = clearancePx(lanes)
         for (const ei of curves.arcs) {
-          if (deletions?.has(ei) && lanes.edges.has(ei)) {
+          const bypassed = deletions?.get(ei)
+          if (bypassed && lanes.edges.has(ei)) {
             const arc = curves.get(ei)!
             const farthest = farthestPx(arc, axis, RISE_SAMPLES)
-            if (Math.abs(farthest) < rise) {
+            // where the skipped nodes bow off the chord, as in an FMMM loop,
+            // the skip is clear of them by that much already
+            const lean = leanPx(arc, bypassed, nodePositions, axis)
+            if (Math.abs(farthest - lean) < rise) {
               curves.set(
                 ei,
                 flatArchOf(
                   arc,
                   axis,
-                  rise * (Math.sign(farthest) || ROUTES_ARCH_ABOVE),
+                  Math.max(SKIP_LEVEL_PX, rise - Math.abs(lean)) *
+                    archSide(arc, bypassed, nodePositions, axis),
                 ),
               )
             }
