@@ -1874,3 +1874,60 @@ test('the key gives a link no haplotype walks both ends of no 0 haplotypes row',
     key.flatMap(s => s.entries).filter(e => e.text.startsWith('0 ')),
   ).toEqual([])
 })
+
+// BALB_cJ#1 on the mouse minigraph graph at chr9:77-78.6 Mb is two walk
+// records, 74278382 and 74279387 on its chr9, which `gfa-to-tabix from-gaf`
+// split where its alignment skipped 1 kb: drawn as two threads, the haplotype
+// looked to end and another to begin
+test('records of one contig a gap under the fold threshold parts are one thread, and the gap counts as a smaller difference', () => {
+  const { graph } = folded(
+    withWalks('W\th5\t1\tchr\t0\t1000\t>a', 'W\th5\t1\tchr\t1300\t3301\t>b>c'),
+  )
+  const thread = graph.paths!.find(p => p.members?.includes('h5#1#chr'))!
+  expect(thread.pieces).toBeUndefined()
+  expect(thread.memberSpans!['h5#1#chr']).toEqual({ start: 0, end: 3301 })
+  // h5 skips s, 1 bp, and 300 bp of its contig step no node
+  expect(thread.variation).toBe(
+    '2 haplotypes: 2 bp to 301 bp of smaller differences not drawn, in each',
+  )
+  expect(graph.paths!.some(p => p.name.includes('piece'))).toBe(false)
+})
+
+test('records of one contig stay pieces where the gap is over the fold threshold, where they overlap, and when nothing is folded', () => {
+  const pieceNames = ([first, second]: [string, string]) =>
+    folded(withWalks(first, second))
+      .graph.paths!.filter(p => p.name.includes('piece'))
+      .map(p => p.name)
+      .sort()
+  expect(
+    pieceNames([
+      'W\th5\t1\tchr\t0\t1000\t>a',
+      'W\th5\t1\tchr\t1501\t3502\t>b>c',
+    ]),
+  ).toEqual(['h5#1#chr piece 1', 'h5#1#chr piece 2'])
+  expect(
+    pieceNames([
+      'W\th5\t1\tchr\t0\t1000\t>a',
+      'W\th5\t1\tchr\t999\t3000\t>b>c',
+    ]),
+  ).toEqual(['h5#1#chr piece 1', 'h5#1#chr piece 2'])
+  const input = threadFoldInput(
+    withWalks('W\th5\t1\tchr\t0\t1000\t>a', 'W\th5\t1\tchr\t1300\t3301\t>b>c'),
+    0,
+  )
+  expect(input.tracks!.filter(t => t.haplotype === 'h5#1')).toHaveLength(2)
+})
+
+test('a record that steps no reference node joins no other', () => {
+  const input = threadFoldInput(
+    withWalks(
+      'W\th5\t1\tchr\t0\t1000\t>a',
+      'W\th5\t1\tchr\t1010\t1011\t>t',
+      'W\th5\t1\tchr\t1100\t3101\t>b>c',
+    ),
+    500,
+  )
+  expect(
+    input.tracks!.filter(t => t.haplotype === 'h5#1').map(t => t.sequence),
+  ).toEqual([['a'], ['t'], ['b', 'c']])
+})

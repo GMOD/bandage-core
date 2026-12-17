@@ -4,9 +4,11 @@ import { foldedSitesOf } from './foldedSites'
 import { referenceOf, walkPathName } from './gfa/graphTables'
 import { groupDigits } from './graphLabels'
 import { pathOrigin } from './pathAnchoring'
-import { foldedGraph, haplotypeOf, threadEvents } from './threadFold'
+import { END_KINDS } from './gfa/walkRuns'
+import { foldedGraph, haplotypeOf, hopsTo, threadEvents } from './threadFold'
+import { pushTo } from './util/groups'
 
-import type { WalkRunsTables } from './gfa/walkRuns'
+import type { WalkEndTable, WalkRunsTables } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
@@ -27,10 +29,70 @@ import type { Folded, RunsInput } from '@jbrowse/graph-fold'
  */
 export const RUNS_WALKS_PER_HAPLOTYPE = 1.5
 
+const hops = (
+  table: WalkEndTable,
+  p: number,
+  betweenBp: number,
+  belowBp: number,
+) =>
+  hopsTo(
+    { kind: END_KINDS[table.kinds[p]!]!, missingBp: table.missingBp[p]! },
+    betweenBp,
+    belowBp,
+  )
+
+// The fragments of `order` as tracks, each a list of fragments: those of one
+// contig joined, in contig order, where the walk hops from one to the next
+// (threadFold's hopsTo) across less than `belowBp` of its own sequence off the
+// reference, as threadFold's joinRecords joins a cut's records: the contig
+// between them and what each holds off the reference past its last stretch
+// and before its first, all of which the joined track holds as its own bp
+// before the next fragment's first stretch.
+function joinedFragments(
+  { walks }: WalkRunsTables,
+  order: readonly number[],
+  origins: readonly string[],
+  belowBp: number,
+) {
+  const stretched = (p: number) => walks.offsets[p + 1]! > walks.offsets[p]!
+  const byOrigin = new Map<string, number[]>()
+  for (const p of order) {
+    pushTo(byOrigin, origins[p]!, p)
+  }
+  const groupOf = new Map<number, number[]>()
+  for (const held of byOrigin.values()) {
+    held.sort((a, b) => walks.starts[a]! - walks.starts[b]!)
+    let group = [held[0]!]
+    groupOf.set(held[0]!, group)
+    for (const q of held.slice(1)) {
+      const p = group.at(-1)!
+      const gap = walks.starts[q]! - walks.ends[p]!
+      const betweenBp = walks.tailBp[p]! + gap + walks.leadBp[q]!
+      if (
+        belowBp > 0 &&
+        gap >= 0 &&
+        stretched(p) &&
+        stretched(q) &&
+        hops(walks.after, p, betweenBp, belowBp) &&
+        hops(walks.before, q, betweenBp, belowBp)
+      ) {
+        group.push(q)
+      } else {
+        group = [q]
+        groupOf.set(q, group)
+      }
+    }
+  }
+  return order.flatMap(p => {
+    const group = groupOf.get(p)
+    return group ? [group] : []
+  })
+}
+
 // The runs as graph-fold's foldRuns reads them: the backbone foldThreads
 // would pick of the same window's cut, its nodes the reference's, and every
 // other fragment a track in the runs' order with its ends; or why not
-export function threadRunsInput(runs: WalkRunsTables) {
+export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
   const { walks, stretches } = runs
   const names = walks.names.map((name, p) =>
     walkPathName(name, walks.starts[p]!, walks.ends[p]!),
@@ -46,23 +108,60 @@ export function threadRunsInput(runs: WalkRunsTables) {
   const referencePath = referenceOf(origins, undefined, new Set([runs.refName]))
   const backbone =
     referencePath === undefined ? -1 : origins.indexOf(referencePath)
-  const order = walks.names.flatMap((_, p) => (p === backbone ? [] : [p]))
+  const order = joinedFragments(
+    runs,
+    walks.names.flatMap((_, p) => (p === backbone ? [] : [p])),
+    origins,
+    joinBelowBp,
+  )
+  const joinedWalk = (group: readonly number[]): ThreadWalk => {
+    const [first, last] = [group[0]!, group.at(-1)!]
+    return group.length === 1
+      ? threadWalk(first)
+      : {
+          ...threadWalk(first),
+          name: walkPathName(
+            walks.names[first]!,
+            walks.starts[first]!,
+            walks.ends[last]!,
+          ),
+          end: walks.ends[last]!,
+        }
+  }
   const held = (side: 'before' | 'after') => {
     const table = walks[side]
+    const of = (group: readonly number[]) =>
+      side === 'before' ? group[0]! : group.at(-1)!
     return {
-      kinds: Uint8Array.from(order, p => table.kinds[p]!),
-      pos: Float64Array.from(order, p => table.pos[p]!),
-      reversed: Uint8Array.from(order, p => table.reversed[p]!),
-      ownBp: Float64Array.from(order, p => table.ownBp[p]!),
-      missingBp: Float64Array.from(order, p => table.missingBp[p]!),
+      kinds: Uint8Array.from(order, g => table.kinds[of(g)]!),
+      pos: Float64Array.from(order, g => table.pos[of(g)]!),
+      reversed: Uint8Array.from(order, g => table.reversed[of(g)]!),
+      ownBp: Float64Array.from(order, g => table.ownBp[of(g)]!),
+      missingBp: Float64Array.from(order, g => table.missingBp[of(g)]!),
     }
   }
+  // each stretch of the joined tracks, and the own bp before it, which for
+  // the first stretch of a fragment joined on to another is the bp the two
+  // part by and what each holds off the reference past its last stretch and
+  // before its first
   const at: number[] = []
+  const offBefore: number[] = []
   const offsets = [0]
-  for (const p of order) {
-    for (let k = walks.offsets[p]!; k < walks.offsets[p + 1]!; k++) {
-      at.push(k)
-    }
+  for (const group of order) {
+    group.forEach((p, i) => {
+      for (let k = walks.offsets[p]!; k < walks.offsets[p + 1]!; k++) {
+        const q = group[i - 1]
+        at.push(k)
+        offBefore.push(
+          k === walks.offsets[p]! && q !== undefined
+            ? walks.tailBp[q]! +
+                walks.starts[p]! -
+                walks.ends[q]! +
+                walks.leadBp[p]!
+            : stretches.offBefore[k]!,
+        )
+      }
+    })
     offsets.push(at.length)
   }
   const spans: { start: number; end: number }[] = []
@@ -94,16 +193,16 @@ export function threadRunsInput(runs: WalkRunsTables) {
       })),
       starts: Float64Array.from(nodes, node => node.start),
     },
-    tracks: order.map(threadWalk),
+    tracks: order.map(joinedWalk),
     offsets: Int32Array.from(offsets),
     stretches: {
       starts: Float64Array.from(at, k => stretches.starts[k]!),
       bp: Float64Array.from(at, k => stretches.bp[k]!),
       against: Uint8Array.from(at, k => stretches.against[k]!),
-      offBefore: Float64Array.from(at, k => stretches.offBefore[k]!),
+      offBefore: Float64Array.from(offBefore),
     },
-    leadBp: Float64Array.from(order, p => walks.leadBp[p]!),
-    tailBp: Float64Array.from(order, p => walks.tailBp[p]!),
+    leadBp: Float64Array.from(order, g => walks.leadBp[g[0]!]!),
+    tailBp: Float64Array.from(order, g => walks.tailBp[g.at(-1)!]!),
     ends: { before: held('before'), after: held('after') },
   })
   return runs.revisited !== 0
@@ -112,15 +211,15 @@ export function threadRunsInput(runs: WalkRunsTables) {
           ? 'the walk file does not say how many nodes its reference passes more than once, so a run off it may be a copy of reference sequence and not a variant'
           : `the reference passes ${runs.revisited} nodes of the graph more than once, so a run off it may be a copy of reference sequence and not a variant`,
       }
-    : names.length > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
+    : order.length + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
       ? {
-          reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(names.length)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
+          reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(order.length + 1)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
         }
       : !reference
         ? { reason: 'the graph has no reference walk' }
         : {
             input: input(reference),
-            walks: [reference, ...order.map(threadWalk)],
+            walks: [reference, ...order.map(joinedWalk)],
             refName: runs.refName,
             referencePath,
             departing: runs.departing.names,
@@ -215,6 +314,6 @@ export function foldThreadRuns(
   opts: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   return belowBp > 0
-    ? foldThreadRunsInput(threadRunsInput(runs), belowBp, opts)
+    ? foldThreadRunsInput(threadRunsInput(runs, belowBp), belowBp, opts)
     : { folded: false, reason: 'nothing to fold' }
 }

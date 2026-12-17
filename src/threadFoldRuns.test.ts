@@ -735,3 +735,110 @@ test.each(indelFolds())(
     expect(walk?.walkPasses?.passes).toEqual([])
   },
 )
+
+// h1's contig is two walk records 300 bp apart, as `gfa-to-tabix from-gaf`
+// writes an assembly whose alignment to the graph broke there
+const PIECES = [
+  ['ref#0#chr', 0, 3000, ['a', 'c', 'd']],
+  ['h1#1#ctg1', 0, 1000, ['a']],
+  ['h1#1#ctg1', 1300, 3300, ['c', 'd']],
+  ['h2#1#ctg2', 0, 3000, ['a', 'c', 'd']],
+] as const
+
+test('records of one contig a gap under the fold threshold parts are one thread, its gap a smaller difference, cut or runs', () => {
+  const threadsOf = (belowBp: number) =>
+    cutAndRunsFolds(NODES, PIECES, belowBp).map(fold =>
+      fold.folded
+        ? fold.graph.paths!.map(p => [p.name, p.count, p.pieces, p.variation])
+        : fold.reason,
+    )
+  const [cut, runs] = threadsOf(500)
+  expect(cut).toEqual(runs)
+  expect(cut).toEqual([
+    ['ref#0#chr', 1, undefined, '1 haplotype: no smaller differences'],
+    [
+      'h1#1#ctg1',
+      2,
+      undefined,
+      '2 haplotypes: 0 bp to 300 bp of smaller differences not drawn, in each',
+    ],
+  ])
+  const [cutApart, runsApart] = threadsOf(200)
+  expect(cutApart).toEqual(runsApart)
+  expect(
+    (cutApart as unknown[][]).map(([name, , pieces]) => [name, pieces]),
+  ).toEqual([
+    ['ref#0#chr', undefined],
+    ['h2#1#ctg2', undefined],
+    ['h1#1#ctg1 piece 2', 2],
+    ['h1#1#ctg1 piece 1', 2],
+  ])
+})
+
+test('records join only where all the own sequence between them, the contig between and the nodes off the reference at their facing ends, is under the fold threshold, cut or runs', () => {
+  const names = (walks: readonly TableWalk[], belowBp: number) =>
+    cutAndRunsFolds(NODES, walks, belowBp).map(fold =>
+      fold.folded ? fold.graph.paths!.map(p => p.name).sort() : fold.reason,
+    )
+  const apart = [
+    'h1#1#ctg1 piece 1',
+    'h1#1#ctg1 piece 2',
+    'h2#1#ctg2',
+    'ref#0#chr',
+  ]
+  // a gap of the threshold itself is not under it
+  expect(names(PIECES, 300)).toEqual([apart, apart])
+  // h1 holds e, 200 bp, after a and f, 300 bp, before c, 100 bp apart: 600 bp
+  const edged = [
+    PIECES[0],
+    ['h1#1#ctg1', 0, 1200, ['a', 'e']],
+    ['h1#1#ctg1', 1300, 3600, ['f', 'c', 'd']],
+    PIECES[3],
+  ] as const
+  expect(names(edged, 600)).toEqual([apart, apart])
+  const [cut, runs] = names(edged, 601)
+  expect(cut).toEqual(runs)
+  expect(cut).not.toContain('h1#1#ctg1 piece 1')
+})
+
+// as a walk file states h1's gap: a departure from the end of a to the start
+// of c, its 300 bp of its own not in the graph
+const hop = (missingBp: number) =>
+  departureTable([
+    {
+      name: 'h1#1#ctg1',
+      hapStart: 1000,
+      ownBp: 300,
+      missingBp,
+      leavePos: 1000,
+      leaveReversed: false,
+      leavePasses: 1,
+      rejoinPos: 1000,
+      rejoinReversed: false,
+      rejoinPasses: 1,
+      fromSteps: false,
+    },
+  ])
+
+test('records a stated departure hops between are one thread where it crosses a break between walk records, and pieces where it does not, cut or runs', () => {
+  const names = (missingBp: number) => {
+    const tables = { ...tablesOf(NODES, PIECES), departures: hop(missingBp) }
+    return [
+      foldThreads(loadGraph(tables, 'toy'), 500),
+      foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 500),
+    ].map(fold =>
+      fold.folded ? fold.graph.paths!.map(p => p.name) : fold.reason,
+    )
+  }
+  expect(names(300)).toEqual([
+    ['ref#0#chr', 'h1#1#ctg1'],
+    ['ref#0#chr', 'h1#1#ctg1'],
+  ])
+  const apart = [
+    'ref#0#chr',
+    'h2#1#ctg2',
+    'h1#1#ctg1 piece 2',
+    'h1#1#ctg1 piece 1',
+  ]
+  expect(names(0)).toEqual([apart, apart])
+})
