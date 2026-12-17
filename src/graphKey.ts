@@ -827,10 +827,7 @@ function keyValues(
         .slice(0, KEY_SAMPLES)
 }
 
-const keyRange = (
-  field: string,
-  scale: ColorScale | NumberScale | undefined,
-) =>
+const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
   !isContinuous(scale) ||
   scale?.domainMin === undefined ||
   scale.domainMax === undefined
