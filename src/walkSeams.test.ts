@@ -1,4 +1,4 @@
-import { seamBp } from './walkSeams'
+import { SEAM_MAX_BP, seamBp } from './walkSeams'
 
 const end = (kind: 'elsewhere' | 'nowhere' | 'edge' | 'beyond', bp = 0) => ({
   kind,
@@ -27,11 +27,11 @@ test('two records meet at a seam where the walk file states one departure betwee
   expect(seamBp(last, next)).toBe(1005)
 })
 
-// 129S1_SvImJ#1 on the mouse minigraph graph at chr9:77-78.6 Mb: a 34,561 bp
-// gap between two of its records, stated as one departure lacking them all
-test('a seam is as long as the gap the walk file states', () => {
-  const [last, next] = records(34_561)
-  expect(seamBp(last, next)).toBe(34_561)
+test('records parted by more than SEAM_MAX_BP stay apart, and one of exactly that is a seam', () => {
+  const [last, next] = records(SEAM_MAX_BP)
+  expect(seamBp(last, next)).toBe(SEAM_MAX_BP)
+  const [lower, upper] = records(SEAM_MAX_BP + 1)
+  expect(seamBp(lower, upper)).toBeUndefined()
 })
 
 test('no seam where the file states no departure that lacks sequence, the ends are of two departures, the records overlap or a span is unstated', () => {

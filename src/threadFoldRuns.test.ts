@@ -28,6 +28,7 @@ import {
 import { foldThreadRuns } from './threadFoldRuns'
 import { walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
+import { SEAM_MAX_BP } from './walkSeams'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { WalkEndTable } from './gfa/walkRuns'
@@ -989,18 +990,19 @@ test("a seam is marked across the lane where the walk's record stops, and the ke
   }
 })
 
-test('records parted by a gap no walk file states stay pieces with no mark between them, cut or runs', () => {
+test('records parted by more than SEAM_MAX_BP, or by a gap no walk file states, stay pieces with no mark between them, cut or runs', () => {
   const apart = [
     ['h1#1#ctg1 piece 2', 2],
     ['h1#1#ctg1 piece 1', 2],
   ]
+  const stated = seamFolds(SEAM_MAX_BP + 1, 200)
   const unstated = cutAndRunsFolds(NODES, PIECES, 200).map(fold => {
     if (!fold.folded) {
       throw new Error(fold.reason)
     }
     return fold.graph
   })
-  for (const graph of unstated) {
+  for (const graph of [...stated, ...unstated]) {
     expect(
       graph
         .paths!.filter(p => p.members?.[0] === 'h1#1#ctg1')
@@ -1016,4 +1018,9 @@ test('records parted by a gap no walk file states stay pieces with no mark betwe
         .map(row => row.strong),
     ).toEqual(['h1#1, 2 pieces here', 'h1#1, 2 pieces here'])
   }
+  // not folded, its records are one walk either way, and only a seam is marked
+  const whole = drawnWithH1(loadGraph(seamTables(SEAM_MAX_BP + 1), 'toy'))
+  expect(whole.lift.walks).toHaveLength(1)
+  expect(whole.lift.walks[0]!.seams).toBeUndefined()
+  expect(whole.seams).toEqual([])
 })

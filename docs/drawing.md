@@ -103,8 +103,8 @@ tips off.
 A haplotype's contig often comes as several walk records with a short gap of the
 contig between them: `gfa-to-tabix from-gaf` opens a new record wherever an
 assembly's alignment drifts 1 kb from the graph. Where a walk file states the
-gap as one departure whose sequence it holds no step of, however long, the two
-records meet at a seam:
+gap as one departure whose sequence it holds no step of, up to `SEAM_MAX_BP` (10
+kb), the two records meet at a seam:
 
 - A lifted walk's lane is broken there by two slashes, at the end of the node
   the record stops on, and at the start of the next record's first node where
