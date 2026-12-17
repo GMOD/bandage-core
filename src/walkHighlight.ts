@@ -26,7 +26,6 @@ import { ownStrand } from './util/geometry'
 import { pushTo } from './util/groups'
 import { encodingStops, resolveEncoding, splitFamilies } from './walkEncoding'
 import { liftedPasses, passInk, walkPassesOf } from './walkPasses'
-import { seamBp } from './walkSeams'
 
 import type { GraphGap } from './gfa/departures'
 import type {
@@ -42,18 +41,6 @@ export interface RouteStep {
   id: string
   strand: Strand
   start: number
-}
-
-// Where a lifted walk's contig goes on from one of its records to the next
-// across `bp` the graph has no step for (walkSeams.ts): the pieces of its
-// route either side, the one it leaves `from` and the one it comes back in
-// `to`, and the stretch of the contig between
-export interface WalkSeam {
-  from: number
-  to: number
-  bp: number
-  start: number
-  end: number
 }
 
 // One walk lifted out of the drawing: the nodes it visits and the links it
@@ -112,8 +99,6 @@ export interface WalkHighlight {
   members?: readonly string[]
   variation?: string
   pieces?: number
-  // its records' seams, where it has any
-  seams?: readonly WalkSeam[]
   // where the spec's thread width is not core's own: how much thinner or
   // wider than countLaneWidthPx a lane stating a count is drawn
   // (nodeWidths.ts laneWidthPx)
@@ -450,21 +435,6 @@ function highlightOf(
     before = pieceStart + bpOf(piece)
     previous = piece
   }
-  const seams = pieces.flatMap((next, p): WalkSeam[] => {
-    const last = pieces[p - 1]
-    const leftOut = last && !between(p) ? seamBp(last, next) : undefined
-    return last && leftOut !== undefined
-      ? [
-          {
-            from: walked.indexOf(last),
-            to: walked.indexOf(next),
-            bp: leftOut,
-            start: last.end!,
-            end: next.start!,
-          },
-        ]
-      : []
-  })
   const link = closingLink(walked, attached.length, routeSteps, linkAt)
   const closing =
     link !== undefined && !edgeIndexes.has(link) ? link : undefined
@@ -549,7 +519,6 @@ function highlightOf(
     referencePath: graph.referencePath,
     revisited: graph.revisited,
     ...(stated.length > 0 ? { readBp } : {}),
-    ...(seams.length > 0 ? { seams } : {}),
     ...(first?.count === undefined
       ? {}
       : {

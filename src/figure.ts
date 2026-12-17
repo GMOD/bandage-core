@@ -232,7 +232,6 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
       return `<line y1="9" y2="9" x1="5" x2="${SWATCH_PX - 5}" ${inkAttrs('stroke', swatch.ink)} stroke-width="1.5"/>`
     case 'skip':
     case 'lineEnd':
-    case 'seam':
       return `<g transform="translate(0 9)">${motifSvg(keyMotif(swatch))}</g>`
     case 'outline':
       return `<rect x="1" y="4" width="${SWATCH_PX - 2}" height="10" rx="4" fill="none" ${inkAttrs('stroke', swatch.ink)} stroke-width="2"/>`

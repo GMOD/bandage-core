@@ -1,27 +1,16 @@
 import { abgrAlpha, abgrHex, packAbgr } from './colorBits'
 import { tipArms, tipStroke } from './looseEnds'
-import {
-  SEAM_APART_PX,
-  SEAM_INK,
-  SEAM_LEAN,
-  SEAM_REACH_PX,
-  SEAM_SLASH_HALF_PX,
-} from './seamMarks'
 
 import type { GraphKeySwatch } from '../graphKey'
 
 export type KeyMotifSwatch =
   | { kind: 'skip'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
-  // a lane broken by a seam's two slashes (seamMarks.ts)
-  | { kind: 'seam'; ink: number }
 
 export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
 ): swatch is KeyMotifSwatch =>
-  swatch?.kind === 'skip' ||
-  swatch?.kind === 'lineEnd' ||
-  swatch?.kind === 'seam'
+  swatch?.kind === 'skip' || swatch?.kind === 'lineEnd'
 
 export const KEY_NODE_INK = packAbgr(210, 210, 214, 255)
 
@@ -113,53 +102,10 @@ function lineEndMotif(ink: number, node: number) {
   }
 }
 
-const SEAM_LANE_PX = 22
-const SEAM_LANE_HALF_PX = 2
-
-// a lane with a seam at its middle, as seamStrokes marks one
-function seamMotif(ink: number) {
-  const middle = SEAM_LANE_PX / 2
-  const cut = SEAM_APART_PX - SEAM_SLASH_HALF_PX
-  const reach = SEAM_LANE_HALF_PX + SEAM_REACH_PX
-  const slash = (x: number) => [
-    { x: x - reach * SEAM_LEAN, y: -reach },
-    { x: x + reach * SEAM_LEAN, y: reach },
-  ]
-  return {
-    width: SEAM_LANE_PX,
-    blocks: [],
-    strokes: [
-      stroke(
-        [
-          { x: 0, y: 0 },
-          { x: middle - cut, y: 0 },
-        ],
-        { ink, width: 2 * SEAM_LANE_HALF_PX },
-      ),
-      stroke(
-        [
-          { x: middle + cut, y: 0 },
-          { x: SEAM_LANE_PX, y: 0 },
-        ],
-        { ink, width: 2 * SEAM_LANE_HALF_PX },
-      ),
-      ...[middle - SEAM_APART_PX, middle + SEAM_APART_PX].map(x =>
-        stroke(slash(x), {
-          ink: SEAM_INK,
-          width: 2 * SEAM_SLASH_HALF_PX,
-          round: true,
-        }),
-      ),
-    ],
-  }
-}
-
 export const keyMotif = (swatch: KeyMotifSwatch) =>
   swatch.kind === 'skip'
     ? skipMotif(swatch.ink)
-    : swatch.kind === 'seam'
-      ? seamMotif(swatch.ink)
-      : lineEndMotif(swatch.ink, swatch.node)
+    : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>
 export type KeyMotifBlock = KeyMotif['blocks'][number]

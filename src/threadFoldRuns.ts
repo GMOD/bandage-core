@@ -2,13 +2,13 @@ import { foldRuns } from '@jbrowse/graph-fold'
 
 import { foldedSitesOf } from './foldedSites'
 import { referenceOf, walkPathName } from './gfa/graphTables'
-import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
 import { pathOrigin } from './pathAnchoring'
+import { END_KINDS } from './gfa/walkRuns'
 import { foldedGraph, haplotypeOf, hopsTo, threadEvents } from './threadFold'
 import { pushTo } from './util/groups'
 
-import type { PathEnd, WalkEndTable, WalkRunsTables } from './gfa/walkRuns'
+import type { WalkEndTable, WalkRunsTables } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
@@ -89,14 +89,6 @@ function joinedFragments(
   })
 }
 
-const endOf = (table: WalkEndTable, p: number): PathEnd => ({
-  kind: END_KINDS[table.kinds[p]!]!,
-  pos: table.pos[p]!,
-  reversed: table.reversed[p] === 1,
-  ownBp: table.ownBp[p]!,
-  missingBp: table.missingBp[p]!,
-})
-
 // The runs as graph-fold's foldRuns reads them: the backbone foldThreads
 // would pick of the same window's cut, its nodes the reference's, and every
 // other fragment a track in the runs' order with its ends; or why not
@@ -106,17 +98,11 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
     walkPathName(name, walks.starts[p]!, walks.ends[p]!),
   )
   const haplotypes = new Set(names.map(haplotypeOf)).size
-  // a fragment's record, or that of the fragments `first` to `last` joined
-  const threadWalk = (first: number, last = first): ThreadWalk => ({
-    name: names[first]!,
-    haplotype: haplotypeOf(names[first]!),
-    start: walks.starts[first]!,
-    end: walks.ends[last]!,
-    ends: {
-      refName: runs.refName,
-      before: endOf(walks.before, first),
-      after: endOf(walks.after, last),
-    },
+  const threadWalk = (p: number): ThreadWalk => ({
+    name: names[p]!,
+    haplotype: haplotypeOf(names[p]!),
+    start: walks.starts[p]!,
+    end: walks.ends[p]!,
   })
   const origins = names.map(name => pathOrigin(name).name)
   const referencePath = referenceOf(origins, undefined, new Set([runs.refName]))
@@ -133,7 +119,7 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
     return group.length === 1
       ? threadWalk(first)
       : {
-          ...threadWalk(first, last),
+          ...threadWalk(first),
           name: walkPathName(
             walks.names[first]!,
             walks.starts[first]!,
@@ -299,7 +285,7 @@ export function foldThreadRunsInput(
       folded: true,
       graph,
       events: threadEvents(kept, walks, graph),
-      walks: walks.map(({ ends: _, ...walk }) => walk),
+      walks,
     }
   }
   return !ready || !fold

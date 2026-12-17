@@ -63,7 +63,6 @@ import {
   drawnAtStart,
   looseEndAt,
 } from './looseEnds'
-import { seamEnds, seamStrokes } from './seamMarks'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
@@ -94,7 +93,6 @@ import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
 import type { RouteStep, WalkLift } from '../walkHighlight'
 import type { LanePiece, Line, Step } from './inversionSteps'
-import type { SeamTip } from './seamMarks'
 import type {
   Arrowhead,
   EdgeCurveBatch,
@@ -2901,31 +2899,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ).map(tick => ({ ...tick, walk: lane.walk }))
       : []
   }
-  // each node a lifted walk's seam is at, with the end of it the seam is at:
-  // the end of the record the walk leaves, and the start of the one it comes
-  // back in where that is another place on screen
-  const seamTips = new Map<string, SeamTip[]>()
-  liftedWalks.forEach((walk, lane) => {
-    for (const seam of walk.seams ?? []) {
-      const from = walk.route[seam.from]?.at(-1)
-      const to = walk.route[seam.to]?.[0]
-      const ends =
-        from !== undefined && to !== undefined
-          ? seamEnds(
-              nodePositions[from] ?? [],
-              nodePositions[to] ?? [],
-              yToX,
-              scale,
-            )
-          : undefined
-      if (ends && from !== undefined && to !== undefined) {
-        pushTo(seamTips, from, { walk: lane, tip: ends.from, bp: seam.bp })
-        if (!ends.adjacent) {
-          pushTo(seamTips, to, { walk: lane, tip: ends.to, bp: seam.bp })
-        }
-      }
-    }
-  })
   let thinnestStroke = Infinity
   let thickestStroke = -Infinity
   for (const [nodeId, laidOut] of Object.entries(nodePositions)) {
@@ -3031,16 +3004,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ? laned.flatMap(lane => laneTicks(node, lane))
         : []) {
         nodeStrokes.push(stroke)
-      }
-      for (const seam of seamTips.get(nodeId) ?? []) {
-        for (const stroke of seamStrokes(
-          laned.filter(lane => lane.walk === seam.walk),
-          seam,
-          worldPerScreenPx,
-          yToX,
-        )) {
-          nodeStrokes.push(stroke)
-        }
       }
       // where walks the lift leaves out go through the node too, the node at
       // its own width under its lanes says how many

@@ -5,30 +5,15 @@ import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
 import { figureData } from './figureData'
 import { departureTable } from './gfa/departures'
 import { END_KINDS, cutEnds } from './gfa/walkRuns'
-import { walkSpecOf } from './grammar/resolve'
-import {
-  THREAD_INK,
-  absentHaplotypesText,
-  drawnMarks,
-  graphKey,
-} from './graphKey'
+import { absentHaplotypesText } from './graphKey'
 import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
-import { buildGeometry } from './renderer/GeometryBuilder'
-import { SEAM_KEY } from './renderer/seamMarks'
 import { drawnSpec } from './renderer/specFixtures.fixture'
-import {
-  foldThreads,
-  haplotypeOf,
-  openBranchSpan,
-  threadLayers,
-  threadPicks,
-} from './threadFold'
+import { foldThreads, haplotypeOf, openBranchSpan } from './threadFold'
 import { foldThreadRuns } from './threadFoldRuns'
 import { walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
-import { SEAM_MAX_BP } from './walkSeams'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { WalkEndTable } from './gfa/walkRuns'
@@ -856,171 +841,4 @@ test('records a stated departure hops between are one thread where it crosses a 
     'h1#1#ctg1 piece 1',
   ]
   expect(names(0)).toEqual([apart, apart])
-})
-
-// h1's two records and the departure a walk file states between them, its
-// `gap` bp of h1's contig all sequence the file holds no step of
-const seamTables = (gap: number) => ({
-  ...tablesOf(NODES, [
-    PIECES[0],
-    PIECES[1],
-    ['h1#1#ctg1', 1000 + gap, 3000 + gap, ['c', 'd']],
-    PIECES[3],
-  ]),
-  departures: departureTable([
-    {
-      name: 'h1#1#ctg1',
-      hapStart: 1000,
-      ownBp: gap,
-      missingBp: gap,
-      leavePos: 1000,
-      leaveReversed: false,
-      leavePasses: 1,
-      rejoinPos: 1000,
-      rejoinReversed: false,
-      rejoinPasses: 1,
-      fromSteps: false,
-    },
-  ]),
-})
-
-const seamFolds = (gap: number, belowBp: number) => {
-  const tables = seamTables(gap)
-  return [
-    foldThreads(loadGraph(tables, 'toy'), belowBp),
-    foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), belowBp),
-  ].map(fold => {
-    if (!fold.folded) {
-      throw new Error(fold.reason)
-    }
-    return fold.graph
-  })
-}
-
-// a graph drawn in an ordered layout with h1 lifted, and its key
-function drawnWithH1(graph: Graph, view?: Parameters<typeof drawnMarks>[1]) {
-  const layers = threadLayers(graph, [{ walk: 'h1#1#ctg1' }])
-  const spec = drawnSpec(graph, { walks: layers.map(walkSpecOf) })
-  const lift = walkLift(graph, spec, threadPicks(layers))!
-  const layout = layoutModeByValue('ordered').run(graph, undefined)!
-  const batch = buildGeometry({
-    graph,
-    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
-    nodePositions: layout.nodePositions,
-    spec,
-    highlight: lift,
-    axis: { scaleX: 0.1, scaleY: 0.1 },
-  })
-  const marks = drawnMarks([batch], view)
-  return {
-    lift,
-    batch,
-    marks,
-    seams: batch.nodeStrokes.filter(stroke => stroke.mark === 'seam'),
-    entries: graphKey(graph, layout, { marks, spec, lift }).flatMap(
-      section => section.entries,
-    ),
-  }
-}
-
-test('records of one contig parted by more than the fold threshold, at a seam the walk file states, are threads of one name that lift as one walk: one lane, one key row, cut or runs', () => {
-  for (const graph of seamFolds(300, 200)) {
-    const threads = graph.paths!.filter(p => p.members?.[0] === 'h1#1#ctg1')
-    expect(threads.map(p => [p.name, p.start, p.end, p.pieces])).toEqual([
-      ['h1#1#ctg1', 1300, 3300, undefined],
-      ['h1#1#ctg1', 0, 1000, undefined],
-    ])
-    expect(threads[0]!.memberSpans).toEqual({
-      'h1#1#ctg1': { start: 0, end: 3300 },
-    })
-    const { lift, entries } = drawnWithH1(graph)
-    expect(lift.walks).toHaveLength(1)
-    const [walk] = lift.walks
-    expect(walk!.route).toHaveLength(2)
-    expect(walk!.seams).toEqual([
-      { from: 0, to: 1, bp: 300, start: 1000, end: 1300 },
-    ])
-    expect(walk!.range).toEqual({ contig: 'ctg1', start: 0, end: 3300 })
-    const rows = entries.filter(entry => entry.key.startsWith('walk-'))
-    expect(rows.map(row => [row.strong, row.text])).toEqual([['h1#1', '']])
-  }
-})
-
-test("a seam is marked across the lane where the walk's record stops, and the key has its row with the bp and the stretch of the contig in its hover, only while the mark is in view", () => {
-  for (const graph of [
-    loadGraph(seamTables(300), 'toy'),
-    ...seamFolds(300, 200),
-  ]) {
-    const { seams, marks, entries, batch } = drawnWithH1(graph)
-    // a thread is named by its haplotype, a walk not folded as its path
-    const hover = `${graph.threadFold ? 'h1#1' : 'h1#1#ctg1'}: 300 bp the graph has no step for, ctg1:1,001-1,300`
-    expect(seams.length).toBeGreaterThan(0)
-    expect(
-      seams.every(stroke => stroke.seam === 300 && stroke.walk === 0),
-    ).toBe(true)
-    // on the node the first record stops on
-    const a = graph.nodes.find(node => node.name === 'a')!
-    const run = batch.nodeStrokeRuns.get(a.id)!
-    expect(
-      batch.nodeStrokes
-        .slice(run.start, run.start + run.count)
-        .filter(stroke => stroke.mark === 'seam'),
-    ).toHaveLength(3)
-    expect(marks.seams).toBe(true)
-    expect(entries.find(entry => entry.key === 'seam')).toEqual({
-      key: 'seam',
-      text: SEAM_KEY,
-      swatch: { kind: 'seam', ink: THREAD_INK },
-      hover,
-    })
-    // the mark's own thin strokes key no thickness
-    const { marks: unmarked } = drawnWithH1({
-      ...graph,
-      paths: graph.paths!.map(path => ({ ...path, ends: undefined })),
-    })
-    expect(marks.widthsVary).toBe(unmarked.widthsVary)
-    const away = drawnWithH1(graph, {
-      minX: 1e7,
-      minY: 1e7,
-      maxX: 2e7,
-      maxY: 2e7,
-    })
-    expect(away.marks.seams).toBe(false)
-    expect(away.entries.some(entry => entry.key === 'seam')).toBe(false)
-  }
-})
-
-test('records parted by more than SEAM_MAX_BP, or by a gap no walk file states, stay pieces with no mark between them, cut or runs', () => {
-  const apart = [
-    ['h1#1#ctg1 piece 2', 2],
-    ['h1#1#ctg1 piece 1', 2],
-  ]
-  const stated = seamFolds(SEAM_MAX_BP + 1, 200)
-  const unstated = cutAndRunsFolds(NODES, PIECES, 200).map(fold => {
-    if (!fold.folded) {
-      throw new Error(fold.reason)
-    }
-    return fold.graph
-  })
-  for (const graph of [...stated, ...unstated]) {
-    expect(
-      graph
-        .paths!.filter(p => p.members?.[0] === 'h1#1#ctg1')
-        .map(p => [p.name, p.pieces]),
-    ).toEqual(apart)
-    const { lift, seams, entries } = drawnWithH1(graph)
-    expect(lift.walks.map(walk => walk.seams)).toEqual([undefined, undefined])
-    expect(seams).toEqual([])
-    expect(entries.some(entry => entry.key === 'seam')).toBe(false)
-    expect(
-      entries
-        .filter(entry => entry.key.startsWith('walk-'))
-        .map(row => row.strong),
-    ).toEqual(['h1#1, 2 pieces here', 'h1#1, 2 pieces here'])
-  }
-  // not folded, its records are one walk either way, and only a seam is marked
-  const whole = drawnWithH1(loadGraph(seamTables(SEAM_MAX_BP + 1), 'toy'))
-  expect(whole.lift.walks).toHaveLength(1)
-  expect(whole.lift.walks[0]!.seams).toBeUndefined()
-  expect(whole.seams).toEqual([])
 })
