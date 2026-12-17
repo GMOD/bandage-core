@@ -1,3 +1,29 @@
+## [31.5.0](https://github.com/GMOD/bandage-core/compare/v31.4.0...v31.5.0) (2026-12-17)
+
+### Other Changes
+
+- The key gives a row only to a lifted walk drawn in the view, and at a scale exons closer on screen than their outline is wide are outlined as one, and one still shorter is not outlined ([436a15c](https://github.com/GMOD/bandage-core/commit/436a15c80722ec727702f082b53443940e35553a))
+
+  A walk lifted in the cut but drawn wholly off the pane kept its key row: walk
+  rows were made per lifted walk, with no view test. drawnMarks now states
+  `lanes`, the lanes a node or link stroke draws in the view, and the key skips a
+  lifted walk whose lane is not among them. With no view, `lanes` is undefined
+  and every lifted walk is keyed as before.
+
+  An exon a few px long drew as a disc, its outline's round caps meeting, so a
+  short exon ringed its node and a row of them a chain that read as loops.
+  exonStretches takes an optional `scale`, layout units to px: a node's exons
+  closer on screen than the outline's outer width (inner + 2 * EXON_LINE_PX) are
+  joined into one stretch, and one still shorter than that width is dropped.
+  With no scale, each exon is outlined as the pins lay it out. An ExonStretch now
+  carries its gene, node and stretches, and the key's `exons` option reads its
+  exon row off the outlines drawn in place of every exon the pins lay out, so the
+  key never names an outline the drawing dropped. exonOutlineTree takes only the
+  key, path and width it draws.
+- A tube map folds under `auto`: none where each column the walks need has 16 px of the figure's width, else under the smallest of 3, 10, 50 and 1000 bp whose columns fit, or 1000, where `auto` folded nothing there and was named as a fallback ([95e31a1](https://github.com/GMOD/bandage-core/commit/95e31a17fe9af936d4e1105318734c715875b61f))
+
+  The columns are counted on the cut folded under 1 bp, which merges the reference between the walks' own variants, since a cohort's cut is chopped at every site of every haplotype in its file: MICB's 6 kb walk-file cut has 287 reference nodes and 182 columns for nine haplotypes. autoTubeMapFold, TUBE_MAP_COLUMN_PX and TUBE_MAP_FOLD_BP are exported, and a TubeMapFold carries the threshold it folded under, so a host's key can name the bp `auto` took.
+
 ## [31.4.0](https://github.com/GMOD/bandage-core/compare/v31.3.0...v31.4.0) (2026-12-17)
 
 ### Other Changes
