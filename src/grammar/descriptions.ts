@@ -380,6 +380,7 @@ export const MARK_KINDS: Readonly<
   lane: "a lifted walk's lane",
   site: "a folded site's band",
   tick: 'a tick across a band or lane',
+  seam: 'a break across a lane, where its walk goes on across sequence left out of the graph',
   stripe: "a path's stripe, under `paths.show`",
   tip: "a line end's tip",
 }

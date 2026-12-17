@@ -278,6 +278,7 @@ Auto-generated from the marks in `renderer/types.ts` and `MARK_KINDS` in `descri
 | `lane` | `nodes`, `edges`, `arrows` | a lifted walk's lane |
 | `site` | `nodes` | a folded site's band |
 | `tick` | `nodes` | a tick across a band or lane |
+| `seam` | `nodes` | a break across a lane, where its walk goes on across sequence left out of the graph |
 | `stripe` | `nodes`, `edges` | a path's stripe, under `paths.show` |
 | `tip` | `tips` | a line end's tip |
 <!-- prettier-ignore-end -->

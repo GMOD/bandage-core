@@ -14,6 +14,7 @@ import { stepVisits } from './stepVisits'
 import { threadCount, threadLabel } from './threadKey'
 import { pushTo } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
+import { seamBp } from './walkSeams'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, PathEnds } from './gfa/walkRuns'
@@ -48,6 +49,9 @@ export interface ThreadWalk {
   end?: number
   // bp of its contig between records joined into it that step no node here
   unalignedBp?: number
+  // what lies past its ends, where a walk file states it: what says its
+  // record meets the next of its contig at a seam (walkSeams.ts)
+  ends?: PathEnds
 }
 
 export interface ThreadTrack extends ThreadWalk {
@@ -422,6 +426,7 @@ export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
               start: path.start ?? 0,
               ...(path.end === undefined ? {} : { end: path.end }),
               ...(unalignedBp > 0 ? { unalignedBp } : {}),
+              ...(at > 0 && path.ends ? { ends: path.ends } : {}),
               sequence,
               ...(at === 0
                 ? {
@@ -488,47 +493,81 @@ function memberSpansOf(records: readonly ThreadWalk[]) {
 
 // Each folded track as a thread: its name, the start and contig of its first
 // record, its end where it is that one record and the record states it, and
-// the names of its walks, from the records the fold took (`tracks`, in its input order). A record whose haplotype contig
-// has other records here is one piece of it, and its name says which, since
-// two threads of one name would be lifted as two pieces of one walk; the
-// reference's record keeps its own
+// the names of its walks, from the records the fold took (`tracks`, in its
+// input order). A record whose haplotype contig has other records here is one
+// piece of it, and its name says which, since two threads of one name are
+// lifted as two records of one walk; the reference's record keeps its own.
+// Records alone on their threads that meet at a seam (walkSeams.ts) are one
+// piece, threads of one name, so they lift as one walk: one lane, one key row.
 function threadsOfFold(fold: FoldedThreads, tracks: readonly ThreadWalk[]) {
   const origins = tracks.map(track => pathOrigin(track.name).name)
-  const records = new Map<string, number[]>()
-  origins.forEach((origin, i) => {
-    records.set(origin, [...(records.get(origin) ?? []), i])
-  })
-  const recordName = (i: number) => {
-    const same = records.get(origins[i]!)!
-    const piece =
-      [...same]
-        .sort((a, b) => tracks[a]!.start - tracks[b]!.start || a - b)
-        .indexOf(i) + 1
-    return i === 0 || same.length === 1
-      ? tracks[i]!.name
-      : `${origins[i]} piece ${piece}`
-  }
   const onTrack = fold.tracks.map((): number[] => [])
   fold.walks.forEach((walk, i) => {
     onTrack[walk.track]?.push(i)
   })
+  const alone = new Set(
+    onTrack.flatMap(held => (held.length === 1 ? [held[0]!] : [])),
+  )
+  const records = new Map<string, number[]>()
+  origins.forEach((origin, i) => {
+    pushTo(records, origin, i)
+  })
+  // each record's piece of its contig, counted from 1 in contig order, and
+  // the records of each piece
+  const pieceOf = new Map<number, number>()
+  const pieces = new Map<string, number[][]>()
+  for (const [origin, same] of records) {
+    const sorted = [...same].sort(
+      (a, b) => tracks[a]!.start - tracks[b]!.start || a - b,
+    )
+    const groups: number[][] = []
+    sorted.forEach((i, k) => {
+      const last = sorted[k - 1]
+      const group = groups.at(-1)
+      if (
+        group &&
+        last !== undefined &&
+        i > 0 &&
+        last > 0 &&
+        alone.has(i) &&
+        alone.has(last) &&
+        seamBp(tracks[last]!, tracks[i]!) !== undefined
+      ) {
+        group.push(i)
+      } else {
+        groups.push([i])
+      }
+      pieceOf.set(i, groups.length)
+    })
+    pieces.set(origin, groups)
+  }
+  const groupOf = (i: number) => pieces.get(origins[i]!)![pieceOf.get(i)! - 1]!
+  const recordName = (i: number) =>
+    i === 0 || pieces.get(origins[i]!)!.length === 1
+      ? tracks[i]!.name
+      : `${origins[i]} piece ${pieceOf.get(i)}`
   const piecesOf = new Map<string, number>()
-  for (const { haplotype } of tracks) {
-    piecesOf.set(haplotype, (piecesOf.get(haplotype) ?? 0) + 1)
+  for (const groups of pieces.values()) {
+    const haplotype = tracks[groups[0]![0]!]!.haplotype
+    piecesOf.set(haplotype, (piecesOf.get(haplotype) ?? 0) + groups.length)
   }
   return onTrack.map(held => {
     const first = held[0] ?? 0
+    const track = tracks[first]
+    const single = held.length === 1 && track !== undefined
     return {
       name: recordName(first),
-      start: tracks[first]?.start ?? 0,
-      end: held.length === 1 ? tracks[first]?.end : undefined,
-      contig: panSNContig(pathOrigin(tracks[first]?.name ?? '').name),
+      start: track?.start ?? 0,
+      end: single ? track.end : undefined,
+      contig: panSNContig(pathOrigin(track?.name ?? '').name),
       members: [...new Set(held.map(i => tracks[i]!.name))],
-      memberSpans: memberSpansOf(held.map(i => tracks[i]!)),
+      memberSpans: memberSpansOf(
+        (single ? groupOf(first) : held).map(i => tracks[i]!),
+      ),
       haplotypes: [...new Set(held.map(i => tracks[i]!.haplotype))],
       held,
-      pieces:
-        held.length === 1 ? (piecesOf.get(tracks[first]!.haplotype) ?? 1) : 1,
+      pieces: single ? (piecesOf.get(track.haplotype) ?? 1) : 1,
+      ends: single && first > 0 ? track.ends : undefined,
     }
   })
 }
@@ -818,6 +857,7 @@ export function foldedGraph(
       memberSpans: thread.memberSpans,
       variation: foldedAwayText(track.haplotypes, awaySpread(thread.held)),
       ...(thread.pieces > 1 ? { pieces: thread.pieces } : {}),
+      ...(thread.ends ? { ends: thread.ends } : {}),
     }
   })
   const pathNameOf = (track: number) => {

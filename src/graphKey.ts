@@ -54,6 +54,7 @@ import { graphPaint, rampFraction } from './renderer/graphPaint'
 import { STEP_HEADS_KEY } from './renderer/inversionSteps'
 import { KEY_NODE_INK } from './renderer/keyMotifs'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
+import { SEAM_KEY } from './renderer/seamMarks'
 import { passesKey } from './renderer/walkLanes'
 import { drawnSiteEncoding } from './siteEncoding'
 import { haplotypeName } from './threadFold'
@@ -270,6 +271,7 @@ export function drawnMarks(
     headsHaloed: false,
     stepHeads: false,
     ends: false,
+    seams: false,
     paleBand: undefined as { ink: number; px: number } | undefined,
     lengthTicks: false,
     groupTicks: false,
@@ -306,9 +308,15 @@ export function drawnMarks(
     const arrows = (batch.arrows ?? []).filter(a => inView([a]))
     const edgeCurves = batch.edgeCurves.filter(curveInView)
     const underLanes = lanesOverUnderlays(batch)
-    for (const [i, { placeholder, thickness, walk }] of nodeStrokes.entries()) {
+    for (const [i, stroke] of nodeStrokes.entries()) {
+      const { placeholder, thickness, walk } = stroke
       const counted = batch.countedLanes && walk !== undefined
-      if (!placeholder && !underLanes.has(i) && !counted) {
+      if (
+        !placeholder &&
+        !underLanes.has(i) &&
+        !counted &&
+        stroke.mark !== 'seam'
+      ) {
         marks.widthsVary ||= width !== undefined && width !== thickness
         width = thickness
       }
@@ -366,7 +374,10 @@ export function drawnMarks(
         marks.plainLink ||= !skip
       }
     }
-    const shownStrokes = nodeStrokes.filter((_, i) => shown[i])
+    marks.seams ||= nodeStrokes.some((s, i) => shown[i] && s.mark === 'seam')
+    const shownStrokes = nodeStrokes.filter(
+      (s, i) => shown[i] && s.mark !== 'seam',
+    )
     for (const { pale, tick, group, color, thickness } of shownStrokes) {
       const px = 2 * thickness
       if (pale && px > (marks.paleBand?.px ?? 0)) {
@@ -1616,6 +1627,30 @@ export function graphKey(
           }),
         ]
       : []
+  // each seam of the lifted walks, for a hover: the haplotype, the bp left
+  // out and where they lie on its contig
+  const seamHover = (o.lift?.walks ?? [])
+    .flatMap(w => {
+      const contig = w.range?.contig
+      const name =
+        w.members?.[0] === undefined
+          ? label(w.name)
+          : haplotypeName(w.members[0])
+      return (w.seams ?? []).map(
+        seam =>
+          `${name}: ${groupDigits(seam.bp)} bp the graph has no step for, ${contig ? `${contig}:` : ''}${groupDigits(seam.start + 1)}-${groupDigits(seam.end)}`,
+      )
+    })
+    .join('\n')
+  const seamEntries: GraphKeyEntry[] =
+    drawsNodes && o.marks.seams
+      ? [
+          {
+            ...entry('seam', SEAM_KEY, { kind: 'seam', ink: THREAD_INK }),
+            ...(seamHover ? { hover: seamHover } : {}),
+          },
+        ]
+      : []
   const skipEntries: GraphKeyEntry[] = o.marks.archSkip
     ? [
         entry('deletion', deletionKey(reference), {
@@ -1732,7 +1767,11 @@ export function graphKey(
     },
     { id: 'skips', group: 'Marks', entries: skipEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },
-    { id: 'line-ends', group: 'Marks', entries: lineEndEntries },
+    {
+      id: 'line-ends',
+      group: 'Marks',
+      entries: [...lineEndEntries, ...seamEntries],
+    },
     {
       id: 'exon',
       group: 'Marks',

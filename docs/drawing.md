@@ -98,6 +98,27 @@ reference outside the region, or the reference itself where the file holds more
 of it. Other line ends just stop. `ends: { show: false }` in the spec turns the
 tips off.
 
+## Seams
+
+A haplotype's contig often comes as several walk records with a short gap of the
+contig between them: `gfa-to-tabix from-gaf` opens a new record wherever an
+assembly's alignment drifts 1 kb from the graph. Where a walk file states the
+gap as one departure whose sequence it holds no step of, up to `SEAM_MAX_BP` (10
+kb), the two records meet at a seam:
+
+- A lifted walk's lane is broken there by two slashes, at the end of the node
+  the record stops on, and at the start of the next record's first node where
+  that is another place on screen.
+- The key's Marks row for it is `left out of graph`, shown while a seam is in
+  view. Its hover lists each seam's haplotype, bp and contig range.
+- Folded to threads, records that meet at seams are threads of one name, so they
+  lift as one walk: one lane, one key row. Under the fold threshold the gap is
+  folded away and the records are one thread.
+
+Records parted by more, by a gap no walk file states, or on different contigs
+stay separate: nothing is drawn between them, and as threads each keeps its own
+`piece N` name and key row.
+
 ## Walk rows and departures
 
 A walk row is a bar for one haplotype, showing how much sequence it has across

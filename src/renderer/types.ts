@@ -19,6 +19,7 @@ export const NODE_MARKS = [
   'lane',
   'site',
   'tick',
+  'seam',
   'stripe',
 ] as const
 export const LINK_MARKS = ['link', 'run', 'deletion', 'lane', 'stripe'] as const
@@ -97,6 +98,9 @@ export interface NodeStroke {
   pale?: true
   tick?: number
   group?: true
+  // on a stroke of a seam's mark (seamMarks.ts): the bp of the walk's contig
+  // the graph leaves out there
+  seam?: number
 }
 
 // One head per edge: its tip at (x, y) in layout units and its screen angle,

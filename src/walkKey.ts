@@ -74,8 +74,10 @@ export function walkKey(
     [unread, amount(unread, GAP_CAUSE_TEXT.unread)],
     [outside, amount(outside, OUTSIDE_TEXT)],
   ] as const
+  // a thread's nodes are not drawn at its own lengths, so its records' spans
+  // less the bp drawn say nothing of what it leaves out
   return {
-    gaps: gaps
+    gaps: (walk.ownLengths ? gaps : [])
       .filter(([bp]) => bp > 0)
       .map(([, text]) => `, ${text}`)
       .join(''),
