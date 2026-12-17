@@ -18,15 +18,13 @@ import { onOtherWalks } from '../otherWalks'
 import { PATH_LIGHTNESS, PATH_SATURATION, pathHueAt } from '../pathColors'
 import { drawnSiteEncoding } from '../siteEncoding'
 import {
-  DELETION_DASH_PX,
   SKIP_LEVEL_PX,
   baseEdgeCurves,
-  skipDashes,
+  longSkip,
   spanPx,
 } from '../util/edgeCurves'
 import {
   curvePointAt,
-  dashSpans,
   ownStrand,
   pathRibbonOffsets,
   polylinePx,
@@ -172,8 +170,8 @@ const MIN_SCALE_FOR_OFFSET = 1e-6
 
 // An arrowhead's size in SCREEN px, the same at every zoom since the renderer
 // expands it after the transform, and about a node wide. It grows from a plain
-// link's half-width, not the link's own: a deletion's heavier head hid the
-// dashes of a short one.
+// link's half-width, not the link's own: a deletion's heavier head hid a short
+// one.
 const ARROW_LENGTH_BASE_PX = 7
 const ARROW_LENGTH_PER_EDGE_PX = 3
 const ARROW_HALF_WIDTH_BASE_PX = 3
@@ -186,7 +184,7 @@ const MIN_LINK_HEADS = 3
 const MIN_ARROW_FIT = 0.5
 const MIN_ARROW_SCALE = 0.45
 // Along a run of links that all point one way, a head at every joint is a
-// beat as regular as a skip's dashes, so the run keeps one head per this many
+// regular beat that reads as a broken line, so the run keeps one head per this many
 // px of its length on screen, and at least one
 export const LINK_HEAD_SPACING_PX = 120
 
@@ -625,8 +623,8 @@ export interface BuildOptions {
   // their links draw dark and heavy, and everything else fades to a fraction
   // of its alpha
   highlight?: WalkLift
-  // Both scales together, and required. Every screen-metric constant here (dash
-  // period, stripe width, arrowhead angle) divides by scaleX, and everything
+  // Both scales together, and required. Every screen-metric constant here
+  // (stripe width, arrowhead angle) divides by scaleX, and everything
   // that mixes the axes needs their ratio; taking them as one value is what
   // keeps a caller from supplying an x scale and defaulting y, which draws a
   // wrong picture and reports nothing. See AxisScale.
@@ -2445,8 +2443,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   let pathRibbons = false
   const inView = (curves: BezierCurve[]) =>
     !viewportBounds || isBezierInBounds(curves, viewportBounds)
-  const dashesOf = (curves: BezierCurve[]) =>
-    dashSpans(curves, DELETION_DASH_PX / scale, yToX, viewportBounds)
   for (const ei of laidLinks) {
     const edge = graph.edges[ei]!
     const fromSegments = nodePositions[edge.from]!
@@ -2509,17 +2505,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
     const isDeletion = !!alleleSkip || (!plainLink && sharedCurves.arcs.has(ei))
     // With walks every arced skip is one solid arch in link ink, as thick as
-    // a link of its walks; without, as the rGFA track draws, one long on
-    // screen is dashed
+    // a link of its walks; without, one long on screen is a solid stroke in
+    // the near-black deletion ink at the deletion width, never dashed
     const arcPx = isDeletion ? spanPx(baseCurves, axis) : 0
-    const headed = skipDashes(arcPx)
-    const dashed = !walked && headed
+    const headed = longSkip(arcPx)
+    const wide = !walked && headed
     const arched = walked && isDeletion
     // a ribbon per walk already shows how many take the link, so only the
     // link drawn alone widens by its walks
     const ribbonThickness = connectorThickness / 2
     const edgeThickness =
-      (dashed || arched
+      (wide || arched
         ? paint.deletionWidth(edge, ei)
         : paint.linkWidth(edge, ei)) / 2
     const skips = isDeletion || (!plainLink && !!deletions?.has(ei))
@@ -2550,7 +2546,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ? {
           skip: true,
           span: arcPx,
-          ...(dashed ? { dashed: true } : {}),
           ...(arched ? { arch: true } : {}),
         }
       : {}
@@ -2563,19 +2558,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       faded = edgeFaded,
     ) => {
       const marks = { ...skipMark, ...turnMark, ...(faded && { faded }) }
-      if (!dashed) {
-        edgeCurves.push({ curves, mark, thickness, color, ...marks })
-        return
-      }
-      for (const dash of dashesOf(curves)) {
-        edgeCurves.push({
-          curves: dash.curves,
-          mark,
-          thickness,
-          color,
-          ...marks,
-        })
-      }
+      edgeCurves.push({ curves, mark, thickness, color, ...marks })
     }
     const laneStroke = (
       curves: BezierCurve[],

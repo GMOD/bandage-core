@@ -304,7 +304,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `deletions.show` | true or false | `true` | draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends |
-| `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | a deletion's width; unset, as wide as its link, dashed or arched |
+| `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | a deletion's width; unset, as wide as its link |
 
 ### `bubbles`, `paths`, `ends`, `strip`, `axis`
 

@@ -1061,7 +1061,7 @@ test("a loop's length with every spot along its loop over another node's ink is 
   expect(unlabelled).toBeUndefined()
 })
 
-// sv-19 wrote "252 bp" over a dashed skip and two crossing strokes
+// sv-19 wrote "252 bp" over a skip and two crossing strokes
 // GSTM1's 18 kb deletion, an arch over the reference it skips, said nothing
 // of its size
 const skipGraph = (bp: number, nodes: GraphNode[] = []) => ({
@@ -2113,7 +2113,7 @@ test("a gene's name on a pane with no spot clear of threads covers those running
   expect(lineMeets(partingPositions.bb, chip, 4, -79)).toBe(true)
 })
 
-// pggb's insH21 sat on the dashed arch that skips it, which hid all of the
+// pggb's insH21 sat on the arch that skips it, which hid all of the
 // arch but its ends; nothing was lifted, and only nodes and exons counted
 test("a gene's name keeps off a skip's arch as off a node, and off a plain link where a spot clear of it is as near", () => {
   const arch = {
@@ -2142,7 +2142,7 @@ test("a gene's name keeps off a skip's arch as off a node, and off a plain link 
         mark: 'link',
         thickness: 1.5,
         color: 0,
-        ...(skip && { skip, span: 100, dashed: true as const }),
+        ...(skip && { skip, span: 100 }),
       },
     ],
     edgeCurveRuns: new Map([[0, { start: 0, count: 1 }]]),

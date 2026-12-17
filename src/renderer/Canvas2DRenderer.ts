@@ -46,7 +46,7 @@ function sameFactors(
  * the fallback (that repo's agent-docs/reference/GPU_RENDERING.md). Highlighted
  * things are drawn last, in their own paths, so they sit on top of what they
  * brighten. A link that skips reference sequence is drawn over the nodes it
- * skips, since the dashes are the only mark a deletion has, and so is a link
+ * skips, since its stroke is the only mark a deletion has, and so is a link
  * turning strand against the reference, whose ends lie under the nodes it joins
  * wherever the layout puts them together, and a link the nodes would hide, its
  * ends laid apart along them (linksAlongNodes); every other plain link lies

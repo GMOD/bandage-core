@@ -209,7 +209,7 @@ test('without walks, a 2 bp replacement of 1.8 kb gets a route on each link', as
   ).toEqual([2, 3])
 })
 
-test('a 2 bp replacement of 1.8 kb gets a dashed route on each link, its feet lie apart on screen, and the two links draw as one skip where small sites are not shown', async () => {
+test('a 2 bp replacement of 1.8 kb gets a skip route on each link, its feet lie apart on screen, and the two links draw as one skip where small sites are not shown', async () => {
   const graph = replacement(2)
   const { result } = await forceLayout(graph, settings, engine)
   const id = (name: string) => graph.nodes.find(n => n.name === name)!.id

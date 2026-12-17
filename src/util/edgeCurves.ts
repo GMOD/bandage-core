@@ -27,19 +27,16 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
 
 const MIN_ARC_SPAN_PX = 1
 
-// Dash period in screen px, so a dashed arc looks the same at any zoom. Dashes
-// are geometry rather than a stroke style, because only one of the two backends
-// has one; see dashCurves.
-export const DELETION_DASH_PX = 11
-// dashSpans draws a dash, a gap and a dash at the fewest
-const MIN_DASHED_SKIP_PX = 3 * DELETION_DASH_PX
+// A skip at least this long on screen is a long one: it gets an arrowhead and,
+// without walks, the deletion width
+const LONG_SKIP_PX = 33
 
-// Whether a skip whose span on screen is `span` px holds full dashes
-export const skipDashes = (span: number) => span >= MIN_DASHED_SKIP_PX
+// Whether a skip whose span on screen is `span` px is a long one
+export const longSkip = (span: number) => span >= LONG_SKIP_PX
 
 // How much higher each skip nesting another rises than the highest it nests
 export const SKIP_LEVEL_PX = 5
-// with walks a skip too short on screen for full dashes rises at least this
+// with walks a skip too short on screen to be a long one rises at least this
 // share of its span, so a stroke a third of that span still reads as an arch
 const LOW_ARCH_SHARE = 1 / 3
 const REACH_SAMPLES = 8
@@ -50,7 +47,7 @@ const ROUTES_ARCH_ABOVE = -1
 
 // A skip's route lies on the reference it skips where most of it runs within
 // this many px of that stretch's laid line: the half width of the thickest
-// node at the defaults and a dashed skip's own
+// node at the defaults and a long skip's own
 const ALONG_STRETCH_PX = 12
 const ALONG_SAMPLES = 16
 // such a skip is drawn as an arch whose apex clears that stretch by a level
@@ -174,7 +171,7 @@ export function baseEdgeCurves(
             : undefined
         const span = routed ? spanPx(routed, axis) : 0
         const arc =
-          route && routed && walked && !skipDashes(span)
+          route && routed && walked && !longSkip(span)
             ? lowArchOf(
                 routed,
                 axis,
@@ -183,7 +180,7 @@ export function baseEdgeCurves(
                     ? archSide(routed, bypassed, nodePositions, axis)
                     : Math.sign(farthestPx(routed, axis, REACH_SAMPLES)) || 1),
               )
-            : bypassed && route && routed && skipDashes(span)
+            : bypassed && route && routed && longSkip(span)
               ? runsAlong(routed, bypassed, nodePositions, axis)
                 ? arch(
                     routed,

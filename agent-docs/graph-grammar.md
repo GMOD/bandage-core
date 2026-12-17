@@ -411,9 +411,9 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - It does so whether or not this cut folds anything, so zooming in past the
     fold keeps the threads' thickness
 - **A deletion's width is `deletions.encoding.strokeWidth`**, by `depth` or
-  `skipped`, or a value. Unset, a dashed deletion is 2.2 times a link's width,
-  `LINK_PX` where links are by a field, and an arched one as wide as a link of
-  its walks
+  `skipped`, or a value. Unset, a long deletion without walks is 2.2 times a
+  link's width, `LINK_PX` where links are by a field, and an arched one as wide
+  as a link of its walks
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
 - **`hover`** stays GGV's word: jbrowse has none, and ADR-238 refused

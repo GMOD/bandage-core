@@ -286,7 +286,6 @@ interface GraphKeyMarkRow {
   x: number
   y: number
   lineWidth: number | null
-  dash: string
   round: boolean
   color: string
   alpha: number
@@ -516,7 +515,6 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
     x: [],
     y: [],
     lineWidth: [],
-    dash: [],
     round: [],
     color: [],
     alpha: [],
@@ -540,7 +538,6 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
             x,
             y,
             lineWidth: null,
-            dash: '',
             round: false,
             ...ink(b.ink),
           })
@@ -555,7 +552,6 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
             x,
             y,
             lineWidth: s.width,
-            dash: s.dash?.join(' ') ?? '',
             round: s.round,
             ...ink(s.ink),
           })

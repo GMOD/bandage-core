@@ -362,7 +362,7 @@ function nameChip(x: number, y: number, text: string) {
 }
 
 // The key's height sets the pane the drawing has, whose fit decides which
-// skips hold their dashes, which the key lists: settled once the key leaves
+// skips are long on screen, which the key lists: settled once the key leaves
 // the drawing the pane it was laid out in
 function settled<P, T>(
   paneUnder: (header: number) => P,

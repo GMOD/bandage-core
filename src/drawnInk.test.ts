@@ -180,15 +180,14 @@ test("a skip's middle is halfway along on screen, not in layout units", () => {
   expectNear(skipMidpoints(bent, { scaleX: 1, scaleY: 3 }).get(3), 10, 10 / 3)
 })
 
-test("a dashed skip's middle counts the gaps between its dashes", () => {
-  const dashed = skipBatch([
+test('a skip drawn in pieces has its middle counted across the gaps between them', () => {
+  const pieces = skipBatch([
     {
       mark: 'deletion',
       curves: [line(0, 0, 10, 0)],
       thickness: 1,
       color: 0,
       skip: true,
-      dashed: true,
     },
     {
       mark: 'deletion',
@@ -196,7 +195,6 @@ test("a dashed skip's middle counts the gaps between its dashes", () => {
       thickness: 1,
       color: 0,
       skip: true,
-      dashed: true,
     },
     {
       mark: 'deletion',
@@ -204,10 +202,9 @@ test("a dashed skip's middle counts the gaps between its dashes", () => {
       thickness: 1,
       color: 0,
       skip: true,
-      dashed: true,
     },
   ])
-  expectNear(skipMidpoints(dashed, square).get(3), 40, 0)
+  expectNear(skipMidpoints(pieces, square).get(3), 40, 0)
 })
 
 test('a skip drawn only by lanes has its middle in the middle of the band', () => {

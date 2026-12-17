@@ -49,7 +49,7 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 ## Links, skips and region edges
 
 - Arrowheads show link direction. A simple one-way chain gets one head per
-  `LINK_HEAD_SPACING_PX`, so short nodes don't look like a dashed skip.
+  `LINK_HEAD_SPACING_PX`, so a run of heads doesn't read as a broken line.
   Branching links, skips and strand-flipping links always keep their heads
 - A skip whose route would lie over the nodes it skips (within
   `ALONG_STRETCH_PX`) is drawn as an arch instead
@@ -62,14 +62,15 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   walks, an allele is a group of nodes off the reference that two links join to
   it
 - With walks, every skip is one solid arch in link ink at its walks' width,
-  painted over the nodes (`arch` on the stroke). Without walks, as the rGFA
-  track draws, a skip long on screen is dashed as wide as its link and a short
-  one is a solid arch in the same ink. Thin dashes keep a chain of short nodes
-  off the reference, thick blocks joined by thin links, from reading as a skip.
-  The key's row is the skip's arch alone, solid with walks and dashed where any
-  skip is dashed, `skips part of GRCh38 chr6`. It says what the link does and
-  calls nothing a deletion, since a haplotype that takes it may carry new
-  sequence nearby
+  painted over the nodes (`arch` on the stroke). Without walks, every skip is a
+  solid stroke in near-black deletion ink as wide as its link, and
+  `deletions.encoding.strokeWidth` sets the width of one long on screen
+  (`longSkip`). The ink sets it apart from the grey links, and its thinness from
+  a chain of short nodes off the reference, thick blocks joined by thin links.
+  No skip is dashed. The key's row is the skip's arch alone in the ink it is
+  drawn in, `skips part of GRCh38 chr6`. It says what the link does and calls
+  nothing a deletion, since a haplotype that takes it may carry new sequence
+  nearby
 - A plain link has no key line
 - A cut of an rGFA that follows links past its window takes in reference
   segments far along the reference without the reference between, joined only by
@@ -213,12 +214,11 @@ and the shared row order compare nodes, so they leave these haplotypes out, and
 the text beside their walk rows ends with `· not compared`.
 
 - Drawn hollow and grey (`placeholder` on the node), so it can't pass for real
-  sequence, with a solid grey rim in every drawing: dashes mean a deletion or a
-  gap. Key it with `NOT_LOADED_CSS`, `NOT_LOADED_FILL_CSS` and
-  `abridgedKeyText(abridged)`, `length only: sequence not read yet`, with
-  `abridgedCountText(abridged)`, `3 of 90 haplotypes`, under it. A walk row
-  draws it as a hollow grey bar, and the tube map as a pale grey box,
-  `300 bp · length only`
+  sequence, with a solid grey rim in every drawing. Key it with
+  `NOT_LOADED_CSS`, `NOT_LOADED_FILL_CSS` and `abridgedKeyText(abridged)`,
+  `length only: sequence not read yet`, with `abridgedCountText(abridged)`,
+  `3 of 90 haplotypes`, under it. A walk row draws it as a hollow grey bar, and
+  the tube map as a pale grey box, `300 bp · length only`
 - Its length is labelled where it fits on the loop, ranked with every other
   length. Nearby placeholders share one label. `layoutLabels` returns the rest
   as `unlabelled`; pass that to `graphKey` to show

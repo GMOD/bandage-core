@@ -1,7 +1,6 @@
 import {
   computeEdgeCurves,
   curvePointAt,
-  dashCurves,
   distanceToSegment,
   edgeJoinOf,
   pathRibbonOffsets,
@@ -11,123 +10,9 @@ import {
   selfLinkOf,
   translateCurves,
 } from './geometry'
-import { maxOf, minOf } from './minMax'
-
-import type { BezierCurve } from './geometry'
 
 // isotropic: one scale for both axes, which is every layout but the row ones
 const iso = (scale = 1) => ({ scaleX: scale, scaleY: scale })
-
-// A quarter-circle-ish arc, enough to tell "on the curve" from "near the chord".
-const ARC: BezierCurve = {
-  x0: 0,
-  y0: 0,
-  cx0: 0,
-  cy0: 60,
-  cx1: 100,
-  cy1: 60,
-  x1: 100,
-  y1: 0,
-}
-
-describe('dashCurves', () => {
-  test('dashes start and end on the curve, and lie on it', () => {
-    const dashes = dashCurves([ARC], 12)
-    expect(dashes.length).toBeGreaterThan(1)
-    // A dash sits at each end, so the arc reads as attached to both nodes
-    expect(dashes[0]![0]!.x0).toBeCloseTo(ARC.x0)
-    expect(dashes[0]![0]!.y0).toBeCloseTo(ARC.y0)
-    const last = dashes[dashes.length - 1]![0]!
-    expect(last.x1).toBeCloseTo(ARC.x1)
-    expect(last.y1).toBeCloseTo(ARC.y1)
-  })
-
-  test('a dash is the sub-curve of the original, not a chord across it', () => {
-    // Two dashes over the same span must trace the same points as the whole
-    // curve does there: this is what keeps the dashed arc on the solid one's
-    // path rather than cutting corners off it.
-    const [first] = dashCurves([ARC], 1e9 / 3) // forced to the 3-span minimum
-    const t = 1 / 3
-    for (const s of [0, 0.5, 1]) {
-      const onDash = curvePointAt(first![0]!, s)
-      const onArc = curvePointAt(ARC, s * t)
-      expect(onDash.x).toBeCloseTo(onArc.x)
-      expect(onDash.y).toBeCloseTo(onArc.y)
-    }
-  })
-
-  test('y counts toward the length in x units, as in a row layout', () => {
-    const tall = { ...ARC, cy0: 6000, cy1: 6000 }
-    expect(dashCurves([tall], 12, 1 / 100).length).toBe(
-      dashCurves([{ ...ARC, cy0: 60, cy1: 60 }], 12).length,
-    )
-  })
-
-  test('bounds leave out the dashes clear of them and keep the rest as they were', () => {
-    const bounds = { minX: 40, maxX: 60, minY: -10, maxY: 100 }
-    const all = dashCurves([ARC], 2)
-    const near = dashCurves([ARC], 2, 1, bounds)
-    expect(near.length).toBeGreaterThan(0)
-    expect(near.length).toBeLessThan(all.length / 2)
-    const inBounds = all.filter(dash =>
-      dash
-        .flatMap(c => [c.x0, c.x1])
-        .some(x => x >= bounds.minX && x <= bounds.maxX),
-    )
-    for (const dash of inBounds) {
-      expect(near).toContainEqual(dash)
-    }
-    for (const dash of near) {
-      expect(all).toContainEqual(dash)
-    }
-  })
-
-  test('bounds leave out every dash whose own box is clear of them', () => {
-    const bounds = { minX: 40, maxX: 60, minY: -10, maxY: 100 }
-    const near = dashCurves([ARC], 2, 1, bounds)
-    expect(near.length).toBeGreaterThan(0)
-    for (const dash of near) {
-      const xs = dash.flatMap(c => [c.x0, c.cx0, c.cx1, c.x1])
-      expect(maxOf(xs)).toBeGreaterThanOrEqual(bounds.minX)
-      expect(minOf(xs)).toBeLessThanOrEqual(bounds.maxX)
-    }
-  })
-
-  test('a length or a period that is not finite dashes nothing', () => {
-    expect(dashCurves([{ ...ARC, cx0: Infinity }], 12)).toEqual([])
-    expect(dashCurves([{ ...ARC, cy1: NaN }], 12)).toEqual([])
-    expect(dashCurves([ARC], 0)).toEqual([])
-  })
-
-  test('bounds clear of the whole curve leave no dashes', () => {
-    const away = { minX: 500, maxX: 600, minY: 500, maxY: 600 }
-    expect(dashCurves([ARC], 2, 1, away)).toEqual([])
-  })
-
-  test('a shorter period gives more dashes', () => {
-    expect(dashCurves([ARC], 6).length).toBeGreaterThan(
-      dashCurves([ARC], 30).length,
-    )
-  })
-  test('the pattern runs across a line of short curves', () => {
-    // twenty 5-unit pieces dashed at a 20-unit period: dashing each piece on
-    // its own would put three spans in every 5 units and read as solid
-    const pieces = Array.from({ length: 20 }, (_, i) => ({
-      x0: i * 5,
-      y0: 0,
-      cx0: i * 5 + 1,
-      cy0: 0,
-      cx1: i * 5 + 4,
-      cy1: 0,
-      x1: i * 5 + 5,
-      y1: 0,
-    }))
-    const dashes = dashCurves(pieces, 20)
-    expect(dashes).toHaveLength(3)
-    expect(dashes[0]![0]!.x0).toBeCloseTo(0)
-    expect(dashes.at(-1)!.at(-1)!.x1).toBeCloseTo(100)
-  })
-})
 
 describe('routedEdgeCurves', () => {
   const from = [

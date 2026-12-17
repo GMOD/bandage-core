@@ -1,15 +1,10 @@
-import { LINK_PX } from '../grammar/channels'
 import { abgrAlpha, abgrHex, packAbgr } from './colorBits'
 import { tipArms, tipStroke } from './looseEnds'
 
 import type { GraphKeySwatch } from '../graphKey'
 
 export type KeyMotifSwatch =
-  | {
-      kind: 'skip'
-      ink: number
-      dashed: boolean
-    }
+  | { kind: 'skip'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
 
 export const isMotifSwatch = (
@@ -27,7 +22,6 @@ const ARCH_SPREAD_PX = 4
 const LINE_END_STUB_PX = 17
 const LINE_END_HALF_WIDTH = 0.75
 const ARCH_STROKE_PX = 1.5
-const DASH: readonly [number, number] = [4, 3]
 
 interface Point {
   x: number
@@ -48,19 +42,17 @@ const stroke = (
     ink: number
     width: number
     curve?: boolean
-    dash?: readonly [number, number]
     round?: boolean
   },
 ) => ({
   points,
   curve: o.curve ?? false,
   width: o.width,
-  dash: o.dash,
   round: o.round ?? false,
   ink: o.ink,
 })
 
-function skipMotif(ink: number, dashed: boolean) {
+function skipMotif(ink: number) {
   const middle = ARCH_RISE_PX / 3
   const top = middle - ARCH_RISE_PX
   return {
@@ -77,8 +69,7 @@ function skipMotif(ink: number, dashed: boolean) {
         {
           ink,
           curve: true,
-          width: dashed ? LINK_PX : ARCH_STROKE_PX,
-          ...(dashed ? { dash: DASH } : {}),
+          width: ARCH_STROKE_PX,
         },
       ),
     ],
@@ -113,7 +104,7 @@ function lineEndMotif(ink: number, node: number) {
 
 export const keyMotif = (swatch: KeyMotifSwatch) =>
   swatch.kind === 'skip'
-    ? skipMotif(swatch.ink, swatch.dashed)
+    ? skipMotif(swatch.ink)
     : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>
@@ -145,7 +136,7 @@ export function motifSvg(motif: KeyMotif) {
     .join('')}${motif.strokes
     .map(
       s =>
-        `<path d="${motifPath(s)}" fill="none" ${inkAttrs('stroke', s.ink)} stroke-width="${s.width}"${s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : ''}${s.round ? ' stroke-linecap="round" stroke-linejoin="round"' : ''}/>`,
+        `<path d="${motifPath(s)}" fill="none" ${inkAttrs('stroke', s.ink)} stroke-width="${s.width}"${s.round ? ' stroke-linecap="round" stroke-linejoin="round"' : ''}/>`,
     )
     .join('')}`
 }

@@ -5,6 +5,7 @@ import { maxOf, minOf } from '../util/minMax'
 import { Canvas2DRenderer } from './Canvas2DRenderer'
 import {
   EDGE_DEFAULT_COLOR,
+  EDGE_DELETION_COLOR,
   REFERENCE_RAMP_MAX_HUE,
   buildGeometry,
   geometryFold,
@@ -1184,7 +1185,7 @@ describe('arrowhead placement', () => {
     }
   }
 
-  test('with walks a skip three dashes long on screen is one solid arch in link ink, with a head', () => {
+  test('with walks a skip long on screen is one solid arch in link ink, with a head', () => {
     const { strokes, heads } = skipAt(4, [])
     expect(strokes).toHaveLength(1)
     expect(strokes[0]).toMatchObject({
@@ -1196,38 +1197,39 @@ describe('arrowhead placement', () => {
   })
 
   // HG02055's 50 bp skip at chr1:27,853,212, about 27 px there, drew as two
-  // or three heavy dashes under a head: a black dart on the backbone; the
-  // owner found dashes over a short span ugly
-  test('with walks a skip shorter than three dashes on screen is one solid arch as thick as a link, with no head', () => {
+  // or three heavy strokes under a head: a black dart on the backbone
+  test('with walks a skip short on screen is one solid arch as thick as a link, with no head', () => {
     for (const scale of [0.6, 2.7, 3.2]) {
       const { strokes, heads } = skipAt(scale, [])
       expect(strokes).toHaveLength(1)
       expect(strokes[0]).toMatchObject({ thickness: 1, skip: true, arch: true })
-      expect(strokes[0]!.dashed).toBeUndefined()
       expect(heads).toBe(0)
     }
   })
 
-  test('in a graph without walks, as the rGFA track draws, a skip shorter than three dashes on screen is one plain stroke with no head, and a dashed one is as wide as it', () => {
-    for (const scale of [0.6, 2.7, 3.2]) {
+  // No dashed lines (jbrowse-components ADR-268): a skip without walks was
+  // chopped into dashes once long on screen, one stroke a dash
+  test('in a graph without walks every skip is one solid stroke in the deletion ink, short or long on screen, a long one with a head', () => {
+    for (const scale of [0.6, 2.7, 3.2, 4, 40]) {
       const { strokes, heads } = skipAt(scale, [], simpleGraph)
       expect(strokes).toHaveLength(1)
-      expect(strokes[0]!.thickness).toBe(1)
-      expect(strokes[0]!.dashed).toBeUndefined()
-      expect(heads).toBe(0)
+      expect(strokes[0]).toMatchObject({
+        thickness: 1,
+        skip: true,
+        color: EDGE_DELETION_COLOR,
+      })
+      expect(strokes[0]!.arch).toBeUndefined()
+      expect(heads).toBe(scale >= 4 ? 1 : 0)
     }
-    const { strokes } = skipAt(4, [], simpleGraph)
-    expect(strokes.length).toBeGreaterThanOrEqual(2)
-    expect(strokes.every(s => s.thickness === 1 && s.dashed)).toBe(true)
   })
 
-  test('deletions.encoding.strokeWidth sets how thick a deletion is drawn, dashed or arched', () => {
+  test('deletions.encoding.strokeWidth sets how thick a deletion is drawn, long without walks or arched', () => {
     const wide: GraphSpec = {
       deletions: { encoding: { strokeWidth: { value: 3 } } },
     }
-    const dashed = skipAt(4, [], simpleGraph, wide).strokes
-    expect(dashed.length).toBeGreaterThanOrEqual(2)
-    expect(dashed.every(s => s.thickness === 1.5 && s.dashed)).toBe(true)
+    expect(skipAt(4, [], simpleGraph, wide).strokes).toEqual([
+      expect.objectContaining({ thickness: 1.5, skip: true }),
+    ])
     expect(skipAt(4, [], walked, wide).strokes[0]).toMatchObject({
       thickness: 1.5,
       arch: true,

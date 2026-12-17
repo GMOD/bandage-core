@@ -424,7 +424,7 @@ test('a frequency table names segments over what the walks give', async () => {
   expect(d.nodeInfo.frequency[d.nodeInfo.name.indexOf(name)]).toBe(0.125)
 })
 
-test('the dashed key is there only when a drawn deletion stays dashed', async () => {
+test('the skip key is there only when a drawn deletion stays a skip', async () => {
   const gfa = [
     ...[100, 10, 100].map((n, id) => `S\t${id}\t${'A'.repeat(n)}`),
     'P\tref#0#chr\t0+,1+,2+\t*',
@@ -462,7 +462,7 @@ test("the figure data holds each motif swatch's blocks and strokes as keyMotif d
     await gfaFigureData(gfa, 'skip', { layout: { engine: 'stress' } })
   ).meta
   const row = graphKey.key.indexOf('deletion')
-  const motif = keyMotif({ kind: 'skip', ink: 0, dashed: false })
+  const motif = keyMotif({ kind: 'skip', ink: 0 })
   expect(graphKey.motifWidth[row]).toBe(motif.width)
   const parts = (shape: string) =>
     graphKeyMarks.part.filter(
@@ -476,9 +476,7 @@ test("the figure data holds each motif swatch's blocks and strokes as keyMotif d
     graphKeyMarks.shape[i] === 'curve' ? [{ x, y: graphKeyMarks.y[i] }] : [],
   )
   expect(curve).toEqual(motif.strokes[0]!.points)
-  expect(
-    graphKeyMarks.dash.find((_, i) => graphKeyMarks.shape[i] === 'curve'),
-  ).toBe('')
+  expect(graphKeyMarks).not.toHaveProperty('dash')
 })
 
 test('the key says what the shares count only where the labels write one', async () => {

@@ -51,8 +51,6 @@ export interface EdgeCurveBatch {
   // a skip's span on screen as built, 0 where it falls back to a plain link;
   // skips paint longest first
   span?: number
-  // a skip drawn dashed, as a graph without walks draws one long on screen
-  dashed?: true
   // a skip drawn as one solid arch, as a graph with walks draws every one
   arch?: true
   // a stroke of a link between two reference nodes reading one as the
@@ -187,8 +185,8 @@ export interface TransformUniform {
   // Required rather than defaulted: a caller that omits it draws a picture that
   // is right on one class of display and wrong on the other, and reports
   // nothing either way. Every screen-metric constant in the geometry builder is
-  // quoted in css px — the dash period, the path-stripe floor, the arrowhead,
-  // both thicknesses.
+  // quoted in css px — the path-stripe floor, the arrowhead, both
+  // thicknesses.
   dpr: number
 }
 

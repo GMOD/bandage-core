@@ -64,6 +64,7 @@ import {
   threadCount,
   threadLabel,
 } from './threadKey'
+import { longSkip } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { addTo } from './util/groups'
 import { segmentMeetsBox } from './util/hitDetection'
@@ -90,7 +91,7 @@ import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { Bounds } from './pipeline'
 import type { ReferenceRamp } from './renderer/graphPaint'
 import type { KeyMotifSwatch } from './renderer/keyMotifs'
-import type { RenderBatch } from './renderer/types'
+import type { EdgeCurveBatch, RenderBatch } from './renderer/types'
 import type { DrawnSite } from './siteEncoding'
 import type { Graph, LayoutResult } from './types'
 import type { BezierCurve } from './util/geometry'
@@ -201,9 +202,19 @@ export function lanesOverUnderlays(
   return lanes
 }
 
+// A skip a graph without walks draws long on screen, at the deletion width
+// rather than its link's
+const wideSkip = ({
+  skip,
+  arch,
+  walk,
+  span,
+}: Pick<EdgeCurveBatch, 'skip' | 'arch' | 'walk' | 'span'>) =>
+  !!skip && !arch && walk === undefined && longSkip(span ?? 0)
+
 // The classes of mark a drawing's batches hold, which the key names: a skip
-// as its arch, dashed, or one plain stroke where its span on screen is too
-// short to hold the dashes; a node hollow for the bp a cut did not load; a node or link in
+// as its arch, long on screen at the deletion width, or one plain stroke where
+// its span on screen is short; a node hollow for the bp a cut did not load; a node or link in
 // no lifted walk's lane, which under a lift is faded; a node in the
 // off-reference charcoal, plain or in a lane; a lane's second thread through a
 // node; nodes of more than one thickness; each lifted walk's passes, by lane;
@@ -238,7 +249,7 @@ export function drawnMarks(
   view?: Bounds,
 ) {
   const marks = {
-    dashedSkip: false,
+    longSkip: false,
     archSkip: false,
     shortSkip: false,
     placeholder: false,
@@ -299,8 +310,9 @@ export function drawnMarks(
       }
     }
     marks.widthsVary ||= !!batch.nodeThicknessesVary
-    for (const { thickness, walk, dashed } of batch.edgeCurves) {
-      if (walk === undefined && !dashed) {
+    for (const stroke of batch.edgeCurves) {
+      const { thickness, walk } = stroke
+      if (walk === undefined && !wideSkip(stroke)) {
         marks.linkWidthsVary ||=
           linkWidth !== undefined && linkWidth !== thickness
         linkWidth = thickness
@@ -340,11 +352,13 @@ export function drawnMarks(
         marks.foldedSkips.add(edge)
       }
     }
-    for (const { skip, dashed, arch, walk } of edgeCurves) {
+    for (const stroke of edgeCurves) {
+      const { skip, arch, walk } = stroke
       if (walk === undefined) {
-        marks.dashedSkip ||= !!skip && !!dashed
+        const wide = wideSkip(stroke)
+        marks.longSkip ||= wide
         marks.archSkip ||= !!skip && !!arch
-        marks.shortSkip ||= !!skip && !dashed && !arch
+        marks.shortSkip ||= !!skip && !wide && !arch
         marks.plainLink ||= !skip
       }
     }
@@ -1509,7 +1523,7 @@ export function graphKey(
       : []
   const deletionField = o.spec.deletions?.encoding?.strokeWidth?.field
   const deletionValues =
-    deletionField && drawsNodes && (o.marks.archSkip || o.marks.dashedSkip)
+    deletionField && drawsNodes && (o.marks.archSkip || o.marks.longSkip)
       ? deletionEdges(graph)
           .filter(d => !o.marks.foldedSkips.has(d.edgeIndex))
           .map(d =>
@@ -1594,15 +1608,13 @@ export function graphKey(
         entry('deletion', deletionKey(reference), {
           kind: 'skip',
           ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
-          dashed: false,
         }),
       ]
-    : o.marks.dashedSkip || o.marks.shortSkip
+    : o.marks.longSkip || o.marks.shortSkip
       ? [
           entry('deletion', deletionKey(reference), {
             kind: 'skip',
             ink: skipInk,
-            dashed: o.marks.dashedSkip,
           }),
         ]
       : []

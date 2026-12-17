@@ -184,7 +184,6 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
   }, 120_000)
 })
 
-// the owner: a dashed arch over a short span looks bad
 test.each([40, 60])(
   'with walks a skip spanning %d px is one unbroken stroke in link ink, as thick as a link of its walks, with its head in link ink',
   px => {
@@ -207,7 +206,6 @@ test.each([40, 60])(
       arch: true,
       color: EDGE_DEFAULT_COLOR,
     })
-    expect(strokes[0]!.dashed).toBeUndefined()
     const link = batch.edgeCurveRuns.get(
       graph.edges.findIndex(e => e.from === 'r1+' && e.to === 'r2+'),
     )!

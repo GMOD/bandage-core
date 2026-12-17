@@ -84,7 +84,7 @@ function loadedReference(nodes: readonly AnchoredNode[]) {
 }
 
 // The links an allele shorter than the reference it replaces is padded on, by
-// route nodes drawn dashed, to the length of that reference
+// route nodes drawn as skips, to the length of that reference
 export function paddedFeet(cut: Graph) {
   const graph = unclipped(cut)
   return graph.paths?.length ? walkFeet(graph) : linkFeet(graph)

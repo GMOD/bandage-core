@@ -1,7 +1,7 @@
 import { isBackbone } from './anchoredNodes'
 import { tipArms, tipStroke } from './renderer/looseEnds'
 import { BoxGrid, cellSizeFrom } from './util/SpatialIndex'
-import { skipDashes } from './util/edgeCurves'
+import { longSkip } from './util/edgeCurves'
 import { curveBounds } from './util/geometry'
 import { segmentMeetsBox } from './util/hitDetection'
 import { flattenedPx } from './util/strokeCover'
@@ -257,7 +257,7 @@ export function widestStroke(batch: InkBatch, nodes: Iterable<string>) {
 }
 
 // The point halfway along a run of strokes as they lie on screen, in layout
-// units, gaps between dashes counted as part of the way
+// units, gaps between strokes counted as part of the way
 function halfwayAlong(strokes: readonly EdgeCurveBatch[], axis: AxisScale) {
   const line = strokes.flatMap(s =>
     s.curves.flatMap(c =>
@@ -355,12 +355,12 @@ function linePoints({ shape }: InkPiece) {
     : [shape.a, shape.b]
 }
 
-// A skip counts as an arch where it is drawn as one, long enough on screen
-// for dashes; a shorter one, or one drawn as a plain link, is a plain link
+// A skip counts as an arch where it is drawn as one, long on screen; a shorter
+// one, or one drawn as a plain link, is a plain link
 const linkKind = (stroke: EdgeCurveBatch) =>
   stroke.walk !== undefined
     ? 'thread'
-    : stroke.skip && skipDashes(stroke.span ?? 0)
+    : stroke.skip && longSkip(stroke.span ?? 0)
       ? 'skip'
       : 'link'
 

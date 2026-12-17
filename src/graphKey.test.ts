@@ -29,7 +29,11 @@ import { withFrequencies } from './nodeWidths'
 import { anchorGraph } from './pathAnchoring'
 import { drawingBounds, fitTransform, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
-import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
+import {
+  EDGE_DEFAULT_COLOR,
+  EDGE_DELETION_COLOR,
+  buildGeometry,
+} from './renderer/GeometryBuilder'
 import {
   FADED_ALPHA,
   REFERENCE_RAMP_ALT_COLOR,
@@ -328,7 +332,6 @@ test('each skip row is there only where the drawing holds that mark', () => {
   )
 })
 
-// the owner: a dashed arch over a short span looks bad
 test('with walks the one skip row is a solid arch in link ink, long on screen or short, with no short-skip row', () => {
   for (const width of [600, 120]) {
     const skipRows = keyOf(SKIPPED, { width })
@@ -337,7 +340,7 @@ test('with walks the one skip row is a solid arch in link ink, long on screen or
     expect(skipRows).toHaveLength(1)
     expect(skipRows[0]).toMatchObject({
       key: 'deletion',
-      swatch: { kind: 'skip', ink: EDGE_DEFAULT_COLOR, dashed: false },
+      swatch: { kind: 'skip', ink: EDGE_DEFAULT_COLOR },
     })
   }
 })
@@ -355,24 +358,25 @@ test("a skip's swatch is its arch alone, which no colour of the ramp sits under"
   }
 })
 
-test('without walks one skip row keys the dashes, which the short solid arches go under unnamed, and the solid arch alone where every skip is short', () => {
+test('without walks one skip row keys the long skips and the short alike, a solid arch in the deletion ink', () => {
   const { layout, batch } = drawn(SKIPPED)
-  const rowOf = (dashedSkip: boolean, shortSkip: boolean) =>
+  const rowOf = (longSkip: boolean, shortSkip: boolean) =>
     graphKey(SKIPPED, layout, {
       spec: sceneSpec(SKIPPED),
-      marks: { ...drawnMarks([batch]), archSkip: false, dashedSkip, shortSkip },
+      marks: { ...drawnMarks([batch]), archSkip: false, longSkip, shortSkip },
     }).find(section => section.id === 'skips')?.entries
-  expect(rowOf(true, true)).toHaveLength(1)
-  expect(rowOf(true, true)?.[0]).toMatchObject({
-    text: 'skips part of GRCh38 chr6',
-    swatch: { dashed: true },
-  })
-  expect(rowOf(false, true)).toHaveLength(1)
-  expect(rowOf(false, true)?.[0]).toMatchObject({
-    text: 'skips part of GRCh38 chr6',
-    swatch: { dashed: false },
-  })
-  expect(rowOf(true, false)?.[0]?.text).toBe('skips part of GRCh38 chr6')
+  for (const [long, short] of [
+    [true, true],
+    [false, true],
+    [true, false],
+  ] as const) {
+    expect(rowOf(long, short)).toEqual([
+      expect.objectContaining({
+        text: 'skips part of GRCh38 chr6',
+        swatch: { kind: 'skip', ink: EDGE_DELETION_COLOR },
+      }),
+    ])
+  }
 })
 
 test('under a lift each skip row shows the ink its skips are stroked in', () => {
@@ -397,7 +401,7 @@ test('under a lift each skip row shows the ink its skips are stroked in', () => 
   }
 })
 
-test('drawn marks read a skip stroked as its arch as arched, one stroked dashed as dashed and one stroked plain as short, leaving lanes to their walks', () => {
+test('drawn marks read a skip stroked as its arch as arched, one long on screen without an arch as long and a shorter as short, leaving lanes to their walks', () => {
   const curve = (o: object) => ({
     curves: [],
     mark: 'deletion' as const,
@@ -410,28 +414,29 @@ test('drawn marks read a skip stroked as its arch as arched, one stroked dashed 
   for (const span of [200, 5]) {
     expect(marks([curve({ skip: true, span, arch: true })])).toMatchObject({
       archSkip: true,
-      dashedSkip: false,
+      longSkip: false,
       shortSkip: false,
       plainLink: false,
     })
   }
-  for (const span of [200, 5]) {
-    expect(marks([curve({ skip: true, span, dashed: true })])).toMatchObject({
-      dashedSkip: true,
-      shortSkip: false,
-      plainLink: false,
-    })
-  }
-  for (const span of [5, 0]) {
+  for (const span of [200, 33]) {
     expect(marks([curve({ skip: true, span })])).toMatchObject({
-      dashedSkip: false,
+      longSkip: true,
+      shortSkip: false,
+      plainLink: false,
+    })
+  }
+  for (const span of [32, 5, 0]) {
+    expect(marks([curve({ skip: true, span })])).toMatchObject({
+      longSkip: false,
       shortSkip: true,
       plainLink: false,
     })
   }
-  expect(
-    marks([curve({ skip: true, span: 200, dashed: true, walk: 0 })]),
-  ).toMatchObject({ dashedSkip: false, shortSkip: false })
+  expect(marks([curve({ skip: true, span: 200, walk: 0 })])).toMatchObject({
+    longSkip: false,
+    shortSkip: false,
+  })
 })
 
 test("a hollow node's thickness is not a thickness the nodes vary by", () => {
@@ -1861,7 +1866,7 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
   ['short solid skips only', SKIPPED, () => ({ width: 120 })],
   ['a skip too short on screen to arc', SKIPPED, unarced],
   [
-    'a lifted walk beside a dashed skip it does not take',
+    'a lifted walk beside a long skip it does not take',
     SKIPPED,
     g => ({ lift: lifting(g, [REF]) }),
   ],
@@ -1881,7 +1886,7 @@ const CUTS: [string, Graph, (g: Graph) => Scene][] = [
       layout: layoutModeByValue('anchored').run(g, undefined)!,
     }),
   ],
-  ['a dashed skip under the ramp', SKIPPED, () => ({ spec: BY_POSITION })],
+  ['a long skip under the ramp', SKIPPED, () => ({ spec: BY_POSITION })],
 ]
 
 test.each(CUTS)(
