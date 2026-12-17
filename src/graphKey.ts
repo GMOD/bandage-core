@@ -1646,7 +1646,12 @@ export function graphKey(
     drawsNodes && o.marks.seams
       ? [
           {
-            ...entry('seam', SEAM_KEY, { kind: 'seam', ink: THREAD_INK }),
+            ...entry('seam', SEAM_KEY, {
+              kind: 'lineEnd',
+              ink: THREAD_INK,
+              node: KEY_NODE_INK,
+              seam: true,
+            }),
             ...(seamHover ? { hover: seamHover } : {}),
           },
         ]
