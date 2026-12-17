@@ -1,3 +1,36 @@
+## [31.7.0](https://github.com/GMOD/bandage-core/compare/v31.6.0...v31.7.0) (2026-12-17)
+
+### Other Changes
+
+- At a scale an exon's outline ends where the exon does, flat across the node, and one too short to show the node inside is a solid tick ([7b9ac5e](https://github.com/GMOD/bandage-core/commit/7b9ac5ebfa404ed5c3935eb1f8b1dbc716753aa4))
+
+  The outline was a stroke with round caps, which ran past its exons by half
+  its own width: some 50 px a side over five lifted lanes, so at 1.4 Mb on BXD
+  some twenty genes' outlines ran together into one loop the key called exon,
+  and 3eb68cc3's lengthening of short ones made that certain. The outline now
+  runs one line's width past its exons, whatever the node's width. Exons join
+  only where their outlines would touch, and none is lengthened or dropped. With
+  no scale, as in a figure, outlines keep their round ends.
+- An exon outline's ends stay parallel where a thick band bends ([4dad997](https://github.com/GMOD/bandage-core/commit/4dad99744eca72fc5a179e86a2cb13fc7a34e5b2))
+
+  A corner within half the outline's width of an end fanned the stroke out
+  across it: on BXD under FMMM, where five lifted lanes are 100 px thick, short
+  exons on a bend drew as gold wedges or boxes open at one side. Such corners are
+  left out, so an exon shorter than the outline is wide is drawn along its chord.
+  So are an exon's own ends inside the ends run past them, which a path's two
+  decimals could set at any angle to each other.
+- A haplotype's walk records of one contig fold as one thread where the walk hops from one to the next across less than the fold threshold of its own sequence, in the cut and the runs routes alike, the contig between counted as a smaller difference not drawn ([c11a8d9](https://github.com/GMOD/bandage-core/commit/c11a8d9e127686a5bb4253c07e49b0195ecaa50d))
+
+  gfa-to-tabix from-gaf splits an assembly's walk wherever its alignment drifts 1 kb from the graph, so on the mouse minigraph graph 15 of 18 strains were in pieces over 3 Mb of chr9, each piece a thread of its own colour, lane and key row, and a haplotype looked to end where another began. Records join where both step the reference, no departure is stated between them or the one stated crosses a break between walk records, and the bp between (the contig gap and the nodes off the reference at their facing ends) is under the threshold, as graph-fold leaves out any difference under it
+- On a force drawing a bubble's chip stands clear of the drawing where a spot near its own is ([41ebe9f](https://github.com/GMOD/bandage-core/commit/41ebe9fef739303764f4262f049f02186d23a287))
+
+  Chips kept off each other but never off the ink, and the second of two close
+  together stacked down: under stress, which holds the reference straight, the
+  KIV-2 array's chips stood on the reference line and its 22.2 kb skip's arch. A
+  chip now pays to cover ink, and may slide 60 px or stack up as well as down to
+  avoid it. On a row layout it keeps its spot in the band above the top row.
+- The changelog leaves out the break mark that no release carried, its commits and their reverts ([0602d19](https://github.com/GMOD/bandage-core/commit/0602d19a9c6e1e3f5e13d56fcfa333026116fae1))
+
 ## [31.6.0](https://github.com/GMOD/bandage-core/compare/v31.5.0...v31.6.0) (2026-12-17)
 
 ### Documentation
