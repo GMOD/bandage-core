@@ -7,6 +7,7 @@ import { hollowStatusOf } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
+import { exonStretches } from './genes/exonOutline'
 import { departureTable } from './gfa/departures'
 import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
@@ -776,6 +777,54 @@ test('an exon is keyed only where its outline meets the view the pane shows', ()
   expect(keyed()).toContain('exon')
   expect(keyed(middleOf(layout, id))).toContain('exon')
   expect(keyed(middleOf(layout, other))).not.toContain('exon')
+})
+
+// An outline too short on screen to draw as more than a ring is not drawn
+// (exonStretches at a scale), so the key does not name it either
+test('an exon is keyed only where the outlines drawn hold it', () => {
+  const { layout, batch, fit } = drawn(graph)
+  const id = graph.nodes.find(n => n.name === 'v1')!.id
+  const line = layout.nodePositions[id]!
+  const exonPin = {
+    gene: {
+      name: 'G',
+      refName: 'chr6',
+      start: 0,
+      end: 9,
+      strand: 1,
+      exons: [{ start: 1, end: 3 }],
+    },
+    exons: 'M0,0',
+    exonsByNode: [{ nodeId: id, d: 'M0,0', stretches: [line] }],
+    nodeIds: new Set([id]),
+    at: line[0]!,
+    covered: 1,
+    anchored: 1,
+    body: [],
+    onReference: true,
+    walks: 1,
+  }
+  const keyed = (scale: number) =>
+    graphKey(graph, layout, {
+      spec: sceneSpec(graph),
+      marks: drawnMarks([batch]),
+      genePins: [exonPin],
+      exons: exonStretches(
+        [exonPin],
+        () => 0,
+        undefined,
+        undefined,
+        undefined,
+        {
+          scaleX: scale,
+          scaleY: scale,
+        },
+      ),
+    })
+      .flatMap(section => section.entries)
+      .map(entry => entry.text)
+  expect(keyed(fit.scale)).toContain('exon')
+  expect(keyed(0.01)).not.toContain('exon')
 })
 
 test("the view a key keys is the pane under the reference strip, the key's column included", () => {
@@ -2610,4 +2659,22 @@ test('the key rounds the bound folded sites are under up to two figures, so it s
     '23 sites under 11 kb folded, 4 carried by most haplotypes',
     '2 sites under 110 kb folded, 1 carried by most haplotypes',
   ])
+})
+
+// A walk lifted in the cut but drawn wholly outside the pane is not keyed:
+// every key row names a mark the reader can see. a1 is alt's alone
+test('a lifted walk is keyed only where a stroke of its lane meets the view', () => {
+  const lift = lifting(graph, [REF, ALT])
+  const { layout, batch } = drawn(graph, { lift })
+  const a1 = graph.nodes.find(n => n.name === 'a1')!.id
+  const walkRows = (view?: Bounds) =>
+    graphKey(graph, layout, {
+      lift,
+      spec: sceneSpec(graph, { lift }),
+      marks: drawnMarks([batch], view),
+    })
+      .find(section => section.id === 'walks')
+      ?.entries.map(entry => entry.key)
+  expect(walkRows()).toEqual([`walk-${REF}`, `walk-${ALT}`])
+  expect(walkRows(middleOf(layout, a1))).toEqual([`walk-${ALT}`])
 })

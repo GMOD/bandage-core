@@ -161,7 +161,7 @@ lists the strings.
 | `EXON_COLOR` | The gold of the exon outlines |
 | `EXON_LINE_PX` | The px width of an exon outline's line |
 | `exonOutlineTree(stretches, o)` | The gold outlines round `exonStretches` as an element tree |
-| `exonStretches(pins, halfWidthPx, lift, pathOf, folded)` | The stretches of node under exons |
+| `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale)` | The stretches of node under exons |
 | `genePins(graph, genes, positions, stranded)` | Where each gene lies on the laid-out nodes. `stranded` is the layout's own `stranded`, which a force layout sets |
 | `genesOverNode(pins, nodeId)` | The names of the genes over a node, for its hover |
 | `hasGeneSymbol(name)` | Whether a gene name is a symbol, not an identifier such as `ENSG00000198670` |

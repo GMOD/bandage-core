@@ -73,6 +73,7 @@ import { fadedKey } from './walkHighlight'
 import { rangeText, walkKey } from './walkKey'
 
 import type { KeyMedium, KeyedAbridged } from './abridgedKey'
+import type { ExonStretch } from './genes/exonOutline'
 import type { GenePin } from './genes/genePins'
 import type { FieldValue } from './grammar/scale'
 import type {
@@ -226,11 +227,13 @@ const wideSkip = ({
 // lifted walk's lane on a skip is its walk's, keyed by the walk. Where a pane
 // shows part of the drawing, `view`, in layout units, a mark counts only where
 // a stroke of it meets the view, a folded site or short skip only where its
-// place lies in it, and `nodes` holds the nodes a stroke of their own draws
-// there, which the key's node thicknesses and exons are read off. Whether the
-// nodes vary in thickness is the whole drawing's, as the batch states it for
-// nodes a viewport culled too, so a view of one thickness still keys what it
-// shows, and so is whether its links are ribbons.
+// place lies in it, `nodes` holds the nodes a stroke of their own draws
+// there, which the key's node thicknesses and exons are read off, and `lanes`
+// the lifted walks' lanes a node or link stroke draws there, the only walks
+// the key gives a row. Whether the nodes vary in thickness is the whole
+// drawing's, as the batch states it for nodes a viewport culled too, so a view
+// of one thickness still keys what it shows, and so is whether its links are
+// ribbons.
 export function drawnMarks(
   batches: readonly (Pick<RenderBatch, 'edgeCurves' | 'nodeStrokes'> &
     Partial<
@@ -275,6 +278,7 @@ export function drawnMarks(
     foldedUnderBp: 0,
     foldedSites: new Map<string, boolean>(),
     nodes: undefined as Set<string> | undefined,
+    lanes: view && new Set<number>(),
     view,
   }
   const inView = (points: readonly { x: number; y: number }[]) =>
@@ -392,6 +396,9 @@ export function drawnMarks(
         if (walk !== undefined && walkPass >= 0) {
           addTo(marks.passes, walk, walkPass)
         }
+        if (walk !== undefined) {
+          marks.lanes?.add(walk)
+        }
       }
     }
     for (const { walk, against, halo, step } of arrows) {
@@ -479,6 +486,9 @@ export interface GraphKeyOptions {
   // the marks the drawing holds: drawnMarks of its batches
   marks: DrawnMarks
   genePins?: readonly GenePin[]
+  // the exon outlines drawn, exonStretches of the pins, which the key's exon
+  // row is read off in place of every exon the pins lay out
+  exons?: readonly Pick<ExonStretch, 'gene' | 'nodeId' | 'stretches'>[]
   // where the genes came from, named after their outline's entry
   genesFrom?: string
   // the halos drawn, each keyed where a node it rings is drawn in the view
@@ -1314,6 +1324,9 @@ export function graphKey(
     ...(o.panels
       ? []
       : (o.lift?.walks ?? []).flatMap((w, lane) => {
+          if (o.marks.lanes && !o.marks.lanes.has(lane)) {
+            return []
+          }
           const own = walkKeyEntry(w, label(w.name), walkReference, o.medium)
           const channel = o.spec.walks?.find(walk => walk.name === w.name)
             ?.encoding?.color
@@ -1620,14 +1633,21 @@ export function graphKey(
       : []
 
   const { nodes: shown, view } = o.marks
-  const marked = (o.genePins ?? []).filter(pin =>
-    pin.exonsByNode.some(
-      ({ nodeId, stretches }) =>
-        (!shown || shown.has(nodeId)) &&
-        (!view || stretches.some(stretch => lineMeetsView(stretch, view))),
-    ),
+  const marked = new Set(
+    (
+      o.exons ??
+      (o.genePins ?? []).flatMap(({ gene, exonsByNode }) =>
+        exonsByNode.map(e => ({ ...e, gene })),
+      )
+    )
+      .filter(
+        ({ nodeId, stretches }) =>
+          (!shown || shown.has(nodeId)) &&
+          (!view || stretches.some(stretch => lineMeetsView(stretch, view))),
+      )
+      .map(({ gene }) => gene),
   )
-  const wholeGenes = marked.every(({ gene: g }) =>
+  const wholeGenes = [...marked].every(g =>
     g.exons.every(e => e.start <= g.start && e.end >= g.end),
   )
   const outlined = wholeGenes ? 'gene' : 'exon'
@@ -1717,7 +1737,7 @@ export function graphKey(
       id: 'exon',
       group: 'Marks',
       entries:
-        marked.length > 0
+        marked.size > 0
           ? [
               {
                 key: 'exon',

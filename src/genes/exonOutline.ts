@@ -1,8 +1,11 @@
 import { el, elOf } from '../el'
 import { walkLaneWidthPx } from '../nodeWidths'
+import { polylinePx, svgPath } from '../util/geometry'
 
 import type { El } from '../el'
-import type { GenePin } from './genePins'
+import type { NodeSegment } from '../types'
+import type { AxisScale } from '../util/geometry'
+import type { GeneModel, GenePin } from './genePins'
 
 // Each exon outlined in the gene track's CDS colour: a rounded box round the
 // stretch of node that carries it, clear of the node's ink, so the node keeps
@@ -32,6 +35,10 @@ export interface ExonStretch {
   d: string
   // the width the outline clears, in px: the node's ink and a gap round it
   inner: number
+  gene: GeneModel
+  nodeId: string
+  // the stretches the path draws, in layout units, which the key reads
+  stretches: NodeSegment[][]
 }
 
 interface ExonLift {
@@ -62,8 +69,45 @@ export function exonInnerPx(
   return (nodeId: string) => inkPx(nodeId) + 2 * EXON_GAP_PX
 }
 
+const gapPx = (
+  a: NodeSegment,
+  b: NodeSegment,
+  { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) => Math.hypot((b.x - a.x) * scaleX, (b.y - a.y) * scaleY)
+
+// A node's exon stretches as an outline `outerPx` wide draws them at `scale`:
+// neighbours closer on screen than that width are joined, end to start, into
+// one, and a stretch still shorter than it is dropped, since its round caps
+// would draw it as a ring round the node, and a row of them as a chain
+export function stretchesAtScale(
+  stretches: readonly NodeSegment[][],
+  outerPx: number,
+  scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) {
+  const joined: NodeSegment[][] = []
+  for (const stretch of stretches) {
+    const last = joined.at(-1)
+    const after = last && gapPx(last.at(-1)!, stretch[0]!, scale)
+    const before = last && gapPx(stretch.at(-1)!, last[0]!, scale)
+    if (last && Math.min(after!, before!) < outerPx) {
+      joined[joined.length - 1] =
+        after! <= before! ? [...last, ...stretch] : [...stretch, ...last]
+    } else {
+      joined.push(stretch)
+    }
+  }
+  return joined.filter(
+    stretch => polylinePx(stretch, scale.scaleX, scale.scaleY) >= outerPx,
+  )
+}
+
 /**
  * The stretches of node under exons
+ *
+ * At a `scale`, layout units to px, a node's exons closer on screen than the
+ * outline is wide are outlined as one, and one still shorter than that is not
+ * outlined (stretchesAtScale). With none, each exon is outlined as the pins
+ * lay it out.
  *
  * @category Genes and variants
  */
@@ -73,20 +117,28 @@ export function exonStretches(
   lift?: ExonLift,
   pathOf: (d: string) => string = d => d,
   folded?: ReadonlySet<string>,
+  scale?: Pick<AxisScale, 'scaleX' | 'scaleY'>,
 ): ExonStretch[] {
   const innerPx = exonInnerPx(halfWidthPx, lift)
-  return pins.flatMap(pin =>
-    pin.exonsByNode.flatMap(({ nodeId, d }) =>
-      folded?.has(nodeId)
+  return pins.flatMap(({ gene, exonsByNode }) =>
+    exonsByNode.flatMap(({ nodeId, d, stretches }) => {
+      const inner = innerPx(nodeId)
+      const drawn = scale
+        ? stretchesAtScale(stretches, inner + 2 * EXON_LINE_PX, scale)
+        : stretches
+      return folded?.has(nodeId) || (scale && drawn.length === 0)
         ? []
         : [
             {
-              key: `${pin.gene.name}-${pin.gene.refName}-${pin.gene.start}-${nodeId}`,
-              d: pathOf(d),
-              inner: innerPx(nodeId),
+              key: `${gene.name}-${gene.refName}-${gene.start}-${nodeId}`,
+              d: pathOf(scale ? drawn.map(svgPath).join('') : d),
+              inner,
+              gene,
+              nodeId,
+              stretches: drawn,
             },
-          ],
-    ),
+          ]
+    }),
   )
 }
 
@@ -100,13 +152,17 @@ export function exonStretches(
  * @category Genes and variants
  */
 export function exonOutlineTree(
-  stretches: ExonStretch[],
+  stretches: readonly Pick<ExonStretch, 'key' | 'd' | 'inner'>[],
   o: { id: string; width: number; height: number; transform?: string },
 ): El | undefined {
   if (stretches.length === 0) {
     return undefined
   }
-  const stroke = (s: ExonStretch, color: string, width: number) =>
+  const stroke = (
+    s: (typeof stretches)[number],
+    color: string,
+    width: number,
+  ) =>
     el('path', {
       d: s.d,
       fill: 'none',
