@@ -1,3 +1,15 @@
+## [31.8.0](https://github.com/GMOD/bandage-core/compare/v31.7.0...v31.8.0) (2026-12-17)
+
+### Other Changes
+
+- While a walk is lifted no link draws an arrowhead of its own, and elsewhere the heads are keyed "link direction" ([207b68d](https://github.com/GMOD/bandage-core/commit/207b68d079161f0c9564043ef7d9014ed72fd261))
+
+  A lifted walk's lanes take the link's stroke, so the link's grey head was left
+  on the coloured lanes pointing along a line that was not drawn, at places no
+  reader could infer, and no key row named it. The walks' own heads, where one
+  runs a node backwards, stay with their row. With no walk lifted a link's head
+  gets a row in the key's line-ends section, which hosts already show.
+
 ## [31.7.0](https://github.com/GMOD/bandage-core/compare/v31.6.0...v31.7.0) (2026-12-17)
 
 ### Other Changes
