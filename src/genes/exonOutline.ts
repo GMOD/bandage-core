@@ -85,8 +85,30 @@ const JOIN_PX = 3 * EXON_LINE_PX
 // outline to read as a box, and is drawn as a solid tick across the node
 const MIN_HOLE_PX = EXON_LINE_PX
 
+// A stretch without its corners within `px` on screen of either end, where a
+// stroke twice that wide would fan out round them across its flat end. One
+// shorter than 2 * px is its chord, so its two ends are parallel
+function squared(
+  stretch: NodeSegment[],
+  px: number,
+  scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) {
+  const total = polylinePx(stretch, scale.scaleX, scale.scaleY)
+  let along = 0
+  return stretch.filter((point, i) => {
+    along += i > 0 ? gapPx(stretch[i - 1]!, point, scale) : 0
+    return (
+      i === 0 ||
+      i === stretch.length - 1 ||
+      (along >= px && total - along >= px)
+    )
+  })
+}
+
 // A stretch run on `px` further on screen past each end, the way it is going
-// there, or along x where it has no length
+// there, or along x where it has no length. Its own ends, on the same line, are
+// left out: under a px from each other, written to a path's precision, they
+// would state a direction of their own, which the stroke would turn to and fan
 function runOn(
   stretch: NodeSegment[],
   px: number,
@@ -101,7 +123,7 @@ function runOn(
   }
   return [
     past(stretch[0]!, stretch, -1),
-    ...stretch,
+    ...stretch.slice(1, -1),
     past(stretch.at(-1)!, stretch.toReversed(), 1),
   ]
 }
@@ -153,18 +175,22 @@ export function exonStretches(
         return []
       }
       const drawn = scale ? stretchesAtScale(stretches, scale) : stretches
+      const inner = innerPx(nodeId)
+      const ended = scale
+        ? drawn.map(line => squared(line, inner / 2 + EXON_LINE_PX, scale))
+        : drawn
       const path = (lines: NodeSegment[][]) =>
         pathOf(lines.map(svgPath).join(''))
       return [
         {
           key: `${gene.name}-${gene.refName}-${gene.start}-${nodeId}`,
           d: scale
-            ? path(drawn.map(line => runOn(line, EXON_LINE_PX, scale)))
+            ? path(ended.map(line => runOn(line, EXON_LINE_PX, scale)))
             : pathOf(d),
           ...(scale
             ? {
                 hole: path(
-                  drawn.filter(
+                  ended.filter(
                     line =>
                       polylinePx(line, scale.scaleX, scale.scaleY) >=
                       MIN_HOLE_PX,
@@ -172,7 +198,7 @@ export function exonStretches(
                 ),
               }
             : {}),
-          inner: innerPx(nodeId),
+          inner,
           gene,
           nodeId,
           stretches: drawn,

@@ -150,8 +150,8 @@ describe('exonStretches', () => {
       expect(inner).toBe(42)
       const outer = xs(d)
       expect(outer[0]! * px).toBeCloseTo(10 - 2)
-      expect(outer[3]! * px).toBeCloseTo(20 + 2)
-      expect(outer[4]! * px).toBeCloseTo(40 - 2)
+      expect(outer[1]! * px).toBeCloseTo(20 + 2)
+      expect(outer[2]! * px).toBeCloseTo(40 - 2)
       expect(outer.at(-1)! * px).toBeCloseTo(50 + 2)
       expect(hole).toBe('M25,0L50,0M100,0L125,0')
     })
@@ -163,6 +163,41 @@ describe('exonStretches', () => {
       expect((xs(d).at(-1)! - xs(d)[0]!) * px).toBeCloseTo(0.4 + 4)
     })
 
+    const bent = (points: { x: number; y: number }[]) =>
+      exonStretches(
+        [pin([{ nodeId: 'a+', d: '', stretches: [points] }])],
+        () => 47,
+        undefined,
+        undefined,
+        undefined,
+        { scaleX: 1, scaleY: 1 },
+      )[0]!
+
+    // a 100 px outline
+    it('draws a short exon over a bend along its chord, its ends parallel', () => {
+      const corner = [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 20, y: 10 },
+      ]
+      expect(bent(corner)).toMatchObject({
+        hole: 'M0,0L20,10',
+        stretches: [corner],
+      })
+    })
+
+    it('follows a long exon round its bends, but for half its width at each end', () => {
+      expect(
+        bent([
+          { x: 0, y: 0 },
+          { x: 20, y: 5 },
+          { x: 150, y: 5 },
+          { x: 290, y: 5 },
+          { x: 300, y: 0 },
+        ]).hole,
+      ).toBe('M0,0L150,5L300,0')
+    })
+
     it('gives a stretch of no length a tick along x', () => {
       const [s] = exonStretches(
         [pin([{ nodeId: 'a+', d: 'M10,5', stretches: [[{ x: 10, y: 5 }]] }])],
@@ -172,7 +207,7 @@ describe('exonStretches', () => {
         undefined,
         { scaleX: 2, scaleY: 2 },
       )
-      expect(s).toMatchObject({ d: 'M9,5L10,5L11,5', hole: '' })
+      expect(s).toMatchObject({ d: 'M9,5L11,5', hole: '' })
     })
 
     it('draws flat ends at a scale, and no hole in a tick', () => {
