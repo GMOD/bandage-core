@@ -298,7 +298,7 @@ At overview, the drawing shows structure, not every SNP.
   when anything in view is hidden or a skip in view is too short on screen to
   arch, in either mode (`collapsed.shortSkips`). A host gets the same text from
   `drawnMarks` and `tooSmallText`. The key's one line counts the hidden sites in
-  view, `23 sites under 11 kb folded, 4 carried by most haplotypes`
+  view, `23 variants under 11 kb hidden, 4 in most haplotypes`
   (`foldedSitesText`), its bound rounded up. With walks, each skip is drawn as
   its arch or counted there, never both or neither. Everything counted is under
   B bp, and every site and skip of B bp or more is drawn. Hidden nodes get no
@@ -346,7 +346,7 @@ walk's own sequence and every skip of the reference is under its threshold, in
 a branch at it, and a run the fold drops or trims is part of the site between
 the steps around it, never a site of its own. The key says them in the one line
 a fold of a graph with no walks writes,
-`661 sites under 6.4 kb folded, 81 carried by most haplotypes`. The count is the
+`661 variants under 6.4 kb hidden, 81 in most haplotypes`. The count is the
 fold's whole window, not only what is in view.
 
 A band node carries `alleleLengths`, each length its haplotypes have with their
