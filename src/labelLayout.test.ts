@@ -2281,11 +2281,35 @@ test("a gene's name stands where another name covers its pin, as any leader to t
         ],
       },
       bubbleHalos: [halo({ x: 300, y: 104 + (6 * HALO_FACTOR) / 2 + 6 })],
+      // on rows, a bubble's chip keeps its spot over the drawing
+      drawnRowLabels: [{ y: 200, label: 'row' }],
     }),
   )
   const bubbleChip = boxAt(bubbles[0]!.x, bubbles[0]!.y, bubbles[0]!.w)
   expect(bubbleChip.y0 < at.y - 3 && bubbleChip.y1 > at.y + 3).toBe(true)
   expect(genes.map(g => g.text)).toEqual(['hemA'])
+})
+
+// Two bubbles of an array on a straight reference: the second chip stacked down
+// onto the line, hiding the nodes it names
+test("a force drawing's bubble chips stand clear of the reference line, above it or under", () => {
+  const { bubbles } = layoutLabels(
+    source({
+      nodePositions: {
+        bb: [
+          { x: 0, y: 100 },
+          { x: 800, y: 100 },
+        ],
+      },
+      bubbleHalos: [halo({ x: 300, y: 100 }), halo({ x: 320, y: 100 })],
+    }),
+  )
+  expect(bubbles).toHaveLength(2)
+  for (const { x, y, w } of bubbles) {
+    const { y0, y1 } = boxAt(x, y, w)
+    expect(y1 <= 97 || y0 >= 103).toBe(true)
+    expect(Math.abs(x - 300)).toBeLessThanOrEqual(80)
+  }
 })
 
 // A dense gene track over a band of 39 lifted walks: every spot by a pin

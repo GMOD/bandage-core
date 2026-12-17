@@ -107,6 +107,11 @@ const GENE_STACK = 2
 // structural variants inside one array sit side by side at a zoom that shows
 // the array, and each name is worth a row of its own
 const BUBBLE_STACK = 3
+// what a bubble's chip pays to stand on the drawing, over any move it may make,
+// so it does only where every spot near its own is taken or on it
+const BUBBLE_INK_COST = 400
+// how far sideways a bubble's chip may move off its middle for a clear spot
+const BUBBLE_SLIDE_PX = 60
 // a chip's baseline this far down is the highest it sits whole in the pane
 const TOPMOST_BASELINE = LABEL_PX + LABEL_PAD
 
@@ -965,14 +970,29 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     h => (h.whole ? -1 : h.members),
   )
   const bubbles = placeLabels(
-    byBubble.map(h => ({
-      item: h,
-      ...above(h, 6),
-      text: h.label,
-      // `0 bp–11 kb superbubble` where `…, 1198 segments, 5 routes` does not fit
-      fallback: h.label.includes(',') ? h.label.split(',')[0] : undefined,
-      stack: BUBBLE_STACK,
-    })),
+    byBubble.map(h => {
+      const at = above(h, 6)
+      return {
+        item: h,
+        ...at,
+        text: h.label,
+        // `0 bp–11 kb superbubble` where `…, 1198 segments, 5 routes` does not
+        // fit
+        fallback: h.label.includes(',') ? h.label.split(',')[0] : undefined,
+        stack: BUBBLE_STACK,
+        // clear of the drawing where a spot near its own is, but on a row
+        // layout, whose band above the top row holds none of it
+        ...(onRows
+          ? {}
+          : {
+              nearest: at,
+              near: true,
+              slide: BUBBLE_SLIDE_PX,
+              cost: (box: Box) =>
+                lengths.under(box, () => false) ? BUBBLE_INK_COST : 0,
+            }),
+      }
+    }),
     frame,
     take,
     reserved,
