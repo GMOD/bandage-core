@@ -6,13 +6,6 @@ import type { PathEnd } from './gfa/walkRuns'
 // the graph, so its seams are a little over 1 kb; a walk file states each as
 // a departure whose own bp the file lacks (`missingBp`).
 
-/**
- * The most bp of its contig a seam leaves out. Two records parted by more
- * stay two records with nothing drawn between: a break that long is not a
- * hop in an alignment
- */
-export const SEAM_MAX_BP = 10_000
-
 type SeamEnd = Pick<PathEnd, 'kind' | 'ownBp' | 'missingBp'>
 
 export interface SeamRecord {
@@ -28,7 +21,7 @@ const lacks = (end: SeamEnd | undefined): end is SeamEnd =>
 /**
  * The bp the graph leaves out between two records of one contig, `last` the
  * lower on it, where they meet at a seam: the walk file states one departure
- * out of `last` and into `next` that lacks them, no more than SEAM_MAX_BP;
+ * out of `last` and into `next` that lacks them, however long;
  * undefined where they do not
  */
 export function seamBp(last: SeamRecord, next: SeamRecord) {
@@ -40,8 +33,7 @@ export function seamBp(last: SeamRecord, next: SeamRecord) {
     lacks(after) &&
     lacks(before) &&
     after.ownBp === before.ownBp &&
-    after.missingBp === before.missingBp &&
-    after.missingBp <= SEAM_MAX_BP
+    after.missingBp === before.missingBp
     ? after.missingBp
     : undefined
 }
