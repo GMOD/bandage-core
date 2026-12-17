@@ -1,3 +1,26 @@
+## [31.6.0](https://github.com/GMOD/bandage-core/compare/v31.5.0...v31.6.0) (2026-12-17)
+
+### Documentation
+
+- Docs/drawing.md quotes the key's fold line as 91befd32 words it ([2428f6b](https://github.com/GMOD/bandage-core/commit/2428f6b00a08349919bc19640d2fd232caddb20f))
+
+### Other Changes
+
+- The key's fold line says what a reader can act on: "275 variants under 2.4 kb hidden, 32 in most haplotypes" rather than "sites ... folded, ... carried by most haplotypes" ([91befd3](https://github.com/GMOD/bandage-core/commit/91befd3224a2393db56f920d4c169dd108068abe))
+- An exon too short on screen for its outline is outlined as a capsule as long as the outline is wide, not dropped, so a gene's label keeps a mark under it and the key its exon row at every zoom ([3eb68cc](https://github.com/GMOD/bandage-core/commit/3eb68cc3d24799a8b10bac34051a4f4725dfd233))
+
+  436a15c8 dropped a node's exon stretch shorter on screen than its outline is
+  wide, so its round caps would not ring the node. In a walk view with lanes
+  lifted, the outline clears the lane bundle, some 30 px, and at 1.4 Mb in 1600
+  px every gene's stretch on a node fell under that: no exon was outlined, the
+  key lost its exon row, and the gene labels pinned to the walks had nothing
+  under them. stretchesAtScale now lengthens such a stretch, half each end along
+  its chord (along x where it has none), to the outline's width: a capsule twice
+  as long as it is wide, which reads as one mark rather than a ring, and
+  neighbours' capsules join in the mask.
+- Format graphKey.ts as oxfmt wants it, which 91befd32 left one line off ([db3f7a1](https://github.com/GMOD/bandage-core/commit/db3f7a17d751974bd2b4d2d786725e47c196a164))
+- The fold-links sweep gets 120 s a threshold, as skipSeenOrCounted's does: it folds every fixture, cut and runs, and under load it passed 15 s, failing 31.6.0's preversion on time alone ([dc3b04d](https://github.com/GMOD/bandage-core/commit/dc3b04df25d164ec77a636fbd0f3c188bf40dc09))
+
 ## [31.5.0](https://github.com/GMOD/bandage-core/compare/v31.4.0...v31.5.0) (2026-12-17)
 
 ### Other Changes
