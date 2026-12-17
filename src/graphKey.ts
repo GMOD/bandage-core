@@ -827,7 +827,10 @@ function keyValues(
         .slice(0, KEY_SAMPLES)
 }
 
-const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
+const keyRange = (
+  field: string,
+  scale: ColorScale | NumberScale | undefined,
+) =>
   !isContinuous(scale) ||
   scale?.domainMin === undefined ||
   scale.domainMax === undefined
@@ -1151,8 +1154,8 @@ export const foldedSitesText = (
   common: number,
   underBp: number,
 ) =>
-  `${counted(sites, 'site', 'sites')} under ${formatBp(roundedUp(underBp))} folded${
-    common > 0 ? `, ${groupDigits(common)} carried by most haplotypes` : ''
+  `${counted(sites, 'variant', 'variants')} under ${formatBp(roundedUp(underBp))} hidden${
+    common > 0 ? `, ${groupDigits(common)} in most haplotypes` : ''
   }`
 
 // a box the tube map draws whose node the ramp does not place

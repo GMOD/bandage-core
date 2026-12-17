@@ -1513,7 +1513,7 @@ test('a thread fold names the sites it merges into the reference in one key line
   const foldedLines = (g: Graph) => {
     const fold = foldThreads(g, 500)
     return fold.folded
-      ? texts(fold.graph).filter(text => text.includes('folded'))
+      ? texts(fold.graph).filter(text => text.includes('hidden'))
       : [fold.reason]
   }
   const mostCarry = loadGraph(
@@ -1528,9 +1528,9 @@ test('a thread fold names the sites it merges into the reference in one key line
     'most',
     { referencePath: 'ref#0#chr' },
   )
-  expect(foldedLines(foldToy)).toEqual(['1 site under 500 bp folded'])
+  expect(foldedLines(foldToy)).toEqual(['1 variant under 500 bp hidden'])
   expect(foldedLines(mostCarry)).toEqual([
-    '1 site under 500 bp folded, 1 carried by most haplotypes',
+    '1 variant under 500 bp hidden, 1 in most haplotypes',
   ])
 })
 
@@ -1999,8 +1999,8 @@ test('the key names the sites a drawing folds in one line, and has none for a sk
     marks: drawnMarks([batch]),
   })
   const lines = keyed.flatMap(s => s.entries.map(e => e.text))
-  expect(lines.filter(text => text.includes('folded'))).toEqual([
-    '2 sites under 12 bp folded, 1 carried by most haplotypes',
+  expect(lines.filter(text => text.includes('hidden'))).toEqual([
+    '2 variants under 12 bp hidden, 1 in most haplotypes',
   ])
   expect(lines).not.toContainEqual(expect.stringMatching(/not drawn|too small/))
   expect(
@@ -2088,7 +2088,7 @@ test("the drawing's counts of what it folds are its folded nodes and skip links,
     graphKey(SMALL, {}, { spec: sceneSpec(SMALL), marks }).flatMap(s =>
       s.entries.map(e => e.text),
     ),
-  ).toEqual(['4 sites under 3 bp folded, 4 carried by most haplotypes'])
+  ).toEqual(['4 variants under 3 bp hidden, 4 in most haplotypes'])
   // the N is the fold's threshold, SMALL_SITE_PX at the reference's px a bp
   const at18 = drawnMarks([
     {
@@ -2654,10 +2654,10 @@ test('the key rounds the bound folded sites are under up to two figures, so it s
       foldedSitesText(sites, common, bp),
     ),
   ).toEqual([
-    '1 site under 3 bp folded',
-    '3 sites under 2.6 kb folded',
-    '23 sites under 11 kb folded, 4 carried by most haplotypes',
-    '2 sites under 110 kb folded, 1 carried by most haplotypes',
+    '1 variant under 3 bp hidden',
+    '3 variants under 2.6 kb hidden',
+    '23 variants under 11 kb hidden, 4 in most haplotypes',
+    '2 variants under 110 kb hidden, 1 in most haplotypes',
   ])
 })
 

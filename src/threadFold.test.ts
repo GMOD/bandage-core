@@ -842,7 +842,7 @@ test('legend.compact is off by default, and on lays the figure key in two lines'
     ['2 haplotypes', '1 haplotype', 'other haplotypes', LANE_HEADS_AGAINST_KEY],
     [
       '%: of the 5 haplotypes drawn',
-      '1 site under 500 bp folded',
+      '1 variant under 500 bp hidden',
       '1 to 5 haplotypes',
     ],
   ])
@@ -866,7 +866,7 @@ test('legend.counts is on by default, and off keys no haplotype count, neither a
       ),
     ].map(([, inner = '']) => inner.replaceAll(/<[^>]+>/g, ''))
   const counted = (text: string) => /\d+ haplotypes?\b|depth/.test(text)
-  const foldLine = (text: string) => /\d sites? under .* folded/.test(text)
+  const foldLine = (text: string) => /\d variants? under .* hidden/.test(text)
   expect(GRAPH_DEFAULTS.legend.counts).toBe(true)
   for (const compact of [false, true]) {
     expect(keyTexts({ compact }).filter(counted).length).toBeGreaterThan(0)
