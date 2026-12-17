@@ -1,3 +1,20 @@
+## [31.3.0](https://github.com/GMOD/bandage-core/compare/v31.2.1...v31.3.0) (2026-12-17)
+
+### Other Changes
+
+- A folded node counts the haplotypes whose short inversion it holds, and says they read it opposite to the reference ([aa2d567](https://github.com/GMOD/bandage-core/commit/aa2d5677497b32b4471e0aa64ead3cfc71405fed))
+
+  An inversion under the fold's threshold was read as a stretch its haplotype
+  skips, so a node it spans left the haplotype out of its depth, its walkedBy and
+  its hover: over 300 kb at GSTT1, 375 haplotypes and 2 running opposite to
+  GRCh38, where the walk file has 464 and 91. graph-fold 4.2.0 says how much of a
+  skipped stretch a walk does pass and how much of that it turns, and the fold
+  now states `walkedAgainstBy` on a node, those that read most of what they read
+  of it the other way, whichever way their thread is drawn. Link counts stay: a
+  haplotype that enters a node backwards takes no link drawn into it forwards.
+  Over the HPRC and dog examples folded at 1 kb and 2.5 kb, only GSTT1 at 2.5 kb
+  draws differently, its node as thick as its haplotypes now say.
+
 ## [31.2.1](https://github.com/GMOD/bandage-core/compare/v31.2.0...v31.2.1) (2026-12-16)
 
 ### Other Changes
