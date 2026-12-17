@@ -1,3 +1,14 @@
+## [31.9.0](https://github.com/GMOD/bandage-core/compare/v31.8.0...v31.9.0) (2026-12-17)
+
+### Other Changes
+
+- A skip a lifted walk takes arches clear of the lanes it skips past and is painted under them, where it covered the walks that have the stretch ([abccff2](https://github.com/GMOD/bandage-core/commit/abccff25477a006040d404fbfee5b36e49bb51e9))
+
+  A force layout routes a skip for a reference one node thick, 32 px over it at
+  fly's CHKov1, and nine lifted lanes lie 50 px wide, so the seven strains
+  without the Doc hid dm6 and Canton-S_A1 through it. The hit index and a host's
+  fit take the same curves.
+
 ## [31.8.0](https://github.com/GMOD/bandage-core/compare/v31.7.0...v31.8.0) (2026-12-17)
 
 ### Other Changes
