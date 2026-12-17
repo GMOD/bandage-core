@@ -75,10 +75,35 @@ const gapPx = (
   { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
 ) => Math.hypot((b.x - a.x) * scaleX, (b.y - a.y) * scaleY)
 
+// A stretch lengthened on screen to `px`, half each end along its chord, or
+// along x where it has none
+function lengthenedTo(
+  stretch: NodeSegment[],
+  px: number,
+  { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) {
+  const short = px - polylinePx(stretch, scaleX, scaleY)
+  if (short <= 0) {
+    return stretch
+  }
+  const first = stretch[0]!
+  const last = stretch.at(-1)!
+  const flat = first.x === last.x && first.y === last.y
+  const dx = flat ? 1 : last.x - first.x
+  const dy = flat ? 0 : last.y - first.y
+  const t = short / 2 / Math.hypot(dx * scaleX, dy * scaleY)
+  return [
+    { x: first.x - dx * t, y: first.y - dy * t },
+    ...stretch,
+    { x: last.x + dx * t, y: last.y + dy * t },
+  ]
+}
+
 // A node's exon stretches as an outline `outerPx` wide draws them at `scale`:
 // neighbours closer on screen than that width are joined, end to start, into
-// one, and a stretch still shorter than it is dropped, since its round caps
-// would draw it as a ring round the node, and a row of them as a chain
+// one, and a stretch still shorter than it is lengthened to it, since round
+// caps on a shorter one would draw a ring round the node, and a row of them a
+// chain, while a capsule twice as long as it is wide reads as one mark
 export function stretchesAtScale(
   stretches: readonly NodeSegment[][],
   outerPx: number,
@@ -96,17 +121,15 @@ export function stretchesAtScale(
       joined.push(stretch)
     }
   }
-  return joined.filter(
-    stretch => polylinePx(stretch, scale.scaleX, scale.scaleY) >= outerPx,
-  )
+  return joined.map(stretch => lengthenedTo(stretch, outerPx, scale))
 }
 
 /**
  * The stretches of node under exons
  *
  * At a `scale`, layout units to px, a node's exons closer on screen than the
- * outline is wide are outlined as one, and one still shorter than that is not
- * outlined (stretchesAtScale). With none, each exon is outlined as the pins
+ * outline is wide are outlined as one, and one still shorter than that is
+ * lengthened to it, a capsule rather than a ring (stretchesAtScale). With none, each exon is outlined as the pins
  * lay it out.
  *
  * @category Genes and variants

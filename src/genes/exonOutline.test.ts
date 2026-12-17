@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { serializeEl } from '../el'
 import { polylinePx } from '../util/geometry'
-import { EXON_COLOR, exonOutlineTree, exonStretches } from './exonOutline'
+import {
+  EXON_COLOR,
+  exonOutlineTree,
+  exonStretches,
+  stretchesAtScale,
+} from './exonOutline'
 import { genePins } from './genePins'
 
 import type { Graph } from '../types'
@@ -132,8 +137,32 @@ describe('exonStretches', () => {
         bpPerPx === undefined ? undefined : scaleAt(bpPerPx),
       ).flatMap(s => s.stretches)
 
-    it('outlines no exon too short on screen to draw as more than a ring', () => {
-      expect(at(1000)).toEqual([])
+    // 1000 bp/px: the joined exons 0.4 px long, lengthened to the 6 px the
+    // outline is wide, half each end
+    it('lengthens exons too short on screen to the outline width, a capsule rather than a ring', () => {
+      const [stretch, ...rest] = at(1000)
+      expect(rest).toEqual([])
+      expect(stretch!.map(p => p.x)).toEqual([
+        expect.closeTo(-675),
+        25,
+        50,
+        100,
+        125,
+        expect.closeTo(825),
+      ])
+      expect(polylinePx(stretch!, scaleAt(1000).scaleX, 1)).toBeCloseTo(6)
+    })
+
+    it('lengthens a stretch of no length along x', () => {
+      expect(
+        stretchesAtScale([[{ x: 10, y: 5 }]], 6, { scaleX: 2, scaleY: 2 }),
+      ).toEqual([
+        [
+          { x: 8.5, y: 5 },
+          { x: 10, y: 5 },
+          { x: 11.5, y: 5 },
+        ],
+      ])
     })
 
     it('outlines exons closer on screen than the outline is wide as one', () => {

@@ -804,27 +804,22 @@ test('an exon is keyed only where the outlines drawn hold it', () => {
     onReference: true,
     walks: 1,
   }
-  const keyed = (scale: number) =>
+  const keyed = (scale: number, folded?: ReadonlySet<string>) =>
     graphKey(graph, layout, {
       spec: sceneSpec(graph),
       marks: drawnMarks([batch]),
       genePins: [exonPin],
-      exons: exonStretches(
-        [exonPin],
-        () => 0,
-        undefined,
-        undefined,
-        undefined,
-        {
-          scaleX: scale,
-          scaleY: scale,
-        },
-      ),
+      exons: exonStretches([exonPin], () => 0, undefined, undefined, folded, {
+        scaleX: scale,
+        scaleY: scale,
+      }),
     })
       .flatMap(section => section.entries)
       .map(entry => entry.text)
   expect(keyed(fit.scale)).toContain('exon')
-  expect(keyed(0.01)).not.toContain('exon')
+  // too short on screen, it is still outlined, as a capsule
+  expect(keyed(0.01)).toContain('exon')
+  expect(keyed(fit.scale, new Set([id]))).not.toContain('exon')
 })
 
 test("the view a key keys is the pane under the reference strip, the key's column included", () => {
