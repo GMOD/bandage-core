@@ -16,7 +16,6 @@ import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
-import { KEY_NODE_INK } from './renderer/keyMotifs'
 import { SEAM_KEY } from './renderer/seamMarks'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
@@ -970,12 +969,7 @@ test("a seam is marked across the lane where the walk's record stops, and the ke
     expect(entries.find(entry => entry.key === 'seam')).toEqual({
       key: 'seam',
       text: SEAM_KEY,
-      swatch: {
-        kind: 'lineEnd',
-        ink: THREAD_INK,
-        node: KEY_NODE_INK,
-        seam: true,
-      },
+      swatch: { kind: 'seam', ink: THREAD_INK },
       hover,
     })
     // the mark's own thin strokes key no thickness

@@ -12,15 +12,16 @@ import type { GraphKeySwatch } from '../graphKey'
 
 export type KeyMotifSwatch =
   | { kind: 'skip'; ink: number }
-  // a tip past a node's end or, with `seam`, a lane broken by a seam's two
-  // slashes (seamMarks.ts), where a walk's record ends and the contig goes on:
-  // one kind, so a host that draws line ends by keyMotif draws both
-  | { kind: 'lineEnd'; ink: number; node: number; seam?: true }
+  | { kind: 'lineEnd'; ink: number; node: number }
+  // a lane broken by a seam's two slashes (seamMarks.ts)
+  | { kind: 'seam'; ink: number }
 
 export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
 ): swatch is KeyMotifSwatch =>
-  swatch?.kind === 'skip' || swatch?.kind === 'lineEnd'
+  swatch?.kind === 'skip' ||
+  swatch?.kind === 'lineEnd' ||
+  swatch?.kind === 'seam'
 
 export const KEY_NODE_INK = packAbgr(210, 210, 214, 255)
 
@@ -156,7 +157,7 @@ function seamMotif(ink: number) {
 export const keyMotif = (swatch: KeyMotifSwatch) =>
   swatch.kind === 'skip'
     ? skipMotif(swatch.ink)
-    : swatch.seam
+    : swatch.kind === 'seam'
       ? seamMotif(swatch.ink)
       : lineEndMotif(swatch.ink, swatch.node)
 

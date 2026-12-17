@@ -88,7 +88,7 @@ test('two nodes face each other by their nearest ends, one place where no furthe
 })
 
 test("the key's seam is a lane broken by the two slashes", () => {
-  const motif = keyMotif({ kind: 'lineEnd', ink: 7, node: 0, seam: true })
+  const motif = keyMotif({ kind: 'seam', ink: 7 })
   expect(motif.strokes.map(s => s.ink)).toEqual([7, 7, SEAM_INK, SEAM_INK])
   const [before, after] = motif.strokes
   expect(before!.points.at(-1)!.x).toBeLessThan(after!.points[0]!.x)
