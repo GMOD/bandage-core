@@ -3,6 +3,7 @@ import { contrastRatio, mixAbgr, packAbgr } from './colorBits'
 
 import type { Arrowhead } from './types'
 
+export const LINK_HEADS_KEY = 'link direction'
 export const LANE_HEADS_KEY = 'the way the walk runs'
 export const LANE_HEADS_AGAINST_KEY = 'walk runs backwards along the node'
 

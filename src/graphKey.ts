@@ -53,7 +53,11 @@ import {
 import { graphPaint, rampFraction } from './renderer/graphPaint'
 import { STEP_HEADS_KEY } from './renderer/inversionSteps'
 import { KEY_NODE_INK } from './renderer/keyMotifs'
-import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
+import {
+  LANE_HEADS_AGAINST_KEY,
+  LANE_HEADS_KEY,
+  LINK_HEADS_KEY,
+} from './renderer/laneHeads'
 import { passesKey } from './renderer/walkLanes'
 import { drawnSiteEncoding } from './siteEncoding'
 import { haplotypeName } from './threadFold'
@@ -265,6 +269,7 @@ export function drawnMarks(
     ribbons: false,
     passes: new Map<number, Set<number>>(),
     laneInks: new Set<number>(),
+    linkHeads: false,
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
@@ -402,9 +407,11 @@ export function drawnMarks(
       }
     }
     for (const { walk, against, halo, step } of arrows) {
-      if (walk !== undefined && step) {
+      if (walk === undefined) {
+        marks.linkHeads = true
+      } else if (step) {
         marks.stepHeads = true
-      } else if (walk !== undefined) {
+      } else {
         marks.headsAgainst ||= !!against
         marks.headsAlong ||= !against
         marks.headsHaloed ||= !!halo
@@ -1606,6 +1613,17 @@ export function graphKey(
           },
         ]
       : []
+  // under a lift every head is a walk's, keyed with the walks
+  const linkHeadEntries: GraphKeyEntry[] =
+    drawsNodes && o.marks.linkHeads
+      ? [
+          entry('link-heads', LINK_HEADS_KEY, {
+            kind: 'heads',
+            ink: EDGE_DEFAULT_COLOR,
+            haloed: true,
+          }),
+        ]
+      : []
   const lineEndEntries: GraphKeyEntry[] =
     drawsNodes && o.marks.ends
       ? [
@@ -1732,7 +1750,11 @@ export function graphKey(
     },
     { id: 'skips', group: 'Marks', entries: skipEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },
-    { id: 'line-ends', group: 'Marks', entries: lineEndEntries },
+    {
+      id: 'line-ends',
+      group: 'Marks',
+      entries: [...linkHeadEntries, ...lineEndEntries],
+    },
     {
       id: 'exon',
       group: 'Marks',

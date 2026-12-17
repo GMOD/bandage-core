@@ -6,6 +6,7 @@ import { FADED_ALPHA, abgrAlpha } from './colorBits'
 import { drawnSpec } from './specFixtures.fixture'
 
 import type { Graph } from '../types'
+import type { WalkLift } from '../walkHighlight'
 
 // the alpha a stroke shows with, its faded layer's included
 const shown = (stroke: { color: number; faded?: true }) =>
@@ -208,23 +209,27 @@ test("a lifted walk's link fans out across the end it leaves from", () => {
   expect(lane.y0).not.toBeCloseTo(0)
 })
 
-test('a lifted walk taking a deletion draws it solid, with its head', () => {
+test("a deletion's link ends in an arrowhead until a walk is lifted, whose lane takes its stroke", () => {
   const skip = gfaGraph(`${GFA}
 L\tv1\t+\tv3\t+\t0M
 W\tdel\t1\tchr\t0\t7\t>v1>v3`)
   const deletion = skip.edges.findIndex(e => e.from === 'v1+' && e.to === 'v3+')
-  const batch = buildGeometry({
-    // the skip spans 60 px, long enough for its head
-    axis: { scaleX: 2, scaleY: 2 },
-    nodePositions: positions,
-    graph: skip,
-    nodeById: new Map(skip.nodes.map(n => [n.id, n])),
-    spec: specOf(skip, 5, 2),
-    deletions: new Map([[deletion, ['v2+']]]),
-    highlight: walkLift(skip, specOf(skip, 5, 2, ['del#1#chr'])),
-  })
+  const draw = (highlight?: WalkLift) =>
+    buildGeometry({
+      // the skip spans 60 px, long enough for its head
+      axis: { scaleX: 2, scaleY: 2 },
+      nodePositions: positions,
+      graph: skip,
+      nodeById: new Map(skip.nodes.map(n => [n.id, n])),
+      spec: specOf(skip, 5, 2),
+      deletions: new Map([[deletion, ['v2+']]]),
+      highlight,
+    })
+  expect(draw().arrowRuns.get(deletion)?.count).toBe(1)
+  const batch = draw(walkLift(skip, specOf(skip, 5, 2, ['del#1#chr'])))
   expect(batch.edgeCurveRuns.get(deletion)!.count).toBe(1)
-  expect(batch.arrowRuns.get(deletion)?.count).toBe(1)
+  // neither the link walked nor one no lifted walk takes
+  expect(batch.arrows.filter(a => a.walk === undefined)).toEqual([])
 })
 
 test('a lifted walk leaving a one-point node draws its link', () => {

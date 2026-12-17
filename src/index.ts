@@ -222,6 +222,7 @@ export type { PassLabelItem } from './passLabels'
 export {
   LANE_HEADS_AGAINST_KEY,
   LANE_HEADS_KEY,
+  LINK_HEADS_KEY,
   LANE_HEAD_MIN_PX,
   LANE_HEAD_SPACING_PX,
   LANE_HEAD_TURNS,

@@ -2318,8 +2318,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
   // An arrowhead at every joint of a few hundred short nodes is a serration
   // along the whole drawing, so heads wait for a zoom where a node is longer
-  // than its head.
-  const showArrows = scale > (linearLayout ? 1 : MIN_ARROW_SCALE)
+  // than its head. Under a lift no link draws one: the lanes take the link's
+  // stroke, and a head left on them points along a line that is not there.
+  const showArrows =
+    !highlight?.walks.length && scale > (linearLayout ? 1 : MIN_ARROW_SCALE)
 
   // a link between two reference nodes that reads one of them as the
   // reference does and the other against it: a strand turn, whose only mark

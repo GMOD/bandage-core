@@ -336,7 +336,7 @@ const QUIET_ON_PURPOSE: readonly {
   {
     keys: /^links\.encoding\.(color|opacity)\./,
     when: having('walks'),
-    why: 'under a lift a link no lifted walk takes draws in the one faded ink, and only its arrowheads keep its own, of which this drawing has none',
+    why: 'under a lift a link no lifted walk takes draws in the one faded ink',
   },
   {
     keys: /\.strokeWidth\.(scale\.names|legend\.(title|descending))$/,

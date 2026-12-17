@@ -51,6 +51,8 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 - Arrowheads show link direction. A simple one-way chain gets one head per
   `LINK_HEAD_SPACING_PX`, so a run of heads doesn't read as a broken line.
   Branching links, skips and strand-flipping links always keep their heads
+- While a walk is lifted no link draws an arrowhead, since the lanes take the
+  link's stroke. The walks' own heads stay
 - A skip whose route would lie over the nodes it skips (within
   `ALONG_STRETCH_PX`) is drawn as an arch instead
 - A force layout lays a skip out as a node of its own. Where the reference it
@@ -71,7 +73,7 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   drawn in, `skips part of GRCh38 chr6`. It says what the link does and calls
   nothing a deletion, since a haplotype that takes it may carry new sequence
   nearby
-- A plain link has no key line
+- A plain link has no key line. Its arrowhead does, `link direction`
 - A cut of an rGFA that follows links past its window takes in reference
   segments far along the reference without the reference between, joined only by
   the links that reached them. A force layout holds each such piece at its end

@@ -604,7 +604,7 @@ is named by a fallback, or is one of the keys quiet on purpose:
 - **Nothing in the graph for it to act on**: `scale.invalid` where every mark
   has a value; a `scale.domain` that holds none of the values drawn; a deletion
   width's scale where every deletion is walked once; a link's colour or opacity
-  under a lift, where only its arrowheads keep its own ink;
+  under a lift, where links draw in the walks' inks or the one faded ink;
   `nodes.encoding.opacity` with no walk lifted; `ends.show`, `genes.show`,
   `labels.loops.show` and `labels.lengths.show` stated `false` where none shows;
   a width's `scale.names` and `legend` where no thickness key is drawn; a walk

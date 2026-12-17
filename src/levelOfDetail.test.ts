@@ -1458,7 +1458,7 @@ describe('a site counts the shown haplotypes stepping it once each, of all of th
   })
 })
 
-test('with walks lifted, a lane stepping a folded site runs straight along the reference there, with no head and no arrow on what was folded', () => {
+test('with walks lifted, a lane stepping a folded site runs straight along the reference there, with no head on what was folded', () => {
   const { graph, positions } = snp(1, 1, undefined, 20)
   const highlight = lifted(graph, [
     { name: 'ref#0#chr' },
@@ -1474,14 +1474,11 @@ test('with walks lifted, a lane stepping a folded site runs straight along the r
   const out = edgeIndex(graph, 'a1+', 'r3+')
   const drawn = build(graph, wide, MAX_ZOOM, { highlight })
   expect(folded(drawn)).toEqual([])
-  expect(drawn.arrowRuns.has(into) || drawn.arrowRuns.has(out)).toBe(true)
   expect(drawn.arrows.some(a => a.node === 'a1+')).toBe(true)
   const batch = build(graph, wide, 0.05, { highlight })
   expect(folded(batch)).toEqual(['a1+'])
   expect(batch.nodeStrokeRuns.has('a1+')).toBe(false)
   expect(batch.arrows.filter(a => a.node === 'a1+')).toEqual([])
-  expect(batch.arrowRuns.has(into)).toBe(false)
-  expect(batch.arrowRuns.has(out)).toBe(false)
   const lanes = [into, out].flatMap(edge => {
     const run = batch.edgeCurveRuns.get(edge)
     return run ? batch.edgeCurves.slice(run.start, run.start + run.count) : []
