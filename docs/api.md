@@ -98,6 +98,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 <!-- prettier-ignore-start -->
 | Export | What it does |
 | --- | --- |
+| `autoTubeMapFold(graph, widthPx)` | A tube map's fold under `auto`: none where its columns each get `TUBE_MAP_COLUMN_PX` of `widthPx`, else the smallest of `TUBE_MAP_FOLD_BP` whose columns do, or the largest. Its columns are its nodes once the reference between the walks' variants is one node, as a fold under 1 bp makes it: a cut chopped at every site of a whole cohort draws as few columns as the walks it draws vary at. A tube map has no zoom for `auto` to follow, so it folds by what its width can show, as a zoom does for threads. |
 | `FOLD_PX` | The px of the view under which `foldedCut` folds a cut to `auto` |
 | `foldedCut(graph, foldBelowBp, options)` | A cut folded to threads under `bp`, or its small alleles folded into the reference where it has no walks. A fold to `auto` folds under `FOLD_PX` px of the view |
 | `transformedGraph(graph, spec)` | The graph a spec's `transform` makes of a loaded one: the fold to threads, or a tube map's fold under its modes, the merge of chains and the drop of strand, in that order |

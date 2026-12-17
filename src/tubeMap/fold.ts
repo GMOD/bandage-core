@@ -1,5 +1,6 @@
 import { isBackbone } from '../anchoredNodes'
 import { BOX_MODES } from '../grammar/spec'
+import { FIGURE_WIDTH_PX } from '../layout/fitAssumptions'
 import { pathSteps } from '../layout/tubeMapLayout'
 import { recordWalk } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
@@ -48,6 +49,8 @@ export interface TubeMapFold {
   // by path name, the variants folded into the merged nodes it visits
   deviations: Map<string, Deviation[]>
   cuts: Map<number, CutCause>
+  // the bp it folded under
+  threshold: number
 }
 
 // A stretch of reference a walk reads contiguously, in reference order
@@ -509,22 +512,63 @@ export function foldTubeMap(
     foldedInto,
     deviations,
     cuts,
+    threshold,
   }
 }
 
+// The px a tube map column needs: under `auto` a tube map folds the fewest
+// variants that leave each column this wide
+export const TUBE_MAP_COLUMN_PX = 16
+
+// The thresholds in bp `auto` tries for a tube map, smallest first: indels
+// of a few bp, then of tens, then all but structural variants, then all but
+// the large ones
+export const TUBE_MAP_FOLD_BP = [3, 10, 50, 1000] as const
+
+/**
+ * A tube map's fold under `auto`: none where its columns each get
+ * `TUBE_MAP_COLUMN_PX` of `widthPx`, else the smallest of `TUBE_MAP_FOLD_BP`
+ * whose columns do, or the largest. Its columns are its nodes once the
+ * reference between the walks' variants is one node, as a fold under 1 bp
+ * makes it: a cut chopped at every site of a whole cohort draws as few
+ * columns as the walks it draws vary at. A tube map has no zoom for `auto`
+ * to follow, so it folds by what its width can show, as a zoom does for
+ * threads.
+ *
+ * @category Figures
+ */
+export function autoTubeMapFold(graph: Graph, widthPx: number) {
+  const fits = (fold: TubeMapFold | undefined) =>
+    !fold || fold.graph.nodes.length * TUBE_MAP_COLUMN_PX <= widthPx
+  if (fits(foldTubeMap(graph, 1))) {
+    return undefined
+  }
+  let fold: TubeMapFold | undefined
+  for (const bp of TUBE_MAP_FOLD_BP) {
+    fold = foldTubeMap(graph, bp)
+    if (fits(fold)) {
+      break
+    }
+  }
+  return fold
+}
+
 // The fold a spec's transform asks of a tube map: its fold step, under a
-// tube-map layout mode, at a threshold in bp, which the resolver requires
-// there since a tube map has no zoom to set `auto` from. A graph with reads
-// aligned draws each read's own steps unfolded.
+// tube-map layout mode, at a threshold in bp, or under `auto` as the figure's
+// width can show (autoTubeMapFold). A graph with reads aligned draws each
+// read's own steps unfolded.
 export function specTubeMapFold(graph: Graph, spec: GraphSpec) {
   const step = spec.transform?.find(s => s.type === 'fold')
-  const threshold =
-    step?.type === 'fold' && typeof step.threshold === 'number'
-      ? step.threshold
-      : 0
-  return BOX_MODES.some(mode => mode === spec.layout?.mode) &&
-    threshold > 0 &&
-    !graph.reads
-    ? foldTubeMap(graph, threshold)
-    : undefined
+  if (
+    step?.type !== 'fold' ||
+    !BOX_MODES.some(mode => mode === spec.layout?.mode) ||
+    graph.reads
+  ) {
+    return undefined
+  }
+  return step.threshold === 'auto'
+    ? autoTubeMapFold(graph, spec.width ?? FIGURE_WIDTH_PX)
+    : step.threshold > 0
+      ? foldTubeMap(graph, step.threshold)
+      : undefined
 }

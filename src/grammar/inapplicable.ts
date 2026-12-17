@@ -35,9 +35,6 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
   const boxes = BOX_MODES.some(m => m === mode)
   const drawsNodes = !boxes && mode !== ROWS_MODE
   const picture = boxes ? 'tubes through boxes' : 'a bar for each walk'
-  const autoFold = (spec.transform ?? []).findIndex(
-    step => step.type === 'fold' && step.threshold === 'auto',
-  )
   return [
     ...(boxes
       ? [
@@ -45,11 +42,6 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
             ['nodes.encoding.strokeWidth'],
             'mode-inapplicable',
             `is not drawn under layout.mode '${mode}': a tube map's node is a box, as long as nodes.encoding.width says`,
-          ),
-          ...under(
-            autoFold >= 0 ? [`transform[${autoFold}].threshold`] : [],
-            'mode-inapplicable',
-            `takes a number of bp under layout.mode '${mode}': 'auto' is set by the zoom, which a tube map has none of, so nothing folds`,
           ),
         ]
       : [

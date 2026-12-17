@@ -6,7 +6,12 @@ import { loadGraph } from '../pipeline'
 import { bundleRoutes } from './bundle'
 import { deviationMarks } from './deviations'
 import { lengthCaption, tubeMapPicture } from './draw'
-import { foldTubeMap } from './fold'
+import {
+  TUBE_MAP_COLUMN_PX,
+  autoTubeMapFold,
+  foldTubeMap,
+  specTubeMapFold,
+} from './fold'
 
 import type { Graph } from '../types'
 
@@ -347,4 +352,43 @@ test('a bundled tube marks the variants of every walk it stands for, once each',
   expect(
     marks.every(m => m.y === tube.path.find(s => s.node !== null)!.y),
   ).toBe(true)
+})
+
+test('auto folds a tube map no further than its width needs: none where every column fits, else the smallest threshold whose columns do', () => {
+  const text = fs.readFileSync(
+    path.join(__dirname, '../../test_data/hprc_hbb.gfa'),
+    'utf8',
+  )
+  const graph = loadGraph(text, 'hbb')
+  // the walks vary at far fewer sites than the cut is chopped at
+  const columns = foldTubeMap(graph, 1)!.graph.nodes.length
+  expect(columns).toBeLessThan(graph.nodes.length / 2)
+  const roomy = columns * TUBE_MAP_COLUMN_PX
+  expect(autoTubeMapFold(graph, roomy)).toBeUndefined()
+  const folded = autoTubeMapFold(graph, roomy - 1)!
+  expect(folded.threshold).toBe(3)
+  expect(folded.graph.nodes.length * TUBE_MAP_COLUMN_PX).toBeLessThan(roomy)
+  // too narrow for any, the largest threshold
+  expect(autoTubeMapFold(graph, 1)!.threshold).toBe(1000)
+})
+
+test("a spec's auto fold under a tube map folds by the figure's width, and a number folds at it", () => {
+  const text = fs.readFileSync(
+    path.join(__dirname, '../../test_data/hprc_hbb.gfa'),
+    'utf8',
+  )
+  const graph = loadGraph(text, 'hbb')
+  const spec = (threshold: number | 'auto', width: number) => ({
+    layout: { mode: 'tubemap' as const },
+    transform: [{ type: 'fold' as const, threshold }],
+    width,
+  })
+  const wide = foldTubeMap(graph, 1)!.graph.nodes.length * TUBE_MAP_COLUMN_PX
+  expect(specTubeMapFold(graph, spec('auto', wide))).toBeUndefined()
+  expect(specTubeMapFold(graph, spec('auto', 800))?.threshold).toBe(3)
+  expect(specTubeMapFold(graph, spec(50, wide))?.threshold).toBe(50)
+  expect(specTubeMapFold(graph, spec(0, 800))).toBeUndefined()
+  expect(
+    specTubeMapFold(graph, { ...spec('auto', 800), layout: { mode: 'force' } }),
+  ).toBeUndefined()
 })

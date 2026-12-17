@@ -179,7 +179,13 @@ export {
 } from './tubeMap/connectors'
 export type { Connector } from './tubeMap/connectors'
 export { bundleRoutes } from './tubeMap/bundle'
-export { foldTubeMap, specTubeMapFold } from './tubeMap/fold'
+export {
+  TUBE_MAP_COLUMN_PX,
+  TUBE_MAP_FOLD_BP,
+  autoTubeMapFold,
+  foldTubeMap,
+  specTubeMapFold,
+} from './tubeMap/fold'
 export { FOLD_PX, THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 export type { FoldedCut } from './foldedCut'
 export {

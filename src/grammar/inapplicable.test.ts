@@ -390,10 +390,6 @@ test.each([
     { ...TUBES, nodes: { encoding: { strokeWidth: { value: 3 } } } },
     'nodes.encoding.strokeWidth',
   ],
-  [
-    { ...TUBES, transform: [{ type: 'fold', threshold: 'auto' }] },
-    'transform[0].threshold',
-  ],
   [{ ...TUBES, paths: { show: true } }, 'paths.show'],
   [
     { ...TUBES, deletions: { encoding: { strokeWidth: { value: 3 } } } },
@@ -414,7 +410,7 @@ test.each([
   },
 )
 
-test('a tube map names none of its own keys, nor the walks and facet a host draws over it', () => {
+test('a tube map names none of its own keys, an auto fold included, nor the walks and facet a host draws over it', () => {
   const { fallbacks } = tubeMap({
     ...TUBES,
     tubes: { stat: 'route' },
@@ -424,6 +420,11 @@ test('a tube map names none of its own keys, nor the walks and facet a host draw
     facet: { field: 'walk' },
   })
   expect(fallbacks.filter(f => f.level === 'inapplicable')).toEqual([])
+  const auto = tubeMap({
+    ...TUBES,
+    transform: [{ type: 'fold', threshold: 'auto' }],
+  })
+  expect(auto.fallbacks.filter(f => f.level === 'inapplicable')).toEqual([])
 })
 
 const FOLDED: GraphSpec = {
