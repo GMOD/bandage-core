@@ -248,7 +248,7 @@ export class Canvas2DRenderer implements Renderer {
       color: inRun(edgeRun, i) ? brightenAbgr(e.color, factor) : e.color,
       weight: weightOf(e.thickness),
       last: inRun(edgeRun, i),
-      skip: e.skip === true || e.turn === true || e.along === true,
+      skip: overNodes(e),
       faded: e.faded === true,
     })
     const skipOrder = overNodesLongestFirst(batch.edgeCurves)
@@ -835,9 +835,12 @@ function paintRuns<T>(
   return [...runs, ...deferred]
 }
 
+const overNodes = (e: EdgeCurveBatch) =>
+  (e.skip === true && !e.under) || e.turn === true || e.along === true
+
 function overNodesLongestFirst(edgeCurves: EdgeCurveBatch[]) {
   return edgeCurves
-    .flatMap((e, i) => (e.skip || e.turn || e.along ? [i] : []))
+    .flatMap((e, i) => (overNodes(e) ? [i] : []))
     .toSorted((a, b) => (edgeCurves[b]!.span ?? 0) - (edgeCurves[a]!.span ?? 0))
 }
 

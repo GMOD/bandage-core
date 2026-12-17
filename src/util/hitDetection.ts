@@ -11,6 +11,7 @@ import type { DeletionRoutes } from '../layout/deletionRoutes'
 import type { Box } from '../overlayLabels'
 import type { RenderBatch } from '../renderer/types'
 import type { Graph, NodeSegment } from '../types'
+import type { LaneBand } from './edgeCurves'
 import type { AxisScale, BezierCurve } from './geometry'
 
 export { distanceToSegment } from './geometry'
@@ -108,6 +109,7 @@ function getEdgeSpatialIndex(
   routes: DeletionRoutes | undefined,
   stranded: boolean | undefined,
   smallPx: number | undefined,
+  lanes: LaneBand | undefined,
 ) {
   return edgeCache(
     nodePositions,
@@ -122,6 +124,8 @@ function getEdgeSpatialIndex(
       routes,
       stranded,
       smallPx,
+      lanes?.px,
+      lanes?.edges,
     ],
     () =>
       new EdgeSpatialIndex(
@@ -134,6 +138,7 @@ function getEdgeSpatialIndex(
         routes,
         stranded,
         smallPx,
+        lanes,
       ),
   )
 }
@@ -312,6 +317,7 @@ export function findHoveredEdge(
     deletionRoutes,
     stranded,
     collapsed?.smallPx,
+    collapsed?.lanes,
   )
   const candidates = edgeIndex.query(
     graphX,

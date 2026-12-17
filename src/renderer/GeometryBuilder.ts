@@ -55,6 +55,7 @@ import {
   stepOver,
   stepRuns,
 } from './inversionSteps'
+import { laneBandOf } from './laneBand'
 import { LANE_HEAD_LENGTH, laneHeadPlacer, laneHeadWidth } from './laneHeads'
 import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
 import {
@@ -856,6 +857,9 @@ const smallPxOf = ({ graph, spec }: BuildOptions) =>
     ? smallSitePx(graphPaint(spec, graph).widest)
     : SMALL_SITE_PX
 
+const lanesOf = ({ highlight, spec, graph }: BuildOptions) =>
+  laneBandOf(highlight, graphPaint(spec, graph).thickness)
+
 const sharedCurvesOf = (options: BuildOptions) =>
   baseEdgeCurves(
     options.nodePositions,
@@ -866,6 +870,7 @@ const sharedCurvesOf = (options: BuildOptions) =>
     options.deletionRoutes,
     options.stranded,
     smallPxOf(options),
+    lanesOf(options),
   )
 
 const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>
@@ -1022,7 +1027,10 @@ function leftOut(options: BuildOptions, curves: EdgeCurves) {
         })
       }
     }
-    return shortSkips.size > 0 ? { ...fold, shortSkips } : fold
+    const lanes = lanesOf(options)
+    return shortSkips.size > 0 || lanes
+      ? { ...fold, shortSkips, ...(lanes ? { lanes } : {}) }
+      : fold
   })
 }
 
@@ -2588,6 +2596,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         endOffsetX,
         ...skipMark,
         ...turnMark,
+        ...(arched ? { under: true as const } : {}),
       })
     }
     const arrowOn = (curves: BezierCurve[]) => {

@@ -10,7 +10,7 @@ import { MAX_ZOOM } from './zoomLimits'
 import type { AnchoredNode } from './anchoredNodes'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, GraphNode, NodeSegment } from './types'
-import type { EdgeCurves } from './util/edgeCurves'
+import type { EdgeCurves, LaneBand } from './util/edgeCurves'
 import type { AxisScale } from './util/geometry'
 
 export const SMALL_SITE_PX = 3
@@ -90,6 +90,8 @@ export interface Fold {
   siteOf: ReadonlyMap<string, Site>
   pxPerBp: number
   smallPx: number
+  // the lifted walks' lanes the links were curved clear of
+  lanes?: LaneBand
   // on a thread fold, the fold's threshold, which every folded site is under
   belowBp?: number
   // the reference nodes lying between a folded site's attachments

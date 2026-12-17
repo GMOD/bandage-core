@@ -53,6 +53,23 @@ const ALONG_SAMPLES = 16
 // such a skip is drawn as an arch whose apex clears that stretch by a level
 const ALONG_ARCH_PX = ALONG_STRETCH_PX + SKIP_LEVEL_PX
 
+// The lanes of the lifted walks: how wide they lie side by side, in px, and
+// the links a lifted walk takes
+export interface LaneBand {
+  px: number
+  edges: ReadonlySet<number>
+}
+
+// The highest a lifted skip rises to clear the lanes, so a band as thick as
+// many haplotypes make it does not take the pane for its arches
+const MOST_CLEARANCE_PX = 160
+
+// How far a lifted skip's centre line rises from the reference's: its own
+// lanes lie off it as they lay off the reference, so a band's width carries
+// the lowest of them over the highest there
+export const clearancePx = (band: LaneBand) =>
+  Math.min(band.px + SKIP_LEVEL_PX, MOST_CLEARANCE_PX)
+
 // Whether most of a skip's course lies on the stretch of reference it skips,
 // from its first foot through the skipped nodes as laid to its last, as drawn
 // on screen
@@ -143,6 +160,9 @@ export function baseEdgeCurves(
   // Fold.smallPx: a skip under the line the fold holds it to, foldLinePx,
   // lifts no arch
   smallPx = SMALL_SITE_PX,
+  // Fold.lanes: a skip a lifted walk takes clears the lanes it skips past,
+  // which it would otherwise cover
+  lanes?: LaneBand,
 ): EdgeCurves {
   return cache(
     nodePositions,
@@ -156,6 +176,8 @@ export function baseEdgeCurves(
       stranded,
       version,
       smallPx,
+      lanes?.px,
+      lanes?.edges,
     ],
     () => {
       const curves = new EdgeCurves()
@@ -289,6 +311,25 @@ export function baseEdgeCurves(
               : Math.abs(farthestPx(arc, axis, RISE_SAMPLES))
           },
         )
+      }
+      if (lanes && walked) {
+        const rise = clearancePx(lanes)
+        for (const ei of curves.arcs) {
+          if (deletions?.has(ei) && lanes.edges.has(ei)) {
+            const arc = curves.get(ei)!
+            const farthest = farthestPx(arc, axis, RISE_SAMPLES)
+            if (Math.abs(farthest) < rise) {
+              curves.set(
+                ei,
+                flatArchOf(
+                  arc,
+                  axis,
+                  rise * (Math.sign(farthest) || ROUTES_ARCH_ABOVE),
+                ),
+              )
+            }
+          }
+        }
       }
       return curves
     },
@@ -432,6 +473,68 @@ function lowArchOf(
       x1: last.x1,
       y1: last.y1,
     },
+  ]
+}
+
+interface At {
+  x: number
+  y: number
+}
+
+const cubicOf = (from: At, a: At, b: At, to: At): BezierCurve => ({
+  x0: from.x,
+  y0: from.y,
+  cx0: a.x,
+  cy0: a.y,
+  cx1: b.x,
+  cy1: b.y,
+  x1: to.x,
+  y1: to.y,
+})
+
+// An arch from the arc's feet that stands `rise` screen px off its chord,
+// signed as farthestPx signs it, all the way between its shoulders, but never
+// more than twice as high as the chord is long. A shoulder is as wide as the arch is high, or a
+// third of a short chord, and leaves its foot along the chord.
+function flatArchOf(
+  curves: BezierCurve[],
+  axis: AxisScale,
+  rise: number,
+): BezierCurve[] {
+  const first = curves[0]!
+  const last = curves.at(-1)!
+  const { ux, uy, length } = screenChord(curves, axis)
+  const high = Math.sign(rise) * Math.min(Math.abs(rise), 2 * length)
+  const shoulder = Math.min(Math.abs(high), length / 3)
+  const at = (along: number, off: number) => ({
+    x: first.x0 + (ux * along - uy * off) / axis.scaleX,
+    y: first.y0 + (uy * along + ux * off) / axis.scaleY,
+  })
+  const up = at(shoulder, high)
+  const down = at(length - shoulder, high)
+  const third = (length - 2 * shoulder) / 3
+  return [
+    cubicOf(
+      { x: first.x0, y: first.y0 },
+      at(shoulder / 2, 0),
+      at(shoulder / 2, high),
+      up,
+    ),
+    cubicOf(
+      up,
+      at(shoulder + third, high),
+      at(length - shoulder - third, high),
+      down,
+    ),
+    cubicOf(
+      down,
+      at(length - shoulder / 2, high),
+      at(length - shoulder / 2, 0),
+      {
+        x: last.x1,
+        y: last.y1,
+      },
+    ),
   ]
 }
 
