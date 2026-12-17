@@ -1,3 +1,9 @@
+## [31.9.1](https://github.com/GMOD/bandage-core/compare/v31.9.0...v31.9.1) (2026-12-17)
+
+### Other Changes
+
+- A lifted skip rises only by what the stretch it skips does not already bow clear of it, so an FMMM loop keeps its skip straight beneath ([c6cc6a3](https://github.com/GMOD/bandage-core/commit/c6cc6a3a552bdf44e656876f0442590b4af542a4))
+
 ## [31.9.0](https://github.com/GMOD/bandage-core/compare/v31.8.0...v31.9.0) (2026-12-17)
 
 ### Other Changes
