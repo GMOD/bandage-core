@@ -1,6 +1,10 @@
 ---
 name: p-lines-differing-only-in-range
-description: Two P lines that differ only in a range their steps do not span (hg#1#ctg:1001-2000 and :5001-6000) draw as one walk row and one lift, since rows and lifts group by the name without its range; a test.fails in src/pathAnchoring.test.ts states it.
+description:
+  Two P lines that differ only in a range their steps do not span
+  (hg#1#ctg:1001-2000 and :5001-6000) draw as one walk row and one lift, since
+  rows and lifts group by the name without its range; a test.fails in
+  src/pathAnchoring.test.ts states it.
 ---
 
 # Two P lines that differ only in an unspanned range draw as one walk

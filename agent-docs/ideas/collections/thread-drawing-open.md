@@ -1,11 +1,15 @@
 ---
 name: thread-drawing-open
-description: Four open problems of thread drawing - threads crossing where a band splits (would reopen ADR-003), bunching round small loops, the innermost thread closing to a point, and rings of long nodes drawn as polygons.
+description:
+  Four open problems of thread drawing - threads crossing where a band splits
+  (would reopen ADR-003), bunching round small loops, the innermost thread
+  closing to a point, and rings of long nodes drawn as polygons.
 ---
 
 # Thread drawing: open problems
 
-Found by 2026-12-02 (18.2.0) and still open on 2026-12-14. None is being worked on.
+Found by 2026-12-02 (18.2.0) and still open on 2026-12-14. None is being worked
+on.
 
 ## Threads of different walks cross where a band splits
 
