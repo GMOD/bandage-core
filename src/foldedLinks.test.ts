@@ -125,4 +125,6 @@ test.each(THRESHOLDS)(
     expect(read.length).toBeGreaterThan(10)
     expect(read.filter(({ links }) => links.length > 0)).toEqual([])
   },
+  // folds every fixture, cut and runs: some 15 s a threshold on a loaded box
+  120_000,
 )
