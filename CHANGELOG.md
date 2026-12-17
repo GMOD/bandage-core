@@ -1,3 +1,20 @@
+## [31.4.0](https://github.com/GMOD/bandage-core/compare/v31.3.0...v31.4.0) (2026-12-17)
+
+### Other Changes
+
+- A skip in a graph without walks is drawn solid, never dashed: one stroke in the near-black deletion ink, and the key's skip arch is solid too ([0fd377a](https://github.com/GMOD/bandage-core/commit/0fd377ad114d08cb7f8e3c02007408af2cbc4d96))
+
+  Dashed lines are out (jbrowse-components ADR-268). A long skip without walks
+  was chopped into 11 px dashes, one stroke a dash, and keyed by a dashed arch.
+  It is now one solid stroke in EDGE_DELETION_COLOR at the deletion width; the
+  ink keeps it apart from the grey links, its thinness from a chain of short
+  off-reference nodes. API changes for a host: EdgeCurveBatch loses `dashed`
+  (a long skip is one with `skip`, no `arch` and `span` >= 33 px), drawnMarks'
+  `dashedSkip` is `longSkip`, the skip KeyMotifSwatch loses `dashed`, a
+  KeyMotifStroke loses `dash`, motifSvg writes no stroke-dasharray, and
+  figureData's graphKeyMarks table loses its `dash` column. dashCurves,
+  dashSpans, DELETION_DASH_PX and dashedDeletions are gone.
+
 ## [31.3.0](https://github.com/GMOD/bandage-core/compare/v31.2.1...v31.3.0) (2026-12-17)
 
 ### Other Changes
