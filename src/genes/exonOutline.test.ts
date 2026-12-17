@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { serializeEl } from '../el'
 import { polylinePx } from '../util/geometry'
-import {
-  EXON_COLOR,
-  exonOutlineTree,
-  exonStretches,
-  stretchesAtScale,
-} from './exonOutline'
+import { EXON_COLOR, exonOutlineTree, exonStretches } from './exonOutline'
 import { genePins } from './genePins'
 
 import type { Graph } from '../types'
@@ -137,35 +132,64 @@ describe('exonStretches', () => {
         bpPerPx === undefined ? undefined : scaleAt(bpPerPx),
       ).flatMap(s => s.stretches)
 
-    // 1000 bp/px: the joined exons 0.4 px long, lengthened to the 6 px the
-    // outline is wide, half each end
-    it('lengthens exons too short on screen to the outline width, a capsule rather than a ring', () => {
-      const [stretch, ...rest] = at(1000)
-      expect(rest).toEqual([])
-      expect(stretch!.map(p => p.x)).toEqual([
-        expect.closeTo(-675),
-        25,
-        50,
-        100,
-        125,
-        expect.closeTo(825),
-      ])
-      expect(polylinePx(stretch!, scaleAt(1000).scaleX, 1)).toBeCloseTo(6)
+    const outlineAt = (bpPerPx: number) =>
+      exonStretches(
+        [twoExons!],
+        () => 20,
+        undefined,
+        undefined,
+        undefined,
+        scaleAt(bpPerPx),
+      )[0]!
+    const xs = (d: string) => d.match(/-?[\d.]+(?=,)/g)!.map(Number)
+
+    // 10 bp/px: 10 px exons 20 px apart on a node 40 px wide
+    it('ends an outline a line past its exons, however wide the node', () => {
+      const { d, hole, inner } = outlineAt(10)
+      const px = scaleAt(10).scaleX
+      expect(inner).toBe(42)
+      const outer = xs(d)
+      expect(outer[0]! * px).toBeCloseTo(10 - 2)
+      expect(outer[3]! * px).toBeCloseTo(20 + 2)
+      expect(outer[4]! * px).toBeCloseTo(40 - 2)
+      expect(outer.at(-1)! * px).toBeCloseTo(50 + 2)
+      expect(hole).toBe('M25,0L50,0M100,0L125,0')
     })
 
-    it('lengthens a stretch of no length along x', () => {
-      expect(
-        stretchesAtScale([[{ x: 10, y: 5 }]], 6, { scaleX: 2, scaleY: 2 }),
-      ).toEqual([
-        [
-          { x: 8.5, y: 5 },
-          { x: 10, y: 5 },
-          { x: 11.5, y: 5 },
-        ],
-      ])
+    it('draws exons too short to show the node inside as a tick two lines wide', () => {
+      const { d, hole } = outlineAt(1000)
+      const px = scaleAt(1000).scaleX
+      expect(hole).toBe('')
+      expect((xs(d).at(-1)! - xs(d)[0]!) * px).toBeCloseTo(0.4 + 4)
     })
 
-    it('outlines exons closer on screen than the outline is wide as one', () => {
+    it('gives a stretch of no length a tick along x', () => {
+      const [s] = exonStretches(
+        [pin([{ nodeId: 'a+', d: 'M10,5', stretches: [[{ x: 10, y: 5 }]] }])],
+        () => 3,
+        undefined,
+        undefined,
+        undefined,
+        { scaleX: 2, scaleY: 2 },
+      )
+      expect(s).toMatchObject({ d: 'M9,5L10,5L11,5', hole: '' })
+    })
+
+    it('draws flat ends at a scale, and no hole in a tick', () => {
+      const svg = (bpPerPx: number) =>
+        serializeEl(
+          exonOutlineTree([outlineAt(bpPerPx)], {
+            id: 'm',
+            width: 100,
+            height: 100,
+          })!,
+        )
+      expect(svg(10)).toContain('stroke-linecap="butt"')
+      expect(svg(10)).toContain('#000')
+      expect(svg(1000)).not.toContain('#000')
+    })
+
+    it('outlines exons whose outlines would touch as one', () => {
       expect(at(50)).toEqual([
         [
           { x: 25, y: 0 },
