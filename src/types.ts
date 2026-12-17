@@ -53,9 +53,14 @@ export interface GraphNode {
   // or a tube-map fold box whose carriers' copies differ in length: the least
   // and most of them, which its label gives in place of its length
   lengthSpan?: { least: number; most: number }
-  // set on a node foldThreads drew: the haplotypes, as sample#haplotype, that
-  // walk 1 bp of it or more, which its depth counts
+  // set on a node foldThreads drew: the haplotypes, as sample#haplotype, whose
+  // threads step it and that walk 1 bp of it or more, which its depth counts
   walkedBy?: readonly string[]
+  // set on such a node: those of them, as sample#hap, that read most of what
+  // they read of it on the strand the reference does not, whichever way their
+  // thread is drawn through it. An inversion too short for the fold to draw is
+  // read so on a thread drawn straight
+  walkedAgainstBy?: readonly string[]
   // set on a node foldThreads drew off the reference whose every carrier
   // leaves it at the same base and rejoins it at the same base: the
   // reference between, as start and end on its contig, empty where they

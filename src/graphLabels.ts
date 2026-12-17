@@ -297,10 +297,10 @@ export const NO_SHARES: {
 // index, written on a skip's arc, and how many haplotypes each is a share
 // `of`: those with a step in the graph, each once whatever its walks, its
 // passes or the thread a fold put it on. On a fold, a node's are the
-// haplotypes that walk 1 bp of it or more and a link's those that walk both
-// its ends. None is stated where a walk has steps the cut did not load or a
-// node stands for nodes not loaded, since a haplotype may then walk a node or
-// take a link no loaded step of its says it does.
+// haplotypes whose threads step it and that walk 1 bp of it or more, and a
+// link's those that walk both its ends the way it runs. None is stated where a walk has steps the cut did
+// not load or a node stands for nodes not loaded, since a haplotype may then
+// walk a node or take a link no loaded step of its says it does.
 export function labelledNodeShares(
   graph: Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold'> | undefined,
   labels?: Labels,

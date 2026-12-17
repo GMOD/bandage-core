@@ -9,7 +9,8 @@ const cache = weakMemo<Graph, ReadonlyMap<string, readonly string[]>>()
 
 // By reference node id, the haplotypes reading it on the strand the
 // reference does not, those of every walk a thread or a bundled route holds;
-// none where the reference reads it both ways
+// none where the reference reads it both ways. A fold states its own, since a
+// thread is drawn one way through a stretch some of its walks turn
 export function walksAgainstReference(graph: Graph) {
   return cache(graph, [], () => {
     const visits = graph.pathVisits
@@ -21,6 +22,14 @@ export function walksAgainstReference(graph: Graph) {
     const references = new Set(backbone.map(node => node.stable.refName))
     const ofReference = (path: string) =>
       references.has(path) || references.has(pathOrigin(path).name)
+    if (graph.threadFold) {
+      for (const { id, walkedAgainstBy } of backbone) {
+        if (walkedAgainstBy) {
+          out.set(id, walkedAgainstBy.toSorted())
+        }
+      }
+      return out
+    }
     for (const node of backbone) {
       let along = 0
       let reversed = 0

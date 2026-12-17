@@ -476,6 +476,8 @@ export function unstranded(graph: Graph): Graph {
   const visits = graph.pathVisits
   return {
     ...graph,
+    // with every walk read forward none reads a node against the reference
+    nodes: graph.nodes.map(({ walkedAgainstBy: _, ...node }) => node),
     edges: [...edges.values()],
     ...(graph.paths
       ? {

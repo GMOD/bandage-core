@@ -24,8 +24,8 @@ importers:
         specifier: 1.2.1
         version: 1.2.1
       '@jbrowse/graph-fold':
-        specifier: ^4.1.1
-        version: 4.1.1
+        specifier: ^4.2.0
+        version: 4.2.0
       '@jbrowse/graph-stress-layout':
         specifier: ^1.1.0
         version: 1.1.0
@@ -262,8 +262,8 @@ packages:
     resolution: {integrity: sha512-6bIM+wOPckyoqn5XBhc9BaZms/C7nhGtg5C4aBCCu5atHsFH8fazL2e+z/BU2Eecm4U6QxKIe0uT2RcLWdDThg==}
     engines: {node: '>=20'}
 
-  '@jbrowse/graph-fold@4.1.1':
-    resolution: {integrity: sha512-Wc16n+nLqMum9L3oAfdLi4AXqyV3bauaVaCX+dws3sxxbsG3NTwszmIn4iB5ORNmo3kZv3UENd3PpTtXounwgA==}
+  '@jbrowse/graph-fold@4.2.0':
+    resolution: {integrity: sha512-WdZi0J+44Xux4/DEby+ozm7ypkdpu+I1Pyfi9WQCjVHmsHV01XfBtNCYFZ/6K4c8rCtgPS5sFnsjQCGsNfwz6w==}
 
   '@jbrowse/graph-stress-layout@1.1.0':
     resolution: {integrity: sha512-qP/VqpFViuCs1XUaXZdvbmfisCdl7Ti4MRn+7G2TqEgRLtQ0ZWkcMnkXqo049+qbiYE2ggFdYTLkwTYlAxYnIQ==}
@@ -1492,7 +1492,7 @@ snapshots:
 
   '@jbrowse/graph-fmmm-layout@1.2.1': {}
 
-  '@jbrowse/graph-fold@4.1.1': {}
+  '@jbrowse/graph-fold@4.2.0': {}
 
   '@jbrowse/graph-stress-layout@1.1.0': {}
 

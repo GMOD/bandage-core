@@ -2,7 +2,9 @@ import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 
 import { againstHoverText, walksAgainstReference } from './againstReference'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
+import { foldedNodeLines } from './foldedHover'
 import { drawnMarks, graphKey } from './graphKey'
+import { unstranded } from './graphTransform'
 import { layoutModeByValue } from './layoutModes'
 import { forceLayout, loadGraph } from './pipeline'
 import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
@@ -266,4 +268,125 @@ test('a force layout of a 100-node inversion at an overview fit puts no head on 
   const batch = drawn(wide, undefined, scale, 'walks', layout)
   expect(walksAgainstReference(wide).size).toBe(101)
   expect(headsOnNodes(wide, batch, layout.nodePositions, scale)).toEqual([])
+})
+
+// GSTT1 over 300 kb: 89 haplotypes turn a 2.2 kb stretch, under the fold's
+// 2.5 kb, that a longer change of another haplotype cuts into a node, and its
+// hover left them out
+test('a haplotype with an inversion too short to draw walks the node it turns, against the reference, and takes none of its links; one with other sequence there does not walk it', () => {
+  const text = [
+    'S\ta\t*\tLN:i:5000',
+    'S\tb\t*\tLN:i:800',
+    'S\tc\t*\tLN:i:5000',
+    'S\tx\t*\tLN:i:3000',
+    'S\ty\t*\tLN:i:780',
+    'L\ta\t+\tb\t+\t0M',
+    'L\tb\t+\tc\t+\t0M',
+    'L\ta\t+\tb\t-\t0M',
+    'L\tb\t-\tc\t+\t0M',
+    'L\ta\t+\tx\t+\t0M',
+    'L\tx\t+\tb\t+\t0M',
+    'L\tb\t+\tx\t+\t0M',
+    'L\tx\t+\tc\t+\t0M',
+    'L\ta\t+\ty\t+\t0M',
+    'L\ty\t+\tc\t+\t0M',
+    'W\tref\t0\tchr\t0\t10800\t>a>b>c',
+    'W\tcut\t1\tchr\t0\t13800\t>a>x>b>c',
+    'W\tcut\t2\tchr\t0\t13800\t>a>b>x>c',
+    'W\tinv\t1\tchr\t0\t10800\t>a<b>c',
+    'W\tinv\t2\tchr\t0\t10800\t<c>b<a',
+    'W\town\t1\tchr\t0\t10780\t>a>y>c',
+  ].join('\n')
+  const whole = loadGraph(text, 'short', { referencePath: 'ref#0#chr' })
+  const { graph: fold, folded } = foldThreads(whole, 1000)
+  expect(folded).toBe(true)
+  const b = fold.nodes.find(node => node.name === 'b')!
+  expect(b.depth).toBe(5)
+  expect(b.walkedBy!.toSorted()).toEqual([
+    'cut#1',
+    'cut#2',
+    'inv#1',
+    'inv#2',
+    'ref',
+  ])
+  // inv#2's contig is stored back to front, so it reads a and c against the
+  // reference and b along it
+  const againstB = (of: Graph) =>
+    walksAgainstReference(of).get(of.nodes.find(node => node.name === 'b')!.id)
+  expect(againstB(fold)).toEqual(['inv#1'])
+  expect(againstB(whole)).toEqual(['inv#1'])
+  expect(
+    fold.edges
+      .filter(edge => edge.from === b.id || edge.to === b.id)
+      .every(edge => (edge.passes ?? 0) <= 3),
+  ).toBe(true)
+  expect(foldedNodeLines(fold, b).join('\n')).toContain(
+    '1 haplotype runs through this opposite to ref: inv#1',
+  )
+})
+
+test('a repeat on a contig stored back to front reads its node against the reference on the pass the fold keeps', () => {
+  const text = [
+    'S\ta\t*\tLN:i:5000',
+    'S\tb\t*\tLN:i:800',
+    'S\tc\t*\tLN:i:5000',
+    'S\tx\t*\tLN:i:3000',
+    'L\ta\t+\tb\t+\t0M',
+    'L\tb\t+\tc\t+\t0M',
+    'L\ta\t+\tb\t-\t0M',
+    'L\tb\t-\tc\t+\t0M',
+    'L\tc\t+\ta\t+\t0M',
+    'L\ta\t+\tx\t+\t0M',
+    'L\tx\t+\tb\t+\t0M',
+    'L\tb\t+\tx\t+\t0M',
+    'L\tx\t+\tc\t+\t0M',
+    'W\tref\t0\tchr\t0\t10800\t>a>b>c',
+    'W\tcut\t1\tchr\t0\t13800\t>a>x>b>c',
+    'W\tcut\t2\tchr\t0\t13800\t>a>b>x>c',
+    'W\trep\t1\tchr\t0\t21600\t<c>b<a<c<b<a',
+  ].join('\n')
+  const whole = loadGraph(text, 'repeat', { referencePath: 'ref#0#chr' })
+  const { graph: fold, folded } = foldThreads(whole, 1000)
+  expect(folded).toBe(true)
+  for (const read of [whole, fold]) {
+    const b = read.nodes.find(node => node.name === 'b')!
+    expect(walksAgainstReference(read).get(b.id)).toEqual(['rep#1'])
+  }
+})
+
+// b's 800 bp as two nodes: part turns the 350 bp one, most the 450 bp one
+test('a haplotype that turns part of a node reads it the way it reads most of it', () => {
+  const text = [
+    'S\ta\t*\tLN:i:5000',
+    'S\tb1\t*\tLN:i:350',
+    'S\tb2\t*\tLN:i:450',
+    'S\tc\t*\tLN:i:5000',
+    'S\tx\t*\tLN:i:3000',
+    'L\ta\t+\tb1\t+\t0M',
+    'L\tb1\t+\tb2\t+\t0M',
+    'L\tb2\t+\tc\t+\t0M',
+    'L\ta\t+\tb1\t-\t0M',
+    'L\tb1\t-\tb2\t+\t0M',
+    'L\tb1\t+\tb2\t-\t0M',
+    'L\tb2\t-\tc\t+\t0M',
+    'L\ta\t+\tx\t+\t0M',
+    'L\tx\t+\tb1\t+\t0M',
+    'L\tb2\t+\tx\t+\t0M',
+    'L\tx\t+\tc\t+\t0M',
+    'W\tref\t0\tchr\t0\t10800\t>a>b1>b2>c',
+    'W\tcut\t1\tchr\t0\t13800\t>a>x>b1>b2>c',
+    'W\tcut\t2\tchr\t0\t13800\t>a>b1>b2>x>c',
+    'W\tpart\t1\tchr\t0\t10800\t>a<b1>b2>c',
+    'W\tmost\t1\tchr\t0\t10800\t>a>b1<b2>c',
+  ].join('\n')
+  const { graph: fold } = foldThreads(
+    loadGraph(text, 'part', { referencePath: 'ref#0#chr' }),
+    1000,
+  )
+  const b = fold.nodes.find(node => node.name === 'b1~b2')!
+  expect(b.length).toBe(800)
+  expect(b.depth).toBe(5)
+  expect(walksAgainstReference(fold).get(b.id)).toEqual(['most#1'])
+  const plain = unstranded(fold)
+  expect(walksAgainstReference(plain).size).toBe(0)
 })

@@ -26,6 +26,7 @@ import type {
   Branch,
   Folded,
   FoldedNode,
+  FoldedStep,
   FoldedWalk,
 } from '@jbrowse/graph-fold'
 
@@ -444,11 +445,12 @@ const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
-// however many of its walks it holds. A node's depth is the haplotypes that
-// walk 1 bp of it or more, of the reference in the read or of their own
-// sequence wherever it lies, and a link's passes the haplotypes that step it
-// and walk 1 bp or more of the node on each side of it, each once however
-// many of its walks or passes do
+// however many of its walks it holds. A node's depth is the haplotypes whose
+// threads step it and that walk 1 bp of it or more, of the reference in the
+// read, whichever way they read it, or of their own sequence wherever it lies.
+// A link's passes are the haplotypes whose threads step it and that walk 1 bp
+// or more of the node on each side of it the way the thread does, each once
+// however many of its walks or passes do
 export function foldedGraph(
   fold: FoldedThreads,
   {
@@ -493,16 +495,32 @@ export function foldedGraph(
   const lengthOf = new Map(
     fold.nodes.map(node => [node.name, node.sequenceLength]),
   )
-  const walksNone = fold.walks.map(
-    walk =>
-      new Set(
-        walk.steps.flatMap(step =>
-          step.skippedBp >= (lengthOf.get(step.node) ?? Infinity)
-            ? [step.step]
-            : [],
+  // the steps of each walk's thread over a node the walk itself reads
+  // otherwise: in `links`, none of it the thread's way, so it takes no link
+  // there; in `nodes`, none of it either way; in `turned`, more of it the other
+  // way, as an inversion under the threshold is
+  const stepsWhere = (differs: (step: FoldedStep, length: number) => boolean) =>
+    fold.walks.map(
+      walk =>
+        new Set(
+          walk.steps.flatMap(step =>
+            differs(step, lengthOf.get(step.node) ?? Infinity)
+              ? [step.step]
+              : [],
+          ),
         ),
-      ),
-  )
+    )
+  const off = {
+    links: stepsWhere((step, length) => step.skippedBp >= length),
+    nodes: stepsWhere(
+      (step, length) => step.skippedBp - (step.passedBp ?? 0) >= length,
+    ),
+    turned: stepsWhere((step, length) => {
+      const turned = step.turnedBp ?? 0
+      const on = length - step.skippedBp - step.clippedBp + (step.passedBp ?? 0)
+      return turned > on - turned
+    }),
+  }
   const threads = threadsOfFold(fold, tracks)
   const lanes = laneOrder(fold).map(t => ({
     track: fold.tracks[t]!,
@@ -514,6 +532,7 @@ export function foldedGraph(
   const linked = new Map<string, number>()
   const linkHaplotypes: Set<string>[] = []
   const through = new Map<number, Set<string>>()
+  const against = new Map<number, Set<string>>()
   const from: number[] = []
   const to: number[] = []
   const strands: number[] = []
@@ -543,18 +562,23 @@ export function foldedGraph(
           linkHaplotypes.push(new Set())
         }
         for (const walk of thread.held) {
-          if (!walksNone[walk]?.has(before) && !walksNone[walk]?.has(i)) {
+          if (!off.links[walk]?.has(before) && !off.links[walk]?.has(i)) {
             linkHaplotypes[link]!.add(tracks[walk]!.haplotype)
           }
         }
       }
       const onNode = through.get(node) ?? new Set<string>()
+      const opposite = against.get(node) ?? new Set<string>()
       for (const walk of thread.held) {
-        if (!walksNone[walk]?.has(i)) {
+        if (!off.nodes[walk]?.has(i)) {
           onNode.add(tracks[walk]!.haplotype)
+          if (back !== off.turned[walk]!.has(i)) {
+            opposite.add(tracks[walk]!.haplotype)
+          }
         }
       }
       through.set(node, onNode)
+      against.set(node, opposite)
       steps.push(node)
       reversed.push(back ? 1 : 0)
       before = i
@@ -745,12 +769,16 @@ export function foldedGraph(
       const folded = fold.nodes[index.get(node.name) ?? -1]
       const cluster = folded?.cluster
       const replaces = folded?.replaces
+      const opposite = against.get(index.get(node.name) ?? -1)
       return {
         ...node,
         depth: through.get(index.get(node.name) ?? -1)?.size ?? node.depth,
         walkedBy: [...(through.get(index.get(node.name) ?? -1) ?? [])].map(
           haplotypeName,
         ),
+        ...(opposite?.size && folded?.kind === 'reference'
+          ? { walkedAgainstBy: [...opposite] }
+          : {}),
         members: fold.members[node.name] ?? [],
         ...(cluster
           ? {
