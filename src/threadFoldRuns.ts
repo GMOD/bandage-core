@@ -2,9 +2,9 @@ import { foldRuns } from '@jbrowse/graph-fold'
 
 import { foldedSitesOf } from './foldedSites'
 import { referenceOf, walkPathName } from './gfa/graphTables'
+import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
 import { pathOrigin } from './pathAnchoring'
-import { END_KINDS } from './gfa/walkRuns'
 import { foldedGraph, haplotypeOf, hopsTo, threadEvents } from './threadFold'
 import { pushTo } from './util/groups'
 
