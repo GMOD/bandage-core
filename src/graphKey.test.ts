@@ -1462,8 +1462,8 @@ test('the haplotypes asked for that the cut holds no step of are counted under t
 
 // chr17:44-47 Mb on the HPRC demo: the track's 8 default haplotypes of the
 // walk file's 463 drew "1 to 9 haplotypes" with nothing saying those 8 were
-// all that was read
-test('a cut of some haplotypes says how many were chosen, of the haplotypes the file lists, under the walks', () => {
+// all that was read, and the 9 counts GRCh38 beside them
+test('a cut of some haplotypes says how many were chosen, of the haplotypes the file lists, and names the reference where its walk is drawn among them, under the walks', () => {
   const chosen = (o: Partial<GraphKeyOptions>) =>
     entries(graph, {}, o).find(e => e.key === 'chosen')
   const eight = ['HG00097#1', 'HG00099#1', 'HG00128#1', 'HG00133#1'].concat([
@@ -1476,10 +1476,26 @@ test('a cut of some haplotypes says how many were chosen, of the haplotypes the 
   expect(chosen({ haplotypes: [], fileHaplotypes: 463 })).toBeUndefined()
   for (const inFile of [462, 463]) {
     expect(chosen({ haplotypes: eight, fileHaplotypes: inFile })?.text).toBe(
-      `8 chosen haplotypes of ${inFile} in the file`,
+      `GRCh38 and 8 chosen haplotypes of ${inFile} in the file`,
     )
   }
-  expect(chosen({ haplotypes: eight })?.text).toBe('8 chosen haplotypes')
+  expect(chosen({ haplotypes: eight })?.text).toBe(
+    'GRCh38 and 8 chosen haplotypes',
+  )
+  // without the reference's walk, or with it among those asked for, the line
+  // counts the chosen alone
+  const unwalked = {
+    ...graph,
+    paths: graph.paths?.filter(p => !p.name.startsWith('GRCh38')),
+  }
+  expect(
+    entries(unwalked, {}, { haplotypes: eight, fileHaplotypes: 463 }).find(
+      e => e.key === 'chosen',
+    )?.text,
+  ).toBe('8 chosen haplotypes of 463 in the file')
+  expect(
+    chosen({ haplotypes: ['GRCh38', ...eight], fileHaplotypes: 463 })?.text,
+  ).toBe('9 chosen haplotypes or samples of 463 haplotypes in the file')
   expect(chosenHaplotypesText(['HG00097#1'], 1234)).toBe(
     '1 chosen haplotype of 1,234 in the file',
   )

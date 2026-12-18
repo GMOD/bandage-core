@@ -23,7 +23,8 @@ import {
 } from './graphLabels'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { laneWidthPx, walksRevisit } from './nodeWidths'
-import { panSNMatchesPrefix } from './pansn'
+import { panSNMatchesPrefix, panSNSample } from './pansn'
+import { pathOrigin } from './pathAnchoring'
 import { keyReferenceName } from './reference'
 import {
   RAMP_PIECE_DEG,
@@ -735,13 +736,15 @@ export function absentHaplotypesText(
       : `${groupDigits(absent.length)} ${of} ${have(absent.length)} ${departing > 0 ? noStep : noWalk}`
 }
 
-// `8 chosen haplotypes of 463 in the file`: a cut asked for some of the
-// file's haplotypes, so every count beside it is of those alone. The
-// denominator is the file's own list, and where the host has not read it the
-// line stops at the chosen count
+// `GRCh38 and 8 chosen haplotypes of 463 in the file`: a cut asked for some
+// of the file's haplotypes, so every count beside it is of those alone, and
+// of `reference`, named where its walk is drawn among them, as a count of
+// haplotypes beside it counts it too. The denominator is the file's own list,
+// and where the host has not read it the line stops at the chosen count
 export function chosenHaplotypesText(
   asked: readonly string[],
   inFile?: number,
+  reference?: string,
 ) {
   const haplotypes = asked.filter(prefix => prefix.includes('#')).length
   const chosen =
@@ -751,11 +754,26 @@ export function chosenHaplotypesText(
         ? counted(asked.length, 'chosen sample', 'chosen samples')
         : `${groupDigits(asked.length)} chosen haplotypes or samples`
   const unit = haplotypes === asked.length ? '' : ' haplotypes'
+  const named = reference === undefined ? chosen : `${reference} and ${chosen}`
   return asked.length === 0
     ? undefined
     : inFile === undefined
-      ? chosen
-      : `${chosen} of ${groupDigits(inFile)}${unit} in the file`
+      ? named
+      : `${named} of ${groupDigits(inFile)}${unit} in the file`
+}
+
+// The sample of the graph's reference where its walk is among those drawn and
+// not among those `asked` for
+export function drawnReferenceSample(
+  graph: Pick<Graph, 'paths' | 'referencePath'>,
+  asked: readonly string[],
+) {
+  const origin = graph.referencePath && pathOrigin(graph.referencePath).name
+  return origin &&
+    (graph.paths ?? []).some(path => pathOrigin(path.name).name === origin) &&
+    !asked.some(prefix => panSNMatchesPrefix(origin, prefix))
+    ? panSNSample(origin)
+    : undefined
 }
 
 const walksUnit = (graph: Graph, n: number) =>
@@ -1358,7 +1376,12 @@ export function graphKey(
   const absent =
     o.haplotypes && absentHaplotypesText(graph, o.haplotypes, reference)
   const chosen =
-    o.haplotypes && chosenHaplotypesText(o.haplotypes, o.fileHaplotypes)
+    o.haplotypes &&
+    chosenHaplotypesText(
+      o.haplotypes,
+      o.fileHaplotypes,
+      drawnReferenceSample(graph, o.haplotypes),
+    )
   const walkEntries: GraphKeyEntry[] = [
     ...(o.panels
       ? []
