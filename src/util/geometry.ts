@@ -522,9 +522,12 @@ export interface AxisScale {
 }
 
 // y in x units: what makes the two axes comparable. 1 on an isotropic layout
-// (FMMM), where every number below is exactly what it was.
+// (FMMM), where every number below is exactly what it was, and where either
+// scale is 0 or not finite, which has no ratio: computeEdgeCurves recurs with
+// a ratio not 1 and would recur on NaN forever.
 export function yToXOf({ scaleX, scaleY }: AxisScale) {
-  return scaleY / scaleX
+  const yToX = scaleY / scaleX
+  return yToX > 0 && Number.isFinite(yToX) ? yToX : 1
 }
 
 // How far apart two adjacent path ribbons run, in screen px, so the fan

@@ -105,6 +105,29 @@ describe('computeEdgeCurves', () => {
     expect(curves[0]!.y1).toBeCloseTo(0)
   })
 
+  test.each([
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [Number.NaN, 1],
+    [1, Infinity],
+  ])(
+    'at scaleX %d and scaleY %d, which have no ratio, returns a curve and does not recur forever',
+    (scaleX, scaleY) => {
+      const from = [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ]
+      const to = [
+        { x: 20, y: 0 },
+        { x: 30, y: 0 },
+      ]
+      const curves = computeEdgeCurves(from, to, false, { scaleX, scaleY })
+      expect(curves).toHaveLength(1)
+      expect(curves[0]).toMatchObject({ x0: 10, y0: 0, x1: 20, y1: 0 })
+    },
+  )
+
   test('returns two curves for self-loop', () => {
     const segments = [
       { x: 0, y: 0 },
