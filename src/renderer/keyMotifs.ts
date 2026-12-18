@@ -80,20 +80,36 @@ function skipMotif(ink: number) {
 }
 
 // The pair of links an inversion's stretch is turned by, as a straight
-// layout lifts them: one arch over the stretch, into it, and one under, out
+// layout lifts them round the band: one arch over the stretch, into it, and
+// one under, out, an eye with the band through it
+const TURN_SPAN_PX = 30
+const TURN_RISE_PX = 8
+const TURN_BAND_PX = 3
+
 function turnMotif(ink: number) {
-  const rise = ARCH_RISE_PX / 2
   const arch = (side: number) =>
     stroke(
       [
-        { x: 0, y: 0 },
-        { x: ARCH_SPREAD_PX, y: side * rise },
-        { x: ARCH_SPAN_PX - ARCH_SPREAD_PX, y: side * rise },
-        { x: ARCH_SPAN_PX, y: 0 },
+        { x: 1, y: 0 },
+        { x: 6, y: side * TURN_RISE_PX },
+        { x: TURN_SPAN_PX - 6, y: side * TURN_RISE_PX },
+        { x: TURN_SPAN_PX - 1, y: 0 },
       ],
       { ink, curve: true, width: ARCH_STROKE_PX },
     )
-  return { width: ARCH_SPAN_PX, blocks: [], strokes: [arch(-1), arch(1)] }
+  return {
+    width: TURN_SPAN_PX,
+    blocks: [
+      {
+        x: 0,
+        y: -TURN_BAND_PX / 2,
+        width: TURN_SPAN_PX,
+        height: TURN_BAND_PX,
+        ink: KEY_NODE_INK,
+      },
+    ],
+    strokes: [arch(-1), arch(1)],
+  }
 }
 
 function lineEndMotif(ink: number, node: number) {

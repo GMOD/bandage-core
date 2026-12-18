@@ -1096,6 +1096,43 @@ export function foldedGraph(
     }
   }
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
+  // each inversion event's stretch, by node id, and the haplotypes shown
+  // aside from the reference's, which its count is of
+  const shownHaplotypes =
+    new Set(tracks.map(track => track.haplotype)).size -
+    (tracks[0] === undefined ? 0 : 1)
+  const inversions = fold.branches.flatMap((branch, event) =>
+    branch.kind === 'inversion'
+      ? [
+          {
+            event,
+            ids: new Set(
+              branch.nodes.flatMap(member => idOf.get(member) ?? []),
+            ),
+            bp: branch.refEnd - branch.refStart,
+            haplotypes: branch.haplotypes,
+          },
+        ]
+      : [],
+  )
+  // a link that turns strand with one end in an inversion's stretch: into it
+  // where it reaches the stretch read against the reference, out of it where
+  // it leaves the stretch so
+  const inversionOf = ({ from: a, to: b, fromStrand, toStrand }: GraphEdge) => {
+    if (fromStrand === toStrand) {
+      return undefined
+    }
+    const found = inversions.find(({ ids }) => ids.has(a) !== ids.has(b))
+    return (
+      found && {
+        event: found.event,
+        into: found.ids.has(b) ? toStrand === '-' : fromStrand === '+',
+        bp: found.bp,
+        haplotypes: found.haplotypes,
+        of: shownHaplotypes,
+      }
+    )
+  }
   return {
     ...graph,
     nodes: graph.nodes
@@ -1160,12 +1197,14 @@ export function foldedGraph(
       }),
     edges: graph.edges.map((edge, i) => {
       const own = ownNotInGraph.get(i)
+      const inversion = inversionOf(edge)
       // spelled as the walk steps it, which loadGraph may have turned by
       // name where the link turns strand, so its head follows the walk
       return {
         ...(own && edge.from !== idOf.get(fold.nodes[from[i]!]!.name)
           ? respelledEdge(edge)
           : edge),
+        ...(inversion ? { inversion } : {}),
         passes: linkHaplotypes[i]!.size,
         ...(own
           ? {

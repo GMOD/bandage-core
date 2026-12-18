@@ -2,6 +2,7 @@ import {
   inkUnderBox,
   piecesUnderBox,
   skipMidpoints,
+  turnMidpoints,
   inkCoverUnderBox,
   widestStroke,
 } from './drawnInk'
@@ -12,6 +13,7 @@ import { soleRowValues } from './grammar/fields'
 import { cssAbgr } from './grammar/scale'
 import {
   LABEL_DEFAULTS,
+  inversionLabelCandidates,
   loopLabelCandidates,
   loopNamesOf,
   geneLeaderBudget,
@@ -1026,18 +1028,37 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           height,
         })
       : []
+  // each inversion the fold reports whose two turns are drawn, named on the
+  // eye they draw round its stretch
+  const inverted = m.graph?.edges.some(edge => edge.inversion)
+  const inversionInk = m.labelsNodeSizes && inverted ? batch() : undefined
+  const inversionCandidates =
+    inversionInk && m.graph
+      ? inversionLabelCandidates({
+          turns: turnMidpoints(inversionInk, m.axisScale),
+          edges: m.graph.edges,
+          axis: m.axisScale,
+          translateX,
+          translateY,
+          width,
+          height,
+        })
+      : []
   const skips = new Set(skipCandidates)
   const centre = layoutCentre(m.nodePositions ?? {}, m.positionsVersion)
-  const keyed = [...sizeCandidates, ...loopCandidates, ...skipCandidates].map(
-    c => ({
-      c,
-      skip: skips.has(c),
-      off: Math.hypot(
-        (c.middle.x - translateX) / scaleX - centre.x,
-        (c.middle.y - translateY) / scaleY - centre.y,
-      ),
-    }),
-  )
+  const keyed = [
+    ...sizeCandidates,
+    ...loopCandidates,
+    ...skipCandidates,
+    ...inversionCandidates,
+  ].map(c => ({
+    c,
+    skip: skips.has(c),
+    off: Math.hypot(
+      (c.middle.x - translateX) / scaleX - centre.x,
+      (c.middle.y - translateY) / scaleY - centre.y,
+    ),
+  }))
   const lengthRank = (a: (typeof keyed)[number], b: (typeof keyed)[number]) =>
     b.c.bp - a.c.bp ||
     Number(a.skip) - Number(b.skip) ||
