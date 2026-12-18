@@ -99,14 +99,14 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   own. The links that turn strand into and out of it are painted over the nodes
   with their heads, and a hover on the node names the haplotypes that read it so
   (`againstHoverText`). Where the layout holds the reference straight (stress,
-  the row modes), such a link would lie along the stretch it turns over, so
-  where the stretch lies along its chord it is lifted into a low arch in link
-  ink, a third of its span high, 12 to 17 px: the link into the stretch over the
-  band and the link out of it under, so an inversion draws as a loop round its
-  stretch, as FMMM bends it. The key's row,
+  the anchored and ordered modes: `straightLayout`), such a link would lie along
+  the stretch it turns over, so where the stretch lies along its chord it is
+  lifted into a low arch in link ink, a third of its span high, 12 to 17 px: the
+  link into the stretch over the band and the link out of it under, so an
+  inversion draws as a loop round its stretch, as FMMM bends it. The key's row,
   `turns to read GRCh38 chrX backwards`, shows only where one is drawn. FMMM
-  bends the stretch away from the link, which keeps its course there
-  (`liftTurns`)
+  bends the stretch away from the link, which keeps its course there at any
+  zoom, with no key row (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

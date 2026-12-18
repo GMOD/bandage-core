@@ -824,9 +824,14 @@ const walkWideCache = weakMemo<
   }
 >()
 
-// whether the layout holds the reference straight, as the anchored and
-// ordered modes and the stress engine do, and FMMM does not; a mode that
-// cannot lay this graph out is laid out by the engine
+/**
+ * Whether the layout holds the reference straight, as the anchored and
+ * ordered modes and the stress engine do, and FMMM does not; a mode that
+ * cannot lay this graph out is laid out by the engine. A hit test is told it,
+ * as the drawing is (`findHoveredEdge`)
+ *
+ * @category Drawing to a canvas
+ */
 export const straightLayout = (spec: ResolvedGraphSpec, graph: Graph) =>
   !modeUsesLayoutEngine(spec.layout?.mode ?? 'force', graph) ||
   spec.layout?.engine === 'stress'
@@ -874,6 +879,7 @@ const sharedCurvesOf = (options: BuildOptions) =>
     options.stranded,
     smallPxOf(options),
     lanesOf(options),
+    straightLayout(options.spec, options.graph),
   )
 
 const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>

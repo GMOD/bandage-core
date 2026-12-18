@@ -199,6 +199,7 @@ describe('findHoveredEdge', () => {
       undefined,
       false,
       undefined,
+      false,
     )
 
   test('hits edge on center lane', () => {
@@ -246,6 +247,7 @@ describe('findHoveredEdge', () => {
         undefined,
         false,
         undefined,
+        false,
       )
     expect(at(12, true)).toBe(0)
     expect(at(14, true)).toBeNull()
@@ -280,6 +282,7 @@ describe('findHoveredEdge', () => {
         undefined,
         false,
         undefined,
+        false,
       )
 
     test('is hoverable where it is drawn', () => {
@@ -306,6 +309,7 @@ describe('findHoveredEdge', () => {
           undefined,
           false,
           undefined,
+          false,
         ),
       ).toBeNull()
     })
@@ -347,6 +351,7 @@ describe('a hit test on a stranded drawing', () => {
       undefined,
       onEnds,
       undefined,
+      false,
     )
 
   test('targets the link where it is drawn, into the end its strand names', () => {
@@ -404,6 +409,7 @@ describe('a hit test on a stranded drawing', () => {
         undefined,
         true,
         undefined,
+        false,
       )
     const drawn = baseEdgeCurves(
       bent,
@@ -463,6 +469,7 @@ test('a skip is hit where each layout draws it, at the scales the two share', ()
       undefined,
       false,
       undefined,
+      false,
     )
   // three quarters of a 60 px bow on the rows, and of 350 without the cap
   expect(at(45, true)).toBe(0)

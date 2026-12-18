@@ -179,6 +179,9 @@ export function baseEdgeCurves(
   // Fold.lanes: a skip a lifted walk takes clears the lanes it skips past,
   // which it would otherwise cover
   lanes?: LaneBand,
+  // straightLayout: the layout holds the reference straight, so a link that
+  // turns strand lies along the stretch it turns over (liftTurns)
+  straight = false,
 ): EdgeCurves {
   return cache(
     nodePositions,
@@ -194,6 +197,7 @@ export function baseEdgeCurves(
       smallPx,
       lanes?.px,
       lanes?.edges,
+      straight,
     ],
     () => {
       const curves = new EdgeCurves()
@@ -249,7 +253,9 @@ export function baseEdgeCurves(
           }
         }
       }
-      liftTurns(curves, graph, nodePositions, axis)
+      if (straight) {
+        liftTurns(curves, graph, nodePositions, axis)
+      }
       if (deletions) {
         const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
         const pxPerBp = referencePxPerBpAt(
@@ -369,8 +375,9 @@ export function baseEdgeCurves(
 // width and at most clear of the band by a level, as a skip lying along its
 // stretch is: the link into the turn over the band and the link out of it
 // under, so an inversion's pair draws as a loop round the stretch, as FMMM
-// bends it. A layout that does not hold the reference straight bends the
-// stretch away from the chord, and the link is left as drawn.
+// bends it. Only a layout that holds the reference straight (straightLayout)
+// lifts it: FMMM bends the stretch away from the link, which keeps its course
+// at any zoom.
 const TURN_ARCH_PX = ALONG_ARCH_PX
 
 // The bp at which a link leaves or arrives at a reference node, as the side

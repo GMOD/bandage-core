@@ -110,6 +110,7 @@ function getEdgeSpatialIndex(
   stranded: boolean | undefined,
   smallPx: number | undefined,
   lanes: LaneBand | undefined,
+  straight: boolean,
 ) {
   return edgeCache(
     nodePositions,
@@ -126,6 +127,7 @@ function getEdgeSpatialIndex(
       smallPx,
       lanes?.px,
       lanes?.edges,
+      straight,
     ],
     () =>
       new EdgeSpatialIndex(
@@ -139,6 +141,7 @@ function getEdgeSpatialIndex(
         stranded,
         smallPx,
         lanes,
+        straight,
       ),
   )
 }
@@ -284,7 +287,8 @@ const ON_EDGE = { x: 0, y: 0 }
 
 /**
  * The link under the mouse pointer. Pass it the batch's `collapsed`, as
- * `findHoveredNode` takes it
+ * `findHoveredNode` takes it, and `straightLayout(spec, graph)`, as the
+ * drawing was given it
  *
  * @category Drawing to a canvas
  */
@@ -304,6 +308,9 @@ export function findHoveredEdge(
   stranded: boolean | undefined,
   // RenderBatch.collapsed: the folded links, which draw nothing
   collapsed: RenderBatch['collapsed'],
+  // straightLayout(spec, graph), as the drawing was given it, so a link that
+  // turns strand is tested where it is lifted
+  straight: boolean,
 ) {
   const yToX = yToXOf(axis)
   const edgeThreshold = 10 / axis.scaleX
@@ -318,6 +325,7 @@ export function findHoveredEdge(
     stranded,
     collapsed?.smallPx,
     collapsed?.lanes,
+    straight,
   )
   const candidates = edgeIndex.query(
     graphX,

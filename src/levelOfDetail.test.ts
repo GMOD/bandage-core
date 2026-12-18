@@ -1265,6 +1265,7 @@ describe('a 500 bp allele in place of 6 kb of reference, each of its links route
         routed.deletionRoutes,
         false,
         batch.collapsed,
+        false,
       )
     expect(edgeAt(2900, 1500)).toBe(opening)
     expect(edgeAt(5100, 1500)).toBe(closing)
@@ -2386,6 +2387,7 @@ test('a point at a folded site finds the reference node or link there, never wha
       undefined,
       undefined,
       collapsed,
+      false,
     )
   const into = edgeIndex(graph, 'r1+', 'a1+')
   expect(edge(1000, 10, undefined)).toBe(into)

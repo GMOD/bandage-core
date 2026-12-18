@@ -177,6 +177,7 @@ test('the pointer finds a lifted skip where its lanes are drawn', () => {
       inputs.deletionRoutes,
       undefined,
       batch.collapsed,
+      false,
     ),
   ).toBe(skip)
 })

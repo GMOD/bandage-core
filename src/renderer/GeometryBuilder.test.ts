@@ -1318,6 +1318,7 @@ describe('arrowhead placement', () => {
           undefined,
           undefined,
           batch.collapsed,
+          false,
         ),
       ).toBe(0)
     }

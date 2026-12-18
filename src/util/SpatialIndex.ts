@@ -332,6 +332,8 @@ export class EdgeSpatialIndex {
     stranded = false,
     smallPx?: number,
     lanes?: LaneBand,
+    // straightLayout, as the drawing was given it; see baseEdgeCurves
+    straight = false,
   ) {
     this.edgeCurves = baseEdgeCurves(
       nodePositions,
@@ -343,6 +345,7 @@ export class EdgeSpatialIndex {
       stranded,
       smallPx,
       lanes,
+      straight,
     )
     const boxes: {
       ei: number

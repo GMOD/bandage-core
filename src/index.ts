@@ -115,6 +115,7 @@ export {
   REFERENCE_RAMP_MAX_HUE,
   buildGeometry,
   geometryFold,
+  straightLayout,
 } from './renderer/GeometryBuilder'
 export {
   NOT_LOADED_CSS,

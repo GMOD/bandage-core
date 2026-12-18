@@ -259,6 +259,7 @@ describe('links that cross the whole drawing', () => {
         undefined,
         false,
         undefined,
+        false,
       ),
     )
     expect(hits).toEqual(points.map(({ x, y }) => nearest(x, y)))
