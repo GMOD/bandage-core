@@ -227,6 +227,19 @@ const stating =
   ({ value }: Cell) =>
     values.some(stated => sameValue(stated, value))
 
+// the walks of RICH that read a node backwards, as `sample#haplotype`
+const READ_BACKWARDS = RICH.split('\n').flatMap(line => {
+  const [kind, sample, haplotype, , , , steps] = line.split('\t')
+  return kind === 'W' && steps?.includes('<') ? [`${sample}#${haplotype}`] : []
+})
+
+// the exemption for threads.reversed holds only where its reason does: no lit
+// walk reads a node backwards, so neither `heads` nor `step` has a run to mark
+const litReadsNoneBackwards = ({ scene }: Cell) =>
+  !(scene.spec.walks ?? []).some(walk =>
+    READ_BACKWARDS.some(name => walk.name.startsWith(name)),
+  )
+
 const schemeName = (scheme: unknown) => (isPlain(scheme) ? scheme.name : scheme)
 
 const scaleOf = ({ path, resolved }: Cell) =>
@@ -357,6 +370,7 @@ const QUIET_ON_PURPOSE: readonly {
   },
   {
     keys: /^threads\.reversed$/,
+    when: litReadsNoneBackwards,
     why: 'marks a run a lit walk reads the other way from the reference, and no lit walk of this drawing reads one',
   },
   {

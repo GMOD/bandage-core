@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { isBackbone } from '../anchoredNodes'
 import { deletionDrawing, deletionEdges } from '../deletionEdges'
 import { gfaGraph } from '../gfa/gfaTables'
+import { drawnMarks } from '../graphKey'
 import { layoutModeByValue } from '../layoutModes'
 import { anchorGraph } from '../pathAnchoring'
 import { drawingBounds, fitTransform } from '../pipeline'
@@ -229,10 +230,15 @@ test('a window whose lit row holds no inversion draws no step and no head', () =
   expect(batch.arrows.some(a => a.walk !== undefined)).toBe(false)
 })
 
-test('under FMMM, which bends the reference, step marks nothing', () => {
+test('under FMMM, which bends the reference, step draws no step and keeps the heads on the lane that reads backwards', () => {
   const { batch } = drawnWindow('flna-fmmm', STEP)
   expect(batch.nodeStrokes.some(s => s.stepped)).toBe(false)
-  expect(batch.arrows.some(a => a.walk !== undefined)).toBe(false)
+  expect(batch.arrows.some(a => a.walk !== undefined && a.against)).toBe(true)
+  expect(JSON.stringify(batch)).toBe(
+    JSON.stringify(
+      drawnWindow('flna-fmmm', { ...STEP, reversed: 'heads' }).batch,
+    ),
+  )
 })
 
 test('unset, threads.reversed is heads: no step, and heads on the lane that reads backwards', () => {
@@ -352,6 +358,17 @@ test('an inversion filling most of the window steps, and a contig lying the othe
   expect(toy('>a<e<d<c<b>f').stepped).toEqual(new Set([1]))
   expect(toy('<f<e<d<c<b<a').stepped).toEqual(new Set())
 })
+
+test.each(['<f<e<d<c<b<a', '>a<d<b>e>f'])(
+  'a lit thread %s reads backwards where no step is drawn, so its lane there keeps its heads',
+  walk => {
+    const { batch, stepped } = toy(walk)
+    expect(stepped).toEqual(new Set())
+    expect(batch.arrows.some(a => a.walk === 1 && a.against)).toBe(true)
+    // and the key keeps its row for them
+    expect(drawnMarks([batch]).headsAgainst).toBe(true)
+  },
+)
 
 test('three threads with the same inversion each step, none over another', () => {
   const inverted = '>a<d<c<b>e>f'

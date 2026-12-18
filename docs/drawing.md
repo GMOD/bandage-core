@@ -452,13 +452,16 @@ the spec's `walks` lifts) shows it.
 
 `step` needs a layout that holds the reference straight (`anchored`,
 `samplerows`, `ordered` and the `stress` engine). FMMM bends an inverted run
-into a loop, or squashes a short one flat, and there `step` marks nothing.
+into a loop, or squashes a short one flat, and there `step` draws no step.
 
 A run drawn under 8 px long gets no step until a zoom draws it longer. Nor does
 one where a variant lies inside the inversion, or where the walk visits one of
 its nodes again. Where the walk also skips reference at the inversion's edge,
 its thread is absent there. A walk whose first and last reference steps both
 read backwards lies the other way on its contig, and has no runs.
+
+Wherever a backward run gets no step, its lane keeps the heads `heads` draws,
+and the key keeps their row, so every lit line still shows its direction.
 
 `threads.minWidth` floors a thread's width, so a row of few haplotypes shows
 beside the reference's lane. It then looks wider than its share of the

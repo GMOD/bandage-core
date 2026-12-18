@@ -18,7 +18,9 @@
 ## Decision
 
 - `threads.reversed: step` lifts the thread over the run where the layout holds
-  the reference straight. Under FMMM it marks nothing.
+  the reference straight. Under FMMM, and on any other backward run that gets no
+  step, the lane keeps the heads `heads` draws: every lit line shows its own
+  direction.
 - A step is as long as its run is drawn, however short. A least length of 40 px
   drew GSTT1's 2.2 kb inversion at four times its length.
 - Heads are few and one size. Where two threads' heads would touch, the second
@@ -29,6 +31,5 @@
 ## Consequences
 
 - A drawing that does not state `step` is unchanged.
-- A host showing FMMM with `step` gives the reader no mark of an inversion, and
-  has to say so elsewhere, as jb2hubs' table does.
+- A host showing FMMM with `step` draws an inversion as `heads` does.
 - A step may cross an unlit link.

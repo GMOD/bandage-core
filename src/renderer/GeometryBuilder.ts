@@ -1428,11 +1428,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const drawn = threaded ? [turns[visitOf(lane, nodeId, thread)]] : turns
     const against = drawn.every(turned => turned === true)
     const along = drawn.every(turned => turned !== true)
-    // under threads.reversed 'step' a backward lane carries no heads of its
-    // own, the few a step draws saying which way every lit thread runs; a
-    // thread coloured by pass keeps its heads, which tell its passes apart
+    // a lane read backwards carries its heads, under threads.reversed 'step'
+    // too: a stroke a step drew over is no longer laned here, so these are
+    // the backward runs no step could be drawn for (a bent layout, a contig
+    // lying the other way, no clear side), which would otherwise not show
+    // their direction; a thread coloured by pass keeps its heads along too,
+    // which tell its passes apart
     const byPass = walk?.encoding.field === 'pass'
-    return (against && (byPass || !stepping)) || (along && byPass)
+    return against || (along && byPass)
       ? place({
           points: stroke.points,
           ...around(
