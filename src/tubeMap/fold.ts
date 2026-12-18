@@ -516,8 +516,8 @@ export function foldTubeMap(
   }
 }
 
-// The px a tube map column needs: under `auto` a tube map folds the fewest
-// variants that leave each column this wide
+// The px a tube map node needs: under `auto` a tube map folds the fewest
+// variants that leave each node this wide
 export const TUBE_MAP_COLUMN_PX = 16
 
 // The thresholds in bp `auto` tries for a tube map, smallest first: indels
@@ -526,14 +526,16 @@ export const TUBE_MAP_COLUMN_PX = 16
 export const TUBE_MAP_FOLD_BP = [3, 10, 50, 1000] as const
 
 /**
- * A tube map's fold under `auto`: none where its columns each get
+ * A tube map's fold under `auto`: none where its nodes each get
  * `TUBE_MAP_COLUMN_PX` of `widthPx`, else the smallest of `TUBE_MAP_FOLD_BP`
- * whose columns do, or the largest. Its columns are its nodes once the
+ * whose nodes do, or the largest. The nodes counted are those left once the
  * reference between the walks' variants is one node, as a fold under 1 bp
- * makes it: a cut chopped at every site of a whole cohort draws as few
- * columns as the walks it draws vary at. A tube map has no zoom for `auto`
- * to follow, so it folds by what its width can show, as a zoom does for
- * threads.
+ * makes it: a cut chopped at every site of a whole cohort keeps as few nodes
+ * as the walks it draws vary at. It counts nodes, not the layout's columns,
+ * which would need a layout per threshold tried; a site's alleles share a
+ * column, so it folds a little sooner than the columns need. A tube map has
+ * no zoom for `auto` to follow, so it folds by what `widthPx` can show, as a
+ * zoom does for threads; a spec passes its `width`.
  *
  * @category Figures
  */
