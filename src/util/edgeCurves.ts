@@ -1,5 +1,6 @@
 import { isBackbone, readsAsReference } from '../anchoredNodes'
 import { deletionEdges, edgeCurvesOf } from '../deletionEdges'
+import { drawnHollowTurns } from '../layout/hollowTurns'
 import {
   SMALL_SITE_PX,
   deepestReferencePxPerBpAt,
@@ -452,6 +453,16 @@ function liftTurns(
       const up = -(Math.sign(ux) || 1)
       curves.set(ei, lowArchOf(drawn, axis, rise * (over ? up : -up)))
       curves.turnArcs.add(ei)
+    }
+  }
+  // a walk that turns through a hollow node turns on its two links where the
+  // node lies on its turn's side of the band, over it into the run read
+  // against the reference and under it out, as hollowTurnSides puts it
+  for (const { edges } of drawnHollowTurns(graph, nodePositions)) {
+    for (const ei of edges) {
+      if (curves.has(ei)) {
+        curves.turnArcs.add(ei)
+      }
     }
   }
 }

@@ -1,8 +1,15 @@
 import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
+import { deletionDrawing, deletionEdges } from './deletionEdges'
+import { laidOutGraph } from './figureData'
+import { departureTable } from './gfa/departures'
+import { drawnMarks, graphKey } from './graphKey'
 import { labelledNodeShares } from './graphLabels'
 import { placeholderHoverText, placeholderWalk } from './hoverText'
+import { drawnHollowTurns, hollowTurns } from './layout/hollowTurns'
 import { passesUncounted } from './nodeWidths'
-import { loadGraph } from './pipeline'
+import { drawingBounds, fitTransform, loadGraph } from './pipeline'
+import { buildGeometry } from './renderer/GeometryBuilder'
+import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
   departsAcross,
@@ -11,6 +18,7 @@ import {
   threadFoldInput,
 } from './threadFold'
 import { foldThreadRuns } from './threadFoldRuns'
+import { axisScaleOf } from './viewport'
 import { walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
@@ -262,4 +270,176 @@ test("a lifted thread's key counts its hollow nodes as not in the file, and noth
   const { gaps } = walkKey(walk!)
   expect(gaps).toContain('343 kb not in the file')
   expect(gaps).not.toContain('not read')
+})
+
+const STRESS = { mode: 'force', engine: 'stress' } as const
+
+// a fold of `tables` under `belowBp` laid out by the stress engine, which
+// holds the reference straight, and drawn at a 1200 by 600 px fit: its links
+// drawn as turns, where each hollow node lies against the band, and its key
+async function drawnFold(
+  tables: GraphTables,
+  reference: string,
+  belowBp: number,
+) {
+  const { graph, layout } = await laidOutGraph(tables, 'cut', {
+    layout: STRESS,
+    data: { reference },
+    transform: [{ type: 'fold', threshold: belowBp }],
+  })
+  const spec = drawnSpec(graph, { layout: STRESS })
+  const fit = fitTransform(drawingBounds(layout, {}), 1200, 600, false)!
+  const batch = buildGeometry({
+    ...layoutGeometryInputs(
+      layout,
+      deletionDrawing(graph, deletionEdges(graph), true),
+    ),
+    graph,
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    spec,
+    axis: axisScaleOf(fit.scale, false),
+  })
+  const keyRows = graphKey(graph, layout, {
+    spec,
+    marks: drawnMarks([batch]),
+  }).flatMap(section => section.entries.map(entry => entry.key))
+  // where each hollow node lies against the band: the mean y of its points
+  // less the mean y of the reference's, up the screen below 0
+  const bandY = mean(
+    graph.nodes
+      .filter(n => n.stable?.rank === 0)
+      .flatMap(n => layout.nodePositions[n.id] ?? [])
+      .map(p => p.y),
+  )
+  const sideOf = (id: string) =>
+    Math.sign(mean((layout.nodePositions[id] ?? []).map(p => p.y)) - bandY)
+  return { graph, batch, keyRows, sideOf }
+}
+
+const mean = (values: readonly number[]) =>
+  values.reduce((sum, v) => sum + v, 0) / values.length
+
+test('a walk turning strand through hollow nodes draws them as the keyed turn: into the run read backwards over the band, out of it under, both links of each a turn, at 21.5 kb as at 200 kb where it turns with nothing between', async () => {
+  const { graph, batch, keyRows, sideOf } = await drawnFold(
+    hostedTables(NAME).tables,
+    'GRCh38#0#chr17',
+    BELOW,
+  )
+  const turns = hollowTurns(graph)
+  const lengthOf = (id: string) => graph.nodes.find(n => n.id === id)!.length
+  expect(
+    turns.map(t => [
+      lengthOf(t.node),
+      t.over ? 'over' : 'under',
+      sideOf(t.node),
+    ]),
+  ).toEqual([
+    [167_005, 'over', -1],
+    [176_036, 'under', 1],
+  ])
+  const turnArcs = batch.edgeCurves.filter(stroke => stroke.turnArc)
+  // one stroke per link: the two links of each hollow node, and no other
+  expect(turnArcs).toHaveLength(2 * turns.length)
+  expect(keyRows).toContain('turn')
+  // the same walk at 200 kb, joined across the gaps under the fold, turns on
+  // two links of the reference, keyed the same
+  const wide = await drawnFold(
+    hostedTables(NAME).tables,
+    'GRCh38#0#chr17',
+    200_000,
+  )
+  expect(hollowTurns(wide.graph)).toEqual([])
+  expect(wide.batch.edgeCurves.filter(stroke => stroke.turnArc)).toHaveLength(2)
+  expect(wide.keyRows).toContain('turn')
+})
+
+// h1 is two records of contig ctg1, a forward to the end of a and c d forward
+// from c's start, 300 bp of the contig between them that the file holds no
+// step of, as one departure states it
+function forwardGap(): GraphTables {
+  const names = ['a', 'c', 'd']
+  return {
+    nodes: {
+      names,
+      lengths: Int32Array.of(1000, 1000, 1000),
+      refs: Int32Array.of(0, 0, 0),
+      starts: Float64Array.of(0, 1000, 2000),
+      ranks: Int32Array.of(0, 0, 0),
+      refNames: ['ref#0#chr'],
+    },
+    links: {
+      from: Int32Array.of(0, 1),
+      to: Int32Array.of(1, 2),
+      strands: Uint8Array.of(0, 0),
+    },
+    walks: {
+      names: ['ref#0#chr', 'h1#1#ctg1', 'h1#1#ctg1'],
+      starts: Float64Array.of(0, 0, 1300),
+      ends: Float64Array.of(3000, 1000, 3300),
+      offsets: Int32Array.of(0, 3, 4, 6),
+      steps: Int32Array.of(0, 1, 2, 0, 1, 2),
+      reversed: new Uint8Array(6),
+      refStarts: Float64Array.of(0, 1000, 2000, 0, 1000, 2000),
+    },
+    departures: departureTable([
+      {
+        name: 'h1#1#ctg1',
+        hapStart: 1000,
+        ownBp: 300,
+        missingBp: 300,
+        leavePos: 1000,
+        leaveReversed: false,
+        leavePasses: 1,
+        rejoinPos: 1000,
+        rejoinReversed: false,
+        rejoinPasses: 1,
+        fromSteps: false,
+      },
+    ]),
+    revisited: 0,
+  }
+}
+
+test('a hollow node on the other side of the band from its turn draws no turn', async () => {
+  const { graph, layout } = await laidOutGraph(
+    hostedTables(NAME).tables,
+    'cut',
+    {
+      layout: STRESS,
+      data: { reference: 'GRCh38#0#chr17' },
+      transform: [{ type: 'fold', threshold: BELOW }],
+    },
+  )
+  const positions = layout.nodePositions
+  expect(drawnHollowTurns(graph, positions)).toHaveLength(2)
+  const [into] = hollowTurns(graph)
+  const bandY = mean(
+    graph.nodes
+      .filter(n => n.stable?.rank === 0)
+      .flatMap(n => positions[n.id] ?? [])
+      .map(p => p.y),
+  )
+  const flipped = {
+    ...positions,
+    [into!.node]: positions[into!.node]!.map(p => ({
+      ...p,
+      y: 2 * bandY - p.y,
+    })),
+  }
+  expect(drawnHollowTurns(graph, flipped).map(t => t.node)).not.toContain(
+    into!.node,
+  )
+})
+
+test('a gap joined forward to forward is a hollow node and no turn', async () => {
+  const { graph, batch, keyRows } = await drawnFold(
+    forwardGap(),
+    'ref#0#chr',
+    200,
+  )
+  expect(graph.nodes.filter(n => n.notInFile).map(n => n.length)).toEqual([300])
+  expect(hollowTurns(graph)).toEqual([])
+  expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toEqual([])
+  expect(keyRows).not.toContain('turn')
+  expect(keyRows).toContain('not-in-file')
 })

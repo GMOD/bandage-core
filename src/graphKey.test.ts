@@ -551,7 +551,7 @@ test('a hollow node of a contig the file holds no step of is keyed as not in the
   expect(rows.map(({ key, text, under }) => ({ key, text, under }))).toEqual([
     {
       key: 'not-in-file',
-      text: 'length only: sequence not in the file',
+      text: 'length known, sequence not in the file',
       under: undefined,
     },
   ])

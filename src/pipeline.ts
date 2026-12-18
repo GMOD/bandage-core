@@ -18,6 +18,7 @@ import {
 } from './layout/drawnScale'
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
 import { heldApart, heldArches } from './layout/heldApart'
+import { hollowTurnSides } from './layout/hollowTurns'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -395,11 +396,14 @@ export async function forceLayout(
       shown.flatMap(d => (apart.links.has(d.edgeIndex) ? [d.edgeIndex] : [])),
     ),
   }
+  const sided = referenceStraight
+    ? hollowTurnSides(graph, laid.nodePositions)
+    : laid.nodePositions
   const placed = referenceStraight
     ? clearOfReference(
         graph,
-        laid.nodePositions,
-        fittedExtent(laid.nodePositions, deletionRoutes, tails),
+        sided,
+        fittedExtent(sided, deletionRoutes, tails),
         sized,
       )
     : graph.nodes.some(isBackbone)

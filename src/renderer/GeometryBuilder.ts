@@ -2572,12 +2572,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           ...(arched ? { arch: true } : {}),
         }
       : {}
-    const turnMark = turnsAgainstReference(edge)
-      ? {
-          turn: true,
-          ...(sharedCurves.turnArcs.has(ei) ? { turnArc: true as const } : {}),
-        }
-      : {}
+    // a link into or out of a hollow node a walk turns strand through is a
+    // turn too, where liftTurns drew it as one (layout/hollowTurns.ts)
+    const turnMark =
+      turnsAgainstReference(edge) || sharedCurves.turnArcs.has(ei)
+        ? {
+            turn: true,
+            ...(sharedCurves.turnArcs.has(ei)
+              ? { turnArc: true as const }
+              : {}),
+          }
+        : {}
     const stroke = (
       curves: BezierCurve[],
       mark: LinkMark,

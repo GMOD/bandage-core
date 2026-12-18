@@ -1,9 +1,5 @@
 import { hollowByHaplotype, hollowWalks } from '@gmod/gfa-tabix'
-import {
-  LENGTH_ONLY_TEXT,
-  hollowCountText,
-  hollowKeyText,
-} from '@gmod/gfa-tabix/text'
+import { hollowCountText, hollowKeyText } from '@gmod/gfa-tabix/text'
 
 import { panSNHaplotype } from './pansn'
 
@@ -58,7 +54,7 @@ export function abridgedKeyText(
  *
  * @category Haplotypes
  */
-export const NOT_IN_FILE_KEY = `${LENGTH_ONLY_TEXT}: sequence not in the file`
+export const NOT_IN_FILE_KEY = 'length known, sequence not in the file'
 
 /**
  * The count under a hollow mark's key row, `3 of 90 haplotypes`, from a

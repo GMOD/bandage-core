@@ -261,13 +261,20 @@ between two walk records and the file holds no step of the contig between them.
 It joins the two records through a node of that length, hollow as above, only
 where the gap is at least the fold's threshold, both records' ends state the one
 departure across it from one record's step on the reference to the other's, and
-its missing bp are the gap to the base. Where the departure turns strand, as
-across an inversion, the thread turns there. The node has `notInFile` beside
-`placeholder`, the key reads `length only: sequence not in the file`
+its missing bp are the gap to the base. The node has `notInFile` beside
+`placeholder`, the key reads `length known, sequence not in the file`
 (`NOT_IN_FILE_KEY`), its hover `HG01123#1: 167 kb here, not in the file`, and no
-Load is offered for it. Through it the fold claims no deletion of the reference
-beside the turn. Shares are still stated beside it; widths by walks draw one
-width, as beside any length-only node, so it reads as hollow and not as a line
+Load is offered for it. Shares are still stated beside it; widths by walks draw
+one width, as beside any length-only node, so it reads as hollow and not as a
+line.
+
+Where the departure turns strand, as across an inversion whose alignment broke
+at both breakpoints, the thread turns through the node. A layout that holds the
+reference straight draws the node leading into the run read backwards over the
+band and the one leading out under it, and both links of each as turns, as it
+lifts a link that turns with nothing between, so the pair draws the keyed turn
+(`turns to read GRCh38 backwards`). Through such a node the fold claims no
+deletion of the reference beside the turn
 
 ## Labels
 
