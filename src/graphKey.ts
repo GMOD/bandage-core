@@ -505,6 +505,10 @@ export interface GraphKeyOptions {
   halos?: readonly { whole: boolean; nodeIds: readonly string[] }[]
   // the PanSN haplotypes or samples the cut was asked for
   haplotypes?: readonly string[]
+  // how many haplotypes the graph's file names in its own list, which the
+  // line counting the chosen haplotypes gives as their denominator; absent
+  // where the host has not read that list
+  fileHaplotypes?: number
   // the placeholders the labels left without a length: layoutLabels'
   // `unlabelled`. A host that sizes its pane by the key before it places the
   // labels passes 'reserved': the line under is kept, blank, whenever
@@ -729,6 +733,29 @@ export function absentHaplotypesText(
     : departing > 0 && walkless > 0
       ? `${of}, ${groupDigits(departing)} ${have(departing)} ${noStep} and ${groupDigits(walkless)} ${have(walkless)} ${noWalk}`
       : `${groupDigits(absent.length)} ${of} ${have(absent.length)} ${departing > 0 ? noStep : noWalk}`
+}
+
+// `8 chosen haplotypes of 463 in the file`: a cut asked for some of the
+// file's haplotypes, so every count beside it is of those alone. The
+// denominator is the file's own list, and where the host has not read it the
+// line stops at the chosen count
+export function chosenHaplotypesText(
+  asked: readonly string[],
+  inFile?: number,
+) {
+  const haplotypes = asked.filter(prefix => prefix.includes('#')).length
+  const chosen =
+    haplotypes === asked.length
+      ? counted(asked.length, 'chosen haplotype', 'chosen haplotypes')
+      : haplotypes === 0
+        ? counted(asked.length, 'chosen sample', 'chosen samples')
+        : `${groupDigits(asked.length)} chosen haplotypes or samples`
+  const unit = haplotypes === asked.length ? '' : ' haplotypes'
+  return asked.length === 0
+    ? undefined
+    : inFile === undefined
+      ? chosen
+      : `${chosen} of ${groupDigits(inFile)}${unit} in the file`
 }
 
 const walksUnit = (graph: Graph, n: number) =>
@@ -1330,6 +1357,8 @@ export function graphKey(
   }
   const absent =
     o.haplotypes && absentHaplotypesText(graph, o.haplotypes, reference)
+  const chosen =
+    o.haplotypes && chosenHaplotypesText(o.haplotypes, o.fileHaplotypes)
   const walkEntries: GraphKeyEntry[] = [
     ...(o.panels
       ? []
@@ -1390,6 +1419,7 @@ export function graphKey(
           }),
         ]
       : []),
+    ...(chosen ? [entry('chosen', chosen)] : []),
     ...(absent ? [entry('absent', absent)] : []),
   ].filter((e, i, all) => all.findIndex(other => other.key === e.key) === i)
 

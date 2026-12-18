@@ -14,6 +14,7 @@ import { resolvedSpecOf } from './grammar/resolve'
 import { cssAbgr } from './grammar/scale'
 import {
   absentHaplotypesText,
+  chosenHaplotypesText,
   drawnMarks,
   foldedSitesText,
   genesNamedText,
@@ -1457,6 +1458,43 @@ test('the haplotypes asked for that the cut holds no step of are counted under t
   expect(absentHaplotypesText(away, ['far#2'], 'GRCh38 chr1')).toBe(
     '1 of 1 haplotype has no walk here',
   )
+})
+
+// chr17:44-47 Mb on the HPRC demo: the track's 8 default haplotypes of the
+// walk file's 463 drew "1 to 9 haplotypes" with nothing saying those 8 were
+// all that was read
+test('a cut of some haplotypes says how many were chosen, of the haplotypes the file lists, under the walks', () => {
+  const chosen = (o: Partial<GraphKeyOptions>) =>
+    entries(graph, {}, o).find(e => e.key === 'chosen')
+  const eight = ['HG00097#1', 'HG00099#1', 'HG00128#1', 'HG00133#1'].concat([
+    'HG01109#1',
+    'HG01123#1',
+    'HG01960#1',
+    'HG02055#1',
+  ])
+  expect(chosen({})).toBeUndefined()
+  expect(chosen({ haplotypes: [], fileHaplotypes: 463 })).toBeUndefined()
+  for (const inFile of [462, 463]) {
+    expect(chosen({ haplotypes: eight, fileHaplotypes: inFile })?.text).toBe(
+      `8 chosen haplotypes of ${inFile} in the file`,
+    )
+  }
+  expect(chosen({ haplotypes: eight })?.text).toBe('8 chosen haplotypes')
+  expect(chosenHaplotypesText(['HG00097#1'], 1234)).toBe(
+    '1 chosen haplotype of 1,234 in the file',
+  )
+  expect(chosenHaplotypesText(['HG00097', 'HG00099'], 463)).toBe(
+    '2 chosen samples of 463 haplotypes in the file',
+  )
+  expect(chosenHaplotypesText(['HG00097', 'HG00099#1'])).toBe(
+    '2 chosen haplotypes or samples',
+  )
+  expect(chosen({ haplotypes: eight })?.swatch).toBeUndefined()
+  expect(
+    keyOf(graph, {}, { haplotypes: eight }).find(s =>
+      s.entries.some(e => e.key === 'chosen'),
+    )?.group,
+  ).toBe('Walks')
 })
 
 const FOLD_TOY_SEGMENTS = [
