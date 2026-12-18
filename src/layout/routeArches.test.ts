@@ -164,6 +164,70 @@ test('a layout that does not hold the reference straight keeps a flat route as l
   expect(maxOf(route) - minOf(route)).toBeLessThan(0.02 * span)
 })
 
+// The unfolded cut of skipping(), but `alt` replaces the middle 40% with a
+// 30 bp allele of three nodes, padded to the 8 kb it replaces, which the
+// engine lays on the band; and another walk leaves that allele midway for a
+// 30 kb node of its own, as at chr15:23.21-23.31 Mb
+function leftMidway() {
+  const count = 200
+  const lines: string[] = []
+  const reference: string[] = []
+  const alt: string[] = []
+  const other: string[] = []
+  for (let i = 0; i < count; i++) {
+    lines.push(
+      `S\tb${i}\t${bases(100)}`,
+      `S\tv${i}\tC`,
+      `S\ta${i}\tG`,
+      `L\tb${i}\t+\tv${i}\t+\t0M`,
+      `L\tb${i}\t+\ta${i}\t+\t0M`,
+    )
+    if (i + 1 < count) {
+      lines.push(
+        `L\tv${i}\t+\tb${i + 1}\t+\t0M`,
+        `L\ta${i}\t+\tb${i + 1}\t+\t0M`,
+      )
+    }
+    reference.push(`>b${i}>v${i}`)
+    if (i <= 60 || i >= 140) {
+      const step = `>b${i}${i === 60 ? `>v${i}` : `>a${i}`}`
+      alt.push(i === 140 ? `>x1>x2>x3${step}` : step)
+      other.push(i === 140 ? `>x1>x2>y${step}` : step)
+    }
+  }
+  return loadGraph(
+    [
+      ...lines,
+      ...['x1', 'x2', 'x3'].map(id => `S\t${id}\t${bases(10)}`),
+      `S\ty\t${bases(30000)}`,
+      'L\tv60\t+\tx1\t+\t0M',
+      'L\tx1\t+\tx2\t+\t0M',
+      'L\tx2\t+\tx3\t+\t0M',
+      'L\tx3\t+\tb140\t+\t0M',
+      'L\tx2\t+\ty\t+\t0M',
+      'L\ty\t+\tb140\t+\t0M',
+      `W\tGRCh38\t0\tchr1\t0\t*\t${reference.join('')}`,
+      `W\talt\t1\tc\t0\t*\t${alt.join('')}`,
+      `W\tother\t1\tc\t0\t*\t${other.join('')}`,
+    ].join('\n'),
+    'midway',
+  )
+}
+
+test('under stress an allele another walk leaves midway is not arched over the band, which would leave that link hanging from it', async () => {
+  const graph = leftMidway()
+  const { result } = await forceLayout(graph, settings, engine)
+  const named = (name: string) =>
+    result.nodePositions[graph.nodes.find(n => n.name === name)!.id]!
+  const reference = graph.nodes
+    .filter(n => n.name.startsWith('b'))
+    .flatMap(n => result.nodePositions[n.id] ?? [])
+  const band = minOf(ys(reference))
+  const span = maxOf(reference.map(p => p.x)) - minOf(reference.map(p => p.x))
+  const allele = ['x1', 'x2', 'x3'].flatMap(named)
+  expect(band - minOf(ys(allele))).toBeLessThan(0.01 * span)
+})
+
 describe('archFlatRoutes', () => {
   const reference = Object.fromEntries(
     Array.from({ length: 10 }, (_, i) => [
@@ -186,6 +250,7 @@ describe('archFlatRoutes', () => {
       reference,
       { 0: along(0) },
       [arm],
+      [],
       extent,
       ASSUMED_FIT,
     )
@@ -199,7 +264,7 @@ describe('archFlatRoutes', () => {
   test('a route off the band keeps its course', () => {
     const off = along(-20 / scale)
     expect(
-      archFlatRoutes(reference, { 0: off }, [arm], extent, ASSUMED_FIT)
+      archFlatRoutes(reference, { 0: off }, [arm], [], extent, ASSUMED_FIT)
         .deletionRoutes[0],
     ).toBe(off)
   })
@@ -229,12 +294,61 @@ describe('archFlatRoutes', () => {
         ],
       },
       [padded],
+      [],
       extent,
       ASSUMED_FIT,
     )
     expect(maxOf(ys(nodePositions.x!))).toBeLessThan(-70)
     expect(deletionRoutes[0]![1]!.y).toBe(nodePositions.x![0]!.y)
     expect(nodePositions.r3).toBe(reference.r3)
+  })
+
+  test('a padded allele a link joins to a node neither its own nor an anchor keeps its course, with its feet', () => {
+    const padded = { routes: [0, 1], nodes: ['x'], anchors: ['r2', 'r6'] }
+    const nodes = {
+      ...reference,
+      x: [
+        { x: 440, y: 0 },
+        { x: 460, y: 0 },
+      ],
+      y: [
+        { x: 460, y: 0 },
+        { x: 480, y: 0 },
+      ],
+    }
+    const feet = {
+      0: [
+        { x: 300, y: 0 },
+        { x: 440, y: 0 },
+      ],
+      1: [
+        { x: 460, y: 0 },
+        { x: 600, y: 0 },
+      ],
+    }
+    const own = [
+      { from: 'r2', to: 'x' },
+      { from: 'x', to: 'r6' },
+    ]
+    const arch = (links: { from: string; to: string }[]) =>
+      archFlatRoutes(nodes, feet, [padded], links, extent, ASSUMED_FIT)
+    expect(arch(own).nodePositions.x).not.toBe(nodes.x)
+    const open = arch([...own, { from: 'x', to: 'y' }])
+    expect(open.nodePositions.x).toBe(nodes.x)
+    expect(open.deletionRoutes[0]).toBe(feet[0])
+    expect(open.deletionRoutes[1]).toBe(feet[1])
+  })
+
+  test('a route more than 8 px off its chord at the fit keeps its course, however long the chord', () => {
+    const wide = { ...arm, anchors: ['r0', 'r9'] }
+    const route = Array.from({ length: 11 }, (_, k) => ({
+      x: 100 + k * 80,
+      y: k === 5 ? 10 / scale : 0,
+    }))
+    expect(
+      archFlatRoutes(reference, { 0: route }, [wide], [], extent, ASSUMED_FIT)
+        .deletionRoutes[0],
+    ).toBe(route)
   })
 
   test('a route short of its anchors, or past them, rises over the same chord however finely they are sampled', () => {
@@ -260,7 +374,7 @@ describe('archFlatRoutes', () => {
       },
     ].map(nodes =>
       ys(
-        archFlatRoutes(nodes, { 0: route }, [arm], extent, ASSUMED_FIT)
+        archFlatRoutes(nodes, { 0: route }, [arm], [], extent, ASSUMED_FIT)
           .deletionRoutes[0]!,
       ),
     )
@@ -286,7 +400,7 @@ describe('archFlatRoutes', () => {
     }
     const anchored = { ...arm, anchors: ['r2', 'r3'] }
     expect(
-      archFlatRoutes(near, { 0: short }, [anchored], extent, ASSUMED_FIT)
+      archFlatRoutes(near, { 0: short }, [anchored], [], extent, ASSUMED_FIT)
         .deletionRoutes[0],
     ).toBe(short)
   })
@@ -301,6 +415,7 @@ describe('archFlatRoutes', () => {
       reference,
       { 0: route },
       [wide],
+      [],
       extent,
       ASSUMED_FIT,
     )

@@ -15,9 +15,12 @@ const ARCH_CAP_PX = 150
 // An arm lies flat where it strays off its chord no further than this share
 // of the arch it would rise: the engine bows a short skip's route a third of
 // its chord off the band, and RHD's 70.3 kb skip strayed 1.7 px in 857. An
-// arch lower than LOW_ARCH_PX at the fit would not be seen, so its arm is left
+// arch lower than LOW_ARCH_PX at the fit would not be seen, so its arm is left.
+// Nor does an arm lie on the band that strays more than ON_BAND_PX at the fit,
+// under the 10.6 px the engine stands a short skip's route off it
 const FLAT_SHARE = 0.2
 const LOW_ARCH_PX = 4
+const ON_BAND_PX = 8
 
 // What arches as one: a skip's route, or an allele padded to the reference it
 // replaces, its feet's routes and its own nodes, and the reference nodes it
@@ -40,11 +43,17 @@ export interface RouteArm {
 // the reference: each point moves up by the rise times 4t(1-t), t its share of
 // the way along that chord, and a point past either end stays. An arm the
 // engine bows keeps its course exactly, as does one too short to rise LOW_ARCH_PX
-// or without two anchors placed. The reference reads left to right along x.
+// or without two anchors placed. So does an allele a link joins to a node
+// neither its own nor an anchor: the allele would rise and leave that link
+// hanging from it to the band, as at chr15:23.21-23.31 Mb, where a 135-node
+// allele other walks leave and rejoin midway drew a comb of links down from
+// its arch. The reference reads left to right along x.
 export function archFlatRoutes(
   nodePositions: Positions,
   routes: Routes,
   arms: readonly RouteArm[],
+  // the graph's links, which an arched allele must keep within itself
+  links: readonly { from: string; to: string }[],
   extent: { minX: number; minY: number; maxX: number; maxY: number },
   fit: FitSize,
 ) {
@@ -55,14 +64,34 @@ export function archFlatRoutes(
       owners.set(id, (owners.get(id) ?? 0) + 1)
     }
   }
+  const neighbours = new Map<string, string[]>()
+  const join = (id: string, other: string) => {
+    if (owners.has(id)) {
+      const known = neighbours.get(id)
+      if (known) {
+        known.push(other)
+      } else {
+        neighbours.set(id, [other])
+      }
+    }
+  }
+  for (const { from, to } of links) {
+    join(from, to)
+    join(to, from)
+  }
   const positions: Positions = { ...nodePositions }
   const arched: Routes = { ...routes }
   for (const arm of arms) {
     const chord = chordOf(arm.anchors, nodePositions)
+    const own = new Set([...arm.nodes, ...arm.anchors])
     if (
       !chord ||
       !(scale > 0 && Number.isFinite(scale)) ||
-      arm.nodes.some(id => owners.get(id)! > 1)
+      arm.nodes.some(
+        id =>
+          owners.get(id)! > 1 ||
+          (neighbours.get(id) ?? []).some(other => !own.has(other)),
+      )
     ) {
       continue
     }
@@ -85,6 +114,7 @@ export function archFlatRoutes(
     if (
       !lines.length ||
       stray > FLAT_SHARE * rise ||
+      stray * scale > ON_BAND_PX ||
       rise * scale < LOW_ARCH_PX
     ) {
       continue

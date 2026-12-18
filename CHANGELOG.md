@@ -1,3 +1,15 @@
+## [Unreleased]
+
+### Breaking Changes
+
+- `findHoveredEdge` takes a thirteenth argument, after `collapsed`: whether the
+  layout holds the reference straight, `straightLayout(spec, graph)`, now
+  exported, so a hover finds a link that turns strand where it is drawn lifted
+- `GraphKeySwatch` has a `{ kind: 'turn'; ink }`, the pair of arches keyed
+  `turns to read <reference> backwards`, and `GraphKeySectionId` a `'turns'`
+  section in the Marks group that holds it, shown only where a turn is drawn
+  lifted; a host that switches over swatch kinds or section ids handles both
+
 ## [31.10.0](https://github.com/GMOD/bandage-core/compare/v31.9.1...v31.10.0) (2026-12-18)
 
 ### Other Changes

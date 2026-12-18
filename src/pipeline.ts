@@ -378,6 +378,7 @@ export async function forceLayout(
         routedPositions.nodePositions,
         routedPositions.deletionRoutes,
         routeArms(graph, deletions, feet),
+        graph.edges,
         fittedExtent(
           routedPositions.nodePositions,
           routedPositions.deletionRoutes,
