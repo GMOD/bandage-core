@@ -126,6 +126,13 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
             walks.ends[last]!,
           ),
           end: walks.ends[last]!,
+          unalignedBp: group
+            .slice(1)
+            .reduce(
+              (bp, next, i) =>
+                bp + walks.starts[next]! - walks.ends[group[i]!]!,
+              0,
+            ),
         }
   }
   const held = (side: 'before' | 'after') => {
@@ -141,9 +148,11 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
     }
   }
   // each stretch of the joined tracks, and the own bp before it, which for
-  // the first stretch of a fragment joined on to another is the bp the two
-  // part by and what each holds off the reference past its last stretch and
-  // before its first
+  // the first stretch of a fragment joined on to another is what each holds
+  // off the reference past its last stretch and before its first: the contig
+  // between them is no variant but the break in an alignment, which the
+  // joined walk holds as its `unalignedBp`, as threadFold's joinRecords does
+  // for a cut
   const at: number[] = []
   const offBefore: number[] = []
   const offsets = [0]
@@ -154,10 +163,7 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
         at.push(k)
         offBefore.push(
           k === walks.offsets[p]! && q !== undefined
-            ? walks.tailBp[q]! +
-                walks.starts[p]! -
-                walks.ends[q]! +
-                walks.leadBp[p]!
+            ? walks.tailBp[q]! + walks.leadBp[p]!
             : stretches.offBefore[k]!,
         )
       }

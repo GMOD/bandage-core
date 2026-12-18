@@ -754,6 +754,15 @@ test('records of one contig a gap under the fold threshold parts are one thread,
     )
   const [cut, runs] = threadsOf(500)
   expect(cut).toEqual(runs)
+  // the break between the records is no variant, so neither route keys one
+  expect(
+    cutAndRunsFolds(NODES, PIECES, 500).map(fold =>
+      fold.folded ? fold.graph.threadFold?.foldedSites : fold.reason,
+    ),
+  ).toEqual([
+    { count: 0, common: 0 },
+    { count: 0, common: 0 },
+  ])
   expect(cut).toEqual([
     ['ref#0#chr', 1, undefined, '1 haplotype: no smaller differences'],
     [
