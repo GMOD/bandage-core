@@ -104,9 +104,10 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   (`againstHoverText`). Where the layout holds the reference straight (stress,
   the anchored and ordered modes: `straightLayout`), such a link would lie along
   the stretch it turns over, so where the stretch lies along its chord it is
-  lifted into a low arch in link ink, a third of its span high, 12 to 17 px: the
-  link into the stretch over the band and the link out of it under, so an
-  inversion draws as a loop round its stretch, as FMMM bends it. The key's row,
+  lifted into an arch in link ink a third of its span high, up to 80 px and at
+  least the 12 to 17 px a skip lying along its stretch is lifted (`turnRise`):
+  the link into the stretch over the band and the link out of it under, so an
+  inversion draws as an eye round its stretch, as FMMM bends it. The key's row,
   `turns to read GRCh38 chrX backwards`, shows only where one is drawn. FMMM
   bends the stretch away from the link, which keeps its course there at any
   zoom, with no key row (`liftTurns`)
