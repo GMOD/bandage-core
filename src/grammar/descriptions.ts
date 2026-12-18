@@ -331,7 +331,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'mode-unavailable':
     'a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference or one whose reference lies on more than one contig: laid out by force',
   'mode-inapplicable':
-    "another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows",
+    "another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one or under walk rows",
   'engine-inapplicable':
     "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
   'needs-fold':

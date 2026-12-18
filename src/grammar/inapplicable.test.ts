@@ -3,6 +3,7 @@ import { laidOutGraph } from '../figureData.ts'
 import { transformedGraph } from '../graphTransform.ts'
 import { tubeMapLayout } from '../layout/tubeMapLayout.ts'
 import { loadGraph } from '../pipeline.ts'
+import { FALLBACK_KINDS } from './descriptions.ts'
 import { resolveGraphSpec } from './resolve.ts'
 
 import type { FallbackCode } from './fallbacks.ts'
@@ -425,6 +426,8 @@ test('a tube map names none of its own keys, an auto fold included, nor the walk
     transform: [{ type: 'fold', threshold: 'auto' }],
   })
   expect(auto.fallbacks.filter(f => f.level === 'inapplicable')).toEqual([])
+  // nor does the key's text name an auto fold among those under a tube map
+  expect(FALLBACK_KINDS['mode-inapplicable']).not.toMatch(/fold|`auto`/)
 })
 
 const FOLDED: GraphSpec = {

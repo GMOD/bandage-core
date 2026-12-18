@@ -659,7 +659,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `widths-uncounted` | `unhonoured` | site bands by `reaching` where node widths count no haplotypes |
 | `graph-unfolded` | `unhonoured` | thread widths as a share of the haplotypes on a graph not folded |
 | `mode-unavailable` | `unhonoured` | a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference or one whose reference lies on more than one contig: laid out by force |
-| `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, a fold to `auto`, `paths.show` and `deletions` under one or under walk rows |
+| `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one or under walk rows |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
 | `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks`, `threads.encoding` or `threads.minWidth` where `transform` has no fold step |
 | `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset |

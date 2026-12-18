@@ -642,9 +642,9 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
 - **A tube map's boxes take one colour unless the spec colours them**: its tubes
   carry the walks' colours, so an anchored graph's position ramp is not the
   unset colour there as it is for nodes and walk rows
-- **A tube map's fold takes a threshold in bp**: `auto` is set by a zoom it has
-  none of, so it folds nothing there and is named `mode-inapplicable`, as a
-  stated `nodes.encoding.strokeWidth` is
+- **A tube map's fold under `auto` folds by its width**, as it has no zoom to
+  set one: none where the spec's `width` gives each node 16 px, else the
+  smallest of 3, 10, 50 and 1000 bp that does (`autoTubeMapFold`)
 - **A tube map has no key in core**, so a tube channel takes no `legend` nor
   `scale.names`
 - **What a host draws over core's tube map is not core's to name.** A tube map
