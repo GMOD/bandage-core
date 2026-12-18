@@ -390,6 +390,7 @@ function backboneLinks(cut: Graph) {
     const from = byId.get(edge.from)
     const to = byId.get(edge.to)
     return !edge.foldBridge &&
+      !edge.ownNotInGraph &&
       from !== undefined &&
       to !== undefined &&
       isBackbone(from) &&
