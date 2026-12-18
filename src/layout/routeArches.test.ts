@@ -97,6 +97,73 @@ test('under stress a skip of 40% of an unfolded cut arches over the band, a quar
   expect(rise).toBeLessThanOrEqual(150 + 1e-6)
 })
 
+// A deletion of `skipped` bp between two reference nodes of `flank` bp, the
+// stress engine's route for it, and how far that route strays off the chord
+// between the ends of the two nodes, as a share of the chord
+async function shortSkip(flank: number, skipped: number) {
+  const graph = loadGraph(
+    [
+      `S\tl\t${bases(flank)}`,
+      `S\td\t${bases(skipped)}`,
+      `S\tr\t${bases(flank)}`,
+      'L\tl\t+\td\t+\t0M',
+      'L\td\t+\tr\t+\t0M',
+      'L\tl\t+\tr\t+\t0M',
+      'W\tGRCh38\t0\tchr1\t0\t*\t>l>d>r',
+      'W\talt\t1\tc\t0\t*\t>l>r',
+    ].join('\n'),
+    'short',
+  )
+  const { result } = await forceLayout(graph, settings, engine)
+  const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
+  const skip = graph.edges.findIndex(
+    e => e.from === id('l') && e.to === id('r'),
+  )
+  const left = result.nodePositions[id('l')]!
+  const right = result.nodePositions[id('r')]!
+  const a = left.reduce((m, p) => (p.x > m.x ? p : m))
+  const b = right.reduce((m, p) => (p.x < m.x ? p : m))
+  const route = result.deletionRoutes![skip]!
+  const slope = (b.y - a.y) / (b.x - a.x)
+  const stray = maxOf(
+    route.map(p => Math.abs(p.y - (a.y + slope * (p.x - a.x)))),
+  )
+  return stray / (b.x - a.x)
+}
+
+// The share each route strays off its chord as the engine lays it, read off
+// 31.10.0, which arches no route
+test.each([
+  [1000, 1, 0.3246],
+  [9850, 300, 0.2819],
+])(
+  'under stress a %d bp flank either side of a %d bp deletion keeps the route the engine bows, as 31.10.0 drew it',
+  async (flank, skipped, laid) => {
+    expect(await shortSkip(flank, skipped)).toBeCloseTo(laid, 3)
+  },
+)
+
+test('a layout that does not hold the reference straight keeps a flat route as laid', async () => {
+  const graph = skipping()
+  const skip = graph.edges.findIndex(
+    e =>
+      graph.nodes.find(n => n.id === e.from)?.name === 'v60' &&
+      graph.nodes.find(n => n.id === e.to)?.name === 'b140',
+  )
+  // the stress engine's flat route, under a spec that names FMMM
+  const { result } = await forceLayout(
+    graph,
+    { layout: { ...settings.layout, engine: 'fmmm' } },
+    engine,
+  )
+  const route = ys(result.deletionRoutes![skip]!)
+  const reference = graph.nodes
+    .filter(n => n.name.startsWith('b'))
+    .flatMap(n => result.nodePositions[n.id] ?? [])
+  const span = maxOf(reference.map(p => p.x)) - minOf(reference.map(p => p.x))
+  expect(maxOf(route) - minOf(route)).toBeLessThan(0.02 * span)
+})
+
 describe('archFlatRoutes', () => {
   const reference = Object.fromEntries(
     Array.from({ length: 10 }, (_, i) => [
@@ -168,6 +235,60 @@ describe('archFlatRoutes', () => {
     expect(maxOf(ys(nodePositions.x!))).toBeLessThan(-70)
     expect(deletionRoutes[0]![1]!.y).toBe(nodePositions.x![0]!.y)
     expect(nodePositions.r3).toBe(reference.r3)
+  })
+
+  test('a route short of its anchors, or past them, rises over the same chord however finely they are sampled', () => {
+    const route = Array.from({ length: 11 }, (_, k) => ({
+      x: 250 + k * 40,
+      y: 0,
+    }))
+    const rises = [
+      reference,
+      {
+        ...reference,
+        r2: [
+          { x: 200, y: 0 },
+          { x: 240, y: 0 },
+          { x: 280, y: 0 },
+          { x: 300, y: 0 },
+        ],
+        r6: [
+          { x: 600, y: 0 },
+          { x: 620, y: 0 },
+          { x: 700, y: 0 },
+        ],
+      },
+    ].map(nodes =>
+      ys(
+        archFlatRoutes(nodes, { 0: route }, [arm], extent, ASSUMED_FIT)
+          .deletionRoutes[0]!,
+      ),
+    )
+    expect(rises[1]).toEqual(rises[0])
+    // r2 ends at 300 and r6 starts at 600: the middle of the chord at 450
+    // rises 75, and the points short of 300 and past 600 stay
+    expect(rises[0]![5]).toBeCloseTo(-75, 5)
+    expect(rises[0]![0]).toBe(0)
+    expect(rises[0]![10]).toBe(0)
+  })
+
+  test('a short route keeps its course, its arch too low to see', () => {
+    const short = Array.from({ length: 5 }, (_, k) => ({
+      x: 300 + k * (1 / scale),
+      y: 0,
+    }))
+    const near = {
+      ...reference,
+      r3: [
+        { x: 300 + 4 / scale, y: 0 },
+        { x: 400, y: 0 },
+      ],
+    }
+    const anchored = { ...arm, anchors: ['r2', 'r3'] }
+    expect(
+      archFlatRoutes(near, { 0: short }, [anchored], extent, ASSUMED_FIT)
+        .deletionRoutes[0],
+    ).toBe(short)
   })
 
   test('the rise stops at 150 px at the fit', () => {

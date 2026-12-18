@@ -62,9 +62,12 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 - Under stress the reference stays straight, so a route as long as what it skips
   has no room to bow, and the engine caps its rise in layout units, about a px
   on an unfolded cut. A skip's route, or a padded allele with its feet, that
-  lies on the band (within 12 px of the chord between the reference nodes it
-  leaves and rejoins, at the fit) is bent into an arch over the reference, a
-  quarter of that chord high and at most 150 px (`archFlatRoutes`)
+  lies flat on the chord between the facing ends of the reference nodes it
+  leaves and rejoins is bent into an arch over the reference, a quarter of that
+  chord high and at most 150 px at the fit. Flat is off the chord by no more
+  than a fifth of that arch; a route the engine bows, as it bows a short skip,
+  keeps its course, as does one whose arch would rise under 4 px
+  (`archFlatRoutes`)
 - An allele shorter than the reference it replaces is laid out as long as that
   reference, the difference drawn as a skip at each end (`paddedFeet`). Without
   walks, an allele is a group of nodes off the reference that two links join to
