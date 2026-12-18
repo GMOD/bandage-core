@@ -23,6 +23,7 @@ import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
 import { seededNodes } from './layout/referenceSeeds'
 import { footRoutes, paddedFeet } from './layout/replacementFeet'
+import { archFlatRoutes } from './layout/routeArches'
 import { smoothChain } from './layout/smoothChains'
 import { smoothPositions } from './layout/smoothPositions'
 import { standClear } from './layout/standClear'
@@ -40,6 +41,7 @@ import type { LayoutScaling } from './layout/drawnScale'
 import type { FitSize } from './layout/fitAssumptions'
 import type { LayoutNode } from './layout/referenceSeeds'
 import type { PaddedFoot } from './layout/replacementFeet'
+import type { RouteArm } from './layout/routeArches'
 import type { LayoutEngineKind } from './layoutEngines'
 import type { LayoutQuality } from './layoutQualities'
 import type { ReferenceSpan } from './referenceSpan'
@@ -369,31 +371,44 @@ export async function forceLayout(
       : positions,
     routed.routes,
   )
+  const tails = departureTails(given)
+  const referenceStraight = s.engine === 'stress'
+  const laid = referenceStraight
+    ? archFlatRoutes(
+        routedPositions.nodePositions,
+        routedPositions.deletionRoutes,
+        routeArms(graph, deletions, feet),
+        fittedExtent(
+          routedPositions.nodePositions,
+          routedPositions.deletionRoutes,
+          tails,
+        ),
+        sized,
+      )
+    : routedPositions
   const deletionRoutes = {
-    ...routedPositions.deletionRoutes,
+    ...laid.deletionRoutes,
     ...heldArches(
       graph,
-      routedPositions.nodePositions,
+      laid.nodePositions,
       shown.flatMap(d => (apart.links.has(d.edgeIndex) ? [d.edgeIndex] : [])),
     ),
   }
-  const tails = departureTails(given)
-  const referenceStraight = s.engine === 'stress'
   const placed = referenceStraight
     ? clearOfReference(
         graph,
-        routedPositions.nodePositions,
-        fittedExtent(routedPositions.nodePositions, deletionRoutes, tails),
+        laid.nodePositions,
+        fittedExtent(laid.nodePositions, deletionRoutes, tails),
         sized,
       )
     : graph.nodes.some(isBackbone)
       ? standClear(
           graph,
-          routedPositions.nodePositions,
+          laid.nodePositions,
           Object.values(deletionRoutes),
           sized,
         )
-      : routedPositions.nodePositions
+      : laid.nodePositions
   // haplotype threads are drawn as curves through the points placed
   const nodePositions = graph.threadFold
     ? smoothPositions(graph, placed)
@@ -419,6 +434,47 @@ export async function forceLayout(
     },
     duration,
   }
+}
+
+// What arches as one over the reference: each skip's route, and each padded
+// allele's feet's routes with its own nodes, between the reference nodes on
+// either side of what it replaces
+function routeArms(
+  graph: Graph,
+  deletions: readonly { edgeIndex: number; from: string; to: string }[],
+  feet: readonly PaddedFoot[],
+): RouteArm[] {
+  const padded = new Map<string, RouteArm>()
+  for (const foot of feet) {
+    const key = `${foot.refName}:${foot.start}-${foot.end}|${foot.nodes.join(',')}`
+    const arm = padded.get(key)
+    padded.set(
+      key,
+      arm
+        ? { ...arm, routes: [...arm.routes, foot.edgeIndex] }
+        : {
+            routes: [foot.edgeIndex],
+            nodes: foot.nodes,
+            anchors: graph.nodes
+              .filter(
+                n =>
+                  isBackbone(n) &&
+                  n.stable.refName === foot.refName &&
+                  (n.stable.start + n.length === foot.start ||
+                    n.stable.start === foot.end),
+              )
+              .map(n => n.id),
+          },
+    )
+  }
+  return [
+    ...deletions.map(d => ({
+      routes: [d.edgeIndex],
+      nodes: [],
+      anchors: [d.from, d.to],
+    })),
+    ...padded.values(),
+  ]
 }
 
 // What the fit frames of a force layout: its nodes but the departure tails it

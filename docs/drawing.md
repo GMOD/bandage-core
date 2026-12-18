@@ -59,6 +59,12 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   skips is under 9% of the reference drawn, the node is half as long as that
   reference, which draws as a ring on the skip. From 18% it is as long, so the
   two draw as a lens and the reference stays level (`routeShareOfSkip`)
+- Under stress the reference stays straight, so a route as long as what it skips
+  has no room to bow, and the engine caps its rise in layout units, about a px
+  on an unfolded cut. A skip's route, or a padded allele with its feet, that
+  lies on the band (within 12 px of the chord between the reference nodes it
+  leaves and rejoins, at the fit) is bent into an arch over the reference, a
+  quarter of that chord high and at most 150 px (`archFlatRoutes`)
 - An allele shorter than the reference it replaces is laid out as long as that
   reference, the difference drawn as a skip at each end (`paddedFeet`). Without
   walks, an allele is a group of nodes off the reference that two links join to

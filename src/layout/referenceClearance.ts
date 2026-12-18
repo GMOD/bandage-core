@@ -55,7 +55,7 @@ function widest(nodes: GraphNode[], px: (node: GraphNode) => number) {
   return most
 }
 
-function fitScale(extent: Extent, fit: FitSize) {
+export function fitScale(extent: Extent, fit: FitSize) {
   const room = fitRoom(fit)
   const w = extent.maxX - extent.minX
   const h = extent.maxY - extent.minY
