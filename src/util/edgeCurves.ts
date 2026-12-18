@@ -371,14 +371,23 @@ export function baseEdgeCurves(
 // drawn but unseen: at FLNA-EMD each of the inversion's two links ran 476 px
 // along the band and strayed 0 px off it. Where the stretch's nodes lie along
 // the link's chord and most of its course on screen lies along them, it is
-// lifted into a low arch, a third of its span high, at least a node's half
-// width and at most clear of the band by a level, as a skip lying along its
-// stretch is: the link into the turn over the band and the link out of it
-// under, so an inversion's pair draws as a loop round the stretch, as FMMM
-// bends it. Only a layout that holds the reference straight (straightLayout)
+// lifted into an arch a third of its span high, up to TURN_BOW_MAX_PX, and
+// never lower than a skip lying along its stretch is lifted, a node's half
+// width and clear of the band by a level: the link into the turn over the
+// band and the link out of it under, so an inversion's pair draws as an eye
+// round the stretch that reads at a glance, as the ruler overview's skips
+// bow, and as FMMM bends it. Only a layout that holds the reference straight (straightLayout)
 // lifts it: FMMM bends the stretch away from the link, which keeps its course
 // at any zoom.
 const TURN_ARCH_PX = ALONG_ARCH_PX
+const TURN_BOW_MAX_PX = 80
+
+// How high a lifted turn rises off its chord of `chord` screen px
+export const turnRise = (chord: number) =>
+  Math.max(
+    Math.min(TURN_ARCH_PX, Math.max(ALONG_STRETCH_PX, chord * LOW_ARCH_SHARE)),
+    Math.min(TURN_BOW_MAX_PX, chord * LOW_ARCH_SHARE),
+  )
 
 // The bp at which a link leaves or arrives at a reference node, as the side
 // it joins: leaving a node read as the reference, its end, else its start
@@ -442,10 +451,7 @@ function liftTurns(
       runsAlong(drawn, stretch, nodePositions, axis)
     ) {
       const { ux, length } = screenChord(drawn, axis)
-      const rise = Math.min(
-        TURN_ARCH_PX,
-        Math.max(ALONG_STRETCH_PX, length * LOW_ARCH_SHARE),
-      )
+      const rise = turnRise(length)
       // into the turn the link arrives against the reference: over the band,
       // which is up the screen, and out of it under
       const over = !readsAsReference(b, edge.toStrand)

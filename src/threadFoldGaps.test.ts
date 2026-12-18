@@ -15,6 +15,9 @@ import {
   threadFoldInput,
 } from './threadFold'
 import { foldThreadRuns } from './threadFoldRuns'
+import { turnRise } from './util/edgeCurves'
+import { curvePointAt } from './util/geometry'
+import { maxOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
 
 import type { Departure } from './gfa/departures'
@@ -288,6 +291,29 @@ async function drawnFold(
     spec,
     axis: axisScaleOf(fit.scale, false),
   })
+  // each turn arc's chord and how far its course strays off it, in screen px
+  const scale = fit.scale
+  const bows = batch.edgeCurves
+    .filter(stroke => stroke.turnArc)
+    .map(({ curves }) => {
+      const a = { x: curves[0]!.x0 * scale, y: curves[0]!.y0 * scale }
+      const b = { x: curves.at(-1)!.x1 * scale, y: curves.at(-1)!.y1 * scale }
+      const chord = Math.hypot(b.x - a.x, b.y - a.y)
+      const peak = maxOf(
+        curves.flatMap(c =>
+          Array.from({ length: 33 }, (_, k) => {
+            const p = curvePointAt(c, k / 32)
+            return (
+              Math.abs(
+                (b.x - a.x) * (a.y - p.y * scale) -
+                  (a.x - p.x * scale) * (b.y - a.y),
+              ) / chord
+            )
+          }),
+        ),
+      )
+      return { chord, peak }
+    })
   const events = foldThreads(
     loadGraph(tables, 'cut', { referencePath: reference }),
     belowBp,
@@ -299,6 +325,7 @@ async function drawnFold(
   return {
     graph,
     batch,
+    bows,
     keyRows,
     events: events.folded ? events.events : [],
   }
@@ -440,6 +467,22 @@ const invertedGaps = () =>
       }),
     ],
   )
+
+test('the turn arcs round the inversion bow out by their chord, a third of it up to 80 px, so the pair reads as an eye round the stretch; a short turn keeps the low arch', async () => {
+  const { bows } = await drawnFold(
+    hostedTables(NAME).tables,
+    'GRCh38#0#chr17',
+    BELOW,
+  )
+  expect(bows).toHaveLength(2)
+  for (const { chord, peak } of bows) {
+    expect(chord).toBeGreaterThan(300)
+    expect(peak).toBeGreaterThanOrEqual(Math.min(chord / 4, 79))
+  }
+  // a third of the chord, up to 80 px, and never lower than the low arch a
+  // turn kept before: a node's half width, clear of the band by a level
+  expect([34, 45, 150, 300].map(turnRise)).toEqual([12, 15, 50, 80])
+})
 
 test('a gap joined forward to forward is one plain link holding its bp across what the walk skips, no node, no turn and no deletion', async () => {
   const { graph, batch, keyRows, events } = await drawnFold(
