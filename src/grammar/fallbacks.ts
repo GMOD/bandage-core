@@ -29,6 +29,7 @@ export const FALLBACK_CODES = {
   'graph-unfolded': 'unhonoured',
   'mode-unavailable': 'unhonoured',
   'log-from-zero': 'unhonoured',
+  'step-undrawn': 'unhonoured',
   'mode-inapplicable': 'inapplicable',
   'engine-inapplicable': 'inapplicable',
   'needs-fold': 'inapplicable',

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import { isBackbone } from '../anchoredNodes'
 import { deletionDrawing, deletionEdges } from '../deletionEdges'
+import { stepUndrawn } from '../figureScene'
 import { gfaGraph } from '../gfa/gfaTables'
 import { drawnMarks } from '../graphKey'
 import { layoutModeByValue } from '../layoutModes'
@@ -301,6 +302,7 @@ function toy(...walks: string[]) {
   const nameOf = new Map(graph.nodes.map(n => [n.id, n.name]))
   return {
     batch,
+    spec,
     // the walks that step, by lane
     stepped: new Set(batch.nodeStrokes.filter(s => s.stepped).map(s => s.walk)),
     // the nodes lane 1 draws over
@@ -362,13 +364,23 @@ test('an inversion filling most of the window steps, and a contig lying the othe
 test.each(['<f<e<d<c<b<a', '>a<d<b>e>f'])(
   'a lit thread %s reads backwards where no step is drawn, so its lane there keeps its heads',
   walk => {
-    const { batch, stepped } = toy(walk)
+    const { batch, spec, stepped } = toy(walk)
     expect(stepped).toEqual(new Set())
     expect(batch.arrows.some(a => a.walk === 1 && a.against)).toBe(true)
     // and the key keeps its row for them
     expect(drawnMarks([batch]).headsAgainst).toBe(true)
+    // and a fallback names it
+    expect(stepUndrawn(spec, [batch], []).map(f => f.code)).toEqual([
+      'step-undrawn',
+    ])
   },
 )
+
+test('a step drawn for every run read backwards names no fallback', () => {
+  const { batch, spec, stepped } = toy('>a<d<c<b>e>f')
+  expect(stepped).toEqual(new Set([1]))
+  expect(stepUndrawn(spec, [batch], [])).toEqual([])
+})
 
 test('three threads with the same inversion each step, none over another', () => {
   const inverted = '>a<d<c<b>e>f'

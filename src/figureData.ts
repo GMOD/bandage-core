@@ -1,5 +1,11 @@
 import { isBackbone } from './anchoredNodes'
-import { figureFit, figureRegion, figureScene, shownGenes } from './figureScene'
+import {
+  figureFit,
+  figureRegion,
+  figureScene,
+  shownGenes,
+  stepUndrawn,
+} from './figureScene'
 import { EXON_COLOR, exonInnerPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
@@ -1316,7 +1322,7 @@ export function figureData(
     exons: exons.out,
     labels: labels.out,
     walkNames: [...new Set((graph.paths ?? []).map(p => p.name))],
-    fallbacks,
+    fallbacks: [...fallbacks, ...stepUndrawn(spec, batches, fallbacks)],
     nodes: nodes.out,
     edges: edges.out,
     arrows: arrows.out,

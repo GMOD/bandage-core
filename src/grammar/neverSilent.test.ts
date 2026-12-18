@@ -115,8 +115,19 @@ const sceneOf = (mode: Scene['mode'], has: readonly Prerequisite[]): Scene => ({
   ),
 })
 
+// h4#1 reads b backwards, so threads.reversed has a run to mark
+const backwardsLit = (mode: Scene['mode']): Scene => {
+  const scene = sceneOf(mode, ['walks'])
+  return {
+    ...scene,
+    name: `${scene.name} (h1#1 and h4#1, which reads b backwards)`,
+    spec: { ...scene.spec, walks: lift(['h1#1', 'h4#1']) },
+  }
+}
+
 const SCENES: readonly Scene[] = [
   ...FIGURE_MODES.flatMap(mode => [sceneOf(mode, []), sceneOf(mode, ALL)]),
+  ...FIGURE_MODES.map(backwardsLit),
   ...ALL.map(left =>
     sceneOf(
       'anchored',
@@ -367,6 +378,11 @@ const QUIET_ON_PURPOSE: readonly {
   {
     keys: /^rows\.sort$/,
     why: 'the rows of this graph already stand in the order sharing gives them',
+  },
+  {
+    keys: /^threads\.reversed$/,
+    when: stating('heads'),
+    why: 'the default: a lane read backwards carries heads',
   },
   {
     keys: /^threads\.reversed$/,

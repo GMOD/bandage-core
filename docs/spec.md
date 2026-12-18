@@ -350,7 +350,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `threads.reversed` | `step`, `heads` |  | how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), over a contig lying the other way, and over a run with no clear side, the lane keeps its heads there as under `heads` |
+| `threads.reversed` | `step`, `heads` |  | how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), over a contig lying the other way, and over a run with no clear side, the lane keeps its heads there as under `heads`, and a `step-undrawn` fallback says so |
 | `threads.minWidth` | a number of 0 or more |  | the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths |
 | `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count` |
 
@@ -659,6 +659,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `widths-uncounted` | `unhonoured` | site bands by `reaching` where node widths count no haplotypes |
 | `graph-unfolded` | `unhonoured` | thread widths as a share of the haplotypes on a graph not folded |
 | `mode-unavailable` | `unhonoured` | a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference or one whose reference lies on more than one contig: laid out by force |
+| `step-undrawn` | `unhonoured` | `threads.reversed: "step"` where a run read backwards gets no step: under FMMM, over a run with no clear side or drawn too short, or on a contig lying the other way. Its lane keeps the heads `heads` draws |
 | `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one or under walk rows |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
 | `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks`, `threads.encoding` or `threads.minWidth` where `transform` has no fold step |

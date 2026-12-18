@@ -15,7 +15,7 @@ import { walkNamed } from './pathAnchoring.ts'
 import { pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds, fitTransform } from './pipeline'
 import { referenceNameOf } from './reference'
-import { buildGeometry } from './renderer/GeometryBuilder'
+import { buildGeometry, straightLayout } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { graphPaint } from './renderer/graphPaint'
 import { threadLayers, threadPicks } from './threadFold'
@@ -25,6 +25,7 @@ import { walkKey } from './walkKey'
 import type { FigureOptions } from './figure'
 import type { GraphSpec, ResolvedGraphSpec } from './grammar/spec'
 import type { ReadoutFit } from './layout/walkRowLayout'
+import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
 import type { AxisScale } from './util/geometry'
 import type { WalkLayer } from './walkEncoding.ts'
@@ -164,6 +165,61 @@ function figureFallbacks(
   ]
 }
 
+const readsBackwards = (lift: WalkLift | undefined) =>
+  !!lift?.walks.some(walk =>
+    Array.from(walk.backwards.values()).some(turns => turns.includes(true)),
+  )
+
+// threads.reversed 'step' under FMMM, which bends the reference, so no run
+// read backwards gets a step
+function stepUnderFmmm(
+  stated: GraphSpec,
+  spec: ResolvedGraphSpec,
+  graph: Graph,
+  lift: WalkLift | undefined,
+) {
+  return spec.threads?.reversed === 'step' &&
+    !straightLayout(spec, graph) &&
+    readsBackwards(lift)
+    ? [
+        fallbackOf(
+          stated,
+          'threads.reversed',
+          'step-undrawn',
+          'draws no step under FMMM, which bends the reference: lanes read backwards keep their heads',
+          'heads',
+        ),
+      ]
+    : []
+}
+
+/**
+ * threads.reversed 'step' where a run read backwards got no step in a layout
+ * that holds the reference straight: the drawn batches still carry its lane's
+ * heads. Named once, beside any fallback the scene already took for the key
+ */
+export function stepUndrawn(
+  spec: ResolvedGraphSpec,
+  batches: readonly RenderBatch[],
+  fallbacks: readonly { path: string }[],
+) {
+  return spec.threads?.reversed === 'step' &&
+    !fallbacks.some(({ path }) => path === 'threads.reversed') &&
+    batches.some(batch =>
+      batch.arrows.some(head => head.against === true && !head.step),
+    )
+    ? [
+        fallbackOf(
+          spec,
+          'threads.reversed',
+          'step-undrawn',
+          'draws no step over a run read backwards that has no clear side, is drawn too short or lies on a contig the other way round: its lane keeps its heads',
+          'heads',
+        ),
+      ]
+    : []
+}
+
 // What figureSvg and figureData both draw from: the spec as resolved on the
 // graph, the fit's bounds, the lifted walks and their facet panels, and the
 // geometry of one panel
@@ -227,6 +283,7 @@ export function figureScene(
   const fallbacks = [
     ...resolved.fallbacks,
     ...figureFallbacks(stated, graph, layout, o, lift),
+    ...stepUnderFmmm(stated, spec, graph, lift),
   ]
   const facet = facetSettingOf(spec.facet)
   const panels =

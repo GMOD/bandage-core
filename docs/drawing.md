@@ -461,7 +461,8 @@ its thread is absent there. A walk whose first and last reference steps both
 read backwards lies the other way on its contig, and has no runs.
 
 Wherever a backward run gets no step, its lane keeps the heads `heads` draws,
-and the key keeps their row, so every lit line still shows its direction.
+and the key keeps their row, so every lit line still shows its direction. The
+figure's fallbacks name this as `step-undrawn`.
 
 `threads.minWidth` floors a thread's width, so a row of few haplotypes shows
 beside the reference's lane. It then looks wider than its share of the

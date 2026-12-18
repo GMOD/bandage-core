@@ -6,6 +6,7 @@ import {
 import { edgeCurvesOf } from '../deletionEdges'
 import { linkKey } from '../gfa/linkKey'
 import { polylineSlice } from '../layout/mergeRuns'
+import { modeUsesLayoutEngine } from '../layoutModes.ts'
 import {
   NO_FOLD,
   SMALL_SITE_PX,
@@ -824,9 +825,11 @@ const walkWideCache = weakMemo<
 >()
 
 // whether the layout holds the reference straight, as the anchored and
-// ordered modes and the stress engine do, and FMMM does not
-const straightLayout = (spec: ResolvedGraphSpec) =>
-  (spec.layout?.mode ?? 'force') !== 'force' || spec.layout?.engine === 'stress'
+// ordered modes and the stress engine do, and FMMM does not; a mode that
+// cannot lay this graph out is laid out by the engine
+export const straightLayout = (spec: ResolvedGraphSpec, graph: Graph) =>
+  !modeUsesLayoutEngine(spec.layout?.mode ?? 'force', graph) ||
+  spec.layout?.engine === 'stress'
 
 // points a link's curve is read at for a step to keep clear of it
 const ARC_SAMPLES = 16
@@ -2114,7 +2117,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const strokes = new Map<string, NodeStroke[]>()
     const stepOf = new Map<string, Step>()
     const turns = new Set<string>()
-    const runs = stepping && straightLayout(spec) ? opposedRuns(lanedOf) : []
+    const runs =
+      stepping && straightLayout(spec, graph) ? opposedRuns(lanedOf) : []
     if (runs.length === 0) {
       return { strokes, stepOf, turns, heads: [] }
     }
