@@ -21,6 +21,9 @@ export function rangeText(
 
 const amount = (bp: number, text: string) => `${formatBp(bp)} ${text}`
 
+// a lifted walk's bp of its contig the file holds no step of
+const NOT_IN_FILE_TEXT = 'not in the file'
+
 /**
  * The text of a highlighted haplotype's key: its coordinates, its length
  * compared with the reference, and the sequence not drawn
@@ -59,6 +62,7 @@ export function walkKey(
         ? amount(walk.unloadedBp, LENGTH_ONLY_TEXT)
         : notReadYetText(walk.unloadedBp),
     ],
+    [walk.notInFileBp ?? 0, amount(walk.notInFileBp ?? 0, NOT_IN_FILE_TEXT)],
     [walk.missingBp, amount(walk.missingBp, GAP_CAUSE_TEXT.missing)],
     [
       walk.ownBp,

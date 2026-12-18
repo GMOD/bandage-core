@@ -42,6 +42,11 @@ export interface GraphNode {
   // only through the links into it: graph-walks tags it `mv:i:1`
   moved?: true
   placeholder?: true
+  // set with placeholder on a node a thread fold drew for a stretch of a
+  // haplotype's contig between two of its walk records that the file holds no
+  // step of (threadFold's joinRecords): its length is all there is to read,
+  // so it is no stretch a Load could read
+  notInFile?: true
   // the visits shown walks make to this segment through their departures'
   // own steps that no fragment of theirs holds there, which `depth` counts
   // beside the fragments' steps (gfa/departures.ts ownStepRuns)

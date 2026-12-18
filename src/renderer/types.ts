@@ -90,6 +90,8 @@ export interface NodeStroke {
   // a lane offset at each point, where it varies along the node
   offsets?: number[]
   placeholder?: true
+  // on a placeholder's stroke: that it is a stretch the file holds no step of
+  notInFile?: true
   faded?: true
   // a stretch of a step (threads.reversed 'step'), lifted off the band: its
   // points run the way the walk reads them

@@ -256,6 +256,19 @@ the text beside their walk rows ends with `· not compared`.
   ignore and would read as real segments. Export GFA for other tools from a
   fully loaded cut
 
+A fold to threads draws its own placeholder where a haplotype's contig breaks
+between two walk records and the file holds no step of the contig between them.
+It joins the two records through a node of that length, hollow as above, only
+where the gap is at least the fold's threshold, both records' ends state the one
+departure across it from one record's step on the reference to the other's, and
+its missing bp are the gap to the base. Where the departure turns strand, as
+across an inversion, the thread turns there. The node has `notInFile` beside
+`placeholder`, the key reads `length only: sequence not in the file`
+(`NOT_IN_FILE_KEY`), its hover `HG01123#1: 167 kb here, not in the file`, and no
+Load is offered for it. Through it the fold claims no deletion of the reference
+beside the turn. Shares are still stated beside it; widths by walks draw one
+width, as beside any length-only node, so it reads as hollow and not as a line
+
 ## Labels
 
 - Lengths of nodes, loops and skips rank by the bp of their event, biggest

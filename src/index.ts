@@ -644,6 +644,7 @@ export type {
   WalkStatus,
 } from './abridgedKey'
 export {
+  NOT_IN_FILE_KEY,
   abridgedCountText,
   abridgedKeyText,
   hollowStatusOf,

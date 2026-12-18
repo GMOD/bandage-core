@@ -196,6 +196,21 @@ interface FoldRecord {
   from: number
 }
 
+// Where a record's first step on the reference, or its last, meets the
+// stretch past it, as a departure states the breakpoint: `pos` on the
+// reference and whether the step runs against it
+export interface ReferenceStep {
+  pos: number
+  against: boolean
+}
+
+// A stretch of a haplotype's contig between two of its walk records that the
+// file holds no step of, which a fold draws as a node of its length alone
+export interface ContigGap {
+  name: string
+  length: number
+}
+
 // Whether a walk's end is a hop to the next record of its contig that crosses
 // nothing but its own `betweenBp` of sequence, which a fold under `belowBp`
 // leaves out: no departure is stated there, or the one stated crosses a break
@@ -212,6 +227,70 @@ export const hopsTo = (
     end.kind === 'nowhere' ||
     (end.kind === 'elsewhere' && end.missingBp > 0))
 
+// Whether `after`, a record's last end, and `before`, the next record's first,
+// both state the one departure from the first record's `last` step on the
+// reference to the next record's `first` that crosses the `gapBp` of contig
+// between them, all of it bp the file holds no step of
+export const departsAcross = (
+  after: PathEnd | undefined,
+  before: PathEnd | undefined,
+  last: ReferenceStep | undefined,
+  first: ReferenceStep | undefined,
+  gapBp: number,
+) =>
+  after?.kind === 'elsewhere' &&
+  before?.kind === 'elsewhere' &&
+  last !== undefined &&
+  first !== undefined &&
+  after.pos === first.pos &&
+  after.reversed === first.against &&
+  before.pos === last.pos &&
+  before.reversed === last.against &&
+  gapBp > 0 &&
+  after.missingBp === gapBp &&
+  before.missingBp === gapBp
+
+// How a fold joins a record of a contig to the next one, facing it across
+// `gapBp` of contig, where `betweenBp` is that and what the two hold off the
+// reference at their facing ends: `hop` across less than `belowBp` (hopsTo),
+// which the fold leaves out; `gap` across a gap of `belowBp` or more with
+// nothing off the reference at the facing ends, where both ends state the
+// one departure from `last`, the first record's last step on the reference,
+// to `first`, the next record's first, across exactly that gap, all of it bp
+// the file holds no step of (departsAcross); or not at all. A gap joined so is
+// a node of its length alone, which the fold keeps as one node, since it is
+// `belowBp` or more, and through which a walk deletes nothing. Both ends must
+// state the departure, each the other record's step: where they disagree by
+// 1 bp the records stay apart
+export function recordJoin(
+  {
+    after,
+    before,
+    last,
+    first,
+  }: {
+    after: PathEnd | undefined
+    before: PathEnd | undefined
+    last: ReferenceStep | undefined
+    first: ReferenceStep | undefined
+  },
+  gapBp: number,
+  betweenBp: number,
+  belowBp: number,
+): 'hop' | 'gap' | undefined {
+  return hopsTo(after, betweenBp, belowBp) && hopsTo(before, betweenBp, belowBp)
+    ? 'hop'
+    : gapBp >= belowBp &&
+        betweenBp === gapBp &&
+        departsAcross(after, before, last, first, gapBp)
+      ? 'gap'
+      : undefined
+}
+
+// The node a joined gap is: the contig's name and the 1-based stretch of it
+export const gapNodeName = (origin: string, start: number, end: number) =>
+  `${origin}:${start + 1}-${end}`
+
 // The records as one per stretch of contig a haplotype's records cover, every
 // record but the reference's taken in contig order: a record whose own walk
 // record closes on it and the next, a different walk record opening, both
@@ -223,14 +302,26 @@ export const hopsTo = (
 // and picked up a little further along (`gfa-to-tabix from-gaf` opens a new
 // walk record where the alignment drifts 1 kb from the nodes), so the walks
 // are one stretch of one contig; the contig between counts as `unalignedBp`.
+// Records are joined too across a gap of `belowBp` or more that both their
+// facing ends state the walk departs across, all of it bp the file holds no
+// step of (recordJoin): the gap is a node of its length alone between them, a
+// ContigGap, length-only to graph-fold. A departure that turns strand turns
+// there, as an assembly read across an inversion does where its alignment
+// broke at both breakpoints.
 function joinRecords(
   records: readonly FoldRecord[],
   belowBp: number,
   offReference: (ids: readonly string[]) => number,
+  referenceStep: (
+    record: FoldRecord,
+    side: 'first' | 'last',
+  ) => ReferenceStep | undefined,
+  gapName: (origin: string, start: number, end: number) => string | undefined,
 ) {
   const joined = records.map(record => ({ ...record, unalignedBp: 0 }))
+  const gaps: ContigGap[] = []
   if (belowBp <= 0) {
-    return joined
+    return { joined, gaps }
   }
   const byOrigin = new Map<string, number[]>()
   joined.forEach(({ path }, at) => {
@@ -255,22 +346,45 @@ function joinRecords(
           : next.path.start - last.path.end
       const betweenBp =
         offReference([...ids].reverse()) + gap + offReference(next.path.nodeIds)
-      if (
+      const facing =
         last.tail &&
         next.head &&
         last.from !== next.from &&
         gap >= 0 &&
         steps(ids) &&
-        steps(next.path.nodeIds) &&
-        hopsTo(last.path.ends?.after, betweenBp, belowBp) &&
-        hopsTo(next.path.ends?.before, betweenBp, belowBp)
-      ) {
+        steps(next.path.nodeIds)
+      const join = facing
+        ? recordJoin(
+            {
+              after: last.path.ends?.after,
+              before: next.path.ends?.before,
+              last: referenceStep(last, 'last'),
+              first: referenceStep(next, 'first'),
+            },
+            gap,
+            betweenBp,
+            belowBp,
+          )
+        : undefined
+      const name =
+        join === 'gap'
+          ? gapName(
+              pathOrigin(last.path.name).name,
+              last.path.end!,
+              next.path.start!,
+            )
+          : undefined
+      if (join === 'hop' || name !== undefined) {
+        const across = name === undefined ? [] : [name]
+        if (name !== undefined) {
+          gaps.push({ name, length: gap })
+        }
         const ends = last.path.ends ?? next.path.ends
         const { end: _, ...lastPath } = last.path
         joined[into] = {
           path: {
             ...lastPath,
-            nodeIds: [...last.path.nodeIds, ...next.path.nodeIds],
+            nodeIds: [...last.path.nodeIds, ...across, ...next.path.nodeIds],
             ...(next.path.end === undefined ? {} : { end: next.path.end }),
             ...(ends === undefined
               ? {}
@@ -282,11 +396,14 @@ function joinRecords(
                   },
                 }),
           },
-          steps: [...last.steps, ...next.steps],
+          steps: [...last.steps, ...across, ...next.steps],
           head: last.head,
           tail: next.tail,
           from: next.from,
-          unalignedBp: last.unalignedBp + gap + next.unalignedBp,
+          unalignedBp:
+            last.unalignedBp +
+            (name === undefined ? gap : 0) +
+            next.unalignedBp,
         }
         gone.add(at)
       } else {
@@ -294,7 +411,7 @@ function joinRecords(
       }
     }
   }
-  return joined.filter((_, at) => !gone.has(at))
+  return { joined: joined.filter((_, at) => !gone.has(at)), gaps }
 }
 
 // The graph as graph-fold reads it: every node's length, and each walk record
@@ -307,7 +424,9 @@ function joinRecords(
 // there into pieces whose ends there are unstated, and a piece with no step on
 // the reference's record is left out, as a read of its runs leaves it out.
 // Records of one contig that a gap of at most `joinBelowBp` parts are one
-// record (joinRecords).
+// record, as are those a departure crosses a gap of the file's between
+// (joinRecords): such a gap is a node of its length alone, `lengthOnly` to
+// graph-fold.
 export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const reference = graph.referencePath ?? referenceWalkName(graph)
@@ -405,16 +524,59 @@ export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
     }
     return -1
   }
-  const records = joinRecords(pieced.flat(), joinBelowBp, offReference)
+  // a record's first or last step on the reference, as cutEnds states its
+  // breakpoint: the step's start where the walk enters it reading along the
+  // reference or leaves it reading against, else its end
+  const referenceStep = (
+    { path, steps: named }: FoldRecord,
+    side: 'first' | 'last',
+  ): ReferenceStep | undefined => {
+    const k =
+      side === 'first'
+        ? path.nodeIds.findIndex(id => stepsReference.has(id))
+        : path.nodeIds.findLastIndex(id => stepsReference.has(id))
+    const node = byId.get(path.nodeIds[k] ?? '')
+    const stable = node?.stable
+    if (!node || !stable || named[k] === undefined) {
+      return undefined
+    }
+    const against = named[k].startsWith('-') !== (stable.strand === '-')
+    return {
+      pos:
+        against === (side === 'last')
+          ? stable.start
+          : stable.start + node.length,
+      against,
+    }
+  }
+  const names = new Set(graph.nodes.map(node => node.name))
+  const gapName = (contig: string, start: number, end: number) => {
+    const name = gapNodeName(contig, start, end)
+    return names.has(name) ? undefined : name
+  }
+  const { joined: records, gaps } = joinRecords(
+    pieced.flat(),
+    joinBelowBp,
+    offReference,
+    referenceStep,
+    gapName,
+  )
   return !first || !firstNode
     ? { reason: 'the graph has no reference walk' }
     : !steps
       ? { reason: 'the graph does not say which way its walks read each node' }
       : {
-          nodes: graph.nodes.map(node => ({
-            name: node.name,
-            sequenceLength: node.length,
-          })),
+          nodes: [
+            ...graph.nodes.map(node => ({
+              name: node.name,
+              sequenceLength: node.length,
+            })),
+            ...gaps.map(({ name, length }) => ({
+              name,
+              sequenceLength: length,
+              lengthOnly: true,
+            })),
+          ],
           tracks: records.map(
             ({ path, steps: sequence, unalignedBp }, at): ThreadTrack => ({
               name: path.name,
@@ -952,6 +1114,9 @@ export function foldedGraph(
           : {}),
         ...(goesOn.has(node.name)
           ? { continuesPastRead: sideOf(goesOn.get(node.name)!) }
+          : {}),
+        ...(folded?.lengthOnly
+          ? { placeholder: true as const, notInFile: true as const }
           : {}),
         ...(collapsed.has(node.name)
           ? {

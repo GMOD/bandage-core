@@ -1,4 +1,4 @@
-import { hollowHoverText } from '@gmod/gfa-tabix/text'
+import { bpReadout, hollowHoverText } from '@gmod/gfa-tabix/text'
 
 import { hollowWalkOf } from './abridgedKey'
 import { isBackbone } from './anchoredNodes'
@@ -179,15 +179,26 @@ export function replacedStretchText(
     : `between ${reference}:${groupDigits(start)} and ${groupDigits(start + 1)}`
 }
 
+// The walk a hollow node stands in for, which a Load could read; none for a
+// stretch the file holds no step of
 export const placeholderWalk = (node: GraphNode) =>
-  node.placeholder ? (node.stable?.refName ?? node.name) : undefined
+  node.placeholder && !node.notInFile
+    ? (node.stable?.refName ?? node.name)
+    : undefined
+
+// A hollow node's hover where the file holds no step of its stretch: the
+// haplotypes whose threads step it, its length, and that it is not in the file
+const notInFileHoverText = (node: GraphNode) =>
+  `${node.walkedBy?.length ? node.walkedBy.join(', ') : node.name}: ${bpReadout(node.length)} here, not in the file`
 
 /**
  * A hollow node's hover in the reader's words for its walk among the cut's
  * `abridged.walks`: `not read yet`, `not read, to make room for the others`,
  * `too large to read in this region` or `sequence could not be read` by the
  * walk's `status`, and `not read` under the `'print'` medium, which is what a
- * GFA file's length-only node and a figure take
+ * GFA file's length-only node and a figure take; and for a node a thread fold
+ * drew for a stretch of a contig the file holds no step of (`notInFile`), the
+ * haplotypes that walk it, its length and `not in the file`
  *
  * @category Haplotypes
  */
@@ -197,14 +208,16 @@ export function placeholderHoverText(
   medium: KeyMedium = 'app',
 ) {
   const walk = placeholderWalk(node)
-  return walk === undefined
-    ? undefined
-    : hollowHoverText(
-        panSNHaplotype(walk) ?? walk,
-        node.length,
-        hollowWalkOf(abridged, walk)?.status ?? 'loadable',
-        medium,
-      )
+  return node.placeholder && node.notInFile
+    ? notInFileHoverText(node)
+    : walk === undefined
+      ? undefined
+      : hollowHoverText(
+          panSNHaplotype(walk) ?? walk,
+          node.length,
+          hollowWalkOf(abridged, walk)?.status ?? 'loadable',
+          medium,
+        )
 }
 
 const feetCache = weakMemo<Graph, ReadonlyMap<number, PaddedFoot>>()

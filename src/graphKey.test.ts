@@ -529,6 +529,37 @@ test('sequence length only says how many placeholders went unlabelled and how lo
   ).toBe('99 unlabelled, 2 kb or less each')
 })
 
+test('a hollow node of a contig the file holds no step of is keyed as not in the file, whatever the cut left unread, and counts no haplotypes not read', () => {
+  const notInFile = withNodes(graph, name =>
+    name === 'a1' ? { placeholder: true, notInFile: true } : {},
+  )
+  const abridged = {
+    walks: [
+      {
+        name: 'h#1',
+        bp: 1200,
+        fragmentBp: 1200,
+        haplotype: 'h#1',
+        status: 'loadable' as const,
+      },
+    ],
+    haplotypes: 8,
+  }
+  const rows = entries(notInFile, {}, { abridged }).filter(
+    e => e.key === 'not-in-file' || e.key === 'not-shown',
+  )
+  expect(rows.map(({ key, text, under }) => ({ key, text, under }))).toEqual([
+    {
+      key: 'not-in-file',
+      text: 'length only: sequence not in the file',
+      under: undefined,
+    },
+  ])
+  expect(rows[0]?.swatch).toEqual(
+    entries(withPlaceholder).find(e => e.key === 'not-shown')?.swatch,
+  )
+})
+
 const hollowWalk = (name: string, status: HollowStatus) => ({
   name,
   bp: 1200,

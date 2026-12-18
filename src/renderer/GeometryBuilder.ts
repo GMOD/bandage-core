@@ -2999,12 +2999,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
     const start = nodeStrokes.length
     if (drawable && node.placeholder && !faded) {
+      const notInFile = node.notInFile ? { notInFile: true as const } : {}
       nodeStrokes.push({
         points: segments,
         mark: 'placeholder',
         thickness: nodeThickness,
         color,
         placeholder: true,
+        ...notInFile,
       })
       if (nodeThickness > NOT_LOADED_RIM_PX) {
         nodeStrokes.push({
@@ -3013,6 +3015,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           thickness: nodeThickness - NOT_LOADED_RIM_PX,
           color: NOT_LOADED_FILL_COLOR,
           placeholder: true,
+          ...notInFile,
         })
       }
     } else if (drawable && lanes) {

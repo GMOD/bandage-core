@@ -1,4 +1,8 @@
-import { abridgedCountText, abridgedKeyText } from './abridgedKey'
+import {
+  NOT_IN_FILE_KEY,
+  abridgedCountText,
+  abridgedKeyText,
+} from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { deletionEdges, deletionKey, turnKey } from './deletionEdges'
@@ -262,6 +266,7 @@ export function drawnMarks(
     turnArc: false,
     shortSkip: false,
     placeholder: false,
+    notInFile: false,
     plainNode: false,
     plainLink: false,
     offReference: false,
@@ -383,8 +388,16 @@ export function drawnMarks(
       marks.lengthTicks ||= tick !== undefined && !group
       marks.groupTicks ||= tick !== undefined && !!group
     }
-    for (const { placeholder, walk, pass = 0, color } of shownStrokes) {
-      if (placeholder) {
+    for (const {
+      placeholder,
+      notInFile,
+      walk,
+      pass = 0,
+      color,
+    } of shownStrokes) {
+      if (placeholder && notInFile) {
+        marks.notInFile = true
+      } else if (placeholder) {
         marks.placeholder = true
       } else {
         marks.plainNode ||= walk === undefined
@@ -1646,6 +1659,18 @@ export function graphKey(
           },
         ]
       : []
+  // the hollow node of a stretch of a contig the file holds no step of
+  const notInFileEntries: GraphKeyEntry[] =
+    drawsNodes && o.marks.notInFile
+      ? [
+          entry('not-in-file', NOT_IN_FILE_KEY, {
+            kind: 'hollow',
+            ink: NOT_LOADED_FILL_COLOR,
+            rim: NOT_LOADED_COLOR,
+            rimPx: NOT_LOADED_RIM_PX,
+          }),
+        ]
+      : []
   // under a lift every head is a walk's, keyed with the walks
   const linkHeadEntries: GraphKeyEntry[] =
     drawsNodes && o.marks.linkHeads
@@ -1792,7 +1817,11 @@ export function graphKey(
     },
     { id: 'skips', group: 'Marks', entries: skipEntries },
     { id: 'turns', group: 'Marks', entries: turnEntries },
-    { id: 'not-shown', group: 'Marks', entries: notShownEntries },
+    {
+      id: 'not-shown',
+      group: 'Marks',
+      entries: [...notShownEntries, ...notInFileEntries],
+    },
     {
       id: 'line-ends',
       group: 'Marks',
