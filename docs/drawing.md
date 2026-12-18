@@ -107,10 +107,15 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   lifted into an arch in link ink a third of its span high, up to 80 px and at
   least the 12 to 17 px a skip lying along its stretch is lifted (`turnRise`):
   the link into the stretch over the band and the link out of it under, so an
-  inversion draws as an eye round its stretch, as FMMM bends it. The key's row,
-  `turns to read GRCh38 chrX backwards`, shows only where one is drawn. FMMM
-  bends the stretch away from the link, which keeps its course there at any
-  zoom, with no key row (`liftTurns`)
+  inversion draws as an eye round its stretch, as FMMM bends it. Where a fold to
+  threads reports an inversion event over the stretch and both its turns are
+  drawn, the eye is named on its arch over the band, `inversion, 1 of 8 hap.`:
+  the haplotypes shown that carry it, of those shown aside from the reference
+  (`inversion` on the links). The key's row,
+  `turns to read GRCh38 chrX backwards`, its swatch the eye with the band
+  through it, shows only where one is drawn. FMMM bends the stretch away from
+  the link, which keeps its course there at any zoom, with no key row
+  (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

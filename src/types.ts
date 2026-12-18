@@ -134,6 +134,18 @@ export interface GraphEdge {
   // Each haplotype whose walk crosses it here, by sample#haplotype, and the bp
   // of its own sequence there. Such a link is no deletion
   ownNotInGraph?: readonly { haplotype: string; bp: number }[]
+  // set on a link a thread fold drew into or out of a stretch of the
+  // reference it reports an inversion event over: which event, by its index
+  // among the fold's events, whether the link leads into the stretch or out,
+  // the stretch's bp, and how many of the haplotypes shown, the reference's
+  // aside, carry it
+  inversion?: {
+    event: number
+    into: boolean
+    bp: number
+    haplotypes: number
+    of: number
+  }
 }
 
 export interface GraphPath {

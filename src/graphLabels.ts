@@ -1285,6 +1285,79 @@ export function skipLabelCandidates({
   return candidates
 }
 
+// What a drawn inversion says: `inversion, 1 of 8 hap.`, the haplotypes shown
+// that carry it of those shown, the reference's aside
+export const inversionLabelText = (haplotypes: number, of: number) =>
+  `inversion, ${groupDigits(haplotypes)} of ${groupDigits(of)} hap.`
+
+// A label for each inversion a fold reports whose links into and out of its
+// stretch both draw as lifted turns (`turnMidpoints`), on the link into it,
+// the arch over the band, ranked by the stretch's bp as a skip's length is
+export function inversionLabelCandidates({
+  turns,
+  edges,
+  axis,
+  translateX,
+  translateY,
+  width,
+  height,
+}: Pick<
+  SizeLabelArgs,
+  'axis' | 'translateX' | 'translateY' | 'width' | 'height'
+> & {
+  turns: ReadonlyMap<number, Point>
+  edges: readonly Pick<GraphEdge, 'from' | 'inversion'>[]
+}) {
+  const pane = { width, height }
+  const drawn = new Map<number, { into?: number; out?: number }>()
+  edges.forEach(({ inversion }, edge) => {
+    if (inversion && turns.has(edge)) {
+      const ends = drawn.get(inversion.event) ?? {}
+      ends[inversion.into ? 'into' : 'out'] ??= edge
+      drawn.set(inversion.event, ends)
+    }
+  })
+  const candidates: SizeLabelCandidate[] = []
+  for (const { into, out } of drawn.values()) {
+    const at = into === undefined ? undefined : turns.get(into)
+    const inversion = into === undefined ? undefined : edges[into]?.inversion
+    const middle = at && {
+      x: at.x * axis.scaleX + translateX,
+      y: at.y * axis.scaleY + translateY,
+    }
+    if (
+      into !== undefined &&
+      out !== undefined &&
+      middle &&
+      inversion &&
+      onPane(middle, pane)
+    ) {
+      const text = inversionLabelText(inversion.haplotypes, inversion.of)
+      const halfW = labelHalfWidth(text)
+      const label = {
+        key: `inversion:${inversion.event}`,
+        node: edges[into]!.from,
+        text,
+      }
+      candidates.push({
+        id: label.key,
+        kept: false,
+        bp: inversion.bp,
+        room: halfW,
+        middle,
+        along: [
+          {
+            label: { ...label, ...middle },
+            box: boxAt(halfW, middle.x, middle.y),
+          },
+        ].filter(({ box }) => insideFrame(box, pane)),
+        own: piece => piece.edge === into || piece.edge === out,
+      })
+    }
+  }
+  return candidates
+}
+
 // How many gene names may stand apart from their pins on leaders, by the
 // pane's area
 export function geneLeaderBudget(width: number, height: number) {

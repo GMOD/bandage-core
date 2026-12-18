@@ -290,6 +290,22 @@ function halfwayAlong(strokes: readonly EdgeCurveBatch[], axis: AxisScale) {
 // nodePositions are: halfway along its arch as drawn on the pane, or, where
 // only lifted walks' lanes draw it, the mean of their lanes' halfway points,
 // the middle of the band
+// The middle of each link drawn as a lifted turn (liftTurns), by edge, in
+// layout units
+export function turnMidpoints(batch: InkBatch, axis: AxisScale) {
+  const midpoints = new Map<number, Point>()
+  for (const [edge, { start, count }] of batch.edgeCurveRuns) {
+    const strokes = batch.edgeCurves
+      .slice(start, start + count)
+      .filter(stroke => stroke.turnArc && stroke.walk === undefined)
+    const at = strokes.length > 0 ? halfwayAlong(strokes, axis) : undefined
+    if (at) {
+      midpoints.set(edge, at)
+    }
+  }
+  return midpoints
+}
+
 export function skipMidpoints(batch: InkBatch, axis: AxisScale) {
   const midpoints = new Map<number, Point>()
   for (const [edge, { start, count }] of batch.edgeCurveRuns) {

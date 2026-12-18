@@ -1,12 +1,20 @@
 import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
+import { turnMidpoints } from './drawnInk'
 import { laidOutGraph } from './figureData'
 import { departureTable } from './gfa/departures'
 import { drawnMarks, graphKey } from './graphKey'
+import {
+  inversionLabelCandidates,
+  inversionLabelText,
+  labelledNodeLengths,
+} from './graphLabels'
 import { edgeHoverText } from './hoverText'
+import { layoutLabels } from './labelLayout'
 import { drawingBounds, fitTransform, loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
+import { keyMotif } from './renderer/keyMotifs'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
   departsAcross,
@@ -17,7 +25,7 @@ import {
 import { foldThreadRuns } from './threadFoldRuns'
 import { turnRise } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
-import { maxOf } from './util/minMax'
+import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
 
 import type { Departure } from './gfa/departures'
@@ -322,10 +330,38 @@ async function drawnFold(
     spec,
     marks: drawnMarks([batch]),
   }).flatMap(section => (section.entries.length ? [section.id] : []))
+  // its labels as a host lays them out on that 1200 by 600 px pane
+  const labels = layoutLabels({
+    paneWidth: 1200,
+    canvasHeight: 600,
+    axisScale: axisScaleOf(fit.scale, false),
+    translateX: fit.translateX,
+    translateY: fit.translateY,
+    contigThickness: 6,
+    legendSize: { width: 0, height: 0 },
+    drawnRowLabels: [],
+    bubbleHalos: [],
+    genePins: [],
+    labelsNodeSizes: true,
+    nodeLengths: labelledNodeLengths(graph),
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    nodePositions: layout.nodePositions,
+    graph,
+    drawnInk: batch,
+    alleleDeletions: [],
+    positionsVersion: 0,
+    folded: undefined,
+  })
+  const bandY = (() => {
+    const ys = batch.nodeStrokes.flatMap(stroke => stroke.points.map(p => p.y))
+    return ((minOf(ys) + maxOf(ys)) / 2) * fit.scale + fit.translateY
+  })()
   return {
     graph,
     batch,
     bows,
+    labels,
+    bandY,
     keyRows,
     events: events.folded ? events.events : [],
   }
@@ -482,6 +518,56 @@ test('the turn arcs round the inversion bow out by their chord, a third of it up
   // a third of the chord, up to 80 px, and never lower than the low arch a
   // turn kept before: a node's half width, clear of the band by a level
   expect([34, 45, 150, 300].map(turnRise)).toEqual([12, 15, 50, 80])
+})
+
+test('the eye round the inversion is named on its arch over the band with how many of the haplotypes shown carry it, and a turn the fold reports no inversion for is not', async () => {
+  const { graph, labels, bandY, batch } = await drawnFold(
+    hostedTables(NAME).tables,
+    'GRCh38#0#chr17',
+    BELOW,
+  )
+  const named = labels.sizes.filter(l => l.text.startsWith('inversion'))
+  // the fixture shows HG01123#1 alone beside GRCh38
+  expect(named.map(l => l.text)).toEqual(['inversion, 1 of 1 hap.'])
+  expect(named[0]!.y).toBeLessThan(bandY)
+  expect(
+    graph.edges
+      .filter(e => e.inversion)
+      .map(e => [e.inversion!.into, e.inversion!.haplotypes, e.inversion!.of]),
+  ).toEqual(
+    expect.arrayContaining([
+      [true, 1, 1],
+      [false, 1, 1],
+    ]),
+  )
+  // the same turns, the fold reporting no inversion there: drawn, keyed, and
+  // named nowhere
+  const unreported = {
+    ...graph,
+    edges: graph.edges.map(({ inversion: _, ...edge }) => edge),
+  }
+  expect(
+    inversionLabelCandidates({
+      turns: turnMidpoints(batch, axisScaleOf(1, false)),
+      edges: unreported.edges,
+      axis: axisScaleOf(1, false),
+      translateX: 0,
+      translateY: 0,
+      width: 1e9,
+      height: 1e9,
+    }),
+  ).toEqual([])
+  expect(inversionLabelText(8, 463)).toBe('inversion, 8 of 463 hap.')
+})
+
+test('the key draws a turn as the eye the picture does: the band, an arch over it and one under', () => {
+  const motif = keyMotif({ kind: 'turn', ink: 0 })
+  expect(motif.blocks.map(b => b.width)).toEqual([motif.width])
+  const sides = motif.strokes.map(s =>
+    Math.sign(s.points.reduce((sum, p) => sum + p.y, 0)),
+  )
+  expect(sides.sort((a, b) => a - b)).toEqual([-1, 1])
+  expect(motif.width).toBeGreaterThanOrEqual(30)
 })
 
 test('a gap joined forward to forward is one plain link holding its bp across what the walk skips, no node, no turn and no deletion', async () => {
