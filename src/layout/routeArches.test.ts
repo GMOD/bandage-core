@@ -343,12 +343,52 @@ describe('archFlatRoutes', () => {
     const wide = { ...arm, anchors: ['r0', 'r9'] }
     const route = Array.from({ length: 11 }, (_, k) => ({
       x: 100 + k * 80,
-      y: k === 5 ? 10 / scale : 0,
+      y: k === 5 ? 9 / scale : 0,
     }))
     expect(
       archFlatRoutes(reference, { 0: route }, [wide], [], extent, ASSUMED_FIT)
         .deletionRoutes[0],
     ).toBe(route)
+  })
+
+  test('a route a sixth of its arch off its chord keeps its course, under 8 px off, as the engine bows skips of 55-93 px at chr15:23.2 Mb', () => {
+    // r2 ends at 300 and r4 starts at 400: an arch of 25, and a bow of 5 px
+    const short = { ...arm, anchors: ['r2', 'r4'] }
+    const bowed = Array.from({ length: 11 }, (_, k) => ({
+      x: 300 + k * 10,
+      y: k === 5 ? 5 / scale : 0,
+    }))
+    expect(5 / scale).toBeGreaterThan(25 / 6)
+    expect(
+      archFlatRoutes(reference, { 0: bowed }, [short], [], extent, ASSUMED_FIT)
+        .deletionRoutes[0],
+    ).toBe(bowed)
+  })
+
+  test('a padded allele drawn as a bar between its feet keeps its course, where clearOfReference sets it in a lane of its own, as at chr15:23.27 Mb', () => {
+    const padded = { routes: [0, 1], nodes: ['x'], anchors: ['r2', 'r6'] }
+    // x runs over a fifth of the 300 between r2 and r6, as the folded 4,737 bp
+    // insertion at chr15:64,272,784 ran over 20% of its chord
+    const nodes = {
+      ...reference,
+      x: [
+        { x: 420, y: 0 },
+        { x: 480, y: 0 },
+      ],
+    }
+    const feet = {
+      0: [
+        { x: 300, y: 0 },
+        { x: 420, y: 0 },
+      ],
+      1: [
+        { x: 480, y: 0 },
+        { x: 600, y: 0 },
+      ],
+    }
+    const kept = archFlatRoutes(nodes, feet, [padded], [], extent, ASSUMED_FIT)
+    expect(kept.nodePositions.x).toBe(nodes.x)
+    expect(kept.deletionRoutes[0]).toBe(feet[0])
   })
 
   test('a route short of its anchors, or past them, rises over the same chord however finely they are sampled', () => {

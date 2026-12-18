@@ -13,14 +13,18 @@ type Routes = Record<number, NodeSegment[]>
 const ARCH_SHARE = 0.25
 const ARCH_CAP_PX = 150
 // An arm lies flat where it strays off its chord no further than this share
-// of the arch it would rise: the engine bows a short skip's route a third of
-// its chord off the band, and RHD's 70.3 kb skip strayed 1.7 px in 857. An
-// arch lower than LOW_ARCH_PX at the fit would not be seen, so its arm is left.
-// Nor does an arm lie on the band that strays more than ON_BAND_PX at the fit,
-// under the 10.6 px the engine stands a short skip's route off it
-const FLAT_SHARE = 0.2
+// of the arch it would rise, and ON_BAND_PX at the fit, under the 10.6 px the
+// engine stands a short skip's route off the band. RHD's 70.3 kb skip strays a
+// hundredth of its arch, GSTT1's 37 kb allele less, where the engine bows
+// skips of 55-93 px at chr15:23.2 Mb a sixth of theirs. An arch lower than
+// LOW_ARCH_PX at the fit would not be seen, so its arm is left. An allele
+// whose own nodes run over more than ALLELE_SHARE of its chord draws as a bar,
+// which clearOfReference sets in a lane of its own; only one that draws as a
+// dot between its feet, as GSTT1's 6 bp in 37 kb does, arches with them
+const FLAT_SHARE = 0.1
 const LOW_ARCH_PX = 4
 const ON_BAND_PX = 8
+const ALLELE_SHARE = 0.1
 
 // What arches as one: a skip's route, or an allele padded to the reference it
 // replaces, its feet's routes and its own nodes, and the reference nodes it
@@ -110,11 +114,20 @@ export function archFlatRoutes(
         stray = Math.max(stray, Math.abs(p.y - (a.y + slope * (p.x - a.x))))
       }
     }
+    let left = Infinity
+    let right = -Infinity
+    for (const id of arm.nodes) {
+      for (const p of nodePositions[id] ?? []) {
+        left = Math.min(left, p.x)
+        right = Math.max(right, p.x)
+      }
+    }
     const rise = Math.min(ARCH_SHARE * span, ARCH_CAP_PX / scale)
     if (
       !lines.length ||
       stray > FLAT_SHARE * rise ||
       stray * scale > ON_BAND_PX ||
+      right - left > ALLELE_SHARE * span ||
       rise * scale < LOW_ARCH_PX
     ) {
       continue
