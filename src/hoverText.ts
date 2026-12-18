@@ -1,4 +1,4 @@
-import { hollowHoverText } from '@gmod/gfa-tabix/text'
+import { bpReadout, hollowHoverText } from '@gmod/gfa-tabix/text'
 
 import { hollowWalkOf } from './abridgedKey'
 import { isBackbone } from './anchoredNodes'
@@ -29,7 +29,8 @@ export function regionLabel(loc: {
 // something on its own — the backbone it skips is sequence some haplotype does
 // not carry — so it says how much and where rather than naming its endpoints.
 // Any other edge names its two ends as the graph joins them, which needs the
-// node's name rather than its id, strand and all.
+// node's name rather than its id, strand and all. A link a fold drew across
+// sequence the graph leaves out says, in `notInGraph`, how much of whose.
 export function edgeHoverText(
   edge: GraphEdge,
   skip: DeletionEdge | PaddedFoot | undefined,
@@ -51,8 +52,27 @@ export function edgeHoverText(
       }
     : {
         ends: `${endOf(edge.from, edge.fromStrand ?? '', 'from')} → ${endOf(edge.to, edge.toStrand ?? '', 'to')}`,
+        notInGraph: edge.ownNotInGraph?.length
+          ? edge.ownNotInGraph.map(notInGraphText)
+          : undefined,
       }
 }
+
+/**
+ * What a hover says of a haplotype's own sequence a link crosses that the
+ * graph leaves out, `HG01123#1: 167 kb of its sequence here is not in the
+ * graph`: the stretch of its contig between two of its walk records that the
+ * walk file holds no step of, which a thread fold draws as that one link
+ *
+ * @category Drawing to a canvas
+ */
+export const notInGraphText = ({
+  haplotype,
+  bp,
+}: {
+  haplotype: string
+  bp: number
+}) => `${haplotype}: ${bpReadout(bp)} of its sequence here is not in the graph`
 
 // The name a hover gives a node: none for sequence a fold made of the
 // haplotypes' own, whose name the fold wrote from where it lies and its size
