@@ -1,3 +1,15 @@
+## [31.10.0](https://github.com/GMOD/bandage-core/compare/v31.9.1...v31.10.0) (2026-12-18)
+
+### Other Changes
+
+- A window folded from runs counts the contig between two joined records of one contig as no folded site, as a cut does, so the key no longer calls the break in an alignment a hidden variant ([fcca635](https://github.com/GMOD/bandage-core/commit/fcca635f2dcbfb49aa69c5a6f5b16d4b6dc34dea))
+- Under threads.reversed step a lit lane read backwards keeps its heads, and the key its row, wherever no step is drawn for the run: under FMMM, on a contig lying the other way and over a run with no clear side ([0b0d1bd](https://github.com/GMOD/bandage-core/commit/0b0d1bde43d6f5969dbcab21233b537e070c9e32))
+- YToXOf is 1 where either scale is 0 or not finite, so computeEdgeCurves no longer recurs forever at scale 0 ([dd9abb3](https://github.com/GMOD/bandage-core/commit/dd9abb33ed6ca76ccd13cafb7c0aa70262829a82))
+- The tube map's auto fold is described as it works: it gives 16 px of the spec's width to each node, not each column ([85325b9](https://github.com/GMOD/bandage-core/commit/85325b916d3397ca545d5133aa33d01d09134748))
+- No text says a fold to auto under a tube map folds nothing or is named mode-inapplicable ([d190279](https://github.com/GMOD/bandage-core/commit/d1902799d7265046f65a41ada326320559c3e1ad))
+- A step-undrawn fallback names threads.reversed step wherever a run read backwards gets no step and keeps its heads: under FMMM, which now includes a mode that cannot lay the graph out and falls back to force, and over a run with no clear side, drawn too short or on a contig lying the other way; neverSilent lights h4#1, which reads b backwards, in every figure mode ([dfb9e15](https://github.com/GMOD/bandage-core/commit/dfb9e15495b75a8264c2d35de43751d8a081c226))
+- Bandage-core needs @jbrowse/graph-fold 4.2.1 or later, which the release-age exclusions let in ([3c50365](https://github.com/GMOD/bandage-core/commit/3c50365847aad4eb8cb0a87a52b0593db298cb75))
+
 ## [31.9.1](https://github.com/GMOD/bandage-core/compare/v31.9.0...v31.9.1) (2026-12-17)
 
 ### Other Changes
