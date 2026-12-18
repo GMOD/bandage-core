@@ -59,6 +59,9 @@ export interface EdgeCurveBatch {
   // a stroke of a link between two reference nodes reading one as the
   // reference does and the other against it
   turn?: boolean
+  // such a link lifted into an arch off the stretch of reference it would
+  // lie along where the layout holds the reference straight
+  turnArc?: true
   // a stroke of a link the nodes would hide (linksAlongNodes)
   along?: boolean
   faded?: true

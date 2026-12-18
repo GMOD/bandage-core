@@ -5,12 +5,15 @@ import type { GraphKeySwatch } from '../graphKey'
 
 export type KeyMotifSwatch =
   | { kind: 'skip'; ink: number }
+  | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
 
 export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
 ): swatch is KeyMotifSwatch =>
-  swatch?.kind === 'skip' || swatch?.kind === 'lineEnd'
+  swatch?.kind === 'skip' ||
+  swatch?.kind === 'turn' ||
+  swatch?.kind === 'lineEnd'
 
 export const KEY_NODE_INK = packAbgr(210, 210, 214, 255)
 
@@ -76,6 +79,23 @@ function skipMotif(ink: number) {
   }
 }
 
+// The pair of links an inversion's stretch is turned by, as a straight
+// layout lifts them: one arch over the stretch, into it, and one under, out
+function turnMotif(ink: number) {
+  const rise = ARCH_RISE_PX / 2
+  const arch = (side: number) =>
+    stroke(
+      [
+        { x: 0, y: 0 },
+        { x: ARCH_SPREAD_PX, y: side * rise },
+        { x: ARCH_SPAN_PX - ARCH_SPREAD_PX, y: side * rise },
+        { x: ARCH_SPAN_PX, y: 0 },
+      ],
+      { ink, curve: true, width: ARCH_STROKE_PX },
+    )
+  return { width: ARCH_SPAN_PX, blocks: [], strokes: [arch(-1), arch(1)] }
+}
+
 function lineEndMotif(ink: number, node: number) {
   const start = { x: NODE_PX, y: 0 }
   const tip = { x: NODE_PX + LINE_END_STUB_PX, y: 0 }
@@ -105,7 +125,9 @@ function lineEndMotif(ink: number, node: number) {
 export const keyMotif = (swatch: KeyMotifSwatch) =>
   swatch.kind === 'skip'
     ? skipMotif(swatch.ink)
-    : lineEndMotif(swatch.ink, swatch.node)
+    : swatch.kind === 'turn'
+      ? turnMotif(swatch.ink)
+      : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>
 export type KeyMotifBlock = KeyMotif['blocks'][number]

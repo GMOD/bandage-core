@@ -18,7 +18,7 @@ import type { Graph, LayoutResult } from '../types'
 
 // An HPRC window as jb2hubs' page draws it with an inversion's row lit: the
 // folded graph, its layout and its spec (test_data/inversion/*.json.gz)
-function read(name: string) {
+export function read(name: string) {
   const raw = readFileSync(
     join(__dirname, `../../test_data/inversion/${name}.json.gz`),
   )

@@ -2566,7 +2566,12 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           ...(arched ? { arch: true } : {}),
         }
       : {}
-    const turnMark = turnsAgainstReference(edge) ? { turn: true } : {}
+    const turnMark = turnsAgainstReference(edge)
+      ? {
+          turn: true,
+          ...(sharedCurves.turnArcs.has(ei) ? { turnArc: true as const } : {}),
+        }
+      : {}
     const stroke = (
       curves: BezierCurve[],
       mark: LinkMark,

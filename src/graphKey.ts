@@ -1,7 +1,7 @@
 import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { deletionEdges, deletionKey } from './deletionEdges'
+import { deletionEdges, deletionKey, turnKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { offPathText } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
@@ -163,6 +163,7 @@ export type GraphKeySectionId =
   | 'opacity'
   | 'halo'
   | 'skips'
+  | 'turns'
   | 'not-shown'
   | 'line-ends'
   | 'exon'
@@ -258,6 +259,7 @@ export function drawnMarks(
   const marks = {
     longSkip: false,
     archSkip: false,
+    turnArc: false,
     shortSkip: false,
     placeholder: false,
     plainNode: false,
@@ -367,6 +369,7 @@ export function drawnMarks(
         const wide = wideSkip(stroke)
         marks.longSkip ||= wide
         marks.archSkip ||= !!skip && !!arch
+        marks.turnArc ||= !!stroke.turnArc
         marks.shortSkip ||= !!skip && !wide && !arch
         marks.plainLink ||= !skip
       }
@@ -1650,6 +1653,15 @@ export function graphKey(
         ]
       : []
 
+  const turnEntries: GraphKeyEntry[] = o.marks.turnArc
+    ? [
+        entry('turn', turnKey(reference), {
+          kind: 'turn',
+          ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
+        }),
+      ]
+    : []
+
   const { nodes: shown, view } = o.marks
   const marked = new Set(
     (
@@ -1749,6 +1761,7 @@ export function graphKey(
         : [],
     },
     { id: 'skips', group: 'Marks', entries: skipEntries },
+    { id: 'turns', group: 'Marks', entries: turnEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },
     {
       id: 'line-ends',
@@ -1806,6 +1819,7 @@ const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'walks',
   'shares',
   'skips',
+  'turns',
   'too-small',
   'node-width',
   'link-width',

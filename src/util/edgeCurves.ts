@@ -1,3 +1,4 @@
+import { isBackbone, readsAsReference } from '../anchoredNodes'
 import { deletionEdges, edgeCurvesOf } from '../deletionEdges'
 import {
   SMALL_SITE_PX,
@@ -10,9 +11,10 @@ import { groupBy } from './groups'
 import { partitionPoint } from './partitionPoint'
 import { weakMemo } from './weakMemo'
 
+import type { AnchoredNode } from '../anchoredNodes'
 import type { DeletionEdge } from '../deletionEdges'
 import type { DeletionRoutes } from '../layout/deletionRoutes'
-import type { Graph, NodeSegment } from '../types'
+import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
 import type { AxisScale, BezierCurve } from './geometry'
 
 // Every edge's curve as drawn, at offset zero, derived once per layout and
@@ -23,6 +25,8 @@ import type { AxisScale, BezierCurve } from './geometry'
 // place.
 export class EdgeCurves extends Map<number, BezierCurve[]> {
   readonly arcs = new Set<number>()
+  // links that turn strand, lifted off the reference they would lie along
+  readonly turnArcs = new Set<number>()
 }
 
 const MIN_ARC_SPAN_PX = 1
@@ -245,6 +249,7 @@ export function baseEdgeCurves(
           }
         }
       }
+      liftTurns(curves, graph, nodePositions, axis)
       if (deletions) {
         const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
         const pxPerBp = referencePxPerBpAt(
@@ -351,6 +356,97 @@ export function baseEdgeCurves(
       return curves
     },
   )
+}
+
+// A link joining two reference nodes, one read as the reference reads it and
+// the other against it, turns strand. Where the layout holds the reference
+// straight, such a link joins the near end of one node to the far end of a
+// stretch it then reads backwards, so it lies along that stretch on the band,
+// drawn but unseen: at FLNA-EMD each of the inversion's two links ran 476 px
+// along the band and strayed 0 px off it. Where the stretch's nodes lie along
+// the link's chord and most of its course on screen lies along them, it is
+// lifted into a low arch, a third of its span high, at least a node's half
+// width and at most clear of the band by a level, as a skip lying along its
+// stretch is: the link into the turn over the band and the link out of it
+// under, so an inversion's pair draws as a loop round the stretch, as FMMM
+// bends it. A layout that does not hold the reference straight bends the
+// stretch away from the chord, and the link is left as drawn.
+const TURN_ARCH_PX = ALONG_ARCH_PX
+
+// The bp at which a link leaves or arrives at a reference node, as the side
+// it joins: leaving a node read as the reference, its end, else its start
+function footBp(
+  node: AnchoredNode,
+  strand: GraphEdge['fromStrand'],
+  leaving: boolean,
+) {
+  const { start } = node.stable
+  return readsAsReference(node, strand) === leaving
+    ? start + node.length
+    : start
+}
+
+function liftTurns(
+  curves: EdgeCurves,
+  graph: Graph,
+  nodePositions: Record<string, NodeSegment[]>,
+  axis: AxisScale,
+) {
+  let backbone: AnchoredNode[] | undefined
+  let nodeById: Map<string, GraphNode> | undefined
+  for (const [ei, drawn] of curves) {
+    if (curves.arcs.has(ei)) {
+      continue
+    }
+    const edge = graph.edges[ei]!
+    nodeById ??= new Map(graph.nodes.map(n => [n.id, n]))
+    const a = nodeById.get(edge.from)
+    const b = nodeById.get(edge.to)
+    if (
+      !a ||
+      !b ||
+      !isBackbone(a) ||
+      !isBackbone(b) ||
+      a.placeholder ||
+      b.placeholder ||
+      a.stable.refName !== b.stable.refName ||
+      readsAsReference(a, edge.fromStrand) ===
+        readsAsReference(b, edge.toStrand) ||
+      !longSkip(spanPx(drawn, axis))
+    ) {
+      continue
+    }
+    const from = footBp(a, edge.fromStrand, true)
+    const to = footBp(b, edge.toStrand, false)
+    const lo = Math.min(from, to)
+    const hi = Math.max(from, to)
+    backbone ??= graph.nodes.filter(isBackbone)
+    const stretch = backbone.flatMap(n =>
+      n.stable.refName === a.stable.refName &&
+      n.stable.start < hi &&
+      n.stable.start + n.length > lo
+        ? [n.id]
+        : [],
+    )
+    if (
+      stretch.length &&
+      Math.abs(leanPx(drawn, stretch, nodePositions, axis)) <
+        ALONG_STRETCH_PX &&
+      runsAlong(drawn, stretch, nodePositions, axis)
+    ) {
+      const { ux, length } = screenChord(drawn, axis)
+      const rise = Math.min(
+        TURN_ARCH_PX,
+        Math.max(ALONG_STRETCH_PX, length * LOW_ARCH_SHARE),
+      )
+      // into the turn the link arrives against the reference: over the band,
+      // which is up the screen, and out of it under
+      const over = !readsAsReference(b, edge.toStrand)
+      const up = -(Math.sign(ux) || 1)
+      curves.set(ei, lowArchOf(drawn, axis, rise * (over ? up : -up)))
+      curves.turnArcs.add(ei)
+    }
+  }
 }
 
 const sitesCache = weakMemo<
