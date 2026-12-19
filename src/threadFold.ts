@@ -766,9 +766,11 @@ const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
 // read 1 bp of it or more, of the reference in the read, whichever way they
 // read it and also where only a run the fold dropped reads it, or of their own
 // sequence wherever it lies, and of a zero-length reference node those whose
-// threads step it. A link's passes are the haplotypes whose threads step it
-// and that walk 1 bp or more of the node on each side of it the way the
-// thread does, each once however many of its walks or passes do
+// records step it, in a run the fold kept or dropped. A link's passes are the
+// haplotypes whose threads step it and that walk 1 bp or more of the node on
+// each side of it the way the thread does, or on a zero-length reference
+// node's side whose records step that node, each once however many of its
+// walks or passes do
 export function foldedGraph(
   fold: FoldedThreads,
   {
@@ -817,9 +819,9 @@ export function foldedGraph(
   // otherwise: in `links`, none of it the thread's way, so it takes no link
   // there; in `nodes`, none of it either way; in `turned`, more of it the other
   // way, as an inversion under the threshold is. Of a reference node or its
-  // inverted copy a walk reads none past its own end, `clippedBp`, and a
-  // zero-length one it reads where its thread steps it; of a node of its own
-  // sequence, `clippedBp` is that sequence past the read, which it has
+  // inverted copy a walk reads none past its own end, `clippedBp`; of a node of
+  // its own sequence, `clippedBp` is that sequence past the read, which it
+  // has. A zero-length node has none to walk, so `links` leaves it alone
   const onReference = (folded: string) => {
     const node = fold.nodes[index.get(folded) ?? -1]
     return node?.kind === 'reference' || node?.invertedOf !== undefined
@@ -836,7 +838,7 @@ export function foldedGraph(
         ),
     )
   const off = {
-    links: stepsWhere((step, length) => step.skippedBp >= length),
+    links: stepsWhere((step, length) => length > 0 && step.skippedBp >= length),
     nodes: stepsWhere((step, length) =>
       onReference(step.node)
         ? length > 0 &&
@@ -849,6 +851,28 @@ export function foldedGraph(
       return turned > on - turned
     }),
   }
+  // a zero-length reference node has no bp: its walkers are the reference,
+  // whose record is the first the fold takes, and the walks whose records
+  // step it, in a run the fold kept or dropped, which graph-fold lists in
+  // `passedNodes` with the way they read it. So a thread's step there counts
+  // the reference alone on the node, and on a link into or out of it no walk
+  // that does not list the node
+  const zeroLength = (node: number) => {
+    const folded = fold.nodes[node]
+    return folded?.kind === 'reference' && folded.sequenceLength === 0
+  }
+  const listsZero = fold.walks.map(
+    walk =>
+      new Set(
+        (walk.passedNodes ?? []).flatMap(({ node }) =>
+          zeroLength(index.get(node) ?? -1) ? [node] : [],
+        ),
+      ),
+  )
+  const stepCounts = (walk: number, node: number) =>
+    walk === 0 || !zeroLength(node)
+  const linkCounts = (walk: number, node: number) =>
+    stepCounts(walk, node) || listsZero[walk]!.has(fold.nodes[node]!.name)
   const threads = threadsOfFold(fold, tracks)
   const lanes = laneOrder(fold).map(t => ({
     track: fold.tracks[t]!,
@@ -901,7 +925,12 @@ export function foldedGraph(
           linkHaplotypes.push(new Set())
         }
         for (const walk of thread.held) {
-          if (!off.links[walk]?.has(before) && !off.links[walk]?.has(i)) {
+          if (
+            !off.links[walk]?.has(before) &&
+            !off.links[walk]?.has(i) &&
+            linkCounts(walk, previous) &&
+            linkCounts(walk, node)
+          ) {
             linkHaplotypes[link]!.add(tracks[walk]!.haplotype)
           }
           if (skipped > 0) {
@@ -915,7 +944,7 @@ export function foldedGraph(
       const onNode = through.get(node) ?? new Set<string>()
       const opposite = against.get(node) ?? new Set<string>()
       for (const walk of thread.held) {
-        if (!off.nodes[walk]?.has(i)) {
+        if (!off.nodes[walk]?.has(i) && stepCounts(walk, node)) {
           onNode.add(tracks[walk]!.haplotype)
           if (back !== off.turned[walk]!.has(i)) {
             opposite.add(tracks[walk]!.haplotype)
@@ -933,15 +962,16 @@ export function foldedGraph(
     ends.push(thread.end ?? Number.NaN)
   }
   // a reference node a walk reads only in runs the fold dropped, where its
-  // thread has no step: the walk is among its walkers, and walks it against
-  // the reference where it reads more of it reverse complemented
+  // thread has no step, and a zero-length one its records step: the walk is
+  // among its walkers, and walks it against the reference where graph-fold
+  // says it reads it reversed
   fold.walks.forEach((walk, w) => {
-    for (const { node, passedBp, reversedBp } of walk.passedNodes ?? []) {
-      const i = index.get(node)
+    for (const passed of walk.passedNodes ?? []) {
+      const i = index.get(passed.node)
       if (i !== undefined) {
         const haplotype = tracks[w]!.haplotype
         through.set(i, (through.get(i) ?? new Set<string>()).add(haplotype))
-        if (reversedBp > passedBp - reversedBp) {
+        if (passed.reversed) {
           against.set(i, (against.get(i) ?? new Set<string>()).add(haplotype))
         }
       }

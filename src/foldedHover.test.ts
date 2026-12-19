@@ -98,6 +98,46 @@ function foldedToy(lines: readonly string[], belowBp: number) {
   return fold.graph
 }
 
+// the lines of a GFA of segments of the `lengths` given and a walk per
+// route, `ref` on ref#0#chr and each other on its sample's haplotype 1, a
+// reversed step behind a dash, with a link per pair of steps the routes make
+function toyLines(
+  lengths: Readonly<Record<string, number>>,
+  routes: Readonly<Record<string, string>>,
+) {
+  const links = new Set<string>()
+  const walks: string[] = []
+  for (const [sample, route] of Object.entries(routes)) {
+    const steps = route.split(' ').map(step => ({
+      name: step.replace(/^-/, ''),
+      reversed: step.startsWith('-'),
+    }))
+    steps.forEach((step, k) => {
+      const next = steps[k + 1]
+      if (next) {
+        const strand = (reversed: boolean) => (reversed ? '-' : '+')
+        links.add(
+          `L\t${step.name}\t${strand(step.reversed)}\t${next.name}\t${strand(next.reversed)}\t0M`,
+        )
+      }
+    })
+    const bp = steps.reduce((sum, step) => sum + lengths[step.name]!, 0)
+    const path = steps
+      .map(step => `${step.reversed ? '<' : '>'}${step.name}`)
+      .join('')
+    walks.push(
+      `W\t${sample}\t${sample === 'ref' ? 0 : 1}\tchr\t0\t${bp}\t${path}`,
+    )
+  }
+  return [
+    ...Object.entries(lengths).map(
+      ([name, length]) => `S\t${name}\t*\tLN:i:${length}`,
+    ),
+    ...links,
+    ...walks,
+  ]
+}
+
 const throughNode = (graph: Graph, path: string, node: string) =>
   graph
     .paths!.find(p => p.name === path)!
@@ -134,8 +174,8 @@ test("a node's hover counts a haplotype that reads it only in a run the fold dro
 
 // z has no length: h1 reads it by stepping it, its 50 bp of x after z folded
 // onto that step, and h2, which leaves the reference past a for 500 bp of y,
-// does not
-test("a zero-length node's hover counts the haplotypes whose threads step it", () => {
+// does not. h1 takes the links into and out of z as its records do
+test("a zero-length node's hover and its links count the haplotypes whose records step it", () => {
   const graph = foldedToy(
     [
       'S\ta\t*\tLN:i:1000',
@@ -161,6 +201,78 @@ test("a zero-length node's hover counts the haplotypes whose threads step it", (
     'h1#1, ref',
   ])
   expect(throughNode(graph, 'h1#1#chr', 'z')).toBe(true)
+  expect([
+    linkFrom(graph, 'a', 'z').passes,
+    linkFrom(graph, 'z', 'b').passes,
+  ]).toEqual([2, 2])
+  expect(linkShareText(graph, linkFrom(graph, 'z', 'b'))).toBe(
+    '67% of the 3 haplotypes drawn',
+  )
+})
+
+// h1 deletes c, z and d, 80 bp, under 200, so the fold draws its thread
+// through them; its records never step z. h2 has 500 bp of y in place of z,
+// and h3 steps z between 500 bp of v and of w
+test("a zero-length node's hover, depth and links leave out a haplotype whose thread the fold draws through it across a deletion", () => {
+  const graph = foldedToy(
+    toyLines(
+      { a: 1000, c: 40, z: 0, d: 40, b: 1000, y: 500, v: 500, w: 500 },
+      { ref: 'a c z d b', h1: 'a b', h2: 'a c y d b', h3: 'a v c z d w b' },
+    ),
+    200,
+  )
+  expect(throughNode(graph, 'h1#1#chr', 'z')).toBe(true)
+  expect(foldedNodeLines(graph, nodeNamed(graph, 'z'))).toEqual([
+    '2 haplotypes',
+    '50% of the 4 haplotypes drawn',
+    'h3#1, ref',
+  ])
+  expect(nodeNamed(graph, 'z').depth).toBe(2)
+  expect([
+    linkFrom(graph, 'c', 'z').passes,
+    linkFrom(graph, 'z', 'd').passes,
+  ]).toEqual([2, 2])
+})
+
+// h1 reads z and c backwards between a and d, a run under 200 bp that the
+// fold drops, so its thread steps neither
+test("a zero-length node's hover counts a haplotype that steps it reversed only in a run the fold drops, as running through it opposite to the reference", () => {
+  const graph = foldedToy(
+    toyLines(
+      { a: 1000, b: 1000, c: 100, z: 0, d: 1000, y: 500 },
+      { ref: 'a b c z d', h1: 'a -z -c d', h2: 'a b c y d', h3: 'a b c z d' },
+    ),
+    200,
+  )
+  expect(throughNode(graph, 'h1#1#chr', 'z')).toBe(false)
+  expect(foldedNodeLines(graph, nodeNamed(graph, 'z'))).toEqual([
+    '3 haplotypes',
+    '75% of the 4 haplotypes drawn',
+    '1 haplotype runs through this opposite to ref: h1#1',
+    '2 haplotypes run through this as ref does: h3#1, ref',
+  ])
+})
+
+// h1 and h2 start on c, step back to b and end on z, of no length: h1 reads b
+// forward, h2 forward and then backwards, each in a run under 600 bp between
+// two the fold keeps, which it drops, so neither thread stops on a~b. h2 reads
+// each of b's bp as much one way as the other. h3 reads a~b backwards whole
+test("a node's hover counts a haplotype that reads it forward, or as much forward as backwards, only in runs the fold drops as running through it as the reference does", () => {
+  const graph = foldedToy(
+    toyLines(
+      { a: 2000, b: 500, c: 50, z: 0 },
+      { ref: 'a b c z', h1: 'c b z', h2: 'c b -b z', h3: '-b -a' },
+    ),
+    600,
+  )
+  expect(throughNode(graph, 'h1#1#chr', 'a~b')).toBe(false)
+  expect(throughNode(graph, 'h2#1#chr', 'a~b')).toBe(false)
+  expect(foldedNodeLines(graph, nodeNamed(graph, 'a~b'))).toEqual([
+    '4 haplotypes',
+    'all of the haplotypes drawn',
+    '1 haplotype runs through this opposite to ref: h3#1',
+    '3 haplotypes run through this as ref does: h1#1, h2#1, ref',
+  ])
 })
 
 // h1 reads only z, of no length, which folds into z~c with c's 100 bp: its
