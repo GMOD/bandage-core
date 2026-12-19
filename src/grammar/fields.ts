@@ -2,6 +2,7 @@ import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
 import { deletionEdges } from '../deletionEdges'
 import {
   haplotypeOf,
+  hidesPasses,
   linkHaplotypes,
   linkPasses,
   nodeFrequency,
@@ -75,7 +76,7 @@ const soleCaches: Record<RowField, ReturnType<typeof soleCache>> = {
 // node no loaded step of its says it does
 export const walksWhole = (graph: Pick<Graph, 'nodes' | 'paths'>) =>
   !(graph.paths ?? []).some(path => path.abridgedSteps) &&
-  !graph.nodes.some(node => node.placeholder)
+  !graph.nodes.some(hidesPasses)
 
 const sampleOf = (path: GraphPath) => path.sample ?? panSNSample(path.name)
 

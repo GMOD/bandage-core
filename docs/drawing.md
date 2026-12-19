@@ -288,9 +288,11 @@ The node has `notInFile`: each haplotype's stretch there, its bp and the bp of
 it not in the file. Where every haplotype walking it lacks all of it, it is
 hollow as above (`placeholder`), the key reads
 `length known, sequence not in the file` (`NOT_IN_FILE_KEY`), its hover
-`HG01123#1: 167 kb here, not in the file`, and no Load is offered for it. Shares
-are still stated beside it; widths by walks draw one width, as beside any
-length-only node, so it reads as hollow and not as a line. Where the file holds
+`HG01123#1: 167 kb here, not in the file`, and no Load is offered for it. Its
+walks are loaded, so shares are still stated beside it and widths by walks count
+it as any node: it is as thick as the haplotypes on it, a node of one haplotype
+a thin hollow line beside a reference of hundreds. Only a node a cut did not
+read, which may hide passes, draws every node one width. Where the file holds
 part of it, the node is drawn as any other, and `notInFileText` gives the line a
 host adds to its hover,
 `HG00128#2: 33,782 bp here, 14,378 bp of it not in the file`; three haplotypes

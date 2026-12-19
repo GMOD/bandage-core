@@ -144,18 +144,19 @@ export function withFrequencies(
   return { ...graph, nodes }
 }
 
-// Whether widths by walks draw one width: where some node is length only. A
-// node a cut did not read may hide passes; a fold's node of a contig the file
-// holds no step of hides none, but at the width of the haplotypes that walk it,
-// one or two, it would draw as a line and not as a hollow node, which with its
-// length on it reads as a deletion's arc
-export const passesUncounted = (graph: Graph) =>
-  graph.nodes.some(node => node.placeholder)
+// Whether a node may hide passes: a length-only node a cut did not read. A
+// fold's hollow node of a contig the file holds no step of (notInFile) hides
+// none, as its walks are loaded and its depth counts the haplotypes on it
+export const hidesPasses = (node: GraphNode) =>
+  node.placeholder === true && !node.notInFile
+
+// Whether widths by walks draw one width: where some node may hide passes
+export const passesUncounted = (graph: Graph) => graph.nodes.some(hidesPasses)
 
 export function mostPasses(graph: Graph, nodes = true) {
   let most = 1
   for (const node of nodes ? graph.nodes : []) {
-    if (!node.placeholder) {
+    if (!hidesPasses(node)) {
       most = Math.max(most, node.depth)
     }
   }

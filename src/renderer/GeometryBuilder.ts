@@ -2966,9 +2966,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ? highlight.walks
         : undefined
     const striped = !!slots?.length && slotWidth >= MIN_PATH_STRIPE_PX
-    const thicknesses =
-      !drawable || (node.placeholder && !faded)
-        ? []
+    // a hollow node of sequence not in the file is as thick as the
+    // haplotypes on it, as any node is; one a cut did not read hides passes
+    const thicknesses = !drawable
+      ? []
+      : node.placeholder && !faded
+        ? node.notInFile
+          ? [nodeThickness]
+          : []
         : lanes
           ? sharedWithOthers?.has(nodeId)
             ? [nodeThickness]

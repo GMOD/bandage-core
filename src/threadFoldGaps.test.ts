@@ -3,6 +3,7 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { turnMidpoints } from './drawnInk'
 import { laidOutGraph } from './figureData'
 import { departureTable } from './gfa/departures'
+import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { drawnMarks, graphKey } from './graphKey'
 import {
   inversionLabelCandidates,
@@ -40,6 +41,7 @@ import { walkKey } from './walkKey'
 import type { Departure } from './gfa/departures'
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, WalkRunsTables } from './gfa/walkRuns'
+import type { GraphSpec } from './grammar/spec'
 import type { ThreadEvent } from './threadFold'
 import type { Graph } from './types'
 
@@ -359,12 +361,12 @@ test('a node holding more than three stretches the file lacks some of hovers wit
   )
 })
 
-test('beside a hollow node of the contig the file holds no step of, shares are stated, and widths by walks draw one width so the node reads as hollow and not as a line', () => {
+test('beside a hollow node of the contig the file holds no step of, shares are stated and passes are counted, as its walks are loaded', () => {
   const fold = folded(cutOf())
   expect(
     labelledNodeShares(fold.graph, { shares: { show: true } }).texts.size,
   ).toBeGreaterThan(0)
-  expect(passesUncounted(fold.graph)).toBe(true)
+  expect(passesUncounted(fold.graph)).toBe(false)
 })
 
 test("a lifted thread's key counts its hollow nodes as not in the file, and nothing as not read yet", () => {
@@ -388,19 +390,21 @@ test("a lifted thread's key counts its hollow nodes as not in the file, and noth
 const STRESS = { mode: 'force', engine: 'stress' } as const
 
 // a fold of `tables` under `belowBp` laid out by the stress engine, which
-// holds the reference straight, and drawn at a 1200 by 600 px fit: its links
-// drawn as turns, where each hollow node lies against the band, and its key
+// holds the reference straight, and drawn at a 1200 by 600 px fit, its nodes
+// encoded as `nodes` states and otherwise plain: its links drawn as turns,
+// where each hollow node lies against the band, and its key
 async function drawnFold(
   tables: GraphTables,
   reference: string,
   belowBp: number,
+  nodes: GraphSpec['nodes'] = {},
 ) {
   const { graph, layout } = await laidOutGraph(tables, 'cut', {
     layout: STRESS,
     data: { reference },
     transform: [{ type: 'fold', threshold: belowBp }],
   })
-  const spec = drawnSpec(graph, { layout: STRESS })
+  const spec = drawnSpec(graph, { layout: STRESS, nodes })
   const fit = fitTransform(drawingBounds(layout, {}), 1200, 600, false)!
   const batch = buildGeometry({
     ...layoutGeometryInputs(
@@ -439,10 +443,17 @@ async function drawnFold(
     loadGraph(tables, 'cut', { referencePath: reference }),
     belowBp,
   )
-  const keyRows = graphKey(graph, layout, {
+  const key = graphKey(graph, layout, {
     spec,
     marks: drawnMarks([batch]),
-  }).flatMap(section => section.entries.map(entry => entry.key))
+  })
+  const keyRows = key.flatMap(section =>
+    section.entries.map(entry => entry.key),
+  )
+  // the key's sections that hold a row
+  const keySections = key.flatMap(section =>
+    section.entries.length > 0 ? [section.id] : [],
+  )
   // its labels as a host lays them out on that 1200 by 600 px pane
   const labels = layoutLabels({
     paneWidth: 1200,
@@ -488,6 +499,7 @@ async function drawnFold(
     labels,
     bandY,
     keyRows,
+    keySections,
     sideOf,
     events: events.folded ? events.events : [],
   }
@@ -866,6 +878,36 @@ test('HG03017#2 at chr7:13.5 Mb, whose 62,760 bp the file holds no step of, draw
   expect(keyRows).toContain('not-in-file')
   // off the band, as a loop
   expect(sideOf(gap.id)).not.toBe(0)
+})
+
+test('a hollow node of sequence not in the file is as thick as the haplotypes on it, as any node is, and the key keys thickness: at chr7:13.5 Mb HG03017#2 alone walks the 62,760 bp loop, thinner than the reference two walk', async () => {
+  const { graph, batch, keySections } = await drawnFold(
+    hostedTables('chr7-loop').tables,
+    LOCI['chr7-loop'],
+    1000,
+    { encoding: { strokeWidth: GRAPH_DEFAULTS.nodes.encoding.strokeWidth } },
+  )
+  const gap = graph.nodes.find(node => node.notInFile)!
+  const reference = graph.nodes.filter(node => node.stable?.rank === 0)
+  expect([gap.depth, ...new Set(reference.map(node => node.depth))]).toEqual([
+    1, 2,
+  ])
+  // the widest stroke drawn for a node: a hollow node's rim, round its fill
+  const widest = (id: string) => {
+    const run = batch.nodeStrokeRuns.get(id)
+    return run
+      ? maxOf(
+          batch.nodeStrokes
+            .slice(run.start, run.start + run.count)
+            .map(stroke => stroke.thickness),
+        )
+      : undefined
+  }
+  const referenceWidths = reference.flatMap(node => widest(node.id) ?? [])
+  expect(referenceWidths).not.toEqual([])
+  expect(widest(gap.id)).toBeLessThan(minOf(referenceWidths))
+  expect(batch.nodeThicknessesVary).toBe(true)
+  expect(keySections).toContain('node-width')
 })
 
 test('HG03139#2 at chr10:133.41 Mb, which goes back 116 kb over the reference across 115,754 bp the file holds no step of, draws through a hollow node and claims no deletion', () => {

@@ -309,7 +309,9 @@ export function drawnMarks(
       for (const [id, { start, count }] of nodeStrokeRuns) {
         let drawn = false
         for (let i = start; i < start + count && !drawn; i++) {
-          drawn = shown[i]! && !nodeStrokes[i]!.placeholder
+          drawn =
+            shown[i]! &&
+            (!nodeStrokes[i]!.placeholder || !!nodeStrokes[i]!.notInFile)
         }
         if (drawn && !notDrawn.has(id)) {
           nodes.add(id)
