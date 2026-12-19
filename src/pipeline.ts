@@ -11,6 +11,7 @@ import {
   withDeletionRoutes,
 } from './layout/deletionRoutes'
 import {
+  drawnBpOf,
   drawnLengthOf,
   drawnNodeLength,
   isProportional,
@@ -276,9 +277,14 @@ export async function forceLayout(
   engine: LayoutEngine,
   fit?: FitSize,
 ) {
+  // the layout sizes each node by the bp it draws at, its own bp kept on the
+  // graph the labels and hover read
+  const drawnBp = drawnBpOf(given)
   const graph = {
     ...given,
-    nodes: canonicalNodeOrder(given.nodes),
+    nodes: canonicalNodeOrder(given.nodes).map(node =>
+      drawnBp(node) === node.length ? node : { ...node, length: drawnBp(node) },
+    ),
     departures: undefined,
   }
   const sized = fitOrAssumed(fit)

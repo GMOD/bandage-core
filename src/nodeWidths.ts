@@ -1,3 +1,4 @@
+import { drawnBpOf } from './layout/drawnScale'
 import { panSNHaplotype } from './pansn'
 import { addTo } from './util/groups'
 import { weakMemo } from './util/weakMemo'
@@ -9,13 +10,16 @@ export const MIN_WALKS_PX = 1
 export const UNWALKED_PX = 0.5
 
 // Length-weighted, as Bandage's mean depth is, so a cut's long reference nodes
-// set the norm and the alleles read against it.
+// set the norm and the alleles read against it. A node that goes on past the
+// read weighs the bp it draws at (drawnBpOf).
 export function meanDepth(graph: Graph) {
+  const drawnBp = drawnBpOf(graph)
   let weighted = 0
   let length = 0
   for (const node of graph.nodes) {
-    weighted += node.depth * node.length
-    length += node.length
+    const bp = drawnBp(node)
+    weighted += node.depth * bp
+    length += bp
   }
   return length > 0 ? weighted / length : 0
 }

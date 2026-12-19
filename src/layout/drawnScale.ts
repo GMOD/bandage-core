@@ -101,6 +101,27 @@ export interface DrawnLengthLaw {
 
 export const PROPORTIONAL_LENGTH: DrawnLengthLaw = { power: 1, effect: 1 }
 
+// The most of the reference's drawn bp a node off it draws at where what it
+// holds goes on past the read (continuesPastRead): a departure of a megabase
+// beside a 40 kb window drew 26 times the reference's length and squeezed the
+// window to a corner. Its length label and hover keep its own bp.
+export const PAST_READ_SHARE = 1 / 8
+
+// The bp each node of `graph` draws at: its own, or for a node off the
+// reference that goes on past the read, no more than PAST_READ_SHARE of the
+// bp of the reference nodes
+export function drawnBpOf(graph: Pick<Graph, 'nodes'>) {
+  const span = graph.nodes.reduce(
+    (sum, node) => (isBackbone(node) ? sum + node.length : sum),
+    0,
+  )
+  const most = span * PAST_READ_SHARE
+  return (node: GraphNode) =>
+    span > 0 && !isBackbone(node) && node.continuesPastRead !== undefined
+      ? Math.min(node.length, most)
+      : node.length
+}
+
 export function isProportional(law: DrawnLengthLaw) {
   return law.power === 1 && law.effect === 1
 }
