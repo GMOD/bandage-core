@@ -38,6 +38,8 @@ import {
 } from './renderer/GeometryBuilder'
 import {
   FADED_ALPHA,
+  NOT_LOADED_FILL_COLOR,
+  NOT_LOADED_RIM_PX,
   REFERENCE_RAMP_ALT_COLOR,
   abgrAlpha,
   fadeAbgr,
@@ -1184,6 +1186,80 @@ test('nodes and links by walks key one thickness wedge, from one walk to the mos
     'link-width',
   )
   expect(thicknessKey(nine, {})?.group).toBe('Node thickness')
+})
+
+// 40 haplotypes walk along the reference, alt alone through a 2 kb branch off
+// it, which the file holds none of
+const ALT_OF_FORTY = loadGraph(
+  [
+    'S\ta\t*\tLN:i:1000',
+    'S\tb\t*\tLN:i:2000',
+    'S\tc\t*\tLN:i:1000',
+    'S\td\t*\tLN:i:1000',
+    'L\ta\t+\tc\t+\t0M',
+    'L\tc\t+\td\t+\t0M',
+    'L\ta\t+\tb\t+\t0M',
+    'L\tb\t+\td\t+\t0M',
+    'W\tref\t0\tchr\t0\t3000\t>a>c>d',
+    ...Array.from(
+      { length: 39 },
+      (_, i) => `W\th${i}\t1\tchr\t0\t3000\t>a>c>d`,
+    ),
+    'W\talt\t1\tchr\t0\t4000\t>a>b>d',
+  ].join('\n'),
+  'forty',
+  { referencePath: 'ref#0#chr' },
+)
+
+test("a folded graph draws a node of one haplotype among 41 6 px thick, so a hollow one shows its fill inside its rim, and keys its nodes' thickness and its links' apart, each from its own thin end", () => {
+  const fold = foldThreads(ALT_OF_FORTY, 500)
+  if (!fold.folded) {
+    throw new Error(fold.reason)
+  }
+  const alt = fold.graph.nodes.find(node => node.depth === 1)!
+  const g = withNodes(fold.graph, name =>
+    name === alt.name
+      ? {
+          placeholder: true,
+          notInFile: [{ haplotype: 'alt#1', bp: 2000, missingBp: 2000 }],
+        }
+      : {},
+  )
+  const spec = resolvedSpecOf(
+    {
+      layout: { mode: 'ordered' },
+      transform: [{ type: 'fold', threshold: 500 }],
+    },
+    g,
+  )
+  const layout = layoutModeByValue('ordered').run(g, undefined)!
+  const fit = fitTransform(drawingBounds(layout, {}), 600, 300, false)!
+  const batch = buildGeometry({
+    ...layoutGeometryInputs(layout, deletionDrawing(g, deletionEdges(g), true)),
+    graph: g,
+    nodeById: new Map(g.nodes.map(n => [n.id, n])),
+    spec,
+    axis: axisScaleOf(fit.scale, false),
+  })
+  const run = batch.nodeStrokeRuns.get(alt.id)!
+  const strokes = batch.nodeStrokes.slice(run.start, run.start + run.count)
+  // a stroke's thickness is its half-width: the fill is drawn inside the rim
+  // only where that is more than the rim
+  const halfWidth = maxOf(strokes.map(stroke => stroke.thickness))
+  expect(halfWidth).toBeGreaterThan(NOT_LOADED_RIM_PX)
+  expect(
+    strokes.filter(stroke => stroke.color === NOT_LOADED_FILL_COLOR),
+  ).toHaveLength(1)
+  const key = graphKey(g, layout, { spec, marks: drawnMarks([batch]) })
+  const section = (id: string) => key.find(s => s.id === id)
+  expect([section('node-width')?.group, section('link-width')?.group]).toEqual([
+    'Node thickness',
+    'Link thickness',
+  ])
+  expect(scaleOf(section('node-width'))).toEqual([
+    ['1 to 41 haplotypes', 6, 14],
+  ])
+  expect(scaleOf(section('link-width'))).toEqual([['1 to 41 haplotypes', 1, 6]])
 })
 
 test('a descending legend on a node width by walks keys the thick end first, in text and in the wedge', () => {
