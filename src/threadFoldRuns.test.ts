@@ -317,14 +317,16 @@ test("an open branch's node counts the haplotypes that carry it, whose own bp li
 })
 
 // graph-fold's fold of departingRuns(p) for the first walk p it opens a node
-// for, the open node's name, and what foldedGraph draws of it, the fold's
-// node changed by `node` and the walks' ends as `endOf` states them
+// for, and what foldedGraph draws of that node, the fold's node changed by
+// `node`, and the end of the walk leaving by it said to lack `lackingBp` of
+// its 5 kb, where given
 function openFold(
   node: (folded: FoldedNode) => FoldedNode = folded => folded,
-  endOf?: Parameters<typeof foldedGraph>[1]['endOf'],
+  lackingBp?: number,
 ) {
   for (let p = 0; p < 8; p++) {
-    const read = threadRunsInput(departingRuns(p), 236)
+    const runs = departingRuns(p)
+    const read = threadRunsInput(runs, 236)
     const fold =
       read.input &&
       foldRuns(read.input, {
@@ -334,10 +336,14 @@ function openFold(
         referenceRevisits: 0,
       })
     const open = fold?.folded
-      ? fold.branches.find(b => b.beyond !== undefined && b.nodes.length > 0)
-          ?.nodes[0]
+      ? fold.branches.find(
+          b => b.beyond === runs.drawn.end + 50_000 && b.nodes.length > 0,
+        )?.nodes[0]
       : undefined
     if (fold?.folded && open !== undefined && read.walks) {
+      const leaving = fold.walks.findIndex(
+        walk => fold.tracks[walk.track]?.sequence.at(-1) === open,
+      )
       const graph = foldedGraph(
         {
           ...fold,
@@ -347,7 +353,18 @@ function openFold(
           name: 'hla-ii',
           refName: read.refName,
           tracks: read.walks,
-          ...(endOf ? { endOf } : {}),
+          ...(lackingBp === undefined
+            ? {}
+            : {
+                endOf: (w: number, side: 'before' | 'after') =>
+                  w === leaving && side === 'after'
+                    ? {
+                        kind: 'beyond' as const,
+                        ownBp: 5000,
+                        missingBp: lackingBp,
+                      }
+                    : undefined,
+              }),
         },
       )
       return { p, graph, node: graph.nodes.find(n => n.name === open)! }
@@ -380,12 +397,7 @@ test('a node of 0 bp a walk leaves the window by is walked by it, with its link,
 // some or all of, a node of all its own bp; its walks' ends say how much of
 // each walk's own bp the file lacks
 test("an open node is hollow where its walk's file lacks all of the departure's own bp, and otherwise drawn as any node, each hovered with how much is not in the file", () => {
-  const lacking = (missingBp: number) =>
-    openFold(undefined, (w, side) =>
-      side === 'after' && w > 0
-        ? { kind: 'beyond', ownBp: 5000, missingBp }
-        : undefined,
-    ).node
+  const lacking = (missingBp: number) => openFold(undefined, missingBp).node
   const all = lacking(5000)
   const part = lacking(1200)
   expect([all.placeholder, notInFileText(all)]).toEqual([
