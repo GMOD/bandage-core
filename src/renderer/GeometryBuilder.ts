@@ -2572,12 +2572,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           ...(arched ? { arch: true } : {}),
         }
       : {}
-    const turnMark = turnsAgainstReference(edge)
-      ? {
-          turn: true,
-          ...(sharedCurves.turnArcs.has(ei) ? { turnArc: true as const } : {}),
-        }
-      : {}
+    // a link into or out of a hollow node a walk turns strand through is a
+    // turn too, where liftTurns drew it as one (layout/hollowTurns.ts)
+    const turnMark =
+      turnsAgainstReference(edge) || sharedCurves.turnArcs.has(ei)
+        ? {
+            turn: true,
+            ...(sharedCurves.turnArcs.has(ei)
+              ? { turnArc: true as const }
+              : {}),
+          }
+        : {}
     const stroke = (
       curves: BezierCurve[],
       mark: LinkMark,
@@ -2999,12 +3004,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
     const start = nodeStrokes.length
     if (drawable && node.placeholder && !faded) {
+      const notInFile = node.notInFile ? { notInFile: true as const } : {}
       nodeStrokes.push({
         points: segments,
         mark: 'placeholder',
         thickness: nodeThickness,
         color,
         placeholder: true,
+        ...notInFile,
       })
       if (nodeThickness > NOT_LOADED_RIM_PX) {
         nodeStrokes.push({
@@ -3013,6 +3020,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           thickness: nodeThickness - NOT_LOADED_RIM_PX,
           color: NOT_LOADED_FILL_COLOR,
           placeholder: true,
+          ...notInFile,
         })
       }
     } else if (drawable && lanes) {

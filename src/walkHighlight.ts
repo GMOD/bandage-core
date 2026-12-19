@@ -68,6 +68,9 @@ export interface WalkHighlight {
   steps: number
   bp: number
   unloadedBp: number
+  // the bp of its hollow nodes of its contig the file holds no step of, which
+  // unloadedBp leaves out: no Load can read them
+  notInFileBp?: number
   // where the walk's stretch of the cut sits on its own contig, as its W or P
   // records and a cut's stated stretches give it: none where a piece states
   // no start, or no end, as a thread of several records does
@@ -338,6 +341,17 @@ function highlightOf(
   const walked = readsFromEnd ? alongContig.toReversed() : alongContig
   const bp = walked.reduce((sum, piece) => sum + bpOf(piece), 0)
   const unloaded = (id: string) => byId.get(id)?.placeholder === true
+  const notInFile = (id: string) => byId.get(id)?.notInFile === true
+  const bpOfNodes = (counted: (id: string) => boolean) =>
+    walked.reduce(
+      (sum, piece) =>
+        sum +
+        piece.nodeIds.reduce(
+          (run, id) => run + (counted(id) ? lengthOf(id) : 0),
+          0,
+        ),
+      0,
+    )
   // from the first piece's start to the furthest piece's end, gaps included
   const extentOf = (ps: GraphPath[]) => {
     const start = ps.reduce(
@@ -505,15 +519,8 @@ function highlightOf(
       0,
     ),
     bp,
-    unloadedBp: walked.reduce(
-      (sum, piece) =>
-        sum +
-        piece.nodeIds.reduce(
-          (run, id) => run + (unloaded(id) ? lengthOf(id) : 0),
-          0,
-        ),
-      0,
-    ),
+    unloadedBp: bpOfNodes(id => unloaded(id) && !notInFile(id)),
+    notInFileBp: bpOfNodes(notInFile),
     missingBp,
     ownBp,
     referencePath: graph.referencePath,

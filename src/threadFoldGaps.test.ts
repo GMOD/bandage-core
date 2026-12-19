@@ -8,9 +8,12 @@ import {
   inversionLabelCandidates,
   inversionLabelText,
   labelledNodeLengths,
+  labelledNodeShares,
 } from './graphLabels'
-import { edgeHoverText } from './hoverText'
+import { placeholderHoverText, placeholderWalk } from './hoverText'
 import { layoutLabels } from './labelLayout'
+import { drawnHollowTurns, hollowTurns } from './layout/hollowTurns'
+import { passesUncounted } from './nodeWidths'
 import { drawingBounds, fitTransform, loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
@@ -27,12 +30,14 @@ import { turnRise } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
+import { walkLift } from './walkHighlight'
+import { walkKey } from './walkKey'
 
 import type { Departure } from './gfa/departures'
 import type { GraphTables } from './gfa/graphTables'
 import type { PathEnd, WalkRunsTables } from './gfa/walkRuns'
 import type { ThreadEvent } from './threadFold'
-import type { Graph, GraphEdge } from './types'
+import type { Graph } from './types'
 
 // chr17:43,999,280-46,999,280 as the hosted HPRC walk file cuts it for
 // HG01123#1 alone, which carries the 17q21.31 inversion as three records of
@@ -76,9 +81,11 @@ const threadsOf = ({ graph }: { graph: Graph }) => {
       path.nodeIds
         .map(id => {
           const node = byId.get(id)!
-          return node.stable?.rank === 0
-            ? `${node.stable.start}+${node.length}`
-            : `allele ${node.length}`
+          return node.notInFile
+            ? `hollow ${node.length}`
+            : node.stable?.rank === 0
+              ? `${node.stable.start}+${node.length}`
+              : `allele ${node.length}`
         })
         .join(' '),
     )
@@ -89,44 +96,26 @@ const eventsOf = ({ events }: { events: ThreadEvent[] }) =>
     .filter(event => event.paths.some(path => path.startsWith(HAP)))
     .map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`)
 
-test('HG01123#1 across the 17q21.31 inversion is one thread that leaves at 45.45 Mb, runs back from 46.44 Mb and goes on at 46.49 Mb, the gaps of its contig the graph leaves out drawn as no node, each held by the link across it', () => {
+test('HG01123#1 across the 17q21.31 inversion is one thread through two hollow nodes of the contig the file holds no step of, and turns', () => {
   const fold = folded(cutOf())
   expect(threadsOf(fold)).toEqual([
-    '43998270+1451173 46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 46489282+511025',
+    '43998270+1451173 hollow 167005 46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 hollow 176036 46489282+511025',
   ])
-  expect(fold.graph.nodes.filter(n => n.placeholder)).toEqual([])
-  const byId = new Map(fold.graph.nodes.map(n => [n.id, n]))
-  const across = fold.graph.edges
-    .filter(e => e.ownNotInGraph)
-    .map(e => [
-      byId.get(e.from)?.stable?.start,
-      e.fromStrand,
-      byId.get(e.to)?.stable?.start,
-      e.toStrand,
-      e.ownNotInGraph,
-    ])
-  // each spelled as the walk steps it, so its head follows the walk
-  expect(across).toEqual([
-    [
-      43_998_270,
-      '+',
-      46_292_325,
-      '-',
-      [{ haplotype: 'HG01123#1', bp: 167_005 }],
-    ],
-    [
-      45_578_419,
-      '-',
-      46_489_282,
-      '+',
-      [{ haplotype: 'HG01123#1', bp: 176_036 }],
-    ],
+  const hollow = fold.graph.nodes.filter(node => node.notInFile)
+  expect(
+    hollow.map(node => [node.length, node.placeholder, node.walkedBy]),
+  ).toEqual([
+    [167_005, true, ['HG01123#1']],
+    [176_036, true, ['HG01123#1']],
   ])
-  const hover = (e: GraphEdge) => edgeHoverText(e, undefined).notInGraph
-  expect(fold.graph.edges.filter(e => e.ownNotInGraph).map(hover)).toEqual([
-    ['HG01123#1: 167 kb of its sequence here is not in the graph'],
-    ['HG01123#1: 176 kb of its sequence here is not in the graph'],
-  ])
+  // into the first hollow node forward, out of it against the reference
+  const [first] = hollow
+  expect(
+    fold.graph.edges
+      .filter(edge => edge.from === first!.id || edge.to === first!.id)
+      .map(edge => `${edge.fromStrand}${edge.toStrand}`)
+      .sort(),
+  ).toEqual(['++', '+-'])
 })
 
 test('the fold keeps the inversion and claims no deletion beside it, where the walk crosses sequence the file holds no step of', () => {
@@ -206,7 +195,7 @@ test('a gap 1 bp off what its departure says the file lacks leaves the records a
   for (const by of [1, -1]) {
     const apart = [
       '43998270+1451173',
-      '46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 46489282+511025',
+      '46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 hollow 176036 46489282+511025',
     ]
     expect(threadsOf(folded(cutOf(missingOff(45_449_443, by)))).sort()).toEqual(
       apart,
@@ -245,9 +234,6 @@ test("a gap is joined only where each end states the other record's step on the 
     departsAcross(departing(), { ...before, missingBp: 499 }, last, first, 500),
   ).toBe(false)
   expect(
-    departsAcross(departing({ missingBp: 499 }), before, last, first, 500),
-  ).toBe(false)
-  expect(
     departsAcross(departing({ kind: 'beyond' }), before, last, first, 500),
   ).toBe(false)
 })
@@ -264,12 +250,45 @@ test('a gap is joined only with nothing off the reference at the facing ends, an
   expect(recordJoin(ends, 500, 500, 600)).toBe('hop')
 })
 
+test('a hollow node of the contig the file holds no step of hovers as not in the file, and is no walk a Load could read', () => {
+  const node = folded(cutOf()).graph.nodes.find(n => n.notInFile)!
+  expect(placeholderHoverText(node)).toBe(
+    'HG01123#1: 167 kb here, not in the file',
+  )
+  expect(placeholderWalk(node)).toBeUndefined()
+})
+
+test('beside a hollow node of the contig the file holds no step of, shares are stated, and widths by walks draw one width so the node reads as hollow and not as a line', () => {
+  const fold = folded(cutOf())
+  expect(
+    labelledNodeShares(fold.graph, { shares: { show: true } }).texts.size,
+  ).toBeGreaterThan(0)
+  expect(passesUncounted(fold.graph)).toBe(true)
+})
+
+test("a lifted thread's key counts its hollow nodes as not in the file, and nothing as not read yet", () => {
+  const { graph } = folded(cutOf())
+  const path = graph.paths?.find(p => p.members?.some(m => m.startsWith(HAP)))
+  const walk = walkLift(
+    graph,
+    drawnSpec(graph, {
+      walks: [{ name: path!.name, encoding: { color: { field: 'progress' } } }],
+    }),
+  )?.walks[0]
+  expect(walk && [walk.unloadedBp, walk.notInFileBp]).toEqual([
+    0,
+    167_005 + 176_036,
+  ])
+  const { gaps } = walkKey(walk!)
+  expect(gaps).toContain('343 kb not in the file')
+  expect(gaps).not.toContain('not read')
+})
+
 const STRESS = { mode: 'force', engine: 'stress' } as const
 
 // a fold of `tables` under `belowBp` laid out by the stress engine, which
-// holds the reference straight, nodes as thick as the haplotypes through
-// them, and drawn at a 1200 by 600 px fit: its strokes, and its key's sections
-// that hold an entry
+// holds the reference straight, and drawn at a 1200 by 600 px fit: its links
+// drawn as turns, where each hollow node lies against the band, and its key
 async function drawnFold(
   tables: GraphTables,
   reference: string,
@@ -280,14 +299,7 @@ async function drawnFold(
     data: { reference },
     transform: [{ type: 'fold', threshold: belowBp }],
   })
-  const spec = drawnSpec(graph, {
-    layout: STRESS,
-    nodes: {
-      encoding: {
-        strokeWidth: { field: 'depth', scale: { type: 'linear' } },
-      },
-    },
-  })
+  const spec = drawnSpec(graph, { layout: STRESS })
   const fit = fitTransform(drawingBounds(layout, {}), 1200, 600, false)!
   const batch = buildGeometry({
     ...layoutGeometryInputs(
@@ -329,7 +341,7 @@ async function drawnFold(
   const keyRows = graphKey(graph, layout, {
     spec,
     marks: drawnMarks([batch]),
-  }).flatMap(section => (section.entries.length ? [section.id] : []))
+  }).flatMap(section => section.entries.map(entry => entry.key))
   // its labels as a host lays them out on that 1200 by 600 px pane
   const labels = layoutLabels({
     paneWidth: 1200,
@@ -356,6 +368,18 @@ async function drawnFold(
     const ys = batch.nodeStrokes.flatMap(stroke => stroke.points.map(p => p.y))
     return ((minOf(ys) + maxOf(ys)) / 2) * fit.scale + fit.translateY
   })()
+  // where each hollow node lies against the band: the mean y of its points
+  // less the mean y of the reference's, up the screen below 0
+  const layoutBandY = mean(
+    graph.nodes
+      .filter(n => n.stable?.rank === 0)
+      .flatMap(n => layout.nodePositions[n.id] ?? [])
+      .map(p => p.y),
+  )
+  const sideOf = (id: string) =>
+    Math.sign(
+      mean((layout.nodePositions[id] ?? []).map(p => p.y)) - layoutBandY,
+    )
   return {
     graph,
     batch,
@@ -363,24 +387,46 @@ async function drawnFold(
     labels,
     bandY,
     keyRows,
+    sideOf,
     events: events.folded ? events.events : [],
   }
 }
 
-test('the links into and out of the run read backwards are turn arcs, and the key has the turn row and the thickness row and no hollow row, at 21.5 kb as at 200 kb where the gaps are under the fold', async () => {
-  for (const belowBp of [BELOW, 200_000]) {
-    const { graph, batch, keyRows } = await drawnFold(
-      hostedTables(NAME).tables,
-      'GRCh38#0#chr17',
-      belowBp,
-    )
-    expect(graph.nodes.filter(n => n.placeholder)).toEqual([])
-    // one stroke per link: the two that turn, and no other
-    expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toHaveLength(2)
-    expect(keyRows).toEqual(expect.arrayContaining(['turns', 'node-width']))
-    expect(keyRows).not.toContain('not-shown')
-    expect(keyRows).not.toContain('skips')
-  }
+const mean = (values: readonly number[]) =>
+  values.reduce((sum, v) => sum + v, 0) / values.length
+
+test('a walk turning strand through hollow nodes draws them as the keyed turn: into the run read backwards over the band, out of it under, both links of each a turn, at 21.5 kb as at 200 kb where it turns with nothing between', async () => {
+  const { graph, batch, keyRows, sideOf } = await drawnFold(
+    hostedTables(NAME).tables,
+    'GRCh38#0#chr17',
+    BELOW,
+  )
+  const turns = hollowTurns(graph)
+  const lengthOf = (id: string) => graph.nodes.find(n => n.id === id)!.length
+  expect(
+    turns.map(t => [
+      lengthOf(t.node),
+      t.over ? 'over' : 'under',
+      sideOf(t.node),
+    ]),
+  ).toEqual([
+    [167_005, 'over', -1],
+    [176_036, 'under', 1],
+  ])
+  const turnArcs = batch.edgeCurves.filter(stroke => stroke.turnArc)
+  // one stroke per link: the two links of each hollow node, and no other
+  expect(turnArcs).toHaveLength(2 * turns.length)
+  expect(keyRows).toContain('turn')
+  // the same walk at 200 kb, joined across the gaps under the fold, turns on
+  // two links of the reference, keyed the same
+  const wide = await drawnFold(
+    hostedTables(NAME).tables,
+    'GRCh38#0#chr17',
+    200_000,
+  )
+  expect(hollowTurns(wide.graph)).toEqual([])
+  expect(wide.batch.edgeCurves.filter(stroke => stroke.turnArc)).toHaveLength(2)
+  expect(wide.keyRows).toContain('turn')
 })
 
 type ToyDeparture = Departure
@@ -460,55 +506,92 @@ const departure = (o: Partial<ToyDeparture>): ToyDeparture => ({
   ...o,
 })
 
-// h1 is two records of contig ctg1, forward to the end of a and forward from
-// the start of c, 300 bp of the contig between them that the file holds no
-// step of and b skipped, as one departure states it
-const forwardGap = () =>
-  toyTables(
-    ['a', 'b', 'c'],
-    [
-      ['ref#0#chr', 0, 3000, 'a b c'],
-      ['h1#1#ctg1', 0, 1000, 'a'],
-      ['h1#1#ctg1', 1300, 2300, 'c'],
-    ],
-    [departure({ hapStart: 1000, leavePos: 1000, rejoinPos: 2000 })],
-  )
-
-// h1 across an inversion of b and c, its nodes named against their order so
-// that loadGraph spells each link that turns the other way round from the
-// walk: forward to the end of e, reversed from the end of b to the start of c,
-// forward from the start of a, 300 bp of the contig the file holds no step of
-// at each turn
-const invertedGaps = () =>
-  toyTables(
-    ['e', 'd', 'c', 'b', 'a'],
-    [
-      ['ref#0#chr', 0, 5000, 'e d c b a'],
-      ['h1#1#ctg1', 0, 1000, 'e'],
-      ['h1#1#ctg1', 1300, 3300, '-b -c'],
-      ['h1#1#ctg1', 3600, 4600, 'a'],
-    ],
-    [
-      departure({
+// h1 is two records of contig ctg1, a forward to the end of a and c d forward
+// from c's start, 300 bp of the contig between them that the file holds no
+// step of, as one departure states it
+function forwardGap(): GraphTables {
+  const names = ['a', 'c', 'd']
+  return {
+    nodes: {
+      names,
+      lengths: Int32Array.of(1000, 1000, 1000),
+      refs: Int32Array.of(0, 0, 0),
+      starts: Float64Array.of(0, 1000, 2000),
+      ranks: Int32Array.of(0, 0, 0),
+      refNames: ['ref#0#chr'],
+    },
+    links: {
+      from: Int32Array.of(0, 1),
+      to: Int32Array.of(1, 2),
+      strands: Uint8Array.of(0, 0),
+    },
+    walks: {
+      names: ['ref#0#chr', 'h1#1#ctg1', 'h1#1#ctg1'],
+      starts: Float64Array.of(0, 0, 1300),
+      ends: Float64Array.of(3000, 1000, 3300),
+      offsets: Int32Array.of(0, 3, 4, 6),
+      steps: Int32Array.of(0, 1, 2, 0, 1, 2),
+      reversed: new Uint8Array(6),
+      refStarts: Float64Array.of(0, 1000, 2000, 0, 1000, 2000),
+    },
+    departures: departureTable([
+      {
+        name: 'h1#1#ctg1',
         hapStart: 1000,
+        ownBp: 300,
+        missingBp: 300,
         leavePos: 1000,
-        rejoinPos: 4000,
-        rejoinReversed: true,
-      }),
-      departure({
-        hapStart: 3300,
-        leavePos: 2000,
-        leaveReversed: true,
-        rejoinPos: 4000,
-      }),
-    ],
-  )
+        leaveReversed: false,
+        leavePasses: 1,
+        rejoinPos: 1000,
+        rejoinReversed: false,
+        rejoinPasses: 1,
+        fromSteps: false,
+      },
+    ]),
+    revisited: 0,
+  }
+}
 
-test('the turn arcs round the inversion bow out by their chord, a third of it up to 80 px, so the pair reads as an eye round the stretch; a short turn keeps the low arch', async () => {
+test('a hollow node on the other side of the band from its turn draws no turn', async () => {
+  const { graph, layout } = await laidOutGraph(
+    hostedTables(NAME).tables,
+    'cut',
+    {
+      layout: STRESS,
+      data: { reference: 'GRCh38#0#chr17' },
+      transform: [{ type: 'fold', threshold: BELOW }],
+    },
+  )
+  const positions = layout.nodePositions
+  expect(drawnHollowTurns(graph, positions)).toHaveLength(2)
+  const [into] = hollowTurns(graph)
+  const bandY = mean(
+    graph.nodes
+      .filter(n => n.stable?.rank === 0)
+      .flatMap(n => positions[n.id] ?? [])
+      .map(p => p.y),
+  )
+  const flipped = {
+    ...positions,
+    [into!.node]: positions[into!.node]!.map(p => ({
+      ...p,
+      y: 2 * bandY - p.y,
+    })),
+  }
+  expect(drawnHollowTurns(graph, flipped).map(t => t.node)).not.toContain(
+    into!.node,
+  )
+})
+
+test('the turn arcs round the inversion bow out by their chord, a third of it up to 80 px, so the pair reads as an eye round the stretch, where the walk turns on two links of the reference with nothing between; a short turn keeps the low arch', async () => {
+  // at 200 kb the gaps fold under the threshold and the walk turns on two
+  // links of the reference; at 21.5 kb it turns through its hollow nodes,
+  // which lie over and under the band themselves
   const { bows } = await drawnFold(
     hostedTables(NAME).tables,
     'GRCh38#0#chr17',
-    BELOW,
+    200_000,
   )
   expect(bows).toHaveLength(2)
   for (const { chord, peak } of bows) {
@@ -570,45 +653,17 @@ test('the key draws a turn as the eye the picture does: the band, an arch over i
   expect(motif.width).toBeGreaterThanOrEqual(30)
 })
 
-test('a gap joined forward to forward is one plain link holding its bp across what the walk skips, no node, no turn and no deletion', async () => {
-  const { graph, batch, keyRows, events } = await drawnFold(
+test('a gap joined forward to forward is a hollow node and no turn', async () => {
+  const { graph, batch, keyRows } = await drawnFold(
     forwardGap(),
     'ref#0#chr',
     200,
   )
-  expect(graph.nodes.filter(n => n.placeholder === true || !n.stable)).toEqual(
-    [],
-  )
-  const nameOf = new Map(graph.nodes.map(n => [n.id, n.name]))
-  expect(
-    graph.edges
-      .filter(e => e.ownNotInGraph)
-      .map(e => [nameOf.get(e.from), nameOf.get(e.to), e.ownNotInGraph]),
-  ).toEqual([['a', 'c', [{ haplotype: 'h1#1', bp: 300 }]]])
-  expect(deletionEdges(graph)).toEqual([])
-  expect(events.filter(e => e.kind === 'deletion')).toEqual([])
+  expect(graph.nodes.filter(n => n.notInFile).map(n => n.length)).toEqual([300])
+  expect(hollowTurns(graph)).toEqual([])
   expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toEqual([])
-  expect(keyRows).not.toContain('turns')
-  expect(keyRows).not.toContain('skips')
-})
-
-test('a link across a gap is spelled the way the walk steps it, so its head follows the walk, where loadGraph would spell it the other way', async () => {
-  const { graph, batch } = await drawnFold(invertedGaps(), 'ref#0#chr', 200)
-  const startOf = new Map(graph.nodes.map(n => [n.id, n.stable?.start]))
-  expect(
-    graph.edges
-      .filter(e => e.ownNotInGraph)
-      .map(e => [
-        startOf.get(e.from),
-        e.fromStrand,
-        startOf.get(e.to),
-        e.toStrand,
-      ]),
-  ).toEqual([
-    [0, '+', 2000, '-'],
-    [2000, '-', 4000, '+'],
-  ])
-  expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toHaveLength(2)
+  expect(keyRows).not.toContain('turn')
+  expect(keyRows).toContain('not-in-file')
 })
 
 // h1 reads b to d backwards and h2 c to e, two inversions that overlap, so

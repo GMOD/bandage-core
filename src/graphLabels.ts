@@ -309,7 +309,7 @@ export function labelledNodeShares(
   const stated =
     !!labels?.shares?.show &&
     !paths.some(path => path.abridgedSteps) &&
-    !graph?.nodes.some(node => node.placeholder)
+    !graph?.nodes.some(node => node.placeholder && !node.notInFile)
   const all = new Set<string>()
   const through = new Map<string, Set<string>>()
   const byName = new Map<string, string[]>()

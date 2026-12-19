@@ -48,6 +48,15 @@ export function abridgedKeyText(
 }
 
 /**
+ * The key row of a hollow node a thread fold drew for a stretch of a
+ * haplotype's contig between two of its walk records that the file holds no
+ * step of, which no Load can read
+ *
+ * @category Haplotypes
+ */
+export const NOT_IN_FILE_KEY = 'length known, sequence not in the file'
+
+/**
  * The count under a hollow mark's key row, `3 of 90 haplotypes`, from a
  * walk-file cut's `abridged`
  *

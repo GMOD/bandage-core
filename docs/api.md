@@ -50,7 +50,6 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 | --- | --- |
 | `drawingBounds(layout, opts)` | The size of the drawing |
 | `fitTransform(bounds, paneWidth, paneHeight, pixelRows, options)` | The zoom and offset that fit the drawing to a pane |
-| `notInGraphText(options)` | What a hover says of a haplotype's own sequence a link crosses that the graph leaves out, `HG01123#1: 167 kb of its sequence here is not in the graph`: the stretch of its contig between two of its walk records that the walk file holds no step of, which a thread fold draws as that one link |
 | `nodeDepthText(graph, node)` | A node's depth as a hover states it, `depth 2.5`, rounded as the key rounds it; none where the file states no depth, whose nodes' depth is a default |
 | `layoutGeometryInputs(layout, drawing, o)` | The options to `buildGeometry` that come from the layout |
 | `buildGeometry(given)` | Turns a layout into the shapes to draw, as the resolved spec under `spec` says |
@@ -118,7 +117,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 <!-- prettier-ignore-start -->
 | Export | What it does |
 | --- | --- |
-| `placeholderHoverText(node, abridged, medium)` | A hollow node's hover in the reader's words for its walk among the cut's `abridged.walks`: `not read yet`, `not read, to make room for the others`, `too large to read in this region` or `sequence could not be read` by the walk's `status`, and `not read` under the `'print'` medium, which is what a GFA file's length-only node and a figure take |
+| `placeholderHoverText(node, abridged, medium)` | A hollow node's hover in the reader's words for its walk among the cut's `abridged.walks`: `not read yet`, `not read, to make room for the others`, `too large to read in this region` or `sequence could not be read` by the walk's `status`, and `not read` under the `'print'` medium, which is what a GFA file's length-only node and a figure take; and for a node a thread fold drew for a stretch of a contig the file holds no step of (`notInFile`), the haplotypes that walk it, its length and `not in the file` |
 | `nodeFrequency(node, graph)` | The share of the graph's haplotypes that pass a node, from 0 to 1: its AF tag, or the haplotypes through it over all of them, and none with neither |
 | `nodeHaplotypes(node, graph)` | The haplotypes whose walks pass a node, each once however often it passes: on a fold to threads the node's depth, which counts them so, and none in a graph without walks |
 | `linkHaplotypes(edge, graph)` | The haplotypes whose walks take a link, each once however often it crosses |
@@ -126,6 +125,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `walkLift(graph, spec, picks)` | Highlights the resolved spec's `walks`: draws each along the nodes it passes through, colored from its start to its end, and fades the rest of the graph; a renamed record reads its steps from the walk its `walk` names |
 | `walkKey(walk, reference, medium)` | The text of a highlighted haplotype's key: its coordinates, its length compared with the reference, and the sequence not drawn |
 | `walkRows(graph, region, unit, o)` | One bar per haplotype, showing its length across the region ([Walk rows and departures](https://github.com/GMOD/bandage-core/blob/main/docs/drawing.md#walk-rows-and-departures)) |
+| `NOT_IN_FILE_KEY` | The key row of a hollow node a thread fold drew for a stretch of a haplotype's contig between two of its walk records that the file holds no step of, which no Load can read |
 | `abridgedCountText(abridged)` | The count under a hollow mark's key row, `3 of 90 haplotypes`, from a walk-file cut's `abridged` |
 | `abridgedKeyText(abridged, medium)` | A hollow mark's key row, `length only: sequence not read yet`, from a walk-file cut's `abridged`. The row says why where every hollow walk of the cut has one status: `sequence not read yet` (loadable), `not read, to make room for the others` (crowded), `too large to read here` or `sequence could not be read`. Where the walks differ it says `length only: sequence not read`, which is true of every mark, as the print medium always does. `graphKey`, `walkRowsKey` and a figure's options take `abridged` and write it |
 | `hollowStatusOf(abridged)` | Merges a list of hollow walks to one status, as the reader's `hollowByHaplotype` merges a haplotype's, for a list's entry such as a name asked for. The key does not use it |

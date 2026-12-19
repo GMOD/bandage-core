@@ -42,6 +42,11 @@ export interface GraphNode {
   // only through the links into it: graph-walks tags it `mv:i:1`
   moved?: true
   placeholder?: true
+  // set with placeholder on a node a thread fold drew for a stretch of a
+  // haplotype's contig between two of its walk records that the file holds no
+  // step of (threadFold's joinRecords): its length is all there is to read,
+  // so it is no stretch a Load could read
+  notInFile?: true
   // the visits shown walks make to this segment through their departures'
   // own steps that no fragment of theirs holds there, which `depth` counts
   // beside the fragments' steps (gfa/departures.ts ownStepRuns)
@@ -128,12 +133,6 @@ export interface GraphEdge {
   // a skip under the fold that foldVariants kept only because nothing else
   // joins its ends, so it is drawn as a link and not as a deletion
   foldBridge?: boolean
-  // set on a link a thread fold drew in place of sequence the graph leaves
-  // out: the stretch of a haplotype's contig between two of its walk records
-  // that the file holds no step of, as Minigraph-Cactus's clip leaves it.
-  // Each haplotype whose walk crosses it here, by sample#haplotype, and the bp
-  // of its own sequence there. Such a link is no deletion
-  ownNotInGraph?: readonly { haplotype: string; bp: number }[]
   // set on a link a thread fold drew into or out of a stretch of the
   // reference it reports an inversion event over: which event, by its index
   // among the fold's events, whether the link leads into the stretch or out,

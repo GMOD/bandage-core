@@ -739,18 +739,6 @@ function siteLengthsOf(held: readonly { haplotype: string; length: number }[]) {
     }))
 }
 
-// A link in its other spelling, `L b ~sb a ~sa`: the same join read the
-// other way, so its head lies at its other end
-const flipStrand = (strand: GraphEdge['fromStrand']) =>
-  strand === '-' ? '+' : '-'
-const respelledEdge = (edge: GraphEdge): GraphEdge => ({
-  ...edge,
-  from: edge.to,
-  to: edge.from,
-  fromStrand: flipStrand(edge.toStrand),
-  toStrand: flipStrand(edge.fromStrand),
-})
-
 const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
   sides.size > 1 ? 'both' : sides.has('start') ? 'start' : 'end'
 
@@ -850,23 +838,12 @@ export function foldedGraph(
   const strands: number[] = []
   const starts: number[] = []
   const ends: number[] = []
-  // a length-only node, the stretch of a contig the graph leaves out between
-  // two of its walk records (joinRecords), is folded as a node and drawn as
-  // none: the thread steps from the node before it to the node after it on
-  // one link, which holds each haplotype's own bp the graph leaves out there
-  const leftOut = (node: number) => fold.nodes[node]?.lengthOnly === true
-  const ownNotInGraph = new Map<number, Map<string, number>>()
   for (const { track, thread } of lanes) {
     let before = -1
-    let skipped = 0
     for (const i of track.sequence.keys()) {
       const step = track.sequence[i]!
       const back = step.startsWith('-') && !index.has(step)
       const node = index.get(back ? step.slice(1) : step)!
-      if (leftOut(node)) {
-        skipped += fold.nodes[node]!.sequenceLength
-        continue
-      }
       if (before >= 0) {
         const previous = steps.at(-1)!
         const strand = reversed.at(-1)! | (back ? 2 : 0)
@@ -888,14 +865,8 @@ export function foldedGraph(
           if (!off.links[walk]?.has(before) && !off.links[walk]?.has(i)) {
             linkHaplotypes[link]!.add(tracks[walk]!.haplotype)
           }
-          if (skipped > 0) {
-            const own = ownNotInGraph.get(link) ?? new Map<string, number>()
-            own.set(tracks[walk]!.haplotype, skipped)
-            ownNotInGraph.set(link, own)
-          }
         }
       }
-      skipped = 0
       const onNode = through.get(node) ?? new Set<string>()
       const opposite = against.get(node) ?? new Set<string>()
       for (const walk of thread.held) {
@@ -1143,85 +1114,71 @@ export function foldedGraph(
   }
   return {
     ...graph,
-    nodes: graph.nodes
-      .flatMap(node =>
-        fold.nodes[index.get(node.name) ?? -1]?.lengthOnly ? [] : [node],
-      )
-      .map(node => {
-        const folded = fold.nodes[index.get(node.name) ?? -1]
-        const cluster = folded?.cluster
-        const replaces = folded?.replaces
-        const opposite = against.get(index.get(node.name) ?? -1)
-        return {
-          ...node,
-          depth: through.get(index.get(node.name) ?? -1)?.size ?? node.depth,
-          walkedBy: [...(through.get(index.get(node.name) ?? -1) ?? [])].map(
-            haplotypeName,
-          ),
-          ...(opposite?.size && folded?.kind === 'reference'
-            ? { walkedAgainstBy: [...opposite] }
-            : {}),
-          members: fold.members[node.name] ?? [],
-          ...(cluster
-            ? {
-                lengthSpan: {
-                  least: cluster.minLength,
-                  most: cluster.maxLength,
-                },
-              }
-            : {}),
-          ...(replaces
-            ? { replaces: { start: replaces.refStart, end: replaces.refEnd } }
-            : {}),
-          ...(folded?.site && folded.kind === 'branch'
-            ? {
-                site: { ...folded.site },
-                ...(bySite
-                  ? {
-                      carriers: siteCarriers(
-                        bySite,
-                        folded.site,
-                        {
-                          least: cluster?.minLength ?? folded.sequenceLength,
-                          most: cluster?.maxLength ?? folded.sequenceLength,
-                        },
-                        drawnSpan,
-                      ),
-                    }
-                  : {}),
-              }
-            : {}),
-          ...(goesOn.has(node.name)
-            ? { continuesPastRead: sideOf(goesOn.get(node.name)!) }
-            : {}),
-          ...(collapsed.has(node.name)
-            ? {
-                alleleLengths: siteLengthsOf(visits.get(node.name) ?? []),
-                siteGroups: cluster?.groups ?? [],
-                threadLengths: threadLengthsOf(node.name),
-              }
-            : {}),
-        }
-      }),
-    edges: graph.edges.map((edge, i) => {
-      const own = ownNotInGraph.get(i)
-      const inversion = inversionOf(edge, linkHaplotypes[i]!.size)
-      // spelled as the walk steps it, which loadGraph may have turned by
-      // name where the link turns strand, so its head follows the walk
+    nodes: graph.nodes.map(node => {
+      const folded = fold.nodes[index.get(node.name) ?? -1]
+      const cluster = folded?.cluster
+      const replaces = folded?.replaces
+      const opposite = against.get(index.get(node.name) ?? -1)
       return {
-        ...(own && edge.from !== idOf.get(fold.nodes[from[i]!]!.name)
-          ? respelledEdge(edge)
-          : edge),
-        ...(inversion ? { inversion } : {}),
-        passes: linkHaplotypes[i]!.size,
-        ...(own
+        ...node,
+        depth: through.get(index.get(node.name) ?? -1)?.size ?? node.depth,
+        walkedBy: [...(through.get(index.get(node.name) ?? -1) ?? [])].map(
+          haplotypeName,
+        ),
+        ...(opposite?.size && folded?.kind === 'reference'
+          ? { walkedAgainstBy: [...opposite] }
+          : {}),
+        members: fold.members[node.name] ?? [],
+        ...(cluster
           ? {
-              ownNotInGraph: [...own].map(([haplotype, bp]) => ({
-                haplotype: haplotypeName(haplotype),
-                bp,
-              })),
+              lengthSpan: {
+                least: cluster.minLength,
+                most: cluster.maxLength,
+              },
             }
           : {}),
+        ...(replaces
+          ? { replaces: { start: replaces.refStart, end: replaces.refEnd } }
+          : {}),
+        ...(folded?.site && folded.kind === 'branch'
+          ? {
+              site: { ...folded.site },
+              ...(bySite
+                ? {
+                    carriers: siteCarriers(
+                      bySite,
+                      folded.site,
+                      {
+                        least: cluster?.minLength ?? folded.sequenceLength,
+                        most: cluster?.maxLength ?? folded.sequenceLength,
+                      },
+                      drawnSpan,
+                    ),
+                  }
+                : {}),
+            }
+          : {}),
+        ...(goesOn.has(node.name)
+          ? { continuesPastRead: sideOf(goesOn.get(node.name)!) }
+          : {}),
+        ...(folded?.lengthOnly
+          ? { placeholder: true as const, notInFile: true as const }
+          : {}),
+        ...(collapsed.has(node.name)
+          ? {
+              alleleLengths: siteLengthsOf(visits.get(node.name) ?? []),
+              siteGroups: cluster?.groups ?? [],
+              threadLengths: threadLengthsOf(node.name),
+            }
+          : {}),
+      }
+    }),
+    edges: graph.edges.map((edge, i) => {
+      const inversion = inversionOf(edge, linkHaplotypes[i]!.size)
+      return {
+        ...edge,
+        ...(inversion ? { inversion } : {}),
+        passes: linkHaplotypes[i]!.size,
       }
     }),
     paths,

@@ -52,7 +52,6 @@ export { cutsWholeWalks, walkStripApplies } from './layout/walkStrip'
 export type { ForceLayoutCache } from './layout/forceCache'
 export {
   edgeHoverText,
-  notInGraphText,
   nodeDepthText,
   placeholderHoverText,
   placeholderWalk,
@@ -645,6 +644,7 @@ export type {
   WalkStatus,
 } from './abridgedKey'
 export {
+  NOT_IN_FILE_KEY,
   abridgedCountText,
   abridgedKeyText,
   hollowStatusOf,
