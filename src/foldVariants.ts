@@ -33,13 +33,19 @@ import type { Graph, GraphEdge, GraphNode } from './types'
 // links leave apart (`bridges`). An allele can also leave the window and
 // rejoin outside it, so that the reference it replaces cannot be measured: the
 // fold keeps every allele with an end no link leaves (`leavesCut`), however
-// short. Without `cut` the fold is gfa-to-tabix's, which builds the coarse
-// tiers from whole graphs, where such an end is a real dead end, and
-// foldParity.test.ts holds the two together.
+// short. `wholeBubbles` says the cut holds every bubble under its window
+// whole, as an anchored tier's does, so such an end is a dead end of the graph
+// and the allele folds by its length; the bridges stay. Without `cut` the fold
+// is gfa-to-tabix's, which builds the coarse tiers from whole graphs, where
+// such an end is a real dead end, and foldParity.test.ts holds the two
+// together.
 export function foldVariants(
   graph: Graph,
   belowBp: number,
-  { cut = false }: { cut?: boolean } = {},
+  {
+    cut = false,
+    wholeBubbles = false,
+  }: { cut?: boolean; wholeBubbles?: boolean } = {},
 ): Graph {
   if (
     !(belowBp > 0) ||
@@ -60,7 +66,7 @@ export function foldVariants(
   for (const group of members.values()) {
     if (
       alleleContent(group, nodes, links, allele) >= belowBp ||
-      (cut && leavesCut(group, nodes, links, allele))
+      (cut && !wholeBubbles && leavesCut(group, nodes, links, allele))
     ) {
       for (const i of group) {
         kept[i] = 1

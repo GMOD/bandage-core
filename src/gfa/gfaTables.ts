@@ -3,6 +3,7 @@ import { parseGfa, pathRange, segmentName } from '@gmod/gfa'
 import { departureTable } from './departures'
 import {
   REVISITED_TAG,
+  WHOLE_BUBBLES_TAG,
   graphFromTables,
   revisitedCount,
   statedRevisited,
@@ -221,6 +222,7 @@ export function gfaTables(source: string | Uint8Array): GfaTables {
     },
     walks,
     departures: departureTable(),
+    ...(gfa.header[WHOLE_BUBBLES_TAG] === 1 ? { wholeBubbles: true } : {}),
     revisited: statedRevisited(revisited, () =>
       revisitedCount(
         walks.names.map((name, p) => ({

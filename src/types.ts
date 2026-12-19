@@ -238,6 +238,10 @@ export interface Graph {
   // how many nodes the reference's paths pass more than once, from the
   // tables the graph was built of (GraphTables.revisited)
   revisited?: number
+  // set where the cut says it holds every bubble under its window whole, the
+  // header's WHOLE_BUBBLES_TAG: an allele end no link meets is a dead end of
+  // the graph, not one running out of the cut (foldVariants' `wholeBubbles`)
+  wholeBubbles?: boolean
   // set where a node's depth is one its file states, a dp/DP tag or an
   // RC/FC/KC count over its length, and not a count of the walks through it
   depthStated?: boolean

@@ -99,9 +99,12 @@ export interface GraphTables {
  * writes, and what only a file's own lines state. Each node's stated depth
  * (NaN for none), AF (NaN for none), SM's samples, and 1 where mv marks it
  * moved; and 1 for a walk a P line states, whose name keeps the range it
- * states its start by.
+ * states its start by. `wholeBubbles` where the header says the cut holds
+ * every bubble under its window whole.
  */
 export type GfaTables = GraphTables & {
+  // the header's WHOLE_BUBBLES_TAG, which an anchored cut states
+  wholeBubbles?: boolean
   nodes: {
     depths?: Float64Array
     frequencies?: Float64Array
@@ -206,6 +209,13 @@ export const NOT_LOADED_TAG = 'nl:i:1'
 // are no count of the reference's passes past it. `rv:i:3` is a count and
 // `rv:Z:*` a source that states none
 export const REVISITED_TAG = 'rv'
+
+// The header tag @gmod/gfa-tabix's anchored cut states, `wb:i:1`: it holds
+// every bubble under its window whole, so an allele end no link meets is a
+// dead end of the graph and not one running out of the cut. A cut that hops
+// along links, as a contig layout's does, can stop partway through an allele
+// and states none
+export const WHOLE_BUBBLES_TAG = 'wb'
 
 export const revisitedTag = (revisited: number) =>
   Number.isNaN(revisited)
@@ -412,7 +422,15 @@ export function tableNodeIds(
  * steps no fragment of it holds (departures.ts ownStepRuns).
  */
 export function graphFromTables(
-  { nodes: n, links, walks: w, departures, revisited, gaps }: GfaTables,
+  {
+    nodes: n,
+    links,
+    walks: w,
+    departures,
+    revisited,
+    gaps,
+    wholeBubbles,
+  }: GfaTables,
   name = 'Imported GFA',
 ): Graph {
   const count = n.names.length
@@ -712,6 +730,7 @@ export function graphFromTables(
     pathVisits,
     anchoredBy: nodes.some(node => node.stable) ? 'tags' : undefined,
     revisited,
+    ...(wholeBubbles ? { wholeBubbles } : {}),
     ...(depthStated ? { depthStated } : {}),
     ...(departures.names.length > 0 ? { departures } : {}),
     ...(gaps && gaps.names.length > 0 ? { gaps: graphGaps(gaps, ids) } : {}),
