@@ -125,6 +125,35 @@ test('a walk with no steps here is left out of the threads and counted, and walk
   })
 })
 
+// The hosted HPRC fold10000 tier refolded over chr1 at 1.35 Mb: the tier
+// kept one way back from an allele, so it ends with no link. A cut that may
+// lose an allele's far end keeps it as leaving the window; an anchored tier's
+// cut holds its bubbles whole, so under `cut: false` a short one folds and a
+// long one stays.
+const DANGLING = `S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
+S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0
+S\tc\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:2000\tSR:i:0
+S\tx\t*\tLN:i:300\tSN:Z:HG1#1#chr1\tSO:i:5000\tSR:i:1
+S\ty\t*\tLN:i:800\tSN:Z:HG2#1#chr1\tSO:i:7000\tSR:i:1
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\ta\t+\tx\t+\t0M
+L\tb\t+\ty\t+\t0M`
+
+test('an allele with a link-less end folds by its length when the cut is whole', () => {
+  const graph = loadGraph(DANGLING, 'toy')
+  const region = { start: 0, end: 3000 }
+  const offReference = (cut: ReturnType<typeof foldedCut>) =>
+    cut.graph.nodes
+      .filter(n => n.stable?.rank !== 0)
+      .map(n => n.name)
+      .sort()
+  expect(offReference(foldedCut(graph, 500, { region }))).toEqual(['x', 'y'])
+  expect(offReference(foldedCut(graph, 500, { region, cut: false }))).toEqual([
+    'y',
+  ])
+})
+
 test('a graph without walks folds its small alleles and is clipped, as before', () => {
   const plain = loadGraph(SEGMENTS, 'toy')
   const region = { start: 0, end: 4001 }

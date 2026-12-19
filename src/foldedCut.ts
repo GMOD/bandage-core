@@ -40,6 +40,12 @@ export const foldsThreads = (foldBelowBp: number, threads: boolean) =>
  * whole with graph-fold's reason; a graph without walks folds its small alleles
  * into the reference, clipped to its region
  *
+ * `cut` says the graph is a cut whose alleles may leave it, so an allele with
+ * an end no link meets is kept however short, as one running out of the
+ * window. A caller whose cut holds every bubble under its window whole, as an
+ * anchored tier's does, passes `cut: false`, and such an allele folds by its
+ * length like any other
+ *
  * @category Figures
  */
 export function foldedCut(
@@ -50,9 +56,11 @@ export function foldedCut(
     threads = true,
     sites,
     encoding,
+    cut = true,
   }: {
     region?: { start: number; end: number }
     threads?: boolean
+    cut?: boolean
     sites?: FoldStep['sites']
     encoding?: SiteEncoding
   } = {},
@@ -66,7 +74,7 @@ export function foldedCut(
   const folded = walked
     ? (threaded?.graph ?? graph)
     : foldBelowBp > 0
-      ? foldVariants(graph, foldBelowBp, { cut: true })
+      ? foldVariants(graph, foldBelowBp, { cut })
       : graph
   return {
     graph:
