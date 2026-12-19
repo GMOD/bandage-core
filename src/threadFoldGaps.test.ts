@@ -808,10 +808,10 @@ const LOCI = {
   // HG03017#2 leaves and rejoins GRCh38 at 13,506,579 across 62,760 bp of its
   // contig, all of it between two of its walk records
   'chr7-loop': 'GRCh38#0#chr7',
-  // HG03139#2 leaves at 133,419,104 and rejoins 116 kb back at 133,303,117
+  // HG03139#2 leaves at 133,303,117 and rejoins 116 kb on at 133,419,104
   // across 115,754 bp, all of it between two records
   'chr10-jump': 'GRCh38#0#chr10',
-  // HG03209#1 leaves at 205,057,655 and rejoins at 205,057,319 across 16,449
+  // HG03209#1 leaves at 205,057,319 and rejoins at 205,057,655 across 16,449
   // bp, 371 bp of it stepped at the first record's end and 16,078 bp between
   // the records
   'chr2-replaced': 'GRCh38#0#chr2',
@@ -910,7 +910,7 @@ test('a hollow node of sequence not in the file is as thick as the haplotypes on
   expect(keySections).toContain('node-width')
 })
 
-test('HG03139#2 at chr10:133.41 Mb, which goes back 116 kb over the reference across 115,754 bp the file holds no step of, draws through a hollow node and claims no deletion', () => {
+test('HG03139#2 at chr10:133.41 Mb, which leaves 116 kb of the reference for 115,754 bp the file holds no step of, draws through a hollow node and claims no deletion', () => {
   const fold = atLocus('chr10-jump')
   expect(threadsOf(fold, 'HG03139#2')).toEqual([
     expect.stringMatching(/ hollow 115754 /),
