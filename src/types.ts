@@ -138,7 +138,7 @@ export interface GraphEdge {
   // reference it reports an inversion event over: which event, by its index
   // among the fold's events, whether the link leads into the stretch or out,
   // the stretch's bp, and how many of the haplotypes shown, the reference's
-  // aside, carry it
+  // aside, walk this link
   inversion?: {
     event: number
     into: boolean

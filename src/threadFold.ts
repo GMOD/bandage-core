@@ -1109,29 +1109,37 @@ export function foldedGraph(
             ids: new Set(
               branch.nodes.flatMap(member => idOf.get(member) ?? []),
             ),
+            first: idOf.get(branch.nodes[0] ?? ''),
+            last: idOf.get(branch.nodes.at(-1) ?? ''),
             bp: branch.refEnd - branch.refStart,
-            haplotypes: branch.haplotypes,
           },
         ]
       : [],
   )
-  // a link that turns strand with one end in an inversion's stretch: into it
-  // where it reaches the stretch read against the reference, out of it where
-  // it leaves the stretch so
-  const inversionOf = ({ from: a, to: b, fromStrand, toStrand }: GraphEdge) => {
+  // a link that turns strand with one end outside an inversion's stretch and
+  // the other on the stretch's own edge: into it at the far end of its last
+  // node, where a walk starts reading the stretch against the reference, out
+  // of it at the near end of its first, where that reading leaves. A turn
+  // that lands inside the stretch, as one of an overlapping inversion with
+  // other ends does, is neither. The count is of the haplotypes that walk
+  // the link, so it is of the turn drawn
+  const inversionOf = (
+    { from: a, to: b, fromStrand, toStrand }: GraphEdge,
+    haplotypes: number,
+  ) => {
     if (fromStrand === toStrand) {
       return undefined
     }
-    const found = inversions.find(({ ids }) => ids.has(a) !== ids.has(b))
-    return (
-      found && {
-        event: found.event,
-        into: found.ids.has(b) ? toStrand === '-' : fromStrand === '+',
-        bp: found.bp,
-        haplotypes: found.haplotypes,
-        of: shownHaplotypes,
+    for (const { event, ids, first, last, bp } of inversions) {
+      if (ids.has(a) !== ids.has(b)) {
+        const inside = ids.has(a) ? a : b
+        const farEnd = ids.has(a) ? fromStrand === '+' : toStrand === '-'
+        if (farEnd ? inside === last : inside === first) {
+          return { event, into: farEnd, bp, haplotypes, of: shownHaplotypes }
+        }
       }
-    )
+    }
+    return undefined
   }
   return {
     ...graph,
@@ -1197,7 +1205,7 @@ export function foldedGraph(
       }),
     edges: graph.edges.map((edge, i) => {
       const own = ownNotInGraph.get(i)
-      const inversion = inversionOf(edge)
+      const inversion = inversionOf(edge, linkHaplotypes[i]!.size)
       // spelled as the walk steps it, which loadGraph may have turned by
       // name where the link turns strand, so its head follows the walk
       return {
