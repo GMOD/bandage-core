@@ -132,6 +132,12 @@ reference outside the region, or the reference itself where the file holds more
 of it. Other line ends just stop. `ends: { show: false }` in the spec turns the
 tips off.
 
+On a fold, a haplotype that leaves the reference for a far end outside the
+region ends on the node of its own sequence there, tipped. Where its own
+sequence is under the fold's threshold, as a deletion's is, graph-fold steps a
+node of 0 bp where it leaves, which draws as a short stub off the band with the
+tip and states no length.
+
 ## Walk rows and departures
 
 A walk row is a bar for one haplotype, showing how much sequence it has across

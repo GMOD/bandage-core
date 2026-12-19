@@ -78,7 +78,13 @@ export function labelledNodeLengths(
   const lengths = new Map<string, number>()
   const walked = !!graph?.paths?.length
   for (const node of graph?.nodes ?? []) {
-    if ((nodeLengths && !(walked && isBackbone(node))) || node.placeholder) {
+    // a fold's node of 0 bp where a walk leaves the window states no length:
+    // the departure's own bp, under the threshold, are left out there
+    const endsOnly = node.length === 0 && node.continuesPastRead !== undefined
+    if (
+      ((nodeLengths && !(walked && isBackbone(node))) || node.placeholder) &&
+      !endsOnly
+    ) {
       lengths.set(node.id, node.length)
     }
   }

@@ -1,4 +1,5 @@
 import { fragmentRuns } from '@gmod/gfa-tabix'
+import { foldRuns } from '@jbrowse/graph-fold'
 
 import { drawn, orderedFigure } from '../scripts/fold-runs/drawn'
 import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
@@ -6,12 +7,18 @@ import { figureData } from './figureData'
 import { departureTable } from './gfa/departures'
 import { END_KINDS, cutEnds } from './gfa/walkRuns'
 import { absentHaplotypesText } from './graphKey'
+import { labelledNodeLengths } from './graphLabels'
 import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { drawnSpec } from './renderer/specFixtures.fixture'
-import { foldThreads, haplotypeOf, openBranchSpan } from './threadFold'
-import { foldThreadRuns } from './threadFoldRuns'
+import {
+  foldThreads,
+  foldedGraph,
+  haplotypeOf,
+  openBranchSpan,
+} from './threadFold'
+import { foldThreadRuns, threadRunsInput } from './threadFoldRuns'
 import { walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
 
@@ -19,6 +26,7 @@ import type { GraphTables } from './gfa/graphTables'
 import type { WalkEndTable } from './gfa/walkRuns'
 import type { ThreadEvent } from './threadFold'
 import type { Graph } from './types'
+import type { FoldedNode } from '@jbrowse/graph-fold'
 
 // Cuts of the hosted HPRC walk file for eight haplotypes: HLA class II at
 // chr6:32,484,416-32,514,438 with its abridged pieces left out and read in
@@ -238,32 +246,38 @@ test("a thread's folded-away line does not grow with a piece's own bp before its
   expect(lines(9000)).toEqual(lines(0))
 })
 
+// HLA-II's runs, its walk p's last end said to be a departure rejoining the
+// reference 50 kb past the read through 5 kb of its own, all in the file
+function departingRuns(p: number) {
+  const { refName, tables } = hostedTables('hla-ii-default')
+  const runs = fragmentRuns(tables, refName, [])
+  const { after } = runs.walks
+  const kinds = after.kinds.slice()
+  const pos = after.pos.slice()
+  const ownBp = after.ownBp.slice()
+  const missingBp = after.missingBp.slice()
+  const reversed = after.reversed.slice()
+  kinds[p] = END_KINDS.indexOf('beyond')
+  pos[p] = runs.drawn.end + 50_000
+  ownBp[p] = 5000
+  missingBp[p] = 0
+  reversed[p] = 0
+  return {
+    ...runs,
+    walks: {
+      ...runs.walks,
+      tailBp: runs.walks.tailBp.map((bp, q) => (q === p ? 0 : bp)),
+      after: { kinds, pos, ownBp, missingBp, reversed },
+    },
+  }
+}
+
 // chr18:20,790,049-20,930,049: a departure's own bp all past the read left
 // its open node at depth 0 when depth counted only bp inside the read
 test("an open branch's node counts the haplotypes that carry it, whose own bp lie past the read", () => {
   const { refName, tables } = hostedTables('hla-ii-default')
   const runs = fragmentRuns(tables, refName, [])
-  const { after } = runs.walks
-  const departing = (p: number) => {
-    const kinds = after.kinds.slice()
-    const pos = after.pos.slice()
-    const ownBp = after.ownBp.slice()
-    const missingBp = after.missingBp.slice()
-    const reversed = after.reversed.slice()
-    kinds[p] = END_KINDS.indexOf('beyond')
-    pos[p] = runs.drawn.end + 50_000
-    ownBp[p] = 5000
-    missingBp[p] = 0
-    reversed[p] = 0
-    return {
-      ...runs,
-      walks: {
-        ...runs.walks,
-        tailBp: runs.walks.tailBp.map((bp, q) => (q === p ? 0 : bp)),
-        after: { kinds, pos, ownBp, missingBp, reversed },
-      },
-    }
-  }
+  const departing = departingRuns
   const folds = runs.walks.names.map((_, p) =>
     foldThreadRuns(departing(p), 236),
   )
@@ -299,6 +313,62 @@ test("an open branch's node counts the haplotypes that carry it, whose own bp li
   expect(keyTexts.length).toBeGreaterThan(0)
   expect(keyTexts.filter(text => text.startsWith('0 '))).toEqual([])
   expect(opened.map(node => node.depth).filter(depth => depth < 1)).toEqual([])
+})
+
+// graph-fold's fold of departingRuns(p) for the first walk p it opens a node
+// for, the open node's name, and what foldedGraph draws of it, the fold's
+// node changed by `node`
+function openFold(node: (folded: FoldedNode) => FoldedNode) {
+  for (let p = 0; p < 8; p++) {
+    const read = threadRunsInput(departingRuns(p), 236)
+    const fold =
+      read.input &&
+      foldRuns(read.input, {
+        threshold: 236,
+        cluster: true,
+        openSites: [],
+        referenceRevisits: 0,
+      })
+    const open = fold?.folded
+      ? fold.branches.find(b => b.beyond !== undefined && b.nodes.length > 0)
+          ?.nodes[0]
+      : undefined
+    if (fold?.folded && open !== undefined && read.walks) {
+      const graph = foldedGraph(
+        {
+          ...fold,
+          nodes: fold.nodes.map(n => (n.name === open ? node(n) : n)),
+        },
+        {
+          name: 'hla-ii',
+          refName: read.refName,
+          tracks: read.walks,
+        },
+      )
+      return { p, graph, node: graph.nodes.find(n => n.name === open)! }
+    }
+  }
+  throw new Error('no walk opens a node')
+}
+
+// graph-fold 5 steps a node of 0 bp where a walk leaves the window through
+// own bp under the threshold, a deletion running past the edge, so its line
+// has a node to end on, with the arrow that it goes on
+test('a node of 0 bp a walk leaves the window by is walked by it, with its link, and goes on past the read', () => {
+  const { graph, node } = openFold(folded => ({ ...folded, sequenceLength: 0 }))
+  expect([node.length, node.depth, node.continuesPastRead]).toEqual([
+    0,
+    1,
+    'end',
+  ])
+  expect(
+    graph.edges
+      .filter(edge => edge.from === node.id || edge.to === node.id)
+      .map(edge => edge.passes),
+  ).toEqual([1]) // and states no length, which is of the departure's own bp left out
+  expect(
+    labelledNodeLengths(graph, { lengths: { show: true } }).has(node.id),
+  ).toBe(false)
 })
 
 test('a branch that continues past the window states its far breakpoint, past the window edge its refStart or refEnd stops at', () => {

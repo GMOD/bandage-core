@@ -788,9 +788,10 @@ const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
 // nodes make, and a path per thread that counts its haplotypes, each once
 // however many of its walks it holds. A node's depth is the haplotypes whose
 // threads step it and that walk 1 bp of it or more, of the reference in the
-// read, whichever way they read it, or of their own sequence wherever it lies.
-// A link's passes are the haplotypes whose threads step it and that walk 1 bp
-// or more of the node on each side of it the way the thread does, each once
+// read, whichever way they read it, or of their own sequence wherever it lies,
+// and all that step it where it is of 0 bp. A link's passes are the haplotypes
+// whose threads step it and that walk 1 bp or more of the node on each side of
+// it the way the thread does, or step it where it is of 0 bp, each once
 // however many of its walks or passes do
 export function foldedGraph(
   fold: FoldedThreads,
@@ -855,10 +856,13 @@ export function foldedGraph(
           ),
         ),
     )
+  // A node of 0 bp, where a walk leaves the window with nothing of its own
+  // there, has no bp to walk: a walk that steps it is on it
   const off = {
-    links: stepsWhere((step, length) => step.skippedBp >= length),
+    links: stepsWhere((step, length) => length > 0 && step.skippedBp >= length),
     nodes: stepsWhere(
-      (step, length) => step.skippedBp - (step.passedBp ?? 0) >= length,
+      (step, length) =>
+        length > 0 && step.skippedBp - (step.passedBp ?? 0) >= length,
     ),
     turned: stepsWhere((step, length) => {
       const turned = step.turnedBp ?? 0
