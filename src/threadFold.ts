@@ -762,12 +762,13 @@ const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
-// however many of its walks it holds. A node's depth is the haplotypes whose
-// threads step it and that walk 1 bp of it or more, of the reference in the
-// read, whichever way they read it, or of their own sequence wherever it lies.
-// A link's passes are the haplotypes whose threads step it and that walk 1 bp
-// or more of the node on each side of it the way the thread does, each once
-// however many of its walks or passes do
+// however many of its walks it holds. A node's depth is the haplotypes that
+// read 1 bp of it or more, of the reference in the read, whichever way they
+// read it and also where only a run the fold dropped reads it, or of their own
+// sequence wherever it lies, and of a zero-length reference node those whose
+// threads step it. A link's passes are the haplotypes whose threads step it
+// and that walk 1 bp or more of the node on each side of it the way the
+// thread does, each once however many of its walks or passes do
 export function foldedGraph(
   fold: FoldedThreads,
   {
@@ -815,7 +816,14 @@ export function foldedGraph(
   // the steps of each walk's thread over a node the walk itself reads
   // otherwise: in `links`, none of it the thread's way, so it takes no link
   // there; in `nodes`, none of it either way; in `turned`, more of it the other
-  // way, as an inversion under the threshold is
+  // way, as an inversion under the threshold is. Of a reference node or its
+  // inverted copy a walk reads none past its own end, `clippedBp`, and a
+  // zero-length one it reads where its thread steps it; of a node of its own
+  // sequence, `clippedBp` is that sequence past the read, which it has
+  const onReference = (folded: string) => {
+    const node = fold.nodes[index.get(folded) ?? -1]
+    return node?.kind === 'reference' || node?.invertedOf !== undefined
+  }
   const stepsWhere = (differs: (step: FoldedStep, length: number) => boolean) =>
     fold.walks.map(
       walk =>
@@ -829,8 +837,11 @@ export function foldedGraph(
     )
   const off = {
     links: stepsWhere((step, length) => step.skippedBp >= length),
-    nodes: stepsWhere(
-      (step, length) => step.skippedBp - (step.passedBp ?? 0) >= length,
+    nodes: stepsWhere((step, length) =>
+      onReference(step.node)
+        ? length > 0 &&
+          length - step.skippedBp - step.clippedBp + (step.passedBp ?? 0) <= 0
+        : step.skippedBp - (step.passedBp ?? 0) >= length,
     ),
     turned: stepsWhere((step, length) => {
       const turned = step.turnedBp ?? 0
@@ -921,6 +932,21 @@ export function foldedGraph(
     starts.push(thread.start)
     ends.push(thread.end ?? Number.NaN)
   }
+  // a reference node a walk reads only in runs the fold dropped, where its
+  // thread has no step: the walk is among its walkers, and walks it against
+  // the reference where it reads more of it reverse complemented
+  fold.walks.forEach((walk, w) => {
+    for (const { node, passedBp, reversedBp } of walk.passedNodes ?? []) {
+      const i = index.get(node)
+      if (i !== undefined) {
+        const haplotype = tracks[w]!.haplotype
+        through.set(i, (through.get(i) ?? new Set<string>()).add(haplotype))
+        if (reversedBp > passedBp - reversedBp) {
+          against.set(i, (against.get(i) ?? new Set<string>()).add(haplotype))
+        }
+      }
+    }
+  })
   const tables: GraphTables = {
     nodes: {
       names: fold.nodes.map(node => node.name),

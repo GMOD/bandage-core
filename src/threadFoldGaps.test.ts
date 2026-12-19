@@ -385,9 +385,10 @@ test('the links into and out of the run read backwards are turn arcs, and the ke
 
 type ToyDeparture = Departure
 
-// Tables of reference `ref#0#chr` over `nodes`, 1 kb each laid end to end in
-// their order, and walk records over them, each a contig range and steps, a
-// reversed step behind a dash, with the departures between them
+// Tables of reference `ref#0#chr` over `nodes`, 1 kb each unless `lengths`
+// says otherwise, laid end to end in their order, and walk records over them,
+// each a contig range and steps, a reversed step behind a dash, with the
+// departures between them
 function toyTables(
   names: readonly string[],
   records: readonly (readonly [
@@ -397,8 +398,11 @@ function toyTables(
     steps: string,
   ])[],
   departures: readonly ToyDeparture[],
+  lengths: Readonly<Record<string, number>> = {},
 ): GraphTables {
   const at = new Map(names.map((name, i) => [name, i]))
+  const bp = names.map(name => lengths[name] ?? 1000)
+  const starts = bp.map((_, i) => bp.slice(0, i).reduce((a, b) => a + b, 0))
   const steps = records.map(([, , , route]) => route.split(' '))
   const flat = steps.flat()
   const nodeOf = (step: string) => at.get(step.replace(/^-/, ''))!
@@ -420,9 +424,9 @@ function toyTables(
   return {
     nodes: {
       names: [...names],
-      lengths: Int32Array.from(names, () => 1000),
+      lengths: Int32Array.from(bp),
       refs: Int32Array.from(names, () => 0),
-      starts: Float64Array.from(names, (_, i) => 1000 * i),
+      starts: Float64Array.from(starts),
       ranks: Int32Array.from(names, () => 0),
       refNames: ['ref#0#chr'],
     },
@@ -438,7 +442,7 @@ function toyTables(
       offsets: Int32Array.from(offsets),
       steps: Int32Array.from(flat, nodeOf),
       reversed: Uint8Array.from(flat, step => (step.startsWith('-') ? 1 : 0)),
-      refStarts: Float64Array.from(flat, step => 1000 * nodeOf(step)),
+      refStarts: Float64Array.from(flat, step => starts[nodeOf(step)]!),
     },
     departures: departureTable([...departures]),
     revisited: 0,
@@ -591,6 +595,82 @@ test('a gap joined forward to forward is one plain link holding its bp across wh
   expect(keyRows).not.toContain('turns')
   expect(keyRows).not.toContain('skips')
 })
+
+// h1 is two records of contig ctg1: forward to the end of a, and from the end
+// of c, 100 bp, back to its start and on forward over d, 300 bp of the contig
+// between them that the file holds no step of, as one departure states it.
+// So HG02583#1 was at chr22:23.97 Mb, where its two records were joined and
+// the node it reads back over said "463 haplotypes" with 464 walking it
+const backwardsAfterGap = () =>
+  toyTables(
+    ['a', 'b', 'c', 'd'],
+    [
+      ['ref#0#chr', 0, 3100, 'a b c d'],
+      ['h1#1#ctg1', 0, 1000, 'a'],
+      ['h1#1#ctg1', 1300, 2400, '-c d'],
+      ['h2#1#ctg1', 0, 3100, 'a b c d'],
+    ],
+    [
+      departure({
+        hapStart: 1000,
+        leavePos: 1000,
+        rejoinPos: 2100,
+        rejoinReversed: true,
+      }),
+    ],
+    { c: 100 },
+  )
+
+const all = ['h1#1', 'h2#1', 'ref']
+
+test.each([
+  [
+    50,
+    [
+      ['a', 0, 1000, all],
+      ['b', 1000, 1000, ['h2#1', 'ref']],
+      ['c', 2000, 100, all],
+      ['d', 2100, 1000, all],
+    ],
+    ['a', 'c', 'd'],
+  ],
+  [
+    200,
+    [
+      ['a', 0, 1000, all],
+      ['b~c', 1000, 1100, all],
+      ['d', 2100, 1000, all],
+    ],
+    ['a', 'd'],
+  ],
+])(
+  'a haplotype whose records are joined across a gap is among the walkers of each reference node it reads, also of the one it reads back over after the gap, under %i bp',
+  (belowBp, walked, stops) => {
+    const fold = foldThreads(
+      loadGraph(backwardsAfterGap(), 'cut', { referencePath: 'ref#0#chr' }),
+      belowBp,
+    )
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    expect(
+      fold.graph.nodes.map(node => [
+        node.name,
+        node.stable?.start,
+        node.length,
+        node.walkedBy?.toSorted(),
+      ]),
+    ).toEqual(walked)
+    // h1 is one thread, and under 200 bp its run back over c is dropped, so
+    // it has no stop on b~c
+    const nameOf = new Map(fold.graph.nodes.map(n => [n.id, n.name]))
+    expect(
+      fold.graph
+        .paths!.filter(path => path.name.startsWith('h1#'))
+        .map(path => path.nodeIds.map(id => nameOf.get(id))),
+    ).toEqual([stops])
+  },
+)
 
 test('a link across a gap is spelled the way the walk steps it, so its head follows the walk, where loadGraph would spell it the other way', async () => {
   const { graph, batch } = await drawnFold(invertedGaps(), 'ref#0#chr', 200)
