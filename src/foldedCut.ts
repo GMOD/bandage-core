@@ -44,8 +44,9 @@ export const foldsThreads = (foldBelowBp: number, threads: boolean) =>
  * an end no link meets is kept however short, as one running out of the
  * window. A cut whose text says every bubble under its window is whole
  * (`Graph.wholeBubbles`), as an anchored tier's does, folds such an allele by
- * its length like any other. Either way a small skip that is the only link
- * between two kept pieces stays
+ * its length like any other, save one holding a segment of a moved component
+ * (`GraphNode.moved`), whose links to the rest of it the cut lacks. Either way
+ * a small skip that is the only link between two kept pieces stays
  *
  * @category Figures
  */

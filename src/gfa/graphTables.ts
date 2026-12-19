@@ -212,9 +212,10 @@ export const REVISITED_TAG = 'rv'
 
 // The header tag @gmod/gfa-tabix's anchored cut states, `wb:i:1`: it holds
 // every bubble under its window whole, so an allele end no link meets is a
-// dead end of the graph and not one running out of the cut. A cut that hops
-// along links, as a contig layout's does, can stop partway through an allele
-// and states none
+// dead end of the graph and not one running out of the cut, save on a
+// segment it tags `mv:i:1`, whose links to the rest of its moved component it
+// lacks. A cut that hops along links, as a contig layout's does, can stop
+// partway through an allele and states none
 export const WHOLE_BUBBLES_TAG = 'wb'
 
 export const revisitedTag = (revisited: number) =>

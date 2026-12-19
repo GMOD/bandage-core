@@ -172,6 +172,33 @@ test('an allele with a link-less end folds by its length when the cut says its b
   expect(offReferenceNames(foldedCut(whole, 500, { region }))).toEqual(['y'])
 })
 
+// The demo's fine tier at chr1:2.7-3.0 Mb, folded under 2,671 bp: HG00128's
+// s650015, 221 bp of a component gfa-to-tabix moved to its own coordinates,
+// comes tagged `mv:i:1` with no link at its start, which in the whole graph
+// joins the rest of that component. Here m, 300 bp, is such a stub and x, as
+// short, is not
+const MOVED = `${WHOLE}
+S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
+S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0
+S\tc\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:2000\tSR:i:0
+S\tm\t*\tLN:i:300\tSN:Z:HG1#1#chr1\tSO:i:5000\tSR:i:1\tmv:i:1
+S\tx\t*\tLN:i:300\tSN:Z:HG2#1#chr1\tSO:i:7000\tSR:i:1
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\ta\t+\tm\t+\t0M
+L\tb\t+\tx\t+\t0M`
+
+test('a stub of a moved component with a link-less end is kept however short, though the cut says its bubbles are whole', () => {
+  const graph = loadGraph(MOVED, 'toy')
+  expect(graph.wholeBubbles).toBe(true)
+  expect(graph.nodes.find(n => n.name === 'm')!.moved).toBe(true)
+  expect(
+    offReferenceNames(
+      foldedCut(graph, 500, { region: { start: 0, end: 3000 } }),
+    ),
+  ).toEqual(['m'])
+})
+
 // The hosted tier at chr1:1-30 Mb, folded under 156,757 bp: seven alleles
 // reached the reference only through s670871 to s670874, which skips 15,935
 // bp of one haplotype. Here x, 800 bp, hangs off p, which reaches q, and so

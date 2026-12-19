@@ -240,7 +240,8 @@ export interface Graph {
   revisited?: number
   // set where the cut says it holds every bubble under its window whole, the
   // header's WHOLE_BUBBLES_TAG: an allele end no link meets is a dead end of
-  // the graph, not one running out of the cut (foldVariants' `wholeBubbles`)
+  // the graph, not one running out of the cut (foldVariants' `wholeBubbles`),
+  // save on a segment of a moved component (`GraphNode.moved`)
   wholeBubbles?: boolean
   // set where a node's depth is one its file states, a dp/DP tag or an
   // RC/FC/KC count over its length, and not a count of the walks through it
