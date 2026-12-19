@@ -16,7 +16,7 @@ import { pushTo } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
 
 import type { GraphTables } from './gfa/graphTables'
-import type { PathEnd, PathEnds } from './gfa/walkRuns'
+import type { EndKind, PathEnd, PathEnds } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
@@ -28,6 +28,7 @@ import type {
   FoldedNode,
   FoldedStep,
   FoldedWalk,
+  WalkEnds,
 } from '@jbrowse/graph-fold'
 
 // A graph with walks at a size no pane can show step by step: graph-fold
@@ -160,6 +161,26 @@ function foldEnds(rows: readonly PathEnds[]) {
     missingBp: Float64Array.from(rows, row => row[side].missingBp),
   })
   return { before: table('before'), after: table('after') }
+}
+
+// What lies past walk `w`'s end on `side`, as graph-fold's ends state it
+export interface WalkEnd {
+  kind: EndKind
+  ownBp: number
+  missingBp: number
+}
+
+export function walkEndAt(
+  ends: WalkEnds | undefined,
+  w: number,
+  side: 'before' | 'after',
+): WalkEnd | undefined {
+  const table = ends?.[side]
+  const at = table?.kinds[w]
+  const kind = typeof at === 'number' ? END_KINDS[at] : at
+  return table && kind
+    ? { kind, ownBp: table.ownBp[w]!, missingBp: table.missingBp[w]! }
+    : undefined
 }
 
 // What a walk with no step on the reference has past its ends: nothing
@@ -808,6 +829,7 @@ export function foldedGraph(
     ownRuns,
     referenceGoesOn,
     gaps = [],
+    endOf,
   }: {
     name: string
     refName: string
@@ -816,6 +838,8 @@ export function foldedGraph(
     // the stretches of contig between joined records, each folded as a
     // length-only node of its name (joinRecords)
     gaps?: readonly ContigGap[]
+    // what lies past each walk's ends, the walk by its index in `tracks`
+    endOf?: (walk: number, side: 'before' | 'after') => WalkEnd | undefined
     stepless?: number
     departing?: readonly string[]
     sites?: FoldStep['sites']
@@ -1161,9 +1185,38 @@ export function foldedGraph(
     }
     return undefined
   }
-  // the stretches of contig between joined records a node holds, itself or
-  // folded into it, and hollow where each haplotype walking it lacks all of
-  // its own stretch there
+  // the own bp of a departure past the window that a walk's file lacks some
+  // of, on the node of 1 bp or more the walk leaves the window by: the
+  // departure's own bp and the bp of them the file lacks, from the end of the
+  // walk's record it leaves by. Under the threshold its node is of 0 bp and
+  // holds none of them
+  const openOf = new Map<string, Omit<ContigGap, 'name'>[]>()
+  fold.walks.forEach((walk, w) => {
+    const sequence = fold.tracks[walk.track]?.sequence ?? []
+    for (const side of ['before', 'after'] as const) {
+      const step = side === 'before' ? sequence[0] : sequence.at(-1)
+      const back = !!step?.startsWith('-') && !index.has(step)
+      const node = step && (back ? step.slice(1) : step)
+      const end = node && pastRead.has(node) ? endOf?.(w, side) : undefined
+      if (
+        node &&
+        end?.kind === 'beyond' &&
+        (lengthOf.get(node) ?? 0) > 0 &&
+        end.ownBp > 0 &&
+        end.missingBp > 0
+      ) {
+        pushTo(openOf, node, {
+          haplotype: haplotypeName(tracks[w]?.name ?? ''),
+          length: end.ownBp,
+          missingBp: Math.min(end.missingBp, end.ownBp),
+        })
+      }
+    }
+  })
+  // the stretches a node holds, itself or folded into it, of contig between
+  // joined records and of a departure past the window the file lacks some of,
+  // and hollow where each haplotype walking it lacks all of its own stretch
+  // there
   const gapOf = new Map(gaps.map(gap => [gap.name, gap]))
   const notInFileOf = (
     nodeName: string,
@@ -1171,7 +1224,10 @@ export function foldedGraph(
   ) => {
     const held = [
       ...new Set([nodeName, ...(fold.members[nodeName] ?? [])]),
-    ].flatMap(member => gapOf.get(member) ?? [])
+    ].flatMap(member => {
+      const gap = gapOf.get(member)
+      return [...(gap ? [gap] : []), ...(openOf.get(member) ?? [])]
+    })
     const lacks = (walker: string) =>
       held.some(
         gap =>
@@ -1361,6 +1417,7 @@ export function foldThreads(
       stepless,
       referenceGoesOn,
       gaps,
+      ends,
     }: NonNullable<typeof read>,
   ): ThreadFoldResult => {
     const folded = foldedGraph(kept, {
@@ -1369,6 +1426,7 @@ export function foldThreads(
       referencePath,
       tracks,
       gaps,
+      endOf: (w, side) => walkEndAt(ends, w, side),
       stepless,
       departing: graph.departures?.names,
       sites,

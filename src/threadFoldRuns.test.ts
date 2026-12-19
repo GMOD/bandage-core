@@ -8,6 +8,7 @@ import { departureTable } from './gfa/departures'
 import { END_KINDS, cutEnds } from './gfa/walkRuns'
 import { absentHaplotypesText } from './graphKey'
 import { labelledNodeLengths } from './graphLabels'
+import { notInFileText, placeholderHoverText } from './hoverText'
 import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
@@ -317,8 +318,11 @@ test("an open branch's node counts the haplotypes that carry it, whose own bp li
 
 // graph-fold's fold of departingRuns(p) for the first walk p it opens a node
 // for, the open node's name, and what foldedGraph draws of it, the fold's
-// node changed by `node`
-function openFold(node: (folded: FoldedNode) => FoldedNode) {
+// node changed by `node` and the walks' ends as `endOf` states them
+function openFold(
+  node: (folded: FoldedNode) => FoldedNode = folded => folded,
+  endOf?: Parameters<typeof foldedGraph>[1]['endOf'],
+) {
   for (let p = 0; p < 8; p++) {
     const read = threadRunsInput(departingRuns(p), 236)
     const fold =
@@ -343,6 +347,7 @@ function openFold(node: (folded: FoldedNode) => FoldedNode) {
           name: 'hla-ii',
           refName: read.refName,
           tracks: read.walks,
+          ...(endOf ? { endOf } : {}),
         },
       )
       return { p, graph, node: graph.nodes.find(n => n.name === open)! }
@@ -369,6 +374,31 @@ test('a node of 0 bp a walk leaves the window by is walked by it, with its link,
   expect(
     labelledNodeLengths(graph, { lengths: { show: true } }).has(node.id),
   ).toBe(false)
+})
+
+// graph-fold 5 opens a departure past the window whose own bp the file lacks
+// some or all of, a node of all its own bp; its walks' ends say how much of
+// each walk's own bp the file lacks
+test("an open node is hollow where its walk's file lacks all of the departure's own bp, and otherwise drawn as any node, each hovered with how much is not in the file", () => {
+  const lacking = (missingBp: number) =>
+    openFold(undefined, (w, side) =>
+      side === 'after' && w > 0
+        ? { kind: 'beyond', ownBp: 5000, missingBp }
+        : undefined,
+    ).node
+  const all = lacking(5000)
+  const part = lacking(1200)
+  expect([all.placeholder, notInFileText(all)]).toEqual([
+    true,
+    expect.stringMatching(/: 5\.0 kb here, not in the file$/),
+  ])
+  expect(placeholderHoverText(all)).toBe(notInFileText(all))
+  expect([part.placeholder, notInFileText(part)]).toEqual([
+    undefined,
+    expect.stringMatching(/: 5,000 bp here, 1,200 bp of it not in the file$/),
+  ])
+  // a walk whose file holds all of it says nothing of the file
+  expect(lacking(0).notInFile).toBeUndefined()
 })
 
 test('a branch that continues past the window states its far breakpoint, past the window edge its refStart or refEnd stops at', () => {

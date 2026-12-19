@@ -12,6 +12,7 @@ import {
   haplotypeOf,
   recordJoin,
   threadEvents,
+  walkEndAt,
 } from './threadFold'
 import { pushTo } from './util/groups'
 
@@ -335,6 +336,7 @@ export function foldThreadRunsInput(
       departing,
       referenceGoesOn,
       gaps,
+      input,
     }: NonNullable<typeof ready>,
   ): ThreadRunsFoldResult => {
     const graph = foldedGraph(kept, {
@@ -343,6 +345,9 @@ export function foldThreadRunsInput(
       referencePath,
       tracks: walks,
       gaps,
+      // the runs' ends are of the walks after the reference
+      endOf: (w, side) =>
+        w === 0 ? undefined : walkEndAt(input.ends, w - 1, side),
       departing,
       sites,
       foldedSites: foldedSitesOf(kept),

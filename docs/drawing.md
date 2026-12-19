@@ -136,7 +136,9 @@ On a fold, a haplotype that leaves the reference for a far end outside the
 region ends on the node of its own sequence there, tipped. Where its own
 sequence is under the fold's threshold, as a deletion's is, graph-fold steps a
 node of 0 bp where it leaves, which draws as a short stub off the band with the
-tip and states no length.
+tip and states no length. The node of a departure whose own sequence the file
+lacks some of carries `notInFile` from the end of each walk on it, and is hollow
+where every one lacks all of its own, as a joined gap's node is below.
 
 ## Walk rows and departures
 
