@@ -48,17 +48,40 @@ import type { Graph, GraphEdge, GraphNode } from './types'
 export function foldVariants(
   graph: Graph,
   belowBp: number,
-  {
-    cut = false,
-    wholeBubbles = false,
-  }: { cut?: boolean; wholeBubbles?: boolean } = {},
+  options: FoldOptions = {},
 ): Graph {
+  return foldedVariants(graph, belowBp, options).graph
+}
+
+interface FoldOptions {
+  cut?: boolean
+  wholeBubbles?: boolean
+}
+
+// Where a site the fold hid lands on the reference
+export interface HiddenSite {
+  start: number
+  end: number
+}
+
+// foldVariants, and the sites it hid as the render-time collapse counts sites
+// (levelOfDetail.ts unitsOf): a set of off-reference segments that links
+// among them join, every one of them folded, or a link between two reference
+// segments that skips reference, dropped. A site is placed by the reference
+// positions its links land on; one landing on none, or on two sequences, is
+// not placed, and a set the fold kept part of hides no site, its kept part
+// being drawn.
+export function foldedVariants(
+  graph: Graph,
+  belowBp: number,
+  { cut = false, wholeBubbles = false }: FoldOptions = {},
+): { graph: Graph; hidden: HiddenSite[] } {
   if (
     !(belowBp > 0) ||
     graph.paths?.length ||
     !graph.nodes.some(node => isBackbone(node))
   ) {
-    return graph
+    return { graph, hidden: [] }
   }
   const { nodes, edges } = readForward(graph)
   const index = new Map(nodes.map((node, i) => [node.id, i]))
@@ -129,7 +152,81 @@ export function foldVariants(
   const keptEdges = edges.flatMap((edge, k) =>
     bridging.has(k) ? [{ ...edge, foldBridge: true }] : keeps[k] ? [edge] : [],
   )
-  return mergeAlleleRuns({ ...graph, nodes, edges: keptEdges }, kept, allele)
+  return {
+    graph: mergeAlleleRuns({ ...graph, nodes, edges: keptEdges }, kept, allele),
+    hidden: hiddenSites(
+      nodes,
+      sides,
+      ends,
+      kept,
+      k => keeps[k]! || bridging.has(k),
+    ),
+  }
+}
+
+// The sites a fold hid (foldedVariants): each set of off-reference segments
+// joined among themselves that it folded whole, by the reference its links
+// land on, and each link between reference segments it dropped
+function hiddenSites(
+  nodes: GraphNode[],
+  sides: { from: Side; to: Side }[],
+  ends: (number | undefined)[][],
+  kept: Uint8Array,
+  keptLink: (k: number) => boolean,
+): HiddenSite[] {
+  const off = (i: number) => !isBackbone(nodes[i]!)
+  const { find, join } = disjointSets(nodes.length)
+  for (const [a, b] of ends) {
+    if (a !== undefined && b !== undefined && off(a) && off(b)) {
+      join(a, b)
+    }
+  }
+  const folded = new Map<number, boolean>()
+  nodes.forEach((_, i) => {
+    if (off(i)) {
+      const set = find(i)
+      folded.set(set, (folded.get(set) ?? true) && !kept[i])
+    }
+  })
+  const lands = new Map<number, { refName: string; at: number }[]>()
+  const hidden: HiddenSite[] = []
+  const place = (i: number, side: Side) =>
+    position(nodes[i]!.stable!, nodes[i]!, side)
+  ends.forEach(([a, b], k) => {
+    if (a === undefined || b === undefined) {
+      return
+    }
+    const { from, to } = sides[k]!
+    if (off(a) !== off(b)) {
+      const [set, reference, side] = off(a)
+        ? [find(a), b, to]
+        : [find(b), a, from]
+      const held = lands.get(set) ?? []
+      held.push({
+        refName: nodes[reference]!.stable!.refName,
+        at: place(reference, side),
+      })
+      lands.set(set, held)
+    } else if (!off(a) && !keptLink(k)) {
+      const [x, y] = [place(a, from), place(b, to)]
+      hidden.push({ start: Math.min(x, y), end: Math.max(x, y) })
+    }
+  })
+  for (const [set, landings] of lands) {
+    const { refName } = landings[0]!
+    if (folded.get(set) && landings.every(l => l.refName === refName)) {
+      hidden.push(
+        landings.reduce(
+          (site, { at }) => ({
+            start: Math.min(site.start, at),
+            end: Math.max(site.end, at),
+          }),
+          { start: Infinity, end: -Infinity },
+        ),
+      )
+    }
+  }
+  return hidden
 }
 
 // The small skips a fold has to keep, shortest first: those joining what the

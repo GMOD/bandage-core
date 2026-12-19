@@ -344,11 +344,63 @@ test('a graph without walks folds its small alleles and is clipped, as before', 
   const region = { start: 0, end: 4001 }
   const cut = foldedCut(plain, 500, { region })
   expect(cut).toEqual({
-    graph: clipToWindow(foldVariants(plain, 500, { cut: true }), region, 500),
+    graph: {
+      ...clipToWindow(foldVariants(plain, 500, { cut: true }), region, 500),
+      variantFold: { belowBp: 500, foldedSites: 0 },
+    },
     foldedBelowBp: 500,
     foldRefusal: undefined,
     threadEvents: undefined,
     unfoldedGraph: undefined,
+  })
+})
+
+// The hosted tier at chr1:1-30 Mb folds hundreds of alleles under 162,162 bp
+// where the drawing collapses none, and the key said nothing of them. A site
+// is counted as the drawing's collapse counts one: x, folded; y1, y2 and z,
+// one allele and another inside it, folded whole; the 100 bp skip from a to
+// c, dropped. big is kept, so w inside it hides no site of its own, and q
+// lands past the region
+const HIDING = `${WHOLE}
+S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
+S\tb\t*\tLN:i:100\tSN:Z:chr1\tSO:i:1000\tSR:i:0
+S\tc\t*\tLN:i:900\tSN:Z:chr1\tSO:i:1100\tSR:i:0
+S\td\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:2000\tSR:i:0
+S\te\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:3000\tSR:i:0
+S\tx\t*\tLN:i:100\tSN:Z:HG1#1#chr1\tSO:i:0\tSR:i:1
+S\ty1\t*\tLN:i:100\tSN:Z:HG2#1#chr1\tSO:i:0\tSR:i:1
+S\ty2\t*\tLN:i:50\tSN:Z:HG2#1#chr1\tSO:i:100\tSR:i:1
+S\tz\t*\tLN:i:30\tSN:Z:HG3#1#chr1\tSO:i:0\tSR:i:2
+S\tbig\t*\tLN:i:800\tSN:Z:HG4#1#chr1\tSO:i:0\tSR:i:1
+S\tw\t*\tLN:i:20\tSN:Z:HG5#1#chr1\tSO:i:0\tSR:i:2
+S\tq\t*\tLN:i:10\tSN:Z:HG6#1#chr1\tSO:i:0\tSR:i:1
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\tc\t+\td\t+\t0M
+L\td\t+\te\t+\t0M
+L\ta\t+\tx\t+\t0M
+L\tx\t+\tc\t+\t0M
+L\ta\t+\tc\t+\t0M
+L\tc\t+\ty1\t+\t0M
+L\ty1\t+\ty2\t+\t0M
+L\ty2\t+\td\t+\t0M
+L\ty1\t+\tz\t+\t0M
+L\tz\t+\ty2\t+\t0M
+L\td\t+\tbig\t+\t0M
+L\tbig\t+\te\t+\t0M
+L\tbig\t+\tw\t+\t0M
+L\tw\t+\tbig\t-\t0M
+L\te\t+\tq\t+\t0M`
+
+test('a graph without walks says how many sites its fold hid in the region, each set of off-reference segments folded whole and each dropped skip once', () => {
+  const cut = foldedCut(loadGraph(HIDING, 'toy'), 500, {
+    region: { start: 0, end: 3000 },
+  })
+  expect(offReferenceNames(cut)).toEqual(['big'])
+  expect(cut.graph.variantFold).toEqual({ belowBp: 500, foldedSites: 3 })
+  expect(foldedCut(loadGraph(HIDING, 'toy'), 500).graph.variantFold).toEqual({
+    belowBp: 500,
+    foldedSites: 4,
   })
 })
 

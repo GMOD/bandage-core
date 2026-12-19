@@ -7,6 +7,7 @@ import { hollowStatusOf } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
+import { foldedCut } from './foldedCut'
 import { exonStretches } from './genes/exonOutline'
 import { departureTable } from './gfa/departures'
 import { gfaGraph } from './gfa/gfaTables'
@@ -2057,6 +2058,48 @@ test('the key names the sites a drawing folds in one line, and has none for a sk
     texts(SMALL, { ...smallSites(), spec: SMALL_NODES }),
   ).not.toContainEqual(expect.stringMatching(/folded|not drawn|too small/))
   expect(census(keyed, batch, smallSites())).toEqual({ extra: [], missing: [] })
+})
+
+// The hosted tier at chr1:1-30 Mb: the cut's fold left the drawing nothing to
+// collapse, and the key said nothing of the alleles it folded. x, 100 bp,
+// folds under 500 bp; the drawing draws the reference whole
+test('the sites a fold of a graph without walks hid in its region are counted in the hidden line, with those the drawing collapses', () => {
+  const cut = foldedCut(
+    loadGraph(
+      [
+        'H\tVN:Z:1.0\twb:i:1',
+        'S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0',
+        'S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0',
+        'S\tx\t*\tLN:i:100\tSN:Z:HG1#1#chr1\tSO:i:0\tSR:i:1',
+        'L\ta\t+\tb\t+\t0M',
+        'L\ta\t+\tx\t+\t0M',
+        'L\tx\t+\tb\t+\t0M',
+      ].join('\n'),
+      'toy',
+    ),
+    500,
+    { region: { start: 0, end: 2000 } },
+  ).graph
+  expect(cut.nodes.map(n => n.name)).toEqual(['a'])
+  expect(texts(cut).filter(text => text.includes('hidden'))).toEqual([
+    '1 variant under 500 bp hidden',
+  ])
+  // two sites the drawing collapses under 12 bp and three the fold hid: one
+  // line, the larger of the two sizes
+  const { layout, batch } = drawn(SMALL, smallSites())
+  const hiddenLine = (belowBp: number) =>
+    graphKey({ ...SMALL, variantFold: { belowBp, foldedSites: 3 } }, layout, {
+      spec: sceneSpec(SMALL),
+      marks: drawnMarks([batch]),
+    })
+      .flatMap(s => s.entries.map(e => e.text))
+      .filter(text => text.includes('hidden'))
+  expect(hiddenLine(8)).toEqual([
+    '5 variants under 12 bp hidden, 1 in most haplotypes',
+  ])
+  expect(hiddenLine(500)).toEqual([
+    '5 variants under 500 bp hidden, 1 in most haplotypes',
+  ])
 })
 
 // what a host says outside the key of the nodes and skips a drawing folds

@@ -246,6 +246,10 @@ export interface Graph {
   // set where a node's depth is one its file states, a dp/DP tag or an
   // RC/FC/KC count over its length, and not a count of the walks through it
   depthStated?: boolean
+  // set by foldedCut on a graph without walks that foldVariants folded: the
+  // size it folded under, and the sites it hid in the cut's region, as the
+  // render-time collapse counts sites (foldedVariants)
+  variantFold?: { belowBp: number; foldedSites: number }
   // set by foldThreads: the size under which differences between walks were
   // merged into the reference, the haplotypes and the walk records its
   // threads stand for, a haplotype in pieces being one haplotype and several

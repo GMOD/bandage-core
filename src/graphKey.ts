@@ -1157,6 +1157,9 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
     ),
   )
   const threadFolded = graph.threadFold?.foldedSites
+  // the sites a graph without walks folded before it was drawn, none of which
+  // the drawing's collapse can hold, since the fold left nothing of them
+  const variantSites = graph.variantFold?.foldedSites ?? 0
   const keysCounts = o.counts ?? true
   return graph.threadFold
     ? [
@@ -1182,14 +1185,14 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
           ),
         ),
       ]
-    : keysCounts && o.marks.foldedSites.size > 0
+    : keysCounts && variantSites + o.marks.foldedSites.size > 0
       ? [
           entry(
             'folded',
             foldedSitesText(
-              o.marks.foldedSites.size,
+              variantSites + o.marks.foldedSites.size,
               [...o.marks.foldedSites.values()].filter(Boolean).length,
-              o.marks.foldedUnderBp,
+              Math.max(graph.variantFold?.belowBp ?? 0, o.marks.foldedUnderBp),
             ),
           ),
         ]

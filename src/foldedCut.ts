@@ -1,4 +1,4 @@
-import { foldVariants } from './foldVariants'
+import { foldedVariants } from './foldVariants'
 import { clipToWindow } from './layout/trimToWindow'
 import { foldThreads } from './threadFold'
 
@@ -38,7 +38,8 @@ export const foldsThreads = (foldBelowBp: number, threads: boolean) =>
  *
  * The fold step: walks folded to threads from THREAD_FOLD_MIN_BP, or drawn
  * whole with graph-fold's reason; a graph without walks folds its small alleles
- * into the reference, clipped to its region
+ * into the reference, clipped to its region, and says in `Graph.variantFold`
+ * how many sites it hid there
  *
  * The graph is taken for a cut whose alleles may leave it, so an allele with
  * an end no link meets is kept however short, as one running out of the
@@ -71,18 +72,30 @@ export function foldedCut(
     graph.paths?.some(path => path.nodeIds.length > 0)
       ? foldThreads(graph, foldBelowBp, { sites, encoding })
       : undefined
-  const folded = walked
-    ? (threaded?.graph ?? graph)
-    : foldBelowBp > 0
-      ? foldVariants(graph, foldBelowBp, {
+  const variants =
+    !walked && foldBelowBp > 0
+      ? foldedVariants(graph, foldBelowBp, {
           cut: true,
           wholeBubbles: graph.wholeBubbles,
         })
-      : graph
+      : undefined
+  const folded = walked
+    ? (threaded?.graph ?? graph)
+    : (variants?.graph ?? graph)
   return {
     graph:
-      region && folded !== graph && !walked
-        ? clipToWindow(folded, region, foldBelowBp)
+      variants && folded !== graph
+        ? {
+            ...(region ? clipToWindow(folded, region, foldBelowBp) : folded),
+            variantFold: {
+              belowBp: foldBelowBp,
+              foldedSites: variants.hidden.filter(
+                site =>
+                  !region ||
+                  (site.start >= region.start && site.end <= region.end),
+              ).length,
+            },
+          }
         : folded,
     foldedBelowBp: folded === graph ? undefined : foldBelowBp,
     foldRefusal: threaded?.folded === false ? threaded.reason : undefined,
