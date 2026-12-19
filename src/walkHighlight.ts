@@ -22,6 +22,7 @@ import { rampPieces } from './referenceRampCss'
 import { FADED_ALPHA, NOT_LOADED_COLOR, abgrHex } from './renderer/colorBits'
 import { graphFields, graphPaint } from './renderer/graphPaint'
 import { threadsPasses } from './renderer/walkLanes'
+import { haplotypeName } from './threadFold'
 import { ownStrand } from './util/geometry'
 import { pushTo } from './util/groups'
 import { encodingStops, resolveEncoding, splitFamilies } from './walkEncoding'
@@ -341,15 +342,20 @@ function highlightOf(
   const walked = readsFromEnd ? alongContig.toReversed() : alongContig
   const bp = walked.reduce((sum, piece) => sum + bpOf(piece), 0)
   const unloaded = (id: string) => byId.get(id)?.placeholder === true
-  const notInFile = (id: string) => byId.get(id)?.notInFile === true
-  const bpOfNodes = (counted: (id: string) => boolean) =>
+  const notInFile = (id: string) => byId.get(id)?.notInFile !== undefined
+  const bpOfNodes = (bpOn: (id: string) => number) =>
     walked.reduce(
       (sum, piece) =>
-        sum +
-        piece.nodeIds.reduce(
-          (run, id) => run + (counted(id) ? lengthOf(id) : 0),
-          0,
-        ),
+        sum + piece.nodeIds.reduce((run, id) => run + bpOn(id), 0),
+      0,
+    )
+  // the walk's bp the file holds no step of on a node of its contig between
+  // two joined records
+  const haplotype = haplotypeName(name)
+  const missingOn = (id: string) =>
+    (byId.get(id)?.notInFile ?? []).reduce(
+      (sum, stretch) =>
+        sum + (stretch.haplotype === haplotype ? stretch.missingBp : 0),
       0,
     )
   // from the first piece's start to the furthest piece's end, gaps included
@@ -519,8 +525,10 @@ function highlightOf(
       0,
     ),
     bp,
-    unloadedBp: bpOfNodes(id => unloaded(id) && !notInFile(id)),
-    notInFileBp: bpOfNodes(notInFile),
+    unloadedBp: bpOfNodes(id =>
+      unloaded(id) && !notInFile(id) ? lengthOf(id) : 0,
+    ),
+    notInFileBp: bpOfNodes(missingOn),
     missingBp,
     ownBp,
     referencePath: graph.referencePath,

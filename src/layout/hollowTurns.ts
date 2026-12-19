@@ -3,8 +3,8 @@ import { weakMemo } from '../util/weakMemo'
 
 import type { Graph, NodeSegment } from '../types'
 
-// The hollow nodes a walk turns strand through: a thread fold's node of a
-// contig the file holds no step of (notInFile) whose two links join a
+// The nodes a walk turns strand through between two of its joined records: a
+// thread fold's node of a contig's stretch (notInFile) whose two links join a
 // reference node read along the reference to one read against it, as the step
 // strands state. Each holds its two links, by index into the graph's edges,
 // and whether it leads into the run read against the reference, which a

@@ -8,6 +8,7 @@ import { pathOrigin } from './pathAnchoring'
 import {
   foldedGraph,
   gapNodeName,
+  haplotypeName,
   haplotypeOf,
   recordJoin,
   threadEvents,
@@ -18,7 +19,12 @@ import type { PathEnd, WalkEndTable, WalkRunsTables } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
-import type { ReferenceStep, ThreadEvent, ThreadWalk } from './threadFold'
+import type {
+  ContigGap,
+  ReferenceStep,
+  ThreadEvent,
+  ThreadWalk,
+} from './threadFold'
 import type { Graph } from './types'
 import type { Folded, RunsInput } from '@jbrowse/graph-fold'
 
@@ -66,8 +72,10 @@ const stretchStep = (
 // them and what each holds off the reference past its last stretch and before
 // its first, all of which the joined track holds as its own bp before the
 // next fragment's first stretch; and across a gap both ends state the walk
-// departs across, which the joined track holds as a length-only stretch,
-// named in `gaps` by the fragment it is before.
+// departs across, which the joined track holds as a length-only stretch of
+// its own bp, the contig between them and what each holds off the reference
+// past its last stretch and before its first, in `gaps` by the fragment it
+// is before.
 function joinedFragments(
   runs: WalkRunsTables,
   order: readonly number[],
@@ -75,7 +83,7 @@ function joinedFragments(
   belowBp: number,
 ) {
   const { walks } = runs
-  const gaps = new Map<number, string>()
+  const gaps = new Map<number, ContigGap>()
   const reference = new Set(runs.reference.names)
   const stretched = (p: number) => walks.offsets[p + 1]! > walks.offsets[p]!
   const byOrigin = new Map<string, number[]>()
@@ -111,7 +119,12 @@ function joinedFragments(
           : undefined
       if (join === 'hop' || (name !== undefined && !reference.has(name))) {
         if (name !== undefined) {
-          gaps.set(q, name)
+          gaps.set(q, {
+            name,
+            length: betweenBp,
+            haplotype: haplotypeName(origins[p]!),
+            missingBp: walks.after.missingBp[p]!,
+          })
         }
         group.push(q)
       } else {
@@ -204,12 +217,12 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
       for (let k = walks.offsets[p]!; k < walks.offsets[p + 1]!; k++) {
         const q = group[i - 1]
         at.push(k)
-        lengthOnlyBefore.push(k === walks.offsets[p]! ? gaps.get(p) : undefined)
+        lengthOnlyBefore.push(
+          k === walks.offsets[p]! ? gaps.get(p)?.name : undefined,
+        )
         offBefore.push(
           k === walks.offsets[p]! && q !== undefined
-            ? gaps.has(p)
-              ? walks.starts[p]! - walks.ends[q]!
-              : walks.tailBp[q]! + walks.leadBp[p]!
+            ? (gaps.get(p)?.length ?? walks.tailBp[q]! + walks.leadBp[p]!)
             : stretches.offBefore[k]!,
         )
       }
@@ -280,6 +293,7 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
               start: walks.trimmedBefore[backbone]! > 0,
               end: walks.trimmedAfter[backbone]! > 0,
             },
+            gaps: [...gaps.values()],
           }
 }
 
@@ -320,6 +334,7 @@ export function foldThreadRunsInput(
       referencePath,
       departing,
       referenceGoesOn,
+      gaps,
     }: NonNullable<typeof ready>,
   ): ThreadRunsFoldResult => {
     const graph = foldedGraph(kept, {
@@ -327,6 +342,7 @@ export function foldThreadRunsInput(
       refName,
       referencePath,
       tracks: walks,
+      gaps,
       departing,
       sites,
       foldedSites: foldedSitesOf(kept),

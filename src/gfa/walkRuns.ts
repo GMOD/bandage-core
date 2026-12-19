@@ -1,3 +1,5 @@
+import { placementChoice } from './departures'
+
 import type { GraphTables } from './graphTables'
 
 /**
@@ -85,6 +87,11 @@ export interface PathEnd {
   reversed: boolean
   ownBp: number
   missingBp: number
+  // set where the departure stated there has an end on a node the reference
+  // passes more than once, so its place is the writer's choice
+  // (placementChoice); a cut's tables say so and a walk's runs never need
+  // to, since runs fold only where the reference passes every node once
+  placementChoice?: true
 }
 
 /** What lies past a cut walk's two ends, against the reference `refName` */
@@ -188,6 +195,13 @@ export function cutEnds(
             ? readBp
             : Number.NaN,
       missingBp: k === undefined ? 0 : departures.missingBp[k]!,
+      ...(k !== undefined &&
+      placementChoice({
+        leavePasses: departures.leavePasses[k]!,
+        rejoinPasses: departures.rejoinPasses[k]!,
+      })
+        ? { placementChoice: true as const }
+        : {}),
     }
   }
   // walk p's ends, its first step on the reference `firstOn` and its last

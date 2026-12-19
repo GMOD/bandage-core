@@ -19,6 +19,14 @@ export interface StableCoordinate {
   startUnstated?: true
 }
 
+// A stretch of a haplotype's contig a thread fold drew as a node of its
+// length alone, and the bp of it the walk file holds no step of
+export interface ContigStretch {
+  haplotype: string
+  bp: number
+  missingBp: number
+}
+
 export interface GraphNode {
   id: string
   name: string
@@ -42,11 +50,15 @@ export interface GraphNode {
   // only through the links into it: graph-walks tags it `mv:i:1`
   moved?: true
   placeholder?: true
-  // set with placeholder on a node a thread fold drew for a stretch of a
-  // haplotype's contig between two of its walk records that the file holds no
-  // step of (threadFold's joinRecords): its length is all there is to read,
-  // so it is no stretch a Load could read
-  notInFile?: true
+  // set on a node a thread fold drew for the stretch of a haplotype's contig
+  // between two of its walk records joined across the departure both state
+  // (threadFold's joinRecords): for each such stretch it holds, the
+  // haplotype, by sample#haplotype, the stretch's bp and the bp of it the
+  // file holds no step of, the departure's missingBp; the rest is the
+  // haplotype's sequence in the graph that the cut did not read. Hollow
+  // (placeholder) where every haplotype walking it lacks all of it, and then
+  // no stretch a Load could read
+  notInFile?: readonly ContigStretch[]
   // the visits shown walks make to this segment through their departures'
   // own steps that no fragment of theirs holds there, which `depth` counts
   // beside the fragments' steps (gfa/departures.ts ownStepRuns)

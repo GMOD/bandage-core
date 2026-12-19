@@ -262,17 +262,27 @@ the text beside their walk rows ends with `· not compared`.
   ignore and would read as real segments. Export GFA for other tools from a
   fully loaded cut
 
-A fold to threads draws its own placeholder where a haplotype's contig breaks
-between two walk records and the file holds no step of the contig between them.
-It joins the two records through a node of that length, hollow as above, only
-where the gap is at least the fold's threshold, both records' ends state the one
-departure across it from one record's step on the reference to the other's, and
-its missing bp are the gap to the base. The node has `notInFile` beside
-`placeholder`, the key reads `length known, sequence not in the file`
-(`NOT_IN_FILE_KEY`), its hover `HG01123#1: 167 kb here, not in the file`, and no
-Load is offered for it. Shares are still stated beside it; widths by walks draw
-one width, as beside any length-only node, so it reads as hollow and not as a
-line.
+A fold to threads joins two walk records of a haplotype's contig wherever the
+records' facing ends state the one departure: its place and strand at each end,
+its own bp and the bp of them the file holds no step of (`missingBp`), and its
+own bp are what the records hold off the reference at their facing ends and the
+contig between them. Its size does not matter. An end on a node the reference
+passes more than once states no departure to join across, since its place is the
+writer's choice. Between the records' facing steps on the reference goes one
+node of the departure's own bp, length-only to graph-fold, in place of any steps
+off the reference at those ends.
+
+The node has `notInFile`: each haplotype's stretch there, its bp and the bp of
+it not in the file. Where every haplotype walking it lacks all of it, it is
+hollow as above (`placeholder`), the key reads
+`length known, sequence not in the file` (`NOT_IN_FILE_KEY`), its hover
+`HG01123#1: 167 kb here, not in the file`, and no Load is offered for it. Shares
+are still stated beside it; widths by walks draw one width, as beside any
+length-only node, so it reads as hollow and not as a line. Where the file holds
+part of it, the node is drawn as any other and hovers
+`HG00128#2: 33,782 bp here, 14,378 bp of it not in the file`. Such a node is
+folded as its own allele: at chr16:32.28 Mb it is not merged with the alleles of
+the same site and size the graph holds.
 
 Where the departure turns strand, as across an inversion whose alignment broke
 at both breakpoints, the thread turns through the node. A layout that holds the

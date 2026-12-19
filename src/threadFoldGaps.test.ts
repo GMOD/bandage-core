@@ -73,16 +73,16 @@ function foldedRuns(runs: WalkRunsTables, belowBp = BELOW) {
 
 // a fold's threads of the haplotype, each its steps as what they are: a
 // reference node's place and length, a hollow node's length, an allele's
-const threadsOf = ({ graph }: { graph: Graph }) => {
+const threadsOf = ({ graph }: { graph: Graph }, haplotype = HAP) => {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   return (graph.paths ?? [])
-    .filter(path => path.members?.some(member => member.startsWith(HAP)))
+    .filter(path => path.members?.some(member => member.startsWith(haplotype)))
     .map(path =>
       path.nodeIds
         .map(id => {
           const node = byId.get(id)!
           return node.notInFile
-            ? `hollow ${node.length}`
+            ? `${node.placeholder ? 'hollow' : 'solid'} ${node.length}`
             : node.stable?.rank === 0
               ? `${node.stable.start}+${node.length}`
               : `allele ${node.length}`
@@ -164,44 +164,65 @@ test('the fold of the same window read as runs draws the same thread and events'
 })
 
 // the fixture with the departure out of `from` stating `by` bp more of the
-// contig than the file lacks
-function missingOff(from: number, by: number) {
+// contig than it has, or than the file lacks
+function departureOff(from: number, field: 'ownBp' | 'missingBp', by: number) {
   const { tables } = hostedTables(NAME)
   const departures = tables.departures
   const k = departures.missingBp.findIndex(
     (bp, i) =>
       departures.names[i] === HAP && departures.leavePos[i] === from && bp > 0,
   )
-  const missingBp = departures.missingBp.slice()
-  missingBp[k] = missingBp[k]! + by
-  return { ...tables, departures: { ...departures, missingBp } }
+  const changed = departures[field].slice()
+  changed[k] = changed[k]! + by
+  return { ...tables, departures: { ...departures, [field]: changed } }
 }
 
-function runsMissingOff(after: number, by: number) {
+// the runs with fragment `after`'s next stating `by` bp more of the contig
+// than it has, or than the file lacks, than `after` states
+function runsOff(after: number, field: 'ownBp' | 'missingBp', by: number) {
   const runs = hostedRuns(NAME)
   const { walks } = runs
   const p = walks.names.findIndex(
     (name, i) => name === HAP && walks.after.missingBp[i]! > 0 && i === after,
   )
-  const before = walks.before.missingBp.slice()
+  const before = walks.before[field].slice()
   before[p + 1]! += by
   return {
     ...runs,
-    walks: { ...walks, before: { ...walks.before, missingBp: before } },
+    walks: { ...walks, before: { ...walks.before, [field]: before } },
   }
 }
 
-test('a gap 1 bp off what its departure says the file lacks leaves the records apart, cut or runs', () => {
+const APART = [
+  '43998270+1451173',
+  '46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 hollow 176036 46489282+511025',
+]
+
+test("a gap whose departure's own bp are 1 bp off the contig between the records, or whose two ends state its bp differently, leaves the records apart, cut or runs", () => {
   for (const by of [1, -1]) {
-    const apart = [
-      '43998270+1451173',
-      '46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 hollow 176036 46489282+511025',
-    ]
-    expect(threadsOf(folded(cutOf(missingOff(45_449_443, by)))).sort()).toEqual(
-      apart,
-    )
-    expect(threadsOf(foldedRuns(runsMissingOff(1, by))).sort()).toEqual(apart)
+    expect(
+      threadsOf(folded(cutOf(departureOff(45_449_443, 'ownBp', by)))).sort(),
+    ).toEqual(APART)
+    for (const field of ['ownBp', 'missingBp'] as const) {
+      expect(threadsOf(foldedRuns(runsOff(1, field, by))).sort()).toEqual(APART)
+    }
   }
+})
+
+test('a departure stating more bp missing than its own leaves the records apart; one stating less joins them through a solid node, the rest of it sequence in the graph', () => {
+  expect(
+    threadsOf(folded(cutOf(departureOff(45_449_443, 'missingBp', 1)))).sort(),
+  ).toEqual(APART)
+  const joined = folded(cutOf(departureOff(45_449_443, 'missingBp', -1)))
+  expect(threadsOf(joined)).toEqual([
+    '43998270+1451173 solid 167005 46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 hollow 176036 46489282+511025',
+  ])
+  expect(
+    joined.graph.nodes.filter(n => n.notInFile).map(n => n.notInFile),
+  ).toEqual([
+    [{ haplotype: 'HG01123#1', bp: 167_005, missingBp: 167_004 }],
+    [{ haplotype: 'HG01123#1', bp: 176_036, missingBp: 176_036 }],
+  ])
 })
 
 const departing = (o: Partial<PathEnd> = {}): PathEnd => ({
@@ -236,9 +257,44 @@ test("a gap is joined only where each end states the other record's step on the 
   expect(
     departsAcross(departing({ kind: 'beyond' }), before, last, first, 500),
   ).toBe(false)
+  // the same own bp at both ends, and those the records hold between them
+  expect(
+    departsAcross(departing(), { ...before, ownBp: 501 }, last, first, 500),
+  ).toBe(false)
+  expect(departsAcross(departing(), before, last, first, 501)).toBe(false)
+  // part of it in the graph, as both ends state
+  expect(
+    departsAcross(
+      departing({ missingBp: 200 }),
+      { ...before, missingBp: 200 },
+      last,
+      first,
+      500,
+    ),
+  ).toBe(true)
+  // an end on a node the reference passes more than once is placed by the
+  // writer, so it states no departure to join across
+  expect(
+    departsAcross(
+      departing({ placementChoice: true }),
+      before,
+      last,
+      first,
+      500,
+    ),
+  ).toBe(false)
+  expect(
+    departsAcross(
+      departing(),
+      { ...before, placementChoice: true },
+      last,
+      first,
+      500,
+    ),
+  ).toBe(false)
 })
 
-test('a gap is joined only with nothing off the reference at the facing ends, and is otherwise a hop under the fold or nothing', () => {
+test('a gap of any size is joined where the departure both ends state holds what the records hold off the reference at their facing ends and the contig between, and is otherwise a hop under the fold or nothing', () => {
   const ends = {
     after: departing(),
     before: departing({ pos: 200, reversed: false }),
@@ -246,8 +302,22 @@ test('a gap is joined only with nothing off the reference at the facing ends, an
     first: { pos: 1000, against: true },
   }
   expect(recordJoin(ends, 500, 500, 400)).toBe('gap')
+  // 200 bp of it stepped off the reference at the facing ends
+  expect(recordJoin(ends, 300, 500, 400)).toBe('gap')
+  // a gap under the fold's threshold, the departure's own bp over it
+  expect(recordJoin(ends, 300, 500, 450)).toBe('gap')
   expect(recordJoin(ends, 500, 520, 400)).toBeUndefined()
+  expect(recordJoin(ends, 0, 500, 400)).toBeUndefined()
   expect(recordJoin(ends, 500, 500, 600)).toBe('hop')
+  // own bp under the fold, all of them in the graph: left out as any
+  // difference under it is
+  const inGraph = {
+    ...ends,
+    after: departing({ missingBp: 0 }),
+    before: departing({ pos: 200, reversed: false, missingBp: 0 }),
+  }
+  expect(recordJoin(inGraph, 500, 500, 600)).toBe('hop')
+  expect(recordJoin(inGraph, 500, 500, 400)).toBe('gap')
 })
 
 test('a hollow node of the contig the file holds no step of hovers as not in the file, and is no walk a Load could read', () => {
@@ -491,21 +561,6 @@ function toyTables(
   }
 }
 
-const departure = (o: Partial<ToyDeparture>): ToyDeparture => ({
-  name: 'h1#1#ctg1',
-  hapStart: 0,
-  ownBp: 300,
-  missingBp: 300,
-  leavePos: 0,
-  leaveReversed: false,
-  leavePasses: 1,
-  rejoinPos: 0,
-  rejoinReversed: false,
-  rejoinPasses: 1,
-  fromSteps: false,
-  ...o,
-})
-
 // h1 is two records of contig ctg1, a forward to the end of a and c d forward
 // from c's start, 300 bp of the contig between them that the file holds no
 // step of, as one departure states it
@@ -699,4 +754,171 @@ test("of two inversions that overlap, each one's turns are its own, one into it 
     ['into 0-2000 1 hap. 3000 bp', 'out 1000-4000 1 hap. 3000 bp'],
     ['into 1000-4000 1 hap. 3000 bp', 'out 2000-5000 1 hap. 3000 bp'],
   ])
+})
+
+// The hosted HPRC walk file's cuts at the loci where a haplotype's change of
+// 1 kb or more crosses sequence the file holds no step of, for those
+// haplotypes alone, as the pangenome page reads them (`<name>.tables.json.gz`,
+// test_data/hosted): each folds at the page's 1 kb as the full cut of the same
+// haplotypes does
+const LOCI = {
+  // HG03017#2 leaves and rejoins GRCh38 at 13,506,579 across 62,760 bp of its
+  // contig, all of it between two of its walk records
+  'chr7-loop': 'GRCh38#0#chr7',
+  // HG03139#2 leaves at 133,419,104 and rejoins 116 kb back at 133,303,117
+  // across 115,754 bp, all of it between two records
+  'chr10-jump': 'GRCh38#0#chr10',
+  // HG03209#1 leaves at 205,057,655 and rejoins at 205,057,319 across 16,449
+  // bp, 371 bp of it stepped at the first record's end and 16,078 bp between
+  // the records
+  'chr2-replaced': 'GRCh38#0#chr2',
+  // HG00128#2 leaves and rejoins at 32,285,590 across 33,782 bp, 14,378 of
+  // them not in the file, 1,020 and 1,032 bp stepped at the facing ends and
+  // the rest in the graph but past the cut's 1 kb of context; HG00140#2
+  // carries a 25.5 kb allele in the graph at the same site, and HG00642#1
+  // 33,222 bp read against the reference, none of it in the file
+  'chr16-partial': 'GRCh38#0#chr16',
+} as const
+
+const atLocus = (name: keyof typeof LOCI) =>
+  folded(
+    loadGraph(hostedTables(name).tables, 'cut', { referencePath: LOCI[name] }),
+    1000,
+  )
+
+const notInFileOf = (graph: Graph) =>
+  graph.nodes
+    .filter(node => node.notInFile)
+    .map(node => ({
+      bp: node.length,
+      hollow: node.placeholder === true,
+      notInFile: node.notInFile,
+      hover: placeholderHoverText(node),
+    }))
+
+test('HG03017#2 at chr7:13.5 Mb, whose 62,760 bp the file holds no step of, draws a hollow loop: one thread through a hollow node whose links leave and rejoin the reference at 13,506,579, keyed and hovered as not in the file', async () => {
+  const fold = atLocus('chr7-loop')
+  expect(threadsOf(fold, 'HG03017#2')).toEqual([
+    expect.stringMatching(/ hollow 62760 /),
+  ])
+  expect(notInFileOf(fold.graph)).toEqual([
+    {
+      bp: 62_760,
+      hollow: true,
+      notInFile: [{ haplotype: 'HG03017#2', bp: 62_760, missingBp: 62_760 }],
+      hover: 'HG03017#2: 63 kb here, not in the file',
+    },
+  ])
+  const gap = fold.graph.nodes.find(node => node.notInFile)!
+  const byId = new Map(fold.graph.nodes.map(node => [node.id, node]))
+  const feet = fold.graph.edges
+    .filter(edge => edge.from === gap.id || edge.to === gap.id)
+    .map(edge => {
+      const other = byId.get(edge.from === gap.id ? edge.to : edge.from)!
+      return other.stable!.start + (edge.to === gap.id ? other.length : 0)
+    })
+  expect(feet).toEqual([13_506_579, 13_506_579])
+  expect(eventsOf(fold).length).toBe(0)
+  expect(
+    fold.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
+  ).toEqual(['insertion length-only 13506579-13506579'])
+  const { batch, keyRows, sideOf } = await drawnFold(
+    hostedTables('chr7-loop').tables,
+    LOCI['chr7-loop'],
+    1000,
+  )
+  expect(
+    batch.nodeStrokes.filter(stroke => stroke.placeholder && stroke.notInFile),
+  ).not.toEqual([])
+  expect(keyRows).toContain('not-in-file')
+  // off the band, as a loop
+  expect(sideOf(gap.id)).not.toBe(0)
+})
+
+test('HG03139#2 at chr10:133.41 Mb, which goes back 116 kb over the reference across 115,754 bp the file holds no step of, draws through a hollow node and claims no deletion', () => {
+  const fold = atLocus('chr10-jump')
+  expect(threadsOf(fold, 'HG03139#2')).toEqual([
+    expect.stringMatching(/ hollow 115754 /),
+  ])
+  expect(notInFileOf(fold.graph).map(n => [n.bp, n.hollow, n.hover])).toEqual([
+    [115_754, true, 'HG03139#2: 116 kb here, not in the file'],
+  ])
+  expect(
+    fold.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
+  ).toEqual(['other length-only 133303117-133419104'])
+  expect(deletionEdges(fold.graph)).toEqual([])
+})
+
+test('HG03209#1 at chr2:205.04 Mb, 371 of whose 16,449 bp the first record steps in the graph and 16,078 the file holds no step of, is one thread through a solid node of all 16,449 bp, hovered with how much is not in the file', () => {
+  const fold = atLocus('chr2-replaced')
+  expect(threadsOf(fold, 'HG03209#1')).toEqual([
+    expect.stringMatching(/ solid 16449 /),
+  ])
+  expect(notInFileOf(fold.graph)).toEqual([
+    {
+      bp: 16_449,
+      hollow: false,
+      notInFile: [{ haplotype: 'HG03209#1', bp: 16_449, missingBp: 16_078 }],
+      hover: 'HG03209#1: 16,449 bp here, 16,078 bp of it not in the file',
+    },
+  ])
+  expect(
+    fold.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
+  ).toEqual(['other length-only 205057319-205057655'])
+})
+
+test("HG00128#2 at chr16:32.28 Mb, 14,378 of whose 33,782 bp the file holds no step of, is one thread through a solid node of all 33,782 bp, which holds the steps at its records' facing ends; it folds apart from HG00140#2's allele in the graph at the same site, and HG00642#1's, none of it in the file, is hollow", () => {
+  const fold = atLocus('chr16-partial')
+  expect(threadsOf(fold, 'HG00128#2')).toEqual([
+    expect.stringMatching(/ solid 33782 /),
+  ])
+  expect(notInFileOf(fold.graph).map(n => [n.bp, n.hollow, n.hover])).toEqual([
+    [
+      33_782,
+      false,
+      'HG00128#2: 33,782 bp here, 14,378 bp of it not in the file',
+    ],
+    [33_222, true, 'HG00642#1: 33 kb here, not in the file'],
+  ])
+  expect(threadsOf(fold, 'HG00140#2')).toEqual([
+    expect.stringMatching(/ allele 25524 /),
+  ])
+  expect(
+    fold.events
+      .filter(e => e.refStart === 32_285_590)
+      .map(e => `${e.kind} ${e.form} x${e.haplotypes}`)
+      .sort(),
+  ).toEqual(['insertion detour x1', 'insertion length-only x1'])
+})
+
+test.each(Object.keys(LOCI) as (keyof typeof LOCI)[])(
+  'the fold of %s read as runs draws the same threads and events as its cut',
+  name => {
+    const cut = atLocus(name)
+    const runs = foldedRuns(hostedRuns(name), 1000)
+    const all = ({ graph }: { graph: Graph }) => threadsOf({ graph }, '')
+    expect(all(runs).sort()).toEqual(all(cut).sort())
+    expect(
+      runs.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
+    ).toEqual(
+      cut.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
+    )
+  },
+)
+
+test("a gap whose departure ends on a node the reference passes more than once is not joined: its place is the writer's choice", () => {
+  const placed = (passes: number) => {
+    const tables = forwardGap()
+    const leavePasses = tables.departures.leavePasses.slice()
+    leavePasses[0] = passes
+    return folded(
+      loadGraph(
+        { ...tables, departures: { ...tables.departures, leavePasses } },
+        'cut',
+        { referencePath: 'ref#0#chr' },
+      ),
+      200,
+    ).graph.nodes.filter(node => node.notInFile).length
+  }
+  expect([placed(1), placed(2)]).toEqual([1, 0])
 })

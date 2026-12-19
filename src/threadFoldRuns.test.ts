@@ -829,7 +829,7 @@ const hop = (missingBp: number) =>
     },
   ])
 
-test('records a stated departure hops between are one thread where it crosses a break between walk records, and pieces where it does not, cut or runs', () => {
+test("records a stated departure hops between are one thread, whether its own bp under the fold cross a break between walk records or lie in the graph, and pieces where only one record's end states it", () => {
   const names = (missingBp: number) => {
     const tables = { ...tablesOf(NODES, PIECES), departures: hop(missingBp) }
     return [
@@ -843,11 +843,34 @@ test('records a stated departure hops between are one thread where it crosses a 
     ['ref#0#chr', 'h1#1#ctg1'],
     ['ref#0#chr', 'h1#1#ctg1'],
   ])
-  const apart = [
+  expect(names(0)).toEqual(names(300))
+  // the departure stated by the first record's end alone, the next's end
+  // stating the walk goes on past the window
+  const halfStated = (() => {
+    const tables = { ...tablesOf(NODES, PIECES), departures: hop(300) }
+    const runs = fragmentRuns(tables, 'ref#0#chr', [])
+    const before = runs.walks.before.kinds.slice()
+    const q = runs.walks.names.findLastIndex(name => name === 'h1#1#ctg1')
+    before[q] = END_KINDS.indexOf('edge')
+    return foldThreadRuns(
+      {
+        ...runs,
+        walks: {
+          ...runs.walks,
+          before: { ...runs.walks.before, kinds: before },
+        },
+      },
+      500,
+    )
+  })()
+  expect(
+    halfStated.folded
+      ? halfStated.graph.paths!.map(p => p.name)
+      : halfStated.reason,
+  ).toEqual([
     'ref#0#chr',
     'h2#1#ctg2',
     'h1#1#ctg1 piece 2',
     'h1#1#ctg1 piece 1',
-  ]
-  expect(names(0)).toEqual([apart, apart])
+  ])
 })
