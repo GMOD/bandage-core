@@ -133,33 +133,50 @@ function trimVisits(
 // which a link from inside reaches, is drawn `reachBp` long at the end nearer
 // the window. A fold merges the reference between kept variants into one
 // segment, and a coarse tier's can run for megabases, which drawn whole
-// squeezed the window into a corner of a force layout.
+// squeezed the window into a corner of a force layout. One lying wholly
+// outside that no link from another segment reaches is not drawn: a cut holds
+// it for an allele the fold then folded away, and drawn it stood apart from
+// the window's reference.
 export function clipToWindow(
   graph: Graph,
   window: { start: number; end: number },
   reachBp: number,
 ): Graph {
-  const nodes = graph.nodes.map(node => {
+  const linked = new Set<string>()
+  for (const { from, to } of graph.edges) {
+    if (from !== to) {
+      linked.add(from)
+      linked.add(to)
+    }
+  }
+  const nodes = graph.nodes.flatMap(node => {
     if (!isBackbone(node)) {
-      return node
+      return [node]
+    }
+    const inside = overlapsWindow(node, window)
+    if (!inside && !linked.has(node.id)) {
+      return []
     }
     const from = node.stable.start
     const to = from + node.length
-    const [start, end] = overlapsWindow(node, window)
+    const [start, end] = inside
       ? [Math.max(from, window.start), Math.min(to, window.end)]
       : to <= window.start
         ? [Math.max(from, to - reachBp), to]
         : [from, Math.min(to, from + reachBp)]
     return start === from && end === to
-      ? node
-      : {
-          ...node,
-          length: end - start,
-          stable: { ...node.stable, start },
-          unclipped: { start: from, length: node.length },
-        }
+      ? [node]
+      : [
+          {
+            ...node,
+            length: end - start,
+            stable: { ...node.stable, start },
+            unclipped: { start: from, length: node.length },
+          },
+        ]
   })
-  return nodes.some((node, i) => node !== graph.nodes[i])
+  return nodes.length !== graph.nodes.length ||
+    nodes.some((node, i) => node !== graph.nodes[i])
     ? { ...graph, nodes }
     : graph
 }

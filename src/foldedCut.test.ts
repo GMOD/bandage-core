@@ -284,6 +284,34 @@ test('two kept alleles whose ends lead only into runs looping into each other st
   expect(pieces(cut.graph)).toBe(1)
 })
 
+// The hosted tier at chr19:51,466,188-54,766,188, folded under 17,838 bp:
+// alleles of 5 and 9 bp leave s555562 inside the window and land on
+// s555594, 17 bp at 54,771,570, which the cut holds for them alone. The
+// fold folds them as a 14,743 bp deletion, and s555594 drew beside the
+// window, apart from it. Here x, 5 bp, leaves b for f past the window's end
+const FLANKED = `${WHOLE}
+S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
+S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0
+S\tc\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:2000\tSR:i:0
+S\tf\t*\tLN:i:17\tSN:Z:chr1\tSO:i:3500\tSR:i:0
+S\tx\t*\tLN:i:5\tSN:Z:HG1#1#chr1\tSO:i:0\tSR:i:1
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\tb\t+\tx\t+\t0M
+L\tx\t+\tf\t+\t0M`
+
+test('a reference segment outside the window that only a folded allele reached is not drawn', () => {
+  const graph = loadGraph(FLANKED, 'toy')
+  const region = { start: 0, end: 2500 }
+  const cut = foldedCut(graph, 2000, { region })
+  expect(cut.graph.nodes.map(n => n.name)).toEqual(['a'])
+  expect(pieces(cut.graph)).toBe(1)
+  // kept, the allele's link still reaches f, which is drawn
+  expect(
+    foldedCut(graph, 1000, { region }).graph.nodes.map(n => n.name),
+  ).toEqual(['a', 'c', 'f', 'x'])
+})
+
 test('a graph without walks folds its small alleles and is clipped, as before', () => {
   const plain = loadGraph(SEGMENTS, 'toy')
   const region = { start: 0, end: 4001 }
