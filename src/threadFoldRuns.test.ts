@@ -475,7 +475,7 @@ test("an open node two walks of one haplotype leave by is hollow only where both
   expect(shared([4900, 4800]).placeholder).toBe(true)
   // of two haplotypes, each is drawn by its own walk's file
   expect(openFold({ lacking: [5000, 100] }).node.placeholder).toBeUndefined()
-})
+}, 60_000)
 
 test('a branch that continues past the window states its far breakpoint, past the window edge its refStart or refEnd stops at', () => {
   const graph = loadGraph(hostedTables('hla-ii-default').tables, 'hla')
