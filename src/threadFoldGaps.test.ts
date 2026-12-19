@@ -610,3 +610,38 @@ test('a link across a gap is spelled the way the walk steps it, so its head foll
   ])
   expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toHaveLength(2)
 })
+
+// h1 reads b to d backwards and h2 c to e, two inversions that overlap, so
+// each one's turns land inside the other's stretch; c and d fold to one node
+const overlappingInversions = () =>
+  toyTables(
+    ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+    [
+      ['ref#0#chr', 0, 7000, 'a b c d e f g'],
+      ['h1#1#ctg1', 0, 7000, 'a -d -c -b e f g'],
+      ['h2#1#ctg1', 0, 7000, 'a b -e -d -c f g'],
+    ],
+    [],
+  )
+
+test("of two inversions that overlap, each one's turns are its own, one into it and one out, counted for the one haplotype that walks them, and none takes the other's name", async () => {
+  const { graph } = await drawnFold(overlappingInversions(), 'ref#0#chr', 200)
+  const startOf = new Map(graph.nodes.map(n => [n.id, n.stable?.start]))
+  const turns = new Map<number, string[]>()
+  for (const e of graph.edges) {
+    if (e.inversion) {
+      const { event, into, haplotypes, bp } = e.inversion
+      const ends = [startOf.get(e.from), startOf.get(e.to)]
+        .toSorted((a, b) => (a ?? 0) - (b ?? 0))
+        .join('-')
+      turns.set(event, [
+        ...(turns.get(event) ?? []),
+        `${into ? 'into' : 'out'} ${ends} ${haplotypes} hap. ${bp} bp`,
+      ])
+    }
+  }
+  expect([...turns.values()].map(t => t.toSorted())).toEqual([
+    ['into 0-2000 1 hap. 3000 bp', 'out 1000-4000 1 hap. 3000 bp'],
+    ['into 1000-4000 1 hap. 3000 bp', 'out 2000-5000 1 hap. 3000 bp'],
+  ])
+})
