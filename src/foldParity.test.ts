@@ -351,6 +351,28 @@ const GOLDEN = {
     link('s9', '+', 'r2', '+'),
     link('s10', '+', 'r2', '+'),
   ]),
+  // big's ends lead only into l1 and l2, whose way back runs through big;
+  // y, linked into big's last segment, is kept as its way to the backbone
+  'ends that loop back into the allele': gfa([
+    segment('r1', 'ref#chr', 0, 1000, 0),
+    segment('r2', 'ref#chr', 1000, 1000, 0),
+    segment('r3', 'ref#chr', 2000, 1000, 0),
+    segment('l1', 'p#chr', 0, 50, 1),
+    segment('l2', 'p#chr', 50, 50, 1),
+    segment('x1', 'x#chr', 0, 400, 2),
+    segment('x2', 'x#chr', 400, 400, 2),
+    segment('x3', 'x#chr', 800, 400, 2),
+    segment('y', 'q#chr', 0, 100, 1),
+    link('r1', '+', 'r2', '+'),
+    link('r2', '+', 'r3', '+'),
+    link('l1', '+', 'l2', '+'),
+    link('l1', '+', 'x1', '+'),
+    link('x1', '+', 'x2', '+'),
+    link('x2', '+', 'x3', '+'),
+    link('x3', '+', 'l2', '+'),
+    link('r2', '+', 'y', '+'),
+    link('y', '+', 'x3', '+'),
+  ]),
   // a path GFA whose reference reads b reversed: b reads forward after the
   // flip, joined to a and c, and the 5 kb detour through x stays
   'a reference step read reversed': gfa([

@@ -33,6 +33,25 @@ L	y	+	c	+	0M
 "
 `;
 
+exports[`golden folds > ends that loop back into the allele 1`] = `
+"H	VN:Z:1.0
+S	r1	*	LN:i:2000	SN:Z:ref#chr	SO:i:0	SR:i:0
+S	r3	*	LN:i:1000	SN:Z:ref#chr	SO:i:2000	SR:i:0
+S	l1	*	LN:i:50	SN:Z:p#chr	SO:i:0	SR:i:1
+S	l2	*	LN:i:50	SN:Z:p#chr	SO:i:50	SR:i:1
+S	x1	*	LN:i:800	SN:Z:x#chr	SO:i:0	SR:i:2
+S	x3	*	LN:i:400	SN:Z:x#chr	SO:i:800	SR:i:2
+S	y	*	LN:i:100	SN:Z:q#chr	SO:i:0	SR:i:1
+L	r1	+	r3	+	0M
+L	l1	+	l2	+	0M
+L	l1	+	x1	+	0M
+L	x1	+	x3	+	0M
+L	x3	+	l2	+	0M
+L	r1	+	y	+	0M
+L	y	+	x3	+	0M
+"
+`;
+
 exports[`golden folds > reverse-strand links 1`] = `
 "H	VN:Z:1.0
 S	r1	*	LN:i:2000	SN:Z:ref#chr	SO:i:0	SR:i:0

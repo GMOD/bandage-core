@@ -207,8 +207,10 @@ npx -p @jbrowse/bandage-core bandage-fold graph.rgfa.gz --below 10000 \
   name the reference path with `--reference PATH`
 - **What bandage-fold keeps:** the reference, every variant at least `--below`
   bp long in its own sequence or in the reference sequence it replaces, and the
-  shortest route from each kept variant's ends back to the reference. It merges
-  each stretch of reference between kept variants into one segment
+  shortest route from each kept variant's ends back to the reference, or from
+  the segment beside it nearest the reference where those routes lead only back
+  into it. It merges each stretch of reference between kept variants into one
+  segment
 - **Paths:** the output has no paths or walks. A segment that a plain GFA's
   reference path reads in reverse is written forward, with its links flipped to
   match, so the output describes the same graph

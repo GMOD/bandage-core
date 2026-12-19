@@ -204,6 +204,86 @@ test('a kept allele joined to the reference only through a small skip stays join
   ).toEqual(['p+>q+'])
 })
 
+// The hosted tier at chr4:45.5-50.5 Mb, folded under 27,027 bp: both ends of
+// a 32,562 bp allele of HG03453 led only into a 161 bp run of HG01975, whose
+// way back ran through the allele, while s208850, linked into the allele's
+// last segment, reached the reference. Here x1 to x3, 900 bp, end into r1 and
+// r2, and y joins x3 to b
+const LOOPED = `${WHOLE}
+S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
+S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0
+S\tc\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:2000\tSR:i:0
+S\tr1\t*\tLN:i:50\tSN:Z:HG1#1#chr1\tSO:i:0\tSR:i:1
+S\tr2\t*\tLN:i:50\tSN:Z:HG1#1#chr1\tSO:i:50\tSR:i:1
+S\tx1\t*\tLN:i:300\tSN:Z:HG2#1#chr1\tSO:i:0\tSR:i:2
+S\tx2\t*\tLN:i:300\tSN:Z:HG2#1#chr1\tSO:i:300\tSR:i:2
+S\tx3\t*\tLN:i:300\tSN:Z:HG2#1#chr1\tSO:i:600\tSR:i:2
+S\ty\t*\tLN:i:100\tSN:Z:HG3#1#chr1\tSO:i:0\tSR:i:1
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\tr1\t+\tr2\t+\t0M
+L\tr1\t+\tx1\t+\t0M
+L\tx1\t+\tx2\t+\t0M
+L\tx2\t+\tx3\t+\t0M
+L\tx3\t+\tr2\t+\t0M
+L\tb\t+\ty\t+\t0M
+L\ty\t+\tx3\t+\t0M`
+
+test('a kept allele whose ends lead only into a run looping back into it stays joined to the reference', () => {
+  const cut = foldedCut(loadGraph(LOOPED, 'toy'), 500, {
+    region: { start: 0, end: 3000 },
+  })
+  expect(offReferenceNames(cut)).toEqual(['r1', 'r2', 'x1', 'x3', 'y'])
+  expect(pieces(cut.graph)).toBe(1)
+})
+
+// Two such alleles, each one's run looping into the other's middle: the ways
+// back from x's ends stop at w, and from w's ends at x. y and z reach the
+// middles from the reference; the fold keeps y, the lower id of the two
+const CROSSED = `${WHOLE}
+S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
+S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0
+S\tc\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:2000\tSR:i:0
+S\tx1\t*\tLN:i:1000\tSN:Z:HG2#1#chr1\tSO:i:0\tSR:i:1
+S\tx2\t*\tLN:i:100\tSN:Z:HG2#1#chr1\tSO:i:1000\tSR:i:1
+S\tx3\t*\tLN:i:1000\tSN:Z:HG2#1#chr1\tSO:i:1100\tSR:i:1
+S\tw1\t*\tLN:i:1000\tSN:Z:HG4#1#chr1\tSO:i:0\tSR:i:1
+S\tw2\t*\tLN:i:100\tSN:Z:HG4#1#chr1\tSO:i:1000\tSR:i:1
+S\tw3\t*\tLN:i:1000\tSN:Z:HG4#1#chr1\tSO:i:1100\tSR:i:1
+S\tr1\t*\tLN:i:50\tSN:Z:HG1#1#chr1\tSO:i:0\tSR:i:1
+S\tr2\t*\tLN:i:50\tSN:Z:HG1#1#chr1\tSO:i:50\tSR:i:1
+S\tq1\t*\tLN:i:50\tSN:Z:HG5#1#chr1\tSO:i:0\tSR:i:1
+S\tq2\t*\tLN:i:50\tSN:Z:HG5#1#chr1\tSO:i:50\tSR:i:1
+S\ty\t*\tLN:i:100\tSN:Z:HG3#1#chr1\tSO:i:0\tSR:i:1
+S\tz\t*\tLN:i:100\tSN:Z:HG6#1#chr1\tSO:i:0\tSR:i:1
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+L\tx1\t+\tx2\t+\t0M
+L\tx2\t+\tx3\t+\t0M
+L\tw1\t+\tw2\t+\t0M
+L\tw2\t+\tw3\t+\t0M
+L\tr1\t+\tr2\t+\t0M
+L\tr1\t+\tx1\t+\t0M
+L\tx3\t+\tr2\t+\t0M
+L\tr2\t+\tw2\t+\t0M
+L\tq1\t+\tq2\t+\t0M
+L\tq1\t+\tw1\t+\t0M
+L\tw3\t+\tq2\t+\t0M
+L\tq2\t+\tx2\t+\t0M
+L\tb\t+\ty\t+\t0M
+L\ty\t+\tx2\t+\t0M
+L\tb\t+\tz\t+\t0M
+L\tz\t+\tw2\t+\t0M`
+
+test('two kept alleles whose ends lead only into runs looping into each other stay joined to the reference', () => {
+  const cut = foldedCut(loadGraph(CROSSED, 'toy'), 500, {
+    region: { start: 0, end: 3000 },
+  })
+  expect(offReferenceNames(cut)).toContain('y')
+  expect(offReferenceNames(cut)).not.toContain('z')
+  expect(pieces(cut.graph)).toBe(1)
+})
+
 test('a graph without walks folds its small alleles and is clipped, as before', () => {
   const plain = loadGraph(SEGMENTS, 'toy')
   const region = { start: 0, end: 4001 }

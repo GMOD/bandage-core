@@ -13,9 +13,12 @@ import type { Graph, GraphEdge, GraphNode } from './types'
 // assemblies cut it at do not break. One is big when its own length, or the
 // reference between the backbone it hangs from, reaches `belowBp`. The fold
 // keeps the backbone, every big allele, and from each big allele's two ends
-// the shortest way back to the backbone, so nothing big is cut loose and
-// everything else goes, however tangled. Folding bubble by bubble stalls in a
-// tangle: at bovine DEFB it left 98 alleles under 50 kb that this removes.
+// the shortest way back to the backbone. A way back stops at what is kept,
+// which can be the allele it started from, so a kept piece left apart from the
+// backbone also keeps the way back from the segment beside it nearest the
+// backbone (`strandedExits`). Nothing big is cut loose and everything else
+// goes, however tangled. Folding bubble by bubble stalls in a tangle: at
+// bovine DEFB it left 98 alleles under 50 kb that this removes.
 //
 // Kept segments keep their ids. A run of one allele's segments that no kept
 // link branches off merges into its first segment, so the result is itself an
@@ -78,14 +81,22 @@ export function foldVariants(
   }
 
   const { dist, pred } = distancesFromBackbone(nodes, links)
+  const keepWayBack = (from: number | undefined) => {
+    for (
+      let next = from;
+      next !== undefined && !kept[next];
+      next = isBackbone(nodes[next]!) ? undefined : pred[next]
+    ) {
+      kept[next] = 1
+    }
+  }
   for (const group of big) {
     for (const [i, side] of alleleEnds(group, nodes, links, allele)) {
-      let next = nearestOutside(i, side, links, allele, dist, nodes)
-      while (next !== undefined && !kept[next]) {
-        kept[next] = 1
-        next = isBackbone(nodes[next]!) ? undefined : pred[next]
-      }
+      keepWayBack(nearestOutside(i, side, links, allele, dist, nodes))
     }
+  }
+  for (const from of strandedExits(nodes, links, kept, dist)) {
+    keepWayBack(from)
   }
 
   const ends = edges.map(edge => [index.get(edge.from), index.get(edge.to)])
@@ -402,6 +413,51 @@ function nearestOutside(
     }
   }
   return best
+}
+
+// For each kept piece that no kept link joins to the backbone, the segment
+// beside it nearest the backbone, ties to the lower id. An allele's ends can
+// both lead into a short run whose own way back runs through the allele, so
+// that the ways back from its ends stop at the allele itself, while a link
+// from its middle leads on. A way back from the nearest segment beside a piece
+// never re-enters it, and stops at a piece that is nearer the backbone.
+function strandedExits(
+  nodes: GraphNode[],
+  links: Link[][],
+  kept: Uint8Array,
+  dist: Float64Array,
+) {
+  const { find, join } = disjointSets(nodes.length)
+  links.forEach((at, i) => {
+    for (const { other } of at) {
+      if (kept[i] && kept[other]) {
+        join(i, other)
+      }
+    }
+  })
+  const anchored = new Set(
+    nodes.flatMap((node, i) => (kept[i] && isBackbone(node) ? [find(i)] : [])),
+  )
+  const exits = new Map<number, number>()
+  links.forEach((at, i) => {
+    const piece = find(i)
+    if (!kept[i] || anchored.has(piece)) {
+      return
+    }
+    for (const { other: j } of at) {
+      const best = exits.get(piece)
+      if (
+        !kept[j] &&
+        Number.isFinite(dist[j]!) &&
+        (best === undefined ||
+          dist[j]! < dist[best]! ||
+          (dist[j] === dist[best] && nodes[j]!.name < nodes[best]!.name))
+      ) {
+        exits.set(piece, j)
+      }
+    }
+  })
+  return exits.values()
 }
 
 // Shortest bp from every node back to the backbone, and the neighbour that
