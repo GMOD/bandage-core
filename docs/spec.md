@@ -286,7 +286,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
-| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; up to 14 px and no thinner than 6 where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
+| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
 | `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"scale":{"type":"log"}}` | a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there |
 | `nodes.encoding.opacity` | a channel, or `null` for none; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included |
 
@@ -420,12 +420,10 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 <!-- end generated: keys -->
 
 A spec with a fold step and no `nodes.encoding.strokeWidth`, on a graph with
-walks and no depth tags, draws its nodes up to 14 px wide and no thinner than 6
-px, where they are otherwise 1 to 6 px, as thick as a lone thread and more,
-whether or not this cut folds anything: a node of one haplotype beside a
-reference of hundreds reads as a node, not a link. Its links stay 1 to 6 px, and
-the key keys the two thicknesses apart. A fold the graph refused, a graph
-without walks and one whose tags state its depth keep 6 px.
+walks and no depth tags, draws its nodes 1 to 14 px wide where they are
+otherwise 1 to 6 px, as thick as a lone thread and more, whether or not this cut
+folds anything. A fold the graph refused, a graph without walks and one whose
+tags state its depth keep 6 px.
 
 ## Channels
 

@@ -101,7 +101,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'nodes.encoding.color':
     "the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
   'nodes.encoding.strokeWidth':
-    "a node's width as a line, as wide as the walks through it by default; up to 14 px and no thinner than 6 where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
+    "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
   'nodes.encoding.width':
     "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there",
   'nodes.encoding.opacity':

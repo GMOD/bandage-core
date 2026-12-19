@@ -8,7 +8,6 @@ import {
   MIN_WALKS_PX,
   SHARE_LANE_PX,
   THREAD_CONTIG_THICKNESS,
-  THREAD_NODE_LEAST_PX,
   haplotypeCount,
   meanDepth,
   mostPasses,
@@ -503,14 +502,7 @@ function linkWidth(
           LINK_PX,
         )
       : isDepthLinear(channel) && shareNodes && !hasDomain(scale)
-        ? {
-            ...channel,
-            scale: {
-              ...shareNodes,
-              range: [MIN_WALKS_PX, nodeThickness(nodes)],
-              ...scale,
-            },
-          }
+        ? { ...channel, scale: { ...shareNodes, ...scale } }
         : {
             ...channel,
             scale: aboveZeroUnderLog(
@@ -1074,10 +1066,8 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   // a spec drawing walks as threads draws its nodes as thick as a lone thread
   // and more, where it states no width and there are walks to count, whether
   // or not this cut folds anything, so zooming in past the fold keeps the
-  // threads' thickness; by walks, a node of one is THREAD_NODE_LEAST_PX, and
-  // its links keep their own range (linkWidth). A fold the graph refused
-  // draws the walks unfolded, and a graph whose depth its tags state keeps
-  // its widths by depth
+  // threads' thickness; a fold the graph refused draws the walks unfolded,
+  // and a graph whose depth its tags state keeps its widths by depth
   const threaded =
     fold >= 0 &&
     graph.foldRefusal === undefined &&
@@ -1086,15 +1076,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     spec.nodes?.encoding?.strokeWidth === undefined
   const nodeChannel =
     threaded && encoding.strokeWidth
-      ? isDepthLinear(encoding.strokeWidth)
-        ? {
-            ...encoding.strokeWidth,
-            scale: {
-              ...encoding.strokeWidth.scale,
-              range: [THREAD_NODE_LEAST_PX, THREAD_CONTIG_THICKNESS],
-            },
-          }
-        : widthAt(encoding.strokeWidth, THREAD_CONTIG_THICKNESS)
+      ? widthAt(encoding.strokeWidth, THREAD_CONTIG_THICKNESS)
       : encoding.strokeWidth
   const strokeWidth =
     boxes || !nodeChannel ? undefined : nodeWidth(nodeChannel, context)

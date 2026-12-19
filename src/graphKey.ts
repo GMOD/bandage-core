@@ -1503,13 +1503,7 @@ export function graphKey(
             toPx: paint.widthAt(deepest),
           }
         : undefined
-  // nodes and links by walks share one row where they share one scale; a
-  // fold's nodes start thicker than its links (THREAD_NODE_LEAST_PX), so each
-  // takes its own, thin end as drawn
-  const widthsByWalks = drawsNodes && linearDepth && linksByWalks
-  const linksWithNodes =
-    widthsByWalks &&
-    nodeChannel.scale?.range?.[0] === linkChannel.scale?.range?.[0]
+  const linksWithNodes = drawsNodes && linearDepth && linksByWalks
   const nodeWidthEntries =
     drawsNodes &&
     nodeRange &&
@@ -1797,10 +1791,7 @@ export function graphKey(
       ...(compact
         ? {}
         : {
-            group:
-              widthsByWalks && linkEntries.length === 0
-                ? 'Thickness'
-                : 'Node thickness',
+            group: linksWithNodes ? 'Thickness' : 'Node thickness',
           }),
       entries: nodeEntries,
     },

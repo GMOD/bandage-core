@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 import { transformedGraph } from '../graphTransform'
-import {
-  MIN_WALKS_PX,
-  THREAD_CONTIG_THICKNESS,
-  THREAD_NODE_LEAST_PX,
-} from '../nodeWidths'
+import { MIN_WALKS_PX, THREAD_CONTIG_THICKNESS } from '../nodeWidths'
 import { loadGraph } from '../pipeline'
 import { maxOf } from '../util/minMax'
 import { NODE_PX, nodeThickness, widthAt } from './channels'
@@ -186,24 +182,15 @@ test('a thread width stating a scale alone is by count, on that scale', () => {
   expect(threads({ value: 4 })).toEqual({ value: 4 })
 })
 
-test('a spec folding walks to threads draws its nodes 6 to 14 px where it states no width, folded or zoomed in past the fold, its links still 1 to 6 px, and a refused fold 6 px', () => {
+test('a spec folding walks to threads draws its nodes up to 14 px where it states no width, folded or zoomed in past the fold, and a refused fold 6 px', () => {
   const fold: GraphSpec = { transform: [{ type: 'fold', threshold: 1000 }] }
   const folded = transformedGraph(hbb, fold)
   expect(folded.threadFold).toBeDefined()
   const range = (spec: GraphSpec, graph: Graph) =>
     resolved(spec, graph).spec.nodes?.encoding?.strokeWidth?.scale?.range
-  expect(range(fold, folded)).toEqual([
-    THREAD_NODE_LEAST_PX,
-    THREAD_CONTIG_THICKNESS,
-  ])
-  expect(
-    resolved(fold, folded).spec.links?.encoding?.strokeWidth?.scale?.range,
-  ).toEqual([MIN_WALKS_PX, NODE_PX])
+  expect(range(fold, folded)).toEqual([MIN_WALKS_PX, THREAD_CONTIG_THICKNESS])
   expect(range({}, hbb)).toEqual([MIN_WALKS_PX, NODE_PX])
-  expect(range(fold, hbb)).toEqual([
-    THREAD_NODE_LEAST_PX,
-    THREAD_CONTIG_THICKNESS,
-  ])
+  expect(range(fold, hbb)).toEqual([MIN_WALKS_PX, THREAD_CONTIG_THICKNESS])
   const tagged = { ...hbb, depthStated: true }
   expect(range(fold, tagged)).toEqual(range({}, tagged))
   expect(range(fold, { ...hbb, foldRefusal: 'it carries reads' })).toEqual([

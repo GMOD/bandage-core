@@ -292,10 +292,9 @@ than the fold's threshold, the least a fold draws, it is hollow as above
 (`NOT_IN_FILE_KEY`), its hover `HG01123#1: 167 kb here, not in the file`, and no
 Load is offered for it. Its walks are loaded, so shares are still stated beside
 it and widths by walks count it as any node: it is as thick as the haplotypes on
-it, and no thinner than 6 px, so a hollow node of one haplotype beside a
-reference of hundreds shows its fill inside its rim. Only a node a cut did not
-read, which may hide passes, draws every node one width. A hollow node the file
-holds part of says so to the bp,
+it, a node of one haplotype a thin hollow line beside a reference of hundreds.
+Only a node a cut did not read, which may hide passes, draws every node one
+width. A hollow node the file holds part of says so to the bp,
 `HG03209#1: 16,449 bp here, 16,078 bp of it not in the file`. Where the file
 holds the threshold or more of it, the node is drawn as any other, and
 `notInFileText` gives the line a host adds to its hover,

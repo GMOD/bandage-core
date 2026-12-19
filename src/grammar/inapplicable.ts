@@ -369,11 +369,6 @@ function unreadByScaleType(
 const scaleOf = (channel: unknown) =>
   isPlain(channel) && isPlain(channel.scale) ? channel.scale : undefined
 
-const rangeBottom = (scale: Readonly<Record<string, unknown>>) =>
-  Array.isArray(scale.range) ? (scale.range[0] as unknown) : undefined
-
-// links keyed in the nodes' row, as graphKey does where they share one scale
-// and its thin end: a fold's nodes start thicker than its links
 function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
   const nodes = scaleOf(resolved.nodes?.encoding?.strokeWidth)
   const links = scaleOf(resolved.links?.encoding?.strokeWidth)
@@ -382,8 +377,7 @@ function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
     nodes !== undefined &&
     links !== undefined &&
     nodes.domainMax === links.domainMax &&
-    nodes.type === links.type &&
-    rangeBottom(nodes) === rangeBottom(links)
+    nodes.type === links.type
   return shared
     ? under(
         [
