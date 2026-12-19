@@ -2367,6 +2367,30 @@ test('nodes coloured by rank key no colour row where every node drawn is the ref
   expect(JSON.stringify(sections)).not.toContain('1 to 0')
 })
 
+test('nodes coloured by a stated domain that runs backwards keep their colour row', () => {
+  const g = load(
+    [
+      'S\tv1\tAAAA\tSN:Z:ref#0#chr\tSO:i:0\tSR:i:0',
+      'S\tv2\tCC\tSN:Z:ref#0#chr\tSO:i:4\tSR:i:0',
+      'S\tx\tCCCCCCCC\tSN:Z:alt#1#c\tSO:i:0\tSR:i:3',
+      'L\tv1\t+\tv2\t+\t0M',
+      'L\tv1\t+\tx\t+\t0M',
+      'L\tx\t+\tv2\t+\t0M',
+    ].join('\n'),
+    'ref',
+  )
+  for (const field of ['length', 'rank'] as const) {
+    const spec: GraphSpec = {
+      nodes: {
+        encoding: { color: { field, scale: { domainMin: 8, domainMax: 0 } } },
+      },
+    }
+    expect(
+      keyOf(g, { spec }).find(section => section.id === 'node-color'),
+    ).toBeDefined()
+  }
+})
+
 test('nodes coloured by node key a few of the random hues as bands, and position, a lift or one colour key no node colour', () => {
   const spec: GraphSpec = { nodes: { encoding: { color: { field: 'node' } } } }
   const [entry] = sectionOf(spec, 'node-color')!.entries

@@ -1272,13 +1272,16 @@ export function graphKey(
           !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id)),
       )
       .map(node => nodeValue(node, field, paint.fields))
-  // A ramp whose domain runs backwards colours no node: rank's runs from 1
-  // to the highest rank, 0 where every node drawn is the reference's
+  // Rank's ramp runs from 1 to the highest rank, so where every node drawn is
+  // the reference's it runs from 1 to 0 and colours no node: each takes the
+  // reference's own colour. Another domain that runs backwards is a ramp read
+  // the other way, which colours its nodes and keeps its row.
   const emptyDomain =
-    isContinuous(nodeColor?.scale) &&
+    nodeColorField === 'rank' &&
     nodeColor?.scale?.domainMin !== undefined &&
     nodeColor.scale.domainMax !== undefined &&
-    nodeColor.scale.domainMax < nodeColor.scale.domainMin
+    nodeColor.scale.domainMax < nodeColor.scale.domainMin &&
+    drawnNodeValues('rank')().every(rank => rank === 0)
   const nodeColorEntries: GraphKeyEntry[] =
     nodeColorField &&
     nodeColorField !== 'position' &&
