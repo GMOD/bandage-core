@@ -22,7 +22,7 @@ export function rangeText(
 const amount = (bp: number, text: string) => `${formatBp(bp)} ${text}`
 
 // a lifted walk's bp of its contig the file holds no step of
-const NOT_IN_FILE_TEXT = 'not in the file'
+const NOT_IN_FILE_TEXT = 'left out of graph'
 
 /**
  * The text of a highlighted haplotype's key: its coordinates, its length

@@ -329,7 +329,7 @@ test('a gap of any size is joined where the departure both ends state holds what
 test('a hollow node of the contig the file holds no step of hovers as not in the file, and is no walk a Load could read', () => {
   const node = folded(cutOf()).graph.nodes.find(n => n.notInFile)!
   expect(placeholderHoverText(node)).toBe(
-    'HG01123#1: 167 kb here, not in the file',
+    'HG01123#1: 167 kb here, left out of graph',
   )
   expect(placeholderWalk(node)).toBeUndefined()
 })
@@ -354,7 +354,7 @@ test('a node holding more than three stretches the file lacks some of hovers wit
       ],
     }),
   ).toBe(
-    'a#1: 2.0 kb here, not in the file; b#1: 2,000 bp here, 500 bp of it not in the file; d#1: 2.0 kb here, not in the file; 2 more haplotypes',
+    'a#1: 2.0 kb here, left out of graph; b#1: 2,000 bp here, 500 bp of it left out of graph; d#1: 2.0 kb here, left out of graph; 2 more haplotypes',
   )
   expect(notInFileText({ ...node, notInFile: [stretch('c#1', 0)] })).toBe(
     undefined,
@@ -383,7 +383,7 @@ test("a lifted thread's key counts its hollow nodes as not in the file, and noth
     167_005 + 176_036,
   ])
   const { gaps } = walkKey(walk!)
-  expect(gaps).toContain('343 kb not in the file')
+  expect(gaps).toContain('343 kb left out of graph')
   expect(gaps).not.toContain('not read')
 })
 
@@ -850,8 +850,8 @@ test('HG03017#2 at chr7:13.5 Mb, whose 62,760 bp the file holds no step of, draw
       bp: 62_760,
       hollow: true,
       notInFile: [{ haplotype: 'HG03017#2', bp: 62_760, missingBp: 62_760 }],
-      hover: 'HG03017#2: 63 kb here, not in the file',
-      hollowHover: 'HG03017#2: 63 kb here, not in the file',
+      hover: 'HG03017#2: 63 kb here, left out of graph',
+      hollowHover: 'HG03017#2: 63 kb here, left out of graph',
     },
   ])
   const gap = fold.graph.nodes.find(node => node.notInFile)!
@@ -916,7 +916,7 @@ test('HG03139#2 at chr10:133.41 Mb, which goes back 116 kb over the reference ac
     expect.stringMatching(/ hollow 115754 /),
   ])
   expect(notInFileOf(fold.graph).map(n => [n.bp, n.hollow, n.hover])).toEqual([
-    [115_754, true, 'HG03139#2: 116 kb here, not in the file'],
+    [115_754, true, 'HG03139#2: 116 kb here, left out of graph'],
   ])
   expect(
     fold.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
@@ -934,8 +934,9 @@ test("HG03209#1 at chr2:205.04 Mb, 371 of whose 16,449 bp the first record steps
       bp: 16_449,
       hollow: true,
       notInFile: [{ haplotype: 'HG03209#1', bp: 16_449, missingBp: 16_078 }],
-      hover: 'HG03209#1: 16,449 bp here, 16,078 bp of it not in the file',
-      hollowHover: 'HG03209#1: 16,449 bp here, 16,078 bp of it not in the file',
+      hover: 'HG03209#1: 16,449 bp here, 16,078 bp of it left out of graph',
+      hollowHover:
+        'HG03209#1: 16,449 bp here, 16,078 bp of it left out of graph',
     },
   ])
   expect(
@@ -952,9 +953,9 @@ test("HG00128#2 at chr16:32.28 Mb, 14,378 of whose 33,782 bp the file holds no s
     [
       33_782,
       false,
-      'HG00128#2: 33,782 bp here, 14,378 bp of it not in the file',
+      'HG00128#2: 33,782 bp here, 14,378 bp of it left out of graph',
     ],
-    [33_222, true, 'HG00642#1: 33 kb here, not in the file'],
+    [33_222, true, 'HG00642#1: 33 kb here, left out of graph'],
   ])
   expect(threadsOf(fold, 'HG00140#2')).toEqual([
     expect.stringMatching(/ allele 25524 /),

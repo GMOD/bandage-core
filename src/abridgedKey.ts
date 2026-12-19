@@ -54,7 +54,7 @@ export function abridgedKeyText(
  *
  * @category Haplotypes
  */
-export const NOT_IN_FILE_KEY = 'length known, sequence not in the file'
+export const NOT_IN_FILE_KEY = 'left out of graph'
 
 /**
  * The count under a hollow mark's key row, `3 of 90 haplotypes`, from a

@@ -192,9 +192,9 @@ const NOT_IN_FILE_LISTED = 3
  * What a hover says of a node a thread fold drew for, or folded with, the
  * stretch of a haplotype's contig between two joined walk records: each
  * haplotype's stretch, its length and that the file holds no step of it,
- * `HG01123#1: 167 kb here, not in the file`, or, where the file holds part of
+ * `HG01123#1: 167 kb here, left out of graph`, or, where the file holds part of
  * it, both to the bp, which rounded could read the same, `HG00128#2: 33,782
- * bp here, 14,378 bp of it not in the file`; three, and how many more.
+ * bp here, 14,378 bp of it left out of graph`; three, and how many more.
  * Undefined for any other node, and for one whose stretches the file holds
  * all of. A hollow node's whole hover (placeholderHoverText); a host adds it
  * to any other node's
@@ -207,8 +207,8 @@ export function notInFileText(node: GraphNode) {
     .slice(0, NOT_IN_FILE_LISTED)
     .map(({ haplotype, bp, missingBp }) =>
       missingBp === bp
-        ? `${haplotype}: ${bpReadout(bp)} here, not in the file`
-        : `${haplotype}: ${groupDigits(bp)} bp here, ${groupDigits(missingBp)} bp of it not in the file`,
+        ? `${haplotype}: ${bpReadout(bp)} here, left out of graph`
+        : `${haplotype}: ${groupDigits(bp)} bp here, ${groupDigits(missingBp)} bp of it left out of graph`,
     )
   const more = stretches.length - listed.length
   return listed.length === 0

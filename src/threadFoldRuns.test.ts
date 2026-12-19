@@ -436,19 +436,19 @@ test("an open node is hollow where its walk's file holds less of the departure's
   const part = lacking(1200)
   expect([all.placeholder, notInFileText(all)]).toEqual([
     true,
-    expect.stringMatching(/: 5\.0 kb here, not in the file$/),
+    expect.stringMatching(/: 5\.0 kb here, left out of graph$/),
   ])
   expect(placeholderHoverText(all)).toBe(notInFileText(all))
   expect([part.placeholder, notInFileText(part)]).toEqual([
     undefined,
-    expect.stringMatching(/: 5,000 bp here, 1,200 bp of it not in the file$/),
+    expect.stringMatching(/: 5,000 bp here, 1,200 bp of it left out of graph$/),
   ])
   // the file holds less of it than the fold's 236 bp threshold, the least a
   // fold draws: hollow, hovered to the bp
   const most = lacking(4900)
   expect([most.placeholder, placeholderHoverText(most)]).toEqual([
     true,
-    expect.stringMatching(/: 5,000 bp here, 4,900 bp of it not in the file$/),
+    expect.stringMatching(/: 5,000 bp here, 4,900 bp of it left out of graph$/),
   ])
   expect(lacking(5000 - 236).placeholder).toBeUndefined()
   // a walk whose file holds all of it says nothing of the file
@@ -469,9 +469,11 @@ test("an open node two walks of one haplotype leave by is hollow only where both
     undefined,
   ])
   expect(notInFileText(part)).toMatch(
-    /: 5\.0 kb here, not in the file; .*: 5,000 bp here, 100 bp of it not in the file$/,
+    /: 5\.0 kb here, left out of graph; .*: 5,000 bp here, 100 bp of it left out of graph$/,
   )
-  expect(notInFileText(held)).toMatch(/^[^;]*: 5\.0 kb here, not in the file$/)
+  expect(notInFileText(held)).toMatch(
+    /^[^;]*: 5\.0 kb here, left out of graph$/,
+  )
   expect(shared([4900, 4800]).placeholder).toBe(true)
   // of two haplotypes, each is drawn by its own walk's file
   expect(openFold({ lacking: [5000, 100] }).node.placeholder).toBeUndefined()
