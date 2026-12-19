@@ -53,6 +53,7 @@ export type { ForceLayoutCache } from './layout/forceCache'
 export {
   edgeHoverText,
   nodeDepthText,
+  notInFileText,
   placeholderHoverText,
   placeholderWalk,
   regionLabel,

@@ -279,10 +279,12 @@ hollow as above (`placeholder`), the key reads
 `HG01123#1: 167 kb here, not in the file`, and no Load is offered for it. Shares
 are still stated beside it; widths by walks draw one width, as beside any
 length-only node, so it reads as hollow and not as a line. Where the file holds
-part of it, the node is drawn as any other and hovers
-`HG00128#2: 33,782 bp here, 14,378 bp of it not in the file`. Such a node is
-folded as its own allele: at chr16:32.28 Mb it is not merged with the alleles of
-the same site and size the graph holds.
+part of it, the node is drawn as any other, and `notInFileText` gives the line a
+host adds to its hover,
+`HG00128#2: 33,782 bp here, 14,378 bp of it not in the file`; three haplotypes
+are listed, then how many more. Such a node is folded as its own allele: at
+chr16:32.28 Mb it is not merged with the alleles of the same site and size the
+graph holds.
 
 Where the departure turns strand, as across an inversion whose alignment broke
 at both breakpoints, the thread turns through the node. A layout that holds the

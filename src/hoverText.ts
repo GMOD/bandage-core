@@ -12,7 +12,7 @@ import type { KeyMedium } from './abridgedKey'
 import type { DeletionEdge } from './deletionEdges'
 import type { DeletionRoutes } from './layout/deletionRoutes'
 import type { PaddedFoot } from './layout/replacementFeet'
-import type { ContigStretch, Graph, GraphEdge, GraphNode } from './types'
+import type { Graph, GraphEdge, GraphNode } from './types'
 import type { AbridgedCut } from '@gmod/gfa-tabix'
 
 // A span as a reader states one: 1-based and inclusive, the way a node's own
@@ -186,33 +186,49 @@ export const placeholderWalk = (node: GraphNode) =>
     ? (node.stable?.refName ?? node.name)
     : undefined
 
-// A node's hover where it is a stretch of contig between two joined walk
-// records: for each haplotype, its stretch's length and that the file holds
-// no step of it, or, where the file holds part of it, both amounts to the bp,
-// which rounded could read the same
-const notInFileHoverText = (stretches: readonly ContigStretch[]) =>
-  stretches
+const NOT_IN_FILE_LISTED = 3
+
+/**
+ * What a hover says of a node a thread fold drew for, or folded with, the
+ * stretch of a haplotype's contig between two joined walk records: each
+ * haplotype's stretch, its length and that the file holds no step of it,
+ * `HG01123#1: 167 kb here, not in the file`, or, where the file holds part of
+ * it, both to the bp, which rounded could read the same, `HG00128#2: 33,782
+ * bp here, 14,378 bp of it not in the file`; three, and how many more.
+ * Undefined for any other node, and for one whose stretches the file holds
+ * all of. A hollow node's whole hover (placeholderHoverText); a host adds it
+ * to any other node's
+ *
+ * @category Haplotypes
+ */
+export function notInFileText(node: GraphNode) {
+  const stretches = (node.notInFile ?? []).filter(s => s.missingBp > 0)
+  const listed = stretches
+    .slice(0, NOT_IN_FILE_LISTED)
     .map(({ haplotype, bp, missingBp }) =>
       missingBp === bp
         ? `${haplotype}: ${bpReadout(bp)} here, not in the file`
-        : `${haplotype}: ${groupDigits(bp)} bp here, ${
-            missingBp > 0
-              ? `${groupDigits(missingBp)} bp of it not in the file`
-              : 'not read'
-          }`,
+        : `${haplotype}: ${groupDigits(bp)} bp here, ${groupDigits(missingBp)} bp of it not in the file`,
     )
-    .join('; ')
+  const more = stretches.length - listed.length
+  return listed.length === 0
+    ? undefined
+    : [
+        ...listed,
+        ...(more > 0
+          ? [`${more} more ${more === 1 ? 'haplotype' : 'haplotypes'}`]
+          : []),
+      ].join('; ')
+}
 
 /**
  * A hollow node's hover in the reader's words for its walk among the cut's
  * `abridged.walks`: `not read yet`, `not read, to make room for the others`,
  * `too large to read in this region` or `sequence could not be read` by the
  * walk's `status`, and `not read` under the `'print'` medium, which is what a
- * GFA file's length-only node and a figure take; and for a node a thread fold
- * drew for the stretch of a contig between two joined walk records
- * (`notInFile`), hollow or not, each haplotype's stretch, its length and how
- * much of it is not in the file: `HG01123#1: 167 kb here, not in the file`,
- * `HG00128#2: 33,782 bp here, 14,378 bp of it not in the file`
+ * GFA file's length-only node and a figure take; and for a hollow node a
+ * thread fold drew for the stretch of a contig between two joined walk
+ * records, notInFileText
  *
  * @category Haplotypes
  */
@@ -222,8 +238,8 @@ export function placeholderHoverText(
   medium: KeyMedium = 'app',
 ) {
   const walk = placeholderWalk(node)
-  return node.notInFile
-    ? notInFileHoverText(node.notInFile)
+  return node.placeholder && node.notInFile
+    ? notInFileText(node)
     : walk === undefined
       ? undefined
       : hollowHoverText(

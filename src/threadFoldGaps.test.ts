@@ -10,7 +10,11 @@ import {
   labelledNodeLengths,
   labelledNodeShares,
 } from './graphLabels'
-import { placeholderHoverText, placeholderWalk } from './hoverText'
+import {
+  notInFileText,
+  placeholderHoverText,
+  placeholderWalk,
+} from './hoverText'
 import { layoutLabels } from './labelLayout'
 import { drawnHollowTurns, hollowTurns } from './layout/hollowTurns'
 import { passesUncounted } from './nodeWidths'
@@ -326,6 +330,33 @@ test('a hollow node of the contig the file holds no step of hovers as not in the
     'HG01123#1: 167 kb here, not in the file',
   )
   expect(placeholderWalk(node)).toBeUndefined()
+})
+
+test('a node holding more than three stretches the file lacks some of hovers with three and how many more, and one the file holds all of says nothing of it', () => {
+  const node = folded(cutOf()).graph.nodes.find(n => n.notInFile)!
+  const stretch = (haplotype: string, missingBp: number) => ({
+    haplotype,
+    bp: 2000,
+    missingBp,
+  })
+  expect(
+    notInFileText({
+      ...node,
+      notInFile: [
+        stretch('a#1', 2000),
+        stretch('b#1', 500),
+        stretch('c#1', 0),
+        stretch('d#1', 2000),
+        stretch('e#1', 2000),
+        stretch('f#1', 2000),
+      ],
+    }),
+  ).toBe(
+    'a#1: 2.0 kb here, not in the file; b#1: 2,000 bp here, 500 bp of it not in the file; d#1: 2.0 kb here, not in the file; 2 more haplotypes',
+  )
+  expect(notInFileText({ ...node, notInFile: [stretch('c#1', 0)] })).toBe(
+    undefined,
+  )
 })
 
 test('beside a hollow node of the contig the file holds no step of, shares are stated, and widths by walks draw one width so the node reads as hollow and not as a line', () => {
@@ -793,7 +824,8 @@ const notInFileOf = (graph: Graph) =>
       bp: node.length,
       hollow: node.placeholder === true,
       notInFile: node.notInFile,
-      hover: placeholderHoverText(node),
+      hover: notInFileText(node),
+      hollowHover: placeholderHoverText(node),
     }))
 
 test('HG03017#2 at chr7:13.5 Mb, whose 62,760 bp the file holds no step of, draws a hollow loop: one thread through a hollow node whose links leave and rejoin the reference at 13,506,579, keyed and hovered as not in the file', async () => {
@@ -807,6 +839,7 @@ test('HG03017#2 at chr7:13.5 Mb, whose 62,760 bp the file holds no step of, draw
       hollow: true,
       notInFile: [{ haplotype: 'HG03017#2', bp: 62_760, missingBp: 62_760 }],
       hover: 'HG03017#2: 63 kb here, not in the file',
+      hollowHover: 'HG03017#2: 63 kb here, not in the file',
     },
   ])
   const gap = fold.graph.nodes.find(node => node.notInFile)!
@@ -849,7 +882,7 @@ test('HG03139#2 at chr10:133.41 Mb, which goes back 116 kb over the reference ac
   expect(deletionEdges(fold.graph)).toEqual([])
 })
 
-test('HG03209#1 at chr2:205.04 Mb, 371 of whose 16,449 bp the first record steps in the graph and 16,078 the file holds no step of, is one thread through a solid node of all 16,449 bp, hovered with how much is not in the file', () => {
+test('HG03209#1 at chr2:205.04 Mb, 371 of whose 16,449 bp the first record steps in the graph and 16,078 the file holds no step of, is one thread through a solid node of all 16,449 bp, whose hover is its own with a line of how much is not in the file', () => {
   const fold = atLocus('chr2-replaced')
   expect(threadsOf(fold, 'HG03209#1')).toEqual([
     expect.stringMatching(/ solid 16449 /),
@@ -862,6 +895,10 @@ test('HG03209#1 at chr2:205.04 Mb, 371 of whose 16,449 bp the first record steps
       hover: 'HG03209#1: 16,449 bp here, 16,078 bp of it not in the file',
     },
   ])
+  // a solid node keeps the name and length a host hovers any node with
+  expect(placeholderHoverText(fold.graph.nodes.find(n => n.notInFile)!)).toBe(
+    undefined,
+  )
   expect(
     fold.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
   ).toEqual(['other length-only 205057319-205057655'])
