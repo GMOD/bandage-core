@@ -1272,9 +1272,17 @@ export function graphKey(
           !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id)),
       )
       .map(node => nodeValue(node, field, paint.fields))
+  // A ramp whose domain runs backwards colours no node: rank's runs from 1
+  // to the highest rank, 0 where every node drawn is the reference's
+  const emptyDomain =
+    isContinuous(nodeColor?.scale) &&
+    nodeColor?.scale?.domainMin !== undefined &&
+    nodeColor.scale.domainMax !== undefined &&
+    nodeColor.scale.domainMax < nodeColor.scale.domainMin
   const nodeColorEntries: GraphKeyEntry[] =
     nodeColorField &&
     nodeColorField !== 'position' &&
+    !emptyDomain &&
     !lifted &&
     (layout.tubeMap ? paint.tinted : drawsNodes && o.marks.plainNode)
       ? hashesValues(nodeColor.scale)

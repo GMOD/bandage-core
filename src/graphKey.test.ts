@@ -2351,6 +2351,22 @@ test('nodes coloured by a field other than position key the bar their compiled s
   expect(figureSvg(DEEP, layout, { spec })).toContain('nodes by depth')
 })
 
+test('nodes coloured by rank key no colour row where every node drawn is the reference, whose ramp would run from 1 to 0', () => {
+  const refOnly = load(
+    [
+      'S\tv1\tAAAA\tSN:Z:ref#0#chr\tSO:i:0\tSR:i:0',
+      'S\tv2\tCC\tSN:Z:ref#0#chr\tSO:i:4\tSR:i:0',
+      'L\tv1\t+\tv2\t+\t0M',
+      'W\tref\t0\tchr\t0\t6\t>v1>v2',
+    ].join('\n'),
+    'ref',
+  )
+  const spec: GraphSpec = { nodes: { encoding: { color: { field: 'rank' } } } }
+  const sections = keyOf(refOnly, { spec })
+  expect(sections.find(section => section.id === 'node-color')).toBeUndefined()
+  expect(JSON.stringify(sections)).not.toContain('1 to 0')
+})
+
 test('nodes coloured by node key a few of the random hues as bands, and position, a lift or one colour key no node colour', () => {
   const spec: GraphSpec = { nodes: { encoding: { color: { field: 'node' } } } }
   const [entry] = sectionOf(spec, 'node-color')!.entries
