@@ -138,11 +138,12 @@ sequence is under the fold's threshold, as a deletion's is, graph-fold steps a
 node of 0 bp where it leaves, which draws as a short stub off the band with the
 tip and states no length. The node of a departure whose own sequence the file
 lacks some of carries `notInFile` from the end of each walk on it, and is hollow
-where every one lacks all of its own, as a joined gap's node is below. A node
-off the reference that goes on past the read is drawn at no more than an eighth
-of the reference's bp (`drawnBpOf`), so a megabase departure leaving a 40 kb
-window does not squeeze the window to a corner; its label and hover give its own
-bp.
+where every walk on it lacks all of its own, as a joined gap's node is below: a
+haplotype with a second walk there whose file holds its sequence draws it. A
+node off the reference that goes on past the read is drawn at no more than an
+eighth of the reference's bp (`drawnBpOf`), so a megabase departure leaving a 40
+kb window does not squeeze the window to a corner; its label and hover give its
+own bp.
 
 ## Walk rows and departures
 

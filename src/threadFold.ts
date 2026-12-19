@@ -1185,11 +1185,10 @@ export function foldedGraph(
     }
     return undefined
   }
-  // the own bp of a departure past the window that a walk's file lacks some
-  // of, on the node of 1 bp or more the walk leaves the window by: the
-  // departure's own bp and the bp of them the file lacks, from the end of the
-  // walk's record it leaves by. Under the threshold its node is of 0 bp and
-  // holds none of them
+  // the own bp of a departure past the window, on the node of 1 bp or more
+  // the walk leaves the window by: the departure's own bp and the bp of them
+  // the file lacks, from the end of the walk's record it leaves by, which may
+  // be none. Under the threshold its node is of 0 bp and holds none of them
   const openOf = new Map<string, Omit<ContigGap, 'name'>[]>()
   fold.walks.forEach((walk, w) => {
     const sequence = fold.tracks[walk.track]?.sequence ?? []
@@ -1202,8 +1201,7 @@ export function foldedGraph(
         node &&
         end?.kind === 'beyond' &&
         (lengthOf.get(node) ?? 0) > 0 &&
-        end.ownBp > 0 &&
-        end.missingBp > 0
+        end.ownBp > 0
       ) {
         pushTo(openOf, node, {
           haplotype: haplotypeName(tracks[w]?.name ?? ''),
@@ -1214,30 +1212,31 @@ export function foldedGraph(
     }
   })
   // the stretches a node holds, itself or folded into it, of contig between
-  // joined records and of a departure past the window the file lacks some of,
-  // and hollow where each haplotype walking it lacks all of its own stretch
-  // there
+  // joined records and of a departure past the window, listed but for a
+  // departure the file holds all of, and hollow where each haplotype walking
+  // it lacks all of every stretch of its own there: a haplotype with two walks
+  // on the node, one of whose files holds its stretch, is drawn
   const gapOf = new Map(gaps.map(gap => [gap.name, gap]))
   const notInFileOf = (
     nodeName: string,
     walkers: ReadonlySet<string> = new Set(),
   ) => {
-    const held = [
-      ...new Set([nodeName, ...(fold.members[nodeName] ?? [])]),
-    ].flatMap(member => {
+    const members = [...new Set([nodeName, ...(fold.members[nodeName] ?? [])])]
+    const joined = members.flatMap(member => {
       const gap = gapOf.get(member)
-      return [...(gap ? [gap] : []), ...(openOf.get(member) ?? [])]
+      return gap ? [gap] : []
     })
-    const lacks = (walker: string) =>
-      held.some(
-        gap =>
-          gap.haplotype === haplotypeName(walker) &&
-          gap.missingBp === gap.length,
-      )
-    return held.length === 0
+    const open = members.flatMap(member => openOf.get(member) ?? [])
+    const held = [...joined, ...open]
+    const listed = [...joined, ...open.filter(end => end.missingBp > 0)]
+    const lacks = (walker: string) => {
+      const own = held.filter(gap => gap.haplotype === haplotypeName(walker))
+      return own.length > 0 && own.every(gap => gap.missingBp === gap.length)
+    }
+    return listed.length === 0
       ? {}
       : {
-          notInFile: held.map(({ haplotype, length, missingBp }) => ({
+          notInFile: listed.map(({ haplotype, length, missingBp }) => ({
             haplotype,
             bp: length,
             missingBp,

@@ -249,7 +249,7 @@ test("a thread's folded-away line does not grow with a piece's own bp before its
 
 // HLA-II's runs, its walk p's last end said to be a departure rejoining the
 // reference 50 kb past the read through 5 kb of its own, all in the file
-function departingRuns(p: number) {
+function departingRuns(leaving: readonly number[]) {
   const { refName, tables } = hostedTables('hla-ii-default')
   const runs = fragmentRuns(tables, refName, [])
   const { after } = runs.walks
@@ -258,16 +258,18 @@ function departingRuns(p: number) {
   const ownBp = after.ownBp.slice()
   const missingBp = after.missingBp.slice()
   const reversed = after.reversed.slice()
-  kinds[p] = END_KINDS.indexOf('beyond')
-  pos[p] = runs.drawn.end + 50_000
-  ownBp[p] = 5000
-  missingBp[p] = 0
-  reversed[p] = 0
+  for (const p of leaving) {
+    kinds[p] = END_KINDS.indexOf('beyond')
+    pos[p] = runs.drawn.end + 50_000
+    ownBp[p] = 5000
+    missingBp[p] = 0
+    reversed[p] = 0
+  }
   return {
     ...runs,
     walks: {
       ...runs.walks,
-      tailBp: runs.walks.tailBp.map((bp, q) => (q === p ? 0 : bp)),
+      tailBp: runs.walks.tailBp.map((bp, q) => (leaving.includes(q) ? 0 : bp)),
       after: { kinds, pos, ownBp, missingBp, reversed },
     },
   }
@@ -278,9 +280,8 @@ function departingRuns(p: number) {
 test("an open branch's node counts the haplotypes that carry it, whose own bp lie past the read", () => {
   const { refName, tables } = hostedTables('hla-ii-default')
   const runs = fragmentRuns(tables, refName, [])
-  const departing = departingRuns
   const folds = runs.walks.names.map((_, p) =>
-    foldThreadRuns(departing(p), 236),
+    foldThreadRuns(departingRuns([p]), 236),
   )
   const opened = folds.flatMap(fold =>
     fold.folded
@@ -316,16 +317,28 @@ test("an open branch's node counts the haplotypes that carry it, whose own bp li
   expect(opened.map(node => node.depth).filter(depth => depth < 1)).toEqual([])
 })
 
-// graph-fold's fold of departingRuns(p) for the first walk p it opens a node
-// for, and what foldedGraph draws of that node, the fold's node changed by
-// `node`, and the end of the walk leaving by it said to lack `lackingBp` of
-// its 5 kb, where given
-function openFold(
-  node: (folded: FoldedNode) => FoldedNode = folded => folded,
-  lackingBp?: number,
-) {
-  for (let p = 0; p < 8; p++) {
-    const runs = departingRuns(p)
+// graph-fold's fold of departingRuns for the first walk it opens a node for,
+// or with `lacking` of two, the first two walks it opens one node for, and
+// what foldedGraph draws of that node: the fold's node changed by `node`, and
+// the end of each walk leaving by it said to lack `lacking`, in walk order, of
+// its 5 kb, where given. With `oneHaplotype` the second walk is of the first's
+// haplotype, another of its contigs
+function openFold({
+  node = folded => folded,
+  lacking = [],
+  oneHaplotype = false,
+}: {
+  node?: (folded: FoldedNode) => FoldedNode
+  lacking?: readonly number[]
+  oneHaplotype?: boolean
+} = {}) {
+  const walks = [0, 1, 2, 3, 4, 5, 6, 7]
+  const tries =
+    lacking.length < 2
+      ? walks.map(p => [p])
+      : walks.flatMap(p => walks.filter(q => q > p).map(q => [p, q]))
+  for (const departing of tries) {
+    const runs = departingRuns(departing)
     const read = threadRunsInput(runs, 236)
     const fold =
       read.input &&
@@ -340,10 +353,19 @@ function openFold(
           b => b.beyond === runs.drawn.end + 50_000 && b.nodes.length > 0,
         )?.nodes[0]
       : undefined
-    if (fold?.folded && open !== undefined && read.walks) {
-      const leaving = fold.walks.findIndex(
-        walk => fold.tracks[walk.track]?.sequence.at(-1) === open,
-      )
+    const leaving = fold?.folded
+      ? fold.walks.flatMap((walk, w) =>
+          fold.tracks[walk.track]?.sequence.at(-1) === open ? [w] : [],
+        )
+      : []
+    const tracks = read.walks
+    if (
+      fold?.folded &&
+      open !== undefined &&
+      tracks &&
+      leaving.length === departing.length
+    ) {
+      const first = tracks[leaving[0]!]!
       const graph = foldedGraph(
         {
           ...fold,
@@ -352,32 +374,44 @@ function openFold(
         {
           name: 'hla-ii',
           refName: read.refName,
-          tracks: read.walks,
-          ...(lackingBp === undefined
+          tracks: oneHaplotype
+            ? tracks.map((track, w) =>
+                w === leaving[1]
+                  ? {
+                      ...track,
+                      name: `${first.haplotype}#other`,
+                      haplotype: first.haplotype,
+                    }
+                  : track,
+              )
+            : tracks,
+          ...(lacking.length === 0
             ? {}
             : {
                 endOf: (w: number, side: 'before' | 'after') =>
-                  w === leaving && side === 'after'
+                  side === 'after' && leaving.includes(w)
                     ? {
                         kind: 'beyond' as const,
                         ownBp: 5000,
-                        missingBp: lackingBp,
+                        missingBp: lacking[leaving.indexOf(w)]!,
                       }
                     : undefined,
               }),
         },
       )
-      return { p, graph, node: graph.nodes.find(n => n.name === open)! }
+      return { graph, node: graph.nodes.find(n => n.name === open)! }
     }
   }
-  throw new Error('no walk opens a node')
+  throw new Error(`no ${lacking.length < 2 ? 'walk' : 'two walks'} open a node`)
 }
 
 // graph-fold 5 steps a node of 0 bp where a walk leaves the window through
 // own bp under the threshold, a deletion running past the edge, so its line
 // has a node to end on, with the arrow that it goes on
 test('a node of 0 bp a walk leaves the window by is walked by it, with its link, and goes on past the read', () => {
-  const { graph, node } = openFold(folded => ({ ...folded, sequenceLength: 0 }))
+  const { graph, node } = openFold({
+    node: folded => ({ ...folded, sequenceLength: 0 }),
+  })
   expect([node.length, node.depth, node.continuesPastRead]).toEqual([
     0,
     1,
@@ -397,7 +431,7 @@ test('a node of 0 bp a walk leaves the window by is walked by it, with its link,
 // some or all of, a node of all its own bp; its walks' ends say how much of
 // each walk's own bp the file lacks
 test("an open node is hollow where its walk's file lacks all of the departure's own bp, and otherwise drawn as any node, each hovered with how much is not in the file", () => {
-  const lacking = (missingBp: number) => openFold(undefined, missingBp).node
+  const lacking = (missingBp: number) => openFold({ lacking: [missingBp] }).node
   const all = lacking(5000)
   const part = lacking(1200)
   expect([all.placeholder, notInFileText(all)]).toEqual([
@@ -411,6 +445,27 @@ test("an open node is hollow where its walk's file lacks all of the departure's 
   ])
   // a walk whose file holds all of it says nothing of the file
   expect(lacking(0).notInFile).toBeUndefined()
+})
+
+// one haplotype's two walks, of two of its contigs, leave the window by one
+// open node: it is that haplotype's sequence wherever either file holds it
+test("an open node two walks of one haplotype leave by is hollow only where both walks' files lack all of the departure's own bp, and lists only the walks lacking some", () => {
+  const shared = (lacking: readonly number[]) =>
+    openFold({ lacking, oneHaplotype: true }).node
+  const both = shared([5000, 5000])
+  const part = shared([5000, 100])
+  const held = shared([5000, 0])
+  expect([both.placeholder, part.placeholder, held.placeholder]).toEqual([
+    true,
+    undefined,
+    undefined,
+  ])
+  expect(notInFileText(part)).toMatch(
+    /: 5\.0 kb here, not in the file; .*: 5,000 bp here, 100 bp of it not in the file$/,
+  )
+  expect(notInFileText(held)).toMatch(/^[^;]*: 5\.0 kb here, not in the file$/)
+  // of two haplotypes, each is drawn by its own walk's file
+  expect(openFold({ lacking: [5000, 100] }).node.placeholder).toBeUndefined()
 })
 
 test('a branch that continues past the window states its far breakpoint, past the window edge its refStart or refEnd stops at', () => {
