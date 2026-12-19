@@ -1275,15 +1275,13 @@ export function graphKey(
           !node.placeholder && (!o.marks.nodes || o.marks.nodes.has(node.id)),
       )
       .map(node => nodeValue(node, field, paint.fields))
-  // Rank's ramp runs from 1 to the highest rank, so where every node drawn is
-  // the reference's it runs from 1 to 0 and colours no node: each takes the
-  // reference's own colour. Another domain that runs backwards is a ramp read
-  // the other way, which colours its nodes and keeps its row.
+  // Rank colours the nodes off the reference, so its row keys a colour only
+  // where one of them is drawn on screen: where every node drawn is the
+  // reference's, each takes the reference's own colour, whatever the graph
+  // holds and the drawing collapsed. Another domain that runs backwards is a
+  // ramp read the other way, which colours its nodes and keeps its row.
   const emptyDomain =
     nodeColorField === 'rank' &&
-    nodeColor?.scale?.domainMin !== undefined &&
-    nodeColor.scale.domainMax !== undefined &&
-    nodeColor.scale.domainMax < nodeColor.scale.domainMin &&
     drawnNodeValues('rank')().every(rank => rank === 0)
   const nodeColorEntries: GraphKeyEntry[] =
     nodeColorField &&

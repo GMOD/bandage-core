@@ -2410,6 +2410,25 @@ test('nodes coloured by rank key no colour row where every node drawn is the ref
   expect(JSON.stringify(sections)).not.toContain('1 to 0')
 })
 
+// The hosted tier at chr13:107.9-112.9 Mb: every node off the reference the
+// cut holds is collapsed as too small to draw, and the key kept "nodes by
+// rank" with no node drawn in its colours. a1 is collapsed here, and drawn
+// where small sites are shown
+test('nodes coloured by rank key a colour row only where a node off the reference is drawn, not where every one is collapsed', () => {
+  const spec: GraphSpec = { nodes: { encoding: { color: { field: 'rank' } } } }
+  const rankRow = (scene: Scene) =>
+    keyOf(SMALL, scene).find(section => section.id === 'node-color')
+  const { batch } = drawn(SMALL, { ...smallSites(), spec })
+  expect(batch.collapsed?.sites.map(s => s.nodes)).toEqual([['a1+'], []])
+  expect(rankRow({ ...smallSites(), spec })).toBeUndefined()
+  expect(
+    rankRow({
+      ...smallSites(),
+      spec: { ...spec, sites: { small: { show: true } } },
+    }),
+  ).toBeDefined()
+})
+
 test('nodes coloured by a stated domain that runs backwards keep their colour row', () => {
   const g = load(
     [
