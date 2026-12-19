@@ -101,7 +101,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'nodes.encoding.color':
     "the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
   'nodes.encoding.strokeWidth':
-    "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
+    "a node's width as a line, as wide as the walks through it by default; linear in walks, a node of n of the most 6 + 8n/most px (`scale.zero` false), where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
   'nodes.encoding.width':
     "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there",
   'nodes.encoding.opacity':
@@ -243,6 +243,8 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.invalid':
     'a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency',
   'scale.clamp': 'holds a value past the domain at its end',
+  'scale.zero':
+    "runs a `linear` or `sqrt` width from 0 px, so a mark is as wide as its value says and the range's low end is a floor; false runs the range from its low end at the domain's bottom. A value of 0 or less draws a hairline either way",
   'legend.title': "names the channel's one key entry, or heads its several",
   'legend.descending': "lists the key's entries highest first",
 }
@@ -356,7 +358,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'needs-domain':
     'a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none',
   'scale-unread':
-    'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme`, for a walk its `extent` alone, on an identity one',
+    'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, `domain`, `range` and `scheme`, for a walk its `extent` alone, on an identity one, and `zero` on an opacity or on a width on a log, ordinal, threshold or identity scale',
   'lifted-over':
     'what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one',
   'key-shared':

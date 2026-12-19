@@ -285,6 +285,11 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'the default: a scale holds a value past its domain at the end',
   },
   {
+    keys: /\.scale\.zero$/,
+    when: stating(true),
+    why: 'the default: a linear or sqrt width runs from 0 px',
+  },
+  {
     keys: /\.(strokeWidth|opacity)\.scale\.type$/,
     when: stating('linear'),
     why: 'the default: a width or opacity scale is linear',

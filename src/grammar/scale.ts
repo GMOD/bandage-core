@@ -8,7 +8,13 @@ import { packAbgr, packHsl } from '../renderer/colorBits'
 import { schemeColor } from '../walkEncoding'
 import { WALK_FAMILIES } from './spec'
 
-import type { ColorScale, NumberScale, Scheme, WalkFamily } from './spec'
+import type {
+  ColorScale,
+  NumberScale,
+  Scheme,
+  WalkFamily,
+  WidthScale,
+} from './spec'
 
 export type FieldValue = number | string | undefined
 
@@ -346,11 +352,11 @@ export function compileColorScale(scale: ColorScale = {}) {
     lacksColorValue(type, value) ? invalid : colorOf(value)
 }
 
-function proportional(scale: NumberScale, width: boolean) {
+function proportional(scale: WidthScale, width: boolean) {
   const range = scale.range ?? [0, 1]
   const low = range[0] ?? 0
   const high = range.at(-1) ?? low
-  const anchored = width && scale.type !== 'log'
+  const anchored = width && scale.type !== 'log' && scale.zero !== false
   const from = anchored ? 0 : low
   const t = fraction(scale, 0)
   const clamp = scale.clamp ?? true
@@ -363,7 +369,7 @@ function proportional(scale: NumberScale, width: boolean) {
   }
 }
 
-function compileNumbers(scale: NumberScale, width: boolean) {
+function compileNumbers(scale: WidthScale, width: boolean) {
   const range = scale.range ?? [0, 1]
   const low = range[0] ?? 0
   const hairline = Math.min(HAIRLINE_PX, low)
@@ -397,17 +403,17 @@ function compileNumbers(scale: NumberScale, width: boolean) {
 const isContinuous = (type: NumberScale['type']) =>
   type === undefined || type === 'linear' || type === 'log' || type === 'sqrt'
 
-function thinToWide(scale: NumberScale): NumberScale {
+function thinToWide(scale: WidthScale): WidthScale {
   const range = scale.range ?? []
   return isContinuous(scale.type) && range[0]! > range.at(-1)!
     ? { ...scale, range: range.toReversed(), reverse: !scale.reverse }
     : scale
 }
 
-// Linear and sqrt widths run from zero, drawn as a hairline beneath the range;
-// a log width runs between the range's ends, and draws 0 or less at the
-// hairline
-export const compileWidthScale = (scale: NumberScale = {}) =>
+// Linear and sqrt widths run from zero, drawn as a hairline beneath the range,
+// unless `zero` is false, which runs them between the range's ends as a log
+// width does; a width of 0 or less draws at the hairline
+export const compileWidthScale = (scale: WidthScale = {}) =>
   compileNumbers(thinToWide(scale), true)
 
 export const compileUnitScale = (scale: NumberScale = {}) =>

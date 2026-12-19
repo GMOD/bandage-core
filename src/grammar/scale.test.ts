@@ -431,6 +431,19 @@ describe('compiled scales', () => {
     })
     expect(unclamped(8)).toBe(16)
   })
+
+  test('a width scale stating zero false runs straight from its range low end at the domain bottom to its top, and draws zero as a hairline', () => {
+    const range = [6, 14]
+    const px = compileWidthScale({ domainMin: 0, domainMax: 40, range })
+    const straight = compileWidthScale({
+      domainMin: 0,
+      domainMax: 40,
+      range,
+      zero: false,
+    })
+    expect([1, 10, 20, 40].map(px)).toEqual([6, 6, 7, 14])
+    expect([0, 1, 10, 20, 40].map(straight)).toEqual([0.5, 6.2, 8, 10, 14])
+  })
 })
 
 test('a log width over a domain that starts at zero is a width for every value, where each was NaN', () => {

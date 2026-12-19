@@ -215,6 +215,13 @@ export const COUNT_LANE_LOG_PX = 2
 // walks in it, where a reader states none: as thick as a lone thread and more
 export const THREAD_CONTIG_THICKNESS = 14
 
+// and where the line of node widths starts, linear in walks between, a node
+// of n of the most walks 6 + 8n/most px (`zero: false` on its scale): one
+// haplotype beside a reference of hundreds reads as a node, not a link, a
+// hollow one shows its fill inside its rim, and fewer walks still draw
+// thinner. Its links keep their own range, from MIN_WALKS_PX
+export const THREAD_NODE_LEAST_PX = 6
+
 export function countLaneWidthPx(count: number) {
   return COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(Math.max(count, 1))
 }

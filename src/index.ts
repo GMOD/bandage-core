@@ -740,6 +740,7 @@ export type {
   LinkField,
   LinkNumberChannel,
   LinkNumberField,
+  LinkWidthChannel,
   NodeColorField,
   NodeEncoding,
   NodeColumn,
@@ -764,6 +765,8 @@ export type {
   WalkFamily,
   NamedPass,
   WalkSpec,
+  WidthChannel,
+  WidthScale,
 } from './grammar/spec'
 export { graphSpecOf, readGraphSpec, specJsonSchema } from './grammar/read'
 export type { JsonSchema, Problem, ReadGraphSpec } from './grammar/read'

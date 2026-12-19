@@ -8,6 +8,7 @@ import {
   MIN_WALKS_PX,
   SHARE_LANE_PX,
   THREAD_CONTIG_THICKNESS,
+  THREAD_NODE_LEAST_PX,
   haplotypeCount,
   meanDepth,
   mostPasses,
@@ -85,6 +86,7 @@ import type {
   ThreadWidth,
   WalkColorField,
   WalkSpec,
+  WidthScale,
 } from './spec'
 
 export const OFF_REFERENCE_COLOR = abgrHex(cssAbgr(REFERENCE_RAMP_ALT_CSS) ?? 0)
@@ -480,6 +482,10 @@ const linkValues = (field: LinkField, context: Context) =>
     LINK_ACCESSORS[field](edge, i, context.fields),
   )
 
+// a node scale as links share it: from 0 px, as links are drawn, where a
+// fold's nodes run from their range's low end
+const withoutZero = ({ zero: _, ...scale }: WidthScale) => scale
+
 function linkWidth(
   channel: NonNullable<LinkEncoding['strokeWidth']>,
   nodes: NumberChannel | undefined,
@@ -502,7 +508,14 @@ function linkWidth(
           LINK_PX,
         )
       : isDepthLinear(channel) && shareNodes && !hasDomain(scale)
-        ? { ...channel, scale: { ...shareNodes, ...scale } }
+        ? {
+            ...channel,
+            scale: {
+              ...withoutZero(shareNodes),
+              range: [MIN_WALKS_PX, nodeThickness(nodes)],
+              ...scale,
+            },
+          }
         : {
             ...channel,
             scale: aboveZeroUnderLog(
@@ -1066,8 +1079,10 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   // a spec drawing walks as threads draws its nodes as thick as a lone thread
   // and more, where it states no width and there are walks to count, whether
   // or not this cut folds anything, so zooming in past the fold keeps the
-  // threads' thickness; a fold the graph refused draws the walks unfolded,
-  // and a graph whose depth its tags state keeps its widths by depth
+  // threads' thickness; by walks, n of the most 6 + 8n/most px,
+  // and its links keep their own range (linkWidth). A fold the graph refused
+  // draws the walks unfolded, and a graph whose depth its tags state keeps
+  // its widths by depth
   const threaded =
     fold >= 0 &&
     graph.foldRefusal === undefined &&
@@ -1076,7 +1091,16 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
     spec.nodes?.encoding?.strokeWidth === undefined
   const nodeChannel =
     threaded && encoding.strokeWidth
-      ? widthAt(encoding.strokeWidth, THREAD_CONTIG_THICKNESS)
+      ? isDepthLinear(encoding.strokeWidth)
+        ? {
+            ...encoding.strokeWidth,
+            scale: {
+              ...encoding.strokeWidth.scale,
+              range: [THREAD_NODE_LEAST_PX, THREAD_CONTIG_THICKNESS],
+              zero: false,
+            },
+          }
+        : widthAt(encoding.strokeWidth, THREAD_CONTIG_THICKNESS)
       : encoding.strokeWidth
   const strokeWidth =
     boxes || !nodeChannel ? undefined : nodeWidth(nodeChannel, context)

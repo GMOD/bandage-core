@@ -286,7 +286,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
-| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
+| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; linear in walks, a node of n of the most 6 + 8n/most px (`scale.zero` false), where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
 | `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"scale":{"type":"log"}}` | a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there |
 | `nodes.encoding.opacity` | a channel, or `null` for none; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included |
 
@@ -420,10 +420,13 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 <!-- end generated: keys -->
 
 A spec with a fold step and no `nodes.encoding.strokeWidth`, on a graph with
-walks and no depth tags, draws its nodes 1 to 14 px wide where they are
-otherwise 1 to 6 px, as thick as a lone thread and more, whether or not this cut
-folds anything. A fold the graph refused, a graph without walks and one whose
-tags state its depth keep 6 px.
+walks and no depth tags, draws its nodes linear in walks, a node of n of the
+most walks 6 + 8n/most px (`scale.zero` false), where they are otherwise 1 to 6
+px, as thick as a lone thread and more, whether or not this cut folds anything:
+a node of one haplotype beside a reference of hundreds reads as a node, not a
+link, and fewer walks still draw thinner. Its links stay 1 to 6 px, and the key
+keys the two thicknesses apart. A fold the graph refused, a graph without walks
+and one whose tags state its depth keep 6 px.
 
 ## Channels
 
@@ -455,13 +458,13 @@ lists them.
 | Channel | `field` | `value` | `scale` | `legend` |
 | --- | --- | --- | --- | --- |
 | `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
-| `nodes.encoding.strokeWidth` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
+| `nodes.encoding.strokeWidth` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp`, `invalid`, `zero` | `title`, `descending` |
 | `nodes.encoding.width` |  |  | `type` (`log`, `linear`, `identity`) |  |
-| `nodes.encoding.opacity` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
+| `nodes.encoding.opacity` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp`, `invalid` | `title`, `descending` |
 | `links.encoding.color` | `from`, `to`, `depth`, `haplotypes`, `skipped` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown` | `title`, `descending` |
-| `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
+| `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp`, `zero` | `title`, `descending` |
 | `links.encoding.opacity` | `depth`, `haplotypes`, `skipped` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
-| `deletions.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
+| `deletions.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp`, `zero` | `title`, `descending` |
 | `sites.encoding.strokeWidth` | `reaching`, `haplotypes` |  |  |  |
 | `sites.encoding.lightness` | `reaching` |  |  | `title` |
 | `threads.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`log`, `linear`), `range` |  |
@@ -498,6 +501,7 @@ nothing, and is refused.
 | `scale.unknown` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a value outside the domain |
 | `scale.invalid` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency |
 | `scale.clamp` | true or false | holds a value past the domain at its end |
+| `scale.zero` | true or false | runs a `linear` or `sqrt` width from 0 px, so a mark is as wide as its value says and the range's low end is a floor; false runs the range from its low end at the domain's bottom. A value of 0 or less draws a hairline either way |
 | `legend.title` | a string | names the channel's one key entry, or heads its several |
 | `legend.descending` | true or false | lists the key's entries highest first |
 <!-- prettier-ignore-end -->
@@ -674,7 +678,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `log-from-zero` | `unhonoured` | a `log` scale on a walk coloured by `progress`, which runs from 0 where a log scale cannot start: one colour |
 | `needs-genes` | `inapplicable` | `genes.data.names` in a figure handed no genes |
 | `needs-domain` | `inapplicable` | a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none |
-| `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme`, for a walk its `extent` alone, on an identity one |
+| `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, `domain`, `range` and `scheme`, for a walk its `extent` alone, on an identity one, and `zero` on an opacity or on a width on a log, ordinal, threshold or identity scale |
 | `lifted-over` | `inapplicable` | what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one |
 | `key-shared` | `inapplicable` | a link width's `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"` |
 | `not-shown` | `inapplicable` | a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false |

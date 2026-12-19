@@ -240,6 +240,13 @@ export interface NumberScale extends ScaleCommon {
   clamp?: boolean
 }
 
+export interface WidthScale extends NumberScale {
+  // a linear or sqrt width's px run from 0, so a mark is as wide as its value
+  // and the range's low end is a floor; false runs the range from its low end
+  // at the domain's bottom
+  zero?: boolean
+}
+
 /**
  * A channel's members with its field and its value held apart: it maps a
  * field, draws a value, or states neither
@@ -269,8 +276,14 @@ export type ColorChannel<
   S extends string = Scheme,
 > = FieldOrValue<ColorChannelMembers<F, ColorScale<S>>>
 
-export type NumberChannel<F extends string = string> = FieldOrValue<
-  NumberChannelMembers<F, NumberScale>
+export type NumberChannel<
+  F extends string = string,
+  S extends NumberScale = NumberScale,
+> = FieldOrValue<NumberChannelMembers<F, S>>
+
+export type WidthChannel<F extends string = string> = NumberChannel<
+  F,
+  WidthScale
 >
 
 export interface SiteChannel<F extends string> {
@@ -357,7 +370,7 @@ export type NodeColumn = NodeField | (string & {})
 
 export interface NodeEncoding {
   color?: ColorChannel<NodeColumn>
-  strokeWidth?: NumberChannel<NodeWidthField>
+  strokeWidth?: WidthChannel<NodeWidthField>
   width?: BoxWidth
   opacity?: NumberChannel<NodeNumberField> | null
 }
@@ -366,13 +379,19 @@ export type LinkColorChannel<F extends string = string> = FieldOrValue<
   ColorChannelMembers<F, Omit<ColorScale, 'invalid'>>
 >
 
-export type LinkNumberChannel<F extends string = string> = FieldOrValue<
-  NumberChannelMembers<F, Omit<NumberScale, 'invalid'>>
+export type LinkNumberChannel<
+  F extends string = string,
+  S extends NumberScale = NumberScale,
+> = FieldOrValue<NumberChannelMembers<F, Omit<S, 'invalid'>>>
+
+export type LinkWidthChannel<F extends string = string> = LinkNumberChannel<
+  F,
+  WidthScale
 >
 
 export interface LinkEncoding {
   color?: LinkColorChannel<LinkColorField>
-  strokeWidth?: LinkNumberChannel<LinkNumberField>
+  strokeWidth?: LinkWidthChannel<LinkNumberField>
   opacity?: LinkNumberChannel<LinkNumberField>
 }
 
@@ -427,7 +446,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
   deletions?: {
     show?: boolean
     encoding?: {
-      strokeWidth?: LinkNumberChannel<(typeof DELETION_WIDTH_FIELDS)[number]>
+      strokeWidth?: LinkWidthChannel<(typeof DELETION_WIDTH_FIELDS)[number]>
     }
   }
   bubbles?: Shown

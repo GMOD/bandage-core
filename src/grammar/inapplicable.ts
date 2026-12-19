@@ -333,11 +333,22 @@ function unreadByScaleType(
     // a domain measured from the drawing holds every value drawn, so a value
     // outside it is painted only where the spec states one
     const unstated = !Array.isArray(statedAt(spec, `${channel}.scale.domain`))
+    const width = channel.endsWith('.strokeWidth')
     return [
       ...under(
         keysUnreadBy(type, channel).map(key => `${channel}.scale.${key}`),
         'scale-unread',
         `is not read by ${article(type)} ${type} scale`,
+      ),
+      // a width alone runs from 0 px, and a linear or sqrt one alone
+      ...under(
+        width && (type === 'linear' || type === 'sqrt')
+          ? []
+          : [`${channel}.scale.zero`],
+        'scale-unread',
+        width
+          ? `is not read by ${article(type)} ${type} scale`
+          : 'is read by a width alone',
       ),
       ...(type === 'threshold' && domainless
         ? [
@@ -369,6 +380,11 @@ function unreadByScaleType(
 const scaleOf = (channel: unknown) =>
   isPlain(channel) && isPlain(channel.scale) ? channel.scale : undefined
 
+const rangeBottom = (scale: Readonly<Record<string, unknown>>) =>
+  Array.isArray(scale.range) ? (scale.range[0] as unknown) : undefined
+
+// links keyed in the nodes' row, as graphKey does where they share one scale
+// and its thin end: a fold's nodes start thicker than its links
 function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
   const nodes = scaleOf(resolved.nodes?.encoding?.strokeWidth)
   const links = scaleOf(resolved.links?.encoding?.strokeWidth)
@@ -377,7 +393,8 @@ function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
     nodes !== undefined &&
     links !== undefined &&
     nodes.domainMax === links.domainMax &&
-    nodes.type === links.type
+    nodes.type === links.type &&
+    rangeBottom(nodes) === rangeBottom(links)
   return shared
     ? under(
         [

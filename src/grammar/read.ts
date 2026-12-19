@@ -389,22 +389,28 @@ const colorScaleFields = <const S extends string>(schemes: readonly S[]) => ({
 const colorScaleOf = <const S extends string>(schemes: readonly S[]) =>
   shape({ ...colorScaleFields(schemes), invalid: color })
 
-const numberScaleOf = (amount: Guard<number>) =>
-  shape({
-    ...scaleCommon,
-    range: list(amount),
-    unknown: amount,
-    invalid: amount,
-    clamp: bool,
-  })
+const linkScaleFields = (amount: Guard<number>) => ({
+  ...scaleCommon,
+  range: list(amount),
+  unknown: amount,
+  clamp: bool,
+})
 
-const linkScaleOf = (amount: Guard<number>) =>
-  shape({
-    ...scaleCommon,
-    range: list(amount),
-    unknown: amount,
-    clamp: bool,
-  })
+const numberScaleFields = (amount: Guard<number>) => ({
+  ...linkScaleFields(amount),
+  invalid: amount,
+})
+
+// a width's scale reads `zero`, which an opacity's has no use for
+const numberScales = (amount: Guard<number>) => ({
+  plain: shape(numberScaleFields(amount)),
+  width: shape({ ...numberScaleFields(amount), zero: bool }),
+})
+
+const linkScales = (amount: Guard<number>) => ({
+  plain: shape(linkScaleFields(amount)),
+  width: shape({ ...linkScaleFields(amount), zero: bool }),
+})
 
 function fieldOf<const F extends string>(
   fields: readonly F[],
@@ -448,16 +454,17 @@ function colorChannel<const F extends string, const S extends string>(
   )
 }
 
-function numberChannel<const F extends string>(
+function numberChannel<const F extends string, S>(
   fields: readonly F[],
-  reasons: Readonly<Record<string, string>> = {},
-  amount: Guard<number> = atLeast(0),
+  reasons: Readonly<Record<string, string>>,
+  amount: Guard<number>,
+  scale: Guard<S>,
 ) {
   return oneState(
     shape({
       field: fieldOf(fields, reasons),
       value: amount,
-      scale: numberScaleOf(amount),
+      scale,
       legend,
     }),
   )
@@ -470,19 +477,22 @@ const ONLY_FADED: Readonly<Record<string, string>> = {
     'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
 }
 
-function linkChannel<const F extends string>(
+function linkChannel<const F extends string, S>(
   fields: readonly F[],
-  amount: Guard<number> = atLeast(0),
+  amount: Guard<number>,
+  scale: Guard<S>,
 ) {
   return oneState(
     shape({
       field: fieldOf(fields, ONLY_FADED),
       value: amount,
-      scale: linkScaleOf(amount),
+      scale,
       legend,
     }),
   )
 }
+
+const width = atLeast(0)
 
 const siteWidth = shape({ field: oneOf(SITE_WIDTH_FIELDS) })
 const siteLightness = shape({
@@ -617,9 +627,16 @@ const nodes = shape({
         legend,
       }),
     ),
-    strokeWidth: numberChannel(NODE_WIDTH_FIELDS, ONLY_FADED),
+    strokeWidth: numberChannel(
+      NODE_WIDTH_FIELDS,
+      ONLY_FADED,
+      width,
+      numberScales(width).width,
+    ),
     width: shape({ scale: shape({ type: oneOf(BOX_WIDTH_SCALES) }) }),
-    opacity: orOff(numberChannel(NODE_NUMBER_FIELDS, {}, unit)),
+    opacity: orOff(
+      numberChannel(NODE_NUMBER_FIELDS, {}, unit, numberScales(unit).plain),
+    ),
   }),
 })
 
@@ -634,8 +651,12 @@ const links = shape({
         legend,
       }),
     ),
-    strokeWidth: linkChannel(LINK_NUMBER_FIELDS),
-    opacity: linkChannel(LINK_NUMBER_FIELDS, unit),
+    strokeWidth: linkChannel(
+      LINK_NUMBER_FIELDS,
+      width,
+      linkScales(width).width,
+    ),
+    opacity: linkChannel(LINK_NUMBER_FIELDS, unit, linkScales(unit).plain),
   }),
 })
 
@@ -839,7 +860,13 @@ const spec = shape({
   links,
   deletions: shape({
     show: bool,
-    encoding: shape({ strokeWidth: linkChannel(DELETION_WIDTH_FIELDS) }),
+    encoding: shape({
+      strokeWidth: linkChannel(
+        DELETION_WIDTH_FIELDS,
+        width,
+        linkScales(width).width,
+      ),
+    }),
   }),
   bubbles: shownPart,
   paths: shownPart,
