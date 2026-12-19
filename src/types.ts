@@ -56,8 +56,9 @@ export interface GraphNode {
   // haplotype, by sample#haplotype, the stretch's bp and the bp of it the
   // file holds no step of, the departure's missingBp; the rest is the
   // haplotype's sequence in the graph that the cut did not read. Hollow
-  // (placeholder) where every haplotype walking it lacks all of it, and then
-  // no stretch a Load could read
+  // (placeholder) where the file holds less than the fold's threshold of each
+  // stretch of every haplotype walking it, and then no stretch a Load could
+  // read
   notInFile?: readonly ContigStretch[]
   // the visits shown walks make to this segment through their departures'
   // own steps that no fragment of theirs holds there, which `depth` counts

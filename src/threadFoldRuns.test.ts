@@ -430,7 +430,7 @@ test('a node of 0 bp a walk leaves the window by is walked by it, with its link,
 // graph-fold 5 opens a departure past the window whose own bp the file lacks
 // some or all of, a node of all its own bp; its walks' ends say how much of
 // each walk's own bp the file lacks
-test("an open node is hollow where its walk's file lacks all of the departure's own bp, and otherwise drawn as any node, each hovered with how much is not in the file", () => {
+test("an open node is hollow where its walk's file holds less of the departure's own bp than the fold's threshold, and otherwise drawn as any node, each hovered with how much is not in the file", () => {
   const lacking = (missingBp: number) => openFold({ lacking: [missingBp] }).node
   const all = lacking(5000)
   const part = lacking(1200)
@@ -443,13 +443,21 @@ test("an open node is hollow where its walk's file lacks all of the departure's 
     undefined,
     expect.stringMatching(/: 5,000 bp here, 1,200 bp of it not in the file$/),
   ])
+  // the file holds less of it than the fold's 236 bp threshold, the least a
+  // fold draws: hollow, hovered to the bp
+  const most = lacking(4900)
+  expect([most.placeholder, placeholderHoverText(most)]).toEqual([
+    true,
+    expect.stringMatching(/: 5,000 bp here, 4,900 bp of it not in the file$/),
+  ])
+  expect(lacking(5000 - 236).placeholder).toBeUndefined()
   // a walk whose file holds all of it says nothing of the file
   expect(lacking(0).notInFile).toBeUndefined()
 })
 
 // one haplotype's two walks, of two of its contigs, leave the window by one
 // open node: it is that haplotype's sequence wherever either file holds it
-test("an open node two walks of one haplotype leave by is hollow only where both walks' files lack all of the departure's own bp, and lists only the walks lacking some", () => {
+test("an open node two walks of one haplotype leave by is hollow only where both walks' files hold less of the departure's own bp than the fold's threshold, and lists only the walks lacking some", () => {
   const shared = (lacking: readonly number[]) =>
     openFold({ lacking, oneHaplotype: true }).node
   const both = shared([5000, 5000])
@@ -464,6 +472,7 @@ test("an open node two walks of one haplotype leave by is hollow only where both
     /: 5\.0 kb here, not in the file; .*: 5,000 bp here, 100 bp of it not in the file$/,
   )
   expect(notInFileText(held)).toMatch(/^[^;]*: 5\.0 kb here, not in the file$/)
+  expect(shared([4900, 4800]).placeholder).toBe(true)
   // of two haplotypes, each is drawn by its own walk's file
   expect(openFold({ lacking: [5000, 100] }).node.placeholder).toBeUndefined()
 })

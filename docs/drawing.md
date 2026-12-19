@@ -138,12 +138,12 @@ sequence is under the fold's threshold, as a deletion's is, graph-fold steps a
 node of 0 bp where it leaves, which draws as a short stub off the band with the
 tip and states no length. The node of a departure whose own sequence the file
 lacks some of carries `notInFile` from the end of each walk on it, and is hollow
-where every walk on it lacks all of its own, as a joined gap's node is below: a
-haplotype with a second walk there whose file holds its sequence draws it. A
-node off the reference that goes on past the read is drawn at no more than an
-eighth of the reference's bp (`drawnBpOf`), so a megabase departure leaving a 40
-kb window does not squeeze the window to a corner; its label and hover give its
-own bp.
+where the file holds less than the fold's threshold of every walk's own there,
+as a joined gap's node is below: a haplotype with a second walk there whose file
+holds its sequence draws it. A node off the reference that goes on past the read
+is drawn at no more than an eighth of the reference's bp (`drawnBpOf`), so a
+megabase departure leaving a 40 kb window does not squeeze the window to a
+corner; its label and hover give its own bp.
 
 ## Walk rows and departures
 
@@ -286,16 +286,18 @@ node of the departure's own bp, length-only to graph-fold, in place of any steps
 off the reference at those ends.
 
 The node has `notInFile`: each haplotype's stretch there, its bp and the bp of
-it not in the file. Where every haplotype walking it lacks all of it, it is
-hollow as above (`placeholder`), the key reads
-`length known, sequence not in the file` (`NOT_IN_FILE_KEY`), its hover
-`HG01123#1: 167 kb here, not in the file`, and no Load is offered for it. Its
-walks are loaded, so shares are still stated beside it and widths by walks count
-it as any node: it is as thick as the haplotypes on it, a node of one haplotype
-a thin hollow line beside a reference of hundreds. Only a node a cut did not
-read, which may hide passes, draws every node one width. Where the file holds
-part of it, the node is drawn as any other, and `notInFileText` gives the line a
-host adds to its hover,
+it not in the file. Where the file holds less of every haplotype's stretch there
+than the fold's threshold, the least a fold draws, it is hollow as above
+(`placeholder`), the key reads `length known, sequence not in the file`
+(`NOT_IN_FILE_KEY`), its hover `HG01123#1: 167 kb here, not in the file`, and no
+Load is offered for it. Its walks are loaded, so shares are still stated beside
+it and widths by walks count it as any node: it is as thick as the haplotypes on
+it, a node of one haplotype a thin hollow line beside a reference of hundreds.
+Only a node a cut did not read, which may hide passes, draws every node one
+width. A hollow node the file holds part of says so to the bp,
+`HG03209#1: 16,449 bp here, 16,078 bp of it not in the file`. Where the file
+holds the threshold or more of it, the node is drawn as any other, and
+`notInFileText` gives the line a host adds to its hover,
 `HG00128#2: 33,782 bp here, 14,378 bp of it not in the file`; three haplotypes
 are listed, then how many more. Such a node is folded as its own allele: at
 chr16:32.28 Mb it is not merged with the alleles of the same site and size the

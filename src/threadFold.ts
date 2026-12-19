@@ -1214,8 +1214,10 @@ export function foldedGraph(
   // the stretches a node holds, itself or folded into it, of contig between
   // joined records and of a departure past the window, listed but for a
   // departure the file holds all of, and hollow where each haplotype walking
-  // it lacks all of every stretch of its own there: a haplotype with two walks
-  // on the node, one of whose files holds its stretch, is drawn
+  // it lacks every stretch of its own there: its file holds less of each than
+  // the fold's threshold, the least a fold draws, or none where that is 0. A
+  // haplotype with two walks on the node, one of whose files holds its
+  // stretch, is drawn
   const gapOf = new Map(gaps.map(gap => [gap.name, gap]))
   const notInFileOf = (
     nodeName: string,
@@ -1229,9 +1231,13 @@ export function foldedGraph(
     const open = members.flatMap(member => openOf.get(member) ?? [])
     const held = [...joined, ...open]
     const listed = [...joined, ...open.filter(end => end.missingBp > 0)]
+    const heldBelow = Math.max(fold.threshold, 1)
     const lacks = (walker: string) => {
       const own = held.filter(gap => gap.haplotype === haplotypeName(walker))
-      return own.length > 0 && own.every(gap => gap.missingBp === gap.length)
+      return (
+        own.length > 0 &&
+        own.every(gap => gap.length - gap.missingBp < heldBelow)
+      )
     }
     return listed.length === 0
       ? {}

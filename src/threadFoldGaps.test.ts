@@ -215,13 +215,13 @@ test("a gap whose departure's own bp are 1 bp off the contig between the records
   }
 })
 
-test('a departure stating more bp missing than its own leaves the records apart; one stating less joins them through a solid node, the rest of it sequence in the graph', () => {
+test("a departure stating more bp missing than its own leaves the records apart; one stating less joins them through a node, hollow where the file holds less of it than the fold's threshold", () => {
   expect(
     threadsOf(folded(cutOf(departureOff(45_449_443, 'missingBp', 1)))).sort(),
   ).toEqual(APART)
   const joined = folded(cutOf(departureOff(45_449_443, 'missingBp', -1)))
   expect(threadsOf(joined)).toEqual([
-    '43998270+1451173 solid 167005 46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 hollow 176036 46489282+511025',
+    '43998270+1451173 hollow 167005 46292325+152145 allele 35021 45585730+706448 allele 29400 45578419+7311 hollow 176036 46489282+511025',
   ])
   expect(
     joined.graph.nodes.filter(n => n.notInFile).map(n => n.notInFile),
@@ -924,23 +924,20 @@ test('HG03139#2 at chr10:133.41 Mb, which goes back 116 kb over the reference ac
   expect(deletionEdges(fold.graph)).toEqual([])
 })
 
-test('HG03209#1 at chr2:205.04 Mb, 371 of whose 16,449 bp the first record steps in the graph and 16,078 the file holds no step of, is one thread through a solid node of all 16,449 bp, whose hover is its own with a line of how much is not in the file', () => {
+test("HG03209#1 at chr2:205.04 Mb, 371 of whose 16,449 bp the first record steps in the graph and 16,078 the file holds no step of, is one thread through a node of all 16,449 bp, hollow since the file holds less of it than the fold's 1 kb threshold, whose hover says to the bp how much is not in the file", () => {
   const fold = atLocus('chr2-replaced')
   expect(threadsOf(fold, 'HG03209#1')).toEqual([
-    expect.stringMatching(/ solid 16449 /),
+    expect.stringMatching(/ hollow 16449 /),
   ])
   expect(notInFileOf(fold.graph)).toEqual([
     {
       bp: 16_449,
-      hollow: false,
+      hollow: true,
       notInFile: [{ haplotype: 'HG03209#1', bp: 16_449, missingBp: 16_078 }],
       hover: 'HG03209#1: 16,449 bp here, 16,078 bp of it not in the file',
+      hollowHover: 'HG03209#1: 16,449 bp here, 16,078 bp of it not in the file',
     },
   ])
-  // a solid node keeps the name and length a host hovers any node with
-  expect(placeholderHoverText(fold.graph.nodes.find(n => n.notInFile)!)).toBe(
-    undefined,
-  )
   expect(
     fold.events.map(e => `${e.kind} ${e.form} ${e.refStart}-${e.refEnd}`),
   ).toEqual(['other length-only 205057319-205057655'])
