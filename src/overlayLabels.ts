@@ -51,6 +51,10 @@ export interface LabelCandidate<T> {
   // the label's width for a text, labelWidth's unless its chip is drawn
   // otherwise
   width?: (text: string) => number
+  // how far, in px, the label stands sideways from another that keeps a gap,
+  // where the two share a row: a name's, whose chip has no edge, so two names
+  // side by side do not read as one
+  gap?: number
 }
 
 export interface Leader {
@@ -71,12 +75,12 @@ export interface PlacedLabel<T> extends LabelCandidate<T> {
 }
 
 // Takes a label's box, the box its leader's path runs in and the line it
-// runs along where it has them, all or none; `free` says whether it would
-// take a box and line, taking nothing, and `crossings` how many leaders taken
-// a line crosses
+// runs along where it has them, all or none, `gap` px sideways from any other
+// box taken with a gap; `free` says whether it would take a box and line,
+// taking nothing, and `crossings` how many leaders taken a line crosses
 export interface TakeBox {
-  (box: Box, path?: Box, leader?: Leader): boolean
-  free: (box: Box, leader?: Leader) => boolean
+  (box: Box, path?: Box, leader?: Leader, gap?: number): boolean
+  free: (box: Box, leader?: Leader, gap?: number) => boolean
   crossings: (leader: Leader) => number
   taken: () => number
 }
@@ -112,6 +116,12 @@ export function insideFrame(box: Box, frame: Frame) {
   )
 }
 
+const widened = (box: Box, by: number) => ({
+  ...box,
+  x0: box.x0 - by,
+  x1: box.x1 + by,
+})
+
 export function grown(box: Box, by: number) {
   return {
     x0: box.x0 - by,
@@ -146,14 +156,21 @@ const linesCross = (p: Leader, q: Leader) =>
   side(q, p.x1, p.y1) * side(q, p.x2, p.y2) < 0
 
 // A leader may cross a reserved box, such as the strip it runs out of, but no
-// other label's
+// other label's. Two boxes taken with a gap stand the narrower gap apart
 export function occupancy(frame: Frame, reserved: Box[] = []): TakeBox {
   const placed = [...reserved]
   const labels: { box: Box; leader?: Leader }[] = []
   const leaders: Leader[] = []
-  const free = (taken: Box[], leader?: Leader) =>
+  const spaced: { box: Box; gap: number }[] = []
+  const free = (taken: Box[], leader?: Leader, gap = 0) =>
     !offFrame(taken[0]!, frame) &&
     !placed.some(p => taken.some(t => overlaps(p, t))) &&
+    !(
+      gap > 0 &&
+      spaced.some(s =>
+        overlaps(widened(s.box, Math.min(gap, s.gap)), taken[0]!),
+      )
+    ) &&
     !leaders.some(
       l => !(leader && sameEnd(l, leader)) && taken.some(t => crosses(l, t)),
     ) &&
@@ -165,9 +182,9 @@ export function occupancy(frame: Frame, reserved: Box[] = []): TakeBox {
           !(l.leader ? sameEnd(leader, l.leader) : holdsEnd(leader, l.box)),
       )
     )
-  const take = (box: Box, path?: Box, leader?: Leader) => {
+  const take = (box: Box, path?: Box, leader?: Leader, gap = 0) => {
     const taken = path ? [box, path] : [box]
-    const took = free(taken, leader)
+    const took = free(taken, leader, gap)
     if (took) {
       for (const t of taken) {
         placed.push(t)
@@ -176,11 +193,14 @@ export function occupancy(frame: Frame, reserved: Box[] = []): TakeBox {
       if (leader) {
         leaders.push(leader)
       }
+      if (gap > 0) {
+        spaced.push({ box, gap })
+      }
     }
     return took
   }
   return Object.assign(take, {
-    free: (box: Box, leader?: Leader) => free([box], leader),
+    free: (box: Box, leader?: Leader, gap?: number) => free([box], leader, gap),
     crossings: (leader: Leader) =>
       leaders.filter(l => linesCross(l, leader)).length,
     taken: () => placed.length,
@@ -275,7 +295,7 @@ export function placeLabels<T>(
         (insideFrame(box, frame) ? (c.cost?.(box, leader) ?? 0) : Infinity) +
         (leader ? CROSSING_PX * take.crossings(leader) : 0)
       if (distance + cost < (best?.score ?? under)) {
-        if (take.free(box, leader)) {
+        if (take.free(box, leader, c.gap)) {
           best = { x, y, cost, score: distance + cost }
         } else {
           crowded ||= cost < UNFIT && !reserved.some(r => overlaps(r, box))
@@ -387,7 +407,12 @@ export function placeLabels<T>(
     const w = (c.width ?? labelWidth)(text)
     if (
       spot &&
-      take(boxAt(spot.x, spot.y, w), undefined, c.leader?.(spot.x, spot.y))
+      take(
+        boxAt(spot.x, spot.y, w),
+        undefined,
+        c.leader?.(spot.x, spot.y),
+        c.gap,
+      )
     ) {
       out.push({ ...c, x: spot.x, y: spot.y, text, w })
     }

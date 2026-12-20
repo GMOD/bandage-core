@@ -90,6 +90,11 @@ const GENE_PIN_DROP_PX = 18
 // one below; a length, which stands on its mark, with none
 const NAME_LANES = 2
 const LENGTH_LANES = 1
+// how far apart two names side by side in a row stand, chip to chip: two
+// characters, as the bold italic capitals of a gene's name draw wider than
+// LABEL_CHAR_PX and fill most of their chips' pads, and names a space apart
+// read as one
+const NAME_GAP_PX = 2 * LABEL_CHAR_PX
 const ROOM_CELL_PX = 64
 const cellOf = (v: number) => Math.floor(v / ROOM_CELL_PX)
 // what a gene's name pays, in px of leader, to keep off the ink it would
@@ -416,6 +421,7 @@ export function geneLabelCandidates(
         text,
         stack: GENE_STACK,
         slide: labelWidth(text) / 2,
+        gap: NAME_GAP_PX,
         nearest: { x, y },
         near: true,
         leader: (lx: number, ly: number) =>
@@ -1293,6 +1299,7 @@ function placeNodeNames(
               text: name.text,
               stack: GENE_STACK,
               slide: nameChipHalfWidth(name.text),
+              gap: NAME_GAP_PX,
               nearest: middle,
               near: true,
               width: (text: string) => 2 * nameChipHalfWidth(text),
@@ -1340,6 +1347,7 @@ function besideLoop(
     ...(fallback === undefined ? {} : { fallback }),
     stack: GENE_STACK,
     slide: labelWidth(text) / 2,
+    gap: NAME_GAP_PX,
     nearest: at,
     near: true,
     leader: (x: number, y: number) => geneLeader({ x, y }, at, thick),

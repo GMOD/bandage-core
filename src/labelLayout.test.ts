@@ -14,7 +14,13 @@ import {
 } from './labelLayout'
 import { SMALL_SITE_PX } from './levelOfDetail'
 import { nameChipBox } from './nodeNames'
-import { LABEL_PAD, boxAt, labelWidth, overlaps } from './overlayLabels'
+import {
+  LABEL_CHAR_PX,
+  LABEL_PAD,
+  boxAt,
+  labelWidth,
+  overlaps,
+} from './overlayLabels'
 import { anchorGraph } from './pathAnchoring'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -2698,6 +2704,36 @@ test('genes pinned on one point are one pile, named for the first ranked with a 
   expect(searched.genes.map(l => l.text)).toEqual(['CFHR3 +4'])
   for (const label of searched.genes) {
     expect(geneLeader(label, at, 6)).toMatchObject({ x2: at.x })
+  }
+})
+
+// HPRC's chr7 at 10 Mb stood ACTB a chip's pads from RNF216, which their bold
+// italic capitals fill, and a first-time reader took "ACTB RNF216" for one name
+test('two names side by side in a row stand two characters apart, chip to chip, or in rows of their own', () => {
+  const nodePositions = {
+    bb: [
+      { x: 0, y: 100 },
+      { x: 800, y: 100 },
+    ],
+  }
+  const named = (name: string, x: number) => ({
+    ...pin({ x, y: 100 }),
+    gene: { ...pin({ x, y: 100 }).gene, name },
+  })
+  for (const pinsApart of [24, 32, 40, 48]) {
+    const { genes } = layoutLabels(
+      source({
+        genePins: [named('ACTB', 300), named('RNF216', 300 + pinsApart)],
+        nodePositions,
+      }),
+    )
+    expect(genes.map(l => l.text)).toEqual(['ACTB', 'RNF216'])
+    const [a, b] = genes.map(l => boxAt(l.x, l.y, l.w))
+    const oneRow = a!.y0 < b!.y1 && a!.y1 > b!.y0
+    const chipsApart = Math.max(a!.x0, b!.x0) - Math.min(a!.x1, b!.x1)
+    expect(oneRow ? chipsApart : Infinity).toBeGreaterThanOrEqual(
+      2 * LABEL_CHAR_PX,
+    )
   }
 })
 

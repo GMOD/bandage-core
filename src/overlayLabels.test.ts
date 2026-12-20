@@ -43,6 +43,17 @@ test('a label too wide for its spot takes its shorter fallback', () => {
   expect(placed.map(p => [p.item, p.text])).toEqual([['a', 'ycbF …']])
 })
 
+test('a label keeping a gap stands that far from another keeping one, and beside one that keeps none', () => {
+  const take = occupancy(frame)
+  const name = (x: number) => ({ x0: x, x1: x + 40, y0: 40, y1: 59 })
+  expect(take(name(100), undefined, undefined, 12)).toBe(true)
+  expect(take.free(name(152), undefined, 12)).toBe(true)
+  expect(take.free(name(150), undefined, 12)).toBe(false)
+  expect(take.free(name(150), undefined, 8)).toBe(true)
+  expect(take.free(name(141))).toBe(true)
+  expect(take.free({ ...name(145), y0: 59, y1: 78 }, undefined, 12)).toBe(true)
+})
+
 test('a reserved box keeps labels out of a corner', () => {
   const placed = placeLabels(
     [{ item: 'a', x: 380, y: 20, text: 'legend' }],

@@ -148,9 +148,11 @@ the same at every zoom and pan: a gene the host highlights first, then the one
 with the most exon bp drawn, the longer gene, the gene nearer the middle of the
 cut, and by name. A name is drawn beside its pin, never far off on a long
 leader, and is kept where at most one name ranked above it lies within half its
-width of its pin, one above the line and one below. Zooming in spreads the pins,
-so it only adds names. Genes no zoom would part, as several pinned on one point,
-are named once with a count of the rest, as `CFH +4`. The key says how many are
+width of its pin, one above the line and one below. Names beside the drawing
+side by side in a row, a gene's, a loop's or a node's, stand at least two
+characters apart, so two never read as one. Zooming in spreads the pins, so it
+only adds names. Genes no zoom would part, as several pinned on one point, are
+named once with a count of the rest, as `CFH +4`. The key says how many are
 named, as `8 of 20 genes named; zoom in for the rest`, and in a figure
 `8 of 20 genes named`. Hovering a gene still names it, and a host's gene search
 finds every gene.
