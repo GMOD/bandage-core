@@ -348,10 +348,11 @@ At overview, the drawing shows structure, not every SNP.
   view, `23 variants under 11 kb hidden, 4 in most haplotypes`
   (`foldedSitesText`), its bound rounded up, with the sites a fold hid before
   the drawing (`graph.hiddenSites`) where the reference they lie on is drawn in
-  view (`batch.hiddenSites`). With walks, each skip is drawn as its arch or
-  counted there, never both or neither. Everything counted is under B bp, and
-  every site and skip of B bp or more is drawn. Hidden nodes get no labels and
-  push none aside
+  view (`batch.hiddenSites`). Under graphKey's `coarseTier`, a cut of a tier
+  folded when it was built, it states no number: `Variants under 250 kb hidden`.
+  With walks, each skip is drawn as its arch or counted there, never both or
+  neither. Everything counted is under B bp, and every site and skip of B bp or
+  more is drawn. Hidden nodes get no labels and push none aside
 - Pass the batch's `collapsed` to `findHoveredNode` and `findHoveredEdge`, and
   its nodes to `layoutLabels` as `folded`. `exonStretches` takes
   `nodesNotDrawn(batch)` so exons aren't outlined on hidden nodes. `figureData`

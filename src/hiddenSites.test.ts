@@ -262,6 +262,27 @@ test("facet panels' batches count each site once", () => {
   }
 })
 
+// a coarse tier was folded when it was built and keeps no record of what it
+// folded, so no count of what is hidden there is whole
+test('on a cut of a coarse tier the line states no number', () => {
+  const graph = walkless()
+  const drawing = drawn(graph)
+  const positions = drawing.layout.nodePositions
+  expect(hiddenLine(graph, drawing, undefined, { coarseTier: true })).toBe(
+    'Variants under 2 kb hidden',
+  )
+  expect(
+    hiddenLine(graph, drawing, viewOver(graph, positions, 0, 3000), {
+      coarseTier: true,
+    }),
+  ).toBe('Variants under 2 kb hidden')
+  expect(
+    hiddenLine(graph, drawing, viewOver(graph, positions, 5100, 6400), {
+      coarseTier: true,
+    }),
+  ).toBeUndefined()
+})
+
 // The reference of `graph` laid along a U: out along y = 0 to 4,000 bp, up
 // to 5,000, and back along y = 1,000, one layout unit a bp
 function bentBack(graph: Graph): LayoutResult {

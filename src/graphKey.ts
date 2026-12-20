@@ -533,6 +533,11 @@ export interface GraphKeyOptions {
   // then the shares, the skips and what is not drawn, each entry short, and a
   // thickness only where the marks it keys vary in width
   compact?: boolean
+  // set where the graph is a cut of a coarse tier, one gfa-to-tabix folded
+  // under a threshold of its own when it built it, keeping no record of what
+  // it folded: no count of what is hidden there is whole, so the line saying
+  // what is hidden states no number
+  coarseTier?: boolean
   // false: no entry counts, neither a lifted thread's line, a thickness nor
   // the folded sites, for a host whose own rows give each count; a thread whose
   // colour is one value with a legend title is keyed by that title alone, once
@@ -1181,7 +1186,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
               entry(
                 'folded',
                 foldedSitesText(
-                  hidden.size,
+                  o.coarseTier ? undefined : hidden.size,
                   hiddenCommon,
                   graph.threadFold.belowBp,
                 ),
@@ -1203,7 +1208,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
           entry(
             'folded',
             foldedSitesText(
-              walkless,
+              o.coarseTier ? undefined : walkless,
               hiddenCommon + commonCount(o.marks.foldedSites),
               Math.max(
                 hidden.size > 0 ? (graph.variantFold?.belowBp ?? 0) : 0,
@@ -1231,14 +1236,18 @@ const roundedUp = (bp: number) => {
   return Math.ceil(bp / step) * step
 }
 
+// what a fold hid: `sites` under `underBp`, `common` of them carried by most
+// haplotypes; with `sites` undefined, as on a coarse tier, no number at all
 export const foldedSitesText = (
-  sites: number,
+  sites: number | undefined,
   common: number,
   underBp: number,
 ) =>
-  `${counted(sites, 'variant', 'variants')} under ${formatBp(roundedUp(underBp))} hidden${
-    common > 0 ? `, ${groupDigits(common)} in most haplotypes` : ''
-  }`
+  sites === undefined
+    ? `Variants under ${formatBp(roundedUp(underBp))} hidden`
+    : `${counted(sites, 'variant', 'variants')} under ${formatBp(roundedUp(underBp))} hidden${
+        common > 0 ? `, ${groupDigits(common)} in most haplotypes` : ''
+      }`
 
 // a box the tube map draws whose node the ramp does not place
 function tubeBoxOffRamp(
