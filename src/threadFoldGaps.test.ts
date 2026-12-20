@@ -466,7 +466,9 @@ const departure = (o: Partial<ToyDeparture>): ToyDeparture => ({
 
 // h1 is two records of contig ctg1, forward to the end of a and forward from
 // the start of c, 300 bp of the contig between them that the file holds no
-// step of and b skipped, as one departure states it
+// step of and b skipped, as one departure states it: 1,000 bp of the reference
+// replaced by 300 bp the graph leaves out, as HG03139#2's 116 kb at
+// chr10:133.41 Mb
 const forwardGap = () =>
   toyTables(
     ['a', 'b', 'c'],
@@ -476,6 +478,19 @@ const forwardGap = () =>
       ['h1#1#ctg1', 1300, 2300, 'c'],
     ],
     [departure({ hapStart: 1000, leavePos: 1000, rejoinPos: 2000 })],
+  )
+
+// h1 as forwardGap, but rejoining where it left, at the end of a: 300 bp
+// inserted that the graph leaves out, as HG03017#2's 62.8 kb at chr7:13.5 Mb
+const pointGap = () =>
+  toyTables(
+    ['a', 'b', 'c'],
+    [
+      ['ref#0#chr', 0, 3000, 'a b c'],
+      ['h1#1#ctg1', 0, 1000, 'a'],
+      ['h1#1#ctg1', 1300, 3300, 'b c'],
+    ],
+    [departure({ hapStart: 1000, leavePos: 1000, rejoinPos: 1000 })],
   )
 
 // h1 across an inversion of b and c, its nodes named against their order so
@@ -574,9 +589,48 @@ test('the key draws a turn as the eye the picture does: the band, an arch over i
   expect(motif.width).toBeGreaterThanOrEqual(30)
 })
 
-test('a gap joined forward to forward is one plain link holding its bp across what the walk skips, no node, no turn and no deletion', async () => {
+// A link the same way across b, which the drawing holds no node beside, reads
+// as b deleted: the records stay apart, as on 32.0.0, cut or runs
+test('a gap the same way across the fold threshold or more of the reference leaves the records apart, since one link across it would read as a deletion of it', async () => {
   const { graph, batch, keyRows, events } = await drawnFold(
     forwardGap(),
+    'ref#0#chr',
+    200,
+  )
+  expect(graph.edges.filter(e => e.ownNotInGraph)).toEqual([])
+  expect(graph.paths!.filter(p => p.name.startsWith('h1#'))).toHaveLength(2)
+  expect(deletionEdges(graph)).toEqual([])
+  expect(events.filter(e => e.kind === 'deletion')).toEqual([])
+  expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toEqual([])
+  expect(keyRows).not.toContain('skips')
+  expect(
+    recordJoin(
+      {
+        after: departing({
+          pos: 2000,
+          reversed: false,
+          ownBp: 300,
+          missingBp: 300,
+        }),
+        before: departing({
+          pos: 1000,
+          reversed: false,
+          ownBp: 300,
+          missingBp: 300,
+        }),
+        last: { pos: 1000, against: false },
+        first: { pos: 2000, against: false },
+      },
+      300,
+      300,
+      200,
+    ),
+  ).toBeUndefined()
+})
+
+test('a gap joined forward to forward where the walk rejoins where it left is one plain link holding its bp, no node, no turn and no deletion', async () => {
+  const { graph, batch, keyRows, events } = await drawnFold(
+    pointGap(),
     'ref#0#chr',
     200,
   )
@@ -588,7 +642,7 @@ test('a gap joined forward to forward is one plain link holding its bp across wh
     graph.edges
       .filter(e => e.ownNotInGraph)
       .map(e => [nameOf.get(e.from), nameOf.get(e.to), e.ownNotInGraph]),
-  ).toEqual([['a', 'c', [{ haplotype: 'h1#1', bp: 300 }]]])
+  ).toEqual([['a', 'b~c', [{ haplotype: 'h1#1', bp: 300 }]]])
   expect(deletionEdges(graph)).toEqual([])
   expect(events.filter(e => e.kind === 'deletion')).toEqual([])
   expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toEqual([])

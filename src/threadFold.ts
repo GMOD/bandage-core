@@ -272,7 +272,12 @@ export const departsAcross = (
 // a node of its length alone, which the fold keeps as one node, since it is
 // `belowBp` or more, and through which a walk deletes nothing. Both ends must
 // state the departure, each the other record's step: where they disagree by
-// 1 bp the records stay apart
+// 1 bp the records stay apart. A `gap` joins only where the departure turns
+// strand, as across an inversion, which draws as a turn, or where it rejoins
+// within `belowBp` of where it left: the drawing holds no node for the gap, so
+// a link the same way along `belowBp` or more of the reference would read as
+// a deletion of it, as at chr10:133.41 Mb, where HG03139#2 swaps 116 kb of
+// GRCh38 for 116 kb the graph leaves out
 export function recordJoin(
   {
     after,
@@ -293,7 +298,9 @@ export function recordJoin(
     ? 'hop'
     : gapBp >= belowBp &&
         betweenBp === gapBp &&
-        departsAcross(after, before, last, first, gapBp)
+        departsAcross(after, before, last, first, gapBp) &&
+        (last!.against !== first!.against ||
+          Math.abs(first!.pos - last!.pos) < belowBp)
       ? 'gap'
       : undefined
 }
