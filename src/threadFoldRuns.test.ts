@@ -556,6 +556,13 @@ const cutAndRunsFolds = (
   ]
 }
 
+// how many sites a fold merged into the reference, and how many of them most
+// haplotypes carry
+const foldedCount = (graph: Graph) => ({
+  count: graph.hiddenSites?.length,
+  common: graph.hiddenSites?.filter(site => site.common).length,
+})
+
 const keptAndFolded = (
   fold: ReturnType<typeof foldThreads> | ReturnType<typeof foldThreadRuns>,
 ) =>
@@ -566,7 +573,7 @@ const keptAndFolded = (
           refStart,
           refEnd,
         ]),
-        folded: fold.graph.threadFold?.foldedSites,
+        folded: foldedCount(fold.graph),
       }
     : fold.reason
 
@@ -635,7 +642,7 @@ const liftedThread = (graph: Graph, member: string) => {
 test.each(indelFolds())(
   "folded from %s, the fold counts h1's 5 bp insertion as the one site it merges, carried by 1 of 4 haplotypes",
   (_, fold) => {
-    expect(fold.folded && fold.graph.threadFold?.foldedSites).toEqual({
+    expect(fold.folded && foldedCount(fold.graph)).toEqual({
       count: 1,
       common: 0,
     })
@@ -797,7 +804,7 @@ test('records of one contig a gap under the fold threshold parts are one thread,
   // the break between the records is no variant, so neither route keys one
   expect(
     cutAndRunsFolds(NODES, PIECES, 500).map(fold =>
-      fold.folded ? fold.graph.threadFold?.foldedSites : fold.reason,
+      fold.folded ? foldedCount(fold.graph) : fold.reason,
     ),
   ).toEqual([
     { count: 0, common: 0 },

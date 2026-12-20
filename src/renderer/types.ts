@@ -1,4 +1,4 @@
-import type { Fold } from '../levelOfDetail'
+import type { Fold, PlacedSite } from '../levelOfDetail'
 import type { BezierCurve } from '../util/geometry'
 
 // Everything the renderer draws is a stroke or a triangle stated in layout
@@ -164,6 +164,9 @@ export interface RenderBatch {
   edgeCurveRuns: Map<number, Run>
   // the small sites folded at this scale, which draw nothing
   collapsed?: Fold
+  // the sites a fold hid before the drawing, placed on the reference it draws
+  // (placedHiddenSites), whether or not small sites fold at this scale
+  hiddenSites?: readonly PlacedSite[]
   // the reference nodes and links inside a folded site that, with walks
   // lifted, are drawn only by the lanes crossing it
   laneOnly?: { nodes: ReadonlySet<string>; edges: ReadonlySet<number> }

@@ -1,5 +1,11 @@
-import { isBackbone, isLoadedBackbone, readsAsReference } from './anchoredNodes'
+import {
+  drawnAlongStable,
+  isBackbone,
+  isLoadedBackbone,
+  readsAsReference,
+} from './anchoredNodes'
 import { departureTails } from './gfa/departures'
+import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
 import { polylinePx } from './util/geometry'
 import { pushTo } from './util/groups'
@@ -814,4 +820,117 @@ export function foldedSites(
         routes,
       ),
   )
+}
+
+// A site a fold hid before the drawing (Graph.hiddenSites), by its index
+// there, placed on the reference the drawing draws: the stretch of each drawn
+// reference node's line it lies on, or one point where it has no length
+export interface PlacedSite {
+  index: number
+  common: boolean
+  lines: NodeSegment[][]
+}
+
+// Each sequence's drawn reference nodes in order of their starts, with the
+// furthest end of those up to each, which finds the first a place can lie on
+// however the nodes overlap
+function drawnReferences(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+) {
+  const byRefName = new Map<string, AnchoredNode[]>()
+  for (const node of graph.nodes) {
+    if (isLoadedBackbone(node) && positions[node.id]?.length) {
+      pushTo(byRefName, node.stable.refName, node)
+    }
+  }
+  const references = new Map<
+    string,
+    { nodes: AnchoredNode[]; reach: number[] }
+  >()
+  for (const [refName, nodes] of byRefName) {
+    nodes.sort((a, b) => a.stable.start - b.stable.start)
+    const reach: number[] = []
+    let furthest = -Infinity
+    for (const node of nodes) {
+      furthest = Math.max(furthest, node.stable.start + node.length)
+      reach.push(furthest)
+    }
+    references.set(refName, { nodes, reach })
+  }
+  return references
+}
+
+function placeSites(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+  stranded: boolean,
+) {
+  const references = drawnReferences(graph, positions)
+  const placed: PlacedSite[] = []
+  for (const [index, site] of (graph.hiddenSites ?? []).entries()) {
+    const { start, end } = site
+    const point = start === end
+    const lines: NodeSegment[][] = []
+    const reference = references.get(site.refName)
+    const nodes = reference?.nodes ?? []
+    const reach = reference?.reach ?? []
+    for (
+      let i = partitionPoint(nodes.length, k => reach[k]! < start);
+      i < nodes.length && nodes[i]!.stable.start <= end;
+      i++
+    ) {
+      const node = nodes[i]!
+      const from = node.stable.start
+      const to = from + node.length
+      const a = Math.max(start, from)
+      const b = Math.min(end, to)
+      if (point ? from <= start && start <= to : a < b) {
+        // a node's line runs along the reference, save in a stranded layout
+        // where the node is drawn against it (GeometryBuilder's ramp pieces)
+        const along = !stranded || drawnAlongStable(node)
+        const fraction = (bp: number) => {
+          const f = node.length > 0 ? (bp - from) / node.length : 0
+          return along ? f : 1 - f
+        }
+        const line = positions[node.id]!
+        lines.push(
+          point
+            ? [polylinePointAt(line, fraction(start))]
+            : along
+              ? polylineSlice(line, fraction(a), fraction(b))
+              : polylineSlice(line, fraction(b), fraction(a)),
+        )
+        if (point) {
+          break
+        }
+      }
+    }
+    if (lines.length > 0) {
+      placed.push({ index, common: !!site.common, lines })
+    }
+  }
+  return placed
+}
+
+const placedCache = weakMemo<
+  Record<string, NodeSegment[]>,
+  readonly PlacedSite[]
+>()
+
+// The sites a fold hid before the drawing, each on the reference it draws: a
+// site whose reference the drawing does not draw is left out. `stranded` is
+// the layout's own (LayoutResult.stranded), and `version` is bumped where a
+// drag moves the positions in place
+export function placedHiddenSites(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+  stranded = false,
+  version = 0,
+): readonly PlacedSite[] {
+  return graph.hiddenSites?.length
+    ? placedCache(positions, [graph, stranded, version], () =>
+        placeSites(graph, positions, stranded),
+      )
+    : []
 }

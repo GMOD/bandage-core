@@ -19,6 +19,16 @@ export interface StableCoordinate {
   startUnstated?: true
 }
 
+// A site a fold hid before the drawing, where it lies on the reference:
+// `start` to `end` on `refName`, one place where the two are equal, and
+// `common` where most haplotypes carry it
+export interface HiddenSite {
+  refName: string
+  start: number
+  end: number
+  common?: boolean
+}
+
 export interface GraphNode {
   id: string
   name: string
@@ -247,9 +257,15 @@ export interface Graph {
   // RC/FC/KC count over its length, and not a count of the walks through it
   depthStated?: boolean
   // set by foldedCut on a graph without walks that foldVariants folded: the
-  // size it folded under, and the sites it hid in the cut's region, as the
-  // render-time collapse counts sites (foldedVariants)
-  variantFold?: { belowBp: number; foldedSites: number }
+  // size it folded under
+  variantFold?: { belowBp: number }
+  // the sites a fold hid before the drawing, over the whole cut: those
+  // foldedCut folded in a graph without walks, as the render-time collapse
+  // counts sites (foldedVariants), or those a thread fold merged into the
+  // reference (graph-fold's mergedSites). The drawing places each on the
+  // reference it draws (levelOfDetail.ts placedHiddenSites), and the key
+  // counts those it places in view
+  hiddenSites?: HiddenSite[]
   // set by foldThreads: the size under which differences between walks were
   // merged into the reference, the haplotypes and the walk records its
   // threads stand for, a haplotype in pieces being one haplotype and several
@@ -266,8 +282,6 @@ export interface Graph {
     stepless: number
     departing: string[]
     sites?: FoldStep['sites']
-    // the sites it merged into the reference, and those most haplotypes carry
-    foldedSites?: { count: number; common: number }
     // the site encoding the fold drew its bands for (siteEncoding.ts)
     encoding?: SiteEncoding
   }

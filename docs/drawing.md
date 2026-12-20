@@ -346,10 +346,12 @@ At overview, the drawing shows structure, not every SNP.
   arch, in either mode (`collapsed.shortSkips`). A host gets the same text from
   `drawnMarks` and `tooSmallText`. The key's one line counts the hidden sites in
   view, `23 variants under 11 kb hidden, 4 in most haplotypes`
-  (`foldedSitesText`), its bound rounded up. With walks, each skip is drawn as
-  its arch or counted there, never both or neither. Everything counted is under
-  B bp, and every site and skip of B bp or more is drawn. Hidden nodes get no
-  labels and push none aside
+  (`foldedSitesText`), its bound rounded up, with the sites a fold hid before
+  the drawing (`graph.hiddenSites`) where the reference they lie on is drawn in
+  view (`batch.hiddenSites`). With walks, each skip is drawn as its arch or
+  counted there, never both or neither. Everything counted is under B bp, and
+  every site and skip of B bp or more is drawn. Hidden nodes get no labels and
+  push none aside
 - Pass the batch's `collapsed` to `findHoveredNode` and `findHoveredEdge`, and
   its nodes to `layoutLabels` as `folded`. `exonStretches` takes
   `nodesNotDrawn(batch)` so exons aren't outlined on hidden nodes. `figureData`
@@ -387,14 +389,15 @@ length, under one width at each group's length short of the end, and across a
 lit lane through the band at the lengths its haplotypes have there, and
 `graphKey` reads the same spec so its entries follow what is drawn.
 
-The fold also counts the sites it merges into the reference, those where every
+The fold also keeps the sites it merges into the reference, those where every
 walk's own sequence and every skip of the reference is under its threshold, in
-`graph.threadFold.foldedSites`. A site counts as folded only where no walk draws
-a branch at it, and a run the fold drops or trims is part of the site between
-the steps around it, never a site of its own. The key says them in the one line
-a fold of a graph with no walks writes,
-`661 variants under 6.4 kb hidden, 81 in most haplotypes`. The count is the
-fold's whole window, not only what is in view.
+`graph.hiddenSites`: where each leaves the reference and rejoins it, and whether
+most haplotypes carry it. A site counts as folded only where no walk draws a
+branch at it, and a run the fold drops or trims is part of the site between the
+steps around it, never a site of its own. The key says them in the one line a
+fold of a graph with no walks writes,
+`661 variants under 6.4 kb hidden, 81 in most haplotypes`, counting those whose
+reference is drawn in view.
 
 A band node carries `alleleLengths`, each length its haplotypes have with their
 count, which the hover lists, `siteGroups`, the nodes the site would draw open,

@@ -332,7 +332,7 @@ export function foldThreadRunsInput(
       tracks: walks,
       departing,
       sites,
-      foldedSites: foldedSitesOf(kept),
+      hiddenSites: foldedSitesOf(kept, refName),
       encoding,
       ownRuns,
       referenceGoesOn,

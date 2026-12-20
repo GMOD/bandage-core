@@ -11,6 +11,7 @@ import {
   NO_FOLD,
   SMALL_SITE_PX,
   foldedSites,
+  placedHiddenSites,
   skipBpOf,
   smallSitePx,
 } from '../levelOfDetail'
@@ -3201,6 +3202,16 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     edgeCurves,
     edgeCurveRuns,
     collapsed: collapse,
+    ...(graph.hiddenSites?.length
+      ? {
+          hiddenSites: placedHiddenSites(
+            graph,
+            nodePositions,
+            !!stranded,
+            version,
+          ),
+        }
+      : {}),
     fadedAlpha: highlight?.fadedAlpha,
     laneOnly,
     nodeThicknessesVary: thinnestStroke < thickestStroke,

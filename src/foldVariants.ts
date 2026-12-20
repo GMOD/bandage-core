@@ -2,7 +2,7 @@ import { isBackbone } from './anchoredNodes'
 import { ownStrand } from './util/geometry'
 import { groupBy } from './util/groups'
 
-import type { Graph, GraphEdge, GraphNode } from './types'
+import type { Graph, GraphEdge, GraphNode, HiddenSite } from './types'
 
 // A graph drawn at a zoom where nothing under `belowBp` can show: every allele
 // shorter than that, and every deletion skipping less, folds into the
@@ -58,19 +58,13 @@ interface FoldOptions {
   wholeBubbles?: boolean
 }
 
-// Where a site the fold hid lands on the reference
-export interface HiddenSite {
-  start: number
-  end: number
-}
-
 // foldVariants, and the sites it hid as the render-time collapse counts sites
 // (levelOfDetail.ts unitsOf): a set of off-reference segments that links
 // among them join, every one of them folded, or a link between two reference
-// segments that skips reference, dropped. A site is placed by the reference
-// positions its links land on; one landing on none, or on two sequences, is
-// not placed, and a set the fold kept part of hides no site, its kept part
-// being drawn.
+// segments that skips reference, dropped. A site lies on the reference
+// between the positions its links land on; one landing on none, or on two
+// sequences, is left out, and a set the fold kept part of hides no site, its
+// kept part being drawn.
 export function foldedVariants(
   graph: Graph,
   belowBp: number,
@@ -207,9 +201,17 @@ function hiddenSites(
         at: place(reference, side),
       })
       lands.set(set, held)
-    } else if (!off(a) && !keptLink(k)) {
+    } else if (
+      !off(a) &&
+      !keptLink(k) &&
+      nodes[a]!.stable!.refName === nodes[b]!.stable!.refName
+    ) {
       const [x, y] = [place(a, from), place(b, to)]
-      hidden.push({ start: Math.min(x, y), end: Math.max(x, y) })
+      hidden.push({
+        refName: nodes[a]!.stable!.refName,
+        start: Math.min(x, y),
+        end: Math.max(x, y),
+      })
     }
   })
   for (const [set, landings] of lands) {
@@ -218,10 +220,11 @@ function hiddenSites(
       hidden.push(
         landings.reduce(
           (site, { at }) => ({
+            refName,
             start: Math.min(site.start, at),
             end: Math.max(site.end, at),
           }),
-          { start: Infinity, end: -Infinity },
+          { refName, start: Infinity, end: -Infinity },
         ),
       )
     }

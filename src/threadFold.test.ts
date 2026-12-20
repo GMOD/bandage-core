@@ -201,12 +201,15 @@ test('a thread is the walks of one route, with their count and names, the ones t
     walks: 5,
     stepless: 0,
     departing: [],
-    foldedSites: { count: 1, common: 0 },
     encoding: {
       strokeWidth: { field: 'haplotypes' },
       lightness: { field: 'reaching' },
     },
   })
+  // h1's t for s, 1 bp, the one site merged, carried by 1 of 5 haplotypes
+  expect(graph.hiddenSites).toEqual([
+    { refName: 'ref#0#chr', start: 1000, end: 1001, common: false },
+  ])
 })
 
 test('a haplotype that skips a few bp inside a node it walks counts on it, and so does one that starts inside it', () => {

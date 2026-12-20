@@ -541,6 +541,7 @@ export type {
   Graph,
   GraphEdge,
   GraphNode,
+  HiddenSite,
   LayoutResult,
   NodeSegment,
   SiteCarrier,

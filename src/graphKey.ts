@@ -229,11 +229,13 @@ const wideSkip = ({
 // as a ribbon per walk; a band's pale stretch and its ticks; and the nodes and
 // skips folded as too small to draw, and the skips too short on screen to
 // arch, drawn as their plain links, which no key line names (tooSmallText
-// says them where a host gives them outside the key). A
+// says them where a host gives them outside the key); and the sites a fold
+// hid before the drawing, by their index in the graph's `hiddenSites`. A
 // lifted walk's lane on a skip is its walk's, keyed by the walk. Where a pane
 // shows part of the drawing, `view`, in layout units, a mark counts only where
 // a stroke of it meets the view, a folded site or short skip only where its
-// place lies in it, `nodes` holds the nodes a stroke of their own draws
+// place lies in it, a site hidden before the drawing only where the reference
+// it lies on meets it, `nodes` holds the nodes a stroke of their own draws
 // there, which the key's node thicknesses and exons are read off, and `lanes`
 // the lifted walks' lanes a node or link stroke draws there, the only walks
 // the key gives a row. Whether the nodes vary in thickness is the whole
@@ -248,6 +250,7 @@ export function drawnMarks(
         | 'arrows'
         | 'looseEnds'
         | 'collapsed'
+        | 'hiddenSites'
         | 'nodeStrokeRuns'
         | 'laneOnly'
         | 'nodeThicknessesVary'
@@ -285,6 +288,7 @@ export function drawnMarks(
     foldedSkips: new Set<number>(),
     foldedUnderBp: 0,
     foldedSites: new Map<string, boolean>(),
+    hiddenSites: new Map<number, boolean>(),
     nodes: undefined as Set<string> | undefined,
     lanes: view && new Set<number>(),
     view,
@@ -343,6 +347,11 @@ export function drawnMarks(
         `${site.nodes.join(' ')}|${site.edges.join(' ')}`,
         2 * site.count > site.total,
       )
+    }
+    for (const { index, common, lines } of batch.hiddenSites ?? []) {
+      if (lines.some(line => inView(line))) {
+        marks.hiddenSites.set(index, common)
+      }
     }
     marks.foldedUnderBp = Math.max(
       marks.foldedUnderBp,
@@ -1156,20 +1165,24 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
         row.varies(o.marks),
     ),
   )
-  const threadFolded = graph.threadFold?.foldedSites
-  // the sites a graph without walks folded before it was drawn, none of which
-  // the drawing's collapse can hold, since the fold left nothing of them
-  const variantSites = graph.variantFold?.foldedSites ?? 0
+  // the sites a fold hid before the drawing that the drawing places in view,
+  // none of which its collapse can hold, since the fold left nothing of them
+  const hidden = o.marks.hiddenSites
+  const hiddenCommon = commonCount(hidden)
+  // without walks, those and the sites the drawing collapses, which are
+  // under the larger of the fold's threshold, where it hid one in view, and
+  // the collapse's
+  const walkless = hidden.size + o.marks.foldedSites.size
   const keysCounts = o.counts ?? true
   return graph.threadFold
     ? [
-        ...(keysCounts && threadFolded && threadFolded.count > 0
+        ...(keysCounts && hidden.size > 0
           ? [
               entry(
                 'folded',
                 foldedSitesText(
-                  threadFolded.count,
-                  threadFolded.common,
+                  hidden.size,
+                  hiddenCommon,
                   graph.threadFold.belowBp,
                 ),
               ),
@@ -1185,18 +1198,32 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
           ),
         ),
       ]
-    : keysCounts && variantSites + o.marks.foldedSites.size > 0
+    : keysCounts && walkless > 0
       ? [
           entry(
             'folded',
             foldedSitesText(
-              variantSites + o.marks.foldedSites.size,
-              [...o.marks.foldedSites.values()].filter(Boolean).length,
-              Math.max(graph.variantFold?.belowBp ?? 0, o.marks.foldedUnderBp),
+              walkless,
+              hiddenCommon + commonCount(o.marks.foldedSites),
+              Math.max(
+                hidden.size > 0 ? (graph.variantFold?.belowBp ?? 0) : 0,
+                o.marks.foldedUnderBp,
+              ),
             ),
           ),
         ]
       : []
+}
+
+// how many sites most haplotypes carry, of sites keyed to that
+const commonCount = (sites: ReadonlyMap<unknown, boolean>) => {
+  let common = 0
+  for (const carried of sites.values()) {
+    if (carried) {
+      common++
+    }
+  }
+  return common
 }
 
 const roundedUp = (bp: number) => {

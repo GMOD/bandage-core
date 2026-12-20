@@ -2,6 +2,8 @@ import { foldVariants } from './foldVariants'
 import { THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 import { resolveGraphSpec, walkSpecOf } from './grammar/resolve'
 import { clipToWindow } from './layout/trimToWindow'
+import { layoutModeByValue } from './layoutModes'
+import { placedHiddenSites } from './levelOfDetail'
 import { loadGraph } from './pipeline'
 import { PLAIN_SITE, STEPPED_SITE } from './siteEncoding'
 import { threadLayers, threadPicks } from './threadFold'
@@ -65,9 +67,11 @@ test('a graph with walks folds to threads, each with its count, at the view’s 
     walks: 4,
     stepless: 0,
     departing: [],
-    foldedSites: { count: 1, common: 0 },
     encoding: PLAIN_SITE,
   })
+  expect(cut.graph.hiddenSites).toEqual([
+    { refName: 'chr1', start: 1000, end: 1001, common: false },
+  ])
   expect(cut.unfoldedGraph).toBe(graph)
   expect(
     cut.threadEvents!.map(e => [e.kind, e.haplotypes, e.from, e.to]),
@@ -346,7 +350,8 @@ test('a graph without walks folds its small alleles and is clipped, as before', 
   expect(cut).toEqual({
     graph: {
       ...clipToWindow(foldVariants(plain, 500, { cut: true }), region, 500),
-      variantFold: { belowBp: 500, foldedSites: 0 },
+      variantFold: { belowBp: 500 },
+      hiddenSites: [],
     },
     foldedBelowBp: 500,
     foldRefusal: undefined,
@@ -392,16 +397,31 @@ L\tbig\t+\tw\t+\t0M
 L\tw\t+\tbig\t-\t0M
 L\te\t+\tq\t+\t0M`
 
-test('a graph without walks says how many sites its fold hid in the region, each set of off-reference segments folded whole and each dropped skip once', () => {
-  const cut = foldedCut(loadGraph(HIDING, 'toy'), 500, {
-    region: { start: 0, end: 3000 },
-  })
+test('a graph without walks keeps where each site its fold hid lies, over the whole cut, each set of off-reference segments folded whole and each dropped skip once, and the drawing places those on the reference it draws', () => {
+  const graph = loadGraph(HIDING, 'toy')
+  const cut = foldedCut(graph, 500, { region: { start: 0, end: 3000 } })
+  const whole = foldedCut(graph, 500).graph
   expect(offReferenceNames(cut)).toEqual(['big'])
-  expect(cut.graph.variantFold).toEqual({ belowBp: 500, foldedSites: 3 })
-  expect(foldedCut(loadGraph(HIDING, 'toy'), 500).graph.variantFold).toEqual({
-    belowBp: 500,
-    foldedSites: 4,
-  })
+  expect(cut.graph.variantFold).toEqual({ belowBp: 500 })
+  const sites = (g: Graph) =>
+    g.hiddenSites!.toSorted((a, b) => a.start - b.start || a.end - b.end)
+  // x and the skip from a to c, y1, y2 and z, and q
+  const hidden = [
+    { refName: 'chr1', start: 1000, end: 1100 },
+    { refName: 'chr1', start: 1000, end: 1100 },
+    { refName: 'chr1', start: 2000, end: 2000 },
+    { refName: 'chr1', start: 4000, end: 4000 },
+  ]
+  expect(sites(cut.graph)).toEqual(hidden)
+  expect(sites(whole)).toEqual(hidden)
+  // q lands at 4,000 bp, on e past the region, which the clip draws only to
+  // 3,500 bp
+  const placed = (g: Graph) =>
+    placedHiddenSites(
+      g,
+      layoutModeByValue('ordered').run(g, undefined)!.nodePositions,
+    ).length
+  expect([placed(cut.graph), placed(whole)]).toEqual([3, 4])
 })
 
 test('picking a haplotype lights the thread that holds it, once however many of its walks are picked', () => {

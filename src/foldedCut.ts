@@ -39,7 +39,8 @@ export const foldsThreads = (foldBelowBp: number, threads: boolean) =>
  * The fold step: walks folded to threads from THREAD_FOLD_MIN_BP, or drawn
  * whole with graph-fold's reason; a graph without walks folds its small alleles
  * into the reference, clipped to its region, and says in `Graph.variantFold`
- * how many sites it hid there
+ * what it folded under and in `Graph.hiddenSites` where each site it hid lies,
+ * over the whole cut, for the drawing to place on the reference it draws
  *
  * The graph is taken for a cut whose alleles may leave it, so an allele with
  * an end no link meets is kept however short, as one running out of the
@@ -87,14 +88,8 @@ export function foldedCut(
       variants && folded !== graph
         ? {
             ...(region ? clipToWindow(folded, region, foldBelowBp) : folded),
-            variantFold: {
-              belowBp: foldBelowBp,
-              foldedSites: variants.hidden.filter(
-                site =>
-                  !region ||
-                  (site.start >= region.start && site.end <= region.end),
-              ).length,
-            },
+            variantFold: { belowBp: foldBelowBp },
+            hiddenSites: variants.hidden,
           }
         : folded,
     foldedBelowBp: folded === graph ? undefined : foldBelowBp,

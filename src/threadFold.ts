@@ -25,7 +25,13 @@ import type { PathEnd, PathEnds } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
-import type { Graph, GraphEdge, GraphPath, SiteLength } from './types'
+import type {
+  Graph,
+  GraphEdge,
+  GraphPath,
+  HiddenSite,
+  SiteLength,
+} from './types'
 import type { WalkLayer } from './walkEncoding'
 import type {
   Branch,
@@ -781,7 +787,7 @@ export function foldedGraph(
     stepless = 0,
     departing = [],
     sites,
-    foldedSites,
+    hiddenSites,
     encoding,
     ownRuns,
     referenceGoesOn,
@@ -793,7 +799,8 @@ export function foldedGraph(
     stepless?: number
     departing?: readonly string[]
     sites?: FoldStep['sites']
-    foldedSites?: { count: number; common: number }
+    // the sites the fold merged into the reference (foldedSitesOf)
+    hiddenSites?: HiddenSite[]
     encoding?: SiteEncoding
     ownRuns?: OwnRows
     // the sides on which the read holds the reference's steps past the
@@ -1287,6 +1294,7 @@ export function foldedGraph(
     }),
     paths,
     referencePath: graph.referencePath ?? referencePath,
+    ...(hiddenSites ? { hiddenSites } : {}),
     threadFold: {
       belowBp: fold.threshold,
       haplotypes: fold.haplotypes,
@@ -1294,7 +1302,6 @@ export function foldedGraph(
       stepless,
       departing: [...new Set(departing)],
       sites,
-      ...(foldedSites ? { foldedSites } : {}),
       encoding: siteEncoding,
     },
   }
@@ -1417,7 +1424,7 @@ export function foldThreads(
       stepless,
       departing: graph.departures?.names,
       sites,
-      foldedSites: foldedSitesOf(kept),
+      hiddenSites: foldedSitesOf(kept, refName),
       encoding,
       ownRuns: graph.departures,
       referenceGoesOn,

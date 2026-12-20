@@ -2084,21 +2084,41 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(texts(cut).filter(text => text.includes('hidden'))).toEqual([
     '1 variant under 500 bp hidden',
   ])
-  // two sites the drawing collapses under 12 bp and three the fold hid: one
-  // line, the larger of the two sizes
-  const { layout, batch } = drawn(SMALL, smallSites())
-  const hiddenLine = (belowBp: number) =>
-    graphKey({ ...SMALL, variantFold: { belowBp, foldedSites: 3 } }, layout, {
-      spec: sceneSpec(SMALL),
-      marks: drawnMarks([batch]),
+  // two sites the drawing collapses under 12 bp, at 1,000 and 1,501 bp, and
+  // three the fold hid, at 100, 200-300 and 1,700 bp: one line, the larger of
+  // the two sizes where a site the fold hid is in view
+  const refName = SMALL.nodes[0]!.stable!.refName
+  const hiddenLine = (belowBp: number, view?: Bounds) => {
+    const hiding: Graph = {
+      ...SMALL,
+      variantFold: { belowBp },
+      hiddenSites: [
+        { refName, start: 100, end: 100 },
+        { refName, start: 200, end: 300 },
+        { refName, start: 1700, end: 1700 },
+      ],
+    }
+    const { layout, batch } = drawn(hiding, smallSites())
+    return graphKey(hiding, layout, {
+      spec: sceneSpec(hiding),
+      marks: drawnMarks([batch], view),
     })
       .flatMap(s => s.entries.map(e => e.text))
       .filter(text => text.includes('hidden'))
+  }
   expect(hiddenLine(8)).toEqual([
     '5 variants under 12 bp hidden, 1 in most haplotypes',
   ])
   expect(hiddenLine(500)).toEqual([
     '5 variants under 500 bp hidden, 1 in most haplotypes',
+  ])
+  const collapsedOnly = { minX: 900, maxX: 1600, minY: -1000, maxY: 1000 }
+  expect(hiddenLine(500, collapsedOnly)).toEqual([
+    '2 variants under 12 bp hidden, 1 in most haplotypes',
+  ])
+  const hiddenOnly = { minX: 50, maxX: 350, minY: -1000, maxY: 1000 }
+  expect(hiddenLine(500, hiddenOnly)).toEqual([
+    '2 variants under 500 bp hidden',
   ])
 })
 
