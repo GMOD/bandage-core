@@ -414,7 +414,16 @@ where fewer haplotypes than the fold took have a walk across the site, as one
 whose contig ends inside the window has not. There `crossing` is that count, the
 haplotypes graph-fold's `crossingHaplotypes` finds across the site; elsewhere it
 is unset. A host that writes an event in words prints `label` rather than its
-own.
+own. A hover finds them with `nodeEventLines`, the labels of the events a node
+is drawn for, and `linkEventLines`, those of a link, the skip a deletion's
+threads take from one breakpoint to the other. An event the graph draws no node
+or link for, as a branch that continues past the window, or a deletion beside an
+inversion whose threads leave its first breakpoint for the far end of the
+stretch they turn, is on the nodes at its breakpoints instead, as
+`breakpoint of deletion 86 kb, continues past the window, 2 haplotypes`. A
+walk's end has no breakpoint in the graph and is in no hover; the walk rows show
+where a walk stops. The plugin puts a node's under its length and a skip's above
+its deletion text.
 
 ## The key
 

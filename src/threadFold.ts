@@ -1534,8 +1534,7 @@ export function threadsThrough(
     })
 }
 
-// The events a node is drawn for, and those a link is: the step of the
-// threads that leave out what lies between its two nodes
+// The events a node is drawn for
 export const eventsAtNode = (events: readonly ThreadEvent[], nodeId: string) =>
   events.filter(event => event.nodeIds.includes(nodeId))
 

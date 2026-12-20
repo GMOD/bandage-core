@@ -8,6 +8,7 @@ import { haplotypeName } from './threadFold'
 import { weakMemo } from './util/weakMemo'
 import { walksThrough } from './walksThrough'
 
+import type { ThreadEvent } from './threadFold'
 import type { Graph, GraphEdge, GraphNode } from './types'
 
 // the most names a hover lists in a line
@@ -199,3 +200,107 @@ export function foldedNodeLines(graph: Graph, node: GraphNode) {
         ]),
   ]
 }
+
+interface EventPlaces {
+  // the labels of the events a node is drawn for
+  nodes: ReadonlyMap<string, readonly string[]>
+  // those of the events the graph draws no node or link for, on the nodes at
+  // their breakpoints
+  breakpoints: ReadonlyMap<string, readonly string[]>
+  // those of the events a link is drawn for, by its index
+  links: ReadonlyMap<number, readonly string[]>
+}
+
+const placesCache = weakMemo<Pick<Graph, 'edges'>, EventPlaces>()
+
+const added = <K>(map: Map<K, string[]>, key: K, line: string) => {
+  const lines = map.get(key) ?? []
+  if (!lines.includes(line)) {
+    map.set(key, [...lines, line])
+  }
+}
+
+// Where a hover finds each of a fold's events: on the nodes it is drawn as;
+// else, as for a deletion, on each link its threads take straight from one of
+// its breakpoints to the other, whichever way the link is written; else on
+// the nodes at its breakpoints, as for a branch that continues past the
+// window or a deletion beside an inversion, whose threads leave its first
+// breakpoint for the far end of the stretch they turn. A branch with no
+// breakpoint in the graph, as a walk's end, is in no hover.
+const eventPlaces = (
+  graph: Pick<Graph, 'edges'>,
+  events: readonly ThreadEvent[],
+): EventPlaces =>
+  placesCache(graph, [events], () => {
+    const between = new Map<string, number[]>()
+    graph.edges.forEach((edge, i) => {
+      for (const key of new Set([
+        `${edge.from}\t${edge.to}`,
+        `${edge.to}\t${edge.from}`,
+      ])) {
+        between.set(key, [...(between.get(key) ?? []), i])
+      }
+    })
+    const nodes = new Map<string, string[]>()
+    const breakpoints = new Map<string, string[]>()
+    const links = new Map<number, string[]>()
+    for (const event of events) {
+      const skips =
+        event.anchored && event.from !== undefined && event.to !== undefined
+          ? (between.get(`${event.from}\t${event.to}`) ?? [])
+          : []
+      if (event.nodeIds.length > 0) {
+        for (const id of event.nodeIds) {
+          added(nodes, id, event.label)
+        }
+      } else if (skips.length > 0) {
+        for (const i of skips) {
+          added(links, i, event.label)
+        }
+      } else {
+        for (const end of new Set([event.from, event.to])) {
+          if (end !== undefined) {
+            added(breakpoints, end, `breakpoint of ${event.label}`)
+          }
+        }
+      }
+    }
+    return { nodes, breakpoints, links }
+  })
+
+/**
+ * The fold events a node is drawn for, in the words the tube maps print
+ * beside them: `deletion 45.5 kb, 306 haplotypes`, or `263 of 406
+ * haplotypes` where fewer haplotypes than the fold took have a walk across
+ * its site; then, as `breakpoint of deletion 86 kb, continues past the
+ * window, 2 haplotypes`, those the graph draws no node or link for whose
+ * breakpoint it is, as a branch that continues past the window. `events` are
+ * the fold's of `graph`. A label carried by more than one is given once
+ *
+ * @category Haplotypes
+ */
+export const nodeEventLines = (
+  graph: Pick<Graph, 'edges'>,
+  events: readonly ThreadEvent[] | undefined,
+  nodeId: string,
+): readonly string[] => {
+  const places = events && eventPlaces(graph, events)
+  return [
+    ...(places?.nodes.get(nodeId) ?? []),
+    ...(places?.breakpoints.get(nodeId) ?? []),
+  ]
+}
+
+/**
+ * The fold events the link at `edgeIndex` is drawn for, as `nodeEventLines`
+ * words a node's: a deletion's, on the link its threads take past the
+ * sequence they leave out
+ *
+ * @category Haplotypes
+ */
+export const linkEventLines = (
+  graph: Pick<Graph, 'edges'>,
+  events: readonly ThreadEvent[] | undefined,
+  edgeIndex: number,
+): readonly string[] =>
+  (events && eventPlaces(graph, events).links.get(edgeIndex)) ?? []

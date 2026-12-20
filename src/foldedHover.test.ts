@@ -1,4 +1,10 @@
-import { foldedNodeLines, linkShareText, nodeShareText } from './foldedHover'
+import {
+  foldedNodeLines,
+  linkEventLines,
+  linkShareText,
+  nodeEventLines,
+  nodeShareText,
+} from './foldedHover'
 import { loadGraph } from './pipeline'
 import { foldThreads } from './threadFold'
 
@@ -297,4 +303,113 @@ test("a node's hover leaves out a haplotype that steps it only at a zero-length 
     'h2#1, ref',
   ])
   expect(throughNode(graph, 'h1#1#chr', 'z~c')).toBe(true)
+})
+
+test('a folded node and a deletion link hover with the label the tube maps print for their event', () => {
+  const result = foldThreads(
+    loadGraph(TEXT, 'shares.gfa', { referencePath: 'ref#0#chr' }),
+    50,
+  )
+  if (!result.folded) {
+    throw new Error(result.reason)
+  }
+  const { graph, events } = result
+  const inserted = graph.nodes.find(node => node.id.startsWith('ins:'))!.id
+  const linkAt = (from: string, to: string) =>
+    graph.edges.findIndex(edge => edge.from === from && edge.to === to)
+  expect(nodeEventLines(graph, events, inserted)).toEqual([
+    '300 bp in place of 100 bp, 1 haplotype',
+  ])
+  expect(nodeEventLines(graph, events, 'b+')).toEqual([])
+  expect(nodeEventLines(graph, undefined, inserted)).toEqual([])
+  // the skip a deletion's threads take
+  expect(linkEventLines(graph, events, linkAt('a+', 'c+'))).toEqual([
+    'deletion 100 bp, 1 haplotype',
+  ])
+  // nor are the links into the replacement its event's, nor the deletion's
+  // flanks
+  expect(linkEventLines(graph, events, linkAt('a+', inserted))).toEqual([])
+  expect(linkEventLines(graph, events, linkAt('a+', 'b+'))).toEqual([])
+  expect(nodeEventLines(graph, events, 'a+')).toEqual([])
+  expect(linkEventLines(graph, undefined, linkAt('a+', 'c+'))).toEqual([])
+})
+
+test('a link written against the way the threads take it hovers with their deletion', () => {
+  const result = foldThreads(
+    loadGraph(TEXT, 'shares.gfa', { referencePath: 'ref#0#chr' }),
+    50,
+  )
+  if (!result.folded) {
+    throw new Error(result.reason)
+  }
+  const graph = {
+    ...result.graph,
+    edges: result.graph.edges.map(edge =>
+      edge.from === 'a+' && edge.to === 'c+'
+        ? { ...edge, from: 'c+', to: 'a+' }
+        : edge,
+    ),
+  }
+  const skip = graph.edges.findIndex(edge => edge.from === 'c+')
+  expect(linkEventLines(graph, result.events, skip)).toEqual([
+    'deletion 100 bp, 1 haplotype',
+  ])
+})
+
+// chr14:34,543,000-34,562,000 at 1 kb: three haplotypes read 408 then 376 to
+// 108 backwards then 183, and the fold keeps a deletion either side of the
+// turned stretch, from 408 to 108 and from 376 to 183, whose threads take no
+// link between their breakpoints. A branch that continues past the window has
+// one breakpoint in it, and a walk's end none.
+test('an event the graph draws no node or link for hovers on the nodes at its breakpoints', () => {
+  const result = foldThreads(
+    loadGraph(TEXT, 'shares.gfa', { referencePath: 'ref#0#chr' }),
+    50,
+  )
+  if (!result.folded) {
+    throw new Error(result.reason)
+  }
+  const { graph, events } = result
+  const deletion = events.find(event => event.kind === 'deletion')!
+  const beside = {
+    ...deletion,
+    from: 'b+',
+    label: 'deletion 2.4 kb, 3 haplotypes',
+  }
+  const departure = {
+    ...deletion,
+    anchored: false,
+    to: undefined,
+    label: 'deletion 86 kb, continues past the window, 2 haplotypes',
+  }
+  const walkEnd = {
+    ...deletion,
+    anchored: false,
+    from: undefined,
+    to: undefined,
+    label: 'walk end at 1,441, 45 haplotypes',
+  }
+  const more = [...events, beside, departure, walkEnd]
+  // b to c is a link, but not one between b+ and c+'s other side
+  const turned = {
+    ...graph,
+    edges: graph.edges.filter(
+      edge => !(edge.from === 'b+' && edge.to === 'c+'),
+    ),
+  }
+  expect(nodeEventLines(turned, more, 'b+')).toEqual([
+    'breakpoint of deletion 2.4 kb, 3 haplotypes',
+  ])
+  expect(nodeEventLines(turned, more, 'c+')).toEqual([
+    'breakpoint of deletion 2.4 kb, 3 haplotypes',
+  ])
+  expect(nodeEventLines(turned, more, 'a+')).toEqual([
+    'breakpoint of deletion 86 kb, continues past the window, 2 haplotypes',
+  ])
+  expect(
+    turned.edges.flatMap((_, i) => linkEventLines(turned, more, i)),
+  ).toEqual(['deletion 100 bp, 1 haplotype'])
+  expect(
+    turned.nodes.flatMap(node => nodeEventLines(turned, more, node.id)),
+  ).not.toContain('walk end at 1,441, 45 haplotypes')
 })

@@ -133,6 +133,8 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `unabridgedOf(options)` | What a walk-file read takes as `unabridged` for a spec's `data.unabridged`: `'auto'`, `'all'`, `'none'`, a list of names or `{ only }` |
 | `nodeShareText(graph, node)` (`foldedHover`) | A node's share of the haplotypes drawn, as its hover states it under how many walk it: `20% of the 60 haplotypes drawn`, or `all of the haplotypes drawn`; none where a walk has steps the cut did not load |
 | `linkShareText(graph, edge)` (`foldedHover`) | A link's share of the haplotypes drawn, as its hover states it under what it joins or skips: `20% of the 60 haplotypes drawn`, or `all of the haplotypes drawn`; none where a walk has steps the cut did not load |
+| `nodeEventLines(graph, events, nodeId)` (`foldedHover`) | The fold events a node is drawn for, in the words the tube maps print beside them: `deletion 45.5 kb, 306 haplotypes`, or `263 of 406 haplotypes` where fewer haplotypes than the fold took have a walk across its site; then, as `breakpoint of deletion 86 kb, continues past the window, 2 haplotypes`, those the graph draws no node or link for whose breakpoint it is, as a branch that continues past the window. `events` are the fold's of `graph`. A label carried by more than one is given once |
+| `linkEventLines(graph, events, edgeIndex)` (`foldedHover`) | The fold events the link at `edgeIndex` is drawn for, as `nodeEventLines` words a node's: a deletion's, on the link its threads take past the sequence they leave out |
 <!-- prettier-ignore-end -->
 <!-- end generated: Haplotypes -->
 
