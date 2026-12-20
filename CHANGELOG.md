@@ -1,4 +1,4 @@
-## [Unreleased]
+## [33.0.0](https://github.com/GMOD/bandage-core/compare/v32.3.1...v33.0.0) (2026-12-20)
 
 ### Breaking Changes
 
@@ -12,6 +12,12 @@
   host that tests other positions than it drew gives those as the options'
   `nodePositions`. With `drawnOf`, links a spec's `links: { show: false }`
   hides are not found, as they are not drawn
+
+### Other Changes
+
+- FindHoveredEdge and findHoveredNode take one Drawn object and the point, and drawnOf(options, batch) reads a Drawn off the options buildGeometry drew from and the batch it gave, so a host that calls it passes nothing more on when a drawing takes a new rule ([8debbe3](https://github.com/GMOD/bandage-core/commit/8debbe330ba7369976d731888e5c83f07cca80df))
+
+  findHoveredEdge had grown to thirteen positional arguments, the last a major release of its own (32.0.0), and each host threaded every one by hand from its own getters. Drawn's keys carry the names the arguments had and none is optional, which typecheck/hitTest.ts holds in place of the argument counts it held. drawnOf takes drawPaths from the spec's paths.show, straight from straightLayout(spec, graph), collapsed from the batch, and the hidden links as buildGeometry does, so links a spec's links.show false hides are not found. CHANGELOG.md carries the unreleased breaking note.
 
 ## [32.3.1](https://github.com/GMOD/bandage-core/compare/v32.3.0...v32.3.1) (2026-12-20)
 
