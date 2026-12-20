@@ -1,3 +1,11 @@
+## [32.2.0](https://github.com/GMOD/bandage-core/compare/v32.1.0...v32.2.0) (2026-12-20)
+
+### Other Changes
+
+- NodeEventLines and linkEventLines give a hover the labels of a fold's events in the words the tube maps print: on a node, those it is drawn for; on a link, a deletion's whose threads take it from one breakpoint to the other, whichever way it is written; and an event the graph draws no node or link for on the nodes at its breakpoints, `breakpoint of deletion 86 kb, continues past the window, 2 haplotypes` ([5142997](https://github.com/GMOD/bandage-core/commit/5142997d97a403c702d06096bc6e02eb7b7b57f6))
+
+  At chr14:34,543,000-34,562,000 three haplotypes read 408, then 376 back to 108, then 183, and the fold keeps a deletion either side of the stretch they turn, whose threads take no link between its breakpoints; at HLA-II and the SV window a deletion runs on past the window. Over the hosted HLA-II, SV, chr16 segdup cuts and graph-fold's NEGR1, chr16, chr14, C4 and AMY1 windows at 50, 1000 and 5000 bp, every event but a walk's end is in some hover. A walk's end has no breakpoint in the graph and is in none; the walk rows show where a walk stops. docs/drawing.md says where the plugin prints them
+
 ## [32.1.0](https://github.com/GMOD/bandage-core/compare/v32.0.0...v32.1.0) (2026-12-20)
 
 ### Documentation
