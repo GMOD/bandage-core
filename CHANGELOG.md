@@ -1,3 +1,9 @@
+## [32.3.0](https://github.com/GMOD/bandage-core/compare/v32.2.0...v32.3.0) (2026-12-20)
+
+### Other Changes
+
+- A graph folded to threads carries the fold's events as `threadEvents`, so a host that draws a spec's `transform` finds them on the graph transformedGraph gives, as BandageJS does, where foldedCut's own `threadEvents` went unread; a merge of chains moves each event to the node that holds its nodes and its breakpoints, as it moves the links between them ([c7f062c](https://github.com/GMOD/bandage-core/commit/c7f062c4984b66569419b3ccf0039ad766f3d53b))
+
 ## [32.2.0](https://github.com/GMOD/bandage-core/compare/v32.1.0...v32.2.0) (2026-12-20)
 
 ### Other Changes
