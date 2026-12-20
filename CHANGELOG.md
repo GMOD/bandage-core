@@ -1,3 +1,10 @@
+## [32.3.1](https://github.com/GMOD/bandage-core/compare/v32.3.0...v32.3.1) (2026-12-20)
+
+### Other Changes
+
+- Names beside the drawing side by side in a row, a gene's, a loop's or a node's, stand two characters (2 × LABEL_CHAR_PX, 12.4 px) apart chip to chip, where they stood only their chips' pads apart, which the bold italic capitals of a gene's name fill: HPRC's chr7 at 10 Mb printed "ACTB RNF216" 5 px apart and a first-time reader took it for one name, and chr15 at 10 Mb printed GOLGA6L2 touching PWRN4. A name with no such spot moves within its stack as a crowded name does; other labels keep their spots ([7189430](https://github.com/GMOD/bandage-core/commit/71894302a01c33effbf57d2ff91b945b9ae7ad14))
+- A thread fold joins two walk records across a gap the graph leaves out only where the departure turns strand, as across an inversion: a departure the same way that rejoins where it left now leaves the records apart, as on 32.0.0, since with no node for the gap its one link lay along the reference. At chr7:13,506,579 on the hosted HPRC demo, HG03017#2 holds 62,760 bp of contig 13,662,089-13,724,849 that the graph leaves out between two records leaving and rejoining GRCh38 there; lifted, it drew as one thread unbroken along GRCh38, "HG03017#2 · 262 kb", where 32.0.0 drew "HG03017#2, 2 pieces here" with the break at the spot, and the link's hover said "all of the haplotypes drawn". The walk file holds about 2,600 such joins at about 1,200 places, most near centromeres. The 17q21.31 join across the inversion, which turns, is kept ([d4ee951](https://github.com/GMOD/bandage-core/commit/d4ee95127fd9e3facac80c477807eef8114e12b0))
+
 ## [32.3.0](https://github.com/GMOD/bandage-core/compare/v32.2.0...v32.3.0) (2026-12-20)
 
 ### Other Changes
