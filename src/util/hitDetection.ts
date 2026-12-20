@@ -166,21 +166,50 @@ export interface NodeInk {
 }
 
 /**
- * The node under the mouse pointer. Pass it the batch's `collapsed`, so a point
- * on a small site that is not drawn finds the reference
+ * What a hit test reads of a drawing: the layout and the scale it was drawn
+ * at, and everything that moved, hid or folded a link in it. Every key is
+ * required, so a host that assembles one by hand states each; `drawnOf` reads
+ * one off the options `buildGeometry` drew from and the batch it gave, and a
+ * host that calls it has nothing to pass on when a drawing learns a new rule
+ *
+ * @category Drawing to a canvas
+ */
+export interface Drawn {
+  nodePositions: Record<string, NodeSegment[]>
+  graph: Graph
+  axis: AxisScale
+  // bumped when a drag moves the positions in place
+  version: number
+  // whether links draw as a ribbon per walk: the resolved spec's paths.show
+  drawPaths: boolean
+  // BuildOptions.deletions
+  deletions: Map<number, string[]> | undefined
+  hiddenEdges: ReadonlySet<number> | undefined
+  // LayoutResult.deletionRoutes
+  deletionRoutes: DeletionRoutes | undefined
+  // LayoutResult.stranded, so the curve tested joins the node ends the drawn
+  // link does
+  stranded: boolean | undefined
+  // RenderBatch.collapsed: the folded nodes and links, which draw nothing
+  collapsed: RenderBatch['collapsed']
+  // straightLayout(spec, graph), so a link that turns strand is tested where
+  // it is lifted
+  straight: boolean
+}
+
+/**
+ * The node under the mouse pointer, of a drawing `drawnOf` describes. `ink` is
+ * how far from its centreline each node is drawn
  *
  * @category Drawing to a canvas
  */
 export function findHoveredNode(
-  nodePositions: Record<string, NodeSegment[]>,
+  drawn: Pick<Drawn, 'nodePositions' | 'axis' | 'version' | 'collapsed'>,
   graphX: number,
   graphY: number,
-  axis: AxisScale,
-  version: number,
-  ink: NodeInk | undefined,
-  // RenderBatch.collapsed: the folded nodes, which draw nothing
-  collapsed: RenderBatch['collapsed'],
+  ink?: NodeInk,
 ) {
+  const { nodePositions, axis, version, collapsed } = drawn
   const yToX = yToXOf(axis)
   const index = getSpatialIndex(nodePositions, version)
   const reach = (px: number) => Math.max(MIN_NODE_REACH_PX, px) / axis.scaleX
@@ -286,32 +315,24 @@ export function otherNodeUnderBox(
 const ON_EDGE = { x: 0, y: 0 }
 
 /**
- * The link under the mouse pointer. Pass it the batch's `collapsed`, as
- * `findHoveredNode` takes it, and `straightLayout(spec, graph)`, as the
- * drawing was given it
+ * The link under the mouse pointer, of a drawing `drawnOf` describes
  *
  * @category Drawing to a canvas
  */
-export function findHoveredEdge(
-  nodePositions: Record<string, NodeSegment[]>,
-  graph: Graph,
-  graphX: number,
-  graphY: number,
-  axis: AxisScale,
-  drawPaths: boolean,
-  version: number,
-  deletions: Map<number, string[]> | undefined,
-  hiddenEdges: ReadonlySet<number> | undefined,
-  deletionRoutes: DeletionRoutes | undefined,
-  // LayoutResult.stranded, as the drawing was given it, so the curve tested
-  // joins the node ends the drawn link does
-  stranded: boolean | undefined,
-  // RenderBatch.collapsed: the folded links, which draw nothing
-  collapsed: RenderBatch['collapsed'],
-  // straightLayout(spec, graph), as the drawing was given it, so a link that
-  // turns strand is tested where it is lifted
-  straight: boolean,
-) {
+export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
+  const {
+    nodePositions,
+    graph,
+    axis,
+    version,
+    drawPaths,
+    deletions,
+    hiddenEdges,
+    deletionRoutes,
+    stranded,
+    collapsed,
+    straight,
+  } = drawn
   const yToX = yToXOf(axis)
   const edgeThreshold = 10 / axis.scaleX
   const edgeIndex = getEdgeSpatialIndex(

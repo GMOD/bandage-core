@@ -13,7 +13,11 @@ import {
 } from './levelOfDetail'
 import { haplotypeCount } from './nodeWidths'
 import { anchorGraph } from './pathAnchoring'
-import { buildGeometry, geometryFold } from './renderer/GeometryBuilder'
+import {
+  buildGeometry,
+  drawnOf,
+  geometryFold,
+} from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { nodeInk } from './renderer/graphPaint'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -1253,31 +1257,34 @@ describe('a 500 bp allele in place of 6 kb of reference, each of its links route
     const axis = { scaleX: 0.01, scaleY: 0.01 }
     const edgeAt = (x: number, y: number) =>
       findHoveredEdge(
-        positions,
-        graph,
+        {
+          nodePositions: positions,
+          graph,
+          axis,
+          drawPaths: false,
+          version: 0,
+          deletions: undefined,
+          hiddenEdges: undefined,
+          deletionRoutes: routed.deletionRoutes,
+          stranded: false,
+          collapsed: batch.collapsed,
+          straight: false,
+        },
         x,
         y,
-        axis,
-        false,
-        0,
-        undefined,
-        undefined,
-        routed.deletionRoutes,
-        false,
-        batch.collapsed,
-        false,
       )
     expect(edgeAt(2900, 1500)).toBe(opening)
     expect(edgeAt(5100, 1500)).toBe(closing)
     expect(
       findHoveredNode(
-        positions,
+        {
+          nodePositions: positions,
+          axis,
+          version: 0,
+          collapsed: batch.collapsed,
+        },
         4000,
         1500,
-        axis,
-        0,
-        undefined,
-        batch.collapsed,
       ),
     ).toBeNull()
   })
@@ -2368,26 +2375,32 @@ test('a point at a folded site finds the reference node or link there, never wha
   const batch = build(graph, positions, 0.05)
   expect(folded(batch)).toEqual(['a1+'])
   const node = (x: number, y: number, collapsed: typeof batch.collapsed) =>
-    findHoveredNode(positions, x, y, axis, 0, undefined, collapsed)
+    findHoveredNode(
+      { nodePositions: positions, axis, version: 0, collapsed },
+      x,
+      y,
+    )
   expect(node(1000.5, 20, undefined)).toBe('a1+')
   expect(node(1000.5, 20, batch.collapsed)).toBeNull()
   expect(node(1000.5, 2, batch.collapsed)).toBe('r2+')
   expect(node(999, 4, batch.collapsed)).toBe('r1+')
   const edge = (x: number, y: number, collapsed: typeof batch.collapsed) =>
     findHoveredEdge(
-      positions,
-      graph,
+      {
+        nodePositions: positions,
+        graph,
+        axis,
+        drawPaths: false,
+        version: 0,
+        deletions: undefined,
+        hiddenEdges: undefined,
+        deletionRoutes: undefined,
+        stranded: undefined,
+        collapsed,
+        straight: false,
+      },
       x,
       y,
-      axis,
-      false,
-      0,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      collapsed,
-      false,
     )
   const into = edgeIndex(graph, 'r1+', 'a1+')
   expect(edge(1000, 10, undefined)).toBe(into)
@@ -2398,4 +2411,31 @@ test('a point at a folded site finds the reference node or link there, never wha
   ]
   expect(reference).toContain(edge(1000, 4, batch.collapsed))
   expect(reference).toContain(edge(1000.5, 1, batch.collapsed))
+})
+
+test('drawnOf gives a hit test what the drawing folded and hid, off its own options', () => {
+  const { graph, positions } = snp(1, 1, undefined, 20)
+  const options = (spec?: GraphSpec) => ({
+    ...layoutGeometryInputs({ nodePositions: positions }, drawingOf(graph)),
+    graph,
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    spec: drawnSpec(graph, spec),
+    axis: { scaleX: 1, scaleY: 1 },
+  })
+  const into = edgeIndex(graph, 'r1+', 'a1+')
+  const whole = options(SMALL_SITES)
+  const drawn = drawnOf(whole, buildGeometry(whole))
+  expect(drawn.collapsed?.edges.has(into)).not.toBe(true)
+  expect(findHoveredEdge(drawn, 1000, 10)).toBe(into)
+  expect(findHoveredNode(drawn, 1000.5, 20)).toBe('a1+')
+  // what the drawing folded is the batch's, so the site finds nothing
+  const small = options()
+  const smallDrawn = drawnOf(small, buildGeometry(small))
+  expect(smallDrawn.collapsed?.edges.has(into)).toBe(true)
+  expect(findHoveredNode(smallDrawn, 1000.5, 20)).toBeNull()
+  // links the spec hides draw nothing, and are not found
+  const hidden = options({ ...SMALL_SITES, links: { show: false } })
+  expect(
+    findHoveredEdge(drawnOf(hidden, buildGeometry(hidden)), 1000, 10),
+  ).toBeNull()
 })

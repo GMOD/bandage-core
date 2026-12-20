@@ -356,11 +356,13 @@ At overview, the drawing shows structure, not every SNP.
   With walks, each skip is drawn as its arch or counted there, never both or
   neither. Everything counted is under B bp, and every site and skip of B bp or
   more is drawn. Hidden nodes get no labels and push none aside
-- Pass the batch's `collapsed` to `findHoveredNode` and `findHoveredEdge`, and
-  its nodes to `layoutLabels` as `folded`. `exonStretches` takes
-  `nodesNotDrawn(batch)` so exons aren't outlined on hidden nodes. `figureData`
-  lists hidden sites in `sites` and the setting in `meta.smallSites`, and
-  `meta.spec` is the spec as resolved on the graph
+- `findHoveredNode` and `findHoveredEdge` take `drawnOf(options, batch)`, the
+  options `buildGeometry` drew from and the batch it gave, which carries the
+  batch's `collapsed`. Pass the batch's folded nodes to `layoutLabels` as
+  `folded`. `exonStretches` takes `nodesNotDrawn(batch)` so exons aren't
+  outlined on hidden nodes. `figureData` lists hidden sites in `sites` and the
+  setting in `meta.smallSites`, and `meta.spec` is the spec as resolved on the
+  graph
 - Lifted lanes are never thinner than `MIN_LANE_STROKE_PX`
 
 ## Sites of a folded graph (`sites`, `encoding`)

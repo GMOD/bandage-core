@@ -94,6 +94,7 @@ import type {
 import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
+import type { Drawn } from '../util/hitDetection'
 import type { RouteStep, WalkLift } from '../walkHighlight'
 import type { LanePiece, Line, Step } from './inversionSteps'
 import type {
@@ -829,7 +830,7 @@ const walkWideCache = weakMemo<
  * Whether the layout holds the reference straight, as the anchored and
  * ordered modes and the stress engine do, and FMMM does not; a mode that
  * cannot lay this graph out is laid out by the engine. A hit test is told it,
- * as the drawing is (`findHoveredEdge`)
+ * as the drawing is (`Drawn.straight`)
  *
  * @category Drawing to a canvas
  */
@@ -1057,7 +1058,9 @@ const hiddenLinksCache = weakMemo<Graph, ReadonlySet<number>>()
 
 // The links a drawing leaves out: those it hides, and under links.show false
 // every one but a deletion it draws
-function linksShown(options: BuildOptions): BuildOptions {
+function linksShown<
+  T extends Pick<BuildOptions, 'graph' | 'spec' | 'deletions' | 'hiddenEdges'>,
+>(options: T): T {
   const { graph, spec, deletions, hiddenEdges } = options
   return spec.links?.show === false
     ? {
@@ -1074,6 +1077,45 @@ function linksShown(options: BuildOptions): BuildOptions {
         ),
       }
     : options
+}
+
+/**
+ * What a hit test reads of the drawing `buildGeometry` made of `options` as
+ * `batch`, for `findHoveredNode` and `findHoveredEdge`. A host that tests
+ * other positions than it drew, as one whose overlay draws some nodes itself,
+ * gives those as the options' `nodePositions`
+ *
+ * @category Drawing to a canvas
+ */
+export function drawnOf(
+  options: Pick<
+    BuildOptions,
+    | 'nodePositions'
+    | 'graph'
+    | 'spec'
+    | 'axis'
+    | 'deletions'
+    | 'deletionRoutes'
+    | 'stranded'
+    | 'hiddenEdges'
+    | 'version'
+  >,
+  batch: Pick<RenderBatch, 'collapsed'>,
+): Drawn {
+  const { nodePositions, graph, spec, axis, deletions, version = 0 } = options
+  return {
+    nodePositions,
+    graph,
+    axis,
+    version,
+    drawPaths: spec.paths?.show === true,
+    deletions,
+    hiddenEdges: linksShown(options).hiddenEdges,
+    deletionRoutes: options.deletionRoutes,
+    stranded: options.stranded,
+    collapsed: batch.collapsed,
+    straight: straightLayout(spec, graph),
+  }
 }
 
 /**

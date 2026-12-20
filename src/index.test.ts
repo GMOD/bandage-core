@@ -66,6 +66,7 @@ const PUBLISHED = [
   'cutsWholeWalks',
   'deletionEdges',
   'drawnMarks',
+  'drawnOf',
   'drawTubeMap',
   'drawingBounds',
   'edgeHoverText',

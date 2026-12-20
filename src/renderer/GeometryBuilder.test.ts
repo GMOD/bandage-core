@@ -1306,19 +1306,21 @@ describe('arrowhead placement', () => {
       expect(batch.collapsed?.shortSkips.has(0)).toBe(plain)
       expect(
         findHoveredEdge(
-          simplePositions,
-          walked,
+          {
+            nodePositions: simplePositions,
+            graph: walked,
+            axis,
+            drawPaths: false,
+            version: 0,
+            deletions,
+            hiddenEdges: undefined,
+            deletionRoutes: undefined,
+            stranded: undefined,
+            collapsed: batch.collapsed,
+            straight: false,
+          },
           15,
           0,
-          axis,
-          false,
-          0,
-          deletions,
-          undefined,
-          undefined,
-          undefined,
-          batch.collapsed,
-          false,
         ),
       ).toBe(0)
     }

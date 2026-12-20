@@ -1,3 +1,18 @@
+## [Unreleased]
+
+### Breaking Changes
+
+- `findHoveredEdge` and `findHoveredNode` take one `Drawn` object in place of
+  their positional arguments, then the point: `findHoveredEdge(drawn, x, y)`
+  and `findHoveredNode(drawn, x, y, ink)`. `drawnOf(options, batch)` reads a
+  `Drawn` off the options `buildGeometry` drew from and the batch it gave, so a
+  host that calls it passes nothing more on when a drawing takes a new rule,
+  where `findHoveredEdge` had grown to thirteen arguments one release at a
+  time. Its keys carry the names the arguments had, and none is optional. A
+  host that tests other positions than it drew gives those as the options'
+  `nodePositions`. With `drawnOf`, links a spec's `links: { show: false }`
+  hides are not found, as they are not drawn
+
 ## [32.3.1](https://github.com/GMOD/bandage-core/compare/v32.3.0...v32.3.1) (2026-12-20)
 
 ### Other Changes

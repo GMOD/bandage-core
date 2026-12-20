@@ -94,26 +94,42 @@ describe('findHoveredNode', () => {
 
   test('finds node when cursor is on segment', () => {
     expect(
-      findHoveredNode(nodePositions, 5, 0, iso(), 0, undefined, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(), version: 0, collapsed: undefined },
+        5,
+        0,
+      ),
     ).toBe('A+')
   })
 
   test('finds node when cursor is near segment', () => {
     expect(
-      findHoveredNode(nodePositions, 5, 3, iso(), 0, undefined, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(), version: 0, collapsed: undefined },
+        5,
+        3,
+      ),
     ).toBe('A+')
   })
 
   test('returns null when cursor is far from nodes', () => {
     expect(
-      findHoveredNode(nodePositions, 50, 50, iso(), 0, undefined, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(), version: 0, collapsed: undefined },
+        50,
+        50,
+      ),
     ).toBeNull()
   })
 
   test('respects scale for threshold', () => {
     // At scale 10, threshold is 5/10 = 0.5, so a point 3 units away should miss
     expect(
-      findHoveredNode(nodePositions, 5, 3, iso(10), 0, undefined, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(10), version: 0, collapsed: undefined },
+        5,
+        3,
+      ),
     ).toBeNull()
   })
 
@@ -126,20 +142,39 @@ describe('findHoveredNode', () => {
       maxHalfWidthPx: 9,
     }
     expect(
-      findHoveredNode(nodePositions, 5, 8, iso(), 0, undefined, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(), version: 0, collapsed: undefined },
+        5,
+        8,
+      ),
     ).toBeNull()
     expect(
-      findHoveredNode(nodePositions, 5, 8, iso(), 0, drawn, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(), version: 0, collapsed: undefined },
+        5,
+        8,
+        drawn,
+      ),
     ).toBe('A+')
     expect(
-      findHoveredNode(nodePositions, 25, 28, iso(), 0, drawn, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(), version: 0, collapsed: undefined },
+        25,
+        28,
+        drawn,
+      ),
     ).toBeNull()
   })
 
   test('a thin node keeps the tolerance that makes it catchable', () => {
     const drawn = { halfWidthPx: () => 1, maxHalfWidthPx: 1 }
     expect(
-      findHoveredNode(nodePositions, 5, 4, iso(), 0, drawn, undefined),
+      findHoveredNode(
+        { nodePositions, axis: iso(), version: 0, collapsed: undefined },
+        5,
+        4,
+        drawn,
+      ),
     ).toBe('A+')
   })
 
@@ -155,12 +190,32 @@ describe('findHoveredNode', () => {
       ],
     }
     const thick = { halfWidthPx: () => 9, maxHalfWidthPx: 9 }
-    expect(findHoveredNode(stacked, 5, 6, iso(), 0, thick, undefined)).toBe(
-      'B+',
-    )
-    expect(findHoveredNode(stacked, 5, 4, iso(), 0, thick, undefined)).toBe(
-      'A+',
-    )
+    expect(
+      findHoveredNode(
+        {
+          nodePositions: stacked,
+          axis: iso(),
+          version: 0,
+          collapsed: undefined,
+        },
+        5,
+        6,
+        thick,
+      ),
+    ).toBe('B+')
+    expect(
+      findHoveredNode(
+        {
+          nodePositions: stacked,
+          axis: iso(),
+          version: 0,
+          collapsed: undefined,
+        },
+        5,
+        4,
+        thick,
+      ),
+    ).toBe('A+')
   })
 })
 
@@ -187,19 +242,21 @@ describe('findHoveredEdge', () => {
   }
   const hit = (x: number, y: number, drawPaths: boolean) =>
     findHoveredEdge(
-      nodePositions,
-      graph,
+      {
+        nodePositions,
+        graph,
+        axis: iso(),
+        drawPaths,
+        version: 0,
+        deletions: undefined,
+        hiddenEdges: undefined,
+        deletionRoutes: undefined,
+        stranded: false,
+        collapsed: undefined,
+        straight: false,
+      },
       x,
       y,
-      iso(),
-      drawPaths,
-      0,
-      undefined,
-      undefined,
-      undefined,
-      false,
-      undefined,
-      false,
     )
 
   test('hits edge on center lane', () => {
@@ -235,19 +292,21 @@ describe('findHoveredEdge', () => {
     }
     const at = (y: number, drawPaths: boolean) =>
       findHoveredEdge(
-        positions,
-        graph,
+        {
+          nodePositions: positions,
+          graph,
+          axis: rows,
+          drawPaths,
+          version: 0,
+          deletions: undefined,
+          hiddenEdges: undefined,
+          deletionRoutes: undefined,
+          stranded: false,
+          collapsed: undefined,
+          straight: false,
+        },
         1000,
         y,
-        rows,
-        drawPaths,
-        0,
-        undefined,
-        undefined,
-        undefined,
-        false,
-        undefined,
-        false,
       )
     expect(at(12, true)).toBe(0)
     expect(at(14, true)).toBeNull()
@@ -270,19 +329,21 @@ describe('findHoveredEdge', () => {
     }
     const at = (x: number, y: number, deletions?: Map<number, string[]>) =>
       findHoveredEdge(
-        withBypassed,
-        graph,
+        {
+          nodePositions: withBypassed,
+          graph,
+          axis: iso(),
+          drawPaths: false,
+          version: 0,
+          deletions,
+          hiddenEdges: undefined,
+          deletionRoutes: undefined,
+          stranded: false,
+          collapsed: undefined,
+          straight: false,
+        },
         x,
         y,
-        iso(),
-        false,
-        0,
-        deletions,
-        undefined,
-        undefined,
-        false,
-        undefined,
-        false,
       )
 
     test('is hoverable where it is drawn', () => {
@@ -297,19 +358,21 @@ describe('findHoveredEdge', () => {
     test('and a hidden one is not hoverable at all', () => {
       expect(
         findHoveredEdge(
-          withBypassed,
-          graph,
+          {
+            nodePositions: withBypassed,
+            graph,
+            axis: iso(),
+            drawPaths: false,
+            version: 0,
+            deletions: bypassing,
+            hiddenEdges: new Set([0]),
+            deletionRoutes: undefined,
+            stranded: false,
+            collapsed: undefined,
+            straight: false,
+          },
           100,
           26,
-          iso(),
-          false,
-          0,
-          bypassing,
-          new Set([0]),
-          undefined,
-          false,
-          undefined,
-          false,
         ),
       ).toBeNull()
     })
@@ -339,19 +402,21 @@ describe('a hit test on a stranded drawing', () => {
   }
   const hit = (x: number, onEnds: boolean) =>
     findHoveredEdge(
-      positions,
-      stranded,
+      {
+        nodePositions: positions,
+        graph: stranded,
+        axis: iso(),
+        drawPaths: false,
+        version: 0,
+        deletions: undefined,
+        hiddenEdges: undefined,
+        deletionRoutes: undefined,
+        stranded: onEnds,
+        collapsed: undefined,
+        straight: false,
+      },
       x,
       0,
-      iso(),
-      false,
-      0,
-      undefined,
-      undefined,
-      undefined,
-      onEnds,
-      undefined,
-      false,
     )
 
   test('targets the link where it is drawn, into the end its strand names', () => {
@@ -397,19 +462,21 @@ describe('a hit test on a stranded drawing', () => {
     }
     const at = (y: number) =>
       findHoveredEdge(
-        bent,
-        laned,
+        {
+          nodePositions: bent,
+          graph: laned,
+          axis: iso(10),
+          drawPaths: true,
+          version: 0,
+          deletions: undefined,
+          hiddenEdges: undefined,
+          deletionRoutes: undefined,
+          stranded: true,
+          collapsed: undefined,
+          straight: false,
+        },
         5,
         y,
-        iso(10),
-        true,
-        0,
-        undefined,
-        undefined,
-        undefined,
-        true,
-        undefined,
-        false,
       )
     const drawn = baseEdgeCurves(
       bent,
@@ -457,19 +524,21 @@ test('a skip is hit where each layout draws it, at the scales the two share', ()
   const skipped = new Map([[0, ['mid+']]])
   const at = (y: number, pixelRows: boolean) =>
     findHoveredEdge(
-      positions,
-      graph,
+      {
+        nodePositions: positions,
+        graph,
+        axis: { ...iso(), pixelRows },
+        drawPaths: false,
+        version: 0,
+        deletions: skipped,
+        hiddenEdges: undefined,
+        deletionRoutes: undefined,
+        stranded: false,
+        collapsed: undefined,
+        straight: false,
+      },
       600,
       y,
-      { ...iso(), pixelRows },
-      false,
-      0,
-      skipped,
-      undefined,
-      undefined,
-      false,
-      undefined,
-      false,
     )
   // three quarters of a 60 px bow on the rows, and of 350 without the cap
   expect(at(45, true)).toBe(0)
@@ -495,10 +564,28 @@ test('picks the nearest node when several are inside the threshold', () => {
   }
   // scale 0.008 -> a 625 unit threshold, wide enough to reach both
   expect(
-    findHoveredNode(positions, 1050, 0, iso(0.008), 0, undefined, undefined),
+    findHoveredNode(
+      {
+        nodePositions: positions,
+        axis: iso(0.008),
+        version: 0,
+        collapsed: undefined,
+      },
+      1050,
+      0,
+    ),
   ).toBe('near+')
   expect(
-    findHoveredNode(positions, 550, 0, iso(0.008), 0, undefined, undefined),
+    findHoveredNode(
+      {
+        nodePositions: positions,
+        axis: iso(0.008),
+        version: 0,
+        collapsed: undefined,
+      },
+      550,
+      0,
+    ),
   ).toBe('far+')
 })
 
@@ -526,24 +613,26 @@ describe('hover on a row layout', () => {
   test('a cursor on a row hits that row', () => {
     expect(
       findHoveredNode(
-        ROWS,
+        {
+          nodePositions: ROWS,
+          axis: { scaleX: scaleX, scaleY: scaleX * yToX },
+          version: 0,
+          collapsed: undefined,
+        },
         50_000,
         2,
-        { scaleX: scaleX, scaleY: scaleX * yToX },
-        0,
-        undefined,
-        undefined,
       ),
     ).toBe('top')
     expect(
       findHoveredNode(
-        ROWS,
+        {
+          nodePositions: ROWS,
+          axis: { scaleX: scaleX, scaleY: scaleX * yToX },
+          version: 0,
+          collapsed: undefined,
+        },
         50_000,
         18,
-        { scaleX: scaleX, scaleY: scaleX * yToX },
-        0,
-        undefined,
-        undefined,
       ),
     ).toBe('next')
   })
@@ -551,13 +640,14 @@ describe('hover on a row layout', () => {
   test('a cursor between the rows hits neither', () => {
     expect(
       findHoveredNode(
-        ROWS,
+        {
+          nodePositions: ROWS,
+          axis: { scaleX: scaleX, scaleY: scaleX * yToX },
+          version: 0,
+          collapsed: undefined,
+        },
         50_000,
         10,
-        { scaleX: scaleX, scaleY: scaleX * yToX },
-        0,
-        undefined,
-        undefined,
       ),
     ).toBeNull()
   })
@@ -566,24 +656,26 @@ describe('hover on a row layout', () => {
     // 300 bp past the end is 3 px at this scale, and inside the 5 px slack
     expect(
       findHoveredNode(
-        ROWS,
+        {
+          nodePositions: ROWS,
+          axis: { scaleX: scaleX, scaleY: scaleX * yToX },
+          version: 0,
+          collapsed: undefined,
+        },
         100_300,
         0,
-        { scaleX: scaleX, scaleY: scaleX * yToX },
-        0,
-        undefined,
-        undefined,
       ),
     ).toBe('top')
     expect(
       findHoveredNode(
-        ROWS,
+        {
+          nodePositions: ROWS,
+          axis: { scaleX: scaleX, scaleY: scaleX * yToX },
+          version: 0,
+          collapsed: undefined,
+        },
         101_000,
         0,
-        { scaleX: scaleX, scaleY: scaleX * yToX },
-        0,
-        undefined,
-        undefined,
       ),
     ).toBeNull()
   })

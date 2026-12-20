@@ -115,6 +115,7 @@ export type { LayoutEngineKind } from './layoutEngines'
 export {
   REFERENCE_RAMP_MAX_HUE,
   buildGeometry,
+  drawnOf,
   geometryFold,
   straightLayout,
 } from './renderer/GeometryBuilder'
@@ -131,6 +132,7 @@ export type { Renderer } from './renderer/types'
 export { SMALL_SITE_PX, nodesNotDrawn } from './levelOfDetail'
 export type { Fold, Site, SmallSites } from './levelOfDetail'
 export { findHoveredEdge, findHoveredNode } from './util/hitDetection'
+export type { Drawn } from './util/hitDetection'
 export type { NodeInk } from './util/hitDetection'
 export type { AxisScale } from './util/geometry'
 export { wheelZoomFactor } from './util/wheelZoom'

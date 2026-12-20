@@ -165,19 +165,21 @@ test('the pointer finds a lifted skip where its lanes are drawn', () => {
   const centre = on.y - (skips[0]!.offsetX ?? 0)
   expect(
     findHoveredEdge(
-      inputs.nodePositions,
-      graph,
+      {
+        nodePositions: inputs.nodePositions,
+        graph,
+        axis,
+        drawPaths: false,
+        version: 0,
+        deletions: inputs.deletions,
+        hiddenEdges: undefined,
+        deletionRoutes: inputs.deletionRoutes,
+        stranded: undefined,
+        collapsed: batch.collapsed,
+        straight: false,
+      },
       on.x,
       centre,
-      axis,
-      false,
-      0,
-      inputs.deletions,
-      undefined,
-      inputs.deletionRoutes,
-      undefined,
-      batch.collapsed,
-      false,
     ),
   ).toBe(skip)
 })

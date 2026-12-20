@@ -247,19 +247,21 @@ describe('links that cross the whole drawing', () => {
     })
     const hits = points.map(({ x, y }) =>
       findHoveredEdge(
-        nodePositions,
-        graph,
+        {
+          nodePositions,
+          graph,
+          axis: iso,
+          drawPaths: true,
+          version: 0,
+          deletions: undefined,
+          hiddenEdges: undefined,
+          deletionRoutes: undefined,
+          stranded: false,
+          collapsed: undefined,
+          straight: false,
+        },
         x,
         y,
-        iso,
-        true,
-        0,
-        undefined,
-        undefined,
-        undefined,
-        false,
-        undefined,
-        false,
       ),
     )
     expect(hits).toEqual(points.map(({ x, y }) => nearest(x, y)))

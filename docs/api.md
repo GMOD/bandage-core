@@ -54,10 +54,11 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 | `nodeDepthText(graph, node)` | A node's depth as a hover states it, `depth 2.5`, rounded as the key rounds it; none where the file states no depth, whose nodes' depth is a default |
 | `layoutGeometryInputs(layout, drawing, o)` | The options to `buildGeometry` that come from the layout |
 | `buildGeometry(given)` | Turns a layout into the shapes to draw, as the resolved spec under `spec` says |
-| `straightLayout(spec, graph)` | Whether the layout holds the reference straight, as the anchored and ordered modes and the stress engine do, and FMMM does not; a mode that cannot lay this graph out is laid out by the engine. A hit test is told it, as the drawing is (`findHoveredEdge`) |
+| `drawnOf(options, batch)` | What a hit test reads of the drawing `buildGeometry` made of `options` as `batch`, for `findHoveredNode` and `findHoveredEdge`. A host that tests other positions than it drew, as one whose overlay draws some nodes itself, gives those as the options' `nodePositions` |
+| `straightLayout(spec, graph)` | Whether the layout holds the reference straight, as the anchored and ordered modes and the stress engine do, and FMMM does not; a mode that cannot lay this graph out is laid out by the engine. A hit test is told it, as the drawing is (`Drawn.straight`) |
 | `Canvas2DRenderer` | Draws `buildGeometry`'s shapes to a canvas, with `uploadGeometry`, `updateTransform` and `render` |
-| `findHoveredEdge(nodePositions, graph, graphX, graphY, axis, drawPaths, version, deletions, hiddenEdges, deletionRoutes, stranded, collapsed, straight)` | The link under the mouse pointer. Pass it the batch's `collapsed`, as `findHoveredNode` takes it, and `straightLayout(spec, graph)`, as the drawing was given it |
-| `findHoveredNode(nodePositions, graphX, graphY, axis, version, ink, collapsed)` | The node under the mouse pointer. Pass it the batch's `collapsed`, so a point on a small site that is not drawn finds the reference |
+| `findHoveredEdge(drawn, graphX, graphY)` | The link under the mouse pointer, of a drawing `drawnOf` describes |
+| `findHoveredNode(drawn, graphX, graphY, ink)` | The node under the mouse pointer, of a drawing `drawnOf` describes. `ink` is how far from its centreline each node is drawn |
 | `drawTubeMap(ctx, picture, frame)` | Draws a `tubeMapPicture` to a canvas in a frame |
 | `tubeMapPicture(options)` | A tube map's shapes, for `drawTubeMap`: a tube map does not go through `buildGeometry` |
 <!-- prettier-ignore-end -->
