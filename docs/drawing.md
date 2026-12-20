@@ -382,6 +382,15 @@ count, which the hover lists, `siteGroups`, the nodes the site would draw open,
 and `threadLengths`, the lengths each thread's haplotypes have there. A lit
 haplotype crosses a band as a lane of one width.
 
+A fold's `events`, one `ThreadEvent` per branch it kept, give each its `label`
+in the words the tube map apps print for it, graph-fold's `branchLabels`:
+`deletion 45.5 kb, 306 haplotypes`, or `deletion 45.5 kb, 263 of 406 haplotypes`
+where fewer haplotypes than the fold took have a walk across the site, as one
+whose contig ends inside the window has not. There `crossing` is that count, the
+haplotypes graph-fold's `crossingHaplotypes` finds across the site; elsewhere it
+is unset. A host that writes an event in words prints `label` rather than its
+own.
+
 ## The key
 
 The key describes exactly what the pane shows.

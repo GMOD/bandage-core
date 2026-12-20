@@ -1,4 +1,5 @@
 import { fragmentRuns } from '@gmod/gfa-tabix'
+import { foldRuns } from '@jbrowse/graph-fold'
 
 import { drawn, orderedFigure } from '../scripts/fold-runs/drawn'
 import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
@@ -11,7 +12,7 @@ import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads, haplotypeOf, openBranchSpan } from './threadFold'
-import { foldThreadRuns } from './threadFoldRuns'
+import { foldThreadRuns, threadRunsInput } from './threadFoldRuns'
 import { walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
 
@@ -121,6 +122,44 @@ describe.each(FIXTURES)('the hosted cut %s', fixture => {
           ]
         : [undefined, undefined],
     )
+  })
+
+  test("its fold has a walk for each of the reference's track and the tracks foldRuns took, which are the walks threadEvents counts by", () => {
+    const read = threadRunsInput(runs, 236)
+    if (read.input === undefined) {
+      throw new Error(read.reason)
+    }
+    const fold = foldRuns(read.input, { threshold: 236, referenceRevisits: 0 })
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    const { indexOfFirstBase: _, ...reference } = read.input.reference.track
+    expect(fold.walks).toHaveLength(read.walks.length)
+    expect(read.walks).toEqual([reference, ...read.input.tracks])
+    read.input.tracks.forEach((track, i) => {
+      expect(read.walks[i + 1]).toBe(track)
+    })
+  })
+
+  test("a label from its runs counts the carriers among the haplotypes with a walk across the site, and the equality above holds it to the cut's", () => {
+    const events = (fold: ReturnType<typeof foldThreadRuns>) =>
+      fold.folded
+        ? fold.events.flatMap(({ label, haplotypes, crossing }) =>
+            crossing === undefined ? [] : [{ label, haplotypes, crossing }],
+          )
+        : []
+    const crossed = events(foldThreadRuns(runs, 236, { name: fixture }))
+    expect(
+      crossed.some(
+        ({ label }) => label === 'deletion 24 kb, 2 of 7 haplotypes',
+      ),
+    ).toBe(fixture !== 'sv-mul-1k-10k')
+    expect(
+      crossed.filter(
+        ({ label, haplotypes, crossing }) =>
+          !label.endsWith(`, ${haplotypes} of ${crossing} haplotypes`),
+      ),
+    ).toEqual([])
   })
 
   test('a walk swapped for another breaks that equality', () => {
@@ -332,6 +371,7 @@ test("an open branch's node spans the reference out to its far breakpoint, and a
     from: undefined,
     to: undefined,
     anchored: true,
+    label: '',
     ...fields,
   })
   const events = [

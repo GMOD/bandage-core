@@ -1,4 +1,9 @@
-import { bpLabel, foldGraph } from '@jbrowse/graph-fold'
+import {
+  bpLabel,
+  branchLabels,
+  crossingHaplotypes,
+  foldGraph,
+} from '@jbrowse/graph-fold'
 
 import { foldedSitesOf } from './foldedSites'
 import { departureTable } from './gfa/departures'
@@ -36,7 +41,7 @@ import type {
 // which carries how many haplotypes take it. What each thread skips or adds is
 // drawn; what that means against the reference is not written on the graph
 // (graphLabels.ts), and `threadEvents` hands a host what the fold kept there,
-// as data and not as words.
+// as data and in the words graph-fold gives every host of the fold.
 
 // A walk record a fold takes: its name as a path, its haplotype, where it
 // starts on its contig, where it ends there if the record states it, and the
@@ -981,15 +986,23 @@ export function foldedGraph(
   }
 }
 
-// What a fold kept, as data and not as words: each event's kind, where it lies
-// on the reference, the haplotypes and the threads that carry it and the nodes
-// it is drawn as or between
+// What a fold kept: each event's kind, where it lies on the reference, the
+// haplotypes and the threads that carry it, the nodes it is drawn as or
+// between, and the words every host of the fold prints for it
 export interface ThreadEvent {
   kind: Branch['kind']
   form: Branch['form']
   refStart: number
   refEnd: number
   haplotypes: number
+  // graph-fold's branchLabels, as the tube maps print it: `deletion 45.5 kb,
+  // 306 haplotypes`, or `deletion 45.5 kb, 263 of 406 haplotypes` where
+  // `crossing` is given
+  label: string
+  // only where fewer haplotypes than the fold took have a walk across the
+  // event's site: those that do, graph-fold's crossingHaplotypes, of which
+  // `haplotypes` carry it
+  crossing?: number
   paths: string[]
   nodeIds: string[]
   from: string | undefined
@@ -1002,7 +1015,10 @@ export interface ThreadEvent {
   beyond?: number
 }
 
-// The fold's events over `graph`, foldedGraph's of the same fold of `tracks`
+// The fold's events over `graph`, foldedGraph's of the same fold of `tracks`,
+// which are one per walk of the fold and count haplotypes as the fold's own
+// tracks do: those foldGraph took, or foldRuns' reference track and then its
+// tracks
 export function threadEvents(
   fold: FoldedThreads,
   tracks: readonly ThreadWalk[],
@@ -1010,19 +1026,28 @@ export function threadEvents(
 ): ThreadEvent[] {
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
   const threads = threadsOfFold(fold, tracks)
-  return fold.branches.map(branch => ({
-    kind: branch.kind,
-    form: branch.form,
-    refStart: branch.refStart,
-    refEnd: branch.refEnd,
-    haplotypes: branch.haplotypes,
-    paths: branch.tracks.flatMap(t => threads[t]?.name ?? []),
-    nodeIds: branch.nodes.flatMap(n => idOf.get(n) ?? []),
-    from: branch.from === undefined ? undefined : idOf.get(branch.from),
-    to: branch.to === undefined ? undefined : idOf.get(branch.to),
-    anchored: branch.anchored,
-    ...(branch.beyond === undefined ? {} : { beyond: branch.beyond }),
-  }))
+  const crossing = crossingHaplotypes(fold, tracks)
+  const labels = branchLabels(fold, tracks, crossing)
+  return fold.branches.map((branch, i) => {
+    const across = crossing[i]
+    return {
+      kind: branch.kind,
+      form: branch.form,
+      refStart: branch.refStart,
+      refEnd: branch.refEnd,
+      haplotypes: branch.haplotypes,
+      label: labels[i]!,
+      ...(across !== undefined && across < fold.haplotypes
+        ? { crossing: across }
+        : {}),
+      paths: branch.tracks.flatMap(t => threads[t]?.name ?? []),
+      nodeIds: branch.nodes.flatMap(n => idOf.get(n) ?? []),
+      from: branch.from === undefined ? undefined : idOf.get(branch.from),
+      to: branch.to === undefined ? undefined : idOf.get(branch.to),
+      anchored: branch.anchored,
+      ...(branch.beyond === undefined ? {} : { beyond: branch.beyond }),
+    }
+  })
 }
 
 export type ThreadFoldResult =

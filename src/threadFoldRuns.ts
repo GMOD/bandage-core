@@ -188,6 +188,9 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
       : []
   })
   const reference = backbone < 0 ? undefined : threadWalk(backbone)
+  // the fold's walks are its reference's track and then these, so the walks
+  // a fold hands threadEvents are these same records
+  const joined = order.map(joinedWalk)
   const input = (
     track: ThreadWalk,
   ): RunsInput<ThreadWalk & { indexOfFirstBase?: number }> => ({
@@ -199,7 +202,7 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
       })),
       starts: Float64Array.from(nodes, node => node.start),
     },
-    tracks: order.map(joinedWalk),
+    tracks: joined,
     offsets: Int32Array.from(offsets),
     stretches: {
       starts: Float64Array.from(at, k => stretches.starts[k]!),
@@ -225,7 +228,7 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
         ? { reason: 'the graph has no reference walk' }
         : {
             input: input(reference),
-            walks: [reference, ...order.map(joinedWalk)],
+            walks: [reference, ...joined],
             refName: runs.refName,
             referencePath,
             departing: runs.departing.names,

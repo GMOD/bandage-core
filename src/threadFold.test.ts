@@ -1,3 +1,5 @@
+import { foldGraph } from '@jbrowse/graph-fold'
+
 import { figureSvg } from './figure'
 import { figureData } from './figureData'
 import { foldedNodeLines, foldedNodeTitle } from './foldedHover'
@@ -516,7 +518,7 @@ test('a thread lifted takes the links of its route, the reversed ones too', () =
   expect(lift.walks[0]!.backwards.get('b+')).toEqual([true])
 })
 
-test('what the fold kept is data, with no words for it, and not on the graph', () => {
+test('what the fold kept is data, with the words every host of the fold prints for it, and not on the graph', () => {
   const { events } = folded()
   expect(events).toEqual([
     {
@@ -525,6 +527,7 @@ test('what the fold kept is data, with no words for it, and not on the graph', (
       refStart: 1000,
       refEnd: 3001,
       haplotypes: 2,
+      label: 'deletion 2 kb, 2 haplotypes',
       paths: ['h2#1#chr'],
       nodeIds: [],
       from: 'a+',
@@ -537,6 +540,7 @@ test('what the fold kept is data, with no words for it, and not on the graph', (
       refStart: 1001,
       refEnd: 3001,
       haplotypes: 1,
+      label: 'inversion 2 kb, 1 haplotype',
       paths: ['h4#1#chr'],
       nodeIds: ['b+'],
       from: 's+',
@@ -1930,4 +1934,42 @@ test('a record that steps no reference node joins no other', () => {
   expect(
     input.tracks!.filter(t => t.haplotype === 'h5#1').map(t => t.sequence),
   ).toEqual([['a'], ['t'], ['b', 'c']])
+})
+
+test("the fold has a walk for each track foldThreads hands threadEvents, so a label counts each walk's haplotype", () => {
+  const graph = withWalks(
+    'W\th5\t1\tchr\t0\t1000\t>a',
+    'W\th5\t1\tchr\t3001\t4001\t>c',
+  )
+  const input = threadFoldInput(graph, 500)
+  if (input.reason !== undefined) {
+    throw new Error(input.reason)
+  }
+  const fold = foldGraph(input.nodes, input.tracks, {
+    threshold: 500,
+    referenceRevisits: input.referenceRevisits,
+    ends: input.ends,
+  })
+  if (!fold.folded) {
+    throw new Error(fold.reason)
+  }
+  expect(fold.walks).toHaveLength(input.tracks.length)
+  expect(folded(graph).walks.map(walk => walk.name)).toEqual(
+    input.tracks.map(track => track.name),
+  )
+})
+
+test('an event counts its carriers among the haplotypes with a walk across its site, where fewer than every haplotype do', () => {
+  // h5 reads a alone, so it has no walk across the deletion or the inversion
+  const { graph, events } = folded(withWalks('W\th5\t1\tchr\t0\t1000\t>a'))
+  expect(graph.threadFold?.haplotypes).toBe(6)
+  expect(
+    events.map(({ form, label, crossing }) => [form, label, crossing]),
+  ).toEqual([
+    ['walk-end', 'walk end at 1,001, 1 haplotype', undefined],
+    ['detour', 'deletion 2 kb, 2 of 5 haplotypes', 5],
+    ['inversion', 'inversion 2 kb, 1 of 5 haplotypes', 5],
+  ])
+  expect(events.filter(event => 'crossing' in event)).toHaveLength(2)
+  expect(folded().events.filter(event => 'crossing' in event)).toEqual([])
 })
