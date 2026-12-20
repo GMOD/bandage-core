@@ -6,7 +6,7 @@ gold on the nodes that hold it and each gene is named at a pin. In walk rows,
 the reference row has a box around each gene. Over a tube map, a host app draws
 the genes in rows above the tubes.
 
-![LPA's KIV-2 repeat as a force-directed graph over four walk rows. Gold outlines mark LPA's exons along the rainbow-coloured reference, a label reads LPA (partly in view), and the GRCh38 row below has a box labelled LPA along its whole bar, open at both ends](../img/figure_kiv2_genes.svg)
+![LPA's KIV-2 repeat as a force-directed graph over four walk rows. Gold outlines mark LPA's exons along the rainbow-coloured reference, a label reads LPA, and the GRCh38 row below has a box labelled LPA along its whole bar, open at both ends](../img/figure_kiv2_genes.svg)
 
 ## A worked example
 
@@ -39,12 +39,9 @@ without `genes`, it has:
 - **Gold outlines** where an LPA exon lies on a reference node. The loops that
   leave the reference have none, because the file annotates GRCh38 and those
   nodes are not on it
-- **A pin named `LPA (partly in view)`**, because the graph holds 35 kb of the
-  gene's 132.8 kb. A gene held in part is pinned on its outlined exon nearest
-  its middle, and one whose drawn part holds no exon, a window between two of
-  its exons, is labelled `tai (intron in view)`. A gene the graph holds 98% or
-  more of is labelled with its name alone, and so is one the graph holds none
-  of, pinned where its walks run instead
+- **A pin named `LPA`**. The graph holds 35 kb of the gene's 132.8 kb, so the
+  pin sits on its outlined exon nearest its middle, and its hover says
+  `35 of 132.8 kb`. A gene the graph holds none of is pinned where its walks run
 - **A key entry**, `exon`, beside the gold outline
 - **A box named LPA on the GRCh38 row** of the walk rows, open at both ends
   since the gene runs on past the bar. A box is open wherever its gene goes past

@@ -8,7 +8,7 @@ import {
 } from './drawnInk'
 import { EXON_RIM_PX, exonInkPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
-import { GENE_WHOLE, partlyHeld } from './genes/genePins'
+import { GENE_WHOLE } from './genes/genePins'
 import { soleRowValues } from './grammar/fields'
 import { cssAbgr } from './grammar/scale'
 import {
@@ -221,8 +221,7 @@ export const GENE_LABEL_STYLE = { backing: '#fff', backingOpacity: 0.85 }
 
 // How much of a gene the drawing holds, when that is under GENE_WHOLE of it,
 // each amount in its own unit and a unit they share said once: `35 of 132.8
-// kb`, `8.2 kb of 1.4 Mb`, for a host's hover; the label says only what
-// geneLabelText words. Where one decimal reads the two alike it gives more,
+// kb`, `8.2 kb of 1.4 Mb`, for a host's hover; the label says only the name. Where one decimal reads the two alike it gives more,
 // `1.35 of 1.38 Mb`, and a held bp count rounding up to the whole is given one
 // less. On the reference that is the drawn backbone's share, on a haplotype's
 // own contig its walk records' share
@@ -360,12 +359,10 @@ export function exonOutlinePieces(
   )
 }
 
-export function geneLabelText({ pin, name }: NamedGenePin) {
-  return partlyHeld(pin)
-    ? pin.exonsByNode.length === 0
-      ? `${name} (intron in view)`
-      : `${name} (partly in view)`
-    : name
+// A gene's label is its name alone: how much of it the drawing holds is a fact
+// of the cut, not of the gene, and goes in the hover (geneCoverageNote)
+export function geneLabelText({ name }: NamedGenePin) {
+  return name
 }
 
 // The name of each gene namedGenePins names, worded by geneLabelText, under its

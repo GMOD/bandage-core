@@ -217,7 +217,14 @@ function lpaBesideLoop(
   const at = { x: 300, y }
   const lpa = {
     ...pin(at),
-    gene: { ...pin(at).gene, name: 'LPA', start: 0, end: 132_800 },
+    // a name as wide as the 13.5.0 label 'LPA (partly in view)', so it would
+    // cover the loop's length
+    gene: {
+      ...pin(at).gene,
+      name: 'ENSG00000198670.13',
+      start: 0,
+      end: 132_800,
+    },
     exonsByNode: [exonOn('bb', exon.x0, exon.x1, y)],
     covered: 32_800 / 132_800,
   }
@@ -247,7 +254,7 @@ test("a gene's name pinned on an exon takes another spot of its stack where it w
   ).toEqual(new Set(['30 kb', '11.1 kb']))
   const named = lpaBesideLoop(100, 400, true)
   const [label] = named.genes
-  expect(label?.text).toBe('LPA (partly in view)')
+  expect(label?.text).toBe('ENSG00000198670.13')
   expect(label!.y).toBeGreaterThan(100)
   expect(new Set(named.sizes.map(l => l.text))).toEqual(
     new Set(['30 kb', '11.1 kb']),
@@ -268,7 +275,7 @@ test("a gene's name with no other spot than over a placeholder loop's length kee
   )
   const named = lpaBesideLoop(20, 80, true, { x0: 100, x1: 500 })
   expect(named.genes.map(l => [l.text, l.x, l.y])).toEqual([
-    ['LPA (partly in view)', 300, 44],
+    ['ENSG00000198670.13', 300, 44],
   ])
   expect(named.sizes.map(l => l.text)).not.toContain('11.1 kb')
   expect(named.unlabelled).toEqual({
@@ -1475,7 +1482,7 @@ test("the key's column holds the pane's height under the key too", () => {
   expect(layoutLabels(source({ ...below, ...key })).sizes).toEqual([])
 })
 
-test('a gene the cut carries only part of is labelled partly in view, and its note says how much in its own unit', () => {
+test('a gene the cut carries only part of is labelled with its name alone, and its note says how much in its own unit', () => {
   const at = { x: 300, y: 200 }
   const lpa = {
     ...pin(at),
@@ -1487,10 +1494,10 @@ test('a gene the cut carries only part of is labelled partly in view, and its no
   expect(geneCoverageNote(pin(at))).toBeUndefined()
   expect(
     layoutLabels(source({ genePins: [lpa] })).genes.map(l => l.text),
-  ).toEqual(['LPA (partly in view)'])
+  ).toEqual(['LPA'])
 })
 
-test('a gene the drawing holds only intron of is labelled intron in view, and its note still says how much', () => {
+test('a gene the drawing holds only intron of is labelled with its name alone, and its note still says how much', () => {
   const at = { x: 300, y: 200 }
   const tai = {
     ...pin(at),
@@ -1500,7 +1507,7 @@ test('a gene the drawing holds only intron of is labelled intron in view, and it
   expect(geneCoverageNote(tai)).toBe('50 of 83.4 kb')
   expect(
     layoutLabels(source({ genePins: [tai] })).genes.map(l => l.text),
-  ).toEqual(['tai (intron in view)'])
+  ).toEqual(['tai'])
 })
 
 // A gene none of whose reference span is drawn is pinned where its walks run,
@@ -1515,7 +1522,7 @@ test('a gene the drawing holds none of its reference span of is named alone', ()
 
 // 1.35 of PRKN's 1.38 Mb reads "1.4 of 1.4 Mb" at one decimal, but the
 // drawing still lacks 2% of it
-test('a gene the cut lacks part of is labelled partly in view where its amounts read the same', () => {
+test('a gene the cut lacks part of says so in its note where its amounts read the same, and is labelled with its name alone', () => {
   const at = { x: 300, y: 200 }
   const prkn = {
     ...pin(at),
@@ -1526,7 +1533,7 @@ test('a gene the cut lacks part of is labelled partly in view where its amounts 
   expect(geneCoverageNote(prkn)).toBe('1.35 of 1.38 Mb')
   expect(
     layoutLabels(source({ genePins: [prkn] })).genes.map(l => l.text),
-  ).toEqual(['PRKN (partly in view)'])
+  ).toEqual(['PRKN'])
 })
 
 // sv-31's window, 8.2 kb inside PRKN's 1.38 Mb, was labelled "PRKN · 0 of
@@ -2866,7 +2873,7 @@ test('a name pinned at the edge of the pane slides by half its width, so its not
       },
     }),
   ).genes
-  expect(label?.text).toBe('CELF4 (partly in view)')
+  expect(label?.text).toBe('CELF4')
   expect(label!.x - label!.w / 2).toBe(0)
 })
 
