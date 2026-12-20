@@ -273,11 +273,13 @@ export const departsAcross = (
 // `belowBp` or more, and through which a walk deletes nothing. Both ends must
 // state the departure, each the other record's step: where they disagree by
 // 1 bp the records stay apart. A `gap` joins only where the departure turns
-// strand, as across an inversion, which draws as a turn, or where it rejoins
-// within `belowBp` of where it left: the drawing holds no node for the gap, so
-// a link the same way along `belowBp` or more of the reference would read as
-// a deletion of it, as at chr10:133.41 Mb, where HG03139#2 swaps 116 kb of
-// GRCh38 for 116 kb the graph leaves out
+// strand, as across an inversion, which draws as a turn: the drawing holds no
+// node for the gap, so a link the same way reads as the haplotype's own
+// sequence there, a deletion where it crosses `belowBp` or more of the
+// reference, as at chr10:133.41 Mb, where HG03139#2 swaps 116 kb of GRCh38 for
+// 116 kb the graph leaves out, and the reference itself where it rejoins where
+// it left, as at chr7:13,506,579, where HG03017#2 holds 62.8 kb the graph
+// leaves out and its thread lay unbroken along GRCh38
 export function recordJoin(
   {
     after,
@@ -299,8 +301,7 @@ export function recordJoin(
     : gapBp >= belowBp &&
         betweenBp === gapBp &&
         departsAcross(after, before, last, first, gapBp) &&
-        (last!.against !== first!.against ||
-          Math.abs(first!.pos - last!.pos) < belowBp)
+        last!.against !== first!.against
       ? 'gap'
       : undefined
 }

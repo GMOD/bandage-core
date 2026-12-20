@@ -628,26 +628,46 @@ test('a gap the same way across the fold threshold or more of the reference leav
   ).toBeUndefined()
 })
 
-test('a gap joined forward to forward where the walk rejoins where it left is one plain link holding its bp, no node, no turn and no deletion', async () => {
+// A link the same way across a gap that rejoins where it left would lie along
+// the reference, an unbroken thread where the haplotype holds sequence the
+// graph leaves out, as HG03017#2's 62.8 kb at chr7:13,506,579: the records
+// stay apart, as on 32.0.0, cut or runs
+test('a gap the same way that rejoins where it left leaves the records apart, since one link across it would read as the reference', async () => {
   const { graph, batch, keyRows, events } = await drawnFold(
     pointGap(),
     'ref#0#chr',
     200,
   )
-  expect(graph.nodes.filter(n => n.placeholder === true || !n.stable)).toEqual(
-    [],
-  )
-  const nameOf = new Map(graph.nodes.map(n => [n.id, n.name]))
-  expect(
-    graph.edges
-      .filter(e => e.ownNotInGraph)
-      .map(e => [nameOf.get(e.from), nameOf.get(e.to), e.ownNotInGraph]),
-  ).toEqual([['a', 'b~c', [{ haplotype: 'h1#1', bp: 300 }]]])
+  expect(graph.edges.filter(e => e.ownNotInGraph)).toEqual([])
+  expect(graph.paths!.filter(p => p.name.startsWith('h1#'))).toHaveLength(2)
   expect(deletionEdges(graph)).toEqual([])
   expect(events.filter(e => e.kind === 'deletion')).toEqual([])
   expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toEqual([])
   expect(keyRows).not.toContain('turns')
   expect(keyRows).not.toContain('skips')
+  expect(
+    recordJoin(
+      {
+        after: departing({
+          pos: 1000,
+          reversed: false,
+          ownBp: 300,
+          missingBp: 300,
+        }),
+        before: departing({
+          pos: 1000,
+          reversed: false,
+          ownBp: 300,
+          missingBp: 300,
+        }),
+        last: { pos: 1000, against: false },
+        first: { pos: 1000, against: false },
+      },
+      300,
+      300,
+      200,
+    ),
+  ).toBeUndefined()
 })
 
 // h1 is two records of contig ctg1: forward to the end of a, and from the end

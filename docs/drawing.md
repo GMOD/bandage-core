@@ -266,13 +266,14 @@ A fold to threads joins two walk records of a haplotype's contig where the graph
 leaves out the contig between them, as Minigraph-Cactus's clip does, only where
 the gap is at least the fold's threshold, both records' ends state the one
 departure across it from one record's step on the reference to the other's, its
-missing bp are the gap to the base, and the departure turns strand or rejoins
-the reference within the threshold of where it left. A departure the same way
-across the threshold or more of the reference leaves the records apart: a link
-across that reference, with no node for the gap, would read as a deletion of it.
-The fold holds the gap as a length-only node, so it claims no deletion beside
-it, and draws no node for it: the thread steps across it on one link,
-`ownNotInGraph` on the edge, which is no deletion and whose hover says
+missing bp are the gap to the base, and the departure turns strand. A departure
+the same way leaves the records apart: with no node for the gap, a link across
+it would read as a deletion of the reference it crosses, or, where the walk
+rejoins where it left, as the reference itself, a thread unbroken along GRCh38
+where HG03017#2 holds 62.8 kb the graph leaves out at chr7:13,506,579. The fold
+holds the gap as a length-only node, so it claims no deletion beside it, and
+draws no node for it: the thread steps across it on one link, `ownNotInGraph` on
+the edge, which is no deletion and whose hover says
 `HG01123#1: 167 kb of its sequence here is not in the graph` (`notInGraphText`).
 Where the departure turns strand, as across an inversion whose alignment broke
 at both breakpoints, that link is a turn, which a layout that holds the
