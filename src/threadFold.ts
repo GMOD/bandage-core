@@ -1436,10 +1436,11 @@ export function foldThreads(
       ownRuns: graph.departures,
       referenceGoesOn,
     })
+    const events = threadEvents(kept, tracks, folded)
     return {
       folded: true,
-      graph: folded,
-      events: threadEvents(kept, tracks, folded),
+      graph: { ...folded, threadEvents: events },
+      events,
       walks: tracks.map(({ name, haplotype, start, end }) => ({
         name,
         haplotype,

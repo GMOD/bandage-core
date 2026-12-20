@@ -5,9 +5,11 @@ import {
   nodeEventLines,
   nodeShareText,
 } from './foldedHover'
+import { mergedChains, transformedGraph } from './graphTransform'
 import { loadGraph } from './pipeline'
 import { foldThreads } from './threadFold'
 
+import type { ThreadEvent } from './threadFold'
 import type { Graph } from './types'
 
 const TEXT = [
@@ -412,4 +414,52 @@ test('an event the graph draws no node or link for hovers on the nodes at its br
   expect(
     turned.nodes.flatMap(node => nodeEventLines(turned, more, node.id)),
   ).not.toContain('walk end at 1,441, 45 haplotypes')
+})
+
+test("a spec's fold carries the fold's events on the graph it draws", () => {
+  const folded = transformedGraph(
+    loadGraph(TEXT, 'shares.gfa', { referencePath: 'ref#0#chr' }),
+    { transform: [{ type: 'fold', threshold: 50 }] },
+  )
+  expect(
+    folded.nodes.flatMap(node =>
+      nodeEventLines(folded, folded.threadEvents, node.id),
+    ),
+  ).toEqual(['300 bp in place of 100 bp, 1 haplotype'])
+  expect(
+    folded.edges.flatMap((_, i) =>
+      linkEventLines(folded, folded.threadEvents, i),
+    ),
+  ).toEqual(['deletion 100 bp, 1 haplotype'])
+})
+
+test("a merge of chains moves a graph's events to the node that holds theirs", () => {
+  const read = loadGraph(
+    [
+      'S\tx\t*\tLN:i:100',
+      'S\ty\t*\tLN:i:100',
+      'S\tz\t*\tLN:i:100',
+      'L\tx\t+\ty\t+\t0M',
+      'L\ty\t+\tz\t+\t0M',
+    ].join('\n'),
+    'chain.gfa',
+  )
+  const event = {
+    kind: 'insertion',
+    form: 'detour',
+    refStart: 100,
+    refEnd: 200,
+    haplotypes: 1,
+    label: '100 bp in place of 100 bp, 1 haplotype',
+    paths: [],
+    nodeIds: ['y+'],
+    from: 'x+',
+    to: 'z+',
+    anchored: true,
+  } as const satisfies ThreadEvent
+  const merged = mergedChains({ ...read, threadEvents: [event] })
+  expect(merged.nodes).toHaveLength(1)
+  expect(
+    nodeEventLines(merged, merged.threadEvents, merged.nodes[0]!.id),
+  ).toEqual([event.label])
 })

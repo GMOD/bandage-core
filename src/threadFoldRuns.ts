@@ -337,10 +337,11 @@ export function foldThreadRunsInput(
       ownRuns,
       referenceGoesOn,
     })
+    const events = threadEvents(kept, walks, graph)
     return {
       folded: true,
-      graph,
-      events: threadEvents(kept, walks, graph),
+      graph: { ...graph, threadEvents: events },
+      events,
       walks,
     }
   }

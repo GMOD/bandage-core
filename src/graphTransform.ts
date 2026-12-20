@@ -287,6 +287,12 @@ export function mergedChains(graph: Graph): Graph {
       }
     }),
   }))
+  const threadEvents = graph.threadEvents?.map(event => ({
+    ...event,
+    nodeIds: [...new Set(event.nodeIds.map(headOf))],
+    from: event.from === undefined ? undefined : headOf(event.from),
+    to: event.to === undefined ? undefined : headOf(event.to),
+  }))
   return runs.size === 0
     ? graph
     : {
@@ -294,6 +300,7 @@ export function mergedChains(graph: Graph): Graph {
         nodes,
         edges: [...edges.values()],
         ...(graph.paths ? { paths } : {}),
+        ...(threadEvents ? { threadEvents } : {}),
         ...(pathVisits ? { pathVisits } : {}),
         ...(gaps ? { gaps } : {}),
         ...(graph.departures

@@ -6,6 +6,7 @@ import type { FoldStep } from './grammar/spec'
 import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { PathVisits } from './pathVisits'
 import type { SiteEncoding } from './siteEncoding'
+import type { ThreadEvent } from './threadFold'
 
 // Where an rGFA segment sits on the reference: SN the stable sequence name, SO
 // the offset on it, SR the stable rank, 0 for the reference backbone and higher
@@ -285,6 +286,9 @@ export interface Graph {
     // the site encoding the fold drew its bands for (siteEncoding.ts)
     encoding?: SiteEncoding
   }
+  // set on a graph folded to threads: the fold's events, by this graph's node
+  // ids, which a merge of chains moves to the node that holds each
+  threadEvents?: ThreadEvent[]
   // reads aligned to the graph, which the tube map draws under its paths
   reads?: GafRecord[]
   // every departure from the reference over a walk-file cut, which

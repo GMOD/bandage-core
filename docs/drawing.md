@@ -423,7 +423,9 @@ stretch they turn, is on the nodes at its breakpoints instead, as
 `breakpoint of deletion 86 kb, continues past the window, 2 haplotypes`. A
 walk's end has no breakpoint in the graph and is in no hover; the walk rows show
 where a walk stops. The plugin puts a node's under its length and a skip's above
-its deletion text.
+its deletion text. The graph a fold to threads draws carries its events as
+`threadEvents`, so a host that draws a spec's `transform` finds them there, and
+a merge of chains after the fold moves each to the node that holds its nodes.
 
 ## The key
 
