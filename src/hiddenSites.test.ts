@@ -283,6 +283,44 @@ test('on a cut of a coarse tier the line states no number', () => {
   ).toBeUndefined()
 })
 
+// At chr1:1-30 Mb on the hosted HPRC fold10000 tier the fold hid both links
+// of the inversion of 13,104,252-13,122,521, and the key counted two variants.
+// Here r1 and r2 are inverted, joined by r0+ to r2- and r1- to r3+, and a
+// link from r0 to r3 deletes them, all under 500 bp
+const INVERTED = [
+  'H\tVN:Z:1.0\twb:i:1',
+  'S\tr0\t*\tLN:i:500000\tSN:Z:chr1\tSO:i:0\tSR:i:0',
+  'S\tr1\t*\tLN:i:100\tSN:Z:chr1\tSO:i:500000\tSR:i:0',
+  'S\tr2\t*\tLN:i:100\tSN:Z:chr1\tSO:i:500100\tSR:i:0',
+  'S\tr3\t*\tLN:i:500000\tSN:Z:chr1\tSO:i:500200\tSR:i:0',
+  'L\tr0\t+\tr1\t+\t0M',
+  'L\tr1\t+\tr2\t+\t0M',
+  'L\tr2\t+\tr3\t+\t0M',
+  'L\tr0\t+\tr2\t-\t0M',
+  'L\tr1\t-\tr3\t+\t0M',
+  'L\tr0\t+\tr3\t+\t0M',
+].join('\n')
+
+test('the two links of an inversion count as one site, and a deletion of the same stretch as another, whether the fold hid them or the drawing collapses them', () => {
+  const graph = foldedCut(loadGraph(INVERTED, 'toy'), 500, {
+    region: { start: 0, end: 1_000_200 },
+  }).graph
+  expect(graph.hiddenSites).toEqual([
+    { refName: 'chr1', start: 500_000, end: 500_200 },
+    { refName: 'chr1', start: 500_000, end: 500_200 },
+  ])
+  expect(hiddenLine(graph, drawn(graph))).toBe('2 variants under 500 bp hidden')
+  // unfolded, the drawing collapses the deletion, 200 bp of a megabase over
+  // 600 px, and draws the inversion's links, which turn strand and skip
+  // nothing, so it counts the inversion as no site, let alone two
+  const unfolded = loadGraph(INVERTED, 'toy')
+  const drawing = drawn(unfolded)
+  expect(drawing.batch.collapsed?.sites.map(site => site.edges.length)).toEqual(
+    [1],
+  )
+  expect(hiddenLine(unfolded, drawing)).toMatch(/^1 variant under .+ hidden$/)
+})
+
 // The reference of `graph` laid along a U: out along y = 0 to 4,000 bp, up
 // to 5,000, and back along y = 1,000, one layout unit a bp
 function bentBack(graph: Graph): LayoutResult {

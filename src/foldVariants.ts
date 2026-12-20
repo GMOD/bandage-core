@@ -160,7 +160,9 @@ export function foldedVariants(
 
 // The sites a fold hid (foldedVariants): each set of off-reference segments
 // joined among themselves that it folded whole, by the reference its links
-// land on, and each link between reference segments it dropped
+// land on, and each link between reference segments it dropped, but one for
+// the two links of an inversion, each turning strand between the same two
+// places
 function hiddenSites(
   nodes: GraphNode[],
   sides: { from: Side; to: Side }[],
@@ -184,6 +186,7 @@ function hiddenSites(
   })
   const lands = new Map<number, { refName: string; at: number }[]>()
   const hidden: HiddenSite[] = []
+  const inversions = new Set<string>()
   const place = (i: number, side: Side) =>
     position(nodes[i]!.stable!, nodes[i]!, side)
   ends.forEach(([a, b], k) => {
@@ -207,11 +210,21 @@ function hiddenSites(
       nodes[a]!.stable!.refName === nodes[b]!.stable!.refName
     ) {
       const [x, y] = [place(a, from), place(b, to)]
-      hidden.push({
+      const site = {
         refName: nodes[a]!.stable!.refName,
         start: Math.min(x, y),
         end: Math.max(x, y),
-      })
+      }
+      // a link joining two ends, or two starts, reads one segment as the
+      // reference does and the other against it
+      const inversion =
+        from === to && `${site.refName}:${site.start}-${site.end}`
+      if (!inversion || !inversions.has(inversion)) {
+        hidden.push(site)
+      }
+      if (inversion) {
+        inversions.add(inversion)
+      }
     }
   })
   for (const [set, landings] of lands) {
