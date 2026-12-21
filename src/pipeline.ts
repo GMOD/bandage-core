@@ -19,7 +19,7 @@ import {
 } from './layout/drawnScale'
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
 import { heldApart, heldArches } from './layout/heldApart'
-import { keptArches } from './layout/keptArches'
+import { keptArches, keptSiteArches } from './layout/keptArches'
 import { keptPlan, keptRings, keptSites } from './layout/keptRings'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
@@ -525,7 +525,18 @@ export async function forceLayout(
           plan ?? { rings: new Map(), arches: new Set() },
         )
       : arched.nodePositions
-  const { deletionRoutes } = arched
+  // and the links of every arched deletion keptArches had no allele for
+  const deletionRoutes =
+    perPx !== undefined && plan
+      ? keptSiteArches(
+          graph,
+          placed,
+          arched.deletionRoutes,
+          plan.arches,
+          new Set(alleles.flatMap(a => a.nodes)),
+          perPx,
+        )
+      : arched.deletionRoutes
   // haplotype threads are drawn as curves through the points placed
   const nodePositions = graph.threadFold
     ? smoothPositions(graph, placed)

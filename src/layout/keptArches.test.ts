@@ -1,6 +1,6 @@
 import { maxOf, minOf } from '../util/minMax'
 import { ASSUMED_FIT, fitRoom } from './fitAssumptions'
-import { KEPT_ARCH, keptArches } from './keptArches'
+import { KEPT_ARCH, keptArches, keptSiteArches } from './keptArches'
 
 import type { Graph, NodeSegment } from '../types'
 
@@ -141,4 +141,50 @@ test('two kept skips side by side each take under the base, so they draw as two 
   const a = deletionRoutes[0]!
   const b = deletionRoutes[1]!
   expect(a.at(-1)!.x).toBeLessThan(b[0]!.x)
+})
+
+test('a kept deletion landing three times draws its links as one open arch over its landings, rising from the reference and falling back to it', () => {
+  // a 1 bp allele entered from the ends of r0 and r1 and leaving into r2,
+  // its node set by keptRings at the top over the middle of its landings
+  const three: Graph = {
+    name: 'three',
+    nodes: [node('r0', 0), node('r1', 1000), node('r2', 2000), node('d', 0, 1)],
+    edges: [
+      { from: 'r0', to: 'r1' },
+      { from: 'r1', to: 'r2' },
+      { from: 'r0', to: 'd' },
+      { from: 'r1', to: 'd' },
+      { from: 'd', to: 'r2' },
+    ],
+  }
+  const top = { x: 1500, y: -KEPT_ARCH.risePx }
+  const laid = {
+    r0: [
+      { x: 0, y: 0 },
+      { x: 1000, y: 0 },
+    ],
+    r1: [
+      { x: 1000, y: 0 },
+      { x: 1001, y: 0 },
+    ],
+    r2: [
+      { x: 1001, y: 0 },
+      { x: 2000, y: 0 },
+    ],
+    d: [top, { ...top }],
+  }
+  const routes = keptSiteArches(three, laid, {}, new Set(['d']), new Set(), 1)
+  // two rising halves and one falling half, from foot to foot of an arch
+  // the base wide about the node's place, its top the node's
+  expect(routes[2]).toEqual(routes[3])
+  expect(routes[2]![0]!.x).toBeCloseTo(1500 - KEPT_ARCH.basePx / 2)
+  expect(routes[2]![0]!.y).toBeCloseTo(0)
+  expect(routes[2]!.at(-1)!.y).toBeCloseTo(-KEPT_ARCH.risePx)
+  expect(routes[4]![0]!.y).toBeCloseTo(-KEPT_ARCH.risePx)
+  expect(routes[4]!.at(-1)!.x).toBeCloseTo(1500 + KEPT_ARCH.basePx / 2)
+  expect(routes[4]!.at(-1)!.y).toBeCloseTo(0)
+  // nor one keptArches arched already
+  expect(
+    keptSiteArches(three, laid, {}, new Set(['d']), new Set(['d']), 1),
+  ).toEqual({})
 })

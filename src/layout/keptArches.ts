@@ -131,3 +131,88 @@ export function keptArches(
   }
   return { nodePositions, deletionRoutes }
 }
+
+/**
+ * Each kept deletion keptRings set at the top of an arch, one landing more
+ * than twice or turning strand, which keptArches has no allele for: every
+ * link landing it on the reference is routed along an open arch over its
+ * landings, its rising half for a link leaving the reference and its falling
+ * half for one returning, at least KEPT_ARCH's base across, so it draws as
+ * the key's skip glyph. Its links ran from their feet to its nodes' one point
+ * as plain links: at whole rice chr1 a 516 bp allele landing three times over
+ * 110 kb drew as a grey spike over the reference that no key row named
+ */
+export function keptSiteArches(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+  routes: Record<number, NodeSegment[]>,
+  // the nodes of each kept deletion drawn as an arch (KeptPlan's arches) and
+  // of those keptArches arched already
+  arches: ReadonlySet<string>,
+  arched: ReadonlySet<string>,
+  perPx: number,
+) {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const refName = graph.nodes.find(
+    node => isBackbone(node) && positions[node.id]?.length,
+  )?.stable?.refName
+  const own = (id: string) => arches.has(id) && !arched.has(id)
+  // where a link meets the reference: the end of the node it leaves, or the
+  // start of the one it enters, by the strand it takes
+  const foot = (id: string, end: boolean) => {
+    const node = byId.get(id)
+    const line = positions[id]
+    return node && isBackbone(node) && node.stable.refName === refName && line
+      ? end
+        ? line.at(-1)
+        : line[0]
+      : undefined
+  }
+  // each arched node's links to the reference, by the point the node is at
+  const landings = new Map<
+    string,
+    { at: NodeSegment; opens: number[]; closes: number[]; feet: NodeSegment[] }
+  >()
+  graph.edges.forEach((edge, k) => {
+    const leaves = own(edge.to)
+      ? foot(edge.from, edge.fromStrand !== '-')
+      : undefined
+    const returns = own(edge.from)
+      ? foot(edge.to, edge.toStrand === '-')
+      : undefined
+    const id = leaves ? edge.to : returns ? edge.from : undefined
+    const at = id === undefined ? undefined : positions[id]?.[0]
+    const point = leaves ?? returns
+    if (id !== undefined && at && point) {
+      const key = `${at.x},${at.y}`
+      const held = landings.get(key) ?? { at, opens: [], closes: [], feet: [] }
+      ;(leaves ? held.opens : held.closes).push(k)
+      held.feet.push(point)
+      landings.set(key, held)
+    }
+  })
+  const base = KEPT_ARCH.basePx * perPx
+  const rise = KEPT_ARCH.risePx * perPx
+  const out = { ...routes }
+  for (const { at, opens, closes, feet } of landings.values()) {
+    const left = feet.reduce((least, p) => Math.min(least, p.x), Infinity)
+    const right = feet.reduce((most, p) => Math.max(most, p.x), -Infinity)
+    const across = Math.max(base, right - left)
+    const y0 = at.y + rise
+    const arch = (from: number, to: number) =>
+      Array.from({ length: ARCH_STEPS + 1 }, (_, k) => {
+        const t = from + ((to - from) * k) / ARCH_STEPS
+        return {
+          x: at.x - across / 2 + across * t,
+          y: y0 - rise * Math.sin(Math.PI * t),
+        }
+      })
+    for (const k of opens) {
+      out[k] = arch(0, 0.5)
+    }
+    for (const k of closes) {
+      out[k] = arch(0.5, 1)
+    }
+  }
+  return out
+}
