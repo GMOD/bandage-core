@@ -1,3 +1,9 @@
+## [33.6.1](https://github.com/GMOD/bandage-core/compare/v33.6.0...v33.6.1) (2026-12-21)
+
+### Other Changes
+
+- Fine cuts draw as 33.5.0 drew them again: a cut whose fold picked no site (isPicked, Graph.variantFold's columnBp) collapses the sites too small to see, draws no rail for an inversion under 12 px and paints skips over the nodes. 33.6.0 meant those three rules for coarse cuts, where the layout draws kept sites larger than scale, but tested only that a fold sized the cut, so at HPRC chr6:32.51-32.60 Mb the key read "70 variants < 670 bp hidden" where 33.5.0 read "84 variants < 4.9 kb hidden", with the sites between drawn as smudges a few px across ([13a7307](https://github.com/GMOD/bandage-core/commit/13a7307be6c51f08ab710a7a889c1e5cbdda36a0))
+
 ## [33.6.0](https://github.com/GMOD/bandage-core/compare/v33.5.0...v33.6.0) (2026-12-21)
 
 ### Documentation
