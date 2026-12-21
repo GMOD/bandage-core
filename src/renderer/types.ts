@@ -38,6 +38,8 @@ export interface EdgeCurveBatch {
   thickness: number
   color: number
   walk?: number
+  // a path's stripe (paths.show): the path's index among the graph's
+  path?: number
   // a slot across the band, at the node it leaves
   pass?: number
   visit?: number
@@ -85,6 +87,8 @@ export interface NodeStroke {
   thickness: number
   color: number
   walk?: number
+  // a path's stripe (paths.show): the path's index among the graph's
+  path?: number
   // a slot across the band
   pass?: number
   visit?: number

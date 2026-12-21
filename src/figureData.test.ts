@@ -1371,3 +1371,63 @@ test('a drawing with no extent to fit, a reference of one node of no length, is 
   expect(nodes.x.every(Number.isFinite)).toBe(true)
   expect(figureSvg(graph, layout, { spec })).toMatch(/<path [^>]*d="M ?200/)
 })
+
+test('bubbles.show gives each bubble its halo along the nodes inside it, a tick over a small one, its name and the key entry, as the figure draws them', async () => {
+  const text = read('ecoli_rgfa_slice.gfa')
+  const plain = await gfaFigureData(text, 'ecoli', {})
+  expect(plain.halos.x).toEqual([])
+  expect(plain.haloTicks.x).toEqual([])
+  expect(plain.meta.halo).toBeUndefined()
+
+  const d = await gfaFigureData(text, 'ecoli', { bubbles: { show: true } })
+  expect(lengths(d.halos).size).toBe(1)
+  expect(lengths(d.haloTicks).size).toBe(1)
+  expect(d.halos.x.length + d.haloTicks.x.length).toBeGreaterThan(0)
+  expect(d.meta.halo).toMatchObject({ color: '#5b6b7a', alpha: 0.22 })
+  expect(d.meta.graphKey.swatch).toContain('halo')
+  // every stroke is a node's own line, two points or more
+  const strokes = new Map<number, number>()
+  for (const stroke of d.halos.stroke) {
+    strokes.set(stroke, (strokes.get(stroke) ?? 0) + 1)
+  }
+  expect([...strokes.values()].every(points => points >= 2)).toBe(true)
+  const named = d.labels.kind.flatMap((kind, i) =>
+    kind === 'bubble' ? [d.labels.item[i]!] : [],
+  )
+  expect(named.length).toBeGreaterThan(0)
+  expect(named.every(name => d.halos.bubble.includes(name))).toBe(true)
+  const { graph, layout } = await laidOutGraph(text, 'ecoli', {})
+  const svg = figureSvg(graph, layout, { spec: { bubbles: { show: true } } })
+  expect(svg.match(/stroke-opacity="0.22"/g)?.length).toBe(
+    new Set(d.halos.bubble).size,
+  )
+})
+
+test("paths.show names each stripe's path as the key does, in the key's colour", async () => {
+  const d = await gfaFigureData(read('ecoli_pggb_subgraph.gfa'), 'ecoli', {
+    paths: { show: true },
+  })
+  expect(d.pathKey.path.length).toBeGreaterThan(1)
+  expect(new Set(d.pathKey.color).size).toBe(d.pathKey.color.length)
+  const colorOf = new Map(d.pathKey.path.map((p, i) => [p, d.pathKey.color[i]]))
+  for (const table of [d.nodes, d.edges]) {
+    const stripes = table.mark.flatMap((mark, i) =>
+      mark === 'stripe' ? [i] : [],
+    )
+    expect(stripes.length).toBeGreaterThan(0)
+    for (const i of stripes) {
+      expect(colorOf.get(table.path[i]!)).toBe(table.color[i])
+    }
+    expect(
+      table.mark.every(
+        (mark, i) => mark === 'stripe' || table.path[i] === null,
+      ),
+    ).toBe(true)
+  }
+  const plain = await gfaFigureData(
+    read('ecoli_pggb_subgraph.gfa'),
+    'ecoli',
+    {},
+  )
+  expect(plain.pathKey.path).toEqual([])
+})

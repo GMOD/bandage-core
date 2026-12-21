@@ -1,4 +1,5 @@
 import { isBackbone } from './anchoredNodes'
+import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import {
   figureFit,
   figureRegion,
@@ -26,6 +27,7 @@ import {
   writesShare,
 } from './graphLabels'
 import { transformedGraph } from './graphTransform'
+import { HALO_FACTOR, HALO_OPACITY, TICK_PX, TICK_WIDTH } from './halo'
 import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
 import { layoutEngine } from './layoutEngines'
@@ -106,6 +108,8 @@ interface NodeRow {
   // the lifted walk the stroke is a lane of, by name and by its key row
   walk: string | null
   lane: number | null
+  // the path a stripe of paths.show is of, as the key names it
+  path: string | null
   // the trip round repeated nodes, -1 for none; the slot is the place across
   // a band, not a visit
   pass: number | null
@@ -153,6 +157,7 @@ interface EdgeRow {
   along: boolean
   walk: string | null
   lane: number | null
+  path: string | null
   // at the node the link leaves
   pass: number | null
   slot: number | null
@@ -190,6 +195,30 @@ interface KeyRow {
 interface ThreadKeyRow {
   panel: string
   note: string
+}
+
+// a point of a bubble's halo, the wide pale stroke along each node inside it,
+// one `stroke` per node, under the bubble's name
+interface HaloRow {
+  bubble: string
+  stroke: number
+  x: number
+  y: number
+}
+
+// the foot of the tick over a small variant's bubble, which has no halo
+interface HaloTickRow {
+  bubble: string
+  x: number
+  y: number
+}
+
+// a path paths.show stripes: its name, the label the key and the stripes'
+// `path` column give it, and the stripes' colour
+interface PathKeyRow {
+  name: string
+  path: string
+  color: string
 }
 
 interface PinRow {
@@ -594,6 +623,8 @@ export function figureData(
     bounds,
     drawnDeletions,
     lift,
+    stripedPaths,
+    halos,
     facets,
     labelOf,
     referenceName,
@@ -744,6 +775,7 @@ export function figureData(
     width: [],
     walk: [],
     lane: [],
+    path: [],
     pass: [],
     slot: [],
     visit: [],
@@ -783,6 +815,7 @@ export function figureData(
     along: [],
     walk: [],
     lane: [],
+    path: [],
     pass: [],
     slot: [],
     visit: [],
@@ -869,6 +902,10 @@ export function figureData(
       walk === undefined ? null : firstKeyRow + walk
     const walkNameOf = (walk?: number) =>
       walk === undefined ? null : (highlight?.walks[walk]?.name ?? null)
+    const pathOf = (path?: number) => {
+      const name = path === undefined ? undefined : graph.paths?.[path]?.name
+      return name === undefined ? null : labelOf(name)
+    }
     const screen = ({ normal, offsetX }: LaneSlide) => ({
       nx: normal.nx,
       ny: normal.ny,
@@ -901,6 +938,7 @@ export function figureData(
             width: s.thickness * 2,
             walk: walkNameOf(s.walk),
             lane: keyRowOf(s.walk),
+            path: pathOf(s.path),
             pass: s.walkPass ?? null,
             slot: s.pass ?? null,
             visit: s.visit ?? null,
@@ -953,6 +991,7 @@ export function figureData(
             along: b.along === true,
             walk: walkNameOf(b.walk),
             lane: keyRowOf(b.walk),
+            path: pathOf(b.path),
             pass: b.walkPass ?? null,
             slot: b.pass ?? null,
             visit: b.visit ?? null,
@@ -1034,7 +1073,7 @@ export function figureData(
     contigThickness,
     legendSize: { width: 0, height: 0 },
     drawnRowLabels: layout.rowLabels ?? [],
-    bubbleHalos: [],
+    bubbleHalos: halos,
     genePins: pinned,
     liftedWalks: lift?.walks.map(w => w.name),
     nodePositions: layout.nodePositions,
@@ -1171,10 +1210,42 @@ export function figureData(
     )
   }
   for (const { item: halo, x, y, text } of placed.bubbles) {
-    pushLabel('bubble', halo.label, text, {
-      x,
-      y: y - LABEL_PX * BASELINE_TO_MIDDLE,
-    })
+    pushLabel(
+      'bubble',
+      halo.label,
+      text,
+      { x, y: y - LABEL_PX * BASELINE_TO_MIDDLE },
+      undefined,
+      BUBBLE_HALO_COLOR,
+    )
+  }
+  const haloRows = columns<HaloRow>({ bubble: [], stroke: [], x: [], y: [] })
+  let haloStroke = 0
+  for (const halo of halos) {
+    if (halo.whole || halo.tick) {
+      continue
+    }
+    for (const id of halo.nodeIds) {
+      const line = layout.nodePositions[id] ?? []
+      // a one-point line still needs a segment to stroke as a dot
+      for (const p of line.length === 1 ? [line[0]!, line[0]!] : line) {
+        haloRows.push({
+          bubble: halo.label,
+          stroke: haloStroke,
+          x: p.x,
+          y: p.y,
+        })
+      }
+      haloStroke++
+    }
+  }
+  const haloTicks = columns<HaloTickRow>({ bubble: [], x: [], y: [] })
+  for (const { item, x, y } of placed.ticks) {
+    haloTicks.push({ bubble: item.label, x: toX(x), y: toY(y) })
+  }
+  const pathKey = columns<PathKeyRow>({ name: [], path: [], color: [] })
+  for (const { name, label, ink } of stripedPaths) {
+    pathKey.push({ name, path: label, color: abgrHex(ink) })
   }
 
   const marks = drawnMarks(batches)
@@ -1197,6 +1268,7 @@ export function figureData(
     counts: spec.legend?.counts !== false,
     marks,
     genePins: pinned,
+    halos,
     unlabelled: placed.unlabelled,
     genesNamed: placed.genesNamed,
     abridged: o.abridged,
@@ -1291,6 +1363,19 @@ export function figureData(
             : fadeAbgr(LIFT_BACKDROP_COLOR, lift.fadedAlpha),
         ),
       },
+      // what a bubble's halo is stroked with, `width` px wide, and the px of
+      // a small variant's tick, where bubbles.show draws any
+      ...(halos.length
+        ? {
+            halo: {
+              color: BUBBLE_HALO_COLOR,
+              alpha: HALO_OPACITY,
+              width: contigThickness * HALO_FACTOR,
+              tickWidth: TICK_WIDTH,
+              tickHeight: TICK_PX,
+            },
+          }
+        : {}),
       // the graph's key, as every reader draws it (graphKey.ts)
       graphKey: graphKeyTable(key),
       // the blocks and strokes of the key's motif swatches, by entry key
@@ -1321,6 +1406,9 @@ export function figureData(
     pins: pins.out,
     exons: exons.out,
     labels: labels.out,
+    halos: haloRows.out,
+    haloTicks: haloTicks.out,
+    pathKey: pathKey.out,
     walkNames: [...new Set((graph.paths ?? []).map(p => p.name))],
     fallbacks: [...fallbacks, ...stepUndrawn(spec, batches, fallbacks)],
     nodes: nodes.out,

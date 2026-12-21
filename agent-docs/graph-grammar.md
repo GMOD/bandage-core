@@ -206,8 +206,11 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 | `pins` | `gene`, `label`, `x`, `y`, `covered`, `bp` |
 | `exons` | `panel`, `gene`, `node`, `stretch`, `x`, `y`, `inner` |
 | `labels` | `kind`, `item`, `text`, `size`, `x`, `y`, `x1`, `y1`, `x2`, `y2`, `color` |
-| `nodes` | `panel`, `node`, `stroke`, `mark`, `x`, `y`, `color`, `alpha`, `lifted`, `width`, `walk`, `lane`, `pass`, `slot`, `visit`, `progress`, `position`, `start`, `end`, `nx`, `ny`, `offset` |
-| `edges` | `panel`, `edge`, `from`, `to`, `curve`, `mark`, `x0`, `y0`, `cx0`, `cy0`, `cx1`, `cy1`, `x1`, `y1`, `color`, `alpha`, `lifted`, `width`, `depth`, `haplotypes`, `skipped`, `deletion`, `arch`, `turn`, `along`, `walk`, `lane`, `pass`, `slot`, `visit`, `progress`, `position`, `nx`, `ny`, `offset`, `nx1`, `ny1`, `offset1` |
+| `halos` | `bubble`, `stroke`, `x`, `y` |
+| `haloTicks` | `bubble`, `x`, `y` |
+| `pathKey` | `name`, `path`, `color` |
+| `nodes` | `panel`, `node`, `stroke`, `mark`, `x`, `y`, `color`, `alpha`, `lifted`, `width`, `walk`, `lane`, `path`, `pass`, `slot`, `visit`, `progress`, `position`, `start`, `end`, `nx`, `ny`, `offset` |
+| `edges` | `panel`, `edge`, `from`, `to`, `curve`, `mark`, `x0`, `y0`, `cx0`, `cy0`, `cx1`, `cy1`, `x1`, `y1`, `color`, `alpha`, `lifted`, `width`, `depth`, `haplotypes`, `skipped`, `deletion`, `arch`, `turn`, `along`, `walk`, `lane`, `path`, `pass`, `slot`, `visit`, `progress`, `position`, `nx`, `ny`, `offset`, `nx1`, `ny1`, `offset1` |
 | `arrows` | `panel`, `mark`, `edge`, `walk`, `lane`, `node`, `against`, `x`, `y`, `angle`, `length`, `halfWidth`, `color`, `alpha`, `lifted`, `halo` |
 | `tips` | `panel`, `node`, `mark`, `x`, `y`, `angle`, `back`, `side`, `width`, `color`, `alpha`, `lifted` |
 | `sites` | `site`, `refName`, `start`, `end`, `bp`, `x`, `y`, `count`, `total`, `nodes`, `links`, `laneNodes`, `laneLinks` |
@@ -249,6 +252,15 @@ measures. What it leaves out:
     A lane's `position` is where its walk row places the visit on the reference
   - `start` and `end`: the node's length around `position`, or a ramp piece's
     own
+- **Stripes.** Under `paths.show` a `stripe` row's `path` is its path as the key
+  names it, and `pathKey` has each such path's `name`, that label as `path` and
+  its stripes' `color`
+- **Bubbles.** Under `bubbles.show`, `halos` has a row per point of each node
+  inside a bubble, one `stroke` per node, which the figure strokes over the
+  graph in `meta.halo`'s `color` at its `alpha`, `width` px wide. `haloTicks`
+  has the foot of the tick that stands over a bubble under 50 bp, `tickWidth` by
+  `tickHeight` px, in place of a halo. A bubble's name is a `labels` row of kind
+  `bubble`, and a bubble that is the whole drawing has a name and no halo
 - **Sites.** `reaching` and `haplotypes` are read off a folded site's node. The
   `sites` table has a row per site folded as too small to draw, where
   `sites.small.show` is off; its `count` and `total` are the shown haplotypes

@@ -1,3 +1,5 @@
+import { bubbleHalos } from './bubbles/bubbleHalos'
+import { bubblesFromGraph } from './bubbles/bubblesFromGraph'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { facetCells, facetSettingOf } from './facetGrid'
 import { parseRegion } from './gbzCut'
@@ -10,12 +12,18 @@ import {
   walkSpecOf,
 } from './grammar/resolve'
 import { FACET_BY } from './grammar/spec'
+import { FIT_PADDING } from './layout/fitAssumptions'
 import { walkRowsExtent } from './layout/walkRowLayout'
+import { countLanes } from './nodeWidths'
 import { walkNamed } from './pathAnchoring.ts'
 import { pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds, fitTransform } from './pipeline'
 import { referenceNameOf } from './reference'
-import { buildGeometry, straightLayout } from './renderer/GeometryBuilder'
+import {
+  buildGeometry,
+  pathPaletteOf,
+  straightLayout,
+} from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { graphPaint } from './renderer/graphPaint'
 import { threadLayers, threadPicks } from './threadFold'
@@ -220,6 +228,8 @@ export function stepUndrawn(
     : []
 }
 
+const LEAST_PANE_PX = 160
+
 // What figureSvg and figureData both draw from: the spec as resolved on the
 // graph, the fit's bounds, the lifted walks and their facet panels, and the
 // geometry of one panel
@@ -306,8 +316,27 @@ export function figureScene(
     drawPaths === (spec.paths?.show === true)
       ? spec
       : { ...spec, paths: { ...spec.paths, show: false } }
-  const labels = walkLabelsOf(
-    graph.paths?.length ? pathLegend(graph.paths) : [],
+  const legend = graph.paths?.length ? pathLegend(graph.paths) : []
+  const labels = walkLabelsOf(legend)
+  const palette = drawPaths ? pathPaletteOf(graph) : undefined
+  // each path paths.show stripes, as the key names it, and its stripes' ink
+  const stripedPaths = palette
+    ? legend.map(({ name, label }, i) => ({
+        name,
+        label,
+        ink:
+          palette.pathColorByIndex[palette.pathIndexByName.get(name) ?? i] ?? 0,
+      }))
+    : []
+  const halos =
+    spec.bubbles?.show && !layout.tubeMap && !rows
+      ? bubbleHalos(graph, bubblesFromGraph(graph), layout.nodePositions)
+      : []
+  // how far a band of lanes as wide as their counts reaches past the pads a
+  // node's own width fits in
+  const laneReach = Math.max(
+    0,
+    (countLanes(lift?.walks ?? [])?.band ?? 0) - FIT_PADDING,
   )
   const referenceName = referenceNameOf(graph, region, spec.labels?.reference)
   const reference = lift?.referenceDomain && {
@@ -324,6 +353,22 @@ export function figureScene(
     walkNames,
     lift,
     drawPaths,
+    stripedPaths,
+    halos,
+    laneReach,
+    // the px a pane `width` wide is tall to hold the drawing at its fit and
+    // no more, from LEAST_PANE_PX to the `room` there is
+    fittedHeight: (width: number, room: number) => {
+      const usable = width - 2 * FIT_PADDING
+      const drawn =
+        layout.pixelRows || !(bounds.w > 0)
+          ? bounds.h
+          : (bounds.h * usable) / bounds.w
+      return Math.max(
+        LEAST_PANE_PX,
+        Math.min(room, Math.ceil(drawn + 2 * (FIT_PADDING + laneReach))),
+      )
+    },
     fallbacks,
     facet,
     facets,

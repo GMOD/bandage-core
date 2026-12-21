@@ -2785,9 +2785,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       thickness: number,
       color: number,
       faded = edgeFaded,
+      path?: number,
     ) => {
       const marks = { ...skipMark, ...turnMark, ...(faded && { faded }) }
-      edgeCurves.push({ curves, mark, thickness, color, ...marks })
+      edgeCurves.push({
+        curves,
+        mark,
+        thickness,
+        color,
+        ...(path !== undefined && { path }),
+        ...marks,
+      })
     }
     // the arch a turn's link goes on by where it also skips reference at its
     // stretch's edge: a stroke of its own, since it and the rail do not join
@@ -3124,6 +3132,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             (highlight.walks.length
               ? !highlight.names.has(edge.pathIds![pathIdx]!)
               : !onWalk),
+          pathIndexByName.get(edge.pathIds![pathIdx]!),
         )
         if (pathIdx === arrowRibbon) {
           arrowOn(curves)
@@ -3335,6 +3344,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           mark: 'stripe',
           thickness: slotWidth / 2,
           color: stripe,
+          path: slot,
           ...fadedMark,
         })
       }

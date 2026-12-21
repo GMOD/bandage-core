@@ -1,6 +1,4 @@
-import { bubbleHalos } from './bubbles/bubbleHalos'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { bubblesFromGraph } from './bubbles/bubblesFromGraph'
 import { escapeAttr, serializeEl } from './el'
 import {
   FACET_GAP_PX,
@@ -20,7 +18,7 @@ import {
   labelledNodeShares,
   writesShare,
 } from './graphLabels'
-import { HALO_FACTOR } from './halo'
+import { HALO_FACTOR, HALO_OPACITY, TICK_PX, TICK_WIDTH } from './halo'
 import {
   GENE_LABEL_STYLE,
   exonOutlinePieces,
@@ -49,14 +47,11 @@ import {
   nameChipBox,
   nodeNames,
 } from './nodeNames'
-import { countLanes } from './nodeWidths'
 import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
-import { pathLegend } from './pathColors'
 import { keyReferenceName } from './reference'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
-import { pathPaletteOf } from './renderer/GeometryBuilder'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
 import { batchInk } from './renderer/graphPaint'
 import { isMotifSwatch, keyMotif, motifSvg } from './renderer/keyMotifs'
@@ -75,7 +70,6 @@ import { version } from './version'
 import { axisScaleOf, viewportOf } from './viewport'
 
 import type { KeyedAbridged } from './abridgedKey'
-import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { GeneModel, GenePin } from './genes/genePins'
 import type { GraphSpec } from './grammar/spec'
 import type { GraphKeyEntry, GraphKeySection, GraphKeySwatch } from './graphKey'
@@ -156,9 +150,6 @@ const SIZE_PX = 10
 const SIZE_INK = '#18181c'
 const SCALE_BAR_PX = 120
 const SCALE_BAR_INSET_PX = 8
-const HALO_OPACITY = 0.22
-const TICK_PX = 9
-const TICK_WIDTH = 3
 const OVERLAY_KEY_PAD_PX = 4
 
 // the longest of 1, 2 or 5 times a power of ten that `bp` holds
@@ -420,7 +411,10 @@ export function figureSvg(
     nodeById,
     walkNames,
     lift,
-    drawPaths,
+    stripedPaths,
+    halos,
+    laneReach,
+    fittedHeight,
     facet,
     facets,
     labelOf,
@@ -449,21 +443,11 @@ export function figureSvg(
     genes.length && !layout.tubeMap && !rows
       ? genePins(graph, genes, layout.nodePositions, layout.stranded)
       : []
-  const halos: BubbleHalo[] =
-    spec.bubbles?.show && !layout.tubeMap && !rows
-      ? bubbleHalos(graph, bubblesFromGraph(graph), layout.nodePositions)
-      : []
   const legend = spec.legend
   const keyShown = legend?.show !== false
   const keyOver = legend?.placement === 'overlay'
   const nodeLengths = labelledNodeLengths(graph, spec.labels)
   const nodeShares = labelledNodeShares(graph, spec.labels)
-  // how far a band of lanes as wide as their counts reaches past the pads a
-  // node's own width fits in
-  const laneReach = Math.max(
-    0,
-    (countLanes(lift?.walks ?? [])?.band ?? 0) - FIT_PADDING,
-  )
   let masks = 0
 
   // Exons outlined round their stretch of each node, clear of its ink, the
@@ -766,24 +750,14 @@ export function figureSvg(
       }),
       'key',
     )
-    if (drawPaths) {
-      const { pathColorByIndex, pathIndexByName } = pathPaletteOf(graph)
-      pathLegend(graph.paths ?? []).forEach(({ name, label }, i) => {
-        keys.push(
-          entrySvg(
-            {
-              key: `path-${i}`,
-              text: label,
-              swatch: {
-                kind: 'swatch',
-                ink: pathColorByIndex[pathIndexByName.get(name) ?? i] ?? 0,
-              },
-            },
-            `path-key-${i}`,
-          ),
-        )
-      })
-    }
+    stripedPaths.forEach(({ label, ink }, i) => {
+      keys.push(
+        entrySvg(
+          { key: `path-${i}`, text: label, swatch: { kind: 'swatch', ink } },
+          `path-key-${i}`,
+        ),
+      )
+    })
     if (rows) {
       walkRowsKey(rows, {
         referenceName: rowsReference,
@@ -858,20 +832,9 @@ export function figureSvg(
     }
     height = header + grid.total
   } else {
-    const usable = width - 2 * FIT_PADDING
-    const drawn =
-      pixelRows || !(bounds.w > 0) ? bounds.h : (bounds.h * usable) / bounds.w
     const frame = o.view
     const hAt = (header: number) =>
-      frame
-        ? room
-        : Math.max(
-            160,
-            Math.min(
-              room - header,
-              Math.ceil(drawn + 2 * (FIT_PADDING + laneReach)),
-            ),
-          )
+      frame ? room : fittedHeight(width, room - header)
     const { drawn: laidOut, header } = settled(
       hAt,
       (a, b) => a === b,
