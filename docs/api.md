@@ -119,6 +119,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `PICK_COLUMN_PX` (`foldedCut`) | The px of the view each column a fold to `auto` picks a site in spans, and the px a reread site's landings span from which it is kept whole |
 | `columnPick(foldBelowBp)` (`foldedCut`) | The pick of a fold to `auto` under `foldBelowBp`, its columns as wide in bp as PICK_COLUMN_PX px of the view the fold was sized for |
 | `KEPT_RINGS` (`layout/drawnScale`) | The rings a site a cut's fold kept is drawn at least as, by its size: the larger of its own bp and the reference between where it lands. Each is `diameterPx` across, from sites under `underBp`, so that a site of 500 kb stands out from one of a few kb where neither is a px to scale |
+| `KEPT_ARCH` (`layout/keptArches`) | The open arch a skip a cut's fold kept is drawn as where it spans less on screen: `basePx` across its foot, the key's skip glyph's width, rising `risePx` over the reference |
 | `specFigureInputs(source, name, spec, genesOf, nodeTable)` (`specFigure`) | What bandage-figure hands `figureSvg`: the laid-out graph and the strip's walk rows, kept and sorted as `rows` says |
 <!-- prettier-ignore-end -->
 <!-- end generated: Figures -->

@@ -241,6 +241,8 @@ export function layoutScaling(
   loopFloor = 0,
   perMegabase?: number,
   keptFloor = 0,
+  // loops drawn as skips, which no ring lifts
+  notLifted: ReadonlySet<string> = new Set(),
 ): LayoutScaling {
   const { law, minNodeLength } = spread
   const opts = bandageAutoScale(graph, minNodeLength, perMegabase)
@@ -251,7 +253,7 @@ export function layoutScaling(
   // here too, unchanged, save a loop under `keptFloor`.
   if (isProportional(law)) {
     return keptFloor > 0
-      ? keptLoopsLifted(graph, opts, keptFloor)
+      ? keptLoopsLifted(graph, opts, keptFloor, notLifted)
       : { nodes: graph.nodes, opts }
   }
   const drawn = drawnLengthFor(graph, law)
@@ -348,6 +350,7 @@ function keptLoopsLifted(
   graph: Graph,
   opts: BandageScaleOpts,
   keptFloor: number,
+  notLifted: ReadonlySet<string>,
 ): LayoutScaling {
   const drawn = (bp: number) => drawnNodeLength(opts, bp)
   const perPx =
@@ -359,7 +362,9 @@ function keptLoopsLifted(
   const loops = loopsOf(graph)
   const sizes = loopSizes(graph, loops)
   loops.forEach((loop, k) => {
-    const floor = perPx * Math.PI * keptRing(sizes[k]!).diameterPx
+    const floor = loop.every(node => notLifted.has(node.id))
+      ? 0
+      : perPx * Math.PI * keptRing(sizes[k]!).diameterPx
     if (loop.reduce((sum, node) => sum + drawn(node.length), 0) < floor) {
       const shares = shareOut(
         floor,

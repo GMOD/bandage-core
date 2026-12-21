@@ -19,6 +19,7 @@ import {
 } from './layout/drawnScale'
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
 import { heldApart, heldArches } from './layout/heldApart'
+import { keptArches } from './layout/keptArches'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -40,6 +41,7 @@ import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { LayoutScaling } from './layout/drawnScale'
 import type { FitSize } from './layout/fitAssumptions'
+import type { KeptAllele } from './layout/keptArches'
 import type { LayoutNode } from './layout/referenceSeeds'
 import type { PaddedFoot } from './layout/replacementFeet'
 import type { RouteArm } from './layout/routeArches'
@@ -343,21 +345,49 @@ export async function forceLayout(
       members.map((member): [string, string] => [member, run]),
     ),
   )
-  const feet = footRoutes(
-    paddedFeet(graph).filter(foot => !apart.links.has(foot.edgeIndex)),
-    drawnLengthOf(unpadded.runs, spread, perMegabase),
-    nodes =>
-      [...new Set(nodes.map(id => runOf.get(id) ?? id))].reduce(
-        (sum, id) => sum + (runDrawn.get(id) ?? 0),
-        0,
-      ),
-    scaledAs.opts.minimumNodeLength,
+  const padded = paddedFeet(graph).filter(
+    foot => !apart.links.has(foot.edgeIndex),
+  )
+  // a kept site whose allele is under half the reference it bypasses is a
+  // deletion, drawn as a skip of that reference (levelOfDetail's skip
+  // alleles): its feet are routed however short they would draw, at least a
+  // kept skip's arch, and its loop is not drawn as a ring
+  const nodeBp = new Map(graph.nodes.map(n => [n.id, n.length]))
+  const keptDeletion = (foot: PaddedFoot) =>
+    kept > 0 &&
+    2 * foot.nodes.reduce((sum, id) => sum + (nodeBp.get(id) ?? 0), 0) <
+      foot.replacedBp
+  const skipFloor =
+    kept *
+    KEPT_SKIP_PX *
+    scaledAs.nodes
+      .filter(isBackbone)
+      .reduce((sum, n) => sum + drawnNodeLength(scaledAs.opts, n.length), 0)
+  const feet = [
+    ...footRoutes(
+      padded.filter(foot => !keptDeletion(foot)),
+      drawnLengthOf(unpadded.runs, spread, perMegabase),
+      nodes =>
+        [...new Set(nodes.map(id => runOf.get(id) ?? id))].reduce(
+          (sum, id) => sum + (runDrawn.get(id) ?? 0),
+          0,
+        ),
+      scaledAs.opts.minimumNodeLength,
+    ),
+    ...padded
+      .filter(keptDeletion)
+      .map(foot => ({ ...foot, drawn: skipFloor, floor: skipFloor })),
+  ]
+  const deleted = new Set(
+    feet.flatMap(foot =>
+      'floor' in foot ? foot.nodes.map(id => runOf.get(id) ?? id) : [],
+    ),
   )
   const { routed, merged, runs } = feet.length > 0 ? routedWith(feet) : unpadded
   const engineScaling =
     runs === unpadded.runs
       ? scaledAs
-      : layoutScaling(runs, spread, loopFloor(sized), perMegabase, kept)
+      : layoutScaling(runs, spread, loopFloor(sized), perMegabase, kept, deleted)
   const drawnOf = drawnLengthOf(runs, spread, perMegabase)
   const drawnTotal = (nodes: readonly GraphNode[]) =>
     nodes.reduce(
@@ -422,7 +452,7 @@ export async function forceLayout(
         sized,
       )
     : routedPositions
-  const deletionRoutes = {
+  const routesHeld = {
     ...laid.deletionRoutes,
     ...heldArches(
       graph,
@@ -430,21 +460,29 @@ export async function forceLayout(
       shown.flatMap(d => (apart.links.has(d.edgeIndex) ? [d.edgeIndex] : [])),
     ),
   }
-  const placed = referenceStraight
+  const cleared = referenceStraight
     ? clearOfReference(
         graph,
         laid.nodePositions,
-        fittedExtent(laid.nodePositions, deletionRoutes, tails),
+        fittedExtent(laid.nodePositions, routesHeld, tails),
         sized,
       )
     : graph.nodes.some(isBackbone)
-      ? standClear(
+      ? standClear(graph, laid.nodePositions, Object.values(routesHeld), sized)
+      : laid.nodePositions
+  // on a cut whose fold kept sites, a kept allele under half what it
+  // bypasses draws as an open arch (keptArches)
+  const { nodePositions: placed, deletionRoutes } =
+    referenceStraight && kept > 0
+      ? keptArches(
           graph,
-          laid.nodePositions,
-          Object.values(deletionRoutes),
+          cleared,
+          routesHeld,
+          [],
+          keptAlleles(graph, feet),
           sized,
         )
-      : laid.nodePositions
+      : { nodePositions: cleared, deletionRoutes: routesHeld }
   // haplotype threads are drawn as curves through the points placed
   const nodePositions = graph.threadFold
     ? smoothPositions(graph, placed)
@@ -470,6 +508,36 @@ export async function forceLayout(
     },
     duration,
   }
+}
+
+// The kept deletion-like alleles among the padded feet (those given a floor),
+// each by its nodes and the links that open and close it
+function keptAlleles(
+  graph: Graph,
+  feet: readonly (PaddedFoot & { floor?: number })[],
+): KeptAllele[] {
+  const byNodes = new Map<string, KeptAllele & { links: number[] }>()
+  for (const foot of feet) {
+    if (foot.floor !== undefined) {
+      const key = foot.nodes.join(',')
+      const held = byNodes.get(key) ?? {
+        nodes: foot.nodes,
+        opens: -1,
+        closes: -1,
+        links: [],
+      }
+      held.links.push(foot.edgeIndex)
+      byNodes.set(key, held)
+    }
+  }
+  const backbone = new Set(graph.nodes.filter(isBackbone).map(n => n.id))
+  return [...byNodes.values()].flatMap(({ nodes, links }) => {
+    const opens = links.find(k => backbone.has(graph.edges[k]!.from))
+    const closes = links.find(k => backbone.has(graph.edges[k]!.to))
+    return links.length === 2 && opens !== undefined && closes !== undefined
+      ? [{ nodes, opens, closes }]
+      : []
+  })
 }
 
 // What arches as one over the reference: each skip's route, and each padded

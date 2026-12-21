@@ -784,9 +784,13 @@ function foldOf(
               return link.from === id || link.to === id
             }).length === 2,
         ) &&
-        alleleBp * pxPerBp < line &&
-        alleleBp * deepestPxPerBp >= line &&
-        spanBp * pxPerBp >= foldLinePx(spanBp, deepestPxPerBp, smallPx)
+        // a site a cut's fold kept whose allele is under half the reference
+        // it bypasses is a deletion, and is drawn as one at any scale, the
+        // layout having routed its feet as a kept skip's arch
+        ((graph.variantFold && 2 * alleleBp < spanBp) ||
+          (alleleBp * pxPerBp < line &&
+            alleleBp * deepestPxPerBp >= line &&
+            spanBp * pxPerBp >= foldLinePx(spanBp, deepestPxPerBp, smallPx)))
       ) {
         const [opening, closing] =
           from <= to ? [first, second] : [second, first]

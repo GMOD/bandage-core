@@ -484,6 +484,47 @@ test('under the proportional spread a loop a cut fold kept draws at least its ke
   expect(kept.shortest).toBeGreaterThan(5 * plain.shortest)
 })
 
+test('a kept allele under half the reference it bypasses is laid out as a skip, both its links routed and its node never lifted to a ring', async () => {
+  // a 1 bp allele from r9 to r11, bypassing r10's 100 kb of 10 Mb, 11 px
+  // across the pane
+  const node = (id: string, length: number, start: number, rank: number) => ({
+    id,
+    name: id,
+    length,
+    depth: 1,
+    stable: { refName: 'chr1', start, rank },
+  })
+  const backbone = Array.from({ length: 100 }, (_, i) =>
+    node(`r${i}`, 100_000, i * 100_000, 0),
+  )
+  const g: Graph = {
+    name: 'deleted',
+    nodes: [...backbone, node('del', 1, 0, 1)],
+    edges: [
+      ...backbone.slice(1).map((r, i) => ({ from: `r${i}`, to: r.id })),
+      { from: 'r9', to: 'del' },
+      { from: 'del', to: 'r11' },
+    ],
+    variantFold: { belowBp: 1_000_000 },
+  }
+  const { result } = await forceLayout(
+    g,
+    { layout: { engine: 'stress' } },
+    layoutEngine,
+  )
+  const opens = g.edges.findIndex(e => e.to === 'del')
+  const closes = g.edges.findIndex(e => e.from === 'del')
+  expect(result.deletionRoutes![opens]).toBeDefined()
+  expect(result.deletionRoutes![closes]).toBeDefined()
+  const reference = backbone.reduce(
+    (sum, r) => sum + arcLength(result.nodePositions[r.id]),
+    0,
+  )
+  expect(arcLength(result.nodePositions.del)).toBeLessThan(
+    keptLoopFloor() * Math.PI * 12 * reference,
+  )
+})
+
 test('the loop floor is sized for the fit a host passes: a narrower pane holds a longer share of the reference, the same in px', () => {
   const narrow = { width: 900, height: 280 }
   expect(loopFloor()).toBe(loopFloor(ASSUMED_FIT))

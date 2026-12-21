@@ -112,7 +112,7 @@ export function routeNodes(
   opts: BandageScaleOpts,
   budget: number,
   reference: number,
-  feet: { edgeIndex: number; drawn: number }[] = [],
+  feet: { edgeIndex: number; drawn: number; floor?: number }[] = [],
   floor = 0,
 ): GraphNode[] {
   const lengths = new Map(graph.nodes.map(n => [n.id, n.length]))
@@ -127,7 +127,7 @@ export function routeNodes(
         floor,
       }
     }),
-    ...feet.map(foot => ({ ...foot, floor: 0 })),
+    ...feet.map(foot => ({ ...foot, floor: foot.floor ?? 0 })),
   ]
   const wanted = routed.map(({ drawn }) =>
     Math.max(opts.minimumNodeLength, drawn),
