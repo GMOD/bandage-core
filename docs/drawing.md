@@ -132,10 +132,12 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   reference, where a fold counts them; `inversion, 3 hap.` where the walks give
   the first number alone; and the word `inversion` where they give neither, or
   the rail shares reference with another, since a count beside one of two rails
-  that overlap could be read of either. The key's row, `inversion`, its swatch
-  the band with the rail and its head, shows wherever a rail or a step is drawn.
-  FMMM bends the stretch away from the links, which keep their course there at
-  any zoom, with no key row (`liftTurns`)
+  that overlap could be read of either. Where `labels.lengths.show` is false,
+  which writes no number on the drawing, a rail is named by the word alone. The
+  key's row, `inversion`, its swatch the band with the rail and its head, shows
+  wherever a rail or a step is drawn. FMMM bends the stretch away from the
+  links, which keep their course there at any zoom, with no key row
+  (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

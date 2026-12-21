@@ -1317,6 +1317,7 @@ export function inversionLabelCandidates({
   height,
   carried,
   of: shown,
+  counts = true,
 }: Pick<
   SizeLabelArgs,
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
@@ -1331,6 +1332,9 @@ export function inversionLabelCandidates({
   carried?: (edge: number) => { into: boolean; haplotypes: number } | undefined
   // how many haplotypes are shown aside from the reference's, where known
   of?: number
+  // labels.lengths.show: false writes no number on the drawing, and a rail
+  // is named by the word alone
+  counts?: boolean
 }) {
   const pane = { width, height }
   // the links of each rail, which lie on one line and so share a middle
@@ -1363,7 +1367,11 @@ export function inversionLabelCandidates({
     const into = of(true)
     const out = of(false)
     const counted =
-      !at.shared && events.size === 1 && into !== undefined && out !== undefined
+      counts &&
+      !at.shared &&
+      events.size === 1 &&
+      into !== undefined &&
+      out !== undefined
         ? edges[into]!.inversion
         : undefined
     // with no event to count by, the haplotypes that take a link into the
@@ -1371,7 +1379,7 @@ export function inversionLabelCandidates({
     const takes = links.flatMap(edge => carried?.(edge) ?? [])
     const sum = (side: boolean) =>
       takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
-    const carrying = at.shared ? 0 : sum(true) || sum(false)
+    const carrying = at.shared || !counts ? 0 : sum(true) || sum(false)
     const text = counted
       ? inversionLabelText(counted.haplotypes, counted.of)
       : carrying > 0

@@ -401,7 +401,7 @@ test.each([
   },
 )
 
-test('a rail is named with the haplotypes that take a link into its stretch, of those shown where a fold counts them, and by the word alone where it shares reference with another', () => {
+test('a rail is named with the haplotypes that take a link into its stretch, of those shown where a fold counts them, and by the word alone where it shares reference with another or the drawing writes no numbers', () => {
   const at = {
     x: 50,
     y: 10,
@@ -410,8 +410,9 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
       { x: 100, y: 10 },
     ] as const,
   }
-  const named = (shared: boolean, of?: number) =>
+  const named = (shared: boolean, of?: number, counts?: boolean) =>
     inversionLabelCandidates({
+      counts,
       turns: new Map([
         [0, { ...at, shared }],
         [1, { ...at, shared }],
@@ -430,6 +431,8 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
   expect(named(false, 9)).toEqual(['inversion, 3 of 9 hap.'])
   expect(named(false)).toEqual(['inversion, 3 hap.'])
   expect(named(true, 9)).toEqual(['inversion'])
+  // where the host writes no number on the drawing, the word alone
+  expect(named(false, 9, false)).toEqual(['inversion'])
 })
 
 test('an ordinary link between two nodes of a stretch a rail lies over draws no head under the rail', () => {
