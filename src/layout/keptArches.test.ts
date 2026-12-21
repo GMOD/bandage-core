@@ -58,6 +58,7 @@ test('a kept skip narrower than the arch base draws as an open arch over the ref
     { 0: teardrop, 1: wide },
     [0, 1],
     [],
+    perPx,
   )
   const arch = deletionRoutes[0]!
   const xs = arch.map(p => p.x)
@@ -85,6 +86,7 @@ test('a kept allele under half what it bypasses arches as one, its opening route
     },
     [],
     [{ nodes: ['a'], opens: 2, closes: 3 }],
+    perPx,
   )
   const up = deletionRoutes[2]!
   const down = deletionRoutes[3]!
@@ -94,4 +96,30 @@ test('a kept allele under half what it bypasses arches as one, its opening route
   expect(up.at(-1)!.y / perPx).toBeCloseTo(-KEPT_ARCH.risePx)
   expect(nodePositions.a![0]).toEqual(up.at(-1))
   expect(nodePositions.r0).toBe(positions.r0)
+})
+
+test('a kept allele under half what it bypasses arches over it from foot to foot where it spans more than the base', () => {
+  const across = 40 * perPx
+  const { deletionRoutes } = keptArches(
+    graph,
+    positions,
+    {
+      2: [
+        { x: 500, y: 0 },
+        { x: 520, y: 30 },
+      ],
+      3: [
+        { x: 520, y: 30 },
+        { x: 500 + across, y: 0 },
+      ],
+    },
+    [],
+    [{ nodes: ['a'], opens: 2, closes: 3 }],
+    perPx,
+  )
+  const up = deletionRoutes[2]!
+  const down = deletionRoutes[3]!
+  expect(up[0]!.x).toBeCloseTo(500)
+  expect(down.at(-1)!.x).toBeCloseTo(500 + across)
+  expect(up.at(-1)!.y / perPx).toBeCloseTo(-KEPT_ARCH.risePx)
 })

@@ -86,12 +86,16 @@ export function foldedCut(
     sites,
     encoding,
     pick,
+    drawn,
   }: {
     region?: { start: number; end: number }
     threads?: boolean
     sites?: FoldStep['sites']
     encoding?: SiteEncoding
     pick?: FoldPick
+    // how a host draws the cut: the cut's span and the bp its view takes in,
+    // as windowScale reads them
+    drawn?: { start: number; end: number; viewBp: number }
   } = {},
 ): FoldedCut {
   const walked = !!graph.paths?.length
@@ -119,6 +123,7 @@ export function foldedCut(
             variantFold: {
               belowBp: foldBelowBp,
               ...(pick ? { columnBp: pick.columnBp } : {}),
+              ...(drawn ? { drawn } : {}),
             },
             hiddenSites: variants.hidden,
           }

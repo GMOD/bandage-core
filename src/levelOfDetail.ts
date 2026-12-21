@@ -810,6 +810,19 @@ function foldOf(
         for (const edge of unit.edges) {
           joined.set(edge, skip)
         }
+      } else if (
+        graph.variantFold &&
+        !graph.threadFold &&
+        !unit.rereads &&
+        unit.nodes.length > 0 &&
+        2 * alleleBp < spanBp
+      ) {
+        // any other kept site under half the reference it bypasses is a
+        // deletion: the layout set its nodes at the top of an arch over it
+        // (keptRings), and its links draw the arch without them
+        for (const id of unit.nodes) {
+          nodes.add(id)
+        }
       }
     }
   }

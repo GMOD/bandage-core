@@ -276,8 +276,14 @@ export interface Graph {
   depthStated?: boolean
   // set by foldedCut on a graph without walks that foldVariants folded: the
   // size it folded under, and the width of the columns whose largest site it
-  // also kept, where it picked them (FoldPick)
-  variantFold?: { belowBp: number; columnBp?: number }
+  // also kept, where it picked them (FoldPick), and how a host draws the cut
+  // (foldedCut's `drawn`), which the layout draws kept sites' rings and
+  // arches to scale for (keptRings, keptArches)
+  variantFold?: {
+    belowBp: number
+    columnBp?: number
+    drawn?: { start: number; end: number; viewBp: number }
+  }
   // the sites a fold hid before the drawing, over the whole cut: those
   // foldedCut folded in a graph without walks, as the render-time collapse
   // counts sites (foldedVariants), or those a thread fold merged into the

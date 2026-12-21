@@ -20,6 +20,7 @@ import {
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
 import { heldApart, heldArches } from './layout/heldApart'
 import { keptArches } from './layout/keptArches'
+import { keptRings } from './layout/keptRings'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -472,17 +473,31 @@ export async function forceLayout(
       : laid.nodePositions
   // on a cut whose fold kept sites, a skip too narrow to bow, and a kept
   // allele under half what it bypasses, draw as open arches (keptArches)
-  const { nodePositions: placed, deletionRoutes } =
-    referenceStraight && kept > 0
+  const alleles = keptAlleles(graph, feet)
+  const perPx =
+    referenceStraight && kept > 0 ? keptPerPx(graph, cleared, sized) : undefined
+  const arched =
+    perPx !== undefined
       ? keptArches(
           graph,
           cleared,
           routesHeld,
           deletions.map(d => d.edgeIndex),
-          keptAlleles(graph, feet),
-          sized,
+          alleles,
+          perPx,
         )
       : { nodePositions: cleared, deletionRoutes: routesHeld }
+  // and every other kept site as the key draws it (keptRings)
+  const placed =
+    perPx !== undefined
+      ? keptRings(
+          graph,
+          arched.nodePositions,
+          new Set(alleles.flatMap(a => a.nodes)),
+          perPx,
+        )
+      : arched.nodePositions
+  const { deletionRoutes } = arched
   // haplotype threads are drawn as curves through the points placed
   const nodePositions = graph.threadFold
     ? smoothPositions(graph, placed)
@@ -508,6 +523,40 @@ export async function forceLayout(
     },
     duration,
   }
+}
+
+// Layout units a px as a host will draw a cut whose fold kept sites: at the
+// windowScale of its `drawn` and the fit, the scale a linear view's track
+// draws the cut's widest view-width stretch across the fit at; else as the
+// fit lays the reference across it. A ring or arch sized at the fit alone
+// drew at 0.7 to 0.83 of its size on a track following its view's window
+function keptPerPx(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+  fit: FitSize,
+) {
+  const drawn = graph.variantFold?.drawn
+  const scale = drawn
+    ? windowScale(
+        referenceProfile(graph, positions),
+        drawn,
+        drawn.viewBp,
+        fitRoom(fit).width,
+        { padLeft: 0, padRight: 0 },
+      )
+    : undefined
+  if (scale !== undefined && scale > 0) {
+    return 1 / scale
+  }
+  let minX = Infinity
+  let maxX = -Infinity
+  for (const node of graph.nodes) {
+    for (const p of isBackbone(node) ? (positions[node.id] ?? []) : []) {
+      minX = Math.min(minX, p.x)
+      maxX = Math.max(maxX, p.x)
+    }
+  }
+  return maxX > minX ? (maxX - minX) / fitRoom(fit).width : 1
 }
 
 // The kept deletion-like alleles among the padded feet (those given a floor),

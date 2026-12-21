@@ -1,8 +1,6 @@
 import { isBackbone } from '../anchoredNodes'
-import { fitOrAssumed, fitRoom } from './fitAssumptions'
 
 import type { Graph, NodeSegment } from '../types'
-import type { FitSize } from './fitAssumptions'
 
 /**
  * The open arch a skip a cut's fold kept is drawn as where it spans less on
@@ -28,10 +26,13 @@ export interface KeptAllele {
  * of the reference spanning less than KEPT_ARCH's base on screen, as the fit
  * lays the reference across the pane, drawn as an open arch over the
  * reference, on the side a skip's arch stands: the engine stood such a route on its feet as a filled teardrop
- * 4 px wide and 9 px tall. A kept allele under half the reference it bypasses
- * arches the same way, its opening link's route the arch's rising half and its
- * closing link's route the falling half, its own nodes, which the drawing
- * leaves out, at the top. Anything wider keeps its course
+ * 4 px wide and 9 px tall; a wider skip keeps the course the engine bowed. A
+ * kept allele under half the reference it bypasses arches over it at any
+ * width, from foot to foot where that is wider than the base, its opening
+ * link's route the arch's rising half and its closing link's route the falling
+ * half, its own nodes, which the drawing leaves out, at the top: at chr8:39.8
+ * Mb at 2 Mb, a 2 bp allele over 10.1 kb, as the engine bowed it, hung under
+ * the reference as a U
  */
 export function keptArches(
   graph: Graph,
@@ -39,14 +40,18 @@ export function keptArches(
   routes: Record<number, NodeSegment[]>,
   skips: readonly number[],
   alleles: readonly KeptAllele[],
-  fit?: FitSize,
+  // layout units a px as the drawing will be drawn (pipeline's keptPerPx)
+  perPx: number,
 ) {
   let minX = Infinity
   let maxX = -Infinity
   let y0 = 0
+  const refName = graph.nodes.find(
+    node => isBackbone(node) && positions[node.id]?.length,
+  )?.stable?.refName
   for (const node of graph.nodes) {
     const line = positions[node.id]
-    if (isBackbone(node) && line?.length) {
+    if (isBackbone(node) && line?.length && node.stable.refName === refName) {
       for (const p of line) {
         minX = Math.min(minX, p.x)
         maxX = Math.max(maxX, p.x)
@@ -57,16 +62,15 @@ export function keptArches(
   if (!(maxX > minX)) {
     return { nodePositions: positions, deletionRoutes: routes }
   }
-  const perPx = (maxX - minX) / fitRoom(fitOrAssumed(fit)).width
   const base = KEPT_ARCH.basePx * perPx
   const rise = KEPT_ARCH.risePx * perPx
   // over the reference, as a skip's arch stands (y grows down the screen)
   const dir = -1
-  const arch = (centre: number, from: number, to: number) =>
+  const arch = (centre: number, from: number, to: number, across = base) =>
     Array.from({ length: ARCH_STEPS + 1 }, (_, k) => {
       const t = from + ((to - from) * k) / ARCH_STEPS
       return {
-        x: centre - base / 2 + base * t,
+        x: centre - across / 2 + across * t,
         y: y0 + dir * rise * Math.sin(Math.PI * t),
       }
     })
@@ -86,10 +90,12 @@ export function keptArches(
     const down = routes[closes]
     const foot = up?.[0]
     const back = down?.at(-1)
-    if (up && down && foot && back && narrow(foot, back)) {
+    if (up && down && foot && back) {
+      // at any width: from foot to foot where it spans the base or more
       const centre = (foot.x + back.x) / 2
-      deletionRoutes[opens] = arch(centre, 0, 0.5)
-      deletionRoutes[closes] = arch(centre, 0.5, 1)
+      const across = Math.max(base, Math.abs(back.x - foot.x))
+      deletionRoutes[opens] = arch(centre, 0, 0.5, across)
+      deletionRoutes[closes] = arch(centre, 0.5, 1, across)
       const top = { x: centre, y: y0 + dir * rise }
       for (const id of nodes) {
         nodePositions[id] = [top, { ...top }]
