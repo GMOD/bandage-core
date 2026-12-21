@@ -14,9 +14,12 @@ export const THREAD_PX = 2
 export const LANE_LINE_PX = 3
 export const LINE_CASING_PX = 1.5
 export const LINE_RIM_PX = LINE_CASING_PX + 1
-// the least a flat lane under a line is wide on a reference node: the line,
-// its casing and 3 px of the node's colour between it and the next
-export const LINE_LANE_PX = LANE_LINE_PX + 2 * LINE_CASING_PX + 3
+// a flat lane under a line on a reference node: the line and its casing, so
+// the walks' lines pack as one bundle with their casings touching and the
+// node's colour shows only beside it, never between two lines; and the least
+// of the node's colour that shows either side of the bundle
+export const LINE_PITCH_PX = LANE_LINE_PX + 2 * LINE_CASING_PX
+export const LINE_BUNDLE_RIM_PX = 3
 export const THREAD_GAP_PX = 1.5
 export const SLOT_GAP_PX = 4
 export const LANE_SMOOTHING_PX = 12

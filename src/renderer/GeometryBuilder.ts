@@ -76,7 +76,8 @@ import {
   MIN_LANE_STROKE_PX,
   THREAD_PITCH_PX,
   LANE_LINE_PX,
-  LINE_LANE_PX,
+  LINE_BUNDLE_RIM_PX,
+  LINE_PITCH_PX,
   LINE_RIM_PX,
   bandScale,
   bandWidthPx,
@@ -1524,13 +1525,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   // threads.mark 'line': each lifted walk a thin line over nodes and links
   // drawn as they are without a lift, in their own colours and widths
   const lined = spec.threads?.mark === 'line' && liftedWalks.length > 0
-  // a flat lane's width across a node; under lines on the reference at least
-  // LINE_LANE_PX, so the node's colour shows between the lines' casings
-  const flatLanePx = (nodeId: string, width: number) => {
-    const lane = walkLaneWidthPx(width, liftedWalks.length)
+  // a flat lane's width across a node; under lines on the reference
+  // LINE_PITCH_PX whatever the node's width, so the lines pack as one bundle
+  // down its middle with their casings touching
+  const onLineReference = (nodeId: string) => {
     const node = nodeById.get(nodeId)
-    return lined && node && !offLine(node) ? Math.max(lane, LINE_LANE_PX) : lane
+    return lined && !!node && !offLine(node)
   }
+  const flatLanePx = (nodeId: string, width: number) =>
+    onLineReference(nodeId)
+      ? LINE_PITCH_PX
+      : walkLaneWidthPx(width, liftedWalks.length)
   const lanePasses = liftedWalks.map(w => w.mostPasses)
   const thinned = threaded ? bandScale(lanePasses) : 1
   const counted = threaded ? undefined : countLanes(liftedWalks)
@@ -1614,15 +1619,16 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             : laneWidth / 2,
     )
   // how wide a node is drawn under its walks' lines at the least: as wide as
-  // the lanes they run in, so the node's own colour shows between and beside
-  // them
+  // the lanes they run in and a rim of its own colour beside them, so a
+  // reference node's colour shows either side of its bundle of lines
   const lineBandPx = (nodeId: string, width: number) =>
     threaded
       ? bandPx + 2 * LINE_RIM_PX
       : counted
         ? counted.band + 2 * LINE_RIM_PX
         : flatLanePx(nodeId, width) *
-          (highlight?.wide?.get(nodeId) ?? liftedWalks.length)
+            (highlight?.wide?.get(nodeId) ?? liftedWalks.length) +
+          (onLineReference(nodeId) ? 2 * LINE_BUNDLE_RIM_PX : 0)
   // a node under its walks' lines, off the reference at its own thin width
   const lineNodePx = (node: GraphNode, width: number) =>
     offLine(node) ? width : Math.max(width, lineBandPx(node.id, width))

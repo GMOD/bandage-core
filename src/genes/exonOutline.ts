@@ -228,6 +228,9 @@ export interface ExonCut {
 
 // the points a link's curve is followed by, a cubic's
 const CUT_STEPS = 8
+// how far past its casing a line's cut reaches, so where two lines' casings
+// touch no hairline of the outline shows between their cuts' soft edges
+const CUT_SEAM_PX = 0.5
 
 // a lifted walk's line under threads.mark 'line', as the renderer cases it
 const lined = (s: { walk?: number; mark: string; faded?: true }) =>
@@ -270,7 +273,8 @@ function boxOf(
  */
 export function exonCuts(
   batch:
-    Pick<RenderBatch, 'casedLines' | 'nodeStrokes' | 'edgeCurves'> | undefined,
+    | Pick<RenderBatch, 'casedLines' | 'nodeStrokes' | 'edgeCurves'>
+    | undefined,
   outlines: readonly Pick<ExonStretch, 'stretches' | 'inner'>[],
   scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
   pathOf: (d: string) => string = d => d,
@@ -283,12 +287,16 @@ export function exonCuts(
   // into it could lie from the stretch
   const boxes = outlines.flatMap(({ stretches, inner }) =>
     stretches.map(stretch =>
-      boxOf(stretch, inner / 2 + linePx + 2 * LINE_CASING_PX, scale),
+      boxOf(
+        stretch,
+        inner / 2 + linePx + 2 * (LINE_CASING_PX + CUT_SEAM_PX),
+        scale,
+      ),
     ),
   )
   const cuts: ExonCut[] = []
   const cut = (points: NodeSegment[], halfWidth: number) => {
-    const reach = halfWidth + LINE_CASING_PX
+    const reach = halfWidth + LINE_CASING_PX + CUT_SEAM_PX
     const box = boxOf(points, reach, scale)
     if (
       points.length > 0 &&

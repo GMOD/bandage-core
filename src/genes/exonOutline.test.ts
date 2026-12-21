@@ -314,7 +314,7 @@ describe('exonCuts', () => {
   })
   const iso = { scaleX: 1, scaleY: 1 }
 
-  it("cuts the outlines along each walk's line that passes one, as wide as its casing", () => {
+  it("cuts the outlines along each walk's line that passes one, as wide as its casing and half a px each side", () => {
     const cuts = exonCuts(
       {
         casedLines: true,
@@ -329,7 +329,7 @@ describe('exonCuts', () => {
       [outline],
       iso,
     )
-    expect(cuts).toEqual([{ d: 'M0,3L200,3', width: 6 }])
+    expect(cuts).toEqual([{ d: 'M0,3L200,3', width: 7 }])
   })
 
   it("follows a link's curve", () => {

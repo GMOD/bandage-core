@@ -3,7 +3,12 @@ import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
 import { FADED_ALPHA, packAbgr } from './colorBits'
 import { drawnSpec } from './specFixtures.fixture'
-import { LANE_LINE_PX, LINE_LANE_PX } from './walkLanes'
+import {
+  LANE_LINE_PX,
+  LINE_BUNDLE_RIM_PX,
+  LINE_CASING_PX,
+  LINE_PITCH_PX,
+} from './walkLanes'
 
 import type { GraphSpec } from '../grammar/spec'
 
@@ -96,17 +101,25 @@ test("under threads.mark 'line' a lifted walk's node keeps its own colour and wi
   // lanes: the walks' colours in place of the node
   expect(strokesOf(lanes, 'v1+').every(s => s.walk !== undefined)).toBe(true)
   // lines: the node first, in its colour as drawn unlifted and wide enough
-  // for a lane of LINE_LANE_PX a walk, then each walk's line over it
+  // for the bundle of lines and a rim either side, then each walk's line
   const [node, ...over] = strokesOf(lines, 'v1+')
   expect(node!.walk).toBeUndefined()
   expect(own!.thickness).toBe(NODE_PX / 2)
-  expect(node).toMatchObject({ color: own!.color, thickness: LINE_LANE_PX })
+  expect(node).toMatchObject({
+    color: own!.color,
+    thickness: LINE_PITCH_PX + LINE_BUNDLE_RIM_PX,
+  })
   expect(over.map(s => [s.walk, s.thickness])).toEqual([
     [0, LANE_LINE_PX / 2],
     [1, LANE_LINE_PX / 2],
   ])
-  // side by side across the node, each off its middle
-  expect(over[0]!.points[0]!.y).not.toBe(over[1]!.points[0]!.y)
+  // side by side about the node's middle, a casing's width apart, so their
+  // casings touch and none of the node's colour shows between them
+  const ys = over.map(s => s.points[0]!.y)
+  expect(Math.abs(ys[0]! - ys[1]!)).toBeCloseTo(
+    LANE_LINE_PX + 2 * LINE_CASING_PX,
+  )
+  expect(ys[0]! + ys[1]!).toBeCloseTo(0)
   // where one walk leaves the reference, its line goes with it
   expect(strokesOf(lines, 'a1+').map(s => s.walk)).toEqual([undefined, 1])
   expect(strokesOf(lines, 'v2+').map(s => s.walk)).toEqual([undefined, 0])
@@ -149,9 +162,9 @@ test("under threads.mark 'line' a node off the reference is thin and light: one 
   })
   expect(lines.casedLines).toBe(true)
   expect(build(specOf()).casedLines).toBeUndefined()
-  // a reference node keeps its colour, as wide as its lanes
+  // a reference node keeps its colour, as wide as its lanes and a rim
   expect(strokesOf(lines, 'v2+')[0]).toMatchObject({
-    thickness: LINE_LANE_PX,
+    thickness: LINE_PITCH_PX + LINE_BUNDLE_RIM_PX,
     color: packAbgr(0x33, 0x66, 0xcc, 255),
   })
   const [taken, line] = strokesOf(lines, 'a1+')
@@ -205,8 +218,8 @@ test("under threads.mark 'line' the batch cuts the nodes' ink where each referen
     })
   const cuts = at(specOf({ mark: 'line' })).joints!
   expect(cuts.map(j => [j.x, j.y, j.halfWidth])).toEqual([
-    [10.25, 0, LINE_LANE_PX],
-    [18.25, 0, LINE_LANE_PX],
+    [10.25, 0, LINE_PITCH_PX + LINE_BUNDLE_RIM_PX],
+    [18.25, 0, LINE_PITCH_PX + LINE_BUNDLE_RIM_PX],
   ])
   expect(at(specOf()).joints).toBeUndefined()
 })
