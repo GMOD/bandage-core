@@ -29,8 +29,9 @@ export function regionLabel(loc: {
 // something on its own — the backbone it skips is sequence some haplotype does
 // not carry — so it says how much and where rather than naming its endpoints.
 // Any other edge names its two ends as the graph joins them, which needs the
-// node's name rather than its id, strand and all. A link a fold drew across
-// sequence the graph leaves out says, in `notInGraph`, how much of whose.
+// node's name rather than its id, strand and all. A link with
+// `ownNotInGraph` says, in `notInGraph`, whose own sequence there the graph
+// leaves out, and how much.
 export function edgeHoverText(
   edge: GraphEdge,
   skip: DeletionEdge | PaddedFoot | undefined,
@@ -60,9 +61,8 @@ export function edgeHoverText(
 
 /**
  * What a hover says of a haplotype's own sequence a link crosses that the
- * graph leaves out, `HG01123#1: 167 kb of its sequence here is not in the
- * graph`: the stretch of its contig between two of its walk records that the
- * walk file holds no step of, which a thread fold draws as that one link
+ * graph leaves out, as a link's `ownNotInGraph` states it: `HG01123#1: 167 kb
+ * of its sequence here is not in the graph`
  *
  * @category Drawing to a canvas
  */

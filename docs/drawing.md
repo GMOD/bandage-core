@@ -262,22 +262,16 @@ the text beside their walk rows ends with `· not compared`.
   ignore and would read as real segments. Export GFA for other tools from a
   fully loaded cut
 
-A fold to threads joins two walk records of a haplotype's contig where the graph
-leaves out the contig between them, as Minigraph-Cactus's clip does, only where
-the gap is at least the fold's threshold, both records' ends state the one
-departure across it from one record's step on the reference to the other's, its
-missing bp are the gap to the base, and the departure turns strand. A departure
-the same way leaves the records apart: with no node for the gap, a link across
-it would read as a deletion of the reference it crosses, or, where the walk
-rejoins where it left, as the reference itself, a thread unbroken along GRCh38
-where HG03017#2 holds 62.8 kb the graph leaves out at chr7:13,506,579. The fold
-holds the gap as a length-only node, so it claims no deletion beside it, and
-draws no node for it: the thread steps across it on one link, `ownNotInGraph` on
-the edge, which is no deletion and whose hover says
-`HG01123#1: 167 kb of its sequence here is not in the graph` (`notInGraphText`).
-Where the departure turns strand, as across an inversion whose alignment broke
-at both breakpoints, that link is a turn, which a layout that holds the
-reference straight lifts and keys like any other
+A fold to threads joins two walk records of a haplotype's contig only where the
+contig between them, with what each holds off the reference at the facing ends,
+is less than the fold's threshold: the fold leaves that out as it does any
+difference that small. A gap of the threshold or more always leaves the records
+apart, drawn as pieces, whichever way the haplotype turns across it. The graph
+holds no node for that sequence, so one link across it would read as the two
+ends touching in the haplotype. At GSTT1 (chr22:23.97 Mb) HG02583#1 holds 15,804
+bp of its own between a record read forward and one read reversed, and at
+chr7:13,506,579 HG03017#2 holds 62.8 kb between two forward records: each is
+drawn as 2 pieces
 
 ## Labels
 

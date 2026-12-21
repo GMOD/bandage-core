@@ -139,11 +139,11 @@ export interface GraphEdge {
   // a skip under the fold that foldVariants kept only because nothing else
   // joins its ends, so it is drawn as a link and not as a deletion
   foldBridge?: boolean
-  // set on a link a thread fold drew in place of sequence the graph leaves
-  // out: the stretch of a haplotype's contig between two of its walk records
-  // that the file holds no step of, as Minigraph-Cactus's clip leaves it.
-  // Each haplotype whose walk crosses it here, by sample#haplotype, and the bp
-  // of its own sequence there. Such a link is no deletion
+  // each haplotype, by sample#haplotype, whose own sequence the graph leaves
+  // out where it crosses this link, and that sequence's bp, which a hover
+  // states (notInGraphText). No fold in this package sets it: a thread fold
+  // leaves two walk records apart across such a gap, since one link would
+  // read as the two ends touching. A host may set it
   ownNotInGraph?: readonly { haplotype: string; bp: number }[]
   // set on a link a thread fold drew into or out of a stretch of the
   // reference it reports an inversion event over: which event, by its index
