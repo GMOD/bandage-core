@@ -278,7 +278,6 @@ export {
   foldedSitesText,
   DRAWN_LARGER,
   NOT_EVERY_CHANGE,
-  STRIP_TICKS,
   genesNamedText,
   graphKey,
   tooSmallText,

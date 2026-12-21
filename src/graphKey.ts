@@ -560,10 +560,6 @@ export interface GraphKeyOptions {
   // places genome-wide where the walk file's changes passed a 10 Mb view's
   // stated bound, 476 were drawn nowhere, most absent from the tier
   coarseTier?: boolean
-  // set where the drawing sits under a host's ruler whose gridlines cross the
-  // reference strip, as a linear view's do: the key says what the strip's
-  // ticks are, which the drawing itself does not draw
-  stripTicks?: boolean
   // false: no entry counts, neither a lifted thread's line, a thickness nor
   // the folded sites, for a host whose own rows give each count; a thread whose
   // colour is one value with a legend title is keyed by that title alone, once
@@ -594,8 +590,6 @@ const ringText = (k: number) => {
       ? `under ${formatBp(under)}`
       : `${formatBp(over)} to ${formatBp(under)}`
 }
-// the host ruler's gridlines, where they cross the reference strip
-export const STRIP_TICKS = "ticks on the strip: the ruler's marks above"
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -1414,7 +1408,6 @@ export function graphKey(
               ),
             },
           },
-          ...(o.stripTicks ? [entry('stripTicks', STRIP_TICKS)] : []),
           ...((
             layout.tubeMap
               ? tubeBoxOffRamp(layout.tubeMap, ramp)
