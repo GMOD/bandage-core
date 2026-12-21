@@ -175,7 +175,7 @@ test('no two tick labels overlap, and where they crowd the round coordinates sta
   expect(placed.map(t => t.coordinate)).toEqual([...kept].sort((a, b) => a - b))
 })
 
-test('a tick stands out from the edge of the reference\'s ink at its point, its label past it on the side clear of other ink, above where both are', () => {
+test("a tick stands out from the edge of the reference's ink at its point, its label past it on the side clear of other ink, above where both are", () => {
   const [up] = place(along(1, 0))
   expect(up!.x1).toBe(20)
   // from the ink's top edge, not its middle, so it crosses no walk's line
