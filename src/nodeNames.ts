@@ -1,4 +1,4 @@
-import { fieldContext, nodeValue } from './grammar/fields'
+import { fieldContext, isNodeField, nodeValue } from './grammar/fields'
 import { polylinePointAt } from './layout/mergeRuns'
 
 import type { GraphSpec } from './grammar/spec'
@@ -38,7 +38,9 @@ export function nodeNames(
     ? []
     : graph.nodes.flatMap(node => {
         // a column's cell as the table writes it, 1.50 and not 1.5
-        const value = node.fields?.[field] ?? nodeValue(node, field, context)
+        const value = isNodeField(field)
+          ? nodeValue(node, field, context)
+          : node.fields?.[field]
         const line = positions[node.id] ?? []
         return value === undefined ||
           value === '' ||

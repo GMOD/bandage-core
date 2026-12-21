@@ -4,7 +4,7 @@ import {
   isLoadedBackbone,
   readsAsReference,
 } from './anchoredNodes'
-import { deletionEdges, detourSpan } from './deletionEdges'
+import { landingPlaces, revisitedSkips } from './deletionEdges'
 import { departureTails } from './gfa/departures'
 import { NODE_PX } from './grammar/channels'
 import { KEPT_ARCH, isLeastCapsule } from './layout/keptArches'
@@ -19,6 +19,7 @@ import { weakMemo } from './util/weakMemo'
 import { MAX_ZOOM } from './zoomLimits'
 
 import type { AnchoredNode } from './anchoredNodes'
+import type { Landing } from './deletionEdges'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, GraphNode, LayoutResult, NodeSegment } from './types'
 import type { EdgeCurves, LaneBand } from './util/edgeCurves'
@@ -271,18 +272,9 @@ function unitsOf(
   }
   // where the reference walks a node more than once, a skip or a site lies at
   // the visits its links join, and not at the node's first
-  const skipped = deletions?.size
-    ? new Map(deletionEdges(graph).map(d => [d.edgeIndex, d]))
-    : undefined
-  const detourOf = detourSpan(graph)
-  const landings = new Map<
-    string,
-    {
-      node: AnchoredNode
-      strand: '+' | '-' | undefined
-      leaving: boolean
-    }[]
-  >()
+  const skipped = deletions?.size ? revisitedSkips(graph) : undefined
+  const placesOf = landingPlaces(graph)
+  const landed: { inside: string; landing: Landing }[] = []
   const skips: Unit[] = []
   const skipBp = new Map<number, number>()
   const referenceLinks = new Map<string, ReferenceLink[]>()
@@ -299,16 +291,16 @@ function unitsOf(
         if (isLoadedBackbone(outside)) {
           component.feet.push({ edge, atEnd: outsideId === to })
           component.refNames.add(outside.stable.refName)
-          pushTo(landings, find(inside), {
-            node: outside,
-            strand: outsideId === from ? fromStrand : toStrand,
-            leaving: outsideId === from,
+          const leaving = outsideId === from
+          const strand = leaving ? fromStrand : toStrand
+          const at = leaving
+            ? leavesAt(outside, strand)
+            : arrivesAt(outside, strand)
+          component.attachments.push(at)
+          landed.push({
+            inside,
+            landing: { node: outside, strand, leaving, at },
           })
-          component.attachments.push(
-            outsideId === from
-              ? leavesAt(outside, fromStrand)
-              : arrivesAt(outside, toStrand),
-          )
           component.ends.add(
             outsideId === from
               ? endTouched(outside, fromStrand, true)
@@ -337,7 +329,7 @@ function unitsOf(
     ) {
       const skip = skipped?.get(edge)
       const attachments = skip
-        ? [skip.start, skip.end]
+        ? [skip.leaves, skip.arrives]
         : [leavesAt(fromNode, fromStrand), arrivesAt(toNode, toStrand)]
       skipBp.set(edge, spread(attachments))
       const walks = new Set<number>()
@@ -373,15 +365,13 @@ function unitsOf(
   // the components no fold can take, which every zoom draws
   const unfoldable: Unit[] = []
   const tails = departureTails(graph)
+  const landings = new Map<string, Landing[]>()
+  for (const { inside, landing } of landed) {
+    pushTo(landings, find(inside), landing)
+  }
   for (const [root, { tied, ends, ...component }] of components) {
-    const [a, b, ...more] = landings.get(root) ?? []
-    const detour =
-      a && b && more.length === 0 && a.leaving !== b.leaving
-        ? detourOf(a.leaving ? a : b, a.leaving ? b : a)
-        : undefined
-    if (detour) {
-      component.attachments = [detour.start, detour.end]
-    }
+    component.attachments =
+      placesOf(landings.get(root) ?? []) ?? component.attachments
     const walks = new Set<number>()
     for (const id of component.nodes) {
       for (const walk of byNode.get(id) ?? []) {

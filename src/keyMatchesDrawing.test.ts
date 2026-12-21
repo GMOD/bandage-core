@@ -305,3 +305,137 @@ test("the position ramp runs over one contig, the region's or the longest, and a
     expect(text).toContain(`off ${contig}'s path`)
   }
 })
+
+test('a site with several links onto a node the reference walks twice is measured at the visits they take', async () => {
+  const bp = {
+    a: 200_000,
+    r: 1000,
+    c: 8000,
+    b: 500_000,
+    d: 200_000,
+    x: 100,
+    y: 100,
+  }
+  const { data } = await drawn([
+    'H\tVN:Z:1.1',
+    ...Object.entries(bp).map(([name, n]) => `S\t${name}\t*\tLN:i:${n}`),
+    ...links(['a>r', 'r>c', 'c>b', 'b>r', 'r>d', 'c>x', 'x>r', 'x>y', 'y>r']),
+    walk('REF', 0, 'chr1', ['a', 'r', 'c', 'b', 'r', 'd'], bp),
+    walk('S1', 1, 'c', ['a', 'r', 'c', 'x', 'r', 'd'], bp),
+    walk('S2', 1, 'c', ['a', 'r', 'c', 'x', 'y', 'r', 'd'], bp),
+  ])
+  expect(keyText(data).filter(text => text.includes('hidden'))).toEqual([])
+})
+
+test('a reference record far from the window steps a repeat drawn in it, and refuses no fold', async () => {
+  const names = ['a', 'b', 'c']
+  const bp = { a: 20_000, b: 20_000, c: 20_000, ins: 4000 }
+  const { data } = await drawn(
+    [
+      'H\tVN:Z:1.1',
+      ...seq(names, 20_000),
+      'S\tins\t*\tLN:i:4000',
+      ...links(['a>b', 'b>c', 'b>ins', 'ins>c']),
+      walk('REF', 0, 'chr1', names, bp),
+      walk('REF', 0, 'chr1', ['ins'], bp, 8_000_000),
+      walk('S1', 1, 'x', ['a', 'b', 'ins', 'c'], bp),
+    ],
+    { transform: [{ type: 'fold', threshold: 1000 }] },
+  )
+  expect(data.fallbacks.map(f => f.code)).not.toContain('fold-nothing')
+})
+
+test('a contig named by an alias takes the position ramp, and the key names the contig it runs over', async () => {
+  const at = (name: string, sn: string, so: number) =>
+    `S\t${name}\t*\tLN:i:1000\tSN:Z:${sn}\tSO:i:${so}\tSR:i:0`
+  const gfa = [
+    'H\tVN:Z:1.0',
+    at('a1', 'chr1', 0),
+    at('a2', 'chr1', 1000),
+    at('b1', 'chr2', 5000),
+    at('b2', 'chr2', 6000),
+    at('b3', 'chr2', 7000),
+    ...links(['a1>a2', 'b1>b2', 'b2>b3', 'a1>b2']),
+  ]
+  for (const region of ['1:1-2000', 'CHR1:1-2000', 'NC_000001.11:1-2000']) {
+    const { data } = await drawn(gfa, { data: { region }, frame: 'drawing' })
+    expect(keyText(data)).toContain('position on chr1')
+  }
+})
+
+test('the classes an ordinal scale names are a column’s cells as the table writes them, and long ids stay names', async () => {
+  const colored = (
+    rows: string,
+    scale: NonNullable<
+      NonNullable<NonNullable<GraphSpec['nodes']>['encoding']>['color']
+    >['scale'],
+  ) =>
+    drawn(
+      pair,
+      {
+        data: { nodes: { url: 'n.tsv' } },
+        nodes: { encoding: { color: { field: 'grp', scale } } },
+      },
+      `node\tgrp\n${rows}\n`,
+    )
+  const range = ['#ff0000', '#00ff00', '#0000ff']
+  const inks = ({ data }: Awaited<ReturnType<typeof colored>>) =>
+    ['a+', 'b+', 'c+'].map(id => data.nodes.color[data.nodes.node.indexOf(id)])
+  const cells = 'a\t1.0\nb\t2.0\nc\t9.0'
+  const stated = { domain: ['1.0', '2.0', '9.0'], range }
+  expect(inks(await colored(cells, { type: 'ordinal', ...stated }))).toEqual(
+    range,
+  )
+  expect(inks(await colored(cells, stated))).toEqual(range)
+  const ids = ['10000000000000001', '10000000000000003', '10000000000000005']
+  const { data } = await colored(`a\t${ids[0]}\nb\t${ids[1]}\nc\t${ids[2]}`, {})
+  expect(data.nodeInfo).toMatchObject({ grp: ids })
+})
+
+test('two lifted walks of one label stay apart in the tables that join on it', async () => {
+  const { data } = await drawn(pair, {
+    walks: [
+      { name: 'S#1', label: 'patient' },
+      { name: 'T#1', label: 'patient' },
+    ],
+  })
+  expect(data.keys.walk).toEqual(['patient', 'patient (2)'])
+})
+
+test("a progress lane's bar is the walk from start to end whatever stretch its scale spans, and a position lane's threshold bar holds every class drawn", async () => {
+  const lane = async (
+    color: NonNullable<
+      NonNullable<NonNullable<GraphSpec['walks']>[number]['encoding']>['color']
+    >,
+  ) => {
+    const { data } = await drawn(pair, {
+      walks: [{ name: 'T#1', encoding: { color } }],
+    })
+    return {
+      key: String(data.keys.stops[0]).split(','),
+      drawn: new Set(
+        data.nodes.color.filter((_, i) => data.nodes.walk[i] !== null),
+      ),
+    }
+  }
+  const range = ['#ff0000', '#0000ff']
+  const { key } = await lane({
+    field: 'progress',
+    scale: { range, domainMin: 0.25, domainMax: 0.5 },
+  })
+  expect([key[0], key[1], key[3], key[6]]).toEqual([
+    '#ff0000',
+    '#ff0000',
+    '#0000ff',
+    '#0000ff',
+  ])
+  const cut = await lane({
+    field: 'position',
+    scale: {
+      type: 'threshold',
+      domain: [1000, 2000],
+      range: ['#ff0000', '#00ff00', '#0000ff'],
+    },
+  })
+  expect(new Set(cut.key)).toEqual(cut.drawn)
+})

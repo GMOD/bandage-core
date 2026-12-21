@@ -134,32 +134,41 @@ export interface LiftedWalk extends WalkHighlight {
   contigScale?: { walk: string; contig: string; start: number; end: number }
 }
 
-// The values a lane channel's ramp runs between: its scale's ends, or for
-// progress under a threshold scale, which has cuts in place of ends, a walk's
-// start and end
-function rampEnds({ field, scale }: ColorChannel<WalkColorField>) {
-  const cuts = scale?.type === 'threshold'
-  const [first, last] = [scale?.domain?.[0], scale?.domain?.at(-1)]
-  const listed = !(cuts && field === 'progress')
-  const { domainMin, domainMax } = cuts ? {} : (scale ?? {})
-  return {
-    lo: domainMin ?? (listed && typeof first === 'number' ? first : 0),
-    hi: domainMax ?? (listed && typeof last === 'number' ? last : 1),
+// The values a lane channel's bar shows, evenly along it: a walk's start to its
+// end for progress, whatever stretch of it the scale spans, since the key says
+// the bar is the walk; for position the scale's ends, or a value in each class
+// a threshold scale cuts
+function barValues({ field, scale }: ColorChannel<WalkColorField>) {
+  const listed = (scale?.domain ?? []).flatMap(v =>
+    typeof v === 'number' ? [v] : [],
+  )
+  if (
+    field === 'position' &&
+    scale?.type === 'threshold' &&
+    listed.length > 0
+  ) {
+    return [listed[0]! - 1, ...listed]
   }
+  const ends = [
+    scale?.domainMin ?? listed[0],
+    scale?.domainMax ?? listed.at(-1),
+  ]
+  const [from = 0, to = 1] = field === 'progress' ? [] : ends
+  return Array.from({ length: 7 }, (_, i) => from + ((to - from) * i) / 6)
 }
 
 // A lane channel's stops at a walk, read off the scale that paints the lane:
 // its one colour, or its ramp
 function channelStops(channel: ColorChannel<WalkColorField>, name: string) {
   const colorAt = laneColorOf(channel)
-  const { lo, hi } = rampEnds(channel)
   const ramps = channel.field === 'progress' || channel.field === 'position'
-  return channel.value !== undefined || !ramps
-    ? [{ offset: 0, abgr: colorAt(name) }]
-    : Array.from({ length: 7 }, (_, i) => ({
-        offset: i / 6,
-        abgr: colorAt(lo + ((hi - lo) * i) / 6),
+  const values = ramps ? barValues(channel) : []
+  return values.length > 0
+    ? values.map((value, i) => ({
+        offset: i / (values.length - 1),
+        abgr: colorAt(value),
       }))
+    : [{ offset: 0, abgr: colorAt(name) }]
 }
 
 // The walks lifted together, reference first and the rest in the order they

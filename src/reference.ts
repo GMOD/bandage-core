@@ -148,43 +148,61 @@ export function graphBackbone(graph: Graph): Backbone | undefined {
     : undefined
 }
 
+// A contig's name with what its aliases differ by left out: the PanSN prefix,
+// the case and a leading `chr`
+const contigKey = (refName: string) =>
+  panSNContig(refName).toLowerCase().replace(/^chr/, '')
+
 // The one contig a position ramp runs over where the backbone lies on several,
-// each counting its bp from 0: the window's, else the one holding the most bp.
-// Undefined for a backbone on one, which the ramp runs over whole
+// each counting its bp from 0: the one the window names, by an alias too, else
+// the one with the most bp in the window, else the one with the most. Undefined
+// for a backbone on one, which the ramp runs over whole
 export function rampContigOf(
   graph: Pick<Graph, 'nodes'>,
-  region?: { refName: string },
+  region?: { refName: string; start?: number; end?: number },
 ) {
-  const bp = new Map<string, number>()
+  const { start: from = -Infinity, end: to = Infinity } = region ?? {}
+  const held = new Map<string, { bp: number; inWindow: number }>()
   for (const node of graph.nodes) {
     if (isBackbone(node)) {
-      const { refName } = node.stable
-      bp.set(refName, (bp.get(refName) ?? 0) + node.length)
+      const { refName, start } = node.stable
+      const { bp, inWindow } = held.get(refName) ?? { bp: 0, inWindow: 0 }
+      const inside = Math.min(start + node.length, to) - Math.max(start, from)
+      held.set(refName, {
+        bp: bp + node.length,
+        inWindow: inWindow + Math.max(0, inside),
+      })
     }
   }
-  const contigs = [...bp.keys()]
-  const longest = contigs.reduce<string | undefined>(
-    (most, name) =>
-      most === undefined || bp.get(name)! > bp.get(most)! ? name : most,
-    undefined,
-  )
+  const contigs = [...held.keys()]
+  const most = contigs.reduce<string | undefined>((best, name) => {
+    const [a, b] = [
+      held.get(name)!,
+      best === undefined ? undefined : held.get(best)!,
+    ]
+    return !b ||
+      a.inWindow > b.inWindow ||
+      (a.inWindow === b.inWindow && a.bp > b.bp)
+      ? name
+      : best
+  }, undefined)
   return contigs.length > 1
     ? ((region &&
         (contigs.find(name => name === region.refName) ??
           contigs.find(
-            name => panSNContig(name) === panSNContig(region.refName),
+            name => contigKey(name) === contigKey(region.refName),
           ))) ??
-        longest)
+        most)
     : undefined
 }
 
-// The backbone's one contig, as the graph names it, else the window's. A
-// host's window may name the contig by an alias, `1` for chr1
+// The backbone's one contig, or the window's of several, as the graph names it:
+// a host's window may name the contig by an alias, `1` for chr1
 function referenceContig(graph: Graph, region?: { refName: string }) {
   const backbone = graphBackbone(graph)
   return backbone?.contigs.length === 1
     ? backbone.contigs[0]!.contig
-    : region && panSNContig(region.refName)
+    : region && panSNContig(rampContigOf(graph, region) ?? region.refName)
 }
 
 // `GRCh38 chr6`: referenceContig's, after the sample a named backbone lies

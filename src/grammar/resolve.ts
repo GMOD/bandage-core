@@ -53,6 +53,7 @@ import {
   isNodeField,
   isRowField,
   nodeValue,
+  withTextColumn,
   walksWhole,
 } from './fields'
 import { inapplicableFallbacks } from './inapplicable.ts'
@@ -192,13 +193,25 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const isNumberField = (field: NodeColumn, { fields }: Context) =>
   isNodeField(field) || fields.numericColumns().has(field)
 
+// Whether a colour scale that states no type says its values are classes: its
+// domain names them, or its scheme is a hue circle, whose two ends are one hue
+const namesClasses = ({ domain, scheme }: ColorScale) => {
+  const name = typeof scheme === 'object' ? scheme.name : scheme
+  return (
+    domain?.some(value => typeof value === 'string') === true ||
+    name === 'wheel' ||
+    name === 'random'
+  )
+}
+
 // A field's values, each once: a node field of the grammar's whose values are
 // all numbers in numeric order, else in code-point order, as a column of the
 // node table holding any text is
 function columnValues(field: NodeColumn, context: Context) {
+  const fields = withTextColumn(context.fields, field)
   const values = [
     ...new Set(
-      nodeValues(field, context).flatMap(value =>
+      nodeValues(field, { ...context, fields }).flatMap(value =>
         value === undefined || value === '' ? [] : [String(value)],
       ),
     ),
@@ -259,7 +272,7 @@ function nodeColor(
       ? 'linear'
       : isNodeField(field)
         ? typeOf(field)
-        : context.fields.numericColumns().has(field)
+        : context.fields.numericColumns().has(field) && !namesClasses(scale)
           ? 'linear'
           : 'ordinal')
   const continuous = type === 'linear' || type === 'log' || type === 'sqrt'

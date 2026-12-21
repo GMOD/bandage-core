@@ -61,9 +61,12 @@ export function fieldContext(
   }
 }
 
-// A number as a table writes one. A code such as 007 is a name
+// A number as a table writes one. A code such as 007 is a name, and so is an
+// id too long for a number to hold every digit of
 const isNumeral = (cell: string) =>
-  /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(cell) && !/^[-+]?0\d/.test(cell)
+  /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(cell) &&
+  !/^[-+]?0\d/.test(cell) &&
+  !(/^[-+]?\d+$/.test(cell) && !Number.isSafeInteger(Number(cell)))
 
 // The node table's columns that hold numbers alone, as a score or a count
 // does, which a channel reads as numbers. A cell left empty has no value
@@ -194,6 +197,20 @@ export const nodeValue = (
   isNodeField(field)
     ? NODE_ACCESSORS[field](node, context)
     : columnValue(node, field, context)
+
+// The fields with a node table column's cells read as the table writes them,
+// 1.0 and not 1, as the classes of an ordinal scale are named
+export const withTextColumn = <F extends FieldContext>(
+  fields: F,
+  column: string | undefined,
+): F =>
+  column !== undefined && fields.numericColumns().has(column)
+    ? {
+        ...fields,
+        numericColumns: () =>
+          new Set([...fields.numericColumns()].filter(c => c !== column)),
+      }
+    : fields
 
 // A node's value in a column of the node table, a number where the column
 // holds numbers alone

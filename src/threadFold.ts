@@ -405,11 +405,26 @@ export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
   const refName = firstNode?.stable?.refName
   const stepsReference = new Set(first?.nodeIds)
   // what follows reads one record of the reference and leaves out what steps
-  // none of its nodes, which would lose all of a reference in pieces but one
+  // none of its nodes, which would lose all of a reference in pieces but one.
+  // A record further off than the pieces are long is not a piece of this
+  // stretch: it steps a repeat drawn here that the reference passes elsewhere
+  const spanOf = (path: GraphPath) => {
+    const start = path.start ?? 0
+    const bp = path.nodeIds.reduce(
+      (sum, id) => sum + (byId.get(id)?.length ?? 0),
+      0,
+    )
+    return { start, end: path.end ?? start + bp, bp }
+  }
+  const near = (path: GraphPath) => {
+    const [a, b] = [spanOf(first!), spanOf(path)]
+    return Math.max(a.start - b.end, b.start - a.end) <= a.bp + b.bp
+  }
   const referencePieces = walked.filter(
     path =>
       pathOrigin(path.name).name === origin &&
-      (path === first || path.nodeIds.some(id => !stepsReference.has(id))),
+      (path === first ||
+        (path.nodeIds.some(id => !stepsReference.has(id)) && near(path))),
   ).length
   if (referencePieces > 1) {
     return {

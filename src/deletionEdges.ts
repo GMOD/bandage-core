@@ -202,6 +202,13 @@ function skipsBetween(
   return forwards ? leavesRight && arrivesLeft : !leavesRight && !arrivesLeft
 }
 
+// A span a link skips, and whether it leaves at the start of it
+interface SkippedSpan {
+  start: number
+  end: number
+  forwards: boolean
+}
+
 // The span a link skips, measured at the reference visits nearest each other
 // whose sides it joins as a deletion would: a link a collapsed repeat's second
 // copy walks joins its nodes there, and abuts, though their first visits lie a
@@ -212,7 +219,7 @@ function skippedSpan(
   to: AnchoredNode,
   pairs: [ReferenceVisit, ReferenceVisit][],
 ) {
-  let best: { start: number; end: number } | undefined
+  let best: SkippedSpan | undefined
   for (const [a, b] of pairs) {
     const forwards = a.start <= b.start
     const span = forwards
@@ -223,7 +230,7 @@ function skippedSpan(
       (!best ||
         Math.abs(span.end - span.start) < Math.abs(best.end - best.start))
     ) {
-      best = span
+      best = { ...span, forwards }
     }
   }
   return best
@@ -472,19 +479,57 @@ export function deletionEdges(cut: SkipGraph): DeletionEdge[] {
   })
 }
 
-// The reference a route off it stands in for, where it leaves `leaving` and
-// comes back on `arriving` and the reference walks either more than once: the
-// span a link from one to the other would skip, at the visits it joins.
-// Undefined where each is walked once, so its one place says it, or where no
-// pair of visits has the route go forwards
-export function detourSpan(graph: SkipGraph) {
+// Where a route leaves the reference and where it comes back on
+interface Detour {
+  leaves: number
+  arrives: number
+}
+
+const detourOf = ({ start, end, forwards }: SkippedSpan): Detour =>
+  forwards ? { leaves: start, arrives: end } : { leaves: end, arrives: start }
+
+// The skips whose ends the reference walks more than once, by edge index: where
+// each leaves the reference and comes back on, at the visits it joins, as
+// deletionEdges measures it. A node walked once lies in one place
+export function revisitedSkips(graph: SkipGraph) {
   const visitsOf = referenceVisits(graph)
-  return (
-    leaving: { node: AnchoredNode; strand?: '+' | '-' },
-    arriving: { node: AnchoredNode; strand?: '+' | '-' },
-  ) =>
-    visitsOf(leaving.node).length > 1 || visitsOf(arriving.node).length > 1
-      ? skippedSpan(
+  const revisited = new Set(
+    graph.nodes.flatMap(node =>
+      isBackbone(node) && visitsOf(node).length > 1 ? [node.id] : [],
+    ),
+  )
+  const links = revisited.size > 0 ? backboneLinks(graph).links : []
+  return new Map(
+    links.flatMap(({ edgeIndex, edge, span }) =>
+      span && (revisited.has(edge.from) || revisited.has(edge.to))
+        ? [[edgeIndex, detourOf(span)] as const]
+        : [],
+    ),
+  )
+}
+
+export interface Landing {
+  node: AnchoredNode
+  strand: '+' | '-' | undefined
+  // whether the link leaves the reference here, or comes back on it
+  leaving: boolean
+  // where it does at the node's first visit
+  at: number
+}
+
+// Where each of a site's links meets the reference. Where the reference walks
+// some of their nodes more than once, a link lies at the visit that takes it
+// to the nearest of the links going the other way, as a skip between the two
+// nodes would; a link with no such visit keeps its node's first. Undefined
+// where each node is walked once, so its one place says it
+export function landingPlaces(graph: SkipGraph) {
+  const visitsOf = referenceVisits(graph)
+  const revisited = ({ node }: Landing) => visitsOf(node).length > 1
+  const between = (leaving: Landing, arriving: Landing) => {
+    const once = !revisited(leaving) && !revisited(arriving)
+    const span = once
+      ? undefined
+      : skippedSpan(
           {
             from: leaving.node.id,
             to: arriving.node.id,
@@ -495,6 +540,32 @@ export function detourSpan(graph: SkipGraph) {
           arriving.node,
           everyVisitPair(leaving.node, arriving.node, visitsOf),
         )
+    return once
+      ? { leaves: leaving.at, arrives: arriving.at }
+      : span && detourOf(span)
+  }
+  return (landings: readonly Landing[]) =>
+    landings.some(revisited)
+      ? landings.map(landing => {
+          let place = landing.at
+          let least = Infinity
+          for (const other of landings) {
+            const detour =
+              other.leaving === landing.leaving
+                ? undefined
+                : landing.leaving
+                  ? between(landing, other)
+                  : between(other, landing)
+            const bp = detour
+              ? Math.abs(detour.arrives - detour.leaves)
+              : Infinity
+            if (detour && bp < least) {
+              least = bp
+              place = landing.leaving ? detour.leaves : detour.arrives
+            }
+          }
+          return place
+        })
       : undefined
 }
 

@@ -7,6 +7,7 @@ import {
   fieldContext,
   nodeValue,
   onPositionContig,
+  withTextColumn,
 } from '../grammar/fields'
 import {
   compileColorScale,
@@ -107,7 +108,11 @@ const flatColor = (channel: ColorChannel | undefined) =>
   channel?.value === undefined ? undefined : cssAbgr(channel.value)
 
 function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
-  const fields = specFields(spec, graph)
+  const nodeColor = spec.nodes?.encoding?.color
+  const fields = withTextColumn(
+    specFields(spec, graph),
+    nodeColor?.scale?.type === 'ordinal' ? nodeColor.field : undefined,
+  )
   const encoding = spec.nodes?.encoding
   const color = encoding?.color
   const colorField = color?.field

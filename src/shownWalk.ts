@@ -18,3 +18,20 @@ export const shownWalkLabel = (
 ) =>
   label ??
   (picked?.length ? picked.map(haplotypeName).join(', ') : labelOf(name))
+
+// Each lifted walk's shownWalkLabel by its name, a repeat with its ordinal, so
+// that tables joined on the label keep two walks of one label apart
+export function shownWalkLabels(
+  walks: readonly Pick<LiftedWalk, 'name' | 'label' | 'picked'>[],
+  labelOf: (name: string) => string,
+) {
+  const seen = new Map<string, number>()
+  return new Map(
+    walks.map(walk => {
+      const label = shownWalkLabel(walk, labelOf)
+      const n = (seen.get(label) ?? 0) + 1
+      seen.set(label, n)
+      return [walk.name, n > 1 ? `${label} (${n})` : label]
+    }),
+  )
+}

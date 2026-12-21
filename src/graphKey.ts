@@ -1427,7 +1427,7 @@ export function graphKey(
   // a node off the reference as drawn: a tube map's box, else a piece of
   // tube, where a square chip matched nothing a force layout draws
   const rampReference =
-    ramp?.positionContig === undefined || o.region
+    ramp?.positionContig === undefined
       ? reference
       : keyReferenceName(
           graph,

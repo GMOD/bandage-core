@@ -64,7 +64,7 @@ import { batchInk } from './renderer/graphPaint'
 import { isMotifSwatch, keyMotif } from './renderer/keyMotifs'
 import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
-import { shownWalkLabel, shownWalkName } from './shownWalk'
+import { shownWalkLabels, shownWalkName } from './shownWalk'
 import { version } from './version'
 import { axisScaleOf } from './viewport'
 import { liftedStops } from './walkEncoding'
@@ -678,12 +678,17 @@ export function figureData(
     ownLengths: [],
   })
   const threadKeys = columns<ThreadKeyRow>({ panel: [], note: [] })
+  const shown = shownWalkLabels(
+    facets?.panels.flatMap(panel => panel.walks) ?? lift?.walks ?? [],
+    labelOf,
+  )
+  const shownOf = (name: string) => shown.get(name) ?? labelOf(name)
   const pushKey = (walk: LiftedWalk, panel: string) => {
     const key = keyText(walk)
     const stops = liftedStops(walk).map(s => abgrHex(s.abgr))
     keys.push({
       panel,
-      walk: shownWalkLabel(walk, labelOf),
+      walk: shownOf(walk.name),
       name: shownWalkName(walk),
       color: walk.encoding.field === 'walk' ? stops[0]! : '',
       note: key.note,
@@ -701,14 +706,9 @@ export function figureData(
     const ordered = facets.panels
       .map((panel, i) => ({ panel, cell: facets.place.cells[i]! }))
       .sort((a, b) => a.cell - b.cell)
-    const titled = new Map<string, number>()
     for (const { panel } of ordered) {
       const walk = panel.walks[0]!
-      const label = shownWalkLabel(walk, labelOf)
-      // a table's rows find their panel by its name, so no two share one
-      const n = (titled.get(label) ?? 0) + 1
-      titled.set(label, n)
-      const name = n > 1 ? `${label} (${n})` : label
+      const name = shownOf(walk.name)
       const firstKeyRow = keys.out.panel.length
       const key = pushKey(walk, name)
       panels.push({
@@ -1343,8 +1343,7 @@ export function figureData(
   })
   const bars = columns<PassBarRow>({ walk: [], bp: [], ownLengths: [] })
   for (const bar of facets ? [] : passBars(lift)) {
-    const lane = lift?.walks.find(w => w.name === bar.walk)
-    const walk = lane ? shownWalkLabel(lane, labelOf) : labelOf(bar.walk)
+    const walk = shownOf(bar.walk)
     bars.push({ walk, bp: bar.bp, ownLengths: bar.ownLengths })
     for (const { ink, ...pass } of bar.passes) {
       passes.push({ walk, ...pass, color: abgrHex(ink) })
