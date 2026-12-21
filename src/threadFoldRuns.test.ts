@@ -659,11 +659,11 @@ test.each(indelFolds())(
       end: 3300,
     })
     expect(graph && walkKey(liftedThread(graph, 'h1#1#ctg1')!)).toMatchObject({
-      scale: 'ctg1:101-3,305 (3.2 kb)',
+      scale: 'ctg1:0.1-3.3 kb (3.2 kb)',
       gaps: '',
     })
     expect(graph && walkKey(liftedThread(graph, 'ref#0#chr')!).scale).toBe(
-      'chr:1-3,000 (3 kb)',
+      'chr:0-3 kb (3 kb)',
     )
   },
 )
