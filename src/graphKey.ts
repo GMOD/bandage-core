@@ -27,6 +27,7 @@ import {
   sharesKey,
   sharesShortKey,
 } from './graphLabels'
+import { KEPT_RINGS } from './layout/drawnScale'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix, panSNSample } from './pansn'
@@ -580,8 +581,19 @@ export const LINE_END_KEY = 'continues outside the region'
 export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
 export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
 // a site a cut's fold kept that the drawing draws larger than its scale, a
-// loop at least the size the collapse folds under, a skip as an arch
-export const DRAWN_LARGER = 'Small changes drawn larger than scale'
+// loop as a ring of KEPT_RINGS by its size, a skip as an arch; the rows after
+// it draw the three rings
+export const DRAWN_LARGER = 'Changes drawn larger than scale, in three sizes'
+
+const ringText = (k: number) => {
+  const under = KEPT_RINGS[k]!.underBp
+  const over = k > 0 ? KEPT_RINGS[k - 1]!.underBp : 0
+  return under === Infinity
+    ? `${formatBp(over)} or more`
+    : over === 0
+      ? `under ${formatBp(under)}`
+      : `${formatBp(over)} to ${formatBp(under)}`
+}
 // the host ruler's gridlines, where they cross the reference strip
 export const STRIP_TICKS = "ticks on the strip: the ruler's marks above"
 export const EXON_INK = hexAbgr(EXON_COLOR)
@@ -1260,7 +1272,18 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
   // the collapse's
   const walkless = hidden.size + o.marks.foldedSites.size
   const keysCounts = o.counts ?? true
-  const enlarged = o.marks.enlarged ? [entry('enlarged', DRAWN_LARGER)] : []
+  const enlarged = o.marks.enlarged
+    ? [
+        entry('enlarged', DRAWN_LARGER),
+        ...KEPT_RINGS.map(({ diameterPx }, k) =>
+          entry(`ring${k}`, ringText(k), {
+            kind: 'ring',
+            ink: REFERENCE_RAMP_ALT_COLOR,
+            px: diameterPx,
+          }),
+        ),
+      ]
+    : []
   return graph.threadFold
     ? [
         ...(keysCounts && hidden.size > 0

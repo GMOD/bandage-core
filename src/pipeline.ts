@@ -4,7 +4,6 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { departureTails } from './gfa/departures'
 import { gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
-import { NODE_PX } from './grammar/channels'
 import { archSeeds } from './layout/archSeeds'
 import {
   routeNodes,
@@ -29,7 +28,6 @@ import { archFlatRoutes } from './layout/routeArches'
 import { smoothChain } from './layout/smoothChains'
 import { smoothPositions } from './layout/smoothPositions'
 import { standClear } from './layout/standClear'
-import { smallSitePx } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
 import { MAX_BAND_PX } from './renderer/walkLanes'
@@ -382,7 +380,9 @@ export async function forceLayout(
             drawnTotal(engineScaling.nodes),
             drawnTotal(engineScaling.nodes.filter(isBackbone)),
             feet,
-            (kept * drawnTotal(engineScaling.nodes.filter(isBackbone))) / 2,
+            kept *
+              KEPT_SKIP_PX *
+              drawnTotal(engineScaling.nodes.filter(isBackbone)),
           ),
         ],
       },
@@ -561,13 +561,14 @@ export function loopFloor(fit?: FitSize) {
 }
 
 // A site a cut's fold kept is drawn whatever its size (levelOfDetail's
-// collapse leaves it), as a loop at least the size under which the collapse
-// folds one at the default tube: the share of the reference that is, as the
-// fit lays the reference across the pane. A skip it kept rises as an arch
-// half that long
+// collapse leaves it), a loop as a ring of KEPT_RINGS: the share of the
+// reference a px of the pane is, as the fit lays the reference across it
 export function keptLoopFloor(fit?: FitSize) {
-  return smallSitePx(NODE_PX) / fitRoom(fitOrAssumed(fit)).width
+  return 1 / fitRoom(fitOrAssumed(fit)).width
 }
+
+// the px a skip a cut's fold kept is drawn at least, as an arch
+export const KEPT_SKIP_PX = 18
 
 export { clampZoom }
 

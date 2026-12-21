@@ -30,6 +30,7 @@ import {
 } from './graphKey'
 import { keyColumnBox } from './keyColumn'
 import { layoutLabels } from './labelLayout'
+import { KEPT_RINGS } from './layout/drawnScale'
 import { polylinePointAt } from './layout/mergeRuns'
 import { layoutModeByValue } from './layoutModes'
 import { withFrequencies } from './nodeWidths'
@@ -2203,6 +2204,20 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(keyLines(500, keptOnly)).toEqual([DRAWN_LARGER])
   const hiddenOnly = { minX: 50, maxX: 350, minY: -1000, maxY: 1000 }
   expect(keyLines(500, hiddenOnly)).toEqual(['2 variants under 500 bp hidden'])
+  // the three rings a kept site is drawn as, each by the sizes it stands for
+  const kept: Graph = { ...SMALL, variantFold: { belowBp: 8 } }
+  const { layout, batch } = drawn(kept, smallSites())
+  const rows = graphKey(kept, layout, {
+    spec: sceneSpec(kept),
+    marks: drawnMarks([batch]),
+  }).flatMap(s => s.entries)
+  const at = rows.findIndex(e => e.text === DRAWN_LARGER)
+  expect(rows.slice(at + 1, at + 4).map(e => [e.text, e.swatch])).toEqual(
+    KEPT_RINGS.map(({ diameterPx }, k) => [
+      ['under 50 kb', '50 kb to 500 kb', '500 kb or more'][k],
+      { kind: 'ring', ink: REFERENCE_RAMP_ALT_COLOR, px: diameterPx },
+    ]),
+  )
 })
 
 // what a host says outside the key of the nodes and skips a drawing folds

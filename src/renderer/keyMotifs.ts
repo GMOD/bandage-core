@@ -7,13 +7,16 @@ export type KeyMotifSwatch =
   | { kind: 'skip'; ink: number }
   | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
+  // a kept site's ring (KEPT_RINGS), `px` across in the drawing
+  | { kind: 'ring'; ink: number; px: number }
 
 export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
 ): swatch is KeyMotifSwatch =>
   swatch?.kind === 'skip' ||
   swatch?.kind === 'turn' ||
-  swatch?.kind === 'lineEnd'
+  swatch?.kind === 'lineEnd' ||
+  swatch?.kind === 'ring'
 
 export const KEY_NODE_INK = packAbgr(210, 210, 214, 255)
 
@@ -147,12 +150,39 @@ function lineEndMotif(ink: number, node: number) {
   }
 }
 
+// A ring as the drawing draws a kept site, at RING_KEY_SHARE of its size,
+// so the three rings keep their proportions within a key row
+const RING_KEY_SHARE = 0.5
+const RING_STROKE_PX = 2.5
+const RING_STEPS = 24
+
+function ringMotif(ink: number, px: number) {
+  const outer = px * RING_KEY_SHARE
+  const r = (outer - RING_STROKE_PX) / 2
+  const centre = outer / 2
+  return {
+    width: Math.ceil(outer),
+    blocks: [],
+    strokes: [
+      stroke(
+        Array.from({ length: RING_STEPS + 1 }, (_, k) => ({
+          x: centre + r * Math.cos((2 * Math.PI * k) / RING_STEPS),
+          y: r * Math.sin((2 * Math.PI * k) / RING_STEPS),
+        })),
+        { ink, width: RING_STROKE_PX, round: true },
+      ),
+    ],
+  }
+}
+
 export const keyMotif = (swatch: KeyMotifSwatch) =>
   swatch.kind === 'skip'
     ? skipMotif(swatch.ink)
     : swatch.kind === 'turn'
       ? turnMotif(swatch.ink)
-      : lineEndMotif(swatch.ink, swatch.node)
+      : swatch.kind === 'ring'
+        ? ringMotif(swatch.ink, swatch.px)
+        : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>
 export type KeyMotifBlock = KeyMotif['blocks'][number]

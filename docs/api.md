@@ -118,6 +118,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `laidOutGraph(source, name, given, nodeTable)` | The graph and the layout a graph spec asks for, from GFA text or a region read from a walk file, its `transform` run before layout, to pass to `figureSvg` or `figureData`. It throws an error for a spec the grammar does not read and a `layout.mode` that draws no nodes |
 | `PICK_COLUMN_PX` (`foldedCut`) | The px of the view each column a fold to `auto` picks a site in spans, and the px a reread site's landings span from which it is kept whole |
 | `columnPick(foldBelowBp)` (`foldedCut`) | The pick of a fold to `auto` under `foldBelowBp`, its columns as wide in bp as PICK_COLUMN_PX px of the view the fold was sized for |
+| `KEPT_RINGS` (`layout/drawnScale`) | The rings a site a cut's fold kept is drawn at least as, by its size: the larger of its own bp and the reference between where it lands. Each is `diameterPx` across, from sites under `underBp`, so that a site of 500 kb stands out from one of a few kb where neither is a px to scale |
 | `specFigureInputs(source, name, spec, genesOf, nodeTable)` (`specFigure`) | What bandage-figure hands `figureSvg`: the laid-out graph and the strip's walk rows, kept and sorted as `rows` says |
 <!-- prettier-ignore-end -->
 <!-- end generated: Figures -->

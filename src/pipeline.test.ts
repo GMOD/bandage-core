@@ -425,7 +425,7 @@ test('under compress a 100 kb run off the reference draws at least the loop floo
   expect(compressed).toBeLessThan((await ownDrawn(g, 'auto')) / 3)
 })
 
-test('under the proportional spread a loop a cut fold kept draws at least the kept floor, and the same loop with no fold draws its own length', async () => {
+test('under the proportional spread a loop a cut fold kept draws at least its kept ring round, the larger site the larger ring, and the same loop with no fold draws its own length', async () => {
   // 2 kb insertions every 200 kb of 10 Mb of reference: 0.2 px each drawn
   // to scale
   const node = (id: string, length: number, start: number, rank: number) => ({
@@ -435,18 +435,24 @@ test('under the proportional spread a loop a cut fold kept draws at least the ke
     depth: 1,
     stable: { refName: 'chr1', start, rank },
   })
-  const reference = Array.from({ length: 50 }, (_, i) =>
+  const backbone = Array.from({ length: 50 }, (_, i) =>
     node(`r${i}`, 200_000, i * 200_000, 0),
   )
-  const insertions = reference.slice(1).map((_, i) => node(`a${i}`, 2000, 0, 1))
+  const insertions = backbone.slice(1).map((_, i) => node(`a${i}`, 2000, 0, 1))
+  // and a 600 kb one, 6% of the reference to scale, under its 30 px ring
+  const big = node('big', 600_000, 0, 2)
   const g: Graph = {
     name: 'kept',
-    nodes: [...reference, ...insertions],
-    edges: insertions.flatMap((a, i) => [
-      { from: `r${i}`, to: `r${i + 1}` },
-      { from: `r${i}`, to: a.id },
-      { from: a.id, to: `r${i + 1}` },
-    ]),
+    nodes: [...backbone, ...insertions, big],
+    edges: [
+      ...insertions.flatMap((a, i) => [
+        { from: `r${i}`, to: `r${i + 1}` },
+        { from: `r${i}`, to: a.id },
+        { from: a.id, to: `r${i + 1}` },
+      ]),
+      { from: 'r20', to: 'big' },
+      { from: 'big', to: 'r21' },
+    ],
   }
   // each insertion's drawn length, and the reference's, in the layout's units
   const drawn = async (laid: Graph) => {
@@ -458,19 +464,23 @@ test('under the proportional spread a loop a cut fold kept draws at least the ke
         (least, a) => Math.min(least, arcLength(nodePositions[a.id])),
         Infinity,
       ),
-      reference: reference.reduce(
+      big: arcLength(nodePositions.big),
+      reference: backbone.reduce(
         (sum, r) => sum + arcLength(nodePositions[r.id]),
         0,
       ),
     }
   }
+  const ring = (px: number, reference: number) =>
+    keptLoopFloor() * Math.PI * px * reference
   const plain = await drawn(g)
-  expect(plain.shortest).toBeLessThan(keptLoopFloor() * plain.reference)
+  expect(plain.shortest).toBeLessThan(ring(12, plain.reference))
+  expect(plain.big).toBeLessThan(ring(30, plain.reference))
   const kept = await drawn({ ...g, variantFold: { belowBp: 50_000 } })
   // the engine lays a loop's length in whole segments, a little short of it
-  expect(kept.shortest).toBeGreaterThanOrEqual(
-    0.85 * keptLoopFloor() * kept.reference,
-  )
+  expect(kept.shortest).toBeGreaterThanOrEqual(0.85 * ring(12, kept.reference))
+  expect(kept.shortest).toBeLessThan(ring(20, kept.reference))
+  expect(kept.big).toBeGreaterThanOrEqual(0.85 * ring(30, kept.reference))
   expect(kept.shortest).toBeGreaterThan(5 * plain.shortest)
 })
 

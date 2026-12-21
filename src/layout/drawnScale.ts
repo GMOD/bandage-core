@@ -230,10 +230,11 @@ function shareOut(total: number, bps: number[]) {
 // the law is concave and each run is floored on its own.
 //
 // `keptFloor`, under the proportional law, is the share of the reference's
-// drawn length every loop is drawn at least: a cut's fold kept each site
+// drawn length a px of the fitted pane is: a cut's fold kept each site
 // standing to be drawn (Graph.variantFold), and a loop shorter than a few px
-// would draw none. A loop under it is lifted to it, its runs sharing it by bp,
-// and every other node keeps its proportional length.
+// would draw none, so each loop is drawn at least its kept ring round
+// (KEPT_RINGS), its runs sharing that by bp, and every other node keeps its
+// proportional length.
 export function layoutScaling(
   graph: Graph,
   spread: NodeLengthSpread = PROPORTIONAL_SPREAD,
@@ -290,31 +291,85 @@ export function layoutScaling(
   }
 }
 
-// The proportional scaling with each loop drawn at least `keptFloor` of the
-// reference's drawn length; the graph's own nodes where no loop is under it
+/**
+ * The rings a site a cut's fold kept is drawn at least as, by its size: the
+ * larger of its own bp and the reference between where it lands. Each is
+ * `diameterPx` across, from sites under `underBp`, so that a site of 500 kb
+ * stands out from one of a few kb where neither is a px to scale
+ *
+ * @category Figures
+ */
+export const KEPT_RINGS = [
+  { underBp: 50_000, diameterPx: 12 },
+  { underBp: 500_000, diameterPx: 20 },
+  { underBp: Infinity, diameterPx: 30 },
+] as const
+
+// The ring a kept site of `bp` is drawn at least as
+export const keptRing = (bp: number) =>
+  KEPT_RINGS.find(ring => bp < ring.underBp) ?? KEPT_RINGS.at(-1)!
+
+// Each loop's size as KEPT_RINGS reads it: its own bp, or the reference
+// between its outermost landings where that is more
+function loopSizes(graph: Graph, loops: readonly GraphNode[][]) {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const loopOf = new Map(
+    loops.flatMap((loop, k) => loop.map(node => [node.id, k] as const)),
+  )
+  const lo = loops.map(() => Infinity)
+  const hi = loops.map(() => -Infinity)
+  for (const { from, to, fromStrand, toStrand } of graph.edges) {
+    const a = byId.get(from)
+    const b = byId.get(to)
+    const land = (k: number | undefined, at: number) => {
+      if (k !== undefined) {
+        lo[k] = Math.min(lo[k]!, at)
+        hi[k] = Math.max(hi[k]!, at)
+      }
+    }
+    if (a && b && isBackbone(a) && !isBackbone(b)) {
+      land(loopOf.get(to), a.stable.start + (fromStrand === '-' ? 0 : a.length))
+    } else if (a && b && isBackbone(b) && !isBackbone(a)) {
+      land(loopOf.get(from), b.stable.start + (toStrand === '-' ? b.length : 0))
+    }
+  }
+  return loops.map((loop, k) =>
+    Math.max(
+      loop.reduce((sum, node) => sum + node.length, 0),
+      hi[k]! > lo[k]! ? hi[k]! - lo[k]! : 0,
+    ),
+  )
+}
+
+// The proportional scaling with each loop drawn at least its kept ring
+// round (KEPT_RINGS), `keptFloor` being the share of the reference's drawn
+// length a px is; the graph's own nodes where no loop is under its ring
 function keptLoopsLifted(
   graph: Graph,
   opts: BandageScaleOpts,
   keptFloor: number,
 ): LayoutScaling {
   const drawn = (bp: number) => drawnNodeLength(opts, bp)
-  const floor =
+  const perPx =
     keptFloor *
     graph.nodes
       .filter(isBackbone)
       .reduce((sum, node) => sum + drawn(node.length), 0)
   const lifted = new Map<string, number>()
-  for (const loop of loopsOf(graph)) {
+  const loops = loopsOf(graph)
+  const sizes = loopSizes(graph, loops)
+  loops.forEach((loop, k) => {
+    const floor = perPx * Math.PI * keptRing(sizes[k]!).diameterPx
     if (loop.reduce((sum, node) => sum + drawn(node.length), 0) < floor) {
       const shares = shareOut(
         floor,
         loop.map(node => node.length),
       )
-      loop.forEach((node, k) => {
-        lifted.set(node.id, Math.max(shares[k]!, drawn(node.length)))
+      loop.forEach((node, j) => {
+        lifted.set(node.id, Math.max(shares[j]!, drawn(node.length)))
       })
     }
-  }
+  })
   if (lifted.size === 0) {
     return { nodes: graph.nodes, opts }
   }
