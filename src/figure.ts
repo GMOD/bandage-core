@@ -183,13 +183,23 @@ const swatchPx = (swatch: GraphKeySwatch | undefined) =>
         ? Math.max(SWATCH_PX, keyMotif(swatch).width)
         : SWATCH_PX
 
-function headsSwatchSvg(ink: number, haloed: boolean) {
+function headsSwatchSvg(ink: number, haloed: boolean, against = false) {
   const width = haloed ? LANE_HEAD_MIN_PX : SWATCH_LANE_PX
   const length = width * LANE_HEAD_LENGTH
-  const d = (haloed ? [length, SWATCH_PX] : [SWATCH_PX - 1])
+  const tips = haloed ? [length, SWATCH_PX] : [SWATCH_PX - 1]
+  const d = tips
+    // heads that point back along the line stand where the others do, turned
+    .map(x => (against ? x - length : x))
     .map(x => {
       const [tip, left, notch, right] = arrowheadOutline(
-        { x, y: 9, angle: 0, length, halfWidth: width / 2, color: ink },
+        {
+          x,
+          y: 9,
+          angle: against ? Math.PI : 0,
+          length,
+          halfWidth: width / 2,
+          color: ink,
+        },
         { scaleX: 1, scaleY: 1, translateX: 0, translateY: 0, dpr: 1 },
       )
       return `M${[tip, left, notch, right].map(p => `${+p.x.toFixed(1)},${+p.y.toFixed(1)}`).join('L')}Z`
@@ -246,7 +256,7 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
         )
         .join('')
     case 'heads':
-      return headsSwatchSvg(swatch.ink, swatch.haloed)
+      return headsSwatchSvg(swatch.ink, swatch.haloed, swatch.against)
   }
 }
 

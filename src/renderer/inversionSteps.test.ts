@@ -194,11 +194,14 @@ test.each(INVERTED)(
     const stepped = strokes.filter(s => s.stepped)
     const hits = stepped.flatMap(step => {
       const others = strokes.filter(s => s.walk !== step.walk)
-      const far = most(
-        step.points.map(p => Math.abs(p.y - stepped[0]!.points[0]!.y)),
-      )
+      // its points farthest off the band its own thread lies on, the step's
+      // top: a step over another's stands on straight sides, so a stepped
+      // stroke may begin at its top
+      const band = strokes.find(s => !s.stepped && s.walk === step.walk)!
+        .points[0]!.y
+      const far = most(step.points.map(p => Math.abs(p.y - band)))
       return step.points
-        .filter(p => Math.abs(p.y - stepped[0]!.points[0]!.y) === far)
+        .filter(p => Math.abs(p.y - band) === far)
         .filter(p =>
           others.some(o =>
             o.points.some(
@@ -460,3 +463,26 @@ test.each(['flna', 'chrX-101.61', 'rhd'])(
     expect(batch.edgeCurves.some(e => e.turnArc)).toBe(false)
   },
 )
+
+test('a run nested in a longer run steps under the longer step, both over the band, as brackets nest', () => {
+  const drawn = drawnWindow('chr12-86.85', STEP)
+  const stepped = lanes(drawn).filter(s => s.stepped)
+  const band = lanes(drawn).find(s => !s.stepped)!.points[0]!.y
+  // screen y grows down: every step point is on the band or over it
+  const tops = new Map<number, number>()
+  for (const { walk, points } of stepped) {
+    for (const p of points) {
+      expect(p.y).toBeLessThanOrEqual(band + 8)
+      tops.set(walk, Math.min(tops.get(walk) ?? Infinity, p.y))
+    }
+  }
+  const reach = (walk: number) => {
+    const xs = stepped
+      .filter(s => s.walk === walk)
+      .flatMap(s => s.points.map(p => p.x))
+    return most(xs) - least(xs)
+  }
+  const [inner, outer] = [...tops.keys()].sort((a, b) => reach(a) - reach(b))
+  expect(reach(outer!)).toBeGreaterThan(2 * reach(inner!))
+  expect(tops.get(outer!)!).toBeLessThan(tops.get(inner!)! - 8)
+})

@@ -36,6 +36,7 @@ import {
   yToXOf,
 } from '../util/geometry'
 import { pushTo } from '../util/groups'
+import { maxOf, minOf } from '../util/minMax'
 import { weakMemo } from '../util/weakMemo'
 import { linksAlongNodes } from './alongNodes'
 import {
@@ -328,30 +329,34 @@ function arrowheadFor({
   }
 }
 
+// how far a run reaches on screen, whichever way its strokes are read
+function spanOf(ends: readonly Point[]) {
+  const xs = ends.map(p => p.x)
+  const ys = ends.map(p => p.y)
+  return Math.hypot(maxOf(xs) - minOf(xs), maxOf(ys) - minOf(ys))
+}
+
 // The heads of a lifted turn's lane (util/edgeCurves.ts liftTurns): one at the
 // middle of its flat top, or two past TURN_TWO_HEADS_PX, each pointing against
-// the reference, the way the stretch under it is read
+// the reference, the way the stretch under it is read. `top` runs the way the
+// reference does.
 const TURN_TWO_HEADS_PX = 300
 
 function turnLaneHeads({
-  curves,
-  alongReference,
+  top,
   edgeHalfWidth,
   scale,
   yToX,
   color,
 }: {
-  curves: BezierCurve[]
-  alongReference: boolean
+  top: BezierCurve
   edgeHalfWidth: number
   scale: number
   yToX: number
   color: number
 }): Arrowhead[] {
-  const top = curves[Math.floor(curves.length / 2)]!
-  const back = alongReference ? 1 : -1
-  const dx = (top.x0 - top.x1) * scale * back
-  const dy = (top.y0 - top.y1) * scale * yToX * back
+  const dx = (top.x0 - top.x1) * scale
+  const dy = (top.y0 - top.y1) * scale * yToX
   const flat = Math.hypot(dx, dy)
   if (flat <= 0) {
     return []
@@ -2269,12 +2274,19 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const steps: Step[] = []
     const piecesNear = nearby(pieces)
     const unlitNear = nearby([...nodeLines.values(), ...links])
-    for (const run of runs) {
-      const { lane } = run
-      const own = new Set(run.steps.map(({ id }) => id))
-      const ends = run.strokes.flatMap(({ points }) =>
+    // the shortest run first, so that a run nested in a longer one's stretch
+    // steps under the longer one's step as brackets nest, and neither's sides
+    // cross the other
+    const endsOf = (run: (typeof runs)[number]) =>
+      run.strokes.flatMap(({ points }) =>
         [points[0]!, points.at(-1)!].map(toPx),
       )
+    const shortestFirst = runs
+      .map(run => ({ run, ends: endsOf(run) }))
+      .toSorted((a, b) => spanOf(a.ends) - spanOf(b.ends))
+    for (const { run, ends } of shortestFirst) {
+      const { lane } = run
+      const own = new Set(run.steps.map(({ id }) => id))
       if (!longEnough(ends)) {
         continue
       }
@@ -2746,8 +2758,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         } else if (showArrows) {
           const start = arrows.length
           for (const head of turnLaneHeads({
-            curves: sharedCurves.get(ei)!,
-            alongReference: turn.along,
+            top: turn.top,
             edgeHalfWidth: edgeThickness,
             scale,
             yToX,

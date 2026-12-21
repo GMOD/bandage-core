@@ -28,9 +28,9 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   // links that turn strand, lifted off the reference they would lie along
   readonly turnArcs = new Set<number>()
   // each of those, by the lane it draws, which carries one set of heads
-  // whichever of its links is drawn, and whether the link runs the way the
-  // reference does, so that the heads point from its end to its start
-  readonly turnHeads = new Map<number, { lane: number; along: boolean }>()
+  // whichever of its links is drawn, and the lane's flat top, run the way the
+  // reference does, which the heads point against
+  readonly turnHeads = new Map<number, { lane: number; top: BezierCurve }>()
   // of those, the links of a lane over a stretch that shares reference with
   // another lane's: a count named beside one of them could be read of either
   readonly turnShared = new Set<number>()
@@ -394,6 +394,11 @@ export const TURN_LANE_PX = ALONG_ARCH_PX
 // (renderer/inversionSteps.ts)
 const TURN_LEAN_PX = 10
 const TURN_HEAD_ROOM_PX = 8
+// how far from the stretch's end a link's own foot may stand and its side
+// still lean to it; past that the link also skips reference, and an arch this
+// high goes on to its foot
+const TURN_LEG_REACH_PX = 12
+const TURN_SKIP_RISE_PX = 9
 // a stretch drawn shorter than this gets no lane: there is no room on it for
 // the head that tells it from a skip
 export const TURN_MIN_PX = 12
@@ -630,7 +635,15 @@ function liftTurns(
     }
   }
   const laned: { lo: number; hi: number; level: number; links: number[] }[] = []
-  for (const both of turnLanes(turns)) {
+  // the shortest stretch first, so that an inversion nested in another's
+  // stretch has the lower lane, as brackets nest, and neither's sides cross
+  const stretchOf = (links: readonly Turn[]) =>
+    links.reduce((least, t) => Math.min(least, t.hi), Infinity) -
+    links.reduce((most, t) => Math.max(most, t.lo), -Infinity)
+  const shortestFirst = turnLanes(turns).toSorted(
+    (a, b) => stretchOf(a) - stretchOf(b),
+  )
+  for (const both of shortestFirst) {
     const from = both.reduce((a, b) => (b.lo > a.lo ? b : a))
     const to = both.reduce((a, b) => (b.hi < a.hi ? b : a))
     // a level over each lane of another stretch this one shares reference with
@@ -671,14 +684,43 @@ function liftTurns(
       at(length - shoulder - third, high),
       topHi,
     )
-    // Each link keeps its own feet: where one also skips reference at the
-    // stretch's edge, its leg leans from the lane's end over what it skips to
-    // the node it joins
+    // Each link keeps its own feet. Where one also skips reference at the
+    // stretch's edge, its side still stands at the stretch's end, and a low
+    // arch, a skip's mark, goes on from there over what it skips to the node
+    // it joins: a leg leaning all that way drew the lane as long as the
+    // stretch and the skip together. `foot` is the link's own, `end` the
+    // lane's on the band, `corner` the top's.
+    const legOf = (foot: At, end: At, corner: At) => {
+      const far = Math.hypot(
+        (foot.x - end.x) * axis.scaleX,
+        (foot.y - end.y) * axis.scaleY,
+      )
+      return far <= TURN_LEG_REACH_PX
+        ? [straight(foot, corner)]
+        : [
+            // over the band as the lane is, whichever way the arch runs
+            ...lowArchOf(
+              [straight(foot, end)],
+              axis,
+              Math.min(TURN_SKIP_RISE_PX, far / 3) *
+                up *
+                (Math.sign(
+                  (end.x - foot.x) * axis.scaleX * ux +
+                    (end.y - foot.y) * axis.scaleY * uy,
+                ) || 1),
+            ),
+            straight(end, corner),
+          ]
+    }
     for (const { ei, along, loAt, hiAt } of both) {
-      const lifted = [straight(loAt, topLo), top, straight(topHi, hiAt)]
+      const lifted = [
+        ...legOf(loAt, origin, topLo),
+        top,
+        ...legOf(hiAt, to.hiAt, topHi).toReversed().map(turnedRound),
+      ]
       curves.set(ei, along ? lifted : lifted.toReversed().map(turnedRound))
       curves.turnArcs.add(ei)
-      curves.turnHeads.set(ei, { lane, along })
+      curves.turnHeads.set(ei, { lane, top })
     }
   }
   for (const lane of laned) {

@@ -112,23 +112,26 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   that turns over one stretch shares its lane (`turnLanes`): a fold's inversion
   event names its two links, other links pair with the one whose span is closest
   to their own, and a link over nearly the same stretch as a lane joins it, as
-  where an inversion's link out goes on to two nodes a bp apart. An inversion
-  nested in another's stretch has its own lane, 12 px higher (`TURN_LEVEL_PX`).
-  The links share the lane's flat top and each keeps its own feet, so where one
-  also skips reference at the stretch's edge its leg leans over what it skips.
-  The lane's heads are drawn once, by whichever of its links is drawn. A lit
-  thread does not ride the lane: it reads the stretch along the band, or takes
-  its step, and the lane is drawn behind it as every link it leaves is, unless a
-  step stands for it. A round arch is a skip's, so an inversion and a deletion
-  differ in shape. Where a fold to threads reports an inversion event over the
-  stretch and both its links are drawn, the lane is named over its middle,
-  `inversion, 1 of 8 hap.`: the haplotypes shown that carry it, of those shown
-  aside from the reference (`inversion` on the links). A lane over a stretch
-  that shares reference with another lane's is not named, since the count could
-  be read of either. The key's row, `inversion`, its swatch the band with the
-  lane and its head, shows wherever a lane or a step is drawn. FMMM bends the
-  stretch away from the links, which keep their course there at any zoom, with
-  no key row (`liftTurns`)
+  where an inversion's link out goes on to two nodes a bp apart. Lanes over
+  stretches that share reference nest as brackets do: the shorter stretch's is
+  the lower, the longer's 12 px higher (`TURN_LEVEL_PX`), so their sides do not
+  cross. The links share the lane's flat top and each keeps its own feet: where
+  one also skips reference at the stretch's edge, more than 12 px of it, its
+  side still stands at the stretch's end and a low arch, a skip's mark, goes on
+  from there to the node it joins. The lane's heads are drawn once, by whichever
+  of its links is drawn. A lit thread does not ride the lane: it reads the
+  stretch along the band, or takes its step, and the lane is drawn behind it as
+  every link it leaves is, unless a step stands for it. A round arch is a
+  skip's, so an inversion and a deletion differ in shape. Where a fold to
+  threads reports an inversion event over the stretch and both its links are
+  drawn, the lane is named over its middle, `inversion, 1 of 8 hap.`: the
+  haplotypes shown that carry it, of those shown aside from the reference
+  (`inversion` on the links). A lane over a stretch that shares reference with
+  another lane's is not named, since the count could be read of either. The
+  key's row, `inversion`, its swatch the band with the lane and its head, shows
+  wherever a lane or a step is drawn. FMMM bends the stretch away from the
+  links, which keep their course there at any zoom, with no key row
+  (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,
@@ -518,10 +521,11 @@ the spec's `walks` lifts) shows it.
   backwards
 - `step`: the thread leaves the band at the run's first base, runs above it and
   rejoins it at the run's last base. The step is exactly as long as the run is
-  drawn. Where a link, a node or another thread's step is in the way above, it
-  stands a level further out, 12 px, on straight sides, up to three levels; it
-  goes below the band only where none of those is clear, as a step nested in a
-  longer one's stretch, whose sides would cross the longer one
+  drawn. Runs are stepped shortest first, and where a link, a node or another
+  thread's step is in the way above, a step stands a level further out, 12 px,
+  on straight sides, up to three levels, so a run nested in a longer one steps
+  under the longer one's step as brackets nest. It goes below the band only
+  where none of those levels is clear
 - Under `step` the heads say which way each lit thread runs: one on the step, or
   two past 300 px, one on each other lit thread straight across from it, and one
   on every lit thread just outside each end of the run. The key names them

@@ -137,7 +137,8 @@ export type GraphKeySwatch =
   // a lane's threads side by side, one per pass through a node
   | { kind: 'threads'; ink: number }
   // heads along a lane
-  | { kind: 'heads'; ink: number; haloed: boolean }
+  // `against`: the heads point back along the line, as those it keys do
+  | { kind: 'heads'; ink: number; haloed: boolean; against?: true }
 
 // An entry with no swatch is a note on the drawing
 export interface GraphKeyEntry {
@@ -1477,7 +1478,12 @@ export function graphKey(
           entry(
             'lane-heads',
             o.marks.headsAlong ? LANE_HEADS_KEY : LANE_HEADS_AGAINST_KEY,
-            { kind: 'heads', ink: THREAD_INK, haloed: o.marks.headsHaloed },
+            {
+              kind: 'heads',
+              ink: THREAD_INK,
+              haloed: o.marks.headsHaloed,
+              ...(o.marks.headsAlong ? {} : { against: true as const }),
+            },
           ),
         ]
       : []),

@@ -435,17 +435,23 @@ test('the links into and out of the inversion share one flat lane over the stret
   }
   // the link out also skips reference at the stretch's edge: the two share
   // the lane's flat top, which ends where the stretch does, and each keeps
-  // its own feet, so the link out's leg leans over what it skips
+  // its own feet, the link out's a skip's arch away from the lane's end
   const lanes = batch.edgeCurves.filter(stroke => stroke.turnArc)
-  const [a, b] = lanes.map(stroke =>
-    [stroke.curves[1]!.x0, stroke.curves[1]!.x1].sort((p, q) => p - q),
-  )
+  const flat = (c: (typeof lanes)[number]['curves'][number]) =>
+    c.y0 === c.y1 && c.cy0 === c.y0 && c.cy1 === c.y0
+  const [a, b] = lanes.map(stroke => {
+    const top = stroke.curves.find(flat)!
+    return [top.x0, top.x1].sort((p, q) => p - q)
+  })
   expect(a).toEqual(b)
   const feet = lanes.map(stroke =>
     [stroke.curves[0]!.x0, stroke.curves.at(-1)!.x1].sort((p, q) => p - q),
   )
   expect(Math.abs(feet[0]![0]! - feet[1]![0]!)).toBeGreaterThan(10)
   expect(Math.abs(feet[0]![1]! - feet[1]![1]!)).toBeGreaterThan(10)
+  // a link that skips has its arch beside the lane, and one that does not
+  // only the lane's two sides and its top
+  expect(lanes.map(stroke => stroke.curves.length)).toEqual([4, 4])
 })
 
 test('the inversion is named over its lane with how many of the haplotypes shown carry it, and a turn the fold reports no inversion for is not', async () => {

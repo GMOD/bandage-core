@@ -21,6 +21,11 @@ import { axisScaleOf } from './viewport'
 
 import type { LayoutEngine } from './pipeline'
 import type { GraphEdge } from './types'
+import type { BezierCurve } from './util/geometry'
+
+// a lane's flat top among its link's curves: the one that lies level
+const topOf = (curves: readonly BezierCurve[]) =>
+  curves.find(c => c.y0 === c.y1 && c.cy0 === c.y0 && c.cy1 === c.y0)!
 
 // FLNA-EMD on the hosted HPRC graph, folded, as the stress engine lays it
 // (flna) and as FMMM does (flna-fmmm), drawn `width` by 400 with no walk lit:
@@ -89,9 +94,7 @@ function unlit(
   const heads = [...batch.arrowRuns].flatMap(([ei, run]) => {
     const strokes = batch.edgeCurveRuns.get(ei)
     const stroke = strokes && batch.edgeCurves[strokes.start]
-    const top = stroke?.turnArc
-      ? stroke.curves[Math.floor(stroke.curves.length / 2)]
-      : undefined
+    const top = stroke?.turnArc ? topOf(stroke.curves) : undefined
     return top
       ? batch.arrows.slice(run.start, run.start + run.count).map(head => ({
           angle: head.angle,
@@ -114,7 +117,7 @@ test('under stress the two links turning FLNA-EMD round share one lane over the 
   expect(turns.every(t => t.turnArc)).toBe(true)
   // one flat top for both, each link's feet its own
   const tops = turns.map(t =>
-    [t.curves[1]!.x0, t.curves[1]!.x1].sort((p, q) => p - q),
+    [topOf(t.curves).x0, topOf(t.curves).x1].sort((p, q) => p - q),
   )
   expect(tops[0]).toEqual(tops[1])
 })
@@ -183,7 +186,7 @@ test('one inversion whose link out goes on to two nodes a bp apart is one lane, 
     new Set([TURN_LANE_PX]),
   )
   const tops = turns.map(t =>
-    [t.curves[1]!.x0, t.curves[1]!.x1].sort((p, q) => p - q).join(),
+    [topOf(t.curves).x0, topOf(t.curves).x1].sort((p, q) => p - q).join(),
   )
   expect(new Set(tops).size).toBe(1)
   expect(turns.some(t => t.turnShared)).toBe(false)
