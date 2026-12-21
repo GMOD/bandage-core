@@ -31,7 +31,14 @@ export interface GenePin {
   exons: string
   // the same stretches per node, for a drawing sized to each node, as a path
   // and as points
-  exonsByNode: { nodeId: string; d: string; stretches: NodeSegment[][] }[]
+  // each exon's stretch of drawn node, and where known its bp, which an
+  // enlarged node draws longer than its scale
+  exonsByNode: {
+    nodeId: string
+    d: string
+    stretches: NodeSegment[][]
+    bps?: number[]
+  }[]
   // every node the gene lies over, the only ones its name may cover
   nodeIds: ReadonlySet<string>
   // the stretch of each drawn node the gene lies over, as fractions along
@@ -392,6 +399,7 @@ export function genePins(
       covered += Math.min(nodeEnd, gene.end) - Math.max(nodeStart, gene.start)
       const nodeParts: string[] = []
       const stretches: NodeSegment[][] = []
+      const bps: number[] = []
       for (const [k, exon] of gene.exons.entries()) {
         const a = Math.max(exon.start, nodeStart)
         const b = Math.min(exon.end, nodeEnd)
@@ -411,6 +419,7 @@ export function genePins(
         }
         nodeParts.push(svgPath(stretch))
         stretches.push(stretch)
+        bps.push(b - a)
       }
       if (nodeParts.length > 0) {
         for (const part of nodeParts) {
@@ -420,11 +429,13 @@ export function genePins(
         if (passed) {
           passed.d += nodeParts.join('')
           pushAll(passed.stretches, stretches)
+          pushAll((passed.bps ??= []), bps)
         } else {
           exonsByNode.push({
             nodeId: node.id,
             d: nodeParts.join(''),
             stretches,
+            bps,
           })
         }
       }

@@ -158,7 +158,10 @@ export function stretchesAtScale(
  * into its neighbours': its box would be all outline. At whole HPRC chr1 on
  * 33.3.0, where each such exon was opened to a box 3 px inside and joined,
  * its thousands of sub-px exons drew one gold outline along 93% of the
- * reference, which read as a single exon. With no scale each exon is outlined
+ * reference, which read as a single exon. Given the reference's px a bp, an
+ * exon is measured by its bp there, so an exon on a site drawn larger than
+ * its scale is not outlined for the length its node is drawn: lone gold boxes
+ * stood on rings at whole HPRC chr1 and chr8. With no scale each exon is outlined
  * on its own with round ends, which reach past it by half the outline's
  * width.
  *
@@ -172,20 +175,28 @@ export function exonStretches(
   folded?: ReadonlySet<string>,
   scale?: Pick<AxisScale, 'scaleX' | 'scaleY'>,
   linePx = EXON_LINE_PX,
+  // the reference's px a bp at `scale`, by which an exon of known bp is
+  // measured where its node is drawn larger than its scale
+  pxPerBp?: number,
 ): ExonStretch[] {
   const innerPx = exonInnerPx(halfWidthPx, lift)
   return pins.flatMap(({ gene, exonsByNode }) =>
-    exonsByNode.flatMap(({ nodeId, d, stretches }) => {
+    exonsByNode.flatMap(({ nodeId, d, stretches, bps }) => {
       if (folded?.has(nodeId)) {
         return []
       }
       const inner = innerPx(nodeId)
+      const truePx = (line: NodeSegment[], k: number) => {
+        const px = scale ? polylinePx(line, scale.scaleX, scale.scaleY) : 0
+        const bp = bps?.[k]
+        return pxPerBp !== undefined && bp !== undefined
+          ? Math.min(px, bp * pxPerBp)
+          : px
+      }
       const drawn = scale
         ? stretchesAtScale(
             stretches.filter(
-              line =>
-                polylinePx(line, scale.scaleX, scale.scaleY) >=
-                2 * (EXON_GAP_PX + linePx),
+              (line, k) => truePx(line, k) >= 2 * (EXON_GAP_PX + linePx),
             ),
             scale,
           )

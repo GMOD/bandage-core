@@ -208,6 +208,39 @@ describe('exonStretches', () => {
       ).toBe('M0,0L150,5L300,0')
     })
 
+    it("measures an exon of known bp by the reference's scale, not by its node drawn larger", () => {
+      // 100 px of a ring drawn for a site whose exon is 10 bp, at 0.01 px a bp
+      const ring = (pxPerBp?: number) =>
+        exonStretches(
+          [
+            pin([
+              {
+                nodeId: 'a+',
+                d: '',
+                stretches: [
+                  [
+                    { x: 0, y: 0 },
+                    { x: 100, y: 0 },
+                  ],
+                ],
+                bps: [10],
+              },
+            ]),
+          ],
+          () => 3,
+          undefined,
+          undefined,
+          undefined,
+          { scaleX: 1, scaleY: 1 },
+          undefined,
+          pxPerBp,
+        )
+      expect(ring()).toHaveLength(1)
+      expect(ring(0.01)).toEqual([])
+      // 10 bp at a px a bp outlines
+      expect(ring(1)).toHaveLength(1)
+    })
+
     it('outlines no stretch of no length', () => {
       expect(
         exonStretches(
