@@ -18,6 +18,7 @@ import {
 import { runWidthPx, countLanes, walkLaneWidthPx } from '../nodeWidths'
 import { onOtherWalks } from '../otherWalks'
 import { PATH_LIGHTNESS, PATH_SATURATION, pathHueAt } from '../pathColors'
+import { isPicked } from '../pickedFold'
 import { drawnSiteEncoding } from '../siteEncoding'
 import {
   SKIP_LEVEL_PX,
@@ -2871,10 +2872,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           skip: true,
           span: arcPx,
           ...(arched ? { arch: true } : {}),
-          // on a cut whose fold kept sites, under the nodes: a kept skip's
+          // on a picked cut, under the nodes: a kept skip's
           // open arch stands over the reference from feet that lie along it,
           // where drawn over the band they drew a black stretch each side
-          ...(graph.variantFold && !walked ? { under: true as const } : {}),
+          ...(isPicked(graph) && !walked ? { under: true as const } : {}),
         }
       : {}
     const turnMark = turnsAgainstReference(edge)

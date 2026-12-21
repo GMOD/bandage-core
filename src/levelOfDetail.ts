@@ -9,6 +9,7 @@ import { NODE_PX } from './grammar/channels'
 import { KEPT_ARCH } from './layout/keptArches'
 import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
+import { isPicked } from './pickedFold'
 import { rereadSites } from './rereadSites'
 import { polylinePx } from './util/geometry'
 import { pushTo } from './util/groups'
@@ -738,8 +739,8 @@ function foldOf(
     const px = foldLinePx(unit.bp, deepestPxPerBp, smallPx)
     // a site a route can read part of twice is drawn whatever its bp, since a
     // route there can run longer than any size the key would state; so is
-    // every site a cut's fold kept (Graph.variantFold), which chose it to be
-    // drawn, and the layout draws it at least a loop's size (layoutScaling)
+    // every site a picked cut kept (isPicked), which chose it to be drawn,
+    // and the layout draws it at least a loop's size (layoutScaling)
     const under =
       !unit.rereads &&
       !unit.walkEvent &&
@@ -747,7 +748,7 @@ function foldOf(
       unit.bp * deepestPxPerBp >= px
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
-      : under && !graph.variantFold
+      : under && !isPicked(graph)
     // what the layout drew a kept site as (LayoutResult.kept): a ring, an
     // arch whose nodes the drawing leaves out, or, a skip of the reference,
     // an arch wider than it spans
@@ -763,7 +764,7 @@ function foldOf(
           ? unit.nodes.every(id => keptArches.has(id))
             ? ('arch' as const)
             : undefined
-          : graph.variantFold?.columnBp && !graph.threadFold
+          : isPicked(graph) && !graph.threadFold
             ? ('arch' as const)
             : undefined
     if (kept && feet.length > 0) {

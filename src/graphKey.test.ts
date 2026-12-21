@@ -2183,17 +2183,20 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   // drawing would collapse under 12 bp, at 1,000 and 1,501 bp, the cut's fold
   // kept, so the drawing draws them larger than its scale and says so
   const refName = SMALL.nodes[0]!.stable!.refName
-  const keyLines = (belowBp: number, view?: Bounds) => {
+  const keyLines = (belowBp: number, view?: Bounds, picked = true) => {
     const hiding: Graph = {
       ...SMALL,
-      variantFold: { belowBp, columnBp: belowBp },
+      variantFold: { belowBp, ...(picked ? { columnBp: belowBp } : {}) },
       hiddenSites: [
         { refName, start: 100, end: 100 },
         { refName, start: 200, end: 300 },
         { refName, start: 1700, end: 1700 },
       ],
     }
-    const { layout, batch } = drawn(hiding, keptSmallSites(hiding))
+    const { layout, batch } = drawn(
+      hiding,
+      picked ? keptSmallSites(hiding) : smallSites(),
+    )
     return graphKey(hiding, layout, {
       spec: sceneSpec(hiding),
       marks: drawnMarks([batch], view),
@@ -2210,6 +2213,18 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(keyLines(500, keptOnly)).toEqual([DRAWN_LARGER])
   const hiddenOnly = { minX: 50, maxX: 350, minY: -1000, maxY: 1000 }
   expect(keyLines(500, hiddenOnly)).toEqual(['2 variants under 500 bp hidden'])
+  // a fold that picked none, a fine cut's: the drawing collapses the two sites
+  // under 12 bp and counts them with those the fold hid, one line at the
+  // larger of the two sizes where a site the fold hid is in view
+  expect(keyLines(8, undefined, false)).toEqual([
+    '5 variants under 12 bp hidden, 1 in most haplotypes',
+  ])
+  expect(keyLines(500, undefined, false)).toEqual([
+    '5 variants under 500 bp hidden, 1 in most haplotypes',
+  ])
+  expect(keyLines(500, keptOnly, false)).toEqual([
+    '2 variants under 12 bp hidden, 1 in most haplotypes',
+  ])
   // a row for each ring size drawn, each by the sizes it stands for: here
   // only sites under 50 kb are drawn as rings, and the other two sizes have
   // no row

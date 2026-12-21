@@ -6,6 +6,7 @@ import {
   foldLinePx,
   referencePxPerBpAt,
 } from '../levelOfDetail'
+import { isPicked } from '../pickedFold'
 import { APEX_FRACTION, curvePointAt, pointsNearPolyline } from './geometry'
 import { groupBy } from './groups'
 import { partitionPoint } from './partitionPoint'
@@ -549,7 +550,7 @@ const TURN_SKIP_RISE_PX = 6
 // a stretch drawn shorter than this gets no lane: there is no room on it for
 // the head that tells it from a skip
 export const TURN_MIN_PX = 12
-// on a cut whose fold kept sites to be drawn (Graph.variantFold), a shorter
+// on a cut whose fold picked sites to be drawn (isPicked), a shorter
 // stretch's rail is drawn this long about its middle, as a kept skip's arch
 // is drawn the key glyph's width: at whole dog chr38 two inversions of 20 kb
 // drew as 5 px grey dashes the key did not name
@@ -732,7 +733,7 @@ function liftTurns(
   let backbone: AnchoredNode[] | undefined
   let nodeById: Map<string, GraphNode> | undefined
   const turns: Turn[] = []
-  const kept = !!graph.variantFold
+  const kept = isPicked(graph)
   for (const [ei, drawn] of curves) {
     if (curves.arcs.has(ei)) {
       continue
@@ -846,7 +847,7 @@ function liftTurns(
         : [Math.sign(to.hiAt.x - from.loAt.x) || 1, 0]
     // on a kept cut, at least KEPT_TURN_PX about the stretch's middle
     const pad =
-      graph.variantFold && chord.length < KEPT_TURN_PX
+      kept && chord.length < KEPT_TURN_PX
         ? (KEPT_TURN_PX - chord.length) / 2
         : 0
     const length = chord.length + 2 * pad

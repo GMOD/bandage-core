@@ -41,6 +41,7 @@ import { smoothPositions } from './layout/smoothPositions'
 import { standClear } from './layout/standClear'
 import { collapsedNodesAt } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
+import { isPicked } from './pickedFold'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
 import { MAX_BAND_PX } from './renderer/walkLanes'
 import { rereadSites } from './rereadSites'
@@ -341,7 +342,7 @@ export async function forceLayout(
   }
   const { shown, apart, deletions, routedWith } = layoutRuns(graph, s.deletions)
   const unpadded = routedWith([])
-  const kept = given.variantFold?.columnBp ? keptLoopFloor(sized) : 0
+  const kept = isPicked(given) ? keptLoopFloor(sized) : 0
   // what each kept site is drawn as, decided once at the scale the host will
   // draw the cut (keptPlan)
   // each node drawn along at least the engine's floor, as the layout will draw

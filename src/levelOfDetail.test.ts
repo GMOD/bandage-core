@@ -2491,7 +2491,7 @@ test('a graph without walks draws at any scale a site a route can read twice, an
   expect(open.collapsed?.sites.map(s => s.bp)).toEqual([118])
 })
 
-test('a site a cut fold kept is drawn at any scale, and the same site in a graph no fold cut collapses', () => {
+test('a site a picked cut kept is drawn at any scale, and the same site collapses in a graph no fold cut and in a cut whose fold picked none', () => {
   const lines = [
     'S\tr1\t*\tLN:i:1000\tSN:Z:chr\tSO:i:0\tSR:i:0',
     'S\tr2\t*\tLN:i:5\tSN:Z:chr\tSO:i:1000\tSR:i:0',
@@ -2512,8 +2512,11 @@ test('a site a cut fold kept is drawn at any scale, and the same site in a graph
   }
   // 105 bp at 0.01 px a bp is a px
   expect(folded(build(graph, positions, 0.01))).toEqual([id('a')])
+  expect(
+    folded(build({ ...graph, variantFold: { belowBp: 50 } }, positions, 0.01)),
+  ).toEqual([id('a')])
   const kept = build(
-    { ...graph, variantFold: { belowBp: 50 } },
+    { ...graph, variantFold: { belowBp: 50, columnBp: 120 } },
     positions,
     0.01,
   )

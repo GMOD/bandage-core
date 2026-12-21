@@ -1,5 +1,6 @@
 import { isBackbone } from './anchoredNodes'
 import { panSNSample } from './pansn'
+import { isPicked } from './pickedFold'
 import { LIFT_BACKDROP_CSS } from './renderer/GeometryBuilder'
 import { abgrToCssRgba } from './renderer/colorBits'
 import { graphPaint } from './renderer/graphPaint'
@@ -156,7 +157,7 @@ export function referenceStripBlocks(
   const lined = !!walks?.length && spec.threads?.mark === 'line'
   // strip.walks.show: false keeps the band alone, with no walk's line under it
   const walkLines = lined && spec.strip?.walks?.show !== false
-  const flat = graph.variantFold?.columnBp ? { unstaggered: true as const } : {}
+  const flat = isPicked(graph) ? { unstaggered: true as const } : {}
   graph.nodes.forEach(node => {
     if (isBackbone(node) && lined && !walkLines) {
       const pieces = paint.pieces(node).map(({ from, to, color }) => ({

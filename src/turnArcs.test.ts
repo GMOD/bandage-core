@@ -22,7 +22,7 @@ import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
 
 import type { LayoutEngine } from './pipeline'
-import type { GraphEdge } from './types'
+import type { Graph, GraphEdge } from './types'
 import type { BezierCurve } from './util/geometry'
 
 // a lane's flat top among its link's curves: the level one highest up the
@@ -540,8 +540,8 @@ test('on a cut whose fold kept sites, an inversion too short on screen for a rai
     [id('r2')]: line(10000, 10100),
     [id('r3')]: line(10100, 20100),
   }
-  const rails = (kept: boolean) => {
-    const drawn = kept ? { ...graph, variantFold: { belowBp: 50_000 } } : graph
+  const rails = (variantFold?: Graph['variantFold']) => {
+    const drawn = variantFold ? { ...graph, variantFold } : graph
     const spec = drawnSpec(drawn, {
       layout: { mode: 'force', engine: 'stress' },
       walks: [],
@@ -571,8 +571,10 @@ test('on a cut whose fold kept sites, an inversion too short on screen for a rai
       keyed: key.includes('turn'),
     }
   }
-  expect(rails(false)).toEqual({ tops: [], keyed: false })
-  const kept = rails(true)
+  expect(rails()).toEqual({ tops: [], keyed: false })
+  // a fine cut's fold picks nothing, and its inversions are drawn to scale
+  expect(rails({ belowBp: 50_000 })).toEqual({ tops: [], keyed: false })
+  const kept = rails({ belowBp: 50_000, columnBp: 120_000 })
   expect(kept.tops).toHaveLength(2)
   for (const top of kept.tops) {
     expect(Math.abs(top.x1 - top.x0) * 0.01).toBeCloseTo(KEPT_TURN_PX)
