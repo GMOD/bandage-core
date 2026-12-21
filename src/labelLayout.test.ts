@@ -203,6 +203,16 @@ test('a node writes its length unless the host turns lengths off, a placeholder 
   expect(lengths(true)).toEqual(['75 kb', '900 bp', '700 bp'])
 })
 
+test("a node drawn as a kept site's ring writes no length, which would lie over the ring", () => {
+  const nodes = [
+    { id: 'a', name: 'a', length: 68_300, depth: 1 },
+    { id: 'b', name: 'b', length: 900, depth: 1 },
+  ]
+  expect([
+    ...labelledNodeLengths({ nodes }, undefined, { a: 20 }).keys(),
+  ]).toEqual(['b'])
+})
+
 const loopNodes = [
   { id: 'bb', name: 'bb', length: 30_000, depth: 8 },
   {

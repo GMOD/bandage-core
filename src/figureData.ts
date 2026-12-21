@@ -1093,7 +1093,7 @@ export function figureData(
     liftedLabels: liftedLabelsOf(lift?.walks),
     nodePositions: layout.nodePositions,
     labelsNodeSizes: !lift,
-    nodeLengths: labelledNodeLengths(graph, spec.labels),
+    nodeLengths: labelledNodeLengths(graph, spec.labels, layout.kept?.rings),
     labels: spec.labels,
     nodeShares: nodeShares.texts,
     linkShares: nodeShares.links,

@@ -507,7 +507,11 @@ export function figureSvg(
   const keyShown = legend?.show !== false
   const keyCorner = legend?.placement === 'corner'
   const keyOver = legend?.placement === 'overlay' || keyCorner
-  const nodeLengths = labelledNodeLengths(graph, spec.labels)
+  const nodeLengths = labelledNodeLengths(
+    graph,
+    spec.labels,
+    layout.kept?.rings,
+  )
   const nodeShares = labelledNodeShares(graph, spec.labels)
   let masks = 0
 
