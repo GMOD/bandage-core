@@ -290,23 +290,32 @@ function halfwayAlong(strokes: readonly EdgeCurveBatch[], axis: AxisScale) {
 // nodePositions are: halfway along its arch as drawn on the pane, or, where
 // only lifted walks' lanes draw it, the mean of their lanes' halfway points,
 // the middle of the band
-// The middle of each link drawn as a lifted turn (liftTurns), by edge, in
-// layout units, where a label naming its inversion can stand: none for a
-// lane over a stretch that shares reference with another lane's, since a
-// count beside one of two lanes that overlap could be read of either, or of
-// both
+// The middle of each link drawn as a turn's rail (liftTurns), by edge, in
+// layout units, where a label naming its inversion stands, with the rail's
+// ends, and whether the rail's stretch shares reference with another rail's:
+// a count beside one of two that overlap could be read of either, or of both
 export function turnMidpoints(batch: InkBatch, axis: AxisScale) {
-  const midpoints = new Map<number, Point>()
+  const midpoints = new Map<
+    number,
+    Point & { shared: boolean; ends: readonly [Point, Point] }
+  >()
   for (const [edge, { start, count }] of batch.edgeCurveRuns) {
     const strokes = batch.edgeCurves
       .slice(start, start + count)
-      .filter(
-        stroke =>
-          stroke.turnArc && !stroke.turnShared && stroke.walk === undefined,
-      )
+      .filter(stroke => stroke.turnArc && stroke.walk === undefined)
     const at = strokes.length > 0 ? halfwayAlong(strokes, axis) : undefined
     if (at) {
-      midpoints.set(edge, at)
+      const first = strokes[0]!.curves[0]!
+      const last = strokes[0]!.curves.at(-1)!
+      midpoints.set(edge, {
+        ...at,
+        shared: strokes.some(stroke => stroke.turnShared),
+        // the rail's two ends, in the order it is drawn
+        ends: [
+          { x: first.x0, y: first.y0 },
+          { x: last.x1, y: last.y1 },
+        ],
+      })
     }
   }
   return midpoints

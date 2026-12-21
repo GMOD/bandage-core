@@ -1290,9 +1290,19 @@ export function skipLabelCandidates({
 export const inversionLabelText = (haplotypes: number, of: number) =>
   `inversion, ${groupDigits(haplotypes)} of ${groupDigits(of)} hap.`
 
-// A label for each inversion a fold reports whose links into and out of its
-// stretch both draw as lifted turns (`turnMidpoints`), over the middle of the
-// lane they share, ranked by the stretch's bp as a skip's length is
+// What a rail with no count to give says
+export const INVERSION_LABEL = 'inversion'
+// how far over its rail a label's middle stands
+const RAIL_LABEL_RISE_PX = 9
+// and how far past the rail's end one beside it stands
+const RAIL_LABEL_BESIDE_PX = 6
+
+// A label over the middle of each turn's rail (`turnMidpoints`), which the
+// links over one stretch share. It gives the count, `inversion, 1 of 8 hap.`,
+// where a fold reports one inversion over the stretch with both its links
+// drawn and the rail shares reference with no other; else the word alone,
+// since a count beside one of two rails that overlap could be read of either.
+// Ranked by the stretch's bp as a skip's length is, where known
 export function inversionLabelCandidates({
   turns,
   edges,
@@ -1305,55 +1315,89 @@ export function inversionLabelCandidates({
   SizeLabelArgs,
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
 > & {
-  turns: ReadonlyMap<number, Point>
+  turns: ReadonlyMap<
+    number,
+    Point & { shared?: boolean; ends?: readonly [Point, Point] }
+  >
   edges: readonly Pick<GraphEdge, 'from' | 'inversion'>[]
 }) {
   const pane = { width, height }
-  const drawn = new Map<number, { into?: number; out?: number }>()
-  edges.forEach(({ inversion }, edge) => {
-    if (inversion && turns.has(edge)) {
-      const ends = drawn.get(inversion.event) ?? {}
-      ends[inversion.into ? 'into' : 'out'] ??= edge
-      drawn.set(inversion.event, ends)
+  // the links of each rail, which lie on one line and so share a middle
+  const rails = new Map<string, number[]>()
+  for (const [edge, at] of turns) {
+    const key = `${Math.round(at.x * axis.scaleX)},${Math.round(at.y * axis.scaleY)}`
+    const links = rails.get(key)
+    if (links) {
+      links.push(edge)
+    } else {
+      rails.set(key, [edge])
     }
-  })
+  }
   const candidates: SizeLabelCandidate[] = []
-  for (const { into, out } of drawn.values()) {
-    const at = into === undefined ? undefined : turns.get(into)
-    const inversion = into === undefined ? undefined : edges[into]?.inversion
-    const middle = at && {
+  for (const links of rails.values()) {
+    const first = links[0]!
+    const at = turns.get(first)!
+    const rail = {
       x: at.x * axis.scaleX + translateX,
       y: at.y * axis.scaleY + translateY,
     }
-    if (
-      into !== undefined &&
-      out !== undefined &&
-      middle &&
-      inversion &&
-      onPane(middle, pane)
-    ) {
-      const text = inversionLabelText(inversion.haplotypes, inversion.of)
-      const halfW = labelHalfWidth(text)
-      const label = {
-        key: `inversion:${inversion.event}`,
-        node: edges[into]!.from,
-        text,
-      }
-      candidates.push({
-        id: label.key,
-        kept: false,
-        bp: inversion.bp,
-        room: halfW,
-        middle,
-        along: [
-          {
-            label: { ...label, ...middle },
-            box: boxAt(halfW, middle.x, middle.y),
-          },
-        ].filter(({ box }) => insideFrame(box, pane)),
-        own: piece => piece.edge === into || piece.edge === out,
-      })
+    if (!onPane(rail, pane)) {
+      continue
     }
+    const events = new Set(
+      links.flatMap(edge => edges[edge]?.inversion?.event ?? []),
+    )
+    const of = (into: boolean) =>
+      links.find(edge => edges[edge]?.inversion?.into === into)
+    const into = of(true)
+    const out = of(false)
+    const counted =
+      !at.shared && events.size === 1 && into !== undefined && out !== undefined
+        ? edges[into]!.inversion
+        : undefined
+    const text = counted
+      ? inversionLabelText(counted.haplotypes, counted.of)
+      : INVERSION_LABEL
+    const halfW = labelHalfWidth(text)
+    const middle = { x: rail.x, y: rail.y - RAIL_LABEL_RISE_PX }
+    // over the rail's middle, else over a quarter of it, else beside an end
+    // of it at its own height, where a short rail leaves no room over it
+    const [a, b] = (at.ends ?? [at, at]).map(p => ({
+      x: p.x * axis.scaleX + translateX,
+      y: p.y * axis.scaleY + translateY,
+    }))
+    const lo = a!.x <= b!.x ? a! : b!
+    const hi = a!.x <= b!.x ? b! : a!
+    const over = (t: number) => ({
+      x: lo.x + (hi.x - lo.x) * t,
+      y: lo.y + (hi.y - lo.y) * t - RAIL_LABEL_RISE_PX,
+    })
+    const spots = [
+      middle,
+      over(1 / 4),
+      over(3 / 4),
+      { x: hi.x + halfW + RAIL_LABEL_BESIDE_PX, y: hi.y },
+      { x: lo.x - halfW - RAIL_LABEL_BESIDE_PX, y: lo.y },
+    ]
+    const label = {
+      key: `inversion:${counted ? counted.event : `rail:${first}`}`,
+      node: edges[into ?? first]!.from,
+      text,
+    }
+    candidates.push({
+      id: label.key,
+      kept: false,
+      bp: counted?.bp ?? 0,
+      room: halfW,
+      middle,
+      along: spots
+        .map(spot => ({
+          label: { ...label, ...spot },
+          box: boxAt(halfW, spot.x, spot.y),
+        }))
+        .filter(({ box }) => insideFrame(box, pane)),
+      own: piece => piece.edge !== undefined && links.includes(piece.edge),
+    })
   }
   return candidates
 }

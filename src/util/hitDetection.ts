@@ -11,7 +11,7 @@ import type { DeletionRoutes } from '../layout/deletionRoutes'
 import type { Box } from '../overlayLabels'
 import type { RenderBatch } from '../renderer/types'
 import type { Graph, NodeSegment } from '../types'
-import type { LaneBand } from './edgeCurves'
+import type { LaneBand, NodeWidths } from './edgeCurves'
 import type { AxisScale, BezierCurve } from './geometry'
 
 export { distanceToSegment } from './geometry'
@@ -111,6 +111,7 @@ function getEdgeSpatialIndex(
   smallPx: number | undefined,
   lanes: LaneBand | undefined,
   straight: boolean,
+  widths: NodeWidths | undefined,
 ) {
   return edgeCache(
     nodePositions,
@@ -128,6 +129,7 @@ function getEdgeSpatialIndex(
       lanes?.px,
       lanes?.edges,
       straight,
+      widths,
     ],
     () =>
       new EdgeSpatialIndex(
@@ -142,6 +144,7 @@ function getEdgeSpatialIndex(
         smallPx,
         lanes,
         straight,
+        widths,
       ),
   )
 }
@@ -195,6 +198,9 @@ export interface Drawn {
   // straightLayout(spec, graph), so a link that turns strand is tested where
   // it is lifted
   straight: boolean
+  // how wide each node is drawn, in px, which a turn's rail stands clear of,
+  // so the rail is tested where it is drawn
+  widths: NodeWidths | undefined
 }
 
 /**
@@ -332,6 +338,7 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
     stranded,
     collapsed,
     straight,
+    widths,
   } = drawn
   const yToX = yToXOf(axis)
   const edgeThreshold = 10 / axis.scaleX
@@ -347,6 +354,7 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
     collapsed?.smallPx,
     collapsed?.lanes,
     straight,
+    widths,
   )
   const candidates = edgeIndex.query(
     graphX,

@@ -23,6 +23,25 @@ import type { AxisScale, BezierCurve } from './geometry'
 // hit index's 14 ms build on a 12k-edge cut. A path ribbon rebuilds the curve
 // at its offset. `version` changes when a node drag mutates the positions in
 // place.
+// How wide each node of a graph is drawn, in px, and a number that changes
+// when any of them does: the curves are cached by the number, since the
+// function is made anew with each spec that paints the same widths
+export interface NodeWidths {
+  of: (node: GraphNode) => number
+  key: number
+}
+
+export function nodeWidthsOf(
+  graph: Graph,
+  of: (node: GraphNode) => number,
+): NodeWidths {
+  let key = 0
+  for (let i = 0; i < graph.nodes.length; i++) {
+    key = (key * 31 + Math.round(of(graph.nodes[i]!) * 64) + i) % 2147483647
+  }
+  return { of, key }
+}
+
 export class EdgeCurves extends Map<number, BezierCurve[]> {
   readonly arcs = new Set<number>()
   // links that turn strand, lifted off the reference they would lie along
@@ -31,9 +50,9 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   // whichever of its links is drawn, and the lane's flat top, run the way the
   // reference does, which the heads point against
   readonly turnHeads = new Map<number, { lane: number; top: BezierCurve }>()
-  // of those, the links that also skip reference at their stretch's edge,
-  // and go on past the lane by a skip's arch
-  readonly turnSkips = new Set<number>()
+  // of those, the links that also skip reference at their stretch's edge:
+  // the arch each goes on by from the stretch's end to the node it joins
+  readonly turnSkips = new Map<number, BezierCurve[][]>()
   // of those, the links of a lane over a stretch that shares reference with
   // another lane's: a count named beside one of them could be read of either
   readonly turnShared = new Set<number>()
@@ -192,6 +211,8 @@ export function baseEdgeCurves(
   // straightLayout: the layout holds the reference straight, so a link that
   // turns strand lies along the stretch it turns over (liftTurns)
   straight = false,
+  // how wide each node is drawn, in px, which a turn's rail stands clear of
+  widths?: NodeWidths,
 ): EdgeCurves {
   return cache(
     nodePositions,
@@ -208,6 +229,7 @@ export function baseEdgeCurves(
       lanes?.px,
       lanes?.edges,
       straight,
+      widths?.key,
     ],
     () => {
       const curves = new EdgeCurves()
@@ -264,7 +286,7 @@ export function baseEdgeCurves(
         }
       }
       if (straight) {
-        liftTurns(curves, graph, nodePositions, axis)
+        liftTurns(curves, graph, nodePositions, axis, widths?.of, lanes?.px)
       }
       if (deletions) {
         const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
@@ -380,26 +402,20 @@ export function baseEdgeCurves(
 // stretch it then reads backwards, so it lies along that stretch on the band,
 // drawn but unseen: at FLNA-EMD each of the inversion's two links ran 476 px
 // along the band and strayed 0 px off it. Where the stretch's nodes lie along
-// the link's chord and most of its course on screen lies along them, it is
-// lifted into a flat lane TURN_LANE_PX over the band, as long as the stretch
-// is drawn: the shape a lit thread's step takes over the run it reads
-// backwards (renderer/inversionSteps.ts). The link into the stretch and the
-// link out of it span the same stretch and take the same lane, so an
-// inversion is one lane over its stretch, and one of the two carries the
-// lane's heads, which point the way the stretch is read. A round arch is a
-// skip's, and an arch over the band with one under it drew as a bubble round
-// the stretch. Only a layout that holds the reference straight
-// (straightLayout) lifts it: FMMM bends the stretch away from the link, which
-// keeps its course at any zoom.
-export const TURN_LANE_PX = ALONG_ARCH_PX
-// how far along the stretch a lane's side leans, where the stretch is long
-// enough to spare it and room for a head, as a step's does
-// (renderer/inversionSteps.ts)
-const TURN_LEAN_PX = 10
-const TURN_HEAD_ROOM_PX = 8
-// how far from the stretch's end a link's own foot may stand and its side
-// still lean to it; past that the link also skips reference, and an arch this
-// high goes on to its foot
+// the link's chord and most of its course on screen lies along them, the
+// links over the stretch draw as one rail: a level line along the band, clear
+// of it, as long as the stretch, with heads that point the way the stretch is
+// read. It joins the band nowhere. Two round arches, one over the band and
+// one under, drew as a bubble round the stretch; a lane with a side down to
+// the band at each end drew as a loop, a second route, which an inversion is
+// not. Only a layout that holds the reference straight (straightLayout) draws
+// the rail: FMMM bends the stretch away from the link, which keeps its course
+// at any zoom.
+// how far over the band a turn's rail lies, edge to edge
+export const TURN_RAIL_GAP_PX = 4
+// how far from the stretch's end a link's own foot may stand and be a node's
+// gap from it; past that the link also skips reference, and an arch this high
+// goes on to its foot
 const TURN_LEG_REACH_PX = 12
 const TURN_SKIP_RISE_PX = 9
 // a stretch drawn shorter than this gets no lane: there is no room on it for
@@ -407,7 +423,7 @@ const TURN_SKIP_RISE_PX = 9
 export const TURN_MIN_PX = 12
 // how much higher a lane stands than one over a stretch that shares reference
 // with its own: a head's height and a gap, so that two read as two
-export const TURN_LEVEL_PX = 12
+export const TURN_LEVEL_PX = 9
 
 // The bp at which a link leaves or arrives at a reference node, as the side
 // it joins: leaving a node read as the reference, its end, else its start
@@ -435,6 +451,7 @@ interface Turn {
   hiAt: At
   // the inversion a fold reports this link turns
   event?: number
+  bandHalf: number
 }
 
 // A straight line as a cubic
@@ -575,6 +592,8 @@ function liftTurns(
   graph: Graph,
   nodePositions: Record<string, NodeSegment[]>,
   axis: AxisScale,
+  widthOf: ((node: GraphNode) => number) | undefined,
+  lanesPx: number | undefined,
 ) {
   let backbone: AnchoredNode[] | undefined
   let nodeById: Map<string, GraphNode> | undefined
@@ -634,6 +653,16 @@ function liftTurns(
         loAt: along ? start : end,
         hiAt: along ? end : start,
         event: edge.inversion?.event,
+        // half the band under the stretch: its widest node, or the lit
+        // walks' lanes where they are wider
+        bandHalf:
+          Math.max(
+            lanesPx ?? 0,
+            stretch.reduce((most, id) => {
+              const node = nodeById!.get(id)
+              return Math.max(most, node && widthOf ? widthOf(node) : 0)
+            }, 0),
+          ) / 2,
       })
     }
   }
@@ -667,72 +696,57 @@ function liftTurns(
       axis,
     )
     const up = -(Math.sign(ux) || 1)
-    const high = (TURN_LANE_PX + (level - 1) * TURN_LEVEL_PX) * up
-    // its sides lean as a step's do, and stand straight up over a short
-    // stretch, so the lane is as long as the stretch is
-    const shoulder = Math.max(
-      0,
-      Math.min(TURN_LEAN_PX, (length - 2 * TURN_HEAD_ROOM_PX) / 2),
-    )
+    // The rail lies along the band, TURN_RAIL_GAP_PX clear of it, from the
+    // stretch's first base to its last, and touches the band nowhere: a line
+    // that leaves the band and comes back to it is a route, a skip's or an
+    // allele's, and an inversion is no route but the band's own nodes read
+    // the other way
+    const bandHalf = both.reduce((most, t) => Math.max(most, t.bandHalf), 0)
+    const high =
+      (bandHalf + TURN_RAIL_GAP_PX + (level - 1) * TURN_LEVEL_PX) * up
     const at = (along: number, off: number) => ({
       x: origin.x + (ux * along - uy * off) / axis.scaleX,
       y: origin.y + (uy * along + ux * off) / axis.scaleY,
     })
-    const topLo = at(shoulder, high)
-    const topHi = at(length - shoulder, high)
-    const third = (length - 2 * shoulder) / 3
+    const third = length / 3
     const top = cubicOf(
-      topLo,
-      at(shoulder + third, high),
-      at(length - shoulder - third, high),
-      topHi,
+      at(0, high),
+      at(third, high),
+      at(length - third, high),
+      at(length, high),
     )
-    // The lane's sides stand at the stretch's two ends, one side an end
-    // however many links share it. Each link goes on from the side's foot to
-    // its own: along the band where that is within TURN_LEG_REACH_PX, a
-    // node's gap, and unseen there; past that the link also skips reference,
-    // and a low arch, a skip's mark, goes over what it skips to the node it
-    // joins. A side leaning all that way drew the lane as long as the stretch
-    // and the skip together. `foot` is the link's own, `end` the lane's on
-    // the band, `corner` the top's.
-    const skipsPast = (foot: At, end: At) =>
-      Math.hypot(
+    const turned = [turnedRound(top)]
+    // Where a link also skips reference at the stretch's edge, more than
+    // TURN_LEG_REACH_PX of it, a low arch, a skip's mark, goes from the
+    // stretch's end over what it skips to the node the link joins
+    const skipOf = (foot: At, end: At) => {
+      const far = Math.hypot(
         (foot.x - end.x) * axis.scaleX,
         (foot.y - end.y) * axis.scaleY,
-      ) > TURN_LEG_REACH_PX
-    const legOf = (foot: At, end: At, corner: At) => [
-      ...(skipsPast(foot, end)
-        ? // over the band as the lane is, whichever way the arch runs
-          lowArchOf(
-            [straight(foot, end)],
-            axis,
-            Math.min(
-              TURN_SKIP_RISE_PX,
-              Math.hypot(
-                (foot.x - end.x) * axis.scaleX,
-                (foot.y - end.y) * axis.scaleY,
-              ) / 3,
-            ) *
-              up *
-              (Math.sign(
-                (end.x - foot.x) * axis.scaleX * ux +
-                  (end.y - foot.y) * axis.scaleY * uy,
-              ) || 1),
-          )
-        : [straight(foot, end)]),
-      straight(end, corner),
-    ]
+      )
+      return far > TURN_LEG_REACH_PX
+        ? [
+            lowArchOf(
+              [straight(end, foot)],
+              axis,
+              // over the band as the rail is, whichever way the arch runs
+              Math.min(TURN_SKIP_RISE_PX, far / 3) *
+                up *
+                (Math.sign(
+                  (foot.x - end.x) * axis.scaleX * ux +
+                    (foot.y - end.y) * axis.scaleY * uy,
+                ) || 1),
+            ),
+          ]
+        : []
+    }
     for (const { ei, along, loAt, hiAt } of both) {
-      const lifted = [
-        ...legOf(loAt, origin, topLo),
-        top,
-        ...legOf(hiAt, to.hiAt, topHi).toReversed().map(turnedRound),
-      ]
-      curves.set(ei, along ? lifted : lifted.toReversed().map(turnedRound))
+      curves.set(ei, along ? [top] : turned)
       curves.turnArcs.add(ei)
       curves.turnHeads.set(ei, { lane, top })
-      if (skipsPast(loAt, origin) || skipsPast(hiAt, to.hiAt)) {
-        curves.turnSkips.add(ei)
+      const skips = [...skipOf(loAt, origin), ...skipOf(hiAt, to.hiAt)]
+      if (skips.length > 0) {
+        curves.turnSkips.set(ei, skips)
       }
     }
   }

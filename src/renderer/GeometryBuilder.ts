@@ -24,6 +24,7 @@ import {
   baseEdgeCurves,
   longSkip,
   spanPx,
+  nodeWidthsOf,
 } from '../util/edgeCurves'
 import {
   curvePointAt,
@@ -331,6 +332,9 @@ function arrowheadFor({
   }
 }
 
+// the lowest a run's ends lie on the screen
+const lowestY = (ends: readonly Point[]) => maxOf(ends.map(p => p.y))
+
 // how far a run reaches on screen, whichever way its strokes are read
 function spanOf(ends: readonly Point[]) {
   const xs = ends.map(p => p.x)
@@ -338,11 +342,11 @@ function spanOf(ends: readonly Point[]) {
   return Math.hypot(maxOf(xs) - minOf(xs), maxOf(ys) - minOf(ys))
 }
 
-// The heads of a lifted turn's lane (util/edgeCurves.ts liftTurns): one at the
-// middle of its flat top, or two past TURN_TWO_HEADS_PX, each pointing against
-// the reference, the way the stretch under it is read. `top` runs the way the
-// reference does.
-const TURN_TWO_HEADS_PX = 300
+// The heads of a turn's rail (util/edgeCurves.ts liftTurns): one each
+// TURN_HEAD_SPACING_PX of it and at least one, spread evenly, each pointing
+// against the reference, the way the stretch under it is read. `top` runs the
+// way the reference does.
+const TURN_HEAD_SPACING_PX = 120
 
 function turnLaneHeads({
   top,
@@ -369,7 +373,8 @@ function turnLaneHeads({
   const length = full * fit
   const ux = dx / flat
   const uy = dy / flat
-  return (flat > TURN_TWO_HEADS_PX ? [1 / 3, 2 / 3] : [1 / 2]).map(t => {
+  const count = Math.max(1, Math.round(flat / TURN_HEAD_SPACING_PX))
+  return Array.from({ length: count }, (_, i) => (i + 0.5) / count).map(t => {
     const at = curvePointAt(top, t)
     return {
       x: at.x + (ux * length) / 2 / scale,
@@ -927,6 +932,23 @@ const smallPxOf = ({ graph, spec }: BuildOptions) =>
 const lanesOf = ({ highlight, spec, graph }: BuildOptions) =>
   laneBandOf(highlight, graphPaint(spec, graph).thickness)
 
+// How wide the nodes are drawn, where the layout holds the reference straight
+// and a turn's rail stands clear of them; none where it does not
+const widthsCache = weakMemo<
+  ReturnType<typeof graphPaint>,
+  ReturnType<typeof nodeWidthsOf>
+>()
+const bandWidthsOf = ({
+  spec,
+  graph,
+}: Pick<BuildOptions, 'spec' | 'graph'>) => {
+  if (!straightLayout(spec, graph)) {
+    return undefined
+  }
+  const paint = graphPaint(spec, graph)
+  return widthsCache(paint, [graph], () => nodeWidthsOf(graph, paint.width))
+}
+
 const sharedCurvesOf = (options: BuildOptions) =>
   baseEdgeCurves(
     options.nodePositions,
@@ -939,6 +961,7 @@ const sharedCurvesOf = (options: BuildOptions) =>
     smallPxOf(options),
     lanesOf(options),
     straightLayout(options.spec, options.graph),
+    bandWidthsOf(options),
   )
 
 const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>
@@ -1172,6 +1195,7 @@ export function drawnOf(
     stranded: options.stranded,
     collapsed: batch.collapsed,
     straight: straightLayout(spec, graph),
+    widths: bandWidthsOf(options),
   }
 }
 
@@ -2291,7 +2315,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     // Runs over one stretch, their spans within a few px, go the lower on the
     // screen first: a step stands up the screen and the next beside it
     // further up, so the threads keep the order they lie in along the band
-    const lowestY = (ends: readonly Point[]) => maxOf(ends.map(p => p.y))
     const shortestFirst = runs
       .map(run => ({ run, ends: endsOf(run) }))
       .toSorted((a, b) => {
@@ -2726,9 +2749,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ? {
           turn: true,
           ...(onTurnLane ? { turnArc: true as const } : {}),
-          ...(onTurnLane && sharedCurves.turnSkips.has(ei)
-            ? { turnSkip: true as const }
-            : {}),
           ...(onTurnLane && sharedCurves.turnShared.has(ei)
             ? { turnShared: true as const }
             : {}),
@@ -2743,6 +2763,21 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     ) => {
       const marks = { ...skipMark, ...turnMark, ...(faded && { faded }) }
       edgeCurves.push({ curves, mark, thickness, color, ...marks })
+    }
+    // the arch a turn's link goes on by where it also skips reference at its
+    // stretch's edge: a stroke of its own, since it and the rail do not join
+    const turnSkipArches = (color: number, faded: boolean) => {
+      for (const curves of sharedCurves.turnSkips.get(ei) ?? []) {
+        edgeCurves.push({
+          curves,
+          mark: 'link',
+          thickness: edgeThickness,
+          color,
+          turn: true,
+          turnSkip: true,
+          ...(faded && { faded }),
+        })
+      }
     }
     const laneStroke = (
       curves: BezierCurve[],
@@ -3004,6 +3039,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       // stands for it
       if (onTurnLane && !stepped && !across) {
         stroke(baseCurves, 'link', edgeThickness, LIFT_BACKDROP_COLOR, true)
+        turnSkipArches(LIFT_BACKDROP_COLOR, true)
         arrowOn(baseCurves)
       } else if (edgeCurves.length > edgeCurveStart && !across) {
         arrowOn(threadBase)
@@ -3018,6 +3054,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           runWidth(bridge.run, fromNode) / 2,
           edgeFaded ? LIFT_BACKDROP_COLOR : nodeInk(fromNode),
         )
+      } else if (onTurnLane) {
+        // a turn's rail lies clear of the nodes, and meets none
+        stroke(baseCurves, 'link', edgeThickness, edgeColor)
+        turnSkipArches(edgeColor, edgeFaded)
+        arrowOn(baseCurves)
       } else {
         const drawn = meetingDrawnNodes(
           baseCurves,

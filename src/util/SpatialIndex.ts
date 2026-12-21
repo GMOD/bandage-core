@@ -3,7 +3,7 @@ import { curveBounds, pathRibbonOffsets } from './geometry'
 
 import type { DeletionRoutes } from '../layout/deletionRoutes'
 import type { Graph, NodeSegment } from '../types'
-import type { EdgeCurves, LaneBand } from './edgeCurves'
+import type { EdgeCurves, LaneBand, NodeWidths } from './edgeCurves'
 import type { AxisScale } from './geometry'
 
 interface CellEntry {
@@ -334,6 +334,8 @@ export class EdgeSpatialIndex {
     lanes?: LaneBand,
     // straightLayout, as the drawing was given it; see baseEdgeCurves
     straight = false,
+    // how wide each node is drawn, as the drawing was given it
+    widths?: NodeWidths,
   ) {
     this.edgeCurves = baseEdgeCurves(
       nodePositions,
@@ -346,6 +348,7 @@ export class EdgeSpatialIndex {
       smallPx,
       lanes,
       straight,
+      widths,
     )
     const boxes: {
       ei: number

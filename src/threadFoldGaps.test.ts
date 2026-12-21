@@ -19,7 +19,6 @@ import { keyMotif } from './renderer/keyMotifs'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads, recordJoin, threadFoldInput } from './threadFold'
 import { foldThreadRuns } from './threadFoldRuns'
-import { TURN_LANE_PX } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
@@ -424,42 +423,29 @@ const invertedGaps = () =>
     ],
   )
 
-test('the links into and out of the inversion share one flat lane over the stretch read backwards, a level clear of the band however long it is', async () => {
-  const { bows, batch, keyRows } = await drawnFold(
+test('the links into and out of the inversion share one rail over the stretch read backwards, and each goes on past it by the arch of a skip where it also skips reference', async () => {
+  const { batch, keyRows } = await drawnFold(
     hostedTables(NAME).tables,
     'GRCh38#0#chr17',
     200_000,
   )
-  expect(bows).toHaveLength(2)
-  for (const { chord, peak } of bows) {
-    expect(chord).toBeGreaterThan(300)
-    expect(peak).toBeCloseTo(TURN_LANE_PX, 5)
-  }
-  // the link out also skips reference at the stretch's edge: the two share
-  // the lane's flat top, which ends where the stretch does, and each keeps
-  // its own feet, the link out's a skip's arch away from the lane's end
-  const lanes = batch.edgeCurves.filter(stroke => stroke.turnArc)
-  // the lane's top is its link's level curve highest up the screen: a link
-  // also lies level along the band from its own foot to the lane's side
-  const [a, b] = lanes.map(stroke => {
-    const top = stroke.curves
-      .filter(c => c.y0 === c.y1 && c.cy0 === c.y0 && c.cy1 === c.y0)
-      .reduce((high, c) => (c.y0 < high.y0 ? c : high))
-    return [top.x0, top.x1].sort((p, q) => p - q)
+  const rails = batch.edgeCurves.filter(stroke => stroke.turnArc)
+  expect(rails).toHaveLength(2)
+  // one level line, the same for both, as long as the stretch the two share
+  const [a, b] = rails.map(({ curves }) => {
+    expect(curves).toHaveLength(1)
+    const [rail] = curves
+    expect(rail!.y1).toBe(rail!.y0)
+    return [rail!.x0, rail!.x1].sort((p, q) => p - q)
   })
   expect(a).toEqual(b)
-  const feet = lanes.map(stroke =>
-    [stroke.curves[0]!.x0, stroke.curves.at(-1)!.x1].sort((p, q) => p - q),
-  )
-  expect(Math.abs(feet[0]![0]! - feet[1]![0]!)).toBeGreaterThan(10)
-  expect(Math.abs(feet[0]![1]! - feet[1]![1]!)).toBeGreaterThan(10)
-  // each of the two also skips reference at one end, and goes on there by a
-  // skip's arch, which the key names
-  expect(lanes.every(stroke => stroke.turnSkip)).toBe(true)
+  // each of the two also skips reference at one end of the stretch, and goes
+  // on there by a skip's arch, which the key names
+  expect(batch.edgeCurves.filter(stroke => stroke.turnSkip)).toHaveLength(2)
   expect(keyRows).toContain('skips')
 })
 
-test('the inversion is named over its lane with how many of the haplotypes shown carry it, and a turn the fold reports no inversion for is not', async () => {
+test('the inversion is named over its rail with how many of the haplotypes shown carry it, and by the word alone where the fold reports no inversion for it', async () => {
   const { graph, labels, bandY, batch } = await drawnFold(
     hostedTables(NAME).tables,
     'GRCh38#0#chr17',
@@ -480,42 +466,43 @@ test('the inversion is named over its lane with how many of the haplotypes shown
     ]),
   )
   // the same turns, the fold reporting no inversion there: drawn, keyed, and
-  // named nowhere
+  // named by the word alone, with no count to give
   const unreported = {
     ...graph,
     edges: graph.edges.map(({ inversion: _, ...edge }) => edge),
   }
-  expect(
-    inversionLabelCandidates({
-      turns: turnMidpoints(batch, axisScaleOf(1, false)),
-      edges: unreported.edges,
-      axis: axisScaleOf(1, false),
-      translateX: 0,
-      translateY: 0,
-      width: 1e9,
-      height: 1e9,
-    }),
-  ).toEqual([])
+  const wordOnly = inversionLabelCandidates({
+    turns: turnMidpoints(batch, axisScaleOf(1, false)),
+    edges: unreported.edges,
+    axis: axisScaleOf(1, false),
+    translateX: 0,
+    translateY: 0,
+    width: 1e9,
+    height: 1e9,
+  })
+  expect(wordOnly).toHaveLength(1)
+  expect(wordOnly[0]!.id).toMatch(/^inversion:rail:/)
   expect(inversionLabelText(8, 463)).toBe('inversion, 8 of 463 hap.')
 })
 
-test('the key draws an inversion as the picture does: the band, one lane over it and a head on the lane pointing back', () => {
+test('the key draws an inversion as the picture does: the band, a rail over it that does not touch it, and a head on the rail pointing back', () => {
   const motif = keyMotif({ kind: 'turn', ink: 0 })
   expect(motif.blocks.map(b => b.width)).toEqual([motif.width])
-  const [lane, head] = motif.strokes
+  const [rail, head] = motif.strokes
   expect(motif.strokes).toHaveLength(2)
-  // nothing under the band, the lane flat between its legs, and the whole
-  // within the 14 px a key row gives a motif
   const band = motif.blocks[0]!
+  // the rail level, over the band and clear of it, and the whole within the
+  // 14 px a key row gives a motif
+  expect(rail!.points).toHaveLength(2)
+  expect(rail!.points[0]!.y).toBe(rail!.points[1]!.y)
+  expect(rail!.points[0]!.y).toBeLessThan(band.y - 2)
   const ys = motif.strokes.flatMap(s => s.points.map(p => p.y))
-  expect(maxOf(ys)).toBeLessThanOrEqual(band.y)
   expect(minOf(ys)).toBeGreaterThanOrEqual(-7)
   expect(band.y + band.height).toBeLessThanOrEqual(7)
-  expect(lane!.points[1]!.y).toBe(lane!.points[2]!.y)
-  // the head's tip is its leftmost point, on the lane
+  // the head's tip is its leftmost point, on the rail
   const tip = head!.points[1]!
   expect(head!.points.every(p => p.x >= tip.x)).toBe(true)
-  expect(tip.y).toBe(lane!.points[1]!.y)
+  expect(tip.y).toBe(rail!.points[0]!.y)
 })
 
 // A link the same way across b, which the drawing holds no node beside, reads

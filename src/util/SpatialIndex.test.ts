@@ -259,6 +259,7 @@ describe('links that cross the whole drawing', () => {
           stranded: false,
           collapsed: undefined,
           straight: false,
+          widths: undefined,
         },
         x,
         y,

@@ -10,8 +10,8 @@ import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
-  TURN_LANE_PX,
   TURN_LEVEL_PX,
+  TURN_RAIL_GAP_PX,
   turnLanes,
   turnPartners,
 } from './util/edgeCurves'
@@ -56,7 +56,10 @@ function unlit(
     axis,
     hiddenEdges,
   })
-  const turns = batch.edgeCurves.filter(e => e.turn)
+  // a link that turns strand: its rail, or under FMMM its own course. The
+  // arch a rail's link goes on by where it also skips is a stroke apart
+  const turns = batch.edgeCurves.filter(e => e.turn && !e.turnSkip)
+  const skipArches = batch.edgeCurves.filter(e => e.turnSkip)
   // each turn link's farthest point off the line the reference nodes lie on,
   // in screen px, signed up the screen negative
   const bandY = (() => {
@@ -109,21 +112,51 @@ function unlit(
         }))
       : []
   })
-  const labelSpots = turnMidpoints(batch, axis).size
-  return { turns, strays, byLink, heads, key, graph, labelSpots }
+  const spots = [...turnMidpoints(batch, axis).values()]
+  const labelSpots = spots.length
+  const shared = spots.filter(spot => spot.shared).length
+  return {
+    turns,
+    skipArches,
+    strays,
+    byLink,
+    heads,
+    key,
+    graph,
+    labelSpots,
+    shared,
+  }
 }
 
-test('under stress the two links turning FLNA-EMD round share one lane over the band, up the screen, and nothing under it', () => {
+test('under stress the two links turning FLNA-EMD round share one rail along the band, over it and clear of it, that meets the band nowhere', () => {
   const { turns, strays } = unlit('flna')
   expect(turns).toHaveLength(2)
-  expect(strays[0]).toBeCloseTo(-TURN_LANE_PX, 5)
-  expect(strays[1]).toBeCloseTo(-TURN_LANE_PX, 5)
   expect(turns.every(t => t.turnArc)).toBe(true)
-  // one flat top for both, each link's feet its own
+  // one level line each, the same line, with no side down to the band
+  for (const { curves } of turns) {
+    expect(curves).toHaveLength(1)
+    const [rail] = curves
+    expect([rail!.cy0, rail!.cy1, rail!.y1]).toEqual([
+      rail!.y0,
+      rail!.y0,
+      rail!.y0,
+    ])
+  }
   const tops = turns.map(t =>
     [topOf(t.curves).x0, topOf(t.curves).x1].sort((p, q) => p - q),
   )
   expect(tops[0]).toEqual(tops[1])
+  // up the screen from the band, the gap and the band's half width off its
+  // middle: near it, and not on it
+  for (const stray of strays) {
+    expect(stray).toBeLessThan(-TURN_RAIL_GAP_PX)
+    expect(stray).toBeGreaterThan(-TURN_RAIL_GAP_PX - 12)
+  }
+})
+
+test('a rail carries a head each 120 px of it and at least one', () => {
+  expect(unlit('flna').heads.length).toBeGreaterThan(1)
+  expect(unlit('gstt1').heads).toHaveLength(1)
 })
 
 test('the lane keeps its heads where the link into the stretch is hidden', () => {
@@ -183,18 +216,16 @@ test('a link stored against the reference still heads its lane against the refer
   }
 })
 
-test('one inversion whose link out goes on to two nodes a bp apart is one lane, all three links on its flat top', () => {
-  const { turns, strays, labelSpots, key } = unlit('chr21-40.03')
+test('one inversion whose link out goes on to two nodes a bp apart is one rail, all three links on it', () => {
+  const { turns, skipArches, strays, labelSpots, key } = unlit('chr21-40.03')
   expect(turns).toHaveLength(3)
   // the link out that skips the 1 bp node goes on by a skip's arch, which
   // the key names
-  expect(turns.filter(t => t.turnSkip)).toHaveLength(1)
+  expect(skipArches).toHaveLength(1)
   expect(
     key.find(section => section.id === 'skips')?.entries.length,
   ).toBeGreaterThan(0)
-  expect(new Set(strays.map(s => Math.round(-s)))).toEqual(
-    new Set([TURN_LANE_PX]),
-  )
+  expect(new Set(strays.map(s => Math.round(s))).size).toBe(1)
   const tops = turns.map(t =>
     [topOf(t.curves).x0, topOf(t.curves).x1].sort((p, q) => p - q).join(),
   )
@@ -219,7 +250,7 @@ const NESTED: GraphEdge[] = [
   },
 ]
 
-test('an inversion nested in another has a lane of its own a level over the other, and neither gives a label a place, since a count beside one could be read of either', () => {
+test('an inversion nested in another has a rail of its own a level from the other, and each is named by the word alone, since a count beside one could be read of either', () => {
   const alone = unlit('rhd')
   expect(alone.turns).toHaveLength(2)
   expect(alone.turns.some(t => t.turnShared)).toBe(false)
@@ -228,13 +259,17 @@ test('an inversion nested in another has a lane of its own a level over the othe
   expect(nested.turns).toHaveLength(4)
   // RHD's loops hang under the band, so the strays are off the drawing's
   // middle: the two lanes stand a level apart
-  const levels = [...new Set(nested.strays.map(s => Math.round(-s)))].sort(
-    (a, b) => a - b,
-  )
+  const levels = [
+    ...new Set(nested.strays.map(s => Math.round(-s * 100) / 100)),
+  ].sort((a, b) => a - b)
   expect(levels).toHaveLength(2)
-  expect(levels[1]! - levels[0]!).toBe(TURN_LEVEL_PX)
+  // a level apart, give or take the difference in how thick the band is
+  // drawn under each
+  expect(Math.abs(levels[1]! - levels[0]! - TURN_LEVEL_PX)).toBeLessThan(1)
+  // each is named, by the word alone: a count beside one of two rails that
+  // overlap could be read of either
   expect(nested.turns.every(t => t.turnShared)).toBe(true)
-  expect(nested.labelSpots).toBe(0)
+  expect(nested.shared).toBe(4)
 })
 
 test('links that turn over nearly the same stretch join one lane, and one nested in it or named for another inversion keeps apart', () => {

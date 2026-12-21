@@ -1031,10 +1031,14 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           height,
         })
       : []
-  // each inversion the fold reports whose two turns are drawn, named over
-  // the lane they draw over its stretch
-  const inverted = m.graph?.edges.some(edge => edge.inversion)
-  const inversionInk = m.labelsNodeSizes && inverted ? batch() : undefined
+  // each turn's rail, named over its middle: the ink is read only where a
+  // link's two ends name opposite strands, as a link that turns does
+  const turning = m.graph?.edges.some(
+    edge =>
+      edge.inversion !== undefined ||
+      (edge.fromStrand ?? '+') !== (edge.toStrand ?? '+'),
+  )
+  const inversionInk = m.labelsNodeSizes && turning ? batch() : undefined
   const inversionCandidates =
     inversionInk && m.graph
       ? inversionLabelCandidates({

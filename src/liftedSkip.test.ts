@@ -177,6 +177,7 @@ test('the pointer finds a lifted skip where its lanes are drawn', () => {
         stranded: undefined,
         collapsed: batch.collapsed,
         straight: false,
+        widths: undefined,
       },
       on.x,
       centre,
