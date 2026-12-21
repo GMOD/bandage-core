@@ -443,8 +443,8 @@ export interface GraphSpec<S extends string = WalkScheme> {
   ends?: Shown
   // collapsed: every block in one band, where touching blocks otherwise
   // alternate between two tiers, as jbrowse-components' records.collapsed
-  // packs a feature track's stack onto one row; walks: under threads.mark
-  // 'line', a line per lifted walk under the reference's band
+  // packs a feature track's stack onto one row; walks: a row per
+  // lifted walk, or under threads.mark 'line' a line under the band
   strip?: Shown & { collapsed?: boolean; walks?: Shown }
   axis?: Shown & {
     // coordinate ticks along the reference's own nodes, each `interval` bp,
@@ -568,8 +568,7 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   'strip.show': 'the reference strip over a drawing in a linear view',
   'strip.collapsed':
     "the strip's blocks in one band, not two alternating tiers",
-  'strip.walks.show':
-    "the strip's line per lifted walk under threads.mark line",
+  'strip.walks.show': "the strip's row or line per lifted walk",
   'labels.repeats.show': "GGV's names over repeats",
   'repeats.data.track':
     "the tandem repeat track GGV's walk rows measure between",

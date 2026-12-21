@@ -1243,7 +1243,7 @@
           "type": "object",
           "properties": {
             "show": {
-              "description": "**Host:** under `threads.mark: line`, a line per lifted walk under the reference strip's band, in its colour where the walk visits the segment and broken where it does not, labelled at its left end; false draws the band alone, as where the lifted walks visit every segment their lines would add nothing the key does not say",
+              "description": "**Host:** a row per lifted walk on the reference strip, in its lane's colours and pale where the walk skips the segment, or under `threads.mark: line` a line per lifted walk under the band, labelled at its left end; false draws the band alone in the nodes' own colours, as where the lifted walks visit every segment their rows or lines would add nothing the key does not say",
               "type": "boolean",
               "default": true
             }

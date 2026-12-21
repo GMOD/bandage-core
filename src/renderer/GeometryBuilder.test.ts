@@ -944,7 +944,7 @@ describe('a reference node the ramp spans', () => {
     ).toBe(colorOfHue(RAMP_PIECE_DEG / 2))
   })
 
-  test('its pieces abut with round caps, so the centre line has no gap', () => {
+  test('its pieces abut with square caps, so the centre line has no gap and no step of the ramp draws a bead', () => {
     const batch = drawn(span('long+', '+'))
     batch.nodeStrokes.slice(1).forEach((stroke, k) => {
       expect(stroke.points[0]).toEqual(batch.nodeStrokes[k]!.points.at(-1))
@@ -972,7 +972,7 @@ describe('a reference node the ramp spans', () => {
       ([, cap]) => cap,
     )
     expect(caps.length).toBeGreaterThan(0)
-    expect(new Set(caps)).toEqual(new Set(['round']))
+    expect(new Set(caps)).toEqual(new Set(['square']))
   })
 })
 

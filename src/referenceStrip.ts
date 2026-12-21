@@ -155,11 +155,12 @@ export function referenceStripBlocks(
   const paint = graphPaint(spec, graph)
   const out: StripBlock[] = []
   const lined = !!walks?.length && spec.threads?.mark === 'line'
-  // strip.walks.show: false keeps the band alone, with no walk's line under it
-  const walkLines = lined && spec.strip?.walks?.show !== false
+  // strip.walks.show: false keeps the band alone in the nodes' own colours,
+  // with no row or line per lifted walk, whichever way the walks are drawn
+  const bandOnly = !!walks?.length && spec.strip?.walks?.show === false
   const flat = isPicked(graph) ? { unstaggered: true as const } : {}
   graph.nodes.forEach(node => {
-    if (isBackbone(node) && lined && !walkLines) {
+    if (isBackbone(node) && bandOnly) {
       const pieces = paint.pieces(node).map(({ from, to, color }) => ({
         from,
         to,

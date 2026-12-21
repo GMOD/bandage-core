@@ -164,7 +164,7 @@ and `names` ([Genes](genes.md#bandage-figure-and-host-apps)).
 | `extent` | how much of the cut a host's pane scrolls over |
 | `strip.show` | the reference strip over a drawing in a linear view |
 | `strip.collapsed` | the strip's blocks in one band, not two alternating tiers |
-| `strip.walks.show` | the strip's line per lifted walk under threads.mark line |
+| `strip.walks.show` | the strip's row or line per lifted walk |
 | `labels.repeats.show` | GGV's names over repeats |
 | `repeats.data.track` | the tandem repeat track GGV's walk rows measure between |
 | `repeats.key` | the repeat array GGV's walk rows tile by |

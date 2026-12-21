@@ -332,7 +332,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `strip.show` | true or false | `true` | **Host:** the reference strip over a drawing in a linear view |
 | `strip.collapsed` | true or false | `false` | **Host:** draws every block on the reference strip in one band, as a feature track's records.collapsed packs features onto one row; false, the default, alternates touching blocks between two tiers while the blocks on screen are wide enough to read one by one |
-| `strip.walks.show` | true or false | `true` | **Host:** under `threads.mark: line`, a line per lifted walk under the reference strip's band, in its colour where the walk visits the segment and broken where it does not, labelled at its left end; false draws the band alone, as where the lifted walks visit every segment their lines would add nothing the key does not say |
+| `strip.walks.show` | true or false | `true` | **Host:** a row per lifted walk on the reference strip, in its lane's colours and pale where the walk skips the segment, or under `threads.mark: line` a line per lifted walk under the band, labelled at its left end; false draws the band alone in the nodes' own colours, as where the lifted walks visit every segment their rows or lines would add nothing the key does not say |
 
 ### `axis`
 

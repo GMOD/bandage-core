@@ -532,13 +532,28 @@ export class Canvas2DRenderer implements Renderer {
     ctx.lineCap = 'round'
   }
 
-  private strokeNodes(
-    { items, color, weight }: Group<NodeStroke>,
-    t: TransformUniform,
-  ) {
+  private strokeNodes(group: Group<NodeStroke>, t: TransformUniform) {
+    const { items, color, weight } = group
     const ctx = this.ctx
     ctx.strokeStyle = abgrToCssRgba(color)
     ctx.lineWidth = weight * 2 * t.dpr
+    // a ramp's flat pieces of a node square-ended, so each meets the next in a
+    // straight edge: round, each piece's cap lay over its neighbour's end in
+    // its own colour, a bead at every step of the ramp. Square still covers
+    // the wedge a butt end would leave where the node bends between pieces
+    const pieces = items.filter(s => s.piece !== undefined)
+    if (pieces.length > 0 && pieces.length < items.length) {
+      this.strokeNodes({ ...group, items: pieces }, t)
+      this.strokeNodes(
+        { ...group, items: items.filter(s => s.piece === undefined) },
+        t,
+      )
+      return
+    }
+    const cap = ctx.lineCap
+    if (pieces.length > 0) {
+      ctx.lineCap = 'square'
+    }
     const path = this.subpaths(t)
     for (const s of items) {
       const box = path.box()
@@ -561,6 +576,7 @@ export class Canvas2DRenderer implements Renderer {
       }
     }
     path.end()
+    ctx.lineCap = cap
   }
 
   // One paint group's path as it is laid down: a raster one stroked every

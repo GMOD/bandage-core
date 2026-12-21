@@ -135,6 +135,23 @@ test('under lifted walks a block is a row per walk in its lane, pale where the w
     ['rgba(10,20,30,1)', 'rgba(40,50,60,1)'],
   ])
   expect(blocks.map(b => b.faded)).toEqual([false, true, false])
+  // strip.walks.show false: one row, the band in the nodes' own colours
+  const bandOnly = referenceStripBlocks(graph, {
+    spec: drawnSpec(graph, {
+      nodes: { encoding: { color: { field: 'position' } } },
+      data: { region: 'chr1:1000-1200' },
+      strip: { walks: { show: false } },
+    }),
+    walks: [
+      { colors: new Map(['a', 'b', 'c'].map(id => [id, ref])) },
+      { colors: new Map(['a', 'x', 'c'].map(id => [id, hap])) },
+    ],
+  })
+  const unlifted = referenceStripBlocks(graph, { spec: byPosition })
+  expect(bandOnly.map(b => b.colors)).toEqual(unlifted.map(b => b.colors))
+  expect(bandOnly.map(b => b.faded)).toEqual([false, false, false])
+  expect(stripRows(bandOnly)).toBe(1)
+  expect(stripLines(bandOnly)).toBe(0)
 })
 
 test("under threads.mark 'line' a block keeps its ramp band and carries each walk's line, none where the walk skips it", () => {
