@@ -255,6 +255,7 @@ export {
   RAMP_KEY_STOPS,
   drawnMarks,
   foldedSitesText,
+  NOT_EVERY_CHANGE,
   genesNamedText,
   graphKey,
   tooSmallText,

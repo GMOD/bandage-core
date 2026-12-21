@@ -2,7 +2,7 @@ import { foldGraph } from '@jbrowse/graph-fold'
 
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { foldedCut } from './foldedCut'
-import { drawnMarks, graphKey } from './graphKey'
+import { NOT_EVERY_CHANGE, drawnMarks, graphKey } from './graphKey'
 import { polylinePointAt } from './layout/mergeRuns'
 import { layoutModeByValue } from './layoutModes'
 import { placedHiddenSites } from './levelOfDetail'
@@ -151,7 +151,7 @@ function hiddenLine(
     ...o,
   })
     .flatMap(section => section.entries.map(e => e.text))
-    .filter(text => text.includes('hidden'))
+    .filter(text => text.includes('hidden') || text === NOT_EVERY_CHANGE)
   return lines.length > 0 ? lines.join(' | ') : undefined
 }
 
@@ -263,24 +263,23 @@ test("facet panels' batches count each site once", () => {
 })
 
 // a coarse tier was folded when it was built and keeps no record of what it
-// folded, so no count of what is hidden there is whole
-test('on a cut of a coarse tier the line states no number', () => {
+// folded, so neither a count nor a size of what is hidden there holds: at
+// chr15:23.29 Mb on the hosted HPRC fold10000 tier "Variants < 440 kb hidden"
+// stood over haplotypes 501 to 556 kb longer than GRCh38. The line says only
+// that not every change is drawn, wherever the view is
+test('on a cut of a coarse tier the line states neither a number nor a size', () => {
   const graph = walkless()
   const drawing = drawn(graph)
   const positions = drawing.layout.nodePositions
-  expect(hiddenLine(graph, drawing, undefined, { coarseTier: true })).toBe(
-    'Variants under 2 kb hidden',
-  )
-  expect(
-    hiddenLine(graph, drawing, viewOver(graph, positions, 0, 3000), {
-      coarseTier: true,
-    }),
-  ).toBe('Variants under 2 kb hidden')
-  expect(
-    hiddenLine(graph, drawing, viewOver(graph, positions, 5100, 6400), {
-      coarseTier: true,
-    }),
-  ).toBeUndefined()
+  for (const view of [
+    undefined,
+    viewOver(graph, positions, 0, 3000),
+    viewOver(graph, positions, 5100, 6400),
+  ]) {
+    expect(hiddenLine(graph, drawing, view, { coarseTier: true })).toBe(
+      'Not every change is drawn at this zoom',
+    )
+  }
 })
 
 // At chr1:1-30 Mb on the hosted HPRC fold10000 tier the fold hid both links

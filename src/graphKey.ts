@@ -539,8 +539,12 @@ export interface GraphKeyOptions {
   compact?: boolean
   // set where the graph is a cut of a coarse tier, one gfa-to-tabix folded
   // under a threshold of its own when it built it, keeping no record of what
-  // it folded: no count of what is hidden there is whole, so the line saying
-  // what is hidden states no number
+  // it folded: neither a count nor a size of what is hidden there holds, so
+  // the line says only that not every change is drawn. At chr15:23.29 Mb on
+  // the hosted HPRC fold10000 tier, "Variants < 440 kb hidden" stood over a
+  // place where haplotypes run 501 to 556 kb longer than GRCh38, and of 479
+  // places genome-wide where the walk file's changes passed a 10 Mb view's
+  // stated bound, 476 were drawn nowhere, most absent from the tier
   coarseTier?: boolean
   // false: no entry counts, neither a lifted thread's line, a thickness nor
   // the folded sites, for a host whose own rows give each count; a thread whose
@@ -554,6 +558,9 @@ export interface GraphKeyOptions {
 // faded strokes paint as one layer, so the key's ink is exactly theirs
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
 export const LINE_END_KEY = 'continues outside the region'
+// a coarse tier's line: what it folded when it was built has no record, so
+// neither a count nor a size of it holds
+export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -1221,7 +1228,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
               entry(
                 'folded',
                 foldedSitesText(
-                  o.coarseTier ? undefined : hidden.size,
+                  hidden.size,
                   hiddenCommon,
                   graph.threadFold.belowBp,
                 ),
@@ -1238,21 +1245,23 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
           ),
         ),
       ]
-    : keysCounts && walkless > 0
-      ? [
-          entry(
-            'folded',
-            foldedSitesText(
-              o.coarseTier ? undefined : walkless,
-              hiddenCommon + commonCount(o.marks.foldedSites),
-              Math.max(
-                hidden.size > 0 ? (graph.variantFold?.belowBp ?? 0) : 0,
-                o.marks.foldedUnderBp,
+    : keysCounts && o.coarseTier
+      ? [entry('folded', NOT_EVERY_CHANGE)]
+      : keysCounts && walkless > 0
+        ? [
+            entry(
+              'folded',
+              foldedSitesText(
+                walkless,
+                hiddenCommon + commonCount(o.marks.foldedSites),
+                Math.max(
+                  hidden.size > 0 ? (graph.variantFold?.belowBp ?? 0) : 0,
+                  o.marks.foldedUnderBp,
+                ),
               ),
             ),
-          ),
-        ]
-      : []
+          ]
+        : []
 }
 
 // how many sites most haplotypes carry, of sites keyed to that
@@ -1272,17 +1281,15 @@ const roundedUp = (bp: number) => {
 }
 
 // what a fold hid: `sites` under `underBp`, `common` of them carried by most
-// haplotypes; with `sites` undefined, as on a coarse tier, no number at all
+// haplotypes
 export const foldedSitesText = (
-  sites: number | undefined,
+  sites: number,
   common: number,
   underBp: number,
 ) =>
-  sites === undefined
-    ? `Variants under ${formatBp(roundedUp(underBp))} hidden`
-    : `${counted(sites, 'variant', 'variants')} under ${formatBp(roundedUp(underBp))} hidden${
-        common > 0 ? `, ${groupDigits(common)} in most haplotypes` : ''
-      }`
+  `${counted(sites, 'variant', 'variants')} under ${formatBp(roundedUp(underBp))} hidden${
+    common > 0 ? `, ${groupDigits(common)} in most haplotypes` : ''
+  }`
 
 // a box the tube map draws whose node the ramp does not place
 function tubeBoxOffRamp(
