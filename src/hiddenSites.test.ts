@@ -2,12 +2,7 @@ import { foldGraph } from '@jbrowse/graph-fold'
 
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { foldedCut } from './foldedCut'
-import {
-  CROWDED_THINNED,
-  NOT_EVERY_CHANGE,
-  drawnMarks,
-  graphKey,
-} from './graphKey'
+import { NOT_EVERY_CHANGE, drawnMarks, graphKey } from './graphKey'
 import { polylinePointAt } from './layout/mergeRuns'
 import { layoutModeByValue } from './layoutModes'
 import { placedHiddenSites } from './levelOfDetail'
@@ -156,12 +151,7 @@ function hiddenLine(
     ...o,
   })
     .flatMap(section => section.entries.map(e => e.text))
-    .filter(
-      text =>
-        text.includes('hidden') ||
-        text === NOT_EVERY_CHANGE ||
-        text === CROWDED_THINNED,
-    )
+    .filter(text => text.includes('hidden') || text === NOT_EVERY_CHANGE)
   return lines.length > 0 ? lines.join(' | ') : undefined
 }
 
@@ -292,10 +282,11 @@ test('on a cut of a coarse tier the line states neither a number nor a size', ()
   }
 })
 
-// A cut whose fold also kept the largest site in each column says so: every
-// site it left out shares its column with a site it drew, and the tier's own
-// left-outs still have no record
-test('on a cut of a coarse tier its fold picked, the line says crowded changes are thinned, and every site the fold hid shares its column with one drawn', () => {
+// A cut whose fold also kept the largest site in each column keys what it
+// hides as any coarse cut does: at chr8:38.4-40.4 Mb the fold left out
+// nothing, where "crowded ones are thinned out" stood. Every site it left out
+// shares its column with a site it drew
+test('on a cut of a coarse tier its fold picked, the line states neither a number nor a size, and every site the fold hid shares its column with one drawn', () => {
   const columnBp = 3000
   const picked = foldedCut(
     loadGraph(
@@ -307,7 +298,7 @@ test('on a cut of a coarse tier its fold picked, the line says crowded changes a
   ).graph
   expect(
     hiddenLine(picked, drawn(picked), undefined, { coarseTier: true }),
-  ).toBe('Not every change is drawn at this zoom; crowded ones are thinned out')
+  ).toBe(NOT_EVERY_CHANGE)
   const graph = walkless()
   expect(hiddenLine(graph, drawn(graph), undefined, { coarseTier: true })).toBe(
     NOT_EVERY_CHANGE,

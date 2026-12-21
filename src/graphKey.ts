@@ -579,11 +579,6 @@ export const LINE_END_KEY = 'continues outside the region'
 // neither a count nor a size of it holds
 export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
 export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
-// the same where the cut's fold also kept the largest site in each column of
-// the reference (FoldPick): a site it left out shares its column with one
-// drawn, and one the tier left out has no record, so the line says no size
-export const CROWDED_THINNED =
-  'Not every change is drawn at this zoom; crowded ones are thinned out'
 // a site a cut's fold kept that the drawing draws larger than its scale, a
 // loop at least the size the collapse folds under, a skip as an arch
 export const DRAWN_LARGER = 'Small changes drawn larger than scale'
@@ -1291,13 +1286,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
         ),
       ]
     : keysCounts && o.coarseTier
-      ? [
-          ...enlarged,
-          entry(
-            'folded',
-            graph.variantFold?.columnBp ? CROWDED_THINNED : NOT_EVERY_CHANGE,
-          ),
-        ]
+      ? [...enlarged, entry('folded', NOT_EVERY_CHANGE)]
       : keysCounts && walkless > 0
         ? [
             ...enlarged,

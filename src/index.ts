@@ -276,7 +276,6 @@ export {
   RAMP_KEY_STOPS,
   drawnMarks,
   foldedSitesText,
-  CROWDED_THINNED,
   DRAWN_LARGER,
   NOT_EVERY_CHANGE,
   STRIP_TICKS,
