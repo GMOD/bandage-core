@@ -71,11 +71,11 @@ import {
 } from './threadKey'
 import { longSkip } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
-import { addTo } from './util/groups'
+import { addTo, pushTo } from './util/groups'
 import { segmentMeetsBox } from './util/hitDetection'
 import { liftedStops } from './walkEncoding'
 import { fadedKey } from './walkHighlight'
-import { rangeText, walkKey } from './walkKey'
+import { piecesKey, rangeText, walkKey } from './walkKey'
 
 import type { KeyMedium, KeyedAbridged } from './abridgedKey'
 import type { ExonStretch } from './genes/exonOutline'
@@ -1116,6 +1116,37 @@ export function walkKeyEntry(
   }
 }
 
+// The pieces of one walk lifted alone as one entry (walkPieces.ts): the bar of
+// the scale they share, the haplotype's name, what they leave out, and the
+// stretch of the contig the scale runs over, as a walk in one piece has. How
+// many pieces there are is in its hover on screen, which has no room for it
+// on the name's line, and on a figure's line under it
+function piecesKeyEntry(
+  pieces: readonly [LiftedWalk, ...LiftedWalk[]],
+  label: string,
+  medium?: KeyMedium,
+): GraphKeyEntry {
+  const [first] = pieces
+  const { hover: _pieceStretch, ...firstEntry } = walkKeyEntry(
+    first,
+    label,
+    undefined,
+    medium,
+  )
+  const key = piecesKey(pieces, medium)
+  return {
+    ...firstEntry,
+    strong:
+      first.members?.[0] === undefined
+        ? label
+        : haplotypeName(first.members[0]),
+    ...(medium === 'print'
+      ? { text: `, ${key.pieces}${key.gaps}` }
+      : { text: key.gaps, hover: key.pieces }),
+    ...(key.scale === undefined ? {} : { under: key.scale }),
+  }
+}
+
 // Each channel a site encoding states (siteEncoding.ts), the mark that varies
 // in it where drawn, and its entry; a channel the table lacks has no entry,
 // and the node-width section keys thickness by all the site's haplotypes
@@ -1434,14 +1465,27 @@ export function graphKey(
       o.fileHaplotypes,
       drawnReferenceSample(graph, o.haplotypes),
     )
+  const drawnLane = (lane: number) => !o.marks.lanes || o.marks.lanes.has(lane)
+  // the pieces of one walk lifted alone, each scale's drawn lanes, which take
+  // one row at the first of them
+  const piecesOn = new Map<object, LiftedWalk[]>()
+  for (const [lane, w] of (o.lift?.walks ?? []).entries()) {
+    if (w.contigScale && drawnLane(lane)) {
+      pushTo(piecesOn, w.contigScale, w)
+    }
+  }
   const walkEntries: GraphKeyEntry[] = [
     ...(o.panels
       ? []
       : (o.lift?.walks ?? []).flatMap((w, lane) => {
-          if (o.marks.lanes && !o.marks.lanes.has(lane)) {
+          const [first, ...rest] =
+            (w.contigScale ? piecesOn.get(w.contigScale) : undefined) ?? []
+          if (!drawnLane(lane) || (first && first !== w)) {
             return []
           }
-          const own = walkKeyEntry(w, label(w.name), walkReference, o.medium)
+          const own = first
+            ? piecesKeyEntry([first, ...rest], label(w.name), o.medium)
+            : walkKeyEntry(w, label(w.name), walkReference, o.medium)
           const channel = o.spec.walks?.find(walk => walk.name === w.name)
             ?.encoding?.color
           const walkEntry = legended([own], channel, `walk-${w.name}`)[0] ?? own
@@ -1461,7 +1505,12 @@ export function graphKey(
               : []
             : [
                 compact && w.count !== undefined
-                  ? { ...walkEntry, strong: threadLabel(w, threadCount(w)) }
+                  ? {
+                      ...walkEntry,
+                      strong: first
+                        ? threadCount(w)
+                        : threadLabel(w, threadCount(w)),
+                    }
                   : walkEntry,
                 ...passEntries(w, lane),
               ]

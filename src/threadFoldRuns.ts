@@ -8,6 +8,7 @@ import { pathOrigin } from './pathAnchoring'
 import {
   foldedGraph,
   haplotypeOf,
+  missingAround,
   recordJoin,
   threadEvents,
 } from './threadFold'
@@ -121,9 +122,14 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
   )
   const joinedWalk = (group: readonly number[]): ThreadWalk => {
     const [first, last] = [group[0]!, group.at(-1)!]
+    const missing = missingAround(
+      endOf(walks.before, first),
+      endOf(walks.after, last),
+    )
     return group.length === 1
-      ? threadWalk(first)
+      ? { ...threadWalk(first), ...missing }
       : {
+          ...missing,
           ...threadWalk(first),
           name: walkPathName(
             walks.names[first]!,

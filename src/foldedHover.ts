@@ -10,6 +10,7 @@ import { walksThrough } from './walksThrough'
 
 import type { ThreadEvent } from './threadFold'
 import type { Graph, GraphEdge, GraphNode } from './types'
+import type { LiftedWalk } from './walkHighlight'
 
 // the most names a hover lists in a line
 const HOVER_NAMES = 8
@@ -304,3 +305,41 @@ export const linkEventLines = (
   edgeIndex: number,
 ): readonly string[] =>
   (events && eventPlaces(graph, events).links.get(edgeIndex)) ?? []
+
+const pieceGapLine = (bp: number, walk: string) =>
+  `${groupDigits(bp)} bp of ${haplotypeName(walk)}'s contig is not in the graph here`
+
+// Where a piece of a walk lifted alone (walkPieces.ts) ends at `nodeId` and its
+// contig goes on past bp the graph lacks, or starts at it after such bp: a
+// line saying how much, as the departure there states it (missingPast). The
+// contig's bp elsewhere in the graph, and a gap no departure states, have none
+export function pieceGapLines(
+  graph: Pick<Graph, 'paths'>,
+  walks: readonly Pick<LiftedWalk, 'name' | 'contigScale'>[],
+  nodeId: string,
+) {
+  const pieces = new Map(
+    walks.flatMap(({ name, contigScale }) =>
+      contigScale ? [[name, contigScale.walk] as const] : [],
+    ),
+  )
+  return pieces.size < 2
+    ? []
+    : (graph.paths ?? []).flatMap(path => {
+        const walk = pieces.get(path.name)
+        const missing =
+          walk === undefined ? undefined : path.memberMissing?.[walk]
+        if (walk === undefined || !missing) {
+          return []
+        }
+        const ids = path.readsFromEnd ? path.nodeIds.toReversed() : path.nodeIds
+        return [
+          ...(missing.before && ids[0] === nodeId
+            ? [pieceGapLine(missing.before, walk)]
+            : []),
+          ...(missing.after && ids.at(-1) === nodeId
+            ? [pieceGapLine(missing.after, walk)]
+            : []),
+        ]
+      })
+}

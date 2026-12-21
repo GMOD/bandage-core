@@ -190,6 +190,10 @@ export interface GraphPath {
   // set on a thread of one walk whose haplotype has more walks in the graph:
   // how many it has
   pieces?: number
+  // set on a thread: by each walk it holds, as memberSpans, the bp of its
+  // contig the graph lacks before its first record's first step here and
+  // after its last record's last, where the departure there states them
+  memberMissing?: Record<string, { before?: number; after?: number }>
   // set on a walk-file cut's walk from its tables: the bp of the walk the cut
   // read but kept out, before its start on its contig and after its end, 0
   // where it kept all; absent where the source states none, as GFA text does

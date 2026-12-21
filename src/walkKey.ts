@@ -21,6 +21,69 @@ export function rangeText(
 
 const amount = (bp: number, text: string) => `${formatBp(bp)} ${text}`
 
+// The bp of a lifted walk its drawing leaves out, by why: not read yet, not
+// in the graph, its own sequence elsewhere, read and kept out, and away from
+// the window
+function leftOutBp(walk: LiftedWalk) {
+  // what the walk spans on its contig, which its pieces may not all show
+  const spanned = walk.extent ? walk.extent.end - walk.extent.start : walk.bp
+  const unstated = spanned - walk.bp - walk.missingBp - walk.ownBp
+  return {
+    unloaded: walk.unloadedBp,
+    missing: walk.missingBp,
+    own: walk.ownBp,
+    unread: walk.readBp === undefined ? 0 : unstated - walk.readBp,
+    outside: walk.readBp ?? unstated,
+  }
+}
+
+type LeftOut = ReturnType<typeof leftOutBp>
+
+const leftOutSum = (a: LeftOut, b: LeftOut): LeftOut => ({
+  unloaded: a.unloaded + b.unloaded,
+  missing: a.missing + b.missing,
+  own: a.own + b.own,
+  unread: a.unread + b.unread,
+  outside: a.outside + b.outside,
+})
+
+function gapsText(bp: LeftOut, walk: LiftedWalk, medium: KeyMedium) {
+  const gaps = [
+    [
+      bp.unloaded,
+      medium === 'print'
+        ? amount(bp.unloaded, LENGTH_ONLY_TEXT)
+        : notReadYetText(bp.unloaded),
+    ],
+    [bp.missing, amount(bp.missing, GAP_CAUSE_TEXT.missing)],
+    [
+      bp.own,
+      amount(
+        bp.own,
+        ownGapText(
+          walk.referencePath &&
+            (panSNHaplotype(walk.referencePath) ?? walk.referencePath),
+          walk.revisited,
+        ),
+      ),
+    ],
+    [bp.unread, amount(bp.unread, GAP_CAUSE_TEXT.unread)],
+    [bp.outside, amount(bp.outside, OUTSIDE_TEXT)],
+  ] as const
+  return gaps
+    .filter(([n]) => n > 0)
+    .map(([, text]) => `, ${text}`)
+    .join('')
+}
+
+// The stretch of its contig the scale of the pieces of a walk lifted alone
+// runs over, as `contig:start-end (length)`
+const contigScaleText = ({
+  contig,
+  start,
+  end,
+}: NonNullable<LiftedWalk['contigScale']>) => rangeText(contig, start, end)
+
 /**
  * The text of a highlighted haplotype's key: its coordinates, its length
  * compared with the reference, and the sequence not drawn
@@ -43,45 +106,36 @@ export function walkKey(
     : undefined
   const scale =
     field === 'progress'
-      ? own
+      ? walk.contigScale
+        ? contigScaleText(walk.contigScale)
+        : own
       : field === 'reference' && reference
         ? rangeText(reference.name, reference.start, reference.end)
         : undefined
-  // what the walk spans on its contig, which its pieces may not all show
-  const spanned = walk.extent ? walk.extent.end - walk.extent.start : walk.bp
-  const unstated = spanned - walk.bp - walk.missingBp - walk.ownBp
-  const outside = walk.readBp ?? unstated
-  const unread = walk.readBp === undefined ? 0 : unstated - walk.readBp
-  const gaps = [
-    [
-      walk.unloadedBp,
-      medium === 'print'
-        ? amount(walk.unloadedBp, LENGTH_ONLY_TEXT)
-        : notReadYetText(walk.unloadedBp),
-    ],
-    [walk.missingBp, amount(walk.missingBp, GAP_CAUSE_TEXT.missing)],
-    [
-      walk.ownBp,
-      amount(
-        walk.ownBp,
-        ownGapText(
-          walk.referencePath &&
-            (panSNHaplotype(walk.referencePath) ?? walk.referencePath),
-          walk.revisited,
-        ),
-      ),
-    ],
-    [unread, amount(unread, GAP_CAUSE_TEXT.unread)],
-    [outside, amount(outside, OUTSIDE_TEXT)],
-  ] as const
   return {
-    gaps: gaps
-      .filter(([bp]) => bp > 0)
-      .map(([, text]) => `, ${text}`)
-      .join(''),
+    gaps: gapsText(leftOutBp(walk), walk, medium),
     shades: field !== 'walk',
     scale,
     hover: scale === own ? undefined : own,
+  }
+}
+
+/**
+ * The key in words of the pieces of one walk lifted alone, which shade on one
+ * scale (walkPieces.ts) and take one row: what they leave out together, how
+ * many pieces there are, and the stretch of the contig the scale runs over
+ *
+ * @category Haplotypes
+ */
+export function piecesKey(
+  pieces: readonly [LiftedWalk, ...LiftedWalk[]],
+  medium: KeyMedium = 'app',
+) {
+  const [first] = pieces
+  return {
+    gaps: gapsText(pieces.map(leftOutBp).reduce(leftOutSum), first, medium),
+    pieces: `${pieces.length} pieces here`,
+    scale: first.contigScale ? contigScaleText(first.contigScale) : undefined,
   }
 }
 

@@ -26,6 +26,7 @@ import { ownStrand } from './util/geometry'
 import { pushTo } from './util/groups'
 import { encodingStops, resolveEncoding, splitFamilies } from './walkEncoding'
 import { liftedPasses, passInk, walkPassesOf } from './walkPasses'
+import { onPiecesScale, piecesScale } from './walkPieces'
 
 import type { GraphGap } from './gfa/departures'
 import type {
@@ -36,6 +37,7 @@ import type {
 import type { Graph, GraphNode, GraphPath } from './types'
 import type { WalkEncoding, WalkLayer } from './walkEncoding'
 import type { LiftedPasses } from './walkPasses'
+import type { PiecesScale } from './walkPieces'
 
 export interface RouteStep {
   id: string
@@ -53,7 +55,8 @@ export interface WalkHighlight {
   nodeIds: Set<string>
   edgeIndexes: Set<number>
   // each node's first visit, as the fraction of the walk's bp before its
-  // midpoint: 0 at the walk's start, 1 at its end
+  // midpoint: 0 at the walk's start, 1 at its end; on a piece of a walk
+  // lifted alone, of its contig's scale (contigScale)
   progress: Map<string, number>
   // the same fraction at every visit, in the order the walk makes them
   passProgress: Map<string, number[]>
@@ -120,6 +123,10 @@ export interface LiftedWalk extends WalkHighlight {
   picked?: readonly string[]
   // the key's stops where every lane takes one shared scale
   stops?: readonly { offset: number; abgr: number }[]
+  // on each piece of one walk lifted alone (walkPieces.ts), the one object:
+  // the walk, and the stretch of its contig the scale they shade on runs
+  // over, from the first piece's start to the last piece's end
+  contigScale?: { walk: string; contig: string; start: number; end: number }
 }
 
 // A lane channel's stops at a walk: its one colour, or its scale's ramp
@@ -769,6 +776,20 @@ export function referencePlaces(
   return places
 }
 
+// A piece's progress moved onto the scale its walk's pieces share, where it
+// runs over the piece's own stretch of the contig
+function onScale(walk: WalkHighlight, scale: PiecesScale): WalkHighlight {
+  const span = scale.spans.get(walk.name)
+  const moved = (t: number) => (span ? onPiecesScale(scale, span, t) : t)
+  return {
+    ...walk,
+    progress: new Map([...walk.progress].map(([id, t]) => [id, moved(t)])),
+    passProgress: new Map(
+      [...walk.passProgress].map(([id, at]) => [id, at.map(moved)]),
+    ),
+  }
+}
+
 // A thread holding one walk a host picked spans what that walk does on its
 // own contig
 function pickedRange(
@@ -828,23 +849,36 @@ export function walkLift(
   if (lifted.length === 0) {
     return undefined
   }
+  // the pieces of one walk shade as the walk lifted alone does, on one scale
+  const scale = piecesScale(
+    graph,
+    lifted.map(({ layer }) => layer.walk),
+    picks,
+  )
+  const alone = lifted.length === 1 || scale !== undefined
   let picked = 0
-  const encodings = splitFamilies(
-    lifted.map(({ walk, layer }) =>
-      resolveEncoding(
-        layer,
-        walk.reference,
-        walk.reference ? 0 : picked++,
-        lifted.length === 1,
-      ),
+  const resolved = lifted.map(({ walk, layer }) =>
+    resolveEncoding(
+      layer,
+      walk.reference,
+      walk.reference || alone ? 0 : picked++,
+      alone,
     ),
   )
+  const encodings = alone ? resolved : splitFamilies(resolved)
+  const contigScale = scale && {
+    walk: scale.origin,
+    contig: scale.contig,
+    start: scale.start,
+    end: scale.end,
+  }
   const laneInks = encodings.map(encoding =>
     encodingStops(encoding).map(stop => abgrHex(stop.abgr)),
   )
   const taken: string[] = []
   const shared = spec.resolve?.scale?.color === 'shared'
-  const walks = lifted.map(({ walk, layer }, i) => {
+  const walks = lifted.map(({ walk: own, layer }, i) => {
+    const walk = scale ? onScale(own, scale) : own
     const encoding = encodings[i]!
     const channel = channels.get(layer.walk) ?? NO_LANE_CHANNEL
     const laneScale = walk.count === undefined ? 1 : laneScaleOf(walk.count)
@@ -869,6 +903,7 @@ export function walkLift(
       ...(picks?.has(layer.walk) ? { picked: picks.get(layer.walk) } : {}),
       ...pickedRange(graph, layer.walk, picks?.get(layer.walk)),
       ...(Math.abs(laneScale - 1) < 1e-9 ? {} : { laneScale }),
+      ...(contigScale ? { contigScale } : {}),
     }
   })
   const flat = walks.length > 1 && !threadsPasses(walks) && !countLanes(walks)

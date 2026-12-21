@@ -4,6 +4,7 @@ import { UNIFORM_COLOR } from '../grammar/scale'
 
 import type { GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
+import type { Picks } from '../walkPieces'
 
 // What the tests that draw a graph draw it with: one colour, every node
 // NODE_PX wide and every link LINK_PX, unless a test states otherwise
@@ -18,8 +19,8 @@ export const PLAIN_SPEC: GraphSpec = {
 }
 
 // A spec resolved on the graph a test draws, PLAIN_SPEC's parts where it
-// states none of its own
-export const drawnSpec = (graph: Graph, spec: GraphSpec = {}) =>
+// states none of its own, with the walks a host picked on a folded graph
+export const drawnSpec = (graph: Graph, spec: GraphSpec = {}, picks?: Picks) =>
   resolvedSpecOf(
     {
       ...spec,
@@ -32,4 +33,5 @@ export const drawnSpec = (graph: Graph, spec: GraphSpec = {}) =>
       },
     },
     graph,
+    picks,
   )

@@ -33,6 +33,7 @@ import {
   resolveEncoding,
   splitFamilies,
 } from '../walkEncoding'
+import { liftedAlone } from '../walkPieces'
 import {
   DELETION_SPREAD,
   DEPTH_SPREAD,
@@ -62,6 +63,7 @@ import { panelsSorted, unmatchedFallbacks } from './unmatched.ts'
 
 import type { Graph, GraphPath } from '../types'
 import type { WalkEncoding, WalkLayer, WalkScheme } from '../walkEncoding'
+import type { Picks } from '../walkPieces'
 import type { Fallback, FallbackCode } from './fallbacks.ts'
 import type { FieldContext } from './fields'
 import type { FieldValue } from './scale'
@@ -92,6 +94,7 @@ export const OFF_REFERENCE_COLOR = abgrHex(cssAbgr(REFERENCE_RAMP_ALT_CSS) ?? 0)
 interface Context {
   spec: GraphSpec
   graph: Graph
+  picks?: Picks
   fields: FieldContext
   region?: { start: number; end: number }
   shared: boolean
@@ -805,7 +808,9 @@ function sharedLaneChannel(
   stated: ColorChannel<WalkColorField> | undefined,
   context: Context,
 ): ColorChannel<WalkColorField> {
-  const field = stated?.field ?? (names.length > 1 ? 'walk' : 'progress')
+  const field =
+    stated?.field ??
+    (liftedAlone(context.graph, names, context.picks) ? 'progress' : 'walk')
   const scale = stated?.scale ?? {}
   return stated?.value !== undefined
     ? { value: stated.value }
@@ -906,17 +911,22 @@ function walkColors(walks: readonly WalkSpec[], context: Context) {
         : [],
     )
     .toSorted((a, b) => Number(b.reference) - Number(a.reference))
+  // the pieces of one walk shade as the walk lifted alone does (walkLift)
+  const alone = liftedAlone(
+    graph,
+    lifted.map(({ walk }) => walk.name),
+    context.picks,
+  )
   let picked = 0
-  const encodings = splitFamilies(
-    lifted.map(({ walk, reference }) =>
-      resolveEncoding(
-        walkLayerOf(walk),
-        reference,
-        reference ? 0 : picked++,
-        lifted.length === 1,
-      ),
+  const resolved = lifted.map(({ walk, reference }) =>
+    resolveEncoding(
+      walkLayerOf(walk),
+      reference,
+      reference || alone ? 0 : picked++,
+      alone,
     ),
   )
+  const encodings = alone ? resolved : splitFamilies(resolved)
   const sharing = [lifted.find(({ reference }) => !reference), lifted[0]].find(
     lane => lane?.walk.encoding?.color !== undefined,
   )
@@ -1021,11 +1031,13 @@ function siteWidth(
 /**
  * The spec as drawn on a graph: every default filled, each domain measured and
  * the walk lanes' colours assigned, and beside it each fallback taken, as
- * `{ path, code, level, stated, drew, reason }`
+ * `{ path, code, level, stated, drew, reason }`. On a folded graph `picks` says,
+ * by thread, the walks a host picked that it holds (threadPicks), so the
+ * threads of one walk picked alone shade as that walk does
  *
  * @category The graph spec
  */
-export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
+export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
   const full = withDefaults(spec)
   const mode = full.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
   const boxes = BOX_MODES.some(m => m === mode)
@@ -1033,6 +1045,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
   const context: Context = {
     spec,
     graph,
+    ...(picks ? { picks } : {}),
     fields: fieldContext(graph),
     region,
     shared: full.resolve?.scale?.strokeWidth !== 'independent',
@@ -1177,6 +1190,6 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph) {
  *
  * @category The graph spec
  */
-export function resolvedSpecOf(value: unknown, graph: Graph) {
-  return resolveGraphSpec(graphSpecOf(value), graph).spec
+export function resolvedSpecOf(value: unknown, graph: Graph, picks?: Picks) {
+  return resolveGraphSpec(graphSpecOf(value), graph, picks).spec
 }

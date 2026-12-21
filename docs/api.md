@@ -85,8 +85,8 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `statedSpec(spec)` | The spec as written down: only what differs from `GRAPH_DEFAULTS` |
 | `nodeThickness(channel)` | The thickness read back off a width channel |
 | `widthAt(channel, px)` | A width channel stated `px` thick, its field over the range the resolver gives it there |
-| `resolveGraphSpec(spec, graph)` | The spec as drawn on a graph: every default filled, each domain measured and the walk lanes' colours assigned, and beside it each fallback taken, as `{ path, code, level, stated, drew, reason }` |
-| `resolvedSpecOf(value, graph)` | Reads a spec and resolves it on a graph, as `graphSpecOf` then `resolveGraphSpec` |
+| `resolveGraphSpec(spec, graph, picks)` | The spec as drawn on a graph: every default filled, each domain measured and the walk lanes' colours assigned, and beside it each fallback taken, as `{ path, code, level, stated, drew, reason }`. On a folded graph `picks` says, by thread, the walks a host picked that it holds (threadPicks), so the threads of one walk picked alone shade as that walk does |
+| `resolvedSpecOf(value, graph, picks)` | Reads a spec and resolves it on a graph, as `graphSpecOf` then `resolveGraphSpec` |
 | `requirementOf(p)` (`grammar/read`) | Whether a key must be stated wherever its part is, only in one of the shapes its part takes, or never |
 | `specPaths()` (`grammar/read`) | Every path the spec reader accepts, from its own guards |
 | `HOST_DRAWN` (`grammar/spec`) | The spec keys a host draws or reads rather than core, each with why |
@@ -136,6 +136,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `linkShareText(graph, edge)` (`foldedHover`) | A link's share of the haplotypes drawn, as its hover states it under what it joins or skips: `20% of the 60 haplotypes drawn`, or `all of the haplotypes drawn`; none where a walk has steps the cut did not load |
 | `nodeEventLines(graph, events, nodeId)` (`foldedHover`) | The fold events a node is drawn for, in the words the tube maps print beside them: `deletion 45.5 kb, 306 haplotypes`, or `263 of 406 haplotypes` where fewer haplotypes than the fold took have a walk across its site; then, as `breakpoint of deletion 86 kb, continues past the window, 2 haplotypes`, those the graph draws no node or link for whose breakpoint it is, as a branch that continues past the window. `events` are the fold's of `graph`. A label carried by more than one is given once |
 | `linkEventLines(graph, events, edgeIndex)` (`foldedHover`) | The fold events the link at `edgeIndex` is drawn for, as `nodeEventLines` words a node's: a deletion's, on the link its threads take past the sequence they leave out |
+| `piecesKey(pieces, medium)` (`walkKey`) | The key in words of the pieces of one walk lifted alone, which shade on one scale (walkPieces.ts) and take one row: what they leave out together, how many pieces there are, and the stretch of the contig the scale runs over |
 <!-- prettier-ignore-end -->
 <!-- end generated: Haplotypes -->
 

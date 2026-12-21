@@ -59,6 +59,31 @@ export interface ThreadWalk {
   end?: number
   // bp of its contig between records joined into it that step no node here
   unalignedBp?: number
+  // bp of its contig the graph lacks past its first and last steps, as the
+  // departures there state them (missingPast)
+  missingBefore?: number
+  missingAfter?: number
+}
+
+// What a walk record's end says the graph lacks of its contig past it: a
+// departure's missing bp, which the contig runs on through to its next
+// record, and none past an end that states no departure
+const missingPast = (end: Pick<PathEnd, 'missingBp'> | undefined) =>
+  end && Number.isFinite(end.missingBp) && end.missingBp > 0 ? end.missingBp : 0
+
+// A track's missingBefore and missingAfter where its ends state any
+export const missingAround = (
+  before: Pick<PathEnd, 'missingBp'> | undefined,
+  after: Pick<PathEnd, 'missingBp'> | undefined,
+) => {
+  const [missingBefore, missingAfter] = [
+    missingPast(before),
+    missingPast(after),
+  ]
+  return {
+    ...(missingBefore > 0 ? { missingBefore } : {}),
+    ...(missingAfter > 0 ? { missingAfter } : {}),
+  }
 }
 
 export interface ThreadTrack extends ThreadWalk {
@@ -469,6 +494,7 @@ export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
               start: path.start ?? 0,
               ...(path.end === undefined ? {} : { end: path.end }),
               ...(unalignedBp > 0 ? { unalignedBp } : {}),
+              ...missingAround(path.ends?.before, path.ends?.after),
               sequence,
               ...(at === 0
                 ? {
@@ -533,6 +559,33 @@ function memberSpansOf(records: readonly ThreadWalk[]) {
   )
 }
 
+// What the graph lacks of each walk a thread holds past its ends, by its name
+// without a range suffix, as memberSpans: the bp before its first record's
+// first step and after its last record's last, where a departure states any
+function memberMissingOf(records: readonly ThreadWalk[]) {
+  const byOrigin = new Map<string, ThreadWalk[]>()
+  for (const record of records) {
+    pushTo(byOrigin, pathOrigin(record.name).name, record)
+  }
+  return Object.fromEntries(
+    [...byOrigin].flatMap(
+      ([origin, held]): [string, { before?: number; after?: number }][] => {
+        const inOrder = held.toSorted((a, b) => a.start - b.start)
+        const before = inOrder[0]?.missingBefore
+        const after = inOrder.at(-1)?.missingAfter
+        return before || after
+          ? [
+              [
+                origin,
+                { ...(before ? { before } : {}), ...(after ? { after } : {}) },
+              ],
+            ]
+          : []
+      },
+    ),
+  )
+}
+
 // Each folded track as a thread: its name, the start and contig of its first
 // record, its end where it is that one record and the record states it, and
 // the names of its walks, from the records the fold took (`tracks`, in its input order). A record whose haplotype contig
@@ -576,6 +629,7 @@ function threadsOfFold(fold: FoldedThreads, tracks: readonly ThreadWalk[]) {
       held,
       pieces:
         held.length === 1 ? (piecesOf.get(tracks[first]!.haplotype) ?? 1) : 1,
+      memberMissing: memberMissingOf(held.map(i => tracks[i]!)),
     }
   })
 }
@@ -922,6 +976,9 @@ export function foldedGraph(
       memberSpans: thread.memberSpans,
       variation: foldedAwayText(track.haplotypes, awaySpread(thread.held)),
       ...(thread.pieces > 1 ? { pieces: thread.pieces } : {}),
+      ...(Object.keys(thread.memberMissing).length > 0
+        ? { memberMissing: thread.memberMissing }
+        : {}),
     }
   })
   const pathNameOf = (track: number) => {
