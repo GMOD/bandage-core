@@ -1,3 +1,13 @@
+## [33.3.1](https://github.com/GMOD/bandage-core/compare/v33.3.0...v33.3.1) (2026-12-21)
+
+### Other Changes
+
+- A folded node's hover counts the haplotypes that run through it opposite to the reference once, by name: an inversion whose every carrier that line names has no line of its own, and an inversion whose stretch stops inside the window no longer says it continues past it. At GSTT1's 2,159 bp node (GRCh38 chr22:23,969,582-23,971,740) the card said "inversion 2.2 kb, continues past the window, 1 haplotype", "inversion 2.2 kb, 89 of 462 haplotypes" and "91 haplotypes run through this opposite to GRCh38", and now says the 91 alone ([4b05c1e](https://github.com/GMOD/bandage-core/commit/4b05c1e2ea717051d8c2616c6a671838d43c70f4))
+
+  graph-fold marks an inversion open where a walk record stops on its stretch and the contig goes on, and words every open branch as continuing past the window. HG02583#1's second record starts on the reversed stretch, its contig going on into 15,804 bp the graph lacks and back to 23,969,110, inside the window. An inversion's label now says it continues past the window only where its stretch reaches the window's edge.
+
+  The two inversion rows counted the node's carriers again: 1, and 89 of the 462 haplotypes whose walk crosses the site, 464 less HG02583#1 and NA18508#1, each in two records either side of it. The opposite line names them among the 464 that walk the node, with NA20129#1, whose contig reads the whole stretch from 23,996,004 down to 23,969,118 backwards. A reference node's hover gives no line to an inversion whose every carrier its opposite line names.
+
 ## [33.3.0](https://github.com/GMOD/bandage-core/compare/v33.2.1...v33.3.0) (2026-12-21)
 
 ### Other Changes
