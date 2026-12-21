@@ -1766,7 +1766,10 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
     batch.edgeCurves.some(e => e.turnArc && e.walk === undefined)
       ? ['turn']
       : []),
-    ...(skips.length > 0 ? ['deletion'] : []),
+    // a skip drawn: its own arch, or the arch a lane's link goes on by
+    ...(skips.length > 0 || batch.edgeCurves.some(e => e.turnSkip)
+      ? ['deletion']
+      : []),
     ...(batch.nodeStrokes.some(n => n.placeholder) ? ['not-shown'] : []),
     ...(widths.size > 1 ? ['width'] : []),
     ...(batch.collapsed?.sites.length ? ['folded'] : []),

@@ -264,6 +264,8 @@ export function drawnMarks(
   const marks = {
     longSkip: false,
     archSkip: false,
+    // a lifted turn's link goes on past its lane by a skip's arch
+    turnSkip: false,
     turnArc: false,
     shortSkip: false,
     placeholder: false,
@@ -381,6 +383,7 @@ export function drawnMarks(
         marks.longSkip ||= wide
         marks.archSkip ||= !!skip && !!arch
         marks.turnArc ||= !!stroke.turnArc
+        marks.turnSkip ||= !!stroke.turnSkip
         marks.shortSkip ||= !!skip && !wide && !arch
         marks.plainLink ||= !skip
       }
@@ -1744,21 +1747,23 @@ export function graphKey(
           }),
         ]
       : []
-  const skipEntries: GraphKeyEntry[] = o.marks.archSkip
-    ? [
-        entry('deletion', deletionKey(reference), {
-          kind: 'skip',
-          ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
-        }),
-      ]
-    : o.marks.longSkip || o.marks.shortSkip
+  const skipEntries: GraphKeyEntry[] =
+    o.marks.archSkip ||
+    (o.marks.turnSkip && !o.marks.longSkip && !o.marks.shortSkip)
       ? [
           entry('deletion', deletionKey(reference), {
             kind: 'skip',
-            ink: skipInk,
+            ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
           }),
         ]
-      : []
+      : o.marks.longSkip || o.marks.shortSkip
+        ? [
+            entry('deletion', deletionKey(reference), {
+              kind: 'skip',
+              ink: skipInk,
+            }),
+          ]
+        : []
 
   // an inversion's row wherever one is drawn: as the lane over its stretch,
   // or as a lit thread's step over it, which is the same shape in the

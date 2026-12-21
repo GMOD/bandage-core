@@ -269,7 +269,7 @@ async function drawnFold(
   }
 }
 
-test('at 200 kb the links into and out of the run read backwards are turn arcs, and the key has the turn row and the thickness row and no hollow row; at 21.5 kb the three pieces draw no turn', async () => {
+test('at 200 kb the links into and out of the run read backwards are turn arcs, and the key has the turn row, the skip row and the thickness row and no hollow row; at 21.5 kb the three pieces draw no turn', async () => {
   const at = (belowBp: number) =>
     drawnFold(hostedTables(NAME).tables, 'GRCh38#0#chr17', belowBp)
   const { graph, batch, keyRows } = await at(200_000)
@@ -278,7 +278,9 @@ test('at 200 kb the links into and out of the run read backwards are turn arcs, 
   expect(batch.edgeCurves.filter(stroke => stroke.turnArc)).toHaveLength(2)
   expect(keyRows).toEqual(expect.arrayContaining(['turns', 'node-width']))
   expect(keyRows).not.toContain('not-shown')
-  expect(keyRows).not.toContain('skips')
+  // each link also skips reference at its end of the stretch, and goes on
+  // there by a skip's arch, which the key names
+  expect(keyRows).toContain('skips')
   const apart = await at(BELOW)
   expect(apart.batch.edgeCurves.filter(stroke => stroke.turnArc)).toEqual([])
   expect(apart.keyRows).not.toContain('turns')
@@ -423,7 +425,7 @@ const invertedGaps = () =>
   )
 
 test('the links into and out of the inversion share one flat lane over the stretch read backwards, a level clear of the band however long it is', async () => {
-  const { bows, batch } = await drawnFold(
+  const { bows, batch, keyRows } = await drawnFold(
     hostedTables(NAME).tables,
     'GRCh38#0#chr17',
     200_000,
@@ -437,10 +439,12 @@ test('the links into and out of the inversion share one flat lane over the stret
   // the lane's flat top, which ends where the stretch does, and each keeps
   // its own feet, the link out's a skip's arch away from the lane's end
   const lanes = batch.edgeCurves.filter(stroke => stroke.turnArc)
-  const flat = (c: (typeof lanes)[number]['curves'][number]) =>
-    c.y0 === c.y1 && c.cy0 === c.y0 && c.cy1 === c.y0
+  // the lane's top is its link's level curve highest up the screen: a link
+  // also lies level along the band from its own foot to the lane's side
   const [a, b] = lanes.map(stroke => {
-    const top = stroke.curves.find(flat)!
+    const top = stroke.curves
+      .filter(c => c.y0 === c.y1 && c.cy0 === c.y0 && c.cy1 === c.y0)
+      .reduce((high, c) => (c.y0 < high.y0 ? c : high))
     return [top.x0, top.x1].sort((p, q) => p - q)
   })
   expect(a).toEqual(b)
@@ -449,9 +453,10 @@ test('the links into and out of the inversion share one flat lane over the stret
   )
   expect(Math.abs(feet[0]![0]! - feet[1]![0]!)).toBeGreaterThan(10)
   expect(Math.abs(feet[0]![1]! - feet[1]![1]!)).toBeGreaterThan(10)
-  // a link that skips has its arch beside the lane, and one that does not
-  // only the lane's two sides and its top
-  expect(lanes.map(stroke => stroke.curves.length)).toEqual([4, 4])
+  // each of the two also skips reference at one end, and goes on there by a
+  // skip's arch, which the key names
+  expect(lanes.every(stroke => stroke.turnSkip)).toBe(true)
+  expect(keyRows).toContain('skips')
 })
 
 test('the inversion is named over its lane with how many of the haplotypes shown carry it, and a turn the fold reports no inversion for is not', async () => {

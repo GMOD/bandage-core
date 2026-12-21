@@ -115,23 +115,24 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   where an inversion's link out goes on to two nodes a bp apart. Lanes over
   stretches that share reference nest as brackets do: the shorter stretch's is
   the lower, the longer's 12 px higher (`TURN_LEVEL_PX`), so their sides do not
-  cross. The links share the lane's flat top and each keeps its own feet: where
-  one also skips reference at the stretch's edge, more than 12 px of it, its
-  side still stands at the stretch's end and a low arch, a skip's mark, goes on
-  from there to the node it joins. The lane's heads are drawn once, by whichever
-  of its links is drawn. A lit thread does not ride the lane: it reads the
-  stretch along the band, or takes its step, and the lane is drawn behind it as
-  every link it leaves is, unless a step stands for it. A round arch is a
-  skip's, so an inversion and a deletion differ in shape. Where a fold to
-  threads reports an inversion event over the stretch and both its links are
-  drawn, the lane is named over its middle, `inversion, 1 of 8 hap.`: the
-  haplotypes shown that carry it, of those shown aside from the reference
-  (`inversion` on the links). A lane over a stretch that shares reference with
-  another lane's is not named, since the count could be read of either. The
-  key's row, `inversion`, its swatch the band with the lane and its head, shows
-  wherever a lane or a step is drawn. FMMM bends the stretch away from the
-  links, which keep their course there at any zoom, with no key row
-  (`liftTurns`)
+  cross. The lane's sides stand at the stretch's two ends, one side an end
+  however many links share it. Each link goes on from the side's foot to its
+  own: along the band, unseen, where that is within 12 px, a node's gap; past
+  that the link also skips reference, and a low arch, a skip's mark, goes on to
+  the node it joins, which the key's `skips part of` row names (`turnSkip`). The
+  lane's heads are drawn once, by whichever of its links is drawn. A lit thread
+  does not ride the lane: it reads the stretch along the band, or takes its
+  step, and the lane is drawn behind it as every link it leaves is, unless a
+  step stands for it. A round arch is a skip's, so an inversion and a deletion
+  differ in shape. Where a fold to threads reports an inversion event over the
+  stretch and both its links are drawn, the lane is named over its middle,
+  `inversion, 1 of 8 hap.`: the haplotypes shown that carry it, of those shown
+  aside from the reference (`inversion` on the links). A lane over a stretch
+  that shares reference with another lane's is not named, since the count could
+  be read of either. The key's row, `inversion`, its swatch the band with the
+  lane and its head, shows wherever a lane or a step is drawn. FMMM bends the
+  stretch away from the links, which keep their course there at any zoom, with
+  no key row (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

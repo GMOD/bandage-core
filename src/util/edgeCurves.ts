@@ -31,6 +31,9 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   // whichever of its links is drawn, and the lane's flat top, run the way the
   // reference does, which the heads point against
   readonly turnHeads = new Map<number, { lane: number; top: BezierCurve }>()
+  // of those, the links that also skip reference at their stretch's edge,
+  // and go on past the lane by a skip's arch
+  readonly turnSkips = new Set<number>()
   // of those, the links of a lane over a stretch that shares reference with
   // another lane's: a count named beside one of them could be read of either
   readonly turnShared = new Set<number>()
@@ -684,34 +687,41 @@ function liftTurns(
       at(length - shoulder - third, high),
       topHi,
     )
-    // Each link keeps its own feet. Where one also skips reference at the
-    // stretch's edge, its side still stands at the stretch's end, and a low
-    // arch, a skip's mark, goes on from there over what it skips to the node
-    // it joins: a leg leaning all that way drew the lane as long as the
-    // stretch and the skip together. `foot` is the link's own, `end` the
-    // lane's on the band, `corner` the top's.
-    const legOf = (foot: At, end: At, corner: At) => {
-      const far = Math.hypot(
+    // The lane's sides stand at the stretch's two ends, one side an end
+    // however many links share it. Each link goes on from the side's foot to
+    // its own: along the band where that is within TURN_LEG_REACH_PX, a
+    // node's gap, and unseen there; past that the link also skips reference,
+    // and a low arch, a skip's mark, goes over what it skips to the node it
+    // joins. A side leaning all that way drew the lane as long as the stretch
+    // and the skip together. `foot` is the link's own, `end` the lane's on
+    // the band, `corner` the top's.
+    const skipsPast = (foot: At, end: At) =>
+      Math.hypot(
         (foot.x - end.x) * axis.scaleX,
         (foot.y - end.y) * axis.scaleY,
-      )
-      return far <= TURN_LEG_REACH_PX
-        ? [straight(foot, corner)]
-        : [
-            // over the band as the lane is, whichever way the arch runs
-            ...lowArchOf(
-              [straight(foot, end)],
-              axis,
-              Math.min(TURN_SKIP_RISE_PX, far / 3) *
-                up *
-                (Math.sign(
-                  (end.x - foot.x) * axis.scaleX * ux +
-                    (end.y - foot.y) * axis.scaleY * uy,
-                ) || 1),
-            ),
-            straight(end, corner),
-          ]
-    }
+      ) > TURN_LEG_REACH_PX
+    const legOf = (foot: At, end: At, corner: At) => [
+      ...(skipsPast(foot, end)
+        ? // over the band as the lane is, whichever way the arch runs
+          lowArchOf(
+            [straight(foot, end)],
+            axis,
+            Math.min(
+              TURN_SKIP_RISE_PX,
+              Math.hypot(
+                (foot.x - end.x) * axis.scaleX,
+                (foot.y - end.y) * axis.scaleY,
+              ) / 3,
+            ) *
+              up *
+              (Math.sign(
+                (end.x - foot.x) * axis.scaleX * ux +
+                  (end.y - foot.y) * axis.scaleY * uy,
+              ) || 1),
+          )
+        : [straight(foot, end)]),
+      straight(end, corner),
+    ]
     for (const { ei, along, loAt, hiAt } of both) {
       const lifted = [
         ...legOf(loAt, origin, topLo),
@@ -721,6 +731,9 @@ function liftTurns(
       curves.set(ei, along ? lifted : lifted.toReversed().map(turnedRound))
       curves.turnArcs.add(ei)
       curves.turnHeads.set(ei, { lane, top })
+      if (skipsPast(loAt, origin) || skipsPast(hiAt, to.hiAt)) {
+        curves.turnSkips.add(ei)
+      }
     }
   }
   for (const lane of laned) {

@@ -23,9 +23,13 @@ import type { LayoutEngine } from './pipeline'
 import type { GraphEdge } from './types'
 import type { BezierCurve } from './util/geometry'
 
-// a lane's flat top among its link's curves: the one that lies level
+// a lane's flat top among its link's curves: the level one highest up the
+// screen, since a link also lies level along the band from its own foot to
+// the lane's side
 const topOf = (curves: readonly BezierCurve[]) =>
-  curves.find(c => c.y0 === c.y1 && c.cy0 === c.y0 && c.cy1 === c.y0)!
+  curves
+    .filter(c => c.y0 === c.y1 && c.cy0 === c.y0 && c.cy1 === c.y0)
+    .reduce((high, c) => (c.y0 < high.y0 ? c : high))
 
 // FLNA-EMD on the hosted HPRC graph, folded, as the stress engine lays it
 // (flna) and as FMMM does (flna-fmmm), drawn `width` by 400 with no walk lit:
@@ -180,8 +184,14 @@ test('a link stored against the reference still heads its lane against the refer
 })
 
 test('one inversion whose link out goes on to two nodes a bp apart is one lane, all three links on its flat top', () => {
-  const { turns, strays, labelSpots } = unlit('chr21-40.03')
+  const { turns, strays, labelSpots, key } = unlit('chr21-40.03')
   expect(turns).toHaveLength(3)
+  // the link out that skips the 1 bp node goes on by a skip's arch, which
+  // the key names
+  expect(turns.filter(t => t.turnSkip)).toHaveLength(1)
+  expect(
+    key.find(section => section.id === 'skips')?.entries.length,
+  ).toBeGreaterThan(0)
   expect(new Set(strays.map(s => Math.round(-s)))).toEqual(
     new Set([TURN_LANE_PX]),
   )
