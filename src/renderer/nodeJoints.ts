@@ -10,6 +10,9 @@ import type { NodeStroke, Run } from './types'
 // nodes otherwise runs on as one casing under the walks' lines, where the
 // reference strip steps at each node
 export const JOINT_GAP_PX = 1.5
+// Joints closer than this on screen are cut once, at the middle one of the
+// run, so a stretch of short nodes does not read as a broken backbone
+export const JOINT_MERGE_PX = 6
 
 // A joint between two reference nodes the drawing cuts the nodes' ink at:
 // its middle in layout units, the unit normal across the reference on
@@ -55,7 +58,8 @@ function endOf(
  * Where each reference node meets the next on its contig, the next starting
  * where it ends, both drawn with a body of their own and their ends within
  * their ink of each other on screen, so a cut across there reads as the
- * boundary between them rather than as a gap
+ * boundary between them rather than as a gap. Of joints each under
+ * JOINT_MERGE_PX on screen from the last, only the middle one is cut
  */
 export function nodeJoints(
   nodes: readonly GraphNode[],
@@ -84,6 +88,10 @@ export function nodeJoints(
             : 0) || a.stable.start - b.stable.start,
     )
   const joints: NodeJoint[] = []
+  // runs of joints each within JOINT_MERGE_PX of the last on screen, on one
+  // contig
+  const runs: NodeJoint[][] = []
+  let last: { joint: NodeJoint; refName: string } | undefined
   for (let i = 1; i < drawn.length; i++) {
     const a = drawn[i - 1]!
     const b = drawn[i]!
@@ -121,13 +129,28 @@ export function nodeJoints(
       dy = inner ? (p.y - inner.y) * axis.scaleY : 0
     }
     const length = Math.hypot(dx, dy) || 1
-    joints.push({
+    const joint = {
       x: (p.x + q.x) / 2,
       y: (p.y + q.y) / 2,
       nx: -dy / length,
       ny: dx / length,
       halfWidth,
-    })
+    }
+    const near =
+      last?.refName === a.stable.refName &&
+      Math.hypot(
+        (joint.x - last.joint.x) * axis.scaleX,
+        (joint.y - last.joint.y) * axis.scaleY,
+      ) < JOINT_MERGE_PX
+    if (near) {
+      runs.at(-1)!.push(joint)
+    } else {
+      runs.push([joint])
+    }
+    last = { joint, refName: a.stable.refName }
+  }
+  for (const run of runs) {
+    joints.push(run[Math.floor((run.length - 1) / 2)]!)
   }
   return joints
 }

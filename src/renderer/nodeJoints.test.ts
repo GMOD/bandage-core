@@ -103,3 +103,30 @@ test('a node off the reference makes no cut', () => {
     nodeJoints(nodes, positions, strokesOf(positions, {}), iso),
   ).toHaveLength(1)
 })
+
+test('joints each under JOINT_MERGE_PX on screen from the last are cut once, at the middle one of the run', () => {
+  const nodes = [
+    reference('a+', 0, 100),
+    reference('b+', 100, 10),
+    reference('c+', 110, 10),
+    reference('d+', 120, 100),
+    reference('e+', 220, 100),
+  ]
+  const positions = {
+    'a+': line(0, 20),
+    'b+': line(20, 24),
+    'c+': line(24, 28),
+    'd+': line(28, 60),
+    'e+': line(60, 90),
+  }
+  expect(
+    nodeJoints(nodes, positions, strokesOf(positions, {}), iso).map(j => j.x),
+  ).toEqual([24, 60])
+  // a zoom that spreads them apart cuts each
+  expect(
+    nodeJoints(nodes, positions, strokesOf(positions, {}), {
+      scaleX: 2,
+      scaleY: 2,
+    }).map(j => j.x),
+  ).toEqual([20, 24, 28, 60])
+})
