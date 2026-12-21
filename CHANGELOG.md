@@ -1,3 +1,10 @@
+## [33.2.1](https://github.com/GMOD/bandage-core/compare/v33.2.0...v33.2.1) (2026-12-21)
+
+### Other Changes
+
+- An ordinary link along a stretch read backwards keeps its head where no rail is drawn over it: the stretches a link's head gave way to were recorded as liftTurns laid their rails, before the drawing left out links hidden, collapsed with a site, drawn as an allele's skip or drawn plain, so with every link turning a stretch left out the band showed neither the rail's heads nor its own. At chr12:86.85 Mb with the inversion's two links hidden, the link between the stretch's two nodes drew no head; it draws the one it draws with the turns out of the graph. With a rail drawn, nothing changes ([2a45587](https://github.com/GMOD/bandage-core/commit/2a455879c4156986eca279b55f5058424123c56a))
+- The hit index is cached by the number its node widths paint, as the curves are, where it was cached by the widths object, made anew with each spec: a host that resolves a new spec painting the same widths rebuilt the index, 14 ms on a 12k-edge cut, on its next hover ([d827443](https://github.com/GMOD/bandage-core/commit/d82744376012f6569886ef2b755ce6c95dbf11c1))
+
 ## [33.2.0](https://github.com/GMOD/bandage-core/compare/v33.1.0...v33.2.0) (2026-12-21)
 
 ### Other Changes
