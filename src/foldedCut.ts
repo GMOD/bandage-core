@@ -28,7 +28,7 @@ export type { FoldPick } from './foldVariants'
  *
  * @category Figures
  */
-export const PICK_COLUMN_PX = 12
+export const PICK_COLUMN_PX = 24
 export const REREAD_WHOLE_PX = 40
 
 /**

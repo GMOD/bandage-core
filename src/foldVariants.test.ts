@@ -639,9 +639,9 @@ test('a pick keeps whole a reread site whose landings span its reread width, and
 
 test('a cut fold with a pick says how wide its columns were', () => {
   const pick = columnPick(50_000)
-  expect(pick).toEqual({ columnBp: 60_000, rereadSpanBp: 200_000 })
+  expect(pick).toEqual({ columnBp: 120_000, rereadSpanBp: 200_000 })
   const { graph } = foldedCut(rgfa(COLUMNS), 1000, { pick })
-  expect(graph.variantFold).toEqual({ belowBp: 1000, columnBp: 60_000 })
+  expect(graph.variantFold).toEqual({ belowBp: 1000, columnBp: 120_000 })
   expect(foldedCut(rgfa(COLUMNS), 1000).graph.variantFold).toEqual({
     belowBp: 1000,
   })
