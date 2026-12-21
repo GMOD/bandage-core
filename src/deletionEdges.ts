@@ -51,10 +51,9 @@ export const MIN_DELETION_BP = 1
 export const deletionKey = (reference?: string) =>
   `skips part of ${reference ?? 'the reference'}`
 
-// What a key calls a link a straight layout lifts off the stretch it turns
-// strand over (util/edgeCurves.ts liftTurns)
-export const turnKey = (reference?: string) =>
-  `turns to read ${reference ?? 'the reference'} backwards`
+// What a key calls the lane a straight layout lifts over a stretch some
+// haplotypes read backwards (util/edgeCurves.ts liftTurns)
+export const TURN_KEY = 'inversion'
 
 // What a hover over a skip says, in the key's words, with how many bp it skips
 // where it knows

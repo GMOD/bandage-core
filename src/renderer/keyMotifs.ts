@@ -79,36 +79,50 @@ function skipMotif(ink: number) {
   }
 }
 
-// The pair of links an inversion's stretch is turned by, as a straight
-// layout lifts them round the band: one arch over the stretch, into it, and
-// one under, out, an eye with the band through it
+// An inversion as a straight layout draws it: the band, the lane lifted over
+// the stretch, and on the lane a head pointing back along the band. The band
+// lies under the row's middle, so the motif stands about it as the others do
 const TURN_SPAN_PX = 30
-const TURN_RISE_PX = 8
+const TURN_BAND_Y = 4
+const TURN_RISE_PX = 7
+const TURN_LEAN_PX = 4
+const TURN_HEAD_PX = 2.5
 const TURN_BAND_PX = 3
 
 function turnMotif(ink: number) {
-  const arch = (side: number) =>
-    stroke(
-      [
-        { x: 1, y: 0 },
-        { x: 6, y: side * TURN_RISE_PX },
-        { x: TURN_SPAN_PX - 6, y: side * TURN_RISE_PX },
-        { x: TURN_SPAN_PX - 1, y: 0 },
-      ],
-      { ink, curve: true, width: ARCH_STROKE_PX },
-    )
+  const foot = TURN_BAND_Y - TURN_BAND_PX / 2
+  const top = TURN_BAND_Y - TURN_RISE_PX
+  const middle = TURN_SPAN_PX / 2
   return {
     width: TURN_SPAN_PX,
     blocks: [
       {
         x: 0,
-        y: -TURN_BAND_PX / 2,
+        y: foot,
         width: TURN_SPAN_PX,
         height: TURN_BAND_PX,
         ink: KEY_NODE_INK,
       },
     ],
-    strokes: [arch(-1), arch(1)],
+    strokes: [
+      stroke(
+        [
+          { x: 3, y: foot },
+          { x: 3 + TURN_LEAN_PX, y: top },
+          { x: TURN_SPAN_PX - 3 - TURN_LEAN_PX, y: top },
+          { x: TURN_SPAN_PX - 3, y: foot },
+        ],
+        { ink, width: ARCH_STROKE_PX, round: true },
+      ),
+      stroke(
+        [
+          { x: middle + TURN_HEAD_PX / 2, y: top - TURN_HEAD_PX },
+          { x: middle - TURN_HEAD_PX / 2, y: top },
+          { x: middle + TURN_HEAD_PX / 2, y: top + TURN_HEAD_PX },
+        ],
+        { ink, width: ARCH_STROKE_PX, round: true },
+      ),
+    ],
   }
 }
 

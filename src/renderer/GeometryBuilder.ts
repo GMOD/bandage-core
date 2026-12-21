@@ -328,6 +328,51 @@ function arrowheadFor({
   }
 }
 
+// The heads of a lifted turn's lane (util/edgeCurves.ts liftTurns): one at the
+// middle of its flat top, or two past TURN_TWO_HEADS_PX, each pointing against
+// the reference, the way the stretch under it is read
+const TURN_TWO_HEADS_PX = 300
+
+function turnLaneHeads({
+  curves,
+  alongReference,
+  edgeHalfWidth,
+  scale,
+  yToX,
+  color,
+}: {
+  curves: BezierCurve[]
+  alongReference: boolean
+  edgeHalfWidth: number
+  scale: number
+  yToX: number
+  color: number
+}): Arrowhead[] {
+  const top = curves[Math.floor(curves.length / 2)]!
+  const back = alongReference ? 1 : -1
+  const dx = (top.x0 - top.x1) * scale * back
+  const dy = (top.y0 - top.y1) * scale * yToX * back
+  const flat = Math.hypot(dx, dy)
+  const length = ARROW_LENGTH_BASE_PX + ARROW_LENGTH_PER_EDGE_PX * edgeHalfWidth
+  if (flat < length) {
+    return []
+  }
+  const ux = dx / flat
+  const uy = dy / flat
+  return (flat > TURN_TWO_HEADS_PX ? [1 / 3, 2 / 3] : [1 / 2]).map(t => {
+    const at = curvePointAt(top, t)
+    return {
+      x: at.x + (ux * length) / 2 / scale,
+      y: at.y + (uy * length) / 2 / (scale * yToX),
+      angle: Math.atan2(dy, dx),
+      length,
+      halfWidth:
+        ARROW_HALF_WIDTH_BASE_PX + ARROW_HALF_WIDTH_PER_EDGE_PX * edgeHalfWidth,
+      color,
+    }
+  })
+}
+
 const FIRST_THREADS = [[0, 0]] as const
 const ONE_PASS = [0]
 const NO_SHIFT = { dx: 0, dy: 0 }
@@ -2198,8 +2243,12 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         })
       }
     }
+    // a lifted turn's lane is no link in a step's way: the step stands where
+    // it does, over the same stretch
     const links = [...sharedCurves].flatMap(([ei, curves]) =>
-      hiddenEdges?.has(ei) || collapse.edges.has(ei)
+      hiddenEdges?.has(ei) ||
+      collapse.edges.has(ei) ||
+      sharedCurves.turnArcs.has(ei)
         ? []
         : [
             {
@@ -2661,6 +2710,24 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       })
     }
     const arrowOn = (curves: BezierCurve[]) => {
+      // a lifted turn's lane carries its stretch's heads, which point the way
+      // the stretch is read, and no head of the link's own
+      if (sharedCurves.turnArcs.has(ei)) {
+        const alongReference = sharedCurves.turnHeads.get(ei)
+        if (showArrows && alongReference !== undefined) {
+          for (const head of turnLaneHeads({
+            curves: sharedCurves.get(ei)!,
+            alongReference,
+            edgeHalfWidth: edgeThickness,
+            scale,
+            yToX,
+            color: edgeColor,
+          })) {
+            arrows.push({ ...head, ...fadedMark })
+          }
+        }
+        return
+      }
       const head =
         showArrows &&
         !alleleSkip &&

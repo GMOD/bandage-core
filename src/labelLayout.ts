@@ -1031,8 +1031,8 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           height,
         })
       : []
-  // each inversion the fold reports whose two turns are drawn, named on the
-  // eye they draw round its stretch
+  // each inversion the fold reports whose two turns are drawn, named over
+  // the lane they draw over its stretch
   const inverted = m.graph?.edges.some(edge => edge.inversion)
   const inversionInk = m.labelsNodeSizes && inverted ? batch() : undefined
   const inversionCandidates =

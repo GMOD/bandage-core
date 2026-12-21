@@ -19,7 +19,7 @@ import { keyMotif } from './renderer/keyMotifs'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads, recordJoin, threadFoldInput } from './threadFold'
 import { foldThreadRuns } from './threadFoldRuns'
-import { turnRise } from './util/edgeCurves'
+import { TURN_LANE_PX } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
@@ -422,8 +422,8 @@ const invertedGaps = () =>
     ],
   )
 
-test('the turn arcs round the inversion bow out by their chord, a third of it up to 80 px, so the pair reads as an eye round the stretch; a short turn keeps the low arch', async () => {
-  const { bows } = await drawnFold(
+test('the links into and out of the inversion share one flat lane over the stretch read backwards, a level clear of the band however long it is', async () => {
+  const { bows, batch } = await drawnFold(
     hostedTables(NAME).tables,
     'GRCh38#0#chr17',
     200_000,
@@ -431,14 +431,19 @@ test('the turn arcs round the inversion bow out by their chord, a third of it up
   expect(bows).toHaveLength(2)
   for (const { chord, peak } of bows) {
     expect(chord).toBeGreaterThan(300)
-    expect(peak).toBeGreaterThanOrEqual(Math.min(chord / 4, 79))
+    expect(peak).toBeCloseTo(TURN_LANE_PX, 5)
   }
-  // a third of the chord, up to 80 px, and never lower than the low arch a
-  // turn kept before: a node's half width, clear of the band by a level
-  expect([34, 45, 150, 300].map(turnRise)).toEqual([12, 15, 50, 80])
+  // the link out also skips reference at the stretch's edge: both links draw
+  // the one lane, which ends where the stretch does
+  const [a, b] = batch.edgeCurves
+    .filter(stroke => stroke.turnArc)
+    .map(stroke =>
+      [stroke.curves[0]!.x0, stroke.curves.at(-1)!.x1].sort((p, q) => p - q),
+    )
+  expect(a).toEqual(b)
 })
 
-test('the eye round the inversion is named on its arch over the band with how many of the haplotypes shown carry it, and a turn the fold reports no inversion for is not', async () => {
+test('the inversion is named over its lane with how many of the haplotypes shown carry it, and a turn the fold reports no inversion for is not', async () => {
   const { graph, labels, bandY, batch } = await drawnFold(
     hostedTables(NAME).tables,
     'GRCh38#0#chr17',
@@ -478,14 +483,23 @@ test('the eye round the inversion is named on its arch over the band with how ma
   expect(inversionLabelText(8, 463)).toBe('inversion, 8 of 463 hap.')
 })
 
-test('the key draws a turn as the eye the picture does: the band, an arch over it and one under', () => {
+test('the key draws an inversion as the picture does: the band, one lane over it and a head on the lane pointing back', () => {
   const motif = keyMotif({ kind: 'turn', ink: 0 })
   expect(motif.blocks.map(b => b.width)).toEqual([motif.width])
-  const sides = motif.strokes.map(s =>
-    Math.sign(s.points.reduce((sum, p) => sum + p.y, 0)),
-  )
-  expect(sides.sort((a, b) => a - b)).toEqual([-1, 1])
-  expect(motif.width).toBeGreaterThanOrEqual(30)
+  const [lane, head] = motif.strokes
+  expect(motif.strokes).toHaveLength(2)
+  // nothing under the band, the lane flat between its legs, and the whole
+  // within the 14 px a key row gives a motif
+  const band = motif.blocks[0]!
+  const ys = motif.strokes.flatMap(s => s.points.map(p => p.y))
+  expect(maxOf(ys)).toBeLessThanOrEqual(band.y)
+  expect(minOf(ys)).toBeGreaterThanOrEqual(-7)
+  expect(band.y + band.height).toBeLessThanOrEqual(7)
+  expect(lane!.points[1]!.y).toBe(lane!.points[2]!.y)
+  // the head's tip is its leftmost point, on the lane
+  const tip = head!.points[1]!
+  expect(head!.points.every(p => p.x >= tip.x)).toBe(true)
+  expect(tip.y).toBe(lane!.points[1]!.y)
 })
 
 // A link the same way across b, which the drawing holds no node beside, reads

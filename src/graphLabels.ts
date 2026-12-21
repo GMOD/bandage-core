@@ -1291,8 +1291,8 @@ export const inversionLabelText = (haplotypes: number, of: number) =>
   `inversion, ${groupDigits(haplotypes)} of ${groupDigits(of)} hap.`
 
 // A label for each inversion a fold reports whose links into and out of its
-// stretch both draw as lifted turns (`turnMidpoints`), on the link into it,
-// the arch over the band, ranked by the stretch's bp as a skip's length is
+// stretch both draw as lifted turns (`turnMidpoints`), over the middle of the
+// lane they share, ranked by the stretch's bp as a skip's length is
 export function inversionLabelCandidates({
   turns,
   edges,

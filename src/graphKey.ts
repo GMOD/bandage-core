@@ -1,7 +1,7 @@
 import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { deletionEdges, deletionKey, turnKey } from './deletionEdges'
+import { TURN_KEY, deletionEdges, deletionKey } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { offPathText } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
@@ -1756,7 +1756,7 @@ export function graphKey(
 
   const turnEntries: GraphKeyEntry[] = o.marks.turnArc
     ? [
-        entry('turn', turnKey(reference), {
+        entry('turn', TURN_KEY, {
           kind: 'turn',
           ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
         }),

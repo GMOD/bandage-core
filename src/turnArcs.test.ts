@@ -8,6 +8,7 @@ import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
+import { SKIP_LEVEL_PX, TURN_LANE_PX } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
@@ -63,32 +64,73 @@ function unlit(name: string, width = 900) {
       ? []
       : [{ into: !readsAsReference(to, edge.toStrand), stray: strays[at]! }]
   })
-  return { turns, strays, byLink, key, graph }
+  // the heads the turning links carry, and whether each lies on its lane's
+  // flat top
+  const heads = [...batch.arrowRuns].flatMap(([ei, run]) => {
+    const strokes = batch.edgeCurveRuns.get(ei)
+    const stroke = strokes && batch.edgeCurves[strokes.start]
+    const top = stroke?.turnArc
+      ? stroke.curves[Math.floor(stroke.curves.length / 2)]
+      : undefined
+    return top
+      ? batch.arrows.slice(run.start, run.start + run.count).map(head => ({
+          angle: head.angle,
+          onTop:
+            Math.abs(head.y - top.y0) < 1e-6 &&
+            head.x > Math.min(top.x0, top.x1) &&
+            head.x < Math.max(top.x0, top.x1),
+        }))
+      : []
+  })
+  return { turns, strays, byLink, heads, key, graph }
 }
 
-test('under stress each link turning FLNA-EMD round stands clear of the band, the one into the stretch over it and the one out under', () => {
+test('under stress the two links turning FLNA-EMD round share one lane over the band, up the screen, and nothing under it', () => {
   const { turns, strays } = unlit('flna')
   expect(turns).toHaveLength(2)
-  expect(minOf(strays)).toBeLessThan(-15)
-  expect(maxOf(strays)).toBeGreaterThan(15)
+  expect(strays[0]).toBeCloseTo(-TURN_LANE_PX, 5)
+  expect(strays[1]).toBeCloseTo(-TURN_LANE_PX, 5)
   expect(turns.every(t => t.turnArc)).toBe(true)
+  const ends = turns.map(t =>
+    [t.curves[0]!.x0, t.curves.at(-1)!.x1].sort((p, q) => p - q),
+  )
+  expect(ends[0]).toEqual(ends[1])
 })
 
-test('under stress the link into the stretch arches over the band, up the screen, and the link out of it under', () => {
-  const { byLink } = unlit('flna')
+test('under stress the lane carries the only heads of the two links, on its flat top, pointing against the reference', () => {
+  const { heads, byLink } = unlit('flna')
   expect(byLink.filter(l => l.into)).toHaveLength(1)
-  expect(byLink).toHaveLength(2)
-  for (const { into, stray } of byLink) {
-    expect(Math.sign(stray)).toBe(into ? -1 : 1)
+  expect(heads.length).toBeGreaterThan(0)
+  for (const head of heads) {
+    // the reference runs left to right in this window
+    expect(Math.cos(head.angle)).toBeCloseTo(-1, 5)
+    expect(head.onTop).toBe(true)
   }
 })
 
-test('under stress the key names the lifted turn, in link ink, only where one is drawn', () => {
+test('a link stored against the reference still heads its lane against the reference', () => {
+  const { heads } = unlit('chr16-20.50')
+  expect(heads.length).toBeGreaterThan(0)
+  for (const head of heads) {
+    expect(Math.cos(head.angle)).toBeCloseTo(-1, 5)
+  }
+})
+
+test('two inversions that share reference stand a level apart', () => {
+  const { strays } = unlit('chr21-40.03')
+  const levels = [...new Set(strays.map(s => Math.round(-s)))]
+  expect(levels.sort((a, b) => a - b)).toEqual([
+    TURN_LANE_PX,
+    TURN_LANE_PX + SKIP_LEVEL_PX,
+  ])
+})
+
+test('under stress the key names the lane, in link ink, only where one is drawn', () => {
   const rows = unlit('flna')
     .key.filter(section => section.id === 'turns')
     .flatMap(section => section.entries)
   expect(rows.map(row => [row.text, row.swatch?.kind])).toEqual([
-    ['turns to read GRCh38 chrX backwards', 'turn'],
+    ['inversion', 'turn'],
   ])
 })
 
