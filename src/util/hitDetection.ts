@@ -129,7 +129,9 @@ function getEdgeSpatialIndex(
       lanes?.px,
       lanes?.edges,
       straight,
-      widths,
+      // its number, as the curves are cached by: the widths are made anew
+      // with each spec that paints the same ones
+      widths?.key,
     ],
     () =>
       new EdgeSpatialIndex(
