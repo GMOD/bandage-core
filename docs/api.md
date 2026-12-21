@@ -125,6 +125,8 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `linkHaplotypes(edge, graph)` | The haplotypes whose walks take a link, each once however often it crosses |
 | `facetLifts(graph, lift, stated)` | Splits a highlight into one per haplotype, for a panel each in the order its `walks` names them, from the spec as stated |
 | `walkLift(graph, spec, picks)` | Highlights the resolved spec's `walks`: draws each along the nodes it passes through, colored from its start to its end, and fades the rest of the graph; a renamed record reads its steps from the walk its `walk` names |
+| `liftedLabelOf(labels, name)` | The label liftedLabelsOf gives the walk or sequence `name`, if any |
+| `liftedLabelsOf(walks)` | The lifted walks' `walks[].label`s, by the sequence each walk is of |
 | `walkKey(walk, reference, medium)` | The text of a highlighted haplotype's key: its coordinates, its length compared with the reference, and the sequence not drawn |
 | `walkRows(graph, region, unit, o)` | One bar per haplotype, showing its length across the region ([Walk rows and departures](https://github.com/GMOD/bandage-core/blob/main/docs/drawing.md#walk-rows-and-departures)) |
 | `abridgedCountText(abridged)` | The count under a hollow mark's key row, `3 of 90 haplotypes`, from a walk-file cut's `abridged` |
