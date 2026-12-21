@@ -437,6 +437,52 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
   expect(named(false, 9, false)).toEqual(['inversion'])
 })
 
+test('a rail with one link of its event drawn counts of the haplotypes across the stretch, and one whose links name two events of none', () => {
+  const at = {
+    x: 50,
+    y: 10,
+    ends: [
+      { x: 0, y: 10 },
+      { x: 100, y: 10 },
+    ] as const,
+  }
+  const inversion = (event: number, of?: number) => ({
+    event,
+    into: true,
+    bp: 1000,
+    haplotypes: 3,
+    ...(of === undefined ? {} : { of }),
+  })
+  const named = (
+    edges: Parameters<typeof inversionLabelCandidates>[0]['edges'],
+  ) =>
+    inversionLabelCandidates({
+      turns: new Map(edges.map((_, i) => [i, at])),
+      edges,
+      axis: axisScaleOf(1, false),
+      translateX: 100,
+      translateY: 100,
+      width: 400,
+      height: 400,
+      carried: () => ({ into: true, haplotypes: 3 }),
+    }).map(c => c.along[0]?.label.text)
+  // the link out of the stretch is not drawn: the event's own count
+  expect(named([{ from: 'a', inversion: inversion(0, 7) }])).toEqual([
+    'inversion, 3 of 7 hap.',
+  ])
+  // an event that runs past the window has no count across it
+  expect(named([{ from: 'a', inversion: inversion(0) }])).toEqual([
+    'inversion, 3 hap.',
+  ])
+  // two events over one rail: a count of either could be read of the other
+  expect(
+    named([
+      { from: 'a', inversion: inversion(0, 7) },
+      { from: 'b', inversion: inversion(1, 9) },
+    ]),
+  ).toEqual(['inversion, 6 hap.'])
+})
+
 test('an ordinary link between two nodes of a stretch a rail lies over draws no head under the rail', () => {
   // chr12:86.85 Mb: the stretch is two reference nodes, and the link between
   // them drew a head pointing along the reference right under the rail's

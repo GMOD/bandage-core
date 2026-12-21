@@ -1096,11 +1096,6 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           edges: m.graph.edges,
           carried: turnCarried(m.graph),
           counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
-          // a fold to threads counts the reference's haplotype among its own
-          of:
-            m.graph.threadFold === undefined
-              ? undefined
-              : m.graph.threadFold.haplotypes - 1,
           axis: m.axisScale,
           translateX,
           translateY,

@@ -1352,7 +1352,8 @@ export function inversionLabelCandidates({
   // each turning link's haplotypes, and whether it is the link into its
   // stretch, where the graph's walks say
   carried?: (edge: number) => { into: boolean; haplotypes: number } | undefined
-  // how many haplotypes are shown aside from the reference's, where known
+  // how many haplotypes, the reference's aside, have a walk across each
+  // stretch, where the host knows and the links name no event that counts them
   of?: number
   // labels.lengths.show: false writes no number on the drawing, and a rail
   // is named by the word alone
@@ -1402,13 +1403,22 @@ export function inversionLabelCandidates({
     const sum = (side: boolean) =>
       takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
     const carrying = at.shared || !counts ? 0 : sum(true) || sum(false)
+    // of how many: the haplotypes with a walk across the stretch, where the
+    // rail's links name one event that counts them, as one whose other link
+    // is not drawn does. Never every haplotype of the window, which counts
+    // those whose records break on the stretch
+    const across =
+      events.size === 1
+        ? links.flatMap(edge => edges[edge]?.inversion?.of ?? [])[0]
+        : undefined
+    const among = across ?? shown
     const text = counted
       ? counted.of === undefined
         ? inversionCarriedText(counted.haplotypes)
         : inversionLabelText(counted.haplotypes, counted.of)
       : carrying > 0
-        ? shown !== undefined && shown >= carrying
-          ? inversionLabelText(carrying, shown)
+        ? among !== undefined && among >= carrying
+          ? inversionLabelText(carrying, among)
           : inversionCarriedText(carrying)
         : INVERSION_LABEL
     const halfW = labelHalfWidth(text)
