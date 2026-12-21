@@ -70,6 +70,7 @@ import {
   drawnAtStart,
   looseEndAt,
 } from './looseEnds'
+import { nodeJoints } from './nodeJoints'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
@@ -3610,7 +3611,18 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     laneOnly,
     nodeThicknessesVary: thinnestStroke < thickestStroke,
     ...(counted ? { countedLanes: true } : {}),
-    ...(lined ? { casedLines: true as const } : {}),
+    ...(lined
+      ? {
+          casedLines: true as const,
+          joints: nodeJoints(
+            graph.nodes,
+            nodePositions,
+            { nodeStrokes, nodeStrokeRuns },
+            axis,
+            id => laneOnly.nodes.has(id),
+          ),
+        }
+      : {}),
     pathRibbons,
   }
 }

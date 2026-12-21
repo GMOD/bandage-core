@@ -1,5 +1,6 @@
 import type { Fold, PlacedSite } from '../levelOfDetail'
 import type { BezierCurve } from '../util/geometry'
+import type { NodeJoint } from './nodeJoints'
 
 // Everything the renderer draws is a stroke or a triangle stated in layout
 // units plus a screen-px weight, and the renderer projects it at draw time.
@@ -190,6 +191,10 @@ export interface RenderBatch {
   // drawn over a casing LINE_CASING_PX wider each side in the paper's colour,
   // so it reads over a node of any colour
   casedLines?: true
+  // under threads.mark 'line', where one reference node meets the next: a
+  // cut JOINT_GAP_PX wide in the paper's colour across the nodes' ink, under
+  // the lines and their casings (nodeJoints.ts)
+  joints?: NodeJoint[]
 }
 
 export interface TransformUniform {

@@ -8,8 +8,10 @@ import {
 } from './colorBits'
 import { ARROW_NOTCH, LANE_HEAD_HALO_PX } from './laneHeads'
 import { tipArms, tipStroke } from './looseEnds'
+import { JOINT_GAP_PX } from './nodeJoints'
 import { LINE_CASING_PX } from './walkLanes'
 
+import type { NodeJoint } from './nodeJoints'
 import type {
   Arrowhead,
   EdgeCurveBatch,
@@ -202,6 +204,7 @@ export class Canvas2DRenderer implements Renderer {
       liftedNodes,
       looseEnds,
       arrows,
+      joints,
     }: PaintedLayer,
     halos: Arrowhead[],
     t: TransformUniform,
@@ -214,6 +217,9 @@ export class Canvas2DRenderer implements Renderer {
     }
     for (const group of nodes) {
       this.strokeNodes(group, t)
+    }
+    if (joints?.length) {
+      this.cutJoints(joints, t)
     }
     for (const { links: overLinks, nodes: overNodes } of lines
       ? [lines.casings, lines]
@@ -359,6 +365,7 @@ export class Canvas2DRenderer implements Renderer {
       ),
       liftedNodes: nodes.filter(g => g.last),
       looseEnds: batch.looseEnds ?? [],
+      ...(batch.joints?.length ? { joints: batch.joints } : {}),
       halos: batch.arrows.filter(a => a.halo),
       arrows: groupByPaint(batch.arrows, (a, i) => ({
         color: inRun(arrowRun, i) ? brightenAbgr(a.color, factor) : a.color,
@@ -504,6 +511,25 @@ export class Canvas2DRenderer implements Renderer {
       }
     }
     path.end()
+  }
+
+  // A cut in the paper's colour across the nodes' ink where one reference
+  // node meets the next, butt-ended so it stops at the ink's edge
+  private cutJoints(joints: readonly NodeJoint[], t: TransformUniform) {
+    const ctx = this.ctx
+    ctx.strokeStyle = abgrToCssRgba(this.paper)
+    ctx.lineWidth = JOINT_GAP_PX * t.dpr
+    ctx.lineCap = 'butt'
+    ctx.beginPath()
+    for (const j of joints) {
+      const x = j.x * t.scaleX + t.translateX
+      const y = j.y * t.scaleY + t.translateY
+      const h = j.halfWidth * t.dpr
+      ctx.moveTo(x - j.nx * h, y - j.ny * h)
+      ctx.lineTo(x + j.nx * h, y + j.ny * h)
+    }
+    ctx.stroke()
+    ctx.lineCap = 'round'
   }
 
   private strokeNodes(
@@ -766,6 +792,8 @@ interface PaintedLayer {
   liftedNodes: Group<NodeStroke>[]
   looseEnds: LooseEnd[]
   arrows: Group<Arrowhead>[]
+  // RenderBatch.joints, cut over the nodes and under the lines
+  joints?: readonly NodeJoint[]
 }
 
 interface PaintedGroups extends PaintedLayer {
@@ -788,6 +816,7 @@ function layerOf(groups: PaintedLayer, faded: boolean): PaintedLayer {
     links: keep(groups.links),
     nodes: keep(groups.nodes),
     ...(groups.lines && !faded ? { lines: groups.lines } : {}),
+    ...(groups.joints && !faded ? { joints: groups.joints } : {}),
     skips: keep(groups.skips),
     liftedNodes: keep(groups.liftedNodes),
     looseEnds: groups.looseEnds.filter(end => (end.faded === true) === faded),

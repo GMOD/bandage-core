@@ -169,3 +169,44 @@ test("under threads.mark 'line' a node off the reference is thin and light: one 
     { thickness: 2, color: packAbgr(grey, grey, grey, 255), faded: true },
   ])
 })
+
+test("under threads.mark 'line' the batch cuts the nodes' ink where each reference node meets the next, and lanes cut none", () => {
+  const starts: Record<string, number> = { v1: 0, v2: 4, v3: 6 }
+  const anchored = {
+    ...graph,
+    nodes: graph.nodes.map(n => {
+      const start = starts[n.name]
+      return start === undefined
+        ? n
+        : { ...n, stable: { refName: 'ref#0#chr', start, rank: 0 } }
+    }),
+  }
+  // the reference's nodes 10 px apart, their ink overlapping, zoomed in
+  // far enough that the small site of v2 and a1 does not fold
+  const near = {
+    ...positions,
+    'v2+': [
+      { x: 10.5, y: 0 },
+      { x: 18, y: 0 },
+    ],
+    'v3+': [
+      { x: 18.5, y: 0 },
+      { x: 30, y: 0 },
+    ],
+  }
+  const at = (spec: ReturnType<typeof specOf>) =>
+    buildGeometry({
+      axis: { scaleX: 20, scaleY: 20 },
+      nodePositions: near,
+      graph: anchored,
+      nodeById: new Map(anchored.nodes.map(n => [n.id, n])),
+      spec,
+      highlight: walkLift(anchored, spec),
+    })
+  const cuts = at(specOf({ mark: 'line' })).joints!
+  expect(cuts.map(j => [j.x, j.y, j.halfWidth])).toEqual([
+    [10.25, 0, LINE_LANE_PX],
+    [18.25, 0, LINE_LANE_PX],
+  ])
+  expect(at(specOf()).joints).toBeUndefined()
+})
