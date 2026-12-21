@@ -1,4 +1,5 @@
 import { isBackbone, isLoadedBackbone } from './anchoredNodes'
+import { parseRegion } from './gbzCut'
 import { departureAt, gapParts } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
 import { resolveGraphSpec, walkLayerOf, walkSpecOf } from './grammar/resolve'
@@ -571,6 +572,87 @@ const positionDomainOf = (
     : undefined
 }
 
+// How many contigs the graph's reference nodes lie on
+const contigCounts = new WeakMap<Graph, number>()
+function backboneContigs(graph: Graph) {
+  let count = contigCounts.get(graph)
+  if (count === undefined) {
+    count = new Set(
+      graph.nodes.filter(isBackbone).map(node => node.stable.refName),
+    ).size
+    contigCounts.set(graph, count)
+  }
+  return count
+}
+
+interface BpRegion {
+  refName: string
+  start: number
+  end: number
+}
+
+// The region a spec's walks are measured over, where it states one
+function specRegion(spec: { data?: { region?: string } }) {
+  const text = spec.data?.region
+  try {
+    return text === undefined ? undefined : parseRegion(text)
+  } catch {
+    return undefined
+  }
+}
+
+// Progress re-based on the walk's own stretch over the region: 0 where its
+// first step on a reference node in the region enters the region, 1 where its
+// last leaves it, so a walk cut to the region keeps its progress, and the
+// ramp spans the region however far the cut runs past it, as it spans a cut
+// that is the region. A reference node across the region's edge counts for
+// the part inside, at the end the walk enters it by. Sequence the walk has
+// inside the region and the reference lacks, a loop's, counts along it, so
+// past an insertion the walk is further along than one that keeps to the
+// reference. Where the graph's reference spans several contigs, only nodes on
+// the region's own count. Unchanged where the walk steps on no such node, or
+// the spec states no region. The figure data's progress column stays the
+// walk's own, unbased: this is the ramp's, not a position.
+function regionProgress(
+  byId: Map<string, GraphNode>,
+  walk: WalkHighlight,
+  region: BpRegion | undefined,
+  contigs: number,
+) {
+  let lo = Infinity
+  let hi = -Infinity
+  // progress is measured over this many bp (walkHighlight)
+  const span = walk.extent ? walk.extent.end - walk.extent.start : walk.bp
+  const onContig = (refName: string) =>
+    contigs <= 1 ||
+    refName === region?.refName ||
+    panSNContig(refName) === region?.refName
+  if (region && span > 0) {
+    for (const [id, visits] of walk.passProgress) {
+      const node = byId.get(id)
+      if (!node || !isBackbone(node) || !onContig(node.stable.refName)) {
+        continue
+      }
+      const nodeEnd = node.stable.start + node.length
+      // bp of the node outside the region, before it and after it
+      const before = Math.max(0, region.start - node.stable.start)
+      const after = Math.max(0, nodeEnd - region.end)
+      if (before + after >= node.length) {
+        continue
+      }
+      const half = node.length / 2 / span
+      const turned = walk.backwards.get(id)
+      visits.forEach((t, i) => {
+        // whether the walk's progress runs with the node's bp here
+        const forward = (turned?.[i] ?? false) === walk.readsFromEnd
+        lo = Math.min(lo, t - half + (forward ? before : after) / span)
+        hi = Math.max(hi, t + half - (forward ? after : before) / span)
+      })
+    }
+  }
+  return hi > lo ? (t: number) => (t - lo) / (hi - lo) : (t: number) => t
+}
+
 // Each visit's value for the walk's field, through its compiled scale; a run
 // of steps not loaded keeps its own ink
 function laneColors(
@@ -582,8 +664,13 @@ function laneColors(
   layer: WalkLayer | undefined,
   lanes: readonly string[] = [],
   taken: readonly string[] = [],
+  region?: BpRegion,
 ) {
   const colorAt = laneColorOf(channel)
+  const along =
+    channel.field === 'progress'
+      ? regionProgress(byId, walk, region, backboneContigs(graph))
+      : (t: number) => t
   const domain = positionDomainOf(channel)
   const places = domain ? referencePlaces(graph, byId, walk) : undefined
   const midpoints = graphFields(graph).midpoints
@@ -604,7 +691,7 @@ function laneColors(
       : undefined
   const valueAt = (t: number, place: number | undefined) =>
     channel.field === 'progress'
-      ? t
+      ? along(t)
       : channel.field === 'position'
         ? place
         : walk.name
@@ -877,7 +964,10 @@ export function walkLift(
   )
   const taken: string[] = []
   const shared = spec.resolve?.scale?.color === 'shared'
+  const region = specRegion(spec)
   const walks = lifted.map(({ walk: own, layer }, i) => {
+    // a piece on its walk's contig scale ramps over the contig, not the region
+    const onPieces = scale?.spans.has(own.name) === true
     const walk = scale ? onScale(own, scale) : own
     const encoding = encodings[i]!
     const channel = channels.get(layer.walk) ?? NO_LANE_CHANNEL
@@ -891,6 +981,7 @@ export function walkLift(
       layer,
       laneInks.filter((_, j) => j !== i).flat(),
       taken,
+      onPieces ? undefined : region,
     )
     for (const { ink } of colored.walkPasses?.passes ?? []) {
       taken.push(abgrHex(ink))
@@ -947,6 +1038,8 @@ export function facetLifts(
       const own = {
         walk: walk.name,
         color: { ...FACET_COLOR, ...layer?.color },
+        ...(layer?.scale ? { scale: layer.scale } : {}),
+        ...(layer?.legend ? { legend: layer.legend } : {}),
       }
       const encoding = resolveEncoding(own, walk.reference, 0)
       const channel =
@@ -957,7 +1050,17 @@ export function facetLifts(
           {
             ...walk,
             encoding,
-            ...laneColors(graph, byId, walk, encoding, channel, layer),
+            ...laneColors(
+              graph,
+              byId,
+              walk,
+              encoding,
+              channel,
+              layer,
+              [],
+              [],
+              specRegion(stated),
+            ),
           },
         ],
         positionDomainOf(channel),

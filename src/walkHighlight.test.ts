@@ -145,6 +145,43 @@ test('a walk lifted alone shades light to dark along itself', () => {
   expect(inv!.colors.get('v1+')).toBe(schemeColor('blue', 7 / 9))
 })
 
+test('a walk cut past the region shades over its own stretch across the region, not the whole cut', () => {
+  // the cut runs 0-9 and the region 4-9: v2 (4-6) and v3 (6-9) span it, so
+  // progress runs from v2's start to v3's end, and v1, before the region,
+  // takes the ramp's lightest end
+  const [ref] = walkLift(
+    walks,
+    drawnSpec(walks, {
+      walks: [{ name: 'ref#0#chr' }],
+      data: { region: 'chr:4-9' },
+    }),
+  )!.walks
+  expect(ref!.colors.get('v2+')).toBe(schemeColor('grey', 1 / 5))
+  expect(ref!.colors.get('v3+')).toBe(schemeColor('grey', 3.5 / 5))
+  expect(ref!.colors.get('v1+')).toBe(schemeColor('grey', 0))
+})
+
+test("a reference node across the region's edge counts for the part inside, at the end the walk enters it by", () => {
+  const lifted = (name: string) =>
+    walkLift(
+      walks,
+      drawnSpec(walks, {
+        walks: [{ name }],
+        data: { region: 'chr:5-9' },
+      }),
+    )!.walks[0]!
+  // ref enters the region 1 bp into v2 (4-6) and leaves at v3's end: v2's
+  // middle, bp 5, is where the stretch starts
+  const ref = lifted('ref#0#chr')
+  expect(ref.colors.get('v2+')).toBe(schemeColor('grey', 0))
+  expect(ref.colors.get('v3+')).toBe(schemeColor('grey', 2.5 / 4))
+  // inv runs v3 then v2 backwards: it enters at bp 9 and leaves at bp 5,
+  // 4 bp of its 9 in, so v3's middle is 1.5 of those 4 and v2's middle the end
+  const inv = lifted('inv#1#chr')
+  expect(inv.colors.get('v3+')).toBe(schemeColor('blue', 1.5 / 4))
+  expect(inv.colors.get('v2+')).toBe(schemeColor('blue', 1))
+})
+
 test('a stated value paints a walk that colour, the reference too, and its key', () => {
   const lift = walkLift(
     walks,

@@ -140,7 +140,10 @@ export {
   REFERENCE_STRIP_ZONE_PX,
   drawReferenceStrip,
   referenceStripBlocks,
+  referenceStripPx,
+  referenceStripZonePx,
   stripBlockAt,
+  stripRows,
 } from './referenceStrip'
 export type { StripBlock } from './referenceStrip'
 // the tube map layouts draw their own shapes rather than the batch above

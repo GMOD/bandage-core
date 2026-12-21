@@ -687,7 +687,7 @@ const isNumbered = (pass: NamedPass | NumberedPass): pass is NumberedPass =>
 
 export function walkLayerOf(walk: WalkSpec<Scheme>): WalkLayer {
   const color = walk.encoding?.color
-  const scheme = color?.scale?.scheme
+  const { scheme, ...scale } = color?.scale ?? {}
   const name = typeof scheme === 'object' ? scheme.name : scheme
   const field = color?.field ? WALK_FIELD_OF[color.field] : undefined
   const spans = (walk.passes ?? []).filter(isSpan)
@@ -700,6 +700,8 @@ export function walkLayerOf(walk: WalkSpec<Scheme>): WalkLayer {
       ...(isWalkScheme(name) ? { scheme: name } : {}),
       ...(color?.value ? { value: color.value } : {}),
     },
+    ...(!color?.value && Object.keys(scale).length > 0 ? { scale } : {}),
+    ...(!color?.value && color?.legend ? { legend: color.legend } : {}),
     ...(spans.length > 0
       ? {
           passes: spans.map(({ start, end }) => ({ start, end })),
@@ -720,11 +722,13 @@ export function walkLayerOf(walk: WalkSpec<Scheme>): WalkLayer {
 
 export function walkSpecOf(layer: WalkLayer): WalkSpec {
   const { field, scheme, value } = layer.color ?? {}
+  const scale = { ...layer.scale, ...(scheme ? { scheme } : {}) }
   const color: ColorChannel<WalkColorField, WalkScheme> = value
     ? { value }
     : {
         ...(field ? { field: LANE_FIELD_OF[field] } : {}),
-        ...(scheme ? { scale: { scheme } } : {}),
+        ...(Object.keys(scale).length > 0 ? { scale } : {}),
+        ...(layer.legend ? { legend: layer.legend } : {}),
       }
   const spans = layer.passes?.map((pass, i) => {
     const name = layer.passNames?.[i]

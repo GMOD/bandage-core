@@ -307,6 +307,24 @@ const walkSpecs: WalkSpec[] = [
     name: 'HG00133#1#CM090050.1',
     encoding: { color: { field: 'progress', scale: { scheme: 'purple' } } },
   },
+  // a host's round trip to layers keeps every key of the scale and the key's
+  // title, where it kept the scheme alone
+  {
+    name: 'HG00097#1#CM089969.1',
+    encoding: {
+      color: {
+        field: 'progress',
+        scale: {
+          scheme: 'orange',
+          domainMin: 0.25,
+          domainMax: 0.75,
+          reverse: true,
+          invalid: '#e66101',
+        },
+        legend: { title: 'along HG00097' },
+      },
+    },
+  },
   { name: 'a', encoding: { color: { field: 'position' } } },
   { name: 'b', encoding: { color: { field: 'pass' } } },
   { name: 'c', encoding: { color: { value: '#d62728' } } },

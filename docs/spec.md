@@ -538,7 +538,7 @@ above 1.
 | `skipped` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity`, `deletions.encoding.strokeWidth` | the reference bp it skips, 0 where it skips none |
 | `walk` | `walks[].encoding.color` | the lifted walk's name |
 | `pass` | `walks[].encoding.color` | which of its passes through a repeat the walk is on, from 0 |
-| `progress` | `walks[].encoding.color` | how far along the walk the step lies |
+| `progress` | `walks[].encoding.color` | how far along the walk the step lies: where `data.region` is stated, along the walk's stretch across it, from where it enters the region on a reference node to where it leaves it, so the ramp spans the region however far a cut runs past it |
 | `position` | `walks[].encoding.color` | the reference bp the step lies at |
 | `reaching` | `sites.encoding.strokeWidth`, `sites.encoding.lightness` | at each point along a site, the haplotypes whose allele is at least that long |
 | `haplotypes` | `sites.encoding.strokeWidth` | every haplotype through the site |

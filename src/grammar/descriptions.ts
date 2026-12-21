@@ -279,7 +279,8 @@ export const FIELD_KINDS: Readonly<Record<string, string>> = {
   'Links: skipped': 'the reference bp it skips, 0 where it skips none',
   'Lanes: walk': "the lifted walk's name",
   'Lanes: pass': 'which of its passes through a repeat the walk is on, from 0',
-  'Lanes: progress': 'how far along the walk the step lies',
+  'Lanes: progress':
+    "how far along the walk the step lies: where `data.region` is stated, along the walk's stretch across it, from where it enters the region on a reference node to where it leaves it, so the ramp spans the region however far a cut runs past it",
   'Lanes: position': 'the reference bp the step lies at',
   'Sites: reaching':
     'at each point along a site, the haplotypes whose allele is at least that long',

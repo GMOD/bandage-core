@@ -6,6 +6,8 @@ import {
   litOutline,
   nodeAnchor,
   referenceStripBlocks,
+  referenceStripPx,
+  stripBand,
   stripBlockAt,
   stripFadedShown,
   stripPixels,
@@ -169,6 +171,54 @@ test('blocks wide enough to read one by one alternate tiers where they touch', (
   ).toEqual([0, 1, 0, 0])
 })
 
+test('under lifted walks each walk keeps a row of its own, staggered within it, and the strip grows a row a walk past the first', () => {
+  expect([1, 2, 3].map(referenceStripPx)).toEqual([12, 16, 24])
+  // one strip: two tiers of 6 px, as before walks were lifted
+  expect([0, 1].map(tier => stripBand(0, 1, tier))).toEqual([
+    [0, 6],
+    [6, 12],
+  ])
+  // two walks: rows of 8 px, each in two tiers of 4 px, so neither walk's
+  // tier runs into the other walk's row
+  expect(
+    [0, 1].flatMap(row => [0, 1].map(tier => stripBand(row, 2, tier))),
+  ).toEqual([
+    [0, 4],
+    [4, 8],
+    [8, 12],
+    [12, 16],
+  ])
+  // blocks too narrow to stagger: each walk's whole row
+  expect([0, 1].map(row => stripBand(row, 2, undefined))).toEqual([
+    [0, 8],
+    [8, 16],
+  ])
+})
+
+test("the strip draws each walk's row in the tier of each block, so every row steps where blocks touch", () => {
+  const recorded = recordingCanvas()
+  const rects: number[][] = []
+  const ctx = recorded.canvas.getContext('2d')!
+  ctx.fillRect = (x: number, y: number, w: number, h: number) => {
+    rects.push([x, y, w, h])
+  }
+  drawReferenceStrip(
+    ctx,
+    [
+      { node: 'a', bp0: 0, bp1: 50, colors: ['#111', '#222'], faded: false },
+      { node: 'b', bp0: 50, bp1: 100, colors: ['#333', '#444'], faded: false },
+    ],
+    { scale: 1, translateX: 0 },
+    { width: 200 },
+  )
+  expect(rects).toEqual([
+    [0, 0, 50, 4],
+    [0, 8, 50, 4],
+    [50, 4, 50, 4],
+    [50, 12, 50, 4],
+  ])
+})
+
 test('a block is hit where the linear view places its bp', () => {
   const blocks = referenceStripBlocks(graph, { spec: plain })
   const frame = { scale: 0.5, translateX: -500 }
@@ -178,6 +228,10 @@ test('a block is hit where the linear view places its bp', () => {
   // reversed, the strip runs right to left
   const reversed = { scale: -0.5, translateX: 600 }
   expect(stripBlockAt(blocks, reversed, 75, 4)).toBe('a')
+  // under two lifted walks the strip is 16 px tall, and hit to its foot
+  const twoRows = blocks.map(b => ({ ...b, colors: [...b.colors, '#000'] }))
+  expect(stripBlockAt(twoRows, frame, 25, 15)).toBe('a')
+  expect(stripBlockAt(blocks, frame, 25, 15)).toBeUndefined()
 })
 
 test('pale is shown only while a pale block is inside the window', () => {

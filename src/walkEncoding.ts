@@ -10,6 +10,8 @@ import {
   packAbgr,
 } from './renderer/colorBits'
 
+import type { ChannelLegend, ColorScale } from './grammar/spec'
+
 // How a lifted walk colours its lane, stated the way a grammar of graphics
 // states an encoding: a field, the quantity the walk has at each node it
 // visits, mapped through a scheme, the scale from that quantity to a colour.
@@ -79,6 +81,11 @@ export interface PassSpan {
 export interface WalkLayer {
   walk: string
   color?: Partial<WalkEncoding>
+  // the rest of the colour channel's scale as stated, its domain, range,
+  // reverse, unknown and invalid, and its key's title, which the walk's spec
+  // keeps through a host's round trip to layers (walkSpecOf)
+  scale?: Omit<ColorScale<string>, 'scheme'>
+  legend?: ChannelLegend
   // for a walk that steps no node twice here
   passes?: readonly PassSpan[]
   passNames?: readonly (string | undefined)[]

@@ -13,15 +13,36 @@ import type { Graph, NodeSegment } from './types'
 // where that walk skips the segment. The strip leaves the linear view's
 // gridlines showing, so each block reads as a feature at its bp, and while the
 // blocks on screen are wide enough to read one by one, touching ones alternate
-// between two tiers, as a feature track stacks features that would touch. A
+// between two tiers, as a feature track stacks features that would touch:
+// under lifted walks, within each walk's row, which is why the strip grows a
+// row's height for each walk past the first. A
 // base-level cut splits the backbone at every SNP, and tiers there would be a
 // barcode that reads as data, so it draws as one band. The lit node's span is
 // outlined on the strip, as far as the strip shows it, and the graph outlines
 // the node in the same ink.
 
 export const REFERENCE_STRIP_PX = 12
-// the strip, and the gap under it the fit leaves the drawing
-export const REFERENCE_STRIP_ZONE_PX = REFERENCE_STRIP_PX + 8
+// the gap under the strip the fit leaves the drawing
+const STRIP_GAP_PX = 8
+// the strip, and the gap under it, with no walk lifted or one
+export const REFERENCE_STRIP_ZONE_PX = REFERENCE_STRIP_PX + STRIP_GAP_PX
+// a lifted walk's row, two tiers of 4 px, where several are lifted: in 12 px
+// shared, two walks' tiers would be 3 px and read as one band
+const STRIP_ROW_PX = 8
+
+// The strip's height in css px for blocks of `rows` rows, a row per lifted walk:
+// 12 px for one, else 8 px a row, each row staggered in two tiers
+export const referenceStripPx = (rows = 1) =>
+  rows > 1 ? rows * STRIP_ROW_PX : REFERENCE_STRIP_PX
+
+// The strip's height and the gap under it that the fit leaves the drawing
+export const referenceStripZonePx = (rows = 1) =>
+  referenceStripPx(rows) + STRIP_GAP_PX
+
+// The rows the strip's blocks draw: one per lifted walk, else one
+export const stripRows = (blocks: readonly StripBlock[]) =>
+  blocks[0]?.colors.length ?? 1
+
 // the average width, in css px, the blocks on screen need to be staggered
 const MIN_STAGGER_PX = 12
 
@@ -151,7 +172,7 @@ export function stripBlockAt(
   sx: number,
   sy: number,
 ) {
-  if (sy < 0 || sy > REFERENCE_STRIP_PX + HIT_SLOP_PX) {
+  if (sy < 0 || sy > referenceStripPx(stripRows(blocks)) + HIT_SLOP_PX) {
     return undefined
   }
   let hit: string | undefined
@@ -272,13 +293,17 @@ const LIT_MIN_PX = 3
 // A lit span's outline, as the polylines to stroke: over the part of it the
 // pane shows, open on a side the pane cuts, so it runs on past the edge there,
 // and nothing for a span wholly past an edge
-export function litOutline([x0, x1]: readonly [number, number], width: number) {
+export function litOutline(
+  [x0, x1]: readonly [number, number],
+  width: number,
+  height = REFERENCE_STRIP_PX,
+) {
   const cutLeft = x0 < 0
   const cutRight = x1 > width
   const v0 = Math.max(x0, 0)
   const v1 = Math.min(x1, width)
   const top = LIT_PX / 2
-  const bottom = REFERENCE_STRIP_PX - LIT_PX / 2
+  const bottom = height - LIT_PX / 2
   const w = Math.max(v1 - v0, LIT_MIN_PX)
   const left = cutRight ? v1 - w : cutLeft ? v0 : (v0 + v1) / 2 - w / 2
   const right = left + w
@@ -309,8 +334,26 @@ export function litOutline([x0, x1]: readonly [number, number], width: number) {
 
 // Rows split the strip's height at whole device pixels, as blocks split its
 // width
-function rowEdge(row: number, rows: number, dpr: number) {
-  return Math.round((row * REFERENCE_STRIP_PX * dpr) / rows) / dpr
+function rowEdge(row: number, rows: number, height: number, dpr: number) {
+  return Math.round((row * height * dpr) / rows) / dpr
+}
+
+// The band, top and bottom in css px, that row `row` of `rows` draws a block
+// in: the whole row, or under a stagger the half of it the block's tier takes,
+// so every walk's row steps where the blocks touch, as one strip does
+export function stripBand(
+  row: number,
+  rows: number,
+  tier: number | undefined,
+  dpr = 1,
+): [number, number] {
+  const height = referenceStripPx(rows)
+  return tier === undefined
+    ? [rowEdge(row, rows, height, dpr), rowEdge(row + 1, rows, height, dpr)]
+    : [
+        rowEdge(row * 2 + tier, rows * 2, height, dpr),
+        rowEdge(row * 2 + tier + 1, rows * 2, height, dpr),
+      ]
 }
 
 export function drawReferenceStrip(
@@ -330,23 +373,15 @@ export function drawReferenceStrip(
   },
 ) {
   const ink = stripInk(darkMode)
-  ctx.clearRect(0, 0, width, REFERENCE_STRIP_ZONE_PX)
+  const rows = stripRows(blocks)
+  ctx.clearRect(0, 0, width, referenceStripZonePx(rows))
   for (const b of stripPixels(blocks, frame, width, dpr)) {
-    // a row per lifted walk, else the block's tier, else the whole strip
-    const { tier } = b
-    const staggered = tier !== undefined && b.colors.length === 1
-    const rows = staggered ? 2 : b.colors.length
+    // a row per lifted walk, each in the block's tier where it has one
     for (const piece of b.pieces ?? [b]) {
-      piece.colors.forEach((color, i) => {
-        const row = staggered ? tier : i
-        const y0 = rowEdge(row, rows, dpr)
+      piece.colors.forEach((color, row) => {
+        const [y0, y1] = stripBand(row, piece.colors.length, b.tier, dpr)
         ctx.fillStyle = color
-        ctx.fillRect(
-          piece.x0,
-          y0,
-          piece.x1 - piece.x0,
-          rowEdge(row + 1, rows, dpr) - y0,
-        )
+        ctx.fillRect(piece.x0, y0, piece.x1 - piece.x0, y1 - y0)
       })
     }
   }
@@ -354,7 +389,11 @@ export function drawReferenceStrip(
     ctx.strokeStyle = ink
     ctx.lineWidth = LIT_PX
     ctx.beginPath()
-    for (const line of litOutline(span(frame, lit.start, lit.end), width)) {
+    for (const line of litOutline(
+      span(frame, lit.start, lit.end),
+      width,
+      referenceStripPx(rows),
+    )) {
       line.forEach(({ x, y }, i) => {
         if (i === 0) {
           ctx.moveTo(x, y)
