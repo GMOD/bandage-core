@@ -7,6 +7,7 @@ import {
 import { departureTails } from './gfa/departures'
 import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
+import { rereadSites } from './rereadSites'
 import { polylinePx } from './util/geometry'
 import { pushTo } from './util/groups'
 import { partitionPoint } from './util/partitionPoint'
@@ -47,6 +48,8 @@ interface Unit {
   walks: number[]
   bp: number
   skip: number | undefined
+  // a site a route can read part of twice (rereadSites), which no size holds
+  rereads?: boolean
 }
 
 export interface Site {
@@ -189,6 +192,7 @@ function unitsOf(
 ) {
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
   const { total, byNode, walkNamed } = haplotypesByNode(graph)
+  const rereads = rereadSites(graph)
   const parent = new Map<string, string>()
   for (const node of graph.nodes) {
     if (!isBackbone(node)) {
@@ -347,6 +351,7 @@ function unitsOf(
         ...component,
         bp: component.bp + spread(component.attachments),
         walks: [...walks],
+        rereads: component.nodes.some(id => rereads.nodes.has(id)),
       })
     }
   }
@@ -655,9 +660,13 @@ function foldOf(
     // is drawn
     const [refName] = unit.refNames
     const px = foldLinePx(unit.bp, deepestPxPerBp, smallPx)
+    // a site a route can read part of twice is drawn whatever its bp, since a
+    // route there can run longer than any size the key would state
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
-      : unit.bp * pxPerBp < px && unit.bp * deepestPxPerBp >= px
+      : !unit.rereads &&
+        unit.bp * pxPerBp < px &&
+        unit.bp * deepestPxPerBp >= px
     if (
       refName !== undefined &&
       unit.refNames.size === 1 &&
@@ -700,6 +709,7 @@ function foldOf(
       if (
         routes &&
         !graph.threadFold &&
+        !unit.rereads &&
         refName !== undefined &&
         unit.refNames.size === 1 &&
         unit.nodes.length > 0 &&

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 import { deletionEdges } from './deletionEdges'
-import { foldVariants } from './foldVariants'
+import { foldVariants, foldedVariants } from './foldVariants'
 import { gfaGraph } from './gfa/gfaTables'
 import { writeRgfa } from './gfa/writeRgfa'
 import { loadGraph } from './pipeline'
@@ -498,4 +498,52 @@ test('a short allele that rejoins inside a cut still folds', () => {
 
 test('without `cut` a short dead end folds, as a whole graph has all of it', () => {
   expect(names(foldVariants(rgfa(LEAVES_THE_CUT), 5000))).toEqual(['a'])
+})
+
+// chr15:23.29 Mb on the HPRC fold10000 tier, small (rereadSites.test.ts): a
+// route reads a forward, back across r2 and through t and a backwards, and
+// round through v, read either way, into a forward again
+const TURN_CLOSED = [
+  seg('r1', 'ref#chr', 0, 1000, 0),
+  seg('r2', 'ref#chr', 1000, 5, 0),
+  seg('r3', 'ref#chr', 1005, 1000, 0),
+  link('r1', 'r2'),
+  link('r2', 'r3'),
+  seg('v', 'alt#chr', 0, 10, 1),
+  seg('a', 'alt#chr', 10, 100, 1),
+  seg('t', 'alt#chr', 110, 3, 1),
+  link('r1', 'v'),
+  link('v', 'a'),
+  link('v', 'a', '-', '+'),
+  link('a', 'r2', '+', '-'),
+  link('a', 't'),
+  link('t', 'r2'),
+]
+
+test("a cut's fold keeps whole a site a route can read twice, with the short inversion that closes its cycle, where the tiers' fold folds it", () => {
+  const { graph, hidden } = foldedVariants(rgfa(TURN_CLOSED), 10_000, {
+    cut: true,
+    wholeBubbles: true,
+  })
+  expect(names(graph)).toEqual(['a', 'r1', 'r2', 'r3', 't', 'v'])
+  expect(hidden).toEqual([])
+  // both of v's links into a, read either way, and the turn into r2
+  const name = new Map(graph.nodes.map(node => [node.id, node.name]))
+  const joins = (x: string, y: string) =>
+    graph.edges.filter(
+      e =>
+        [e.from, e.to]
+          .map(id => name.get(id) ?? id)
+          .sort()
+          .join() === [x, y].join(),
+    ).length
+  expect(joins('a', 'v')).toBe(2)
+  expect(joins('a', 'r2')).toBe(1)
+  // gfa-to-tabix's fold, which builds the tiers, folds it as before
+  expect(names(foldVariants(rgfa(TURN_CLOSED), 10_000))).not.toContain('a')
+  // a turn back across r2 that nothing brings round again folds by its bp
+  const open = TURN_CLOSED.filter(line => line !== link('v', 'a', '-', '+'))
+  expect(
+    names(foldVariants(rgfa(open), 10_000, { cut: true, wholeBubbles: true })),
+  ).not.toContain('a')
 })

@@ -1,4 +1,5 @@
 import { isBackbone } from './anchoredNodes'
+import { rereadSites } from './rereadSites'
 import { ownStrand } from './util/geometry'
 import { groupBy } from './util/groups'
 
@@ -41,7 +42,12 @@ import type { Graph, GraphEdge, GraphNode, HiddenSite } from './types'
 // and the allele folds by its length; the bridges stay. A segment of a
 // component gfa-to-tabix moved to its own coordinates (`GraphNode.moved`)
 // comes without its links to the rest of that component, so an allele holding
-// one is kept by `leavesCut` there too. Without `cut` the fold
+// one is kept by `leavesCut` there too. A cut's site that a route can read
+// part of twice, around a cycle or turned around (rereadSites), is kept whole
+// with every link among it and the reference inside it, however small it
+// measures: such a route can run longer than any size the fold would hide it
+// under, and a link of it folded as a small skip, as a short inversion
+// inside it is, would leave the drawing no cycle to show. Without `cut` the fold
 // is gfa-to-tabix's, which builds the coarse tiers from whole graphs, where
 // such an end is a real dead end, and foldParity.test.ts holds the two
 // together.
@@ -83,12 +89,14 @@ export function foldedVariants(
   const links = linksAt(nodes.length, edges, sides, index)
   const allele = alleleOf(nodes, edges, sides, index)
   const members = groupBy(allele.keys(), i => allele[i]!)
+  const rereads = cut ? rereadSites({ nodes, edges }) : undefined
 
   const kept = new Uint8Array(nodes.length)
   const big: number[][] = []
   for (const group of members.values()) {
     if (
       alleleContent(group, nodes, links, allele) >= belowBp ||
+      group.some(i => rereads?.nodes.has(nodes[i]!.id)) ||
       (cut &&
         (!wholeBubbles || group.some(i => nodes[i]!.moved)) &&
         leavesCut(group, nodes, links, allele))
@@ -129,7 +137,7 @@ export function foldedVariants(
   const smallSkips = edges
     .flatMap((_, k) => {
       const [a, b] = ends[k]!
-      if (!keeps[k]) {
+      if (!keeps[k] || rereads?.edges.has(k)) {
         return []
       }
       const bp = skipped(nodes[a!]!, sides[k]!.from, nodes[b!]!, sides[k]!.to)

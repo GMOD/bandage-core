@@ -2441,3 +2441,52 @@ test('drawnOf gives a hit test what the drawing folded and hid, off its own opti
     findHoveredEdge(drawnOf(hidden, buildGeometry(hidden)), 1000, 10),
   ).toBeNull()
 })
+
+test('a graph without walks draws at any scale a site a route can read twice, and collapses one it cannot', () => {
+  // chr15:23.29 Mb on the HPRC fold10000 tier, small (rereadSites.test.ts):
+  // a route reads a forward, back across r2 and through t and a backwards,
+  // and round through v, read either way, into a forward again
+  const lines = [
+    'S\tr1\t*\tLN:i:1000\tSN:Z:chr\tSO:i:0\tSR:i:0',
+    'S\tr2\t*\tLN:i:5\tSN:Z:chr\tSO:i:1000\tSR:i:0',
+    'S\tr3\t*\tLN:i:1000\tSN:Z:chr\tSO:i:1005\tSR:i:0',
+    'S\tv\t*\tLN:i:10\tSN:Z:alt\tSO:i:0\tSR:i:1',
+    'S\ta\t*\tLN:i:100\tSN:Z:alt\tSO:i:10\tSR:i:1',
+    'S\tt\t*\tLN:i:3\tSN:Z:alt\tSO:i:110\tSR:i:1',
+    'L\tr1\t+\tr2\t+\t0M',
+    'L\tr2\t+\tr3\t+\t0M',
+    'L\tr1\t+\tv\t+\t0M',
+    'L\tv\t+\ta\t+\t0M',
+    'L\tv\t-\ta\t+\t0M',
+    'L\ta\t+\tr2\t-\t0M',
+    'L\ta\t+\tt\t+\t0M',
+    'L\tt\t+\tr2\t+\t0M',
+  ]
+  const graph = gfaGraph(lines.join('\n'))
+  // by id, which says which way the loader stores each segment (`a-`)
+  const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
+  const laid: Record<string, NodeSegment[]> = {
+    r1: at(0, 1000),
+    r2: at(1000, 1005),
+    r3: at(1005, 2005),
+    v: at(1000, 1010, 1),
+    a: at(1010, 1110, 1),
+    t: at(1110, 1113, 1),
+  }
+  const positions = Object.fromEntries(
+    Object.entries(laid).map(([name, line]) => [id(name), line]),
+  )
+  const site = ['a', 't', 'v'].map(id).sort()
+  const looping = build(graph, positions, 0.01)
+  expect(looping.collapsed?.sites).toEqual([])
+  expect(site.filter(n => drawnNodes(looping).has(n))).toEqual(site)
+  // a turn back across r2 that nothing brings round again: 118 bp at 0.01 px
+  // a bp collapses
+  const open = build(
+    gfaGraph(lines.filter(line => line !== 'L\tv\t-\ta\t+\t0M').join('\n')),
+    positions,
+    0.01,
+  )
+  expect(folded(open)).toEqual(site)
+  expect(open.collapsed?.sites.map(s => s.bp)).toEqual([118])
+})
