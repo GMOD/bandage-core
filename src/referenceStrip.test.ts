@@ -338,6 +338,12 @@ test('blocks wide enough to read one by one alternate tiers where they touch', (
   expect(
     stripPixels(blocks, { scale: 1, translateX: 0 }, 100, 1).map(p => p.tier),
   ).toEqual([0, 1, 0, 0])
+  // strip.tiers.show false: one band, however wide the blocks
+  expect(
+    stripPixels(blocks, { scale: 1, translateX: 0 }, 100, 1, {
+      tiers: false,
+    }).map(p => p.tier),
+  ).toEqual([undefined, undefined, undefined, undefined])
 })
 
 test('under lifted walks each walk keeps a row of its own, staggered within it, and the strip grows a row a walk past the first', () => {

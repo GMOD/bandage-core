@@ -1233,6 +1233,17 @@
           "description": "**Host:** the reference strip over a drawing in a linear view",
           "type": "boolean",
           "default": true
+        },
+        "tiers": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "**Host:** touching blocks on the reference strip alternate between two tiers, as a feature track stacks features that would touch, while the blocks on screen are wide enough to read one by one; false draws every block in one band",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

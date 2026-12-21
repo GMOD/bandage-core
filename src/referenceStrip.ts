@@ -357,6 +357,8 @@ export function stripPixels(
   frame: BpFrame,
   width: number,
   dpr: number,
+  // strip.tiers.show: false draws every block in one band
+  { tiers = true }: { tiers?: boolean } = {},
 ): StripPixel[] {
   const placed = blocks
     .map(b => {
@@ -410,7 +412,7 @@ export function stripPixels(
     }
   }
   const covered = out.length > 0 ? out.at(-1)!.x1 - out[0]!.x0 : 0
-  return covered >= out.length * MIN_STAGGER_PX
+  return tiers && covered >= out.length * MIN_STAGGER_PX
     ? out
     : out.map(({ tier: _, ...b }) => b)
 }
@@ -499,6 +501,7 @@ export function drawReferenceStrip(
     dpr = 1,
     labels,
     referenceLabel,
+    tiers,
   }: {
     width: number
     lit?: StripLit
@@ -510,6 +513,8 @@ export function drawReferenceStrip(
     // under threads.mark 'line', what the reference's band is labelled at
     // its left end, stripReferenceLabel's
     referenceLabel?: string
+    // strip.tiers.show: false draws every block in one band
+    tiers?: boolean
   },
 ) {
   const ink = stripInk(darkMode)
@@ -518,7 +523,7 @@ export function drawReferenceStrip(
   ctx.clearRect(0, 0, width, referenceStripZonePx(rows, lines))
   // each line's colour where it first shows, which its label is written in
   const firstInk: (string | undefined)[] = []
-  for (const b of stripPixels(blocks, frame, width, dpr)) {
+  for (const b of stripPixels(blocks, frame, width, dpr, { tiers })) {
     // a row per lifted walk, each in the block's tier where it has one
     for (const piece of b.pieces ?? [b]) {
       piece.colors.forEach((color, row) => {

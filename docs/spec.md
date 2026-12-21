@@ -119,6 +119,8 @@ ends:
   show: true or false = true
 strip:
   show: true or false = true
+  tiers:
+    show: true or false = true
 axis:
   show: true or false = false
   ticks:
@@ -315,14 +317,20 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `deletions.show` | true or false | `true` | draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends |
 | `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | a deletion's width; unset, as wide as its link |
 
-### `bubbles`, `paths`, `ends`, `strip`
+### `bubbles`, `paths`, `ends`
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `bubbles.show` | true or false | `false` | marks each bubble with a halo over its nodes and a name |
 | `paths.show` | true or false | `false` | draws each path in a colour of its own, for up to 16 paths |
 | `ends.show` | true or false | `true` | an arrow tip where a line's sequence continues outside the region |
+
+### `strip`
+
+| Key | Takes | Default | What it does |
+| --- | --- | --- | --- |
 | `strip.show` | true or false | `true` | **Host:** the reference strip over a drawing in a linear view |
+| `strip.tiers.show` | true or false | `true` | **Host:** touching blocks on the reference strip alternate between two tiers, as a feature track stacks features that would touch, while the blocks on screen are wide enough to read one by one; false draws every block in one band |
 
 ### `axis`
 
