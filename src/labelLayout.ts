@@ -157,6 +157,10 @@ export interface LabelLayoutSource {
   contigThickness: number
   // the key's, whose column down the right edge no label enters
   legendSize: { width: number; height: number }
+  // where stated, the boxes the key and its controls lie in over the drawing,
+  // keyCornerBox's under legend.placement 'corner', which no label enters in
+  // place of the key's column
+  keyBoxes?: readonly Box[]
   // the band along the top a reference strip draws in
   referenceStripZonePx?: number
   drawnRowLabels: { label: string; y: number }[]
@@ -892,8 +896,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   if (stripPx > 0) {
     reserved.push({ x0: 0, x1: width, y0: 0, y1: stripPx })
   }
-  const keyColumn = keyColumnBox(m)
-  reserved.push(keyColumn)
+  for (const box of m.keyBoxes ?? [keyColumnBox(m)]) {
+    reserved.push(box)
+  }
   if (m.poppedFrom) {
     reserved.push({
       x0: 0,
@@ -1475,7 +1480,7 @@ function genesWithRoom(
     {
       box: {
         x0: 0,
-        x1: keyColumnBox(m).x0,
+        x1: m.keyBoxes ? m.paneWidth : keyColumnBox(m).x0,
         y0: m.referenceStripZonePx ?? 0,
         y1: m.canvasHeight,
       },

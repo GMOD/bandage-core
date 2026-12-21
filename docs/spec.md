@@ -208,7 +208,7 @@ facet:
   sort: a list, each a string
 legend:
   show: true or false = true
-  placement: "column" | "overlay" = "column"
+  placement: "column" | "overlay" | "corner" = "column"
   compact: true or false = false
   counts: true or false = true
 hover: "off" | "nodes" | "everything" = "nodes"
@@ -434,7 +434,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `legend.show` | true or false | `true` | draws the key |
-| `legend.placement` | `column`, `overlay` | `column` | lines the key above the drawing, or lays it over the drawing's top left |
+| `legend.placement` | `column`, `overlay`, `corner` | `column` | lines the key above the drawing, or lays it over the drawing's top left; `corner` lays it over a host's drawing in the first corner its ink leaves clear, bottom right first, with the fit as it is with no key, and lines it above a figure's drawing as `column` does |
 | `legend.compact` | true or false | `false` | lays the key in two lines where it can |
 | `legend.counts` | true or false | `true` | keys counts: a lifted thread's count line, the width entry and the count of folded sites; false keys a lifted thread whose colour is one value only by that colour's `legend.title`, one entry per colour and title drawn, as a host that names its own rows states it |
 <!-- prettier-ignore-end -->

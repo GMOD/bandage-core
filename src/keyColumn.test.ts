@@ -3,10 +3,13 @@ import {
   fitBesideKey,
   keyColumnBox,
   keyColumnPx,
+  keyCornerBox,
   keyHeightPx,
 } from './keyColumn'
 import { FIT_PADDING } from './layout/fitAssumptions'
 import { fitTransform } from './pipeline'
+
+import type { Box } from './overlayLabels'
 
 const pane = {
   paneWidth: 1000,
@@ -53,4 +56,33 @@ test('a host fits its drawing beside the key, so the drawing ends its padding cl
   expect(
     fitBesideKey({ ...pane, legendSize: { width: 0, height: 0 } }),
   ).toEqual({ width: 1000, height: 400 })
+})
+
+test('a key over the drawing takes the first corner, bottom right first, where no ink comes within an inset of it and it covers none of the controls', () => {
+  const frame = { ...pane, referenceStripZonePx: 20 }
+  const inset = LEGEND_INSET_PX
+  const clear = () => false
+  expect(keyCornerBox(frame, clear)).toEqual({
+    corner: 'bottom-right',
+    x0: 1000 - inset - 200,
+    x1: 1000 - inset,
+    y0: 400 - inset - 150,
+    y1: 400 - inset,
+  })
+  // ink along the bottom right, an inset under the key's edge
+  const inkAt = (ink: Box) => (box: Box) =>
+    box.x0 < ink.x1 && ink.x0 < box.x1 && box.y0 < ink.y1 && ink.y0 < box.y1
+  const low = { x0: 900, x1: 901, y0: 399, y1: 400 }
+  expect(keyCornerBox(frame, inkAt(low))?.corner).toBe('bottom-left')
+  const across = { x0: 0, x1: 1000, y0: 390, y1: 391 }
+  expect(keyCornerBox(frame, inkAt(across))).toMatchObject({
+    corner: 'top-right',
+    y0: 20 + inset,
+  })
+  const controls = { x0: 700, x1: 994, y0: 26, y1: 50 }
+  expect(
+    keyCornerBox({ ...frame, reserved: [controls] }, inkAt(across))?.corner,
+  ).toBe('top-left')
+  expect(keyCornerBox(frame, () => true)).toBeUndefined()
+  expect(keyCornerBox({ ...frame, canvasHeight: 150 }, clear)).toBeUndefined()
 })

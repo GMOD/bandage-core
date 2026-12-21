@@ -2118,8 +2118,8 @@
           "default": true
         },
         "placement": {
-          "description": "lines the key above the drawing, or lays it over the drawing's top left",
-          "enum": ["column", "overlay"],
+          "description": "lines the key above the drawing, or lays it over the drawing's top left; `corner` lays it over a host's drawing in the first corner its ink leaves clear, bottom right first, with the fit as it is with no key, and lines it above a figure's drawing as `column` does",
+          "enum": ["column", "overlay", "corner"],
           "default": "column"
         },
         "compact": {

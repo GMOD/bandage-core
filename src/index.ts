@@ -496,12 +496,14 @@ export type {
 } from './labelLayout'
 export { skipMidpoints } from './drawnInk'
 export {
+  KEY_CORNERS,
   fitBesideKey,
   keyColumnBox,
   keyColumnPx,
+  keyCornerBox,
   keyHeightPx,
 } from './keyColumn'
-export type { KeyFrame } from './keyColumn'
+export type { KeyCorner, KeyCornerBox, KeyFrame } from './keyColumn'
 export {
   LABEL_DEFAULTS,
   formatBp,

@@ -221,7 +221,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'the panels to put first, in order: each a walk as `walks[].name` names one, or under `sample` a sample; a name no panel has is named as a fallback',
   'legend.show': 'draws the key',
   'legend.placement':
-    "lines the key above the drawing, or lays it over the drawing's top left",
+    "lines the key above the drawing, or lays it over the drawing's top left; `corner` lays it over a host's drawing in the first corner its ink leaves clear, bottom right first, with the fit as it is with no key, and lines it above a figure's drawing as `column` does",
   'legend.compact': 'lays the key in two lines where it can',
   'legend.counts':
     "keys counts: a lifted thread's count line, the width entry and the count of folded sites; false keys a lifted thread whose colour is one value only by that colour's `legend.title`, one entry per colour and title drawn, as a host that names its own rows states it",

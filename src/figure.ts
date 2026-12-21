@@ -1,4 +1,5 @@
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
+import { inkUnderBox } from './drawnInk'
 import { escapeAttr, serializeEl } from './el'
 import {
   FACET_GAP_PX,
@@ -25,6 +26,7 @@ import {
   writesShare,
 } from './graphLabels'
 import { HALO_FACTOR, HALO_OPACITY, TICK_PX, TICK_WIDTH } from './halo'
+import { LEGEND_INSET_PX, keyCornerBox } from './keyColumn'
 import {
   GENE_LABEL_STYLE,
   exonOutlinePieces,
@@ -89,6 +91,7 @@ import type {
   WalkRowsWithCalls,
 } from './layout/walkRowDraw'
 import type { WalkRows } from './layout/walkRows'
+import type { Box } from './overlayLabels'
 import type { Bounds } from './pipeline'
 import type { ReferenceTick } from './referenceTicks'
 import type { RenderBatch } from './renderer/types'
@@ -305,12 +308,38 @@ function onNewLine(key: KeyAt) {
 }
 
 // the key over the drawing's top left on a pale backing, `top` px down
-const overlaid = (key: ReturnType<typeof keyLines>, top: number) =>
+const overlaid = (key: ReturnType<typeof keyLines>, top: number, left = 0) =>
   key.markup.length > 0
-    ? `<g transform="translate(0 ${top})"><rect width="${key.width + 2 * OVERLAY_KEY_PAD_PX}" height="${key.height + 2 * OVERLAY_KEY_PAD_PX}" fill="#fff" fill-opacity="0.85"/><g transform="translate(${OVERLAY_KEY_PAD_PX} ${OVERLAY_KEY_PAD_PX})">${key.markup.join('')}</g></g>`
+    ? `<g transform="translate(${left} ${top})"><rect width="${key.width + 2 * OVERLAY_KEY_PAD_PX}" height="${key.height + 2 * OVERLAY_KEY_PAD_PX}" fill="#fff" fill-opacity="0.85"/><g transform="translate(${OVERLAY_KEY_PAD_PX} ${OVERLAY_KEY_PAD_PX})">${key.markup.join('')}</g></g>`
     : ''
 
 const NO_KEY = { markup: [], height: 0, width: 0 }
+
+const overlaidSize = (key: ReturnType<typeof keyLines>) => ({
+  width: key.width + 2 * OVERLAY_KEY_PAD_PX,
+  height: key.height + 2 * OVERLAY_KEY_PAD_PX,
+})
+
+// legend.placement 'corner': the key over the drawing in keyCornerBox's
+// corner, clear of its ink, else at its top right
+function cornered(
+  key: ReturnType<typeof keyLines>,
+  under: ((box: Box) => boolean) | undefined,
+  width: number,
+  height: number,
+  top: number,
+) {
+  const size = overlaidSize(key)
+  const box = under
+    ? keyCornerBox(
+        { paneWidth: width, canvasHeight: height, legendSize: size },
+        under,
+      )
+    : undefined
+  return box
+    ? overlaid(key, top + box.y0, box.x0)
+    : overlaid(key, top, width - LEGEND_INSET_PX - size.width)
+}
 
 type KeyAt = (
   x: number,
@@ -468,7 +497,8 @@ export function figureSvg(
   const outlineStyle = exonOutlineStyle(spec.genes)
   const legend = spec.legend
   const keyShown = legend?.show !== false
-  const keyOver = legend?.placement === 'overlay'
+  const keyCorner = legend?.placement === 'corner'
+  const keyOver = legend?.placement === 'overlay' || keyCorner
   const nodeLengths = labelledNodeLengths(graph, spec.labels)
   const nodeShares = labelledNodeShares(graph, spec.labels)
   let masks = 0
@@ -872,7 +902,11 @@ export function figureSvg(
       )
     })
     if (keyOver) {
-      parts.push(overlaid(key, FACET_TITLE_PX))
+      parts.push(
+        keyCorner
+          ? cornered(key, undefined, width, 0, FACET_TITLE_PX)
+          : overlaid(key, FACET_TITLE_PX),
+      )
     }
     height = header + grid.total
   } else {
@@ -906,7 +940,14 @@ export function figureSvg(
       `<svg y="${header}" width="${width}" height="${h}">${drawing(v, width, h)}</svg>`,
     )
     if (keyOver) {
-      parts.push(overlaid(key, 0))
+      const ink = keyCorner
+        ? inkUnderBox(v.batch, { ...v.t, width, height: h })
+        : undefined
+      parts.push(
+        ink
+          ? cornered(key, box => ink(box, () => false), width, h, 0)
+          : overlaid(key, 0),
+      )
     }
     height = header + h
   }
