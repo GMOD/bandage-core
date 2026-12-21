@@ -117,6 +117,10 @@ export interface StripBlock {
   // line takes more than one colour along it, its flat pieces
   lines?: (string | undefined)[]
   linePieces?: StripLinePiece[]
+  // set on a cut whose fold picked a site a column (Graph.variantFold's
+  // columnBp): the reference is split at every site kept, not where it is
+  // missing, so its blocks are not staggered
+  unstaggered?: true
 }
 
 export interface StripPiece {
@@ -152,6 +156,7 @@ export function referenceStripBlocks(
   const lined = !!walks?.length && spec.threads?.mark === 'line'
   // strip.walks.show: false keeps the band alone, with no walk's line under it
   const walkLines = lined && spec.strip?.walks?.show !== false
+  const flat = graph.variantFold?.columnBp ? { unstaggered: true as const } : {}
   graph.nodes.forEach(node => {
     if (isBackbone(node) && lined && !walkLines) {
       const pieces = paint.pieces(node).map(({ from, to, color }) => ({
@@ -187,6 +192,7 @@ export function referenceStripBlocks(
         colors: [abgrToCssRgba(paint.color(node))],
         faded: false,
         ...(pieces.length > 1 ? { pieces } : {}),
+        ...flat,
         lines,
         ...(linePieces.length > 1
           ? {
@@ -219,6 +225,7 @@ export function referenceStripBlocks(
         colors,
         faded: colors.includes(LIFT_BACKDROP_CSS),
         ...(pieces.length > 1 ? { pieces } : {}),
+        ...flat,
       })
     }
   })
@@ -430,7 +437,9 @@ export function stripPixels(
     }
   }
   const covered = out.length > 0 ? out.at(-1)!.x1 - out[0]!.x0 : 0
-  return !collapsed && covered >= out.length * MIN_STAGGER_PX
+  return !collapsed &&
+    covered >= out.length * MIN_STAGGER_PX &&
+    !blocks.some(b => b.unstaggered)
     ? out
     : out.map(({ tier: _, ...b }) => b)
 }

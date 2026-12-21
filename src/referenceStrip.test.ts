@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { gfaGraph } from './gfa/gfaTables'
 import { RAMP_PIECE_DEG } from './referenceRampCss'
 import {
   drawReferenceStrip,
@@ -370,6 +371,37 @@ test('blocks wide enough to read one by one alternate tiers where they touch', (
       collapsed: true,
     }).map(p => p.tier),
   ).toEqual([undefined, undefined, undefined, undefined])
+  // a cut whose fold picked a site a column splits its reference at each site
+  // kept, and draws it as one band (HPRC chr8 whole drew 116 blocks in tiers)
+  expect(
+    stripPixels(
+      blocks.map(b => ({ ...b, unstaggered: true as const })),
+      { scale: 1, translateX: 0 },
+      100,
+      1,
+    ).map(p => p.tier),
+  ).toEqual([undefined, undefined, undefined, undefined])
+})
+
+test('a cut whose fold picked marks its strip blocks unstaggered, and one it did not does not', () => {
+  const cut = gfaGraph(
+    [
+      'S\ta\t*\tLN:i:20\tSN:Z:chr\tSO:i:0\tSR:i:0',
+      'S\tb\t*\tLN:i:20\tSN:Z:chr\tSO:i:20\tSR:i:0',
+      'L\ta\t+\tb\t+\t0M',
+    ].join('\n'),
+  )
+  const spec = drawnSpec(cut)
+  const unstaggered = (g: Graph) =>
+    referenceStripBlocks(g, { spec }).map(b => b.unstaggered)
+  expect(unstaggered(cut)).toEqual([undefined, undefined])
+  expect(
+    unstaggered({ ...cut, variantFold: { belowBp: 10, columnBp: 12 } }),
+  ).toEqual([true, true])
+  expect(unstaggered({ ...cut, variantFold: { belowBp: 10 } })).toEqual([
+    undefined,
+    undefined,
+  ])
 })
 
 test('under lifted walks each walk keeps a row of its own, staggered within it, and the strip grows a row a walk past the first', () => {
