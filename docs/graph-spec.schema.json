@@ -1244,6 +1244,17 @@
             }
           },
           "additionalProperties": false
+        },
+        "walks": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "**Host:** under `threads.mark: line`, a line per lifted walk under the reference strip's band, in its colour where the walk visits the segment and broken where it does not, labelled at its left end; false draws the band alone, as where the lifted walks visit every segment their lines would add nothing the key does not say",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

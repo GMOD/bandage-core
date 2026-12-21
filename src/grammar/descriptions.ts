@@ -123,6 +123,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'strip.show': 'the reference strip over a drawing in a linear view',
   'strip.tiers.show':
     'touching blocks on the reference strip alternate between two tiers, as a feature track stacks features that would touch, while the blocks on screen are wide enough to read one by one; false draws every block in one band',
+  'strip.walks.show':
+    "under `threads.mark: line`, a line per lifted walk under the reference strip's band, in its colour where the walk visits the segment and broken where it does not, labelled at its left end; false draws the band alone, as where the lifted walks visit every segment their lines would add nothing the key does not say",
   'axis.show':
     'a scale bar at the lower right, on a layout whose x is reference bp',
   'axis.ticks.show':

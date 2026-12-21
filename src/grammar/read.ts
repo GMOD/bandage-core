@@ -853,7 +853,7 @@ const spec = shape({
   bubbles: shownPart,
   paths: shownPart,
   ends: shownPart,
-  strip: shape({ show: bool, tiers: shownPart }),
+  strip: shape({ show: bool, tiers: shownPart, walks: shownPart }),
   axis: shape({
     show: bool,
     ticks: shape({ show: bool, interval: atLeast(1, true) }),

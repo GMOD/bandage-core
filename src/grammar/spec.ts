@@ -442,8 +442,9 @@ export interface GraphSpec<S extends string = WalkScheme> {
   paths?: Shown
   ends?: Shown
   // tiers: touching blocks alternate between two tiers, as a feature
-  // track stacks features that would touch
-  strip?: Shown & { tiers?: Shown }
+  // track stacks features that would touch; walks: under threads.mark
+  // 'line', a line per lifted walk under the reference's band
+  strip?: Shown & { tiers?: Shown; walks?: Shown }
   axis?: Shown & {
     // coordinate ticks along the reference's own nodes, each `interval` bp,
     // the interval a ruler's for the region where unstated
@@ -565,6 +566,8 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
   extent: "how much of the cut a host's pane scrolls over",
   'strip.show': 'the reference strip over a drawing in a linear view',
   'strip.tiers.show': "the strip's touching blocks in two alternating tiers",
+  'strip.walks.show':
+    "the strip's line per lifted walk under threads.mark line",
   'labels.repeats.show': "GGV's names over repeats",
   'repeats.data.track':
     "the tandem repeat track GGV's walk rows measure between",

@@ -150,8 +150,26 @@ export function referenceStripBlocks(
   const paint = graphPaint(spec, graph)
   const out: StripBlock[] = []
   const lined = !!walks?.length && spec.threads?.mark === 'line'
+  // strip.walks.show: false keeps the band alone, with no walk's line under it
+  const walkLines = lined && spec.strip?.walks?.show !== false
   graph.nodes.forEach(node => {
-    if (isBackbone(node) && lined) {
+    if (isBackbone(node) && lined && !walkLines) {
+      const pieces = paint.pieces(node).map(({ from, to, color }) => ({
+        from,
+        to,
+        colors: [abgrToCssRgba(color)],
+      }))
+      out.push({
+        node: node.id,
+        bp0: node.stable.start,
+        bp1: node.stable.start + node.length,
+        colors: [abgrToCssRgba(paint.color(node))],
+        faded: false,
+        ...(pieces.length > 1 ? { pieces } : {}),
+        // no line, but still the band's, which its label is written on
+        lines: [],
+      })
+    } else if (isBackbone(node) && lined) {
       const pieces = paint.pieces(node).map(({ from, to, color }) => ({
         from,
         to,
@@ -547,8 +565,8 @@ export function drawReferenceStrip(
     }
   }
   // the band's label first, so the first line's box lies over the foot of
-  // the band's
-  if (lines.lines > 0 && referenceLabel) {
+  // the band's; under strip.walks.show false, the band's alone
+  if (blocks[0]?.lines && referenceLabel) {
     labelBand(ctx, referenceLabel, { rows, width, darkMode })
   }
   if (lines.lines > 0 && labels) {

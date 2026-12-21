@@ -167,6 +167,21 @@ test("under threads.mark 'line' a block keeps its ramp band and carries each wal
     [18, 21],
     [33, 36],
   ])
+  // strip.walks.show false: the band alone, 12 px, with no line under it
+  const bandOnly = referenceStripBlocks(graph, {
+    spec: drawnSpec(graph, {
+      nodes: { encoding: { color: { field: 'position' } } },
+      data: { region: 'chr1:1000-1200' },
+      threads: { mark: 'line' },
+      strip: { walks: { show: false } },
+    }),
+    walks,
+  })
+  expect(bandOnly.map(b => b.colors)).toEqual(unlifted.map(b => b.colors))
+  expect(bandOnly.map(b => b.pieces)).toEqual(unlifted.map(b => b.pieces))
+  expect(bandOnly.map(b => b.lines)).toEqual([[], [], []])
+  expect(stripRows(bandOnly)).toBe(1)
+  expect(stripLines(bandOnly)).toBe(0)
 })
 
 test("a walk's line is drawn unstaggered under the band's tiers, and broken where the walk skips a block", () => {
@@ -292,7 +307,18 @@ test("under threads.mark 'line' the reference's band is labelled at its left end
     ['box', '52x15', 2, 12],
     ['#a00', 'C57BL/6J', 4, 19.5],
   ])
-  // with no line under it, the band is not labelled
+  // under strip.walks.show false, the band is labelled with no line under it
+  texts.length = 0
+  drawReferenceStrip(ctx, [{ ...block, lines: [] }], frame, {
+    width: 200,
+    labels: ['C57BL/6J'],
+    referenceLabel: 'GRCm39',
+  })
+  expect(texts).toEqual([
+    ['box', '40x15', 2, -1.5],
+    ['#555', 'GRCm39', 4, 6],
+  ])
+  // with no lifted walk drawn as a line, the band is not labelled
   texts.length = 0
   drawReferenceStrip(ctx, [block], frame, {
     width: 200,
