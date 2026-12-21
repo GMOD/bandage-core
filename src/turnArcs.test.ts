@@ -437,7 +437,7 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
   expect(named(false, 9, false)).toEqual(['inversion'])
 })
 
-test('a rail with one link of its event drawn counts of the haplotypes across the stretch, and one whose links name two events of none', () => {
+test("a rail with one link of its event drawn counts that link's haplotypes and not of the event's crossing, and one whose links name two events of none", () => {
   const at = {
     x: 50,
     y: 10,
@@ -466,10 +466,12 @@ test('a rail with one link of its event drawn counts of the haplotypes across th
       height: 400,
       carried: () => ({ into: true, haplotypes: 3 }),
     }).map(c => c.along[0]?.label.text)
-  // the link out of the stretch is not drawn: the event's own count
-  expect(named([{ from: 'a', inversion: inversion(0, 7) }])).toEqual([
-    'inversion, 3 of 7 hap.',
-  ])
+  // the link out of the stretch is not drawn: its carriers are the link's,
+  // which need not be among the event's, so they are not counted of the 7
+  // that cross the event's stretch
+  expect(
+    named([{ from: 'a', inversion: { ...inversion(0, 7), haplotypes: 1 } }]),
+  ).toEqual(['inversion, 3 hap.'])
   // an event that runs past the window has no count across it
   expect(named([{ from: 'a', inversion: inversion(0) }])).toEqual([
     'inversion, 3 hap.',
