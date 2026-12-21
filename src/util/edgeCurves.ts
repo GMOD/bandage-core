@@ -365,6 +365,25 @@ export function baseEdgeCurves(
           axis,
           version,
         )
+        // walk-event links a cut draws between one pair of ends, changes of
+        // the walks whose breakpoints lie a px apart or less
+        // (withWalkEvents), are one stroke: each takes the first's curve, so
+        // no arch rises over another at one chord and parts from it along
+        // its legs, as two skips' arches do
+        const twins = new Map<number, number>()
+        const firstAt = new Map<string, number>()
+        for (const ei of curves.arcs) {
+          const e = graph.edges[ei]!
+          if (e.walkEvent) {
+            const at = `${e.from}${e.fromStrand}|${e.to}${e.toStrand}`
+            const first = firstAt.get(at)
+            if (first === undefined) {
+              firstAt.set(at, ei)
+            } else {
+              twins.set(ei, first)
+            }
+          }
+        }
         const { spans, levels, alone } = sitesCache(
           deletions,
           [graph, pxPerBp, deepestPxPerBp, smallPx],
@@ -373,14 +392,18 @@ export function baseEdgeCurves(
               deletionEdges(graph).filter(
                 d =>
                   deletions.has(d.edgeIndex) &&
-                  (d.end - d.start) * pxPerBp >=
-                    foldLinePx(d.end - d.start, deepestPxPerBp, smallPx),
+                  !twins.has(d.edgeIndex) &&
+                  (!!graph.edges[d.edgeIndex]?.walkEvent ||
+                    (d.end - d.start) * pxPerBp >=
+                      foldLinePx(d.end - d.start, deepestPxPerBp, smallPx)),
               ),
             ),
         )
         const levelOf = (ei: number) => levels.get(ei) ?? 1
         const chords = new Map(
-          Array.from(curves.arcs, ei => [ei, chordKey(curves.get(ei)!, axis)]),
+          Array.from(curves.arcs)
+            .filter(ei => !twins.has(ei))
+            .map(ei => [ei, chordKey(curves.get(ei)!, axis)]),
         )
         const onChord = new Map<string, number>()
         for (const chord of chords.values()) {
@@ -388,7 +411,7 @@ export function baseEdgeCurves(
         }
         const highestOnChord = new Map<string, number>()
         const levelHeights = new Map<number, number>()
-        for (const ei of Array.from(curves.arcs).sort(
+        for (const ei of Array.from(chords.keys()).sort(
           (a, b) => levelOf(a) - levelOf(b) || a - b,
         )) {
           const chord = chords.get(ei)!
@@ -400,7 +423,7 @@ export function baseEdgeCurves(
           levelHeights.set(ei, level * SKIP_LEVEL_PX)
         }
         insideOut(
-          spans.filter(s => curves.arcs.has(s.edgeIndex)),
+          spans.filter(s => chords.has(s.edgeIndex)),
           (span, inside) => {
             const ei = span.edgeIndex
             const edge = graph.edges[ei]!
@@ -429,6 +452,9 @@ export function baseEdgeCurves(
               : Math.abs(farthestPx(arc, axis, RISE_SAMPLES))
           },
         )
+        for (const [ei, first] of twins) {
+          curves.set(ei, curves.get(first)!)
+        }
       }
       if (lanes && walked) {
         const rise = clearancePx(lanes)

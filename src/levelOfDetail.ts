@@ -50,6 +50,8 @@ interface Unit {
   skip: number | undefined
   // a site a route can read part of twice (rereadSites), which no size holds
   rereads?: boolean
+  // a walk-event mark (withWalkEvents), drawn at the size its host chose
+  walkEvent?: boolean
 }
 
 export interface Site {
@@ -327,11 +329,14 @@ function unitsOf(
           walks: [...walks],
           bp: spread(attachments),
           skip: edge,
+          walkEvent: !!graph.edges[edge]!.walkEvent,
         })
       }
     }
   })
   const units: Unit[] = [...skips]
+  // the components no fold can take, which every zoom draws
+  const unfoldable: Unit[] = []
   const tails = departureTails(graph)
   for (const { tied, ends, ...component } of components.values()) {
     const walks = new Set<number>()
@@ -352,7 +357,10 @@ function unitsOf(
         bp: component.bp + spread(component.attachments),
         walks: [...walks],
         rereads: component.nodes.some(id => rereads.nodes.has(id)),
+        walkEvent: component.nodes.some(id => !!nodeById.get(id)?.walkEvent),
       })
+    } else {
+      unfoldable.push({ ...component, walks: [...walks] })
     }
   }
   const backbone = graph.nodes.filter(isLoadedBackbone)
@@ -400,6 +408,7 @@ function unitsOf(
     .map(({ unit }) => unit)
   return {
     units: sorted,
+    unfoldable,
     skipBp,
     total,
     backbone: backbone.map(n => n.id),
@@ -511,6 +520,37 @@ const spread = (values: readonly number[]) =>
   values.length > 0 ? most(values) - least(values) : 0
 
 const unitsCache = weakMemo<Graph, ReturnType<typeof unitsOf>>()
+
+/**
+ * Where a graph's drawing shows a change of the reference, by the reference
+ * its links meet: each skip and each component of nodes off the reference,
+ * with its bp as the fold measures it, own sequence and span together, and
+ * whether the drawing folds it under a size (`foldable`) or draws it at any
+ * zoom, as a site a route can read part of twice or a component no fold
+ * takes. `deletions` are the skips by link, as deletionDrawing keys them
+ */
+export function referenceChanges(
+  graph: Graph,
+  deletions: ReadonlyMap<number, string[]>,
+) {
+  const { units, unfoldable } = unitsFor(graph, deletions, undefined)
+  return [
+    ...units.map(unit => ({ unit, foldable: !unit.rereads })),
+    ...unfoldable.map(unit => ({ unit, foldable: false })),
+  ].flatMap(({ unit, foldable }) =>
+    unit.attachments.length > 0 && !unit.walkEvent
+      ? [
+          {
+            refNames: [...unit.refNames],
+            start: least(unit.attachments),
+            end: most(unit.attachments),
+            bp: unit.bp,
+            foldable,
+          },
+        ]
+      : [],
+  )
+}
 
 function footPoint(curves: EdgeCurves, { edge, atEnd }: Foot) {
   const line = curves.get(edge)
@@ -665,6 +705,7 @@ function foldOf(
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
       : !unit.rereads &&
+        !unit.walkEvent &&
         unit.bp * pxPerBp < px &&
         unit.bp * deepestPxPerBp >= px
     if (
@@ -710,6 +751,7 @@ function foldOf(
         routes &&
         !graph.threadFold &&
         !unit.rereads &&
+        !unit.walkEvent &&
         refName !== undefined &&
         unit.refNames.size === 1 &&
         unit.nodes.length > 0 &&

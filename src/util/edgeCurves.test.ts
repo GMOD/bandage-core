@@ -1073,3 +1073,63 @@ describe("under threads.mark 'line', a skip no lifted walk takes", () => {
     expect(curves.clearOfLanes.has(2)).toBe(false)
   })
 })
+
+// chr1:116-126 Mb on the hosted HPRC tier: 136 haplotypes rejoin at
+// 120,930,987 and one at 120,935,572, under a px apart, and their two skips
+// rose one over the other and parted along their legs
+test('two changes of the walks a cut draws between one pair of ends are one stroke', () => {
+  const backbone: GraphNode[] = [0, 1, 2, 3, 4, 5].map(i => ({
+    id: `n${i}+`,
+    name: `n${i}`,
+    length: 10,
+    depth: 1,
+    stable: { refName: 'chr1', start: i * 10, rank: 0 },
+  }))
+  const positions = Object.fromEntries(
+    backbone.map((n, i) => [
+      n.id,
+      [
+        { x: i * 10, y: 0 },
+        { x: i * 10 + 10, y: 0 },
+      ],
+    ]),
+  )
+  // two changes of the walks drawn between one pair of ends, as chr1:120.46
+  // Mb's skips rejoining 4.6 kb apart are at a 10 Mb view, are one stroke
+  const mark = {
+    refName: 'chr1',
+    leavePos: 10,
+    rejoinPos: 50,
+    kind: 'link' as const,
+    haplotypes: 1,
+    ownBp: { least: 0, most: 0 },
+    rows: [],
+  }
+  const twins = baseEdgeCurves(
+    positions,
+    {
+      name: 'walkless',
+      nodes: backbone,
+      edges: [
+        { from: 'n0+', to: 'n5+', walkEvent: mark },
+        { from: 'n0+', to: 'n5+', walkEvent: { ...mark, rejoinPos: 52 } },
+      ],
+    },
+    { scaleX: 10, scaleY: 10 },
+    new Map([
+      [0, ['n1+', 'n2+', 'n3+', 'n4+']],
+      [1, ['n1+', 'n2+', 'n3+', 'n4+']],
+    ]),
+    0,
+    Object.fromEntries(
+      [0, 1].map(ei => [
+        ei,
+        [
+          { x: 10, y: 0 },
+          { x: 50, y: 0 },
+        ],
+      ]),
+    ),
+  )
+  expect(twins.get(1)).toEqual(twins.get(0))
+})

@@ -198,6 +198,21 @@ export {
 export { FOLD_PX, THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 export type { FoldedCut } from './foldedCut'
 export {
+  WALK_EVENT_CLUSTER,
+  WALK_EVENT_PX,
+  drawnChanges,
+  walkEventBoundBp,
+  walkEventLines,
+  walkEventMarks,
+  withWalkEvents,
+} from './walkEvents'
+export type {
+  WalkEventMark,
+  WalkEventOptions,
+  WalkEventRow,
+  WalkEvents,
+} from './walkEvents'
+export {
   autoFoldBp,
   mergedChains,
   transformedGraph,

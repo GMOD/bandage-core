@@ -11,6 +11,7 @@ import {
   withDeletionRoutes,
 } from './layout/deletionRoutes'
 import {
+  bandageAutoScale,
   drawnLengthOf,
   drawnNodeLength,
   isProportional,
@@ -247,6 +248,31 @@ export function engineKey(
   ].join('|')
 }
 
+// The runs forceLayout hands the engine for a graph: its skips as the spec's
+// `deletions` draw them, routed, and its unbranching chains merged, with feet
+// padded in where a layout asks for them
+function layoutRuns(graph: Graph, drawDeletions: boolean) {
+  const { shown, hidden } = deletionDrawing(
+    graph,
+    deletionEdges(graph),
+    drawDeletions,
+  )
+  const apart = heldApart(graph)
+  const deletions = shown.filter(d => !apart.links.has(d.edgeIndex))
+  const dropped = new Set([...hidden, ...apart.links])
+  const tied = { ...graph, edges: [...graph.edges, ...apart.ties] }
+  const routedWith = (feet: readonly PaddedFoot[]) => {
+    const routed = withDeletionRoutes(tied, [...deletions, ...feet], dropped)
+    const merged = mergeRuns(routed.graph, routed.ids)
+    const runs = {
+      ...merged.graph,
+      nodes: merged.graph.nodes.filter(n => !routed.ids.has(n.id)),
+    }
+    return { routed, merged, runs }
+  }
+  return { shown, hidden, apart, deletions, routedWith }
+}
+
 /**
  * Bandage's force-directed layout as the spec's `layout` and `deletions` ask,
  * or with `layout: { engine: 'stress' }` a stress layout that keeps the
@@ -275,34 +301,38 @@ export async function forceLayout(
   engine: LayoutEngine,
   fit?: FitSize,
 ) {
+  const sized = fitOrAssumed(fit)
+  const s = engineSettingsOf(settings)
+  const spread = spreadFor(s.spread)
+  // A cut with walk-event marks draws its reference as the cut they were
+  // drawn on draws it, so the marks move no stretch of the reference they
+  // leave alone: at that cut's scale, which is a mean over its runs, a node
+  // cut where a mark ends being a run more (layoutScaling lays the pieces out
+  // as long in all as the node, the links between them included)
+  const unmarked = given.walkEventsOn && {
+    ...given.walkEventsOn,
+    nodes: canonicalNodeOrder(given.walkEventsOn.nodes),
+    departures: undefined,
+  }
+  const perMegabase =
+    unmarked &&
+    bandageAutoScale(
+      layoutRuns(unmarked, s.deletions).routedWith([]).runs,
+      spread.minNodeLength,
+    ).nodeLengthPerMegabase
   const graph = {
     ...given,
     nodes: canonicalNodeOrder(given.nodes),
     departures: undefined,
   }
-  const sized = fitOrAssumed(fit)
-  const s = engineSettingsOf(settings)
-  const spread = spreadFor(s.spread)
-  const { shown, hidden } = deletionDrawing(
-    graph,
-    deletionEdges(graph),
-    s.deletions,
-  )
-  const apart = heldApart(graph)
-  const deletions = shown.filter(d => !apart.links.has(d.edgeIndex))
-  const dropped = new Set([...hidden, ...apart.links])
-  const tied = { ...graph, edges: [...graph.edges, ...apart.ties] }
-  const routedWith = (feet: readonly PaddedFoot[]) => {
-    const routed = withDeletionRoutes(tied, [...deletions, ...feet], dropped)
-    const merged = mergeRuns(routed.graph, routed.ids)
-    const runs = {
-      ...merged.graph,
-      nodes: merged.graph.nodes.filter(n => !routed.ids.has(n.id)),
-    }
-    return { routed, merged, runs }
-  }
+  const { shown, apart, deletions, routedWith } = layoutRuns(graph, s.deletions)
   const unpadded = routedWith([])
-  const scaledAs = layoutScaling(unpadded.runs, spread, loopFloor(sized))
+  const scaledAs = layoutScaling(
+    unpadded.runs,
+    spread,
+    loopFloor(sized),
+    perMegabase,
+  )
   const runDrawn = new Map(
     scaledAs.nodes.map(n => [n.id, drawnNodeLength(scaledAs.opts, n.length)]),
   )
@@ -313,7 +343,7 @@ export async function forceLayout(
   )
   const feet = footRoutes(
     paddedFeet(graph).filter(foot => !apart.links.has(foot.edgeIndex)),
-    drawnLengthOf(unpadded.runs, spread),
+    drawnLengthOf(unpadded.runs, spread, perMegabase),
     nodes =>
       [...new Set(nodes.map(id => runOf.get(id) ?? id))].reduce(
         (sum, id) => sum + (runDrawn.get(id) ?? 0),
@@ -325,8 +355,8 @@ export async function forceLayout(
   const engineScaling =
     runs === unpadded.runs
       ? scaledAs
-      : layoutScaling(runs, spread, loopFloor(sized))
-  const drawnOf = drawnLengthOf(runs, spread)
+      : layoutScaling(runs, spread, loopFloor(sized), perMegabase)
+  const drawnOf = drawnLengthOf(runs, spread, perMegabase)
   const drawnTotal = (nodes: readonly GraphNode[]) =>
     nodes.reduce(
       (sum, n) => sum + drawnNodeLength(engineScaling.opts, n.length),
@@ -354,7 +384,7 @@ export async function forceLayout(
       settings,
     ),
   )
-  const scaling = layoutScaling(graph, spread)
+  const scaling = layoutScaling(graph, spread, 0, perMegabase)
   const drawn = new Map(
     scaling.nodes.map(n => [n.id, drawnNodeLength(scaling.opts, n.length)]),
   )

@@ -50,10 +50,13 @@ export function referenceSeeds(
 
   const seeds = new Map<string, Seed>()
   let x = 0
-  for (const node of backbone) {
+  backbone.forEach((node, i) => {
     seeds.set(node.id, { x, y: 0 })
-    x += drawnOf(node.id) + opts.edgeLength
-  }
+    // the pieces of a node withWalkEvents cut lie end to end, as the node did
+    const next = backbone[i + 1]
+    const continues = !!next?.cutFrom && next.stable.start > next.cutFrom.start
+    x += drawnOf(node.id) + (continues ? 0 : opts.edgeLength)
+  })
 
   const adjacent = buildNeighbors(graph)
 

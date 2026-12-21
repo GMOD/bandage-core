@@ -57,6 +57,9 @@ export function bandageAutoScale(
   // Anything at or under Bandage's own floor leaves the drawing exactly as it
   // was, which is what keeps `'auto'` byte-identical to the shipped behaviour.
   minNodeLength = BANDAGE_MINIMUM_NODE_LENGTH,
+  // a scale the caller holds the drawing to in place of this graph's own, as
+  // forceLayout holds a cut with walk-event marks to the cut's without them
+  perMegabase?: number,
 ): BandageScaleOpts {
   const totalLength = graph.nodes.reduce((sum, n) => sum + n.length, 0)
   const megabases = totalLength / 1_000_000
@@ -65,7 +68,8 @@ export function bandageAutoScale(
     MIN_TOTAL_GRAPH_LENGTH,
   )
   return {
-    nodeLengthPerMegabase: megabases > 0 ? target / megabases : 10_000,
+    nodeLengthPerMegabase:
+      perMegabase ?? (megabases > 0 ? target / megabases : 10_000),
     minimumNodeLength: Math.max(BANDAGE_MINIMUM_NODE_LENGTH, minNodeLength),
     edgeLength: 5,
     nodeSegmentLength: 20,
@@ -228,9 +232,10 @@ export function layoutScaling(
   graph: Graph,
   spread: NodeLengthSpread = PROPORTIONAL_SPREAD,
   loopFloor = 0,
+  perMegabase?: number,
 ): LayoutScaling {
   const { law, minNodeLength } = spread
-  const opts = bandageAutoScale(graph, minNodeLength)
+  const opts = bandageAutoScale(graph, minNodeLength, perMegabase)
   // The proportional law is what every committed force figure was drawn
   // against, and it is already exactly what `bandageAutoScale` expresses, so it
   // keeps the untransformed path rather than round-tripping through a rounding
@@ -280,9 +285,10 @@ export function layoutScaling(
 export function drawnLengthOf(
   graph: Graph,
   spread: NodeLengthSpread = PROPORTIONAL_SPREAD,
+  perMegabase?: number,
 ) {
   if (isProportional(spread.law)) {
-    const opts = bandageAutoScale(graph, spread.minNodeLength)
+    const opts = bandageAutoScale(graph, spread.minNodeLength, perMegabase)
     return (bp: number) => drawnNodeLength(opts, bp)
   }
   return drawnLengthFor(graph, spread.law)

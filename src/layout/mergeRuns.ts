@@ -124,6 +124,9 @@ export function mergeRuns(
         first.stable && ownStrand(first.id) !== ownStrand(node.id)
           ? { ...first.stable, strand: flip(first.stable.strand ?? '+') }
           : first.stable,
+      // a run that starts on a piece of a node withWalkEvents cut goes on
+      // from the run before it, which referenceSeeds lays it against
+      ...(first.cutFrom ? { cutFrom: first.cutFrom } : {}),
     })
   }
   // A link can only reach a run at its free ends, the first member's start and

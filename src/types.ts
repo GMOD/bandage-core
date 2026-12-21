@@ -7,6 +7,7 @@ import type { TubeMapDrawing } from './layout/tubeMapLayout'
 import type { PathVisits } from './pathVisits'
 import type { SiteEncoding } from './siteEncoding'
 import type { ThreadEvent } from './threadFold'
+import type { WalkEventMark } from './walkEvents'
 
 // Where an rGFA segment sits on the reference: SN the stable sequence name, SO
 // the offset on it, SR the stable rank, 0 for the reference backbone and higher
@@ -103,6 +104,13 @@ export interface GraphNode {
   // the node table's row for the node, by its segment name: each column's
   // value, read as a node field (nodeTable.ts)
   fields?: Readonly<Record<string, string>>
+  // set on a node withWalkEvents drew on a coarse cut for events rows of a
+  // walk file: the haplotypes' own sequence there, which the tier lacks
+  walkEvent?: WalkEventMark
+  // set on each piece of a reference node withWalkEvents cut where a mark
+  // ends: the node's id and where it starts, so a layout lays the pieces end
+  // to end as it laid the node
+  cutFrom?: { id: string; start: number }
 }
 
 export interface SiteCarrier {
@@ -158,6 +166,10 @@ export interface GraphEdge {
     haplotypes: number
     of?: number
   }
+  // set on a link withWalkEvents drew on a coarse cut for events rows of a
+  // walk file: a skip of the reference, or a way into or out of the node of
+  // the haplotypes' own sequence
+  walkEvent?: WalkEventMark
 }
 
 export interface GraphPath {
@@ -296,6 +308,9 @@ export interface Graph {
   threadEvents?: ThreadEvent[]
   // reads aligned to the graph, which the tube map draws under its paths
   reads?: GafRecord[]
+  // set by withWalkEvents: the cut it drew walk-event marks on, whose scale
+  // a force layout keeps
+  walkEventsOn?: Graph
   // every departure from the reference over a walk-file cut, which
   // loadGraph keeps from its tables
   departures?: DepartureTable
