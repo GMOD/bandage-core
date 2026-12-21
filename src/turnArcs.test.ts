@@ -9,18 +9,30 @@ import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
-import { TURN_LANE_PX, TURN_LEVEL_PX, turnPartners } from './util/edgeCurves'
+import {
+  TURN_LANE_PX,
+  TURN_LEVEL_PX,
+  turnLanes,
+  turnPartners,
+} from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
 
 import type { LayoutEngine } from './pipeline'
+import type { GraphEdge } from './types'
 
 // FLNA-EMD on the hosted HPRC graph, folded, as the stress engine lays it
 // (flna) and as FMMM does (flna-fmmm), drawn `width` by 400 with no walk lit:
 // the inversion's stretch is turned by two links, one into it and one out of it
-function unlit(name: string, width = 900, hiddenEdges?: Set<number>) {
-  const { graph, layout, spec: stated } = read(name)
+function unlit(
+  name: string,
+  width = 900,
+  hiddenEdges?: Set<number>,
+  extraEdges: GraphEdge[] = [],
+) {
+  const { graph: read_, layout, spec: stated } = read(name)
+  const graph = { ...read_, edges: [...read_.edges, ...extraEdges] }
   const fit = fitTransform(drawingBounds(layout, {}), width, 400, false)!
   const spec = drawnSpec(graph, { ...stated, walks: [] })
   const axis = axisScaleOf(fit.scale, false)
@@ -164,22 +176,65 @@ test('a link stored against the reference still heads its lane against the refer
   }
 })
 
-test('two inversions that share reference stand a level apart', () => {
-  const { strays } = unlit('chr21-40.03')
-  const levels = [...new Set(strays.map(s => Math.round(-s)))]
-  expect(levels.sort((a, b) => a - b)).toEqual([
-    TURN_LANE_PX,
-    TURN_LANE_PX + TURN_LEVEL_PX,
-  ])
+test('one inversion whose link out goes on to two nodes a bp apart is one lane, all three links on its flat top', () => {
+  const { turns, strays, labelSpots } = unlit('chr21-40.03')
+  expect(turns).toHaveLength(3)
+  expect(new Set(strays.map(s => Math.round(-s)))).toEqual(
+    new Set([TURN_LANE_PX]),
+  )
+  const tops = turns.map(t =>
+    [t.curves[1]!.x0, t.curves[1]!.x1].sort((p, q) => p - q).join(),
+  )
+  expect(new Set(tops).size).toBe(1)
+  expect(turns.some(t => t.turnShared)).toBe(false)
+  expect(labelSpots).toBe(3)
 })
 
-test('lanes whose stretches share reference give a label no place, since a count beside one could be read of either, and a lane alone does', () => {
-  const crowded = unlit('chr21-40.03')
-  expect(crowded.turns.every(t => t.turnShared)).toBe(true)
-  expect(crowded.labelSpots).toBe(0)
-  const alone = unlit('flna')
+// RHD, with a second inversion of the 6 kb node inside the first's stretch
+const NESTED: GraphEdge[] = [
+  {
+    from: '1910380+',
+    fromStrand: '+',
+    to: '1910381~1910735+',
+    toStrand: '-',
+  },
+  {
+    from: '1910381~1910735+',
+    fromStrand: '-',
+    to: '1910736~1911696+',
+    toStrand: '+',
+  },
+]
+
+test('an inversion nested in another has a lane of its own a level over the other, and neither gives a label a place, since a count beside one could be read of either', () => {
+  const alone = unlit('rhd')
+  expect(alone.turns).toHaveLength(2)
   expect(alone.turns.some(t => t.turnShared)).toBe(false)
   expect(alone.labelSpots).toBe(2)
+  const nested = unlit('rhd', 900, undefined, NESTED)
+  expect(nested.turns).toHaveLength(4)
+  // RHD's loops hang under the band, so the strays are off the drawing's
+  // middle: the two lanes stand a level apart
+  const levels = [...new Set(nested.strays.map(s => Math.round(-s)))].sort(
+    (a, b) => a - b,
+  )
+  expect(levels).toHaveLength(2)
+  expect(levels[1]! - levels[0]!).toBe(TURN_LEVEL_PX)
+  expect(nested.turns.every(t => t.turnShared)).toBe(true)
+  expect(nested.labelSpots).toBe(0)
+})
+
+test('links that turn over nearly the same stretch join one lane, and one nested in it or named for another inversion keeps apart', () => {
+  const into = { lo: 100, hi: 200, into: true }
+  const out = { lo: 100, hi: 200, into: false }
+  const outBeside = { lo: 100, hi: 201, into: false }
+  expect(turnLanes([into, out, outBeside])).toEqual([[into, out, outBeside]])
+  const inner = { lo: 120, hi: 150, into: true }
+  expect(turnLanes([into, out, inner])).toEqual([[into, out], [inner]])
+  const other = { lo: 100, hi: 201, into: false, event: 3 }
+  expect(
+    turnLanes([{ ...into, event: 1 }, { ...out, event: 1 }, other]),
+  ).toHaveLength(2)
 })
 
 test('under stress the key names the lane, in link ink, only where one is drawn', () => {

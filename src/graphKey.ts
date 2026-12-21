@@ -1754,14 +1754,19 @@ export function graphKey(
         ]
       : []
 
-  const turnEntries: GraphKeyEntry[] = o.marks.turnArc
-    ? [
-        entry('turn', TURN_KEY, {
-          kind: 'turn',
-          ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
-        }),
-      ]
-    : []
+  // an inversion's row wherever one is drawn: as the lane over its stretch,
+  // or as a lit thread's step over it, which is the same shape in the
+  // thread's ink
+  const stepped = lifted && o.marks.stepHeads
+  const turnEntries: GraphKeyEntry[] =
+    o.marks.turnArc || stepped
+      ? [
+          entry('turn', TURN_KEY, {
+            kind: 'turn',
+            ink: stepped ? THREAD_INK : lifted ? fadedInk : EDGE_DEFAULT_COLOR,
+          }),
+        ]
+      : []
 
   const { nodes: shown, view } = o.marks
   const marked = new Set(

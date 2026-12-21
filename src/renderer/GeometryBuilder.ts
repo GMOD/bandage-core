@@ -353,10 +353,13 @@ function turnLaneHeads({
   const dx = (top.x0 - top.x1) * scale * back
   const dy = (top.y0 - top.y1) * scale * yToX * back
   const flat = Math.hypot(dx, dy)
-  const length = ARROW_LENGTH_BASE_PX + ARROW_LENGTH_PER_EDGE_PX * edgeHalfWidth
-  if (flat < length) {
+  if (flat <= 0) {
     return []
   }
+  // a head as a link's own, no longer than the lane's flat top
+  const full = ARROW_LENGTH_BASE_PX + ARROW_LENGTH_PER_EDGE_PX * edgeHalfWidth
+  const fit = Math.min(1, flat / full)
+  const length = full * fit
   const ux = dx / flat
   const uy = dy / flat
   return (flat > TURN_TWO_HEADS_PX ? [1 / 3, 2 / 3] : [1 / 2]).map(t => {
@@ -367,7 +370,9 @@ function turnLaneHeads({
       angle: Math.atan2(dy, dx),
       length,
       halfWidth:
-        ARROW_HALF_WIDTH_BASE_PX + ARROW_HALF_WIDTH_PER_EDGE_PX * edgeHalfWidth,
+        (ARROW_HALF_WIDTH_BASE_PX +
+          ARROW_HALF_WIDTH_PER_EDGE_PX * edgeHalfWidth) *
+        fit,
       color,
     }
   })
@@ -2717,7 +2722,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         endNormal,
         endOffsetX,
         ...skipMark,
-        ...turnMark,
+        ...(turnsAgainstReference(edge) ? { turn: true as const } : {}),
         ...(arched ? { under: true as const } : {}),
       })
     }
@@ -2728,9 +2733,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       // every link drawn on the lane does.
       const turn = onTurnLane ? sharedCurves.turnHeads.get(ei) : undefined
       if (turn) {
+        // behind lit threads the lane is drawn as every link they leave is
+        const laneFaded = edgeFaded || !!laneWalks
         const drawn = headedLanes.get(turn.lane)
         if (drawn) {
-          if (drawn.faded && !edgeFaded) {
+          if (drawn.faded && !laneFaded) {
             drawn.faded = false
             for (let k = drawn.start; k < drawn.start + drawn.count; k++) {
               delete arrows[k]!.faded
@@ -2744,14 +2751,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             edgeHalfWidth: edgeThickness,
             scale,
             yToX,
-            color: edgeColor,
+            color: laneFaded ? LIFT_BACKDROP_COLOR : edgeColor,
           })) {
-            arrows.push({ ...head, ...fadedMark })
+            arrows.push({ ...head, ...(laneFaded && { faded: true as const }) })
           }
           headedLanes.set(turn.lane, {
             start,
             count: arrows.length - start,
-            faded: edgeFaded,
+            faded: laneFaded,
           })
         }
         return
@@ -2783,13 +2790,26 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const arrowStart = arrows.length
 
     if (laneWalks) {
+      // A lit thread does not ride the lane: it reads the stretch along the
+      // band, and drawn on the lane too it would show the stretch twice
+      const threadBase = onTurnLane
+        ? (edgeCurvesOf(
+            nodePositions,
+            edge,
+            axis,
+            undefined,
+            undefined,
+            stranded ?? false,
+          ) ?? baseCurves)
+        : baseCurves
+      let stepped = false
       const { fromAtStart, toAtStart } = linkSides(ei)!
-      const last = baseCurves.at(-1)!
+      const last = threadBase.at(-1)!
       const fromFrames = lines?.frames.get(edge.from)
       const toFrames = lines?.frames.get(edge.to)
       const laneCurves = across
-        ? straightened(baseCurves, fromSite, toSite)
-        : baseCurves
+        ? straightened(threadBase, fromSite, toSite)
+        : threadBase
       for (let lane = 0; lane < laneWalks.length; lane++) {
         const walk = laneWalks[lane]!
         if (!walk.edgeIndexes.has(ei)) {
@@ -2805,6 +2825,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             (step && step === walkWide?.stepOf.get(b)) ||
             walkWide?.turns.has(`${a}\n${b}`)
           ) {
+            stepped = true
             continue
           }
           const from = laneEndOf(
@@ -2843,7 +2864,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
                   x: p.x + shift.dx + sideways.nx * by,
                   y: p.y + shift.dy + (sideways.ny * by) / yToX,
                 }
-          const first = baseCurves[0]!
+          const first = threadBase[0]!
           const fromPoint = slid(
             { x: first.x0, y: first.y0 },
             threaded ? from.shift : NO_SHIFT,
@@ -2932,8 +2953,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           }
         }
       }
-      if (edgeCurves.length > edgeCurveStart && !across) {
+      // the lane a straight layout lifts a turn into is its links' own mark,
+      // drawn behind the threads as every link they leave is, unless a step
+      // stands for it
+      if (onTurnLane && !stepped && !across) {
+        stroke(baseCurves, 'link', edgeThickness, LIFT_BACKDROP_COLOR, true)
         arrowOn(baseCurves)
+      } else if (edgeCurves.length > edgeCurveStart && !across) {
+        arrowOn(threadBase)
       }
     } else if (!ribbons) {
       const fromNode = nodeById.get(edge.from)

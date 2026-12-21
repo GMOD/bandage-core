@@ -389,6 +389,14 @@ export function baseEdgeCurves(
 // (straightLayout) lifts it: FMMM bends the stretch away from the link, which
 // keeps its course at any zoom.
 export const TURN_LANE_PX = ALONG_ARCH_PX
+// how far along the stretch a lane's side leans, where the stretch is long
+// enough to spare it and room for a head, as a step's does
+// (renderer/inversionSteps.ts)
+const TURN_LEAN_PX = 10
+const TURN_HEAD_ROOM_PX = 8
+// a stretch drawn shorter than this gets no lane: there is no room on it for
+// the head that tells it from a skip
+export const TURN_MIN_PX = 12
 // how much higher a lane stands than one over a stretch that shares reference
 // with its own: a head's height and a gap, so that two read as two
 export const TURN_LEVEL_PX = 12
@@ -420,6 +428,18 @@ interface Turn {
   // the inversion a fold reports this link turns
   event?: number
 }
+
+// A straight line as a cubic
+const straight = (from: At, to: At) =>
+  cubicOf(
+    from,
+    { x: from.x + (to.x - from.x) / 3, y: from.y + (to.y - from.y) / 3 },
+    {
+      x: from.x + ((to.x - from.x) * 2) / 3,
+      y: from.y + ((to.y - from.y) * 2) / 3,
+    },
+    to,
+  )
 
 const turnedRound = (c: BezierCurve): BezierCurve => ({
   x0: c.x1,
@@ -491,6 +511,57 @@ export function turnPartners<
   return partnerOf
 }
 
+// The links of each lane: a pair as turnPartners pairs them, and with it every
+// other link that turns over most of the same stretch, as where an
+// inversion's link out goes on to two nodes a bp apart (chr21:40.03 Mb on
+// the hosted HPRC graph: one link in, two out). A link a fold names for
+// another inversion than the lane's keeps apart. One stretch read backwards
+// is one lane, however many links turn it.
+export function turnLanes<
+  T extends { lo: number; hi: number; into: boolean; event?: number },
+>(turns: readonly T[]) {
+  const partnerOf = turnPartners(turns)
+  const lanes: T[][] = []
+  const rest: T[] = []
+  const seen = new Set<T>()
+  for (const turn of turns) {
+    const partner = partnerOf.get(turn)
+    if (partner && !seen.has(turn)) {
+      seen.add(turn)
+      seen.add(partner)
+      lanes.push([turn, partner])
+    } else if (!partner) {
+      rest.push(turn)
+    }
+  }
+  for (const turn of rest) {
+    let best: T[] | undefined
+    let bestShare = 0
+    for (const lane of lanes) {
+      const lo = lane.reduce((most, t) => Math.max(most, t.lo), -Infinity)
+      const hi = lane.reduce((least, t) => Math.min(least, t.hi), Infinity)
+      const shared = Math.min(turn.hi, hi) - Math.max(turn.lo, lo)
+      const share = shared / (Math.max(turn.hi, hi) - Math.min(turn.lo, lo))
+      // most of both: an inversion nested in the stretch is another
+      if (
+        share > 0.5 &&
+        share > bestShare &&
+        (turn.event === undefined ||
+          lane.every(t => t.event === undefined || t.event === turn.event))
+      ) {
+        best = lane
+        bestShare = share
+      }
+    }
+    if (best) {
+      best.push(turn)
+    } else {
+      lanes.push([turn])
+    }
+  }
+  return lanes
+}
+
 function liftTurns(
   curves: EdgeCurves,
   graph: Graph,
@@ -518,7 +589,7 @@ function liftTurns(
       a.stable.refName !== b.stable.refName ||
       readsAsReference(a, edge.fromStrand) ===
         readsAsReference(b, edge.toStrand) ||
-      !longSkip(spanPx(drawn, axis))
+      spanPx(drawn, axis) < TURN_MIN_PX
     ) {
       continue
     }
@@ -558,18 +629,8 @@ function liftTurns(
       })
     }
   }
-  const partnerOf = turnPartners(turns)
   const laned: { lo: number; hi: number; level: number; links: number[] }[] = []
-  const done = new Set<Turn>()
-  for (const turn of turns) {
-    if (done.has(turn)) {
-      continue
-    }
-    const partner = partnerOf.get(turn)
-    const both = partner ? [turn, partner] : [turn]
-    for (const t of both) {
-      done.add(t)
-    }
+  for (const both of turnLanes(turns)) {
     const from = both.reduce((a, b) => (b.lo > a.lo ? b : a))
     const to = both.reduce((a, b) => (b.hi < a.hi ? b : a))
     // a level over each lane of another stretch this one shares reference with
@@ -591,16 +652,16 @@ function liftTurns(
     )
     const up = -(Math.sign(ux) || 1)
     const high = (TURN_LANE_PX + (level - 1) * TURN_LEVEL_PX) * up
-    const shoulder = Math.min(Math.abs(high), length / 3)
+    // its sides lean as a step's do, and stand straight up over a short
+    // stretch, so the lane is as long as the stretch is
+    const shoulder = Math.max(
+      0,
+      Math.min(TURN_LEAN_PX, (length - 2 * TURN_HEAD_ROOM_PX) / 2),
+    )
     const at = (along: number, off: number) => ({
       x: origin.x + (ux * along - uy * off) / axis.scaleX,
       y: origin.y + (uy * along + ux * off) / axis.scaleY,
     })
-    const framed = (p: At) => {
-      const dx = (p.x - origin.x) * axis.scaleX
-      const dy = (p.y - origin.y) * axis.scaleY
-      return { along: dx * ux + dy * uy, off: dy * ux - dx * uy }
-    }
     const topLo = at(shoulder, high)
     const topHi = at(length - shoulder, high)
     const third = (length - 2 * shoulder) / 3
@@ -614,15 +675,7 @@ function liftTurns(
     // stretch's edge, its leg leans from the lane's end over what it skips to
     // the node it joins
     for (const { ei, along, loAt, hiAt } of both) {
-      const lo = framed(loAt)
-      const hi = framed(hiAt)
-      const loMid = (lo.along + shoulder) / 2
-      const hiMid = (hi.along + length - shoulder) / 2
-      const lifted = [
-        cubicOf(loAt, at(loMid, lo.off), at(loMid, high), topLo),
-        top,
-        cubicOf(topHi, at(hiMid, high), at(hiMid, hi.off), hiAt),
-      ]
+      const lifted = [straight(loAt, topLo), top, straight(topHi, hiAt)]
       curves.set(ei, along ? lifted : lifted.toReversed().map(turnedRound))
       curves.turnArcs.add(ei)
       curves.turnHeads.set(ei, { lane, along })

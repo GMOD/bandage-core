@@ -1761,6 +1761,11 @@ function census(sections: GraphKeySection[], batch: RenderBatch, s: Scene) {
       ? ['lane-heads']
       : []),
     ...(batch.arrows.some(a => a.step) ? ['step-heads'] : []),
+    // an inversion drawn: a lifted turn's lane, or a lit thread's step
+    ...(batch.arrows.some(a => a.step) ||
+    batch.edgeCurves.some(e => e.turnArc && e.walk === undefined)
+      ? ['turn']
+      : []),
     ...(skips.length > 0 ? ['deletion'] : []),
     ...(batch.nodeStrokes.some(n => n.placeholder) ? ['not-shown'] : []),
     ...(widths.size > 1 ? ['width'] : []),

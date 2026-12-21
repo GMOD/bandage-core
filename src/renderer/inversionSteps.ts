@@ -86,6 +86,11 @@ const LEAN_PX = 10
 export const STEP_HEAD_PX = 8
 // a step longer than this carries two heads
 const TWO_HEADS_PX = 300
+// how many levels over the band a step tries before it goes under, and how
+// far apart they stand: a head's height and a gap, as an unlit inversion's
+// lanes do (util/edgeCurves.ts TURN_LEVEL_PX)
+const STEP_LEVELS = 3
+const STEP_LEVEL_PX = 12
 // how far outside a run's end a lit thread's head stands, and how much further
 // along the next thread's, where the two would touch
 const OUTSIDE_PX = 25
@@ -256,7 +261,14 @@ export function stepOver(
   const halfWidth = run.reduce((most, p) => Math.max(most, p.halfWidth), 0)
   // a short run's sides stand straight up, so its step is as long as it is
   const lean = Math.max(0, Math.min(LEAN_PX, (length - 2 * STEP_HEAD_PX) / 2))
-  const tries = [up, { x: -up.x, y: -up.y }].map(side => {
+  // over the band first, further out where a line is in the way there, as an
+  // unlit inversion's lanes stack; under it only where every level over is
+  // taken, since under the band is where an insertion's loop hangs
+  const down = { x: -up.x, y: -up.y }
+  const tries = [
+    ...Array.from({ length: STEP_LEVELS }, (_, level) => ({ side: up, level })),
+    { side: down, level: 0 },
+  ].map(({ side, level }) => {
     const edge = band.reduce(
       (far, b) =>
         b.points.reduce(
@@ -265,21 +277,38 @@ export function stepOver(
         ),
       0,
     )
-    const lift = edge + STEP_GAP_PX + halfWidth
+    const clear = edge + STEP_GAP_PX + halfWidth
+    const lift = clear + level * STEP_LEVEL_PX
+    // a step over another's stands on straight sides, clear of the lower
+    // one's leaning ones
+    const leans = level === 0 ? lean : 0
     const corners: Corner[] = [
       { ...first, s: 0 },
-      { ...plus(plus(first, way, lean), side, lift), s: lean },
+      { ...plus(plus(first, way, leans), side, lift), s: leans },
       {
-        ...plus(plus(first, way, length - lean), side, lift),
-        s: length - lean,
+        ...plus(plus(first, way, length - leans), side, lift),
+        s: length - leans,
       },
       { ...last, s: length },
     ]
     const top = [corners[1]!, corners[2]!] as const
+    // its sides from the first level up, which a step under it must not lie
+    // across: a step nested in a longer one's stretch finds no level over it
+    const sides =
+      level === 0
+        ? []
+        : ([
+            [plus(first, side, clear), corners[1]!],
+            [plus(last, side, clear), corners[2]!],
+          ] as const)
     return {
       corners,
       top,
-      onLit: lit.some(l => meets(top[0], top[1], halfWidth, l)),
+      onLit: lit.some(
+        l =>
+          meets(top[0], top[1], halfWidth, l) ||
+          sides.some(([a, b]) => meets(a, b, halfWidth, l)),
+      ),
       onUnlit: unlit.some(l => meets(top[0], top[1], halfWidth, l)),
     }
   })

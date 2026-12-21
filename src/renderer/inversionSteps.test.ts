@@ -433,3 +433,30 @@ test('a step lies along its nodes where its lane ends on the other side of the b
     { x: 10.5, y: -1.5 },
   ])
 })
+
+test.each(['flna', 'chrX-101.61', 'rhd'])(
+  '%s: with heads, a lit thread reads the inverted stretch along the band and does not ride the lane, which is drawn behind it as its links’ own mark',
+  name => {
+    const { batch, scale } = drawnWindow(name, { reversed: 'heads' })
+    const lane = batch.edgeCurves.filter(e => e.turnArc)
+    expect(lane.length).toBeGreaterThan(0)
+    expect(lane.every(e => e.walk === undefined && e.faded)).toBe(true)
+    // the lit lanes of the links that turn lie within a few px of the band
+    // their ends stand on, where the lane's top stands 17 px off it
+    const threads = batch.edgeCurves.filter(e => e.turn && e.walk !== undefined)
+    expect(threads.length).toBeGreaterThan(0)
+    for (const { curves } of threads) {
+      const ys = curves.flatMap(c => [c.y0, c.cy0, c.cy1, c.y1])
+      expect((most(ys) - least(ys)) * scale).toBeLessThan(10)
+    }
+  },
+)
+
+test.each(['flna', 'chrX-101.61', 'rhd'])(
+  '%s: under step the lane is not drawn, the step standing for it',
+  name => {
+    const { batch } = drawnWindow(name, STEP)
+    expect(batch.nodeStrokes.some(s => s.stepped)).toBe(true)
+    expect(batch.edgeCurves.some(e => e.turnArc)).toBe(false)
+  },
+)
