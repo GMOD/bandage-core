@@ -118,10 +118,12 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   differ in shape. Where a fold to threads reports an inversion event over the
   stretch and both its links are drawn, the lane is named over its middle,
   `inversion, 1 of 8 hap.`: the haplotypes shown that carry it, of those shown
-  aside from the reference (`inversion` on the links). The key's row,
-  `inversion`, its swatch the band with the lane and its head, shows only where
-  one is drawn. FMMM bends the stretch away from the links, which keep their
-  course there at any zoom, with no key row (`liftTurns`)
+  aside from the reference (`inversion` on the links). A lane over a stretch
+  that shares reference with another lane's is not named, since the count could
+  be read of either. The key's row, `inversion`, its swatch the band with the
+  lane and its head, shows only where one is drawn. FMMM bends the stretch away
+  from the links, which keep their course there at any zoom, with no key row
+  (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

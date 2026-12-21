@@ -31,6 +31,9 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   // whichever of its links is drawn, and whether the link runs the way the
   // reference does, so that the heads point from its end to its start
   readonly turnHeads = new Map<number, { lane: number; along: boolean }>()
+  // of those, the links of a lane over a stretch that shares reference with
+  // another lane's: a count named beside one of them could be read of either
+  readonly turnShared = new Set<number>()
 }
 
 const MIN_ARC_SPAN_PX = 1
@@ -556,7 +559,7 @@ function liftTurns(
     }
   }
   const partnerOf = turnPartners(turns)
-  const laned: { lo: number; hi: number; level: number }[] = []
+  const laned: { lo: number; hi: number; level: number; links: number[] }[] = []
   const done = new Set<Turn>()
   for (const turn of turns) {
     if (done.has(turn)) {
@@ -578,7 +581,7 @@ function liftTurns(
         0,
       )
     const lane = laned.length
-    laned.push({ lo: from.lo, hi: to.hi, level })
+    laned.push({ lo: from.lo, hi: to.hi, level, links: both.map(t => t.ei) })
     // The lane's frame on screen: from the stretch's first base to its last,
     // `high` px off that chord, over the band, which is up the screen
     const origin = from.loAt
@@ -623,6 +626,13 @@ function liftTurns(
       curves.set(ei, along ? lifted : lifted.toReversed().map(turnedRound))
       curves.turnArcs.add(ei)
       curves.turnHeads.set(ei, { lane, along })
+    }
+  }
+  for (const lane of laned) {
+    if (laned.some(o => o !== lane && o.lo < lane.hi && lane.lo < o.hi)) {
+      for (const ei of lane.links) {
+        curves.turnShared.add(ei)
+      }
     }
   }
 }

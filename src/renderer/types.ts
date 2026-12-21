@@ -62,6 +62,8 @@ export interface EdgeCurveBatch {
   // such a link lifted into an arch off the stretch of reference it would
   // lie along where the layout holds the reference straight
   turnArc?: true
+  // its lane's stretch shares reference with another lane's
+  turnShared?: true
   // a stroke of a link the nodes would hide (linksAlongNodes)
   along?: boolean
   faded?: true

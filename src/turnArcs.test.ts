@@ -2,6 +2,7 @@ import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 
 import { isBackbone, readsAsReference } from './anchoredNodes'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
+import { turnMidpoints } from './drawnInk'
 import { drawnMarks, graphKey } from './graphKey'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
@@ -89,7 +90,8 @@ function unlit(name: string, width = 900, hiddenEdges?: Set<number>) {
         }))
       : []
   })
-  return { turns, strays, byLink, heads, key, graph }
+  const labelSpots = turnMidpoints(batch, axis).size
+  return { turns, strays, byLink, heads, key, graph, labelSpots }
 }
 
 test('under stress the two links turning FLNA-EMD round share one lane over the band, up the screen, and nothing under it', () => {
@@ -169,6 +171,15 @@ test('two inversions that share reference stand a level apart', () => {
     TURN_LANE_PX,
     TURN_LANE_PX + TURN_LEVEL_PX,
   ])
+})
+
+test('lanes whose stretches share reference give a label no place, since a count beside one could be read of either, and a lane alone does', () => {
+  const crowded = unlit('chr21-40.03')
+  expect(crowded.turns.every(t => t.turnShared)).toBe(true)
+  expect(crowded.labelSpots).toBe(0)
+  const alone = unlit('flna')
+  expect(alone.turns.some(t => t.turnShared)).toBe(false)
+  expect(alone.labelSpots).toBe(2)
 })
 
 test('under stress the key names the lane, in link ink, only where one is drawn', () => {

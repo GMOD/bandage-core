@@ -2677,6 +2677,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ? {
           turn: true,
           ...(onTurnLane ? { turnArc: true as const } : {}),
+          ...(onTurnLane && sharedCurves.turnShared.has(ei)
+            ? { turnShared: true as const }
+            : {}),
         }
       : {}
     const stroke = (
