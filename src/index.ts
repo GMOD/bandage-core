@@ -143,6 +143,7 @@ export {
   referenceStripPx,
   referenceStripZonePx,
   stripBlockAt,
+  stripLabels,
   stripLines,
   stripRows,
 } from './referenceStrip'
@@ -214,6 +215,7 @@ export {
 export type { DeletionDrawing, DeletionEdge } from './deletionEdges'
 export type { PaddedFoot } from './layout/replacementFeet'
 export { facetLifts, fadedKey, walkHighlight, walkLift } from './walkHighlight'
+export { liftedLabelOf, liftedLabelsOf } from './walkLabels'
 export {
   MOST_PASS_THREADS,
   liftedPasses,

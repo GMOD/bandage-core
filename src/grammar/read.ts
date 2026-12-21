@@ -769,6 +769,7 @@ const passSpan = shape(
 const walk = shape(
   {
     name: text,
+    label: text,
     encoding: shape({ color: walkColorOnRamp }),
     passes: either(
       value => passNumbers(value).some(pass => pass !== undefined),

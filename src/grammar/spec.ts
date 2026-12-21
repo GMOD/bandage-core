@@ -403,6 +403,8 @@ export interface NumberedPass {
 
 export interface WalkSpec<S extends string = WalkScheme> {
   name: string
+  // the walk's name as a reader sees it, in the key, the strip and labels
+  label?: string
   encoding?: { color?: ColorChannel<WalkColorField, S> }
   passes?: readonly NamedPass[] | readonly NumberedPass[]
 }

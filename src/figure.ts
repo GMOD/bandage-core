@@ -68,6 +68,7 @@ import { tubeMapFrame } from './tubeMap/frame'
 import { pushAll } from './util/groups'
 import { version } from './version'
 import { axisScaleOf, viewportOf } from './viewport'
+import { liftedLabelsOf } from './walkLabels'
 
 import type { KeyedAbridged } from './abridgedKey'
 import type { GeneModel, GenePin } from './genes/genePins'
@@ -651,6 +652,7 @@ export function figureSvg(
         bubbleHalos: halos,
         genePins: pins,
         liftedWalks: highlight?.walks.map(walk => walk.name),
+        liftedLabels: liftedLabelsOf(highlight?.walks),
         nodePositions: layout.nodePositions,
         labelsNodeSizes: !layout.tubeMap && (!highlight || !!graph.threadFold),
         nodeLengths,

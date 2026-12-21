@@ -161,6 +161,7 @@ tubes:
     strokeWidth: channel = {"field":"count"}
 walks[]:
   name: a string (required)
+  label: a string
   encoding:
     color: channel
   passes[]:
@@ -352,7 +353,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `threads.reversed` | `step`, `heads` |  | how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), over a contig lying the other way, and over a run with no clear side, the lane keeps its heads there as under `heads`, and a `step-undrawn` fallback says so |
-| `threads.mark` | `lane`, `line` |  | how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it, and what no lifted walk takes fades in its own colour. A thread of passes is a line either way; a counted thread's count then sets only where its line lies |
+| `threads.mark` | `lane`, `line` |  | how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour, cased in the paper's colour so it reads over any node, over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the reference's nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it. A node off the reference is drawn thin and light grey, so the line shows inside it, and thinner and paler where no lifted walk takes it, so other haplotypes' variants recede; the reference strip writes each walk's label at the left end of its line. A thread of passes is a line either way; a counted thread's count then sets only where its line lies |
 | `threads.minWidth` | a number of 0 or more |  | the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths |
 | `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count` |
 
@@ -371,6 +372,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `walks[].name` | a string; required |  | the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is |
+| `walks[].label` | a string |  | the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name; unset, the walk is named by its walk name, and on the strip by its sample |
 | `walks[].encoding.color` | a channel; see [Channels](#channels) |  | the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone |
 | `walks[].passes[].pass` | a whole number of 0 or more; required in a pass by number |  | a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback |
 | `walks[].passes[].name` | a string; required in a pass by number |  | the pass's name, which a pass by number must state |

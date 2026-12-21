@@ -1415,7 +1415,7 @@
           "enum": ["step", "heads"]
         },
         "mark": {
-          "description": "how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it, and what no lifted walk takes fades in its own colour. A thread of passes is a line either way; a counted thread's count then sets only where its line lies",
+          "description": "how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour, cased in the paper's colour so it reads over any node, over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the reference's nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it. A node off the reference is drawn thin and light grey, so the line shows inside it, and thinner and paler where no lifted walk takes it, so other haplotypes' variants recede; the reference strip writes each walk's label at the left end of its line. A thread of passes is a line either way; a counted thread's count then sets only where its line lies",
           "enum": ["lane", "line"]
         },
         "minWidth": {
@@ -1672,6 +1672,11 @@
         "properties": {
           "name": {
             "description": "the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is",
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "description": "the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name; unset, the walk is named by its walk name, and on the strip by its sample",
             "type": "string",
             "minLength": 1
           },

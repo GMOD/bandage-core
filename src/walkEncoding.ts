@@ -80,6 +80,8 @@ export interface PassSpan {
 
 export interface WalkLayer {
   walk: string
+  // walks[].label: the walk's name as a reader sees it
+  label?: string
   color?: Partial<WalkEncoding>
   // the rest of the colour channel's scale as stated, its domain, range,
   // reverse, unknown and invalid, and its key's title, which the walk's spec

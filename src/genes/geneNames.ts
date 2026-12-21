@@ -1,6 +1,7 @@
 import { panSNHaplotype, panSNSample } from '../pansn'
 import { pathOrigin } from '../pathAnchoring'
 import { compareIds } from '../util/canonicalOrder'
+import { liftedLabelOf } from '../walkLabels'
 import { heldOnOwnNodes } from './genePins'
 
 import type { GenePin } from './genePins'
@@ -39,8 +40,12 @@ export interface NamedGenePin {
 const haplotypeOf = (refName: string) =>
   panSNHaplotype(refName) ?? panSNSample(refName)
 
-const whose = (pin: GenePin) =>
-  `${pin.gene.name} · ${haplotypeOf(pin.gene.refName)}`
+// whose sequence a copy is on: the lifted walk's label where it states one
+const ownerOf = (pin: GenePin, labels?: ReadonlyMap<string, string>) =>
+  liftedLabelOf(labels, pin.gene.refName) ?? haplotypeOf(pin.gene.refName)
+
+const whose = (pin: GenePin, labels?: ReadonlyMap<string, string>) =>
+  `${pin.gene.name} · ${ownerOf(pin, labels)}`
 
 /**
  * The names of the genes over a node, for its hover
@@ -51,10 +56,14 @@ const whose = (pin: GenePin) =>
  *
  * @category Genes and variants
  */
-export function genesOverNode(pins: readonly GenePin[], nodeId: string) {
+export function genesOverNode(
+  pins: readonly GenePin[],
+  nodeId: string,
+  labels?: ReadonlyMap<string, string>,
+) {
   return pins.flatMap(pin =>
     pin.nodeIds.has(nodeId) || pin.walkedOver?.has(nodeId)
-      ? [pin.onReference ? pin.gene.name : whose(pin)]
+      ? [pin.onReference ? pin.gene.name : whose(pin, labels)]
       : [],
   )
 }
@@ -150,15 +159,18 @@ export function copyNames(names: readonly string[]) {
  * gene with no symbol is named nowhere, unless no gene in the drawing has one.
  * A gene the reference carries, in its own name or an earlier copy's, is named
  * on the reference alone. A copy on a lifted walk's own sequence is named too,
- * with its haplotype. A gene only shown haplotypes carry is named once, on the
- * copy chosen by carriedBefore, with its haplotype while any walk is lifted.
- * Every other copy keeps its exons and its hover, and no name.
+ * with its haplotype, or by the walk's label (`labels`, liftedLabelsOf) alone
+ * where the reference names the same gene, its case aside. A gene only shown
+ * haplotypes carry is named once, on the copy chosen by carriedBefore, with its
+ * haplotype while any walk is lifted. Every other copy keeps its exons and its
+ * hover, and no name.
  *
  * @category Genes and variants
  */
 export function namedGenePins(
   pins: readonly GenePin[],
   liftedWalks: readonly string[] = [],
+  labels?: ReadonlyMap<string, string>,
 ) {
   const lifted = new Set(liftedWalks.map(name => pathOrigin(name).name))
   const onReference = new Set(
@@ -176,6 +188,16 @@ export function namedGenePins(
   )
   const onLift = (pin: GenePin) =>
     !pin.onReference && heldOnOwnNodes(pin) && lifted.has(pin.gene.refName)
+  // a labelled walk's copy of a gene the reference names, which its name
+  // would repeat beside it
+  const referenceNames = new Set(
+    [...onReference].map(name => name.toLowerCase()),
+  )
+  const liftedName = (pin: GenePin) =>
+    liftedLabelOf(labels, pin.gene.refName) !== undefined &&
+    referenceNames.has(pin.gene.name.toLowerCase())
+      ? ownerOf(pin, labels)
+      : whose(pin, labels)
   const copies = walkedOverCopies(pins, named)
   const namedElsewhere = new Set(
     named.flatMap(pin =>
@@ -202,9 +224,14 @@ export function namedGenePins(
     pin.onReference
       ? [{ pin, name: copyNames([pin.gene.name, ...(copies.get(pin) ?? [])]) }]
       : onLift(pin)
-        ? [{ pin, name: whose(pin) }]
+        ? [{ pin, name: liftedName(pin) }]
         : offReference.get(pin.gene.name) === pin
-          ? [{ pin, name: lifted.size > 0 ? whose(pin) : pin.gene.name }]
+          ? [
+              {
+                pin,
+                name: lifted.size > 0 ? whose(pin, labels) : pin.gene.name,
+              },
+            ]
           : [],
   )
 }

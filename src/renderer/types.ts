@@ -186,6 +186,10 @@ export interface RenderBatch {
   // whether each lane is as wide as its walk's haplotype count says
   // (nodeWidths.ts countLanes), so a lane's width says nothing of its node
   countedLanes?: boolean
+  // under threads.mark 'line': each lifted walk's line, a lane stroke, is
+  // drawn over a casing LINE_CASING_PX wider each side in the paper's colour,
+  // so it reads over a node of any colour
+  casedLines?: true
 }
 
 export interface TransformUniform {

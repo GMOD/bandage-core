@@ -1,16 +1,21 @@
 import { gfaGraph } from '../gfa/gfaTables'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
+import { FADED_ALPHA, packAbgr } from './colorBits'
 import { drawnSpec } from './specFixtures.fixture'
-import { LANE_LINE_PX } from './walkLanes'
+import { LANE_LINE_PX, LINE_LANE_PX } from './walkLanes'
 
 import type { GraphSpec } from '../grammar/spec'
 
-// ref walks v1 v2 v3; alt walks v1 a1 v3, leaving the reference for a1
+// ref walks v1 v2 v3; alt walks v1 a1 v3, leaving the reference for a1;
+// no lifted walk takes u1
 const GFA = `S\tv1\tAAAA
 S\tv2\tCC
 S\tv3\tGGG
 S\ta1\tTTTTTT
+S\tu1\tTT
+L\tv2\t+\tu1\t+\t0M
+L\tu1\t+\tv3\t+\t0M
 L\tv1\t+\tv2\t+\t0M
 L\tv2\t+\tv3\t+\t0M
 L\tv1\t+\ta1\t+\t0M
@@ -35,6 +40,10 @@ const positions = {
   'a1+': [
     { x: 20, y: 10 },
     { x: 30, y: 10 },
+  ],
+  'u1+': [
+    { x: 30, y: -10 },
+    { x: 40, y: -10 },
   ],
 }
 
@@ -86,10 +95,12 @@ test("under threads.mark 'line' a lifted walk's node keeps its own colour and wi
   const [own] = strokesOf(unlifted, 'v1+')
   // lanes: the walks' colours in place of the node
   expect(strokesOf(lanes, 'v1+').every(s => s.walk !== undefined)).toBe(true)
-  // lines: the node first, as drawn unlifted, then each walk's line over it
+  // lines: the node first, in its colour as drawn unlifted and wide enough
+  // for a lane of LINE_LANE_PX a walk, then each walk's line over it
   const [node, ...over] = strokesOf(lines, 'v1+')
   expect(node!.walk).toBeUndefined()
-  expect(node).toMatchObject({ color: own!.color, thickness: own!.thickness })
+  expect(own!.thickness).toBe(NODE_PX / 2)
+  expect(node).toMatchObject({ color: own!.color, thickness: LINE_LANE_PX })
   expect(over.map(s => [s.walk, s.thickness])).toEqual([
     [0, LANE_LINE_PX / 2],
     [1, LANE_LINE_PX / 2],
@@ -112,4 +123,49 @@ test("under threads.mark 'line' a lifted walk's link draws plain, in its own ink
   ])
   expect(strokes[0]!.faded).toBeUndefined()
   expect(strokes[1]!.thickness).toBe(LANE_LINE_PX / 2)
+})
+
+test("under threads.mark 'line' a node off the reference is thin and light: one a lifted walk takes at most 8 px in light grey under its line, one none takes 4 px and paler, and the batch asks for the lines' casings", () => {
+  // v1, v2 and v3 on the reference, as an rGFA's tags place them
+  const starts: Record<string, number> = { v1: 0, v2: 4, v3: 6 }
+  const anchored = {
+    ...graph,
+    nodes: graph.nodes.map(n => {
+      const start = starts[n.name]
+      return start === undefined
+        ? n
+        : { ...n, stable: { refName: 'ref#0#chr', start, rank: 0 } }
+    }),
+  }
+  const spec = specOf({ mark: 'line' })
+  // zoomed in far enough that the small site of v2 and a1 does not fold
+  const lines = buildGeometry({
+    axis: { scaleX: 20, scaleY: 20 },
+    nodePositions: positions,
+    graph: anchored,
+    nodeById: new Map(anchored.nodes.map(n => [n.id, n])),
+    spec,
+    highlight: walkLift(anchored, spec),
+  })
+  expect(lines.casedLines).toBe(true)
+  expect(build(specOf()).casedLines).toBeUndefined()
+  // a reference node keeps its colour, as wide as its lanes
+  expect(strokesOf(lines, 'v2+')[0]).toMatchObject({
+    thickness: LINE_LANE_PX,
+    color: packAbgr(0x33, 0x66, 0xcc, 255),
+  })
+  const [taken, line] = strokesOf(lines, 'a1+')
+  expect(taken).toMatchObject({
+    thickness: 4,
+    color: packAbgr(200, 200, 200, 255),
+  })
+  expect(taken!.faded).toBeUndefined()
+  // the walk's line down the middle of it
+  expect(line).toMatchObject({ walk: 1, thickness: LANE_LINE_PX / 2 })
+  expect(line!.points.map(p => p.y)).toEqual(taken!.points.map(p => p.y))
+  // faded, in the grey that shows as #e6e6e6 once laid down over white
+  const grey = Math.round(255 - 25 / FADED_ALPHA)
+  expect(strokesOf(lines, 'u1+')).toMatchObject([
+    { thickness: 2, color: packAbgr(grey, grey, grey, 255), faded: true },
+  ])
 })

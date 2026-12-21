@@ -157,6 +157,9 @@ export interface LabelLayoutSource {
   genePins: GenePin[]
   // the lifted walks' names, whose own copies of genes are named
   liftedWalks?: readonly string[]
+  // their walks[].labels, liftedLabelsOf's, which those copies and a loop's
+  // walks are named by
+  liftedLabels?: ReadonlyMap<string, string>
   highlighted?: Highlighted
   poppedFrom?: { label: string }
   nodePositions?: Record<string, NodeSegment[]>
@@ -409,6 +412,7 @@ export function geneLabelCandidates(
   shown: { box: Box; positions: Record<string, NodeSegment[]> },
   liftedWalks: readonly string[] = [],
   rank: GeneRank = {},
+  labels?: ReadonlyMap<string, string>,
 ) {
   const ink = contigThickness / 2
   const rim = ink + EXON_RIM_PX
@@ -417,7 +421,7 @@ export function geneLabelCandidates(
     shown.box,
     EXON_CELL_PX,
   )
-  return byRank(namedGenePins(pins, liftedWalks), rank)
+  return byRank(namedGenePins(pins, liftedWalks, labels), rank)
     .flatMap(named => {
       const at = shownPin(named.pin, shown.positions, screen, shown.box)
       return !at
@@ -960,6 +964,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           names: loopField && {
             field: loopField,
             max: m.labels?.loops?.max ?? LOOP_NAMES_MAX,
+            ...(m.liftedLabels ? { labels: m.liftedLabels } : {}),
           },
           colorOf: loopColorOf(m),
           axis: m.axisScale,
@@ -1422,6 +1427,7 @@ function genesWithRoom(
       centre: refName =>
         m.graph ? cutCentresOf(m.graph.nodes).get(refName) : undefined,
     },
+    m.liftedLabels,
   )
   const roomed = labelsWithRoom(
     candidates,

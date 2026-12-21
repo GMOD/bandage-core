@@ -1,4 +1,5 @@
 import { abridgedCountText, abridgedKeyText } from './abridgedKey'
+import { isBackbone } from './anchoredNodes'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import { TURN_KEY, deletionEdges, deletionKey } from './deletionEdges'
@@ -38,6 +39,8 @@ import {
   EDGE_DELETION_COLOR,
   FADED_ALPHA,
   LIFT_BACKDROP_COLOR,
+  LINE_TAKEN_COLOR,
+  LINE_UNTAKEN_COLOR,
 } from './renderer/GeometryBuilder'
 import {
   NOT_LOADED_COLOR,
@@ -1412,7 +1415,9 @@ export function graphKey(
       : []
 
   const walksLabel = (lift: WalkLift) =>
-    lift.walks.length === 1 ? label(lift.walks[0]!.name) : 'these walks'
+    lift.walks.length === 1
+      ? (lift.walks[0]!.label ?? label(lift.walks[0]!.name))
+      : 'these walks'
   const fadedTexts = new Set(
     lifts.flatMap(
       lift =>
@@ -1430,21 +1435,24 @@ export function graphKey(
         entry(
           'faded',
           fadedTexts.size > 1 ? "not on the panel's walk" : [...fadedTexts][0]!,
-          lined
-            ? {
-                kind: 'chip',
-                ink: fadeAbgr(
-                  keyNodeInk(rampEntries.length > 0, false, 1),
-                  fadedAlpha,
-                ),
-              }
-            : {
-                kind: 'chip',
-                ink: fadedInk,
-                ...(fadedAlpha < FADED_ALPHA
-                  ? { rim: LIFT_BACKDROP_COLOR }
-                  : {}),
-              },
+          lined && graph.nodes.some(isBackbone)
+            ? // off the reference, what no lifted walk takes is pale grey
+              { kind: 'chip', ink: LINE_UNTAKEN_COLOR, rim: LINE_TAKEN_COLOR }
+            : lined
+              ? {
+                  kind: 'chip',
+                  ink: fadeAbgr(
+                    keyNodeInk(rampEntries.length > 0, false, 1),
+                    fadedAlpha,
+                  ),
+                }
+              : {
+                  kind: 'chip',
+                  ink: fadedInk,
+                  ...(fadedAlpha < FADED_ALPHA
+                    ? { rim: LIFT_BACKDROP_COLOR }
+                    : {}),
+                },
         ),
       ]
     : lifted && o.marks.plainLink
@@ -1510,9 +1518,10 @@ export function graphKey(
           if (!drawnLane(lane) || (first && first !== w)) {
             return []
           }
+          const name = w.label ?? label(w.name)
           const keyed = first
-            ? piecesKeyEntry([first, ...rest], label(w.name), o.medium)
-            : walkKeyEntry(w, label(w.name), walkReference, o.medium)
+            ? piecesKeyEntry([first, ...rest], name, o.medium)
+            : walkKeyEntry(w, name, walkReference, o.medium)
           // a walk drawn as a line is keyed by its line
           const own =
             lined && keyed.swatch?.kind !== 'scale'

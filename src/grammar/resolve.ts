@@ -695,6 +695,7 @@ export function walkLayerOf(walk: WalkSpec<Scheme>): WalkLayer {
   const most = Math.max(-1, maxOf(numbered.map(({ pass }) => pass)))
   return {
     walk: walk.name,
+    ...(walk.label === undefined ? {} : { label: walk.label }),
     color: {
       ...(field ? { field } : {}),
       ...(isWalkScheme(name) ? { scheme: name } : {}),
@@ -740,6 +741,7 @@ export function walkSpecOf(layer: WalkLayer): WalkSpec {
   const passes = spans?.length ? spans : numbered
   return {
     name: layer.walk,
+    ...(layer.label === undefined ? {} : { label: layer.label }),
     ...(Object.keys(color).length > 0 ? { encoding: { color } } : {}),
     ...(passes.length ? { passes } : {}),
   }

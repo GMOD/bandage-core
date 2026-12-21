@@ -346,6 +346,7 @@ export function scenesOf(path: string) {
 export const TEXTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
   [/^walks\[\]\.name$/, [...TOY_WALKS, ...HBB_WALKS]],
   [/^walks\[\]\.passes\[\]\.name$/, ['first trip']],
+  [/^walks\[\]\.label$/, ['Stated walk']],
   [/^layout\.along$/, ['h1#1#chr', 'HG00097#1#CM094067.1']],
   [/^labels\.reference\.value$/, ['hg38 chr11']],
   [/^facet\.field$/, ['walk', 'sample', 'haplotype']],

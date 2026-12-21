@@ -170,9 +170,9 @@ lists the strings.
 | `exonOutlineTree(stretches, o)` | The gold outlines round `exonStretches` as an element tree |
 | `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale)` | The stretches of node under exons |
 | `genePins(graph, genes, positions, stranded)` | Where each gene lies on the laid-out nodes. `stranded` is the layout's own `stranded`, which a force layout sets |
-| `genesOverNode(pins, nodeId)` | The names of the genes over a node, for its hover |
+| `genesOverNode(pins, nodeId, labels)` | The names of the genes over a node, for its hover |
 | `hasGeneSymbol(name)` | Whether a gene name is a symbol, not an identifier such as `ENSG00000198670` |
-| `namedGenePins(pins, liftedWalks)` | The pins a drawing labels, each with its label |
+| `namedGenePins(pins, liftedWalks, labels)` | The pins a drawing labels, each with its label |
 | `featuresOnBackbone(features, backbone, aliases)` | Renames genes' contigs to the names the graph's reference uses, and drops genes on other contigs |
 | `graphBackbone(graph)` | The graph's reference, and the contigs it covers |
 <!-- prettier-ignore-end -->

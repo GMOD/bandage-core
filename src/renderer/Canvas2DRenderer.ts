@@ -4,9 +4,11 @@ import {
   abgrToCssRgba,
   brightenAbgr,
   normalizedRgbToCssRgba,
+  packAbgr,
 } from './colorBits'
 import { ARROW_NOTCH, LANE_HEAD_HALO_PX } from './laneHeads'
 import { tipArms, tipStroke } from './looseEnds'
+import { LINE_CASING_PX } from './walkLanes'
 
 import type {
   Arrowhead,
@@ -73,6 +75,9 @@ export class Canvas2DRenderer implements Renderer {
   private highlightFactor = 1
   private fit = 1
   private painted: PaintedGroups | null = null
+  // the colour a cased line's casing takes: the clear colour where it is
+  // opaque, else white (RenderBatch.casedLines)
+  private paper = WHITE
   private readonly raster: boolean
   private readonly weightOf: (thickness: number) => number
 
@@ -168,6 +173,19 @@ export class Canvas2DRenderer implements Renderer {
     if (!batch) {
       return
     }
+    const paper =
+      clearColor[3] < 1
+        ? WHITE
+        : packAbgr(
+            Math.round(clearColor[0] * 255),
+            Math.round(clearColor[1] * 255),
+            Math.round(clearColor[2] * 255),
+            255,
+          )
+    if (paper !== this.paper) {
+      this.paper = paper
+      this.painted = null
+    }
     const groups = this.paintedGroups(batch)
     this.inFadedLayer(fadedOf(groups), layer => {
       this.paintGroups(layer, [], t)
@@ -176,7 +194,15 @@ export class Canvas2DRenderer implements Renderer {
   }
 
   private paintGroups(
-    { links, nodes, skips, liftedNodes, looseEnds, arrows }: PaintedLayer,
+    {
+      links,
+      nodes,
+      lines,
+      skips,
+      liftedNodes,
+      looseEnds,
+      arrows,
+    }: PaintedLayer,
     halos: Arrowhead[],
     t: TransformUniform,
   ) {
@@ -188,6 +214,16 @@ export class Canvas2DRenderer implements Renderer {
     }
     for (const group of nodes) {
       this.strokeNodes(group, t)
+    }
+    for (const { links: overLinks, nodes: overNodes } of lines
+      ? [lines.casings, lines]
+      : []) {
+      for (const group of overLinks) {
+        this.strokeCurves(group, t)
+      }
+      for (const group of overNodes) {
+        this.strokeNodes(group, t)
+      }
     }
     for (const group of skips) {
       this.strokeCurves(group, t)
@@ -252,24 +288,74 @@ export class Canvas2DRenderer implements Renderer {
       faded: e.faded === true,
     })
     const skipOrder = overNodesLongestFirst(batch.edgeCurves)
-    const nodes = widestFirst(
-      groupByPaint(batch.nodeStrokes, (s, i) => {
-        const f = lifted.get(i)
-        return {
-          color: f === undefined ? s.color : brightenAbgr(s.color, f),
-          weight: weightOf(s.thickness),
-          last: f !== undefined,
-          placeholder: s.placeholder === true,
-          faded: s.faded === true,
-        }
-      }),
+    // under threads.mark 'line', each walk's line, the links' and the
+    // nodes', over a casing in the paper's colour, and every casing over
+    // every node, so where a line runs on from a link into a node no casing
+    // breaks it
+    const cased = (s: NodeStroke | EdgeCurveBatch) =>
+      batch.casedLines === true &&
+      s.walk !== undefined &&
+      s.mark === 'lane' &&
+      s.faded !== true
+    const paper = this.paper
+    const casingOf = <T extends NodeStroke | EdgeCurveBatch>(items: T[]) =>
+      groupByPaint(items, s => ({
+        color: paper,
+        weight: weightOf(s.thickness + LINE_CASING_PX),
+        last: false,
+      }))
+    const nodePaint = (s: NodeStroke, i: number) => {
+      const f = lifted.get(i)
+      return {
+        color: f === undefined ? s.color : brightenAbgr(s.color, f),
+        weight: weightOf(s.thickness),
+        last: f !== undefined,
+        placeholder: s.placeholder === true,
+        faded: s.faded === true,
+      }
+    }
+    const nodeLines = indexed(batch.nodeStrokes).filter(
+      ([s, i]) => cased(s) && !lifted.has(i),
     )
+    const nodes = widestFirst(
+      unindexed(
+        groupByPaint(
+          indexed(batch.nodeStrokes).filter(
+            ([s, i]) => !cased(s) || lifted.has(i),
+          ),
+          ([s, i]) => nodePaint(s, i),
+        ),
+      ),
+    )
+    // a line along a link is a line, whether or not it lies over the nodes
+    const linksOf = (keep: (e: EdgeCurveBatch) => boolean, over: boolean) =>
+      unindexed(
+        groupByPaint(
+          indexed(batch.edgeCurves).filter(([e]) => keep(e)),
+          ([e, i]) => edgePaint(e, i),
+        ).filter(g => over || !g.skip),
+      )
+    const skipped = skipOrder.filter(i => !cased(batch.edgeCurves[i]!))
     return (this.painted = {
-      links: groupByPaint(batch.edgeCurves, edgePaint).filter(g => !g.skip),
+      links: linksOf(e => !cased(e), false),
+      ...(batch.casedLines
+        ? {
+            lines: {
+              casings: {
+                links: casingOf(batch.edgeCurves.filter(cased)),
+                nodes: casingOf(nodeLines.map(([s]) => s)),
+              },
+              links: linksOf(cased, true),
+              nodes: unindexed(
+                groupByPaint(nodeLines, ([s, i]) => nodePaint(s, i)),
+              ),
+            },
+          }
+        : {}),
       nodes: nodes.filter(g => !g.last),
       skips: paintRuns(
-        skipOrder.map(i => batch.edgeCurves[i]!),
-        (e, k) => edgePaint(e, skipOrder[k]!),
+        skipped.map(i => batch.edgeCurves[i]!),
+        (e, k) => edgePaint(e, skipped[k]!),
       ),
       liftedNodes: nodes.filter(g => g.last),
       looseEnds: batch.looseEnds ?? [],
@@ -641,6 +727,14 @@ function inRun(run: Run | undefined, i: number) {
   return run !== undefined && i >= run.start && i < run.start + run.count
 }
 
+const WHITE = packAbgr(255, 255, 255, 255)
+
+// items with their indexes, and groups of such pairs back to their items
+const indexed = <T>(items: readonly T[]) =>
+  items.map((item, i) => [item, i] as const)
+const unindexed = <T>(groups: Group<readonly [T, number]>[]) =>
+  groups.map(g => ({ ...g, items: g.items.map(([item]) => item) }))
+
 // a lifted node's casing on each side of it, in css px: the gap, then the line
 const CASING_GAP_PX = 1
 const CASING_LINE_PX = 1
@@ -661,6 +755,13 @@ interface Paint {
 interface PaintedLayer {
   links: Group<EdgeCurveBatch>[]
   nodes: Group<NodeStroke>[]
+  // under threads.mark 'line' (RenderBatch.casedLines): over the nodes, the
+  // walks' lines' casings, then the lines
+  lines?: {
+    casings: { links: Group<EdgeCurveBatch>[]; nodes: Group<NodeStroke>[] }
+    links: Group<EdgeCurveBatch>[]
+    nodes: Group<NodeStroke>[]
+  }
   skips: Group<EdgeCurveBatch>[]
   liftedNodes: Group<NodeStroke>[]
   looseEnds: LooseEnd[]
@@ -686,6 +787,7 @@ function layerOf(groups: PaintedLayer, faded: boolean): PaintedLayer {
   return {
     links: keep(groups.links),
     nodes: keep(groups.nodes),
+    ...(groups.lines && !faded ? { lines: groups.lines } : {}),
     skips: keep(groups.skips),
     liftedNodes: keep(groups.liftedNodes),
     looseEnds: groups.looseEnds.filter(end => (end.faded === true) === faded),
@@ -703,10 +805,12 @@ function isEmptyLayer({
   liftedNodes,
   looseEnds,
   arrows,
+  lines,
 }: PaintedLayer) {
   return (
     links.length +
       nodes.length +
+      (lines ? lines.links.length + lines.nodes.length : 0) +
       skips.length +
       liftedNodes.length +
       looseEnds.length +

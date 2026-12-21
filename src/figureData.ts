@@ -62,6 +62,7 @@ import { version } from './version'
 import { axisScaleOf } from './viewport'
 import { liftedStops } from './walkEncoding'
 import { referencePlaces } from './walkHighlight'
+import { liftedLabelsOf } from './walkLabels'
 
 import type { FigureOptions } from './figure'
 import type { GraphTables } from './gfa/graphTables'
@@ -1076,6 +1077,7 @@ export function figureData(
     bubbleHalos: halos,
     genePins: pinned,
     liftedWalks: lift?.walks.map(w => w.name),
+    liftedLabels: liftedLabelsOf(lift?.walks),
     nodePositions: layout.nodePositions,
     labelsNodeSizes: !lift,
     nodeLengths: labelledNodeLengths(graph, spec.labels),

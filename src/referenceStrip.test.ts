@@ -10,6 +10,7 @@ import {
   stripBand,
   stripBlockAt,
   stripFadedShown,
+  stripLabels,
   stripLineBand,
   stripLines,
   stripPixels,
@@ -159,11 +160,12 @@ test("under threads.mark 'line' a block keeps its ramp band and carries each wal
   expect(blocks.map(b => b.faded)).toEqual([false, false, false])
   expect(stripRows(blocks)).toBe(1)
   expect(stripLines(blocks)).toBe(2)
-  // the band's 12 px, then a 3 px line under a 2 px gap per walk
-  expect(referenceStripPx(1, { lines: 2 })).toBe(22)
+  // the band's 12 px, then an 11 px row per walk, its 3 px line in the
+  // middle, tall enough for the walk's label
+  expect(referenceStripPx(1, { lines: 2 })).toBe(34)
   expect([0, 1].map(line => stripLineBand(line, 1))).toEqual([
-    [14, 17],
-    [19, 22],
+    [16, 19],
+    [27, 30],
   ])
 })
 
@@ -198,11 +200,56 @@ test("a walk's line is drawn unstaggered under the band's tiers, and broken wher
   )
   expect(rects).toEqual([
     [0, 0, 50, 6],
-    [0, 14, 50, 3],
-    [0, 19, 50, 3],
+    [0, 16, 50, 3],
+    [0, 27, 50, 3],
     [50, 6, 50, 6],
-    [50, 14, 50, 3],
+    [50, 16, 50, 3],
   ])
+})
+
+test("each walk's line is labelled at its left end in its colour over a halo, by its label or else its sample, and a label with no room is left out", () => {
+  const texts: [string, string, number, number][] = []
+  const ctx = recordingCanvas().canvas.getContext('2d')!
+  Object.assign(ctx, {
+    save: () => {},
+    restore: () => {},
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    measureText: (text: string) => ({ width: text.length * 6 }),
+    strokeText: (text: string, x: number, y: number) => {
+      texts.push(['halo', text, x, y])
+    },
+    fillText: (text: string, x: number, y: number) => {
+      texts.push([ctx.fillStyle as string, text, x, y])
+    },
+  })
+  const labels = stripLabels([
+    { name: 'C57BL_6J_T2T#1#chr9', label: 'C57BL/6J' },
+    { name: 'DBA_2J#1#chr9' },
+  ])
+  expect(labels).toEqual(['C57BL/6J', 'DBA_2J'])
+  const blocks = [
+    {
+      node: 'a',
+      bp0: 0,
+      bp1: 100,
+      colors: ['#111'],
+      faded: false,
+      lines: ['#a00', '#0a0'],
+    },
+  ]
+  const frame = { scale: 1, translateX: 0 }
+  drawReferenceStrip(ctx, blocks, frame, { width: 200, labels })
+  expect(texts).toEqual([
+    ['halo', 'C57BL/6J', 4, 17.5],
+    ['#a00', 'C57BL/6J', 4, 17.5],
+    ['halo', 'DBA_2J', 4, 28.5],
+    ['#0a0', 'DBA_2J', 4, 28.5],
+  ])
+  texts.length = 0
+  drawReferenceStrip(ctx, blocks, frame, { width: 50, labels })
+  expect(texts.map(([, text]) => text)).toEqual(['DBA_2J', 'DBA_2J'])
 })
 
 test('blocks fill whole pixels, none shared, so neighbours leave no seam', () => {

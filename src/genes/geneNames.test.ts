@@ -1,4 +1,5 @@
 import { layoutLabels } from '../labelLayout'
+import { liftedLabelsOf } from '../walkLabels'
 import { exonStretches } from './exonOutline'
 import {
   copyNames,
@@ -109,6 +110,43 @@ test("lifting a walk names that walk's own copies, with its haplotype, and no ot
   expect(
     chips([...reference, ...copies], [`${contigOf('HG00128#1')}:0-250000`]),
   ).toEqual([...GENES, ...GENES.map(name => `${name} · HG00128#1`)].sort())
+})
+
+test("a lifted walk's label names its copies, alone where the reference names the gene in any case, and in a copy's hover", () => {
+  const walk = `${contigOf('HG00128#1')}:0-250000`
+  const labels = liftedLabelsOf([{ name: walk, label: 'Proband' }])
+  const own = copies.filter(pin => pin.gene.refName === contigOf('HG00128#1'))
+  const shouted = own.map(pin => ({
+    ...pin,
+    gene: { ...pin.gene, name: pin.gene.name.toUpperCase() },
+  }))
+  const upper = [{ ...own[0]!, gene: { ...own[0]!.gene, name: 'NBPF26' } }]
+  expect(
+    namedGenePins([...reference, ...upper], [walk], labels).map(n => n.name),
+  ).toEqual([...GENES, 'NBPF26 · Proband'])
+  expect(
+    namedGenePins(
+      [
+        ...reference.map(pin => ({
+          ...pin,
+          gene: { ...pin.gene, name: pin.gene.name.toLowerCase() },
+        })),
+        ...shouted,
+      ],
+      [walk],
+      labels,
+    )
+      .filter(n => !n.pin.onReference)
+      .map(n => n.name),
+  ).toEqual(GENES.map(() => 'Proband'))
+  // unlabelled, a copy keeps the gene's name and its haplotype
+  expect(
+    namedGenePins([...reference, ...own], [walk]).find(n => !n.pin.onReference)!
+      .name,
+  ).toBe('CFH · HG00128#1')
+  expect(
+    genesOverNode([own[0]!], own[0]!.exonsByNode[0]!.nodeId, labels),
+  ).toEqual(['CFH · Proband'])
 })
 
 test('a gene only haplotypes carry is named once, on the copy the most walks step', () => {

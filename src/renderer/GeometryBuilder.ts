@@ -75,6 +75,7 @@ import {
   MIN_LANE_STROKE_PX,
   THREAD_PITCH_PX,
   LANE_LINE_PX,
+  LINE_LANE_PX,
   LINE_RIM_PX,
   bandScale,
   bandWidthPx,
@@ -138,6 +139,26 @@ export const EDGE_DELETION_COLOR = packAbgr(24, 24, 28, 240)
 // rest, to an alpha that keeps every colour scheme's hues, only dimmer, on any
 // background.
 export const LIFT_BACKDROP_COLOR = packAbgr(160, 160, 160, 255)
+// under threads.mark 'line', the most a node off the reference is drawn at, in
+// px, and its grey: one a lifted walk takes, and one none takes, whose grey is
+// what shows once its faded layer is laid down over white
+const LINE_TAKEN_PX = 8
+export const LINE_TAKEN_COLOR = packAbgr(200, 200, 200, 255)
+const LINE_UNTAKEN_PX = 4
+const LINE_UNTAKEN_RGB = 230
+export const LINE_UNTAKEN_COLOR = packAbgr(
+  LINE_UNTAKEN_RGB,
+  LINE_UNTAKEN_RGB,
+  LINE_UNTAKEN_RGB,
+  255,
+)
+// the grey that, laid down at `alpha` over white, shows as `rgb`
+const fadedTo = (rgb: number, alpha: number) => {
+  const grey = Math.round(
+    Math.max(0, Math.min(255, 255 - (255 - rgb) / Math.max(alpha, 1e-6))),
+  )
+  return packAbgr(grey, grey, grey, 255)
+}
 // how far inside a band's end a lit lane's tick at the band's length stands,
 // so it reads as the lane's and not the link's
 const LANE_END_TICK_INSET_PX = 1.5
@@ -1290,8 +1311,36 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   const edgeCurves: EdgeCurveBatch[] = []
   const edgeCurveRuns = new Map<number, Run>()
 
-  const nodeInk = (node: GraphNode) => movedInk(node, paint.color(node))
-  const widthOf = paint.width
+  // threads.mark 'line': a node off the reference that a lifted walk takes,
+  // such as an insertion's loop, is drawn thin and light so the walk's line
+  // shows inside it, and one no lifted walk takes thinner and lighter still,
+  // so other haplotypes' variants recede. Reference nodes keep their own
+  // widths and colours
+  const offLine =
+    spec.threads?.mark === 'line' &&
+    !!highlight?.walks.length &&
+    graph.nodes.some(isBackbone)
+      ? (node: GraphNode) =>
+          isBackbone(node) || node.placeholder
+            ? undefined
+            : highlight.nodeIds.has(node.id)
+              ? { px: LINE_TAKEN_PX, ink: LINE_TAKEN_COLOR }
+              : {
+                  px: LINE_UNTAKEN_PX,
+                  // faded with the rest, to LINE_UNTAKEN_RGB over white
+                  ink: fadedTo(
+                    LINE_UNTAKEN_RGB,
+                    highlight.fadedAlpha ?? FADED_ALPHA,
+                  ),
+                }
+      : () => undefined
+  const nodeInk = (node: GraphNode) =>
+    offLine(node)?.ink ?? movedInk(node, paint.color(node))
+  const widthOf = (node: GraphNode) => {
+    const width = paint.width(node)
+    const off = offLine(node)
+    return off ? Math.min(width, off.px) : width
+  }
   const runWidth = (run: FoldRun, alone: GraphNode) =>
     runWidthPx(run, widthOf(alone), id => {
       const end = nodeById.get(id)
@@ -1472,6 +1521,13 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   // threads.mark 'line': each lifted walk a thin line over nodes and links
   // drawn as they are without a lift, in their own colours and widths
   const lined = spec.threads?.mark === 'line' && liftedWalks.length > 0
+  // a flat lane's width across a node; under lines on the reference at least
+  // LINE_LANE_PX, so the node's colour shows between the lines' casings
+  const flatLanePx = (nodeId: string, width: number) => {
+    const lane = walkLaneWidthPx(width, liftedWalks.length)
+    const node = nodeById.get(nodeId)
+    return lined && node && !offLine(node) ? Math.max(lane, LINE_LANE_PX) : lane
+  }
   const lanePasses = liftedWalks.map(w => w.mostPasses)
   const thinned = threaded ? bandScale(lanePasses) : 1
   const counted = threaded ? undefined : countLanes(liftedWalks)
@@ -1562,8 +1618,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ? bandPx + 2 * LINE_RIM_PX
       : counted
         ? counted.band + 2 * LINE_RIM_PX
-        : walkLaneWidthPx(width, liftedWalks.length) *
+        : flatLanePx(nodeId, width) *
           (highlight?.wide?.get(nodeId) ?? liftedWalks.length)
+  // a node under its walks' lines, off the reference at its own thin width
+  const lineNodePx = (node: GraphNode, width: number) =>
+    offLine(node) ? width : Math.max(width, lineBandPx(node.id, width))
   const passMark = (lane: number, nodeId: string, thread: number) => {
     const visit = visitOf(lane, nodeId, thread)
     const pass = liftedWalks[lane]?.walkPasses?.visitPass.get(nodeId)?.[visit]
@@ -1645,10 +1704,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     let width = laneWidths.get(id)
     if (width === undefined) {
       const node = nodeById.get(id)
-      width = walkLaneWidthPx(
-        node ? widthOf(node) : contigThickness,
-        liftedWalks.length,
-      )
+      width = flatLanePx(id, node ? widthOf(node) : contigThickness)
       laneWidths.set(id, width)
     }
     return width
@@ -2080,7 +2136,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     segments: NodeSegment[],
     width: number,
   ) => {
-    const laneWidth = walkLaneWidthPx(width, liftedWalks.length)
+    const laneWidth = flatLanePx(nodeId, width)
     const strokes: LanedStroke[] = []
     liftedWalks.forEach((walk, lane) => {
       const color = walk.colors.get(nodeId)
@@ -3292,7 +3348,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ? []
         : lanes
           ? lined
-            ? [Math.max(width, lineBandPx(nodeId, width)) / 2]
+            ? [lineNodePx(node, width) / 2]
             : sharedWithOthers?.has(nodeId)
               ? [nodeThickness]
               : counted
@@ -3371,7 +3427,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       }
     } else if (drawable && lanes) {
       if (lined) {
-        plainNode(Math.max(width, lineBandPx(nodeId, width)) / 2)
+        plainNode(lineNodePx(node, width) / 2)
       }
       for (const stroke of node.alleleLengths && !lined
         ? bandStrokes(node, segments, LIFT_BACKDROP_COLOR)
@@ -3554,6 +3610,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     laneOnly,
     nodeThicknessesVary: thinnestStroke < thickestStroke,
     ...(counted ? { countedLanes: true } : {}),
+    ...(lined ? { casedLines: true as const } : {}),
     pathRibbons,
   }
 }

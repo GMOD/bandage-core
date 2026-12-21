@@ -278,6 +278,17 @@ test("under threads.mark 'line' the ramp is keyed beside the lifted walks, each 
   expect(walk.swatch).toMatchObject({ kind: 'width', px: LANE_LINE_PX })
 })
 
+test("a lifted walk's label names it in the key", () => {
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, { ...BY_POSITION, walks: [{ name: ALT, label: 'Alt' }] }),
+  )
+  const key = entries(graph, { spec: BY_POSITION, lift })
+  expect(key.find(e => e.key === `walk-${lift!.walks[0]!.name}`)!.strong).toBe(
+    'Alt',
+  )
+})
+
 test('the faded entry names other haplotypes only where a faded node is drawn and every one is on a walk left out', () => {
   const faded = (g: Graph, walks: string[]) =>
     entries(g, { lift: lifting(g, walks) }).find(e => e.key === 'faded')?.text

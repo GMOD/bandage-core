@@ -111,6 +111,8 @@ export interface WalkHighlight {
 
 export interface LiftedWalk extends WalkHighlight {
   encoding: WalkEncoding
+  // walks[].label: the walk's name as a reader sees it
+  label?: string
   walkPasses?: LiftedPasses
   // the lane colour at each node the walk visits
   colors: Map<string, number>
@@ -989,6 +991,7 @@ export function walkLift(
     return {
       ...walk,
       encoding,
+      ...(layer.label === undefined ? {} : { label: layer.label }),
       ...colored,
       ...(shared ? { stops: channelStops(channel, walk.name) } : {}),
       ...(picks?.has(layer.walk) ? { picked: picks.get(layer.walk) } : {}),

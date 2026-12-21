@@ -1,4 +1,5 @@
 import { isBackbone } from './anchoredNodes'
+import { panSNSample } from './pansn'
 import { LIFT_BACKDROP_CSS } from './renderer/GeometryBuilder'
 import { abgrToCssRgba } from './renderer/colorBits'
 import { graphPaint } from './renderer/graphPaint'
@@ -34,10 +35,16 @@ export const REFERENCE_STRIP_ZONE_PX = REFERENCE_STRIP_PX + STRIP_GAP_PX
 // shared, two walks' tiers would be 3 px and read as one band
 const STRIP_ROW_PX = 8
 
-// a lifted walk's line under the band, and the gap over each line
+// a lifted walk's line under the band, in the middle of a row of its own
+// tall enough for the walk's label at its left end (STRIP_LABEL_PX)
 const STRIP_LINE_PX = 3
-const STRIP_LINE_GAP_PX = 2
-const STRIP_LINE_PITCH_PX = STRIP_LINE_PX + STRIP_LINE_GAP_PX
+const STRIP_LINE_PITCH_PX = 11
+const STRIP_LINE_GAP_PX = (STRIP_LINE_PITCH_PX - STRIP_LINE_PX) / 2
+// a lifted walk's label on its line, and its halo and the room it leaves
+// either side
+const STRIP_LABEL_PX = 10
+const STRIP_LABEL_HALO_PX = 3
+const STRIP_LABEL_INSET_PX = 4
 
 // the height in css px of the rows of blocks, without the walks' lines
 const rowsPx = (rows: number) =>
@@ -45,7 +52,8 @@ const rowsPx = (rows: number) =>
 
 // The strip's height in css px for blocks of `rows` rows, a row per lifted walk:
 // 12 px for one, else 8 px a row, each row staggered in two tiers; and under
-// them `lines` lines, 5 px apart, one per lifted walk drawn as a line
+// them `lines` rows of 11 px, one per lifted walk drawn as a line, with its
+// label at its left end
 export const referenceStripPx = (rows = 1, { lines = 0 }: StripLines = {}) =>
   rowsPx(rows) + lines * STRIP_LINE_PITCH_PX
 
@@ -66,6 +74,12 @@ export const stripRows = (blocks: readonly StripBlock[]) =>
 export const stripLines = (blocks: readonly StripBlock[]) =>
   blocks[0]?.lines?.length ?? 0
 
+// What the strip writes on each lifted walk's line under threads.mark 'line':
+// its walks[].label, else its sample
+export const stripLabels = (
+  walks: readonly { name: string; label?: string }[] = [],
+) => walks.map(w => w.label ?? panSNSample(w.name))
+
 // The top and bottom, in css px, of lifted walk `line`'s line under `rows`
 // rows, at whole device pixels
 export function stripLineBand(
@@ -73,6 +87,7 @@ export function stripLineBand(
   rows: number,
   dpr = 1,
 ): [number, number] {
+  // the line's row, and the line in the middle of it
   const top = rowsPx(rows) + line * STRIP_LINE_PITCH_PX + STRIP_LINE_GAP_PX
   return [
     Math.round(top * dpr) / dpr,
@@ -479,17 +494,23 @@ export function drawReferenceStrip(
     lit,
     darkMode,
     dpr = 1,
+    labels,
   }: {
     width: number
     lit?: StripLit
     darkMode?: boolean
     dpr?: number
+    // under threads.mark 'line', what each lifted walk's line is labelled
+    // at its left end, stripLabels'
+    labels?: readonly string[]
   },
 ) {
   const ink = stripInk(darkMode)
   const rows = stripRows(blocks)
   const lines = { lines: stripLines(blocks) }
   ctx.clearRect(0, 0, width, referenceStripZonePx(rows, lines))
+  // each line's colour where it first shows, which its label is written in
+  const firstInk: (string | undefined)[] = []
   for (const b of stripPixels(blocks, frame, width, dpr)) {
     // a row per lifted walk, each in the block's tier where it has one
     for (const piece of b.pieces ?? [b]) {
@@ -505,12 +526,20 @@ export function drawReferenceStrip(
     for (const piece of b.linePieces ?? (own ? [{ ...b, lines: own }] : [])) {
       piece.lines.forEach((color, line) => {
         if (color !== undefined) {
+          firstInk[line] ??= color
           const [y0, y1] = stripLineBand(line, rows, dpr)
           ctx.fillStyle = color
           ctx.fillRect(piece.x0, y0, piece.x1 - piece.x0, y1 - y0)
         }
       })
     }
+  }
+  if (lines.lines > 0 && labels) {
+    labelLines(ctx, labels.slice(0, lines.lines), firstInk, {
+      rows,
+      width,
+      darkMode,
+    })
   }
   if (lit) {
     ctx.strokeStyle = ink
@@ -531,4 +560,41 @@ export function drawReferenceStrip(
     }
     ctx.stroke()
   }
+}
+
+// Each lifted walk's label at the left end of its line, in the line's colour
+// over a halo of the paper's, so the strip keys the lines; one the strip has
+// no room for is left out
+function labelLines(
+  ctx: CanvasRenderingContext2D,
+  labels: readonly string[],
+  inks: readonly (string | undefined)[],
+  {
+    rows,
+    width,
+    darkMode,
+  }: { rows: number; width: number; darkMode?: boolean },
+) {
+  ctx.save()
+  ctx.font = `${STRIP_LABEL_PX}px sans-serif`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = STRIP_LABEL_HALO_PX
+  ctx.strokeStyle = darkMode ? 'rgb(30, 30, 30)' : '#ffffff'
+  labels.forEach((text, line) => {
+    const ink = inks[line]
+    const [y0, y1] = stripLineBand(line, rows)
+    if (
+      ink !== undefined &&
+      text !== '' &&
+      ctx.measureText(text).width + 2 * STRIP_LABEL_INSET_PX <= width
+    ) {
+      const y = (y0 + y1) / 2
+      ctx.strokeText(text, STRIP_LABEL_INSET_PX, y)
+      ctx.fillStyle = ink
+      ctx.fillText(text, STRIP_LABEL_INSET_PX, y)
+    }
+  })
+  ctx.restore()
 }

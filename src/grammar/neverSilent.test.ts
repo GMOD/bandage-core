@@ -327,6 +327,10 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'a domain that holds none of the values drawn: an ordinal one deals them as it would unstated, and a threshold one cuts none',
   },
   {
+    keys: /^walks\[\]\.label$/,
+    why: 'names a walk where a reader sees its name, in the key, the strip, a loop or a gene, words that leave the drawing as it is',
+  },
+  {
     keys: /^walks\[\]\.encoding\.color\.scale\.type$/,
     when: stating('ordinal', 'log'),
     why: 'a walk by progress draws one colour on an ordinal scale with no domain, as on a log one, which is named',

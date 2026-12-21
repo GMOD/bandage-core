@@ -1083,3 +1083,52 @@ test('a screen canvas lays its faded layer down from a scratch canvas its own si
     }
   }
 })
+
+test("under threads.mark 'line' each walk's line is painted over a casing in the paper's colour, which the nodes lie under, white over a clear canvas", () => {
+  const points = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+  ]
+  const node = packAbgr(200, 30, 30, 255)
+  const line = packAbgr(230, 97, 1, 255)
+  const batch = (cased: boolean) => ({
+    nodeStrokes: [
+      { points, mark: 'node' as const, thickness: 9, color: node },
+      {
+        points,
+        mark: 'lane' as const,
+        thickness: 1.5,
+        color: line,
+        walk: 0,
+      },
+    ],
+    nodeStrokeRuns: new Map([['A+', { start: 0, count: 2 }]]),
+    arrows: [],
+    arrowRuns: new Map(),
+    edgeCurves: [],
+    edgeCurveRuns: new Map(),
+    ...(cased ? { casedLines: true as const } : {}),
+  })
+  const painted = (cased: boolean, clear: [number, number, number, number]) => {
+    const { renderer, strokes, lineWidths } = makeRenderer()
+    renderer.uploadGeometry(batch(cased))
+    renderer.updateTransform(TRANSFORM)
+    renderer.render(clear)
+    return strokes.map((ink, i) => [ink, lineWidths[i]!] as const)
+  }
+  const [ownNode, casing, ownLine] = painted(true, [0, 0, 0, 0])
+  expect(ownNode![0]).toBe(abgrToCssRgba(node))
+  expect(casing![0]).toBe(abgrToCssRgba(packAbgr(255, 255, 255, 255)))
+  expect(ownLine![0]).toBe(abgrToCssRgba(line))
+  expect(casing![1]).toBeGreaterThan(ownLine![1])
+  expect(casing![1]).toBeLessThan(ownNode![1])
+  // over a dark paper the casing takes its colour
+  expect(painted(true, [0.1, 0.1, 0.1, 1])[1]![0]).toBe(
+    abgrToCssRgba(packAbgr(26, 26, 26, 255)),
+  )
+  // lanes have none
+  expect(painted(false, [0, 0, 0, 0]).map(([ink]) => ink)).toEqual([
+    abgrToCssRgba(node),
+    abgrToCssRgba(line),
+  ])
+})

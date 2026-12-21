@@ -11,6 +11,7 @@ import { pushTo } from './util/groups'
 import { segmentInBox } from './util/hitDetection'
 import { minOf } from './util/minMax'
 import { weakMemo } from './util/weakMemo'
+import { liftedLabelOf } from './walkLabels'
 
 import type { InkOwner } from './drawnInk'
 import type { GraphSpec, RowField } from './grammar/spec'
@@ -907,6 +908,8 @@ export function formatBpSpan(least: number, most: number) {
 export interface LoopNames {
   field: RowField
   max: number
+  // liftedLabelsOf's: a lifted walk with a label is named by it
+  labels?: ReadonlyMap<string, string>
 }
 
 const foldsSeveral = (walk: GraphPath) => (walk.count ?? 1) > 1
@@ -922,31 +925,47 @@ const FIELD_PLURALS: Record<RowField, string> = {
 // more, then how many there are. A thread folding several walks, and a walk
 // whose own loop the loop draws over, take no name: they are counted as
 // similar, as each steps on nodes of its own
-const valuesOf = (walks: readonly GraphPath[], field: RowField) =>
+const valuesOf = (
+  walks: readonly GraphPath[],
+  field: RowField,
+  labels?: ReadonlyMap<string, string>,
+) =>
   walks.flatMap(walk =>
     walkNamesOf(walk)
-      .map(name =>
-        String(
-          rowValue(name === walk.name ? walk : { name, nodeIds: [] }, field) ??
-            '',
-        ),
+      .map(
+        name =>
+          liftedLabelOf(labels, name) ??
+          String(
+            rowValue(
+              name === walk.name ? walk : { name, nodeIds: [] },
+              field,
+            ) ?? '',
+          ),
       )
       .filter(value => value !== ''),
   )
 
 // The values of a row field of the walks stepping on exactly a loop's nodes,
 // each once, a thread folding several walks left out
-export const loopNamesOf = (loop: WalkLoop, field: RowField) => [
+export const loopNamesOf = (
+  loop: WalkLoop,
+  field: RowField,
+  labels?: ReadonlyMap<string, string>,
+) => [
   ...new Set(
     valuesOf(
       loop.walks.filter(w => !foldsSeveral(w)),
       field,
+      labels,
     ),
   ),
 ]
 
-export function loopNameTexts(loop: WalkLoop, { field, max }: LoopNames) {
-  const names = loopNamesOf(loop, field)
+export function loopNameTexts(
+  loop: WalkLoop,
+  { field, max, labels }: LoopNames,
+) {
+  const names = loopNamesOf(loop, field, labels)
   const nearWalks = [...loop.walks.filter(foldsSeveral), ...loop.similar]
   const unlisted = nearWalks.reduce(
     (sum, walk) =>
@@ -954,8 +973,11 @@ export function loopNameTexts(loop: WalkLoop, { field, max }: LoopNames) {
     0,
   )
   const near =
-    new Set(valuesOf(nearWalks, field).filter(value => !names.includes(value)))
-      .size + unlisted
+    new Set(
+      valuesOf(nearWalks, field, labels).filter(
+        value => !names.includes(value),
+      ),
+    ).size + unlisted
   const similar = near > 0 ? ` +${near} similar` : ''
   const first = (k: number) =>
     `${names.slice(0, k).join(', ')}${names.length > k ? ` +${names.length - k}` : ''}${similar}`
