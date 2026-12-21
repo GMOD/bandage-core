@@ -53,10 +53,16 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   // of those, the links that also skip reference at their stretch's edge:
   // the arch each goes on by from the stretch's end to the node it joins
   readonly turnSkips = new Map<number, BezierCurve[][]>()
-  // the stretches the rails lie over, on the reference: an ordinary link
-  // between two nodes of one draws no head, which would point the other way
-  // right under the rail's
-  readonly turnStretches: { refName: string; lo: number; hi: number }[] = []
+  // the stretches the rails lie over, on the reference, each with the links
+  // its rail is drawn for: an ordinary link between two nodes of one draws no
+  // head, which would point the other way right under the rail's, where one
+  // of those links is drawn
+  readonly turnStretches: {
+    refName: string
+    lo: number
+    hi: number
+    links: readonly number[]
+  }[] = []
   // of those, the links of a lane over a stretch that shares reference with
   // another lane's: a count named beside one of them could be read of either
   readonly turnShared = new Set<number>()
@@ -698,6 +704,7 @@ function liftTurns(
       refName: from.refName,
       lo: from.lo,
       hi: to.hi,
+      links: both.map(t => t.ei),
     })
     // The lane's frame on screen: from the stretch's first base to its last,
     // `high` px off that chord, over the band, which is up the screen

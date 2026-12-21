@@ -2637,6 +2637,18 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         },
       )
     : NO_HEADS_DROPPED
+  // the stretches whose rail is drawn: one of its links is laid, and drawn on
+  // the lane, not left out with a collapsed site, as an allele's skip or plain
+  const laidSet = new Set(laidLinks)
+  const railStretches = sharedCurves.turnStretches.filter(({ links }) =>
+    links.some(
+      ei =>
+        laidSet.has(ei) &&
+        !collapse.edges.has(ei) &&
+        !collapse.skipAlleles.has(ei) &&
+        !archlessLinks.has(ei),
+    ),
+  )
   const bridgeStrokes = new Set<number>()
   const shortSkipStrokes = new Set<number>()
   let pathRibbons = false
@@ -2661,7 +2673,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const underRail =
       !sharedCurves.arcs.has(ei) &&
       !sharedCurves.turnArcs.has(ei) &&
-      sharedCurves.turnStretches.some(stretch =>
+      railStretches.some(stretch =>
         [edge.from, edge.to].every(id => {
           const node = nodeById.get(id)
           return (

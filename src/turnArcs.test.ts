@@ -40,8 +40,9 @@ function unlit(
   width = 900,
   hiddenEdges?: Set<number>,
   extraEdges: GraphEdge[] = [],
+  given: ReturnType<typeof read> = read(name),
 ) {
-  const { graph: read_, layout, spec: stated } = read(name)
+  const { graph: read_, layout, spec: stated } = given
   const graph = { ...read_, edges: [...read_.edges, ...extraEdges] }
   const fit = fitTransform(drawingBounds(layout, {}), width, 400, false)!
   const spec = drawnSpec(graph, { ...stated, walks: [] })
@@ -146,6 +147,7 @@ function unlit(
     labelSpots,
     shared,
     forwardUnderRail,
+    batch,
   }
 }
 
@@ -441,4 +443,26 @@ test('an ordinary link between two nodes of a stretch a rail lies over draws no 
   const { heads, forwardUnderRail } = unlit('chr12-86.85')
   expect(heads.length).toBeGreaterThan(0)
   expect(forwardUnderRail).toBe(0)
+})
+
+test('an ordinary link under a stretch whose rail is not drawn keeps its head', () => {
+  // with every link turning the stretch hidden no rail is drawn, so the links
+  // along the band head as they do with the turns out of the graph
+  const headed = ({ graph, batch }: ReturnType<typeof unlit>) =>
+    [...batch.arrowRuns.keys()]
+      .map(ei => `${graph.edges[ei]!.from} ${graph.edges[ei]!.to}`)
+      .sort()
+  const { byLink, graph } = unlit('chr12-86.85')
+  const turning = new Set(byLink.map(l => l.edge))
+  expect(turning.size).toBeGreaterThan(1)
+  const hidden = unlit('chr12-86.85', 900, turning)
+  expect(hidden.turns).toHaveLength(0)
+  const { graph: read_, layout, spec } = read('chr12-86.85')
+  const without = unlit('chr12-86.85', 900, undefined, [], {
+    graph: { ...read_, edges: read_.edges.filter((_, ei) => !turning.has(ei)) },
+    layout,
+    spec,
+  })
+  expect(headed(hidden)).toEqual(headed(without))
+  expect(graph.edges.length).toBe(read_.edges.length)
 })
