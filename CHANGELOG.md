@@ -1,3 +1,9 @@
+## [33.4.0](https://github.com/GMOD/bandage-core/compare/v33.3.1...v33.4.0) (2026-12-21)
+
+### Other Changes
+
+- A label's "N of M" counts M as a VCF's AN does, the haplotypes aside from the reference's with a walk across the site: @jbrowse/graph-fold ^4.6.0's crossingHaplotypes leaves the reference out, and an inversion's rail counts of the same, where it counted every haplotype shown but the reference. At GSTT1 (chr22:23,945,001-23,995,000 on the hosted HPRC graph) the rail read "inversion, 89 of 463 hap." and the card "inversion 2.2 kb, 89 of 462 haplotypes"; both read 89 of 461, the raw VCF's AN at chr22:23,969,581: HG02583#1 and NA18508#1, whose records break on the stretch, have no call there, and GRCh38 is what the inversion is read against. ACTB's "deletion 3.7 kb, 6 of 463 haplotypes" reads 6 of 462, its AN. Of two inversion events over one stretch, as where a record stops on it, a link takes the one with a count across it, so both of GSTT1's rail links name one event ([482caac](https://github.com/GMOD/bandage-core/commit/482caace39324d984e7f1ce18d0e2e0f02be4956))
+
 ## [33.3.1](https://github.com/GMOD/bandage-core/compare/v33.3.0...v33.3.1) (2026-12-21)
 
 ### Other Changes
