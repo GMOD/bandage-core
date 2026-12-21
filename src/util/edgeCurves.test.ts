@@ -1133,3 +1133,50 @@ test('two changes of the walks a cut draws between one pair of ends are one stro
   )
   expect(twins.get(1)).toEqual(twins.get(0))
 })
+
+// chr15:25-35 Mb on the hosted HPRC tier: the walk file's 476 kb skip at
+// 30.07 Mb, a skip of a graph without walks lying along the reference, left
+// its node backwards, curled, and only then arched over the reference
+test('a long skip of a graph without walks arches from each foot without leaving it backwards', () => {
+  const backbone: GraphNode[] = [0, 1, 2, 3, 4, 5].map(i => ({
+    id: `n${i}+`,
+    name: `n${i}`,
+    length: 10,
+    depth: 1,
+    stable: { refName: 'chr1', start: i * 10, rank: 0 },
+  }))
+  const positions = Object.fromEntries(
+    backbone.map((n, i) => [
+      n.id,
+      [
+        { x: i * 10, y: 0 },
+        { x: i * 10 + 10, y: 0 },
+      ],
+    ]),
+  )
+  const arcOver = (scale: number) =>
+    baseEdgeCurves(
+      positions,
+      {
+        name: 'walkless',
+        nodes: backbone,
+        edges: [{ from: 'n0+', to: 'n5+' }],
+      },
+      { scaleX: scale, scaleY: scale },
+      new Map([[0, ['n1+', 'n2+', 'n3+', 'n4+']]]),
+      0,
+      {
+        0: [
+          { x: 10, y: 0 },
+          { x: 50, y: 0 },
+        ],
+      },
+    ).get(0)!
+  const xs = (curves: BezierCurve[]) =>
+    curves.flatMap(c =>
+      Array.from({ length: 65 }, (_, k) => curvePointAt(c, k / 64).x),
+    )
+  const long = xs(arcOver(10))
+  expect(minOf(long)).toBeGreaterThanOrEqual(10 - 1e-9)
+  expect(maxOf(long)).toBeLessThanOrEqual(50 + 1e-9)
+})

@@ -1098,10 +1098,14 @@ function flatArchOf(
 }
 
 // One cubic from the arc's feet whose apex strays `rise` screen px from its
-// chord, signed as farthestPx signs it. Its control points spread apart along
-// the chord as far as they stand off it, as computeEdgeCurves opens a bow, so
-// over a chord shorter than its rise it is a loop rather than a hairpin, and
-// loops over one chord part along their legs.
+// chord, signed as farthestPx signs it. Over a chord shorter than its bow its
+// control points spread apart along the chord by what the bow outruns the
+// chord, as computeEdgeCurves opens a bow, so it is a loop rather than a
+// hairpin, and loops over one chord part along their legs. Over a longer
+// chord they stand straight off its feet, so it leaves each foot square to
+// the chord: spread as far as they stand off it whatever the chord, the
+// walk file's 476 kb skip at chr15:30.07 Mb on the hosted HPRC tier left its
+// node backwards by 20 layout units before it arched
 function archOf(
   curves: BezierCurve[],
   axis: AxisScale,
@@ -1109,12 +1113,13 @@ function archOf(
 ): BezierCurve[] {
   const first = curves[0]!
   const last = curves.at(-1)!
-  const { ux, uy } = screenChord(curves, axis)
+  const { ux, uy, length } = screenChord(curves, axis)
   const bow = rise / APEX_FRACTION
   const dx = (-uy * bow) / axis.scaleX
   const dy = (ux * bow) / axis.scaleY
-  const sx = (ux * Math.abs(bow)) / axis.scaleX
-  const sy = (uy * Math.abs(bow)) / axis.scaleY
+  const spread = Math.max(0, Math.abs(bow) - length)
+  const sx = (ux * spread) / axis.scaleX
+  const sy = (uy * spread) / axis.scaleY
   return [
     {
       x0: first.x0,

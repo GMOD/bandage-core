@@ -949,6 +949,10 @@ function nearerEnd(segments: NodeSegment[], to: NodeSegment): Side {
     : 'end'
 }
 
+// `v` held between `p` and `q`, whichever is the larger
+const within = (v: number, p: number, q: number) =>
+  Math.min(Math.max(v, Math.min(p, q)), Math.max(p, q))
+
 // An edge drawn along the route a layout gave it: a Catmull-Rom spline from
 // `from` through the route into `to`, leaving and entering along each node's
 // own direction, at the ends given or else the ends nearer the route.
@@ -992,6 +996,13 @@ export function routedEdgeCurves(
       y: (points[i + 1]!.y - points[i - 1]!.y) / 2,
     }
   }
+  // Each piece's control points are held in the box of its two points, so it
+  // never runs back past either: under stress a flat route's arch stands its
+  // shoulders almost straight over its feet, and the tangent at a shoulder,
+  // half the way to the far shoulder, drew the piece from the foot back
+  // behind it before it climbed, a 474 kb skip at chr1:120.46 Mb on the
+  // hosted HPRC tier leaving its node backwards by 2.9 units and two of the
+  // tier's own skips at chr7:61.2-61.5 Mb by 5.8 and 6.4
   const curves: BezierCurve[] = []
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i]!
@@ -1001,10 +1012,10 @@ export function routedEdgeCurves(
     curves.push({
       x0: a.x,
       y0: a.y,
-      cx0: a.x + ta.x / 3,
-      cy0: a.y + ta.y / 3,
-      cx1: b.x - tb.x / 3,
-      cy1: b.y - tb.y / 3,
+      cx0: within(a.x + ta.x / 3, a.x, b.x),
+      cy0: within(a.y + ta.y / 3, a.y, b.y),
+      cx1: within(b.x - tb.x / 3, a.x, b.x),
+      cy1: within(b.y - tb.y / 3, a.y, b.y),
       x1: b.x,
       y1: b.y,
     })

@@ -539,3 +539,30 @@ test.each([1, 2, 3, 4])(
     }
   },
 )
+
+// chr1:116-126 Mb on the hosted HPRC tier: under stress a flat route's arch
+// stands its shoulders almost straight over its feet, and the 474 kb skip at
+// 120.46 Mb left its node backwards before it climbed, as two of the tier's
+// own skips at chr7:61.2-61.5 Mb did
+test('a routed link never runs back past a point of its route, its shoulders straight over its feet', () => {
+  const from = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+  ]
+  const to = [
+    { x: 40, y: 0 },
+    { x: 50, y: 0 },
+  ]
+  const curves = routedEdgeCurves(from, to, [
+    { x: 10.5, y: -5 },
+    { x: 39.5, y: -5 },
+  ])
+  for (const c of curves) {
+    for (const x of [c.cx0, c.cx1]) {
+      expect(x).toBeGreaterThanOrEqual(Math.min(c.x0, c.x1))
+      expect(x).toBeLessThanOrEqual(Math.max(c.x0, c.x1))
+    }
+  }
+  expect(curves[0]!.x0).toBe(10)
+  expect(curves.at(-1)!.x1).toBe(40)
+})
