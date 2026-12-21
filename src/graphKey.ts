@@ -304,6 +304,8 @@ export function drawnMarks(
     foldedUnderBp: 0,
     foldedSites: new Map<string, boolean>(),
     enlarged: false,
+    // a kept skip in view drawn as an arch wider than it spans
+    enlargedArch: false,
     ringsPx: new Set<number>(),
     hiddenSites: new Map<number, boolean>(),
     nodes: undefined as Set<string> | undefined,
@@ -370,6 +372,8 @@ export function drawnMarks(
         marks.enlarged = true
         if (at.ringPx !== undefined) {
           marks.ringsPx.add(at.ringPx)
+        } else {
+          marks.enlargedArch = true
         }
       }
     }
@@ -1993,6 +1997,11 @@ export function graphKey(
   )
   const outlined = wholeGenes ? 'gene' : 'exon'
 
+  // with an arch drawn wider than it spans, the skips' row stands under the
+  // line saying changes are drawn larger than scale, with the rings
+  const siteRows = siteEntries(graph, o)
+  const archUnder =
+    o.marks.enlargedArch && siteRows.some(e => e.key === 'enlarged')
   const sections: GraphKeySection[] = [
     {
       id: 'ramp',
@@ -2071,7 +2080,7 @@ export function graphKey(
           ]
         : [],
     },
-    { id: 'skips', group: 'Marks', entries: skipEntries },
+    { id: 'skips', group: 'Marks', entries: archUnder ? [] : skipEntries },
     { id: 'turns', group: 'Marks', entries: turnEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },
     {
@@ -2116,7 +2125,9 @@ export function graphKey(
     {
       id: 'too-small',
       group: 'Marks',
-      entries: siteEntries(graph, o),
+      entries: siteRows.flatMap(e =>
+        e.key === 'enlarged' && archUnder ? [e, ...skipEntries] : [e],
+      ),
     },
   ]
   const keyed = sections.filter(section => section.entries.length > 0)

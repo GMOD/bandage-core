@@ -2219,6 +2219,24 @@ test('the sites a fold of a graph without walks hid in its region are counted in
     spec: sceneSpec(kept),
     marks: drawnMarks([batch]),
   }).flatMap(s => s.entries)
+  // an arch drawn wider than it spans: its row stands under the line, with
+  // the rings, not over it
+  const archMarks = {
+    ...drawnMarks([batch]),
+    archSkip: true,
+    enlargedArch: true,
+  }
+  const archRows = graphKey(kept, layout, {
+    spec: sceneSpec(kept),
+    marks: archMarks,
+  }).flatMap(s => s.entries.map(e => e.key))
+  expect(archRows.indexOf('deletion')).toBe(archRows.indexOf('enlarged') + 1)
+  const toScale = graphKey(kept, layout, {
+    spec: sceneSpec(kept),
+    marks: { ...archMarks, enlargedArch: false },
+  }).flatMap(s => s.entries.map(e => e.key))
+  expect(toScale.indexOf('deletion')).toBeGreaterThanOrEqual(0)
+  expect(toScale.indexOf('deletion')).toBeLessThan(toScale.indexOf('enlarged'))
   const at = rows.findIndex(e => e.text === DRAWN_LARGER)
   expect(rows.slice(at + 1).filter(e => e.swatch?.kind === 'ring')).toEqual([
     {
