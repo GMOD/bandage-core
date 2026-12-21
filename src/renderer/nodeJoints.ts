@@ -9,7 +9,7 @@ import type { NodeStroke, Run } from './types'
 // meets the next, in css px: under threads.mark 'line' the grey of the
 // nodes otherwise runs on as one casing under the walks' lines, where the
 // reference strip steps at each node
-export const JOINT_GAP_PX = 1.5
+export const JOINT_GAP_PX = 1
 // Joints closer than this on screen are cut once, at the middle one of the
 // run, so a stretch of short nodes does not read as a broken backbone
 export const JOINT_MERGE_PX = 6
