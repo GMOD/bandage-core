@@ -1,3 +1,45 @@
+## [33.2.0](https://github.com/GMOD/bandage-core/compare/v33.1.0...v33.2.0) (2026-12-21)
+
+### Other Changes
+
+- A site of a graph without walks that a route can read part of twice is drawn, never folded or collapsed under the key's size: a route entering it from the reference read forward and leaving onto it, around a cycle or reading a segment one way and later the other, can run longer than its own bp and span, as many times as it goes round, so "Variants < 440 kb hidden" cannot hold it. At chr15:23,291,221-23,428,296 on the hosted HPRC fold10000 tier, cut as the 10 Mb view cuts it, HG04199#1's 124,856 bp s370742 reads forward, back across 46 bp of reference (s361340) and through s370763, and forward again through s370741, which reads either way; the 85,470 bp fold dropped s370741's 12,580 bp inversion as a small skip, merged the rest into one 254,625 bp segment, and the collapse hid the 390,375 bp site that HG03453#1, HG03130#1 and HG03521#2 cross with about 640 kb of their own sequence, net +501 kb, in the walk file. rereadSites finds such sites, each with the reference lying wholly in its span; a cut's fold keeps one whole with every link among it and that reference, and the collapse and its skip alleles leave one drawn. The tiers' own fold, held to gfa-to-tabix's, and graphs with walks are unchanged ([7c615c7](https://github.com/GMOD/bandage-core/commit/7c615c7141706e8cc001d106204f160220115e96))
+- A haplotype picked alone shades light to dark along its own contig whether its walk is one piece or several: the pieces a thread fold leaves apart take one scale, the contig's, from the first piece's start to the last piece's end, so the contig between two pieces moves the colour as far as it runs ([d07710d](https://github.com/GMOD/bandage-core/commit/d07710d28a08266bb29d7e218ba172f8be30ee0c))
+
+  A fold leaves a walk's records apart across 1 kb or more of contig the graph
+  lacks, each a thread lifted as a lane of its own, and since 32.3.1 (chr7) and
+  33.0.1 (GSTT1) the lanes counted as walks lifted together, each one flat
+  colour. HG03017#2 at chr7:13,506,579 drew two pieces in one solid blue, where
+  32.2.0 had shaded it along its contig and the 62,760 bp its walk skips there
+  showed as a step in the ramp. Now the lanes of one walk shade on progress
+  over that walk's contig, each lane's own progress moved onto the scale its
+  memberSpans place it on. A lane stands for the one walk a host picked on it,
+  else for the one haplotype whose records it holds: at GSTT1 HG02583#1's first
+  piece shares its thread with another haplotype. resolveGraphSpec takes the
+  picks walkLift takes (threadPicks), and both read "alone" the same way
+  (walkPieces.ts liftedAlone), so the pieces take one family, none split
+  between them. A walk in one piece, two or more walks picked, the reference
+  lifted beside a pick, and two contigs of one haplotype picked (two walks) are
+  as before.
+
+  The key gives the pieces one row, as a walk in one piece has: the haplotype,
+  a bar of the shared scale, what they leave out together, and the contig's
+  stretch under it ("CM088929.1:13,556,523-13,818,148 (262 kb)"), which the
+  plugin shows as "HG03017#2 · 262 kb", where it gave a row per piece. "2
+  pieces here" is in the row's hover on screen, since on the name's line it
+  wrapped, and on a figure's line under the name. A fold now carries, by walk
+  as memberSpans does, the bp the graph lacks past each walk's ends on a thread
+  (memberMissing, from the departure there, cut or runs), and pieceGapLines
+  words them for a node hover at a piece's end: "62,760 bp of HG03017#2's
+  contig is not in the graph here".
+
+  walkPieces.test.ts models chr7 (two forward records, 300 bp apart), GSTT1
+  (forward, then 15,804 bp, then reversed) and GSTT1 with the first piece on a
+  thread of 2 haplotypes: its colour and key tests fail on 33.0.1, where the
+  pieces are field 'walk' and keyed once each, and it holds the fold of the cut
+  and of the runs to the same missing bp at the pieces' ends. The toy tables
+  move from threadFoldGaps.test.ts to threadFoldGaps.fixture.ts.
+- On a cut of a coarse tier the key's hidden line says "Not every change is drawn at this zoom", wherever the view is, in place of "Variants under 440 kb hidden": gfa-to-tabix folded the tier when it built it and keeps no record of what it folded, so no size of what is hidden there holds. At chr15:23.29 Mb on the hosted HPRC fold10000 tier the line stood over haplotypes running 501 to 556 kb longer than GRCh38, and of 479 places genome-wide where the walk file's changes passed a 10 Mb view's stated bound, 476 were drawn nowhere on 13.12.2, most absent from the tier. Cuts with walks and whole graphs keep their counted line ([d432fa7](https://github.com/GMOD/bandage-core/commit/d432fa73a825bc8ee9ecee2d0301d4a4124ece11))
+
 ## [33.1.0](https://github.com/GMOD/bandage-core/compare/v33.0.1...v33.1.0) (2026-12-21)
 
 ### Other Changes
