@@ -173,11 +173,14 @@ export function stretchesAtScale(
  * its own with round ends, which reach past it by half the outline's width.
  *
  * Given `spanPx`, the px the drawing spans along its reference at `scale`,
- * no exon is outlined where the genes outlined lie closer on average than the
- * smallest box (MIN_HOLE_PX and a gap and a line each side): their boxes
- * would run into one another and read as one exon along the line, as they did
- * on 33.3.0 along 87 to 93% of whole HPRC chr1, chr7 and chr8, where 2,945
- * genes lay 0.4 px apart on chr1's 1,100 px. The key then names no exon.
+ * no exon is outlined where the genes outlined lie closer on average than
+ * half the smallest box (MIN_HOLE_PX and a gap and a line each side, 9 px):
+ * each box would lie more than half over its neighbours' and they would run
+ * into one gold outline along the line, read as one exon, as on 33.3.0 along
+ * 74 to 93% of whole HPRC chr1, chr7, chr8 and chr15. Whole chromosomes of
+ * genomes with genes lie 0.4 to 3 genes a px; HPRC at 2 to 10 Mb and whole
+ * fly chr4 0.08 to 0.15, where the boxes stand apart. The key then names no
+ * exon.
  *
  * @category Genes and variants
  */
@@ -199,7 +202,7 @@ export function exonStretches(
     scale &&
     spanPx !== undefined &&
     outlined > 1 &&
-    spanPx / outlined < MIN_HOLE_PX + 2 * (EXON_GAP_PX + linePx)
+    spanPx / outlined < (MIN_HOLE_PX + 2 * (EXON_GAP_PX + linePx)) / 2
   ) {
     return []
   }

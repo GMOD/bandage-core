@@ -256,8 +256,8 @@ describe('exonStretches', () => {
       ])
     })
 
-    // the smallest box: 3 px open, a 1 px gap and a 2 px line each side
-    it('outlines no exon where the genes lie closer on average than the smallest box', () => {
+    // half the smallest box: 3 px open, a 1 px gap and a 2 px line each side
+    it('outlines no exon where the genes lie closer on average than half the smallest box', () => {
       const spaced = (spanPx: number) =>
         exonStretches(
           [twoExons!, twoExons!],
@@ -269,8 +269,8 @@ describe('exonStretches', () => {
           undefined,
           spanPx,
         )
-      expect(spaced(18)).toHaveLength(2)
-      expect(spaced(17)).toEqual([])
+      expect(spaced(9)).toHaveLength(2)
+      expect(spaced(8)).toEqual([])
       // one gene is outlined however short the span
       expect(
         exonStretches(
