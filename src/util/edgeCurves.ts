@@ -549,6 +549,11 @@ const TURN_SKIP_RISE_PX = 6
 // a stretch drawn shorter than this gets no lane: there is no room on it for
 // the head that tells it from a skip
 export const TURN_MIN_PX = 12
+// on a cut whose fold kept sites to be drawn (Graph.variantFold), a shorter
+// stretch's rail is drawn this long about its middle, as a kept skip's arch
+// is drawn the key glyph's width: at whole dog chr38 two inversions of 20 kb
+// drew as 5 px grey dashes the key did not name
+export const KEPT_TURN_PX = 18
 // how much higher a lane stands than one over a stretch that shares reference
 // with its own: a head's height and a gap, so that two read as two
 export const TURN_LEVEL_PX = 9
@@ -727,6 +732,7 @@ function liftTurns(
   let backbone: AnchoredNode[] | undefined
   let nodeById: Map<string, GraphNode> | undefined
   const turns: Turn[] = []
+  const kept = !!graph.variantFold
   for (const [ei, drawn] of curves) {
     if (curves.arcs.has(ei)) {
       continue
@@ -745,10 +751,12 @@ function liftTurns(
       a.stable.refName !== b.stable.refName ||
       readsAsReference(a, edge.fromStrand) ===
         readsAsReference(b, edge.toStrand) ||
-      spanPx(drawn, axis) < TURN_MIN_PX
+      (!kept && spanPx(drawn, axis) < TURN_MIN_PX)
     ) {
       continue
     }
+    // too short on screen to stray from the stretch it reads backwards
+    const short = spanPx(drawn, axis) < TURN_MIN_PX
     const from = footBp(a, edge.fromStrand, true)
     const to = footBp(b, edge.toStrand, false)
     const lo = Math.min(from, to)
@@ -763,9 +771,10 @@ function liftTurns(
     )
     if (
       stretch.length &&
-      Math.abs(leanPx(drawn, stretch, nodePositions, axis)) <
-        ALONG_STRETCH_PX &&
-      runsAlong(drawn, stretch, nodePositions, axis)
+      (short ||
+        (Math.abs(leanPx(drawn, stretch, nodePositions, axis)) <
+          ALONG_STRETCH_PX &&
+          runsAlong(drawn, stretch, nodePositions, axis)))
     ) {
       const along = from < to
       const first = drawn[0]!
@@ -826,11 +835,25 @@ function liftTurns(
     })
     // The lane's frame on screen: from the stretch's first base to its last,
     // `high` px off that chord, over the band, which is up the screen
-    const origin = from.loAt
-    const { ux, uy, length } = screenChord(
-      [cubicOf(origin, origin, to.hiAt, to.hiAt)],
+    const chord = screenChord(
+      [cubicOf(from.loAt, from.loAt, to.hiAt, to.hiAt)],
       axis,
     )
+    // a stretch under a px has no direction of its own: it runs along x
+    const [ux, uy] =
+      chord.length > 1e-6
+        ? [chord.ux, chord.uy]
+        : [Math.sign(to.hiAt.x - from.loAt.x) || 1, 0]
+    // on a kept cut, at least KEPT_TURN_PX about the stretch's middle
+    const pad =
+      graph.variantFold && chord.length < KEPT_TURN_PX
+        ? (KEPT_TURN_PX - chord.length) / 2
+        : 0
+    const length = chord.length + 2 * pad
+    const origin = {
+      x: from.loAt.x - (ux * pad) / axis.scaleX,
+      y: from.loAt.y - (uy * pad) / axis.scaleY,
+    }
     const up = -(Math.sign(ux) || 1)
     // The rail lies along the band, TURN_RAIL_GAP_PX clear of it, from the
     // stretch's first base to its last, and touches the band nowhere: a line

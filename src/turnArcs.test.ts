@@ -11,6 +11,7 @@ import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
+  KEPT_TURN_PX,
   TURN_LEVEL_PX,
   TURN_RAIL_GAP_PX,
   turnLanes,
@@ -513,4 +514,68 @@ test('an ordinary link under a stretch whose rail is not drawn keeps its head', 
   })
   expect(headed(hidden)).toEqual(headed(without))
   expect(graph.edges.length).toBe(read_.edges.length)
+})
+
+test('on a cut whose fold kept sites, an inversion too short on screen for a rail is drawn one, KEPT_TURN_PX long about its stretch, and keyed', () => {
+  // r2, 100 bp, read backwards between r1 and r3, at 0.01 px a bp: 1 px
+  const graph = loadGraph(
+    [
+      'S\tr1\t*\tLN:i:10000\tSN:Z:chr1\tSO:i:0\tSR:i:0',
+      'S\tr2\t*\tLN:i:100\tSN:Z:chr1\tSO:i:10000\tSR:i:0',
+      'S\tr3\t*\tLN:i:10000\tSN:Z:chr1\tSO:i:10100\tSR:i:0',
+      'L\tr1\t+\tr2\t+\t0M',
+      'L\tr2\t+\tr3\t+\t0M',
+      'L\tr1\t+\tr2\t-\t0M',
+      'L\tr2\t-\tr3\t+\t0M',
+    ].join('\n'),
+    'short-inversion',
+  )
+  const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
+  const line = (x0: number, x1: number) => [
+    { x: x0, y: 0 },
+    { x: x1, y: 0 },
+  ]
+  const nodePositions = {
+    [id('r1')]: line(0, 10000),
+    [id('r2')]: line(10000, 10100),
+    [id('r3')]: line(10100, 20100),
+  }
+  const rails = (kept: boolean) => {
+    const drawn = kept ? { ...graph, variantFold: { belowBp: 50_000 } } : graph
+    const spec = drawnSpec(drawn, {
+      layout: { mode: 'force', engine: 'stress' },
+      walks: [],
+    })
+    const batch = buildGeometry({
+      ...layoutGeometryInputs(
+        { nodePositions },
+        deletionDrawing(drawn, deletionEdges(drawn), true),
+      ),
+      graph: drawn,
+      nodeById: new Map(drawn.nodes.map(n => [n.id, n])),
+      spec,
+      axis: { scaleX: 0.01, scaleY: 0.01 },
+    })
+    const key = graphKey(
+      drawn,
+      {},
+      {
+        spec,
+        marks: drawnMarks([batch]),
+      },
+    ).flatMap(s => s.entries.map(e => e.key))
+    return {
+      tops: batch.edgeCurves
+        .filter(stroke => stroke.turnArc)
+        .map(stroke => topOf(stroke.curves)),
+      keyed: key.includes('turn'),
+    }
+  }
+  expect(rails(false)).toEqual({ tops: [], keyed: false })
+  const kept = rails(true)
+  expect(kept.tops).toHaveLength(2)
+  for (const top of kept.tops) {
+    expect(Math.abs(top.x1 - top.x0) * 0.01).toBeCloseTo(KEPT_TURN_PX)
+  }
+  expect(kept.keyed).toBe(true)
 })

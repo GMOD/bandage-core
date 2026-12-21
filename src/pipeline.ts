@@ -470,8 +470,8 @@ export async function forceLayout(
     : graph.nodes.some(isBackbone)
       ? standClear(graph, laid.nodePositions, Object.values(routesHeld), sized)
       : laid.nodePositions
-  // on a cut whose fold kept sites, a skip too narrow to bow draws as an
-  // open arch (keptArches)
+  // on a cut whose fold kept sites, a skip too narrow to bow, and a kept
+  // allele under half what it bypasses, draw as open arches (keptArches)
   const { nodePositions: placed, deletionRoutes } =
     referenceStraight && kept > 0
       ? keptArches(
