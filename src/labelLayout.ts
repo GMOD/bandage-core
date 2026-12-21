@@ -1,4 +1,5 @@
 import { isBackbone, readsAsReference } from './anchoredNodes'
+import { deletionEdges } from './deletionEdges'
 import {
   inkUnderBox,
   piecesUnderBox,
@@ -59,6 +60,7 @@ import { weakMemo } from './util/weakMemo'
 import { MAX_ZOOM } from './zoomLimits'
 
 import type { BubbleHalo } from './bubbles/bubbleHalos'
+import type { SkipGraph } from './deletionEdges'
 import type { Frame, InkBatch, InkCover, Piece } from './drawnInk'
 import type { NamedGenePin } from './genes/geneNames'
 import type { GeneModel, GenePin } from './genes/genePins'
@@ -191,7 +193,9 @@ export interface LabelLayoutSource {
   // the drawn nodes by id, which says which are placeholders
   nodeById: NodeKinds | undefined
   // the graph whose walks' loops write their lengths
-  graph: Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold'> | undefined
+  graph:
+    | Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold' | 'pathVisits'>
+    | undefined
   // the spec's labels: labels.loops.show false writes no loop's length, and
   // labels.lengths.show false no skip's or loop's but its share
   labels?: GraphSpec['labels']
@@ -621,35 +625,16 @@ interface Point {
   y: number
 }
 
-const skippedCache = weakMemo<
-  readonly Pick<GraphEdge, 'from' | 'to'>[],
-  Map<number, number>
->()
+const skippedCache = weakMemo<readonly GraphEdge[], Map<number, number>>()
 
-function skippedBpOf(graph: Pick<Graph, 'nodes' | 'edges'>) {
-  return skippedCache(graph.edges, [graph.nodes], () => {
-    const byId = new Map(graph.nodes.map(node => [node.id, node]))
-    const skipped = new Map<number, number>()
-    graph.edges.forEach((edge, index) => {
-      const from = byId.get(edge.from)
-      const to = byId.get(edge.to)
-      if (
-        from?.stable &&
-        to?.stable &&
-        from.stable.refName === to.stable.refName
-      ) {
-        const bp = Math.max(
-          to.stable.start - (from.stable.start + from.length),
-          from.stable.start - (to.stable.start + to.length),
-        )
-        if (bp > 0) {
-          skipped.set(index, bp)
-        }
-      }
-    })
-    return skipped
-  })
-}
+// The bp each skip passes over by edge index, as deletionEdges measures it: at
+// the visits the link joins, where the reference walks a node more than once
+const skippedBpOf = (graph: SkipGraph) =>
+  skippedCache(
+    graph.edges,
+    [graph.nodes],
+    () => new Map(deletionEdges(graph).map(d => [d.edgeIndex, d.bp])),
+  )
 
 const centreCache = weakMemo<Record<string, NodeSegment[]>, Point>()
 

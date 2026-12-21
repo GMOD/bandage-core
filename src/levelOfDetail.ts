@@ -4,6 +4,7 @@ import {
   isLoadedBackbone,
   readsAsReference,
 } from './anchoredNodes'
+import { deletionEdges, detourSpan } from './deletionEdges'
 import { departureTails } from './gfa/departures'
 import { NODE_PX } from './grammar/channels'
 import { KEPT_ARCH, isLeastCapsule } from './layout/keptArches'
@@ -268,6 +269,20 @@ function unitsOf(
       component.bp += node.length
     }
   }
+  // where the reference walks a node more than once, a skip or a site lies at
+  // the visits its links join, and not at the node's first
+  const skipped = deletions?.size
+    ? new Map(deletionEdges(graph).map(d => [d.edgeIndex, d]))
+    : undefined
+  const detourOf = detourSpan(graph)
+  const landings = new Map<
+    string,
+    {
+      node: AnchoredNode
+      strand: '+' | '-' | undefined
+      leaving: boolean
+    }[]
+  >()
   const skips: Unit[] = []
   const skipBp = new Map<number, number>()
   const referenceLinks = new Map<string, ReferenceLink[]>()
@@ -284,6 +299,11 @@ function unitsOf(
         if (isLoadedBackbone(outside)) {
           component.feet.push({ edge, atEnd: outsideId === to })
           component.refNames.add(outside.stable.refName)
+          pushTo(landings, find(inside), {
+            node: outside,
+            strand: outsideId === from ? fromStrand : toStrand,
+            leaving: outsideId === from,
+          })
           component.attachments.push(
             outsideId === from
               ? leavesAt(outside, fromStrand)
@@ -315,10 +335,10 @@ function unitsOf(
       isBackbone(fromNode) &&
       isBackbone(toNode)
     ) {
-      const attachments = [
-        leavesAt(fromNode, fromStrand),
-        arrivesAt(toNode, toStrand),
-      ]
+      const skip = skipped?.get(edge)
+      const attachments = skip
+        ? [skip.start, skip.end]
+        : [leavesAt(fromNode, fromStrand), arrivesAt(toNode, toStrand)]
       skipBp.set(edge, spread(attachments))
       const walks = new Set<number>()
       for (const name of pathIds ?? []) {
@@ -353,7 +373,15 @@ function unitsOf(
   // the components no fold can take, which every zoom draws
   const unfoldable: Unit[] = []
   const tails = departureTails(graph)
-  for (const { tied, ends, ...component } of components.values()) {
+  for (const [root, { tied, ends, ...component }] of components) {
+    const [a, b, ...more] = landings.get(root) ?? []
+    const detour =
+      a && b && more.length === 0 && a.leaving !== b.leaving
+        ? detourOf(a.leaving ? a : b, a.leaving ? b : a)
+        : undefined
+    if (detour) {
+      component.attachments = [detour.start, detour.end]
+    }
     const walks = new Set<number>()
     for (const id of component.nodes) {
       for (const walk of byNode.get(id) ?? []) {

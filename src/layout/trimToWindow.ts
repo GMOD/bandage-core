@@ -183,7 +183,7 @@ export function clipToWindow(
 
 // The graph with every clipped segment back at its full extent, which is what
 // a link between two segments joins.
-export function unclipped(graph: Graph): Graph {
+export function unclipped<G extends Pick<Graph, 'nodes'>>(graph: G): G {
   return graph.nodes.some(n => n.unclipped)
     ? {
         ...graph,

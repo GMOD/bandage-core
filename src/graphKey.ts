@@ -1157,15 +1157,17 @@ export function walkKeyEntry(
   const thread = walk.count !== undefined
   return {
     key: `walk-${walk.name}`,
-    strong: thread
-      ? threadLabel(
-          walk,
-          walk.members?.[0] === undefined
-            ? label
-            : haplotypeName(walk.members[0]),
-          walk.picked?.map(haplotypeName),
-        )
-      : label,
+    strong:
+      walk.label ??
+      (thread
+        ? threadLabel(
+            walk,
+            walk.members?.[0] === undefined
+              ? label
+              : haplotypeName(walk.members[0]),
+            walk.picked?.map(haplotypeName),
+          )
+        : label),
     text: key.gaps,
     under: key.scale,
     hover: thread && walk.count !== 1 ? walk.variation : key.hover,
@@ -1334,12 +1336,27 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
                 hiddenCommon + commonCount(o.marks.foldedSites),
                 Math.max(
                   hidden.size > 0 ? (graph.variantFold?.belowBp ?? 0) : 0,
+                  widestHiddenBp(graph, hidden) + 1,
                   o.marks.foldedUnderBp,
                 ),
               ),
             ),
           ]
         : enlarged
+}
+
+// The most reference a hidden site spans. A fold without walks sizes each
+// allele of a site alone, so a deletion that runs through two short alleles is
+// hidden at any size, and the key's bound has to hold it
+const widestHiddenBp = (graph: Graph, hidden: ReadonlyMap<number, boolean>) => {
+  let widest = 0
+  for (const index of hidden.keys()) {
+    const site = graph.hiddenSites?.[index]
+    if (site) {
+      widest = Math.max(widest, site.end - site.start)
+    }
+  }
+  return widest
 }
 
 // how many sites most haplotypes carry, of sites keyed to that
@@ -1409,10 +1426,19 @@ export function graphKey(
 
   // a node off the reference as drawn: a tube map's box, else a piece of
   // tube, where a square chip matched nothing a force layout draws
+  const rampReference =
+    ramp?.positionContig === undefined || o.region
+      ? reference
+      : keyReferenceName(
+          graph,
+          { refName: ramp.positionContig },
+          o.referenceName,
+          o.spec.labels?.reference,
+        )
   const offReference = (key: string) =>
     entry(
       key,
-      offPathText(reference),
+      offPathText(rampReference),
       layout.tubeMap
         ? { kind: 'chip', ink: REFERENCE_RAMP_ALT_COLOR }
         : { kind: 'tube', ink: REFERENCE_RAMP_ALT_COLOR },
@@ -1422,7 +1448,7 @@ export function graphKey(
       ? [
           {
             key: 'ramp',
-            text: `position on ${reference}`,
+            text: `position on ${rampReference}`,
             under: rangeText(undefined, ramp.start, ramp.start + ramp.span),
             swatch: {
               kind: 'scale',
@@ -1739,7 +1765,15 @@ export function graphKey(
             toPx: paint.widthAt(deepest),
           }
         : undefined
-  const linksWithNodes = drawsNodes && linearDepth && linksByWalks
+  const linkRange = walkScaleEnds(graph, linkChannel)
+  // one row keys both only where one count draws one width on either
+  const linksWithNodes =
+    drawsNodes &&
+    linearDepth &&
+    linksByWalks &&
+    nodeRange?.fromPx === linkRange.fromPx &&
+    nodeRange.toPx === linkRange.toPx &&
+    nodeRange.ends[1] === linkRange.ends[1]
   const nodeWidthEntries =
     drawsNodes &&
     nodeRange &&
@@ -1753,7 +1787,6 @@ export function graphKey(
           ),
         ]
       : []
-  const linkRange = walkScaleEnds(graph, linkChannel)
   const linkWidthEntries =
     drawsNodes && linksByWalks && !linksWithNodes && o.marks.linkWidthsVary
       ? [

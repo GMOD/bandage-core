@@ -1,4 +1,5 @@
 import { panSNHaplotype } from './pansn'
+import { pathOrigin } from './pathAnchoring'
 import { addTo } from './util/groups'
 import { weakMemo } from './util/weakMemo'
 
@@ -25,7 +26,7 @@ export type WalkedGraph = Pick<Graph, 'nodes' | 'paths' | 'threadFold'>
 
 export function haplotypeOf(path: GraphPath) {
   return path.sample === undefined
-    ? (panSNHaplotype(path.name) ?? path.name)
+    ? (panSNHaplotype(path.name) ?? pathOrigin(path.name).name)
     : `${path.sample}#${path.haplotype ?? 0}`
 }
 

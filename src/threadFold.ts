@@ -10,8 +10,9 @@ import { foldedSitesOf } from './foldedSites'
 import { departureTable } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
 import { END_KINDS } from './gfa/walkRuns'
+import { groupDigits } from './graphLabels'
 import { referenceWalkName } from './layout/walkRowRuns'
-import { panSNContig, panSNFields } from './pansn'
+import { panSNContig, panSNFields, panSNHaplotype } from './pansn'
 import { pathOrigin, walkOriginName } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { carriersBySite, siteCarriers } from './siteCarriers'
@@ -128,12 +129,15 @@ function recordSteps(graph: Graph, walked: readonly GraphPath[]) {
   return steps?.every(stepped) ? steps : undefined
 }
 
-// The haplotype a walk record is of: `sample#hap` of a PanSN name, else the
-// name less any range, so the pieces of one haplotype count once
+// The haplotype a walk record is of: `sample#hap` of a PanSN name, its
+// haplotype a number or a word, as in `HG002#mat#chr1`, else the name less any
+// range, so the pieces of one haplotype count once
 export const haplotypeOf = (name: string) => {
   const origin = pathOrigin(name).name
   const fields = panSNFields(origin)
-  return fields ? `${fields.sample}#${fields.haplotype}` : origin
+  return fields
+    ? `${fields.sample}#${fields.haplotype}`
+    : (panSNHaplotype(origin) ?? origin)
 }
 
 // A haplotype as a hover or key names it: `sample#hap`, and the sample alone
@@ -400,6 +404,18 @@ export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
   ]
   const refName = firstNode?.stable?.refName
   const stepsReference = new Set(first?.nodeIds)
+  // what follows reads one record of the reference and leaves out what steps
+  // none of its nodes, which would lose all of a reference in pieces but one
+  const referencePieces = walked.filter(
+    path =>
+      pathOrigin(path.name).name === origin &&
+      (path === first || path.nodeIds.some(id => !stepsReference.has(id))),
+  ).length
+  if (referencePieces > 1) {
+    return {
+      reason: `the reference is in ${groupDigits(referencePieces)} walk records here, and a fold reads one`,
+    }
+  }
   const elsewhere = (id: string) => {
     const stable = byId.get(id)?.stable
     return (

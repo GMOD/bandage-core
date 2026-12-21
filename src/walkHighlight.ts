@@ -2,6 +2,7 @@ import { isBackbone, isLoadedBackbone } from './anchoredNodes'
 import { parseRegion } from './gbzCut'
 import { departureAt, gapParts } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
+import { onPositionContig } from './grammar/fields'
 import { resolveGraphSpec, walkLayerOf, walkSpecOf } from './grammar/resolve'
 import { compileColorScale, cssAbgr } from './grammar/scale'
 import { lanePlan } from './lanePlan'
@@ -19,6 +20,7 @@ import {
   stepStarts,
   stepsAlongContig,
 } from './pathAnchoring'
+import { rampContigOf } from './reference'
 import { rampPieces } from './referenceRampCss'
 import { FADED_ALPHA, NOT_LOADED_COLOR, abgrHex } from './renderer/colorBits'
 import { graphFields, graphPaint } from './renderer/graphPaint'
@@ -124,7 +126,7 @@ export interface LiftedWalk extends WalkHighlight {
   rampColors: Map<string, { from: number; to: number; color: number }[]>
   // WalkLayer.picked
   picked?: readonly string[]
-  // the key's stops where every lane takes one shared scale
+  // the key's stops, read off the scale that paints the lane
   stops?: readonly { offset: number; abgr: number }[]
   // on each piece of one walk lifted alone (walkPieces.ts), the one object:
   // the walk, and the stretch of its contig the scale they shade on runs
@@ -132,12 +134,27 @@ export interface LiftedWalk extends WalkHighlight {
   contigScale?: { walk: string; contig: string; start: number; end: number }
 }
 
-// A lane channel's stops at a walk: its one colour, or its scale's ramp
+// The values a lane channel's ramp runs between: its scale's ends, or for
+// progress under a threshold scale, which has cuts in place of ends, a walk's
+// start and end
+function rampEnds({ field, scale }: ColorChannel<WalkColorField>) {
+  const cuts = scale?.type === 'threshold'
+  const [first, last] = [scale?.domain?.[0], scale?.domain?.at(-1)]
+  const listed = !(cuts && field === 'progress')
+  const { domainMin, domainMax } = cuts ? {} : (scale ?? {})
+  return {
+    lo: domainMin ?? (listed && typeof first === 'number' ? first : 0),
+    hi: domainMax ?? (listed && typeof last === 'number' ? last : 1),
+  }
+}
+
+// A lane channel's stops at a walk, read off the scale that paints the lane:
+// its one colour, or its ramp
 function channelStops(channel: ColorChannel<WalkColorField>, name: string) {
   const colorAt = laneColorOf(channel)
-  const lo = channel.scale?.domainMin ?? 0
-  const hi = channel.scale?.domainMax ?? 1
-  return channel.value !== undefined || channel.field === 'walk'
+  const { lo, hi } = rampEnds(channel)
+  const ramps = channel.field === 'progress' || channel.field === 'position'
+  return channel.value !== undefined || !ramps
     ? [{ offset: 0, abgr: colorAt(name) }]
     : Array.from({ length: 7 }, (_, i) => ({
         offset: i / 6,
@@ -676,6 +693,10 @@ function laneColors(
   const domain = positionDomainOf(channel)
   const places = domain ? referencePlaces(graph, byId, walk) : undefined
   const midpoints = graphFields(graph).midpoints
+  // a lane by position takes the ramp on the one contig it runs over
+  const positionContig = domain && rampContigOf(graph, region)
+  const offRamp = (node: GraphNode | undefined) =>
+    !!node && !onPositionContig(node, { positionContig })
   const walkPasses =
     encoding.field === 'pass'
       ? liftedPasses(
@@ -709,6 +730,7 @@ function laneColors(
       domain &&
       progress.length === 1 &&
       isLoadedBackbone(node) &&
+      !offRamp(node) &&
       places?.get(id)?.[0] === midpoints.get(id)
         ? rampPieces({ start: node.stable.start, bp: node.length }, domain)
         : []
@@ -722,7 +744,7 @@ function laneColors(
         })),
       )
     }
-    const at = places?.get(id)
+    const at = offRamp(node) ? undefined : places?.get(id)
     const passed = walkPasses?.visitPass.get(id)
     const each = progress.map((t, visit) =>
       node?.placeholder
@@ -965,7 +987,6 @@ export function walkLift(
     encodingStops(encoding).map(stop => abgrHex(stop.abgr)),
   )
   const taken: string[] = []
-  const shared = spec.resolve?.scale?.color === 'shared'
   const region = specRegion(spec)
   const walks = lifted.map(({ walk: own, layer }, i) => {
     // a piece on its walk's contig scale ramps over the contig, not the region
@@ -993,7 +1014,7 @@ export function walkLift(
       encoding,
       ...(layer.label === undefined ? {} : { label: layer.label }),
       ...colored,
-      ...(shared ? { stops: channelStops(channel, walk.name) } : {}),
+      stops: channelStops(channel, walk.name),
       ...(picks?.has(layer.walk) ? { picked: picks.get(layer.walk) } : {}),
       ...pickedRange(graph, layer.walk, picks?.get(layer.walk)),
       ...(Math.abs(laneScale - 1) < 1e-9 ? {} : { laneScale }),
@@ -1053,6 +1074,7 @@ export function facetLifts(
           {
             ...walk,
             encoding,
+            stops: channelStops(channel, walk.name),
             ...laneColors(
               graph,
               byId,

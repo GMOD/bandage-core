@@ -3,6 +3,7 @@ import { soleRowValues } from './grammar/fields'
 import { loopNameTexts, walkLoops } from './graphLabels'
 import { nodeTableFromText } from './nodeTable'
 
+import type { GraphSpec } from './grammar/spec'
 import type { Graph, GraphNode, GraphPath } from './types'
 
 const backbone = (id: string, start: number): GraphNode => ({
@@ -334,7 +335,7 @@ test('loop names turned off by labels.loops.show, and a node table column a node
   ).toContain('column-shadowed')
 })
 
-test('a node table column of numbers keeps its values in text order as an ordinal domain', async () => {
+test('a node table column of numbers is a linear scale over them, or an ordinal one in numeric order where the spec states that', async () => {
   const spec = {
     data: { nodes: { url: 'n.tsv' } },
     nodes: { encoding: { color: { field: 'grp' } } },
@@ -348,8 +349,20 @@ test('a node table column of numbers keeps its values in text order as an ordina
     spec,
     nodeTableFromText('node\tgrp\na\t2\nb\t10\nc\t9\n'),
   )
+  const scaleOf = (stated: GraphSpec) =>
+    figureData(graph, layout, { spec: stated }).meta.spec.nodes?.encoding?.color
+      ?.scale
+  expect(scaleOf(spec)).toMatchObject({
+    type: 'linear',
+    domainMin: 2,
+    domainMax: 10,
+  })
   expect(
-    figureData(graph, layout, { spec }).meta.spec.nodes?.encoding?.color?.scale
-      ?.domain,
-  ).toEqual(['10', '2', '9'])
+    scaleOf({
+      ...spec,
+      nodes: {
+        encoding: { color: { field: 'grp', scale: { type: 'ordinal' } } },
+      },
+    })?.domain,
+  ).toEqual(['2', '9', '10'])
 })

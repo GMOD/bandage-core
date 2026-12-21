@@ -109,7 +109,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'links.show': 'draws the links',
   'links.encoding.color': "the links' colour; grey unset",
   'links.encoding.strokeWidth':
-    "a link's width, as wide as the walks that take it by default, on the nodes' scale under `resolve.scale.strokeWidth: shared`",
+    "a link's width, as wide as the walks that take it by default, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes'",
   'links.encoding.opacity':
     'fades links by a field, or all to a `value`; full ink unset',
   'deletions.show':
@@ -242,7 +242,7 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
     "the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both",
   value: 'one colour or amount for every mark',
   'scale.type':
-    "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+    "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
   'scale.domain':
     "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
   'scale.domainMin':
@@ -287,7 +287,8 @@ export const FIELD_KINDS: Readonly<Record<string, string>> = {
     "the sample of the walks stepping on it where they all have one, as on an insertion one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk",
   'Nodes: haplotype':
     'the `sample#haplotype` of the walks stepping on it where they all have one, read as `sample` is; none where several haplotypes or none do, or a walk states none',
-  'Nodes: data.nodes': "the node's value in that column of the node table",
+  'Nodes: data.nodes':
+    "the node's value in that column of the node table: a number where every value in the column is one, as a score is, so its scale is `linear` unset, else text, `ordinal` unset",
   'Links: from': 'the node it leaves',
   'Links: to': 'the node it enters',
   'Links: depth':
@@ -375,7 +376,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'needs-domain':
     'a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none',
   'scale-unread':
-    'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme`, for a walk its `extent` alone, on an identity one',
+    'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one',
   'lifted-over':
     'what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one',
   'key-shared':

@@ -1,0 +1,307 @@
+import { expect, test } from 'vitest'
+
+import { figureData, laidOutGraph } from './figureData'
+import { nodeTableFromText } from './nodeTable'
+
+import type { GraphSpec } from './grammar/spec'
+
+const seq = (names: string[], bp: number) =>
+  names.map(name => `S\t${name}\t*\tLN:i:${bp}`)
+
+const links = (pairs: string[]) =>
+  [...new Set(pairs)].map(pair => {
+    const [a, b] = pair.split('>')
+    return `L\t${a}\t+\t${b}\t+\t0M`
+  })
+
+const walk = (
+  sample: string,
+  haplotype: number,
+  contig: string,
+  steps: string[],
+  bp: Record<string, number>,
+  start = 0,
+) => {
+  const length = steps.reduce((sum, step) => sum + (bp[step] ?? 0), 0)
+  return `W\t${sample}\t${haplotype}\t${contig}\t${start}\t${start + length}\t${steps.map(s => `>${s}`).join('')}`
+}
+
+const drawn = async (gfa: string[], spec: GraphSpec = {}, table?: string) => {
+  const { graph, layout } = await laidOutGraph(
+    gfa.join('\n'),
+    'g',
+    spec,
+    table === undefined ? undefined : nodeTableFromText(table),
+  )
+  return { graph, data: figureData(graph, layout, { spec }) }
+}
+
+const keyText = ({ meta }: { meta: { graphKey: { text: unknown[] } } }) =>
+  meta.graphKey.text.map(String)
+
+// a reference that walks r twice, 50 kb of b between its two visits
+const REPEAT = { a: 20_000, r: 1000, b: 50_000, c: 20_000, d: 20_000 }
+const repeatGraph = (sampleSteps: string[]) => {
+  const reference = ['a', 'r', 'b', 'r', 'c', 'd']
+  const steps = [reference, sampleSteps].flatMap(s =>
+    s.slice(1).map((to, i) => `${s[i]}>${to}`),
+  )
+  return [
+    'H\tVN:Z:1.1',
+    ...Object.entries(REPEAT).map(([name, bp]) => `S\t${name}\t*\tLN:i:${bp}`),
+    ...links(steps),
+    walk('REF', 0, 'chr1', reference, REPEAT),
+    walk('S1', 1, 'c', sampleSteps, REPEAT),
+  ]
+}
+
+test('a skip past a node the reference walks twice is labelled with the bp it skips from the visit it leaves', async () => {
+  const { data } = await drawn(repeatGraph(['a', 'r', 'b', 'r', 'd']))
+  const labels = data.labels.text.map(String)
+  expect(labels.filter(text => text !== '')).toEqual(['20 kb'])
+})
+
+test('a deletion onto a node the reference walks twice is drawn at its own size, and not hidden as a small variant', async () => {
+  const bp = { a: 200_000, r: 1000, c: 8000, b: 500_000, d: 200_000, x: 100 }
+  const reference = ['a', 'r', 'c', 'b', 'r', 'd']
+  for (const sample of [
+    ['a', 'r', 'c', 'r', 'd'],
+    ['a', 'r', 'c', 'x', 'r', 'd'],
+  ]) {
+    const steps = [reference, sample].flatMap(s =>
+      s.slice(1).map((to, i) => `${s[i]}>${to}`),
+    )
+    const { data } = await drawn([
+      'H\tVN:Z:1.1',
+      ...Object.entries(bp).map(([name, n]) => `S\t${name}\t*\tLN:i:${n}`),
+      ...links(steps),
+      walk('REF', 0, 'chr1', reference, bp),
+      walk('S1', 1, 'c', sample, bp),
+    ])
+    expect(keyText(data).filter(text => text.includes('hidden'))).toEqual([])
+  }
+})
+
+const insertion = (haplotypes: [string, string]) => {
+  const [first, second] = haplotypes
+  return [
+    'H\tVN:Z:1.0',
+    ...seq(['s1', 's2', 's3', 's4'], 1000),
+    'S\tins\t*\tLN:i:600',
+    ...links(['s1>s2', 's2>s3', 's3>s4', 's2>ins', 'ins>s3']),
+    'P\tREF#0#chr1\ts1+,s2+,s3+,s4+\t*',
+    `P\tS#${first}#ctgA\ts1+,s2+,ins+,s3+,s4+\t*`,
+    `P\tS#${first}#ctgB\ts1+,s2+,ins+,s3+,s4+\t*`,
+    `P\tS#${second}#ctgC\ts1+,s2+,s3+,s4+\t*`,
+  ]
+}
+
+test('a fold counts a haplotype on two contigs once, whether PanSN names it by a number or a word', async () => {
+  const spec: GraphSpec = {
+    transform: [{ type: 'fold', threshold: 100 }],
+    labels: { shares: { show: true } },
+  }
+  for (const names of [
+    ['1', '2'],
+    ['mat', 'pat'],
+  ] as [string, string][]) {
+    const { data } = await drawn(insertion(names), spec)
+    expect(data.labels.text.map(String).join(' ')).toContain('33%')
+    expect(keyText(data).join(' ')).not.toContain('4 haplotypes')
+  }
+})
+
+test('a reference in two walk records is drawn whole and unfolded, and the refusal is named', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e', 'f']
+  const bp = { ...Object.fromEntries(names.map(n => [n, 5000])), ins: 3000 }
+  const { data, graph } = await drawn(
+    [
+      'H\tVN:Z:1.1',
+      ...seq(names, 5000),
+      'S\tins\t*\tLN:i:3000',
+      ...links(['a>b', 'b>c', 'c>d', 'd>e', 'e>f', 'd>ins', 'ins>e']),
+      walk('REF', 0, 'chr1', ['a', 'b', 'c'], bp),
+      walk('REF', 0, 'chr1', ['d', 'e', 'f'], bp, 15_000),
+      walk('S1', 1, 'ctg', ['a', 'b', 'c', 'd', 'ins', 'e', 'f'], bp),
+    ],
+    { transform: [{ type: 'fold', threshold: 1000 }] },
+  )
+  expect(graph.nodes.map(n => n.name).toSorted()).toEqual([
+    'a',
+    'b',
+    'c',
+    'd',
+    'e',
+    'f',
+    'ins',
+  ])
+  expect(data.fallbacks.map(f => f.reason).join(' ')).toContain(
+    'the reference is in 2 walk records here',
+  )
+})
+
+test('the hidden line holds the reference a hidden site spans, though each of its alleles is short', async () => {
+  const at = (name: string, sn: string, so: number, sr: number, bp: number) =>
+    `S\t${name}\t*\tLN:i:${bp}\tSN:Z:${sn}\tSO:i:${so}\tSR:i:${sr}`
+  const { data } = await drawn(
+    [
+      'H\tVN:Z:1.0\twb:i:1',
+      at('s1', 'chr1', 0, 0, 100_000),
+      at('s2', 'chr1', 100_000, 0, 500_000),
+      at('s3', 'chr1', 600_000, 0, 100_000),
+      at('x', 'HG1#1#c', 0, 1, 300),
+      at('y', 'HG2#1#c', 0, 2, 300),
+      ...links(['s1>s2', 's2>s3', 's1>x', 'x>y', 'y>s3']),
+    ],
+    { transform: [{ type: 'fold', threshold: 10_000 }] },
+  )
+  const hidden = keyText(data).filter(text => text.includes('hidden'))
+  expect(hidden).toEqual(['1 variant under 510 kb hidden'])
+})
+
+test('figure data names a lifted thread by the walk picked on it, in its keys, panels and lanes, and by its label where the spec gives one', async () => {
+  const bp = { s1: 4000, s2: 4000, s3: 4000, s4: 4000, ins: 5000, v1: 40 }
+  const gfa = [
+    'H\tVN:Z:1.1',
+    ...Object.entries(bp).map(([name, n]) => `S\t${name}\t*\tLN:i:${n}`),
+    ...links(['s1>s2', 's2>s3', 's3>s4', 's2>ins', 'ins>s3', 's1>v1', 'v1>s2']),
+    walk('REF', 0, 'chr1', ['s1', 's2', 's3', 's4'], bp),
+    walk('HGA', 1, 'ctgA', ['s1', 's2', 'ins', 's3', 's4'], bp),
+    walk('HGB', 2, 'ctgB', ['s1', 'v1', 's2', 'ins', 's3', 's4'], bp),
+    walk('HGC', 1, 'ctgC', ['s1', 'v1', 's2', 's3', 's4'], bp),
+  ]
+  const spec: GraphSpec = {
+    walks: [{ name: 'HGB' }, { name: 'HGC' }],
+    transform: [{ type: 'fold', threshold: 100 }],
+  }
+  const { data } = await drawn(gfa, { ...spec, facet: { field: 'walk' } })
+  expect(data.panels.panel).toEqual(['HGB#2', 'HGC#1'])
+  expect(data.keys.walk).toEqual(['HGB#2', 'HGC#1'])
+  expect(data.keys.name).toEqual(['HGB#2#ctgB', 'HGC#1#ctgC'])
+  expect(new Set(data.nodes.walk.filter(name => name !== null))).toEqual(
+    new Set(data.keys.name),
+  )
+  const labelled = await drawn(gfa, {
+    ...spec,
+    walks: [{ name: 'HGB', label: 'patient' }],
+  })
+  expect(labelled.data.keys.walk).toEqual(['patient'])
+  expect(labelled.data.meta.graphKey.strong).toContain('patient')
+})
+
+const pair = [
+  'H\tVN:Z:1.0',
+  ...seq(['a', 'b', 'c'], 1000),
+  ...links(['a>b', 'b>c', 'a>c']),
+  'P\tR#0#chr1\ta+,b+,c+\t*',
+  'P\tS#1#x\ta+,c+\t*',
+  'P\tT#1#x\ta+,b+,c+\t*',
+]
+
+test("a lifted walk's key is in the colours its lane is drawn in, whatever scale the spec states", async () => {
+  const lanes = async (...walks: NonNullable<GraphSpec['walks']>) => {
+    const { data } = await drawn(pair, { walks })
+    return data.keys.name.map((name, i) => ({
+      key: String(data.keys.stops[i]).split(','),
+      drawn: [
+        ...new Set(
+          data.nodes.color.filter((_, k) => data.nodes.walk[k] === name),
+        ),
+      ],
+    }))
+  }
+  const flat = (name: string, ink: string) => ({
+    name,
+    encoding: {
+      color: { field: 'walk' as const, scale: { range: [ink, ink] } },
+    },
+  })
+  for (const { key, drawn: inks } of await lanes(
+    flat('S#1', '#ff0000'),
+    flat('T#1', '#0000ff'),
+  )) {
+    expect(key).toEqual(inks)
+  }
+  const ramp = (reverse: boolean) =>
+    lanes({
+      name: 'T#1',
+      encoding: {
+        color: { field: 'progress', scale: { scheme: 'blue', reverse } },
+      },
+    })
+  const [forwards] = await ramp(false)
+  const [backwards] = await ramp(true)
+  expect(backwards!.key).toEqual(forwards!.key.toReversed())
+})
+
+test('a node table column of numbers is read as numbers over its own range, one of text or codes as text, and an empty cell as no value', async () => {
+  const scored = (rows: string) =>
+    drawn(
+      pair,
+      {
+        data: { nodes: { url: 'scores.tsv' } },
+        nodes: { encoding: { color: { field: 'score' } } },
+      },
+      `node\tscore\n${rows}\n`,
+    )
+  const { data } = await scored('a\t2\nb\t10\nc\t')
+  expect(data.nodeInfo).toMatchObject({ score: [2, 10, null] })
+  expect(data.meta.spec.nodes?.encoding?.color?.scale).toMatchObject({
+    type: 'linear',
+    domainMin: 2,
+    domainMax: 10,
+  })
+  for (const rows of ['a\t2\nb\tten\nc\t9', 'a\t007\nb\t010\nc\t9']) {
+    const text = await scored(rows)
+    expect(text.data.meta.spec.nodes?.encoding?.color?.scale?.type).toBe(
+      'ordinal',
+    )
+  }
+})
+
+test('links have a thickness row of their own where one count draws another width than on a node', async () => {
+  const rows = async (spec: GraphSpec) => {
+    const { data } = await drawn(pair, spec)
+    const { group, key } = data.meta.graphKey
+    return key.flatMap((k, i) =>
+      k === 'width' || k === 'link-width' ? [`${group[i]}: ${k}`] : [],
+    )
+  }
+  expect(await rows({})).toEqual(['Thickness: width'])
+  expect(
+    await rows({
+      nodes: { encoding: { strokeWidth: { scale: { range: [1, 12] } } } },
+    }),
+  ).toEqual(['Node thickness: width', 'Link thickness: link-width'])
+})
+
+test("the position ramp runs over one contig, the region's or the longest, and another contig's nodes are off it", async () => {
+  const at = (name: string, sn: string, so: number) =>
+    `S\t${name}\t*\tLN:i:1000\tSN:Z:${sn}\tSO:i:${so}\tSR:i:0`
+  const gfa = [
+    'H\tVN:Z:1.0',
+    at('a1', 'chr1', 0),
+    at('a2', 'chr1', 1000),
+    at('b1', 'chr2', 0),
+    at('b2', 'chr2', 1000),
+    at('b3', 'chr2', 2000),
+    ...links(['a1>a2', 'b1>b2', 'b2>b3', 'a1>b2']),
+  ]
+  for (const [spec, contig, on] of [
+    [{}, 'chr2', ['b1+', 'b2+', 'b3+']],
+    [
+      { data: { region: 'chr1:1-2000' }, frame: 'drawing' },
+      'chr1',
+      ['a1+', 'a2+'],
+    ],
+  ] as [GraphSpec, string, string[]][]) {
+    const { data } = await drawn(gfa, spec)
+    const placed = new Set(
+      data.nodes.node.filter((_, i) => data.nodes.position[i] !== null),
+    )
+    expect([...placed].map(String).toSorted()).toEqual(on)
+    const text = keyText(data)
+    expect(text).toContain(`position on ${contig}`)
+    expect(text).toContain(`off ${contig}'s path`)
+  }
+})

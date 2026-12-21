@@ -8,6 +8,7 @@ import {
   nodeHaplotypes,
 } from '../nodeWidths'
 import { isGenericSample, panSNSample } from '../pansn'
+import { rampContigOf } from '../reference'
 import { referenceMidpoints } from '../referenceSpan'
 import { weakMemo } from '../util/weakMemo'
 import { NODE_FIELDS, ROW_FIELDS } from './spec'
@@ -29,6 +30,10 @@ export interface FieldContext {
   graph: Graph
   order: ReadonlyMap<string, number>
   midpoints: ReadonlyMap<string, number>
+  // where the reference lies on several contigs, the one `position` is on
+  positionContig?: string
+  // the node table's columns whose every value is a number
+  numericColumns: () => ReadonlySet<string>
   skipped: () => ReadonlyMap<number, number>
   liftedNodes?: ReadonlySet<string>
   liftedLinks?: ReadonlySet<number>
@@ -37,12 +42,16 @@ export interface FieldContext {
 export function fieldContext(
   graph: Graph,
   lifted: { nodes?: ReadonlySet<string>; links?: ReadonlySet<number> } = {},
+  region?: { refName: string },
 ): FieldContext {
   let skipped: Map<number, number> | undefined
+  let numeric: ReadonlySet<string> | undefined
   return {
     graph,
     order: new Map(graph.nodes.map((node, i) => [node.id, i])),
     midpoints: referenceMidpoints(graph),
+    positionContig: rampContigOf(graph, region),
+    numericColumns: () => (numeric ??= numericColumnsOf(graph.nodes)),
     skipped: () => {
       skipped ??= new Map(deletionEdges(graph).map(d => [d.edgeIndex, d.bp]))
       return skipped
@@ -50,6 +59,24 @@ export function fieldContext(
     liftedNodes: lifted.nodes,
     liftedLinks: lifted.links,
   }
+}
+
+// A number as a table writes one. A code such as 007 is a name
+const isNumeral = (cell: string) =>
+  /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(cell) && !/^[-+]?0\d/.test(cell)
+
+// The node table's columns that hold numbers alone, as a score or a count
+// does, which a channel reads as numbers. A cell left empty has no value
+function numericColumnsOf(nodes: readonly GraphNode[]) {
+  const numeric = new Map<string, boolean>()
+  for (const { fields } of nodes) {
+    for (const [column, cell] of Object.entries(fields ?? {})) {
+      if (cell !== '') {
+        numeric.set(column, (numeric.get(column) ?? true) && isNumeral(cell))
+      }
+    }
+  }
+  return new Set([...numeric].flatMap(([column, all]) => (all ? [column] : [])))
 }
 
 const liftedOf = <K>(lifted: ReadonlySet<K> | undefined, key: K) =>
@@ -126,6 +153,12 @@ export function soleRowValues(
   })
 }
 
+// Whether a reference node lies on the contig `position` is on
+export const onPositionContig = (
+  node: GraphNode,
+  { positionContig }: Pick<FieldContext, 'positionContig'>,
+) => positionContig === undefined || node.stable?.refName === positionContig
+
 export const NODE_ACCESSORS: Record<
   NodeField,
   (node: GraphNode, context: FieldContext) => FieldValue
@@ -136,8 +169,10 @@ export const NODE_ACCESSORS: Record<
   haplotypes: (node, { graph }) => nodeHaplotypes(node, graph),
   length: node => node.length,
   rank: node => node.stable?.rank,
-  position: (node, { midpoints }) =>
-    isBackbone(node) ? midpoints.get(node.id) : undefined,
+  position: (node, context) =>
+    isBackbone(node) && onPositionContig(node, context)
+      ? context.midpoints.get(node.id)
+      : undefined,
   frequency: (node, { graph }) => nodeFrequency(node, graph),
   lifted: (node, { liftedNodes }) => liftedOf(liftedNodes, node.id),
   walk: (node, { graph }) => soleRowValues(graph, 'walk').get(node.id),
@@ -158,7 +193,22 @@ export const nodeValue = (
 ): FieldValue =>
   isNodeField(field)
     ? NODE_ACCESSORS[field](node, context)
-    : node.fields?.[field]
+    : columnValue(node, field, context)
+
+// A node's value in a column of the node table, a number where the column
+// holds numbers alone
+export function columnValue(
+  node: GraphNode,
+  column: string,
+  context: FieldContext,
+): FieldValue {
+  const cell = node.fields?.[column]
+  return cell !== undefined && context.numericColumns().has(column)
+    ? cell === ''
+      ? undefined
+      : Number(cell)
+    : cell
+}
 
 export const nodePositionSpan = (node: GraphNode) =>
   isLoadedBackbone(node)

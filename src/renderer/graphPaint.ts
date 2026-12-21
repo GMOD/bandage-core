@@ -1,10 +1,12 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
+import { parseRegion } from '../gbzCut'
 import { LINK_PX, nodeThickness } from '../grammar/channels'
 import {
   LINK_ACCESSORS,
   NODE_ACCESSORS,
   fieldContext,
   nodeValue,
+  onPositionContig,
 } from '../grammar/fields'
 import {
   compileColorScale,
@@ -18,6 +20,7 @@ import {
   runWidthPx,
   walkLaneWidthPx,
 } from '../nodeWidths'
+import { rampContigOf } from '../reference'
 import { rampPieces } from '../referenceRampCss'
 import { maxOf } from '../util/minMax'
 import { weakMemo } from '../util/weakMemo'
@@ -40,6 +43,8 @@ export interface ReferenceRamp {
   start: number
   span: number
   midpoints: ReadonlyMap<string, number>
+  // where the reference lies on several contigs, the one the ramp runs over
+  positionContig?: string
 }
 
 // The ramp a position scale's domain spans over this graph's reference
@@ -50,13 +55,14 @@ export const rampOver = (
   start: domain.start,
   span: domain.end - domain.start,
   midpoints: graphFields(graph).midpoints,
+  positionContig: graphFields(graph).positionContig,
 })
 
 // How far along the ramp a node sits, for a backbone node only: everything
 // off the backbone is charcoal, wherever it branches
 export function rampFraction(node: GraphNode, ramp: ReferenceRamp) {
   const mid = ramp.midpoints.get(node.id)
-  return isBackbone(node) && mid !== undefined
+  return isBackbone(node) && onPositionContig(node, ramp) && mid !== undefined
     ? (mid - ramp.start) / ramp.span
     : undefined
 }
@@ -65,6 +71,19 @@ const contexts = weakMemo<Graph, FieldContext>()
 
 export const graphFields = (graph: Graph) =>
   contexts(graph, [], () => fieldContext(graph))
+
+// The graph's fields, with `position` on the contig a spec's region names
+// where the reference lies on several
+function specFields(spec: ResolvedGraphSpec, graph: Graph) {
+  const fields = graphFields(graph)
+  const region = spec.data?.region
+  return fields.positionContig === undefined || region === undefined
+    ? fields
+    : {
+        ...fields,
+        positionContig: rampContigOf(graph, parseRegion(region)),
+      }
+}
 
 function numberPainter(channel: NumberChannel | undefined, fallback: number) {
   const px = compileWidthScale(channel?.scale)
@@ -88,7 +107,7 @@ const flatColor = (channel: ColorChannel | undefined) =>
   channel?.value === undefined ? undefined : cssAbgr(channel.value)
 
 function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
-  const fields = graphFields(graph)
+  const fields = specFields(spec, graph)
   const encoding = spec.nodes?.encoding
   const color = encoding?.color
   const colorField = color?.field
@@ -168,13 +187,16 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
     fields,
     tinted: colorField !== undefined,
     positionDomain,
-    ramp: positionDomain && rampOver(graph, positionDomain),
+    ramp: positionDomain && {
+      ...rampOver(graph, positionDomain),
+      positionContig: fields.positionContig,
+    },
     color: colorOf,
     colorAt: colorScale,
     // a reference node the position ramp paints as the flat pieces of its
     // own span, each in the colour of its middle; none where it takes one
     pieces: (node: GraphNode) =>
-      positionDomain && isLoadedBackbone(node)
+      positionDomain && isLoadedBackbone(node) && onPositionContig(node, fields)
         ? rampPieces(
             { start: node.stable.start, bp: node.length },
             positionDomain,

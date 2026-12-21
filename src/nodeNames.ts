@@ -37,7 +37,8 @@ export function nodeNames(
   return field === undefined || !context
     ? []
     : graph.nodes.flatMap(node => {
-        const value = nodeValue(node, field, context)
+        // a column's cell as the table writes it, 1.50 and not 1.5
+        const value = node.fields?.[field] ?? nodeValue(node, field, context)
         const line = positions[node.id] ?? []
         return value === undefined ||
           value === '' ||

@@ -143,8 +143,16 @@ const nodeValues = (field: NodeColumn, context: Context) =>
 
 function positionDomain(context: Context) {
   const { region, fields } = context
-  const mids = extent([...fields.midpoints.values()])
-  const measured = fields.midpoints.size > 0
+  const { graph } = context
+  const placed =
+    fields.positionContig === undefined
+      ? [...fields.midpoints.values()]
+      : graph.nodes.flatMap(node => {
+          const at = nodeValue(node, 'position', fields)
+          return typeof at === 'number' ? [at] : []
+        })
+  const mids = extent(placed)
+  const measured = placed.length > 0
   return region && region.end > region.start
     ? { domainMin: region.start, domainMax: region.end }
     : {
@@ -179,9 +187,14 @@ function colorDomain(field: NodeColumn, context: Context) {
 // A node table column's values, each once, in order
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
+// Whether a node colour's field holds numbers: a field of the grammar's, some
+// of whose values are names, or a node table column of numbers alone
+const isNumberField = (field: NodeColumn, { fields }: Context) =>
+  isNodeField(field) || fields.numericColumns().has(field)
+
 // A field's values, each once: a node field of the grammar's whose values are
 // all numbers in numeric order, else in code-point order, as a column of the
-// node table always is
+// node table holding any text is
 function columnValues(field: NodeColumn, context: Context) {
   const values = [
     ...new Set(
@@ -191,7 +204,7 @@ function columnValues(field: NodeColumn, context: Context) {
     ),
   ]
   const numbers = values.map(Number)
-  return isNodeField(field) && numbers.every(Number.isFinite)
+  return isNumberField(field, context) && numbers.every(Number.isFinite)
     ? values.toSorted((x, y) => Number(x) - Number(y))
     : values.toSorted(byText)
 }
@@ -246,7 +259,9 @@ function nodeColor(
       ? 'linear'
       : isNodeField(field)
         ? typeOf(field)
-        : 'ordinal')
+        : context.fields.numericColumns().has(field)
+          ? 'linear'
+          : 'ordinal')
   const continuous = type === 'linear' || type === 'log' || type === 'sqrt'
   return field === undefined
     ? stated
@@ -1052,7 +1067,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
     spec,
     graph,
     ...(picks ? { picks } : {}),
-    fields: fieldContext(graph),
+    fields: fieldContext(graph, {}, region),
     region,
     shared: full.resolve?.scale?.strokeWidth !== 'independent',
     sharedColor: full.resolve?.scale?.color === 'shared',

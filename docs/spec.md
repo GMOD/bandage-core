@@ -308,7 +308,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `links.show` | true or false | `true` | draws the links |
 | `links.encoding.color` | a channel; see [Channels](#channels) |  | the links' colour; grey unset |
-| `links.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a link's width, as wide as the walks that take it by default, on the nodes' scale under `resolve.scale.strokeWidth: shared` |
+| `links.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a link's width, as wide as the walks that take it by default, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes' |
 | `links.encoding.opacity` | a channel; see [Channels](#channels) |  | fades links by a field, or all to a `value`; full ink unset |
 
 ### `deletions`
@@ -517,7 +517,7 @@ nothing, and is refused.
 | --- | --- | --- |
 | `field` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `count`, `walk`, `pass`, `progress`, `position`, `sample`, `haplotype`, or a string | the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both |
 | `value` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | one colour or amount for every mark |
-| `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample` and `haplotype`, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is |
+| `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is |
 | `scale.domain` | a list, each a string or a number | an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log` |
 | `scale.domainMin` | a number | a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range |
 | `scale.domainMax` | a number | a continuous domain's top |
@@ -563,7 +563,7 @@ above 1.
 | `walk` | `nodes.encoding.color`, `labels.nodes` | the walk stepping on it where only one does; none where several walks or none do, or the cut did not load every step of every walk |
 | `sample` | `nodes.encoding.color`, `labels.nodes` | the sample of the walks stepping on it where they all have one, as on an insertion one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk |
 | `haplotype` | `nodes.encoding.color`, `labels.nodes` | the `sample#haplotype` of the walks stepping on it where they all have one, read as `sample` is; none where several haplotypes or none do, or a walk states none |
-| a column of `data.nodes` | `nodes.encoding.color`, `labels.nodes` | the node's value in that column of the node table |
+| a column of `data.nodes` | `nodes.encoding.color`, `labels.nodes` | the node's value in that column of the node table: a number where every value in the column is one, as a score is, so its scale is `linear` unset, else text, `ordinal` unset |
 | `from` | `links.encoding.color` | the node it leaves |
 | `to` | `links.encoding.color` | the node it enters |
 | `depth` | `links.encoding.color`, `links.encoding.strokeWidth`, `links.encoding.opacity`, `deletions.encoding.strokeWidth` | the steps the walks take along it, a walk that crosses twice counted twice; on a graph folded to threads, its haplotypes |
@@ -707,7 +707,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `log-from-zero` | `unhonoured` | a `log` scale on a walk coloured by `progress`, which runs from 0 where a log scale cannot start: one colour |
 | `needs-genes` | `inapplicable` | `genes.data.names` in a figure handed no genes |
 | `needs-domain` | `inapplicable` | a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none |
-| `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme`, for a walk its `extent` alone, on an identity one |
+| `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one |
 | `lifted-over` | `inapplicable` | what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one |
 | `key-shared` | `inapplicable` | a link width's `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"` |
 | `not-shown` | `inapplicable` | a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false |

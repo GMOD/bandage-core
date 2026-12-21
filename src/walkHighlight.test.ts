@@ -912,5 +912,7 @@ test("walks lifted under resolve.scale.color 'shared' take one scale: a hue each
   expect(along.walks[0]!.stops).toEqual(along.walks[1]!.stops)
   expect(along.walks[0]!.stops).toHaveLength(7)
   const independent = liftOf({ resolve: { scale: { color: 'independent' } } })
-  expect(independent.walks.every(walk => walk.stops === undefined)).toBe(true)
+  expect(independent.walks.map(walk => walk.stops?.map(s => s.abgr))).toEqual(
+    independent.walks.map(walk => [...new Set(walk.colors.values())]),
+  )
 })

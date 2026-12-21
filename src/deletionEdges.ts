@@ -66,6 +66,9 @@ export const TURN_KEY = 'inversion'
 export const deletionHoverText = (bp: string | undefined, reference?: string) =>
   bp ? `skips ${bp} of ${reference ?? 'the reference'}` : deletionKey(reference)
 
+// What of a graph says which links skip reference sequence
+export type SkipGraph = Pick<Graph, 'nodes' | 'edges' | 'paths' | 'pathVisits'>
+
 export interface DeletionEdge {
   // index into graph.edges, which is what the renderer keys its curve ranges by
   edgeIndex: number
@@ -134,7 +137,7 @@ export function edgeCurvesOf(
 // candidate edge is O(edges x backbone), which at the node budget this view
 // accepts (20,000) is hundreds of millions of comparisons for a pass that runs
 // once per graph.
-function backboneBySequence(graph: Graph) {
+function backboneBySequence(graph: SkipGraph) {
   const bySequence = groupBy(
     graph.nodes.filter(isBackbone),
     node => node.stable.refName,
@@ -236,7 +239,7 @@ function everyVisitPair(
   )
 }
 
-function referenceVisitAt(graph: Graph) {
+function referenceVisitAt(graph: SkipGraph) {
   const { pathVisits } = graph
   return (node: AnchoredNode, start: number) => {
     let visit: ReferenceVisit | undefined
@@ -262,7 +265,7 @@ function referenceVisitAt(graph: Graph) {
 // By edge index, the distinct pairs of passes the steps crossing a link state,
 // `from` first; a step does not say which way it reads its node, so a crossing
 // counts for every link joining the two
-function statedCrossings(graph: Graph, edgeIndexes: number[]) {
+function statedCrossings(graph: SkipGraph, edgeIndexes: number[]) {
   const linksFrom = new Map<string, Map<string, number[]>>()
   for (const edgeIndex of edgeIndexes) {
     const { from, to } = graph.edges[edgeIndex]!
@@ -386,7 +389,7 @@ function switchesCopy(
 // place them; one no walk crosses, and every link of a source that states no
 // pass, between any visits. A segment cut back to a window is measured in
 // full: its cut end is no gap.
-function backboneLinks(cut: Graph) {
+function backboneLinks(cut: SkipGraph) {
   const graph = unclipped(cut)
   const byId = new Map(graph.nodes.map(n => [n.id, n]))
   const backbone = backboneBySequence(graph)
@@ -439,7 +442,7 @@ function backboneLinks(cut: Graph) {
  *
  * @category Genes and variants
  */
-export function deletionEdges(cut: Graph): DeletionEdge[] {
+export function deletionEdges(cut: SkipGraph): DeletionEdge[] {
   const { links, backbone, copies } = backboneLinks(cut)
   return links.flatMap(({ edgeIndex, edge, refName, startUnstated, span }) => {
     const bp = span ? span.end - span.start : 0
@@ -467,6 +470,32 @@ export function deletionEdges(cut: Graph): DeletionEdge[] {
         ]
       : []
   })
+}
+
+// The reference a route off it stands in for, where it leaves `leaving` and
+// comes back on `arriving` and the reference walks either more than once: the
+// span a link from one to the other would skip, at the visits it joins.
+// Undefined where each is walked once, so its one place says it, or where no
+// pair of visits has the route go forwards
+export function detourSpan(graph: SkipGraph) {
+  const visitsOf = referenceVisits(graph)
+  return (
+    leaving: { node: AnchoredNode; strand?: '+' | '-' },
+    arriving: { node: AnchoredNode; strand?: '+' | '-' },
+  ) =>
+    visitsOf(leaving.node).length > 1 || visitsOf(arriving.node).length > 1
+      ? skippedSpan(
+          {
+            from: leaving.node.id,
+            to: arriving.node.id,
+            fromStrand: leaving.strand,
+            toStrand: arriving.strand,
+          },
+          leaving.node,
+          arriving.node,
+          everyVisitPair(leaving.node, arriving.node, visitsOf),
+        )
+      : undefined
 }
 
 // The links a layout can leave out, by edge index: every one whose ends the

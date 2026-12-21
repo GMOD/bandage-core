@@ -11,7 +11,12 @@ import { EXON_COLOR, exonInnerPx, outlinedCopies } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
-import { LINK_ACCESSORS, NODE_ACCESSORS } from './grammar/fields'
+import {
+  LINK_ACCESSORS,
+  NODE_ACCESSORS,
+  columnValue,
+  onPositionContig,
+} from './grammar/fields'
 import { graphSpecOf } from './grammar/read'
 import { laneFieldOf } from './grammar/resolve'
 import {
@@ -55,10 +60,11 @@ import {
   abgrHex,
   fadeAbgr,
 } from './renderer/colorBits'
-import { batchInk, graphFields } from './renderer/graphPaint'
+import { batchInk } from './renderer/graphPaint'
 import { isMotifSwatch, keyMotif } from './renderer/keyMotifs'
 import { tipSize, tipStroke } from './renderer/looseEnds'
 import { laneSlideAt, passesKey, threadsPasses } from './renderer/walkLanes'
+import { shownWalkLabel, shownWalkName } from './shownWalk'
 import { version } from './version'
 import { axisScaleOf } from './viewport'
 import { liftedStops } from './walkEncoding'
@@ -677,8 +683,8 @@ export function figureData(
     const stops = liftedStops(walk).map(s => abgrHex(s.abgr))
     keys.push({
       panel,
-      walk: labelOf(walk.name),
-      name: walk.name,
+      walk: shownWalkLabel(walk, labelOf),
+      name: shownWalkName(walk),
       color: walk.encoding.field === 'walk' ? stops[0]! : '',
       note: key.note,
       scale: key.scale ?? '',
@@ -695,9 +701,14 @@ export function figureData(
     const ordered = facets.panels
       .map((panel, i) => ({ panel, cell: facets.place.cells[i]! }))
       .sort((a, b) => a.cell - b.cell)
+    const titled = new Map<string, number>()
     for (const { panel } of ordered) {
       const walk = panel.walks[0]!
-      const name = labelOf(walk.name)
+      const label = shownWalkLabel(walk, labelOf)
+      // a table's rows find their panel by its name, so no two share one
+      const n = (titled.get(label) ?? 0) + 1
+      titled.set(label, n)
+      const name = n > 1 ? `${label} (${n})` : label
       const firstKeyRow = keys.out.panel.length
       const key = pushKey(walk, name)
       panels.push({
@@ -875,7 +886,7 @@ export function figureData(
     halo: [],
   })
 
-  const fields = graphFields(graph)
+  const fields = paint.fields
   const placesOf = new Map<LiftedWalk, ReturnType<typeof referencePlaces>>()
   const placeOn = (walk: LiftedWalk, id: string, visit: number) => {
     const places = placesOf.get(walk) ?? referencePlaces(graph, nodeById, walk)
@@ -914,8 +925,10 @@ export function figureData(
     }
     const keyRowOf = (walk?: number) =>
       walk === undefined ? null : firstKeyRow + walk
-    const walkNameOf = (walk?: number) =>
-      walk === undefined ? null : (highlight?.walks[walk]?.name ?? null)
+    const walkNameOf = (walk?: number) => {
+      const lane = walk === undefined ? undefined : highlight?.walks[walk]
+      return lane ? shownWalkName(lane) : null
+    }
     const pathOf = (path?: number) => {
       const name = path === undefined ? undefined : graph.paths?.[path]?.name
       return name === undefined ? null : labelOf(name)
@@ -958,6 +971,9 @@ export function figureData(
             visit: s.visit ?? null,
             progress: atLane?.progress ?? null,
             ...intervalColumns(span),
+            ...(drawn && !onPositionContig(drawn, fields)
+              ? { position: null }
+              : {}),
             nx: s.normals?.[k]?.nx ?? 0,
             ny: s.normals?.[k]?.ny ?? 0,
             offset: (s.offsets?.[k] ?? s.offsetX ?? 0) * axis.scaleX,
@@ -1327,7 +1343,8 @@ export function figureData(
   })
   const bars = columns<PassBarRow>({ walk: [], bp: [], ownLengths: [] })
   for (const bar of facets ? [] : passBars(lift)) {
-    const walk = labelOf(bar.walk)
+    const lane = lift?.walks.find(w => w.name === bar.walk)
+    const walk = lane ? shownWalkLabel(lane, labelOf) : labelOf(bar.walk)
     bars.push({ walk, bp: bar.bp, ownLengths: bar.ownLengths })
     for (const { ink, ...pass } of bar.passes) {
       passes.push({ walk, ...pass, color: abgrHex(ink) })
@@ -1361,7 +1378,10 @@ export function figureData(
   }
   const tableColumns = Object.fromEntries(
     [...new Set(graph.nodes.flatMap(n => Object.keys(n.fields ?? {})))].map(
-      name => [name, graph.nodes.map(n => n.fields?.[name] ?? null)],
+      name => [
+        name,
+        graph.nodes.map(n => columnValue(n, name, fields) ?? null),
+      ],
     ),
   )
   const nodeInfo = { ...tableColumns, ...builtIn }

@@ -473,7 +473,7 @@ export interface ReferenceVisit {
 // Where the reference starts each visit to a node and which way it reads the
 // node there, for a node it walks more than once: a collapsed repeat's stable
 // start is only its first visit, and an inverted copy reads it backwards.
-export function referenceVisits(graph: Graph) {
+export function referenceVisits(graph: Pick<Graph, 'pathVisits'>) {
   const { pathVisits } = graph
   const cache = new Map<string, ReferenceVisit[]>()
   return (node: AnchoredNode) => {

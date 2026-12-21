@@ -223,7 +223,7 @@ test.each([
     const { keys, passRuns } = tables
     expect(keys.ownLengths).toEqual([own])
     expect(tables.passBars).toEqual({
-      walk: ['hap'],
+      walk: [own ? 'hap' : 'hap#1'],
       bp: [drawnBp],
       ownLengths: [own],
     })

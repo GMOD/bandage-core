@@ -2206,7 +2206,8 @@ test('the sites a fold of a graph without walks hid in its region are counted in
       .flatMap(s => s.entries.map(e => e.text))
       .filter(text => text.includes('hidden') || text === DRAWN_LARGER)
   }
-  expect(keyLines(8)).toEqual([DRAWN_LARGER, '3 variants under 8 bp hidden'])
+  // the widest hidden site spans 100 bp, past the 8 bp each allele is under
+  expect(keyLines(8)).toEqual([DRAWN_LARGER, '3 variants under 110 bp hidden'])
   expect(keyLines(500)).toEqual([
     DRAWN_LARGER,
     '3 variants under 500 bp hidden',
@@ -2219,7 +2220,7 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   // under 12 bp and counts them with those the fold hid, one line at the
   // larger of the two sizes where a site the fold hid is in view
   expect(keyLines(8, undefined, false)).toEqual([
-    '5 variants under 12 bp hidden, 1 in most haplotypes',
+    '5 variants under 110 bp hidden, 1 in most haplotypes',
   ])
   expect(keyLines(500, undefined, false)).toEqual([
     '5 variants under 500 bp hidden, 1 in most haplotypes',

@@ -148,6 +148,36 @@ export function graphBackbone(graph: Graph): Backbone | undefined {
     : undefined
 }
 
+// The one contig a position ramp runs over where the backbone lies on several,
+// each counting its bp from 0: the window's, else the one holding the most bp.
+// Undefined for a backbone on one, which the ramp runs over whole
+export function rampContigOf(
+  graph: Pick<Graph, 'nodes'>,
+  region?: { refName: string },
+) {
+  const bp = new Map<string, number>()
+  for (const node of graph.nodes) {
+    if (isBackbone(node)) {
+      const { refName } = node.stable
+      bp.set(refName, (bp.get(refName) ?? 0) + node.length)
+    }
+  }
+  const contigs = [...bp.keys()]
+  const longest = contigs.reduce<string | undefined>(
+    (most, name) =>
+      most === undefined || bp.get(name)! > bp.get(most)! ? name : most,
+    undefined,
+  )
+  return contigs.length > 1
+    ? ((region &&
+        (contigs.find(name => name === region.refName) ??
+          contigs.find(
+            name => panSNContig(name) === panSNContig(region.refName),
+          ))) ??
+        longest)
+    : undefined
+}
+
 // The backbone's one contig, as the graph names it, else the window's. A
 // host's window may name the contig by an alias, `1` for chr1
 function referenceContig(graph: Graph, region?: { refName: string }) {

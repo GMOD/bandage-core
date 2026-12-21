@@ -305,15 +305,9 @@ const CONTINUOUS = ['domainMin', 'domainMax', 'domainMid', 'reverse', 'clamp']
 
 const article = (word: string) => (/^[aeio]/.test(word) ? 'an' : 'a')
 
-// a walk's scheme is its colour family, whatever its scale
-const keysUnreadBy = (type: string, channel: string) =>
+const keysUnreadBy = (type: string) =>
   type === 'identity'
-    ? [
-        ...CONTINUOUS,
-        'domain',
-        'range',
-        channel.startsWith('walks[') ? 'scheme.extent' : 'scheme',
-      ]
+    ? [...CONTINUOUS, 'domain', 'range', 'scheme']
     : type === 'ordinal' || type === 'threshold'
       ? CONTINUOUS
       : []
@@ -336,7 +330,7 @@ function unreadByScaleType(
     const unstated = !Array.isArray(statedAt(spec, `${channel}.scale.domain`))
     return [
       ...under(
-        keysUnreadBy(type, channel).map(key => `${channel}.scale.${key}`),
+        keysUnreadBy(type).map(key => `${channel}.scale.${key}`),
         'scale-unread',
         `is not read by ${article(type)} ${type} scale`,
       ),
@@ -378,7 +372,8 @@ function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
     nodes !== undefined &&
     links !== undefined &&
     nodes.domainMax === links.domainMax &&
-    nodes.type === links.type
+    nodes.type === links.type &&
+    JSON.stringify(nodes.range) === JSON.stringify(links.range)
   return shared
     ? under(
         [
