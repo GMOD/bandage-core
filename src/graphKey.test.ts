@@ -888,8 +888,8 @@ test('an exon is keyed only where the outlines drawn hold it', () => {
       .flatMap(section => section.entries)
       .map(entry => entry.text)
   expect(keyed(fit.scale)).toContain('exon')
-  // too short on screen for more than its outline, it is not outlined
-  expect(keyed(0.01)).not.toContain('exon')
+  // too short on screen, it is still outlined, as a capsule
+  expect(keyed(0.01)).toContain('exon')
   expect(keyed(fit.scale, new Set([id]))).not.toContain('exon')
 })
 

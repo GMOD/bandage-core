@@ -184,7 +184,7 @@ lists the strings.
 | `exonCuts(batch, outlines, scale, pathOf, linePx)` | Under threads.mark 'line', each lifted walk's line and its casing where it passes an exon outline, for exonOutlineTree to cut the outlines along, so the line runs on unbroken over the boxes as if they lay under it |
 | `exonOutlineStyle(genes)` | The exon outlines' look a spec states: `genes.encoding.strokeWidth`, the line's px, and `genes.encoding.opacity` |
 | `exonOutlineTree(stretches, o)` | The gold outlines round `exonStretches` as an element tree |
-| `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale, linePx, pxPerBp)` | The stretches of node under exons |
+| `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale, linePx, spanPx)` | The stretches of node under exons |
 | `outlinedCopies(pins, copies)` | The pins whose exons a drawing outlines under `genes.copies` |
 | `genePins(graph, genes, positions, stranded)` | Where each gene lies on the laid-out nodes. `stranded` is the layout's own `stranded`, which a force layout sets |
 | `genesOverNode(pins, nodeId, labels)` | The names of the genes over a node, for its hover |
