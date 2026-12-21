@@ -55,7 +55,7 @@ export const GRAPH_DEFAULTS = {
   bubbles: { show: false },
   paths: { show: false },
   ends: { show: true },
-  strip: { show: true, tiers: { show: true }, walks: { show: true } },
+  strip: { show: true, collapsed: false, walks: { show: true } },
   axis: { show: false },
   genes: {
     show: true,

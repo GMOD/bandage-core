@@ -121,8 +121,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'ends.show':
     "an arrow tip where a line's sequence continues outside the region",
   'strip.show': 'the reference strip over a drawing in a linear view',
-  'strip.tiers.show':
-    'touching blocks on the reference strip alternate between two tiers, as a feature track stacks features that would touch, while the blocks on screen are wide enough to read one by one; false draws every block in one band',
+  'strip.collapsed':
+    "draws every block on the reference strip in one band, as a feature track's records.collapsed packs features onto one row; false, the default, alternates touching blocks between two tiers while the blocks on screen are wide enough to read one by one",
   'strip.walks.show':
     "under `threads.mark: line`, a line per lifted walk under the reference strip's band, in its colour where the walk visits the segment and broken where it does not, labelled at its left end; false draws the band alone, as where the lifted walks visit every segment their lines would add nothing the key does not say",
   'axis.show':
