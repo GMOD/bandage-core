@@ -83,10 +83,6 @@ const gapPx = (
 // Exons closer on screen than this are outlined as one: their outlines' lines
 // would touch, or leave less than a line's width between them
 const JOIN_PX = 3 * EXON_LINE_PX
-// A run shorter on screen than this shows too little of the node inside its
-// outline to read as a box, and is opened to it about its middle, so every
-// exon reads as the same hollow box, the shortest as one of this width inside
-const MIN_HOLE_PX = 3
 
 // A stretch without its corners within `px` on screen of either end, where a
 // stroke twice that wide would fan out round them across its flat end. One
@@ -131,17 +127,6 @@ function runOn(
   ]
 }
 
-// A stretch shorter on screen than MIN_HOLE_PX run on past each end to it
-function opened(
-  stretch: NodeSegment[],
-  scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
-) {
-  const px = polylinePx(stretch, scale.scaleX, scale.scaleY)
-  return px < MIN_HOLE_PX
-    ? runOn(stretch, (MIN_HOLE_PX - px) / 2, scale)
-    : stretch
-}
-
 // A node's exon stretches as drawn at `scale`: neighbours under JOIN_PX apart
 // on screen are joined, end to start, into one
 export function stretchesAtScale(
@@ -167,10 +152,15 @@ export function stretchesAtScale(
  * The stretches of node under exons
  *
  * At a `scale`, layout units to px, an outline ends where its exons do: a box
- * across the node, its ends flat, opened about its middle to MIN_HOLE_PX where
- * the exons are shorter on screen, so every box is hollow. Exons whose outlines would touch are
- * outlined as one (stretchesAtScale). With no scale each exon is outlined on
- * its own with round ends, which reach past it by half the outline's width.
+ * across the node, its ends flat. Exons whose outlines would touch are
+ * outlined as one (stretchesAtScale). An exon shorter on screen than the
+ * outline's two ends, a gap and a line at each, is not outlined, nor joined
+ * into its neighbours': its box would be all outline. At whole HPRC chr1 on
+ * 33.3.0, where each such exon was opened to a box 3 px inside and joined,
+ * its thousands of sub-px exons drew one gold outline along 93% of the
+ * reference, which read as a single exon. With no scale each exon is outlined
+ * on its own with round ends, which reach past it by half the outline's
+ * width.
  *
  * @category Genes and variants
  */
@@ -189,12 +179,22 @@ export function exonStretches(
       if (folded?.has(nodeId)) {
         return []
       }
-      const drawn = scale ? stretchesAtScale(stretches, scale) : stretches
       const inner = innerPx(nodeId)
-      const ended = scale
-        ? drawn.map(line =>
-            opened(squared(line, inner / 2 + linePx, scale), scale),
+      const drawn = scale
+        ? stretchesAtScale(
+            stretches.filter(
+              line =>
+                polylinePx(line, scale.scaleX, scale.scaleY) >=
+                2 * (EXON_GAP_PX + linePx),
+            ),
+            scale,
           )
+        : stretches
+      if (scale && drawn.length === 0) {
+        return []
+      }
+      const ended = scale
+        ? drawn.map(line => squared(line, inner / 2 + linePx, scale))
         : drawn
       const path = (lines: NodeSegment[][]) =>
         pathOf(lines.map(svgPath).join(''))

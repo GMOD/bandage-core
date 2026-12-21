@@ -164,11 +164,13 @@ describe('exonStretches', () => {
       expect(hole).toBe('M25,0L50,0M100,0L125,0')
     })
 
-    it('opens exons too short to show the node inside to a hollow box 3 px inside', () => {
-      const { d, hole } = outlineAt(1000)
-      const px = scaleAt(1000).scaleX
-      expect((xs(hole!).at(-1)! - xs(hole!)[0]!) * px).toBeCloseTo(3)
-      expect((xs(d).at(-1)! - xs(d)[0]!) * px).toBeCloseTo(3 + 4)
+    // whole HPRC chr1 on 33.3.0: each sub-px exon opened to a 3 px box and
+    // joined drew one outline along 93% of the reference
+    it("leaves out an exon shorter on screen than its outline's two ends, which is all outline", () => {
+      expect(at(1000)).toEqual([])
+      // 100 bp exons, 6 px at 100 / 6 bp/px
+      expect(at(100 / 6.01).length).toBe(2)
+      expect(at(100 / 5.99)).toEqual([])
     })
 
     const bent = (points: { x: number; y: number }[]) =>
@@ -206,16 +208,17 @@ describe('exonStretches', () => {
       ).toBe('M0,0L150,5L300,0')
     })
 
-    it('gives a stretch of no length a hollow box along x', () => {
-      const [s] = exonStretches(
-        [pin([{ nodeId: 'a+', d: 'M10,5', stretches: [[{ x: 10, y: 5 }]] }])],
-        () => 3,
-        undefined,
-        undefined,
-        undefined,
-        { scaleX: 2, scaleY: 2 },
-      )
-      expect(s).toMatchObject({ d: 'M8.25,5L11.75,5', hole: 'M9.25,5L10.75,5' })
+    it('outlines no stretch of no length', () => {
+      expect(
+        exonStretches(
+          [pin([{ nodeId: 'a+', d: 'M10,5', stretches: [[{ x: 10, y: 5 }]] }])],
+          () => 3,
+          undefined,
+          undefined,
+          undefined,
+          { scaleX: 2, scaleY: 2 },
+        ),
+      ).toEqual([])
     })
 
     it('draws flat ends at a scale, and a hole in every box', () => {
@@ -229,16 +232,38 @@ describe('exonStretches', () => {
         )
       expect(svg(10)).toContain('stroke-linecap="butt"')
       expect(svg(10)).toContain('#000')
-      expect(svg(1000)).toContain('#000')
     })
 
+    // 100 bp exons 20 bp apart: at 10 bp/px 10 px exons 2 px apart
+    const CLOSE = {
+      name: 'G',
+      refName: 'chr1',
+      start: 0,
+      end: 1000,
+      strand: 1,
+      exons: [
+        { start: 100, end: 200 },
+        { start: 220, end: 320 },
+      ],
+    }
+
     it('outlines exons whose outlines would touch as one', () => {
-      expect(at(50)).toEqual([
+      const [close] = genePins(graph, [CLOSE], { 'n+': line })
+      expect(
+        exonStretches(
+          [close!],
+          () => 0,
+          undefined,
+          undefined,
+          undefined,
+          scaleAt(10),
+        ).flatMap(s => s.stretches),
+      ).toEqual([
         [
           { x: 25, y: 0 },
           { x: 50, y: 0 },
-          { x: 100, y: 0 },
-          { x: 125, y: 0 },
+          { x: 55, y: 0 },
+          { x: 80, y: 0 },
         ],
       ])
     })
@@ -267,22 +292,25 @@ describe('exonStretches', () => {
         ...graph,
         nodes: [{ ...node, stable: { ...node.stable, strand: '-' as const } }],
       }
-      const [read] = genePins(against, [twoExons!.gene], { 'n+': line }, true)
+      const [read] = genePins(against, [CLOSE], { 'n+': line }, true)
       const [s] = exonStretches(
         [read!],
         () => 0,
         undefined,
         undefined,
         undefined,
-        scaleAt(50),
+        scaleAt(10),
       )
-      expect(read!.exonsByNode[0]!.stretches.map(p => p[0]!.x)).toEqual([
-        200, 125,
-      ])
-      expect(s!.stretches).toEqual([
+      // to the layout unit, the reversed read rounding off
+      const rounded = (lines: { x: number; y: number }[][]) =>
+        lines.map(l => l.map(p => ({ x: Math.round(p.x), y: p.y })))
+      expect(
+        rounded(read!.exonsByNode[0]!.stretches).map(p => p[0]!.x),
+      ).toEqual([200, 170])
+      expect(rounded(s!.stretches)).toEqual([
         [
-          { x: 125, y: 0 },
-          { x: 150, y: 0 },
+          { x: 170, y: 0 },
+          { x: 195, y: 0 },
           { x: 200, y: 0 },
           { x: 225, y: 0 },
         ],
