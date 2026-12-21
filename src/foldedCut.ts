@@ -2,6 +2,7 @@ import { foldedVariants } from './foldVariants'
 import { clipToWindow } from './layout/trimToWindow'
 import { foldThreads } from './threadFold'
 
+import type { FoldPick } from './foldVariants'
 import type { FoldStep } from './grammar/spec'
 import type { SiteEncoding } from './siteEncoding'
 import type { ThreadEvent } from './threadFold'
@@ -18,6 +19,28 @@ import type { Graph, PathOrigin } from './types'
 export const FOLD_PX = 10
 
 export const THREAD_FOLD_MIN_BP = 50
+
+export type { FoldPick } from './foldVariants'
+
+/**
+ * The px of the view each column a fold to `auto` picks a site in spans, and
+ * the px a reread site's landings span from which it is kept whole
+ *
+ * @category Figures
+ */
+export const PICK_COLUMN_PX = 12
+export const REREAD_WHOLE_PX = 40
+
+/**
+ * The pick of a fold to `auto` under `foldBelowBp`, its columns as wide in bp
+ * as PICK_COLUMN_PX px of the view the fold was sized for
+ *
+ * @category Figures
+ */
+export const columnPick = (foldBelowBp: number): FoldPick => ({
+  columnBp: (foldBelowBp * PICK_COLUMN_PX) / FOLD_PX,
+  rereadSpanBp: (foldBelowBp * REREAD_WHOLE_PX) / FOLD_PX,
+})
 
 export interface FoldedCut {
   graph: Graph
@@ -48,7 +71,9 @@ export const foldsThreads = (foldBelowBp: number, threads: boolean) =>
  * (`Graph.wholeBubbles`), as an anchored tier's does, folds such an allele by
  * its length like any other, save one holding a segment of a moved component
  * (`GraphNode.moved`), whose links to the rest of it the cut lacks. Either way
- * a small skip that is the only link between two kept pieces stays
+ * a small skip that is the only link between two kept pieces stays. `pick`
+ * also keeps the largest site in each column of the reference (FoldPick), and
+ * `Graph.variantFold` says how wide the columns were
  *
  * @category Figures
  */
@@ -60,11 +85,13 @@ export function foldedCut(
     threads = true,
     sites,
     encoding,
+    pick,
   }: {
     region?: { start: number; end: number }
     threads?: boolean
     sites?: FoldStep['sites']
     encoding?: SiteEncoding
+    pick?: FoldPick
   } = {},
 ): FoldedCut {
   const walked = !!graph.paths?.length
@@ -78,6 +105,7 @@ export function foldedCut(
       ? foldedVariants(graph, foldBelowBp, {
           cut: true,
           wholeBubbles: graph.wholeBubbles,
+          pick,
         })
       : undefined
   const folded = walked
@@ -88,7 +116,10 @@ export function foldedCut(
       variants && folded !== graph
         ? {
             ...(region ? clipToWindow(folded, region, foldBelowBp) : folded),
-            variantFold: { belowBp: foldBelowBp },
+            variantFold: {
+              belowBp: foldBelowBp,
+              ...(pick ? { columnBp: pick.columnBp } : {}),
+            },
             hiddenSites: variants.hidden,
           }
         : folded,

@@ -62,6 +62,28 @@ export function foldVariants(
 interface FoldOptions {
   cut?: boolean
   wholeBubbles?: boolean
+  pick?: FoldPick
+}
+
+/**
+ * What a cut's fold keeps beside every site at or over its size: in each
+ * column of `columnBp` of the reference, counted from coordinate 0 so the
+ * columns do not move with the cut, the largest site whose middle lies in it
+ *
+ * A site is a set of off-reference segments links join among themselves,
+ * landing on one sequence, sized by the larger of the reference between its
+ * outermost landings and its longest allele, or a link between reference
+ * segments, sized by the reference it skips. The pick keeps the site's longest
+ * allele, and the fold its way back, or the link. A site a route can read part
+ * of twice (rereadSites), which the fold keeps whole, is kept whole only where
+ * its landings span `rereadSpanBp` or more; a narrower one is picked like any
+ * other, so that a cut does not draw hundreds of its segments in a few px
+ *
+ * @category Figures
+ */
+export interface FoldPick {
+  columnBp: number
+  rereadSpanBp: number
 }
 
 // foldVariants, and the sites it hid as the render-time collapse counts sites
@@ -74,7 +96,7 @@ interface FoldOptions {
 export function foldedVariants(
   graph: Graph,
   belowBp: number,
-  { cut = false, wholeBubbles = false }: FoldOptions = {},
+  { cut = false, wholeBubbles = false, pick }: FoldOptions = {},
 ): { graph: Graph; hidden: HiddenSite[] } {
   if (
     !(belowBp > 0) ||
@@ -90,13 +112,20 @@ export function foldedVariants(
   const allele = alleleOf(nodes, edges, sides, index)
   const members = groupBy(allele.keys(), i => allele[i]!)
   const rereads = cut ? rereadSites({ nodes, edges }) : undefined
+  const ends = edges.map(edge => [index.get(edge.from), index.get(edge.to)])
+  const picked = pick
+    ? pickedSites(nodes, sides, ends, links, allele, members, pick)
+    : undefined
 
   const kept = new Uint8Array(nodes.length)
   const big: number[][] = []
   for (const group of members.values()) {
     if (
       alleleContent(group, nodes, links, allele) >= belowBp ||
-      group.some(i => rereads?.nodes.has(nodes[i]!.id)) ||
+      picked?.alleles.has(allele[group[0]!]!) ||
+      group.some(
+        i => rereads?.nodes.has(nodes[i]!.id) && !picked?.narrow.has(i),
+      ) ||
       (cut &&
         (!wholeBubbles || group.some(i => nodes[i]!.moved)) &&
         leavesCut(group, nodes, links, allele))
@@ -129,7 +158,6 @@ export function foldedVariants(
     keepWayBack(from)
   }
 
-  const ends = edges.map(edge => [index.get(edge.from), index.get(edge.to)])
   const keeps = edges.map((_, k) => {
     const [a, b] = ends[k]!
     return a !== undefined && b !== undefined && !!kept[a] && !!kept[b]
@@ -137,7 +165,7 @@ export function foldedVariants(
   const smallSkips = edges
     .flatMap((_, k) => {
       const [a, b] = ends[k]!
-      if (!keeps[k] || rereads?.edges.has(k)) {
+      if (!keeps[k] || rereads?.edges.has(k) || picked?.skips.has(k)) {
         return []
       }
       const bp = skipped(nodes[a!]!, sides[k]!.from, nodes[b!]!, sides[k]!.to)
@@ -162,6 +190,118 @@ export function foldedVariants(
       ends,
       kept,
       k => keeps[k]! || bridging.has(k),
+    ),
+  }
+}
+
+// The sites a pick keeps (FoldPick): the alleles, by their `alleleOf` set, the
+// links, and the segments of reread sites too narrow to keep whole
+function pickedSites(
+  nodes: GraphNode[],
+  sides: { from: Side; to: Side }[],
+  ends: (number | undefined)[][],
+  links: Link[][],
+  allele: number[],
+  members: Map<number, number[]>,
+  { columnBp, rereadSpanBp }: FoldPick,
+) {
+  const off = (i: number) => !isBackbone(nodes[i]!)
+  const { find, join } = disjointSets(nodes.length)
+  for (const [a, b] of ends) {
+    if (a !== undefined && b !== undefined && off(a) && off(b)) {
+      join(a, b)
+    }
+  }
+  interface Site {
+    bp: number
+    start: number
+    end: number
+    refName: string | undefined
+    oneSequence: boolean
+    allele?: number
+    skip?: number
+  }
+  const sets = new Map<number, Site>()
+  const sites: Site[] = []
+  ends.forEach(([a, b], k) => {
+    if (a === undefined || b === undefined) {
+      return
+    }
+    const { from, to } = sides[k]!
+    if (off(a) !== off(b)) {
+      const [set, reference, side] = off(a)
+        ? [find(a), b, to]
+        : [find(b), a, from]
+      const node = nodes[reference]!
+      const site = sets.get(set) ?? {
+        bp: 0,
+        start: Infinity,
+        end: -Infinity,
+        refName: node.stable!.refName,
+        oneSequence: true,
+      }
+      site.oneSequence &&= node.stable!.refName === site.refName
+      const at = position(node.stable!, node, side)
+      site.start = Math.min(site.start, at)
+      site.end = Math.max(site.end, at)
+      sets.set(set, site)
+    } else if (!off(a)) {
+      const bp = skipped(nodes[a]!, from, nodes[b]!, to)
+      if (bp > 0) {
+        const x = position(nodes[a]!.stable!, nodes[a]!, from)
+        const y = position(nodes[b]!.stable!, nodes[b]!, to)
+        sites.push({
+          bp,
+          start: Math.min(x, y),
+          end: Math.max(x, y),
+          refName: nodes[a]!.stable!.refName,
+          oneSequence: true,
+          skip: k,
+        })
+      }
+    }
+  })
+  const longest = new Map<number, number>()
+  for (const [set, group] of members) {
+    const site = off(group[0]!) ? sets.get(find(group[0]!)) : undefined
+    if (site) {
+      const root = find(group[0]!)
+      const bp = alleleContent(group, nodes, links, allele)
+      if (bp > (longest.get(root) ?? -1)) {
+        longest.set(root, bp)
+        site.allele = set
+      }
+    }
+  }
+  for (const [set, site] of sets) {
+    if (site.oneSequence && site.allele !== undefined) {
+      site.bp = Math.max(longest.get(set)!, site.end - site.start)
+      sites.push(site)
+    }
+  }
+  const columns = new Map<string, Site>()
+  for (const site of sites) {
+    const column = `${site.refName}:${Math.floor((site.start + site.end) / 2 / columnBp)}`
+    const held = columns.get(column)
+    if (
+      !held ||
+      site.bp > held.bp ||
+      (site.bp === held.bp && site.start < held.start)
+    ) {
+      columns.set(column, site)
+    }
+  }
+  const chosen = [...columns.values()]
+  return {
+    alleles: new Set(
+      chosen.flatMap(s => (s.allele === undefined ? [] : [s.allele])),
+    ),
+    skips: new Set(chosen.flatMap(s => (s.skip === undefined ? [] : [s.skip]))),
+    narrow: new Set(
+      nodes.flatMap((_, i) => {
+        const site = off(i) ? sets.get(find(i)) : undefined
+        return site && site.end - site.start < rereadSpanBp ? [i] : []
+      }),
     ),
   }
 }

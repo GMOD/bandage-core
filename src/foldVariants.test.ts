@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { deletionEdges } from './deletionEdges'
 import { foldVariants, foldedVariants } from './foldVariants'
+import { columnPick, foldedCut } from './foldedCut'
 import { gfaGraph } from './gfa/gfaTables'
 import { writeRgfa } from './gfa/writeRgfa'
 import { loadGraph } from './pipeline'
@@ -546,4 +547,102 @@ test("a cut's fold keeps whole a site a route can read twice, with the short inv
   expect(
     names(foldVariants(rgfa(open), 10_000, { cut: true, wholeBubbles: true })),
   ).not.toContain('a')
+})
+
+// chr runs r1..r10, 1 kb each, with four sites under a 50 kb fold
+const COLUMNS = [
+  ...Array.from({ length: 10 }, (_, i) =>
+    seg(`r${i + 1}`, 'ref#chr', i * 1000, 1000, 0),
+  ),
+  ...Array.from({ length: 9 }, (_, i) => link(`r${i + 1}`, `r${i + 2}`)),
+  seg('ins300', 'a#chr', 0, 300, 1),
+  link('r1', 'ins300'),
+  link('ins300', 'r2'),
+  seg('ins800', 'b#chr', 0, 800, 1),
+  link('r2', 'ins800'),
+  link('ins800', 'r3'),
+  link('r3', 'r5'),
+  seg('ins200', 'c#chr', 0, 200, 1),
+  link('r4', 'ins200'),
+  link('ins200', 'r5'),
+  seg('ins100', 'd#chr', 0, 100, 1),
+  link('r8', 'ins100'),
+  link('ins100', 'r9'),
+]
+
+const joined = (graph: Graph, x: string, y: string) => {
+  const name = new Map(graph.nodes.map(node => [node.id, node.name]))
+  return graph.edges.some(e => name.get(e.from) === x && name.get(e.to) === y)
+}
+
+test("a pick keeps each column's largest site under the fold's size, a skip among them, and folds the rest", () => {
+  const pick = { columnBp: 2500, rereadSpanBp: 0 }
+  const { graph } = foldedVariants(rgfa(COLUMNS), 50_000, { cut: true, pick })
+  // [0, 2500): ins800 over ins300; [2500, 5000): the 1 kb skip over ins200;
+  // [7500, 10000): ins100 alone
+  expect(names(graph).filter(n => n.startsWith('ins'))).toEqual([
+    'ins100',
+    'ins800',
+  ])
+  expect(joined(graph, 'r3', 'r5')).toBe(true)
+  // without a pick every one folds
+  const plain = foldedVariants(rgfa(COLUMNS), 50_000, { cut: true }).graph
+  expect(names(plain).filter(n => n.startsWith('ins'))).toEqual([])
+  expect(joined(plain, 'r3', 'r5')).toBe(false)
+})
+
+test("a pick's columns count from coordinate 0, not from where the cut starts", () => {
+  // a cut from 1000 to 6000: insA at 2000 lies in [0, 2500), insB at 3000 in
+  // [2500, 5000), where columns from the cut's start would hold both in
+  // [1000, 3500)
+  const cut = [
+    ...Array.from({ length: 5 }, (_, i) =>
+      seg(`r${i + 2}`, 'ref#chr', (i + 1) * 1000, 1000, 0),
+    ),
+    ...Array.from({ length: 4 }, (_, i) => link(`r${i + 2}`, `r${i + 3}`)),
+    seg('insA', 'a#chr', 0, 300, 1),
+    link('r2', 'insA'),
+    link('insA', 'r3'),
+    seg('insB', 'b#chr', 0, 500, 1),
+    link('r3', 'insB'),
+    link('insB', 'r4'),
+  ]
+  const pick = { columnBp: 2500, rereadSpanBp: 0 }
+  const { graph } = foldedVariants(rgfa(cut), 50_000, { cut: true, pick })
+  expect(names(graph).filter(n => n.startsWith('ins'))).toEqual([
+    'insA',
+    'insB',
+  ])
+})
+
+test('a pick keeps whole a reread site whose landings span its reread width, and picks one narrower like any other', () => {
+  // TURN_CLOSED with a 5 bp allele w beside a, on a sequence of its own
+  const widened = [
+    ...TURN_CLOSED,
+    seg('w', 'alt2#chr', 0, 5, 1),
+    link('v', 'w'),
+    link('w', 'a'),
+  ]
+  const fold = (rereadSpanBp: number) =>
+    names(
+      foldedVariants(rgfa(widened), 10_000, {
+        cut: true,
+        wholeBubbles: true,
+        pick: { columnBp: 10_000, rereadSpanBp },
+      }).graph,
+    )
+  // its landings span 5 bp
+  expect(fold(5)).toContain('w')
+  expect(fold(6)).not.toContain('w')
+  expect(fold(6)).toContain('a')
+})
+
+test('a cut fold with a pick says how wide its columns were', () => {
+  const pick = columnPick(50_000)
+  expect(pick).toEqual({ columnBp: 60_000, rereadSpanBp: 200_000 })
+  const { graph } = foldedCut(rgfa(COLUMNS), 1000, { pick })
+  expect(graph.variantFold).toEqual({ belowBp: 1000, columnBp: 60_000 })
+  expect(foldedCut(rgfa(COLUMNS), 1000).graph.variantFold).toEqual({
+    belowBp: 1000,
+  })
 })

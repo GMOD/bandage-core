@@ -275,8 +275,9 @@ export interface Graph {
   // RC/FC/KC count over its length, and not a count of the walks through it
   depthStated?: boolean
   // set by foldedCut on a graph without walks that foldVariants folded: the
-  // size it folded under
-  variantFold?: { belowBp: number }
+  // size it folded under, and the width of the columns whose largest site it
+  // also kept, where it picked them (FoldPick)
+  variantFold?: { belowBp: number; columnBp?: number }
   // the sites a fold hid before the drawing, over the whole cut: those
   // foldedCut folded in a graph without walks, as the render-time collapse
   // counts sites (foldedVariants), or those a thread fold merged into the

@@ -116,6 +116,8 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `figureData(graph, layout, o)` | The same drawing as `figureSvg` as tables of coordinates, which ggbandage draws in ggplot2, each drawn row with the `mark` that painted it and the grammar's fields as columns ([Fields are table columns](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md#fields-are-table-columns)), and as `fallbacks` each stated key the drawing was made without ([Fallbacks](https://github.com/GMOD/bandage-core/blob/main/docs/spec.md#fallbacks)) |
 | `gfaFigureData(text, name, given)` | `figureData` from GFA text and a graph spec |
 | `laidOutGraph(source, name, given, nodeTable)` | The graph and the layout a graph spec asks for, from GFA text or a region read from a walk file, its `transform` run before layout, to pass to `figureSvg` or `figureData`. It throws an error for a spec the grammar does not read and a `layout.mode` that draws no nodes |
+| `PICK_COLUMN_PX` (`foldedCut`) | The px of the view each column a fold to `auto` picks a site in spans, and the px a reread site's landings span from which it is kept whole |
+| `columnPick(foldBelowBp)` (`foldedCut`) | The pick of a fold to `auto` under `foldBelowBp`, its columns as wide in bp as PICK_COLUMN_PX px of the view the fold was sized for |
 | `specFigureInputs(source, name, spec, genesOf, nodeTable)` (`specFigure`) | What bandage-figure hands `figureSvg`: the laid-out graph and the strip's walk rows, kept and sorted as `rows` says |
 <!-- prettier-ignore-end -->
 <!-- end generated: Figures -->
