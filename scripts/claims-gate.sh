@@ -31,3 +31,6 @@ pnpm pack --pack-destination "$work" > /dev/null
 tgz=$(ls "$work"/*.tgz)
 bash "$runner" "$flag" "$tgz"
 bash "$runner" "$flag" "$tgz" --hubs "$work/hubs/website"
+# The sweep reads rows, counts, hovers and headlines but not what the drawing leaves out or invents; jb2hubs' change
+# check holds HPRC's windows drawn with this tarball to the walk file and its baseline
+scripts/hubs-changes-gate.sh "$tgz"
