@@ -16,6 +16,7 @@ import {
   forceLayout,
   layoutExtent,
   loadGraph,
+  keptLoopFloor,
   loopFloor,
 } from './pipeline'
 
@@ -422,6 +423,55 @@ test('under compress a 100 kb run off the reference draws at least the loop floo
   const compressed = await ownDrawn(g, 'compress')
   expect(compressed).toBeGreaterThanOrEqual(loopFloorOf(g))
   expect(compressed).toBeLessThan((await ownDrawn(g, 'auto')) / 3)
+})
+
+test('under the proportional spread a loop a cut fold kept draws at least the kept floor, and the same loop with no fold draws its own length', async () => {
+  // 2 kb insertions every 200 kb of 10 Mb of reference: 0.2 px each drawn
+  // to scale
+  const node = (id: string, length: number, start: number, rank: number) => ({
+    id,
+    name: id,
+    length,
+    depth: 1,
+    stable: { refName: 'chr1', start, rank },
+  })
+  const reference = Array.from({ length: 50 }, (_, i) =>
+    node(`r${i}`, 200_000, i * 200_000, 0),
+  )
+  const insertions = reference.slice(1).map((_, i) => node(`a${i}`, 2000, 0, 1))
+  const g: Graph = {
+    name: 'kept',
+    nodes: [...reference, ...insertions],
+    edges: insertions.flatMap((a, i) => [
+      { from: `r${i}`, to: `r${i + 1}` },
+      { from: `r${i}`, to: a.id },
+      { from: a.id, to: `r${i + 1}` },
+    ]),
+  }
+  // each insertion's drawn length, and the reference's, in the layout's units
+  const drawn = async (laid: Graph) => {
+    const { nodePositions } = (
+      await forceLayout(laid, { layout: { engine: 'stress' } }, layoutEngine)
+    ).result
+    return {
+      shortest: insertions.reduce(
+        (least, a) => Math.min(least, arcLength(nodePositions[a.id])),
+        Infinity,
+      ),
+      reference: reference.reduce(
+        (sum, r) => sum + arcLength(nodePositions[r.id]),
+        0,
+      ),
+    }
+  }
+  const plain = await drawn(g)
+  expect(plain.shortest).toBeLessThan(keptLoopFloor() * plain.reference)
+  const kept = await drawn({ ...g, variantFold: { belowBp: 50_000 } })
+  // the engine lays a loop's length in whole segments, a little short of it
+  expect(kept.shortest).toBeGreaterThanOrEqual(
+    0.85 * keptLoopFloor() * kept.reference,
+  )
+  expect(kept.shortest).toBeGreaterThan(5 * plain.shortest)
 })
 
 test('the loop floor is sized for the fit a host passes: a narrower pane holds a longer share of the reference, the same in px', () => {

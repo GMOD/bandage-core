@@ -4,6 +4,7 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { departureTails } from './gfa/departures'
 import { gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
+import { NODE_PX } from './grammar/channels'
 import { archSeeds } from './layout/archSeeds'
 import {
   routeNodes,
@@ -28,6 +29,7 @@ import { archFlatRoutes } from './layout/routeArches'
 import { smoothChain } from './layout/smoothChains'
 import { smoothPositions } from './layout/smoothPositions'
 import { standClear } from './layout/standClear'
+import { smallSitePx } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
 import { MAX_BAND_PX } from './renderer/walkLanes'
@@ -327,11 +329,13 @@ export async function forceLayout(
   }
   const { shown, apart, deletions, routedWith } = layoutRuns(graph, s.deletions)
   const unpadded = routedWith([])
+  const kept = given.variantFold ? keptLoopFloor(sized) : 0
   const scaledAs = layoutScaling(
     unpadded.runs,
     spread,
     loopFloor(sized),
     perMegabase,
+    kept,
   )
   const runDrawn = new Map(
     scaledAs.nodes.map(n => [n.id, drawnNodeLength(scaledAs.opts, n.length)]),
@@ -355,7 +359,7 @@ export async function forceLayout(
   const engineScaling =
     runs === unpadded.runs
       ? scaledAs
-      : layoutScaling(runs, spread, loopFloor(sized), perMegabase)
+      : layoutScaling(runs, spread, loopFloor(sized), perMegabase, kept)
   const drawnOf = drawnLengthOf(runs, spread, perMegabase)
   const drawnTotal = (nodes: readonly GraphNode[]) =>
     nodes.reduce(
@@ -553,6 +557,14 @@ export function layoutExtent(
 // pane.
 export function loopFloor(fit?: FitSize) {
   return (Math.PI * MAX_BAND_PX) / fitRoom(fitOrAssumed(fit)).width
+}
+
+// A site a cut's fold kept is drawn whatever its size (levelOfDetail's
+// collapse leaves it), as a loop at least the size under which the collapse
+// folds one at the default tube: the share of the reference that is, as the
+// fit lays the reference across the pane
+export function keptLoopFloor(fit?: FitSize) {
+  return smallSitePx(NODE_PX) / fitRoom(fitOrAssumed(fit)).width
 }
 
 export { clampZoom }

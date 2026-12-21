@@ -2138,7 +2138,7 @@ test('the key names the sites a drawing folds in one line, and has none for a sk
 // The hosted tier at chr1:1-30 Mb: the cut's fold left the drawing nothing to
 // collapse, and the key said nothing of the alleles it folded. x, 100 bp,
 // folds under 500 bp; the drawing draws the reference whole
-test('the sites a fold of a graph without walks hid in its region are counted in the hidden line, with those the drawing collapses', () => {
+test('the sites a fold of a graph without walks hid in its region are counted in the hidden line, and those it kept under the collapse are drawn', () => {
   const cut = foldedCut(
     loadGraph(
       [
@@ -2159,11 +2159,11 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(texts(cut).filter(text => text.includes('hidden'))).toEqual([
     '1 variant under 500 bp hidden',
   ])
-  // two sites the drawing collapses under 12 bp, at 1,000 and 1,501 bp, and
-  // three the fold hid, at 100, 200-300 and 1,700 bp: one line, the larger of
-  // the two sizes where a site the fold hid is in view
+  // three sites the fold hid, at 100, 200-300 and 1,700 bp; the two the
+  // drawing would collapse under 12 bp, at 1,000 and 1,501 bp, the cut's fold
+  // kept, so the drawing draws them
   const refName = SMALL.nodes[0]!.stable!.refName
-  const hiddenLine = (belowBp: number, view?: Bounds) => {
+  const keyLines = (belowBp: number, view?: Bounds) => {
     const hiding: Graph = {
       ...SMALL,
       variantFold: { belowBp },
@@ -2181,20 +2181,12 @@ test('the sites a fold of a graph without walks hid in its region are counted in
       .flatMap(s => s.entries.map(e => e.text))
       .filter(text => text.includes('hidden'))
   }
-  expect(hiddenLine(8)).toEqual([
-    '5 variants under 12 bp hidden, 1 in most haplotypes',
-  ])
-  expect(hiddenLine(500)).toEqual([
-    '5 variants under 500 bp hidden, 1 in most haplotypes',
-  ])
-  const collapsedOnly = { minX: 900, maxX: 1600, minY: -1000, maxY: 1000 }
-  expect(hiddenLine(500, collapsedOnly)).toEqual([
-    '2 variants under 12 bp hidden, 1 in most haplotypes',
-  ])
+  expect(keyLines(8)).toEqual(['3 variants under 8 bp hidden'])
+  expect(keyLines(500)).toEqual(['3 variants under 500 bp hidden'])
+  const keptOnly = { minX: 900, maxX: 1600, minY: -1000, maxY: 1000 }
+  expect(keyLines(500, keptOnly)).toEqual([])
   const hiddenOnly = { minX: 50, maxX: 350, minY: -1000, maxY: 1000 }
-  expect(hiddenLine(500, hiddenOnly)).toEqual([
-    '2 variants under 500 bp hidden',
-  ])
+  expect(keyLines(500, hiddenOnly)).toEqual(['2 variants under 500 bp hidden'])
 })
 
 // what a host says outside the key of the nodes and skips a drawing folds

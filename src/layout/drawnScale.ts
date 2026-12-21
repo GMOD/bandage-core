@@ -228,11 +228,18 @@ function shareOut(total: number, bps: number[]) {
 // The law and the floor take a loop's whole bp, and its runs split what it
 // draws by bp. Run by run, a loop of many short runs outdraws one long run, as
 // the law is concave and each run is floored on its own.
+//
+// `keptFloor`, under the proportional law, is the share of the reference's
+// drawn length every loop is drawn at least: a cut's fold kept each site
+// standing to be drawn (Graph.variantFold), and a loop shorter than a few px
+// would draw none. A loop under it is lifted to it, its runs sharing it by bp,
+// and every other node keeps its proportional length.
 export function layoutScaling(
   graph: Graph,
   spread: NodeLengthSpread = PROPORTIONAL_SPREAD,
   loopFloor = 0,
   perMegabase?: number,
+  keptFloor = 0,
 ): LayoutScaling {
   const { law, minNodeLength } = spread
   const opts = bandageAutoScale(graph, minNodeLength, perMegabase)
@@ -240,9 +247,11 @@ export function layoutScaling(
   // against, and it is already exactly what `bandageAutoScale` expresses, so it
   // keeps the untransformed path rather than round-tripping through a rounding
   // step FMMM would be free to amplify. Every floor-based spread comes through
-  // here too, unchanged.
+  // here too, unchanged, save a loop under `keptFloor`.
   if (isProportional(law)) {
-    return { nodes: graph.nodes, opts }
+    return keptFloor > 0
+      ? keptLoopsLifted(graph, opts, keptFloor)
+      : { nodes: graph.nodes, opts }
   }
   const drawn = drawnLengthFor(graph, law)
   const floor =
@@ -277,6 +286,48 @@ export function layoutScaling(
       // rather than a stack: the law has already lifted the small end, and a
       // floor on top of it would flatten exactly what it just spread.
       minimumNodeLength: BANDAGE_MINIMUM_NODE_LENGTH,
+    },
+  }
+}
+
+// The proportional scaling with each loop drawn at least `keptFloor` of the
+// reference's drawn length; the graph's own nodes where no loop is under it
+function keptLoopsLifted(
+  graph: Graph,
+  opts: BandageScaleOpts,
+  keptFloor: number,
+): LayoutScaling {
+  const drawn = (bp: number) => drawnNodeLength(opts, bp)
+  const floor =
+    keptFloor *
+    graph.nodes
+      .filter(isBackbone)
+      .reduce((sum, node) => sum + drawn(node.length), 0)
+  const lifted = new Map<string, number>()
+  for (const loop of loopsOf(graph)) {
+    if (loop.reduce((sum, node) => sum + drawn(node.length), 0) < floor) {
+      const shares = shareOut(
+        floor,
+        loop.map(node => node.length),
+      )
+      loop.forEach((node, k) => {
+        lifted.set(node.id, Math.max(shares[k]!, drawn(node.length)))
+      })
+    }
+  }
+  if (lifted.size === 0) {
+    return { nodes: graph.nodes, opts }
+  }
+  return {
+    nodes: graph.nodes.map(node => ({
+      ...node,
+      length: Math.round(
+        (lifted.get(node.id) ?? drawn(node.length)) * LAYOUT_LENGTH_PRECISION,
+      ),
+    })),
+    opts: {
+      ...opts,
+      nodeLengthPerMegabase: 1_000_000 / LAYOUT_LENGTH_PRECISION,
     },
   }
 }

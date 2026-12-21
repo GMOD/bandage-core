@@ -701,11 +701,14 @@ function foldOf(
     const [refName] = unit.refNames
     const px = foldLinePx(unit.bp, deepestPxPerBp, smallPx)
     // a site a route can read part of twice is drawn whatever its bp, since a
-    // route there can run longer than any size the key would state
+    // route there can run longer than any size the key would state; so is
+    // every site a cut's fold kept (Graph.variantFold), which chose it to be
+    // drawn, and the layout draws it at least a loop's size (layoutScaling)
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
       : !unit.rereads &&
         !unit.walkEvent &&
+        !graph.variantFold &&
         unit.bp * pxPerBp < px &&
         unit.bp * deepestPxPerBp >= px
     if (

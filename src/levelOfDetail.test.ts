@@ -2490,3 +2490,33 @@ test('a graph without walks draws at any scale a site a route can read twice, an
   expect(folded(open)).toEqual(site)
   expect(open.collapsed?.sites.map(s => s.bp)).toEqual([118])
 })
+
+test('a site a cut fold kept is drawn at any scale, and the same site in a graph no fold cut collapses', () => {
+  const lines = [
+    'S\tr1\t*\tLN:i:1000\tSN:Z:chr\tSO:i:0\tSR:i:0',
+    'S\tr2\t*\tLN:i:5\tSN:Z:chr\tSO:i:1000\tSR:i:0',
+    'S\tr3\t*\tLN:i:1000\tSN:Z:chr\tSO:i:1005\tSR:i:0',
+    'S\ta\t*\tLN:i:100\tSN:Z:alt\tSO:i:0\tSR:i:1',
+    'L\tr1\t+\tr2\t+\t0M',
+    'L\tr2\t+\tr3\t+\t0M',
+    'L\tr1\t+\ta\t+\t0M',
+    'L\ta\t+\tr3\t+\t0M',
+  ]
+  const graph = gfaGraph(lines.join('\n'))
+  const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
+  const positions = {
+    [id('r1')]: at(0, 1000),
+    [id('r2')]: at(1000, 1005),
+    [id('r3')]: at(1005, 2005),
+    [id('a')]: at(1000, 1005, 1),
+  }
+  // 105 bp at 0.01 px a bp is a px
+  expect(folded(build(graph, positions, 0.01))).toEqual([id('a')])
+  const kept = build(
+    { ...graph, variantFold: { belowBp: 50 } },
+    positions,
+    0.01,
+  )
+  expect(kept.collapsed?.sites).toEqual([])
+  expect(drawnNodes(kept).has(id('a'))).toBe(true)
+})
