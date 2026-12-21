@@ -122,7 +122,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     "an arrow tip where a line's sequence continues outside the region",
   'strip.show': 'the reference strip over a drawing in a linear view',
   'strip.tiers.show':
-    "touching blocks on the reference strip alternate between two tiers, as a feature track stacks features that would touch, while the blocks on screen are wide enough to read one by one; false draws every block in one band",
+    'touching blocks on the reference strip alternate between two tiers, as a feature track stacks features that would touch, while the blocks on screen are wide enough to read one by one; false draws every block in one band',
   'axis.show':
     'a scale bar at the lower right, on a layout whose x is reference bp',
   'axis.ticks.show':
