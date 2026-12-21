@@ -17,6 +17,7 @@ import {
   OTHER_INSERTIONS_KEY,
   RAMP_KEY_STOPS,
   DRAWN_LARGER,
+  STRIP_TICKS,
   absentHaplotypesText,
   chosenHaplotypesText,
   drawnMarks,
@@ -179,6 +180,17 @@ const keys = (g: Graph, s?: Scene, o?: Partial<GraphKeyOptions>) =>
   entries(g, s, o).map(entry => entry.key)
 const lifting = (g: Graph, walks: string[]) =>
   walkLift(g, drawnSpec(g, { walks: walks.map(name => ({ name })) }))
+
+test("under a host's ruler the ramp is followed by what the strip's ticks are, and nowhere else", () => {
+  const keyed = (o?: Partial<GraphKeyOptions>) =>
+    texts(graph, { spec: BY_POSITION }, o).slice(0, 2)
+  expect(keyed({ stripTicks: true })[1]).toBe(STRIP_TICKS)
+  expect(texts(graph, { spec: BY_POSITION })).not.toContain(STRIP_TICKS)
+  // no ramp, no strip line
+  expect(texts(graph, undefined, { stripTicks: true })).not.toContain(
+    STRIP_TICKS,
+  )
+})
 
 test("the ramp names the reference and its span, the region's contig after the backbone's sample", () => {
   const [ramp] = entries(
