@@ -56,6 +56,7 @@ import {
   nearby,
   stepHeads,
   stepOver,
+  SAME_STRETCH_PX,
   stepOverSameStretch,
   stepRuns,
 } from './inversionSteps'
@@ -2193,6 +2194,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
                 // the walk skips reference at the run's edge, its thread is
                 // absent there. A link to a node off the reference, an
                 // insertion at the edge, is drawn
+                // the walk starts at the run, or ends at it
+                open: {
+                  first: before === undefined,
+                  last: after === undefined,
+                },
                 turns: [
                   ...(before?.onReference &&
                   endOf(before.id)! <= steps.at(-1)!.start!
@@ -2282,9 +2288,18 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       run.strokes.flatMap(({ points }) =>
         [points[0]!, points.at(-1)!].map(toPx),
       )
+    // Runs over one stretch, their spans within a few px, go the lower on the
+    // screen first: a step stands up the screen and the next beside it
+    // further up, so the threads keep the order they lie in along the band
+    const lowestY = (ends: readonly Point[]) => maxOf(ends.map(p => p.y))
     const shortestFirst = runs
       .map(run => ({ run, ends: endsOf(run) }))
-      .toSorted((a, b) => spanOf(a.ends) - spanOf(b.ends))
+      .toSorted((a, b) => {
+        const by = spanOf(a.ends) - spanOf(b.ends)
+        return Math.abs(by) <= SAME_STRETCH_PX
+          ? lowestY(b.ends) - lowestY(a.ends)
+          : by
+      })
     for (const { run, ends } of shortestFirst) {
       const { lane } = run
       const own = new Set(run.steps.map(({ id }) => id))
@@ -2309,9 +2324,23 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       // past two threads, one stepped above and one below, beyond them
       const beside = stepOverSameStretch(steps, ends)
       const step = beside
-        ? stepOver(over, others, unlit, band, beside)
-        : (stepOver(over, [...others, ...placed], unlit, band) ??
-          stepOver(over, others, unlit, [...band, ...placed]))
+        ? stepOver(over, others, unlit, band, beside, run.open)
+        : (stepOver(
+            over,
+            [...others, ...placed],
+            unlit,
+            band,
+            undefined,
+            run.open,
+          ) ??
+          stepOver(
+            over,
+            others,
+            unlit,
+            [...band, ...placed],
+            undefined,
+            run.open,
+          ))
       if (!step) {
         continue
       }

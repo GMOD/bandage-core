@@ -94,7 +94,7 @@ const STEP_LEVEL_PX = 12
 // the white between two threads' steps over one stretch
 const BESIDE_GAP_PX = 1.5
 // how far apart two runs' ends may lie along the band and be one stretch
-const SAME_STRETCH_PX = 4
+export const SAME_STRETCH_PX = 4
 // how far outside a run's end a lit thread's head stands, and how much further
 // along the next thread's, where the two would touch
 const OUTSIDE_PX = 25
@@ -248,6 +248,10 @@ export function stepOver(
   // the one inversion: this one stands beside it, as the two lie side by side
   // along the band, where a level of its own would read as a second inversion
   beside?: Step,
+  // the walk starts at the run's first node, or ends at its last: the step
+  // has no side there, where no link brings the thread up from the band or
+  // takes it back, and stops at its top as the walk does
+  open: { first?: boolean; last?: boolean } = {},
 ): Step | undefined {
   const lines = run.map(p => (p.back ? p.points.toReversed() : p.points))
   const line = lines.flat()
@@ -269,6 +273,19 @@ export function stepOver(
   const halfWidth = run.reduce((most, p) => Math.max(most, p.halfWidth), 0)
   // a short run's sides stand straight up, so its step is as long as it is
   const lean = Math.max(0, Math.min(LEAN_PX, (length - 2 * STEP_HEAD_PX) / 2))
+  // the step's corners `lift` off the band to `side`, its sides `leans` along
+  const cornersAt = (side: Point, lift: number, leans: number): Corner[] => {
+    const from = open.first ? 0 : leans
+    const to = open.last ? length : length - leans
+    return [
+      ...(open.first ? [] : [{ ...first, s: 0 }]),
+      { ...plus(plus(first, way, from), side, lift), s: from },
+      { ...plus(plus(first, way, to), side, lift), s: to },
+      ...(open.last ? [] : [{ ...last, s: length }]),
+    ]
+  }
+  const topOf = (corners: readonly Corner[]) =>
+    [corners[open.first ? 0 : 1]!, corners[open.first ? 1 : 2]!] as const
   // over the band first, further out where a line is in the way there, as an
   // unlit inversion's lanes stack; under it only where every level over is
   // taken, since under the band is where an insertion's loop hangs
@@ -290,24 +307,16 @@ export function stepOver(
     // a step over another's stands on straight sides, clear of the lower
     // one's leaning ones
     const leans = level === 0 ? lean : 0
-    const corners: Corner[] = [
-      { ...first, s: 0 },
-      { ...plus(plus(first, way, leans), side, lift), s: leans },
-      {
-        ...plus(plus(first, way, length - leans), side, lift),
-        s: length - leans,
-      },
-      { ...last, s: length },
-    ]
-    const top = [corners[1]!, corners[2]!] as const
+    const corners = cornersAt(side, lift, leans)
+    const top = topOf(corners)
     // its sides from the first level up, which a step under it must not lie
     // across: a step nested in a longer one's stretch finds no level over it
     const sides =
       level === 0
         ? []
         : ([
-            [plus(first, side, clear), corners[1]!],
-            [plus(last, side, clear), corners[2]!],
+            [plus(first, side, clear), top[0]],
+            [plus(last, side, clear), top[1]],
           ] as const)
     return {
       corners,
@@ -324,16 +333,8 @@ export function stepOver(
     const off = dot(minus(beside!.top[0], first), up)
     const side = off < 0 ? down : up
     const lift = Math.abs(off) + beside!.halfWidth + halfWidth + BESIDE_GAP_PX
-    const corners: Corner[] = [
-      { ...first, s: 0 },
-      { ...plus(plus(first, way, lean), side, lift), s: lean },
-      {
-        ...plus(plus(first, way, length - lean), side, lift),
-        s: length - lean,
-      },
-      { ...last, s: length },
-    ]
-    return { corners, top: [corners[1]!, corners[2]!] as const }
+    const corners = cornersAt(side, lift, lean)
+    return { corners, top: topOf(corners) }
   }
   const chosen = beside
     ? together()

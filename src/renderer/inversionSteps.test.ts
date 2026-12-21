@@ -133,13 +133,18 @@ test.each(INVERTED)(
       const lane = plain
         .filter(l => l.walk === walk && ids.has(l.id))
         .flatMap(l => l.points)
-      for (const pick of [least, most]) {
+      // the step reaches each end of the run along the band, and stands on
+      // the lane there, except at an end the walk itself starts or stops at,
+      // where it stops at its top: at least one end is a foot
+      const feet = [least, most].map(pick => {
         const x = pick(lane.map(p => p.x))
         const onLane = lane.find(p => p.x === x)!
-        expect(
-          least(own.map(p => Math.hypot(p.x - onLane.x, p.y - onLane.y))),
-        ).toBeLessThan(1)
-      }
+        expect(least(own.map(p => Math.abs(p.x - onLane.x)))).toBeLessThan(1)
+        return (
+          least(own.map(p => Math.hypot(p.x - onLane.x, p.y - onLane.y))) < 1
+        )
+      })
+      expect(feet.some(Boolean)).toBe(true)
     }
   },
 )
@@ -525,4 +530,48 @@ test('two threads through one inversion step together, side by side as they lie 
   const apart = Math.abs(a!.top - b!.top) - a!.halfWidth - b!.halfWidth
   expect(apart).toBeGreaterThan(0)
   expect(apart).toBeLessThan(4)
+})
+
+test('two threads through one inversion keep in their step the order they lie in along the band', () => {
+  const drawn = drawnWindow('chr21-40.03', STEP)
+  const all = lanes(drawn)
+  const walks = [...new Set(all.filter(s => s.stepped).map(s => s.walk))]
+  const bandY = (walk: number) =>
+    all.find(s => !s.stepped && s.walk === walk)!.points[0]!.y
+  const topY = (walk: number) =>
+    least(
+      all
+        .filter(s => s.stepped && s.walk === walk)
+        .flatMap(s => s.points.map(p => p.y)),
+    )
+  const [upper, lower] = walks.toSorted((a, b) => bandY(a) - bandY(b))
+  expect(bandY(upper!)).toBeLessThan(bandY(lower!))
+  expect(topY(upper!)).toBeLessThan(topY(lower!))
+})
+
+test('a step over a run its walk ends in stops at its top, with no side back down to the band', () => {
+  const drawn = drawnWindow('chr12-86.85', STEP)
+  const all = lanes(drawn)
+  const stepped = all.filter(s => s.stepped)
+  const reach = (walk: number) => {
+    const xs = stepped
+      .filter(s => s.walk === walk)
+      .flatMap(s => s.points.map(p => p.x))
+    return most(xs) - least(xs)
+  }
+  const [inner, outer] = [...new Set(stepped.map(s => s.walk))].toSorted(
+    (a, b) => reach(a) - reach(b),
+  )
+  const band = (walk: number) =>
+    all.find(s => !s.stepped && s.walk === walk)!.points[0]!.y
+  // how many of a walk's step points stand on its own lane along the band
+  const feet = (walk: number) =>
+    stepped
+      .filter(s => s.walk === walk)
+      .flatMap(s => s.points)
+      .filter(p => Math.abs(p.y - band(walk)) < 0.5).length
+  // the walk that reads the whole stretch leaves the band and returns to it;
+  // the one that ends in it only leaves
+  expect(feet(outer!)).toBe(2)
+  expect(feet(inner!)).toBe(1)
 })
