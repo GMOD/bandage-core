@@ -1,8 +1,10 @@
 import { el, elOf } from '../el'
 import { walkLaneWidthPx } from '../nodeWidths'
+import { LINE_CASING_PX } from '../renderer/walkLanes'
 import { polylinePx, svgPath } from '../util/geometry'
 
 import type { El } from '../el'
+import type { RenderBatch } from '../renderer/types'
 import type { NodeSegment } from '../types'
 import type { AxisScale } from '../util/geometry'
 import type { GeneModel, GenePin } from './genePins'
@@ -34,7 +36,7 @@ export interface ExonStretch {
   // the stretch's path, in whatever units the tree is drawn in
   d: string
   // where the outline ends flat, the path of what it leaves open inside, short
-  // of `d` by a line's width at each end, and empty under ticks alone
+  // of `d` by a line's width at each end
   hole?: string
   // the width the outline clears, in px: the node's ink and a gap round it
   inner: number
@@ -82,8 +84,9 @@ const gapPx = (
 // would touch, or leave less than a line's width between them
 const JOIN_PX = 3 * EXON_LINE_PX
 // A run shorter on screen than this shows too little of the node inside its
-// outline to read as a box, and is drawn as a solid tick across the node
-const MIN_HOLE_PX = EXON_LINE_PX
+// outline to read as a box, and is opened to it about its middle, so every
+// exon reads as the same hollow box, the shortest as one of this width inside
+const MIN_HOLE_PX = 3
 
 // A stretch without its corners within `px` on screen of either end, where a
 // stroke twice that wide would fan out round them across its flat end. One
@@ -128,6 +131,17 @@ function runOn(
   ]
 }
 
+// A stretch shorter on screen than MIN_HOLE_PX run on past each end to it
+function opened(
+  stretch: NodeSegment[],
+  scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) {
+  const px = polylinePx(stretch, scale.scaleX, scale.scaleY)
+  return px < MIN_HOLE_PX
+    ? runOn(stretch, (MIN_HOLE_PX - px) / 2, scale)
+    : stretch
+}
+
 // A node's exon stretches as drawn at `scale`: neighbours under JOIN_PX apart
 // on screen are joined, end to start, into one
 export function stretchesAtScale(
@@ -153,8 +167,8 @@ export function stretchesAtScale(
  * The stretches of node under exons
  *
  * At a `scale`, layout units to px, an outline ends where its exons do: a box
- * across the node, its ends flat, or a solid tick where the exons are too short
- * on screen to show the node inside one. Exons whose outlines would touch are
+ * across the node, its ends flat, opened about its middle to MIN_HOLE_PX where
+ * the exons are shorter on screen, so every box is hollow. Exons whose outlines would touch are
  * outlined as one (stretchesAtScale). With no scale each exon is outlined on
  * its own with round ends, which reach past it by half the outline's width.
  *
@@ -178,7 +192,9 @@ export function exonStretches(
       const drawn = scale ? stretchesAtScale(stretches, scale) : stretches
       const inner = innerPx(nodeId)
       const ended = scale
-        ? drawn.map(line => squared(line, inner / 2 + linePx, scale))
+        ? drawn.map(line =>
+            opened(squared(line, inner / 2 + linePx, scale), scale),
+          )
         : drawn
       const path = (lines: NodeSegment[][]) =>
         pathOf(lines.map(svgPath).join(''))
@@ -188,17 +204,7 @@ export function exonStretches(
           d: scale
             ? path(ended.map(line => runOn(line, linePx, scale)))
             : pathOf(d),
-          ...(scale
-            ? {
-                hole: path(
-                  ended.filter(
-                    line =>
-                      polylinePx(line, scale.scaleX, scale.scaleY) >=
-                      Math.max(MIN_HOLE_PX, linePx),
-                  ),
-                ),
-              }
-            : {}),
+          ...(scale ? { hole: path(ended) } : {}),
           inner,
           gene,
           nodeId,
@@ -207,6 +213,122 @@ export function exonStretches(
       ]
     }),
   )
+}
+
+/**
+ * A path the exon outlines are cut along, in the units their stretches are
+ * drawn in, `width` px wide
+ *
+ * @category Genes and variants
+ */
+export interface ExonCut {
+  d: string
+  width: number
+}
+
+// the points a link's curve is followed by, a cubic's
+const CUT_STEPS = 8
+
+// a lifted walk's line under threads.mark 'line', as the renderer cases it
+const lined = (s: { walk?: number; mark: string; faded?: true }) =>
+  s.walk !== undefined && s.mark === 'lane' && s.faded !== true
+
+// the box round `points` grown by `px` on screen each way, in layout units
+function boxOf(
+  points: readonly NodeSegment[],
+  px: number,
+  { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const p of points) {
+    minX = Math.min(minX, p.x)
+    minY = Math.min(minY, p.y)
+    maxX = Math.max(maxX, p.x)
+    maxY = Math.max(maxY, p.y)
+  }
+  return {
+    minX: minX - px / scaleX,
+    maxX: maxX + px / scaleX,
+    minY: minY - px / scaleY,
+    maxY: maxY + px / scaleY,
+  }
+}
+
+/**
+ * Under threads.mark 'line', each lifted walk's line and its casing where it
+ * passes an exon outline, for exonOutlineTree to cut the outlines along, so
+ * the line runs on unbroken over the boxes as if they lay under it
+ *
+ * `scale` takes layout units to px; a line passing within its own width and
+ * an outline's of an outlined stretch is cut. `pathOf` maps a path in layout
+ * units as exonStretches' does.
+ *
+ * @category Genes and variants
+ */
+export function exonCuts(
+  batch:
+    Pick<RenderBatch, 'casedLines' | 'nodeStrokes' | 'edgeCurves'> | undefined,
+  outlines: readonly Pick<ExonStretch, 'stretches' | 'inner'>[],
+  scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+  pathOf: (d: string) => string = d => d,
+  linePx = EXON_LINE_PX,
+): ExonCut[] {
+  if (batch?.casedLines !== true || outlines.length === 0) {
+    return []
+  }
+  // each outline's box in layout units, as far as a line's casing reaching
+  // into it could lie from the stretch
+  const boxes = outlines.flatMap(({ stretches, inner }) =>
+    stretches.map(stretch =>
+      boxOf(stretch, inner / 2 + linePx + 2 * LINE_CASING_PX, scale),
+    ),
+  )
+  const cuts: ExonCut[] = []
+  const cut = (points: NodeSegment[], halfWidth: number) => {
+    const reach = halfWidth + LINE_CASING_PX
+    const box = boxOf(points, reach, scale)
+    if (
+      points.length > 0 &&
+      boxes.some(
+        b =>
+          b.minX <= box.maxX &&
+          box.minX <= b.maxX &&
+          b.minY <= box.maxY &&
+          box.minY <= b.maxY,
+      )
+    ) {
+      cuts.push({ d: pathOf(svgPath(points)), width: 2 * reach })
+    }
+  }
+  for (const s of batch.nodeStrokes) {
+    if (lined(s)) {
+      cut(s.points, s.thickness)
+    }
+  }
+  for (const e of batch.edgeCurves) {
+    if (lined(e) && e.curves.length > 0) {
+      const points = [{ x: e.curves[0]!.x0, y: e.curves[0]!.y0 }]
+      for (const c of e.curves) {
+        for (let k = 1; k <= CUT_STEPS; k++) {
+          const t = k / CUT_STEPS
+          const u = 1 - t
+          const a = u * u * u
+          const b = 3 * u * u * t
+          const d = 3 * u * t * t
+          const f = t * t * t
+          points.push({
+            x: a * c.x0 + b * c.cx0 + d * c.cx1 + f * c.x1,
+            y: a * c.y0 + b * c.cy0 + d * c.cy1 + f * c.y1,
+          })
+        }
+      }
+      cut(points, e.thickness)
+    }
+  }
+  return cuts
 }
 
 /**
@@ -249,7 +371,9 @@ export function outlinedCopies<P extends Pick<GenePin, 'onReference'>>(
  * The outlines over a `width` by `height` px drawing, as a mask cut from a wash
  * of the exon colour. `transform` takes paths in layout units to px, and their
  * strokes keep their px widths under it. `linePx` is the outline's line, as
- * `exonStretches` was given it, and `opacity` the wash's.
+ * `exonStretches` was given it, and `opacity` the wash's. Each of `cuts`,
+ * exonCuts', is cut from the outlines, so a walk's line and its casing lie
+ * over them unbroken.
  *
  * @category Genes and variants
  */
@@ -262,6 +386,7 @@ export function exonOutlineTree(
     transform?: string
     linePx?: number
     opacity?: number
+    cuts?: readonly ExonCut[]
   },
 ): El | undefined {
   if (stretches.length === 0) {
@@ -307,6 +432,17 @@ export function exonOutlineTree(
               const d = s.hole ?? s.d
               return d ? [stroke(s, d, '#000', s.inner)] : []
             }),
+            (o.cuts ?? []).map(c =>
+              el('path', {
+                d: c.d,
+                fill: 'none',
+                stroke: '#000',
+                'stroke-width': c.width,
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round',
+                'vector-effect': o.transform ? 'non-scaling-stroke' : undefined,
+              }),
+            ),
           ),
       ),
     ),

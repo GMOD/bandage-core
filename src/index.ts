@@ -512,12 +512,13 @@ export type { UnlabelledPlaceholders } from './graphLabels'
 export {
   EXON_COLOR,
   EXON_LINE_PX,
+  exonCuts,
   exonOutlineStyle,
   exonOutlineTree,
   exonStretches,
   outlinedCopies,
 } from './genes/exonOutline'
-export type { ExonStretch } from './genes/exonOutline'
+export type { ExonCut, ExonStretch } from './genes/exonOutline'
 export { genePins } from './genes/genePins'
 export { genesOverNode, hasGeneSymbol, namedGenePins } from './genes/geneNames'
 export type { NamedGenePin } from './genes/geneNames'

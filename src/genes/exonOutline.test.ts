@@ -4,6 +4,7 @@ import { serializeEl } from '../el'
 import { polylinePx } from '../util/geometry'
 import {
   EXON_COLOR,
+  exonCuts,
   exonOutlineStyle,
   exonOutlineTree,
   exonStretches,
@@ -11,6 +12,7 @@ import {
 } from './exonOutline'
 import { genePins } from './genePins'
 
+import type { NodeStroke } from '../renderer/types'
 import type { Graph } from '../types'
 import type { GenePin } from './genePins'
 
@@ -162,11 +164,11 @@ describe('exonStretches', () => {
       expect(hole).toBe('M25,0L50,0M100,0L125,0')
     })
 
-    it('draws exons too short to show the node inside as a tick two lines wide', () => {
+    it('opens exons too short to show the node inside to a hollow box 3 px inside', () => {
       const { d, hole } = outlineAt(1000)
       const px = scaleAt(1000).scaleX
-      expect(hole).toBe('')
-      expect((xs(d).at(-1)! - xs(d)[0]!) * px).toBeCloseTo(0.4 + 4)
+      expect((xs(hole!).at(-1)! - xs(hole!)[0]!) * px).toBeCloseTo(3)
+      expect((xs(d).at(-1)! - xs(d)[0]!) * px).toBeCloseTo(3 + 4)
     })
 
     const bent = (points: { x: number; y: number }[]) =>
@@ -204,7 +206,7 @@ describe('exonStretches', () => {
       ).toBe('M0,0L150,5L300,0')
     })
 
-    it('gives a stretch of no length a tick along x', () => {
+    it('gives a stretch of no length a hollow box along x', () => {
       const [s] = exonStretches(
         [pin([{ nodeId: 'a+', d: 'M10,5', stretches: [[{ x: 10, y: 5 }]] }])],
         () => 3,
@@ -213,10 +215,10 @@ describe('exonStretches', () => {
         undefined,
         { scaleX: 2, scaleY: 2 },
       )
-      expect(s).toMatchObject({ d: 'M9,5L11,5', hole: '' })
+      expect(s).toMatchObject({ d: 'M8.25,5L11.75,5', hole: 'M9.25,5L10.75,5' })
     })
 
-    it('draws flat ends at a scale, and no hole in a tick', () => {
+    it('draws flat ends at a scale, and a hole in every box', () => {
       const svg = (bpPerPx: number) =>
         serializeEl(
           exonOutlineTree([outlineAt(bpPerPx)], {
@@ -227,7 +229,7 @@ describe('exonStretches', () => {
         )
       expect(svg(10)).toContain('stroke-linecap="butt"')
       expect(svg(10)).toContain('#000')
-      expect(svg(1000)).not.toContain('#000')
+      expect(svg(1000)).toContain('#000')
     })
 
     it('outlines exons whose outlines would touch as one', () => {
@@ -286,6 +288,103 @@ describe('exonStretches', () => {
         ],
       ])
     })
+  })
+})
+
+describe('exonCuts', () => {
+  const outline = {
+    inner: 10,
+    stretches: [
+      [
+        { x: 100, y: 0 },
+        { x: 110, y: 0 },
+      ],
+    ],
+  }
+  const lane = (x0: number, x1: number, extra: Partial<NodeStroke> = {}) => ({
+    points: [
+      { x: x0, y: 3 },
+      { x: x1, y: 3 },
+    ],
+    mark: 'lane' as const,
+    thickness: 1.5,
+    color: 0,
+    walk: 0,
+    ...extra,
+  })
+  const iso = { scaleX: 1, scaleY: 1 }
+
+  it("cuts the outlines along each walk's line that passes one, as wide as its casing", () => {
+    const cuts = exonCuts(
+      {
+        casedLines: true,
+        nodeStrokes: [
+          lane(0, 200),
+          lane(300, 400),
+          lane(0, 200, { faded: true }),
+          { ...lane(0, 200), mark: 'node', walk: undefined },
+        ],
+        edgeCurves: [],
+      },
+      [outline],
+      iso,
+    )
+    expect(cuts).toEqual([{ d: 'M0,3L200,3', width: 6 }])
+  })
+
+  it("follows a link's curve", () => {
+    const [cut] = exonCuts(
+      {
+        casedLines: true,
+        nodeStrokes: [],
+        edgeCurves: [
+          {
+            curves: [
+              {
+                x0: 90,
+                y0: 0,
+                cx0: 95,
+                cy0: 0,
+                cx1: 100,
+                cy1: 0,
+                x1: 120,
+                y1: 0,
+              },
+            ],
+            mark: 'lane',
+            thickness: 1.5,
+            color: 0,
+            walk: 1,
+          },
+        ],
+      },
+      [outline],
+      iso,
+    )
+    expect(cut!.d.split('L')).toHaveLength(9)
+  })
+
+  it('cuts nothing but under threads.mark line', () => {
+    expect(
+      exonCuts({ nodeStrokes: [lane(0, 200)], edgeCurves: [] }, [outline], iso),
+    ).toEqual([])
+  })
+
+  it("lays each cut in the mask over the outlines' holes", () => {
+    const svg = serializeEl(
+      exonOutlineTree(
+        [{ key: 'k', d: 'M0,0L10,0', hole: 'M2,0L8,0', inner: 8 }],
+        {
+          id: 'm',
+          width: 100,
+          height: 50,
+          cuts: [{ d: 'M0,3L200,3', width: 6 }],
+        },
+      )!,
+    )
+    expect(svg).toMatch(
+      /stroke="#000" stroke-width="8".*d="M0,3L200,3" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round"/,
+    )
   })
 })
 

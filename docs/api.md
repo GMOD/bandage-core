@@ -169,6 +169,7 @@ lists the strings.
 | `graphBubbles(graph, span)` | The graph's bubbles (variant sites), found along the reference, or as superbubbles without one |
 | `EXON_COLOR` | The gold of the exon outlines |
 | `EXON_LINE_PX` | The px width of an exon outline's line |
+| `exonCuts(batch, outlines, scale, pathOf, linePx)` | Under threads.mark 'line', each lifted walk's line and its casing where it passes an exon outline, for exonOutlineTree to cut the outlines along, so the line runs on unbroken over the boxes as if they lay under it |
 | `exonOutlineStyle(genes)` | The exon outlines' look a spec states: `genes.encoding.strokeWidth`, the line's px, and `genes.encoding.opacity` |
 | `exonOutlineTree(stretches, o)` | The gold outlines round `exonStretches` as an element tree |
 | `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale, linePx)` | The stretches of node under exons |

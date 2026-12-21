@@ -8,6 +8,7 @@ import {
 } from './facetGrid'
 import { figureFit, figureScene, shownGenes } from './figureScene'
 import {
+  exonCuts,
   exonOutlineStyle,
   exonOutlineTree,
   exonStretches,
@@ -486,7 +487,10 @@ export function figureSvg(
     labels: LabelLayout,
     w: number,
     h: number,
-    batch: Pick<RenderBatch, 'collapsed' | 'laneOnly'>,
+    batch: Pick<
+      RenderBatch,
+      'collapsed' | 'laneOnly' | 'casedLines' | 'nodeStrokes' | 'edgeCurves'
+    >,
   ) {
     const out: string[] = halos
       .filter(halo => !halo.whole && !halo.tick)
@@ -496,18 +500,28 @@ export function figureSvg(
       )
     const drawnInk = batchInk(graph, nodeById, spec, highlight, batch)
     const notDrawn = nodesNotDrawn(batch)
-    const outlines = exonOutlineTree(
-      exonStretches(
-        pins,
-        drawnInk.halfWidthPx,
-        highlight,
+    const stretches = exonStretches(
+      pins,
+      drawnInk.halfWidthPx,
+      highlight,
+      d => screenPath(d, t),
+      notDrawn,
+      undefined,
+      outlineStyle.linePx,
+    )
+    const outlines = exonOutlineTree(stretches, {
+      id: `exons${masks++}`,
+      width: w,
+      height: h,
+      ...outlineStyle,
+      cuts: exonCuts(
+        batch,
+        stretches,
+        t,
         d => screenPath(d, t),
-        notDrawn,
-        undefined,
         outlineStyle.linePx,
       ),
-      { id: `exons${masks++}`, width: w, height: h, ...outlineStyle },
-    )
+    })
     if (outlines) {
       out.push(serializeEl(outlines))
     }
