@@ -19,8 +19,9 @@ import { loadGraph } from './pipeline'
 import { featuresOnBackbone, graphBackbone } from './reference'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
+import { formatBp, groupDigits } from './graphLabels'
 import { walkLift } from './walkHighlight'
-import { walkKey, walkPosition } from './walkKey'
+import { rangeText, walkKey, walkPosition } from './walkKey'
 
 import type { WalkSpec } from './grammar/spec'
 import type { WalkRows } from './layout/walkRows'
@@ -79,9 +80,19 @@ const lifted = (graph: Graph, member: string) => {
     : undefined
 }
 
+// The stretch a walk's key writes, in full: the key rounds its ends to the
+// length's two figures, so the bases a record states are held here. The key
+// writes the stretch these numbers give (walkKey's scale)
 const rangeOf = (graph: Graph, member: string) => {
   const walk = lifted(graph, member)
-  return walk && walkKey(walk).scale
+  const stretch = walk && (walk.contigScale ?? walk.range)
+  expect(walk && walkKey(walk).scale).toBe(
+    stretch && rangeText(stretch.contig, stretch.start, stretch.end),
+  )
+  return (
+    stretch &&
+    `${stretch.contig}:${groupDigits(stretch.start + 1)}-${groupDigits(stretch.end)} (${formatBp(stretch.end - stretch.start)})`
+  )
 }
 
 // with the site open, so the three insertions there are three threads

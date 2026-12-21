@@ -7,8 +7,11 @@ import { panSNHaplotype } from './pansn'
 import type { KeyMedium } from './abridgedKey'
 import type { LiftedWalk } from './walkHighlight'
 
-// `contig:start-end (length)`, 1-based and closed as `formatLocus` writes it, of
-// a 0-based half-open range
+// A 0-based half-open range as a glance reads it: its ends in the unit its
+// end reads in, with as many decimals as tell them apart to two figures of
+// its length, "chr13:110.1-114.4 Mb (4.3 Mb)", as walk rows write a position
+// in Mb. Under 1 kb the bases are the point, and the ends are written in
+// full, 1-based and closed as `formatLocus` writes them
 export function rangeText(
   contig: string | undefined,
   start: number,
@@ -16,7 +19,14 @@ export function rangeText(
 ) {
   const s = Math.round(start)
   const e = Math.round(end)
-  return `${contig ? `${contig}:` : ''}${groupDigits(s + 1)}-${groupDigits(e)} (${formatBp(e - s)})`
+  const span = e - s
+  const [unit, name] = e >= 1e6 ? [1e6, 'Mb'] : [1e3, 'kb']
+  const decimals = Math.max(1 - Math.floor(Math.log10(span / unit)), 0)
+  const ends =
+    span < 1000
+      ? `${groupDigits(s + 1)}-${groupDigits(e)}`
+      : `${(s / unit).toFixed(decimals)}-${(e / unit).toFixed(decimals)} ${name}`
+  return `${contig ? `${contig}:` : ''}${ends} (${formatBp(span)})`
 }
 
 const amount = (bp: number, text: string) => `${formatBp(bp)} ${text}`
@@ -90,7 +100,7 @@ const contigScaleText = ({
  *
  * A lifted walk's key in words, for a legend row or a facet panel's title: the
  * bp of its steps not loaded and what its pieces leave out, and for a lane that
- * shades, the stretch its scale runs over as `contig:start-end (length)`, to
+ * shades, the stretch its scale runs over as `contig:start-end unit (length)`, to
  * write under a short bar of that scale. A flat lane's stretch is `hover`.
  *
  * @category Haplotypes

@@ -147,7 +147,7 @@ test('the pieces of a walk picked alone take one key row: the haplotype, a bar o
     {
       strong: 'h1#1',
       text: '',
-      under: 'ctg1:1-3,300 (3.3 kb)',
+      under: 'ctg1:0.0-3.3 kb (3.3 kb)',
       hover: '2 pieces here',
       kind: 'scale',
     },
@@ -221,7 +221,7 @@ test('a pick whose first piece shares its thread with another haplotype shades o
   expect(first!.progress).toEqual({ a: 0.021 })
   expect(second!.progress).toEqual({ c: 0.746, d: 0.896 })
   expect(walkEntries.map(entry => [entry.strong, entry.under])).toEqual([
-    ['h1#1', 'ctg1:1-23,963 (24 kb)'],
+    ['h1#1', 'ctg1:0-24 kb (24 kb)'],
   ])
   expect(pieceGapLines(graph, lift.walks, idOf(graph, 'a'))).toEqual([
     "15,804 bp of h1#1's contig is not in the graph here",

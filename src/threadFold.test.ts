@@ -662,7 +662,7 @@ test('a pick that shares a thread spans its own contig stretch', () => {
     count: 2,
     range: { contig: 'ctg3', start: 500, end: 2501 },
   })
-  expect(walkKey(own!).scale).toBe('ctg3:501-2,501 (2 kb)')
+  expect(walkKey(own!).scale).toBe('ctg3:0.5-2.5 kb (2 kb)')
   const [shared] = threadLift(graph, ['h2#1#chr', 'h3#1#ctg3'])!.walks
   expect(shared?.range).toBeUndefined()
   expect(walkKeyEntry(shared!, shared!.name, undefined).strong).toBe(
