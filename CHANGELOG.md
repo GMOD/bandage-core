@@ -1,3 +1,10 @@
+## [33.7.0](https://github.com/GMOD/bandage-core/compare/v33.6.1...v33.7.0) (2026-12-21)
+
+### Other Changes
+
+- A stretch in the key is written with the fewest decimals that put each end, and the distance between them, within a twentieth of its length: "chr15:15.43-15.44 Mb (10 kb)" and "chr4:0-3 kb (3 kb)", where it wrote "15.430-15.440 Mb" and "0.0-3.0 kb", and "103.8-114.4 Mb (10.6 Mb)", where "104-114 Mb" read as 10 Mb beside it. walkKey.test.ts holds rangeText at a 10 kb, a 10 Mb, a sub-megabase and a contig-start window ([745b97a](https://github.com/GMOD/bandage-core/commit/745b97a244d046019369b7741269e3db222ecb74))
+- False draws the strip's band alone under lanes too, with no row per lifted walk; a ramp's pieces of a node are square-ended, so each step of the ramp is a straight edge where a round cap drew a bead ([b43f82b](https://github.com/GMOD/bandage-core/commit/b43f82b1edfab62b92316399f94b5530283a6c1a))
+
 ## [33.6.1](https://github.com/GMOD/bandage-core/compare/v33.6.0...v33.6.1) (2026-12-21)
 
 ### Other Changes
