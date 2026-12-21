@@ -247,6 +247,7 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
     case 'turn':
     case 'lineEnd':
     case 'ring':
+    case 'tube':
       return `<g transform="translate(0 9)">${motifSvg(keyMotif(swatch))}</g>`
     case 'outline':
       return `<rect x="1" y="4" width="${SWATCH_PX - 2}" height="10" rx="4" fill="none" ${inkAttrs('stroke', swatch.ink)} stroke-width="2"/>`

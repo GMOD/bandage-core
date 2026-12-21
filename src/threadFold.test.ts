@@ -708,7 +708,7 @@ test('an inversion shorter than the fold folds away with the reference it invert
   ).not.toContainEqual(expect.stringMatching(/not drawn|inverts/))
 })
 
-test('under the reference ramp an off-reference chip names the reference its sequence is not on, and without the ramp no row does', () => {
+test('under the reference ramp an off-reference tube names the reference its sequence is not on, and without the ramp no row does', () => {
   const { graph } = folded(
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
@@ -734,7 +734,7 @@ test('under the reference ramp an off-reference chip names the reference its seq
       .flatMap(section => section.entries)
       .filter(entry => entry.key === 'off')
       .map(entry => [entry.key, entry.text, entry.swatch?.kind]),
-  ).toEqual([['off', "off chr's path", 'chip']])
+  ).toEqual([['off', "off chr's path", 'tube']])
   for (const compact of [false, true]) {
     expect(
       graphKey(graph, layout, {

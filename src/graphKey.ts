@@ -1400,11 +1400,16 @@ export function graphKey(
   const compact = !!o.compact
   const counts = o.counts ?? true
 
+  // a node off the reference as drawn: a tube map's box, else a piece of
+  // tube, where a square chip matched nothing a force layout draws
   const offReference = (key: string) =>
-    entry(key, offPathText(reference), {
-      kind: 'chip',
-      ink: REFERENCE_RAMP_ALT_COLOR,
-    })
+    entry(
+      key,
+      offPathText(reference),
+      layout.tubeMap
+        ? { kind: 'chip', ink: REFERENCE_RAMP_ALT_COLOR }
+        : { kind: 'tube', ink: REFERENCE_RAMP_ALT_COLOR },
+    )
   const rampEntries: GraphKeyEntry[] =
     ramp && !recoloured
       ? [
