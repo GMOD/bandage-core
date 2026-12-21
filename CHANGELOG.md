@@ -1,3 +1,35 @@
+## [33.0.1](https://github.com/GMOD/bandage-core/compare/v33.0.0...v33.0.1) (2026-12-21)
+
+### Other Changes
+
+- Before a release, the claims gate also runs jb2hubs' check-pangenome-changes on the packed core: HPRC's 333 windows, drawn by jb2hubs' main with the tarball in place of the published package, held to the walk file's departures and to scripts/pangenomeUndrawnChanges.json, with its 29 planted faults. The sweep reads rows, counts, hovers and headlines, not what a drawing leaves out or invents, so 32.1.0 to 33.0.0 shipped with HG02583#1 at gstt1 drawn as a thread reading 2,159 bp backwards along GRCh38, which jb2hubs' staging gate caught on its move to 33. On ada, 32.0.0's tarball passes, every window held and every fault caught, and 33.0.0's fails at gstt1 ([ffffaed](https://github.com/GMOD/bandage-core/commit/ffffaed9616994e3d99e7f91b9e2f8c96b9c1f7e))
+- A thread fold no longer joins two walk records of a haplotype across the fold threshold (1 kb) or more of contig the graph lacks, on either strand ([f35f548](https://github.com/GMOD/bandage-core/commit/f35f54879371bf4253b40af22361559848327372))
+
+  recordJoin returns only 'hop', across less than the fold threshold, or
+  nothing. Records a larger gap parts stay apart, whichever way the walk turns
+  across it: the graph holds no node for that sequence, so the one link the fold
+  drew across it read as the two ends touching in the haplotype. At GSTT1,
+  HG02583#1 holds 15,804 bp of its own between a record read forward ending at
+  chr22:23,969,110 and one read reversed from 23,971,740; 13.12.0 drew one
+  unbroken thread with a lifted turn across the gap. It is now "HG02583#1, 2
+  pieces here", as core 32.0.0 drew it, and the 2,159 bp read backwards inside
+  the second record is still drawn. 32.3.1 already left the same-strand case
+  apart (HG03017#2's 62.8 kb at chr7:13,506,579).
+
+  Removed with it, since nothing else produced or read them: the 'gap' join,
+  departsAcross, ReferenceStep, ContigGap and gapNodeName; the length-only nodes
+  threadFoldInput added and the runs fold's lengthOnlyBefore; foldedGraph's
+  ownNotInGraph collection and respelledEdge; deletionEdges' check for it.
+  notInGraphText, GraphEdge.ownNotInGraph and the hover's notInGraph stay for
+  hosts, with no producer in core.
+
+  Tests expect the records apart, including where the walk turns strand. A new
+  test modelled on GSTT1 (two records, + then -, 15,804 bp apart, under a 1 kb
+  fold) holds that they stay two pieces, cut and runs, with no length-only node
+  and no link across the gap; it fails on ffffaed9. At 17q21.31 the inversion's
+  turns and eye are now tested at a 200 kb fold, where the 167 and 176 kb gaps
+  are under the threshold.
+
 ## [33.0.0](https://github.com/GMOD/bandage-core/compare/v32.3.1...v33.0.0) (2026-12-20)
 
 ### Breaking Changes
