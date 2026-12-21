@@ -71,9 +71,9 @@ export const foldsThreads = (foldBelowBp: number, threads: boolean) =>
  * (`Graph.wholeBubbles`), as an anchored tier's does, folds such an allele by
  * its length like any other, save one holding a segment of a moved component
  * (`GraphNode.moved`), whose links to the rest of it the cut lacks. Either way
- * a small skip that is the only link between two kept pieces stays. `pick`
- * also keeps the largest site in each column of the reference (FoldPick), and
- * `Graph.variantFold` says how wide the columns were
+ * a small skip that is the only link between two kept pieces stays. On such
+ * a cut, `pick` also keeps the largest site in each column of the reference
+ * (FoldPick), and `Graph.variantFold` says how wide the columns were
  *
  * @category Figures
  */
@@ -109,7 +109,12 @@ export function foldedCut(
       ? foldedVariants(graph, foldBelowBp, {
           cut: true,
           wholeBubbles: graph.wholeBubbles,
-          pick,
+          // only a cut of an anchored tier, whose text says it holds every
+          // bubble under its window whole, picks: a contig-layout tier's cut
+          // files a component apart from where it lands, and drew on the
+          // hosted tomato and rice tiers as a wall of rings at the line's
+          // start
+          ...(graph.wholeBubbles ? { pick } : {}),
         })
       : undefined
   const folded = walked
@@ -122,8 +127,9 @@ export function foldedCut(
             ...(region ? clipToWindow(folded, region, foldBelowBp) : folded),
             variantFold: {
               belowBp: foldBelowBp,
-              ...(pick ? { columnBp: pick.columnBp } : {}),
-              ...(drawn ? { drawn } : {}),
+              ...(pick && graph.wholeBubbles
+                ? { columnBp: pick.columnBp, ...(drawn ? { drawn } : {}) }
+                : {}),
             },
             hiddenSites: variants.hidden,
           }

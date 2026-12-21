@@ -637,12 +637,16 @@ test('a pick keeps whole a reread site whose landings span its reread width, and
   expect(fold(6)).toContain('a')
 })
 
-test('a cut fold with a pick says how wide its columns were', () => {
+test('a cut fold with a pick says how wide its columns were, and only a cut of an anchored tier picks', () => {
   const pick = columnPick(50_000)
   expect(pick).toEqual({ columnBp: 120_000, rereadSpanBp: 200_000 })
-  const { graph } = foldedCut(rgfa(COLUMNS), 1000, { pick })
+  // a cut whose text says it holds its bubbles whole, as an anchored tier's
+  const whole = { ...rgfa(COLUMNS), wholeBubbles: true }
+  const { graph } = foldedCut(whole, 1000, { pick })
   expect(graph.variantFold).toEqual({ belowBp: 1000, columnBp: 120_000 })
-  expect(foldedCut(rgfa(COLUMNS), 1000).graph.variantFold).toEqual({
-    belowBp: 1000,
-  })
+  expect(foldedCut(whole, 1000).graph.variantFold).toEqual({ belowBp: 1000 })
+  // a contig-layout tier's cut says no such thing, and is folded as before
+  const contig = foldedCut(rgfa(COLUMNS), 1000, { pick }).graph
+  expect(contig.variantFold).toEqual({ belowBp: 1000 })
+  expect(names(contig)).toEqual(names(foldedCut(rgfa(COLUMNS), 1000).graph))
 })
