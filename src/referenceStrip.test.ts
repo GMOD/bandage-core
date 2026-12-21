@@ -10,7 +10,10 @@ import {
   stripBand,
   stripBlockAt,
   stripFadedShown,
+  stripLineBand,
+  stripLines,
   stripPixels,
+  stripRows,
 } from './referenceStrip'
 import { abgrToCssRgba, packAbgr, packHsl } from './renderer/colorBits'
 import { recordingCanvas } from './renderer/recordingCanvas'
@@ -132,6 +135,76 @@ test('under lifted walks a block is a row per walk in its lane, pale where the w
   expect(blocks.map(b => b.faded)).toEqual([false, true, false])
 })
 
+test("under threads.mark 'line' a block keeps its ramp band and carries each walk's line, none where the walk skips it", () => {
+  const ref = packAbgr(10, 20, 30, 255)
+  const hap = packAbgr(40, 50, 60, 255)
+  const walks = [
+    { colors: new Map(['a', 'b', 'c'].map(id => [id, ref])) },
+    { colors: new Map(['a', 'x', 'c'].map(id => [id, hap])) },
+  ]
+  const lined = drawnSpec(graph, {
+    nodes: { encoding: { color: { field: 'position' } } },
+    data: { region: 'chr1:1000-1200' },
+    threads: { mark: 'line' },
+  })
+  const blocks = referenceStripBlocks(graph, { spec: lined, walks })
+  const unlifted = referenceStripBlocks(graph, { spec: byPosition })
+  expect(blocks.map(b => b.colors)).toEqual(unlifted.map(b => b.colors))
+  expect(blocks.map(b => b.pieces)).toEqual(unlifted.map(b => b.pieces))
+  expect(blocks.map(b => b.lines)).toEqual([
+    ['rgba(10,20,30,1)', 'rgba(40,50,60,1)'],
+    ['rgba(10,20,30,1)', undefined],
+    ['rgba(10,20,30,1)', 'rgba(40,50,60,1)'],
+  ])
+  expect(blocks.map(b => b.faded)).toEqual([false, false, false])
+  expect(stripRows(blocks)).toBe(1)
+  expect(stripLines(blocks)).toBe(2)
+  // the band's 12 px, then a 3 px line under a 2 px gap per walk
+  expect(referenceStripPx(1, { lines: 2 })).toBe(22)
+  expect([0, 1].map(line => stripLineBand(line, 1))).toEqual([
+    [14, 17],
+    [19, 22],
+  ])
+})
+
+test("a walk's line is drawn unstaggered under the band's tiers, and broken where the walk skips a block", () => {
+  const rects: number[][] = []
+  const ctx = recordingCanvas().canvas.getContext('2d')!
+  ctx.fillRect = (x: number, y: number, w: number, h: number) => {
+    rects.push([x, y, w, h])
+  }
+  drawReferenceStrip(
+    ctx,
+    [
+      {
+        node: 'a',
+        bp0: 0,
+        bp1: 50,
+        colors: ['#111'],
+        faded: false,
+        lines: ['#a00', '#0a0'],
+      },
+      {
+        node: 'b',
+        bp0: 50,
+        bp1: 100,
+        colors: ['#222'],
+        faded: false,
+        lines: ['#a00', undefined],
+      },
+    ],
+    { scale: 1, translateX: 0 },
+    { width: 200 },
+  )
+  expect(rects).toEqual([
+    [0, 0, 50, 6],
+    [0, 14, 50, 3],
+    [0, 19, 50, 3],
+    [50, 6, 50, 6],
+    [50, 14, 50, 3],
+  ])
+})
+
 test('blocks fill whole pixels, none shared, so neighbours leave no seam', () => {
   const blocks = [
     { node: 'a', bp0: 0, bp1: 10.3, colors: ['a'], faded: false },
@@ -172,7 +245,7 @@ test('blocks wide enough to read one by one alternate tiers where they touch', (
 })
 
 test('under lifted walks each walk keeps a row of its own, staggered within it, and the strip grows a row a walk past the first', () => {
-  expect([1, 2, 3].map(referenceStripPx)).toEqual([12, 16, 24])
+  expect([1, 2, 3].map(rows => referenceStripPx(rows))).toEqual([12, 16, 24])
   // one strip: two tiers of 6 px, as before walks were lifted
   expect([0, 1].map(tier => stripBand(0, 1, tier))).toEqual([
     [0, 6],

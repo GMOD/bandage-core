@@ -98,6 +98,7 @@ function contextsOf(p: SpecPath) {
 // would echo it into every resolved spec: each value here draws as unset
 const CODE_DEFAULTS: Record<string, readonly unknown[]> = {
   'threads.reversed': ['heads'],
+  'threads.mark': ['lane'],
 }
 
 const pairKey = (a: number, b: number) => `${a}|${b}`

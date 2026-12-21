@@ -50,6 +50,7 @@ import { rampFraction, rampOver } from './renderer/graphPaint'
 import { keyMotif } from './renderer/keyMotifs'
 import { LANE_HEADS_AGAINST_KEY, LANE_HEADS_KEY } from './renderer/laneHeads'
 import { drawnSpec } from './renderer/specFixtures.fixture'
+import { LANE_LINE_PX } from './renderer/walkLanes'
 import { foldThreads } from './threadFold'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf, keyedView } from './viewport'
@@ -260,6 +261,21 @@ test('no ramp is keyed while walks are lifted, each lifted walk is', () => {
   const key = entries(graph, { spec: BY_POSITION, lift: lifting(graph, [ALT]) })
   expect(key.map(e => e.key)).not.toContain('ramp')
   expect(key[0]!.strong).toBe(ALT)
+})
+
+test("under threads.mark 'line' the ramp is keyed beside the lifted walks, each keyed by its line", () => {
+  const spec = { ...BY_POSITION, threads: { mark: 'line' as const } }
+  const lift = walkLift(
+    graph,
+    drawnSpec(graph, {
+      ...spec,
+      walks: [{ name: ALT, encoding: { color: { value: '#e66101' } } }],
+    }),
+  )
+  const key = entries(graph, { spec, lift })
+  expect(key.map(e => e.key)).toContain('ramp')
+  const walk = key.find(e => e.strong === ALT)!
+  expect(walk.swatch).toMatchObject({ kind: 'width', px: LANE_LINE_PX })
 })
 
 test('the faded entry names other haplotypes only where a faded node is drawn and every one is on a walk left out', () => {

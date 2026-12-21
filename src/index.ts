@@ -143,6 +143,7 @@ export {
   referenceStripPx,
   referenceStripZonePx,
   stripBlockAt,
+  stripLines,
   stripRows,
 } from './referenceStrip'
 export type { StripBlock } from './referenceStrip'

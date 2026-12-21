@@ -189,6 +189,9 @@ export const TUBE_SORTS = ['route'] as const
 // how a lit thread shows a run it reads against the reference
 export const THREAD_REVERSED = ['step', 'heads'] as const
 export type ThreadReversed = (typeof THREAD_REVERSED)[number]
+// how a lifted walk is drawn along the nodes it visits
+export const THREAD_MARKS = ['lane', 'line'] as const
+export type ThreadMark = (typeof THREAD_MARKS)[number]
 export const ROW_SORTS = ['shared'] as const
 export const LEGEND_PLACEMENTS = ['column', 'overlay'] as const
 export const HOVERS = ['off', 'nodes', 'everything'] as const
@@ -456,6 +459,10 @@ export interface GraphSpec<S extends string = WalkScheme> {
     // `heads` on its lane, the default, or `step`, lifted off the band over
     // the run where the layout holds the reference straight
     reversed?: ThreadReversed
+    // `lane`, the default, draws a lifted walk in its colour in place of the
+    // nodes it visits; `line` draws it as a thin line over them, the nodes
+    // and links keeping their own colours and widths
+    mark?: ThreadMark
     // the least width, in px, a lit thread of counted haplotypes is drawn
     // and laid out at
     minWidth?: number

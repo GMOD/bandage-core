@@ -300,6 +300,7 @@ export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
   [/^nodes\.encoding\.width\./, ['tubes', 'tubesRef', 'hbbTubes']],
   [/^tubes\./, ['tubes', 'routes', 'tubesRef', 'hbbTubes']],
   [/^threads\.reversed$/, ['inverted', 'invertedForce']],
+  [/^threads\.mark$/, ['lifted', 'one', 'threads', 'inverted']],
   [
     /^(sites|threads)\./,
     [

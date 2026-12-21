@@ -147,6 +147,7 @@ sites:
     show: true or false = false
 threads:
   reversed: "step" | "heads"
+  mark: "lane" | "line"
   minWidth: a number of 0 or more
   encoding:
     strokeWidth: channel = {"field":"count","scale":{"type":"log"}}
@@ -351,6 +352,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `threads.reversed` | `step`, `heads` |  | how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), over a contig lying the other way, and over a run with no clear side, the lane keeps its heads there as under `heads`, and a `step-undrawn` fallback says so |
+| `threads.mark` | `lane`, `line` |  | how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it, and what no lifted walk takes fades in its own colour. A thread of passes is a line either way; a counted thread's count then sets only where its line lies |
 | `threads.minWidth` | a number of 0 or more |  | the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths |
 | `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count` |
 

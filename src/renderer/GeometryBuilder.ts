@@ -74,6 +74,8 @@ import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
   THREAD_PITCH_PX,
+  LANE_LINE_PX,
+  LINE_RIM_PX,
   bandScale,
   bandWidthPx,
   knotted,
@@ -1467,6 +1469,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   const liftedWalks = highlight?.walks ?? []
   const threaded = threadsPasses(liftedWalks)
   const stepping = spec.threads?.reversed === 'step'
+  // threads.mark 'line': each lifted walk a thin line over nodes and links
+  // drawn as they are without a lift, in their own colours and widths
+  const lined = spec.threads?.mark === 'line' && liftedWalks.length > 0
   const lanePasses = liftedWalks.map(w => w.mostPasses)
   const thinned = threaded ? bandScale(lanePasses) : 1
   const counted = threaded ? undefined : countLanes(liftedWalks)
@@ -1543,10 +1548,22 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       MIN_LANE_STROKE_PX / 2,
       threaded
         ? threadHalfWidthPx(thinned, !!liftedWalks[lane]?.walkPasses?.bundled)
-        : counted
-          ? counted.widths[lane]! / 2
-          : laneWidth / 2,
+        : lined
+          ? LANE_LINE_PX / 2
+          : counted
+            ? counted.widths[lane]! / 2
+            : laneWidth / 2,
     )
+  // how wide a node is drawn under its walks' lines at the least: as wide as
+  // the lanes they run in, so the node's own colour shows between and beside
+  // them
+  const lineBandPx = (nodeId: string, width: number) =>
+    threaded
+      ? bandPx + 2 * LINE_RIM_PX
+      : counted
+        ? counted.band + 2 * LINE_RIM_PX
+        : walkLaneWidthPx(width, liftedWalks.length) *
+          (highlight?.wide?.get(nodeId) ?? liftedWalks.length)
   const passMark = (lane: number, nodeId: string, thread: number) => {
     const visit = visitOf(lane, nodeId, thread)
     const pass = liftedWalks[lane]?.walkPasses?.visitPass.get(nodeId)?.[visit]
@@ -2771,7 +2788,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ? EDGE_DELETION_COLOR
       : paint.linkInk(edge, ei, EDGE_DEFAULT_COLOR)
     const edgeColor =
-      edgeFaded && !deletionInk ? LIFT_BACKDROP_COLOR : plainEdgeColor
+      edgeFaded && !deletionInk && !lined ? LIFT_BACKDROP_COLOR : plainEdgeColor
     const fadedMark = edgeFaded ? { faded: true as const } : {}
     const toNode = nodeById.get(edge.to)
     const intoHalfWidth = (toNode ? widthOf(toNode) : contigThickness) / 2
@@ -2861,7 +2878,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       const turn = onTurnLane ? sharedCurves.turnHeads.get(ei) : undefined
       if (turn) {
         // behind lit threads the lane is drawn as every link they leave is
-        const laneFaded = edgeFaded || !!laneWalks
+        const laneFaded = edgeFaded || (!!laneWalks && !lined)
         const drawn = headedLanes.get(turn.lane)
         if (drawn) {
           if (drawn.faded && !laneFaded) {
@@ -2877,7 +2894,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             edgeHalfWidth: edgeThickness,
             scale,
             yToX,
-            color: laneFaded ? LIFT_BACKDROP_COLOR : edgeColor,
+            color: laneFaded && !lined ? LIFT_BACKDROP_COLOR : edgeColor,
           })) {
             arrows.push({ ...head, ...(laneFaded && { faded: true as const }) })
           }
@@ -2915,6 +2932,37 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
     const edgeCurveStart = edgeCurves.length
     const arrowStart = arrows.length
+
+    // the link as it is drawn without a lift, under its walks' lines
+    const plainUnder = () => {
+      const fromNode = nodeById.get(edge.from)
+      if (bridge && fromNode) {
+        bridgeStrokes.add(edgeCurves.length)
+        stroke(
+          curvesAlongRun(bridge.run, baseCurves),
+          'run',
+          runWidth(bridge.run, fromNode) / 2,
+          edgeFaded && !lined ? LIFT_BACKDROP_COLOR : nodeInk(fromNode),
+        )
+      } else if (onTurnLane) {
+        // a turn's rail lies clear of the nodes, and meets none
+        // as wide as any link its walks make it, which the key's widths read
+        stroke(baseCurves, 'link', edgeThickness, edgeColor)
+        turnSkipArches(edgeColor, edgeFaded)
+        arrowOn(baseCurves)
+      } else {
+        const drawn = meetingDrawnNodes(
+          baseCurves,
+          alleleSkip && skipAllele ? skipAllele.from : edge.from,
+          alleleSkip && skipAllele ? skipAllele.to : edge.to,
+        )
+        stroke(drawn, skips ? 'deletion' : 'link', edgeThickness, edgeColor)
+        arrowOn(drawn)
+      }
+    }
+    if (laneWalks && lined && !collapsed && inView(baseCurves)) {
+      plainUnder()
+    }
 
     if (laneWalks) {
       // A lit thread does not ride the lane: it reads the stretch along the
@@ -3083,38 +3131,16 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       // the lane a straight layout lifts a turn into is its links' own mark,
       // drawn behind the threads as every link they leave is, unless a step
       // stands for it
-      if (onTurnLane && !stepped && !across) {
+      // under lines the link drew itself, heads and all, under them
+      if (!lined && onTurnLane && !stepped && !across) {
         stroke(baseCurves, 'link', edgeThickness, LIFT_BACKDROP_COLOR, true)
         turnSkipArches(LIFT_BACKDROP_COLOR, true)
         arrowOn(baseCurves)
-      } else if (edgeCurves.length > edgeCurveStart && !across) {
+      } else if (!lined && edgeCurves.length > edgeCurveStart && !across) {
         arrowOn(threadBase)
       }
     } else if (!ribbons) {
-      const fromNode = nodeById.get(edge.from)
-      if (bridge && fromNode) {
-        bridgeStrokes.add(edgeCurves.length)
-        stroke(
-          curvesAlongRun(bridge.run, baseCurves),
-          'run',
-          runWidth(bridge.run, fromNode) / 2,
-          edgeFaded ? LIFT_BACKDROP_COLOR : nodeInk(fromNode),
-        )
-      } else if (onTurnLane) {
-        // a turn's rail lies clear of the nodes, and meets none
-        // as wide as any link its walks make it, which the key's widths read
-        stroke(baseCurves, 'link', edgeThickness, edgeColor)
-        turnSkipArches(edgeColor, edgeFaded)
-        arrowOn(baseCurves)
-      } else {
-        const drawn = meetingDrawnNodes(
-          baseCurves,
-          alleleSkip && skipAllele ? skipAllele.from : edge.from,
-          alleleSkip && skipAllele ? skipAllele.to : edge.to,
-        )
-        stroke(drawn, skips ? 'deletion' : 'link', edgeThickness, edgeColor)
-        arrowOn(drawn)
-      }
+      plainUnder()
     } else {
       const offsets = pathRibbonOffsets(
         fromSegments,
@@ -3265,22 +3291,24 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       !drawable || (node.placeholder && !faded)
         ? []
         : lanes
-          ? sharedWithOthers?.has(nodeId)
-            ? [nodeThickness]
-            : counted
-              ? []
-              : liftedWalks.flatMap((walk, lane) =>
-                  walk.colors.get(nodeId) === undefined ||
-                  (threads?.[lane]?.nodeThreads.get(nodeId) ?? ONE_PASS)
-                    .length === 0
-                    ? []
-                    : [
-                        laneHalfWidth(
-                          walkLaneWidthPx(width, liftedWalks.length),
-                          lane,
-                        ),
-                      ],
-                )
+          ? lined
+            ? [Math.max(width, lineBandPx(nodeId, width)) / 2]
+            : sharedWithOthers?.has(nodeId)
+              ? [nodeThickness]
+              : counted
+                ? []
+                : liftedWalks.flatMap((walk, lane) =>
+                    walk.colors.get(nodeId) === undefined ||
+                    (threads?.[lane]?.nodeThreads.get(nodeId) ?? ONE_PASS)
+                      .length === 0
+                      ? []
+                      : [
+                          laneHalfWidth(
+                            walkLaneWidthPx(width, liftedWalks.length),
+                            lane,
+                          ),
+                        ],
+                  )
           : [striped ? slotWidth / 2 : nodeThickness]
     for (const thickness of thicknesses) {
       thinnestStroke = Math.min(thinnestStroke, thickness)
@@ -3292,10 +3320,36 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
 
     // Under lifted walks the lanes carry every colour, so the rest fades in
-    // grey rather than in a scheme no lane is drawn in
-    const color = faded ? LIFT_BACKDROP_COLOR : nodeInk(node)
+    // grey rather than in a scheme no lane is drawn in; under their lines the
+    // nodes keep their own
+    const color = faded && !lined ? LIFT_BACKDROP_COLOR : nodeInk(node)
     const fadedMark = faded ? { faded } : {}
     const segments = run ? pointsAlongRun(run, laidOut) : laidOut
+    // the node as it is drawn without a lift
+    const plainNode = (thickness = nodeThickness) => {
+      if (node.alleleLengths) {
+        for (const stroke of bandStrokes(node, segments, color)) {
+          nodeStrokes.push({ ...stroke, ...fadedMark })
+        }
+        return
+      }
+      const pieces = faded && !lined ? undefined : rampedPieces(node, segments)
+      const mark = run ? 'run' : 'node'
+      if (pieces) {
+        piecedLines.set(nodeId, segments)
+        for (const piece of pieces) {
+          nodeStrokes.push({ ...piece, mark, thickness, ...fadedMark })
+        }
+      } else {
+        nodeStrokes.push({
+          points: segments,
+          mark,
+          thickness,
+          color,
+          ...fadedMark,
+        })
+      }
+    }
 
     const start = nodeStrokes.length
     if (drawable && node.placeholder && !faded) {
@@ -3316,7 +3370,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         })
       }
     } else if (drawable && lanes) {
-      for (const stroke of node.alleleLengths
+      if (lined) {
+        plainNode(Math.max(width, lineBandPx(nodeId, width)) / 2)
+      }
+      for (const stroke of node.alleleLengths && !lined
         ? bandStrokes(node, segments, LIFT_BACKDROP_COLOR)
         : []) {
         nodeStrokes.push({ ...stroke, faded: true })
@@ -3336,7 +3393,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       }
       // where walks the lift leaves out go through the node too, the node at
       // its own width under its lanes says how many
-      if (sharedWithOthers?.has(nodeId) && !node.alleleLengths) {
+      if (sharedWithOthers?.has(nodeId) && !node.alleleLengths && !lined) {
         nodeStrokes.push({
           points: segments,
           mark: 'node',
@@ -3360,27 +3417,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           ...fadedMark,
         })
       }
-    } else if (drawable && node.alleleLengths) {
-      for (const stroke of bandStrokes(node, segments, color)) {
-        nodeStrokes.push({ ...stroke, ...fadedMark })
-      }
     } else if (drawable) {
-      const pieces = faded ? undefined : rampedPieces(node, segments)
-      const mark = run ? 'run' : 'node'
-      if (pieces) {
-        piecedLines.set(nodeId, segments)
-        for (const piece of pieces) {
-          nodeStrokes.push({ ...piece, mark, thickness: nodeThickness })
-        }
-      } else {
-        nodeStrokes.push({
-          points: segments,
-          mark,
-          thickness: nodeThickness,
-          color,
-          ...fadedMark,
-        })
-      }
+      plainNode()
     }
     const count = nodeStrokes.length - start
     if (count > 0) {

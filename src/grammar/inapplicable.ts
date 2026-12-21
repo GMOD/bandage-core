@@ -116,7 +116,8 @@ function unusedUnderALift(
       ]
     : [
         ...under(
-          resolved.nodes?.encoding?.color?.field === 'position'
+          resolved.nodes?.encoding?.color?.field === 'position' ||
+            resolved.threads?.mark === 'line'
             ? []
             : ['nodes.encoding.color.scale', 'nodes.encoding.color.legend'],
           'lifted-over',

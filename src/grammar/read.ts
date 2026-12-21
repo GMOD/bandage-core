@@ -32,6 +32,7 @@ import {
   STATS,
   THREAD_FIELDS,
   THREAD_REVERSED,
+  THREAD_MARKS,
   THREAD_WIDTH_SCALES,
   TRANSFORM_STEPS,
   TUBE_FIELDS,
@@ -669,6 +670,7 @@ const sites = shape({
 
 const threads = shape({
   reversed: oneOf(THREAD_REVERSED),
+  mark: oneOf(THREAD_MARKS),
   minWidth: atLeast(0),
   encoding: shape({
     strokeWidth: oneState(

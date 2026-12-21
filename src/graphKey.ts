@@ -59,7 +59,7 @@ import {
   LANE_HEADS_KEY,
   LINK_HEADS_KEY,
 } from './renderer/laneHeads'
-import { passesKey } from './renderer/walkLanes'
+import { LANE_LINE_PX, passesKey } from './renderer/walkLanes'
 import { drawnSiteEncoding } from './siteEncoding'
 import { haplotypeName } from './threadFold'
 import {
@@ -199,7 +199,10 @@ export function lanesOverUnderlays(
   const lanes = new Set<number>()
   for (const { start, count } of batch.nodeStrokeRuns?.values() ?? []) {
     const run = batch.nodeStrokes.slice(start, start + count)
-    if (run.some(s => s.faded) && run.some(s => s.walk !== undefined)) {
+    if (
+      run.some(s => s.walk === undefined) &&
+      run.some(s => s.walk !== undefined)
+    ) {
       for (const [k, s] of run.entries()) {
         if (s.walk !== undefined) {
           lanes.add(start + k)
@@ -1313,6 +1316,10 @@ export function graphKey(
   const drawsNodes = o.drawsNodes ?? !layout.tubeMap
   const lifts = o.panels ?? (o.lift ? [o.lift] : [])
   const lifted = lifts.length > 0
+  // under threads.mark 'line' the walks are lines over nodes and links in
+  // their own colours and widths, which the key names as it does unlifted
+  const lined = lifted && o.spec.threads?.mark === 'line'
+  const recoloured = lifted && !lined
   const fadedAlpha = lifts[0]?.fadedAlpha ?? FADED_ALPHA
   const fadedInk = fadeAbgr(LIFT_BACKDROP_COLOR, fadedAlpha)
   const paint = graphPaint(o.spec, graph)
@@ -1326,7 +1333,7 @@ export function graphKey(
       ink: REFERENCE_RAMP_ALT_COLOR,
     })
   const rampEntries: GraphKeyEntry[] =
-    ramp && !lifted
+    ramp && !recoloured
       ? [
           {
             key: 'ramp',
@@ -1365,7 +1372,7 @@ export function graphKey(
     nodeColorField &&
     nodeColorField !== 'position' &&
     !emptyDomain &&
-    !lifted &&
+    !recoloured &&
     (layout.tubeMap ? paint.tinted : drawsNodes && o.marks.plainNode)
       ? hashesValues(nodeColor.scale)
         ? legended(
@@ -1423,11 +1430,21 @@ export function graphKey(
         entry(
           'faded',
           fadedTexts.size > 1 ? "not on the panel's walk" : [...fadedTexts][0]!,
-          {
-            kind: 'chip',
-            ink: fadedInk,
-            ...(fadedAlpha < FADED_ALPHA ? { rim: LIFT_BACKDROP_COLOR } : {}),
-          },
+          lined
+            ? {
+                kind: 'chip',
+                ink: fadeAbgr(
+                  keyNodeInk(rampEntries.length > 0, false, 1),
+                  fadedAlpha,
+                ),
+              }
+            : {
+                kind: 'chip',
+                ink: fadedInk,
+                ...(fadedAlpha < FADED_ALPHA
+                  ? { rim: LIFT_BACKDROP_COLOR }
+                  : {}),
+              },
         ),
       ]
     : lifted && o.marks.plainLink
@@ -1435,7 +1452,10 @@ export function graphKey(
           entry(
             'faded-links',
             `links not on ${o.panels ? "the panel's walk" : walksLabel(lifts[0]!)}`,
-            { kind: 'line', ink: fadedInk },
+            {
+              kind: 'line',
+              ink: lined ? fadeAbgr(EDGE_DEFAULT_COLOR, fadedAlpha) : fadedInk,
+            },
           ),
         ]
       : []
@@ -1490,9 +1510,21 @@ export function graphKey(
           if (!drawnLane(lane) || (first && first !== w)) {
             return []
           }
-          const own = first
+          const keyed = first
             ? piecesKeyEntry([first, ...rest], label(w.name), o.medium)
             : walkKeyEntry(w, label(w.name), walkReference, o.medium)
+          // a walk drawn as a line is keyed by its line
+          const own =
+            lined && keyed.swatch?.kind !== 'scale'
+              ? {
+                  ...keyed,
+                  swatch: {
+                    kind: 'width' as const,
+                    ink: keyStops(w)[0]!.ink,
+                    px: LANE_LINE_PX,
+                  },
+                }
+              : keyed
           const channel = o.spec.walks?.find(walk => walk.name === w.name)
             ?.encoding?.color
           const walkEntry = legended([own], channel, `walk-${w.name}`)[0] ?? own
@@ -1522,7 +1554,7 @@ export function graphKey(
                 ...passEntries(w, lane),
               ]
         })),
-    ...(lifted && o.marks.offReference ? [offReference('lift-off')] : []),
+    ...(recoloured && o.marks.offReference ? [offReference('lift-off')] : []),
     ...faded,
     ...(!o.panels && o.lift && o.marks.threads
       ? [
@@ -1560,7 +1592,7 @@ export function graphKey(
   ].filter((e, i, all) => all.findIndex(other => other.key === e.key) === i)
 
   // under a lift, a thickness is keyed in the backdrop's ink at full strength
-  const keyInk = (ink: number) => (lifted ? LIFT_BACKDROP_COLOR : ink)
+  const keyInk = (ink: number) => (recoloured ? LIFT_BACKDROP_COLOR : ink)
   const rangeEntry = (
     key: string,
     range: WidthRange,
@@ -1641,7 +1673,7 @@ export function graphKey(
   const links = o.spec.links?.encoding
   const linkValues = (field: LinkField) => () =>
     graph.edges.map((edge, i) => LINK_ACCESSORS[field](edge, i, paint.fields))
-  const linksDrawn = drawsNodes && !lifted && o.marks.plainLink
+  const linksDrawn = drawsNodes && !recoloured && o.marks.plainLink
   const linkColorField = links?.color?.field
   const linkColorEntries: GraphKeyEntry[] =
     linksDrawn && linkColorField && links.color
@@ -1690,7 +1722,7 @@ export function graphKey(
   const nodeOpacityField = nodeOpacity?.field
   const nodeOpacityEntries: GraphKeyEntry[] =
     drawsNodes &&
-    !lifted &&
+    !recoloured &&
     o.marks.plainNode &&
     nodeOpacityField &&
     nodeOpacityField !== 'lifted'
@@ -1765,7 +1797,7 @@ export function graphKey(
           ),
         ]
 
-  const skipInk = lifted
+  const skipInk = recoloured
     ? fadeAbgr(EDGE_DELETION_COLOR, fadedAlpha)
     : EDGE_DELETION_COLOR
   const notShownEntries: GraphKeyEntry[] =
@@ -1799,7 +1831,7 @@ export function graphKey(
           entry('line-end', LINE_END_KEY, {
             kind: 'lineEnd',
             ink: THREAD_INK,
-            node: keyNodeInk(rampEntries.length > 0, lifted, fadedAlpha),
+            node: keyNodeInk(rampEntries.length > 0, recoloured, fadedAlpha),
           }),
         ]
       : []
@@ -1809,7 +1841,7 @@ export function graphKey(
       ? [
           entry('deletion', deletionKey(reference), {
             kind: 'skip',
-            ink: lifted ? fadedInk : EDGE_DEFAULT_COLOR,
+            ink: recoloured ? fadedInk : EDGE_DEFAULT_COLOR,
           }),
         ]
       : o.marks.longSkip || o.marks.shortSkip
@@ -1830,7 +1862,11 @@ export function graphKey(
       ? [
           entry('turn', TURN_KEY, {
             kind: 'turn',
-            ink: stepped ? THREAD_INK : lifted ? fadedInk : EDGE_DEFAULT_COLOR,
+            ink: stepped
+              ? THREAD_INK
+              : recoloured
+                ? fadedInk
+                : EDGE_DEFAULT_COLOR,
           }),
         ]
       : []

@@ -6,6 +6,11 @@ import type { LiftedWalk } from '../walkHighlight'
 import type { LaneSlide } from './types'
 
 export const THREAD_PX = 2
+// a lifted walk's line under threads.mark 'line', over the node it visits,
+// and the least of the node that shows beside the outermost line where the
+// lines lie in threads or counted lanes, which pack edge to edge
+export const LANE_LINE_PX = 2
+export const LINE_RIM_PX = 1
 export const THREAD_GAP_PX = 1.5
 export const SLOT_GAP_PX = 4
 export const LANE_SMOOTHING_PX = 12

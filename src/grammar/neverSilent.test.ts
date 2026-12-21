@@ -390,6 +390,16 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'marks a run a lit walk reads the other way from the reference, and no lit walk of this drawing reads one',
   },
   {
+    keys: /^threads\.mark$/,
+    when: stating('lane'),
+    why: 'draws each lifted walk as its lane, as a spec stating no mark does',
+  },
+  {
+    keys: /^threads\.mark$/,
+    when: without('walks'),
+    why: 'draws a lifted walk, and no walk is lifted',
+  },
+  {
     keys: /^threads\.minWidth$/,
     why: 'the least width a lit thread is drawn at, which every lit thread of this drawing already reaches, or no thread is lit',
   },
