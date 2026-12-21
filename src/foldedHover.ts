@@ -4,7 +4,7 @@ import { formatShare, groupDigits } from './graphLabels'
 import { nodeLengthText, readEdgeSides, replacedStretchText } from './hoverText'
 import { linkPasses } from './nodeWidths'
 import { panSNContig, panSNSample } from './pansn'
-import { haplotypeName } from './threadFold'
+import { eventsAtNode, haplotypeName } from './threadFold'
 import { weakMemo } from './util/weakMemo'
 import { walksThrough } from './walksThrough'
 
@@ -269,6 +269,24 @@ const eventPlaces = (
     return { nodes, breakpoints, links }
   })
 
+// Whether every haplotype carrying `event`, an inversion, is one the hover of
+// reference node `nodeId` names as running through it opposite to the
+// reference (foldedNodeLines)
+function namedOpposite(graph: Graph, nodeId: string, event: ThreadEvent) {
+  const opposite = new Set(
+    (walksAgainstReference(graph).get(nodeId) ?? []).map(haplotypeName),
+  )
+  return (
+    event.kind === 'inversion' &&
+    event.paths.length > 0 &&
+    event.paths.every(path =>
+      (membersOf(graph).get(path) ?? [path]).every(walk =>
+        opposite.has(haplotypeName(walk)),
+      ),
+    )
+  )
+}
+
 /**
  * The fold events a node is drawn for, in the words the tube maps print
  * beside them: `deletion 45.5 kb, 306 haplotypes`, or `263 of 406
@@ -276,18 +294,27 @@ const eventPlaces = (
  * its site; then, as `breakpoint of deletion 86 kb, continues past the
  * window, 2 haplotypes`, those the graph draws no node or link for whose
  * breakpoint it is, as a branch that continues past the window. `events` are
- * the fold's of `graph`. A label carried by more than one is given once
+ * the fold's of `graph`. A label carried by more than one is given once. An
+ * inversion whose every carrier the node's hover names as running through it
+ * opposite to the reference has no line: that one counts them, by name and
+ * among the haplotypes that walk the node, where the inversion's own would
+ * count them again among those whose walk crosses its site
  *
  * @category Haplotypes
  */
 export const nodeEventLines = (
-  graph: Pick<Graph, 'edges'>,
+  graph: Graph,
   events: readonly ThreadEvent[] | undefined,
   nodeId: string,
 ): readonly string[] => {
   const places = events && eventPlaces(graph, events)
+  const drawn = eventsAtNode(events ?? [], nodeId)
   return [
-    ...(places?.nodes.get(nodeId) ?? []),
+    ...(places?.nodes.get(nodeId) ?? []).filter(label =>
+      drawn.some(
+        event => event.label === label && !namedOpposite(graph, nodeId, event),
+      ),
+    ),
     ...(places?.breakpoints.get(nodeId) ?? []),
   ]
 }

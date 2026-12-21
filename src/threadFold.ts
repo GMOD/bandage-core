@@ -1203,7 +1203,8 @@ export interface ThreadEvent {
   haplotypes: number
   // graph-fold's branchLabels, as the tube maps print it: `deletion 45.5 kb,
   // 306 haplotypes`, or `deletion 45.5 kb, 263 of 406 haplotypes` where
-  // `crossing` is given
+  // `crossing` is given; an inversion continues past the window only where
+  // its stretch reaches the window's edge
   label: string
   // only where fewer haplotypes than the fold took have a walk across the
   // event's site: those that do, graph-fold's crossingHaplotypes, of which
@@ -1233,7 +1234,32 @@ export function threadEvents(
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
   const threads = threadsOfFold(fold, tracks)
   const crossing = crossingHaplotypes(fold, tracks)
-  const labels = branchLabels(fold, tracks, crossing)
+  // graph-fold calls an inversion open where a walk's record stops on its
+  // stretch and the contig goes on, and words every open branch as one that
+  // continues past the window. The stretch goes on past the window only
+  // where it reaches the window's edge; a record that stops on it inside the
+  // window, as where the contig goes on into sequence the graph lacks, leaves
+  // those words out
+  const reference = fold.nodes.filter(node => node.kind === 'reference')
+  const first = minOf(reference.map(node => node.refStart ?? Infinity))
+  const last = maxOf(
+    reference.map(node => (node.refStart ?? -Infinity) + node.sequenceLength),
+  )
+  const labels = branchLabels(
+    {
+      ...fold,
+      branches: fold.branches.map(branch =>
+        branch.kind === 'inversion' &&
+        branch.open === true &&
+        branch.refStart > first &&
+        branch.refEnd < last
+          ? { ...branch, open: false }
+          : branch,
+      ),
+    },
+    tracks,
+    crossing,
+  )
   return fold.branches.map((branch, i) => {
     const across = crossing[i]
     return {

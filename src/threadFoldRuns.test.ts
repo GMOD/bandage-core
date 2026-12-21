@@ -4,6 +4,7 @@ import { foldRuns } from '@jbrowse/graph-fold'
 import { drawn, orderedFigure } from '../scripts/fold-runs/drawn'
 import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
 import { figureData } from './figureData'
+import { foldedNodeLines, foldedNodeTitle, nodeEventLines } from './foldedHover'
 import { departureTable } from './gfa/departures'
 import { END_KINDS, cutEnds } from './gfa/walkRuns'
 import { absentHaplotypesText } from './graphKey'
@@ -897,4 +898,112 @@ test('records a stated departure hops between are one thread where it crosses a 
     'h1#1#ctg1 piece 1',
   ]
   expect(names(0)).toEqual([apart, apart])
+})
+
+// GSTT1's 2,159 bp node at chr22:23,969,582-23,971,740 on the hosted HPRC
+// walk file, in small: b is a stretch two haplotypes read backwards between
+// a and c; rev#1 is a contig set down the other way round from the
+// reference, which reads all of a to d backwards, as NA20129#1's does there;
+// and gap#1 is in two records either side of 600 bp of its own the graph
+// lacks, the second starting on b backwards, as HG02583#1 is either side of
+// 15,804 bp
+const TURNED_NODES = [
+  ['a', 1000, 0],
+  ['b', 1000, 1000],
+  ['c', 1000, 2000],
+  ['d', 1000, 3000],
+] as const
+
+const turnedTables = (walks: readonly TableWalk[]) => ({
+  ...tablesOf(TURNED_NODES, [
+    ['ref#0#chr', 0, 4000, ['a', 'b', 'c', 'd']],
+    ...walks,
+  ]),
+  departures: departureTable([
+    {
+      name: 'gap#1#ctg',
+      hapStart: 1000,
+      ownBp: 600,
+      missingBp: 600,
+      leavePos: 1000,
+      leaveReversed: false,
+      leavePasses: 1,
+      rejoinPos: 2000,
+      rejoinReversed: true,
+      rejoinPasses: 1,
+      fromSteps: false,
+    },
+  ]),
+})
+
+const turnedFolds = (walks: readonly TableWalk[]) => {
+  const tables = turnedTables(walks)
+  return [
+    foldThreads(loadGraph(tables, 'toy'), 500),
+    foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 500),
+  ]
+}
+
+const labelsOf = (
+  fold: ReturnType<typeof foldThreads> | ReturnType<typeof foldThreadRuns>,
+) =>
+  fold.folded ? fold.events.map(event => event.label).toSorted() : fold.reason
+
+// the hover of the reference node at `start`, as the plugin puts it together
+const hoverAt = (
+  fold: ReturnType<typeof foldThreads> | ReturnType<typeof foldThreadRuns>,
+  start: number,
+) => {
+  if (!fold.folded) {
+    throw new Error(fold.reason)
+  }
+  const node = fold.graph.nodes.find(
+    ({ stable }) => stable?.rank === 0 && stable.start === start,
+  )!
+  return [
+    foldedNodeTitle(fold.graph, node),
+    ...nodeEventLines(fold.graph, fold.events, node.id),
+    ...foldedNodeLines(fold.graph, node),
+  ]
+}
+
+test("a node an inversion is drawn as names who run through it opposite to the reference once: no line of the inversion's own counts them again, and none says one that stops inside the window continues past it, cut or runs", () => {
+  const folds = turnedFolds([
+    ['inv#1#ctg', 0, 4000, ['a', '-b', 'c', 'd']],
+    ['inv#2#ctg', 0, 4000, ['a', '-b', 'c', 'd']],
+    ['rev#1#ctg', 0, 4000, ['-d', '-c', '-b', '-a']],
+    ['gap#1#ctg', 0, 1000, ['a']],
+    ['gap#1#ctg', 1600, 4600, ['-b', 'c', 'd']],
+  ])
+  expect(folds.map(labelsOf)).toEqual(
+    folds.map(() => [
+      'inversion 1 kb, 1 haplotype',
+      'inversion 1 kb, 2 of 4 haplotypes',
+    ]),
+  )
+  // rev#1's walk reads b backwards too, so the line names it with the
+  // inversion's carriers, as GSTT1's names NA20129#1
+  expect(folds.map(fold => hoverAt(fold, 1000))).toEqual(
+    folds.map(() => [
+      '1,000 bp, ref chr:1,001-2,000',
+      '5 haplotypes',
+      'all of the haplotypes drawn',
+      '4 haplotypes run through this opposite to ref: gap#1, inv#1, inv#2, rev#1',
+      '1 haplotype runs through this as ref does: ref',
+    ]),
+  )
+})
+
+test('an inversion a record stops on at the edge of the window continues past it', () => {
+  const folds = turnedFolds([
+    ['inv#1#ctg', 0, 4000, ['a', '-b', 'c', 'd']],
+    ['fold#1#ctg', 0, 3000, ['c', 'd', '-a']],
+  ])
+  expect(folds.map(labelsOf)).toEqual(
+    folds.map(() => [
+      'inversion 1 kb, 1 haplotype',
+      'inversion 1 kb, continues past the window, 1 haplotype',
+      'walk end at 2,001, 1 haplotype',
+    ]),
+  )
 })
