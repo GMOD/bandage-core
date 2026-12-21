@@ -1,7 +1,11 @@
 import { isBackbone } from '../anchoredNodes'
+import { keptRing } from './drawnScale'
 import { KEPT_ARCH } from './keptArches'
 
 import type { Graph, GraphNode, NodeSegment } from '../types'
+
+// points a ring's node takes for each turn of the circle it covers
+const RING_STEPS = 48
 
 // A kept site: a set of off-reference segments links join among themselves,
 // with where its links land on the reference and its own bp
@@ -98,9 +102,13 @@ export const deletionLike = ({
  *   the top of an open arch over its landings, which its links draw and the
  *   drawing leaves its nodes out of (levelOfDetail), unless keptArches arched
  *   it already (`arched`)
+ * - any other as a circle of its size step (KEPT_RINGS) through its nodes in
+ *   the order its links take them, hung under the reference at the middle of
+ *   where it lands, its top on the reference
  *
- * The engine bowed such a site's allele and feet into a ring, a U or a rod,
- * which read as an insertion
+ * The engine bent such a site's few px of length into rods, flat ovals and
+ * V shapes at whole chromosomes, which no key row matched. A site the layout
+ * drew longer than its ring keeps its course
  */
 export function keptRings(
   graph: Graph,
@@ -128,6 +136,7 @@ export function keptRings(
   if (refName === undefined || !(maxX > minX) || !(bpTotal > 0)) {
     return positions
   }
+  const pxPerBp = (maxX - minX) / perPx / bpTotal
   const onReference = backbone
     .filter(node => node.stable!.refName === refName)
     .toSorted((a, b) => a.stable!.start - b.stable!.start)
@@ -147,6 +156,12 @@ export function keptRings(
       y: first.y + (last.y - first.y) * f,
     }
   }
+  const byId = new Map(graph.nodes.map(n => [n.id, n]))
+  const neighbours = new Map<string, string[]>()
+  for (const { from, to } of graph.edges) {
+    neighbours.set(from, [...(neighbours.get(from) ?? []), to])
+    neighbours.set(to, [...(neighbours.get(to) ?? []), from])
+  }
   const out = { ...positions }
   for (const site of keptSites(graph, refName)) {
     if (site.nodes.some(id => arched.has(id))) {
@@ -160,6 +175,56 @@ export function keptRings(
       }
       continue
     }
+    const diameterPx = keptRing(Math.max(site.bp, site.hi - site.lo)).diameterPx
+    if (site.bp * pxPerBp >= Math.PI * diameterPx) {
+      continue
+    }
+    // its nodes in the order its links take them from its first landing
+    const own = new Set(site.nodes)
+    const order: string[] = []
+    const seen = new Set<string>()
+    const visit = (id: string) => {
+      const stack = [id]
+      while (stack.length > 0) {
+        const next = stack.pop()!
+        if (!seen.has(next)) {
+          seen.add(next)
+          order.push(next)
+          for (const n of (neighbours.get(next) ?? []).toReversed()) {
+            if (own.has(n) && !seen.has(n)) {
+              stack.push(n)
+            }
+          }
+        }
+      }
+    }
+    visit(site.first ?? site.nodes[0]!)
+    for (const id of site.nodes) {
+      visit(id)
+    }
+    // each node's share of the circle by its bp, none under a quarter of an
+    // even share, so that a 1 bp node still shows
+    const even = 1 / order.length
+    const weights = order.map(id =>
+      Math.max(byId.get(id)!.length / site.bp, even / 4),
+    )
+    const sum = weights.reduce((a, b) => a + b, 0)
+    const r = (diameterPx / 2) * perPx
+    const centre = { x: middle.x, y: middle.y + r }
+    let turn = 0
+    order.forEach((id, k) => {
+      const share = weights[k]! / sum
+      const steps = Math.max(2, Math.ceil(share * RING_STEPS))
+      out[id] = Array.from({ length: steps + 1 }, (_, j) => {
+        // from the top, round the way the reference reads
+        const angle = -Math.PI / 2 + 2 * Math.PI * (turn + (share * j) / steps)
+        return {
+          x: centre.x + r * Math.cos(angle),
+          y: centre.y + r * Math.sin(angle),
+        }
+      })
+      turn += share
+    })
   }
   return out
 }

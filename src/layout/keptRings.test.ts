@@ -1,3 +1,4 @@
+import { maxOf, minOf } from '../util/minMax'
 import { KEPT_ARCH } from './keptArches'
 import { deletionLike, keptRings, keptSites } from './keptRings'
 
@@ -55,6 +56,13 @@ const positions = {
   del: line(740, 760, 30),
 }
 
+const box = (points: readonly NodeSegment[]) => ({
+  w: maxOf(points.map(p => p.x)) - minOf(points.map(p => p.x)),
+  h: maxOf(points.map(p => p.y)) - minOf(points.map(p => p.y)),
+  top: minOf(points.map(p => p.y)),
+  mid: (maxOf(points.map(p => p.x)) + minOf(points.map(p => p.x))) / 2,
+})
+
 test('a kept site is a deletion where its own bp are under half the reference between where it lands', () => {
   const sites = keptSites(graph, 'chr1').map(s => [
     s.nodes,
@@ -67,15 +75,31 @@ test('a kept site is a deletion where its own bp are under half the reference be
   expect(sites).toContainEqual([['del'], 700_000, 800_000, true])
 })
 
-test('after layout a kept deletion is drawn with its nodes at the top of an arch over the middle of where it lands', () => {
+test('after layout each kept site is drawn as the key draws it: a ring of its size step hung from the middle of where it lands, or a deletion at the top of an arch', () => {
   const out = keptRings(graph, positions, new Set(), 1)
+  // 60 kb: a 20 px ring, its top on the reference at 400 kb
+  const ins = box(out.ins!)
+  expect(ins.w).toBeCloseTo(20, 0)
+  expect(ins.h).toBeCloseTo(20, 0)
+  expect(ins.mid).toBeCloseTo(400, 0)
+  expect(ins.top).toBeCloseTo(0, 0)
+  // 30 kb in two nodes: one 12 px ring through both, a's share first
+  const ring = box([...out.a!, ...out.b!])
+  expect(ring.w).toBeCloseTo(12, 0)
+  expect(ring.mid).toBeCloseTo(700, 0)
+  expect(out.a!.at(-1)).toEqual(out.b![0])
+  // the deletion's node at the top of an arch over 750 kb
   expect(out.del).toEqual([
     { x: 750, y: -KEPT_ARCH.risePx },
     { x: 750, y: -KEPT_ARCH.risePx },
   ])
-  expect(out.ins).toBe(positions.ins)
   // what keptArches arched already keeps its place
   expect(keptRings(graph, positions, new Set(['del']), 1).del).toBe(
     positions.del,
   )
+})
+
+test('a kept site the layout draws longer than its ring keeps its course', () => {
+  // at 10 px a unit the 60 kb insertion is 600 px to scale
+  expect(keptRings(graph, positions, new Set(), 0.1).ins).toBe(positions.ins)
 })
