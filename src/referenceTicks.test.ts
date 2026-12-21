@@ -175,10 +175,12 @@ test('no two tick labels overlap, and where they crowd the round coordinates sta
   expect(placed.map(t => t.coordinate)).toEqual([...kept].sort((a, b) => a - b))
 })
 
-test('a tick stands across the reference at its point, its label past it on the side clear of other ink, above where both are', () => {
+test('a tick stands out from the edge of the reference\'s ink at its point, its label past it on the side clear of other ink, above where both are', () => {
   const [up] = place(along(1, 0))
   expect(up!.x1).toBe(20)
-  expect(up!.y1).toBe(100)
+  // from the ink's top edge, not its middle, so it crosses no walk's line
+  expect(up!.y1).toBeLessThan(100)
+  expect(up!.y1).toBeGreaterThan(up!.y2)
   expect(up!.x2).toBe(20)
   expect(up!.y2).toBeLessThan(100 - 2)
   expect(up!.box.y1).toBeLessThan(up!.y2)

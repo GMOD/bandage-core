@@ -260,7 +260,9 @@ function onSide(
   const cx = x2 + nx * off
   const cy = y2 + ny * off
   return {
-    tick: { x1: p.x, y1: p.y, x2, y2 },
+    // from the ink's edge out, so it marks the reference beside its lines
+    // rather than crossing the first of them
+    tick: { x1: p.x + nx * halfWidth, y1: p.y + ny * halfWidth, x2, y2 },
     x: cx,
     y: cy + TICK_FONT_PX * 0.35,
     box: { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 },
