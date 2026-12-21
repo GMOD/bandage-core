@@ -41,6 +41,8 @@ const STRIP_ROW_PX = 8
 const STRIP_LABEL_PX = 11
 const STRIP_LABEL_PAD_PX = 2
 const STRIP_LABEL_INSET_PX = 4
+// the reference's label on its band
+const REFERENCE_LABEL_INK = '#555'
 // a lifted walk's line under the band, in the middle of a row of its own as
 // tall as its label's box
 const STRIP_LINE_PX = 3
@@ -496,6 +498,7 @@ export function drawReferenceStrip(
     darkMode,
     dpr = 1,
     labels,
+    referenceLabel,
   }: {
     width: number
     lit?: StripLit
@@ -504,6 +507,9 @@ export function drawReferenceStrip(
     // under threads.mark 'line', what each lifted walk's line is labelled
     // at its left end, stripLabels'
     labels?: readonly string[]
+    // under threads.mark 'line', what the reference's band is labelled at
+    // its left end, stripReferenceLabel's
+    referenceLabel?: string
   },
 ) {
   const ink = stripInk(darkMode)
@@ -534,6 +540,11 @@ export function drawReferenceStrip(
         }
       })
     }
+  }
+  // the band's label first, so the first line's box lies over the foot of
+  // the band's
+  if (lines.lines > 0 && referenceLabel) {
+    labelBand(ctx, referenceLabel, { rows, width, darkMode })
   }
   if (lines.lines > 0 && labels) {
     labelLines(ctx, labels.slice(0, lines.lines), firstInk, {
@@ -567,6 +578,37 @@ export function drawReferenceStrip(
 // over a box of the paper's colour, so the strip keys the lines and a host's
 // gridlines under the strip do not cross it; one the strip has no room for is
 // left out
+// The reference's band labelled at its left end as a walk's line is, in a
+// dark grey, at the middle of the band's rows
+function labelBand(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  {
+    rows,
+    width,
+    darkMode,
+  }: { rows: number; width: number; darkMode?: boolean },
+) {
+  ctx.save()
+  ctx.font = `${STRIP_LABEL_PX}px sans-serif`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  const w = ctx.measureText(text).width
+  if (w + 2 * STRIP_LABEL_INSET_PX <= width) {
+    const y = rowsPx(rows) / 2
+    ctx.fillStyle = darkMode ? 'rgb(30, 30, 30)' : '#ffffff'
+    ctx.fillRect(
+      STRIP_LABEL_INSET_PX - STRIP_LABEL_PAD_PX,
+      y - STRIP_LINE_PITCH_PX / 2,
+      w + 2 * STRIP_LABEL_PAD_PX,
+      STRIP_LINE_PITCH_PX,
+    )
+    ctx.fillStyle = darkMode ? '#bbb' : REFERENCE_LABEL_INK
+    ctx.fillText(text, STRIP_LABEL_INSET_PX, y)
+  }
+  ctx.restore()
+}
+
 function labelLines(
   ctx: CanvasRenderingContext2D,
   labels: readonly string[],

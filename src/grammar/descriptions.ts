@@ -209,9 +209,9 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'labels.loops.max':
     'the most names a loop writes before counting the rest as `+N`; 3 by default',
   'labels.reference.field':
-    'names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused',
+    "names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Under `threads.mark: line` it names the reference strip's band too, by default by its sample alone, and not at all where the reference's walk names none. Stated beside `labels.reference.value`, it is refused",
   'labels.reference.value':
-    "the reference's name in the key, such as `hg38 chr6`",
+    "the reference's name in the key, such as `hg38 chr6`, and under `threads.mark: line` at the left end of the reference strip's band, in dark grey over a box of the paper's colour as each lifted walk's label is written on its line",
   'labels.nodes.field':
     "writes each node its value of this field on it, such as a `data.nodes` column of names, at its middle or a quarter of the way from either end; a node with no value is left unnamed, and so is one whose name would cover a longer node's or another label",
   'facet.field':

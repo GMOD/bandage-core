@@ -532,6 +532,7 @@ export {
   keyReferenceName,
   referenceLabel,
   referenceNameOf,
+  stripReferenceLabel,
   wellKnownSample,
 } from './reference'
 export type { AssemblyNames, Backbone, BackboneContig } from './reference'

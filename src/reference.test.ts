@@ -10,6 +10,7 @@ import {
   graphBackbone,
   refNameBinding,
   referenceLabel,
+  stripReferenceLabel,
   wellKnownSample,
 } from './reference'
 
@@ -194,6 +195,27 @@ describe('referenceLabel', () => {
 
   test('is undefined with no backbone and no window', () => {
     expect(referenceLabel(load(['S\t1\tACGT']))).toBeUndefined()
+  })
+})
+
+describe('stripReferenceLabel', () => {
+  const rgfa = (...names: string[]) =>
+    load(
+      names.map(
+        (name, i) => `S\ts${i}\t*\tLN:i:10\tSN:Z:${name}\tSO:i:0\tSR:i:0`,
+      ),
+    )
+
+  test("names the band by labels.reference's value, else the walk it asks for, else the backbone's sample, else nothing", () => {
+    const named = rgfa('GRCm39#0#chr9')
+    expect(stripReferenceLabel(named, undefined, { value: 'mm39' })).toBe(
+      'mm39',
+    )
+    expect(stripReferenceLabel(named, undefined, { field: 'walk' })).toBe(
+      'GRCm39#0#chr9',
+    )
+    expect(stripReferenceLabel(named, undefined)).toBe('GRCm39')
+    expect(stripReferenceLabel(rgfa('chr9'), undefined)).toBeUndefined()
   })
 })
 

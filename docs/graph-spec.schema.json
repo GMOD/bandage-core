@@ -2062,11 +2062,11 @@
           "type": "object",
           "properties": {
             "field": {
-              "description": "names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Stated beside `labels.reference.value`, it is refused",
+              "description": "names the reference in the key by its sample or by its walk; by default its sample and contig, such as `GRCh38 chr6`. Under `threads.mark: line` it names the reference strip's band too, by default by its sample alone, and not at all where the reference's walk names none. Stated beside `labels.reference.value`, it is refused",
               "enum": ["assembly", "walk"]
             },
             "value": {
-              "description": "the reference's name in the key, such as `hg38 chr6`",
+              "description": "the reference's name in the key, such as `hg38 chr6`, and under `threads.mark: line` at the left end of the reference strip's band, in dark grey over a box of the paper's colour as each lifted walk's label is written on its line",
               "type": "string",
               "minLength": 1
             }

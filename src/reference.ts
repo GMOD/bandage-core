@@ -193,6 +193,29 @@ export function referenceNameOf(
   )
 }
 
+// What the reference strip writes at the left end of the reference's band
+// under threads.mark 'line': labels.reference's value, else the field it
+// names, else the backbone's sample, as a walk's line falls back to its
+// sample; nothing where the backbone's walk names no sample
+export function stripReferenceLabel(
+  graph: Graph,
+  region: { refName: string } | undefined,
+  label: { field?: 'assembly' | 'walk'; value?: string } = {},
+) {
+  const backbone = graphBackbone(graph)
+  const first = backbone?.contigs[0]?.refName
+  const assembly = backbone?.named && first ? panSNSample(first) : undefined
+  return (
+    label.value ??
+    (label.field === 'walk'
+      ? backbone?.contigs.length === 1
+        ? first
+        : region?.refName
+      : undefined) ??
+    assembly
+  )
+}
+
 // The assembly the backbone's haplotype names by its name or an alias, else
 // the one its sample names, else the one whose well-known sample it is. A
 // backbone with no prefix binds to none.

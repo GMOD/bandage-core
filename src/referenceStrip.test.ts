@@ -254,6 +254,53 @@ test("each walk's line is labelled at its left end in its colour over a box of t
   expect(texts.map(([, text]) => text)).toEqual(['40x15', 'DBA_2J'])
 })
 
+test("under threads.mark 'line' the reference's band is labelled at its left end in #555 over a box of the paper's colour, under the first line's box", () => {
+  const texts: [string, string, number, number][] = []
+  const ctx = recordingCanvas().canvas.getContext('2d')!
+  Object.assign(ctx, {
+    save: () => {},
+    restore: () => {},
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    measureText: (text: string) => ({ width: text.length * 6 }),
+    fillRect: (x: number, y: number, w: number, h: number) => {
+      if (ctx.fillStyle === '#ffffff') {
+        texts.push(['box', `${w}x${h}`, x, y])
+      }
+    },
+    fillText: (text: string, x: number, y: number) => {
+      texts.push([ctx.fillStyle as string, text, x, y])
+    },
+  })
+  const block = {
+    node: 'a',
+    bp0: 0,
+    bp1: 100,
+    colors: ['#111'],
+    faded: false,
+  }
+  const frame = { scale: 1, translateX: 0 }
+  drawReferenceStrip(ctx, [{ ...block, lines: ['#a00'] }], frame, {
+    width: 200,
+    labels: ['C57BL/6J'],
+    referenceLabel: 'GRCm39',
+  })
+  expect(texts).toEqual([
+    ['box', '40x15', 2, -1.5],
+    ['#555', 'GRCm39', 4, 6],
+    ['box', '52x15', 2, 12],
+    ['#a00', 'C57BL/6J', 4, 19.5],
+  ])
+  // with no line under it, the band is not labelled
+  texts.length = 0
+  drawReferenceStrip(ctx, [block], frame, {
+    width: 200,
+    referenceLabel: 'GRCm39',
+  })
+  expect(texts).toEqual([])
+})
+
 test('blocks fill whole pixels, none shared, so neighbours leave no seam', () => {
   const blocks = [
     { node: 'a', bp0: 0, bp1: 10.3, colors: ['a'], faded: false },
