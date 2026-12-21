@@ -57,7 +57,7 @@ test('a deletion link runs through a node of its own, strands kept', () => {
   expect(routed.edges).not.toContainEqual(graph.edges[deletions[0]!.edgeIndex])
 })
 
-const routeLengths = (reference: number, budget = Infinity) => {
+const routeLengths = (reference: number, budget = Infinity, floor = 0) => {
   const deletions = deletionEdges(graph)
   const { routes } = withDeletionRoutes(graph, deletions)
   const opts = {
@@ -74,6 +74,8 @@ const routeLengths = (reference: number, budget = Infinity) => {
     opts,
     budget,
     reference,
+    [],
+    floor,
   ).map(n => n.length)
 }
 
@@ -88,6 +90,12 @@ test('a route is as long as its skip from 18% of the reference, half as long und
 
 test('routes over their budget shrink alike to fit it', () => {
   expect(routeLengths(36_000, 2500)).toEqual([2500])
+})
+
+test('a route is drawn at least its floor, over its budget too', () => {
+  expect(routeLengths(1_000_000, Infinity, 30_000)).toEqual([30_000])
+  expect(routeLengths(36_000, 2500, 4000)).toEqual([4000])
+  expect(routeLengths(36_000, Infinity, 4000)).toEqual([20_000])
 })
 
 test('a route node never merges into a run', () => {

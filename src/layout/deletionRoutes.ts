@@ -101,7 +101,9 @@ export function withDeletionRoutes(
 // than `budget`, the drawn length of everything else laid out, shrunk alike
 // to fit: the engine's work grows with drawn length, and a cut with hundreds
 // of deletions to segments far along the reference, as a collapsed repeat's
-// cut has, would otherwise spend nearly all of it on routes.
+// cut has, would otherwise spend nearly all of it on routes. A deletion's
+// route is drawn at least `floor` whatever the budget, so that a skip a cut's
+// fold kept rises off the band however little reference it skips.
 export function routeNodes(
   graph: Graph,
   deletions: DeletionEdge[],
@@ -111,6 +113,7 @@ export function routeNodes(
   budget: number,
   reference: number,
   feet: { edgeIndex: number; drawn: number }[] = [],
+  floor = 0,
 ): GraphNode[] {
   const lengths = new Map(graph.nodes.map(n => [n.id, n.length]))
   const routed = [
@@ -121,9 +124,10 @@ export function routeNodes(
       return {
         edgeIndex: d.edgeIndex,
         drawn: skip * routeShareOfSkip(skip / reference),
+        floor,
       }
     }),
-    ...feet,
+    ...feet.map(foot => ({ ...foot, floor: 0 })),
   ]
   const wanted = routed.map(({ drawn }) =>
     Math.max(opts.minimumNodeLength, drawn),
@@ -132,7 +136,11 @@ export function routeNodes(
   const scale = total > budget ? budget / total : 1
   return routed
     .map((d, i) => {
-      const drawn = Math.max(opts.minimumNodeLength, wanted[i]! * scale)
+      const drawn = Math.max(
+        opts.minimumNodeLength,
+        wanted[i]! * scale,
+        d.floor,
+      )
       const id = routes.get(d.edgeIndex)!
       return {
         id,

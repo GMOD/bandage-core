@@ -382,6 +382,7 @@ export async function forceLayout(
             drawnTotal(engineScaling.nodes),
             drawnTotal(engineScaling.nodes.filter(isBackbone)),
             feet,
+            (kept * drawnTotal(engineScaling.nodes.filter(isBackbone))) / 2,
           ),
         ],
       },
@@ -562,7 +563,8 @@ export function loopFloor(fit?: FitSize) {
 // A site a cut's fold kept is drawn whatever its size (levelOfDetail's
 // collapse leaves it), as a loop at least the size under which the collapse
 // folds one at the default tube: the share of the reference that is, as the
-// fit lays the reference across the pane
+// fit lays the reference across the pane. A skip it kept rises as an arch
+// half that long
 export function keptLoopFloor(fit?: FitSize) {
   return smallSitePx(NODE_PX) / fitRoom(fitOrAssumed(fit)).width
 }
