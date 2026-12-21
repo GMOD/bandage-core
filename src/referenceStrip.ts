@@ -35,16 +35,17 @@ export const REFERENCE_STRIP_ZONE_PX = REFERENCE_STRIP_PX + STRIP_GAP_PX
 // shared, two walks' tiers would be 3 px and read as one band
 const STRIP_ROW_PX = 8
 
-// a lifted walk's line under the band, in the middle of a row of its own
-// tall enough for the walk's label at its left end (STRIP_LABEL_PX)
-const STRIP_LINE_PX = 3
-const STRIP_LINE_PITCH_PX = 11
-const STRIP_LINE_GAP_PX = (STRIP_LINE_PITCH_PX - STRIP_LINE_PX) / 2
-// a lifted walk's label on its line, and its halo and the room it leaves
-// either side
-const STRIP_LABEL_PX = 10
-const STRIP_LABEL_HALO_PX = 3
+// a lifted walk's label on its line, over a box of the paper's colour padded
+// STRIP_LABEL_PAD_PX all round, so a host's gridlines showing through the
+// strip do not strike it through, and the room it leaves at the left
+const STRIP_LABEL_PX = 11
+const STRIP_LABEL_PAD_PX = 2
 const STRIP_LABEL_INSET_PX = 4
+// a lifted walk's line under the band, in the middle of a row of its own as
+// tall as its label's box
+const STRIP_LINE_PX = 3
+const STRIP_LINE_PITCH_PX = STRIP_LABEL_PX + 2 * STRIP_LABEL_PAD_PX
+const STRIP_LINE_GAP_PX = (STRIP_LINE_PITCH_PX - STRIP_LINE_PX) / 2
 
 // the height in css px of the rows of blocks, without the walks' lines
 const rowsPx = (rows: number) =>
@@ -52,8 +53,8 @@ const rowsPx = (rows: number) =>
 
 // The strip's height in css px for blocks of `rows` rows, a row per lifted walk:
 // 12 px for one, else 8 px a row, each row staggered in two tiers; and under
-// them `lines` rows of 11 px, one per lifted walk drawn as a line, with its
-// label at its left end
+// them `lines` rows of 15 px, one per lifted walk drawn as a line, with its
+// 11 px label at its left end over a box 2 px past it all round
 export const referenceStripPx = (rows = 1, { lines = 0 }: StripLines = {}) =>
   rowsPx(rows) + lines * STRIP_LINE_PITCH_PX
 
@@ -563,8 +564,9 @@ export function drawReferenceStrip(
 }
 
 // Each lifted walk's label at the left end of its line, in the line's colour
-// over a halo of the paper's, so the strip keys the lines; one the strip has
-// no room for is left out
+// over a box of the paper's colour, so the strip keys the lines and a host's
+// gridlines under the strip do not cross it; one the strip has no room for is
+// left out
 function labelLines(
   ctx: CanvasRenderingContext2D,
   labels: readonly string[],
@@ -579,19 +581,24 @@ function labelLines(
   ctx.font = `${STRIP_LABEL_PX}px sans-serif`
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = STRIP_LABEL_HALO_PX
-  ctx.strokeStyle = darkMode ? 'rgb(30, 30, 30)' : '#ffffff'
+  const paper = darkMode ? 'rgb(30, 30, 30)' : '#ffffff'
   labels.forEach((text, line) => {
     const ink = inks[line]
     const [y0, y1] = stripLineBand(line, rows)
+    const w = ctx.measureText(text).width
     if (
       ink !== undefined &&
       text !== '' &&
-      ctx.measureText(text).width + 2 * STRIP_LABEL_INSET_PX <= width
+      w + 2 * STRIP_LABEL_INSET_PX <= width
     ) {
       const y = (y0 + y1) / 2
-      ctx.strokeText(text, STRIP_LABEL_INSET_PX, y)
+      ctx.fillStyle = paper
+      ctx.fillRect(
+        STRIP_LABEL_INSET_PX - STRIP_LABEL_PAD_PX,
+        y - STRIP_LINE_PITCH_PX / 2,
+        w + 2 * STRIP_LABEL_PAD_PX,
+        STRIP_LINE_PITCH_PX,
+      )
       ctx.fillStyle = ink
       ctx.fillText(text, STRIP_LABEL_INSET_PX, y)
     }

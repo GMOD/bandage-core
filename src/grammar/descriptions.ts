@@ -128,6 +128,12 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'axis.ticks.interval':
     "the bp between ticks, which shows them unless `axis.ticks.show` is false; unset, a ruler's interval of 1, 2 or 5 times a power of ten that puts 3 to 8 ticks over the region",
   'genes.show': 'draws the genes `genes.data` names',
+  'genes.copies':
+    "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover",
+  'genes.encoding.strokeWidth':
+    "the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink",
+  'genes.encoding.opacity':
+    'the opacity of the exon outlines, from 0 to 1, so they recede behind the nodes and walks',
   'genes.data.url':
     'a GFF3, GTF or BED file or URL, plain, gzipped or bgzipped',
   'genes.data.index':
@@ -171,7 +177,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'walks[].name':
     "the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is",
   'walks[].label':
-    "the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name; unset, the walk is named by its walk name, and on the strip by its sample",
+    "the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name, in its hover where the reference names the gene, its case aside, and on the drawing otherwise; unset, the walk is named by its walk name, and on the strip by its sample",
   'walks[].encoding.color':
     "the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone",
   'walks[].passes[].pass':

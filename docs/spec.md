@@ -136,6 +136,10 @@ genes:
     assembly: a string
     contigs: an object whose values are each a string
     track: a string
+  copies: "all" | "reference" = "all"
+  encoding:
+    strokeWidth: channel = {"value":2}
+    opacity: channel = {"value":1}
 repeats:
   data:
     track: a string
@@ -341,6 +345,9 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `genes.data.assembly` | a string |  | **Host:** the assembly a host reads genes for |
 | `genes.data.contigs` | an object whose values are each a string |  | **Host:** the gene source's name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }` |
 | `genes.data.track` | a string |  | **Host:** the track a host reads genes from |
+| `genes.copies` | `all`, `reference` | `all` | the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover |
+| `genes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"value":2}` | the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink |
+| `genes.encoding.opacity` | a channel; see [Channels](#channels) | `{"value":1}` | the opacity of the exon outlines, from 0 to 1, so they recede behind the nodes and walks |
 
 ### `repeats`
 
@@ -382,7 +389,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `walks[].name` | a string; required |  | the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is |
-| `walks[].label` | a string |  | the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name; unset, the walk is named by its walk name, and on the strip by its sample |
+| `walks[].label` | a string |  | the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name, in its hover where the reference names the gene, its case aside, and on the drawing otherwise; unset, the walk is named by its walk name, and on the strip by its sample |
 | `walks[].encoding.color` | a channel; see [Channels](#channels) |  | the walk's colour; unset, each walk takes a colour family of its own. Its scheme is a walk family, or `rainbow` beside `position` alone |
 | `walks[].passes[].pass` | a whole number of 0 or more; required in a pass by number |  | a pass core finds, by number from 0; a list names passes by span or by number, not both, and each number once, and a number past the passes the walk makes is named as a fallback |
 | `walks[].passes[].name` | a string; required in a pass by number |  | the pass's name, which a pass by number must state |
@@ -476,6 +483,8 @@ lists them.
 | `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `links.encoding.opacity` | `depth`, `haplotypes`, `skipped` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `deletions.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
+| `genes.encoding.strokeWidth` |  | a number of 0 or more |  |  |
+| `genes.encoding.opacity` |  | a number from 0 to 1 |  |  |
 | `sites.encoding.strokeWidth` | `reaching`, `haplotypes` |  |  |  |
 | `sites.encoding.lightness` | `reaching` |  |  | `title` |
 | `threads.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`log`, `linear`), `range` |  |

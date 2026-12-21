@@ -7,7 +7,7 @@ import {
   shownGenes,
   stepUndrawn,
 } from './figureScene'
-import { EXON_COLOR, exonInnerPx } from './genes/exonOutline'
+import { EXON_COLOR, exonInnerPx, outlinedCopies } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
@@ -745,7 +745,10 @@ export function figureData(
   const exonRows: Omit<ExonRow, 'panel' | 'inner'>[] = []
   const genes = shownGenes(o.genes, spec)
   const pinned = genes.length
-    ? genePins(graph, genes, layout.nodePositions, layout.stranded)
+    ? outlinedCopies(
+        genePins(graph, genes, layout.nodePositions, layout.stranded),
+        spec.genes?.copies,
+      )
     : []
   const names = new Map(
     namedGenePins(

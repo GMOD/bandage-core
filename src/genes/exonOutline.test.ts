@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { serializeEl } from '../el'
 import { polylinePx } from '../util/geometry'
-import { EXON_COLOR, exonOutlineTree, exonStretches } from './exonOutline'
+import {
+  EXON_COLOR,
+  exonOutlineStyle,
+  exonOutlineTree,
+  exonStretches,
+  outlinedCopies,
+} from './exonOutline'
 import { genePins } from './genePins'
 
 import type { Graph } from '../types'
@@ -316,5 +322,35 @@ describe('exonOutlineTree', () => {
     )
     expect(svg).toContain('<g transform="scale(2 2)">')
     expect(svg).toContain('vector-effect="non-scaling-stroke"')
+  })
+
+  it('draws the line genes.encoding.strokeWidth states, at its opacity', () => {
+    const style = exonOutlineStyle({
+      encoding: { strokeWidth: { value: 1.5 }, opacity: { value: 0.6 } },
+    })
+    expect(style).toEqual({ linePx: 1.5, opacity: 0.6 })
+    expect(exonOutlineStyle(undefined)).toEqual({ linePx: 2, opacity: 1 })
+    const svg = serializeEl(
+      exonOutlineTree([{ key: 'k', d: 'M0,0L10,0', inner: 8 }], {
+        id: 'exons0',
+        width: 100,
+        height: 50,
+        ...style,
+      })!,
+    )
+    expect(svg).toContain('stroke="#fff" stroke-width="11"')
+    expect(svg).toContain(`fill="${EXON_COLOR}" fill-opacity="0.6"`)
+  })
+})
+
+describe('outlinedCopies', () => {
+  const on = pin([{ nodeId: 'a+', d: 'M0,0L10,0', stretches: [] }])
+  const off = { ...on, onReference: false }
+  it('keeps every copy under all, and only the exons of the reference copy under reference', () => {
+    expect(outlinedCopies([on, off])).toEqual([on, off])
+    const [ref, hap] = outlinedCopies([on, off], 'reference')
+    expect(ref).toBe(on)
+    expect(hap).toMatchObject({ exons: '', exonsByNode: [], gene: off.gene })
+    expect(hap!.nodeIds).toBe(off.nodeIds)
   })
 })

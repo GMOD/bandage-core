@@ -159,8 +159,10 @@ export function copyNames(names: readonly string[]) {
  * gene with no symbol is named nowhere, unless no gene in the drawing has one.
  * A gene the reference carries, in its own name or an earlier copy's, is named
  * on the reference alone. A copy on a lifted walk's own sequence is named too,
- * with its haplotype, or by the walk's label (`labels`, liftedLabelsOf) alone
- * where the reference names the same gene, its case aside. A gene only shown
+ * with its haplotype. A labelled walk's (`labels`, liftedLabelsOf) copy of a
+ * gene the reference names, its case aside, is not named at all, whether or not
+ * it is held on its own nodes: the reference's name and the walk's own label on
+ * the reference strip say what it is, and its hover names it. A gene only shown
  * haplotypes carry is named once, on the copy chosen by carriedBefore, with its
  * haplotype while any walk is lifted. Every other copy keeps its exons and its
  * hover, and no name.
@@ -188,22 +190,24 @@ export function namedGenePins(
   )
   const onLift = (pin: GenePin) =>
     !pin.onReference && heldOnOwnNodes(pin) && lifted.has(pin.gene.refName)
-  // a labelled walk's copy of a gene the reference names, which its name
-  // would repeat beside it
+  // a labelled walk's copy of a gene the reference names, which the
+  // reference's name and the walk's strip label already identify. It is mostly
+  // walked over the reference's nodes, as DBA/2J's Myo5a is beside its one
+  // insertion, so it is seldom held on its own and would otherwise be named as
+  // a copy no walk is lifted for, the reference's name differing in case
   const referenceNames = new Set(
     [...onReference].map(name => name.toLowerCase()),
   )
-  const liftedName = (pin: GenePin) =>
+  const unnamed = (pin: GenePin) =>
+    !pin.onReference &&
     liftedLabelOf(labels, pin.gene.refName) !== undefined &&
     referenceNames.has(pin.gene.name.toLowerCase())
-      ? ownerOf(pin, labels)
-      : whose(pin, labels)
   const copies = walkedOverCopies(pins, named)
   const namedElsewhere = new Set(
     named.flatMap(pin =>
       pin.onReference
         ? [pin.gene.name, ...(copies.get(pin) ?? [])]
-        : onLift(pin)
+        : onLift(pin) || unnamed(pin)
           ? [pin.gene.name]
           : [],
     ),
@@ -223,15 +227,17 @@ export function namedGenePins(
   return named.flatMap(pin =>
     pin.onReference
       ? [{ pin, name: copyNames([pin.gene.name, ...(copies.get(pin) ?? [])]) }]
-      : onLift(pin)
-        ? [{ pin, name: liftedName(pin) }]
-        : offReference.get(pin.gene.name) === pin
-          ? [
-              {
-                pin,
-                name: lifted.size > 0 ? whose(pin, labels) : pin.gene.name,
-              },
-            ]
-          : [],
+      : unnamed(pin)
+        ? []
+        : onLift(pin)
+          ? [{ pin, name: whose(pin, labels) }]
+          : offReference.get(pin.gene.name) === pin
+            ? [
+                {
+                  pin,
+                  name: lifted.size > 0 ? whose(pin, labels) : pin.gene.name,
+                },
+              ]
+            : [],
   )
 }

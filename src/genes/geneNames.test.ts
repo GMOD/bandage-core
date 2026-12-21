@@ -112,7 +112,7 @@ test("lifting a walk names that walk's own copies, with its haplotype, and no ot
   ).toEqual([...GENES, ...GENES.map(name => `${name} · HG00128#1`)].sort())
 })
 
-test("a lifted walk's label names its copies, alone where the reference names the gene in any case, and in a copy's hover", () => {
+test("a lifted walk's label names its copies of genes the reference lacks; one the reference names, in any case, is left unnamed and its hover names it", () => {
   const walk = `${contigOf('HG00128#1')}:0-250000`
   const labels = liftedLabelsOf([{ name: walk, label: 'Proband' }])
   const own = copies.filter(pin => pin.gene.refName === contigOf('HG00128#1'))
@@ -124,21 +124,30 @@ test("a lifted walk's label names its copies, alone where the reference names th
   expect(
     namedGenePins([...reference, ...upper], [walk], labels).map(n => n.name),
   ).toEqual([...GENES, 'NBPF26 · Proband'])
+  const lowerReference = reference.map(pin => ({
+    ...pin,
+    gene: { ...pin.gene, name: pin.gene.name.toLowerCase() },
+  }))
   expect(
-    namedGenePins(
-      [
-        ...reference.map(pin => ({
-          ...pin,
-          gene: { ...pin.gene, name: pin.gene.name.toLowerCase() },
-        })),
-        ...shouted,
-      ],
-      [walk],
-      labels,
-    )
-      .filter(n => !n.pin.onReference)
-      .map(n => n.name),
-  ).toEqual(GENES.map(() => 'Proband'))
+    namedGenePins([...lowerReference, ...shouted], [walk], labels).filter(
+      n => !n.pin.onReference,
+    ),
+  ).toEqual([])
+  // a copy the walk mostly takes over the reference's nodes, as DBA/2J's
+  // Myo5a beside its one insertion, is unnamed too, and no unlifted
+  // haplotype's copy takes the name in its place
+  const walkedOver = [
+    ...shouted,
+    ...copies.map(pin => ({
+      ...pin,
+      gene: { ...pin.gene, name: pin.gene.name.toUpperCase() },
+    })),
+  ].map(pin => ({ ...pin, anchored: 0.1 }))
+  expect(
+    namedGenePins([...lowerReference, ...walkedOver], [walk], labels).filter(
+      n => !n.pin.onReference,
+    ),
+  ).toEqual([])
   // unlabelled, a copy keeps the gene's name and its haplotype
   expect(
     namedGenePins([...reference, ...own], [walk]).find(n => !n.pin.onReference)!

@@ -167,6 +167,7 @@ export function exonStretches(
   pathOf: (d: string) => string = d => d,
   folded?: ReadonlySet<string>,
   scale?: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+  linePx = EXON_LINE_PX,
 ): ExonStretch[] {
   const innerPx = exonInnerPx(halfWidthPx, lift)
   return pins.flatMap(({ gene, exonsByNode }) =>
@@ -177,7 +178,7 @@ export function exonStretches(
       const drawn = scale ? stretchesAtScale(stretches, scale) : stretches
       const inner = innerPx(nodeId)
       const ended = scale
-        ? drawn.map(line => squared(line, inner / 2 + EXON_LINE_PX, scale))
+        ? drawn.map(line => squared(line, inner / 2 + linePx, scale))
         : drawn
       const path = (lines: NodeSegment[][]) =>
         pathOf(lines.map(svgPath).join(''))
@@ -185,7 +186,7 @@ export function exonStretches(
         {
           key: `${gene.name}-${gene.refName}-${gene.start}-${nodeId}`,
           d: scale
-            ? path(ended.map(line => runOn(line, EXON_LINE_PX, scale)))
+            ? path(ended.map(line => runOn(line, linePx, scale)))
             : pathOf(d),
           ...(scale
             ? {
@@ -193,7 +194,7 @@ export function exonStretches(
                   ended.filter(
                     line =>
                       polylinePx(line, scale.scaleX, scale.scaleY) >=
-                      MIN_HOLE_PX,
+                      Math.max(MIN_HOLE_PX, linePx),
                   ),
                 ),
               }
@@ -209,17 +210,59 @@ export function exonStretches(
 }
 
 /**
+ * The exon outlines' look a spec states: `genes.encoding.strokeWidth`, the
+ * line's px, and `genes.encoding.opacity`
+ *
+ * @category Genes and variants
+ */
+export function exonOutlineStyle(genes?: {
+  encoding?: { strokeWidth?: { value?: number }; opacity?: { value?: number } }
+}) {
+  return {
+    linePx: genes?.encoding?.strokeWidth?.value ?? EXON_LINE_PX,
+    opacity: genes?.encoding?.opacity?.value ?? 1,
+  }
+}
+
+/**
+ * The pins whose exons a drawing outlines under `genes.copies`
+ *
+ * Every pin under `all`; under `reference` each copy off the reference keeps
+ * its name and hover but no exons, so an insertion's loop is not outlined
+ *
+ * @category Genes and variants
+ */
+export function outlinedCopies<P extends Pick<GenePin, 'onReference'>>(
+  pins: P[],
+  copies: 'all' | 'reference' = 'all',
+): P[] {
+  return copies === 'reference'
+    ? pins.map(pin =>
+        pin.onReference ? pin : { ...pin, exons: '', exonsByNode: [] },
+      )
+    : pins
+}
+
+/**
  * The gold outlines round `exonStretches` as an element tree
  *
  * The outlines over a `width` by `height` px drawing, as a mask cut from a wash
  * of the exon colour. `transform` takes paths in layout units to px, and their
- * strokes keep their px widths under it.
+ * strokes keep their px widths under it. `linePx` is the outline's line, as
+ * `exonStretches` was given it, and `opacity` the wash's.
  *
  * @category Genes and variants
  */
 export function exonOutlineTree(
   stretches: readonly Pick<ExonStretch, 'key' | 'd' | 'hole' | 'inner'>[],
-  o: { id: string; width: number; height: number; transform?: string },
+  o: {
+    id: string
+    width: number
+    height: number
+    transform?: string
+    linePx?: number
+    opacity?: number
+  },
 ): El | undefined {
   if (stretches.length === 0) {
     return undefined
@@ -256,7 +299,9 @@ export function exonOutlineTree(
         'g',
         { transform: o.transform },
         stretches
-          .map(s => stroke(s, s.d, '#fff', s.inner + 2 * EXON_LINE_PX))
+          .map(s =>
+            stroke(s, s.d, '#fff', s.inner + 2 * (o.linePx ?? EXON_LINE_PX)),
+          )
           .concat(
             stretches.flatMap(s => {
               const d = s.hole ?? s.d
@@ -269,6 +314,8 @@ export function exonOutlineTree(
       width: o.width,
       height: o.height,
       fill: EXON_COLOR,
+      'fill-opacity':
+        o.opacity === undefined || o.opacity === 1 ? undefined : o.opacity,
       mask: `url(#${o.id})`,
     }),
   )

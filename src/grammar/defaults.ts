@@ -1,3 +1,4 @@
+import { EXON_LINE_PX } from '../genes/exonOutline'
 import { FIGURE_WIDTH_PX } from '../layout/fitAssumptions'
 import { MIN_WALKS_PX } from '../nodeWidths'
 import { ENGINE_DEFAULTS } from '../pipeline'
@@ -56,7 +57,14 @@ export const GRAPH_DEFAULTS = {
   ends: { show: true },
   strip: { show: true },
   axis: { show: false },
-  genes: { show: true },
+  genes: {
+    show: true,
+    copies: 'all',
+    encoding: {
+      strokeWidth: { value: EXON_LINE_PX },
+      opacity: { value: 1 },
+    },
+  },
   sites: {
     small: { show: false },
     encoding: {

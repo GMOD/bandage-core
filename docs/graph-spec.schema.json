@@ -1322,6 +1322,44 @@
             }
           },
           "additionalProperties": false
+        },
+        "copies": {
+          "description": "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover",
+          "enum": ["all", "reference"],
+          "default": "all"
+        },
+        "encoding": {
+          "type": "object",
+          "properties": {
+            "strokeWidth": {
+              "description": "the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink",
+              "type": "object",
+              "properties": {
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false,
+              "default": { "value": 2 }
+            },
+            "opacity": {
+              "description": "the opacity of the exon outlines, from 0 to 1, so they recede behind the nodes and walks",
+              "type": "object",
+              "properties": {
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": false,
+              "default": { "value": 1 }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -1691,7 +1729,7 @@
             "minLength": 1
           },
           "label": {
-            "description": "the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name; unset, the walk is named by its walk name, and on the strip by its sample",
+            "description": "the walk's name as a reader sees it, in its key entry, the reference strip under `threads.mark` `line`, a loop's names and its copy of a gene's name, in its hover where the reference names the gene, its case aside, and on the drawing otherwise; unset, the walk is named by its walk name, and on the strip by its sample",
             "type": "string",
             "minLength": 1
           },

@@ -8,6 +8,7 @@ import {
   DELETION_WIDTH_FIELDS,
   EXTENTS,
   FRAMES,
+  GENE_COPIES,
   GENE_FORMATS,
   HOVERS,
   LAYOUT_TABLES,
@@ -651,6 +652,11 @@ const genes = shape({
     assembly: text,
     contigs: keyed(text),
     track: text,
+  }),
+  copies: oneOf(GENE_COPIES),
+  encoding: shape({
+    strokeWidth: shape({ value: atLeast(0) }),
+    opacity: shape({ value: unit }),
   }),
 })
 

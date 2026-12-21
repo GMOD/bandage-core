@@ -183,6 +183,9 @@ export const UNABRIDGED_WORDS = ['auto', 'all', 'none'] as const
 export const DATA_RESOLUTIONS = ['coarse', 'fine'] as const
 export const SNARLS = ['none', 'contained', 'overlapping'] as const
 export const GENE_FORMATS = ['gff3', 'gtf', 'bed'] as const
+// the copies of a gene whose exons are outlined: every one, or the
+// reference's alone
+export const GENE_COPIES = ['all', 'reference'] as const
 export const TRANSFORM_STEPS = ['fold', 'merge', 'unstrand'] as const
 export const STATS = ['identity', 'route'] as const
 export const TUBE_SORTS = ['route'] as const
@@ -444,7 +447,16 @@ export interface GraphSpec<S extends string = WalkScheme> {
     // the interval a ruler's for the region where unstated
     ticks?: Shown & { interval?: number }
   }
-  genes?: { show?: boolean; data?: GeneData }
+  genes?: {
+    show?: boolean
+    data?: GeneData
+    copies?: (typeof GENE_COPIES)[number]
+    // the exon outlines' line, in px, and their opacity
+    encoding?: {
+      strokeWidth?: { value?: number }
+      opacity?: { value?: number }
+    }
+  }
   repeats?: {
     data?: { track?: string }
     key?: string

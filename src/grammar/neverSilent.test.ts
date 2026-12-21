@@ -354,6 +354,15 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, no loop or length is written',
   },
   {
+    keys: /^genes\.(copies|encoding\.(strokeWidth|opacity)\.value)$/,
+    when: without('genes'),
+    why: 'styles the exon outlines, and no genes were handed',
+  },
+  {
+    keys: /^genes\.copies$/,
+    why: "leaves a haplotype's copies unoutlined, and every gene this drawing is handed lies on the reference",
+  },
+  {
     keys: /^labels\.loops\.(field|max)$/,
     why: 'names the walks of a loop, and no loop of this drawing has room for their names, along it or beside it, or more walks than the most it names',
   },

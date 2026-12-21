@@ -169,8 +169,10 @@ lists the strings.
 | `graphBubbles(graph, span)` | The graph's bubbles (variant sites), found along the reference, or as superbubbles without one |
 | `EXON_COLOR` | The gold of the exon outlines |
 | `EXON_LINE_PX` | The px width of an exon outline's line |
+| `exonOutlineStyle(genes)` | The exon outlines' look a spec states: `genes.encoding.strokeWidth`, the line's px, and `genes.encoding.opacity` |
 | `exonOutlineTree(stretches, o)` | The gold outlines round `exonStretches` as an element tree |
-| `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale)` | The stretches of node under exons |
+| `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale, linePx)` | The stretches of node under exons |
+| `outlinedCopies(pins, copies)` | The pins whose exons a drawing outlines under `genes.copies` |
 | `genePins(graph, genes, positions, stranded)` | Where each gene lies on the laid-out nodes. `stranded` is the layout's own `stranded`, which a force layout sets |
 | `genesOverNode(pins, nodeId, labels)` | The names of the genes over a node, for its hover |
 | `hasGeneSymbol(name)` | Whether a gene name is a symbol, not an identifier such as `ENSG00000198670` |

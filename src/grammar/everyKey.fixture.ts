@@ -92,6 +92,16 @@ export const GENES: GeneModel[] = [
       { start: 3100, end: 3800 },
     ],
   },
+  // a copy on t, the 1 bp node h1#1 takes for s, so genes.copies has a copy
+  // off the reference to leave unoutlined
+  {
+    name: 'TOY1',
+    refName: 'h1#1#chr',
+    start: 1000,
+    end: 1001,
+    strand: 1,
+    exons: [{ start: 1000, end: 1001 }],
+  },
 ]
 
 export interface Source {

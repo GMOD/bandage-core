@@ -7,7 +7,12 @@ import {
   facetGrid,
 } from './facetGrid'
 import { figureFit, figureScene, shownGenes } from './figureScene'
-import { exonOutlineTree, exonStretches } from './genes/exonOutline'
+import {
+  exonOutlineStyle,
+  exonOutlineTree,
+  exonStretches,
+  outlinedCopies,
+} from './genes/exonOutline'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { graphSpecOf } from './grammar/read'
@@ -454,8 +459,12 @@ export function figureSvg(
   const stripGenes = genesShown ? strip?.rowGenes : undefined
   const pins: GenePin[] =
     genes.length && !layout.tubeMap && !rows
-      ? genePins(graph, genes, layout.nodePositions, layout.stranded)
+      ? outlinedCopies(
+          genePins(graph, genes, layout.nodePositions, layout.stranded),
+          spec.genes?.copies,
+        )
       : []
+  const outlineStyle = exonOutlineStyle(spec.genes)
   const legend = spec.legend
   const keyShown = legend?.show !== false
   const keyOver = legend?.placement === 'overlay'
@@ -494,8 +503,10 @@ export function figureSvg(
         highlight,
         d => screenPath(d, t),
         notDrawn,
+        undefined,
+        outlineStyle.linePx,
       ),
-      { id: `exons${masks++}`, width: w, height: h },
+      { id: `exons${masks++}`, width: w, height: h, ...outlineStyle },
     )
     if (outlines) {
       out.push(serializeEl(outlines))
