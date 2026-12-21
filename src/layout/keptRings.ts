@@ -383,3 +383,104 @@ export function keptRings(
   }
   return out
 }
+
+/**
+ * Each link to a node keptRings drew as a ring, routed round the ring: from
+ * the ring's top, where its site hangs off the reference, or from another of
+ * its nodes, along the circle the shorter way to the node's end, so no link
+ * cuts across the ring. A link to a node partway round the ring ran as a
+ * chord from the top across its middle: two such links drew a grey wedge
+ * inside a ring at whole HPRC chr15 near THSD4. A link `routes` already
+ * holds keeps its route, and one whose ends lie together on the ring is left
+ * as it is
+ */
+export function keptRingRoutes(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+  routes: Record<number, NodeSegment[]>,
+  // each ringed node's ring, by its px across (KeptPlan's rings)
+  rings: ReadonlyMap<string, number>,
+  // layout units a px as the drawing will be drawn
+  perPx: number,
+) {
+  // the ringed nodes linked among themselves, each set one circle
+  const parent = new Map<string, string>()
+  for (const id of rings.keys()) {
+    parent.set(id, id)
+  }
+  const find = (id: string) => {
+    let root = id
+    while (parent.get(root) !== root) {
+      root = parent.get(root)!
+    }
+    return root
+  }
+  for (const { from, to } of graph.edges) {
+    if (rings.has(from) && rings.has(to)) {
+      parent.set(find(from), find(to))
+    }
+  }
+  // each ring's top, where keptRings starts it, its highest point
+  const tops = new Map<string, NodeSegment>()
+  for (const id of rings.keys()) {
+    const root = find(id)
+    for (const p of positions[id] ?? []) {
+      const top = tops.get(root)
+      if (!top || p.y < top.y) {
+        tops.set(root, p)
+      }
+    }
+  }
+  const circleOf = (id: string) => {
+    const top = tops.get(find(id))
+    const r = (rings.get(id)! / 2) * perPx
+    return top && { x: top.x, y: top.y + r, r }
+  }
+  // where a link meets a node, by the strand it takes
+  const end = (id: string, last: boolean) => {
+    const line = positions[id]
+    return line?.length ? (last ? line.at(-1)! : line[0]!) : undefined
+  }
+  const out = { ...routes }
+  graph.edges.forEach((edge, k) => {
+    const ringed = rings.has(edge.from)
+      ? edge.from
+      : rings.has(edge.to)
+        ? edge.to
+        : undefined
+    const a = end(edge.from, edge.fromStrand !== '-')
+    const b = end(edge.to, edge.toStrand === '-')
+    const c = ringed === undefined ? undefined : circleOf(ringed)
+    if (!c || out[k] || !a || !b) {
+      return
+    }
+    const angle = (p: NodeSegment) => Math.atan2(p.y - c.y, p.x - c.x)
+    const onRing = (p: NodeSegment) =>
+      Math.abs(Math.hypot(p.x - c.x, p.y - c.y) - c.r) <= c.r / 10
+    const top = { x: c.x, y: c.y - c.r }
+    // the circle's points strictly between angles `from` and `to`, the
+    // shorter way round
+    const arc = (from: number, to: number) => {
+      let turn = to - from
+      turn -= 2 * Math.PI * Math.round(turn / (2 * Math.PI))
+      const steps = Math.ceil((Math.abs(turn) / (2 * Math.PI)) * RING_STEPS)
+      return Array.from({ length: Math.max(0, steps - 1) }, (_, j) => {
+        const t = from + (turn * (j + 1)) / steps
+        return { x: c.x + c.r * Math.cos(t), y: c.y + c.r * Math.sin(t) }
+      })
+    }
+    const route =
+      onRing(a) && onRing(b)
+        ? arc(angle(a), angle(b))
+        : onRing(b)
+          ? [top, ...arc(-Math.PI / 2, angle(b))]
+          : onRing(a)
+            ? [...arc(angle(a), -Math.PI / 2), top]
+            : []
+    // a link whose ends lie together on the ring needs no route
+    if (route.length > 1) {
+      out[k] = route
+    }
+  })
+  return out
+}

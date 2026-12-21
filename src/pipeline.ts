@@ -23,6 +23,7 @@ import { keptArches, keptSiteArches } from './layout/keptArches'
 import {
   keptPlan,
   keptPxPerBp,
+  keptRingRoutes,
   keptRings,
   keptSites,
   liveDrawn,
@@ -539,7 +540,7 @@ export async function forceLayout(
         )
       : arched.nodePositions
   // and the links of every arched deletion keptArches had no allele for
-  const deletionRoutes =
+  const siteArched =
     perPx !== undefined && drawnPlan
       ? keptSiteArches(
           graph,
@@ -550,6 +551,13 @@ export async function forceLayout(
           perPx,
         )
       : arched.deletionRoutes
+  // and every ring's links round its ring
+  const deletionRoutes =
+    perPx !== undefined && drawnPlan
+      ? keptRingRoutes(graph, placed, siteArched, drawnPlan.rings, perPx)
+      : siteArched
+  const ringRouted =
+    Object.keys(deletionRoutes).length > Object.keys(siteArched).length
   // haplotype threads are drawn as curves through the points placed
   const nodePositions = graph.threadFold
     ? smoothPositions(graph, placed)
@@ -569,7 +577,7 @@ export async function forceLayout(
             ),
           }
         : {}),
-      ...(shown.length || feet.length
+      ...(shown.length || feet.length || ringRouted
         ? { deletionRoutes, extent: layoutExtent(deletionRoutes) }
         : {}),
       ...(drawnPlan && perPx !== undefined

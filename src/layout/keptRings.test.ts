@@ -7,6 +7,7 @@ import {
   deletionLike,
   keptPlan,
   keptPxPerBp,
+  keptRingRoutes,
   keptRings,
   keptRule,
   keptSites,
@@ -120,6 +121,25 @@ test('after layout each kept site is drawn as the key draws it: a ring of its si
   expect(keptRings(graph, positions, new Set(['del']), 1, plan).del).toBe(
     positions.del,
   )
+})
+
+test("a ring's links run round the ring, never across it", () => {
+  // a second allele's link entering b partway round a and b's ring
+  const nested: Graph = {
+    ...graph,
+    edges: [...graph.edges, { from: 'r1', to: 'b' }],
+  }
+  const out = keptRings(nested, positions, new Set(), 1, plan)
+  const routes = keptRingRoutes(nested, out, {}, plan.rings, 1)
+  const k = nested.edges.length - 1
+  // round the ring, its top on the reference at 700 kb, 6 px from its middle
+  expect(routes[k]!.length).toBeGreaterThan(1)
+  for (const p of routes[k]!) {
+    expect(Math.hypot(p.x - 700, p.y - 6)).toBeCloseTo(6, 5)
+  }
+  // links meeting the ring at its top, and those joining its nodes end to
+  // start, keep their course
+  expect(Object.keys(routes)).toEqual([String(k)])
 })
 
 test('a kept site the plan leaves keeps its course', () => {
