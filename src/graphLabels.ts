@@ -1403,7 +1403,9 @@ export function inversionLabelCandidates({
       takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
     const carrying = at.shared || !counts ? 0 : sum(true) || sum(false)
     const text = counted
-      ? inversionLabelText(counted.haplotypes, counted.of)
+      ? counted.of === undefined
+        ? inversionCarriedText(counted.haplotypes)
+        : inversionLabelText(counted.haplotypes, counted.of)
       : carrying > 0
         ? shown !== undefined && shown >= carrying
           ? inversionLabelText(carrying, shown)

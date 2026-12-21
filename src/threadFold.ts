@@ -2,6 +2,7 @@ import {
   bpLabel,
   branchLabels,
   crossingHaplotypes,
+  haplotypesBesideReference,
   foldGraph,
 } from '@jbrowse/graph-fold'
 
@@ -1066,11 +1067,11 @@ export function foldedGraph(
     }
   }
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
-  // each inversion event's stretch, by node id, and the haplotypes shown
-  // aside from the reference's, which its count is of
-  const shownHaplotypes =
-    new Set(tracks.map(track => track.haplotype)).size -
-    (tracks[0] === undefined ? 0 : 1)
+  // each inversion event's stretch, by node id, and the haplotypes aside from
+  // the reference's with a walk across it, which its count is of, as a VCF's
+  // AN is: a haplotype whose records break on the stretch has no call there.
+  // None where the inversion goes on past the window
+  const crossing = crossingHaplotypes(fold, tracks)
   const inversions = fold.branches.flatMap((branch, event) =>
     branch.kind === 'inversion'
       ? [
@@ -1100,14 +1101,27 @@ export function foldedGraph(
     if (fromStrand === toStrand) {
       return undefined
     }
+    // of two events over one stretch, as where a record stops on it and the
+    // fold reports that walk's as an open inversion beside the carriers',
+    // the one with a walk count across it, which a link's walkers cross
+    let found: { event: number; into: boolean; bp: number } | undefined
     for (const { event, ids, first, last, bp } of inversions) {
       if (ids.has(a) !== ids.has(b)) {
         const inside = ids.has(a) ? a : b
         const farEnd = ids.has(a) ? fromStrand === '+' : toStrand === '-'
-        if (farEnd ? inside === last : inside === first) {
-          return { event, into: farEnd, bp, haplotypes, of: shownHaplotypes }
+        if (
+          (farEnd ? inside === last : inside === first) &&
+          (found === undefined ||
+            (crossing[found.event] === undefined &&
+              crossing[event] !== undefined))
+        ) {
+          found = { event, into: farEnd, bp }
         }
       }
+    }
+    if (found) {
+      const of = crossing[found.event]
+      return { ...found, haplotypes, ...(of === undefined ? {} : { of }) }
     }
     return undefined
   }
@@ -1206,9 +1220,9 @@ export interface ThreadEvent {
   // `crossing` is given; an inversion continues past the window only where
   // its stretch reaches the window's edge
   label: string
-  // only where fewer haplotypes than the fold took have a walk across the
-  // event's site: those that do, graph-fold's crossingHaplotypes, of which
-  // `haplotypes` carry it
+  // only where fewer haplotypes than the fold took aside from the
+  // reference's have a walk across the event's site: those that do,
+  // graph-fold's crossingHaplotypes, of which `haplotypes` carry it
   crossing?: number
   paths: string[]
   nodeIds: string[]
@@ -1234,6 +1248,7 @@ export function threadEvents(
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
   const threads = threadsOfFold(fold, tracks)
   const crossing = crossingHaplotypes(fold, tracks)
+  const besideReference = haplotypesBesideReference(fold, tracks) ?? 0
   // graph-fold calls an inversion open where a walk's record stops on its
   // stretch and the contig goes on, and words every open branch as one that
   // continues past the window. The stretch goes on past the window only
@@ -1269,7 +1284,7 @@ export function threadEvents(
       refEnd: branch.refEnd,
       haplotypes: branch.haplotypes,
       label: labels[i]!,
-      ...(across !== undefined && across < fold.haplotypes
+      ...(across !== undefined && across < besideReference
         ? { crossing: across }
         : {}),
       paths: branch.tracks.flatMap(t => threads[t]?.name ?? []),

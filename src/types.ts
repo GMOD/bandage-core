@@ -148,14 +148,15 @@ export interface GraphEdge {
   // set on a link a thread fold drew into or out of a stretch of the
   // reference it reports an inversion event over: which event, by its index
   // among the fold's events, whether the link leads into the stretch or out,
-  // the stretch's bp, and how many of the haplotypes shown, the reference's
-  // aside, walk this link
+  // the stretch's bp, how many haplotypes walk this link, and of how many,
+  // the reference's aside, with a walk across the stretch, as a VCF's AN
+  // counts them; none where the stretch goes on past the window
   inversion?: {
     event: number
     into: boolean
     bp: number
     haplotypes: number
-    of: number
+    of?: number
   }
 }
 

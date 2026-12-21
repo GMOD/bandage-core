@@ -152,7 +152,7 @@ describe.each(FIXTURES)('the hosted cut %s', fixture => {
     const crossed = events(foldThreadRuns(runs, 236, { name: fixture }))
     expect(
       crossed.some(
-        ({ label }) => label === 'deletion 24 kb, 2 of 7 haplotypes',
+        ({ label }) => label === 'deletion 24 kb, 2 of 6 haplotypes',
       ),
     ).toBe(fixture !== 'sv-mul-1k-10k')
     expect(
@@ -978,7 +978,10 @@ test("a node an inversion is drawn as names who run through it opposite to the r
   expect(folds.map(labelsOf)).toEqual(
     folds.map(() => [
       'inversion 1 kb, 1 haplotype',
-      'inversion 1 kb, 2 of 4 haplotypes',
+      // inv#1, inv#2 and rev#1 cross the stretch; gap#1's records break on
+      // it, so it has no call there, and the reference is no haplotype it is
+      // counted of
+      'inversion 1 kb, 2 of 3 haplotypes',
     ]),
   )
   // rev#1's walk reads b backwards too, so the line names it with the
@@ -992,6 +995,19 @@ test("a node an inversion is drawn as names who run through it opposite to the r
       '1 haplotype runs through this as ref does: ref',
     ]),
   )
+  // the rail over the stretch counts as the label does: its two carriers of
+  // the three with a walk across it, where it counted every haplotype shown
+  // but the reference, gap#1 among them, "2 of 4"
+  for (const fold of folds) {
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    const counts = fold.graph.edges.flatMap(({ inversion }) =>
+      inversion?.haplotypes === 2 ? [inversion.of] : [],
+    )
+    expect(counts.length).toBeGreaterThan(0)
+    expect(new Set(counts)).toEqual(new Set([3]))
+  }
 })
 
 test('an inversion a record stops on at the edge of the window continues past it', () => {
