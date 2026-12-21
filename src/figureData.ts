@@ -41,6 +41,7 @@ import { passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { anchorGraph, referenceVisitStarts } from './pathAnchoring'
 import { forceLayout, loadGraph } from './pipeline'
+import { TICK_FONT_PX, TICK_INK } from './referenceTicks'
 import {
   EDGE_DELETION_COLOR,
   LIFT_BACKDROP_COLOR,
@@ -248,7 +249,15 @@ interface ExonRow {
 // placeholder's first, a gene's name, a bubble's, at the middle of its text,
 // `size` px tall, with the leader to what a gene's name names
 interface LabelRow {
-  kind: 'placeholder' | 'length' | 'loop' | 'gene' | 'bubble' | 'pass' | 'name'
+  kind:
+    | 'placeholder'
+    | 'length'
+    | 'loop'
+    | 'gene'
+    | 'bubble'
+    | 'pass'
+    | 'name'
+    | 'tick'
   item: string
   text: string
   size: number
@@ -258,7 +267,8 @@ interface LabelRow {
   y1: number | null
   x2: number | null
   y2: number | null
-  // a pass's colour, or that of a loop naming its walks, '' for the rest
+  // a pass's colour, that of a loop naming its walks or a tick's grey, ''
+  // for the rest
   color: string
 }
 
@@ -1092,6 +1102,8 @@ export function figureData(
     positionsVersion: 0,
     folded: fold?.nodes,
     nodeColor: spec.nodes?.encoding?.color,
+    axis: spec.axis,
+    tickRegion: region,
     passLabels:
       facets || !batches[0]
         ? []
@@ -1139,7 +1151,9 @@ export function figureData(
           ? SIZE_LABEL_PX
           : kind === 'name'
             ? NODE_NAME_PX
-            : LABEL_PX,
+            : kind === 'tick'
+              ? TICK_FONT_PX
+              : LABEL_PX,
       x: toX(at.x),
       y: toY(at.y),
       x1: leader ? toX(leader.x1) : null,
@@ -1209,6 +1223,18 @@ export function figureData(
       { x, y: y - LABEL_PX * BASELINE_TO_MIDDLE },
       passLeader({ x, y }, item.at),
       abgrHex(item.ink),
+    )
+  }
+  // a reference coordinate, its tick the leader from where it lies
+  for (const { node, text, box, x1, y1, x2, y2 } of placed.referenceTicks ??
+    []) {
+    pushLabel(
+      'tick',
+      node,
+      text,
+      { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 },
+      { x1, y1, x2, y2 },
+      TICK_INK,
     )
   }
   for (const { item: halo, x, y, text } of placed.bubbles) {

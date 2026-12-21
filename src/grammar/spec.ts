@@ -439,7 +439,11 @@ export interface GraphSpec<S extends string = WalkScheme> {
   paths?: Shown
   ends?: Shown
   strip?: Shown
-  axis?: Shown
+  axis?: Shown & {
+    // coordinate ticks along the reference's own nodes, each `interval` bp,
+    // the interval a ruler's for the region where unstated
+    ticks?: Shown & { interval?: number }
+  }
   genes?: { show?: boolean; data?: GeneData }
   repeats?: {
     data?: { track?: string }

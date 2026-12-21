@@ -51,6 +51,7 @@ import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
 import { keyReferenceName } from './reference'
+import { TICK_FONT_PX, TICK_HALO_PX, TICK_INK } from './referenceTicks'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
 import { batchInk } from './renderer/graphPaint'
@@ -83,6 +84,7 @@ import type {
 } from './layout/walkRowDraw'
 import type { WalkRows } from './layout/walkRows'
 import type { Bounds } from './pipeline'
+import type { ReferenceTick } from './referenceTicks'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
 import type { WalkLift } from './walkHighlight'
@@ -353,6 +355,16 @@ function chip(x: number, y: number, w: number, name: string, note: string) {
 }
 
 // a node's length on a pale backing, as the plugin's exported SVG writes it
+// a reference coordinate's tick and its label, in grey over a white halo
+function referenceTickMarkup({ x1, y1, x2, y2, x, y, text }: ReferenceTick) {
+  const line = `x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke-linecap="round"`
+  return [
+    `<line ${line} stroke="#fff" stroke-width="3"/>`,
+    `<line ${line} stroke="${TICK_INK}" stroke-width="1"/>`,
+    `<text x="${x}" y="${y}" font-family="Helvetica, Arial, sans-serif" font-size="${TICK_FONT_PX}" fill="${TICK_INK}" text-anchor="middle" stroke="#fff" stroke-width="${TICK_HALO_PX}" stroke-linejoin="round" paint-order="stroke">${escapeAttr(text)}</text>`,
+  ].join('')
+}
+
 function sizeChip(x: number, y: number, text: string, ink = SIZE_INK) {
   const w = text.length * SIZE_PX * 0.56 + 6
   return `<rect x="${x - w / 2}" y="${y - SIZE_PX * 0.65}" width="${w}" height="${SIZE_PX * 1.3}" rx="3" fill="#fff" fill-opacity="0.8"/><text x="${x}" y="${y + SIZE_PX * 0.35}" font-family="Helvetica, Arial, sans-serif" font-size="${SIZE_PX}" fill="${ink}" text-anchor="middle">${escapeAttr(text)}</text>`
@@ -521,6 +533,9 @@ export function figureSvg(
         `<text x="${x}" y="${y}" ${FONT} font-weight="bold" fill="${passInk}" text-anchor="middle">${escapeAttr(text)}</text>`,
       )
     }
+    for (const tick of labels.referenceTicks ?? []) {
+      out.push(referenceTickMarkup(tick))
+    }
     for (const { x, y, w: cw, text } of labels.bubbles) {
       out.push(bubbleChip(x, y, cw, text))
     }
@@ -676,6 +691,8 @@ export function figureSvg(
         folded: batch.collapsed?.nodes,
         skipAlleles: batch.collapsed?.skipAlleles,
         nodeColor: spec.nodes?.encoding?.color,
+        axis: rows || layout.tubeMap ? undefined : spec.axis,
+        tickRegion: region,
         passLabels: facets
           ? []
           : passLabelCandidates(batch, highlight, t, {

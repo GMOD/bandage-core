@@ -45,6 +45,12 @@ import {
   overlaps,
   placeLabels,
 } from './overlayLabels'
+import {
+  drawnReferenceSpan,
+  placeReferenceTicks,
+  referenceTickPoints,
+  tickInterval,
+} from './referenceTicks'
 import { compareIds } from './util/canonicalOrder'
 import { distanceToSegment, nearestOnSegment } from './util/geometry'
 import { pushTo } from './util/groups'
@@ -76,6 +82,7 @@ import type {
   TakeBox,
 } from './overlayLabels'
 import type { PassLabelItem } from './passLabels'
+import type { ReferenceTick } from './referenceTicks'
 import type {
   AlleleDeletion,
   Graph,
@@ -200,6 +207,16 @@ export interface LabelLayoutSource {
   // by the same field is named in the colour of, where its value is in the
   // scale's domain
   nodeColor?: NodeEncoding['color']
+  // the spec's axis, whose `ticks` mark reference coordinates along the
+  // reference's own nodes: unset where `nodePositions` is not what the pane
+  // draws, as under a tube map
+  axis?: GraphSpec['axis']
+  // the stretch of the reference the drawing is of, which an unstated tick
+  // interval is chosen for: the reference's drawn extent where unset
+  tickRegion?: { start: number; end: number }
+  // bp a px of the genome browser's ruler the drawing sits under, whose
+  // labels the ticks' follow: the region over the pane's width where unset
+  rulerBpPerPx?: number
 }
 
 // where a small variant's tick stands, its foot just above its nodes
@@ -223,6 +240,8 @@ export interface LabelLayout {
   sizes: GraphLabel[]
   // loops naming their walks beside them, where nothing along them was free
   loopNames: PlacedLabel<LoopBeside>[]
+  // axis.ticks: coordinates along the reference, none unless it shows them
+  referenceTicks?: ReferenceTick[]
   // the placeholders on the pane left without a length, which the key counts
   unlabelled?: UnlabelledPlaceholders
   genesNamed?: GenesNamed
@@ -884,6 +903,13 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     })
   }
   const take = occupancy(frame, reserved)
+  const anyNodeUnder = otherNodeUnderBox(
+    m.nodePositions ?? {},
+    { scaleX, scaleY, translateX, translateY },
+    m.positionsVersion,
+  )
+  const otherNodeUnder = (box: Box, own: (nodeId: string) => boolean) =>
+    anyNodeUnder(box, under => own(under) || !!m.folded?.has(under))
   const pxPerBp =
     m.nodePositions && m.graph
       ? referencePxPerBpAt(
@@ -911,13 +937,6 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           height,
         }).filter(c => !m.folded?.has(c.id))
       : []
-  const anyNodeUnder = otherNodeUnderBox(
-    m.nodePositions ?? {},
-    { scaleX, scaleY, translateX, translateY },
-    m.positionsVersion,
-  )
-  const otherNodeUnder = (box: Box, own: (nodeId: string) => boolean) =>
-    anyNodeUnder(box, under => own(under) || !!m.folded?.has(under))
   const budget = geneLeaderBudget(width, height)
   const batch = once(() => m.drawnInk)
   const lengths = lengthInk(
@@ -927,6 +946,8 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     m,
     otherNodeUnder,
   )
+  // asked for, the ticks stand before any other label, which keeps off them
+  const referenceTicks = referenceTicksOf(m, take, lengths)
   const inkCover = once(() => {
     const drawn = batch()
     return (
@@ -1184,9 +1205,48 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     names,
     sizes,
     loopNames,
+    referenceTicks,
     unlabelled: unlabelledPlaceholders(sizeCandidates, sizes, m.nodeLengths),
     genesNamed: genesNamedOf(geneCandidates, genes, piles, roomed),
   }
+}
+
+// axis.ticks's ticks, placed on the pane
+function referenceTicksOf(m: LabelLayoutSource, take: TakeBox, ink: LengthInk) {
+  const ticks = m.axis?.ticks
+  if (
+    !(ticks?.show ?? ticks?.interval !== undefined) ||
+    !m.nodePositions ||
+    !m.graph
+  ) {
+    return []
+  }
+  const span =
+    m.tickRegion && m.tickRegion.end > m.tickRegion.start
+      ? m.tickRegion.end - m.tickRegion.start
+      : drawnReferenceSpan(m.graph.nodes, m.nodePositions)
+  const interval = ticks.interval ?? tickInterval(span)
+  if (interval === undefined) {
+    return []
+  }
+  const { scaleX, scaleY } = m.axisScale
+  return placeReferenceTicks(
+    referenceTickPoints(
+      m.graph.nodes,
+      m.nodePositions,
+      interval,
+      { scaleX, scaleY, translateX: m.translateX, translateY: m.translateY },
+      id => !!m.folded?.has(id),
+    ),
+    {
+      interval,
+      bpPerPx: m.rulerBpPerPx ?? span / Math.max(1, m.paneWidth),
+      halfWidth: node => ink.widest([node]),
+      frame: { width: m.paneWidth, height: m.canvasHeight },
+      take,
+      crowded: box => ink.under(box, () => false),
+    },
+  )
 }
 
 function displacedLengths(

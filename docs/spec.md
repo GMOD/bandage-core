@@ -121,6 +121,9 @@ strip:
   show: true or false = true
 axis:
   show: true or false = false
+  ticks:
+    show: true or false
+    interval: a whole number of 1 or more
 genes:
   show: true or false = true
   data:
@@ -308,7 +311,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `deletions.show` | true or false | `true` | draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends |
 | `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | a deletion's width; unset, as wide as its link |
 
-### `bubbles`, `paths`, `ends`, `strip`, `axis`
+### `bubbles`, `paths`, `ends`, `strip`
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
@@ -316,7 +319,14 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `paths.show` | true or false | `false` | draws each path in a colour of its own, for up to 16 paths |
 | `ends.show` | true or false | `true` | an arrow tip where a line's sequence continues outside the region |
 | `strip.show` | true or false | `true` | **Host:** the reference strip over a drawing in a linear view |
+
+### `axis`
+
+| Key | Takes | Default | What it does |
+| --- | --- | --- | --- |
 | `axis.show` | true or false | `false` | a scale bar at the lower right, on a layout whose x is reference bp |
+| `axis.ticks.show` | true or false |  | coordinate ticks along the reference's own nodes, each a short tick across the reference where its bp lies and the coordinate written as a genome browser's ruler writes it, on the side clear of other nodes where one is; on any layout that draws nodes. Unset, shown where `axis.ticks.interval` is stated |
+| `axis.ticks.interval` | a whole number of 1 or more |  | the bp between ticks, which shows them unless `axis.ticks.show` is false; unset, a ruler's interval of 1, 2 or 5 times a power of ten that puts 3 to 8 ticks over the region |
 
 ### `genes`
 

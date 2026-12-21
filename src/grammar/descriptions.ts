@@ -123,6 +123,10 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'strip.show': 'the reference strip over a drawing in a linear view',
   'axis.show':
     'a scale bar at the lower right, on a layout whose x is reference bp',
+  'axis.ticks.show':
+    "coordinate ticks along the reference's own nodes, each a short tick across the reference where its bp lies and the coordinate written as a genome browser's ruler writes it, on the side clear of other nodes where one is; on any layout that draws nodes. Unset, shown where `axis.ticks.interval` is stated",
+  'axis.ticks.interval':
+    "the bp between ticks, which shows them unless `axis.ticks.show` is false; unset, a ruler's interval of 1, 2 or 5 times a power of ten that puts 3 to 8 ticks over the region",
   'genes.show': 'draws the genes `genes.data` names',
   'genes.data.url':
     'a GFF3, GTF or BED file or URL, plain, gzipped or bgzipped',

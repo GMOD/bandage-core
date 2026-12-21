@@ -848,7 +848,10 @@ const spec = shape({
   paths: shownPart,
   ends: shownPart,
   strip: shownPart,
-  axis: shownPart,
+  axis: shape({
+    show: bool,
+    ticks: shape({ show: bool, interval: atLeast(1, true) }),
+  }),
   genes,
   repeats,
   sites,
