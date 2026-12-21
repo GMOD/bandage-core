@@ -1381,8 +1381,8 @@ export function inversionLabelCandidates({
         : INVERSION_LABEL
     const halfW = labelHalfWidth(text)
     const middle = { x: rail.x, y: rail.y - RAIL_LABEL_RISE_PX }
-    // over the rail's middle, else over a quarter of it, else beside an end
-    // of it at its own height, where a short rail leaves no room over it
+    // over the rail's middle, else over a quarter of it, else past an end of
+    // it, where a short rail leaves no room over it
     const [a, b] = (at.ends ?? [at, at]).map(p => ({
       x: p.x * axis.scaleX + translateX,
       y: p.y * axis.scaleY + translateY,
@@ -1397,8 +1397,15 @@ export function inversionLabelCandidates({
       middle,
       over(1 / 4),
       over(3 / 4),
-      { x: hi.x + halfW + RAIL_LABEL_BESIDE_PX, y: hi.y },
-      { x: lo.x - halfW - RAIL_LABEL_BESIDE_PX, y: lo.y },
+      // past an end of it, at the height the others stand, clear of the band
+      {
+        x: hi.x + halfW + RAIL_LABEL_BESIDE_PX,
+        y: hi.y - RAIL_LABEL_RISE_PX,
+      },
+      {
+        x: lo.x - halfW - RAIL_LABEL_BESIDE_PX,
+        y: lo.y - RAIL_LABEL_RISE_PX,
+      },
     ]
     const label = {
       key: `inversion:${counted ? counted.event : `rail:${first}`}`,
