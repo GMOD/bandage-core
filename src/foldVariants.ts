@@ -68,7 +68,10 @@ interface FoldOptions {
 /**
  * What a cut's fold keeps beside every site at or over its size: in each
  * column of `columnBp` of the reference, counted from coordinate 0 so the
- * columns do not move with the cut, the largest site whose middle lies in it
+ * columns do not move with the cut, the largest site whose longest allele
+ * meets the reference in it first, or a skip that leaves it, as the drawing
+ * places what the pick keeps. By its middle, a 2 Mb site at tomato
+ * chr1:71.2-73.3 Mb took a column that its drawing, at its ends, left empty
  *
  * A site is a set of off-reference segments links join among themselves,
  * landing on one sequence, sized by the larger of the reference between its
@@ -219,6 +222,9 @@ function pickedSites(
     refName: string | undefined
     oneSequence: boolean
     allele?: number
+    // where its longest allele meets the reference first, which the fold
+    // keeps with it
+    at?: number
     skip?: number
   }
   const sets = new Map<number, Site>()
@@ -270,6 +276,17 @@ function pickedSites(
       if (bp > (longest.get(root) ?? -1)) {
         longest.set(root, bp)
         site.allele = set
+        let at: number | undefined
+        for (const i of group) {
+          for (const { other, otherSide } of links[i]!) {
+            const node = nodes[other]!
+            if (isBackbone(node) && node.stable.refName === site.refName) {
+              const here = position(node.stable, node, otherSide)
+              at = at === undefined ? here : Math.min(at, here)
+            }
+          }
+        }
+        site.at = at
       }
     }
   }
@@ -281,7 +298,7 @@ function pickedSites(
   }
   const columns = new Map<string, Site>()
   for (const site of sites) {
-    const column = `${site.refName}:${Math.floor((site.start + site.end) / 2 / columnBp)}`
+    const column = `${site.refName}:${Math.floor((site.at ?? site.start) / columnBp)}`
     const held = columns.get(column)
     if (
       !held ||

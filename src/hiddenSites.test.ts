@@ -304,7 +304,9 @@ test('on a cut of a coarse tier its fold picked, the line states neither a numbe
     NOT_EVERY_CHANGE,
   )
   // the columns the drawn sites lie in: each link off the reference, by
-  // where it lands, and each link skipping reference, by its middle
+  // where it lands, and each link skipping reference, by its first end. A
+  // site the fold hid competed in the column its longest allele lands in,
+  // which lies in its span
   const column = (at: number) => Math.floor(at / columnBp)
   const unaccompanied = (cut: Graph) => {
     const byId = new Map(cut.nodes.map(n => [n.id, n]))
@@ -318,7 +320,7 @@ test('on a cut of a coarse tier its fold picked, the line states neither a numbe
         return onReference(from) && onReference(to)
           ? leaves === enters
             ? []
-            : [column((leaves + enters) / 2)]
+            : [column(Math.min(leaves, enters))]
           : onReference(from)
             ? [column(leaves)]
             : onReference(to)
@@ -327,7 +329,11 @@ test('on a cut of a coarse tier its fold picked, the line states neither a numbe
       }),
     )
     return (cut.hiddenSites ?? []).filter(
-      site => !drawnColumns.has(column((site.start + site.end) / 2)),
+      site =>
+        !Array.from(
+          { length: column(site.end) - column(site.start) + 1 },
+          (_, k) => column(site.start) + k,
+        ).some(c => drawnColumns.has(c)),
     )
   }
   expect(picked.hiddenSites!.length).toBeGreaterThan(0)
