@@ -8,7 +8,7 @@ import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
-import { SKIP_LEVEL_PX, TURN_LANE_PX } from './util/edgeCurves'
+import { TURN_LANE_PX, TURN_LEVEL_PX, turnPartners } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
@@ -18,7 +18,7 @@ import type { LayoutEngine } from './pipeline'
 // FLNA-EMD on the hosted HPRC graph, folded, as the stress engine lays it
 // (flna) and as FMMM does (flna-fmmm), drawn `width` by 400 with no walk lit:
 // the inversion's stretch is turned by two links, one into it and one out of it
-function unlit(name: string, width = 900) {
+function unlit(name: string, width = 900, hiddenEdges?: Set<number>) {
   const { graph, layout, spec: stated } = read(name)
   const fit = fitTransform(drawingBounds(layout, {}), width, 400, false)!
   const spec = drawnSpec(graph, { ...stated, walks: [] })
@@ -32,6 +32,7 @@ function unlit(name: string, width = 900) {
     nodeById: new Map(graph.nodes.map(n => [n.id, n])),
     spec,
     axis,
+    hiddenEdges,
   })
   const turns = batch.edgeCurves.filter(e => e.turn)
   // each turn link's farthest point off the line the reference nodes lie on,
@@ -62,7 +63,13 @@ function unlit(name: string, width = 900) {
     const to = nodeById.get(edge.to)!
     return at < 0 || !isBackbone(to)
       ? []
-      : [{ into: !readsAsReference(to, edge.toStrand), stray: strays[at]! }]
+      : [
+          {
+            edge: ei,
+            into: !readsAsReference(to, edge.toStrand),
+            stray: strays[at]!,
+          },
+        ]
   })
   // the heads the turning links carry, and whether each lies on its lane's
   // flat top
@@ -91,10 +98,49 @@ test('under stress the two links turning FLNA-EMD round share one lane over the 
   expect(strays[0]).toBeCloseTo(-TURN_LANE_PX, 5)
   expect(strays[1]).toBeCloseTo(-TURN_LANE_PX, 5)
   expect(turns.every(t => t.turnArc)).toBe(true)
-  const ends = turns.map(t =>
-    [t.curves[0]!.x0, t.curves.at(-1)!.x1].sort((p, q) => p - q),
+  // one flat top for both, each link's feet its own
+  const tops = turns.map(t =>
+    [t.curves[1]!.x0, t.curves[1]!.x1].sort((p, q) => p - q),
   )
-  expect(ends[0]).toEqual(ends[1])
+  expect(tops[0]).toEqual(tops[1])
+})
+
+test('the lane keeps its heads where the link into the stretch is hidden', () => {
+  const { graph, byLink } = unlit('flna')
+  const into = byLink.find(l => l.into)!.edge
+  const { heads, turns } = unlit('flna', 900, new Set([into]))
+  expect(turns).toHaveLength(1)
+  expect(heads.length).toBeGreaterThan(0)
+  expect(graph.edges[into]).toBeDefined()
+})
+
+test('of two inversions that overlap, each keeps its own two links, whatever order the links come in', () => {
+  const into1 = { lo: 100, hi: 200, into: true }
+  const into2 = { lo: 120, hi: 220, into: true }
+  const out2 = { lo: 120, hi: 220, into: false }
+  const out1 = { lo: 100, hi: 200, into: false }
+  const partners = turnPartners([into1, into2, out2, out1])
+  expect(partners.get(into1)).toBe(out1)
+  expect(partners.get(into2)).toBe(out2)
+})
+
+test('a link out that also skips more reference than the stretch is long still pairs with the link in, and links that share little do not', () => {
+  const into = { lo: 100, hi: 200, into: true }
+  const out = { lo: 100, hi: 1000, into: false }
+  expect(turnPartners([into, out]).get(into)).toBe(out)
+  const apart = { lo: 190, hi: 400, into: false }
+  expect(turnPartners([into, apart]).size).toBe(0)
+  // two links the same way never pair
+  expect(turnPartners([into, { ...into }]).size).toBe(0)
+})
+
+test('the two links a fold names as one inversion pair before any others', () => {
+  const into = { lo: 100, hi: 200, into: true, event: 7 }
+  const near = { lo: 100, hi: 200, into: false }
+  const named = { lo: 150, hi: 600, into: false, event: 7 }
+  const partners = turnPartners([into, near, named])
+  expect(partners.get(into)).toBe(named)
+  expect(partners.has(near)).toBe(false)
 })
 
 test('under stress the lane carries the only heads of the two links, on its flat top, pointing against the reference', () => {
@@ -121,7 +167,7 @@ test('two inversions that share reference stand a level apart', () => {
   const levels = [...new Set(strays.map(s => Math.round(-s)))]
   expect(levels.sort((a, b) => a - b)).toEqual([
     TURN_LANE_PX,
-    TURN_LANE_PX + SKIP_LEVEL_PX,
+    TURN_LANE_PX + TURN_LEVEL_PX,
   ])
 })
 

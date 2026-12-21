@@ -107,16 +107,21 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   link into it and the link out of it are lifted into one flat lane 17 px over
   the band (`TURN_LANE_PX`), as long as the stretch read backwards is drawn,
   with one head on it pointing against the reference, or two past 300 px: the
-  shape a lit thread's step takes (`threads.reversed`). A lane over another
-  stretch that shares reference with it stands 5 px higher. A round arch is a
-  skip's, so an inversion and a deletion differ in shape. Where a fold to
-  threads reports an inversion event over the stretch and both its links are
-  drawn, the lane is named over its middle, `inversion, 1 of 8 hap.`: the
-  haplotypes shown that carry it, of those shown aside from the reference
-  (`inversion` on the links). The key's row, `inversion`, its swatch the band
-  with the lane and its head, shows only where one is drawn. FMMM bends the
-  stretch away from the links, which keep their course there at any zoom, with
-  no key row (`liftTurns`)
+  shape a lit thread's step takes (`threads.reversed`). The two links share the
+  lane's flat top and each keeps its own feet, so where one also skips reference
+  at the stretch's edge its leg leans over what it skips. A fold's inversion
+  event names its two links; other links pair with the one whose span is closest
+  to their own (`turnPartners`), and a link with no partner has a lane of its
+  own. A lane over another stretch that shares reference with it stands 12 px
+  higher (`TURN_LEVEL_PX`). The lane's heads are drawn once, by whichever of its
+  links is drawn. A round arch is a skip's, so an inversion and a deletion
+  differ in shape. Where a fold to threads reports an inversion event over the
+  stretch and both its links are drawn, the lane is named over its middle,
+  `inversion, 1 of 8 hap.`: the haplotypes shown that carry it, of those shown
+  aside from the reference (`inversion` on the links). The key's row,
+  `inversion`, its swatch the band with the lane and its head, shows only where
+  one is drawn. FMMM bends the stretch away from the links, which keep their
+  course there at any zoom, with no key row (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

@@ -2470,6 +2470,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       laidLinks.push(ei)
     }
   }
+  // the heads each lifted turn's lane has drawn, by lane
+  const headedLanes = new Map<
+    number,
+    { start: number; count: number; faded: boolean }
+  >()
   const headsDropped = showArrows
     ? droppedHeadsCache(
         sharedCurves,
@@ -2571,6 +2576,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       continue
     }
     const plainLink = !alleleSkip && archlessLinks.has(ei)
+    // drawn along the lane a straight layout lifts a turn into, which a link
+    // drawn plain or as an allele's skip is not
+    const onTurnLane =
+      !alleleSkip && !plainLink && sharedCurves.turnArcs.has(ei)
     const baseCurves =
       alleleSkip ??
       (plainLink
@@ -2667,7 +2676,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const turnMark = turnsAgainstReference(edge)
       ? {
           turn: true,
-          ...(sharedCurves.turnArcs.has(ei) ? { turnArc: true as const } : {}),
+          ...(onTurnLane ? { turnArc: true as const } : {}),
         }
       : {}
     const stroke = (
@@ -2710,14 +2719,25 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       })
     }
     const arrowOn = (curves: BezierCurve[]) => {
-      // a lifted turn's lane carries its stretch's heads, which point the way
-      // the stretch is read, and no head of the link's own
-      if (sharedCurves.turnArcs.has(ei)) {
-        const alongReference = sharedCurves.turnHeads.get(ei)
-        if (showArrows && alongReference !== undefined) {
+      // A lifted turn's lane carries its stretch's heads, which point the way
+      // the stretch is read, and no head of the link's own. Whichever of the
+      // lane's links is drawn first draws them, and they fade only where
+      // every link drawn on the lane does.
+      const turn = onTurnLane ? sharedCurves.turnHeads.get(ei) : undefined
+      if (turn) {
+        const drawn = headedLanes.get(turn.lane)
+        if (drawn) {
+          if (drawn.faded && !edgeFaded) {
+            drawn.faded = false
+            for (let k = drawn.start; k < drawn.start + drawn.count; k++) {
+              delete arrows[k]!.faded
+            }
+          }
+        } else if (showArrows) {
+          const start = arrows.length
           for (const head of turnLaneHeads({
             curves: sharedCurves.get(ei)!,
-            alongReference,
+            alongReference: turn.along,
             edgeHalfWidth: edgeThickness,
             scale,
             yToX,
@@ -2725,6 +2745,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           })) {
             arrows.push({ ...head, ...fadedMark })
           }
+          headedLanes.set(turn.lane, {
+            start,
+            count: arrows.length - start,
+            faded: edgeFaded,
+          })
         }
         return
       }

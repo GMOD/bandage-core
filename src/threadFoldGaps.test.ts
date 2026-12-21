@@ -433,14 +433,19 @@ test('the links into and out of the inversion share one flat lane over the stret
     expect(chord).toBeGreaterThan(300)
     expect(peak).toBeCloseTo(TURN_LANE_PX, 5)
   }
-  // the link out also skips reference at the stretch's edge: both links draw
-  // the one lane, which ends where the stretch does
-  const [a, b] = batch.edgeCurves
-    .filter(stroke => stroke.turnArc)
-    .map(stroke =>
-      [stroke.curves[0]!.x0, stroke.curves.at(-1)!.x1].sort((p, q) => p - q),
-    )
+  // the link out also skips reference at the stretch's edge: the two share
+  // the lane's flat top, which ends where the stretch does, and each keeps
+  // its own feet, so the link out's leg leans over what it skips
+  const lanes = batch.edgeCurves.filter(stroke => stroke.turnArc)
+  const [a, b] = lanes.map(stroke =>
+    [stroke.curves[1]!.x0, stroke.curves[1]!.x1].sort((p, q) => p - q),
+  )
   expect(a).toEqual(b)
+  const feet = lanes.map(stroke =>
+    [stroke.curves[0]!.x0, stroke.curves.at(-1)!.x1].sort((p, q) => p - q),
+  )
+  expect(Math.abs(feet[0]![0]! - feet[1]![0]!)).toBeGreaterThan(10)
+  expect(Math.abs(feet[0]![1]! - feet[1]![1]!)).toBeGreaterThan(10)
 })
 
 test('the inversion is named over its lane with how many of the haplotypes shown carry it, and a turn the fold reports no inversion for is not', async () => {

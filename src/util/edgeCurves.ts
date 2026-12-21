@@ -27,10 +27,10 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   readonly arcs = new Set<number>()
   // links that turn strand, lifted off the reference they would lie along
   readonly turnArcs = new Set<number>()
-  // of those, the one of each stretch that carries the lane's heads, and
-  // whether the link runs the way the reference does, so that its heads point
-  // from its end to its start
-  readonly turnHeads = new Map<number, boolean>()
+  // each of those, by the lane it draws, which carries one set of heads
+  // whichever of its links is drawn, and whether the link runs the way the
+  // reference does, so that the heads point from its end to its start
+  readonly turnHeads = new Map<number, { lane: number; along: boolean }>()
 }
 
 const MIN_ARC_SPAN_PX = 1
@@ -386,6 +386,9 @@ export function baseEdgeCurves(
 // (straightLayout) lifts it: FMMM bends the stretch away from the link, which
 // keeps its course at any zoom.
 export const TURN_LANE_PX = ALONG_ARCH_PX
+// how much higher a lane stands than one over a stretch that shares reference
+// with its own: a head's height and a gap, so that two read as two
+export const TURN_LEVEL_PX = 12
 
 // The bp at which a link leaves or arrives at a reference node, as the side
 // it joins: leaving a node read as the reference, its end, else its start
@@ -411,6 +414,8 @@ interface Turn {
   into: boolean
   loAt: At
   hiAt: At
+  // the inversion a fold reports this link turns
+  event?: number
 }
 
 const turnedRound = (c: BezierCurve): BezierCurve => ({
@@ -423,6 +428,65 @@ const turnedRound = (c: BezierCurve): BezierCurve => ({
   x1: c.x0,
   y1: c.y0,
 })
+
+// The link into a stretch and the link out of it share one lane over what
+// both span, which is the stretch read backwards. A fold's inversion event
+// names its two links; others pair by how much of their spans they share,
+// the closest first, so of two inversions that overlap each keeps its own
+// links. A link with no partner has a lane of its own.
+export function turnPartners<
+  T extends { lo: number; hi: number; into: boolean; event?: number },
+>(turns: readonly T[]) {
+  const partnerOf = new Map<T, T>()
+  const byEvent = new Map<number, T[]>()
+  for (const turn of turns) {
+    if (turn.event !== undefined) {
+      const of = byEvent.get(turn.event)
+      if (of) {
+        of.push(turn)
+      } else {
+        byEvent.set(turn.event, [turn])
+      }
+    }
+  }
+  for (const of of byEvent.values()) {
+    const into = of.find(t => t.into)
+    const out = of.find(t => !t.into)
+    if (into && out) {
+      partnerOf.set(into, out)
+      partnerOf.set(out, into)
+    }
+  }
+  const candidates: { into: T; out: T; share: number }[] = []
+  for (const into of turns) {
+    if (!into.into || partnerOf.has(into)) {
+      continue
+    }
+    for (const out of turns) {
+      if (out.into || partnerOf.has(out)) {
+        continue
+      }
+      const shared = Math.min(into.hi, out.hi) - Math.max(into.lo, out.lo)
+      // most of the shorter of the two: the other may also skip reference
+      if (2 * shared > Math.min(into.hi - into.lo, out.hi - out.lo)) {
+        candidates.push({
+          into,
+          out,
+          share:
+            shared / (Math.max(into.hi, out.hi) - Math.min(into.lo, out.lo)),
+        })
+      }
+    }
+  }
+  candidates.sort((a, b) => b.share - a.share)
+  for (const { into, out } of candidates) {
+    if (!partnerOf.has(into) && !partnerOf.has(out)) {
+      partnerOf.set(into, out)
+      partnerOf.set(out, into)
+    }
+  }
+  return partnerOf
+}
 
 function liftTurns(
   curves: EdgeCurves,
@@ -487,31 +551,21 @@ function liftTurns(
         into: !readsAsReference(b, edge.toStrand),
         loAt: along ? start : end,
         hiAt: along ? end : start,
+        event: edge.inversion?.event,
       })
     }
   }
-  // The link into a stretch and the link out of it share one lane over what
-  // both span, which is the stretch read backwards: where one of them also
-  // skips reference at its edge, as at 17q21.31, the lane ends where the
-  // stretch does. A link with no such partner has its own.
+  const partnerOf = turnPartners(turns)
   const laned: { lo: number; hi: number; level: number }[] = []
-  const paired = new Set<Turn>()
+  const done = new Set<Turn>()
   for (const turn of turns) {
-    if (paired.has(turn)) {
+    if (done.has(turn)) {
       continue
     }
-    const partner = turns.find(
-      other =>
-        other !== turn &&
-        !paired.has(other) &&
-        other.into !== turn.into &&
-        2 * (Math.min(turn.hi, other.hi) - Math.max(turn.lo, other.lo)) >
-          Math.max(turn.hi - turn.lo, other.hi - other.lo),
-    )
-    paired.add(turn)
+    const partner = partnerOf.get(turn)
     const both = partner ? [turn, partner] : [turn]
-    if (partner) {
-      paired.add(partner)
+    for (const t of both) {
+      done.add(t)
     }
     const from = both.reduce((a, b) => (b.lo > a.lo ? b : a))
     const to = both.reduce((a, b) => (b.hi < a.hi ? b : a))
@@ -523,22 +577,53 @@ function liftTurns(
           l.lo < to.hi && from.lo < l.hi ? Math.max(most, l.level) : most,
         0,
       )
+    const lane = laned.length
     laned.push({ lo: from.lo, hi: to.hi, level })
-    const chord = [cubicOf(from.loAt, from.loAt, to.hiAt, to.hiAt)]
-    // over the band, which is up the screen
-    const up = -(Math.sign(screenChord(chord, axis).ux) || 1)
-    const lane = flatArchOf(
-      chord,
+    // The lane's frame on screen: from the stretch's first base to its last,
+    // `high` px off that chord, over the band, which is up the screen
+    const origin = from.loAt
+    const { ux, uy, length } = screenChord(
+      [cubicOf(origin, origin, to.hiAt, to.hiAt)],
       axis,
-      (TURN_LANE_PX + (level - 1) * SKIP_LEVEL_PX) * up,
     )
-    const turned = lane.toReversed().map(turnedRound)
-    for (const { ei, along } of both) {
-      curves.set(ei, along ? lane : turned)
-      curves.turnArcs.add(ei)
+    const up = -(Math.sign(ux) || 1)
+    const high = (TURN_LANE_PX + (level - 1) * TURN_LEVEL_PX) * up
+    const shoulder = Math.min(Math.abs(high), length / 3)
+    const at = (along: number, off: number) => ({
+      x: origin.x + (ux * along - uy * off) / axis.scaleX,
+      y: origin.y + (uy * along + ux * off) / axis.scaleY,
+    })
+    const framed = (p: At) => {
+      const dx = (p.x - origin.x) * axis.scaleX
+      const dy = (p.y - origin.y) * axis.scaleY
+      return { along: dx * ux + dy * uy, off: dy * ux - dx * uy }
     }
-    const headed = both.find(t => t.into) ?? turn
-    curves.turnHeads.set(headed.ei, headed.along)
+    const topLo = at(shoulder, high)
+    const topHi = at(length - shoulder, high)
+    const third = (length - 2 * shoulder) / 3
+    const top = cubicOf(
+      topLo,
+      at(shoulder + third, high),
+      at(length - shoulder - third, high),
+      topHi,
+    )
+    // Each link keeps its own feet: where one also skips reference at the
+    // stretch's edge, its leg leans from the lane's end over what it skips to
+    // the node it joins
+    for (const { ei, along, loAt, hiAt } of both) {
+      const lo = framed(loAt)
+      const hi = framed(hiAt)
+      const loMid = (lo.along + shoulder) / 2
+      const hiMid = (hi.along + length - shoulder) / 2
+      const lifted = [
+        cubicOf(loAt, at(loMid, lo.off), at(loMid, high), topLo),
+        top,
+        cubicOf(topHi, at(hiMid, high), at(hiMid, hi.off), hiAt),
+      ]
+      curves.set(ei, along ? lifted : lifted.toReversed().map(turnedRound))
+      curves.turnArcs.add(ei)
+      curves.turnHeads.set(ei, { lane, along })
+    }
   }
 }
 
