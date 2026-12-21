@@ -1,6 +1,7 @@
 import { isBackbone } from '../anchoredNodes'
 import { SMUDGE_NODES } from '../foldVariants'
 import { NODE_PX } from '../grammar/channels'
+import { collapsedNodesAt } from '../levelOfDetail'
 import { rereadSites } from '../rereadSites'
 import { KEPT_RINGS, keptRing } from './drawnScale'
 import { fitOrAssumed, fitRoom } from './fitAssumptions'
@@ -127,8 +128,12 @@ export function keptRule(site: {
   spanPx: number
   nodes: number
   rereads: boolean
+  // whether the drawing without a pick draws it (liveDrawn)
+  live: boolean
 }) {
-  if (site.rereads && !(site.nodes > SMUDGE_NODES && site.spanPx < SMUDGE_PX)) {
+  const smudge =
+    site.rereads && site.nodes > SMUDGE_NODES && site.spanPx < SMUDGE_PX
+  if ((site.rereads || site.live) && !smudge) {
     return undefined
   }
   // a deletion by its bp, under half what it bypasses: the layout's floor
@@ -154,6 +159,38 @@ export function keptPxPerBp(graph: Graph, fit?: FitSize) {
   return span > 0 ? width / span : 0
 }
 
+/**
+ * Whether a cut's fold keeps a kept site without its pick: one at or over the
+ * fold's size by the larger of its own bp and the reference between its
+ * landings, or one a route can reread
+ */
+export const plainlyKept = (
+  site: Pick<KeptSite, 'bp' | 'lo' | 'hi' | 'nodes'>,
+  belowBp: number,
+  reread: ReadonlySet<string>,
+) =>
+  Math.max(site.bp, site.hi - site.lo) >= belowBp ||
+  site.nodes.some(id => reread.has(id))
+
+/**
+ * Whether the drawing without a pick draws a kept site: the plain fold keeps
+ * it (plainlyKept) and the render-time collapse would not fold it away
+ * (`collapsed`, collapsedNodesAt at the reference's px a bp: the host's
+ * before the layout, the drawn reference's after it).
+ * Such a site is drawn as the layout draws it, with no ring, no arch and none
+ * of its nodes left out, and at least the plain fold's floor; every other
+ * kept site, one the pick added or one the collapse would hide, is drawn
+ * larger than its scale, as a ring or an arch
+ */
+export const liveDrawn = (
+  site: Pick<KeptSite, 'bp' | 'lo' | 'hi' | 'nodes'>,
+  belowBp: number,
+  reread: ReadonlySet<string>,
+  collapsed: ReadonlySet<string>,
+) =>
+  plainlyKept(site, belowBp, reread) &&
+  !site.nodes.every(id => collapsed.has(id))
+
 export function keptPlan(
   graph: Graph,
   fit?: FitSize,
@@ -161,6 +198,9 @@ export function keptPlan(
   // one to its floor; its bp at scale where not given
   nodePx: (node: GraphNode, pxPerBp: number) => number = (node, pxPerBp) =>
     node.length * pxPerBp,
+  // the reference's px a bp the render-time collapse reads sites at, the
+  // drawn reference's once laid out; the host's before
+  collapsePxPerBp?: number,
 ): KeptPlan {
   const plan: KeptPlan = { rings: new Map(), arches: new Set() }
   const refName = graph.nodes.find(isBackbone)?.stable.refName
@@ -169,6 +209,7 @@ export function keptPlan(
     return plan
   }
   const reread = rereadSites(graph).nodes
+  const collapsed = collapsedNodesAt(graph, collapsePxPerBp ?? pxPerBp)
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   for (const site of keptSites(graph, refName)) {
     const rule = keptRule({
@@ -181,6 +222,12 @@ export function keptPlan(
       spanPx: (site.hi - site.lo) * pxPerBp,
       nodes: site.nodes.length,
       rereads: site.nodes.some(id => reread.has(id)),
+      live: liveDrawn(
+        site,
+        graph.variantFold?.belowBp ?? Infinity,
+        reread,
+        collapsed,
+      ),
     })
     for (const id of rule ? site.nodes : []) {
       if (rule === 'arch') {

@@ -5,6 +5,7 @@ import {
   readsAsReference,
 } from './anchoredNodes'
 import { departureTails } from './gfa/departures'
+import { NODE_PX } from './grammar/channels'
 import { KEPT_ARCH } from './layout/keptArches'
 import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
@@ -661,6 +662,32 @@ const unitsFor = (
   unitsCache(graph, [deletions, hiddenEdges], () =>
     unitsOf(graph, deletions, hiddenEdges),
   )
+
+/**
+ * The nodes the render-time collapse folds into the reference at `pxPerBp`,
+ * before any layout: each site it can fold (a unit of the drawing's fold, on
+ * one sequence, that no route rereads) whose bp, its own and the reference
+ * between its landings, draws under smallSitePx of the default tube. A site
+ * tied to another, or landing more than twice, is no unit and is never
+ * folded, as the drawing's fold reads it
+ */
+export function collapsedNodesAt(graph: Graph, pxPerBp: number) {
+  const out = new Set<string>()
+  for (const unit of unitsFor(graph, undefined, undefined).units) {
+    if (
+      unit.nodes.length > 0 &&
+      !unit.rereads &&
+      unit.refNames.size === 1 &&
+      unit.bp > 0 &&
+      unit.bp * pxPerBp < smallSitePx(NODE_PX)
+    ) {
+      for (const id of unit.nodes) {
+        out.add(id)
+      }
+    }
+  }
+  return out
+}
 
 // The bp of reference each skip the drawing shows skips, whatever the scale
 export const skipBpOf = (

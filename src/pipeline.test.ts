@@ -488,7 +488,9 @@ test('under the proportional spread a loop a cut fold kept that draws under the 
   expect(plain.big).toBeLessThan(ring(20, plain.reference))
   const kept = await drawn({
     ...g,
-    variantFold: { belowBp: 50_000, columnBp: 60_000 },
+    // over the 300 kb and 600 kb sites, so the pick, not the plain fold,
+    // keeps them
+    variantFold: { belowBp: 700_000, columnBp: 800_000 },
   })
   // the engine lays a loop's length in whole segments, a little short of it
   expect(kept.shortest).toBeGreaterThanOrEqual(0.85 * ring(12, kept.reference))
@@ -551,6 +553,75 @@ test('a kept allele under half the reference it bypasses is laid out as a skip, 
   expect(arcLength(result.nodePositions.del)).toBeLessThan(
     keptLoopFloor() * Math.PI * 12 * reference,
   )
+})
+
+test('a site the plain fold keeps is laid out the same with and without the pick: no ring, no arch, none of its nodes left out and none of its links rerouted', async () => {
+  const node = (id: string, length: number, start: number, rank: number) => ({
+    id,
+    name: id,
+    length,
+    depth: 1,
+    stable: { refName: 'chr1', start, rank },
+  })
+  const backbone = Array.from({ length: 100 }, (_, i) =>
+    node(`r${i}`, 100_000, i * 100_000, 0),
+  )
+  // the pick's 2 kb insertions, under the fold's 1 Mb
+  const insertions = Array.from({ length: 45 }, (_, i) =>
+    node(`a${i}`, 2000, 0, 2),
+  )
+  // a 5 kb allele entered after r9 and after r10 and leaving before r22: it
+  // lands over 1.2 Mb, at or over the fold's size, so the plain fold keeps it
+  // the cut as the pick folds it, and as the plain fold does, without the
+  // pick's insertions
+  const graphWith = (variantFold: Graph['variantFold']): Graph => {
+    const added = variantFold?.columnBp ? insertions : []
+    return {
+      name: 'plain',
+      nodes: [...backbone, ...added, node('plain', 5000, 0, 1)],
+      edges: [
+        ...backbone.slice(1).map((r, i) => ({ from: `r${i}`, to: r.id })),
+        ...added.flatMap((a, i) => [
+          { from: `r${50 + i}`, to: a.id },
+          { from: a.id, to: `r${51 + i}` },
+        ]),
+        { from: 'r9', to: 'plain' },
+        { from: 'r10', to: 'plain' },
+        { from: 'plain', to: 'r22' },
+      ],
+      variantFold,
+    }
+  }
+  const drawn = async (variantFold: Graph['variantFold']) => {
+    const g = graphWith(variantFold)
+    const { result } = await forceLayout(
+      g,
+      { layout: { engine: 'stress' } },
+      layoutEngine,
+    )
+    const reference = backbone.reduce(
+      (sum, r) => sum + arcLength(result.nodePositions[r.id]),
+      0,
+    )
+    const links = g.edges.flatMap((e, k) =>
+      e.from === 'plain' || e.to === 'plain' ? [k] : [],
+    )
+    return {
+      share: arcLength(result.nodePositions.plain) / reference,
+      ringed: result.kept?.rings.plain,
+      arched: result.kept?.arches.includes('plain') ?? false,
+      routed: links.filter(k => result.deletionRoutes?.[k]),
+    }
+  }
+  const picked = await drawn({ belowBp: 1_000_000, columnBp: 1_200_000 })
+  const plain = await drawn({ belowBp: 1_000_000 })
+  for (const laid of [picked, plain]) {
+    expect(laid.ringed).toBeUndefined()
+    expect(laid.arched).toBe(false)
+    expect(laid.routed).toEqual([])
+    expect(laid.share).toBeGreaterThan(0)
+  }
+  expect(picked.share / plain.share).toBeCloseTo(1, 1)
 })
 
 test('the loop floor is sized for the fit a host passes: a narrower pane holds a longer share of the reference, the same in px', () => {

@@ -1,4 +1,4 @@
-import { isBackbone } from './anchoredNodes'
+import { isBackbone, isLoadedBackbone } from './anchoredNodes'
 import { spreadFor } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { departureTails } from './gfa/departures'
@@ -20,7 +20,14 @@ import {
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
 import { heldApart, heldArches } from './layout/heldApart'
 import { keptArches, keptSiteArches } from './layout/keptArches'
-import { keptPlan, keptRings, keptSites } from './layout/keptRings'
+import {
+  keptPlan,
+  keptPxPerBp,
+  keptRings,
+  keptSites,
+  liveDrawn,
+  plainlyKept,
+} from './layout/keptRings'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -30,12 +37,13 @@ import { archFlatRoutes } from './layout/routeArches'
 import { smoothChain } from './layout/smoothChains'
 import { smoothPositions } from './layout/smoothPositions'
 import { standClear } from './layout/standClear'
+import { collapsedNodesAt } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
 import { MAX_BAND_PX } from './renderer/walkLanes'
 import { rereadSites } from './rereadSites'
 import { canonicalEdgeOrder, canonicalNodeOrder } from './util/canonicalOrder'
-import { ownStrand, strandSides } from './util/geometry'
+import { ownStrand, polylinePx, strandSides } from './util/geometry'
 import { clampZoom } from './zoomLimits'
 
 import type { BubbleSpread } from './bubbleSpreads'
@@ -341,15 +349,12 @@ export async function forceLayout(
     spread.minNodeLength,
     perMegabase,
   )
-  const plan =
-    kept > 0
-      ? keptPlan(graph, sized, (node, pxPerBp) =>
-          isProportional(spread.law)
-            ? (drawnNodeLength(base, node.length) * pxPerBp * 1_000_000) /
-              base.nodeLengthPerMegabase
-            : node.length * pxPerBp,
-        )
-      : undefined
+  const nodePx = (node: GraphNode, pxPerBp: number) =>
+    isProportional(spread.law)
+      ? (drawnNodeLength(base, node.length) * pxPerBp * 1_000_000) /
+        base.nodeLengthPerMegabase
+      : node.length * pxPerBp
+  const plan = kept > 0 ? keptPlan(graph, sized, nodePx) : undefined
   const runOf = new Map(
     [...unpadded.merged.runs].flatMap(([run, members]) =>
       members.map((member): [string, string] => [member, run]),
@@ -359,7 +364,7 @@ export async function forceLayout(
     [...(plan?.rings ?? [])].map(([id, px]) => [runOf.get(id) ?? id, px]),
   )
   const plainFloor = plan
-    ? keptPlainFloor(graph, unpadded.runs.nodes.length, base, runOf)
+    ? keptPlainFloor(graph, unpadded.runs.nodes.length, base, runOf, sized)
     : undefined
   const scaledAs = layoutScaling(
     unpadded.runs,
@@ -503,6 +508,14 @@ export async function forceLayout(
   const alleles = keptAlleles(graph, feet)
   const perPx =
     referenceStraight && kept > 0 ? keptPerPx(graph, cleared, sized) : undefined
+  // what the render-time collapse folds is read at the reference's px a bp
+  // as drawn, which the layout knows only now: a site it would hide at that
+  // scale, which the plan left as laid out at the view's, is a ring or an
+  // arch too
+  const drawnPlan =
+    plan && perPx !== undefined
+      ? keptPlan(graph, sized, nodePx, drawnPxPerBp(graph, cleared, perPx))
+      : plan
   const arched =
     perPx !== undefined
       ? keptArches(
@@ -522,17 +535,17 @@ export async function forceLayout(
           arched.nodePositions,
           new Set(alleles.flatMap(a => a.nodes)),
           perPx,
-          plan ?? { rings: new Map(), arches: new Set() },
+          drawnPlan ?? { rings: new Map(), arches: new Set() },
         )
       : arched.nodePositions
   // and the links of every arched deletion keptArches had no allele for
   const deletionRoutes =
-    perPx !== undefined && plan
+    perPx !== undefined && drawnPlan
       ? keptSiteArches(
           graph,
           placed,
           arched.deletionRoutes,
-          plan.arches,
+          drawnPlan.arches,
           new Set(alleles.flatMap(a => a.nodes)),
           perPx,
         )
@@ -559,17 +572,36 @@ export async function forceLayout(
       ...(shown.length || feet.length
         ? { deletionRoutes, extent: layoutExtent(deletionRoutes) }
         : {}),
-      ...(plan && perPx !== undefined
+      ...(drawnPlan && perPx !== undefined
         ? {
             kept: {
-              rings: Object.fromEntries(plan.rings),
-              arches: [...plan.arches],
+              rings: Object.fromEntries(drawnPlan.rings),
+              arches: [...drawnPlan.arches],
             },
           }
         : {}),
     },
     duration,
   }
+}
+
+// The reference's px a bp as the layout drew it, at `perPx` layout units a
+// px: what the render-time collapse reads a site's bp against
+function drawnPxPerBp(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+  perPx: number,
+) {
+  let px = 0
+  let bp = 0
+  for (const node of graph.nodes) {
+    const line = isLoadedBackbone(node) ? positions[node.id] : undefined
+    if (line?.length) {
+      px += polylinePx(line, 1 / perPx, 1 / perPx)
+      bp += node.length
+    }
+  }
+  return bp > 0 ? px / bp : 0
 }
 
 // Layout units a px as a host will draw a cut whose fold kept sites: at the
@@ -617,7 +649,9 @@ function keptPlainFloor(
   runs: number,
   base: ReturnType<typeof bandageAutoScale>,
   runOf: ReadonlyMap<string, string>,
+  fit: FitSize,
 ) {
+  const collapsed = collapsedNodesAt(graph, keptPxPerBp(graph, fit))
   const belowBp = graph.variantFold?.belowBp ?? 0
   const refName = graph.nodes.find(isBackbone)?.stable.refName
   if (refName === undefined) {
@@ -627,14 +661,14 @@ function keptPlainFloor(
   const nodes = new Set<string>()
   let picked = 0
   for (const site of keptSites(graph, refName)) {
-    if (
-      Math.max(site.bp, site.hi - site.lo) >= belowBp ||
-      site.nodes.some(id => reread.has(id))
-    ) {
+    // the sites the drawing without the pick draws are floored as it
+    // floors them; one the collapse would hide is a ring or an arch
+    if (liveDrawn(site, belowBp, reread, collapsed)) {
       for (const id of site.nodes) {
         nodes.add(runOf.get(id) ?? id)
       }
-    } else {
+    }
+    if (!plainlyKept(site, belowBp, reread)) {
       picked += site.nodes.length + 2
     }
   }

@@ -1,12 +1,16 @@
 import { SMUDGE_NODES } from '../foldVariants'
+import { collapsedNodesAt } from '../levelOfDetail'
 import { maxOf, minOf } from '../util/minMax'
 import { KEPT_ARCH } from './keptArches'
 import {
   RING_UNDER_PX,
   deletionLike,
+  keptPlan,
+  keptPxPerBp,
   keptRings,
   keptRule,
   keptSites,
+  liveDrawn,
 } from './keptRings'
 
 import type { Graph, NodeSegment } from '../types'
@@ -125,7 +129,14 @@ test('a kept site the plan leaves keeps its course', () => {
 })
 
 test('a kept site is a ring only where it draws under the smallest ring round, an arch only where it is a deletion by its bp and its own nodes draw under a tube, and a reread site only where it smudges', () => {
-  const site = { ownBp: 60_000, spanBp: 0, spanPx: 0, nodes: 1, rereads: false }
+  const site = {
+    ownBp: 60_000,
+    spanBp: 0,
+    spanPx: 0,
+    nodes: 1,
+    rereads: false,
+    live: false,
+  }
   expect(keptRule({ ...site, ownPx: RING_UNDER_PX - 1 })).toEqual({
     ringPx: 20,
   })
@@ -134,6 +145,12 @@ test('a kept site is a ring only where it draws under the smallest ring round, a
   const deletion = { ...site, ownBp: 13, spanBp: 70_122, spanPx: 0.5 }
   expect(keptRule({ ...deletion, ownPx: 0.9 })).toBe('arch')
   expect(keptRule({ ...deletion, ownPx: 7 })).toBeUndefined()
+  // one the drawing without a pick draws is neither, however small it draws:
+  // s378532 at chr15:23.30 Mb, 14.5 kb over 136 kb at 10 Mb
+  expect(keptRule({ ...deletion, ownPx: 0.9, live: true })).toBeUndefined()
+  expect(
+    keptRule({ ...site, ownPx: RING_UNDER_PX - 1, live: true }),
+  ).toBeUndefined()
   // GOLGA8S at chr15:23.29 Mb, kept whole by the plain fold, is left as laid
   // out; 900 nodes in under 40 px at chr8:85.6 Mb are ringed
   expect(
@@ -151,4 +168,56 @@ test('a kept site is a ring only where it draws under the smallest ring round, a
       spanPx: 39,
     }),
   ).toEqual({ ringPx: 20 })
+})
+
+test('a site the drawing without a pick draws is left as laid out, and one the plain fold keeps but the collapse would fold away is arched or ringed', () => {
+  // 10 Mb in view across the assumed pane, about 0.11 px a kb, the fold at
+  // 100 kb: two 1 bp alleles the plain fold keeps by the reference they
+  // bypass, one over 500 kb, drawn about 55 px, over the collapse's 37.7,
+  // and one over 100 kb, about 11 px, which the collapse would fold; and a
+  // 120 kb insertion, also kept plainly, about 13 px
+  const ref = Array.from({ length: 100 }, (_, i) =>
+    node(`r${i}`, 100_000, i * 100_000),
+  )
+  const g: Graph = {
+    name: 'live',
+    nodes: [
+      ...ref,
+      node('wide', 1, 0, 1),
+      node('narrow', 1, 0, 2),
+      node('ins', 120_000, 0, 3),
+    ],
+    edges: [
+      ...ref.slice(1).map((r, i) => ({ from: `r${i}`, to: r.id })),
+      { from: 'r9', to: 'wide' },
+      { from: 'wide', to: 'r15' },
+      { from: 'r50', to: 'narrow' },
+      { from: 'narrow', to: 'r52' },
+      { from: 'r70', to: 'ins' },
+      { from: 'ins', to: 'r71' },
+    ],
+    variantFold: {
+      belowBp: 100_000,
+      columnBp: 120_000,
+      drawn: { start: 0, end: 10_000_000, viewBp: 10_000_000 },
+    },
+  }
+  const collapsed = collapsedNodesAt(g, keptPxPerBp(g))
+  const sites = keptSites(g, 'chr1')
+  const site = (id: string) => sites.find(s => s.nodes.includes(id))!
+  const noReread = new Set<string>()
+  expect(liveDrawn(site('wide'), 100_000, noReread, collapsed)).toBe(true)
+  expect(liveDrawn(site('narrow'), 100_000, noReread, collapsed)).toBe(false)
+  expect(liveDrawn(site('ins'), 100_000, noReread, collapsed)).toBe(false)
+  const planned = keptPlan(g)
+  // drawn as live draws it: no arch, no ring, its node not left out
+  expect(planned.arches.has('wide')).toBe(false)
+  expect(planned.rings.has('wide')).toBe(false)
+  // what live would collapse is an arch or a ring
+  expect(planned.arches.has('narrow')).toBe(true)
+  expect(planned.rings.get('ins')).toBe(20)
+  // read at the reference's scale as drawn, under half the view's, the
+  // collapse would fold the 500 kb deletion too, and it is an arch
+  const drawn = keptPlan(g, undefined, undefined, keptPxPerBp(g) / 2)
+  expect(drawn.arches.has('wide')).toBe(true)
 })
