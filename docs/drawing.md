@@ -526,7 +526,10 @@ the spec's `walks` lifts) shows it.
   thread's step is in the way above, a step stands a level further out, 12 px,
   on straight sides, up to three levels, so a run nested in a longer one steps
   under the longer one's step as brackets nest. It goes below the band only
-  where none of those levels is clear
+  where none of those levels is clear. Threads through one inversion, their
+  runs' ends within 4 px, step together: each stands beside the last, 1.5 px of
+  white between, as they lie side by side along the band, since a level apart
+  they read as two inversions
 - Under `step` the heads say which way each lit thread runs: one on the step, or
   two past 300 px, one on each other lit thread straight across from it, and one
   on every lit thread just outside each end of the run. The key names them

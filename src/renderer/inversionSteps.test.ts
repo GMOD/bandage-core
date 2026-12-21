@@ -192,8 +192,21 @@ test.each(INVERTED)(
     const drawn = drawnWindow(name, STEP)
     const strokes = lanes(drawn)
     const stepped = strokes.filter(s => s.stepped)
+    // where a walk's step reaches along the screen
+    const reachOf = (walk: number) => {
+      const xs = stepped
+        .filter(s => s.walk === walk)
+        .flatMap(s => s.points.map(p => p.x))
+      return [least(xs), most(xs)] as const
+    }
+    // another thread through the same inversion steps beside this one, as the
+    // two lie side by side along the band, and is no thread it must keep off
+    const beside = (a: number, b: number) =>
+      reachOf(a).every((x, k) => Math.abs(x - reachOf(b)[k]!) <= 4)
     const hits = stepped.flatMap(step => {
-      const others = strokes.filter(s => s.walk !== step.walk)
+      const others = strokes.filter(
+        s => s.walk !== step.walk && !(s.stepped && beside(s.walk, step.walk)),
+      )
       // its points farthest off the band its own thread lies on, the step's
       // top: a step over another's stands on straight sides, so a stepped
       // stroke may begin at its top
@@ -485,4 +498,31 @@ test('a run nested in a longer run steps under the longer step, both over the ba
   const [inner, outer] = [...tops.keys()].sort((a, b) => reach(a) - reach(b))
   expect(reach(outer!)).toBeGreaterThan(2 * reach(inner!))
   expect(tops.get(outer!)!).toBeLessThan(tops.get(inner!)! - 8)
+})
+
+test('two threads through one inversion step together, side by side as they lie along the band, and not a level apart', () => {
+  const drawn = drawnWindow('chr21-40.03', STEP)
+  const stepped = lanes(drawn).filter(s => s.stepped)
+  const band = lanes(drawn).find(s => !s.stepped)!.points[0]!.y
+  const walks = [...new Set(stepped.map(s => s.walk))]
+  expect(walks).toHaveLength(2)
+  const of = (walk: number) => {
+    const own = stepped.filter(s => s.walk === walk)
+    const points = own.flatMap(s => s.points)
+    return {
+      top: least(points.map(p => p.y)),
+      left: least(points.map(p => p.x)),
+      right: most(points.map(p => p.x)),
+      halfWidth: own[0]!.halfWidth,
+    }
+  }
+  const [a, b] = walks.map(of)
+  expect(Math.abs(a!.left - b!.left)).toBeLessThanOrEqual(4)
+  expect(Math.abs(a!.right - b!.right)).toBeLessThanOrEqual(4)
+  // both over the band, their lines a hair apart
+  expect(a!.top).toBeLessThan(band)
+  expect(b!.top).toBeLessThan(band)
+  const apart = Math.abs(a!.top - b!.top) - a!.halfWidth - b!.halfWidth
+  expect(apart).toBeGreaterThan(0)
+  expect(apart).toBeLessThan(4)
 })

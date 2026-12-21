@@ -56,6 +56,7 @@ import {
   nearby,
   stepHeads,
   stepOver,
+  stepOverSameStretch,
   stepRuns,
 } from './inversionSteps'
 import { laneBandOf } from './laneBand'
@@ -2306,9 +2307,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ...[...own].flatMap(id => nodeLines.get(id) ?? []),
       ]
       // past two threads, one stepped above and one below, beyond them
-      const step =
-        stepOver(over, [...others, ...placed], unlit, band) ??
-        stepOver(over, others, unlit, [...band, ...placed])
+      const beside = stepOverSameStretch(steps, ends)
+      const step = beside
+        ? stepOver(over, others, unlit, band, beside)
+        : (stepOver(over, [...others, ...placed], unlit, band) ??
+          stepOver(over, others, unlit, [...band, ...placed]))
       if (!step) {
         continue
       }

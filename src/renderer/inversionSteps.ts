@@ -91,6 +91,10 @@ const TWO_HEADS_PX = 300
 // lanes do (util/edgeCurves.ts TURN_LEVEL_PX)
 const STEP_LEVELS = 3
 const STEP_LEVEL_PX = 12
+// the white between two threads' steps over one stretch
+const BESIDE_GAP_PX = 1.5
+// how far apart two runs' ends may lie along the band and be one stretch
+const SAME_STRETCH_PX = 4
 // how far outside a run's end a lit thread's head stands, and how much further
 // along the next thread's, where the two would touch
 const OUTSIDE_PX = 25
@@ -240,6 +244,10 @@ export function stepOver(
   unlit: readonly Line[],
   // every lane and node under the run, which the step clears
   band: readonly Line[],
+  // a step already standing over this same stretch, another thread's through
+  // the one inversion: this one stands beside it, as the two lie side by side
+  // along the band, where a level of its own would read as a second inversion
+  beside?: Step,
 ): Step | undefined {
   const lines = run.map(p => (p.back ? p.points.toReversed() : p.points))
   const line = lines.flat()
@@ -312,8 +320,24 @@ export function stepOver(
       onUnlit: unlit.some(l => meets(top[0], top[1], halfWidth, l)),
     }
   })
-  const chosen =
-    tries.find(t => !t.onLit && !t.onUnlit) ?? tries.find(t => !t.onLit)
+  const together = () => {
+    const off = dot(minus(beside!.top[0], first), up)
+    const side = off < 0 ? down : up
+    const lift = Math.abs(off) + beside!.halfWidth + halfWidth + BESIDE_GAP_PX
+    const corners: Corner[] = [
+      { ...first, s: 0 },
+      { ...plus(plus(first, way, lean), side, lift), s: lean },
+      {
+        ...plus(plus(first, way, length - lean), side, lift),
+        s: length - lean,
+      },
+      { ...last, s: length },
+    ]
+    return { corners, top: [corners[1]!, corners[2]!] as const }
+  }
+  const chosen = beside
+    ? together()
+    : (tries.find(t => !t.onLit && !t.onUnlit) ?? tries.find(t => !t.onLit))
   if (!chosen) {
     return undefined
   }
@@ -442,3 +466,30 @@ export function stepHeads(
 
 // the key's words for the heads
 export const STEP_HEADS_KEY = 'direction each line runs'
+
+// The step already placed over the stretch a run with these ends lies on,
+// its ends within SAME_STRETCH_PX of the run's along the way it lies: of
+// several, the one farthest off the band, which the next stands beside
+export function stepOverSameStretch(
+  steps: readonly Step[],
+  ends: readonly Point[],
+) {
+  const off = ({ ends: [a], top, way }: Step) =>
+    Math.abs(dot(minus(top[0], a), { x: way.y, y: -way.x }))
+  return steps
+    .filter(({ ends: [a, b], way }) => {
+      const along = (p: Point) => dot(minus(p, a), way)
+      const own = ends.map(along)
+      const lo = own.reduce((x, y) => Math.min(x, y), Infinity)
+      const hi = own.reduce((x, y) => Math.max(x, y), -Infinity)
+      const reach = along(b)
+      return (
+        Math.abs(lo - Math.min(0, reach)) <= SAME_STRETCH_PX &&
+        Math.abs(hi - Math.max(0, reach)) <= SAME_STRETCH_PX
+      )
+    })
+    .reduce<Step | undefined>(
+      (far, step) => (far && off(far) >= off(step) ? far : step),
+      undefined,
+    )
+}
