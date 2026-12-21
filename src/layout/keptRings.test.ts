@@ -1,6 +1,13 @@
+import { SMUDGE_NODES } from '../foldVariants'
 import { maxOf, minOf } from '../util/minMax'
 import { KEPT_ARCH } from './keptArches'
-import { deletionLike, keptRings, keptSites } from './keptRings'
+import {
+  RING_UNDER_PX,
+  deletionLike,
+  keptRings,
+  keptRule,
+  keptSites,
+} from './keptRings'
 
 import type { Graph, NodeSegment } from '../types'
 
@@ -56,6 +63,18 @@ const positions = {
   del: line(740, 760, 30),
 }
 
+// what keptPlan decides for the fixture: the two insertions ringed by their
+// size steps, the deletion arched
+const plan = {
+  rings: new Map([
+    ['ins', 20],
+    ['a', 12],
+    ['b', 12],
+  ]),
+  arches: new Set(['del']),
+}
+const none = { rings: new Map<string, number>(), arches: new Set<string>() }
+
 const box = (points: readonly NodeSegment[]) => ({
   w: maxOf(points.map(p => p.x)) - minOf(points.map(p => p.x)),
   h: maxOf(points.map(p => p.y)) - minOf(points.map(p => p.y)),
@@ -76,7 +95,7 @@ test('a kept site is a deletion where its own bp are under half the reference be
 })
 
 test('after layout each kept site is drawn as the key draws it: a ring of its size step hung from the middle of where it lands, or a deletion at the top of an arch', () => {
-  const out = keptRings(graph, positions, new Set(), 1)
+  const out = keptRings(graph, positions, new Set(), 1, plan)
   // 60 kb: a 20 px ring, its top on the reference at 400 kb
   const ins = box(out.ins!)
   expect(ins.w).toBeCloseTo(20, 0)
@@ -94,12 +113,42 @@ test('after layout each kept site is drawn as the key draws it: a ring of its si
     { x: 750, y: -KEPT_ARCH.risePx },
   ])
   // what keptArches arched already keeps its place
-  expect(keptRings(graph, positions, new Set(['del']), 1).del).toBe(
+  expect(keptRings(graph, positions, new Set(['del']), 1, plan).del).toBe(
     positions.del,
   )
 })
 
-test('a kept site the layout draws longer than its ring keeps its course', () => {
-  // at 10 px a unit the 60 kb insertion is 600 px to scale
-  expect(keptRings(graph, positions, new Set(), 0.1).ins).toBe(positions.ins)
+test('a kept site the plan leaves keeps its course', () => {
+  const out = keptRings(graph, positions, new Set(), 1, none)
+  expect(out.ins).toBe(positions.ins)
+  expect(out.del).toBe(positions.del)
+})
+
+test('a kept site is a ring only where it draws under the smallest ring round, an arch only where it is a deletion by its bp and its own nodes draw under a tube, and a reread site only where it smudges', () => {
+  const site = { ownBp: 60_000, spanBp: 0, spanPx: 0, nodes: 1, rereads: false }
+  expect(keptRule({ ...site, ownPx: RING_UNDER_PX - 1 })).toEqual({
+    ringPx: 20,
+  })
+  expect(keptRule({ ...site, ownPx: RING_UNDER_PX + 1 })).toBeUndefined()
+  // a deletion: a 13 bp allele over 70 kb, drawn at the layout's floor
+  const deletion = { ...site, ownBp: 13, spanBp: 70_122, spanPx: 0.5 }
+  expect(keptRule({ ...deletion, ownPx: 0.9 })).toBe('arch')
+  expect(keptRule({ ...deletion, ownPx: 7 })).toBeUndefined()
+  // GOLGA8S at chr15:23.29 Mb, kept whole by the plain fold, is left as laid
+  // out; 900 nodes in under 40 px at chr8:85.6 Mb are ringed
+  expect(
+    keptRule({ ...site, ownPx: 30, rereads: true, nodes: 41, spanPx: 50 }),
+  ).toBeUndefined()
+  expect(
+    keptRule({ ...site, ownPx: 30, rereads: true, nodes: 3, spanPx: 2 }),
+  ).toBeUndefined()
+  expect(
+    keptRule({
+      ...site,
+      ownPx: 30,
+      rereads: true,
+      nodes: SMUDGE_NODES + 1,
+      spanPx: 39,
+    }),
+  ).toEqual({ ringPx: 20 })
 })

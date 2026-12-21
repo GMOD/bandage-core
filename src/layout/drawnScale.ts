@@ -232,17 +232,20 @@ function shareOut(total: number, bps: number[]) {
 // `keptFloor`, under the proportional law, is the share of the reference's
 // drawn length a px of the fitted pane is: a cut's fold kept each site
 // standing to be drawn (Graph.variantFold), and a loop shorter than a few px
-// would draw none, so each loop is drawn at least its kept ring round
-// (KEPT_RINGS), its runs sharing that by bp, and every other node keeps its
-// proportional length.
+// would draw none, so each loop the plan rings (`rings`, keptPlan) is drawn
+// at least its ring round, its runs sharing that by bp, and every other node
+// keeps its proportional length.
 export function layoutScaling(
   graph: Graph,
   spread: NodeLengthSpread = PROPORTIONAL_SPREAD,
   loopFloor = 0,
   perMegabase?: number,
   keptFloor = 0,
-  // loops drawn as skips, which no ring lifts
-  notLifted: ReadonlySet<string> = new Set(),
+  // the px across of the ring each ringed node's loop is drawn as
+  // (keptRings' plan), by node
+  rings: ReadonlyMap<string, number> = new Map(),
+  // the nodes a plain fold would also keep, drawn at least `units` long
+  plainFloor?: { nodes: ReadonlySet<string>; units: number },
 ): LayoutScaling {
   const { law, minNodeLength } = spread
   const opts = bandageAutoScale(graph, minNodeLength, perMegabase)
@@ -253,7 +256,7 @@ export function layoutScaling(
   // here too, unchanged, save a loop under `keptFloor`.
   if (isProportional(law)) {
     return keptFloor > 0
-      ? keptLoopsLifted(graph, opts, keptFloor, notLifted)
+      ? keptLoopsLifted(graph, opts, keptFloor, rings, plainFloor)
       : { nodes: graph.nodes, opts }
   }
   const drawn = drawnLengthFor(graph, law)
@@ -311,46 +314,15 @@ export const KEPT_RINGS = [
 export const keptRing = (bp: number) =>
   KEPT_RINGS.find(ring => bp < ring.underBp) ?? KEPT_RINGS.at(-1)!
 
-// Each loop's size as KEPT_RINGS reads it: its own bp, or the reference
-// between its outermost landings where that is more
-function loopSizes(graph: Graph, loops: readonly GraphNode[][]) {
-  const byId = new Map(graph.nodes.map(node => [node.id, node]))
-  const loopOf = new Map(
-    loops.flatMap((loop, k) => loop.map(node => [node.id, k] as const)),
-  )
-  const lo = loops.map(() => Infinity)
-  const hi = loops.map(() => -Infinity)
-  for (const { from, to, fromStrand, toStrand } of graph.edges) {
-    const a = byId.get(from)
-    const b = byId.get(to)
-    const land = (k: number | undefined, at: number) => {
-      if (k !== undefined) {
-        lo[k] = Math.min(lo[k]!, at)
-        hi[k] = Math.max(hi[k]!, at)
-      }
-    }
-    if (a && b && isBackbone(a) && !isBackbone(b)) {
-      land(loopOf.get(to), a.stable.start + (fromStrand === '-' ? 0 : a.length))
-    } else if (a && b && isBackbone(b) && !isBackbone(a)) {
-      land(loopOf.get(from), b.stable.start + (toStrand === '-' ? b.length : 0))
-    }
-  }
-  return loops.map((loop, k) =>
-    Math.max(
-      loop.reduce((sum, node) => sum + node.length, 0),
-      hi[k]! > lo[k]! ? hi[k]! - lo[k]! : 0,
-    ),
-  )
-}
-
-// The proportional scaling with each loop drawn at least its kept ring
-// round (KEPT_RINGS), `keptFloor` being the share of the reference's drawn
-// length a px is; the graph's own nodes where no loop is under its ring
+// The proportional scaling with each ringed loop (`rings`) drawn at least
+// its ring round, `keptFloor` being the share of the reference's drawn length
+// a px is; the graph's own nodes where no loop is lifted
 function keptLoopsLifted(
   graph: Graph,
   opts: BandageScaleOpts,
   keptFloor: number,
-  notLifted: ReadonlySet<string>,
+  rings: ReadonlyMap<string, number>,
+  plainFloor?: { nodes: ReadonlySet<string>; units: number },
 ): LayoutScaling {
   const drawn = (bp: number) => drawnNodeLength(opts, bp)
   const perPx =
@@ -359,12 +331,12 @@ function keptLoopsLifted(
       .filter(isBackbone)
       .reduce((sum, node) => sum + drawn(node.length), 0)
   const lifted = new Map<string, number>()
-  const loops = loopsOf(graph)
-  const sizes = loopSizes(graph, loops)
-  loops.forEach((loop, k) => {
-    const floor = loop.every(node => notLifted.has(node.id))
-      ? 0
-      : perPx * Math.PI * keptRing(sizes[k]!).diameterPx
+  loopsOf(graph).forEach(loop => {
+    const ringPx = loop.reduce(
+      (most, node) => Math.max(most, rings.get(node.id) ?? 0),
+      0,
+    )
+    const floor = perPx * Math.PI * ringPx
     if (loop.reduce((sum, node) => sum + drawn(node.length), 0) < floor) {
       const shares = shareOut(
         floor,
@@ -375,6 +347,19 @@ function keptLoopsLifted(
       })
     }
   })
+  // a site a plain fold would also keep is drawn at least as long as the
+  // plain fold's layout would draw it: the cut's picked sites raise the
+  // units a megabase is, and Bandage's floor with them shrank its short
+  // nodes on screen, GOLGA8S at chr15:23.29 Mb from 76 px to 46 at 10 Mb
+  for (const node of graph.nodes) {
+    if (
+      plainFloor?.nodes.has(node.id) &&
+      !lifted.has(node.id) &&
+      drawn(node.length) < plainFloor.units
+    ) {
+      lifted.set(node.id, plainFloor.units)
+    }
+  }
   if (lifted.size === 0) {
     return { nodes: graph.nodes, opts }
   }

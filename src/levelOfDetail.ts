@@ -5,7 +5,6 @@ import {
   readsAsReference,
 } from './anchoredNodes'
 import { departureTails } from './gfa/departures'
-import { keptRing } from './layout/drawnScale'
 import { KEPT_ARCH } from './layout/keptArches'
 import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
@@ -18,7 +17,7 @@ import { MAX_ZOOM } from './zoomLimits'
 
 import type { AnchoredNode } from './anchoredNodes'
 import type { RenderBatch } from './renderer/types'
-import type { Graph, GraphNode, NodeSegment } from './types'
+import type { Graph, GraphNode, LayoutResult, NodeSegment } from './types'
 import type { EdgeCurves, LaneBand } from './util/edgeCurves'
 import type { AxisScale } from './util/geometry'
 
@@ -679,6 +678,7 @@ function foldOf(
   hiddenEdges: ReadonlySet<number> | undefined,
   smallPx: number,
   routes: Readonly<Record<number, unknown>> | undefined,
+  keptSites: LayoutResult['kept'],
 ): Fold {
   const { units, total, backbone, backboneBp, references } = unitsFor(
     graph,
@@ -697,6 +697,7 @@ function foldOf(
   const siteOf = new Map<string, Site>()
   const sites: Site[] = []
   const enlarged: { x: number; y: number; ringPx?: number }[] = []
+  const keptArches = new Set(keptSites?.arches)
   const joined = new Map<number, SkipAllele>()
   for (const unit of units) {
     const feet = unit.feet.flatMap(foot => {
@@ -720,17 +721,29 @@ function foldOf(
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
       : under && !graph.variantFold
-    if (!graph.threadFold && graph.variantFold && feet.length > 0) {
-      // as keptRings and keptArches lay a kept site out
-      const spanBp = spread(unit.attachments)
-      const ownBp = unit.bp - spanBp
-      const ringPx = keptRing(Math.max(ownBp, spanBp)).diameterPx
-      if (2 * ownBp < spanBp) {
-        if (spanBp * pxPerBp < KEPT_ARCH.basePx) {
-          enlarged.push(mean(feet))
-        }
-      } else if (ownBp * pxPerBp < Math.PI * ringPx) {
-        enlarged.push({ ...mean(feet), ringPx })
+    // what the layout drew a kept site as (LayoutResult.kept): a ring, an
+    // arch whose nodes the drawing leaves out, or, a skip of the reference,
+    // an arch wider than it spans
+    const keptSpanBp = spread(unit.attachments)
+    const ringPx = unit.nodes.reduce<number | undefined>(
+      (found, id) => found ?? keptSites?.rings[id],
+      undefined,
+    )
+    const kept =
+      ringPx !== undefined
+        ? { ringPx }
+        : unit.nodes.length > 0
+          ? unit.nodes.every(id => keptArches.has(id))
+            ? ('arch' as const)
+            : undefined
+          : graph.variantFold?.columnBp && !graph.threadFold
+            ? ('arch' as const)
+            : undefined
+    if (kept && feet.length > 0) {
+      if (kept !== 'arch') {
+        enlarged.push({ ...mean(feet), ringPx: kept.ringPx })
+      } else if (keptSpanBp * pxPerBp < KEPT_ARCH.basePx) {
+        enlarged.push(mean(feet))
       }
     }
     if (
@@ -800,7 +813,7 @@ function foldOf(
         // a site a cut's fold kept whose allele is under half the reference
         // it bypasses is a deletion, and is drawn as one at any scale, the
         // layout having routed its feet as a kept skip's arch
-        ((graph.variantFold && 2 * alleleBp < spanBp) ||
+        (kept === 'arch' ||
           (alleleBp * pxPerBp < line &&
             alleleBp * deepestPxPerBp >= line &&
             spanBp * pxPerBp >= foldLinePx(spanBp, deepestPxPerBp, smallPx)))
@@ -823,13 +836,7 @@ function foldOf(
         for (const edge of unit.edges) {
           joined.set(edge, skip)
         }
-      } else if (
-        graph.variantFold &&
-        !graph.threadFold &&
-        !unit.rereads &&
-        unit.nodes.length > 0 &&
-        2 * alleleBp < spanBp
-      ) {
+      } else if (kept === 'arch' && unit.nodes.length > 0) {
         // any other kept site under half the reference it bypasses is a
         // deletion: the layout set its nodes at the top of an arch over it
         // (keptRings), and its links draw the arch without them
@@ -899,10 +906,12 @@ export function foldedSites(
   // links to the reference the layout routed, as it does a forward
   // replacement's (paddedFeet)
   routes?: Readonly<Record<number, unknown>>,
+  // what the layout drew each kept site as (LayoutResult.kept)
+  kept?: LayoutResult['kept'],
 ) {
   return foldCache(
     curves,
-    [graph, positions, deletions, hiddenEdges, smallPx, routes],
+    [graph, positions, deletions, hiddenEdges, smallPx, routes, kept],
     () =>
       foldOf(
         graph,
@@ -913,6 +922,7 @@ export function foldedSites(
         hiddenEdges,
         smallPx,
         routes,
+        kept,
       ),
   )
 }

@@ -1,8 +1,13 @@
 import { isBackbone } from '../anchoredNodes'
-import { keptRing } from './drawnScale'
+import { SMUDGE_NODES } from '../foldVariants'
+import { NODE_PX } from '../grammar/channels'
+import { rereadSites } from '../rereadSites'
+import { KEPT_RINGS, keptRing } from './drawnScale'
+import { fitOrAssumed, fitRoom } from './fitAssumptions'
 import { KEPT_ARCH } from './keptArches'
 
 import type { Graph, GraphNode, NodeSegment } from '../types'
+import type { FitSize } from './fitAssumptions'
 
 // points a ring's node takes for each turn of the circle it covers
 const RING_STEPS = 48
@@ -86,6 +91,108 @@ export function keptSites(graph: Graph, refName: string): KeptSite[] {
   return [...sites.values()].filter(site => site.lo <= site.hi)
 }
 
+// A site drawn shorter than this round is drawn as a ring: the smallest
+// ring's, π × 12 px; a longer one keeps the course the layout gives it
+export const RING_UNDER_PX = Math.PI * KEPT_RINGS[0].diameterPx
+// A reread site is left to the plain fold, which keeps it whole, unless it is
+// a smudge: more than SMUDGE_NODES nodes in under SMUDGE_PX, as the 900
+// nodes at chr8:85.6 Mb on whole chr8
+export const SMUDGE_PX = 40
+
+/**
+ * What a cut's kept sites are drawn as, decided once, before the layout, at
+ * the px a bp the host will draw the cut at, each site by the px its nodes
+ * draw along there: the layout lifts a ring's loop, keptRings places it
+ * after, and the layout records it (LayoutResult.kept) for the drawing to
+ * leave out an arch's nodes and key each ring
+ */
+export interface KeptPlan {
+  // each ringed site's nodes, by the ring's px across
+  rings: Map<string, number>
+  // the nodes of each deletion drawn as an arch, which the drawing leaves out
+  arches: Set<string>
+}
+
+/**
+ * The rule a kept site is drawn by, from its own px and its landings' span in
+ * px at the drawing's scale, its node count and whether a route can reread it:
+ * left as laid out, a ring of its size step, or an arch whose own nodes are
+ * left out
+ */
+export function keptRule(site: {
+  // the px its own nodes draw along, as the layout floors them
+  ownPx: number
+  ownBp: number
+  spanBp: number
+  spanPx: number
+  nodes: number
+  rereads: boolean
+}) {
+  if (site.rereads && !(site.nodes > SMUDGE_NODES && site.spanPx < SMUDGE_PX)) {
+    return undefined
+  }
+  // a deletion by its bp, under half what it bypasses: the layout's floor
+  // draws a 1 bp allele longer than the 70 kb it bypasses on whole chr8
+  if (2 * site.ownBp < site.spanBp) {
+    return site.ownPx < NODE_PX ? ('arch' as const) : undefined
+  }
+  return site.ownPx < RING_UNDER_PX
+    ? { ringPx: keptRing(Math.max(site.ownBp, site.spanBp)).diameterPx }
+    : undefined
+}
+
+// The px a bp a host draws a cut at, before it is laid out: its view's span
+// across the fit's room, or the cut's where the view takes in more, as
+// windowScale does with the reference drawn to scale
+export function keptPxPerBp(graph: Graph, fit?: FitSize) {
+  const drawn = graph.variantFold?.drawn
+  const width = fitRoom(fitOrAssumed(fit)).width
+  const refBp = graph.nodes
+    .filter(isBackbone)
+    .reduce((sum, node) => sum + node.length, 0)
+  const span = drawn ? Math.min(drawn.viewBp, drawn.end - drawn.start) : refBp
+  return span > 0 ? width / span : 0
+}
+
+export function keptPlan(
+  graph: Graph,
+  fit?: FitSize,
+  // the px a node draws along at `pxPerBp`, as the layout lengthens a short
+  // one to its floor; its bp at scale where not given
+  nodePx: (node: GraphNode, pxPerBp: number) => number = (node, pxPerBp) =>
+    node.length * pxPerBp,
+): KeptPlan {
+  const plan: KeptPlan = { rings: new Map(), arches: new Set() }
+  const refName = graph.nodes.find(isBackbone)?.stable.refName
+  const pxPerBp = keptPxPerBp(graph, fit)
+  if (refName === undefined || !(pxPerBp > 0)) {
+    return plan
+  }
+  const reread = rereadSites(graph).nodes
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  for (const site of keptSites(graph, refName)) {
+    const rule = keptRule({
+      ownPx: site.nodes.reduce(
+        (sum, id) => sum + nodePx(byId.get(id)!, pxPerBp),
+        0,
+      ),
+      ownBp: site.bp,
+      spanBp: site.hi - site.lo,
+      spanPx: (site.hi - site.lo) * pxPerBp,
+      nodes: site.nodes.length,
+      rereads: site.nodes.some(id => reread.has(id)),
+    })
+    for (const id of rule ? site.nodes : []) {
+      if (rule === 'arch') {
+        plan.arches.add(id)
+      } else if (rule) {
+        plan.rings.set(id, rule.ringPx)
+      }
+    }
+  }
+  return plan
+}
+
 // A kept site under half the reference it bypasses is a deletion
 export const deletionLike = ({
   bp,
@@ -95,20 +202,21 @@ export const deletionLike = ({
 
 /**
  * On a straight drawing of a cut whose fold kept sites to be drawn, each kept
- * site placed after the layout as the key says it is drawn, wherever the
- * layout drew it shorter than that:
+ * site placed after the layout as `plan` (keptPlan) says it is drawn:
  *
- * - a site under half the reference it bypasses, a deletion, with its nodes at
+ * - a deletion whose own nodes draw under a tube's width, with its nodes at
  *   the top of an open arch over its landings, which its links draw and the
  *   drawing leaves its nodes out of (levelOfDetail), unless keptArches arched
  *   it already (`arched`)
- * - any other as a circle of its size step (KEPT_RINGS) through its nodes in
- *   the order its links take them, hung under the reference at the middle of
- *   where it lands, its top on the reference
+ * - a site drawn shorter than the smallest ring's round as a circle of its
+ *   size step (KEPT_RINGS) through its nodes in the order its links take
+ *   them, hung under the reference at the middle of where it lands, its top
+ *   on the reference
  *
  * The engine bent such a site's few px of length into rods, flat ovals and
- * V shapes at whole chromosomes, which no key row matched. A site the layout
- * drew longer than its ring keeps its course
+ * V shapes at whole chromosomes, which no key row matched. Every other site,
+ * a reread site the plain fold keeps whole among them, keeps the course the
+ * layout gave it
  */
 export function keptRings(
   graph: Graph,
@@ -116,6 +224,7 @@ export function keptRings(
   arched: ReadonlySet<string>,
   // layout units a px as the drawing will be drawn (pipeline's keptPerPx)
   perPx: number,
+  plan: KeptPlan,
 ) {
   const backbone = graph.nodes.filter(
     node => isBackbone(node) && positions[node.id]?.length,
@@ -136,7 +245,6 @@ export function keptRings(
   if (refName === undefined || !(maxX > minX) || !(bpTotal > 0)) {
     return positions
   }
-  const pxPerBp = (maxX - minX) / perPx / bpTotal
   const onReference = backbone
     .filter(node => node.stable!.refName === refName)
     .toSorted((a, b) => a.stable!.start - b.stable!.start)
@@ -168,15 +276,15 @@ export function keptRings(
       continue
     }
     const middle = at((site.lo + site.hi) / 2)
-    if (deletionLike(site)) {
+    if (site.nodes.some(id => plan.arches.has(id))) {
       const top = { x: middle.x, y: middle.y - KEPT_ARCH.risePx * perPx }
       for (const id of site.nodes) {
         out[id] = [top, { ...top }]
       }
       continue
     }
-    const diameterPx = keptRing(Math.max(site.bp, site.hi - site.lo)).diameterPx
-    if (site.bp * pxPerBp >= Math.PI * diameterPx) {
+    const diameterPx = plan.rings.get(site.nodes[0]!)
+    if (diameterPx === undefined) {
       continue
     }
     // its nodes in the order its links take them from its first landing

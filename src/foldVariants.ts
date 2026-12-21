@@ -78,9 +78,11 @@ interface FoldOptions {
  * outermost landings and its longest allele, or a link between reference
  * segments, sized by the reference it skips. The pick keeps the site's longest
  * allele, and the fold its way back, or the link. A site a route can read part
- * of twice (rereadSites), which the fold keeps whole, is kept whole only where
- * its landings span `rereadSpanBp` or more; a narrower one is picked like any
- * other, so that a cut does not draw hundreds of its segments in a few px
+ * of twice (rereadSites), which the fold keeps whole, stays whole unless it is
+ * a smudge, more than SMUDGE_NODES segments whose landings span under
+ * `rereadSpanBp`: that one is picked like any other, so that a cut does not
+ * draw hundreds of its segments in a few px, as at chr8:85.6 Mb on whole
+ * chr8. Picking every narrow one truncated GOLGA8S at chr15:23.29 Mb at 10 Mb
  *
  * @category Figures
  */
@@ -88,6 +90,14 @@ export interface FoldPick {
   columnBp: number
   rereadSpanBp: number
 }
+
+/**
+ * The segments over which a reread site whose landings span under a pick's
+ * `rereadSpanBp` is a smudge (FoldPick)
+ *
+ * @category Figures
+ */
+export const SMUDGE_NODES = 40
 
 // foldVariants, and the sites it hid as the render-time collapse counts sites
 // (levelOfDetail.ts unitsOf): a set of off-reference segments that links
@@ -296,6 +306,12 @@ function pickedSites(
       sites.push(site)
     }
   }
+  const count = new Map<number, number>()
+  nodes.forEach((_, i) => {
+    if (off(i)) {
+      count.set(find(i), (count.get(find(i)) ?? 0) + 1)
+    }
+  })
   const columns = new Map<string, Site>()
   for (const site of sites) {
     const column = `${site.refName}:${Math.floor((site.at ?? site.start) / columnBp)}`
@@ -317,7 +333,11 @@ function pickedSites(
     narrow: new Set(
       nodes.flatMap((_, i) => {
         const site = off(i) ? sets.get(find(i)) : undefined
-        return site && site.end - site.start < rereadSpanBp ? [i] : []
+        return site &&
+          site.end - site.start < rereadSpanBp &&
+          (count.get(find(i)) ?? 0) > SMUDGE_NODES
+          ? [i]
+          : []
       }),
     ),
   }

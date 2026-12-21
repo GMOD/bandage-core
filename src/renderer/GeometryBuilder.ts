@@ -100,7 +100,13 @@ import type {
   Site,
   SkipAllele,
 } from '../levelOfDetail'
-import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
+import type {
+  Graph,
+  GraphEdge,
+  GraphNode,
+  LayoutResult,
+  NodeSegment,
+} from '../types'
 import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
 import type { Drawn } from '../util/hitDetection'
@@ -711,6 +717,8 @@ function offsetPolyline(
 
 export interface BuildOptions {
   nodePositions: Record<string, NodeSegment[]>
+  // what the layout drew each kept site as (LayoutResult.kept)
+  kept?: LayoutResult['kept']
   graph: Graph
   nodeById: Map<string, GraphNode>
   // the spec as resolveGraphSpec resolved it on this graph: node colour and
@@ -1011,6 +1019,7 @@ const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>
           options.spec.links?.show !== false
           ? options.deletionRoutes
           : undefined,
+        options.kept,
       )
     : NO_FOLD
 

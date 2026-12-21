@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs'
 import { isBackbone } from './anchoredNodes'
 import { spreadFor } from './bubbleSpreads'
 import { departureTable } from './gfa/departures'
-import { drawnLengthFor, layoutScaling, loopsOf } from './layout/drawnScale'
+import {
+  drawnLengthFor,
+  drawnNodeLength,
+  layoutScaling,
+  loopsOf,
+} from './layout/drawnScale'
 import { ASSUMED_FIT } from './layout/fitAssumptions'
 import { CURVE_PIECES } from './layout/smoothPositions'
 import { layoutEngine } from './layoutEngines'
@@ -425,7 +430,7 @@ test('under compress a 100 kb run off the reference draws at least the loop floo
   expect(compressed).toBeLessThan((await ownDrawn(g, 'auto')) / 3)
 })
 
-test('under the proportional spread a loop a cut fold kept draws at least its kept ring round, the larger site the larger ring, and the same loop with no fold draws its own length', async () => {
+test('under the proportional spread a loop a cut fold kept that draws under the smallest ring round draws at least its ring round, the larger site the larger ring, and one longer or with no fold draws its own length', async () => {
   // 2 kb insertions every 200 kb of 10 Mb of reference: 0.2 px each drawn
   // to scale
   const node = (id: string, length: number, start: number, rank: number) => ({
@@ -439,11 +444,13 @@ test('under the proportional spread a loop a cut fold kept draws at least its ke
     node(`r${i}`, 200_000, i * 200_000, 0),
   )
   const insertions = backbone.slice(1).map((_, i) => node(`a${i}`, 2000, 0, 1))
-  // and a 600 kb one, 6% of the reference to scale, under its 30 px ring
-  const big = node('big', 600_000, 0, 2)
+  // a 300 kb one, 34 px to scale, under the smallest ring's 37.7 px round, and
+  // a 600 kb one, 67 px, over it
+  const big = node('big', 300_000, 0, 2)
+  const long = node('long', 600_000, 0, 3)
   const g: Graph = {
     name: 'kept',
-    nodes: [...backbone, ...insertions, big],
+    nodes: [...backbone, ...insertions, big, long],
     edges: [
       ...insertions.flatMap((a, i) => [
         { from: `r${i}`, to: `r${i + 1}` },
@@ -452,6 +459,8 @@ test('under the proportional spread a loop a cut fold kept draws at least its ke
       ]),
       { from: 'r20', to: 'big' },
       { from: 'big', to: 'r21' },
+      { from: 'r30', to: 'long' },
+      { from: 'long', to: 'r31' },
     ],
   }
   // each insertion's drawn length, and the reference's, in the layout's units
@@ -465,6 +474,7 @@ test('under the proportional spread a loop a cut fold kept draws at least its ke
         Infinity,
       ),
       big: arcLength(nodePositions.big),
+      long: arcLength(nodePositions.long),
       reference: backbone.reduce(
         (sum, r) => sum + arcLength(nodePositions[r.id]),
         0,
@@ -475,13 +485,21 @@ test('under the proportional spread a loop a cut fold kept draws at least its ke
     keptLoopFloor() * Math.PI * px * reference
   const plain = await drawn(g)
   expect(plain.shortest).toBeLessThan(ring(12, plain.reference))
-  expect(plain.big).toBeLessThan(ring(30, plain.reference))
-  const kept = await drawn({ ...g, variantFold: { belowBp: 50_000 } })
+  expect(plain.big).toBeLessThan(ring(20, plain.reference))
+  const kept = await drawn({
+    ...g,
+    variantFold: { belowBp: 50_000, columnBp: 60_000 },
+  })
   // the engine lays a loop's length in whole segments, a little short of it
   expect(kept.shortest).toBeGreaterThanOrEqual(0.85 * ring(12, kept.reference))
   expect(kept.shortest).toBeLessThan(ring(20, kept.reference))
-  expect(kept.big).toBeGreaterThanOrEqual(0.85 * ring(30, kept.reference))
+  expect(kept.big).toBeGreaterThanOrEqual(0.85 * ring(20, kept.reference))
   expect(kept.shortest).toBeGreaterThan(5 * plain.shortest)
+  // drawn longer than the smallest ring, it is no ring and keeps its length
+  // (to the engine's segment, a few %)
+  expect(
+    kept.long / kept.reference / (plain.long / plain.reference),
+  ).toBeCloseTo(1, 1)
 })
 
 test('a kept allele under half the reference it bypasses is laid out as a skip, both its links routed and its node never lifted to a ring', async () => {
@@ -497,15 +515,25 @@ test('a kept allele under half the reference it bypasses is laid out as a skip, 
   const backbone = Array.from({ length: 100 }, (_, i) =>
     node(`r${i}`, 100_000, i * 100_000, 0),
   )
+  // 2 kb insertions beside it, every other junction, as a cut's kept sites
+  // split the reference into runs: a few hundred, as on whole chromosomes,
+  // where the engine's 5-unit floor draws the 1 bp allele under a px
+  const insertions = Array.from({ length: 45 }, (_, i) =>
+    node(`a${i}`, 2000, 0, 2),
+  )
   const g: Graph = {
     name: 'deleted',
-    nodes: [...backbone, node('del', 1, 0, 1)],
+    nodes: [...backbone, ...insertions, node('del', 1, 0, 1)],
     edges: [
       ...backbone.slice(1).map((r, i) => ({ from: `r${i}`, to: r.id })),
+      ...insertions.flatMap((a, i) => [
+        { from: `r${50 + i}`, to: a.id },
+        { from: a.id, to: `r${51 + i}` },
+      ]),
       { from: 'r9', to: 'del' },
       { from: 'del', to: 'r11' },
     ],
-    variantFold: { belowBp: 1_000_000 },
+    variantFold: { belowBp: 1_000_000, columnBp: 1_200_000 },
   }
   const { result } = await forceLayout(
     g,
@@ -817,4 +845,39 @@ test('every proportional spread hands the engine the bp of each loop and its run
   for (const spread of ['auto', 'open', 'wide']) {
     expect(layoutScaling(g, spreadFor(spread), loopFloor()).nodes).toBe(g.nodes)
   }
+})
+
+test("on a picked cut, a site a plain fold would also keep is drawn at least the plain fold's floor, and other nodes keep theirs", () => {
+  const node = (id: string, length: number, start: number, rank: number) => ({
+    id,
+    name: id,
+    length,
+    depth: 1,
+    stable: { refName: 'chr1', start, rank },
+  })
+  const g: Graph = {
+    name: 'floors',
+    nodes: [
+      node('r0', 1_000_000, 0, 0),
+      node('plain', 10, 0, 1),
+      node('picked', 10, 0, 2),
+    ],
+    edges: [],
+  }
+  const { nodes, opts } = layoutScaling(
+    g,
+    spreadFor('auto'),
+    0,
+    undefined,
+    0.001,
+    new Map(),
+    {
+      nodes: new Set(['plain']),
+      units: 12,
+    },
+  )
+  const drawn = (id: string) =>
+    drawnNodeLength(opts, nodes.find(n => n.id === id)!.length)
+  expect(drawn('plain')).toBeCloseTo(12)
+  expect(drawn('picked')).toBeCloseTo(5)
 })

@@ -401,6 +401,11 @@ export interface LayoutResult {
   tubeMap?: TubeMapDrawing
   // Where a force layout ran each deletion edge, by edge index
   deletionRoutes?: Record<number, NodeSegment[]>
+  // On a cut whose fold kept sites (Graph.variantFold), what the layout drew
+  // each kept site as where it drew it larger than its scale (keptPlan): the
+  // nodes of each ring by its px across, and the nodes of each deletion it
+  // drew as an arch, which the drawing leaves out
+  kept?: { rings: Record<string, number>; arches: string[] }
   // Set by the layouts that draw every node from its start to its end (the
   // force layout), so a link joins the ends its strands name
   stranded?: boolean

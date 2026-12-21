@@ -20,7 +20,7 @@ import {
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
 import { heldApart, heldArches } from './layout/heldApart'
 import { keptArches } from './layout/keptArches'
-import { keptRings } from './layout/keptRings'
+import { keptPlan, keptRings, keptSites } from './layout/keptRings'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -33,6 +33,7 @@ import { standClear } from './layout/standClear'
 import { anchorGraph } from './pathAnchoring'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
 import { MAX_BAND_PX } from './renderer/walkLanes'
+import { rereadSites } from './rereadSites'
 import { canonicalEdgeOrder, canonicalNodeOrder } from './util/canonicalOrder'
 import { ownStrand, strandSides } from './util/geometry'
 import { clampZoom } from './zoomLimits'
@@ -330,34 +331,57 @@ export async function forceLayout(
   }
   const { shown, apart, deletions, routedWith } = layoutRuns(graph, s.deletions)
   const unpadded = routedWith([])
-  const kept = given.variantFold ? keptLoopFloor(sized) : 0
+  const kept = given.variantFold?.columnBp ? keptLoopFloor(sized) : 0
+  // what each kept site is drawn as, decided once at the scale the host will
+  // draw the cut (keptPlan)
+  // each node drawn along at least the engine's floor, as the layout will draw
+  // it unlifted, at the scale the host will draw the cut
+  const base = bandageAutoScale(
+    unpadded.runs,
+    spread.minNodeLength,
+    perMegabase,
+  )
+  const plan =
+    kept > 0
+      ? keptPlan(graph, sized, (node, pxPerBp) =>
+          isProportional(spread.law)
+            ? (drawnNodeLength(base, node.length) * pxPerBp * 1_000_000) /
+              base.nodeLengthPerMegabase
+            : node.length * pxPerBp,
+        )
+      : undefined
+  const runOf = new Map(
+    [...unpadded.merged.runs].flatMap(([run, members]) =>
+      members.map((member): [string, string] => [member, run]),
+    ),
+  )
+  const ringRuns = new Map(
+    [...(plan?.rings ?? [])].map(([id, px]) => [runOf.get(id) ?? id, px]),
+  )
+  const plainFloor = plan
+    ? keptPlainFloor(graph, unpadded.runs.nodes.length, base, runOf)
+    : undefined
   const scaledAs = layoutScaling(
     unpadded.runs,
     spread,
     loopFloor(sized),
     perMegabase,
     kept,
+    ringRuns,
+    plainFloor,
   )
   const runDrawn = new Map(
     scaledAs.nodes.map(n => [n.id, drawnNodeLength(scaledAs.opts, n.length)]),
   )
-  const runOf = new Map(
-    [...unpadded.merged.runs].flatMap(([run, members]) =>
-      members.map((member): [string, string] => [member, run]),
-    ),
-  )
   const padded = paddedFeet(graph).filter(
     foot => !apart.links.has(foot.edgeIndex),
   )
-  // a kept site whose allele is under half the reference it bypasses is a
-  // deletion, drawn as a skip of that reference (levelOfDetail's skip
-  // alleles): its feet are routed however short they would draw, at least a
-  // kept skip's arch, and its loop is not drawn as a ring
-  const nodeBp = new Map(graph.nodes.map(n => [n.id, n.length]))
+  // a kept deletion the plan arches is drawn as a skip of that reference
+  // (levelOfDetail's skip alleles): its feet are routed however short they
+  // would draw, at least a kept skip's arch, and its loop is not drawn as a
+  // ring
   const keptDeletion = (foot: PaddedFoot) =>
-    kept > 0 &&
-    2 * foot.nodes.reduce((sum, id) => sum + (nodeBp.get(id) ?? 0), 0) <
-      foot.replacedBp
+    !!plan && foot.nodes.every(id => plan.arches.has(id))
   const skipFloor =
     kept *
     KEPT_SKIP_PX *
@@ -379,16 +403,19 @@ export async function forceLayout(
       .filter(keptDeletion)
       .map(foot => ({ ...foot, drawn: skipFloor, floor: skipFloor })),
   ]
-  const deleted = new Set(
-    feet.flatMap(foot =>
-      'floor' in foot ? foot.nodes.map(id => runOf.get(id) ?? id) : [],
-    ),
-  )
   const { routed, merged, runs } = feet.length > 0 ? routedWith(feet) : unpadded
   const engineScaling =
     runs === unpadded.runs
       ? scaledAs
-      : layoutScaling(runs, spread, loopFloor(sized), perMegabase, kept, deleted)
+      : layoutScaling(
+          runs,
+          spread,
+          loopFloor(sized),
+          perMegabase,
+          kept,
+          ringRuns,
+          plainFloor,
+        )
   const drawnOf = drawnLengthOf(runs, spread, perMegabase)
   const drawnTotal = (nodes: readonly GraphNode[]) =>
     nodes.reduce(
@@ -495,6 +522,7 @@ export async function forceLayout(
           arched.nodePositions,
           new Set(alleles.flatMap(a => a.nodes)),
           perPx,
+          plan ?? { rings: new Map(), arches: new Set() },
         )
       : arched.nodePositions
   const { deletionRoutes } = arched
@@ -519,6 +547,14 @@ export async function forceLayout(
         : {}),
       ...(shown.length || feet.length
         ? { deletionRoutes, extent: layoutExtent(deletionRoutes) }
+        : {}),
+      ...(plan && perPx !== undefined
+        ? {
+            kept: {
+              rings: Object.fromEntries(plan.rings),
+              arches: [...plan.arches],
+            },
+          }
         : {}),
     },
     duration,
@@ -557,6 +593,47 @@ function keptPerPx(
     }
   }
   return maxX > minX ? (maxX - minX) / fitRoom(fit).width : 1
+}
+
+// On a cut whose fold picked, the nodes of the sites a plain fold would also
+// keep, those at or over its size or reread, by their runs, and Bandage's
+// floor on a node's drawn length scaled by the runs the plain fold would lay
+// out against the runs this cut lays out: a cut's picked sites, each its own
+// nodes and the reference it splits, raise the units a megabase is, and the
+// floor shrank on screen with them
+function keptPlainFloor(
+  graph: Graph,
+  runs: number,
+  base: ReturnType<typeof bandageAutoScale>,
+  runOf: ReadonlyMap<string, string>,
+) {
+  const belowBp = graph.variantFold?.belowBp ?? 0
+  const refName = graph.nodes.find(isBackbone)?.stable.refName
+  if (refName === undefined) {
+    return undefined
+  }
+  const reread = rereadSites(graph).nodes
+  const nodes = new Set<string>()
+  let picked = 0
+  for (const site of keptSites(graph, refName)) {
+    if (
+      Math.max(site.bp, site.hi - site.lo) >= belowBp ||
+      site.nodes.some(id => reread.has(id))
+    ) {
+      for (const id of site.nodes) {
+        nodes.add(runOf.get(id) ?? id)
+      }
+    } else {
+      picked += site.nodes.length + 2
+    }
+  }
+  const plain = Math.max(1, runs - picked)
+  return {
+    nodes,
+    units:
+      (base.minimumNodeLength * Math.max(runs * 40, 500)) /
+      Math.max(plain * 40, 500),
+  }
 }
 
 // The kept deletion-like alleles among the padded feet (those given a floor),

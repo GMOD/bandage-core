@@ -22,5 +22,6 @@ export function layoutGeometryInputs(
     deletionRoutes: layout.deletionRoutes,
     stranded: layout.stranded,
     hiddenEdges: drawing.hidden,
+    ...(layout.kept ? { kept: layout.kept } : {}),
   }
 }

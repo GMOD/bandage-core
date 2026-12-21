@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 import { deletionEdges } from './deletionEdges'
-import { foldVariants, foldedVariants } from './foldVariants'
+import { SMUDGE_NODES, foldVariants, foldedVariants } from './foldVariants'
 import { columnPick, foldedCut } from './foldedCut'
 import { gfaGraph } from './gfa/gfaTables'
 import { writeRgfa } from './gfa/writeRgfa'
@@ -615,26 +615,31 @@ test("a pick's columns count from coordinate 0, not from where the cut starts", 
   ])
 })
 
-test('a pick keeps whole a reread site whose landings span its reread width, and picks one narrower like any other', () => {
-  // TURN_CLOSED with a 5 bp allele w beside a, on a sequence of its own
-  const widened = [
+test('a pick keeps whole a reread site, and picks one like any other only where it smudges: more than SMUDGE_NODES segments whose landings span under its reread width', () => {
+  // TURN_CLOSED with 5 bp alleles beside a, each on a sequence of its own
+  const widened = (alleles: number) => [
     ...TURN_CLOSED,
-    seg('w', 'alt2#chr', 0, 5, 1),
-    link('v', 'w'),
-    link('w', 'a'),
+    ...Array.from({ length: alleles }, (_, k) => [
+      seg(`w${k}`, `alt${k + 2}#chr`, 0, 5, 1),
+      link('v', `w${k}`),
+      link(`w${k}`, 'a'),
+    ]).flat(),
   ]
-  const fold = (rereadSpanBp: number) =>
+  const fold = (alleles: number, rereadSpanBp: number) =>
     names(
-      foldedVariants(rgfa(widened), 10_000, {
+      foldedVariants(rgfa(widened(alleles)), 10_000, {
         cut: true,
         wholeBubbles: true,
         pick: { columnBp: 10_000, rereadSpanBp },
       }).graph,
     )
-  // its landings span 5 bp
-  expect(fold(5)).toContain('w')
-  expect(fold(6)).not.toContain('w')
-  expect(fold(6)).toContain('a')
+  // its landings span 5 bp: four segments and one allele beside a stay whole
+  expect(fold(1, 6)).toContain('w0')
+  // 44 segments in under the reread width are a smudge, picked
+  expect(fold(SMUDGE_NODES, 6)).not.toContain('w0')
+  expect(fold(SMUDGE_NODES, 6)).toContain('a')
+  // spanning the width, they stay whole
+  expect(fold(SMUDGE_NODES, 5)).toContain('w0')
 })
 
 test('a cut fold with a pick says how wide its columns were, and only a cut of an anchored tier picks', () => {

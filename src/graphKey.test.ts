@@ -1942,6 +1942,24 @@ const SMALL = load(
   'ref',
 )
 
+// smallSites as a layout of a cut whose fold kept them draws them: each off
+// the reference a ring 12 px across (LayoutResult.kept)
+const keptSmallSites = (g: Graph): Scene => {
+  const scene = smallSites()
+  return {
+    ...scene,
+    layout: {
+      ...scene.layout!,
+      kept: {
+        rings: Object.fromEntries(
+          g.nodes.filter(n => n.stable?.rank !== 0).map(n => [n.id, 12]),
+        ),
+        arches: [],
+      },
+    },
+  }
+}
+
 const smallSites = (): Scene => {
   const at = (x0: number, x1: number, y = 0) => [
     { x: x0, y },
@@ -2168,14 +2186,14 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   const keyLines = (belowBp: number, view?: Bounds) => {
     const hiding: Graph = {
       ...SMALL,
-      variantFold: { belowBp },
+      variantFold: { belowBp, columnBp: belowBp },
       hiddenSites: [
         { refName, start: 100, end: 100 },
         { refName, start: 200, end: 300 },
         { refName, start: 1700, end: 1700 },
       ],
     }
-    const { layout, batch } = drawn(hiding, smallSites())
+    const { layout, batch } = drawn(hiding, keptSmallSites(hiding))
     return graphKey(hiding, layout, {
       spec: sceneSpec(hiding),
       marks: drawnMarks([batch], view),
@@ -2195,8 +2213,8 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   // a row for each ring size drawn, each by the sizes it stands for: here
   // only sites under 50 kb are drawn as rings, and the other two sizes have
   // no row
-  const kept: Graph = { ...SMALL, variantFold: { belowBp: 8 } }
-  const { layout, batch } = drawn(kept, smallSites())
+  const kept: Graph = { ...SMALL, variantFold: { belowBp: 8, columnBp: 8 } }
+  const { layout, batch } = drawn(kept, keptSmallSites(kept))
   const rows = graphKey(kept, layout, {
     spec: sceneSpec(kept),
     marks: drawnMarks([batch]),
