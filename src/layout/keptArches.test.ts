@@ -145,7 +145,7 @@ test('two kept skips side by side each take under the base, so they draw as two 
 
 test('a kept deletion landing three times draws its links as one open arch over its landings, rising from the reference and falling back to it', () => {
   // a 1 bp allele entered from the ends of r0 and r1 and leaving into r2,
-  // its node set by keptRings at the top over the middle of its landings
+  // its node set by keptCapsules at the top over the middle of its landings
   const three: Graph = {
     name: 'three',
     nodes: [node('r0', 0), node('r1', 1000), node('r2', 2000), node('d', 0, 1)],

@@ -6,7 +6,7 @@ import {
 } from './anchoredNodes'
 import { departureTails } from './gfa/departures'
 import { NODE_PX } from './grammar/channels'
-import { KEPT_ARCH } from './layout/keptArches'
+import { KEPT_ARCH, KEPT_CAPSULE } from './layout/keptArches'
 import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
 import { isPicked } from './pickedFold'
@@ -97,9 +97,9 @@ export interface SkipAllele {
 export interface Fold {
   sites: Site[]
   // where each site a cut's fold kept (Graph.variantFold) is drawn larger
-  // than its scale, the mean of its feet: a ring with the px across of its
-  // size step (KEPT_RINGS, as keptRings lays it), or an arch without
-  enlarged?: readonly { x: number; y: number; ringPx?: number }[]
+  // than its scale, the mean of its feet, and which mark it is: a KEPT_CAPSULE
+  // or an arch
+  enlarged?: readonly { x: number; y: number; mark: 'capsule' | 'arch' }[]
   // each skip allele by its links, those between its nodes too
   skipAlleles: ReadonlyMap<number, SkipAllele>
   shortSkips: ReadonlyMap<number, ShortSkip>
@@ -724,7 +724,7 @@ function foldOf(
   const edges = new Set<number>()
   const siteOf = new Map<string, Site>()
   const sites: Site[] = []
-  const enlarged: { x: number; y: number; ringPx?: number }[] = []
+  const enlarged: { x: number; y: number; mark: 'capsule' | 'arch' }[] = []
   const keptArches = new Set(keptSites?.arches)
   const joined = new Map<number, SkipAllele>()
   for (const unit of units) {
@@ -749,17 +749,17 @@ function foldOf(
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
       : under && !isPicked(graph)
-    // what the layout drew a kept site as (LayoutResult.kept): a ring, an
+    // what the layout drew a kept site as (LayoutResult.kept): a capsule, an
     // arch whose nodes the drawing leaves out, or, a skip of the reference,
     // an arch wider than it spans
     const keptSpanBp = spread(unit.attachments)
-    const ringPx = unit.nodes.reduce<number | undefined>(
-      (found, id) => found ?? keptSites?.rings[id],
+    const capsulePx = unit.nodes.reduce<number | undefined>(
+      (found, id) => found ?? keptSites?.capsules[id],
       undefined,
     )
     const kept =
-      ringPx !== undefined
-        ? { ringPx }
+      capsulePx !== undefined
+        ? ('capsule' as const)
         : unit.nodes.length > 0
           ? unit.nodes.every(id => keptArches.has(id))
             ? ('arch' as const)
@@ -768,10 +768,13 @@ function foldOf(
             ? ('arch' as const)
             : undefined
     if (kept && feet.length > 0) {
-      if (kept !== 'arch') {
-        enlarged.push({ ...mean(feet), ringPx: kept.ringPx })
-      } else if (keptSpanBp * pxPerBp < KEPT_ARCH.basePx) {
-        enlarged.push(mean(feet))
+      // a capsule longer than the least one is drawn to scale
+      const larger =
+        kept === 'arch'
+          ? keptSpanBp * pxPerBp < KEPT_ARCH.basePx
+          : capsulePx !== undefined && capsulePx <= KEPT_CAPSULE.lengthPx
+      if (larger) {
+        enlarged.push({ ...mean(feet), mark: kept })
       }
     }
     if (
@@ -809,6 +812,15 @@ function foldOf(
       const alleleBp = unit.bp - spanBp
       const line = foldLinePx(alleleBp, deepestPxPerBp, smallPx)
       const own = new Set(unit.nodes)
+      if (kept === 'capsule') {
+        // a capsule's links among its own nodes lie inside it
+        for (const k of unit.edges) {
+          const { from: a, to: b } = graph.edges[k]!
+          if (own.has(a) && own.has(b)) {
+            edges.add(k)
+          }
+        }
+      }
       const outside = (foot: Foot) => {
         const edge = graph.edges[foot.edge]!
         return own.has(edge.from) ? edge.to : edge.from
@@ -842,7 +854,8 @@ function foldOf(
         // it bypasses is a deletion, and is drawn as one at any scale, the
         // layout having routed its feet as a kept skip's arch
         (kept === 'arch' ||
-          (alleleBp * pxPerBp < line &&
+          (kept === undefined &&
+            alleleBp * pxPerBp < line &&
             alleleBp * deepestPxPerBp >= line &&
             spanBp * pxPerBp >= foldLinePx(spanBp, deepestPxPerBp, smallPx)))
       ) {
@@ -867,7 +880,7 @@ function foldOf(
       } else if (kept === 'arch' && unit.nodes.length > 0) {
         // any other kept site under half the reference it bypasses is a
         // deletion: the layout set its nodes at the top of an arch over it
-        // (keptRings), and its links draw the arch without them
+        // (keptCapsules), and its links draw the arch without them
         for (const id of unit.nodes) {
           nodes.add(id)
         }

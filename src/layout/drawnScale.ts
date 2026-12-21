@@ -232,8 +232,9 @@ function shareOut(total: number, bps: number[]) {
 // `keptFloor`, under the proportional law, is the share of the reference's
 // drawn length a px of the fitted pane is: a cut's fold kept each site
 // standing to be drawn (Graph.variantFold), and a loop shorter than a few px
-// would draw none, so each loop the plan rings (`rings`, keptPlan) is drawn
-// at least its ring round, its runs sharing that by bp, and every other node
+// would draw none, so each loop the plan draws as a capsule (`capsules`,
+// keptPlan) is drawn at least that long, its runs sharing it by bp, and every
+// other node
 // keeps its proportional length.
 export function layoutScaling(
   graph: Graph,
@@ -241,9 +242,9 @@ export function layoutScaling(
   loopFloor = 0,
   perMegabase?: number,
   keptFloor = 0,
-  // the px across of the ring each ringed node's loop is drawn as
-  // (keptRings' plan), by node
-  rings: ReadonlyMap<string, number> = new Map(),
+  // the px along of the capsule each node's loop is drawn as (keptPlan), by
+  // node
+  capsules: ReadonlyMap<string, number> = new Map(),
   // the nodes a plain fold would also keep, drawn at least `units` long
   plainFloor?: { nodes: ReadonlySet<string>; units: number },
 ): LayoutScaling {
@@ -256,7 +257,7 @@ export function layoutScaling(
   // here too, unchanged, save a loop under `keptFloor`.
   if (isProportional(law)) {
     return keptFloor > 0
-      ? keptLoopsLifted(graph, opts, keptFloor, rings, plainFloor)
+      ? keptLoopsLifted(graph, opts, keptFloor, capsules, plainFloor)
       : { nodes: graph.nodes, opts }
   }
   const drawn = drawnLengthFor(graph, law)
@@ -296,32 +297,14 @@ export function layoutScaling(
   }
 }
 
-/**
- * The rings a site a cut's fold kept is drawn at least as, by its size: the
- * larger of its own bp and the reference between where it lands. Each is
- * `diameterPx` across, from sites under `underBp`, so that a site of 500 kb
- * stands out from one of a few kb where neither is a px to scale
- *
- * @category Figures
- */
-export const KEPT_RINGS = [
-  { underBp: 50_000, diameterPx: 12 },
-  { underBp: 500_000, diameterPx: 20 },
-  { underBp: Infinity, diameterPx: 30 },
-] as const
-
-// The ring a kept site of `bp` is drawn at least as
-export const keptRing = (bp: number) =>
-  KEPT_RINGS.find(ring => bp < ring.underBp) ?? KEPT_RINGS.at(-1)!
-
-// The proportional scaling with each ringed loop (`rings`) drawn at least
-// its ring round, `keptFloor` being the share of the reference's drawn length
-// a px is; the graph's own nodes where no loop is lifted
+// The proportional scaling with each capsule's loop (`capsules`) drawn at least
+// its length, `keptFloor` being the share of the reference's drawn length a px
+// is; the graph's own nodes where no loop is lifted
 function keptLoopsLifted(
   graph: Graph,
   opts: BandageScaleOpts,
   keptFloor: number,
-  rings: ReadonlyMap<string, number>,
+  capsules: ReadonlyMap<string, number>,
   plainFloor?: { nodes: ReadonlySet<string>; units: number },
 ): LayoutScaling {
   const drawn = (bp: number) => drawnNodeLength(opts, bp)
@@ -332,11 +315,11 @@ function keptLoopsLifted(
       .reduce((sum, node) => sum + drawn(node.length), 0)
   const lifted = new Map<string, number>()
   loopsOf(graph).forEach(loop => {
-    const ringPx = loop.reduce(
-      (most, node) => Math.max(most, rings.get(node.id) ?? 0),
+    const capsulePx = loop.reduce(
+      (most, node) => Math.max(most, capsules.get(node.id) ?? 0),
       0,
     )
-    const floor = perPx * Math.PI * ringPx
+    const floor = perPx * capsulePx
     if (loop.reduce((sum, node) => sum + drawn(node.length), 0) < floor) {
       const shares = shareOut(
         floor,

@@ -74,17 +74,11 @@ type Labels = GraphSpec['labels']
 export function labelledNodeLengths(
   graph: Pick<Graph, 'nodes' | 'paths'> | undefined,
   labels?: Labels,
-  // the nodes a layout drew as a kept site's ring (LayoutResult.kept's
-  // rings), which write no length: written along the ring it lay over it
-  ringed?: Readonly<Record<string, number>>,
 ) {
   const nodeLengths = labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths
   const lengths = new Map<string, number>()
   const walked = !!graph?.paths?.length
   for (const node of graph?.nodes ?? []) {
-    if (ringed?.[node.id] !== undefined) {
-      continue
-    }
     if ((nodeLengths && !(walked && isBackbone(node))) || node.placeholder) {
       lengths.set(node.id, node.length)
     }

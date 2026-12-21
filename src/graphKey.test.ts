@@ -9,7 +9,7 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
 import { foldedCut } from './foldedCut'
 import { exonStretches } from './genes/exonOutline'
-import { departureTable } from './gfa/departures'
+import { departureTable, offPathText } from './gfa/departures'
 import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
 import { cssAbgr } from './grammar/scale'
@@ -29,7 +29,7 @@ import {
 } from './graphKey'
 import { keyColumnBox } from './keyColumn'
 import { layoutLabels } from './labelLayout'
-import { KEPT_RINGS } from './layout/drawnScale'
+import { KEPT_CAPSULE } from './layout/keptArches'
 import { polylinePointAt } from './layout/mergeRuns'
 import { layoutModeByValue } from './layoutModes'
 import { withFrequencies } from './nodeWidths'
@@ -1951,8 +1951,10 @@ const keptSmallSites = (g: Graph): Scene => {
     layout: {
       ...scene.layout!,
       kept: {
-        rings: Object.fromEntries(
-          g.nodes.filter(n => n.stable?.rank !== 0).map(n => [n.id, 12]),
+        capsules: Object.fromEntries(
+          g.nodes
+            .filter(n => n.stable?.rank !== 0)
+            .map(n => [n.id, KEPT_CAPSULE.lengthPx]),
         ),
         arches: [],
       },
@@ -2225,9 +2227,7 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(keyLines(500, keptOnly, false)).toEqual([
     '2 variants under 12 bp hidden, 1 in most haplotypes',
   ])
-  // a row for each ring size drawn, each by the sizes it stands for: here
-  // only sites under 50 kb are drawn as rings, and the other two sizes have
-  // no row
+  // the capsules' row names what they are
   const kept: Graph = { ...SMALL, variantFold: { belowBp: 8, columnBp: 8 } }
   const { layout, batch } = drawn(kept, keptSmallSites(kept))
   const rows = graphKey(kept, layout, {
@@ -2235,7 +2235,7 @@ test('the sites a fold of a graph without walks hid in its region are counted in
     marks: drawnMarks([batch]),
   }).flatMap(s => s.entries)
   // an arch drawn wider than it spans: its row stands under the line, with
-  // the rings, not over it
+  // the capsules', not over it
   const archMarks = {
     ...drawnMarks([batch]),
     archSkip: true,
@@ -2253,16 +2253,22 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(toScale.indexOf('deletion')).toBeGreaterThanOrEqual(0)
   expect(toScale.indexOf('deletion')).toBeLessThan(toScale.indexOf('enlarged'))
   const at = rows.findIndex(e => e.text === DRAWN_LARGER)
-  expect(rows.slice(at + 1).filter(e => e.swatch?.kind === 'ring')).toEqual([
-    {
-      key: 'ring0',
-      text: 'under 50 kb',
-      swatch: {
-        kind: 'ring',
-        ink: REFERENCE_RAMP_ALT_COLOR,
-        px: KEPT_RINGS[0].diameterPx,
-      },
-    },
+  expect(rows[at + 1]).toEqual({
+    key: 'enlarged-off',
+    text: offPathText('ref chr'),
+    swatch: { kind: 'tube', ink: REFERENCE_RAMP_ALT_COLOR },
+  })
+  // and is not repeated where the position ramp's row names them already
+  const ramped = drawnSpec(kept, {
+    layout: { mode: 'ordered' },
+    nodes: { encoding: { color: { field: 'position' } } },
+  })
+  const rampRows = graphKey(kept, layout, {
+    spec: ramped,
+    marks: { ...drawnMarks([batch]), offReference: true },
+  }).flatMap(sec => sec.entries)
+  expect(rampRows.filter(e => e.text === offPathText('ref chr'))).toEqual([
+    expect.objectContaining({ key: 'off' }),
   ])
 })
 

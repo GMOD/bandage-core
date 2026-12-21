@@ -277,8 +277,8 @@ export interface Graph {
   // set by foldedCut on a graph without walks that foldVariants folded: the
   // size it folded under, and the width of the columns whose largest site it
   // also kept, where it picked them (FoldPick), and how a host draws the cut
-  // (foldedCut's `drawn`), which the layout draws kept sites' rings and
-  // arches to scale for (keptRings, keptArches)
+  // (foldedCut's `drawn`), which the layout draws kept sites' capsules
+  // and arches to scale for (keptCapsules, keptArches)
   variantFold?: {
     belowBp: number
     columnBp?: number
@@ -403,9 +403,9 @@ export interface LayoutResult {
   deletionRoutes?: Record<number, NodeSegment[]>
   // On a cut whose fold kept sites (Graph.variantFold), what the layout drew
   // each kept site as where it drew it larger than its scale (keptPlan): the
-  // nodes of each ring by its px across, and the nodes of each deletion it
+  // nodes of each capsule by its px along, and the nodes of each deletion it
   // drew as an arch, which the drawing leaves out
-  kept?: { rings: Record<string, number>; arches: string[] }
+  kept?: { capsules: Record<string, number>; arches: string[] }
   // Set by the layouts that draw every node from its start to its end (the
   // force layout), so a link joins the ends its strands name
   stranded?: boolean

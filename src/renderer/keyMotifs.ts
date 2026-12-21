@@ -8,8 +8,6 @@ export type KeyMotifSwatch =
   | { kind: 'skip'; ink: number }
   | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
-  // a kept site's ring (KEPT_RINGS), `px` across in the drawing
-  | { kind: 'ring'; ink: number; px: number }
   // a node off the reference as the drawing draws one: a piece of tube
   | { kind: 'tube'; ink: number }
 
@@ -19,7 +17,6 @@ export const isMotifSwatch = (
   swatch?.kind === 'skip' ||
   swatch?.kind === 'turn' ||
   swatch?.kind === 'lineEnd' ||
-  swatch?.kind === 'ring' ||
   swatch?.kind === 'tube'
 
 export const KEY_NODE_INK = packAbgr(210, 210, 214, 255)
@@ -154,30 +151,6 @@ function lineEndMotif(ink: number, node: number) {
   }
 }
 
-// A ring as the drawing draws a kept site: `px` across its middle, in a
-// node's tube (TUBE_PX), so a key row's ring is the size of those it keys
-const RING_STEPS = 32
-
-function ringMotif(ink: number, px: number) {
-  const outer = px + TUBE_PX
-  const r = px / 2
-  const centre = outer / 2
-  return {
-    width: Math.ceil(outer),
-    height: Math.ceil(outer),
-    blocks: [],
-    strokes: [
-      stroke(
-        Array.from({ length: RING_STEPS + 1 }, (_, k) => ({
-          x: centre + r * Math.cos((2 * Math.PI * k) / RING_STEPS),
-          y: r * Math.sin((2 * Math.PI * k) / RING_STEPS),
-        })),
-        { ink, width: TUBE_PX, round: true },
-      ),
-    ],
-  }
-}
-
 // A piece of a node's tube (TUBE_PX) with its round ends, as the drawing
 // draws a node off the reference
 const TUBE_LENGTH_PX = 12
@@ -198,11 +171,9 @@ function tubeMotif(ink: number) {
   }
 }
 
-// a motif's blocks and strokes, `width` across and, where it is taller than
-// a key row's 14 px, `height` tall
+// a motif's blocks and strokes, `width` across
 interface MotifShape {
   width: number
-  height?: number
   blocks: ReturnType<typeof block>[]
   strokes: ReturnType<typeof stroke>[]
 }
@@ -212,11 +183,9 @@ export const keyMotif = (swatch: KeyMotifSwatch): MotifShape =>
     ? skipMotif(swatch.ink)
     : swatch.kind === 'turn'
       ? turnMotif(swatch.ink)
-      : swatch.kind === 'ring'
-        ? ringMotif(swatch.ink, swatch.px)
-        : swatch.kind === 'tube'
-          ? tubeMotif(swatch.ink)
-          : lineEndMotif(swatch.ink, swatch.node)
+      : swatch.kind === 'tube'
+        ? tubeMotif(swatch.ink)
+        : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>
 export type KeyMotifBlock = KeyMotif['blocks'][number]

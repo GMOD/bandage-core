@@ -23,13 +23,12 @@ import { keptArches, keptSiteArches } from './layout/keptArches'
 import {
   keptPlan,
   keptPxPerBp,
-  keptRingRoutes,
-  keptRings,
+  keptCapsules,
   keptSites,
   liveDrawn,
   turningSites,
   plainlyKept,
-} from './layout/keptRings'
+} from './layout/keptCapsules'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
@@ -363,8 +362,8 @@ export async function forceLayout(
       members.map((member): [string, string] => [member, run]),
     ),
   )
-  const ringRuns = new Map(
-    [...(plan?.rings ?? [])].map(([id, px]) => [runOf.get(id) ?? id, px]),
+  const capsuleRuns = new Map(
+    [...(plan?.capsules ?? [])].map(([id, px]) => [runOf.get(id) ?? id, px]),
   )
   const plainFloor = plan
     ? keptPlainFloor(graph, unpadded.runs.nodes.length, base, runOf, sized)
@@ -375,7 +374,7 @@ export async function forceLayout(
     loopFloor(sized),
     perMegabase,
     kept,
-    ringRuns,
+    capsuleRuns,
     plainFloor,
   )
   const runDrawn = new Map(
@@ -387,7 +386,7 @@ export async function forceLayout(
   // a kept deletion the plan arches is drawn as a skip of that reference
   // (levelOfDetail's skip alleles): its feet are routed however short they
   // would draw, at least a kept skip's arch, and its loop is not drawn as a
-  // ring
+  // capsule
   const keptDeletion = (foot: PaddedFoot) =>
     !!plan && foot.nodes.every(id => plan.arches.has(id))
   const skipFloor =
@@ -421,7 +420,7 @@ export async function forceLayout(
           loopFloor(sized),
           perMegabase,
           kept,
-          ringRuns,
+          capsuleRuns,
           plainFloor,
         )
   const drawnOf = drawnLengthOf(runs, spread, perMegabase)
@@ -513,8 +512,8 @@ export async function forceLayout(
     referenceStraight && kept > 0 ? keptPerPx(graph, cleared, sized) : undefined
   // what the render-time collapse folds is read at the reference's px a bp
   // as drawn, which the layout knows only now: a site it would hide at that
-  // scale, which the plan left as laid out at the view's, is a ring or an
-  // arch too
+  // scale, which the plan left as laid out at the view's, is a capsule or
+  // an arch too
   const drawnPlan =
     plan && perPx !== undefined
       ? keptPlan(graph, sized, nodePx, drawnPxPerBp(graph, cleared, perPx))
@@ -530,19 +529,19 @@ export async function forceLayout(
           perPx,
         )
       : { nodePositions: cleared, deletionRoutes: routesHeld }
-  // and every other kept site as the key draws it (keptRings)
+  // and every other kept site as the key draws it (keptCapsules)
   const placed =
     perPx !== undefined
-      ? keptRings(
+      ? keptCapsules(
           graph,
           arched.nodePositions,
           new Set(alleles.flatMap(a => a.nodes)),
           perPx,
-          drawnPlan ?? { rings: new Map(), arches: new Set() },
+          drawnPlan ?? { capsules: new Map(), arches: new Set() },
         )
       : arched.nodePositions
   // and the links of every arched deletion keptArches had no allele for
-  const siteArched =
+  const deletionRoutes =
     perPx !== undefined && drawnPlan
       ? keptSiteArches(
           graph,
@@ -553,13 +552,6 @@ export async function forceLayout(
           perPx,
         )
       : arched.deletionRoutes
-  // and every ring's links round its ring
-  const deletionRoutes =
-    perPx !== undefined && drawnPlan
-      ? keptRingRoutes(graph, placed, siteArched, drawnPlan.rings, perPx)
-      : siteArched
-  const ringRouted =
-    Object.keys(deletionRoutes).length > Object.keys(siteArched).length
   // haplotype threads are drawn as curves through the points placed
   const nodePositions = graph.threadFold
     ? smoothPositions(graph, placed)
@@ -579,13 +571,13 @@ export async function forceLayout(
             ),
           }
         : {}),
-      ...(shown.length || feet.length || ringRouted
+      ...(shown.length || feet.length
         ? { deletionRoutes, extent: layoutExtent(deletionRoutes) }
         : {}),
       ...(drawnPlan && perPx !== undefined
         ? {
             kept: {
-              rings: Object.fromEntries(drawnPlan.rings),
+              capsules: Object.fromEntries(drawnPlan.capsules),
               arches: [...drawnPlan.arches],
             },
           }
@@ -617,7 +609,7 @@ function drawnPxPerBp(
 // Layout units a px as a host will draw a cut whose fold kept sites: at the
 // windowScale of its `drawn` and the fit, the scale a linear view's track
 // draws the cut's widest view-width stretch across the fit at; else as the
-// fit lays the reference across it. A ring or arch sized at the fit alone
+// fit lays the reference across it. A capsule or arch sized at the fit alone
 // drew at 0.7 to 0.83 of its size on a track following its view's window
 function keptPerPx(
   graph: Graph,
@@ -672,7 +664,7 @@ function keptPlainFloor(
   let picked = 0
   for (const site of keptSites(graph, refName)) {
     // the sites the drawing without the pick draws are floored as it
-    // floors them; one the collapse would hide is a ring or an arch
+    // floors them; one the collapse would hide is a capsule or an arch
     if (liveDrawn(site, belowBp, reread, collapsed)) {
       for (const id of site.nodes) {
         nodes.add(runOf.get(id) ?? id)
@@ -815,7 +807,7 @@ export function loopFloor(fit?: FitSize) {
 }
 
 // A site a cut's fold kept is drawn whatever its size (levelOfDetail's
-// collapse leaves it), a loop as a ring of KEPT_RINGS: the share of the
+// collapse leaves it), a loop as a KEPT_CAPSULE: the share of the
 // reference a px of the pane is, as the fit lays the reference across it
 export function keptLoopFloor(fit?: FitSize) {
   return 1 / fitRoom(fitOrAssumed(fit)).width

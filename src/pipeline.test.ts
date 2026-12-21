@@ -10,6 +10,7 @@ import {
   loopsOf,
 } from './layout/drawnScale'
 import { ASSUMED_FIT } from './layout/fitAssumptions'
+import { KEPT_CAPSULE } from './layout/keptArches'
 import { CURVE_PIECES } from './layout/smoothPositions'
 import { layoutEngine } from './layoutEngines'
 import {
@@ -430,7 +431,7 @@ test('under compress a 100 kb run off the reference draws at least the loop floo
   expect(compressed).toBeLessThan((await ownDrawn(g, 'auto')) / 3)
 })
 
-test('under the proportional spread a loop a cut fold kept that draws under the smallest ring round draws at least its ring round, the larger site the larger ring, and one longer or with no fold draws its own length', async () => {
+test('under the proportional spread a loop a cut fold kept that draws short is a capsule, at least 10 px along and to scale where that is longer, and one longer or with no fold draws its own length', async () => {
   // 2 kb insertions every 200 kb of 10 Mb of reference: 0.2 px each drawn
   // to scale
   const node = (id: string, length: number, start: number, rank: number) => ({
@@ -444,8 +445,8 @@ test('under the proportional spread a loop a cut fold kept that draws under the 
     node(`r${i}`, 200_000, i * 200_000, 0),
   )
   const insertions = backbone.slice(1).map((_, i) => node(`a${i}`, 2000, 0, 1))
-  // a 300 kb one, 34 px to scale, under the smallest ring's 37.7 px round, and
-  // a 600 kb one, 67 px, over it
+  // a 300 kb one, 34 px to scale, under KEPT_CAPSULE's 38, and a 600 kb one,
+  // 67 px, over it
   const big = node('big', 300_000, 0, 2)
   const long = node('long', 600_000, 0, 3)
   const g: Graph = {
@@ -481,30 +482,34 @@ test('under the proportional spread a loop a cut fold kept that draws under the 
       ),
     }
   }
-  const ring = (px: number, reference: number) =>
-    keptLoopFloor() * Math.PI * px * reference
+  const drawnPx = (length: number, reference: number) =>
+    length / (keptLoopFloor() * reference)
+  const least = KEPT_CAPSULE.lengthPx
   const plain = await drawn(g)
-  expect(plain.shortest).toBeLessThan(ring(12, plain.reference))
-  expect(plain.big).toBeLessThan(ring(20, plain.reference))
+  expect(drawnPx(plain.shortest, plain.reference)).toBeLessThan(least / 2)
   const kept = await drawn({
     ...g,
     // over the 300 kb and 600 kb sites, so the pick, not the plain fold,
     // keeps them
     variantFold: { belowBp: 700_000, columnBp: 800_000 },
   })
-  // the engine lays a loop's length in whole segments, a little short of it
-  expect(kept.shortest).toBeGreaterThanOrEqual(0.85 * ring(12, kept.reference))
-  expect(kept.shortest).toBeLessThan(ring(20, kept.reference))
-  expect(kept.big).toBeGreaterThanOrEqual(0.85 * ring(20, kept.reference))
-  expect(kept.shortest).toBeGreaterThan(5 * plain.shortest)
-  // drawn longer than the smallest ring, it is no ring and keeps its length
-  // (to the engine's segment, a few %)
+  // the capsule is laid along the drawn reference, a little shorter than the
+  // pane the plan sizes it for
+  const shortest = drawnPx(kept.shortest, kept.reference)
+  expect(shortest).toBeGreaterThan(0.9 * least)
+  expect(shortest).toBeLessThan(1.2 * least)
+  // 300 kb against 10 Mb of reference, to scale
+  const bigShare = kept.big / kept.reference
+  expect(bigShare).toBeGreaterThan(0.9 * 0.03)
+  expect(bigShare).toBeLessThan(1.2 * 0.03)
+  // drawn longer than a capsule may be, it keeps its length (to the engine's
+  // segment, a few %)
   expect(
     kept.long / kept.reference / (plain.long / plain.reference),
   ).toBeCloseTo(1, 1)
 })
 
-test('a kept allele under half the reference it bypasses is laid out as a skip, both its links routed and its node never lifted to a ring', async () => {
+test('a kept allele under half the reference it bypasses is laid out as a skip, both its links routed and its node never lifted to a capsule', async () => {
   // a 1 bp allele from r9 to r11, bypassing r10's 100 kb of 10 Mb, 11 px
   // across the pane
   const node = (id: string, length: number, start: number, rank: number) => ({
@@ -551,11 +556,11 @@ test('a kept allele under half the reference it bypasses is laid out as a skip, 
     0,
   )
   expect(arcLength(result.nodePositions.del)).toBeLessThan(
-    keptLoopFloor() * Math.PI * 12 * reference,
+    keptLoopFloor() * KEPT_CAPSULE.lengthPx * reference,
   )
 })
 
-test('a site the plain fold keeps is laid out the same with and without the pick: no ring, no arch, none of its nodes left out and none of its links rerouted', async () => {
+test('a site the plain fold keeps is laid out the same with and without the pick: no capsule, no arch, none of its nodes left out and none of its links rerouted', async () => {
   const node = (id: string, length: number, start: number, rank: number) => ({
     id,
     name: id,
@@ -608,7 +613,7 @@ test('a site the plain fold keeps is laid out the same with and without the pick
     )
     return {
       share: arcLength(result.nodePositions.plain) / reference,
-      ringed: result.kept?.rings.plain,
+      capsule: result.kept?.capsules.plain,
       arched: result.kept?.arches.includes('plain') ?? false,
       routed: links.filter(k => result.deletionRoutes?.[k]),
     }
@@ -616,7 +621,7 @@ test('a site the plain fold keeps is laid out the same with and without the pick
   const picked = await drawn({ belowBp: 1_000_000, columnBp: 1_200_000 })
   const plain = await drawn({ belowBp: 1_000_000 })
   for (const laid of [picked, plain]) {
-    expect(laid.ringed).toBeUndefined()
+    expect(laid.capsule).toBeUndefined()
     expect(laid.arched).toBe(false)
     expect(laid.routed).toEqual([])
     expect(laid.share).toBeGreaterThan(0)

@@ -27,7 +27,6 @@ import {
   sharesKey,
   sharesShortKey,
 } from './graphLabels'
-import { KEPT_RINGS } from './layout/drawnScale'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix, panSNSample } from './pansn'
@@ -306,7 +305,8 @@ export function drawnMarks(
     enlarged: false,
     // a kept skip in view drawn as an arch wider than it spans
     enlargedArch: false,
-    ringsPx: new Set<number>(),
+    // a kept site in view drawn as a capsule longer than its bp
+    enlargedCapsule: false,
     hiddenSites: new Map<number, boolean>(),
     nodes: undefined as Set<string> | undefined,
     lanes: view && new Set<number>(),
@@ -370,11 +370,8 @@ export function drawnMarks(
     for (const at of collapsed?.enlarged ?? []) {
       if (inView([at])) {
         marks.enlarged = true
-        if (at.ringPx !== undefined) {
-          marks.ringsPx.add(at.ringPx)
-        } else {
-          marks.enlargedArch = true
-        }
+        marks.enlargedArch ||= at.mark === 'arch'
+        marks.enlargedCapsule ||= at.mark === 'capsule'
       }
     }
     for (const { index, common, lines } of batch.hiddenSites ?? []) {
@@ -589,19 +586,10 @@ export const LINE_END_KEY = 'continues outside the region'
 export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
 export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
 // a site a cut's fold kept that the drawing draws larger than its scale, a
-// loop as a ring of KEPT_RINGS by its size, a skip as an arch; the rows after
-// it draw the rings drawn in view, each with the sizes it stands for
+// site with sequence of its own as a KEPT_CAPSULE, a skip as an arch; the rows
+// after it name each of the two drawn in view
 export const DRAWN_LARGER = 'Changes drawn larger than scale'
 
-const ringText = (k: number) => {
-  const under = KEPT_RINGS[k]!.underBp
-  const over = k > 0 ? KEPT_RINGS[k - 1]!.underBp : 0
-  return under === Infinity
-    ? `${formatBp(over)} or more`
-    : over === 0
-      ? `under ${formatBp(under)}`
-      : `${formatBp(over)} to ${formatBp(under)}`
-}
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -1259,7 +1247,13 @@ export const keyedSiteEncoding = (graph: Graph, o: GraphKeyOptions) =>
   drawnSiteEncoding(graph, o.spec)
 
 // Each channel a fold's site encoding states that a drawn band varies in
-function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
+function siteEntries(
+  graph: Graph,
+  o: GraphKeyOptions,
+  // the row for nodes off the reference, and whether the key holds one already
+  offReference: GraphKeyEntry,
+  offKeyed: boolean,
+): GraphKeyEntry[] {
   const site = keyedSiteEncoding(graph, o)
   const channels = siteStatements(site).flatMap(statement =>
     SITE_CHANNEL_KEYS.filter(
@@ -1281,18 +1275,9 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
   const enlarged = o.marks.enlarged
     ? [
         entry('enlarged', DRAWN_LARGER),
-        // a row for each ring size drawn in view, and none for one that is not
-        ...KEPT_RINGS.flatMap(({ diameterPx }, k) =>
-          o.marks.ringsPx.has(diameterPx)
-            ? [
-                entry(`ring${k}`, ringText(k), {
-                  kind: 'ring',
-                  ink: REFERENCE_RAMP_ALT_COLOR,
-                  px: diameterPx,
-                }),
-              ]
-            : [],
-        ),
+        // the capsules' row, unless another row for nodes off the reference
+        // names them already
+        ...(o.marks.enlargedCapsule && !offKeyed ? [offReference] : []),
       ]
     : []
   return graph.threadFold
@@ -1998,8 +1983,16 @@ export function graphKey(
   const outlined = wholeGenes ? 'gene' : 'exon'
 
   // with an arch drawn wider than it spans, the skips' row stands under the
-  // line saying changes are drawn larger than scale, with the rings
-  const siteRows = siteEntries(graph, o)
+  // line saying changes are drawn larger than scale, with the
+  // capsules'
+  const siteRows = siteEntries(
+    graph,
+    o,
+    offReference('enlarged-off'),
+    [...rampEntries, ...walkEntries].some(
+      e => e.key === 'off' || e.key === 'lift-off',
+    ),
+  )
   const archUnder =
     o.marks.enlargedArch && siteRows.some(e => e.key === 'enlarged')
   const sections: GraphKeySection[] = [

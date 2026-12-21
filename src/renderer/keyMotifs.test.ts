@@ -1,5 +1,3 @@
-import { NODE_PX } from '../grammar/channels'
-import { maxOf, minOf } from '../util/minMax'
 import { isMotifSwatch, keyMotif, motifPath, motifSvg } from './keyMotifs'
 import { tipArms, tipStroke } from './looseEnds'
 
@@ -55,17 +53,4 @@ test('only a skip or a line end is a motif swatch', () => {
   expect(
     isMotifSwatch({ kind: 'line', ink: INK }) || isMotifSwatch(undefined),
   ).toBe(false)
-})
-
-test("a kept site's ring key motif is a circle the size the drawing draws it, in a node's tube", () => {
-  for (const px of [12, 20, 30]) {
-    const motif = keyMotif({ kind: 'ring', ink: 0, px })
-    const [ring] = motif.strokes
-    const xs = ring!.points.map(p => p.x)
-    const ys = ring!.points.map(p => p.y)
-    expect(maxOf(xs) - minOf(xs)).toBeCloseTo(px)
-    expect(maxOf(ys) - minOf(ys)).toBeCloseTo(px)
-    expect(ring!.width).toBe(NODE_PX)
-    expect(motif.height).toBe(px + NODE_PX)
-  }
 })
