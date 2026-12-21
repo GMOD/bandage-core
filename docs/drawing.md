@@ -90,7 +90,9 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   No skip is dashed. The key's row is the skip's arch alone in the ink it is
   drawn in, `skips part of GRCh38 chr6`. It says what the link does and calls
   nothing a deletion, since a haplotype that takes it may carry new sequence
-  nearby
+  nearby. Under `threads.mark: line` that sequence is drawn apart, as a pale
+  stub off the reference keyed `other haplotypes' insertions`, so the row reads
+  `deletion from GRCh38 chr6`
 - A plain link has no key line. Its arrowhead does, `link direction`
 - A cut of an rGFA that follows links past its window takes in reference
   segments far along the reference without the reference between, joined only by

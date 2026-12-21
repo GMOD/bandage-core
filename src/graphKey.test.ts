@@ -14,6 +14,8 @@ import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
 import { cssAbgr } from './grammar/scale'
 import {
+  OTHER_INSERTIONS_KEY,
+  RAMP_KEY_STOPS,
   absentHaplotypesText,
   chosenHaplotypesText,
   drawnMarks,
@@ -276,6 +278,44 @@ test("under threads.mark 'line' the ramp is keyed beside the lifted walks, each 
   expect(key.map(e => e.key)).toContain('ramp')
   const walk = key.find(e => e.strong === ALT)!
   expect(walk.swatch).toMatchObject({ kind: 'width', px: LANE_LINE_PX })
+})
+
+test("a ramp stating its range keys that range, the stated reference's label names the reference before its contig, and an unstated ramp keeps the hue ramp", () => {
+  const range = ['#c4d98a', '#7cc8b4', '#5aa6d6']
+  const spec: GraphSpec = {
+    ...BY_POSITION,
+    nodes: { encoding: { color: { field: 'position', scale: { range } } } },
+    labels: { reference: { value: 'GRCm39' } },
+  }
+  const [ramp] = entries(graph, { spec }, { region: { refName: 'chr6' } })
+  expect(ramp!.text).toBe('position on GRCm39 chr6')
+  const stops = ramp!.swatch?.kind === 'scale' ? ramp!.swatch.stops : []
+  expect(stops[0]!.ink).toBe(cssAbgr(range[0]!))
+  expect(stops.at(-1)!.ink).toBe(cssAbgr(range[2]!))
+  expect(stops.some(stop => stop.ink === cssAbgr(range[1]!))).toBe(true)
+  const [plain] = entries(graph, { spec: BY_POSITION })
+  expect(plain!.swatch).toEqual({ kind: 'scale', stops: RAMP_KEY_STOPS })
+})
+
+test("under threads.mark 'line' the grey left to other haplotypes is keyed as their insertions and a skip as a deletion, as each is drawn apart", () => {
+  const spec: GraphSpec = { ...BY_POSITION, threads: { mark: 'line' } }
+  const lift = walkLift(
+    SKIPPED,
+    drawnSpec(SKIPPED, { ...spec, walks: [{ name: REF }] }),
+  )
+  const key = entries(SKIPPED, { spec, lift })
+  expect(key.find(e => e.key === 'faded')?.text).toBe(OTHER_INSERTIONS_KEY)
+  expect(key.find(e => e.key === 'deletion')?.text).toBe(
+    'deletion from GRCh38 chr6',
+  )
+  const laned = entries(SKIPPED, {
+    spec: BY_POSITION,
+    lift: lifting(SKIPPED, [REF]),
+  })
+  expect(laned.find(e => e.key === 'faded')?.text).toBe('other haplotypes')
+  expect(laned.find(e => e.key === 'deletion')?.text).toBe(
+    'skips part of GRCh38 chr6',
+  )
 })
 
 test("a lifted walk's label names it in the key", () => {

@@ -2,7 +2,12 @@ import { abridgedCountText, abridgedKeyText } from './abridgedKey'
 import { isBackbone } from './anchoredNodes'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { TURN_KEY, deletionEdges, deletionKey } from './deletionEdges'
+import {
+  TURN_KEY,
+  deletionEdges,
+  deletionKey,
+  lineDeletionKey,
+} from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { offPathText } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
@@ -567,6 +572,7 @@ export const LINE_END_KEY = 'continues outside the region'
 // a coarse tier's line: what it folded when it was built has no record, so
 // neither a count nor a size of it holds
 export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
+export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -585,6 +591,22 @@ export const RAMP_KEY_STOPS: KeyStop[] = Array.from(
     ),
   }),
 )
+
+// The ramp's stops as the nodes are painted: a scale stating its range or
+// scheme sampled at RAMP_KEY_STOPS' offsets over the ramp's span, else the
+// hue ramp
+function rampKeyStops(
+  ramp: ReferenceRamp,
+  colorAt: (bp: number) => number,
+  scale: { range?: readonly string[]; scheme?: unknown } | undefined,
+): KeyStop[] {
+  return scale?.range || scale?.scheme
+    ? RAMP_KEY_STOPS.map(({ offset }) => ({
+        offset,
+        ink: colorAt(ramp.start + offset * ramp.span),
+      }))
+    : RAMP_KEY_STOPS
+}
 
 const KEY_NODE_RAMP_AT = 0.8
 
@@ -1314,7 +1336,12 @@ export function graphKey(
   layout: Pick<LayoutResult, 'tubeMap' | 'compressed'>,
   o: GraphKeyOptions,
 ) {
-  const reference = keyReferenceName(graph, o.region, o.referenceName)
+  const reference = keyReferenceName(
+    graph,
+    o.region,
+    o.referenceName,
+    o.spec.labels?.reference,
+  )
   const label = o.walkLabel ?? ((name: string) => name)
   const drawsNodes = o.drawsNodes ?? !layout.tubeMap
   const lifts = o.panels ?? (o.lift ? [o.lift] : [])
@@ -1342,7 +1369,14 @@ export function graphKey(
             key: 'ramp',
             text: `position on ${reference}`,
             under: rangeText(undefined, ramp.start, ramp.start + ramp.span),
-            swatch: { kind: 'scale', stops: RAMP_KEY_STOPS },
+            swatch: {
+              kind: 'scale',
+              stops: rampKeyStops(
+                ramp,
+                paint.colorAt,
+                o.spec.nodes?.encoding?.color?.scale,
+              ),
+            },
           },
           ...((
             layout.tubeMap
@@ -1428,14 +1462,22 @@ export function graphKey(
         ) ?? [],
     ),
   )
+  // under threads.mark 'line' a graph with a reference keeps the reference's
+  // own colours, so what the key greys is off it
+  const offReferenceGrey = lined && graph.nodes.some(isBackbone)
   // a faded node keyed by what it is, else the faded links alone
   const fadedNode = lifted && o.marks.plainNode && fadedTexts.size > 0
   const faded = fadedNode
     ? [
         entry(
           'faded',
-          fadedTexts.size > 1 ? "not on the panel's walk" : [...fadedTexts][0]!,
-          lined && graph.nodes.some(isBackbone)
+          fadedTexts.size > 1
+            ? "not on the panel's walk"
+            : offReferenceGrey && [...fadedTexts][0] === 'other haplotypes'
+              ? // sequence other haplotypes insert, a pale stub off it
+                OTHER_INSERTIONS_KEY
+              : [...fadedTexts][0]!,
+          offReferenceGrey
             ? // off the reference, what no lifted walk takes is pale grey
               { kind: 'chip', ink: LINE_UNTAKEN_COLOR, rim: LINE_TAKEN_COLOR }
             : lined
@@ -1844,18 +1886,21 @@ export function graphKey(
           }),
         ]
       : []
+  const skipText = offReferenceGrey
+    ? lineDeletionKey(reference)
+    : deletionKey(reference)
   const skipEntries: GraphKeyEntry[] =
     o.marks.archSkip ||
     (o.marks.turnSkip && !o.marks.longSkip && !o.marks.shortSkip)
       ? [
-          entry('deletion', deletionKey(reference), {
+          entry('deletion', skipText, {
             kind: 'skip',
             ink: recoloured ? fadedInk : EDGE_DEFAULT_COLOR,
           }),
         ]
       : o.marks.longSkip || o.marks.shortSkip
         ? [
-            entry('deletion', deletionKey(reference), {
+            entry('deletion', skipText, {
               kind: 'skip',
               ink: skipInk,
             }),

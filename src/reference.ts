@@ -148,28 +148,43 @@ export function graphBackbone(graph: Graph): Backbone | undefined {
     : undefined
 }
 
-// `GRCh38 chr6`: the backbone's one contig, as the graph names it, else the
-// window's, after the sample a named backbone lies on. A host's window may
-// name the contig by an alias, `1` for chr1. Undefined where there is no one
-// contig, so a range never follows a bare sample.
+// The backbone's one contig, as the graph names it, else the window's. A
+// host's window may name the contig by an alias, `1` for chr1
+function referenceContig(graph: Graph, region?: { refName: string }) {
+  const backbone = graphBackbone(graph)
+  return backbone?.contigs.length === 1
+    ? backbone.contigs[0]!.contig
+    : region && panSNContig(region.refName)
+}
+
+// `GRCh38 chr6`: referenceContig's, after the sample a named backbone lies
+// on. Undefined where there is no one contig, so a range never follows a bare
+// sample.
 export function referenceLabel(graph: Graph, region?: { refName: string }) {
   const backbone = graphBackbone(graph)
-  const contig =
-    backbone?.contigs.length === 1
-      ? backbone.contigs[0]!.contig
-      : region && panSNContig(region.refName)
+  const contig = referenceContig(graph, region)
   const sample = backbone?.named
     ? panSNSample(backbone.contigs[0]!.refName)
     : undefined
   return contig && (sample ? `${sample} ${contig}` : contig)
 }
 
-// What a key calls the reference: the name a host gives, else referenceLabel's
+// What a key calls the reference: the name a host gives, else labels.reference's
+// value before referenceContig's, `GRCm39 chr9`, else referenceLabel's
 export const keyReferenceName = (
   graph: Graph,
   region?: { refName: string },
   referenceName?: string,
-) => referenceName ?? referenceLabel(graph, region) ?? 'the reference'
+  label: { value?: string } = {},
+) => {
+  const contig = label.value && referenceContig(graph, region)
+  return (
+    referenceName ??
+    (label.value && (contig ? `${label.value} ${contig}` : label.value)) ??
+    referenceLabel(graph, region) ??
+    'the reference'
+  )
+}
 
 // What the drawing calls its reference: labels.reference's value, else the
 // field it names, the backbone's walk or its assembly, else referenceLabel's
