@@ -93,6 +93,9 @@ export interface SkipAllele {
 
 export interface Fold {
   sites: Site[]
+  // where each site the collapse would fold, but a cut's fold kept
+  // (Graph.variantFold), is drawn larger than its scale: the mean of its feet
+  enlarged?: readonly { x: number; y: number }[]
   // each skip allele by its links, those between its nodes too
   skipAlleles: ReadonlyMap<number, SkipAllele>
   shortSkips: ReadonlyMap<number, ShortSkip>
@@ -144,6 +147,7 @@ export function nodesNotDrawn(
 
 export const NO_FOLD: Fold = {
   sites: [],
+  enlarged: [],
   skipAlleles: new Map(),
   shortSkips: new Map(),
   nodes: new Set(),
@@ -689,6 +693,7 @@ function foldOf(
   const edges = new Set<number>()
   const siteOf = new Map<string, Site>()
   const sites: Site[] = []
+  const enlarged: { x: number; y: number }[] = []
   const joined = new Map<number, SkipAllele>()
   for (const unit of units) {
     const feet = unit.feet.flatMap(foot => {
@@ -704,13 +709,17 @@ function foldOf(
     // route there can run longer than any size the key would state; so is
     // every site a cut's fold kept (Graph.variantFold), which chose it to be
     // drawn, and the layout draws it at least a loop's size (layoutScaling)
+    const under =
+      !unit.rereads &&
+      !unit.walkEvent &&
+      unit.bp * pxPerBp < px &&
+      unit.bp * deepestPxPerBp >= px
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
-      : !unit.rereads &&
-        !unit.walkEvent &&
-        !graph.variantFold &&
-        unit.bp * pxPerBp < px &&
-        unit.bp * deepestPxPerBp >= px
+      : under && !graph.variantFold
+    if (!graph.threadFold && under && graph.variantFold && feet.length > 0) {
+      enlarged.push(mean(feet))
+    }
     if (
       refName !== undefined &&
       unit.refNames.size === 1 &&
@@ -803,6 +812,7 @@ function foldOf(
   const reference = through(sites, references)
   return {
     sites,
+    enlarged,
     skipAlleles: joined,
     shortSkips: NO_FOLD.shortSkips,
     nodes,

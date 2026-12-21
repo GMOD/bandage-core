@@ -2,7 +2,12 @@ import { foldGraph } from '@jbrowse/graph-fold'
 
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { foldedCut } from './foldedCut'
-import { NOT_EVERY_CHANGE, drawnMarks, graphKey } from './graphKey'
+import {
+  CROWDED_THINNED,
+  NOT_EVERY_CHANGE,
+  drawnMarks,
+  graphKey,
+} from './graphKey'
 import { polylinePointAt } from './layout/mergeRuns'
 import { layoutModeByValue } from './layoutModes'
 import { placedHiddenSites } from './levelOfDetail'
@@ -151,7 +156,12 @@ function hiddenLine(
     ...o,
   })
     .flatMap(section => section.entries.map(e => e.text))
-    .filter(text => text.includes('hidden') || text === NOT_EVERY_CHANGE)
+    .filter(
+      text =>
+        text.includes('hidden') ||
+        text === NOT_EVERY_CHANGE ||
+        text === CROWDED_THINNED,
+    )
   return lines.length > 0 ? lines.join(' | ') : undefined
 }
 
@@ -280,6 +290,59 @@ test('on a cut of a coarse tier the line states neither a number nor a size', ()
       'Not every change is drawn at this zoom',
     )
   }
+})
+
+// A cut whose fold also kept the largest site in each column says so: every
+// site it left out shares its column with a site it drew, and the tier's own
+// left-outs still have no record
+test('on a cut of a coarse tier its fold picked, the line says crowded changes are thinned, and every site the fold hid shares its column with one drawn', () => {
+  const columnBp = 3000
+  const picked = foldedCut(
+    loadGraph(
+      [...reference(WALKLESS_SITES), 'L\tr4\t+\tr8\t+\t0M'].join('\n'),
+      'toy',
+    ),
+    2000,
+    { region: { start: 0, end: 9000 }, pick: { columnBp, rereadSpanBp: 0 } },
+  ).graph
+  expect(
+    hiddenLine(picked, drawn(picked), undefined, { coarseTier: true }),
+  ).toBe('Not every change is drawn at this zoom; crowded ones are thinned out')
+  const graph = walkless()
+  expect(hiddenLine(graph, drawn(graph), undefined, { coarseTier: true })).toBe(
+    NOT_EVERY_CHANGE,
+  )
+  // the columns the drawn sites lie in: each link off the reference, by
+  // where it lands, and each link skipping reference, by its middle
+  const column = (at: number) => Math.floor(at / columnBp)
+  const unaccompanied = (cut: Graph) => {
+    const byId = new Map(cut.nodes.map(n => [n.id, n]))
+    const onReference = (id: string) => byId.get(id)?.stable?.rank === 0
+    const drawnColumns = new Set(
+      cut.edges.flatMap(({ from, to, fromStrand, toStrand }) => {
+        const a = byId.get(from)!
+        const b = byId.get(to)!
+        const leaves = a.stable!.start + (fromStrand === '-' ? 0 : a.length)
+        const enters = b.stable!.start + (toStrand === '-' ? b.length : 0)
+        return onReference(from) && onReference(to)
+          ? leaves === enters
+            ? []
+            : [column((leaves + enters) / 2)]
+          : onReference(from)
+            ? [column(leaves)]
+            : onReference(to)
+              ? [column(enters)]
+              : []
+      }),
+    )
+    return (cut.hiddenSites ?? []).filter(
+      site => !drawnColumns.has(column((site.start + site.end) / 2)),
+    )
+  }
+  expect(picked.hiddenSites!.length).toBeGreaterThan(0)
+  expect(unaccompanied(picked)).toEqual([])
+  // the same fold without the pick hides sites alone in their columns
+  expect(unaccompanied(graph).length).toBeGreaterThan(0)
 })
 
 // At chr1:1-30 Mb on the hosted HPRC fold10000 tier the fold hid both links

@@ -16,6 +16,7 @@ import { cssAbgr } from './grammar/scale'
 import {
   OTHER_INSERTIONS_KEY,
   RAMP_KEY_STOPS,
+  DRAWN_LARGER,
   absentHaplotypesText,
   chosenHaplotypesText,
   drawnMarks,
@@ -2138,7 +2139,7 @@ test('the key names the sites a drawing folds in one line, and has none for a sk
 // The hosted tier at chr1:1-30 Mb: the cut's fold left the drawing nothing to
 // collapse, and the key said nothing of the alleles it folded. x, 100 bp,
 // folds under 500 bp; the drawing draws the reference whole
-test('the sites a fold of a graph without walks hid in its region are counted in the hidden line, and those it kept under the collapse are drawn', () => {
+test('the sites a fold of a graph without walks hid in its region are counted in the hidden line, and those it kept under the collapse are drawn larger than scale', () => {
   const cut = foldedCut(
     loadGraph(
       [
@@ -2161,7 +2162,7 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   ])
   // three sites the fold hid, at 100, 200-300 and 1,700 bp; the two the
   // drawing would collapse under 12 bp, at 1,000 and 1,501 bp, the cut's fold
-  // kept, so the drawing draws them
+  // kept, so the drawing draws them larger than its scale and says so
   const refName = SMALL.nodes[0]!.stable!.refName
   const keyLines = (belowBp: number, view?: Bounds) => {
     const hiding: Graph = {
@@ -2179,12 +2180,15 @@ test('the sites a fold of a graph without walks hid in its region are counted in
       marks: drawnMarks([batch], view),
     })
       .flatMap(s => s.entries.map(e => e.text))
-      .filter(text => text.includes('hidden'))
+      .filter(text => text.includes('hidden') || text === DRAWN_LARGER)
   }
-  expect(keyLines(8)).toEqual(['3 variants under 8 bp hidden'])
-  expect(keyLines(500)).toEqual(['3 variants under 500 bp hidden'])
+  expect(keyLines(8)).toEqual([DRAWN_LARGER, '3 variants under 8 bp hidden'])
+  expect(keyLines(500)).toEqual([
+    DRAWN_LARGER,
+    '3 variants under 500 bp hidden',
+  ])
   const keptOnly = { minX: 900, maxX: 1600, minY: -1000, maxY: 1000 }
-  expect(keyLines(500, keptOnly)).toEqual([])
+  expect(keyLines(500, keptOnly)).toEqual([DRAWN_LARGER])
   const hiddenOnly = { minX: 50, maxX: 350, minY: -1000, maxY: 1000 }
   expect(keyLines(500, hiddenOnly)).toEqual(['2 variants under 500 bp hidden'])
 })

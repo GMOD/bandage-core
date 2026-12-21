@@ -302,6 +302,7 @@ export function drawnMarks(
     foldedSkips: new Set<number>(),
     foldedUnderBp: 0,
     foldedSites: new Map<string, boolean>(),
+    enlarged: false,
     hiddenSites: new Map<number, boolean>(),
     nodes: undefined as Set<string> | undefined,
     lanes: view && new Set<number>(),
@@ -362,6 +363,7 @@ export function drawnMarks(
         2 * site.count > site.total,
       )
     }
+    marks.enlarged ||= (collapsed?.enlarged ?? []).some(at => inView([at]))
     for (const { index, common, lines } of batch.hiddenSites ?? []) {
       if (lines.some(line => inView(line))) {
         marks.hiddenSites.set(index, common)
@@ -573,6 +575,14 @@ export const LINE_END_KEY = 'continues outside the region'
 // neither a count nor a size of it holds
 export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
 export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
+// the same where the cut's fold also kept the largest site in each column of
+// the reference (FoldPick): a site it left out shares its column with one
+// drawn, and one the tier left out has no record, so the line says no size
+export const CROWDED_THINNED =
+  'Not every change is drawn at this zoom; crowded ones are thinned out'
+// a site a cut's fold kept that the drawing draws larger than its scale, a
+// loop at least the size the collapse folds under, a skip as an arch
+export const DRAWN_LARGER = 'Small changes drawn larger than scale'
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -1249,6 +1259,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
   // the collapse's
   const walkless = hidden.size + o.marks.foldedSites.size
   const keysCounts = o.counts ?? true
+  const enlarged = o.marks.enlarged ? [entry('enlarged', DRAWN_LARGER)] : []
   return graph.threadFold
     ? [
         ...(keysCounts && hidden.size > 0
@@ -1274,9 +1285,16 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
         ),
       ]
     : keysCounts && o.coarseTier
-      ? [entry('folded', NOT_EVERY_CHANGE)]
+      ? [
+          ...enlarged,
+          entry(
+            'folded',
+            graph.variantFold?.columnBp ? CROWDED_THINNED : NOT_EVERY_CHANGE,
+          ),
+        ]
       : keysCounts && walkless > 0
         ? [
+            ...enlarged,
             entry(
               'folded',
               foldedSitesText(
@@ -1289,7 +1307,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
               ),
             ),
           ]
-        : []
+        : enlarged
 }
 
 // how many sites most haplotypes carry, of sites keyed to that
