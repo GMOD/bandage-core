@@ -1292,6 +1292,10 @@ export const inversionLabelText = (haplotypes: number, of: number) =>
 
 // What a rail with no count to give says
 export const INVERSION_LABEL = 'inversion'
+// and one whose links' haplotypes are known but not how many are shown: the
+// haplotypes that take a link into the stretch, and so read it backwards
+export const inversionCarriedText = (haplotypes: number) =>
+  `inversion, ${groupDigits(haplotypes)} hap.`
 // how far over its rail a label's middle stands
 const RAIL_LABEL_RISE_PX = 9
 // and how far past the rail's end one beside it stands
@@ -1311,6 +1315,8 @@ export function inversionLabelCandidates({
   translateY,
   width,
   height,
+  carried,
+  of: shown,
 }: Pick<
   SizeLabelArgs,
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
@@ -1320,6 +1326,11 @@ export function inversionLabelCandidates({
     Point & { shared?: boolean; ends?: readonly [Point, Point] }
   >
   edges: readonly Pick<GraphEdge, 'from' | 'inversion'>[]
+  // each turning link's haplotypes, and whether it is the link into its
+  // stretch, where the graph's walks say
+  carried?: (edge: number) => { into: boolean; haplotypes: number } | undefined
+  // how many haplotypes are shown aside from the reference's, where known
+  of?: number
 }) {
   const pane = { width, height }
   // the links of each rail, which lie on one line and so share a middle
@@ -1355,9 +1366,19 @@ export function inversionLabelCandidates({
       !at.shared && events.size === 1 && into !== undefined && out !== undefined
         ? edges[into]!.inversion
         : undefined
+    // with no event to count by, the haplotypes that take a link into the
+    // stretch, or out of it where none into it is drawn
+    const takes = links.flatMap(edge => carried?.(edge) ?? [])
+    const sum = (side: boolean) =>
+      takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
+    const carrying = at.shared ? 0 : sum(true) || sum(false)
     const text = counted
       ? inversionLabelText(counted.haplotypes, counted.of)
-      : INVERSION_LABEL
+      : carrying > 0
+        ? shown !== undefined && shown >= carrying
+          ? inversionLabelText(carrying, shown)
+          : inversionCarriedText(carrying)
+        : INVERSION_LABEL
     const halfW = labelHalfWidth(text)
     const middle = { x: rail.x, y: rail.y - RAIL_LABEL_RISE_PX }
     // over the rail's middle, else over a quarter of it, else beside an end

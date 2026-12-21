@@ -1,3 +1,4 @@
+import { isBackbone, readsAsReference } from './anchoredNodes'
 import {
   inkUnderBox,
   piecesUnderBox,
@@ -31,6 +32,7 @@ import { keyColumnBox } from './keyColumn'
 import { polylineSlice } from './layout/mergeRuns'
 import { referencePxPerBpAt } from './levelOfDetail'
 import { nameChipBox, nameChipHalfWidth } from './nodeNames'
+import { linkHaplotypes } from './nodeWidths'
 import {
   LABEL_CHAR_PX,
   LABEL_PAD,
@@ -85,6 +87,23 @@ import type { AxisScale } from './util/geometry'
 
 export { HALO_FACTOR } from './halo'
 export { LEGEND_INSET_PX } from './keyColumn'
+// Each turning link's haplotypes and whether it is the link into its stretch,
+// the one that arrives at a node read against the reference
+function turnCarried(
+  graph: Pick<Graph, 'edges' | 'nodes' | 'paths' | 'threadFold'>,
+) {
+  let nodeById: Map<string, GraphNode> | undefined
+  return (index: number) => {
+    const edge = graph.edges[index]
+    const haplotypes = edge && linkHaplotypes(edge, graph)
+    nodeById ??= new Map(graph.nodes.map(n => [n.id, n]))
+    const to = edge && nodeById.get(edge.to)
+    return edge && haplotypes && to && isBackbone(to)
+      ? { into: !readsAsReference(to, edge.toStrand), haplotypes }
+      : undefined
+  }
+}
+
 const GENE_PIN_DROP_PX = 18
 // a pin's name may share its reach with one other's, one above the line and
 // one below; a length, which stands on its mark, with none
@@ -158,7 +177,7 @@ export interface LabelLayoutSource {
   // the drawn nodes by id, which says which are placeholders
   nodeById: NodeKinds | undefined
   // the graph whose walks' loops write their lengths
-  graph: Pick<Graph, 'nodes' | 'paths' | 'edges'> | undefined
+  graph: Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold'> | undefined
   // the spec's labels: labels.loops.show false writes no loop's length, and
   // labels.lengths.show false no skip's or loop's but its share
   labels?: GraphSpec['labels']
@@ -1044,6 +1063,12 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
       ? inversionLabelCandidates({
           turns: turnMidpoints(inversionInk, m.axisScale),
           edges: m.graph.edges,
+          carried: turnCarried(m.graph),
+          // a fold to threads counts the reference's haplotype among its own
+          of:
+            m.graph.threadFold === undefined
+              ? undefined
+              : m.graph.threadFold.haplotypes - 1,
           axis: m.axisScale,
           translateX,
           translateY,

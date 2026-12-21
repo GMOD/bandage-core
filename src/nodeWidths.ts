@@ -20,6 +20,9 @@ export function meanDepth(graph: Graph) {
   return length > 0 ? weighted / length : 0
 }
 
+// What a graph's walks are counted from
+export type WalkedGraph = Pick<Graph, 'nodes' | 'paths' | 'threadFold'>
+
 export function haplotypeOf(path: GraphPath) {
   return path.sample === undefined
     ? (panSNHaplotype(path.name) ?? path.name)
@@ -28,7 +31,7 @@ export function haplotypeOf(path: GraphPath) {
 
 // The haplotypes the graph's walks belong to, numbered as met, a contig split
 // into several records one haplotype
-export function haplotypeIndex(graph: Graph) {
+export function haplotypeIndex(graph: WalkedGraph) {
   const index = new Map<string, number>()
   for (const path of graph.paths ?? []) {
     const haplotype = haplotypeOf(path)
@@ -45,7 +48,7 @@ export function haplotypeCount(graph: Graph) {
 
 // Each node's haplotypes, by their index in haplotypeIndex: those with a walk
 // that steps on it, or reaches it through a departure's own steps
-export function haplotypesByNode(graph: Graph) {
+export function haplotypesByNode(graph: WalkedGraph) {
   const haplotypes = haplotypeIndex(graph)
   const byName = new Map<string, number>()
   const byNode = new Map<string, Set<number>>()
@@ -69,12 +72,15 @@ export function haplotypesByNode(graph: Graph) {
   return { total: haplotypes.size, byNode, walkNamed }
 }
 
-const throughCache = weakMemo<Graph, ReturnType<typeof haplotypesByNode>>()
+const throughCache = weakMemo<
+  WalkedGraph,
+  ReturnType<typeof haplotypesByNode>
+>()
 
-const haplotypesThrough = (graph: Graph) =>
+const haplotypesThrough = (graph: WalkedGraph) =>
   throughCache(graph, [], () => haplotypesByNode(graph))
 
-const hasWalks = (graph: Graph) => !!graph.paths?.length
+const hasWalks = (graph: WalkedGraph) => !!graph.paths?.length
 
 /**
  * The haplotypes whose walks pass a node, each once however often it passes:
@@ -96,7 +102,7 @@ export function nodeHaplotypes(node: GraphNode, graph: Graph) {
  *
  * @category Haplotypes
  */
-export function linkHaplotypes(edge: GraphEdge, graph: Graph) {
+export function linkHaplotypes(edge: GraphEdge, graph: WalkedGraph) {
   return !hasWalks(graph)
     ? undefined
     : graph.threadFold

@@ -53,6 +53,10 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   // of those, the links that also skip reference at their stretch's edge:
   // the arch each goes on by from the stretch's end to the node it joins
   readonly turnSkips = new Map<number, BezierCurve[][]>()
+  // the stretches the rails lie over, on the reference: an ordinary link
+  // between two nodes of one draws no head, which would point the other way
+  // right under the rail's
+  readonly turnStretches: { refName: string; lo: number; hi: number }[] = []
   // of those, the links of a lane over a stretch that shares reference with
   // another lane's: a count named beside one of them could be read of either
   readonly turnShared = new Set<number>()
@@ -417,7 +421,7 @@ export const TURN_RAIL_GAP_PX = 4
 // gap from it; past that the link also skips reference, and an arch this high
 // goes on to its foot
 const TURN_LEG_REACH_PX = 12
-const TURN_SKIP_RISE_PX = 9
+const TURN_SKIP_RISE_PX = 6
 // a stretch drawn shorter than this gets no lane: there is no room on it for
 // the head that tells it from a skip
 export const TURN_MIN_PX = 12
@@ -452,6 +456,7 @@ interface Turn {
   // the inversion a fold reports this link turns
   event?: number
   bandHalf: number
+  refName: string
 }
 
 // A straight line as a cubic
@@ -653,6 +658,7 @@ function liftTurns(
         loAt: along ? start : end,
         hiAt: along ? end : start,
         event: edge.inversion?.event,
+        refName: a.stable.refName,
         // half the band under the stretch: its widest node, or the lit
         // walks' lanes where they are wider
         bandHalf:
@@ -688,6 +694,11 @@ function liftTurns(
       )
     const lane = laned.length
     laned.push({ lo: from.lo, hi: to.hi, level, links: both.map(t => t.ei) })
+    curves.turnStretches.push({
+      refName: from.refName,
+      lo: from.lo,
+      hi: to.hi,
+    })
     // The lane's frame on screen: from the stretch's first base to its last,
     // `high` px off that chord, over the band, which is up the screen
     const origin = from.loAt
@@ -730,7 +741,7 @@ function liftTurns(
               [straight(end, foot)],
               axis,
               // over the band as the rail is, whichever way the arch runs
-              Math.min(TURN_SKIP_RISE_PX, far / 3) *
+              Math.min(TURN_SKIP_RISE_PX, far / 4) *
                 up *
                 (Math.sign(
                   (foot.x - end.x) * axis.scaleX * ux +

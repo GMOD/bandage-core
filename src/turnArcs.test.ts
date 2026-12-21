@@ -4,6 +4,7 @@ import { isBackbone, readsAsReference } from './anchoredNodes'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { turnMidpoints } from './drawnInk'
 import { drawnMarks, graphKey } from './graphKey'
+import { inversionLabelCandidates } from './graphLabels'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
@@ -112,6 +113,25 @@ function unlit(
         }))
       : []
   })
+  // the heads of links that are no turn's, between the ends of the first rail
+  const railX = turns
+    .filter(t => t.turnArc)
+    .slice(0, 1)
+    .flatMap(t => [t.curves[0]!.x0, t.curves[0]!.x1])
+  const forwardUnderRail = [...batch.arrowRuns].flatMap(([ei, run]) => {
+    const strokes = batch.edgeCurveRuns.get(ei)
+    const stroke = strokes && batch.edgeCurves[strokes.start]
+    return stroke?.turn || railX.length < 2
+      ? []
+      : batch.arrows
+          .slice(run.start, run.start + run.count)
+          .filter(
+            head =>
+              head.x > minOf(railX) + 1e-6 &&
+              head.x < maxOf(railX) - 1e-6 &&
+              Math.cos(head.angle) > 0,
+          )
+  }).length
   const spots = [...turnMidpoints(batch, axis).values()]
   const labelSpots = spots.length
   const shared = spots.filter(spot => spot.shared).length
@@ -125,6 +145,7 @@ function unlit(
     graph,
     labelSpots,
     shared,
+    forwardUnderRail,
   }
 }
 
@@ -379,3 +400,42 @@ test.each([
     }
   },
 )
+
+test('a rail is named with the haplotypes that take a link into its stretch, of those shown where a fold counts them, and by the word alone where it shares reference with another', () => {
+  const at = {
+    x: 50,
+    y: 10,
+    ends: [
+      { x: 0, y: 10 },
+      { x: 100, y: 10 },
+    ] as const,
+  }
+  const named = (shared: boolean, of?: number) =>
+    inversionLabelCandidates({
+      turns: new Map([
+        [0, { ...at, shared }],
+        [1, { ...at, shared }],
+        [2, { ...at, shared }],
+      ]),
+      edges: [{ from: 'a' }, { from: 'b' }, { from: 'b' }],
+      axis: axisScaleOf(1, false),
+      translateX: 100,
+      translateY: 100,
+      width: 400,
+      height: 400,
+      // one link in, taken by three haplotypes, and two out, by two and one
+      carried: edge => ({ into: edge === 0, haplotypes: [3, 2, 1][edge]! }),
+      of,
+    }).map(c => c.along[0]?.label.text)
+  expect(named(false, 9)).toEqual(['inversion, 3 of 9 hap.'])
+  expect(named(false)).toEqual(['inversion, 3 hap.'])
+  expect(named(true, 9)).toEqual(['inversion'])
+})
+
+test('an ordinary link between two nodes of a stretch a rail lies over draws no head under the rail', () => {
+  // chr12:86.85 Mb: the stretch is two reference nodes, and the link between
+  // them drew a head pointing along the reference right under the rail's
+  const { heads, forwardUnderRail } = unlit('chr12-86.85')
+  expect(heads.length).toBeGreaterThan(0)
+  expect(forwardUnderRail).toBe(0)
+})

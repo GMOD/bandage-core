@@ -346,7 +346,9 @@ function spanOf(ends: readonly Point[]) {
 // TURN_HEAD_SPACING_PX of it and at least one, spread evenly, each pointing
 // against the reference, the way the stretch under it is read. `top` runs the
 // way the reference does.
-const TURN_HEAD_SPACING_PX = 120
+const TURN_HEAD_SPACING_PX = 80
+// a rail's head is no smaller than this, however thin its links
+const TURN_HEAD_MIN_PX = { length: 9, halfWidth: 4 }
 
 function turnLaneHeads({
   top,
@@ -367,8 +369,11 @@ function turnLaneHeads({
   if (flat <= 0) {
     return []
   }
-  // a head as a link's own, no longer than the lane's flat top
-  const full = ARROW_LENGTH_BASE_PX + ARROW_LENGTH_PER_EDGE_PX * edgeHalfWidth
+  // a head as a link's own or larger, no longer than the rail
+  const full = Math.max(
+    TURN_HEAD_MIN_PX.length,
+    ARROW_LENGTH_BASE_PX + ARROW_LENGTH_PER_EDGE_PX * edgeHalfWidth,
+  )
   const fit = Math.min(1, flat / full)
   const length = full * fit
   const ux = dx / flat
@@ -382,9 +387,11 @@ function turnLaneHeads({
       angle: Math.atan2(dy, dx),
       length,
       halfWidth:
-        (ARROW_HALF_WIDTH_BASE_PX +
-          ARROW_HALF_WIDTH_PER_EDGE_PX * edgeHalfWidth) *
-        fit,
+        Math.max(
+          TURN_HEAD_MIN_PX.halfWidth,
+          ARROW_HALF_WIDTH_BASE_PX +
+            ARROW_HALF_WIDTH_PER_EDGE_PX * edgeHalfWidth,
+        ) * fit,
       color,
     }
   })
@@ -2648,6 +2655,24 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       continue
     }
     const plainLink = !alleleSkip && archlessLinks.has(ei)
+    // a link between two nodes of a stretch a rail lies over, along the band:
+    // its head would point along the reference right under the rail's, which
+    // point against it
+    const underRail =
+      !sharedCurves.arcs.has(ei) &&
+      !sharedCurves.turnArcs.has(ei) &&
+      sharedCurves.turnStretches.some(stretch =>
+        [edge.from, edge.to].every(id => {
+          const node = nodeById.get(id)
+          return (
+            node !== undefined &&
+            isBackbone(node) &&
+            node.stable.refName === stretch.refName &&
+            node.stable.start < stretch.hi &&
+            node.stable.start + node.length > stretch.lo
+          )
+        }),
+      )
     // drawn along the lane a straight layout lifts a turn into, which a link
     // drawn plain or as an allele's skip is not
     const onTurnLane =
@@ -2849,6 +2874,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         !alleleSkip &&
         (headed || !isDeletion) &&
         !plainLink &&
+        !underRail &&
         !headsDropped.has(ei)
           ? arrowheadFor({
               curves,
@@ -3056,6 +3082,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         )
       } else if (onTurnLane) {
         // a turn's rail lies clear of the nodes, and meets none
+        // as wide as any link its walks make it, which the key's widths read
         stroke(baseCurves, 'link', edgeThickness, edgeColor)
         turnSkipArches(edgeColor, edgeFaded)
         arrowOn(baseCurves)
