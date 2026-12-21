@@ -304,6 +304,7 @@ export function drawnMarks(
     foldedUnderBp: 0,
     foldedSites: new Map<string, boolean>(),
     enlarged: false,
+    ringsPx: new Set<number>(),
     hiddenSites: new Map<number, boolean>(),
     nodes: undefined as Set<string> | undefined,
     lanes: view && new Set<number>(),
@@ -364,7 +365,14 @@ export function drawnMarks(
         2 * site.count > site.total,
       )
     }
-    marks.enlarged ||= (collapsed?.enlarged ?? []).some(at => inView([at]))
+    for (const at of collapsed?.enlarged ?? []) {
+      if (inView([at])) {
+        marks.enlarged = true
+        if (at.ringPx !== undefined) {
+          marks.ringsPx.add(at.ringPx)
+        }
+      }
+    }
     for (const { index, common, lines } of batch.hiddenSites ?? []) {
       if (lines.some(line => inView(line))) {
         marks.hiddenSites.set(index, common)
@@ -578,8 +586,8 @@ export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
 export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
 // a site a cut's fold kept that the drawing draws larger than its scale, a
 // loop as a ring of KEPT_RINGS by its size, a skip as an arch; the rows after
-// it draw the three rings
-export const DRAWN_LARGER = 'Changes drawn larger than scale, in three sizes'
+// it draw the rings drawn in view, each with the sizes it stands for
+export const DRAWN_LARGER = 'Changes drawn larger than scale'
 
 const ringText = (k: number) => {
   const under = KEPT_RINGS[k]!.underBp
@@ -1269,12 +1277,17 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
   const enlarged = o.marks.enlarged
     ? [
         entry('enlarged', DRAWN_LARGER),
-        ...KEPT_RINGS.map(({ diameterPx }, k) =>
-          entry(`ring${k}`, ringText(k), {
-            kind: 'ring',
-            ink: REFERENCE_RAMP_ALT_COLOR,
-            px: diameterPx,
-          }),
+        // a row for each ring size drawn in view, and none for one that is not
+        ...KEPT_RINGS.flatMap(({ diameterPx }, k) =>
+          o.marks.ringsPx.has(diameterPx)
+            ? [
+                entry(`ring${k}`, ringText(k), {
+                  kind: 'ring',
+                  ink: REFERENCE_RAMP_ALT_COLOR,
+                  px: diameterPx,
+                }),
+              ]
+            : [],
         ),
       ]
     : []

@@ -5,6 +5,8 @@ import {
   readsAsReference,
 } from './anchoredNodes'
 import { departureTails } from './gfa/departures'
+import { keptRing } from './layout/drawnScale'
+import { KEPT_ARCH } from './layout/keptArches'
 import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
 import { rereadSites } from './rereadSites'
@@ -93,9 +95,10 @@ export interface SkipAllele {
 
 export interface Fold {
   sites: Site[]
-  // where each site the collapse would fold, but a cut's fold kept
-  // (Graph.variantFold), is drawn larger than its scale: the mean of its feet
-  enlarged?: readonly { x: number; y: number }[]
+  // where each site a cut's fold kept (Graph.variantFold) is drawn larger
+  // than its scale, the mean of its feet: a ring with the px across of its
+  // size step (KEPT_RINGS, as keptRings lays it), or an arch without
+  enlarged?: readonly { x: number; y: number; ringPx?: number }[]
   // each skip allele by its links, those between its nodes too
   skipAlleles: ReadonlyMap<number, SkipAllele>
   shortSkips: ReadonlyMap<number, ShortSkip>
@@ -693,7 +696,7 @@ function foldOf(
   const edges = new Set<number>()
   const siteOf = new Map<string, Site>()
   const sites: Site[] = []
-  const enlarged: { x: number; y: number }[] = []
+  const enlarged: { x: number; y: number; ringPx?: number }[] = []
   const joined = new Map<number, SkipAllele>()
   for (const unit of units) {
     const feet = unit.feet.flatMap(foot => {
@@ -717,8 +720,18 @@ function foldOf(
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
       : under && !graph.variantFold
-    if (!graph.threadFold && under && graph.variantFold && feet.length > 0) {
-      enlarged.push(mean(feet))
+    if (!graph.threadFold && graph.variantFold && feet.length > 0) {
+      // as keptRings and keptArches lay a kept site out
+      const spanBp = spread(unit.attachments)
+      const ownBp = unit.bp - spanBp
+      const ringPx = keptRing(Math.max(ownBp, spanBp)).diameterPx
+      if (2 * ownBp < spanBp) {
+        if (spanBp * pxPerBp < KEPT_ARCH.basePx) {
+          enlarged.push(mean(feet))
+        }
+      } else if (ownBp * pxPerBp < Math.PI * ringPx) {
+        enlarged.push({ ...mean(feet), ringPx })
+      }
     }
     if (
       refName !== undefined &&

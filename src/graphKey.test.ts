@@ -2192,7 +2192,9 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(keyLines(500, keptOnly)).toEqual([DRAWN_LARGER])
   const hiddenOnly = { minX: 50, maxX: 350, minY: -1000, maxY: 1000 }
   expect(keyLines(500, hiddenOnly)).toEqual(['2 variants under 500 bp hidden'])
-  // the three rings a kept site is drawn as, each by the sizes it stands for
+  // a row for each ring size drawn, each by the sizes it stands for: here
+  // only sites under 50 kb are drawn as rings, and the other two sizes have
+  // no row
   const kept: Graph = { ...SMALL, variantFold: { belowBp: 8 } }
   const { layout, batch } = drawn(kept, smallSites())
   const rows = graphKey(kept, layout, {
@@ -2200,12 +2202,17 @@ test('the sites a fold of a graph without walks hid in its region are counted in
     marks: drawnMarks([batch]),
   }).flatMap(s => s.entries)
   const at = rows.findIndex(e => e.text === DRAWN_LARGER)
-  expect(rows.slice(at + 1, at + 4).map(e => [e.text, e.swatch])).toEqual(
-    KEPT_RINGS.map(({ diameterPx }, k) => [
-      ['under 50 kb', '50 kb to 500 kb', '500 kb or more'][k],
-      { kind: 'ring', ink: REFERENCE_RAMP_ALT_COLOR, px: diameterPx },
-    ]),
-  )
+  expect(rows.slice(at + 1).filter(e => e.swatch?.kind === 'ring')).toEqual([
+    {
+      key: 'ring0',
+      text: 'under 50 kb',
+      swatch: {
+        kind: 'ring',
+        ink: REFERENCE_RAMP_ALT_COLOR,
+        px: KEPT_RINGS[0].diameterPx,
+      },
+    },
+  ])
 })
 
 // what a host says outside the key of the nodes and skips a drawing folds
