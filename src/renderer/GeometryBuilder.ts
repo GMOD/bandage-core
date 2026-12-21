@@ -2862,6 +2862,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           skip: true,
           span: arcPx,
           ...(arched ? { arch: true } : {}),
+          // on a cut whose fold kept sites, under the nodes: a kept skip's
+          // open arch stands over the reference from feet that lie along it,
+          // where drawn over the band they drew a black stretch each side
+          ...(graph.variantFold && !walked ? { under: true as const } : {}),
         }
       : {}
     const turnMark = turnsAgainstReference(edge)

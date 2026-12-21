@@ -12,6 +12,8 @@ import type { Graph, NodeSegment } from '../types'
 export const KEPT_ARCH = { basePx: 18, risePx: 9 } as const
 
 const ARCH_STEPS = 12
+// the share of the way to its neighbour's middle an arch's base may take
+const ARCH_SHARE = 0.8
 
 // A kept deletion-like allele (pipeline's padded feet with a floor): its
 // nodes, and the links that open and close it
@@ -75,13 +77,38 @@ export function keptArches(
       }
     })
   const narrow = (a: NodeSegment, b: NodeSegment) => Math.abs(b.x - a.x) < base
+  // the middle of every arch drawn, so that two side by side take less than
+  // the base each rather than overlap into an M
+  const middles = [
+    ...skips.flatMap(edge => {
+      const line = routes[edge]
+      const first = line?.[0]
+      const last = line?.at(-1)
+      return first && last && narrow(first, last)
+        ? [(first.x + last.x) / 2]
+        : []
+    }),
+    ...alleles.flatMap(({ opens, closes }) => {
+      const foot = routes[opens]?.[0]
+      const back = routes[closes]?.at(-1)
+      return foot && back ? [(foot.x + back.x) / 2] : []
+    }),
+  ].toSorted((a, b) => a - b)
+  const room = (centre: number) => {
+    const k = middles.indexOf(centre)
+    const gaps = [middles[k - 1], middles[k + 1]].flatMap(other =>
+      other === undefined ? [] : [Math.abs(other - centre) * ARCH_SHARE],
+    )
+    return gaps.reduce((least, gap) => Math.min(least, gap), base)
+  }
   const deletionRoutes = { ...routes }
   for (const edge of skips) {
     const line = routes[edge]
     const first = line?.[0]
     const last = line?.at(-1)
     if (line && first && last && narrow(first, last)) {
-      deletionRoutes[edge] = arch((first.x + last.x) / 2, 0, 1)
+      const centre = (first.x + last.x) / 2
+      deletionRoutes[edge] = arch(centre, 0, 1, room(centre))
     }
   }
   const nodePositions = { ...positions }
@@ -93,7 +120,7 @@ export function keptArches(
     if (up && down && foot && back) {
       // at any width: from foot to foot where it spans the base or more
       const centre = (foot.x + back.x) / 2
-      const across = Math.max(base, Math.abs(back.x - foot.x))
+      const across = Math.max(room(centre), Math.abs(back.x - foot.x))
       deletionRoutes[opens] = arch(centre, 0, 0.5, across)
       deletionRoutes[closes] = arch(centre, 0.5, 1, across)
       const top = { x: centre, y: y0 + dir * rise }

@@ -123,3 +123,22 @@ test('a kept allele under half what it bypasses arches over it from foot to foot
   expect(down.at(-1)!.x).toBeCloseTo(500 + across)
   expect(up.at(-1)!.y / perPx).toBeCloseTo(-KEPT_ARCH.risePx)
 })
+
+test('two kept skips side by side each take under the base, so they draw as two arches and not an M', () => {
+  // middles 10 px apart
+  const at = (x: number) => [
+    { x, y: 0 },
+    { x: x + 0.5, y: 0 },
+  ]
+  const { deletionRoutes } = keptArches(
+    graph,
+    positions,
+    { 0: at(500), 1: at(500 + 10 * perPx) },
+    [0, 1],
+    [],
+    perPx,
+  )
+  const a = deletionRoutes[0]!
+  const b = deletionRoutes[1]!
+  expect(a.at(-1)!.x).toBeLessThan(b[0]!.x)
+})
