@@ -1,3 +1,10 @@
+## [33.4.1](https://github.com/GMOD/bandage-core/compare/v33.4.0...v33.4.1) (2026-12-21)
+
+### Other Changes
+
+- A rail with no event to count by, as one whose links name two events or none, no longer counts its carriers of every haplotype in the window, which took in those whose records break on the stretch: it reads "inversion, 3 hap.", and where its links name one event with one link not drawn, of that event's haplotypes with a walk across the stretch ([40b61a4](https://github.com/GMOD/bandage-core/commit/40b61a4c1beb37e403c7a598c4c2e76b4aba69d2))
+- False draws the reference strip's blocks in one band, where touching ones alternate between two tiers by default; a figure whose reference is one band of colour can keep the strip one band too ([8898594](https://github.com/GMOD/bandage-core/commit/88985940b344032d38fcd4695e102280603a226b))
+
 ## [33.4.0](https://github.com/GMOD/bandage-core/compare/v33.3.1...v33.4.0) (2026-12-21)
 
 ### Other Changes
