@@ -12,6 +12,7 @@ import {
   keptRule,
   keptSites,
   liveDrawn,
+  turningSites,
 } from './keptRings'
 
 import type { Graph, NodeSegment } from '../types'
@@ -240,4 +241,35 @@ test('a site the drawing without a pick draws is left as laid out, and one the p
   // collapse would fold the 500 kb deletion too, and it is an arch
   const drawn = keptPlan(g, undefined, undefined, keptPxPerBp(g) / 2)
   expect(drawn.arches.has('wide')).toBe(true)
+  // read backwards, an inversion, the insertion and the narrow allele are
+  // neither ringed nor arched
+  const turned: Graph = {
+    ...g,
+    edges: g.edges.map(e =>
+      e.to === 'ins' || e.to === 'narrow'
+        ? { ...e, toStrand: '-' as const }
+        : e.from === 'ins' || e.from === 'narrow'
+          ? { ...e, fromStrand: '-' as const }
+          : e,
+    ),
+  }
+  const inverted = keptPlan(turned)
+  expect(inverted.rings.has('ins')).toBe(false)
+  expect(inverted.arches.has('narrow')).toBe(false)
+})
+
+test('a kept site with a link that turns strand, an inversion, is never ringed or arched', () => {
+  // ins read backwards between r0 and r1
+  const inverted: Graph = {
+    ...graph,
+    edges: graph.edges.map(e =>
+      e.to === 'ins'
+        ? { ...e, toStrand: '-' as const }
+        : e.from === 'ins'
+          ? { ...e, fromStrand: '-' as const }
+          : e,
+    ),
+  }
+  expect([...turningSites(inverted)]).toEqual(['ins'])
+  expect(turningSites(graph).size).toBe(0)
 })

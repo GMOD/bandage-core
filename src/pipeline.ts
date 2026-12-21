@@ -27,6 +27,7 @@ import {
   keptRings,
   keptSites,
   liveDrawn,
+  turningSites,
   plainlyKept,
 } from './layout/keptRings'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
@@ -710,7 +711,12 @@ function keptAlleles(
     }
   }
   const backbone = new Set(graph.nodes.filter(isBackbone).map(n => n.id))
+  // an inversion's allele is never arched (turningSites)
+  const turning = turningSites(graph)
   return [...byNodes.values()].flatMap(({ nodes, links }) => {
+    if (nodes.some(id => turning.has(id))) {
+      return []
+    }
     const opens = links.find(k => backbone.has(graph.edges[k]!.from))
     const closes = links.find(k => backbone.has(graph.edges[k]!.to))
     return links.length === 2 && opens !== undefined && closes !== undefined

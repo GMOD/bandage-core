@@ -92,6 +92,37 @@ export function keptSites(graph: Graph, refName: string): KeptSite[] {
   return [...sites.values()].filter(site => site.lo <= site.hi)
 }
 
+/**
+ * The off-reference nodes of every kept site with a link that turns strand,
+ * an inversion's, which is never ringed or arched: drawn as a ring or an arch
+ * it would no longer read as an inversion. At whole HPRC chr1, chr8 and chr21
+ * and fly chr3R, five such sites were ringed or arched
+ */
+export function turningSites(graph: Graph) {
+  const refName = graph.nodes.find(isBackbone)?.stable.refName
+  const turning = new Set<string>()
+  if (refName === undefined) {
+    return turning
+  }
+  const siteOf = new Map<string, readonly string[]>()
+  for (const site of keptSites(graph, refName)) {
+    for (const id of site.nodes) {
+      siteOf.set(id, site.nodes)
+    }
+  }
+  for (const { from, to, fromStrand, toStrand } of graph.edges) {
+    if ((fromStrand ?? '+') !== (toStrand ?? '+')) {
+      for (const id of [
+        ...(siteOf.get(from) ?? []),
+        ...(siteOf.get(to) ?? []),
+      ]) {
+        turning.add(id)
+      }
+    }
+  }
+  return turning
+}
+
 // A site drawn shorter than this round is drawn as a ring: the smallest
 // ring's, π × 12 px; a longer one keeps the course the layout gives it
 export const RING_UNDER_PX = Math.PI * KEPT_RINGS[0].diameterPx
@@ -211,7 +242,11 @@ export function keptPlan(
   const reread = rereadSites(graph).nodes
   const collapsed = collapsedNodesAt(graph, collapsePxPerBp ?? pxPerBp)
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const turning = turningSites(graph)
   for (const site of keptSites(graph, refName)) {
+    if (site.nodes.some(id => turning.has(id))) {
+      continue
+    }
     const rule = keptRule({
       ownPx: site.nodes.reduce(
         (sum, id) => sum + nodePx(byId.get(id)!, pxPerBp),
