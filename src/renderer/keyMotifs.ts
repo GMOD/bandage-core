@@ -1,3 +1,4 @@
+import { NODE_PX as TUBE_PX } from '../grammar/channels'
 import { abgrAlpha, abgrHex, packAbgr } from './colorBits'
 import { tipArms, tipStroke } from './looseEnds'
 
@@ -150,18 +151,17 @@ function lineEndMotif(ink: number, node: number) {
   }
 }
 
-// A ring as the drawing draws a kept site, at RING_KEY_SHARE of its size,
-// so the three rings keep their proportions within a key row
-const RING_KEY_SHARE = 0.5
-const RING_STROKE_PX = 2.5
-const RING_STEPS = 24
+// A ring as the drawing draws a kept site: `px` across its middle, in a
+// node's tube (TUBE_PX), so a key row's ring is the size of those it keys
+const RING_STEPS = 32
 
 function ringMotif(ink: number, px: number) {
-  const outer = px * RING_KEY_SHARE
-  const r = (outer - RING_STROKE_PX) / 2
+  const outer = px + TUBE_PX
+  const r = px / 2
   const centre = outer / 2
   return {
     width: Math.ceil(outer),
+    height: Math.ceil(outer),
     blocks: [],
     strokes: [
       stroke(
@@ -169,13 +169,22 @@ function ringMotif(ink: number, px: number) {
           x: centre + r * Math.cos((2 * Math.PI * k) / RING_STEPS),
           y: r * Math.sin((2 * Math.PI * k) / RING_STEPS),
         })),
-        { ink, width: RING_STROKE_PX, round: true },
+        { ink, width: TUBE_PX, round: true },
       ),
     ],
   }
 }
 
-export const keyMotif = (swatch: KeyMotifSwatch) =>
+// a motif's blocks and strokes, `width` across and, where it is taller than
+// a key row's 14 px, `height` tall
+interface MotifShape {
+  width: number
+  height?: number
+  blocks: ReturnType<typeof block>[]
+  strokes: ReturnType<typeof stroke>[]
+}
+
+export const keyMotif = (swatch: KeyMotifSwatch): MotifShape =>
   swatch.kind === 'skip'
     ? skipMotif(swatch.ink)
     : swatch.kind === 'turn'

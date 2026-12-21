@@ -275,10 +275,16 @@ function entrySvg(entry: GraphKeyEntry, id: string): KeyAt {
     at + (strong.length + entry.text.length) * LABEL_CHAR_PX,
     (entry.under?.length ?? 0) * LABEL_CHAR_PX,
   )
+  // a ring as tall as those it keys takes a row that tall, its text level
+  // with its middle
+  const ring =
+    entry.swatch?.kind === 'ring' ? keyMotif(entry.swatch) : undefined
+  const tall = ring?.height === undefined ? 0 : ring.height + 4
+  const drop = Math.max(0, tall - KEY_LINE_PX) / 2
   return (x, y) => ({
     width,
-    height: entry.under ? KEY_TALL_PX : KEY_LINE_PX,
-    markup: `<g transform="translate(${x} ${y})" ${FONT}>${entry.swatch ? swatchSvg(entry.swatch, id) : ''}<text${at > 0 ? ` x="${at}"` : ''} y="13">${strong ? `<tspan font-weight="bold">${escapeAttr(strong)}</tspan>` : ''}${escapeAttr(entry.text)}</text>${
+    height: Math.max(entry.under ? KEY_TALL_PX : KEY_LINE_PX, tall),
+    markup: `<g transform="translate(${x} ${y + drop})" ${FONT}>${entry.swatch ? swatchSvg(entry.swatch, id) : ''}<text${at > 0 ? ` x="${at}"` : ''} y="13">${strong ? `<tspan font-weight="bold">${escapeAttr(strong)}</tspan>` : ''}${escapeAttr(entry.text)}</text>${
       entry.under ? `<text y="28">${escapeAttr(entry.under)}</text>` : ''
     }</g>`,
   })
