@@ -961,7 +961,7 @@ const smallPxOf = ({ graph, spec }: BuildOptions) =>
     : SMALL_SITE_PX
 
 const lanesOf = ({ highlight, spec, graph }: BuildOptions) =>
-  laneBandOf(highlight, graphPaint(spec, graph).thickness)
+  laneBandOf(highlight, graphPaint(spec, graph).thickness, spec)
 
 // How wide the nodes are drawn, where the layout holds the reference straight
 // and a turn's rail stands clear of them; none where it does not
@@ -1065,7 +1065,8 @@ const archlessCache = weakMemo<EdgeCurves, ReadonlySet<number>>()
 
 // With walks, each skip or padded foot standing after the fold whose span on
 // screen is under a level or three times its stroke, where no arch reads: it
-// draws as the plain link it is
+// draws as the plain link it is. A skip arched clear of lifted walks' lanes
+// (EdgeCurves.clearOfLanes) reads as an arch however short its span
 function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
   const {
     graph,
@@ -1109,7 +1110,8 @@ function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
           const width = paint.linkWidth(edge, ei)
           if (
             !curves.arcs.has(ei) ||
-            spanPx(arc, axis) < Math.max(SKIP_LEVEL_PX, 3 * width)
+            (spanPx(arc, axis) < Math.max(SKIP_LEVEL_PX, 3 * width) &&
+              !curves.clearOfLanes.has(ei))
           ) {
             short.add(ei)
           }

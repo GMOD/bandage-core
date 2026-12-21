@@ -66,6 +66,9 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   // of those, the links of a lane over a stretch that shares reference with
   // another lane's: a count named beside one of them could be read of either
   readonly turnShared = new Set<number>()
+  // skips no lifted walk takes, arched clear of the lifted walks' lanes as
+  // one they take is, which draw as arches however short their span
+  readonly clearOfLanes = new Set<number>()
 }
 
 const MIN_ARC_SPAN_PX = 1
@@ -101,6 +104,11 @@ const ALONG_ARCH_PX = ALONG_STRETCH_PX + SKIP_LEVEL_PX
 export interface LaneBand {
   px: number
   edges: ReadonlySet<number>
+  // under threads.mark 'line', the least reference a skip no lifted walk
+  // takes must skip to arch clear of the lanes as well: the spec's fold
+  // threshold, under which a fold merges a difference into the reference,
+  // else 0. Unset, as under lanes, such a skip keeps its course
+  untakenSkipBp?: number
 }
 
 // The highest a lifted skip rises to clear the lanes, so a band as thick as
@@ -194,6 +202,50 @@ function archSide(
     : Math.sign(farthestPx(curves, axis, REACH_SAMPLES)) || ROUTES_ARCH_ABOVE
 }
 
+// Each reference node's neighbours off the reference, by the links that join
+// them: the insertions and alleles hung off it
+function hungOffReference(graph: Graph) {
+  const byId = new Map(graph.nodes.map(n => [n.id, n]))
+  const hung = new Map<string, string[]>()
+  const hang = (on: string, off: string) => {
+    const at = byId.get(on)
+    const node = byId.get(off)
+    if (at && node && isBackbone(at) && !isBackbone(node)) {
+      hung.set(on, [...(hung.get(on) ?? []), off])
+    }
+  }
+  for (const { from, to } of graph.edges) {
+    hang(from, to)
+    hang(to, from)
+  }
+  return hung
+}
+
+// The side, as farthestPx signs it, away from where the nodes `hung` lie off
+// a skip's chord within `reach` px of its feet, or 0 where none lie off it
+function stubSide(
+  curves: BezierCurve[],
+  hung: readonly string[],
+  nodePositions: Record<string, NodeSegment[]>,
+  axis: AxisScale,
+  reach: number,
+) {
+  const { ax, ay, ux, uy, length } = screenChord(curves, axis)
+  let weight = 0
+  for (const id of hung) {
+    for (const p of nodePositions[id] ?? []) {
+      const dx = p.x * axis.scaleX - ax
+      const dy = p.y * axis.scaleY - ay
+      const along = dx * ux + dy * uy
+      const off = dy * ux - dx * uy
+      if (along > -reach && along < length + reach) {
+        weight += off
+      }
+    }
+  }
+  return Math.abs(weight) >= 1 ? -Math.sign(weight) : 0
+}
+
 export function spanPx(curves: BezierCurve[], axis: AxisScale) {
   return screenChord(curves, axis).length
 }
@@ -238,6 +290,7 @@ export function baseEdgeCurves(
       smallPx,
       lanes?.px,
       lanes?.edges,
+      lanes?.untakenSkipBp,
       straight,
       widths?.key,
     ],
@@ -379,9 +432,48 @@ export function baseEdgeCurves(
       }
       if (lanes && walked) {
         const rise = clearancePx(lanes)
+        let hung: Map<string, string[]> | undefined
+        // as a fold leaves out an insertion under its threshold, a skip of
+        // less reference than that stays the link it is drawn as
+        const leastBp = lanes.untakenSkipBp
+        let skippedBp: Map<number, number> | undefined
+        const skips = (ei: number) =>
+          (skippedBp ??= new Map(
+            deletionEdges(graph).map(d => [d.edgeIndex, d.bp]),
+          )).get(ei) ?? 0
         for (const ei of curves.arcs) {
           const bypassed = deletions?.get(ei)
-          if (bypassed && lanes.edges.has(ei)) {
+          if (bypassed && !lanes.edges.has(ei) && leastBp !== undefined) {
+            // Under lines, a skip no lifted walk takes lies under the nodes'
+            // ink as low as it rises, which hid an 86 bp deletion of seven
+            // haplotypes at Myo5a whole. It clears the lanes as one they
+            // take does, on the side away from the insertions hung off its
+            // feet where they lie to one side, as a stub hangs; under lanes
+            // it keeps its course
+            const arc = curves.get(ei)!
+            const farthest = farthestPx(arc, axis, RISE_SAMPLES)
+            if (
+              Math.abs(farthest) < rise &&
+              spanPx(arc, axis) >= SKIP_LEVEL_PX &&
+              skips(ei) >= leastBp
+            ) {
+              const edge = graph.edges[ei]!
+              hung ??= hungOffReference(graph)
+              const side =
+                stubSide(
+                  arc,
+                  [
+                    ...(hung.get(edge.from) ?? []),
+                    ...(hung.get(edge.to) ?? []),
+                  ],
+                  nodePositions,
+                  axis,
+                  rise,
+                ) || archSide(arc, bypassed, nodePositions, axis)
+              curves.set(ei, flatArchOf(arc, axis, rise * side))
+              curves.clearOfLanes.add(ei)
+            }
+          } else if (bypassed && lanes.edges.has(ei)) {
             const arc = curves.get(ei)!
             const farthest = farthestPx(arc, axis, RISE_SAMPLES)
             // where the skipped nodes bow off the chord, as in an FMMM loop,

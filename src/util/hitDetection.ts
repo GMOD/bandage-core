@@ -128,6 +128,7 @@ function getEdgeSpatialIndex(
       smallPx,
       lanes?.px,
       lanes?.edges,
+      lanes?.untakenSkipBp,
       straight,
       // its number, as the curves are cached by: the widths are made anew
       // with each spec that paints the same ones

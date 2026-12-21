@@ -4,7 +4,7 @@ import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { EdgeSpatialIndex } from './SpatialIndex'
 import { SKIP_LEVEL_PX, baseEdgeCurves, runsAlong } from './edgeCurves'
 import { curvePointAt, distanceToSegment } from './geometry'
-import { maxOf } from './minMax'
+import { maxOf, minOf } from './minMax'
 
 import type { DeletionRoutes } from '../layout/deletionRoutes'
 import type { Graph, GraphNode, NodeSegment } from '../types'
@@ -980,4 +980,96 @@ test('a skip over a long stretch reads the segments near each sample, not all of
   expect(along.filter(Boolean)).toHaveLength(102)
   expect(along.indexOf(true)).toBe(50)
   expect(along.lastIndexOf(false)).toBe(150)
+})
+
+describe("under threads.mark 'line', a skip no lifted walk takes", () => {
+  // n1 is 86 bp, drawn 5 px between its neighbours; the skip from n0 to n2
+  // is edge 2, and an insertion hangs below n0's end
+  const backbone: GraphNode[] = [
+    {
+      id: 'n0+',
+      name: 'n0',
+      length: 100,
+      depth: 1,
+      stable: { refName: 'chr1', start: 0, rank: 0 },
+    },
+    {
+      id: 'n1+',
+      name: 'n1',
+      length: 86,
+      depth: 1,
+      stable: { refName: 'chr1', start: 100, rank: 0 },
+    },
+    {
+      id: 'n2+',
+      name: 'n2',
+      length: 100,
+      depth: 1,
+      stable: { refName: 'chr1', start: 186, rank: 0 },
+    },
+    { id: 'i+', name: 'i', length: 60, depth: 1 },
+  ]
+  const edges = [
+    { from: 'n0+', to: 'n1+' },
+    { from: 'n1+', to: 'n2+' },
+    { from: 'n0+', to: 'n2+' },
+    { from: 'n0+', to: 'i+' },
+    { from: 'i+', to: 'n1+' },
+  ]
+  const positions = (): Record<string, NodeSegment[]> => ({
+    'n0+': [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+    ],
+    'n1+': [
+      { x: 105, y: 0 },
+      { x: 110, y: 0 },
+    ],
+    'n2+': [
+      { x: 115, y: 0 },
+      { x: 215, y: 0 },
+    ],
+    'i+': [
+      { x: 101, y: 4 },
+      { x: 101, y: 24 },
+    ],
+  })
+  const curvesOf = (untakenSkipBp?: number) =>
+    baseEdgeCurves(
+      positions(),
+      { name: 'skip', nodes: backbone, edges, paths: WALK },
+      iso,
+      new Map([[2, ['n1+']]]),
+      0,
+      undefined,
+      false,
+      undefined,
+      {
+        px: 18,
+        edges: new Set([0, 1]),
+        ...(untakenSkipBp === undefined ? {} : { untakenSkipBp }),
+      },
+    )
+  const reach = (curves: BezierCurve[]) => {
+    const ys = curves.flatMap(c =>
+      Array.from({ length: 65 }, (_, k) => curvePointAt(c, k / 64).y),
+    )
+    return { low: minOf(ys), high: maxOf(ys) }
+  }
+
+  test('arches clear of the lanes as one they take does, away from the insertion hung off its foot', () => {
+    const curves = curvesOf(0)
+    const { low, high } = reach(curves.get(2)!)
+    expect(low).toBeLessThanOrEqual(-(18 + SKIP_LEVEL_PX) + 0.5)
+    expect(high).toBeLessThan(0.5)
+    expect(curves.clearOfLanes.has(2)).toBe(true)
+  })
+
+  test('skipping less than the fold threshold, or under lanes, it stays as low as it was', () => {
+    expect(curvesOf().clearOfLanes.has(2)).toBe(false)
+    const curves = curvesOf(87)
+    const { low, high } = reach(curves.get(2)!)
+    expect(Math.max(-low, high)).toBeLessThan(18)
+    expect(curves.clearOfLanes.has(2)).toBe(false)
+  })
 })
