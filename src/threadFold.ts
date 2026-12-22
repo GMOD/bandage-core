@@ -15,6 +15,7 @@ import { referenceWalkName } from './layout/walkRowRuns'
 import { panSNContig, panSNFields, panSNHaplotype } from './pansn'
 import { pathOrigin, walkOriginName } from './pathAnchoring'
 import { loadGraph } from './pipeline'
+import { withWalkedSwaps } from './rearrangements'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
@@ -1494,11 +1495,11 @@ export function foldThreads(
     const events = threadEvents(kept, tracks, folded)
     return {
       folded: true,
-      graph: {
+      graph: withWalkedSwaps({
         ...folded,
         ...(graph.walkOverlaps ? { walkOverlaps: graph.walkOverlaps } : {}),
         threadEvents: events,
-      },
+      }),
       events,
       walks: tracks.map(({ name, haplotype, start, end }) => ({
         name,

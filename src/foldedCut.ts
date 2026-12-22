@@ -1,5 +1,6 @@
 import { foldedVariants } from './foldVariants'
 import { clipToWindow } from './layout/trimToWindow'
+import { statedByLinks, withWalkedSwaps } from './rearrangements'
 import { foldThreads } from './threadFold'
 
 import type { FoldPick } from './foldVariants'
@@ -99,6 +100,12 @@ export function foldedCut(
   } = {},
 ): FoldedCut {
   const walked = !!graph.paths?.length
+  // on a cut that picks, which holds every bubble under it whole, a
+  // rearrangement with a small piece at its breakpoint is read as one
+  const stated =
+    !walked && foldBelowBp > 0 && pick && graph.wholeBubbles
+      ? statedByLinks(graph, foldBelowBp)
+      : graph
   const threaded =
     foldsThreads(foldBelowBp, threads) &&
     graph.paths?.some(path => path.nodeIds.length > 0)
@@ -106,7 +113,7 @@ export function foldedCut(
       : undefined
   const variants =
     !walked && foldBelowBp > 0
-      ? foldedVariants(graph, foldBelowBp, {
+      ? foldedVariants(stated, foldBelowBp, {
           cut: true,
           wholeBubbles: graph.wholeBubbles,
           // only a cut of an anchored tier, whose text says it holds every
@@ -133,7 +140,10 @@ export function foldedCut(
             },
             hiddenSites: variants.hidden,
           }
-        : folded,
+        : // a fold to threads marks its own
+          walked && !threaded?.folded
+          ? withWalkedSwaps(folded)
+          : folded,
     foldedBelowBp: folded === graph ? undefined : foldBelowBp,
     foldRefusal: threaded?.folded === false ? threaded.reason : undefined,
     threadEvents: threaded?.folded ? threaded.events : undefined,

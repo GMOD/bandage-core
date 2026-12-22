@@ -138,9 +138,13 @@ export function keptArches(
     const line = routes[edge]
     const first = line?.[0]
     const last = line?.at(-1)
-    if (line && first && last && narrow(first, last)) {
+    // one over a swapped block at any width too, so that the two of a pair
+    // stand alike
+    const swapped = graph.edges[edge]?.swapped !== undefined
+    if (line && first && last && (swapped || narrow(first, last))) {
       const centre = (first.x + last.x) / 2
-      deletionRoutes[edge] = arch(centre, 0, 1, room(centre))
+      const width = Math.abs(last.x - first.x)
+      deletionRoutes[edge] = arch(centre, 0, 1, swapped ? width : room(centre))
     }
   }
   const nodePositions = { ...positions }

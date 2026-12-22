@@ -25,6 +25,7 @@ import {
   lengthsParted,
   sizeLabelCandidates,
   skipLabelCandidates,
+  swapLabelCandidates,
   unlabelledPlaceholders,
   walkLoops,
   openSkipLabelCandidates,
@@ -115,6 +116,13 @@ function turnCarried(
       : undefined
   }
 }
+
+const linkCarried =
+  (graph: Pick<Graph, 'edges' | 'nodes' | 'paths' | 'threadFold'>) =>
+  (index: number) => {
+    const edge = graph.edges[index]
+    return edge && linkHaplotypes(edge, graph)
+  }
 
 const GENE_PIN_DROP_PX = 18
 // a pin's name may share its reach with one other's, one above the line and
@@ -1058,6 +1066,33 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
       skipped.set(edge, skip.bp)
     }
   }
+  // two blocks read in swapped order are named so, and not by the bp of each
+  const swappedSkips = [...skipped.keys()].filter(
+    edge => m.graph?.edges[edge]?.swapped,
+  )
+  for (const edge of swappedSkips) {
+    skipped.delete(edge)
+  }
+  const swapInk =
+    m.labelsNodeSizes && swappedSkips.length > 0 ? batch() : undefined
+  const swapCandidates =
+    swapInk && m.graph
+      ? swapLabelCandidates({
+          midpoints: new Map(
+            [...skipMidpoints(swapInk, m.axisScale)].filter(([edge]) =>
+              swappedSkips.includes(edge),
+            ),
+          ),
+          edges: m.graph.edges,
+          carried: linkCarried(m.graph),
+          counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
+          axis: m.axisScale,
+          translateX,
+          translateY,
+          width,
+          height,
+        })
+      : []
   const skipInk = m.labelsNodeSizes && skipped.size > 0 ? batch() : undefined
   const skipCandidates =
     skipInk && m.graph
@@ -1155,12 +1190,12 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     )
       .filter(roomNow)
       .map(({ c }) => c)
-  // a rail's name says what the mark is, so it is thinned among the rails' names
-  // alone and stands before any length: ranked with the lengths, it gave way on
+  // a rail's name says what the mark is, as a swap's does, so it is thinned
+  // among those names alone and stands before any length: ranked with the lengths, it gave way on
   // a whole chromosome to those of reference nodes too short there to write one
   const lengthsShown = [
     ...withRoom(
-      inversionCandidates.toSorted(
+      [...inversionCandidates, ...swapCandidates].toSorted(
         (a, b) => (b.spanPx ?? 0) - (a.spanPx ?? 0) || compareIds(a.id, b.id),
       ),
     ),

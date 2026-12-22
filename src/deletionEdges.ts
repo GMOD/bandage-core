@@ -65,6 +65,20 @@ export const lineDeletionKey = (reference?: string) =>
 // haplotypes read backwards (util/edgeCurves.ts liftTurns)
 export const TURN_KEY = 'inversion'
 
+// What a key calls the two skips over neighbouring blocks some walk reads in
+// swapped order (rearrangements.ts), whose sequence it has
+export const SWAP_KEY = 'two blocks in swapped order'
+
+// What a hover over one of them says: the bp it passes over, and the bp of the
+// block it is swapped with, before it or after
+export const swapHoverText = (
+  bp: string,
+  other: string,
+  first: boolean,
+  reference?: string,
+) =>
+  `${bp} of ${reference ?? 'the reference'}, swapped with the ${other} ${first ? 'after' : 'before'} it`
+
 // What a hover over a skip says, in the key's words, with how many bp it skips
 // where it knows
 export const deletionHoverText = (bp: string | undefined, reference?: string) =>

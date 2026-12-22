@@ -7,7 +7,8 @@ import type { GraphKeySwatch } from '../graphKey'
 export type KeyMotifSwatch =
   // `open`: with one end in view, raised where the drawing ends. Not a kind of
   // its own, so a host that draws skips by keyMotif draws it
-  | { kind: 'skip'; ink: number; open?: true }
+  // `swap`: two side by side, over two blocks read in swapped order
+  | { kind: 'skip'; ink: number; open?: true; swap?: true }
   | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
   // a node off the reference as the drawing draws one: a piece of tube, `px`
@@ -83,6 +84,29 @@ function skipMotif(ink: number) {
         },
       ),
     ],
+  }
+}
+
+// two arches that share a foot, each narrower than one alone
+const SWAP_ARCH_PX = 14
+
+function swapMotif(ink: number) {
+  const middle = ARCH_RISE_PX / 3
+  const top = middle - ARCH_RISE_PX
+  const arch = (x: number) =>
+    stroke(
+      [
+        { x, y: middle },
+        { x: x + ARCH_SPREAD_PX, y: top },
+        { x: x + SWAP_ARCH_PX - ARCH_SPREAD_PX, y: top },
+        { x: x + SWAP_ARCH_PX, y: middle },
+      ],
+      { ink, curve: true, width: ARCH_STROKE_PX },
+    )
+  return {
+    width: 2 * SWAP_ARCH_PX,
+    blocks: [],
+    strokes: [arch(0), arch(SWAP_ARCH_PX)],
   }
 }
 
@@ -212,7 +236,9 @@ export const keyMotif = (swatch: KeyMotifSwatch): MotifShape =>
   swatch.kind === 'skip'
     ? swatch.open
       ? openSkipMotif(swatch.ink)
-      : skipMotif(swatch.ink)
+      : swatch.swap
+        ? swapMotif(swatch.ink)
+        : skipMotif(swatch.ink)
     : swatch.kind === 'turn'
       ? turnMotif(swatch.ink)
       : swatch.kind === 'tube'

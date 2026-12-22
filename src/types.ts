@@ -131,6 +131,15 @@ export interface SiteGroup {
   maxLength: number
 }
 
+// Two neighbouring blocks of the reference, `start` to `middle` and `middle` to
+// `end`
+export interface SwappedBlocks {
+  refName: string
+  start: number
+  middle: number
+  end: number
+}
+
 export interface GraphEdge {
   from: string
   to: string
@@ -166,6 +175,10 @@ export interface GraphEdge {
     haplotypes: number
     of?: number
   }
+  // set on a link over one of two neighbouring blocks of the reference that a
+  // walk taking it reads in swapped order, the second before the first
+  // (rearrangements.ts): it skips the block there and reads it elsewhere
+  swapped?: SwappedBlocks
   // set on a link withWalkEvents drew on a coarse cut for events rows of a
   // walk file: a skip of the reference, or a way into or out of the node of
   // the haplotypes' own sequence

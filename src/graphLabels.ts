@@ -1327,6 +1327,91 @@ export function skipLabelCandidates({
   return candidates
 }
 
+// What two blocks drawn in swapped order say, with the haplotypes that read
+// them so where the graph's walks tell
+export const SWAP_LABEL = 'swapped'
+export const swapCarriedText = (haplotypes: number) =>
+  `${SWAP_LABEL}, ${groupDigits(haplotypes)} hap.`
+// how far over the higher of the two arches the label's middle stands
+const SWAP_LABEL_RISE_PX = 9
+
+// One label for each pair of skips over two swapped blocks (GraphEdge.swapped),
+// between the two arches and clear of the higher, in place of the bp each
+// passes over, which would name a deletion
+export function swapLabelCandidates({
+  midpoints,
+  edges,
+  carried,
+  counts = true,
+  axis,
+  translateX,
+  translateY,
+  width,
+  height,
+}: Pick<
+  SizeLabelArgs,
+  'axis' | 'translateX' | 'translateY' | 'width' | 'height'
+> & {
+  midpoints: ReadonlyMap<number, Point>
+  edges: readonly Pick<GraphEdge, 'from' | 'swapped'>[]
+  // the haplotypes a link carries, where the graph's walks say
+  carried?: (edge: number) => number | undefined
+  counts?: boolean
+}) {
+  const pane = { width, height }
+  const pairs = new Map<string, number[]>()
+  for (const edge of midpoints.keys()) {
+    const blocks = edges[edge]?.swapped
+    if (blocks) {
+      const key = `${blocks.refName}:${blocks.start}-${blocks.middle}-${blocks.end}`
+      pairs.set(key, [...(pairs.get(key) ?? []), edge])
+    }
+  }
+  return [...pairs].flatMap(([key, links]): SizeLabelCandidate[] => {
+    const tops = links.map(edge => {
+      const at = midpoints.get(edge)!
+      return {
+        x: at.x * axis.scaleX + translateX,
+        y: at.y * axis.scaleY + translateY,
+      }
+    })
+    const middle = {
+      x: tops.reduce((sum, p) => sum + p.x, 0) / tops.length,
+      y: tops.reduce((least, p) => Math.min(least, p.y), Infinity),
+    }
+    if (!onPane(middle, pane)) {
+      return []
+    }
+    // a haplotype that reads the blocks swapped takes both links
+    const haplotypes = links
+      .map(edge => carried?.(edge) ?? 0)
+      .reduce((least, n) => Math.min(least, n), Infinity)
+    const text =
+      counts && haplotypes > 0 ? swapCarriedText(haplotypes) : SWAP_LABEL
+    const halfW = labelHalfWidth(text)
+    const { start, end } = edges[links[0]!]!.swapped!
+    const label = { key: `swap:${key}`, node: edges[links[0]!]!.from, text }
+    const at = { x: middle.x, y: middle.y - SWAP_LABEL_RISE_PX }
+    const xs = tops.map(p => p.x)
+    return [
+      {
+        id: label.key,
+        kept: false,
+        bp: end - start,
+        spanPx:
+          xs.reduce((a, b) => Math.max(a, b), -Infinity) -
+          xs.reduce((a, b) => Math.min(a, b), Infinity),
+        room: halfW,
+        middle,
+        along: [
+          { label: { ...label, ...at }, box: boxAt(halfW, at.x, at.y) },
+        ].filter(({ box }) => insideFrame(box, pane)),
+        own: piece => piece.edge !== undefined && links.includes(piece.edge),
+      },
+    ]
+  })
+}
+
 // Where along its line, from its foot, an open skip's label may stand, as
 // shares of what the line has over
 const OPEN_SKIP_SPOTS = [0, 0.25, 0.5, 0.75, 1]

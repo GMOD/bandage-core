@@ -226,6 +226,7 @@ export {
   deletionDrawing,
   deletionEdges,
   deletionHoverText,
+  swapHoverText,
   deletionKey,
   inversionHoverText,
 } from './deletionEdges'

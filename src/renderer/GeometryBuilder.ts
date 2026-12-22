@@ -2980,6 +2980,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           skip: true,
           span: arcPx,
           ...(arched ? { arch: true } : {}),
+          ...(edge.swapped ? { swapped: true as const } : {}),
           // on a picked cut, under the nodes: a kept skip's
           // open arch stands over the reference from feet that lie along it,
           // where drawn over the band they drew a black stretch each side

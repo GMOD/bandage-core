@@ -3,6 +3,7 @@ import { isBackbone } from './anchoredNodes'
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
 import {
+  SWAP_KEY,
   TURN_KEY,
   deletionEdges,
   deletionKey,
@@ -281,6 +282,10 @@ export function drawnMarks(
   const marks = {
     longSkip: false,
     archSkip: false,
+    // a skip over one of two blocks read in swapped order, plain or a lifted
+    // walk's lane
+    swappedSkip: false,
+    litSwappedSkip: false,
     // a deletion that runs past the window (layout/openSkips.ts)
     openSkip: false,
     // a lifted walk's lane along reference it skips, with both ends of the skip
@@ -426,7 +431,10 @@ export function drawnMarks(
     )
     for (const stroke of edgeCurves) {
       const { skip, arch, walk } = stroke
-      if (walk !== undefined) {
+      if (stroke.swapped && !foldedStrokes.has(stroke)) {
+        marks.swappedSkip = true
+        marks.litSwappedSkip ||= walk !== undefined
+      } else if (walk !== undefined) {
         marks.litSkip ||= !!skip && !!arch && !foldedStrokes.has(stroke)
       } else {
         const wide = wideSkip(stroke)
@@ -2171,6 +2179,23 @@ export function graphKey(
           ]
         : []
 
+  const swapEntries: GraphKeyEntry[] = o.marks.swappedSkip
+    ? [
+        entry('swap', SWAP_KEY, {
+          kind: 'skip',
+          swap: true,
+          // as the skips' row takes it: link grey where every skip is an arch,
+          // the deletion ink on a graph without walks
+          ink: o.marks.litSwappedSkip
+            ? THREAD_INK
+            : recoloured
+              ? fadedInk
+              : graph.paths?.length
+                ? EDGE_DEFAULT_COLOR
+                : skipInk,
+        }),
+      ]
+    : []
   const openSkipEntries: GraphKeyEntry[] = o.marks.openSkip
     ? [
         entry('open-skip', openSkipKey(reference), {
@@ -2310,7 +2335,11 @@ export function graphKey(
     {
       id: 'skips',
       group: 'Marks',
-      entries: [...(archUnder ? [] : skipEntries), ...openSkipEntries],
+      entries: [
+        ...(archUnder ? [] : skipEntries),
+        ...openSkipEntries,
+        ...swapEntries,
+      ],
     },
     { id: 'turns', group: 'Marks', entries: turnEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },

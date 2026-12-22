@@ -512,6 +512,33 @@ test('drawn marks read a skip stroked as its arch as arched, one long on screen 
   })
 })
 
+test('a skip over a swapped block is read as that and as no skip', () => {
+  const curve = (o: object) => ({
+    curves: [],
+    mark: 'deletion' as const,
+    thickness: 1,
+    color: 0,
+    skip: true,
+    swapped: true as const,
+    ...o,
+  })
+  const marks = (o: object) =>
+    drawnMarks([{ edgeCurves: [curve(o)], nodeStrokes: [] }])
+  for (const o of [{ span: 200 }, { span: 5 }, { span: 200, arch: true }]) {
+    expect(marks(o)).toMatchObject({
+      swappedSkip: true,
+      litSwappedSkip: false,
+      archSkip: false,
+      longSkip: false,
+      shortSkip: false,
+    })
+  }
+  expect(marks({ span: 200, arch: true, walk: 0 })).toMatchObject({
+    litSwappedSkip: true,
+    litSkip: false,
+  })
+})
+
 test("a hollow node's thickness is not a thickness the nodes vary by", () => {
   const stroke = (thickness: number, placeholder?: true) => ({
     points: [],
