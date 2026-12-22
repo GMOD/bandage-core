@@ -106,3 +106,23 @@ test('a point inside a box hits its node, and empty space none', () => {
   expect(tubeMapNodeAt(drawing, frame, sx, sy)).toBe(node.name)
   expect(tubeMapNodeAt(drawing, frame, -1e6, -1e6)).toBeNull()
 })
+
+test("a point on a box's edge hits its node, where the box is as far outside its tubes as the layout draws it: further where nodes are a base per character", () => {
+  const pads = (['log', 'identity'] as const).map(type => {
+    const drawing = tubeMapLayout(pggb(), {
+      nodes: { encoding: { width: { scale: { type } } } },
+    })!.tubeMap!
+    const frame = tubeMapFrame(drawing, view)
+    // the top node of its column, with nothing over it
+    const node = Object.values(drawing.layout.nodes)
+      .filter(n => n.order >= 0)
+      .reduce((top, n) => (n.y < top.y ? n : top))
+    const sx = frame.x(node.x + node.pixelWidth / 2)
+    const at = (px: number) =>
+      tubeMapNodeAt(drawing, frame, sx, frame.y(node.y - px))
+    expect(at(node.pad - 0.5)).toBe(node.name)
+    expect(at(node.pad + 0.5)).toBeNull()
+    return node.pad
+  })
+  expect(pads[1]).toBeGreaterThan(pads[0]!)
+})

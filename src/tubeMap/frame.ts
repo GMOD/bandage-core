@@ -1,5 +1,3 @@
-import { NODE_PAD } from '@jbrowse/tubemap-core'
-
 import { referenceKnots, warpX } from './warp'
 
 import type { TubeMapDrawing } from '../layout/tubeMapLayout'
@@ -62,10 +60,10 @@ export function tubeMapNodeAt(
   drawing.layout.nodes.forEach(node => {
     if (
       node.order >= 0 &&
-      x(node.x - NODE_PAD) <= sx &&
-      sx <= x(node.x + node.pixelWidth + NODE_PAD) &&
-      y(node.y - NODE_PAD) <= sy &&
-      sy <= y(node.y + node.contentHeight + NODE_PAD)
+      x(node.x - node.pad) <= sx &&
+      sx <= x(node.x + node.pixelWidth + node.pad) &&
+      y(node.y - node.pad) <= sy &&
+      sy <= y(node.y + node.contentHeight + node.pad)
     ) {
       hit = node.name
     }

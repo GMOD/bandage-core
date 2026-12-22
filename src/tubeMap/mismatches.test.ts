@@ -52,9 +52,9 @@ function node(layout: TubeMapLayout, name: string) {
 
 // the x the layout gives a base: the node's span plus 4 units of stroke each
 // side, divided evenly over its ten bases
-function baseX(layout: TubeMapLayout, name: string, pos: number) {
+function baseX(layout: TubeMapLayout, name: string, pos: number): unknown {
   const n = node(layout, name)
-  return n.x - 4 + (pos / 10) * (n.pixelWidth + 8)
+  return expect.closeTo(n.x - 4 + (pos / 10) * (n.pixelWidth + 8), 6)
 }
 
 test('a substitution spans its bases on the tube of the read that carries it', () => {

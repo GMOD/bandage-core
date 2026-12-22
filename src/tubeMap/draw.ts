@@ -1,6 +1,5 @@
 import { hollowMarkText, LENGTH_ONLY_TEXT } from '@gmod/gfa-tabix/text'
 import {
-  NODE_PAD,
   curvePaths,
   flattenPath,
   nodeOutlinePath,
@@ -205,8 +204,8 @@ function boxesOf(layout: TubeMapLayout): Box[] {
     .map(node => ({
       x0: node.x,
       x1: node.x + node.pixelWidth,
-      y0: node.y - NODE_PAD,
-      y1: node.y + node.contentHeight + NODE_PAD,
+      y0: node.y - node.pad,
+      y1: node.y + node.contentHeight + node.pad,
     }))
 }
 
@@ -324,8 +323,8 @@ export function tubeMapPicture({
               offReference: {
                 bp: own.length,
                 least: own.lengthSpan?.least ?? own.length,
-                y0: node.y - NODE_PAD,
-                y1: node.y + node.contentHeight + NODE_PAD,
+                y0: node.y - node.pad,
+                y1: node.y + node.contentHeight + node.pad,
               },
             }),
       })

@@ -30,8 +30,8 @@ importers:
         specifier: ^1.1.0
         version: 1.1.0
       '@jbrowse/tubemap-core':
-        specifier: ^7.0.0
-        version: 7.0.0
+        specifier: ^7.1.1
+        version: 7.1.1
     devDependencies:
       '@jbrowse/autogen':
         specifier: ^2.0.1
@@ -273,8 +273,8 @@ packages:
     resolution: {integrity: sha512-zToC0THd94TGr4cWMp9eOCRB8eeN004ncajZzVOoM8WEWV90YMTX5SX9zY6Nk1hhY7ASKWnfOmguXt7SoXaLzw==}
     engines: {node: '>=22'}
 
-  '@jbrowse/tubemap-core@7.0.0':
-    resolution: {integrity: sha512-v++yJPpc8d7MJ0u1nUfTkIA1jT/tZKzKkn25+0OpGpe49HwH5xFbvHBZfWRB8i18+NMT/M7WYQCkAY/smoQzTA==}
+  '@jbrowse/tubemap-core@7.1.1':
+    resolution: {integrity: sha512-S6jtSSB6TdbrUzGOfW6inJTaV2ME5lifhKeAG/cZ3sSwOxl6ensakniD00O+XszxXe6UfltXYza7Iv8oZ/obWA==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1498,7 +1498,7 @@ snapshots:
 
   '@jbrowse/quick-lru@8.0.0': {}
 
-  '@jbrowse/tubemap-core@7.0.0': {}
+  '@jbrowse/tubemap-core@7.1.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
