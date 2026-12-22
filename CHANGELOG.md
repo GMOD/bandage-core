@@ -1,3 +1,21 @@
+## [36.0.0](https://github.com/GMOD/bandage-core/compare/v35.2.1...v36.0.0) (2026-12-22)
+
+### Bug Fixes
+
+- A tube map box is hovered as far out as it is drawn, by each node's own `pad` from tubemap-core 7.1.1, which draws it 9 px outside its tubes where nodes are a base per character and 5 elsewhere ([6df1ad0](https://github.com/GMOD/bandage-core/commit/6df1ad0719e7f2d135a5a153028eb1656098efa6))
+
+  Mismatch positions in the tests are compared to within rounding, which 7.1's
+  spacing moved in the last digit.
+
+### Refactoring
+
+- Tubemap-core 7.0.0, whose tube maps draw smaller with fewer crossings; the nodes a box stands for are read from its `members`, and the box padding from `NODE_PAD`, where bandage-core worked out the merge again from the walks and had the 9 px written in ([20e5824](https://github.com/GMOD/bandage-core/commit/20e58244d6f15eea5c7f01a40867538c198f258a))
+
+  tubemap-core orders lanes by where tubes go as well as where they come from,
+  nests turns, takes skips over the reference and spaces nodes and columns
+  closer. The two tests that read tubes by their place in layout.tracks look them
+  up by id, as 7.0.0 orders tracks by where their tubes draw.
+
 ## [35.2.1](https://github.com/GMOD/bandage-core/compare/v35.2.0...v35.2.1) (2026-12-22)
 
 ### Bug Fixes
