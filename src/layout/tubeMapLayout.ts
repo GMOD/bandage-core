@@ -165,21 +165,6 @@ function tubeWidth(trackCount: number) {
   )
 }
 
-// The nodes tubemap-core turns around before it merges (straightenTrack):
-// those the first track reads in reverse before it reads them forward
-function straightened(first: InputTrack | undefined) {
-  const flipped = new Set<string>()
-  const forwards = new Set<string>()
-  for (const step of first?.sequence ?? []) {
-    if (!isReverse(step)) {
-      forwards.add(step)
-    } else if (!forwards.has(forward(step))) {
-      flipped.add(forward(step))
-    }
-  }
-  return flipped
-}
-
 interface BoxRuns {
   // box to the nodes it stands for, in the order the layout draws them
   members: Map<string, string[]>
@@ -187,48 +172,19 @@ interface BoxRuns {
   flipped: Set<string>
 }
 
-// Which nodes each box stands for. tubemap-core merges a run that every track
-// and primary read walks straight through into the run's first node, and gives
-// the rest no box. Each of the rest has one predecessor in its run, which a
-// walk visits just before it going the way the layout draws it, and just after
-// it going against. A run is kept only where its members add up to the box the
-// layout drew, so a merge this misreads leaves the box standing for its first
-// node alone.
-function mergedRuns(
-  graph: Graph,
-  layout: TubeMapLayout,
-  walks: readonly InputTrack[],
-): BoxRuns {
-  const flipped = straightened(walks[0])
-  const before = new Map<string, string>()
-  for (const { sequence, is_secondary } of walks) {
-    if (!is_secondary) {
-      sequence.forEach((step, i) => {
-        const id = forward(step)
-        const against = isReverse(step) !== flipped.has(id)
-        const neighbour = against ? sequence[i + 1] : sequence[i - 1]
-        if (!layout.nodeMap.has(id) && neighbour !== undefined) {
-          before.set(id, forward(neighbour))
-        }
-      })
-    }
-  }
-  const lengthOf = new Map(graph.nodes.map(n => [n.id, Math.max(1, n.length)]))
-  const after = new Map([...before].map(([node, prev]) => [prev, node]))
+// tubemap-core names the nodes each box stands for as steps, `-` before one it
+// draws against the node's own strand
+function boxRuns(layout: TubeMapLayout): BoxRuns {
   const members = new Map<string, string[]>()
-  for (const head of after.keys()) {
-    const index = layout.nodeMap.get(head)
-    if (index !== undefined) {
-      const run = [head]
-      for (let n = after.get(head); n !== undefined; n = after.get(n)) {
-        run.push(n)
-      }
-      const bp = run.reduce((sum, id) => sum + (lengthOf.get(id) ?? 0), 0)
-      if (bp === layout.nodes[index]!.sequenceLength) {
-        members.set(head, run)
-      }
+  const flipped = new Set<string>()
+  layout.nodes.forEach(node => {
+    if (node.members.length > 1) {
+      members.set(node.name, node.members.map(forward))
     }
-  }
+    for (const step of node.members.filter(isReverse)) {
+      flipped.add(forward(step))
+    }
+  })
   return { members, flipped }
 }
 
@@ -510,7 +466,7 @@ function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
   if (!layout) {
     return undefined
   }
-  const runs = mergedRuns(graph, layout, [...tracks, ...reads])
+  const runs = boxRuns(layout)
   return {
     layout,
     pathColors,

@@ -1,5 +1,6 @@
 import { hollowMarkText, LENGTH_ONLY_TEXT } from '@gmod/gfa-tabix/text'
 import {
+  NODE_PAD,
   curvePaths,
   flattenPath,
   nodeOutlinePath,
@@ -26,7 +27,6 @@ import {
 } from '../renderer/laneHeads'
 import { groupBy } from '../util/groups'
 import { weakMemo } from '../util/weakMemo'
-import { NODE_BOX_PAD } from './frame'
 import { tubeMapMismatches } from './mismatches'
 import { MAX_GAP_PX } from './warp'
 
@@ -205,8 +205,8 @@ function boxesOf(layout: TubeMapLayout): Box[] {
     .map(node => ({
       x0: node.x,
       x1: node.x + node.pixelWidth,
-      y0: node.y - NODE_BOX_PAD,
-      y1: node.y + node.contentHeight + NODE_BOX_PAD,
+      y0: node.y - NODE_PAD,
+      y1: node.y + node.contentHeight + NODE_PAD,
     }))
 }
 
@@ -324,8 +324,8 @@ export function tubeMapPicture({
               offReference: {
                 bp: own.length,
                 least: own.lengthSpan?.least ?? own.length,
-                y0: node.y - NODE_BOX_PAD,
-                y1: node.y + node.contentHeight + NODE_BOX_PAD,
+                y0: node.y - NODE_PAD,
+                y1: node.y + node.contentHeight + NODE_PAD,
               },
             }),
       })

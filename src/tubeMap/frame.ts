@@ -1,3 +1,5 @@
+import { NODE_PAD } from '@jbrowse/tubemap-core'
+
 import { referenceKnots, warpX } from './warp'
 
 import type { TubeMapDrawing } from '../layout/tubeMapLayout'
@@ -21,9 +23,6 @@ export interface TubeMapTransform {
 }
 
 const MIN_TUBE_Y_SCALE = 0.05
-
-// How far a node's box reaches past its tubes (tubemap-core's nodeOutlinePath)
-export const NODE_BOX_PAD = 9
 
 // y is px on either axis, so a stack of tubes taller than the pane squeezes to
 // fit it; making the pane taller gives the tubes back their width.
@@ -63,10 +62,10 @@ export function tubeMapNodeAt(
   drawing.layout.nodes.forEach(node => {
     if (
       node.order >= 0 &&
-      x(node.x - NODE_BOX_PAD) <= sx &&
-      sx <= x(node.x + node.pixelWidth + NODE_BOX_PAD) &&
-      y(node.y - NODE_BOX_PAD) <= sy &&
-      sy <= y(node.y + node.contentHeight + NODE_BOX_PAD)
+      x(node.x - NODE_PAD) <= sx &&
+      sx <= x(node.x + node.pixelWidth + NODE_PAD) &&
+      y(node.y - NODE_PAD) <= sy &&
+      sy <= y(node.y + node.contentHeight + NODE_PAD)
     ) {
       hit = node.name
     }

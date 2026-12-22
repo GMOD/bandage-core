@@ -159,6 +159,10 @@ P\talt#1#chr:0-41\t${alt}\t*`
 // given forwards or backwards.
 const MERGED: GraphSpec = { transform: [{ type: 'merge' }] }
 
+// the layout lists tracks as it draws them, top to bottom
+const byId = <T extends { id: number }>(tracks: readonly T[]) =>
+  tracks.toSorted((a, b) => a.id - b.id)
+
 function snp(alt: string, extra = '') {
   return walks('1+,2+,3+,4+,6+', alt, `${LINKS}${extra}`)
 }
@@ -399,7 +403,7 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
 
   test('tubes.encoding.strokeWidth sets a tube px wide, or as wide as the walks it stands for', () => {
     const widths = (spec: GraphSpec) =>
-      drawn(spec).layout.tracks.map(track => track.width)
+      byId(drawn(spec).layout.tracks).map(track => track.width)
     expect(
       new Set(widths({ tubes: { encoding: { strokeWidth: { value: 7 } } } })),
     ).toEqual(new Set([7]))
@@ -424,8 +428,10 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
 
   test("under tubes.stat 'route' every route states its count, a route of one walk 1, so on a log scale a tube is never thinner than one of fewer walks: a lone walk's route stated none and drew 15 px beside three walks' 8", () => {
     const routed = (strokeWidth: object) =>
-      drawn({ tubes: { stat: 'route', encoding: { strokeWidth } } }).layout
-        .tracks
+      byId(
+        drawn({ tubes: { stat: 'route', encoding: { strokeWidth } } }).layout
+          .tracks,
+      )
     const log = routed({ field: 'count', scale: { type: 'log' } })
     expect(log.map(track => track.count)).toEqual([1, 3, 1])
     const [one, three] = log.map(track => track.width)
