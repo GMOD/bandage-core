@@ -1047,6 +1047,77 @@ const widthRows = (g: Graph, s: Scene, o: Partial<GraphKeyOptions> = {}) =>
     )
     .flatMap(section => section.entries)
 
+type NodeWidth = NonNullable<
+  NonNullable<NonNullable<GraphSpec['nodes']>['encoding']>['strokeWidth']
+>
+const byWidth = (strokeWidth: NodeWidth): Scene => ({
+  spec: { nodes: { encoding: { strokeWidth } } },
+})
+const pxOf = ({ swatch }: GraphKeyEntry) =>
+  swatch?.kind === 'wedge'
+    ? [swatch.fromPx, swatch.toPx]
+    : swatch?.kind === 'width'
+      ? [swatch.px]
+      : []
+
+test.each<[string, NodeWidth, string[]]>([
+  ['length', { field: 'length' }, ['length 2 bp to 6 bp']],
+  ['haplotypes', { field: 'haplotypes' }, ['haplotypes 1 to 2']],
+  [
+    'depth on a log scale',
+    { field: 'depth', scale: { type: 'log' } },
+    ['depth 1 to 2'],
+  ],
+  [
+    'length in two classes',
+    {
+      field: 'length',
+      scale: { type: 'threshold', domain: [3], range: [2, 9] },
+    },
+    ['length under 3 bp', 'length 3 bp or more'],
+  ],
+  [
+    'length up to a stated end',
+    { field: 'length', scale: { domainMin: 0, domainMax: 4, range: [1, 9] } },
+    ['length 2 bp to 4 bp or more'],
+  ],
+])(
+  'nodes as thick as their %s are keyed at the thinnest and thickest drawn',
+  (_, channel, words) => {
+    const scene = byWidth(channel)
+    const rows = widthRows(graph, scene)
+    expect(rows.map(e => e.text)).toEqual(words)
+    const px = drawn(graph, scene).batch.nodeStrokes.map(n => 2 * n.thickness)
+    const keyed = rows.flatMap(pxOf)
+    expect(minOf(keyed)).toBeCloseTo(minOf(px))
+    expect(maxOf(keyed)).toBeCloseTo(maxOf(px))
+  },
+)
+
+test('nodes with no frequency have a bar of their own beside the wedge', () => {
+  const bare = { ...graph, paths: undefined }
+  const tagged = withFrequencies(bare, { v2: 0.25 })
+  const scene = byWidth({ field: 'frequency' })
+  const rows = widthRows(tagged, scene)
+  expect(rows.map(e => e.text)).toEqual(['AF 10% to 100%', 'no frequency'])
+  const { batch } = drawn(tagged, scene)
+  const v1 = tagged.nodes.find(n => n.name === 'v1')!.id
+  const { start } = batch.nodeStrokeRuns.get(v1)!
+  expect(pxOf(rows[1]!)).toEqual([2 * batch.nodeStrokes[start]!.thickness])
+})
+
+test('links as thick as the haplotypes that take them are keyed', () => {
+  const rows = widthRows(UNEVEN, {
+    spec: {
+      nodes: { encoding: { strokeWidth: { value: 6 } } },
+      links: { encoding: { strokeWidth: { field: 'haplotypes' } } },
+    },
+  })
+  expect(rows.map(e => [e.key, e.text])).toEqual([
+    ['link-width', 'haplotypes 1 to 2'],
+  ])
+})
+
 test('a compact key keys the nodes in one thickness entry, in the ink of the unlit nodes unfaded, where they vary in width, and none where they do not', () => {
   const s: Scene = { lift: lifting(graph, [ALT]), spec: LINKS_BY_WALKS }
   const faded = drawn(graph, s).batch.nodeStrokes.find(n => n.faded)!

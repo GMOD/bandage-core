@@ -12,7 +12,7 @@ import {
 import { EXON_COLOR } from './genes/exonOutline'
 import { offPathText } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
-import { LINK_ACCESSORS, nodeValue } from './grammar/fields'
+import { LINK_ACCESSORS, NODE_ACCESSORS, nodeValue } from './grammar/fields'
 import {
   binOf,
   compileWidthScale,
@@ -1041,9 +1041,12 @@ interface KeyClass {
   member: FieldValue
 }
 
+// What a colour's scale and a width's share of what names their classes
+type ClassScale = Pick<ColorScale | NumberScale, 'domain' | 'names' | 'unknown'>
+
 function thresholdClasses(
   field: string,
-  scale: ColorScale,
+  scale: ClassScale,
   values: readonly FieldValue[],
 ): KeyClass[] {
   const cuts = thresholdCuts(scale.domain)
@@ -1072,7 +1075,7 @@ function thresholdClasses(
 }
 
 function ordinalClasses(
-  scale: ColorScale,
+  scale: ClassScale,
   values: readonly FieldValue[],
 ): KeyClass[] {
   const domain = (scale.domain ?? []).map(String)
@@ -1128,6 +1131,72 @@ function classedEntries(
           ? [chip('none', `no ${fieldWords(field)}`, undefined)]
           : []),
       ]
+}
+
+// The thickness of marks by a field: the least and the most of it drawn as
+// one range, each class of a threshold or ordinal scale as a bar, and the
+// marks with no value for it as a bar of their own. A range ends where the
+// scale stops widening, at `5 kb or more`
+function widthsByField(
+  key: string,
+  field: string,
+  channel: NumberChannel,
+  values: readonly FieldValue[],
+  ink: number,
+): GraphKeyEntry[] {
+  const { scale = {} } = channel
+  const pxAt = compileWidthScale(scale)
+  const valued = values.filter(value => !lacksColorValue(scale.type, value))
+  const bar = (id: string, text: string, member: FieldValue) =>
+    entry(`${key}-${id}`, text, { kind: 'width', ink, px: pxAt(member) })
+  const classes =
+    scale.type === 'threshold'
+      ? thresholdClasses(field, scale, valued)
+      : scale.type === 'ordinal'
+        ? ordinalClasses(scale, valued)
+        : undefined
+  const lead = `${fieldWords(field)} `
+  const numbers = valued.map(Number)
+  const held = scale.clamp !== false && isContinuous(scale)
+  const least = minOf(numbers)
+  const most = maxOf(numbers)
+  const from = held ? Math.max(least, scale.domainMin ?? least) : least
+  const to = held ? Math.min(most, scale.domainMax ?? most) : most
+  const names = scale.names ?? []
+  const keyed =
+    valued.length === 0
+      ? []
+      : classes === undefined
+        ? [
+            {
+              ...(names.length > 0 ? { under: names.join(' to ') } : {}),
+              ...widthRangeEntry(
+                key,
+                {
+                  lead,
+                  ends: [
+                    `${fieldValueText(field, from)}${least < from ? ' or less' : ''}`,
+                    `${fieldValueText(field, to)}${most > to ? ' or more' : ''}`,
+                  ],
+                  fromPx: pxAt(from),
+                  toPx: pxAt(to),
+                },
+                ink,
+                channel,
+              ),
+            },
+          ]
+        : classes.length > CLASS_CHIPS
+          ? [entry(key, `${lead}in ${groupDigits(classes.length)} classes`)]
+          : classes.map(({ text, member }, i) =>
+              bar(String(i), `${lead}${text}`, member),
+            )
+  return [
+    ...keyed,
+    ...(valued.length < values.length
+      ? [bar('none', `no ${fieldWords(field)}`, undefined)]
+      : []),
+  ]
 }
 
 // The deepest and shallowest of the `shown` nodes, or every node, deepest
@@ -1824,6 +1893,24 @@ export function graphKey(
     nodeRange?.fromPx === linkRange.fromPx &&
     nodeRange.toPx === linkRange.toPx &&
     nodeRange.ends[1] === linkRange.ends[1]
+  const nodeField = nodeChannel.field
+  const nodeValues =
+    nodeField === undefined || linearDepth
+      ? []
+      : graph.nodes
+          .filter(n => !n.placeholder && (o.marks.nodes?.has(n.id) ?? true))
+          .map(n => NODE_ACCESSORS[nodeField](n, paint.fields))
+  const keyedByField =
+    drawsNodes && !linearDepth && nodeField !== undefined && o.marks.widthsVary
+  const fieldWidths = keyedByField
+    ? widthsByField(
+        'width',
+        nodeField,
+        nodeChannel,
+        nodeRange ? nodeValues.filter(v => v === undefined) : nodeValues,
+        keyInk(REFERENCE_RAMP_ALT_COLOR),
+      )
+    : []
   const nodeWidthEntries =
     drawsNodes &&
     nodeRange &&
@@ -1849,13 +1936,30 @@ export function graphKey(
         ]
       : []
   const nodeEntries = legended(
-    !counts ? [] : nodeWidthEntries,
-    o.spec.nodes?.encoding?.strokeWidth,
+    counts ? [...nodeWidthEntries, ...fieldWidths] : [],
+    nodeRange ? nodeChannel : { legend: nodeChannel.legend },
     'node-width',
   )
+  const linkField = linkChannel.field
+  const linkFieldWidths =
+    drawsNodes &&
+    !linksByWalks &&
+    !o.marks.ribbons &&
+    linkField !== undefined &&
+    o.marks.linkWidthsVary
+      ? widthsByField(
+          'link-width',
+          linkField,
+          linkChannel,
+          graph.edges.map((edge, i) =>
+            LINK_ACCESSORS[linkField](edge, i, paint.fields),
+          ),
+          keyInk(EDGE_DEFAULT_COLOR),
+        )
+      : []
   const linkEntries = legended(
-    !counts ? [] : linkWidthEntries,
-    o.spec.links?.encoding?.strokeWidth,
+    counts ? [...linkWidthEntries, ...linkFieldWidths] : [],
+    linksByWalks ? linkChannel : { legend: linkChannel.legend },
     'link-width',
   )
 
