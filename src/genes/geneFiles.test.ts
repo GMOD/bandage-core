@@ -206,6 +206,43 @@ test('genesFromText spans the transcripts of a GTF gene with no row of its own',
   })
 })
 
+test.each([
+  ['a gene row for each', ['gene', 'transcript', 'exon']],
+  ['transcripts and no gene row, as UCSC writes', ['transcript', 'exon']],
+  ['exons alone', ['exon']],
+])(
+  'one gene_id at two places in a GTF is a gene at each, given %s, not one over all between them',
+  (_, types) => {
+    const copy = (start: number, transcript: string) =>
+      types.map(type =>
+        gtf(type, start, start + 99, type === 'gene' ? undefined : transcript),
+      )
+    const genes = genesFromText(
+      [...copy(101, 'T1'), ...copy(5001, 'T1_dup1')].join('\n'),
+    )
+    expect(genes.map(g => [g.name, g.start, g.end, g.exons])).toEqual([
+      ['ABC', 100, 200, [{ start: 100, end: 200 }]],
+      ['ABC', 5000, 5100, [{ start: 5000, end: 5100 }]],
+    ])
+  },
+)
+
+test('one gene_id on both strands of a place is a gene on each', () => {
+  const minus = (line: string) => line.replace('\t+\t', '\t-\t')
+  const genes = genesFromText(
+    [
+      gtf('transcript', 101, 400, 'T1'),
+      gtf('exon', 101, 200, 'T1'),
+      minus(gtf('transcript', 301, 900, 'T2')),
+      minus(gtf('exon', 801, 900, 'T2')),
+    ].join('\n'),
+  )
+  expect(genes.map(g => [g.strand, g.start, g.end, g.exons])).toEqual([
+    [1, 100, 400, [{ start: 100, end: 200 }]],
+    [-1, 300, 900, [{ start: 800, end: 900 }]],
+  ])
+})
+
 test('genesFromText tells a BED3 file with CRLF line ends from GFF3', () => {
   expect(
     genesFromText(

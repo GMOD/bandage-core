@@ -83,13 +83,68 @@ const headsGene = ({ type, attrs }: Gff3Row) =>
     ? type !== 'exon' && type !== 'CDS'
     : /gene$/i.test(type))
 
+const TRANSCRIPT_TYPE = /(transcript|rna)$/i
+
+// The rows one `gene_id` names on a contig, apart by the places they lie at: a
+// GTF may give a gene's copies one id, and as one gene they spanned all the
+// sequence between them. A place is a run of overlapping gene rows on one
+// strand, or where the file has none, of transcripts, as mergeOverlappingByName
+// has it for BED. A row outside every place is one of the nearest's
+function placesOf(rows: Gff3Row[]) {
+  const genes = rows.filter(headsGene)
+  const stated = genes.length
+    ? genes
+    : rows.filter(r => TRANSCRIPT_TYPE.test(r.type))
+  const byTranscript = new Map<string, Gff3Row>()
+  for (const row of stated.length ? [] : rows) {
+    const key = `${row.strand}\t${row.attrs.get('transcript_id') ?? ''}`
+    const whole = byTranscript.get(key)
+    byTranscript.set(key, {
+      ...row,
+      start: Math.min(whole?.start ?? row.start, row.start),
+      end: Math.max(whole?.end ?? row.end, row.end),
+    })
+  }
+  const spans = stated.length ? stated : [...byTranscript.values()]
+  const places: {
+    start: number
+    end: number
+    strand: number
+    rows: Gff3Row[]
+  }[] = []
+  for (const { start, end, strand } of spans.toSorted(
+    (a, b) => a.start - b.start,
+  )) {
+    const open = places.findLast(p => p.strand === strand)
+    if (open && start < open.end) {
+      open.end = Math.max(open.end, end)
+    } else {
+      places.push({ start, end, strand, rows: [] })
+    }
+  }
+  if (places.length < 2) {
+    return [rows]
+  }
+  // bp between a row and a place, 0 where they overlap
+  const apart = (row: Gff3Row, p: { start: number; end: number }) =>
+    Math.max(0, p.start - row.end, row.start - p.end)
+  for (const row of rows) {
+    const onStrand = places.filter(p => p.strand === row.strand)
+    const near = (onStrand.length ? onStrand : places).reduce((best, p) =>
+      apart(row, p) < apart(row, best) ? p : best,
+    )
+    near.rows.push(row)
+  }
+  return places.map(p => p.rows).filter(members => members.length > 0)
+}
+
 /**
  * Genes from GFF3 or GTF lines
  *
  * GFF3 or GTF lines as genes: each top-level feature with the exons of every
  * transcript under it merged, found by climbing `Parent`, or by `gene_id` for a
- * line with neither `ID` nor `Parent`. A gene with no row of its own spans its
- * rows. A gene with no exons is one exon, its whole span. GFF's 1-based closed
+ * line with neither `ID` nor `Parent`, whose copies at places that do not
+ * overlap are a gene each. A gene with no row of its own spans its rows. A gene with no exons is one exon, its whole span. GFF's 1-based closed
  * spans become 0-based half-open.
  *
  * @category Genes and variants
@@ -125,18 +180,22 @@ export function genesFromGff3Lines(lines: Iterable<string>): GeneModel[] {
     }
     return id
   }
-  const groups = new Map<string, { top?: Gff3Row; rows: Gff3Row[] }>()
+  const groups = new Map<string, Gff3Row[]>()
   rows.forEach((row, i) => {
     const root = rootOf(row) ?? `#${i}`
     const key = `${row.refName}\t${root}`
-    const group = groups.get(key) ?? groups.set(key, { rows: [] }).get(key)!
-    group.rows.push(row)
-    if (!group.top && headsGene(row)) {
-      group.top = row
-    }
+    const group = groups.get(key) ?? groups.set(key, []).get(key)!
+    group.push(row)
   })
+  const byIdAlone = ({ attrs }: Gff3Row) =>
+    !attrs.has('ID') && !attrs.has('Parent')
   const genes: GeneModel[] = []
-  for (const [key, { top, rows: members }] of groups) {
+  for (const [key, members] of [...groups].flatMap(([k, group]) =>
+    (group.every(byIdAlone) ? placesOf(group) : [group]).map(
+      place => [k, place] as const,
+    ),
+  )) {
+    const top = members.find(headsGene)
     if (top && !GENE_TYPE.test(top.type)) {
       continue
     }
