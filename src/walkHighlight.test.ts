@@ -916,3 +916,61 @@ test("walks lifted under resolve.scale.color 'shared' take one scale: a hue each
     independent.walks.map(walk => [...new Set(walk.colors.values())]),
   )
 })
+
+// ref and alt over five 1 kb segments, alt with 2 kb more in the middle, each
+// on a contig of its own that starts where its W record says
+const SPANNED = [
+  ...['s1', 's2', 's3', 's4', 's5'].map(id => `S\t${id}\t*\tLN:i:1000`),
+  'S\tins\t*\tLN:i:2000',
+  ...['s1 s2', 's2 s3', 's3 s4', 's4 s5', 's2 ins', 'ins s3'].map(link => {
+    const [from, to] = link.split(' ')
+    return `L\t${from}\t+\t${to}\t+\t0M`
+  }),
+  'W\tref\t0\tchr\t10000\t15000\t>s1>s2>s3>s4>s5',
+  'W\talt\t1\tctgA\t70000\t77000\t>s1>s2>ins>s3>s4>s5',
+  'W\tinv\t1\tctgB\t30000\t35000\t<s5<s4<s3<s2<s1',
+].join('\n')
+
+test.each([
+  // the ramp's ends are the region's: s2 to s4 on ref, with ins on alt
+  ['chr:11000-14000', 'ref#0#chr', 'chr:11-14 kb (3 kb)'],
+  ['chr:11000-14000', 'alt#1#ctgA', 'ctgA:71-76 kb (5 kb)'],
+  // inv enters the region at s3's end and leaves it at s2's start, 1 kb from
+  // its own end
+  ['chr:11000-13000', 'inv#1#ctgB', 'ctgB:32-34 kb (2 kb)'],
+])(
+  'the key states the stretch the ramp runs over, the walk across %s: %s',
+  (region, name, scale) => {
+    const spanned = anchorGraph(gfaGraph(SPANNED), 'ref')
+    const color = { field: 'progress' as const }
+    const [walk] = walkLift(
+      spanned,
+      drawnSpec(spanned, {
+        walks: [{ name, encoding: { color } }],
+        data: { region },
+      }),
+    )!.walks
+    const key = walkKey(walk!)
+    expect(key.scale).toBe(scale)
+    // the whole walk is still there on hover
+    expect(key.hover).toMatch(/\((5|7) kb\)$/)
+    expect(key.gaps).toBe('')
+  },
+)
+
+test('a facet panel states the stretch its ramp runs over, and a cut that is the region states the walk', () => {
+  const spanned = anchorGraph(gfaGraph(SPANNED), 'ref')
+  const scaleOver = (region?: string) => {
+    const spec: GraphSpec = {
+      walks: [{ name: 'ref#0#chr' }],
+      ...(region ? { data: { region } } : {}),
+    }
+    const drawn = drawnSpec(spanned, spec)
+    const [panel] = facetLifts(spanned, walkLift(spanned, drawn)!, drawn)
+    return walkKey(panel!.walks[0]!)
+  }
+  expect(scaleOver('chr:11000-14000').scale).toMatch(/\(3 kb\)$/)
+  expect(scaleOver('chr:10000-15000')).toMatchObject({ hover: undefined })
+  expect(scaleOver('chr:10000-15000').scale).toMatch(/\(5 kb\)$/)
+  expect(scaleOver().scale).toMatch(/\(5 kb\)$/)
+})

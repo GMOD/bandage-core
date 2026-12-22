@@ -132,6 +132,9 @@ export interface LiftedWalk extends WalkHighlight {
   // the walk, and the stretch of its contig the scale they shade on runs
   // over, from the first piece's start to the last piece's end
   contigScale?: { walk: string; contig: string; start: number; end: number }
+  // the stretch of its contig a lane's progress ramp runs over where a region
+  // is stated: the lane's ends past it are flat, in the ramp's end colours
+  rampRange?: { contig: string; start: number; end: number }
 }
 
 // The values a lane channel's bar shows, evenly along it: a walk's start to its
@@ -629,7 +632,8 @@ function specRegion(spec: { data?: { region?: string } }) {
   }
 }
 
-// Progress re-based on the walk's own stretch over the region: 0 where its
+// The walk's own stretch over the region, as fractions of its progress, which
+// the ramp is re-based on: 0 where its
 // first step on a reference node in the region enters the region, 1 where its
 // last leaves it, so a walk cut to the region keeps its progress, and the
 // ramp spans the region however far the cut runs past it, as it spans a cut
@@ -641,7 +645,7 @@ function specRegion(spec: { data?: { region?: string } }) {
 // the region's own count. Unchanged where the walk steps on no such node, or
 // the spec states no region. The figure data's progress column stays the
 // walk's own, unbased: this is the ramp's, not a position.
-function regionProgress(
+function regionStretch(
   byId: Map<string, GraphNode>,
   walk: WalkHighlight,
   region: BpRegion | undefined,
@@ -678,7 +682,7 @@ function regionProgress(
       })
     }
   }
-  return hi > lo ? (t: number) => (t - lo) / (hi - lo) : (t: number) => t
+  return hi > lo ? { lo, hi } : undefined
 }
 
 // Each visit's value for the walk's field, through its compiled scale; a run
@@ -695,10 +699,12 @@ function laneColors(
   region?: BpRegion,
 ) {
   const colorAt = laneColorOf(channel)
-  const along =
+  const stretch =
     channel.field === 'progress'
-      ? regionProgress(byId, walk, region, backboneContigs(graph))
-      : (t: number) => t
+      ? regionStretch(byId, walk, region, backboneContigs(graph))
+      : undefined
+  const along = (t: number) =>
+    stretch ? (t - stretch.lo) / (stretch.hi - stretch.lo) : t
   const domain = positionDomainOf(channel)
   const places = domain ? referencePlaces(graph, byId, walk) : undefined
   const midpoints = graphFields(graph).midpoints
@@ -770,7 +776,24 @@ function laneColors(
     passColors,
     rampColors,
     ...(walkPasses ? { walkPasses } : {}),
+    ...rampRangeOf(walk, stretch),
   }
+}
+
+// The stretch of its contig a walk's ramp runs over, where that is less than
+// the walk's whole stretch of the cut
+function rampRangeOf(
+  { range, extent }: WalkHighlight,
+  stretch: { lo: number; hi: number } | undefined,
+): Pick<LiftedWalk, 'rampRange'> {
+  if (!range || !extent || !stretch || (stretch.lo <= 0 && stretch.hi >= 1)) {
+    return {}
+  }
+  const at = (t: number) =>
+    Math.round(extent.start + t * (extent.end - extent.start))
+  const start = Math.max(range.start, at(stretch.lo))
+  const end = Math.min(range.end, at(stretch.hi))
+  return end > start ? { rampRange: { contig: range.contig, start, end } } : {}
 }
 
 const placements = new WeakMap<Graph, ReturnType<typeof graphPlacement>>()

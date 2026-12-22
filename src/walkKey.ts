@@ -101,13 +101,16 @@ function gapsText(bp: LeftOut, walk: LiftedWalk, medium: KeyMedium) {
     .join('')
 }
 
-// The stretch of its contig the scale of the pieces of a walk lifted alone
-// runs over, as `contig:start-end (length)`
-const contigScaleText = ({
+// A stretch of a walk's contig, as `contig:start-end (length)`
+const stretchText = ({
   contig,
   start,
   end,
-}: NonNullable<LiftedWalk['contigScale']>) => rangeText(contig, start, end)
+}: {
+  contig: string
+  start: number
+  end: number
+}) => rangeText(contig, start, end)
 
 /**
  * The text of a highlighted haplotype's key: its coordinates, its length
@@ -116,7 +119,9 @@ const contigScaleText = ({
  * A lifted walk's key in words, for a legend row or a facet panel's title: the
  * bp of its steps not loaded and what its pieces leave out, and for a lane that
  * shades, the stretch its scale runs over as `contig:start-end unit (length)`, to
- * write under a short bar of that scale. A flat lane's stretch is `hover`.
+ * write under a short bar of that scale. Where a region is stated that is the
+ * walk's stretch across the region. The walk's whole stretch is `hover` where the
+ * scale's is another, or the lane is flat.
  *
  * @category Haplotypes
  */
@@ -126,13 +131,12 @@ export function walkKey(
   medium: KeyMedium = 'app',
 ) {
   const { field } = walk.encoding
-  const own = walk.range
-    ? rangeText(walk.range.contig, walk.range.start, walk.range.end)
-    : undefined
+  const own = walk.range ? stretchText(walk.range) : undefined
+  const ramped = walk.contigScale ?? walk.rampRange
   const scale =
     field === 'progress'
-      ? walk.contigScale
-        ? contigScaleText(walk.contigScale)
+      ? ramped
+        ? stretchText(ramped)
         : own
       : field === 'reference' && reference
         ? rangeText(reference.name, reference.start, reference.end)
@@ -160,7 +164,7 @@ export function piecesKey(
   return {
     gaps: gapsText(pieces.map(leftOutBp).reduce(leftOutSum), first, medium),
     pieces: `${pieces.length} pieces here`,
-    scale: first.contigScale ? contigScaleText(first.contigScale) : undefined,
+    scale: first.contigScale ? stretchText(first.contigScale) : undefined,
   }
 }
 
