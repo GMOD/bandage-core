@@ -1,3 +1,13 @@
+## [34.1.0](https://github.com/GMOD/bandage-core/compare/v34.0.0...v34.1.0) (2026-12-22)
+
+### Bug Fixes
+
+- The position ramp runs from the start of the reference drawn to its end, where a graph with no region ran it from the first node's middle to the last one's: nine 5 Mb nodes were keyed "3-43 Mb (40 Mb)" with the outer halves of the end nodes one flat colour, and a reference of one 700 kb node "350,001-350,001 (1 bp)", half red and half magenta. A drawing cut to a region is unchanged ([224a50f](https://github.com/GMOD/bandage-core/commit/224a50f3dd9a6686aab8f3adde2b4ec26a55dd0f))
+
+### Features
+
+- The fold keeps a large change made of several small alleles. Each allele was sized alone, so a 500 kb deletion through two 300 bp alleles folded away at 10 kb, in a coarse tier and in every cut a viewer folds. foldVariants now also keeps, of the routes through what it drops that reach the size by their own length or the reference they replace, the largest between each two places on the backbone, as gfa-to-tabix 6.4.0 does, which foldParity.test.ts holds it to ([1868545](https://github.com/GMOD/bandage-core/commit/186854561b32212129b607699e54829124816edf))
+
 ## [34.0.0](https://github.com/GMOD/bandage-core/compare/v33.7.0...v34.0.0) (2026-12-22)
 
 ### Bug Fixes
