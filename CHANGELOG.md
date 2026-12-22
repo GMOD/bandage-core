@@ -1,3 +1,40 @@
+## [34.3.0](https://github.com/GMOD/bandage-core/compare/v34.2.0...v34.3.0) (2026-12-22)
+
+### Bug Fixes
+
+- The key's swatch for a deletion that runs past the window is a `skip` with `open`, not a kind of its own, so a host that draws skips by keyMotif draws it: the new kind broke panbandage's and the plugin's typechecks ([49e7ded](https://github.com/GMOD/bandage-core/commit/49e7ded1fb9dd3cd74fd7921e0d90dd0b5f312e1))
+- An open skip's stroke has a mark of its own in figureData, 'skip', where 'node' had a reader that scales the nodes draw it as one: ggbandage drew the skip of 391 haplotypes at GSTM1 as a thick dark bar, as sequence is drawn ([5ddec9a](https://github.com/GMOD/bandage-core/commit/5ddec9a32871de9415a266b2640a0b6742e25554))
+
+### Features
+
+- A deletion that runs past the window is drawn as a skip that never comes down: up from where its haplotypes leave the reference, along the stretch they skip, level with the end of the drawn reference, labelled `skips 11.8 kb`, the part outside the window included. It was not drawn at all ([3ce3813](https://github.com/GMOD/bandage-core/commit/3ce3813980b2b7db921dd67c1268b82d0806d61a))
+
+  @jbrowse/graph-fold 5 gives each such walk a node to end on, of 0 bp where its
+  own sequence is under the fold's threshold. No layout places that node
+  (withoutOpenSkips), so it bends nothing; levelOpenSkips and archedOpenSkips give
+  it its line afterwards, nested where there are several, on whichever side of a
+  force layout's reference crosses least. The key has a row for it, and its hover
+  gives the stretch, its haplotypes and that it ends past the region's edge.
+
+  A departure past the window of which the graph lacks the fold's threshold or
+  more draws nothing, as a gap that large between two walk records does
+  (foldedEndKind). At chr10:46.80 Mb the 0.5 to 1.1 Mb the graph lacks are GRCh38
+  inverted in 28 of 29 haplotypes' own assemblies, which a node off the reference
+  would deny.
+
+  A force layout and the mean depth take a node off the reference that goes on
+  past the window at no more than an eighth of the reference's bp (drawnBpOf); its
+  label and hover keep its own.
+- The key counts the haplotypes that break off inside the drawing with nothing drawn past it: `347 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each` at chr1:2.60-2.68 Mb, where the arrows showed 111 of the 458 that go on past the window and nothing said there were more ([06fb20b](https://github.com/GMOD/bandage-core/commit/06fb20b1324cda76a362a061796487466ab23ce8))
+
+  A walk that departs past the window through the fold's threshold or more that
+  the graph lacks draws nothing (foldedEndKind). breaksInside keeps where each
+  leaves the reference drawn, from a cut and from runs, as threadFold.breaks, and
+  breaksText words them. A break within the threshold of the reference's edge is
+  none: at chr10:46.80 Mb 29 haplotypes break off 247 bp short of it, past the
+  region asked for.
+- FigureData's arrows table gives an inversion's open chevrons their arms' px, `chevronPx`, null for a solid head: a reader that draws from the table, as ggbandage does, had no way to tell them apart and drew each chevron as a small solid head ([9c48e27](https://github.com/GMOD/bandage-core/commit/9c48e27117a4f84abe9747525c2ea4db7220b109))
+
 ## [34.2.0](https://github.com/GMOD/bandage-core/compare/v34.1.0...v34.2.0) (2026-12-22)
 
 ### Features
