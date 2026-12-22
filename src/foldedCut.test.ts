@@ -239,7 +239,7 @@ test('a kept allele joined to the reference only through a small skip stays join
 // a 32,562 bp allele of HG03453 led only into a 161 bp run of HG01975, whose
 // way back ran through the allele, while s208850, linked into the allele's
 // last segment, reached the reference. Here x1 to x3, 900 bp, end into r1 and
-// r2, and y joins x3 to b
+// r2, which lead nowhere else and fold, and y joins x3 to b
 const LOOPED = `${WHOLE}
 S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
 S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0
@@ -264,13 +264,13 @@ test('a kept allele whose ends lead only into a run looping back into it stays j
   const cut = foldedCut(loadGraph(LOOPED, 'toy'), 500, {
     region: { start: 0, end: 3000 },
   })
-  expect(offReferenceNames(cut)).toEqual(['r1', 'r2', 'x1', 'x3', 'y'])
+  expect(offReferenceNames(cut)).toEqual(['x1', 'x3', 'y'])
   expect(pieces(cut.graph)).toBe(1)
 })
 
-// Two such alleles, each one's run looping into the other's middle: the ways
-// back from x's ends stop at w, and from w's ends at x. y and z reach the
-// middles from the reference; the fold keeps y, the lower id of the two
+// Two such alleles, each one's run looping into the other's middle. y reaches
+// x's middle from the reference and z reaches w's, so each is an allele's way
+// back
 const CROSSED = `${WHOLE}
 S\ta\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:0\tSR:i:0
 S\tb\t*\tLN:i:1000\tSN:Z:chr1\tSO:i:1000\tSR:i:0
@@ -311,7 +311,7 @@ test('two kept alleles whose ends lead only into runs looping into each other st
     region: { start: 0, end: 3000 },
   })
   expect(offReferenceNames(cut)).toContain('y')
-  expect(offReferenceNames(cut)).not.toContain('z')
+  expect(offReferenceNames(cut)).toContain('z')
   expect(pieces(cut.graph)).toBe(1)
 })
 

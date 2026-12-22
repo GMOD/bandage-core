@@ -684,6 +684,141 @@ test('a cut a viewer folds keeps the deletion through two small alleles', () => 
   expect(names(graph)).toEqual(['r1', 'r2', 'r3', 'x', 'y'])
 })
 
+// as CHAIN, with x and y 400 bp apart on one contig
+const ONE_CONTIG = CHAIN.map(line =>
+  line === seg('y', 'b#c', 0, 300, 2) ? seg('y', 'a#c', 700, 300, 1) : line,
+)
+const linked = (graph: Graph) => graph.edges.map(e => `${e.from}>${e.to}`)
+
+test('a large change keeps a small skip along its own contig', () => {
+  const whole = linked(rgfa(ONE_CONTIG))
+  expect(linked(foldVariants(rgfa(ONE_CONTIG), 10_000))).toEqual(whole)
+  const anchored = { ...rgfa(ONE_CONTIG), wholeBubbles: true }
+  for (const graph of [rgfa(ONE_CONTIG), anchored]) {
+    const pick = columnPick(10_000)
+    expect(linked(foldedCut(graph, 10_000, { pick }).graph)).toEqual(whole)
+  }
+})
+
+test('a big allele keeps the small skip its way back takes', () => {
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 100_000, 0),
+    seg('r2', 'ref#chr', 100_000, 100_000, 0),
+    seg('b', 'a#c', 0, 20_000, 1),
+    seg('x', 'a#c', 20_400, 300, 1),
+    link('r1', 'r2'),
+    link('r1', 'b'),
+    link('b', 'x'),
+    link('x', 'r2'),
+  ])
+  expect(linked(foldVariants(graph, 10_000))).toEqual(linked(graph))
+})
+
+// b and d, 400 bp apart on one contig, stand on either side of r2, whose 500 kb
+// only the link between them skips
+test('a small skip stays where its ends are far apart without it', () => {
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 100_000, 0),
+    seg('r2', 'ref#chr', 100_000, 500_000, 0),
+    seg('r3', 'ref#chr', 600_000, 100_000, 0),
+    seg('b', 'a#c', 0, 20_000, 1),
+    seg('d', 'a#c', 20_400, 20_000, 1),
+    link('r1', 'r2'),
+    link('r2', 'r3'),
+    link('r1', 'b'),
+    link('b', 'r2'),
+    link('r2', 'd'),
+    link('d', 'r3'),
+    link('b', 'd'),
+  ])
+  expect(linked(foldVariants(graph, 10_000))).toEqual(linked(graph))
+  expect(linked(foldVariants(graph, 1000))).toEqual(linked(graph))
+})
+
+// x is the shorter way from b's end to the reference, but only by going into it
+// and out again by its start, which no haplotype does: y's end is the way
+test('a way back leaves a segment by its other side', () => {
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 100_000, 0),
+    seg('r2', 'ref#chr', 100_000, 100_000, 0),
+    seg('r3', 'ref#chr', 200_000, 100_000, 0),
+    seg('b', 'a#c', 0, 20_000, 1),
+    seg('x', 'b#c', 0, 300, 1),
+    seg('y', 'c#c', 0, 900, 1),
+    link('r1', 'r2'),
+    link('r2', 'r3'),
+    link('r1', 'b'),
+    link('b', 'x'),
+    link('x', 'r2', '-'),
+    link('x', 'y'),
+    link('y', 'r3'),
+  ])
+  expect(names(foldVariants(graph, 10_000))).toEqual(names(graph))
+})
+
+// each step through a segment of no length costs nothing, and the way back from
+// it ran round its own link forever
+test('a segment of no length that links to itself folds', () => {
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 1000, 0),
+    seg('r2', 'ref#chr', 1000, 1000, 0),
+    seg('b', 'a#c', 0, 200, 1),
+    seg('x', 'b#c', 0, 0, 1),
+    seg('y', 'b#c', 0, 30, 1),
+    link('r1', 'r2'),
+    link('r1', 'b'),
+    link('b', 'x'),
+    link('x', 'x'),
+    link('x', 'y'),
+    link('y', 'r2'),
+  ])
+  expect(names(foldVariants(graph, 100))).toEqual(names(graph))
+})
+
+// from b on, x and z are the shorter side of each small variant, and h runs on
+// by itself to the reference, so it is the way back and merges
+test('of two ways back, the one that changes sequence less is kept', () => {
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 100_000, 0),
+    seg('r2', 'ref#chr', 100_000, 100_000, 0),
+    seg('b', 'a#c', 0, 20_000, 1),
+    seg('h1', 'h#c', 0, 20, 1),
+    seg('h2', 'h#c', 20, 500, 1),
+    seg('h3', 'h#c', 520, 20, 1),
+    seg('x', 'x#c', 0, 1, 1),
+    seg('z', 'z#c', 0, 1, 1),
+    link('r1', 'r2'),
+    link('r1', 'b'),
+    link('b', 'h1'),
+    link('h1', 'h2'),
+    link('h2', 'h3'),
+    link('h3', 'r2'),
+    link('b', 'x'),
+    link('x', 'h2'),
+    link('h2', 'z'),
+    link('z', 'r2'),
+  ])
+  expect(names(foldVariants(graph, 10_000))).toEqual(['b', 'h1', 'r1', 'r2'])
+})
+
+test('a small deletion inside a big allele folds', () => {
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 100_000, 0),
+    seg('r2', 'ref#chr', 100_000, 100_000, 0),
+    seg('b1', 'a#c', 0, 20_000, 1),
+    seg('b2', 'a#c', 20_000, 400, 1),
+    seg('b3', 'a#c', 20_400, 20_000, 1),
+    link('r1', 'r2'),
+    link('r1', 'b1'),
+    link('b1', 'b2'),
+    link('b2', 'b3'),
+    link('b1', 'b3'),
+    link('b3', 'r2'),
+  ])
+  expect(names(foldVariants(graph, 10_000))).toEqual(['b1', 'r1', 'r2'])
+  expect(linked(foldVariants(graph, 10_000))).toHaveLength(3)
+})
+
 test('an insertion of twenty small alleles stays, whole', () => {
   const alleles = Array.from({ length: 20 }, (_, i) => `a${i}`)
   const run = ['r1', ...alleles, 'r2']
@@ -696,6 +831,34 @@ test('an insertion of twenty small alleles stays, whole', () => {
   ])
   expect(names(foldVariants(graph, 18_000))).toEqual([...run].sort())
   expect(names(foldVariants(graph, 18_001))).toEqual(['r1'])
+})
+
+// as at dog chr13:37.5-41.0 Mb, a jump one haplotype makes: b, small itself, is
+// the largest site where it meets the reference, and the 500 kb deletion runs on
+// from it through y
+test('a pick that keeps a small allele keeps the deletion that runs through it', () => {
+  const graph = {
+    ...rgfa([
+      seg('r1', 'ref#chr', 0, 100_000, 0),
+      seg('r2', 'ref#chr', 100_000, 100, 0),
+      seg('r3', 'ref#chr', 100_100, 500_000, 0),
+      seg('r4', 'ref#chr', 600_100, 100_000, 0),
+      seg('b', 'a#c', 0, 9000, 1),
+      seg('y', 'b#c', 0, 600, 1),
+      link('r1', 'r2'),
+      link('r2', 'r3'),
+      link('r3', 'r4'),
+      link('r1', 'b'),
+      link('b', 'r3'),
+      link('b', 'y'),
+      link('y', 'r4'),
+    ]),
+    wholeBubbles: true,
+  }
+  for (const pick of [undefined, columnPick(15_000)]) {
+    const cut = foldedCut(graph, 15_000, { pick }).graph
+    expect(names(cut)).toEqual(expect.arrayContaining(['b', 'y']))
+  }
 })
 
 test('of two routes between the same two places, the fold keeps one', () => {

@@ -9,8 +9,8 @@ runs:
       shell: bash
       working-directory: ${{ runner.temp }}
       env:
-        VERSION: v6.4.0
-        SHA256: 3275152bfc357ebfab12c032948fa59bb971fb9f9fae774603e430c007e7460a
+        VERSION: v6.4.1
+        SHA256: b1d14d41fcba515e019376eeafa842e69a44437c7a547d4a8499ce77df22d1a7
       run: |
         asset=gfa-to-tabix-x86_64-unknown-linux-musl
         curl -fsSLO "https://github.com/GMOD/gfa-to-tabix/releases/download/$VERSION/$asset.tar.gz"
