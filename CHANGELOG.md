@@ -1,3 +1,11 @@
+## [34.3.1](https://github.com/GMOD/bandage-core/compare/v34.3.0...v34.3.1) (2026-12-22)
+
+### Bug Fixes
+
+- The fold no longer cuts the changes it keeps, as gfa-to-tabix 6.4.1 folds. A link that skips less than the fold's size along one sequence off the reference stays where the drawing would not join its two ends within that size without it, and the way back from a large allele goes into each segment by one end and out by the other, as a haplotype does. Before, cattle's 62 kb insertion at chr2:132,589,153 was in no view, and in HPRC 159 ends of alleles of 10 kb or more were drawn 10 kb or more from the nearest place the graph lets them land ([e18b891](https://github.com/GMOD/bandage-core/commit/e18b8915cb533c4985c932f2b4d42cde1b10c8f1))
+
+  Of several ways back the fold takes the one that changes sequence the fewest times, then the shortest. The routes through several small alleles are searched before a cut's pick, its reread sites and its open ends are kept, so that keeping a small allele only ever adds: a 3.5 Mb jump one dog haplotype makes from chr13:37.5 Mb went where the pick kept one of the two small alleles it runs through. A segment of no length that links to itself no longer hangs the fold.
+
 ## [34.3.0](https://github.com/GMOD/bandage-core/compare/v34.2.0...v34.3.0) (2026-12-22)
 
 ### Bug Fixes
