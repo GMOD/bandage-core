@@ -17,8 +17,10 @@ import type { Graph, GraphEdge, GraphNode, HiddenSite } from './types'
 // the shortest way back to the backbone. A way back stops at what is kept,
 // which can be the allele it started from, so a kept piece left apart from the
 // backbone also keeps the way back from the segment beside it nearest the
-// backbone (`strandedExits`). Nothing big is cut loose and everything else
-// goes, however tangled. Folding bubble by bubble stalls in a tangle: at
+// backbone (`strandedExits`). Alleles too small on their own can make a route
+// through several of them that is large, and the fold keeps the largest between
+// each two places on the backbone (`largeRoutes`). Nothing big is cut loose and
+// everything else goes, however tangled. Folding bubble by bubble stalls in a tangle: at
 // bovine DEFB it left 98 alleles under 50 kb that this removes.
 //
 // Kept segments keep their ids. A run of one allele's segments that no kept
@@ -169,6 +171,9 @@ export function foldedVariants(
   }
   for (const from of strandedExits(nodes, links, kept, dist)) {
     keepWayBack(from)
+  }
+  for (const i of largeRoutes(nodes, links, kept, belowBp)) {
+    kept[i] = 1
   }
 
   const keeps = edges.map((_, k) => {
@@ -716,6 +721,138 @@ function nearestOutside(
     }
   }
   return best
+}
+
+// The shortest way back to the backbone from a segment left by one side, past
+// the segment itself: its bp, the kept segment and side it lands on, and the
+// state it leaves by next. A state is 2 * a segment, + 1 where left by its end
+interface WayBack {
+  bp: number
+  to: number
+  toSide: Side
+  next: number | undefined
+}
+
+const stateOf = (i: number, side: Side) => 2 * i + (side === 'e' ? 1 : 0)
+const segmentOf = (state: number) => state >> 1
+const sideOf = (state: number): Side => (state % 2 ? 'e' : 's')
+const bySide = (a: Side, b: Side) => (a === b ? 0 : a === 's' ? -1 : 1)
+
+// Ties go to the lower landing, then the lower next segment, by name, so the
+// choice is the same for any order nodes arrive in
+function waysBack(nodes: GraphNode[], links: Link[][], kept: Uint8Array) {
+  const names = (a: number, b: number) => cmp(nodes[a]!.name, nodes[b]!.name)
+  const order = (a: WayBack, b: WayBack) =>
+    a.bp - b.bp ||
+    names(a.to, b.to) ||
+    bySide(a.toSide, b.toSide) ||
+    (a.next === undefined || b.next === undefined
+      ? Number(a.next !== undefined) - Number(b.next !== undefined)
+      : names(segmentOf(a.next), segmentOf(b.next)) ||
+        bySide(sideOf(a.next), sideOf(b.next)))
+  const ways: (WayBack | undefined)[] = Array.from({ length: 2 * nodes.length })
+  const heap = new MinHeap<[number, WayBack]>(([, a], [, b]) => a.bp - b.bp)
+  const offer = (state: number, way: WayBack) => {
+    const held = ways[state]
+    if (!held || order(way, held) < 0) {
+      ways[state] = way
+      heap.push([state, way])
+    }
+  }
+  links.forEach((at, i) => {
+    if (!kept[i]) {
+      for (const { other, side, otherSide } of at) {
+        if (kept[other]) {
+          offer(stateOf(i, side), {
+            bp: 0,
+            to: other,
+            toSide: otherSide,
+            next: undefined,
+          })
+        }
+      }
+    }
+  })
+  for (let top = heap.pop(); top !== undefined; top = heap.pop()) {
+    const [state, way] = top
+    if (ways[state] !== way) {
+      continue
+    }
+    // what leads into this segment by its other side
+    const i = segmentOf(state)
+    const bp = way.bp + nodes[i]!.length
+    for (const { other, side, otherSide } of links[i]!) {
+      if (side !== sideOf(state) && !kept[other]) {
+        offer(stateOf(other, otherSide), { ...way, bp, next: state })
+      }
+    }
+  }
+  return ways
+}
+
+// The segments of routes that leave the backbone, run through alleles the fold
+// drops one by one, and rejoin it `belowBp` or more on, or are that long
+// themselves: a 500 kb deletion through two 300 bp alleles. The longest route
+// through a tangle is intractable, so a route is a segment and its shortest way
+// back from each side. Each small variant inside a long insertion makes a route
+// as long between the same two places, so the largest between each two is kept
+function largeRoutes(
+  nodes: GraphNode[],
+  links: Link[][],
+  kept: Uint8Array,
+  belowBp: number,
+) {
+  const ways = waysBack(nodes, links, kept)
+  const largest = new Map<
+    string,
+    { size: number; middle: number; route: Set<number> }
+  >()
+  nodes.forEach((node, i) => {
+    const a = ways[stateOf(i, 's')]
+    const b = ways[stateOf(i, 'e')]
+    if (!a || !b) {
+      return
+    }
+    const [from, to] = [nodes[a.to]!, nodes[b.to]!]
+    if (!isBackbone(from) || !isBackbone(to)) {
+      return
+    }
+    const between =
+      from.stable.refName === to.stable.refName
+        ? Math.abs(
+            position(from.stable, from, a.toSide) -
+              position(to.stable, to, b.toSide),
+          )
+        : 0
+    const size = Math.max(node.length + a.bp + b.bp, between)
+    if (size < belowBp) {
+      return
+    }
+    const ends = [stateOf(a.to, a.toSide), stateOf(b.to, b.toSide)]
+      .sort((x, y) => x - y)
+      .join(' ')
+    const held = largest.get(ends)
+    if (
+      held &&
+      (size < held.size ||
+        (size === held.size && cmp(node.name, nodes[held.middle]!.name) > 0))
+    ) {
+      return
+    }
+    const route = new Set([i])
+    for (let { next } of [a, b]) {
+      while (next !== undefined) {
+        // two ways back that share a segment count its bp twice
+        if (route.has(segmentOf(next))) {
+          return
+        }
+        route.add(segmentOf(next))
+        next = ways[next]!.next
+      }
+    }
+    largest.set(ends, { size, middle: i, route })
+  })
+  return new Set([...largest.values()].flatMap(({ route }) => [...route]))
 }
 
 // For each kept piece that no kept link joins to the backbone, the segment

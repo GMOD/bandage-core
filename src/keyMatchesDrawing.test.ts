@@ -140,10 +140,12 @@ test('a reference in two walk records is drawn whole and unfolded, and the refus
   )
 })
 
-test('the hidden line holds the reference a hidden site spans, though each of its alleles is short', async () => {
+// x and y, 300 bp each, one after the other between s1 and s3, either side of
+// s2's 500 kb, on an anchored tier's cut folded at 10 kb
+const chained = (more: string[]) => {
   const at = (name: string, sn: string, so: number, sr: number, bp: number) =>
     `S\t${name}\t*\tLN:i:${bp}\tSN:Z:${sn}\tSO:i:${so}\tSR:i:${sr}`
-  const { data } = await drawn(
+  return drawn(
     [
       'H\tVN:Z:1.0\twb:i:1',
       at('s1', 'chr1', 0, 0, 100_000),
@@ -151,10 +153,29 @@ test('the hidden line holds the reference a hidden site spans, though each of it
       at('s3', 'chr1', 600_000, 0, 100_000),
       at('x', 'HG1#1#c', 0, 1, 300),
       at('y', 'HG2#1#c', 0, 2, 300),
-      ...links(['s1>s2', 's2>s3', 's1>x', 'x>y', 'y>s3']),
+      ...links(['s1>s2', 's2>s3', 's1>x', 'x>y', 'y>s3', ...more]),
     ],
     { transform: [{ type: 'fold', threshold: 10_000 }] },
   )
+}
+
+test('a 500 kb deletion through two short alleles is drawn, and nothing is hidden', async () => {
+  const { data, graph } = await chained([])
+  expect(graph.nodes.map(n => n.name).toSorted()).toEqual([
+    's1',
+    's2',
+    's3',
+    'x',
+    'y',
+  ])
+  expect(keyText(data).filter(text => text.includes('hidden'))).toEqual([])
+})
+
+test('the hidden line holds the reference a hidden site spans, though each of its alleles is short', async () => {
+  // x and y also land beside s2, so each one's shortest ways back make a small
+  // insertion, and the fold hides the site
+  const { data, graph } = await chained(['x>s2', 's2>y'])
+  expect(graph.nodes.map(n => n.name)).toEqual(['s1'])
   const hidden = keyText(data).filter(text => text.includes('hidden'))
   expect(hidden).toEqual(['1 variant under 510 kb hidden'])
 })

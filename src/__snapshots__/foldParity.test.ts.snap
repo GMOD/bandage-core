@@ -1,5 +1,20 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`golden folds > a large route through small alleles 1`] = `
+"H	VN:Z:1.0
+S	r1	*	LN:i:1000	SN:Z:ref#chr	SO:i:0	SR:i:0
+S	r2	*	LN:i:2000	SN:Z:ref#chr	SO:i:1000	SR:i:0
+S	r4	*	LN:i:1000	SN:Z:ref#chr	SO:i:3000	SR:i:0
+S	x	*	LN:i:10	SN:Z:a#chr	SO:i:0	SR:i:1
+S	y	*	LN:i:10	SN:Z:b#chr	SO:i:0	SR:i:2
+L	r1	+	r2	+	0M
+L	r2	+	r4	+	0M
+L	r1	+	x	+	0M
+L	x	+	y	+	0M
+L	y	+	r4	+	0M
+"
+`;
+
 exports[`golden folds > a link stated twice 1`] = `
 "H	VN:Z:1.0
 S	r1	*	LN:i:1000	SN:Z:ref#chr	SO:i:0	SR:i:0

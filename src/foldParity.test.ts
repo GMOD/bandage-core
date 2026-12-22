@@ -305,6 +305,25 @@ const GOLDEN = {
     link('x2', '-', 'x1', '-'),
     link('x1', '-', 'r3', '+'),
   ]),
+  // r1>x>y>r4 skips 2 kb through two 10 bp alleles, y's stand-in z making a
+  // second route between the same two places
+  'a large route through small alleles': gfa([
+    segment('r1', 'ref#chr', 0, 1000, 0),
+    segment('r2', 'ref#chr', 1000, 1000, 0),
+    segment('r3', 'ref#chr', 2000, 1000, 0),
+    segment('r4', 'ref#chr', 3000, 1000, 0),
+    segment('x', 'a#chr', 0, 10, 1),
+    segment('y', 'b#chr', 0, 10, 2),
+    segment('z', 'c#chr', 0, 10, 2),
+    link('r1', '+', 'r2', '+'),
+    link('r2', '+', 'r3', '+'),
+    link('r3', '+', 'r4', '+'),
+    link('r1', '+', 'x', '+'),
+    link('x', '+', 'y', '+'),
+    link('y', '+', 'r4', '+'),
+    link('x', '+', 'z', '+'),
+    link('z', '+', 'r4', '+'),
+  ]),
   // a 4 kb allele whose second segment a kept link leaves: it merges into
   // two runs, and the backbone either side of it into one each
   'run merging': gfa([

@@ -655,3 +655,77 @@ test('a cut fold with a pick says how wide its columns were, and only a cut of a
   expect(contig.variantFold).toEqual({ belowBp: 1000 })
   expect(names(contig)).toEqual(names(foldedCut(rgfa(COLUMNS), 1000).graph))
 })
+
+// r1>x>y>r3 skips r2's 500 kb, and x and y are 300 bp each
+const CHAIN = [
+  seg('r1', 'ref#chr', 0, 100_000, 0),
+  seg('r2', 'ref#chr', 100_000, 500_000, 0),
+  seg('r3', 'ref#chr', 600_000, 100_000, 0),
+  seg('x', 'a#c', 0, 300, 1),
+  seg('y', 'b#c', 0, 300, 2),
+  link('r1', 'r2'),
+  link('r2', 'r3'),
+  link('r1', 'x'),
+  link('x', 'y'),
+  link('y', 'r3'),
+]
+
+test('a deletion through two small alleles stays, whole', () => {
+  const all = ['r1', 'r2', 'r3', 'x', 'y']
+  expect(names(foldVariants(rgfa(CHAIN), 10_000))).toEqual(all)
+  expect(names(foldVariants(rgfa(CHAIN), 500_000))).toEqual(all)
+  expect(names(foldVariants(rgfa(CHAIN), 500_001))).toEqual(['r1'])
+})
+
+test('a cut a viewer folds keeps the deletion through two small alleles', () => {
+  const { graph } = foldedCut(loadGraph(CHAIN.join('\n'), 'chain'), 10_000, {
+    region: { start: 0, end: 700_000 },
+  })
+  expect(names(graph)).toEqual(['r1', 'r2', 'r3', 'x', 'y'])
+})
+
+test('an insertion of twenty small alleles stays, whole', () => {
+  const alleles = Array.from({ length: 20 }, (_, i) => `a${i}`)
+  const run = ['r1', ...alleles, 'r2']
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 100_000, 0),
+    seg('r2', 'ref#chr', 100_000, 100_000, 0),
+    ...alleles.map(a => seg(a, `${a}#c`, 0, 900, 1)),
+    link('r1', 'r2'),
+    ...run.slice(1).map((b, i) => link(run[i]!, b)),
+  ])
+  expect(names(foldVariants(graph, 18_000))).toEqual([...run].sort())
+  expect(names(foldVariants(graph, 18_001))).toEqual(['r1'])
+})
+
+test('of two routes between the same two places, the fold keeps one', () => {
+  // z stands in for y, so the 500 kb are skipped two ways, and x's own way back
+  // is the shorter, by z
+  const graph = rgfa([
+    ...CHAIN,
+    seg('z', 'c#c', 0, 200, 1),
+    link('x', 'z'),
+    link('z', 'r3'),
+  ])
+  expect(names(foldVariants(graph, 10_000))).toEqual([
+    'r1',
+    'r2',
+    'r3',
+    'x',
+    'z',
+  ])
+})
+
+test('a route that turns back through a segment is not sized by it twice', () => {
+  const graph = rgfa([
+    seg('r1', 'ref#chr', 0, 1000, 0),
+    seg('r2', 'ref#chr', 1000, 1000, 0),
+    seg('x', 'a#c', 0, 60, 1),
+    seg('y', 'b#c', 0, 10, 1),
+    link('r1', 'r2'),
+    link('r1', 'x'),
+    link('x', 'y'),
+    link('y', 'y', '+', '-'),
+  ])
+  expect(names(foldVariants(graph, 100))).toEqual(['r1'])
+})
