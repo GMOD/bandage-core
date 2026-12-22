@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 
-import { tubeMapLayout } from '../layout/tubeMapLayout'
+import { pathSteps, tubeMapLayout } from '../layout/tubeMapLayout'
 import { loadGraph } from '../pipeline'
 import { bundleRoutes } from './bundle'
 import { deviationMarks } from './deviations'
@@ -245,6 +245,92 @@ test('a smaller inversion folds, marked as one', () => {
   expect(folded.deviations.get('inv')).toEqual([
     { start: 100, end: 101, bp: 1, inverted: true },
   ])
+})
+
+const strandedSteps = (graph: Graph, walk: string) =>
+  pathSteps(graph)[graph.paths!.findIndex(p => p.name === walk)]!.map(
+    s => `${s.node.name}${s.strand}`,
+  )
+
+test('a walk stored in reverse folds as the same walk stored forward, read backwards', () => {
+  const extra = { xa: 1, za: 1, ins: 80 }
+  const folded = conserved(
+    gfa(
+      {
+        fwd: 'b0+,xa+,b1+,ins+,b2+,za+,b3+',
+        rev: 'b3-,za-,b2-,ins-,b1-,xa-,b0-',
+      },
+      extra,
+    ),
+    50,
+  )
+  const forward = strandedSteps(folded.graph, 'fwd')
+  expect(forward).toEqual(['0-201+', 'r0+', '301-502+'])
+  expect(strandedSteps(folded.graph, 'rev')).toEqual(
+    forward.toReversed().map(s => s.replace('+', '-')),
+  )
+  expect(folded.graph.nodes).toHaveLength(4)
+  expect(folded.deviations.get('rev')).toEqual(folded.deviations.get('fwd'))
+  // each link of the two walks is one link
+  expect(folded.graph.edges.filter(e => e.pathIds!.includes('fwd'))).toEqual(
+    folded.graph.edges.filter(e => e.pathIds!.includes('rev')),
+  )
+})
+
+test('a small inversion of a walk stored in reverse is marked, not the rest of it', () => {
+  const folded = conserved(gfa({ rev: 'b3-,z-,b2-,y-,b1-,x+,b0-' }), 50)
+  expect(strandedSteps(folded.graph, 'rev')).toEqual(['0-502-'])
+  expect(folded.deviations.get('rev')).toEqual([
+    { start: 100, end: 101, bp: 1, inverted: true },
+  ])
+})
+
+test('an inversion of sigma or more with variants inside it is one node read backwards', () => {
+  const inside = conserved(
+    gfa({ inv: 'b0+,x+,b2-,ya-,b1-,z+,b3+' }, { ya: 99 }),
+    150,
+  )
+  expect(strandedSteps(inside.graph, 'inv')).toEqual([
+    '0-101+',
+    '101-401-',
+    '401-502+',
+  ])
+  expect(inside.deviations.get('inv')).toEqual([
+    { start: 201, end: 301, bp: 99 },
+  ])
+})
+
+test('an insertion of sigma or more inside an inversion is its node read backwards', () => {
+  const folded = conserved(
+    gfa(
+      {
+        fwd: 'b0+,x+,b1+,y+,ins+,b2+,z+,b3+',
+        inv: 'b0+,x+,b2-,ins-,y-,b1-,z+,b3+',
+      },
+      { ins: 80 },
+    ),
+    50,
+  )
+  expect(strandedSteps(folded.graph, 'inv')).toEqual([
+    '0-101+',
+    '301-401-',
+    'r0-',
+    '101-301-',
+    '401-502+',
+  ])
+  expect(strandedSteps(folded.graph, 'fwd')).toContain('r0+')
+})
+
+test('a small inversion with a variant inside it folds as one inversion', () => {
+  const folded = conserved(
+    gfa({ inv: 'b0+,x+,b2-,ya-,b1-,z+,b3+' }, { ya: 90 }),
+    1000,
+  )
+  expect(strandedSteps(folded.graph, 'inv')).toEqual(['0-502+'])
+  expect(folded.deviations.get('inv')).toEqual([
+    { start: 101, end: 401, bp: 290, inverted: true },
+  ])
+  expect(folded.foldedInto.get('ya+')).toBe('0-502+')
 })
 
 test('a walk that stops short cuts the reference where it stops', () => {

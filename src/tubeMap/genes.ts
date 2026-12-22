@@ -1,7 +1,7 @@
-import { tubeSpan } from './axis'
+import { boxesIn, tubeSpan } from './axis'
 
 import type { GeneModel } from '../genes/genePins'
-import type { ReferenceBoxes } from './axis'
+import type { Box, ReferenceBoxes } from './axis'
 import type { TubeMapFrame } from './draw'
 
 // A gene over the tube map, in tube x, mapped through the reference's boxes
@@ -11,7 +11,12 @@ export interface TubeMapGene {
   x0: number
   x1: number
   exons: { x0: number; x1: number }[]
+  // the reference reads every box under it right to left, and so its strand
+  reversed?: true
 }
+
+const isReversed = (boxes: readonly Box[]) =>
+  boxes.length > 0 && boxes.every(box => box.reversed)
 
 /**
  * Genes in a tube map's x
@@ -40,6 +45,7 @@ export function tubeMapGenes(
     out.push({
       gene,
       ...tubeSpan(boxes, start, end),
+      ...(isReversed(boxesIn(boxes, start, end)) ? { reversed: true } : {}),
       exons: gene.exons
         .filter(e => e.end > start && e.start < end)
         .map(e =>
@@ -106,9 +112,10 @@ export function drawTubeMapGenes(
     .filter(({ s0, s1 }) => s1 >= 0 && s0 <= width)
     .sort((a, b) => a.s0 - b.s0)
   for (const { g, s0, s1 } of placed) {
-    const arrow = g.gene.strand > 0 ? ' →' : g.gene.strand < 0 ? '← ' : ''
+    const strand = g.reversed ? -g.gene.strand : g.gene.strand
+    const arrow = strand > 0 ? ' →' : strand < 0 ? '← ' : ''
     const label =
-      g.gene.strand < 0 ? `${arrow}${g.gene.name}` : `${g.gene.name}${arrow}`
+      strand < 0 ? `${arrow}${g.gene.name}` : `${g.gene.name}${arrow}`
     const mid = (Math.max(s0, 0) + Math.min(s1, width)) / 2
     const half = ctx.measureText(label).width / 2
     const left = Math.min(s0, mid - half)

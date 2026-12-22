@@ -63,6 +63,7 @@ export function deviationMarks(
   const { graph, layout } = drawing
   const boxes = [...referenceBoxes(drawing).values()]
     .flat()
+    .filter(box => !box.again)
     .sort((a, b) => a.bp0 - b.bp0)
   const byPath = deviationsByPath(graph, deviations)
   const marks: DeviationMark[] = []

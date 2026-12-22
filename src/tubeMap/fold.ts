@@ -4,6 +4,7 @@ import { FIGURE_WIDTH_PX } from '../layout/fitAssumptions'
 import { pathSteps } from '../layout/tubeMapLayout'
 import { recordWalk } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
+import { pushAll } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
 
 import type { AnchoredNode } from '../anchoredNodes'
@@ -59,13 +60,18 @@ interface Run {
   start: number
   end: number
   inverted: boolean
+  // set on an inversion short enough to fold: the variants inside it
+  within?: Gap[]
 }
 
+// `inverted` where the walk crosses it right to left, inside an inversion:
+// `a`, `b` and `detour` are still as the reference reads them
 interface Gap {
   a: number
   b: number
   detour: PathStep[]
   bp: number
+  inverted?: true
 }
 
 // A walk as runs over the reference and the detours between them. A detour
@@ -75,11 +81,84 @@ interface Walk {
   runs: Run[]
   // gaps[i] lies between runs[i - 1] and runs[i]; gaps[runs.length] trails
   gaps: Gap[]
+  // `runs` and `gaps` are the walk's read from its other end (mostlyInverted)
+  flipped: boolean
+}
+
+const otherStrand = { '+': '-', '-': '+' } as const
+
+const readBackwards = (steps: readonly PathStep[]) =>
+  steps
+    .map(({ node, strand }) => ({ node, strand: otherStrand[strand] }))
+    .reverse()
+
+// Whether a walk reads more of the reference right to left than left to right,
+// as every walk of a contig stored on the other strand does. Read from its
+// start, each SNP on it is a jump back along the reference.
+function mostlyInverted(steps: readonly PathStep[]) {
+  let bp = 0
+  for (const { node, strand } of steps) {
+    if (isBackbone(node)) {
+      bp += strand === (node.stable.strand ?? '+') ? -node.length : node.length
+    }
+  }
+  return bp > 0
 }
 
 const openGap = (): Gap => ({ a: -Infinity, b: Infinity, detour: [], bp: 0 })
 
-function readWalk(path: GraphPath, steps: readonly PathStep[]): Walk {
+// Inverted runs that follow one another right to left are one inversion with
+// variants inside it, so the gaps between them are turned to read as the
+// reference does. An inversion that folds becomes one run.
+function joinInversions(
+  { runs, gaps }: Pick<Walk, 'runs' | 'gaps'>,
+  threshold: number,
+) {
+  const joined: Run[] = []
+  const between: Gap[] = [gaps[0]!]
+  for (let i = 0; i < runs.length;) {
+    const first = runs[i]!
+    let last = i
+    while (
+      first.inverted &&
+      runs[last + 1]?.inverted &&
+      runs[last + 1]!.end <= runs[last]!.start
+    ) {
+      last++
+    }
+    const { start } = runs[last]!
+    const { end } = first
+    const within = gaps.slice(i + 1, last + 1).map((gap, j) => ({
+      a: runs[i + j + 1]!.end,
+      b: runs[i + j]!.start,
+      detour: readBackwards(gap.detour),
+      bp: gap.bp,
+      inverted: true as const,
+    }))
+    between.at(-1)!.b = start
+    if (
+      first.inverted &&
+      end - start < threshold &&
+      within.every(gap => isSmall(gap, threshold))
+    ) {
+      joined.push({ start, end, inverted: true, within })
+    } else {
+      pushAll(joined, runs.slice(i, last + 1))
+      pushAll(between, within)
+    }
+    between.push({ ...gaps[last + 1]!, a: end })
+    i = last + 1
+  }
+  return { runs: joined, gaps: between }
+}
+
+function readWalk(
+  path: GraphPath,
+  given: readonly PathStep[],
+  threshold: number,
+): Walk {
+  const flipped = mostlyInverted(given)
+  const steps = flipped ? readBackwards(given) : given
   const runs: Run[] = []
   const gaps: Gap[] = [openGap()]
   for (const { node, strand } of steps) {
@@ -103,11 +182,7 @@ function readWalk(path: GraphPath, steps: readonly PathStep[]): Walk {
       gap.bp += node.length
     }
   }
-  runs.forEach((run, i) => {
-    gaps[i]!.b = run.start
-    gaps[i + 1]!.a = run.end
-  })
-  return { path, runs, gaps }
+  return { path, flipped, ...joinInversions({ runs, gaps }, threshold) }
 }
 
 function isSmall(gap: Gap, threshold: number) {
@@ -118,6 +193,9 @@ function isSmall(gap: Gap, threshold: number) {
     Math.max(gap.b - gap.a, gap.bp) < threshold
   )
 }
+
+// An inversion too long to fold, which steps its nodes backwards
+const drawnInverted = (run: Run) => run.inverted && !run.within
 
 function strictlyInside(cuts: readonly number[], a: number, b: number) {
   const i = partitionPoint(cuts.length, j => cuts[j]! <= a)
@@ -156,15 +234,19 @@ function findCuts(
     const first = runs[0]
     const last = runs.at(-1)
     if (first && last) {
-      cut(first.start, 'walk-end')
-      cut(last.end, 'walk-end')
+      cut(drawnInverted(first) ? first.end : first.start, 'walk-end')
+      cut(drawnInverted(last) ? last.start : last.end, 'walk-end')
     }
-    for (const run of runs) {
-      if (run.inverted && run.end - run.start >= threshold) {
-        cut(run.start, 'inversion')
-        cut(run.end, 'inversion')
+    runs.forEach((run, i) => {
+      if (drawnInverted(run)) {
+        if (!gaps[i]!.inverted) {
+          cut(run.end, 'inversion')
+        }
+        if (!gaps[i + 1]!.inverted) {
+          cut(run.start, 'inversion')
+        }
       }
-    }
+    })
     for (const gap of gaps) {
       if (gap.b < gap.a) {
         cut(gap.a, 'backward')
@@ -177,9 +259,7 @@ function findCuts(
   }
   const spans = walks.flatMap(({ runs, gaps }) => [
     ...gaps.filter(g => isSmall(g, threshold)).map(g => [g.a, g.b] as const),
-    ...runs
-      .filter(r => r.inverted && r.end - r.start < threshold)
-      .map(r => [r.start, r.end] as const),
+    ...runs.filter(r => r.within).map(r => [r.start, r.end] as const),
   ])
   for (let changed = true; changed;) {
     changed = false
@@ -309,7 +389,7 @@ export function foldTubeMap(
     return undefined
   }
   const stepsOf = pathSteps(graph)
-  const walks = paths.map((p, i) => readWalk(p, stepsOf[i]!))
+  const walks = paths.map((p, i) => readWalk(p, stepsOf[i]!, threshold))
   const cuts = findCuts(walks, threshold, referenceGaps(backbone))
   const sortedCuts = [...cuts.keys()].sort((x, y) => x - y)
   const merged = mergeReference(backbone, cuts)
@@ -388,7 +468,7 @@ export function foldTubeMap(
   const edges = new Map<string, GraphEdge>()
   const depth = new Map<string, number>()
 
-  for (const { path, runs, gaps } of walks) {
+  for (const { path, runs, gaps, flipped } of walks) {
     const steps: PathStep[] = []
     const ownBp = new Map<number, number>()
     const devs: Deviation[] = []
@@ -404,15 +484,12 @@ export function foldTubeMap(
     const structural = (gap: Gap) => {
       continuing = false
       if (gap.detour.length > 0) {
-        append(routeFor(gap), '+')
+        append(routeFor(gap), gap.inverted ? '-' : '+')
         ownBp.set(steps.length - 1, gap.bp)
         continuing = false
       }
     }
-    const fold = (gap: Gap) => {
-      if (gap.bp > 0 || gap.b > gap.a) {
-        devs.push({ start: gap.a, end: gap.b, bp: gap.bp })
-      }
+    const foldNodes = (gap: Gap) => {
       const home = merged[mergedAt(gap.b > gap.a ? gap.a : gap.a - 1)]!
       for (const s of gap.detour) {
         if (!foldedInto.has(s.node.id)) {
@@ -420,6 +497,12 @@ export function foldTubeMap(
           members.get(home.node.id)!.push(s.node.id)
         }
       }
+    }
+    const fold = (gap: Gap) => {
+      if (gap.bp > 0 || gap.b > gap.a) {
+        devs.push({ start: gap.a, end: gap.b, bp: gap.bp })
+      }
+      foldNodes(gap)
     }
     runs.forEach((run, i) => {
       const gap = gaps[i]!
@@ -436,19 +519,23 @@ export function foldTubeMap(
       }
       const i0 = mergedAt(run.start)
       const i1 = mergedAt(run.end - 1)
-      const small = run.end - run.start < threshold
-      if (run.inverted && !small) {
-        continuing = false
+      if (drawnInverted(run)) {
+        if (!gap.inverted) {
+          continuing = false
+        }
         for (let j = i1; j >= i0; j--) {
           append(merged[j]!.node, '-')
         }
-        continuing = false
       } else {
-        if (run.inverted) {
+        if (run.within) {
+          run.within.forEach(foldNodes)
           devs.push({
             start: run.start,
             end: run.end,
-            bp: run.end - run.start,
+            bp: run.within.reduce(
+              (bp, g) => bp + g.bp - (g.b - g.a),
+              run.end - run.start,
+            ),
             inverted: true,
           })
         }
@@ -461,7 +548,8 @@ export function foldTubeMap(
 
     const visitName = recordWalk(graph.pathVisits, path.name)
     let pos = 0
-    steps.forEach(({ node, strand }, i) => {
+    const drawn = flipped ? readBackwards(steps) : steps
+    drawn.forEach(({ node, strand }, i) => {
       depth.set(node.id, (depth.get(node.id) ?? 0) + 1)
       pathVisits.add(
         node.name,
@@ -470,11 +558,15 @@ export function foldTubeMap(
         pos,
         strand === '-',
       )
-      pos += ownBp.get(i) ?? node.length
-      const next = steps[i + 1]
+      pos += ownBp.get(flipped ? steps.length - 1 - i : i) ?? node.length
+      const next = drawn[i + 1]
       if (next) {
         const key = `${node.id}${strand}\t${next.node.id}${next.strand}`
-        const edge = edges.get(key)
+        const edge =
+          edges.get(key) ??
+          edges.get(
+            `${next.node.id}${otherStrand[next.strand]}\t${node.id}${otherStrand[strand]}`,
+          )
         if (edge) {
           edge.pathIds!.push(path.name)
         } else {
@@ -490,7 +582,7 @@ export function foldTubeMap(
     })
     foldedPaths.push({
       ...path,
-      nodeIds: steps.map(s => s.node.id),
+      nodeIds: drawn.map(s => s.node.id),
       refStarts: undefined,
     })
     deviations.set(path.name, devs)

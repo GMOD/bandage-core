@@ -1,9 +1,13 @@
 import { isBackbone } from '../anchoredNodes'
 import { formatBp } from '../graphLabels'
+import { pathSteps } from '../layout/tubeMapLayout'
+import { pathOrigin, pathWalk } from '../pathAnchoring'
 import { pushTo } from '../util/groups'
+import { maxOf, minOf } from '../util/minMax'
 import { partitionPoint } from '../util/partitionPoint'
 
 import type { TubeMapDrawing } from '../layout/tubeMapLayout'
+import type { Graph } from '../types'
 import type { TubeMapFrame } from './draw'
 
 // The reference's boxes carry bp, so a reference coordinate maps into tube x
@@ -16,35 +20,86 @@ export interface Box {
   bp1: number
   x0: number
   x1: number
+  // the reference reads the box right to left here, so bp0 is at x1
+  reversed?: true
 }
 
 // A reference node's box, named for it, with its index in the layout's nodes
 export interface ReferenceBox extends Box {
   name: string
   index: number
+  // another pass of the reference through a box, at a bp its node does not state
+  again?: true
 }
 
-// keyed by the graph's refName, `GRCh38#0#chr6`, each sorted by bp. A box's
-// bp are its node's in the drawn graph, which merged runs it stands for.
+// The other passes the reference makes through its nodes, by node id, each at
+// its bp: a node states the bp of one. A record is counted along from its
+// start, and one that does not reach a node at the bp the node states is on
+// some other coordinate, so it places no pass there.
+function otherPasses(graph: Graph) {
+  const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
+  const passes = new Map<string, { start: number; reversed: boolean }[]>()
+  const steps = pathSteps(graph)
+  ;(graph.paths ?? []).forEach((path, p) => {
+    const walk = pathWalk(graph.pathVisits, path)
+    const own = new Map<string, { start: number; strand: string }[]>()
+    let start = path.start ?? pathOrigin(path.name).start
+    for (const { node, strand } of steps[p]!) {
+      if (isBackbone(node) && node.stable.refName === walk) {
+        pushTo(own, node.id, { start, strand })
+      }
+      start += node.length
+    }
+    for (const [id, visits] of own) {
+      const stated = visits.find(
+        v => v.start === nodeById.get(id)!.stable!.start,
+      )
+      for (const v of visits) {
+        if (stated && v !== stated) {
+          pushTo(passes, id, {
+            start: v.start,
+            reversed: v.strand !== stated.strand,
+          })
+        }
+      }
+    }
+  })
+  return passes
+}
+
+// keyed by the graph's refName, `GRCh38#0#chr6`, each sorted by bp, a box per
+// pass the reference makes through it. A box's bp are its node's in the drawn
+// graph, which merged runs it stands for.
 export function referenceBoxes({
   graph,
   layout,
 }: Pick<TubeMapDrawing, 'graph' | 'layout'>) {
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
+  const passes = otherPasses(graph)
   const byRefName = new Map<string, ReferenceBox[]>()
   // sparse: an unreached node has no entry
   layout.nodes.forEach((node, index) => {
     const graphNode = nodeById.get(node.name)
     if (node.order >= 0 && graphNode && isBackbone(graphNode)) {
       const { refName, start } = graphNode.stable
-      pushTo(byRefName, refName, {
+      const box = {
         name: node.name,
         index,
         bp0: start,
         bp1: start + graphNode.length,
         x0: node.x,
         x1: node.x + node.pixelWidth,
-      })
+      }
+      pushTo(byRefName, refName, box)
+      for (const pass of passes.get(node.name) ?? []) {
+        pushTo(byRefName, refName, {
+          ...box,
+          bp0: pass.start,
+          bp1: pass.start + graphNode.length,
+          again: true,
+          ...(pass.reversed ? { reversed: true } : {}),
+        })
+      }
     }
   })
   for (const boxes of byRefName.values()) {
@@ -74,21 +129,36 @@ function boxAt(boxes: readonly Box[], bp: number, isEnd = false) {
 // `bp`'s x within `box`, clamped to it; a 0 bp box is all at its left edge
 export function boxX(box: Box, bp: number) {
   const span = box.bp1 - box.bp0
+  const [from, to] = box.reversed ? [box.x1, box.x0] : [box.x0, box.x1]
   return bp <= box.bp0 || span <= 0
-    ? box.x0
-    : box.x0 + ((Math.min(bp, box.bp1) - box.bp0) / span) * (box.x1 - box.x0)
+    ? from
+    : from + ((Math.min(bp, box.bp1) - box.bp0) / span) * (to - from)
 }
 
+export const boxesIn = (boxes: readonly Box[], start: number, end: number) =>
+  boxes.filter(box => box.bp0 < end && box.bp1 > start)
+
+// From the leftmost to the rightmost point the span covers. Its two ends are
+// those unless the reference turns back inside it, to a box it has been
+// through.
 export function tubeSpan(boxes: readonly Box[], start: number, end: number) {
-  const a = tubeX(boxes, start)
-  const b = tubeX(boxes, end, true)
-  return { x0: Math.min(a, b), x1: Math.max(a, b) }
+  const xs = [
+    tubeX(boxes, start),
+    tubeX(boxes, end, true),
+    ...boxesIn(boxes, start, end).flatMap(box => [
+      boxX(box, Math.max(start, box.bp0)),
+      boxX(box, Math.min(end, box.bp1)),
+    ]),
+  ]
+  return { x0: minOf(xs), x1: maxOf(xs) }
 }
 
-// The refName most of the cut's reference lies on, for the ruler
+// The refName most of the cut's reference lies on, for the ruler, which states
+// a box's bp once, on the pass its node does
 export function rulerBoxes(byRefName: ReferenceBoxes) {
   let best: ReferenceBox[] | undefined
-  for (const boxes of byRefName.values()) {
+  for (const passes of byRefName.values()) {
+    const boxes = passes.filter(box => !box.again)
     if (!best || boxes.length > best.length) {
       best = boxes
     }

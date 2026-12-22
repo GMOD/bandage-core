@@ -70,6 +70,54 @@ test('a gene takes its span and exons in tube x, clipped to the cut', () => {
   expect(g!.exons).toEqual([{ x0: tubeX(boxes, 20), x1: tubeX(boxes, 40) }])
 })
 
+// a reference whose walk takes b twice, the second time as `again` says
+function repeated(again: string) {
+  const steps = ['a+', 'b+', 'c+', again, 'd+']
+  const links = steps
+    .slice(1)
+    .map((to, i) => [steps[i]!, to].map(s => `${s[0]}\t${s[1]}`).join('\t'))
+  const lines = [
+    ...['a', 'b', 'c', 'd'].map(id => `S\t${id}\t*\tLN:i:1000`),
+    ...links.map(l => `L\t${l}\t0M`),
+    `P\tref\t${steps.join(',')}\t*`,
+    'L\ta\t+\td\t+\t0M',
+    'P\talt\ta+,d+\t*',
+  ]
+  const graph = anchorGraph(gfaGraph(`${lines.join('\n')}\n`), 'ref')
+  const drawing = tubeMapLayout(graph)!.tubeMap!
+  const { layout } = drawing
+  const at = (id: string, share: number) => {
+    const { x, pixelWidth } = layout.nodes[layout.nodeMap.get(`${id}+`)!]!
+    return x + share * pixelWidth
+  }
+  return { byRefName: referenceBoxes(drawing), at }
+}
+
+test("a gene on the reference's second pass over a node is on that node's box", () => {
+  const { byRefName, at } = repeated('b+')
+  const [first, second, across] = tubeMapGenes(byRefName, [
+    gene({ start: 1100, end: 1900 }),
+    gene({ start: 3100, end: 3900, exons: [{ start: 3100, end: 3500 }] }),
+    gene({ start: 2500, end: 3500 }),
+  ])
+  expect(first!.x0).toBeCloseTo(at('b', 0.1))
+  expect(second!.x0).toBeCloseTo(at('b', 0.1))
+  expect(second!.x1).toBeCloseTo(at('b', 0.9))
+  expect(second!.exons[0]!.x1).toBeCloseTo(at('b', 0.5))
+  // from c back to b, so it lies over both
+  expect(across!.x0).toBeCloseTo(at('b', 0))
+  expect(across!.x1).toBeCloseTo(at('c', 1))
+  expect(rulerBoxes(byRefName)!.map(b => b.bp0)).toEqual([0, 1000, 2000, 4000])
+})
+
+test('a gene on a pass that reads the node backwards runs right to left', () => {
+  const { byRefName, at } = repeated('b-')
+  const [g] = tubeMapGenes(byRefName, [gene({ start: 3000, end: 3250 })])
+  expect(g!.x0).toBeCloseTo(at('b', 0.75))
+  expect(g!.x1).toBeCloseTo(at('b', 1))
+  expect(g!.reversed).toBe(true)
+})
+
 test('genes off the cut or on another contig are left out', () => {
   const { byRefName, boxes } = cactus()
   const end = boxes.at(-1)!.bp1
