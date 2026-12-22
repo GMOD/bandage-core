@@ -839,7 +839,7 @@ test('legend.compact is off by default, and on lays the figure key in two lines'
   const keyLines = (markup: string) => {
     const lines = new Map<string, string[]>()
     for (const [, y = '', inner = ''] of markup.matchAll(
-      /<g transform="translate\([\d.]+ ([\d.]+)\)" font-family="[^"]+" font-size="11">(.*?)<\/g>/g,
+      /<g transform="translate\([\d.]+ ([\d.]+)\)" font-family="[^"]+" font-size="11">((?:<g .*?<\/g>)?.*?)<\/g>/g,
     )) {
       lines.set(y, [...(lines.get(y) ?? []), inner.replaceAll(/<[^>]+>/g, '')])
     }
@@ -851,6 +851,7 @@ test('legend.compact is off by default, and on lays the figure key in two lines'
     ['2 haplotypes', '1 haplotype', 'other haplotypes', LANE_HEADS_AGAINST_KEY],
     [
       '%: of the 5 haplotypes drawn',
+      'skips part of chr',
       '1 variant under 500 bp hidden',
       '1 to 5 haplotypes',
     ],
