@@ -66,6 +66,11 @@ export const TURN_KEY = 'inversion'
 export const deletionHoverText = (bp: string | undefined, reference?: string) =>
   bp ? `skips ${bp} of ${reference ?? 'the reference'}` : deletionKey(reference)
 
+// What a hover over a link that turns strand says, in the key's words, with how
+// many bp of the reference it turns
+export const inversionHoverText = (bp: string, reference?: string) =>
+  `${TURN_KEY}, ${bp} of ${reference ?? 'the reference'}`
+
 // What of a graph says which links skip reference sequence
 export type SkipGraph = Pick<Graph, 'nodes' | 'edges' | 'paths' | 'pathVisits'>
 

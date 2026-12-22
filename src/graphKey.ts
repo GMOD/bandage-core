@@ -47,6 +47,7 @@ import {
   LIFT_BACKDROP_COLOR,
   LINE_TAKEN_COLOR,
   LINE_UNTAKEN_COLOR,
+  turnRailInk,
 } from './renderer/GeometryBuilder'
 import {
   NOT_LOADED_COLOR,
@@ -2008,7 +2009,7 @@ export function graphKey(
               ? THREAD_INK
               : recoloured
                 ? fadedInk
-                : EDGE_DEFAULT_COLOR,
+                : turnRailInk(!!graph.paths?.length),
           }),
         ]
       : []

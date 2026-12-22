@@ -1,4 +1,4 @@
-import { isBackbone, readsAsReference } from '../anchoredNodes'
+import { footBp, isBackbone, readsAsReference } from '../anchoredNodes'
 import { deletionEdges, edgeCurvesOf } from '../deletionEdges'
 import {
   SMALL_SITE_PX,
@@ -9,13 +9,14 @@ import {
 import { isPicked } from '../pickedFold'
 import { APEX_FRACTION, curvePointAt, pointsNearPolyline } from './geometry'
 import { groupBy } from './groups'
+import { maxOf, minOf } from './minMax'
 import { partitionPoint } from './partitionPoint'
 import { weakMemo } from './weakMemo'
 
 import type { AnchoredNode } from '../anchoredNodes'
 import type { DeletionEdge } from '../deletionEdges'
 import type { DeletionRoutes } from '../layout/deletionRoutes'
-import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
+import type { Graph, GraphNode, NodeSegment } from '../types'
 import type { AxisScale, BezierCurve } from './geometry'
 
 // Every edge's curve as drawn, at offset zero, derived once per layout and
@@ -558,19 +559,12 @@ export const KEPT_TURN_PX = 18
 // how much higher a lane stands than one over a stretch that shares reference
 // with its own: a head's height and a gap, so that two read as two
 export const TURN_LEVEL_PX = 9
-
-// The bp at which a link leaves or arrives at a reference node, as the side
-// it joins: leaving a node read as the reference, its end, else its start
-function footBp(
-  node: AnchoredNode,
-  strand: GraphEdge['fromStrand'],
-  leaving: boolean,
-) {
-  const { start } = node.stable
-  return readsAsReference(node, strand) === leaving
-    ? start + node.length
-    : start
-}
+// on a picked cut, how far a rail stands over the top of a small skip's arch
+// on its stretch, half a head and a gap, so that no head lies on an arch; an
+// arch taller than this is not cleared, since its rail would stand away from
+// the band it reads
+const TURN_ARCH_CLEAR_PX = 6
+const TURN_CLEARED_ARCH_PX = 18
 
 // A link that turns strand along a stretch a straight layout holds: the bp its
 // feet stand at, low and high, where they are drawn, whether it runs the way
@@ -722,6 +716,35 @@ export function turnLanes<
   return lanes
 }
 
+// The highest any small skip's arch stands off a rail's chord where it lies over
+// the rail, 0 with none: `at` gives a point's px along the chord and off it, on
+// the rail's side positive
+function archUnderRail(
+  curves: EdgeCurves,
+  at: (p: At) => { along: number; off: number },
+  from: number,
+  to: number,
+) {
+  let highest = 0
+  for (const ei of curves.arcs) {
+    const points = (curves.get(ei) ?? []).flatMap(c =>
+      Array.from({ length: REACH_SAMPLES + 1 }, (_, k) =>
+        at(curvePointAt(c, k / REACH_SAMPLES)),
+      ),
+    )
+    const top = maxOf(points.map(p => p.off))
+    if (
+      top > highest &&
+      top <= TURN_CLEARED_ARCH_PX &&
+      minOf(points.map(p => p.along)) < to &&
+      maxOf(points.map(p => p.along)) > from
+    ) {
+      highest = top
+    }
+  }
+  return highest
+}
+
 function liftTurns(
   curves: EdgeCurves,
   graph: Graph,
@@ -806,7 +829,14 @@ function liftTurns(
       })
     }
   }
-  const laned: { lo: number; hi: number; level: number; links: number[] }[] = []
+  const laned: {
+    lo: number
+    hi: number
+    level: number
+    // px it stands higher than its level, to clear an arch
+    lift: number
+    links: number[]
+  }[] = []
   // the shortest stretch first, so that an inversion nested in another's
   // stretch has the lower lane, as brackets nest, and neither's sides cross
   const stretchOf = (links: readonly Turn[]) =>
@@ -827,7 +857,6 @@ function liftTurns(
         0,
       )
     const lane = laned.length
-    laned.push({ lo: from.lo, hi: to.hi, level, links: both.map(t => t.ei) })
     curves.turnStretches.push({
       refName: from.refName,
       lo: from.lo,
@@ -862,8 +891,35 @@ function liftTurns(
     // allele's, and an inversion is no route but the band's own nodes read
     // the other way
     const bandHalf = both.reduce((most, t) => Math.max(most, t.bandHalf), 0)
+    const arch = kept
+      ? archUnderRail(
+          curves,
+          p => {
+            const dx = (p.x - origin.x) * axis.scaleX
+            const dy = (p.y - origin.y) * axis.scaleY
+            return { along: dx * ux + dy * uy, off: (dy * ux - dx * uy) * up }
+          },
+          0,
+          length,
+        )
+      : 0
+    // as high as any rail it nests was lifted
+    const lift = laned.reduce(
+      (most, l) =>
+        l.lo < to.hi && from.lo < l.hi ? Math.max(most, l.lift) : most,
+      arch > 0
+        ? Math.max(0, arch + TURN_ARCH_CLEAR_PX - bandHalf - TURN_RAIL_GAP_PX)
+        : 0,
+    )
+    laned.push({
+      lo: from.lo,
+      hi: to.hi,
+      level,
+      lift,
+      links: both.map(t => t.ei),
+    })
     const high =
-      (bandHalf + TURN_RAIL_GAP_PX + (level - 1) * TURN_LEVEL_PX) * up
+      (bandHalf + TURN_RAIL_GAP_PX + (level - 1) * TURN_LEVEL_PX + lift) * up
     const at = (along: number, off: number) => ({
       x: origin.x + (ux * along - uy * off) / axis.scaleX,
       y: origin.y + (uy * along + ux * off) / axis.scaleY,

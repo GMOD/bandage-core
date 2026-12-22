@@ -8,6 +8,7 @@ import {
   regionLabel,
   replacedStretchText,
   skipAt,
+  turnedStretch,
 } from './hoverText'
 import { paddedFeet } from './layout/replacementFeet'
 import { loadGraph } from './pipeline'
@@ -289,4 +290,45 @@ test("a hover states a node's depth only where the file states depth, as the key
     ['a', 'depth 2.5'],
     ['b', 'depth 1,235'],
   ])
+})
+
+test('a link that turns strand says how much of the reference its inversion turns and where, from either of its ends', () => {
+  const segment = (name: string, start: number, length: number, sn = 'chr8') =>
+    `S\t${name}\t*\tLN:i:${length}\tSN:Z:${sn}\tSO:i:${start}\tSR:i:0`
+  const graph = loadGraph(
+    [
+      segment('a', 0, 2000),
+      segment('b', 2000, 5000),
+      segment('c', 7000, 2000),
+      segment('z', 0, 2000, 'chr9'),
+      'L\ta\t+\tb\t+\t0M',
+      'L\tb\t+\tc\t+\t0M',
+      'L\ta\t+\tb\t-\t0M',
+      'L\tb\t-\tc\t+\t0M',
+      'L\ta\t+\ta\t-\t0M',
+      'L\ta\t+\tz\t-\t0M',
+    ].join('\n'),
+    'inversion',
+  )
+  const nodes = new Map(graph.nodes.map(node => [node.id, node]))
+  const said = graph.edges.map(link =>
+    edgeHoverText(
+      link,
+      undefined,
+      undefined,
+      undefined,
+      turnedStretch(link, id => nodes.get(id)),
+    ),
+  )
+  const inversion = { bp: '5,000 bp', where: 'chr8:2,001-7,000' }
+  // along the reference, along it, in, out, a hairpin, another sequence
+  expect(said.map(text => text.inversion)).toEqual([
+    undefined,
+    undefined,
+    inversion,
+    inversion,
+    undefined,
+    undefined,
+  ])
+  expect(said[4]!.ends).toBe('a++ → a+-')
 })

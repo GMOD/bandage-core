@@ -144,6 +144,11 @@ const EDGE_PATH_FALLBACK_COLOR = packAbgr(136, 136, 136, 217) // ~0.533, alpha 0
 // darkness carry it instead of a hue, which is what keeps hue meaning reference
 // position and only that.
 export const EDGE_DELETION_COLOR = packAbgr(24, 24, 28, 240)
+// The ink of an inversion's rail: a skip's in the same drawing, since both are
+// changes of the reference. With walks both take a link's, whose width counts
+// its walks
+export const turnRailInk = (walked: boolean) =>
+  walked ? EDGE_DEFAULT_COLOR : EDGE_DELETION_COLOR
 // The builder draws a lifted walk's links in its lanes' colours and fades the
 // rest, to an alpha that keeps every colour scheme's hues, only dimmer, on any
 // background.
@@ -2604,8 +2609,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   // along the whole drawing, so heads wait for a zoom where a node is longer
   // than its head. Under a lift no link draws one: the lanes take the link's
   // stroke, and a head left on them points along a line that is not there.
-  const showArrows =
-    !highlight?.walks.length && scale > (linearLayout ? 1 : MIN_ARROW_SCALE)
+  const lifting = !!highlight?.walks.length
+  const showArrows = !lifting && scale > (linearLayout ? 1 : MIN_ARROW_SCALE)
 
   // a link between two reference nodes that reads one of them as the
   // reference does and the other against it: a strand turn, whose only mark
@@ -2861,7 +2866,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const edgeFaded = !!highlight && !onWalk
     const plainEdgeColor = deletionInk
       ? EDGE_DELETION_COLOR
-      : paint.linkInk(edge, ei, EDGE_DEFAULT_COLOR)
+      : paint.linkInk(
+          edge,
+          ei,
+          onTurnLane ? turnRailInk(walked) : EDGE_DEFAULT_COLOR,
+        )
     const edgeColor =
       edgeFaded && !deletionInk && !lined ? LIFT_BACKDROP_COLOR : plainEdgeColor
     const fadedMark = edgeFaded ? { faded: true as const } : {}
@@ -2966,7 +2975,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
               delete arrows[k]!.faded
             }
           }
-        } else if (showArrows) {
+        } else if (!lifting) {
+          // at any zoom, since a rail has a head each TURN_HEAD_SPACING_PX of
+          // it however short the nodes under it, and without one is a dash
           const start = arrows.length
           for (const head of turnLaneHeads({
             top: turn.top,

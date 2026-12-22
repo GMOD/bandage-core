@@ -67,6 +67,19 @@ export function readsAsReference(
   return (strand ?? '+') === (node.stable.strand ?? '+')
 }
 
+// The bp at which a link leaves or arrives at a reference node, as the side
+// it joins: leaving a node read as the reference, its end, else its start
+export function footBp(
+  node: AnchoredNode,
+  strand: '+' | '-' | undefined,
+  leaving: boolean,
+) {
+  const { start } = node.stable
+  return readsAsReference(node, strand) === leaving
+    ? start + node.length
+    : start
+}
+
 export function backboneNodes(graph: Graph) {
   return graph.nodes.filter(isBackbone)
 }

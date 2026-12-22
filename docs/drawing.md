@@ -109,8 +109,13 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   is drawn 12 px long or more (`TURN_MIN_PX`), its links draw as one rail: a
   level line along the band, 4 px clear of it (`TURN_RAIL_GAP_PX`), from the
   stretch's first base to its last, with a head each 80 px of it, no smaller
-  than 9 by 8 px, pointing against the reference. It is as wide as any link its
-  walks make it. An ordinary link between two nodes of the stretch draws no
+  than 9 by 8 px, pointing against the reference, at any zoom. It is as wide as
+  any link its walks make it, and takes a skip's ink in the same drawing
+  (`turnRailInk`): near-black with no walks, a link's grey with them. On a cut
+  whose fold picked the sites to draw, a rail over a small skip's arch stands 6
+  px clear of the arch's top (`TURN_ARCH_CLEAR_PX`). A hover on a link that
+  turns strand says `inversion`, how many bp it turns and where
+  (`turnedStretch`). An ordinary link between two nodes of the stretch draws no
   head, which would point along the reference right under the rail's. The rail
   touches the band nowhere. A line that leaves the band and comes back to it is
   a route, a skip's or an allele's, and an inversion is no route: it is the

@@ -59,6 +59,7 @@ export {
   regionLabel,
   skipAt,
   statedLocus,
+  turnedStretch,
 } from './hoverText'
 export { layoutGeometryInputs } from './renderer/geometryInputs'
 
@@ -226,6 +227,7 @@ export {
   deletionEdges,
   deletionHoverText,
   deletionKey,
+  inversionHoverText,
 } from './deletionEdges'
 export type { DeletionDrawing, DeletionEdge } from './deletionEdges'
 export type { PaddedFoot } from './layout/replacementFeet'

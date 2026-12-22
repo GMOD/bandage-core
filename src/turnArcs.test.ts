@@ -5,8 +5,9 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { turnMidpoints } from './drawnInk'
 import { drawnMarks, graphKey } from './graphKey'
 import { inversionLabelCandidates } from './graphLabels'
+import { keptArches } from './layout/keptArches'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
-import { buildGeometry } from './renderer/GeometryBuilder'
+import { EDGE_DELETION_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -581,3 +582,98 @@ test('on a cut whose fold kept sites, an inversion too short on screen for a rai
   }
   expect(kept.keyed).toBe(true)
 })
+
+test('on a whole sequence with no walks a rail has its heads, a skip’s ink and clears the small arch on its stretch, and the key draws it in that ink', () => {
+  // r2 to r4, 6 Mb, read backwards, with r3 skipped inside it, at 1 px per
+  // 100 kb: as whole HPRC chr17 draws 17q21.31, where the head lay on the arch
+  const bp = [40, 2.5, 1, 2.5, 40].map(mb => mb * 1e6)
+  const starts = bp.map((_, i) => bp.slice(0, i).reduce((a, b) => a + b, 0))
+  const graph = {
+    ...loadGraph(
+      [
+        ...bp.map(
+          (length, i) =>
+            `S\tr${i + 1}\t*\tLN:i:${length}\tSN:Z:chr17\tSO:i:${starts[i]}\tSR:i:0`,
+        ),
+        ...['1 + 2 +', '2 + 3 +', '3 + 4 +', '4 + 5 +'].map(link),
+        ...['1 + 4 -', '2 - 5 +', '2 + 4 +'].map(link),
+      ].join('\n'),
+      'whole',
+    ),
+    variantFold: { belowBp: 50_000, columnBp: 120_000 },
+  }
+  const scale = 1e-5
+  const nodePositions = Object.fromEntries(
+    graph.nodes.map(node => {
+      const start = node.stable!.start
+      return [
+        node.id,
+        [
+          { x: start, y: 0 },
+          { x: start + node.length, y: 0 },
+        ],
+      ]
+    }),
+  )
+  const built = (edges: GraphEdge[]) => {
+    const drawn = { ...graph, edges }
+    const skips = deletionEdges(drawn)
+    const spec = drawnSpec(drawn, {
+      layout: { mode: 'force', engine: 'stress' },
+      walks: [],
+    })
+    const batch = buildGeometry({
+      ...layoutGeometryInputs(
+        keptArches(
+          drawn,
+          nodePositions,
+          Object.fromEntries(
+            skips.map(d => [
+              d.edgeIndex,
+              [
+                { x: d.start, y: 0 },
+                { x: d.end, y: 0 },
+              ],
+            ]),
+          ),
+          skips.map(d => d.edgeIndex),
+          [],
+          1 / scale,
+        ),
+        deletionDrawing(drawn, skips, true),
+      ),
+      graph: drawn,
+      nodeById: new Map(drawn.nodes.map(n => [n.id, n])),
+      spec,
+      axis: { scaleX: scale, scaleY: scale },
+    })
+    const rail = batch.edgeCurves.find(stroke => stroke.turnArc)!
+    const arch = batch.edgeCurves.find(stroke => stroke.skip)
+    const swatch = graphKey(drawn, {}, { spec, marks: drawnMarks([batch]) })
+      .flatMap(s => s.entries)
+      .find(e => e.key === 'turn')?.swatch
+    return { batch, rail, arch, swatch, y: topOf(rail.curves).y0 * scale }
+  }
+  const { batch, rail, arch, swatch, y } = built(graph.edges)
+  expect(batch.arrows).toHaveLength(1)
+  const [head] = batch.arrows
+  expect(rail.color).toBe(EDGE_DELETION_COLOR)
+  expect(head!.color).toBe(EDGE_DELETION_COLOR)
+  expect(swatch).toMatchObject({ kind: 'turn', ink: EDGE_DELETION_COLOR })
+  const archTop = minOf(
+    arch!.curves.flatMap(c =>
+      Array.from({ length: 33 }, (_, k) => curvePointAt(c, k / 32).y * scale),
+    ),
+  )
+  expect(archTop).toBeLessThan(0)
+  expect(y + head!.halfWidth).toBeLessThan(archTop)
+  // and lies as low as any rail where no arch is
+  const alone = built(graph.edges.slice(0, -1))
+  expect(alone.arch).toBeUndefined()
+  expect(alone.y).toBeGreaterThan(y)
+})
+
+function link(ends: string) {
+  const [from, fromStrand, to, toStrand] = ends.split(' ')
+  return `L\tr${from}\t${fromStrand}\tr${to}\t${toStrand}\t0M`
+}

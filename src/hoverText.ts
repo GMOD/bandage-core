@@ -1,7 +1,12 @@
 import { bpReadout, hollowHoverText } from '@gmod/gfa-tabix/text'
 
 import { hollowWalkOf } from './abridgedKey'
-import { isBackbone } from './anchoredNodes'
+import {
+  footBp,
+  isBackbone,
+  isLoadedBackbone,
+  readsAsReference,
+} from './anchoredNodes'
 import { formatBpSpan, groupDigits, roundDepth } from './graphLabels'
 import { paddedFeet } from './layout/replacementFeet'
 import { panSNHaplotype } from './pansn'
@@ -28,6 +33,8 @@ export function regionLabel(loc: {
 // What a hovered edge says. A deletion edge is the one link that means
 // something on its own — the backbone it skips is sequence some haplotype does
 // not carry — so it says how much and where rather than naming its endpoints.
+// One that turns strand on the reference, `turn` its stretch (turnedStretch),
+// is an inversion's, and says the same of what it turns beside its ends.
 // Any other edge names its two ends as the graph joins them, which needs the
 // node's name rather than its id, strand and all. A link with
 // `ownNotInGraph` says, in `notInGraph`, whose own sequence there the graph
@@ -40,6 +47,7 @@ export function edgeHoverText(
     id,
     strand,
   ) => `${nameOf(id)}${strand}`,
+  turn?: ReturnType<typeof turnedStretch>,
 ) {
   return skip
     ? {
@@ -53,9 +61,48 @@ export function edgeHoverText(
       }
     : {
         ends: `${endOf(edge.from, edge.fromStrand ?? '', 'from')} → ${endOf(edge.to, edge.toStrand ?? '', 'to')}`,
+        inversion: turn && {
+          bp: `${groupDigits(turn.end - turn.start)} bp`,
+          where: turn.startUnstated ? undefined : regionLabel(turn),
+        },
         notInGraph: edge.ownNotInGraph?.length
           ? edge.ownNotInGraph.map(notInGraphText)
           : undefined,
+      }
+}
+
+/**
+ * The reference between the two ends of a link that joins two nodes of one
+ * reference sequence and turns strand, which an inversion's haplotypes read
+ * backwards: the stretch its rail is drawn over. None for any other link, nor
+ * for one that turns round on a single base, a hairpin
+ *
+ * @category Drawing to a canvas
+ */
+export function turnedStretch(
+  edge: GraphEdge,
+  nodeOf: (id: string) => GraphNode | undefined,
+) {
+  const from = nodeOf(edge.from)
+  const to = nodeOf(edge.to)
+  if (
+    !isLoadedBackbone(from) ||
+    !isLoadedBackbone(to) ||
+    from.stable.refName !== to.stable.refName ||
+    readsAsReference(from, edge.fromStrand) ===
+      readsAsReference(to, edge.toStrand)
+  ) {
+    return undefined
+  }
+  const leaves = footBp(from, edge.fromStrand, true)
+  const arrives = footBp(to, edge.toStrand, false)
+  return leaves === arrives
+    ? undefined
+    : {
+        refName: from.stable.refName,
+        start: Math.min(leaves, arrives),
+        end: Math.max(leaves, arrives),
+        startUnstated: from.stable.startUnstated,
       }
 }
 
