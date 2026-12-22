@@ -242,6 +242,42 @@ export function sameInkOnPane(a: InkBatch, b: InkBatch, f: Frame) {
   return ka.length === kb.length && ka.every((key, i) => key === kb[i])
 }
 
+// How far up and down the screen a batch's strokes and heads reach at a scale,
+// each as wide as it is drawn, in px from the layout's own origin; Infinity to
+// -Infinity where it draws nothing
+export function inkRangeY(
+  batch: Pick<RenderBatch, 'nodeStrokes' | 'edgeCurves' | 'arrows'>,
+  { scaleX, scaleY }: AxisScale,
+) {
+  let min = Infinity
+  let max = -Infinity
+  const reach = (y: number, by: number) => {
+    min = Math.min(min, y - by)
+    max = Math.max(max, y + by)
+  }
+  for (const { points, thickness } of batch.nodeStrokes) {
+    for (const p of points) {
+      reach(p.y * scaleY, thickness)
+    }
+  }
+  for (const { curves, thickness } of batch.edgeCurves) {
+    for (const c of curves) {
+      // the control points hold the curve, so one they leave inside what is
+      // already reached is not followed
+      const { minY, maxY } = curveBounds([c])
+      if (minY * scaleY - thickness < min || maxY * scaleY + thickness > max) {
+        for (const p of flattenedPx(c, scaleX, scaleY, FLATNESS_PX)) {
+          reach(p.y, thickness)
+        }
+      }
+    }
+  }
+  for (const { y, length } of batch.arrows) {
+    reach(y * scaleY, length)
+  }
+  return { min, max }
+}
+
 // The widest any of these nodes is drawn, as a half-width in px
 export function widestStroke(batch: InkBatch, nodes: Iterable<string>) {
   let widest = 0

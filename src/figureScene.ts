@@ -27,12 +27,14 @@ import {
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { graphPaint } from './renderer/graphPaint'
 import { threadLayers, threadPicks } from './threadFold'
+import { weakMemo } from './util/weakMemo'
 import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
 import type { FigureOptions } from './figure'
 import type { GraphSpec, ResolvedGraphSpec } from './grammar/spec'
 import type { ReadoutFit } from './layout/walkRowLayout'
+import type { Bounds } from './pipeline'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
 import type { AxisScale } from './util/geometry'
@@ -229,6 +231,7 @@ export function stepUndrawn(
 }
 
 const LEAST_PANE_PX = 160
+const NO_LIFT = {}
 
 // What figureSvg and figureData both draw from: the spec as resolved on the
 // graph, the fit's bounds, the lifted walks and their facet panels, and the
@@ -343,6 +346,8 @@ export function figureScene(
     ...lift.referenceDomain,
     name: referenceName,
   }
+  // a figure sizes its pane by the ink it then draws, at the one scale
+  const lastBuilt = weakMemo<object, RenderBatch>()
   return {
     spec,
     region,
@@ -357,17 +362,17 @@ export function figureScene(
     halos,
     laneReach,
     // the px a pane `width` wide is tall to hold the drawing at its fit and
-    // no more, from LEAST_PANE_PX to the `room` there is
-    fittedHeight: (width: number, room: number) => {
+    // no more, `past` of them for ink past its nodes, from LEAST_PANE_PX to
+    // the `room` there is
+    fittedHeight: (width: number, room: number, past = 0) => {
       const usable = width - 2 * FIT_PADDING
       const drawn =
         layout.pixelRows || !(bounds.w > 0)
           ? bounds.h
           : (bounds.h * usable) / bounds.w
-      return Math.max(
-        LEAST_PANE_PX,
-        Math.min(room, Math.ceil(drawn + 2 * (FIT_PADDING + laneReach))),
-      )
+      // a level reference has no height, and a pane all pads fits nothing
+      const held = Math.max(1, drawn) + 2 * (FIT_PADDING + laneReach) + past
+      return Math.max(LEAST_PANE_PX, Math.min(room, Math.ceil(held)))
     },
     fallbacks,
     facet,
@@ -379,15 +384,28 @@ export function figureScene(
       const key = walkKey(walk, reference, 'print')
       return { note: key.gaps, scale: key.scale }
     },
-    geometry: (highlight: WalkLift | undefined, axis: AxisScale) =>
-      buildGeometry({
-        ...layoutGeometryInputs(layout, drawnDeletions, { drawsRows: !!rows }),
-        graph,
-        nodeById,
-        spec: geometrySpec,
-        highlight,
-        axis,
-      }),
+    // `viewportBounds` where only what lies in them is to be drawn
+    geometry: (
+      highlight: WalkLift | undefined,
+      axis: AxisScale,
+      viewportBounds?: Bounds,
+    ) =>
+      lastBuilt(
+        highlight ?? NO_LIFT,
+        [axis.scaleX, axis.scaleY, viewportBounds],
+        () =>
+          buildGeometry({
+            ...layoutGeometryInputs(layout, drawnDeletions, {
+              drawsRows: !!rows,
+            }),
+            graph,
+            nodeById,
+            spec: geometrySpec,
+            highlight,
+            axis,
+            viewportBounds,
+          }),
+      ),
   }
 }
 

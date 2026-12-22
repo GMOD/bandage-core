@@ -20,7 +20,8 @@ export interface FacetGrid {
 // largest, as facet_wrap chooses its grid: four square drawings go two by
 // two in a tall pane and four across in a wide one, and a drawing far wider
 // than it is tall stacks. A row layout's rows are px, so its scale is x
-// alone and its panels stack. Each panel is as tall as its drawing needs.
+// alone and its panels stack. Each panel is as tall as its drawing needs,
+// `past` px more where its arches run past its nodes.
 export function facetGrid({
   count,
   bounds,
@@ -28,6 +29,7 @@ export function facetGrid({
   width,
   room,
   columns,
+  past = 0,
 }: {
   count: number
   bounds: { w: number; h: number }
@@ -35,7 +37,10 @@ export function facetGrid({
   width: number
   room: number
   columns?: number
+  past?: number
 }): FacetGrid {
+  const padsY = 2 * FACET_PAD_PX + past
+
   function tile(across: number): FacetGrid {
     const rows = Math.ceil(count / across)
     const panelWidth = Math.floor(
@@ -44,15 +49,12 @@ export function facetGrid({
     const panelRoom =
       (room - rows * FACET_TITLE_PX - (rows - 1) * FACET_GAP_PX) / rows
     const fitX = (panelWidth - 2 * FACET_PAD_PX) / bounds.w
-    const fitY =
-      bounds.h > 0 ? (panelRoom - 2 * FACET_PAD_PX) / bounds.h : Infinity
+    const fitY = bounds.h > 0 ? (panelRoom - padsY) / bounds.h : Infinity
     const scale = pixelRows ? fitX : Math.min(fitX, fitY)
-    const drawn = pixelRows ? bounds.h : bounds.h * scale
+    // a level reference has no height, and a pane all pads fits nothing
+    const drawn = Math.max(1, pixelRows ? bounds.h : bounds.h * scale)
     const height = Math.floor(
-      Math.max(
-        MIN_FACET_PANEL_PX,
-        Math.min(drawn + 2 * FACET_PAD_PX, panelRoom),
-      ),
+      Math.max(MIN_FACET_PANEL_PX, Math.min(drawn + padsY, panelRoom)),
     )
     return {
       columns: across,

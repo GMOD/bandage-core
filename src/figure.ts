@@ -1,5 +1,5 @@
 import { BUBBLE_HALO_COLOR } from './bubbles/bubbleLabel'
-import { inkUnderBox } from './drawnInk'
+import { inkRangeY, inkUnderBox } from './drawnInk'
 import { escapeAttr, serializeEl } from './el'
 import {
   FACET_GAP_PX,
@@ -76,7 +76,7 @@ import { drawTubeMap, tubeMapPicture } from './tubeMap/draw'
 import { tubeMapFrame } from './tubeMap/frame'
 import { pushAll } from './util/groups'
 import { version } from './version'
-import { axisScaleOf, viewportOf } from './viewport'
+import { axisScaleOf, padded, viewportOf } from './viewport'
 import { liftedLabelsOf } from './walkLabels'
 
 import type { KeyedAbridged } from './abridgedKey'
@@ -163,6 +163,19 @@ const SIZE_INK = '#18181c'
 const SCALE_BAR_PX = 120
 const SCALE_BAR_INSET_PX = 8
 const OVERLAY_KEY_PAD_PX = 4
+// the least between the pane's edge and ink that runs past the nodes, an
+// arch's or a rail's
+const INK_EDGE_PX = 4
+// a drawing shown at a host's view holds what lies this many panes round it
+const VIEW_PAD_PANES = 0.5
+
+// px over and under the pads a fit gives a drawing's nodes, for ink past them
+interface Past {
+  top: number
+  bottom: number
+}
+const NO_PAST: Past = { top: 0, bottom: 0 }
+const samePast = (a: Past, b: Past) => a.top === b.top && a.bottom === b.bottom
 
 // the longest of 1, 2 or 5 times a power of ten that `bp` holds
 function scaleBarBp(bp: number) {
@@ -295,12 +308,29 @@ function headingSvg(text: string): KeyAt {
 
 const HEADED = new Set(['Thickness', 'Node thickness', 'Link thickness'])
 
+// A heading and the first entry under it as one key, so no line ends between
+function headed(heading: KeyAt, first: KeyAt): KeyAt {
+  return (x, y) => {
+    const head = heading(x, y)
+    const entry = first(x + head.width + KEY_GAP_PX, y)
+    return {
+      width: head.width + KEY_GAP_PX + entry.width,
+      height: Math.max(head.height, entry.height),
+      markup: head.markup + entry.markup,
+    }
+  }
+}
+
 function graphKeySvg(sections: GraphKeySection[], idPrefix: string) {
   return sections.flatMap(({ id, group, entries, newLine }) =>
-    [
-      ...(group && HEADED.has(group) ? [headingSvg(group)] : []),
-      ...entries.map((entry, i) => entrySvg(entry, `${idPrefix}-${id}-${i}`)),
-    ].map((key, i) => (newLine && i === 0 ? onNewLine(key) : key)),
+    entries
+      .map((entry, i) => entrySvg(entry, `${idPrefix}-${id}-${i}`))
+      .map((key, i) =>
+        i === 0 && group && HEADED.has(group)
+          ? headed(headingSvg(group), key)
+          : key,
+      )
+      .map((key, i) => (newLine && i === 0 ? onNewLine(key) : key)),
   )
 }
 
@@ -680,12 +710,67 @@ export function figureSvg(
     return out.join('')
   }
 
+  const padY = facets ? FACET_PAD_PX : FIT_PADDING + laneReach
+  const fitIn = (w: number, h: number, past: Past) =>
+    figureFit(bounds, w, h, pixelRows, {
+      ...(facets
+        ? { padLeft: FACET_PAD_PX, padRight: FACET_PAD_PX }
+        : { padLeft: nameGutter }),
+      padTop: padY + past.top,
+      padBottom: padY + past.bottom,
+    })
+
+  // The pane `paneOf` gives a drawing, and how far past its nodes' pads it
+  // holds their ink. The fit is of the nodes, and an arch over a level
+  // reference, a rail or a band of lanes runs past them by px the scale does
+  // not set. Where a pane would cut it off the pads grow to hold it, and a
+  // drawing that already fits keeps its place. A pane too short for both keeps
+  // room for its nodes, up to half of it, and cuts the arches
+  function paneHolding<P extends { width: number; height: number }>(
+    highlights: readonly (WalkLift | undefined)[],
+    paneOf: (past: Past) => P,
+  ) {
+    let past = NO_PAST
+    let pane = paneOf(past)
+    const tries = drawsNodes ? 3 : 0
+    for (let i = 0; i < tries; i++) {
+      const { scale, translateY } = fitIn(pane.width, pane.height, past)
+      const axis = axisScaleOf(scale, pixelRows)
+      const ink = highlights
+        .map(highlight => inkRangeY(geometry(highlight, axis), axis))
+        .reduce((a, b) => ({
+          min: Math.min(a.min, b.min),
+          max: Math.max(a.max, b.max),
+        }))
+      if (ink.min + translateY >= 0 && ink.max + translateY <= pane.height) {
+        break
+      }
+      const least = bounds.minY * axis.scaleY
+      const top = Math.max(0, least - ink.min + INK_EDGE_PX - padY)
+      const bottom = Math.max(
+        0,
+        ink.max - least - bounds.h * axis.scaleY + INK_EDGE_PX - padY,
+      )
+      const heldIn = ({ height: h }: P) => {
+        const inside = Math.max(0, h - 2 * padY)
+        const nodes = Math.max(1, Math.min(bounds.h * axis.scaleY, inside / 2))
+        const most = Math.max(0, inside - nodes)
+        const share = Math.min(1, most / (top + bottom || 1))
+        return { top: top * share, bottom: bottom * share }
+      }
+      past = heldIn(paneOf({ top, bottom }))
+      pane = paneOf(past)
+    }
+    return { pane, past }
+  }
+
   // The drawing at a w by h pane: the batch for `highlight` at `frame`, else
   // at its fit
   function view(
     highlight: WalkLift | undefined,
     w: number,
     h: number,
+    past: Past,
     frame?: FigureOptions['view'],
   ) {
     const fit = frame
@@ -694,28 +779,15 @@ export function figureSvg(
           translateX: frame.translateX,
           translateY: frame.translateY,
         }
-      : figureFit(
-          bounds,
-          w,
-          h,
-          pixelRows,
-          facets
-            ? {
-                padLeft: FACET_PAD_PX,
-                padTop: FACET_PAD_PX,
-                padRight: FACET_PAD_PX,
-                padBottom: FACET_PAD_PX,
-              }
-            : {
-                padLeft: nameGutter,
-                padTop: FIT_PADDING + laneReach,
-                padBottom: FIT_PADDING + laneReach,
-              },
-        )
+      : fitIn(w, h, past)
     const axis = frame
       ? { scaleX: frame.scaleX, scaleY: frame.scaleY, pixelRows }
       : axisScaleOf(fit.scale, pixelRows)
-    const batch = geometry(highlight, axis)
+    const batch = geometry(
+      highlight,
+      axis,
+      frame && padded(viewportOf(fit, axis, w, h), VIEW_PAD_PANES),
+    )
     const t = {
       scaleX: axis.scaleX,
       scaleY: axis.scaleY,
@@ -875,20 +947,28 @@ export function figureSvg(
   if (facets) {
     const { panels, place } = facets
     const gridAt = (header: number) =>
-      facetGrid({
-        count: place.count,
-        bounds,
-        pixelRows,
-        width,
-        room: room - header,
-        columns: place.columns ?? facet.columns,
-      })
+      paneHolding(panels, past =>
+        facetGrid({
+          count: place.count,
+          bounds,
+          pixelRows,
+          width,
+          room: room - header,
+          columns: place.columns ?? facet.columns,
+          past: past.top + past.bottom,
+        }),
+      )
     const { drawn: laidOut, header } = settled(
       gridAt,
       (a, b) =>
-        a.columns === b.columns && a.width === b.width && a.height === b.height,
-      grid => {
-        const views = panels.map(panel => view(panel, grid.width, grid.height))
+        a.pane.columns === b.pane.columns &&
+        a.pane.width === b.pane.width &&
+        a.pane.height === b.pane.height &&
+        samePast(a.past, b.past),
+      ({ pane: grid, past }) => {
+        const views = panels.map(panel =>
+          view(panel, grid.width, grid.height, past),
+        )
         const key = keyed(views)
         return {
           drawn: { views, key, grid },
@@ -927,13 +1007,18 @@ export function figureSvg(
     height = header + grid.total
   } else {
     const frame = o.view
-    const hAt = (header: number) =>
-      frame ? room : fittedHeight(width, room - header)
+    const paneAt = (header: number) =>
+      frame
+        ? { pane: { width, height: room }, past: NO_PAST }
+        : paneHolding([lift], past => ({
+            width,
+            height: fittedHeight(width, room - header, past.top + past.bottom),
+          }))
     const { drawn: laidOut, header } = settled(
-      hAt,
-      (a, b) => a === b,
-      h => {
-        const v = view(lift, width, h, frame)
+      paneAt,
+      (a, b) => a.pane.height === b.pane.height && samePast(a.past, b.past),
+      ({ pane: { height: h }, past }) => {
+        const v = view(lift, width, h, past, frame)
         const key = keyed(
           [v],
           v.labels,
