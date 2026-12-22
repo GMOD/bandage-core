@@ -108,19 +108,19 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   the stretch it turns over, unseen. Where the stretch lies along its chord and
   is drawn 12 px long or more (`TURN_MIN_PX`), its links draw as one rail: a
   level line along the band, 4 px clear of it (`TURN_RAIL_GAP_PX`), from the
-  stretch's first base to its last, with a head each 80 px of it, no smaller
-  than 9 by 8 px, pointing against the reference, at any zoom. It is as wide as
-  any link its walks make it, and takes a skip's ink in the same drawing
-  (`turnRailInk`): near-black with no walks, a link's grey with them. On a cut
-  whose fold picked the sites to draw, a rail over a small skip's arch stands 6
-  px clear of the arch's top (`TURN_ARCH_CLEAR_PX`). A hover on a link that
-  turns strand says `inversion`, how many bp it turns and where
-  (`turnedStretch`). An ordinary link between two nodes of the stretch draws no
-  head, which would point along the reference right under the rail's. The rail
-  touches the band nowhere. A line that leaves the band and comes back to it is
-  a route, a skip's or an allele's, and an inversion is no route: it is the
-  band's own nodes read the other way, which a mark laid along them says and a
-  lane with sides to the band, which drew as a loop, did not. Every link that
+  stretch's first base to its last, with a small open chevron at the end it is
+  read towards and one each 60 px back from it, pointing against the reference,
+  at any zoom. It is as wide as any link its walks make it, and takes a skip's
+  ink in the same drawing (`turnRailInk`): near-black with no walks, a link's
+  grey with them. On a cut whose fold picked the sites to draw, a rail over a
+  small skip's arch stands 6 px clear of the arch's top (`TURN_ARCH_CLEAR_PX`).
+  A hover on a link that turns strand says `inversion`, how many bp it turns and
+  where (`turnedStretch`). An ordinary link between two nodes of the stretch
+  draws no head, which would point along the reference right under the rail's.
+  The rail touches the band nowhere. A line that leaves the band and comes back
+  to it is a route, a skip's or an allele's, and an inversion is no route: it is
+  the band's own nodes read the other way, which a mark laid along them says and
+  a lane with sides to the band, which drew as a loop, did not. Every link that
   turns over one stretch shares its rail (`turnLanes`): a fold's inversion event
   names its two links, other links pair with the one whose span is closest to
   their own, and a link over nearly the same stretch as a rail joins it, as
@@ -129,13 +129,13 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   nearer the band and the longer's 9 px further (`TURN_LEVEL_PX`). Where a link
   also skips reference at the stretch's edge, more than 12 px of it, a low arch,
   a skip's mark, goes from the stretch's end to the node it joins, which the
-  key's `skips part of` row names (`turnSkip`). The rail's heads are drawn once,
-  by whichever of its links is drawn. A lit thread reads the stretch along the
-  band, with its heads, or takes its step, and the rail is drawn behind it as
-  every link it leaves is, unless a step stands for it. Each rail is named over
-  its middle, or over a quarter of it or past an end where that is taken, with
-  who carries it: `inversion, 1 of 8 hap.`, the haplotypes that take a link into
-  the stretch, and so read it backwards, of those shown aside from the
+  key's `skips part of` row names (`turnSkip`). The rail's chevrons are drawn
+  once, by whichever of its links is drawn. A lit thread reads the stretch along
+  the band, with its heads, or takes its step, and the rail is drawn behind it
+  as every link it leaves is, unless a step stands for it. Each rail is named
+  over its middle, or over a quarter of it or past an end where that is taken,
+  with who carries it: `inversion, 1 of 8 hap.`, the haplotypes that take a link
+  into the stretch, and so read it backwards, of those shown aside from the
   reference, where a fold counts them; `inversion, 3 hap.` where the walks give
   the first number alone; and the word `inversion` where they give neither, or
   the rail shares reference with another, since a count beside one of two rails

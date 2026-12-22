@@ -10,6 +10,7 @@ import {
   SUBPATHS_PER_STROKE,
   WEIGHT_STEP_PX,
   arrowheadOutline,
+  chevronOutline,
 } from './Canvas2DRenderer'
 import { buildGeometry } from './GeometryBuilder'
 import { FADED_ALPHA, abgrToCssRgba, packAbgr } from './colorBits'
@@ -893,6 +894,25 @@ test('a resize past the backing-store limit after the transform still fits', () 
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+test('an open chevron is two arms of one thickness that meet at its tip', () => {
+  const head = { x: 5, y: 0, angle: 0, length: 3, halfWidth: 3, color: 0 }
+  const outline = chevronOutline(head, Math.SQRT2, {
+    scaleX: 2,
+    scaleY: 2,
+    translateX: 0,
+    translateY: 0,
+    dpr: 1,
+  }).map(p => [Math.round(p.x * 100) / 100, Math.abs(Math.round(p.y))])
+  expect(outline).toEqual([
+    [10, 0],
+    [7, 3],
+    [5, 3],
+    [8, 0],
+    [5, 3],
+    [7, 3],
+  ])
 })
 
 describe('arrowheadOutline', () => {

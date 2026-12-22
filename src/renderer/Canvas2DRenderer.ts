@@ -649,11 +649,17 @@ export class Canvas2DRenderer implements Renderer {
     const ctx = this.ctx
     ctx.beginPath()
     for (const a of items) {
-      const [tip, left, notch, right] = arrowheadOutline(a, t)
-      ctx.moveTo(tip.x, tip.y)
-      ctx.lineTo(left.x, left.y)
-      ctx.lineTo(notch.x, notch.y)
-      ctx.lineTo(right.x, right.y)
+      const outline =
+        a.chevronPx === undefined
+          ? arrowheadOutline(a, t)
+          : chevronOutline(a, a.chevronPx, t)
+      outline.forEach((p, i) => {
+        if (i === 0) {
+          ctx.moveTo(p.x, p.y)
+        } else {
+          ctx.lineTo(p.x, p.y)
+        }
+      })
       ctx.closePath()
     }
   }
@@ -699,6 +705,31 @@ export function arrowheadOutline(a: Arrowhead, t: TransformUniform) {
     { x: tipX - ux * notchBack, y: tipY - uy * notchBack },
     { x: backX + uy * halfWidth, y: backY - ux * halfWidth },
   ] as const
+}
+
+// An open chevron's outline in backing-store px: its tip, along one arm and
+// back inside it, and the other arm, each `armPx` thick
+export function chevronOutline(
+  a: Arrowhead,
+  armPx: number,
+  t: TransformUniform,
+) {
+  const ux = Math.cos(a.angle)
+  const uy = Math.sin(a.angle)
+  // how far behind the tip the inside of the angle lies
+  const inside = (armPx * Math.hypot(a.length, a.halfWidth)) / a.halfWidth
+  const at = (back: number, side: number) => ({
+    x: a.x * t.scaleX + t.translateX - (ux * back + uy * side) * t.dpr,
+    y: a.y * t.scaleY + t.translateY - (uy * back - ux * side) * t.dpr,
+  })
+  return [
+    at(0, 0),
+    at(a.length, a.halfWidth),
+    at(a.length + inside, a.halfWidth),
+    at(inside, 0),
+    at(a.length + inside, -a.halfWidth),
+    at(a.length, -a.halfWidth),
+  ]
 }
 
 // A raster weight's step, as a half-width in css px: a stroke draws within

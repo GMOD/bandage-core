@@ -85,16 +85,16 @@ function skipMotif(ink: number) {
 }
 
 // An inversion as a straight layout draws it: the band, and over it, clear
-// of it, the rail with a head pointing back along the band. The rail meets
+// of it, the rail with a chevron at the end it is read towards. The rail meets
 // the band nowhere, as in the drawing
 const TURN_SPAN_PX = 30
 const TURN_BAND_Y = 3
 const TURN_RAIL_Y = -3
+const TURN_RAIL_X = 4
 const TURN_HEAD_PX = 3
 const TURN_BAND_PX = 3
 
 function turnMotif(ink: number) {
-  const middle = TURN_SPAN_PX / 2
   return {
     width: TURN_SPAN_PX,
     blocks: [
@@ -109,16 +109,16 @@ function turnMotif(ink: number) {
     strokes: [
       stroke(
         [
-          { x: 4, y: TURN_RAIL_Y },
-          { x: TURN_SPAN_PX - 4, y: TURN_RAIL_Y },
+          { x: TURN_RAIL_X, y: TURN_RAIL_Y },
+          { x: TURN_SPAN_PX - TURN_RAIL_X, y: TURN_RAIL_Y },
         ],
         { ink, width: ARCH_STROKE_PX, round: true },
       ),
       stroke(
         [
-          { x: middle + TURN_HEAD_PX / 2, y: TURN_RAIL_Y - TURN_HEAD_PX },
-          { x: middle - TURN_HEAD_PX / 2, y: TURN_RAIL_Y },
-          { x: middle + TURN_HEAD_PX / 2, y: TURN_RAIL_Y + TURN_HEAD_PX },
+          { x: TURN_RAIL_X + TURN_HEAD_PX, y: TURN_RAIL_Y - TURN_HEAD_PX },
+          { x: TURN_RAIL_X, y: TURN_RAIL_Y },
+          { x: TURN_RAIL_X + TURN_HEAD_PX, y: TURN_RAIL_Y + TURN_HEAD_PX },
         ],
         { ink, width: ARCH_STROKE_PX, round: true },
       ),

@@ -111,7 +111,8 @@ function unlit(
           angle: head.angle,
           onTop:
             Math.abs(head.y - top.y0) < 1e-6 &&
-            head.x > Math.min(top.x0, top.x1) &&
+            // the first one's point covers the rail's round end
+            head.x > Math.min(top.x0, top.x1) - 5 / axis.scaleX &&
             head.x < Math.max(top.x0, top.x1),
         }))
       : []
@@ -150,6 +151,7 @@ function unlit(
     shared,
     forwardUnderRail,
     batch,
+    axis,
   }
 }
 
@@ -179,9 +181,32 @@ test('under stress the two links turning FLNA-EMD round share one rail along the
   }
 })
 
-test('a rail carries a head each 120 px of it and at least one', () => {
-  expect(unlit('flna').heads.length).toBeGreaterThan(1)
-  expect(unlit('gstt1').heads).toHaveLength(1)
+test('a rail carries a chevron each 60 px of it and at least one, the first at the end it is read towards', () => {
+  for (const name of ['flna', 'gstt1']) {
+    const { batch, axis } = unlit(name)
+    const rails = batch.edgeCurves.filter(stroke => stroke.turnArc)
+    const chevrons = batch.arrows.filter(head => head.chevronPx !== undefined)
+    const tops = new Map(
+      rails.map(({ curves, thickness }) => {
+        const top = topOf(curves)
+        const [lo, hi] = [Math.min(top.x0, top.x1), Math.max(top.x0, top.x1)]
+        return [`${lo},${hi},${top.y0}`, { lo, hi, y: top.y0, thickness }]
+      }),
+    )
+    let counted = 0
+    for (const { lo, hi, y, thickness } of tops.values()) {
+      const own = chevrons
+        .filter(head => Math.abs(head.y - y) * axis.scaleY < 0.01)
+        .toSorted((p, q) => p.x - q.x)
+      const px = (hi - lo) * axis.scaleX
+      expect(own).toHaveLength(Math.max(1, Math.round(px / 60)))
+      // its point over the rail's end, and its arms past the rail's edge
+      expect((lo - own[0]!.x) * axis.scaleX).toBeCloseTo(thickness * Math.SQRT2)
+      expect(own[0]!.halfWidth).toBeGreaterThan(thickness)
+      counted += own.length
+    }
+    expect(counted).toBe(chevrons.length)
+  }
 })
 
 test('the lane keeps its heads where the link into the stretch is hidden', () => {

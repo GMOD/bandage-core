@@ -379,13 +379,15 @@ function spanOf(ends: readonly Point[]) {
   return Math.hypot(maxOf(xs) - minOf(xs), maxOf(ys) - minOf(ys))
 }
 
-// The heads of a turn's rail (util/edgeCurves.ts liftTurns): one each
-// TURN_HEAD_SPACING_PX of it and at least one, spread evenly, each pointing
-// against the reference, the way the stretch under it is read. `top` runs the
-// way the reference does.
-const TURN_HEAD_SPACING_PX = 80
-// a rail's head is no smaller than this, however thin its links
-const TURN_HEAD_MIN_PX = { length: 9, halfWidth: 4 }
+// The heads of a turn's rail (util/edgeCurves.ts liftTurns): small open
+// chevrons, one at the end the stretch is read towards and one each
+// TURN_HEAD_SPACING_PX back from it, each pointing against the reference, the
+// way the stretch under it is read. `top` runs the way the reference does. A
+// solid head as long as a link's took half of an 18 px rail
+const TURN_HEAD_SPACING_PX = 60
+// how far a chevron's arms reach past the rail's edge
+const TURN_HEAD_REACH_PX = 2.5
+const TURN_HEAD_ARM_PX = 1.5
 
 function turnLaneHeads({
   top,
@@ -406,29 +408,22 @@ function turnLaneHeads({
   if (flat <= 0) {
     return []
   }
-  // a head as a link's own or larger, no longer than the rail
-  const full = Math.max(
-    TURN_HEAD_MIN_PX.length,
-    ARROW_LENGTH_BASE_PX + ARROW_LENGTH_PER_EDGE_PX * edgeHalfWidth,
-  )
-  const fit = Math.min(1, flat / full)
-  const length = full * fit
+  const arm = edgeHalfWidth + TURN_HEAD_REACH_PX
+  const fit = Math.min(1, flat / (2 * arm))
+  // its point covers the rail's round end
+  const past = edgeHalfWidth * Math.SQRT2
   const ux = dx / flat
   const uy = dy / flat
   const count = Math.max(1, Math.round(flat / TURN_HEAD_SPACING_PX))
-  return Array.from({ length: count }, (_, i) => (i + 0.5) / count).map(t => {
-    const at = curvePointAt(top, t)
+  return Array.from({ length: count }, (_, i) => {
+    const at = curvePointAt(top, i / count)
     return {
-      x: at.x + (ux * length) / 2 / scale,
-      y: at.y + (uy * length) / 2 / (scale * yToX),
+      x: at.x + (ux * past) / scale,
+      y: at.y + (uy * past) / (scale * yToX),
       angle: Math.atan2(dy, dx),
-      length,
-      halfWidth:
-        Math.max(
-          TURN_HEAD_MIN_PX.halfWidth,
-          ARROW_HALF_WIDTH_BASE_PX +
-            ARROW_HALF_WIDTH_PER_EDGE_PX * edgeHalfWidth,
-        ) * fit,
+      length: arm * fit,
+      halfWidth: arm * fit,
+      chevronPx: (TURN_HEAD_ARM_PX + edgeHalfWidth / 2) * fit,
       color,
     }
   })

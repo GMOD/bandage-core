@@ -123,6 +123,8 @@ export interface Arrowhead {
   angle: number
   length: number
   halfWidth: number
+  // drawn as an open chevron, its two arms this thick, and not a solid head
+  chevronPx?: number
   color: number
   walk?: number
   pass?: number
