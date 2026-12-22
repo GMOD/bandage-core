@@ -6,6 +6,7 @@ import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
 import { pathOrigin } from './pathAnchoring'
 import {
+  foldedEndKind,
   foldedGraph,
   haplotypeOf,
   missingAround,
@@ -98,7 +99,7 @@ function joinedFragments(
 // The runs as graph-fold's foldRuns reads them: the backbone foldThreads
 // would pick of the same window's cut, its nodes the reference's, and every
 // other fragment a track in the runs' order with its ends; or why not
-export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
+export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
   const { walks, stretches } = runs
   const names = walks.names.map((name, p) =>
     walkPathName(name, walks.starts[p]!, walks.ends[p]!),
@@ -118,7 +119,7 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
     runs,
     walks.names.flatMap((_, p) => (p === backbone ? [] : [p])),
     origins,
-    joinBelowBp,
+    belowBp,
   )
   const joinedWalk = (group: readonly number[]): ThreadWalk => {
     const [first, last] = [group[0]!, group.at(-1)!]
@@ -151,7 +152,15 @@ export function threadRunsInput(runs: WalkRunsTables, joinBelowBp = 0) {
     const of = (group: readonly number[]) =>
       side === 'before' ? group[0]! : group.at(-1)!
     return {
-      kinds: Uint8Array.from(order, g => table.kinds[of(g)]!),
+      kinds: Uint8Array.from(order, g =>
+        END_KINDS.indexOf(
+          foldedEndKind(
+            END_KINDS[table.kinds[of(g)]!]!,
+            table.missingBp[of(g)]!,
+            belowBp,
+          ),
+        ),
+      ),
       pos: Float64Array.from(order, g => table.pos[of(g)]!),
       reversed: Uint8Array.from(order, g => table.reversed[of(g)]!),
       ownBp: Float64Array.from(order, g => table.ownBp[of(g)]!),

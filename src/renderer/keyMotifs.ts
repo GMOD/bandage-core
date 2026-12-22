@@ -6,6 +6,8 @@ import type { GraphKeySwatch } from '../graphKey'
 
 export type KeyMotifSwatch =
   | { kind: 'skip'; ink: number }
+  // a skip with one end in view, raised where the drawing ends
+  | { kind: 'openSkip'; ink: number }
   | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
   // a node off the reference as the drawing draws one: a piece of tube, `px`
@@ -16,6 +18,7 @@ export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
 ): swatch is KeyMotifSwatch =>
   swatch?.kind === 'skip' ||
+  swatch?.kind === 'openSkip' ||
   swatch?.kind === 'turn' ||
   swatch?.kind === 'lineEnd' ||
   swatch?.kind === 'tube'
@@ -80,6 +83,33 @@ function skipMotif(ink: number) {
           width: ARCH_STROKE_PX,
         },
       ),
+    ],
+  }
+}
+
+function openSkipMotif(ink: number) {
+  const middle = ARCH_RISE_PX / 3
+  const top = middle - ARCH_RISE_PX * 0.75
+  const width = ARCH_SPAN_PX + ARCH_SPREAD_PX
+  const level = { x: 2 * ARCH_SPREAD_PX, y: top }
+  const tip = { x: width, y: top }
+  const arms = tipArms(level, tip, ARCH_STROKE_PX / 2, 1)
+  const thin = { ink, width: ARCH_STROKE_PX, round: true }
+  return {
+    width,
+    blocks: [],
+    strokes: [
+      stroke(
+        [
+          { x: 0, y: middle },
+          { x: ARCH_SPREAD_PX / 2, y: top },
+          { x: ARCH_SPREAD_PX, y: top },
+          level,
+        ],
+        { ...thin, curve: true },
+      ),
+      stroke([level, tip], thin),
+      ...(arms ? [stroke(arms, thin)] : []),
     ],
   }
 }
@@ -182,11 +212,13 @@ interface MotifShape {
 export const keyMotif = (swatch: KeyMotifSwatch): MotifShape =>
   swatch.kind === 'skip'
     ? skipMotif(swatch.ink)
-    : swatch.kind === 'turn'
-      ? turnMotif(swatch.ink)
-      : swatch.kind === 'tube'
-        ? tubeMotif(swatch.ink, swatch.px)
-        : lineEndMotif(swatch.ink, swatch.node)
+    : swatch.kind === 'openSkip'
+      ? openSkipMotif(swatch.ink)
+      : swatch.kind === 'turn'
+        ? turnMotif(swatch.ink)
+        : swatch.kind === 'tube'
+          ? tubeMotif(swatch.ink, swatch.px)
+          : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>
 export type KeyMotifBlock = KeyMotif['blocks'][number]

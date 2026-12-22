@@ -1,4 +1,4 @@
-import { isBackbone } from './anchoredNodes'
+import { isBackbone, isWindowExit } from './anchoredNodes'
 import { rowValue, walkNamesOf } from './grammar/fields'
 import { polylinePointAt } from './layout/mergeRuns'
 import { SMALL_SITE_PX } from './levelOfDetail'
@@ -15,6 +15,7 @@ import { liftedLabelOf } from './walkLabels'
 
 import type { InkOwner } from './drawnInk'
 import type { GraphSpec, RowField } from './grammar/spec'
+import type { OpenSkip } from './layout/openSkips'
 import type { Box, TakeBox } from './overlayLabels'
 import type {
   AlleleDeletion,
@@ -79,7 +80,10 @@ export function labelledNodeLengths(
   const lengths = new Map<string, number>()
   const walked = !!graph?.paths?.length
   for (const node of graph?.nodes ?? []) {
-    if ((nodeLengths && !(walked && isBackbone(node))) || node.placeholder) {
+    if (
+      !isWindowExit(node) &&
+      ((nodeLengths && !(walked && isBackbone(node))) || node.placeholder)
+    ) {
       lengths.set(node.id, node.length)
     }
   }
@@ -184,6 +188,10 @@ export function groupDigits(n: number) {
 
 export const roundDepth = (depth: number) =>
   depth >= 10 ? Math.round(depth) : Math.round(depth * 10) / 10
+
+// What a deletion that runs past the window says of itself, on the drawing and
+// in its hover
+export const openSkipText = (bp: number) => `skips ${formatBp(bp)}`
 
 // bp in the unit that reads. Deliberately coarse: a label is a glance, and
 // "12,345 bp" costs twice the width of "12 kb" to say the same thing at the
@@ -1307,6 +1315,76 @@ export function skipLabelCandidates({
     }
   }
   return candidates
+}
+
+// Where along its line, from its foot, an open skip's label may stand, as
+// shares of what the line has over
+const OPEN_SKIP_SPOTS = [0, 0.25, 0.5, 0.75, 1]
+// the line shows this far before its label
+const OPEN_SKIP_LEAD_PX = 16
+// how far off a line too short to hold it a label's middle stands
+const OPEN_SKIP_BESIDE_PX = [-14, 14, -22, 22]
+
+// What each deletion that runs past the window skips, all of it, written on its
+// line just past its foot: in the middle it would read as the length of the line
+export function openSkipLabelCandidates({
+  skips,
+  nodePositions,
+  axis,
+  translateX,
+  translateY,
+  width,
+  height,
+}: Pick<
+  SizeLabelArgs,
+  'nodePositions' | 'axis' | 'translateX' | 'translateY' | 'width' | 'height'
+> & { skips: readonly Pick<OpenSkip, 'node' | 'towards' | 'bp'>[] }) {
+  const pane = { width, height }
+  return skips.flatMap(({ node, towards, bp }): SizeLabelCandidate[] => {
+    const onScreen = (nodePositions[node] ?? []).map(p => ({
+      x: p.x * axis.scaleX + translateX,
+      y: p.y * axis.scaleY + translateY,
+    }))
+    const line = towards === 'end' ? onScreen : onScreen.toReversed()
+    if (line.length < 2) {
+      return []
+    }
+    const long = polylinePx(line, 1, 1)
+    const text = openSkipText(bp)
+    const halfW = labelHalfWidth(text)
+    const free = long - 2 * (OPEN_SKIP_LEAD_PX + halfW)
+    const centre = polylinePointAt(line, 0.5)
+    // on the line where the line shows either side of it, else beside a line
+    // too short for that
+    const spots =
+      free >= 0
+        ? OPEN_SKIP_SPOTS.map(share =>
+            polylinePointAt(
+              line,
+              (OPEN_SKIP_LEAD_PX + halfW + share * free) / long,
+            ),
+          )
+        : OPEN_SKIP_BESIDE_PX.map(off => ({ x: centre.x, y: centre.y + off }))
+    const label = { key: `open-skip:${node}`, node, text }
+    const along = spots.map(at => ({
+      label: { ...label, x: at.x, y: at.y },
+      box: boxAt(halfW, at.x, at.y),
+    }))
+    const middle = { x: spots[0]!.x, y: spots[0]!.y }
+    return onPane(middle, pane)
+      ? [
+          {
+            id: label.key,
+            kept: false,
+            bp,
+            room: halfW,
+            middle,
+            along: along.filter(({ box }) => insideFrame(box, pane)),
+            own: piece => piece.node === node,
+          },
+        ]
+      : []
+  })
 }
 
 // What a drawn inversion says: `inversion, 1 of 8 hap.`, the haplotypes shown

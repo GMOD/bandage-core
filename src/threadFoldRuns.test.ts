@@ -8,8 +8,11 @@ import { foldedNodeLines, foldedNodeTitle, nodeEventLines } from './foldedHover'
 import { departureTable } from './gfa/departures'
 import { END_KINDS, cutEnds } from './gfa/walkRuns'
 import { absentHaplotypesText } from './graphKey'
+import { groupDigits, labelledNodeLengths, openSkipText } from './graphLabels'
+import { nodeEndLabel } from './hoverText'
 import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
+import { nodeNames } from './nodeNames'
 import { loadGraph } from './pipeline'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads, haplotypeOf, openBranchSpan } from './threadFold'
@@ -339,6 +342,101 @@ test("an open branch's node counts the haplotypes that carry it, whose own bp li
   expect(keyTexts.length).toBeGreaterThan(0)
   expect(keyTexts.filter(text => text.startsWith('0 '))).toEqual([])
   expect(opened.map(node => node.depth).filter(depth => depth < 1)).toEqual([])
+})
+
+// HLA-II with walk p's last end said to be a departure rejoining the reference
+// 50 kb past the window through 5 kb of its own, `missingBp` of them not in the
+// graph, folded at 236 bp from its cut and from its runs
+function leavingWith(p: number, missingBp: number) {
+  const { refName, tables } = hostedTables('hla-ii-default')
+  const runs = fragmentRuns(tables, refName, [])
+  const { after } = runs.walks
+  const pos = runs.drawn.end + 50_000
+  const at = (value: number) => (v: number, q: number) => (q === p ? value : v)
+  const read = loadGraph(tables, 'hla')
+  const cut: Graph = {
+    ...read,
+    paths: read.paths?.map((path, q) =>
+      q === p && path.ends
+        ? {
+            ...path,
+            ends: {
+              ...path.ends,
+              after: {
+                kind: 'beyond',
+                pos,
+                reversed: false,
+                ownBp: 5000,
+                missingBp,
+              },
+            },
+          }
+        : path,
+    ),
+  }
+  const changed = {
+    ...runs,
+    walks: {
+      ...runs.walks,
+      after: {
+        kinds: after.kinds.map(at(END_KINDS.indexOf('beyond'))),
+        pos: after.pos.map(at(pos)),
+        ownBp: after.ownBp.map(at(5000)),
+        missingBp: after.missingBp.map(at(missingBp)),
+        reversed: after.reversed.map(at(0)),
+      },
+    },
+  }
+  return [foldThreads(cut, 236), foldThreadRuns(changed, 236)].map(fold => {
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    return fold.graph.nodes
+      .filter(node => node.continuesPastRead && !node.stable && node.length > 0)
+      .map(node => [node.length, node.depth])
+  })
+}
+
+test("a departure past the window is a node of its own bp where the graph lacks less than the fold's threshold of them, and nothing where it lacks more, from a cut and from runs", () => {
+  const p = Array.from({ length: 8 }, (_, q) => q).find(
+    q => leavingWith(q, 0)[1]!.length > 0,
+  )!
+  const whole = [[5000, 1]]
+  expect(leavingWith(p, 0)).toEqual([whole, whole])
+  expect(leavingWith(p, 235)).toEqual([whole, whole])
+  expect(leavingWith(p, 236)).toEqual([[], []])
+  expect(leavingWith(p, 5000)).toEqual([[], []])
+})
+
+test('a deletion that runs past the window ends on a node of 0 bp that states no length, only what it skips and where its haplotypes come back', () => {
+  const graph = loadGraph(hostedTables('hla-ii-default').tables, 'hla')
+  const fold = foldThreads(graph, 236)
+  const ending = fold.graph.nodes.filter(
+    node => node.length === 0 && node.continuesPastRead,
+  )
+  const lengths = labelledNodeLengths(fold.graph, { lengths: { show: true } })
+  expect(ending.map(node => [node.depth, lengths.has(node.id)])).toEqual([
+    [2, false],
+    [2, false],
+  ])
+  const [stub] = ending
+  const { start, end } = stub!.replaces!
+  expect(foldedNodeTitle(fold.graph, stub!)).toBe(
+    `${openSkipText(end - start)} of GRCh38 chr6:${groupDigits(start + 1)}-${groupDigits(end)}, past the region's edge`,
+  )
+  expect(nodeEndLabel(fold.graph, stub!, '+', 'to')).toBe(
+    `GRCh38 chr6:${groupDigits(end + 1)}, outside the region`,
+  )
+  const layout = layoutModeByValue('ordered').run(fold.graph, undefined)!
+  const named = nodeNames(fold.graph, layout.nodePositions, {
+    nodes: { field: 'length' },
+  }).map(name => name.node)
+  expect(named.length).toBeGreaterThan(0)
+  expect(ending.filter(({ id }) => named.includes(id))).toEqual([])
+  const events = fold.folded ? fold.events : []
+  expect(
+    ending.map(node => events.find(e => e.nodeIds.includes(node.id))?.kind),
+  ).toEqual(['deletion', 'deletion'])
 })
 
 test('a branch that continues past the window states its far breakpoint, past the window edge its refStart or refEnd stops at', () => {

@@ -304,6 +304,24 @@ bp of its own between a record read forward and one read reversed, and at
 chr7:13,506,579 HG03017#2 holds 62.8 kb between two forward records: each is
 drawn as 2 pieces
 
+Where a haplotype leaves the window for reference past its edge, the fold draws
+a node of its own sequence there with the tip that says it goes on. A deletion
+that runs past the edge has none, and ends on a node of 0 bp. No layout places
+that node (`withoutOpenSkips`): it is drawn as a skip that never comes down, in
+a link's ink and width, up from where its haplotypes leave the reference, along
+the stretch they skip, and level with the end of the drawn reference
+(`layout/openSkips.ts`). Coming down there would say they rejoin. Its label and
+hover give the whole of what it skips, `skips 11.8 kb`, the part past the window
+included. On a straight reference it lies a row over it, those further out over
+the rest, so none crosses another; in a force layout it takes whichever side
+crosses least. A departure of which the graph lacks the fold's threshold or more
+draws nothing, as between two records: at chr10:46.80 Mb the 0.5 to 1.1 Mb the
+graph lacks past the window are GRCh38 46.84-47.50 Mb inverted in 28 of 29
+haplotypes' own assemblies, not sequence off GRCh38. In a force layout such a
+node is drawn no longer than an eighth of the window's reference (`drawnBpOf`),
+so that a megabase of it does not squeeze the window into a corner; its label
+and hover give its own bp
+
 ## Labels
 
 - Lengths of nodes, loops and skips rank by the bp of their event, biggest

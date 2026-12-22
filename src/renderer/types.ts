@@ -99,6 +99,8 @@ export interface NodeStroke {
   // a lane offset at each point, where it varies along the node
   offsets?: number[]
   placeholder?: true
+  // the raised line of a deletion that runs past the window (openSkips.ts)
+  openSkip?: true
   faded?: true
   // a stretch of a step (threads.reversed 'step'), lifted off the band: its
   // points run the way the walk reads them

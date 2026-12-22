@@ -7,6 +7,7 @@ import {
   deletionEdges,
   deletionKey,
   lineDeletionKey,
+  openSkipKey,
 } from './deletionEdges'
 import { EXON_COLOR } from './genes/exonOutline'
 import { offPathText } from './gfa/departures'
@@ -277,6 +278,8 @@ export function drawnMarks(
   const marks = {
     longSkip: false,
     archSkip: false,
+    // a deletion that runs past the window (layout/openSkips.ts)
+    openSkip: false,
     // a lifted turn's link goes on past its lane by a skip's arch
     turnSkip: false,
     turnArc: false,
@@ -426,9 +429,12 @@ export function drawnMarks(
       marks.lengthTicks ||= tick !== undefined && !group
       marks.groupTicks ||= tick !== undefined && !!group
     }
-    for (const { placeholder, walk, pass = 0, color } of shownStrokes) {
+    for (const stroke of shownStrokes) {
+      const { placeholder, openSkip, walk, pass = 0, color } = stroke
       if (placeholder) {
         marks.placeholder = true
+      } else if (openSkip) {
+        marks.openSkip = true
       } else {
         marks.plainNode ||= walk === undefined
       }
@@ -1996,6 +2002,15 @@ export function graphKey(
           ]
         : []
 
+  const openSkipEntries: GraphKeyEntry[] = o.marks.openSkip
+    ? [
+        entry('open-skip', openSkipKey(reference), {
+          kind: 'openSkip',
+          ink: recoloured ? fadedInk : EDGE_DEFAULT_COLOR,
+        }),
+      ]
+    : []
+
   // an inversion's row wherever one is drawn: as the lane over its stretch,
   // or as a lit thread's step over it, which is the same shape in the
   // thread's ink
@@ -2118,7 +2133,11 @@ export function graphKey(
           ]
         : [],
     },
-    { id: 'skips', group: 'Marks', entries: archUnder ? [] : skipEntries },
+    {
+      id: 'skips',
+      group: 'Marks',
+      entries: [...(archUnder ? [] : skipEntries), ...openSkipEntries],
+    },
     { id: 'turns', group: 'Marks', entries: turnEntries },
     { id: 'not-shown', group: 'Marks', entries: notShownEntries },
     {

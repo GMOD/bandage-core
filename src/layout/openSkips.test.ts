@@ -1,0 +1,203 @@
+import { figureSvg } from '../figure'
+import { figureData } from '../figureData'
+import { layoutEngine } from '../layoutEngines'
+import { layoutModeByValue } from '../layoutModes'
+import { forceLayout } from '../pipeline'
+import { maxOf, minOf } from '../util/minMax'
+import { levelOpenSkips, openSkips, withoutOpenSkips } from './openSkips'
+
+import type { Graph, GraphNode } from '../types'
+
+const REFERENCE = [0, 1, 2, 3, 4].map((i): GraphNode => ({
+  id: `r${i}+`,
+  name: `r${i}`,
+  length: 10_000,
+  depth: 9,
+  stable: { refName: 'chr', start: i * 10_000, rank: 0 },
+}))
+
+const exit = (
+  name: string,
+  start: number,
+  end: number,
+  side: 'start' | 'end',
+): GraphNode => ({
+  id: `${name}+`,
+  name,
+  length: 0,
+  depth: 2,
+  replaces: { start, end },
+  continuesPastRead: side,
+})
+
+const joined = (from: string, to: string) => ({
+  from: `${from}+`,
+  to: `${to}+`,
+  fromStrand: '+' as const,
+  toStrand: '+' as const,
+})
+
+const along = [0, 1, 2, 3].map(i => joined(`r${i}`, `r${i + 1}`))
+
+// a skip of r2 to r3, and three deletions running out of the window: two on
+// the right, from the ends of r0 and r2, and one on the left, back on at r3
+const graph: Graph = {
+  name: 'open',
+  nodes: [
+    ...REFERENCE,
+    exit('near', 30_000, 57_000, 'end'),
+    exit('far', 10_000, 90_000, 'end'),
+    exit('left', -4000, 30_000, 'start'),
+  ],
+  edges: [
+    joined('r2', 'near'),
+    along[0]!,
+    joined('r0', 'far'),
+    ...along.slice(1),
+    joined('left', 'r3'),
+    joined('r1', 'r3'),
+  ],
+}
+
+const plain: Graph = {
+  name: 'plain',
+  nodes: REFERENCE,
+  edges: [...along, joined('r1', 'r3')],
+}
+
+const ordered = (g: Graph) => layoutModeByValue('ordered').run(g, undefined)!
+
+test('an open skip runs from the side of the reference its link meets, over the reference the graph holds past it, and counts all it skips', () => {
+  expect(
+    openSkips(graph).map(({ node, foot, towards, bp, skipped }) => [
+      node,
+      `${foot.node} ${foot.side}`,
+      towards,
+      bp,
+      skipped.join(' '),
+    ]),
+  ).toEqual([
+    ['near+', 'r2+ end', 'end', 27_000, 'r3+ r4+'],
+    ['far+', 'r0+ end', 'end', 80_000, 'r1+ r2+ r3+ r4+'],
+    ['left+', 'r3+ start', 'start', 34_000, 'r2+ r1+ r0+'],
+  ])
+})
+
+test('a node with bp of its own that leaves the window is no open skip, and a graph without one is laid out as given', () => {
+  const own: Graph = {
+    ...graph,
+    nodes: graph.nodes.map(n => (n.length === 0 ? { ...n, length: 900 } : n)),
+  }
+  expect(openSkips(own)).toEqual([])
+  expect(withoutOpenSkips(own).graph).toBe(own)
+})
+
+test('on a straight reference each lies level over it, raised to its end, the ones reaching further over the rest', () => {
+  const { nodePositions } = ordered(graph)
+  const near = nodePositions['near+']!
+  const far = nodePositions['far+']!
+  const left = nodePositions['left+']!
+  for (const line of [near, far, left]) {
+    expect(new Set(line.map(p => p.y)).size).toBe(1)
+    expect(line[0]!.y).toBeLessThan(0)
+    expect(line[0]!.x).toBeLessThan(line[1]!.x)
+  }
+  expect(far[0]!.y).toBeLessThan(near[0]!.y)
+  expect([near[1]!.x, far[1]!.x]).toEqual([
+    nodePositions['r4+']![1]!.x,
+    nodePositions['r4+']![1]!.x,
+  ])
+  expect(left[0]!.x).toBe(nodePositions['r0+']![0]!.x)
+  expect(far[0]!.x).toBeGreaterThan(nodePositions['r0+']![1]!.x)
+})
+
+test('one lies over whatever else is drawn above the reference on its way', () => {
+  const { nodePositions } = ordered(plain)
+  const under = {
+    ...nodePositions,
+    above: [
+      { x: nodePositions['r4+']![0]!.x, y: -40 },
+      { x: nodePositions['r4+']![1]!.x, y: -40 },
+    ],
+  }
+  const { 'near+': near, 'left+': left } = levelOpenSkips(graph, under)
+  expect(near![0]!.y).toBeLessThan(-40)
+  expect(left![0]!.y).toBeGreaterThan(-40)
+})
+
+test('any number on one side stand within a set height', () => {
+  const many: Graph = {
+    ...plain,
+    nodes: [
+      ...REFERENCE,
+      ...Array.from({ length: 40 }, (_, i) =>
+        exit(`x${i}`, 10_000, 60_000 + i, 'end'),
+      ),
+    ],
+    edges: [
+      ...plain.edges,
+      ...Array.from({ length: 40 }, (_, i) => joined('r0', `x${i}`)),
+    ],
+  }
+  const { nodePositions } = ordered(many)
+  const heights = many.nodes
+    .filter(n => n.length === 0)
+    .map(n => nodePositions[n.id]![0]!.y)
+  expect(new Set(heights).size).toBe(40)
+  expect(maxOf(heights) - minOf(heights)).toBeLessThan(57)
+})
+
+test.each(['fmmm', 'stress'] as const)(
+  'a %s layout places every other node, and runs the closed skip, as it does with no open skip there, and each open one stays off the reference it passes',
+  async engine => {
+    const run = async (g: Graph) =>
+      (await forceLayout(g, { layout: { engine } }, layoutEngine)).result
+    const [open, without] = [await run(graph), await run(plain)]
+    const {
+      'near+': near,
+      'far+': far,
+      'left+': left,
+      ...rest
+    } = open.nodePositions
+    expect(rest).toEqual(without.nodePositions)
+    // the closed skip is link 7 here and link 4 there
+    expect(open.deletionRoutes?.[7]).toEqual(without.deletionRoutes?.[4])
+    expect(Object.keys(open.deletionRoutes ?? {})).toEqual(['7'])
+    const reference = Object.values(rest).flat()
+    const reach =
+      maxOf(reference.map(p => p.x)) - minOf(reference.map(p => p.x))
+    for (const line of [near!, far!, left!]) {
+      const closest = minOf(
+        line
+          .slice(5, -5)
+          .flatMap(a => reference.map(b => Math.hypot(a.x - b.x, a.y - b.y))),
+      )
+      expect(closest / reach).toBeGreaterThan(0.012)
+    }
+    const tip = rest['r4+']!.at(-1)!
+    const end = far!.at(-1)!
+    expect(Math.hypot(end.x - tip.x, end.y - tip.y) / reach).toBeLessThan(0.08)
+  },
+)
+
+test('the drawing keys an open skip, writes all it skips on it, and puts a head only where one comes back on the reference in view', () => {
+  const layout = ordered(graph)
+  const svg = figureSvg(graph, layout, { spec: { width: 900 } })
+  expect(svg).toContain("skips chr past the region's edge")
+  for (const text of ['skips 27 kb', 'skips 80 kb', 'skips 34 kb']) {
+    expect(svg).toContain(`>${text}</text>`)
+  }
+  const bare = figureSvg(plain, ordered(plain), {
+    spec: { width: 900 },
+  })
+  expect(bare).not.toContain("past the region's edge")
+  const { arrows } = figureData(graph, layout, { spec: { width: 900 } })
+  const heads = new Set(arrows.edge)
+  const linked = (id: string) =>
+    graph.edges.findIndex(e => e.from === id || e.to === id)
+  expect([
+    heads.has(linked('left+')),
+    heads.has(linked('near+')),
+    heads.has(linked('far+')),
+  ]).toEqual([true, false, false])
+})

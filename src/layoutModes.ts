@@ -1,5 +1,6 @@
 import { hasOneContigBackbone, isOffReference } from './anchoredNodes'
 import { anchoredLayout } from './layout/anchoredLayout'
+import { levelOpenSkips, withoutOpenSkips } from './layout/openSkips'
 import { orderedLayout } from './layout/orderedLayout'
 import { sampleRowLayout } from './layout/sampleRowLayout'
 import {
@@ -84,6 +85,25 @@ const hasWalks = (graph: Graph) =>
 const hasAlleles = (graph: Graph) =>
   hasBackbone(graph) && graph.nodes.some(isOffReference)
 
+// A layout on one straight reference row, with the deletions that run past the
+// window drawn over it
+function withOpenSkips(
+  graph: Graph,
+  run: (graph: Graph) => LayoutResult | undefined,
+) {
+  const placed = withoutOpenSkips(graph).graph
+  const layout = run(placed)
+  return layout && placed !== graph
+    ? {
+        ...layout,
+        nodePositions: {
+          ...layout.nodePositions,
+          ...levelOpenSkips(graph, layout.nodePositions),
+        },
+      }
+    : layout
+}
+
 /**
  * Every layout, with its label: `anchored`, `ordered`, `samplerows`,
  * `walkrows`, `tubemap`, `tubemapref` and `force`
@@ -101,7 +121,9 @@ export const LAYOUT_MODES = [
     description:
       'x is reference bp, one row per stable rank. Needs rGFA tags or a reference path, on one contig.',
     run: (graph, region) =>
-      hasBackbone(graph) ? anchoredLayout(graph, region) : undefined,
+      hasBackbone(graph)
+        ? withOpenSkips(graph, placed => anchoredLayout(placed, region))
+        : undefined,
     cutMargins: true,
     wholeWalks: false,
     available: hasBackbone,
@@ -141,7 +163,8 @@ export const LAYOUT_MODES = [
     label: 'Ordered',
     description:
       'x is reference order, not bp: every node gets room, bubbles read as lenses. Needs rGFA tags or a reference path, on one contig.',
-    run: graph => (hasBackbone(graph) ? orderedLayout(graph) : undefined),
+    run: graph =>
+      hasBackbone(graph) ? withOpenSkips(graph, orderedLayout) : undefined,
     cutMargins: false,
     wholeWalks: false,
     available: hasBackbone,

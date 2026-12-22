@@ -5,9 +5,15 @@ import {
   footBp,
   isBackbone,
   isLoadedBackbone,
+  isWindowExit,
   readsAsReference,
 } from './anchoredNodes'
-import { formatBpSpan, groupDigits, roundDepth } from './graphLabels'
+import {
+  formatBpSpan,
+  groupDigits,
+  openSkipText,
+  roundDepth,
+} from './graphLabels'
 import { paddedFeet } from './layout/replacementFeet'
 import { panSNHaplotype } from './pansn'
 import { sampleContigLabel } from './reference'
@@ -199,8 +205,17 @@ export function readEdgeSides(
 }
 
 // A node's length as a hover states it: the range of its alleles' own lengths
-// where the node stands for several, as its label gives it
-export function nodeLengthText(node: Pick<GraphNode, 'length' | 'lengthSpan'>) {
+// where the node stands for several, as its label gives it, and the reference
+// it skips where it is a deletion that runs past the window, which has none
+export function nodeLengthText(
+  node: Pick<
+    GraphNode,
+    'length' | 'lengthSpan' | 'continuesPastRead' | 'replaces'
+  >,
+) {
+  if (isWindowExit(node) && node.replaces) {
+    return openSkipText(node.replaces.end - node.replaces.start)
+  }
   return node.lengthSpan && node.lengthSpan.least < node.lengthSpan.most
     ? formatBpSpan(node.lengthSpan.least, node.lengthSpan.most)
     : `${groupDigits(node.length)} bp`
@@ -222,6 +237,7 @@ export function nodeEndLabel(
     isBackbone(node) &&
     !node.stable.startUnstated &&
     sampleContigLabel(node.stable.refName)
+  const reference = graph?.nodes.find(isBackbone)?.stable
   return !graph?.threadFold
     ? `${node.name}${strand}`
     : isBackbone(node) && where
@@ -232,7 +248,13 @@ export function nodeEndLabel(
         : open.end
           ? `${where}, right of the view`
           : `${where}:${groupDigits(node.stable.start + node.length)}`
-      : nodeLengthText(node)
+      : isWindowExit(node) &&
+          node.replaces &&
+          reference &&
+          !reference.startUnstated
+        ? // where its haplotypes meet the reference again, past the window
+          `${sampleContigLabel(reference.refName)}:${groupDigits(side === 'to' ? node.replaces.end + 1 : node.replaces.start)}, outside the region`
+        : nodeLengthText(node)
 }
 
 // Where on the reference an allele lies, as a hover states it: the stretch

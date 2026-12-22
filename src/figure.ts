@@ -244,6 +244,7 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
     case 'line':
       return `<line y1="9" y2="9" x1="5" x2="${SWATCH_PX - 5}" ${inkAttrs('stroke', swatch.ink)} stroke-width="1.5"/>`
     case 'skip':
+    case 'openSkip':
     case 'turn':
     case 'lineEnd':
     case 'tube':

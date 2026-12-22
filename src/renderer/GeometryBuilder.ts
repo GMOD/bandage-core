@@ -6,6 +6,7 @@ import {
 import { edgeCurvesOf } from '../deletionEdges'
 import { linkKey } from '../gfa/linkKey'
 import { polylineSlice } from '../layout/mergeRuns'
+import { openSkips } from '../layout/openSkips'
 import { modeUsesLayoutEngine } from '../layoutModes.ts'
 import {
   NO_FOLD,
@@ -987,7 +988,22 @@ const bandWidthsOf = ({
     return undefined
   }
   const paint = graphPaint(spec, graph)
-  return widthsCache(paint, [graph], () => nodeWidthsOf(graph, paint.width))
+  return widthsCache(paint, [graph], () =>
+    nodeWidthsOf(graph, nodeWidthIn(graph, paint)),
+  )
+}
+
+const openSkipLinksOf = (graph: Graph) =>
+  new Map(openSkips(graph).map(skip => [skip.node, skip.edgeIndex]))
+
+const nodeWidthIn = (graph: Graph, paint: ReturnType<typeof graphPaint>) => {
+  const links = openSkipLinksOf(graph)
+  return (node: GraphNode) => {
+    const link = links.get(node.id)
+    return link === undefined
+      ? paint.width(node)
+      : paint.linkWidth(graph.edges[link]!, link)
+  }
 }
 
 const sharedCurvesOf = (options: BuildOptions) =>
@@ -1348,10 +1364,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
                   ),
                 }
       : () => undefined
+  // a deletion that runs past the window is a skip, in a link's ink and width
+  const openSkipLinks = openSkipLinksOf(graph)
   const nodeInk = (node: GraphNode) =>
-    offLine(node)?.ink ?? movedInk(node, paint.color(node))
+    offLine(node)?.ink ??
+    movedInk(
+      node,
+      openSkipLinks.has(node.id) ? EDGE_DEFAULT_COLOR : paint.color(node),
+    )
+  const nodeWidth = nodeWidthIn(graph, paint)
   const widthOf = (node: GraphNode) => {
-    const width = paint.width(node)
+    const width = nodeWidth(node)
     const off = offLine(node)
     return off ? Math.min(width, off.px) : width
   }
@@ -2997,6 +3020,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         (headed || !isDeletion) &&
         !plainLink &&
         !underRail &&
+        // a head where one rises off the reference would read as an arrival;
+        // one that comes back on it in view keeps its own there
+        !openSkipLinks.has(edge.to) &&
         !headsDropped.has(ei)
           ? arrowheadFor({
               curves,
@@ -3395,7 +3421,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
                         ],
                   )
           : [striped ? slotWidth / 2 : nodeThickness]
-    for (const thickness of thicknesses) {
+    for (const thickness of openSkipLinks.has(nodeId) ? [] : thicknesses) {
       thinnestStroke = Math.min(thinnestStroke, thickness)
       thickestStroke = Math.max(thickestStroke, thickness)
     }
@@ -3431,6 +3457,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           mark,
           thickness,
           color,
+          ...(openSkipLinks.has(nodeId) ? { openSkip: true as const } : {}),
           ...fadedMark,
         })
       }

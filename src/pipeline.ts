@@ -12,6 +12,7 @@ import {
 } from './layout/deletionRoutes'
 import {
   bandageAutoScale,
+  drawnBpOf,
   drawnLengthOf,
   drawnNodeLength,
   isProportional,
@@ -30,6 +31,7 @@ import {
   plainlyKept,
 } from './layout/keptCapsules'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
+import { archedOpenSkips, withoutOpenSkips } from './layout/openSkips'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
 import { seededNodes } from './layout/referenceSeeds'
@@ -262,6 +264,20 @@ export function engineKey(
   ].join('|')
 }
 
+// A graph as forceLayout lays it out: its nodes in one order whatever the
+// file's, each of the bp it draws at (drawnBpOf). Labels and hovers read the
+// graph itself, which keeps each node's own bp
+function asLaidOut(graph: Graph): Graph {
+  const drawnBp = drawnBpOf(graph)
+  return {
+    ...graph,
+    nodes: canonicalNodeOrder(graph.nodes).map(node =>
+      drawnBp(node) === node.length ? node : { ...node, length: drawnBp(node) },
+    ),
+    departures: undefined,
+  }
+}
+
 // The runs forceLayout hands the engine for a graph: its skips as the spec's
 // `deletions` draw them, routed, and its unbranching chains merged, with feet
 // padded in where a layout asks for them
@@ -315,6 +331,51 @@ export async function forceLayout(
   engine: LayoutEngine,
   fit?: FitSize,
 ) {
+  const { graph, edgeAt } = withoutOpenSkips(given)
+  if (graph === given) {
+    return placedByForce(given, settings, engine, fit)
+  }
+  const { result, duration } = await placedByForce(
+    {
+      ...graph,
+      ...(given.walkEventsOn
+        ? { walkEventsOn: withoutOpenSkips(given.walkEventsOn).graph }
+        : {}),
+    },
+    settings,
+    engine,
+    fit,
+  )
+  const routes = Object.fromEntries(
+    Object.entries(result.deletionRoutes ?? {}).map(([i, line]) => [
+      edgeAt(Number(i)),
+      line,
+    ]),
+  )
+  return {
+    result: {
+      ...result,
+      nodePositions: {
+        ...result.nodePositions,
+        ...archedOpenSkips(
+          given,
+          result.nodePositions,
+          routes,
+          fitOrAssumed(fit),
+        ),
+      },
+      ...(result.deletionRoutes ? { deletionRoutes: routes } : {}),
+    },
+    duration,
+  }
+}
+
+async function placedByForce(
+  given: Graph,
+  settings: EngineSettings,
+  engine: LayoutEngine,
+  fit?: FitSize,
+): Promise<{ result: LayoutResult; duration: number }> {
   const sized = fitOrAssumed(fit)
   const s = engineSettingsOf(settings)
   const spread = spreadFor(s.spread)
@@ -323,22 +384,14 @@ export async function forceLayout(
   // leave alone: at that cut's scale, which is a mean over its runs, a node
   // cut where a mark ends being a run more (layoutScaling lays the pieces out
   // as long in all as the node, the links between them included)
-  const unmarked = given.walkEventsOn && {
-    ...given.walkEventsOn,
-    nodes: canonicalNodeOrder(given.walkEventsOn.nodes),
-    departures: undefined,
-  }
+  const unmarked = given.walkEventsOn && asLaidOut(given.walkEventsOn)
   const perMegabase =
     unmarked &&
     bandageAutoScale(
       layoutRuns(unmarked, s.deletions).routedWith([]).runs,
       spread.minNodeLength,
     ).nodeLengthPerMegabase
-  const graph = {
-    ...given,
-    nodes: canonicalNodeOrder(given.nodes),
-    departures: undefined,
-  }
+  const graph = asLaidOut(given)
   const { shown, apart, deletions, routedWith } = layoutRuns(graph, s.deletions)
   const unpadded = routedWith([])
   const kept = isPicked(given) ? keptLoopFloor(sized) : 0

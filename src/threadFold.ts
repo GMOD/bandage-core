@@ -23,7 +23,7 @@ import { pushTo } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
 
 import type { GraphTables } from './gfa/graphTables'
-import type { PathEnd, PathEnds } from './gfa/walkRuns'
+import type { EndKind, PathEnd, PathEnds } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
@@ -191,10 +191,30 @@ function referenceRevisits(graph: Graph, reference: string | undefined) {
   return stated > here ? stated : here
 }
 
+// The kind of a walk's end a fold under `belowBp` takes: its own, but for a
+// departure past the window of which the graph lacks `belowBp` or more, one
+// that nothing is drawn of. The graph holds no node for that sequence and does
+// not say what it is, as between two records of a contig (recordJoin): at
+// chr10:46.80 Mb the 0.5 to 1.1 Mb it lacks past the window are, in 28 of 29
+// haplotypes' own assemblies, GRCh38 46.84-47.50 Mb inverted, which a node off
+// the reference would deny
+export const foldedEndKind = (
+  kind: EndKind,
+  missingBp: number,
+  belowBp: number,
+): EndKind =>
+  kind === 'beyond' && missingBp > 0 && missingBp >= belowBp
+    ? 'elsewhere'
+    : kind
+
 // graph-fold's ends of walks in fold order, each record's own
-function foldEnds(rows: readonly PathEnds[]) {
+function foldEnds(rows: readonly PathEnds[], belowBp: number) {
   const table = (side: 'before' | 'after') => ({
-    kinds: Uint8Array.from(rows, row => END_KINDS.indexOf(row[side].kind)),
+    kinds: Uint8Array.from(rows, row =>
+      END_KINDS.indexOf(
+        foldedEndKind(row[side].kind, row[side].missingBp, belowBp),
+      ),
+    ),
     pos: Float64Array.from(rows, row => row[side].pos),
     reversed: Uint8Array.from(rows, row => (row[side].reversed ? 1 : 0)),
     ownBp: Float64Array.from(rows, row => row[side].ownBp),
@@ -215,7 +235,11 @@ const UNSTATED: PathEnd = {
 
 // The ends of `paths`, the reference's first, where a walk-file cut states
 // them against `reference`
-function pathEnds(paths: readonly GraphPath[], reference: string | undefined) {
+function pathEnds(
+  paths: readonly GraphPath[],
+  reference: string | undefined,
+  belowBp: number,
+) {
   return reference !== undefined && paths[0]?.ends?.refName === reference
     ? foldEnds(
         paths.map(path =>
@@ -223,6 +247,7 @@ function pathEnds(paths: readonly GraphPath[], reference: string | undefined) {
             ? path.ends
             : { refName: reference, before: UNSTATED, after: UNSTATED },
         ),
+        belowBp,
       )
     : undefined
 }
@@ -383,9 +408,9 @@ function joinRecords(
 // not step here goes on along the reference past what was read, so it is cut
 // there into pieces whose ends there are unstated, and a piece with no step on
 // the reference's record is left out, as a read of its runs leaves it out.
-// Records of one contig that a gap of less than `joinBelowBp` parts are one
+// Records of one contig that a gap of less than `belowBp` parts are one
 // record (joinRecords).
-export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
+export function threadFoldInput(graph: Graph, belowBp = 0) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const reference = graph.referencePath ?? referenceWalkName(graph)
   const origin =
@@ -509,7 +534,7 @@ export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
     }
     return -1
   }
-  const records = joinRecords(pieced.flat(), joinBelowBp, offReference)
+  const records = joinRecords(pieced.flat(), belowBp, offReference)
   return !first || !firstNode
     ? { reason: 'the graph has no reference walk' }
     : !steps
@@ -541,6 +566,7 @@ export function threadFoldInput(graph: Graph, joinBelowBp = 0) {
           ends: pathEnds(
             records.map(({ path }) => path),
             reference,
+            belowBp,
           ),
           referenceRevisits: referenceRevisits(graph, origin),
           referenceGoesOn: {
@@ -719,7 +745,8 @@ const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
 // however many of its walks it holds. A node's depth is the haplotypes that
 // read 1 bp of it or more, of the reference in the read, whichever way they
 // read it and also where only a run the fold dropped reads it, or of their own
-// sequence wherever it lies, and of a zero-length reference node those whose
+// sequence wherever it lies, of a node of 0 bp a walk leaves the window by
+// those whose threads step it, and of a zero-length reference node those whose
 // records step it, in a run the fold kept or dropped. A link's passes are the
 // haplotypes whose threads step it and that walk 1 bp or more of the node on
 // each side of it the way the thread does, or on a zero-length reference
@@ -776,7 +803,8 @@ export function foldedGraph(
   // way, as an inversion under the threshold is. Of a reference node or its
   // inverted copy a walk reads none past its own end, `clippedBp`; of a node of
   // its own sequence, `clippedBp` is that sequence past the read, which it
-  // has. A zero-length node has none to walk, so `links` leaves it alone
+  // has. A zero-length node has none to walk, so a walk whose thread steps it
+  // is on it, and for one of the reference `stepCounts` says which are
   const onReference = (folded: string) => {
     const node = fold.nodes[index.get(folded) ?? -1]
     return node?.kind === 'reference' || node?.invertedOf !== undefined
@@ -798,7 +826,7 @@ export function foldedGraph(
       onReference(step.node)
         ? length > 0 &&
           length - step.skippedBp - step.clippedBp + (step.passedBp ?? 0) <= 0
-        : step.skippedBp - (step.passedBp ?? 0) >= length,
+        : length > 0 && step.skippedBp - (step.passedBp ?? 0) >= length,
     ),
     turned: stepsWhere((step, length) => {
       const turned = step.turnedBp ?? 0

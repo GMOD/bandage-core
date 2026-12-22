@@ -148,3 +148,10 @@ export function referenceSpan(
     ? region.end - region.start
     : backboneSpan(backbone)
 }
+
+// Whether a node is only where a fold's walk leaves the window (threadFold.ts):
+// the walk's own bp there are under the fold's threshold and left out, so the
+// node has none and states no length
+export const isWindowExit = (
+  node: Pick<GraphNode, 'length' | 'continuesPastRead'>,
+) => node.length === 0 && node.continuesPastRead !== undefined

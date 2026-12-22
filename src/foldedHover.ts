@@ -1,5 +1,5 @@
 import { walksAgainstReference } from './againstReference'
-import { isBackbone } from './anchoredNodes'
+import { isBackbone, isWindowExit } from './anchoredNodes'
 import { formatShare, groupDigits } from './graphLabels'
 import { nodeLengthText, readEdgeSides, replacedStretchText } from './hoverText'
 import { linkPasses } from './nodeWidths'
@@ -118,7 +118,9 @@ export function foldedNodeTitle(
           ? `${referenceOf(node.stable.refName)}, from ${groupDigits(node.stable.start + 1)}; ends right of the view`
           : `${length}, ${referenceOf(node.stable.refName)}:${groupDigits(node.stable.start + 1)}-${groupDigits(node.stable.start + node.length)}`
     : node.replaces && onReference && !onReference.stable.startUnstated
-      ? `${length}, ${replacedStretchText(referenceOf(onReference.stable.refName), node.replaces)}`
+      ? isWindowExit(node)
+        ? `${length} of ${referenceOf(onReference.stable.refName)}:${groupDigits(node.replaces.start + 1)}-${groupDigits(node.replaces.end)}, past the region's edge`
+        : `${length}, ${replacedStretchText(referenceOf(onReference.stable.refName), node.replaces)}`
       : length
 }
 

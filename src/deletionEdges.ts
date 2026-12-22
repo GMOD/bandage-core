@@ -51,6 +51,10 @@ export const MIN_DELETION_BP = 1
 export const deletionKey = (reference?: string) =>
   `skips part of ${reference ?? 'the reference'}`
 
+// What a key calls a skip that runs past the window, with one end in view
+export const openSkipKey = (reference?: string) =>
+  `skips ${reference ?? 'the reference'} past the region's edge`
+
 // What a key calls a skip under threads.mark 'line', where the sequence a
 // haplotype taking it carries is drawn apart, as a stub off the reference the
 // key names as an insertion, so the skip itself is the deletion

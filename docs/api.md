@@ -193,5 +193,6 @@ lists the strings.
 | `namedGenePins(pins, liftedWalks, labels)` | The pins a drawing labels, each with its label |
 | `featuresOnBackbone(features, backbone, aliases)` | Renames genes' contigs to the names the graph's reference uses, and drops genes on other contigs |
 | `graphBackbone(graph)` | The graph's reference, and the contigs it covers |
+| `openSkips(graph)` (`layout/openSkips`) | The deletions that run past the window, each with the reference it skips |
 <!-- prettier-ignore-end -->
 <!-- end generated: Genes and variants -->

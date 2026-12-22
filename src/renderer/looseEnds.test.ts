@@ -102,15 +102,25 @@ function folded(kind: EndKind, p: number) {
   return fold.folded && layout ? { graph: fold.graph, layout } : undefined
 }
 
-// the fold's nodes off the reference that go on past the read
+// the fold's nodes of sequence off the reference that go on past the read. The
+// deletions of other walks here that run past the edge each end on a node of
+// 0 bp, `endingOnly`
+const holdsOwn = (node: GraphNode | undefined) =>
+  !!node && !node.stable && node.length > 0
+
 const continuing = (graph: Graph) =>
   graph.nodes
-    .filter(node => node.continuesPastRead && !node.stable)
+    .filter(node => node.continuesPastRead && holdsOwn(node))
+    .map(node => node.id)
+
+const endingOnly = (graph: Graph) =>
+  graph.nodes
+    .filter(node => node.continuesPastRead && !node.stable && node.length === 0)
     .map(node => node.id)
 
 const offReference = (graph: Graph, batch: RenderBatch) => {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
-  return tips(batch).filter(tip => !byId.get(tip.node)?.stable)
+  return tips(batch).filter(tip => holdsOwn(byId.get(tip.node)))
 }
 
 const p = Array.from({ length: 8 }, (_, q) => q).find(q => {
@@ -133,6 +143,21 @@ test('the same walk ending inside the window, its record stopping there, draws n
   const { graph, layout } = folded('nowhere', p)!
   expect(continuing(graph)).toEqual([])
   expect(offReference(graph, drawing(graph, layout.nodePositions))).toEqual([])
+})
+
+test('a deletion that runs past the edge ends on a node of 0 bp, walked by its haplotypes and marked at the end away from its link', () => {
+  const { graph, layout } = folded('nowhere', p)!
+  const batch = drawing(graph, layout.nodePositions)
+  const ending = endingOnly(graph)
+  expect(ending.length).toBeGreaterThan(0)
+  for (const id of ending) {
+    const [link, ...more] = linkEnds(graph, batch, id)
+    expect(more).toEqual([])
+    expect(graph.nodes.find(node => node.id === id)!.depth).toBeGreaterThan(0)
+    expect(tips(batch).filter(tip => tip.node === id)).toEqual([
+      { node: id, ...away(layout.nodePositions[id]!, link!) },
+    ])
+  }
 })
 
 const reference = (start: number, id: string): GraphNode => ({
@@ -477,7 +502,7 @@ function withEnds(
 
 const sidesGoingOn = (graph: Graph) =>
   graph.nodes.flatMap(node =>
-    node.continuesPastRead && !node.stable
+    node.continuesPastRead && holdsOwn(node)
       ? [[node.id, node.continuesPastRead]]
       : [],
   )

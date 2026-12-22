@@ -1,3 +1,4 @@
+import { isWindowExit } from './anchoredNodes'
 import { fieldContext, isNodeField, nodeValue } from './grammar/fields'
 import { polylinePointAt } from './layout/mergeRuns'
 
@@ -46,6 +47,7 @@ export function nodeNames(
           value === '' ||
           line.length === 0 ||
           node.placeholder ||
+          (field === 'length' && isWindowExit(node)) ||
           notDrawn.has(node.id)
           ? []
           : [
