@@ -3195,3 +3195,62 @@ test("an inversion's rail is named where the reference nodes about it are longer
   )
   expect(sizes.map(size => size.text)).toContain('inversion')
 })
+
+test('a deletion that runs past the window writes what it skips where the host asks for that length alone', () => {
+  const reference = (i: number) => ({
+    id: `r${i}+`,
+    name: `r${i}`,
+    length: 10_000,
+    depth: 9,
+    stable: { refName: 'chr', start: i * 10_000, rank: 0 },
+  })
+  const joined = (from: string, to: string) => ({
+    from,
+    to,
+    fromStrand: '+' as const,
+    toStrand: '+' as const,
+  })
+  const level = (from: number, to: number, y: number) => [
+    { x: from, y },
+    { x: to, y },
+  ]
+  const written = (given: Partial<LabelLayoutSource>) =>
+    layoutLabels(
+      source({
+        graph: {
+          nodes: [
+            reference(0),
+            reference(1),
+            {
+              id: 'skip+',
+              name: 'skip',
+              length: 0,
+              depth: 2,
+              replaces: { start: 10_000, end: 57_000 },
+              continuesPastRead: 'end',
+            },
+          ],
+          edges: [joined('r0+', 'r1+'), joined('r0+', 'skip+')],
+        },
+        nodePositions: {
+          'r0+': level(100, 300, 200),
+          'r1+': level(310, 700, 200),
+          'skip+': level(320, 700, 160),
+        },
+        nodeLengths: new Map([['r1+', 10_000]]),
+        ...given,
+      }),
+    ).sizes.map(label => label.text)
+  expect(written({}).toSorted()).toEqual(['10 kb', 'skips 47 kb'])
+  expect(written({ labelsNodeSizes: false })).toEqual([])
+  expect(written({ labelsNodeSizes: false, labelsOpenSkips: true })).toEqual([
+    'skips 47 kb',
+  ])
+  expect(
+    written({
+      labelsNodeSizes: false,
+      labelsOpenSkips: true,
+      labels: { lengths: { show: false } },
+    }),
+  ).toEqual([])
+})

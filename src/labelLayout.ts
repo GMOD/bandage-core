@@ -182,6 +182,11 @@ export interface LabelLayoutSource {
   // false where the drawing is not the canvas's nodes (the tube map), so a
   // length label would sit on a box's tubes rather than beside a node
   labelsNodeSizes: boolean
+  // whether a deletion that runs past the window writes how much it skips, for
+  // a host that writes no other length while walks are lifted: the lifted
+  // strands run along it as wide as sequence, and the label says it is none.
+  // Unset is labelsNodeSizes
+  labelsOpenSkips?: boolean
   // the lengths written on the drawing: labelledNodeLengths
   nodeLengths: Map<string, number>
   // the shares written after them: labelledNodeShares' texts
@@ -1095,7 +1100,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const openSkipCandidates =
     deletedPast.length > 0 &&
     m.nodePositions &&
-    m.labelsNodeSizes &&
+    (m.labelsOpenSkips ?? m.labelsNodeSizes) &&
     (m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths)
       ? openSkipLabelCandidates({
           skips: deletedPast,
