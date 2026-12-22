@@ -3130,3 +3130,68 @@ test("a node's name whose chip meets another's at its middle takes the next spot
     { node: 'B', text: 'B', x: 410, y: 240 },
   ])
 })
+
+// whole HPRC chr8: the name of 8p23.1's rail lost its place to the lengths of
+// reference nodes, none of which had room to be written
+test("an inversion's rail is named where the reference nodes about it are longer in bp and too short on screen for their lengths", () => {
+  const starts = [0, 40, 80, 100, 130]
+  const lengths = [40, 40, 20, 30, 40]
+  const id = (i: number) => `r${i}+`
+  const nodes: GraphNode[] = starts.map((start, i) => ({
+    id: id(i),
+    name: `r${i}`,
+    length: lengths[i]! * 1e6,
+    depth: 1,
+    stable: {
+      refName: 'chr8',
+      start: start * 1e6,
+      rank: 0,
+      strand: '+' as const,
+    },
+  }))
+  const edges = [
+    {
+      from: id(1),
+      to: id(2),
+      fromStrand: '+' as const,
+      toStrand: '-' as const,
+    },
+  ]
+  const nodePositions = Object.fromEntries(
+    starts.map((start, i) => [
+      id(i),
+      [
+        { x: start, y: 100 },
+        { x: start + lengths[i]!, y: 100 },
+      ],
+    ]),
+  )
+  const rail = { x0: 80, y0: 90, x1: 100, y1: 90 }
+  const drawnInk = {
+    nodeStrokes: [],
+    edgeCurves: [
+      {
+        curves: [{ ...rail, cx0: 87, cy0: 90, cx1: 93, cy1: 90 }],
+        mark: 'link',
+        thickness: 1,
+        color: 0,
+        turn: true,
+        turnArc: true,
+      },
+    ],
+    edgeCurveRuns: new Map([[0, { start: 0, count: 1 }]]),
+    nodeStrokeRuns: new Map(),
+    arrows: [],
+    arrowRuns: new Map(),
+  } as unknown as LabelLayoutSource['drawnInk']
+  const { sizes } = layoutLabels(
+    source({
+      graph: { nodes, edges, paths: undefined },
+      nodeById: new Map(nodes.map(node => [node.id, node])),
+      nodePositions,
+      nodeLengths: new Map(nodes.map(node => [node.id, node.length])),
+      drawnInk,
+    }),
+  )
+  expect(sizes.map(size => size.text)).toContain('inversion')
+})

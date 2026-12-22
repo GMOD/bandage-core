@@ -489,6 +489,8 @@ export interface SizeLabelCandidate {
   id: string
   kept: boolean
   bp: number
+  // how long a rail an inversion's name stands over is on screen
+  spanPx?: number
   room: number
   covers?: ReadonlySet<string>
   // the point its length names: the middle of the node on the pane, or the
@@ -1454,6 +1456,7 @@ export function inversionLabelCandidates({
       id: label.key,
       kept: false,
       bp: counted?.bp ?? 0,
+      spanPx: Math.hypot(hi.x - lo.x, hi.y - lo.y),
       room: halfW,
       middle,
       along: spots

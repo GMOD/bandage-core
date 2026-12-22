@@ -1090,19 +1090,16 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
       : []
   const skips = new Set(skipCandidates)
   const centre = layoutCentre(m.nodePositions ?? {}, m.positionsVersion)
-  const keyed = [
-    ...sizeCandidates,
-    ...loopCandidates,
-    ...skipCandidates,
-    ...inversionCandidates,
-  ].map(c => ({
-    c,
-    skip: skips.has(c),
-    off: Math.hypot(
-      (c.middle.x - translateX) / scaleX - centre.x,
-      (c.middle.y - translateY) / scaleY - centre.y,
-    ),
-  }))
+  const keyed = [...sizeCandidates, ...loopCandidates, ...skipCandidates].map(
+    c => ({
+      c,
+      skip: skips.has(c),
+      off: Math.hypot(
+        (c.middle.x - translateX) / scaleX - centre.x,
+        (c.middle.y - translateY) / scaleY - centre.y,
+      ),
+    }),
+  )
   const lengthRank = (a: (typeof keyed)[number], b: (typeof keyed)[number]) =>
     b.c.bp - a.c.bp ||
     Number(a.skip) - Number(b.skip) ||
@@ -1120,19 +1117,31 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
         .sort(lengthRank)
         .map(({ c }) => c)
     : []
-  const lengthsShown = labelsWithRoom(
-    ranked,
-    {
-      at: c => c.middle,
-      room: c => c.room,
-      kept: () => false,
-      lanes: LENGTH_LANES,
-      parted: lengthsParted(m.axisScale),
-    },
-    deepest,
-  )
-    .filter(roomNow)
-    .map(({ c }) => c)
+  const withRoom = (candidates: SizeLabelCandidate[]) =>
+    labelsWithRoom(
+      candidates,
+      {
+        at: c => c.middle,
+        room: c => c.room,
+        kept: () => false,
+        lanes: LENGTH_LANES,
+        parted: lengthsParted(m.axisScale),
+      },
+      deepest,
+    )
+      .filter(roomNow)
+      .map(({ c }) => c)
+  // a rail's name says what the mark is, so it is thinned among the rails' names
+  // alone and stands before any length: ranked with the lengths, it gave way on
+  // a whole chromosome to those of reference nodes too short there to write one
+  const lengthsShown = [
+    ...withRoom(
+      inversionCandidates.toSorted(
+        (a, b) => (b.spanPx ?? 0) - (a.spanPx ?? 0) || compareIds(a.id, b.id),
+      ),
+    ),
+    ...withRoom(ranked),
+  ]
   const { candidates: geneCandidates, roomed } = genesWithRoom(
     m,
     otherNodeUnder,
