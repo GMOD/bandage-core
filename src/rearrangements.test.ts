@@ -79,6 +79,37 @@ describe('an inversion with a piece at its breakpoint', () => {
     ])
   })
 
+  test('may leave out reference beside the stretch it turns', () => {
+    // as Taz-0 does 22 kb before arabidopsis Chr1:19.58-19.64 Mb
+    const lacking = rgfa(
+      [
+        ref('a', 0, 50_000),
+        ref('p', 50_000, 22_000),
+        ref('b', 72_000, 64_000),
+        ref('c', 136_000, 50_000),
+        own('x', 4800),
+      ],
+      ['a+ p+', 'p+ b+', 'b+ c+', 'a+ x+', 'x+ b-', 'b- c+'],
+    )
+    expect(named(statedByLinks(lacking, 10_000))).toContain('a+ b-')
+  })
+
+  test('is not a block read backwards before the one ahead of it', () => {
+    // a c- b, as Boxer Tasha reads dog chr11:8.65-10.86 Mb: the stretch both
+    // links span is b, which no walk turns
+    const moved = rgfa(
+      [
+        ref('a', 0, 50_000),
+        ref('b', 50_000, 100_000),
+        ref('c', 150_000, 95_000),
+        ref('d', 245_000, 50_000),
+        own('x', 28),
+      ],
+      ['a+ b+', 'b+ c+', 'c+ d+', 'a+ c-', 'c- x+', 'x+ b+'],
+    )
+    expect(statedByLinks(moved, 10_000)).toBe(moved)
+  })
+
   test('meets the reference through a piece another allele shares, which stays', () => {
     // s is a substitution for r, and x follows it
     const shared = rgfa(

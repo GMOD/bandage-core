@@ -299,8 +299,16 @@ const TURNED_PIECE_SHARE = 1 / 4
 // and where a link the other way, into the stretch or out of it, turns over
 // at least this share of what the two turn over together. On the four hosted
 // Minigraph-Cactus graphs some haplotype reads the stretch backwards at 164 of
-// 172 such joins, and at about half of those with no link the other way
+// 170 such joins, some of it at the other 6, and at about half of those with no
+// link the other way
 const TURNED_BOTH_WAYS_SHARE = 1 / 2
+// and where one inversion between the two reads no more than this share twice.
+// The way in joins two ends of the reference and the way out two starts, so a
+// way in past the way out, at either side, is reference read both ways. More of
+// it is a block read backwards somewhere else, as Boxer Tasha has dog
+// chr11:9.80-10.86 Mb before 8.65-9.80 Mb, where the stretch the two links share
+// is the block that is not turned
+const TURNED_TWICE_SHARE = 1 / 10
 
 // The turning joins of `pieced` that are one end of an inversion whose other
 // end is there too, by its own link or through a piece as well
@@ -311,14 +319,19 @@ function inversionEnds(pieced: readonly Join[], direct: readonly Join[]) {
   )
   const turning = [...ends, ...direct.filter(j => j.turns)]
   return ends.filter(j =>
-    turning.some(
-      o =>
+    turning.some(o => {
+      const [way, out] = into(j) ? [j, o] : [o, j]
+      const whole =
+        Math.max(highOf(o), highOf(j)) - Math.min(lowOf(o), lowOf(j))
+      const both = Math.min(highOf(o), highOf(j)) - Math.max(lowOf(o), lowOf(j))
+      const twice = Math.max(highOf(way) - highOf(out), lowOf(way) - lowOf(out))
+      return (
         into(o) !== into(j) &&
         o.from.stable.refName === j.from.stable.refName &&
-        Math.min(highOf(o), highOf(j)) - Math.max(lowOf(o), lowOf(j)) >=
-          TURNED_BOTH_WAYS_SHARE *
-            (Math.max(highOf(o), highOf(j)) - Math.min(lowOf(o), lowOf(j))),
-    ),
+        both >= TURNED_BOTH_WAYS_SHARE * whole &&
+        twice <= TURNED_TWICE_SHARE * whole
+      )
+    }),
   )
 }
 
