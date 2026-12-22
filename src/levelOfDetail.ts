@@ -557,10 +557,10 @@ const unitsCache = weakMemo<Graph, ReturnType<typeof unitsOf>>()
 /**
  * Where a graph's drawing shows a change of the reference, by the reference
  * its links meet: each skip and each component of nodes off the reference,
- * with its bp as the fold measures it, own sequence and span together, and
- * whether the drawing folds it under a size (`foldable`) or draws it at any
- * zoom, as a site a route can read part of twice or a component no fold
- * takes. `deletions` are the skips by link, as deletionDrawing keys them
+ * with its nodes, none for a skip, its bp as the fold measures it, own
+ * sequence and span together, and whether the drawing folds it under a size
+ * (`foldable`) or draws it at any zoom, as a site a route can read part of
+ * twice or a component no fold takes. `deletions` are the skips by link, as deletionDrawing keys them
  */
 export function referenceChanges(
   graph: Graph,
@@ -574,6 +574,7 @@ export function referenceChanges(
     unit.attachments.length > 0 && !unit.walkEvent
       ? [
           {
+            nodes: unit.nodes,
             refNames: [...unit.refNames],
             start: least(unit.attachments),
             end: most(unit.attachments),

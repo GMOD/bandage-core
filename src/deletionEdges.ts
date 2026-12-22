@@ -517,56 +517,155 @@ export interface Landing {
   at: number
 }
 
+// Where a link of a site meets the reference at one visit to its node, taken
+// with a visit to the node of a link going the other way
+interface Placed {
+  visit: ReferenceVisit
+  place: number
+  // the other link's place, and the reference between the two
+  otherPlace: number
+  bp: number
+}
+
+const extent = (places: readonly number[]) =>
+  places.reduce((a, b) => Math.max(a, b), -Infinity) -
+  places.reduce((a, b) => Math.min(a, b), Infinity)
+
 // Where each of a site's links meets the reference. Where the reference walks
 // some of their nodes more than once, a link lies at the visit that takes it
 // to the nearest of the links going the other way, as a skip between the two
-// nodes would; a link with no such visit keeps its node's first. Undefined
-// where each node is walked once, so its one place says it
+// nodes would; a link with no such visit keeps its node's first. Each taken
+// alone, two links can lie in different copies of a repeat, so the links are
+// also placed together, around each visit of the one whose node the reference
+// walks least, and the placement over the least reference is the site's. It
+// spans at least what any two of the links skip at their nearest visits, so a
+// walk that comes back on the reference a copy later has that copy in its
+// site's size. Undefined where each node is walked once, so its one place says
+// it
 export function landingPlaces(graph: SkipGraph) {
   const visitsOf = referenceVisits(graph)
   const revisited = ({ node }: Landing) => visitsOf(node).length > 1
-  const between = (leaving: Landing, arriving: Landing) => {
-    const once = !revisited(leaving) && !revisited(arriving)
-    const span = once
-      ? undefined
-      : skippedSpan(
-          {
-            from: leaving.node.id,
-            to: arriving.node.id,
-            fromStrand: leaving.strand,
-            toStrand: arriving.strand,
-          },
-          leaving.node,
-          arriving.node,
-          everyVisitPair(leaving.node, arriving.node, visitsOf),
-        )
-    return once
-      ? { leaves: leaving.at, arrives: arriving.at }
-      : span && detourOf(span)
+  const nearest = (
+    landing: Landing,
+    other: Landing,
+    otherVisits: readonly ReferenceVisit[],
+  ) => {
+    const once = !revisited(landing) && !revisited(other)
+    const [leaving, arriving] = landing.leaving
+      ? [landing, other]
+      : [other, landing]
+    const edge = {
+      from: leaving.node.id,
+      to: arriving.node.id,
+      fromStrand: leaving.strand,
+      toStrand: arriving.strand,
+    }
+    let best: Placed | undefined
+    for (const visit of visitsOf(landing.node)) {
+      for (const otherVisit of otherVisits) {
+        // coming back on at the visit it leaves reads the node again, which
+        // skips nothing
+        const again =
+          landing.node === other.node && visit.start === otherVisit.start
+        const span =
+          once || again
+            ? undefined
+            : skippedSpan(edge, leaving.node, arriving.node, [
+                landing.leaving ? [visit, otherVisit] : [otherVisit, visit],
+              ])
+        const detour = once
+          ? { leaves: leaving.at, arrives: arriving.at }
+          : span && detourOf(span)
+        const bp = detour ? Math.abs(detour.arrives - detour.leaves) : Infinity
+        if (detour && bp < (best?.bp ?? Infinity)) {
+          const [place, otherPlace] = landing.leaving
+            ? [detour.leaves, detour.arrives]
+            : [detour.arrives, detour.leaves]
+          best = { visit, place, otherPlace, bp }
+        }
+      }
+    }
+    return best
   }
-  return (landings: readonly Landing[]) =>
-    landings.some(revisited)
-      ? landings.map(landing => {
-          let place = landing.at
-          let least = Infinity
-          for (const other of landings) {
-            const detour =
-              other.leaving === landing.leaving
-                ? undefined
-                : landing.leaving
-                  ? between(landing, other)
-                  : between(other, landing)
-            const bp = detour
-              ? Math.abs(detour.arrives - detour.leaves)
-              : Infinity
-            if (detour && bp < least) {
-              least = bp
-              place = landing.leaving ? detour.leaves : detour.arrives
-            }
-          }
-          return place
-        })
+  // each link at its own nearest visit, and the two that skip the most reference
+  // at theirs, placed there
+  const alone = (landings: readonly Landing[]) => {
+    let widest: { pair: [Landing, Landing]; placed: Placed } | undefined
+    const places = landings.map(landing => {
+      let best: Placed | undefined
+      for (const other of landings) {
+        const placed =
+          other.leaving === landing.leaving
+            ? undefined
+            : nearest(landing, other, visitsOf(other.node))
+        if (placed && placed.bp > (widest?.placed.bp ?? -1)) {
+          widest = { pair: [landing, other], placed }
+        }
+        if (placed && placed.bp < (best?.bp ?? Infinity)) {
+          best = placed
+        }
+      }
+      return best?.place ?? landing.at
+    })
+    return { places, widest }
+  }
+  // the links going the other way from `anchor` nearest its visit, and those
+  // going its way nearest the closest of them
+  const around = (
+    landings: readonly Landing[],
+    anchor: Landing,
+    visit: ReferenceVisit,
+  ) => {
+    let closest: { landing: Landing; placed: Placed } | undefined
+    const facing = landings.map(landing => {
+      const placed =
+        landing.leaving === anchor.leaving
+          ? undefined
+          : nearest(landing, anchor, [visit])
+      if (placed && placed.bp < (closest?.placed.bp ?? Infinity)) {
+        closest = { landing, placed }
+      }
+      return placed
+    })
+    const near = closest
+    return near
+      ? landings.map((landing, i) =>
+          landing === anchor
+            ? near.placed.otherPlace
+            : ((landing.leaving === anchor.leaving
+                ? nearest(landing, near.landing, [near.placed.visit])
+                : facing[i]
+              )?.place ?? landing.at),
+        )
       : undefined
+  }
+  return (landings: readonly Landing[]) => {
+    if (!landings.some(revisited)) {
+      return undefined
+    }
+    const walked = (landing: Landing) => visitsOf(landing.node).length
+    const anchor = landings.reduce((a, b) => (walked(b) < walked(a) ? b : a))
+    const { places: apart, widest } = alone(landings)
+    const skipped = widest?.placed.bp ?? 0
+    let places =
+      widest && extent(apart) < skipped
+        ? landings.map((landing, i) =>
+            landing === widest.pair[0]
+              ? widest.placed.place
+              : landing === widest.pair[1]
+                ? widest.placed.otherPlace
+                : apart[i]!,
+          )
+        : apart
+    for (const visit of visitsOf(anchor.node)) {
+      const together = around(landings, anchor, visit)
+      const bp = together ? extent(together) : 0
+      if (together && bp >= skipped && bp < extent(places)) {
+        places = together
+      }
+    }
+    return places
+  }
 }
 
 // The links a layout can leave out, by edge index: every one whose ends the
