@@ -2,6 +2,8 @@ import { el, elOf } from '../el'
 import { walkLaneWidthPx } from '../nodeWidths'
 import { LINE_CASING_PX } from '../renderer/walkLanes'
 import { polylinePx, svgPath } from '../util/geometry'
+import { groupBy, pushAll } from '../util/groups'
+import { maxOf, minOf } from '../util/minMax'
 
 import type { El } from '../el'
 import type { RenderBatch } from '../renderer/types'
@@ -142,34 +144,72 @@ function opened(
     : stretch
 }
 
-// A node's exon stretches as drawn at `scale`: neighbours under JOIN_PX apart
-// on screen are joined, end to start, into one
-export function stretchesAtScale(
-  stretches: readonly NodeSegment[][],
+const stretchKey = (gene: GeneModel, nodeId: string) =>
+  `${gene.name}-${gene.refName}-${gene.start}-${nodeId}`
+
+const pathThrough = (lines: readonly NodeSegment[][]) =>
+  lines.map(svgPath).join('')
+
+interface Joined {
+  line: NodeSegment[]
+  nodeIds: string[]
+}
+
+// Exon stretches as drawn at `scale`, in the order the gene reads them:
+// neighbours under JOIN_PX apart on screen are joined into one line, on one
+// node or on from one into the next, a stretch whose node is laid the other way
+// turned round to run on
+function joinedAtScale(
+  stretches: readonly Joined[],
   scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
 ) {
-  const joined: NodeSegment[][] = []
-  for (const stretch of stretches) {
+  const joined: Joined[] = []
+  for (const { line, nodeIds } of stretches) {
     const last = joined.at(-1)
-    const after = last && gapPx(last.at(-1)!, stretch[0]!, scale)
-    const before = last && gapPx(stretch.at(-1)!, last[0]!, scale)
-    if (last && Math.min(after!, before!) < JOIN_PX) {
-      joined[joined.length - 1] =
-        after! <= before! ? [...last, ...stretch] : [...stretch, ...last]
+    const [first, end] = [line[0]!, line.at(-1)!]
+    // onto the end of the last or before its start, each the way the stretch
+    // lies and turned round; the first of two as near is taken
+    const gaps = last && [
+      gapPx(last.line.at(-1)!, first, scale),
+      gapPx(end, last.line[0]!, scale),
+      gapPx(last.line.at(-1)!, end, scale),
+      gapPx(first, last.line[0]!, scale),
+    ]
+    const least = minOf(gaps ?? [])
+    if (last && gaps && least < JOIN_PX) {
+      const way = gaps.indexOf(least)
+      const run = way < 2 ? line : line.toReversed()
+      if (way % 2 === 0) {
+        pushAll(last.line, run)
+      } else {
+        last.line = [...run, ...last.line]
+      }
+      pushAll(last.nodeIds, nodeIds)
     } else {
-      joined.push(stretch)
+      joined.push({ line: [...line], nodeIds: [...nodeIds] })
     }
   }
   return joined
 }
+
+// A node's exon stretches as drawn at `scale`, as joinedAtScale joins them
+export const stretchesAtScale = (
+  stretches: readonly NodeSegment[][],
+  scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) =>
+  joinedAtScale(
+    stretches.map(line => ({ line, nodeIds: [] })),
+    scale,
+  ).map(({ line }) => line)
 
 /**
  * The stretches of node under exons
  *
  * At a `scale`, layout units to px, an outline ends where its exons do: a box
  * across the node, its ends flat, opened about its middle to MIN_HOLE_PX where
- * the exons are shorter on screen, so every box is hollow. Exons whose outlines would touch are
- * outlined as one (stretchesAtScale). With no scale each exon is outlined on
+ * the exons are shorter on screen, so every box is hollow. Exons whose outlines
+ * would touch are outlined as one, and so is an exon that runs on over several
+ * nodes, under the first of them and as wide as the widest needs. With no scale each exon is outlined on
  * its own with round ends, which reach past it by half the outline's width.
  *
  * Given `spanPx`, the px the drawing spans along its reference at `scale`,
@@ -206,35 +246,44 @@ export function exonStretches(
   ) {
     return []
   }
-  return pins.flatMap(({ gene, exonsByNode }) =>
-    exonsByNode.flatMap(({ nodeId, d, stretches }) => {
-      if (folded?.has(nodeId)) {
-        return []
-      }
-      const drawn = scale ? stretchesAtScale(stretches, scale) : stretches
-      const inner = innerPx(nodeId)
-      const ended = scale
-        ? drawn.map(line =>
-            opened(squared(line, inner / 2 + linePx, scale), scale),
-          )
-        : drawn
-      const path = (lines: NodeSegment[][]) =>
-        pathOf(lines.map(svgPath).join(''))
-      return [
-        {
-          key: `${gene.name}-${gene.refName}-${gene.start}-${nodeId}`,
-          d: scale
-            ? path(ended.map(line => runOn(line, linePx, scale)))
-            : pathOf(d),
-          ...(scale ? { hole: path(ended) } : {}),
+  return pins.flatMap(({ gene, exonsByNode }) => {
+    const shown = exonsByNode.filter(({ nodeId }) => !folded?.has(nodeId))
+    if (!scale) {
+      return shown.map(({ nodeId, d, stretches }) => ({
+        key: stretchKey(gene, nodeId),
+        d: pathOf(d),
+        inner: innerPx(nodeId),
+        gene,
+        nodeId,
+        stretches,
+      }))
+    }
+    const joined = joinedAtScale(
+      shown.flatMap(({ nodeId, stretches }) =>
+        stretches.map(line => ({ line, nodeIds: [nodeId] })),
+      ),
+      scale,
+    )
+    return Array.from(
+      groupBy(joined, ({ nodeIds }) => nodeIds[0]!),
+      ([nodeId, runs]) => {
+        const lines = runs.map(({ line }) => line)
+        const inner = maxOf(runs.flatMap(({ nodeIds }) => nodeIds.map(innerPx)))
+        const ended = lines.map(line =>
+          opened(squared(line, inner / 2 + linePx, scale), scale),
+        )
+        return {
+          key: stretchKey(gene, nodeId),
+          d: pathOf(pathThrough(ended.map(line => runOn(line, linePx, scale)))),
+          hole: pathOf(pathThrough(ended)),
           inner,
           gene,
           nodeId,
-          stretches: drawn,
-        },
-      ]
-    }),
-  )
+          stretches: lines,
+        }
+      },
+    )
+  })
 }
 
 /**

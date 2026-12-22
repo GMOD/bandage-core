@@ -520,7 +520,12 @@ export function figureSvg(
     h: number,
     batch: Pick<
       RenderBatch,
-      'collapsed' | 'laneOnly' | 'casedLines' | 'nodeStrokes' | 'edgeCurves'
+      | 'collapsed'
+      | 'laneOnly'
+      | 'casedLines'
+      | 'nodeStrokes'
+      | 'nodeStrokeRuns'
+      | 'edgeCurves'
     >,
   ) {
     const out: string[] = halos
@@ -529,7 +534,15 @@ export function figureSvg(
         halo =>
           `<path d="${screenPath(halo.path, t)}" fill="none" stroke="${BUBBLE_HALO_COLOR}" stroke-opacity="${HALO_OPACITY}" stroke-width="${contigThickness * HALO_FACTOR}" stroke-linecap="round" stroke-linejoin="round"/>`,
       )
-    const drawnInk = batchInk(graph, nodeById, spec, highlight, batch)
+    const drawnInk = batchInk(
+      graph,
+      nodeById,
+      spec,
+      highlight,
+      batch,
+      layout.nodePositions,
+      t,
+    )
     const notDrawn = nodesNotDrawn(batch)
     const stretches = exonStretches(
       pins,
@@ -537,7 +550,9 @@ export function figureSvg(
       highlight,
       d => screenPath(d, t),
       notDrawn,
-      undefined,
+      // round ends as wide as a band of lanes would run an outline over the
+      // exons either side, so there it ends flat
+      drawnInk.maxHalfWidthPx > contigThickness ? t : undefined,
       outlineStyle.linePx,
     )
     const outlines = exonOutlineTree(stretches, {

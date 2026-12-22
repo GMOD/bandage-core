@@ -86,6 +86,7 @@ import type {
   TipMark,
 } from './renderer/types'
 import type { Graph, GraphNode, LayoutResult } from './types'
+import type { NodeInk } from './util/hitDetection'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 // A figure as tables rather than ink: what figureSvg would paint, in layout
@@ -913,13 +914,21 @@ export function figureData(
     linkValue(field, index) ?? 0
 
   const batches: RenderBatch[] = []
+  const inks: NodeInk[] = []
   for (const { highlight, name: panel, firstKeyRow } of panels) {
     const batch = geometry(highlight, axis)
     batches.push(batch)
-    const innerPx = exonInnerPx(
-      batchInk(graph, nodeById, spec, highlight, batch).halfWidthPx,
+    const ink = batchInk(
+      graph,
+      nodeById,
+      spec,
       highlight,
+      batch,
+      layout.nodePositions,
+      axis,
     )
+    inks.push(ink)
+    const innerPx = exonInnerPx(ink.halfWidthPx, highlight)
     const hidden = nodesNotDrawn(batch)
     for (const row of exonRows) {
       if (!hidden.has(row.node)) {
@@ -1231,7 +1240,7 @@ export function figureData(
         exonOutlinePieces(
           pin,
           screen,
-          () => contigThickness / 2,
+          inks[0]?.halfWidthPx ?? (() => contigThickness / 2),
           lift,
           notDrawn,
         ),

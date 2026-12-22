@@ -23,6 +23,7 @@ import {
 } from '../nodeWidths'
 import { rampContigOf } from '../reference'
 import { rampPieces } from '../referenceRampCss'
+import { distanceToSegment } from '../util/geometry'
 import { maxOf } from '../util/minMax'
 import { weakMemo } from '../util/weakMemo'
 import { NOT_LOADED_COLOR, fadeAbgr } from './colorBits'
@@ -37,8 +38,10 @@ import type {
 } from '../grammar/spec'
 import type { Run } from '../levelOfDetail'
 import type { CountedLane } from '../nodeWidths'
-import type { Graph, GraphEdge, GraphNode } from '../types'
+import type { Graph, GraphEdge, GraphNode, NodeSegment } from '../types'
+import type { AxisScale } from '../util/geometry'
 import type { NodeInk } from '../util/hitDetection'
+import type { RenderBatch } from './types'
 
 export interface ReferenceRamp {
   start: number
@@ -264,22 +267,111 @@ const paints = weakMemo<ResolvedGraphSpec, GraphPaint>()
 export const graphPaint = (spec: ResolvedGraphSpec, graph: Graph) =>
   paints(spec, [graph], () => compilePaint(spec, graph))
 
-// How far each node's ink reaches as a batch draws it: lanes counted where
-// walks fold into threads, and a folded run reaching as far as the run
-export const batchInk = (
+const reachCache = weakMemo<
+  RenderBatch['nodeStrokes'],
+  ReadonlyMap<string, number>
+>()
+
+// how little further out than the rest a point is not worth measuring, in px
+const REACH_SLACK_PX = 0.01
+
+// How far a point lies from a line, and the segment it lies nearest to. It
+// looks outward from segment `from` and stops at the first within `enough`. The
+// next point along a stroke starts where this one ended, so of a band of lanes
+// all but the outermost take a look or two each, not one a segment
+function offLine(
+  x: number,
+  y: number,
+  line: readonly NodeSegment[],
+  from: number,
+  enough: number,
+) {
+  let off = Infinity
+  let at = from
+  for (let n = 0; n < 2 * line.length && off > enough; n++) {
+    const k = from + (n % 2 === 1 ? (n + 1) / 2 : -n / 2)
+    const a = line[k]
+    const b = line[k + 1]
+    const d = a && b ? distanceToSegment(x, y, a.x, a.y, b.x, b.y) : Infinity
+    at = d < off ? k : at
+    off = Math.min(off, d)
+  }
+  return { off, at }
+}
+
+// How far from its node's line each node's strokes are drawn, in px, their own
+// half-width included. A tick stands past the ink it crosses, and a step off
+// the band is no part of it
+function strokeReach(
+  { nodeStrokes, nodeStrokeRuns }: DrawnNodes,
+  nodePositions: Record<string, NodeSegment[]>,
+  { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+) {
+  return reachCache(nodeStrokes, [nodePositions, scaleX, scaleY], () => {
+    const reach = new Map<string, number>()
+    for (const [id, { start, count }] of nodeStrokeRuns) {
+      const line = (nodePositions[id] ?? []).map(p => ({
+        x: p.x * scaleX,
+        y: p.y * scaleY,
+      }))
+      let most = 0
+      let near = 0
+      for (let i = start; i < start + count; i++) {
+        const { points, thickness, mark, stepped } = nodeStrokes[i]!
+        for (const p of mark === 'tick' || stepped ? [] : points) {
+          const enough = most - thickness + REACH_SLACK_PX
+          const { off, at } = offLine(
+            p.x * scaleX,
+            p.y * scaleY,
+            line,
+            near,
+            enough,
+          )
+          near = at
+          most =
+            off > enough && Number.isFinite(off)
+              ? Math.max(most, off + thickness)
+              : most
+        }
+      }
+      reach.set(id, most)
+    }
+    return reach
+  })
+}
+
+type DrawnNodes = Pick<RenderBatch, 'nodeStrokes' | 'nodeStrokeRuns'>
+
+// How far each node's ink reaches as a batch draws it at `axis`: lanes counted
+// where walks fold into threads, a folded run reaching as far as the run, and
+// with walks lifted at least as far as their lanes on the node are drawn. A
+// walk through a repeat draws a thread a pass, and threads.mark 'line' widens a
+// node to hold its lines, so no count of the walks says how wide that is
+export function batchInk(
   graph: Graph,
   nodeById: ReadonlyMap<string, GraphNode> | undefined,
   spec: ResolvedGraphSpec,
   lift: { walks: readonly CountedLane[] } | undefined,
-  batch: { collapsed?: { through?: ReadonlyMap<string, Run> } },
-) =>
-  nodeInk(
+  batch: DrawnNodes & { collapsed?: { through?: ReadonlyMap<string, Run> } },
+  nodePositions: Record<string, NodeSegment[]>,
+  axis: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+): NodeInk {
+  const ink = nodeInk(
     graph,
     nodeById,
     spec,
     graph.threadFold ? (lift?.walks ?? 0) : 0,
     batch.collapsed?.through,
   )
+  if (!lift?.walks.length) {
+    return ink
+  }
+  const reach = strokeReach(batch, nodePositions, axis)
+  return {
+    maxHalfWidthPx: Math.max(ink.maxHalfWidthPx, maxOf(reach.values())),
+    halfWidthPx: id => Math.max(ink.halfWidthPx(id), reach.get(id) ?? 0),
+  }
+}
 
 // How far each node's ink reaches from its centreline, for the hit test. With
 // `lanes` lifted walks, their number or the walks where they state counts, it

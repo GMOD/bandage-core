@@ -16,6 +16,8 @@ import type { NodeStroke } from '../renderer/types'
 import type { Graph } from '../types'
 import type { GenePin } from './genePins'
 
+const at0 = (x: number) => ({ x, y: 0 })
+
 const pin = (exonsByNode: GenePin['exonsByNode']): GenePin => ({
   gene: {
     name: 'LPA',
@@ -240,6 +242,37 @@ describe('exonStretches', () => {
           { x: 100, y: 0 },
           { x: 125, y: 0 },
         ],
+      ])
+    })
+
+    // an exon over three nodes, the middle one laid the other way round
+    const across = pin([
+      { nodeId: 'a+', d: '', stretches: [[at0(0), at0(30)]] },
+      { nodeId: 'b+', d: '', stretches: [[at0(60), at0(31)]] },
+      { nodeId: 'c+', d: '', stretches: [[at0(61), at0(90)]] },
+    ])
+    const outlined = (scale: number) =>
+      exonStretches(
+        [across],
+        id => (id === 'b+' ? 10 : 4),
+        undefined,
+        undefined,
+        undefined,
+        { scaleX: scale, scaleY: scale },
+      )
+
+    it('outlines an exon that runs on over several nodes as one box, as wide as the widest needs', () => {
+      const boxes = outlined(1)
+      expect(boxes).toHaveLength(1)
+      expect(boxes[0]).toMatchObject({ nodeId: 'a+', inner: 22 })
+      expect(boxes[0]!.stretches).toEqual([[0, 30, 31, 60, 61, 90].map(at0)])
+    })
+
+    it('outlines it a box a node where the nodes lie apart on screen', () => {
+      expect(outlined(10).map(({ nodeId }) => nodeId)).toEqual([
+        'a+',
+        'b+',
+        'c+',
       ])
     })
 
