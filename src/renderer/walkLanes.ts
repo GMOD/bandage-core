@@ -27,6 +27,9 @@ export const THREAD_REACH_PX = 64
 export const THREAD_TAPER_PX = 24
 export const MAX_BAND_PX = 48
 export const MIN_LANE_STROKE_PX = 1
+// how wide a lifted walk's lane is along reference it skips, as a share of its
+// width along sequence
+export const SKIP_LANE_SHARE = 0.4
 export const PASSES_KEY = 'a thread per pass through a node'
 // bandShifts: how far apart it samples a run, the reach either side a
 // sample's heading is taken over, how much further along the run than across

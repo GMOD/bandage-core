@@ -77,6 +77,7 @@ import { raisedSkips } from './raisedSkips'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
+  SKIP_LANE_SHARE,
   THREAD_PITCH_PX,
   LANE_LINE_PX,
   LINE_BUNDLE_RIM_PX,
@@ -1425,6 +1426,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       : () => undefined
   // a deletion that runs past the window is a skip, in a link's ink and width
   const openSkipLinks = openSkipLinksOf(graph)
+  const openSkipFeet = new Map(
+    openSkips(graph).map(skip => [skip.node, skip.foot.node]),
+  )
   const nodeInk = (node: GraphNode) =>
     offLine(node)?.ink ??
     movedInk(
@@ -1710,6 +1714,13 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             ? counted.widths[lane]! / 2
             : laneWidth / 2,
     )
+  // a walk's lane along what it skips, thinner than along sequence, so its
+  // width tells the two apart where a skip runs level over the reference
+  const skipHalfWidth = (laneWidth: number, lane: number) =>
+    Math.max(
+      MIN_LANE_STROKE_PX / 2,
+      laneHalfWidth(laneWidth, lane) * SKIP_LANE_SHARE,
+    )
   // how wide a node is drawn under its walks' lines at the least: as wide as
   // the lanes they run in and a rim of its own colour beside them, so a
   // reference node's colour shows either side of its bundle of lines
@@ -1810,6 +1821,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
     return width
   }
+  // a skip that runs past the window, as wide as it is with both ends in view:
+  // by the sequence it leaves, where its own node is as wide as its link
+  const openSkipHalfWidth = (id: string, lane: number) =>
+    skipHalfWidth(laneWidthOf(openSkipFeet.get(id) ?? id), lane)
   // where a lane's thread leaves or enters a node, from the node's frames
   // by walk and visit; a node drawn without lanes, as a stretch not loaded
   // or a single point is, holds it on its own line
@@ -2229,7 +2244,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ? { points: segments }
       : offsetLane(nodeId, segments, laneWidth, lane, thread)),
     mark: 'lane',
-    thickness: laneHalfWidth(laneWidth, lane),
+    thickness: openSkipFeet.has(nodeId)
+      ? openSkipHalfWidth(nodeId, lane)
+      : laneHalfWidth(laneWidth, lane),
     color: threadColor(lane, nodeId, thread) ?? color,
     walk: lane,
     pass: thread,
@@ -3140,6 +3157,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
 
     if (laneWalks) {
+      // a folded skip runs along the reference among the other lanes, as wide
+      // as they are
+      const openSkip = [edge.from, edge.to].find(id => openSkipFeet.has(id))
+      const linkHalfWidth = (lane: number) => {
+        const laneWidth = laneWidthOf(fromSite ? edge.to : edge.from)
+        return openSkip !== undefined
+          ? openSkipHalfWidth(openSkip, lane)
+          : skips && !collapsed
+            ? skipHalfWidth(laneWidth, lane)
+            : laneHalfWidth(laneWidth, lane)
+      }
       // A lit thread does not ride the lane: it reads the stretch along the
       // band, and drawn on the lane too it would show the stretch twice
       const threadBase = onTurnLane
@@ -3288,7 +3316,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           if (inView(curves)) {
             laneStroke(
               curves,
-              laneHalfWidth(laneWidthOf(fromSite ? edge.to : edge.from), lane),
+              linkHalfWidth(lane),
               threadColor(lane, edge.from, pass) ??
                 threadColor(lane, edge.to, toPass) ??
                 plainEdgeColor,
