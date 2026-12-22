@@ -335,6 +335,23 @@ test('links that turn over nearly the same stretch join one lane, and one nested
   ).toHaveLength(2)
 })
 
+test('two pairs over one stretch but for a few bases are one lane, and two nested or reported apart are two', () => {
+  const pair = (lo: number, hi: number, event?: number) => [
+    { lo, hi, into: true, ...(event === undefined ? {} : { event }) },
+    { lo, hi, into: false, ...(event === undefined ? {} : { event }) },
+  ]
+  const one = pair(16_432_211, 24_751_017)
+  const near = pair(16_432_198, 24_751_052)
+  expect(turnLanes([...one, ...near])).toHaveLength(1)
+  expect(turnLanes([...one, ...pair(17_000_000, 24_000_000)])).toHaveLength(2)
+  expect(
+    turnLanes([
+      ...pair(16_432_211, 24_751_017, 1),
+      ...pair(16_432_198, 24_751_052, 2),
+    ]),
+  ).toHaveLength(2)
+})
+
 test('under stress the key names the lane, in link ink, only where one is drawn', () => {
   const rows = unlit('flna')
     .key.filter(section => section.id === 'turns')

@@ -665,6 +665,26 @@ export function turnPartners<
   return partnerOf
 }
 
+// Whether two pairs turn over one stretch but for where each breakpoint falls,
+// one inversion whose walks leave the reference a few bases apart, as
+// In(3R)Payne's do at fly chr3R:16.43-24.75 Mb. Two a fold reports apart are two
+const SAME_TURN_SHARE = 0.95
+function sameTurn<
+  T extends { lo: number; hi: number; event?: number; refName?: string },
+>(one: readonly T[], other: readonly T[]) {
+  const all = [...one, ...other]
+  const shared =
+    all.reduce((least, t) => Math.min(least, t.hi), Infinity) -
+    all.reduce((most, t) => Math.max(most, t.lo), -Infinity)
+  const whole =
+    all.reduce((most, t) => Math.max(most, t.hi), -Infinity) -
+    all.reduce((least, t) => Math.min(least, t.lo), Infinity)
+  return (
+    all.every(t => t.event === undefined && t.refName === all[0]!.refName) &&
+    shared >= whole * SAME_TURN_SHARE
+  )
+}
+
 // The links of each lane: a pair as turnPartners pairs them, and with it every
 // other link that turns over most of the same stretch, as where an
 // inversion's link out goes on to two nodes a bp apart (chr21:40.03 Mb on
@@ -683,7 +703,13 @@ export function turnLanes<
     if (partner && !seen.has(turn)) {
       seen.add(turn)
       seen.add(partner)
-      lanes.push([turn, partner])
+      const pair = [turn, partner]
+      const same = lanes.find(lane => sameTurn(lane, pair))
+      if (same) {
+        same.push(turn, partner)
+      } else {
+        lanes.push(pair)
+      }
     } else if (!partner) {
       rest.push(turn)
     }
