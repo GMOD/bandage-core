@@ -1091,14 +1091,15 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           height,
         })
       : []
+  const deletedPast = m.graph ? openSkips(m.graph) : []
   const openSkipCandidates =
-    m.graph &&
+    deletedPast.length > 0 &&
     m.nodePositions &&
     m.labelsNodeSizes &&
     (m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths)
       ? openSkipLabelCandidates({
-          skips: openSkips(m.graph),
-          nodePositions: m.nodePositions,
+          skips: deletedPast,
+          nodePositions: { ...m.nodePositions, ...batch()?.raised },
           axis: m.axisScale,
           translateX,
           translateY,

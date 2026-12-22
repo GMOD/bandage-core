@@ -20,7 +20,7 @@ export type InkBatch = Pick<
   RenderBatch,
   'nodeStrokes' | 'nodeStrokeRuns' | 'edgeCurves' | 'edgeCurveRuns'
 > &
-  Partial<Pick<RenderBatch, 'looseEnds'>>
+  Partial<Pick<RenderBatch, 'looseEnds' | 'raised'>>
 
 export interface InkOwner {
   node?: string

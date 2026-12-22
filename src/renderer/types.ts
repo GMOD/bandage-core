@@ -1,4 +1,5 @@
 import type { Fold, PlacedSite } from '../levelOfDetail'
+import type { NodeSegment } from '../types'
 import type { BezierCurve } from '../util/geometry'
 import type { NodeJoint } from './nodeJoints'
 
@@ -178,6 +179,9 @@ export interface RenderBatch {
   edgeCurveRuns: Map<number, Run>
   // the small sites folded at this scale, which draw nothing
   collapsed?: Fold
+  // the lines of the deletions that run past the window which a lift's lanes
+  // moved from where the layout set them (raisedSkips.ts), by node id
+  raised?: Readonly<Record<string, NodeSegment[]>>
   // the sites a fold hid before the drawing, placed on the reference it draws
   // (placedHiddenSites), whether or not small sites fold at this scale
   hiddenSites?: readonly PlacedSite[]

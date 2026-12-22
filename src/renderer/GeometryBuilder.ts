@@ -73,6 +73,7 @@ import {
   looseEndAt,
 } from './looseEnds'
 import { nodeJoints } from './nodeJoints'
+import { raisedSkips } from './raisedSkips'
 import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
@@ -1193,7 +1194,7 @@ function leftOut(options: BuildOptions, curves: EdgeCurves) {
 // beside that key sets the scale the build folds at. Cached with the build's
 // own curves and fold, so the build that follows reuses both.
 export function geometryFold(given: BuildOptions) {
-  const options = linksShown(given)
+  const options = overLanes(linksShown(given))
   return leftOut(options, sharedCurvesOf(options))
 }
 
@@ -1222,6 +1223,50 @@ function linksShown<
     : options
 }
 
+const raisedCache = weakMemo<
+  WalkLift,
+  | {
+      raised: Record<string, NodeSegment[]>
+      nodePositions: BuildOptions['nodePositions']
+    }
+  | undefined
+>()
+
+// The open skips of a row layout moved clear of a lift's lanes, and every
+// node's line with those in place; nothing where none moves
+function raisedUnder({
+  graph,
+  spec,
+  axis,
+  highlight,
+  nodePositions,
+  version = 0,
+}: BuildOptions) {
+  return highlight?.walks.length && axis.pixelRows
+    ? raisedCache(highlight, [graph, spec, nodePositions, version], () => {
+        const raised = raisedSkips(
+          graph,
+          nodePositions,
+          highlight,
+          nodeWidthIn(graph, graphPaint(spec, graph)),
+        )
+        return Object.keys(raised).length > 0
+          ? { raised, nodePositions: { ...nodePositions, ...raised } }
+          : undefined
+      })
+    : undefined
+}
+
+const overLanes = (options: BuildOptions): BuildOptions => ({
+  ...options,
+  nodePositions: raisedUnder(options)?.nodePositions ?? options.nodePositions,
+})
+
+const drawnPositions = weakMemo<
+  Record<string, NodeSegment[]>,
+  BuildOptions['nodePositions']
+>()
+
 /**
  * What a hit test reads of the drawing `buildGeometry` made of `options` as
  * `batch`, for `findHoveredNode` and `findHoveredEdge`. A host that tests
@@ -1243,11 +1288,20 @@ export function drawnOf(
     | 'hiddenEdges'
     | 'version'
   >,
-  batch: Pick<RenderBatch, 'collapsed' | 'edgeCurves' | 'edgeCurveRuns'>,
+  batch: Pick<
+    RenderBatch,
+    'collapsed' | 'edgeCurves' | 'edgeCurveRuns' | 'raised'
+  >,
 ): Drawn {
   const { nodePositions, graph, spec, axis, deletions, version = 0 } = options
+  const { raised } = batch
   return {
-    nodePositions,
+    nodePositions: raised
+      ? drawnPositions(raised, [nodePositions, version], () => ({
+          ...nodePositions,
+          ...raised,
+        }))
+      : nodePositions,
     graph,
     axis,
     version,
@@ -1270,7 +1324,7 @@ export function drawnOf(
  * @category Drawing to a canvas
  */
 export function buildGeometry(given: BuildOptions): RenderBatch {
-  const options = linksShown(given)
+  const options = overLanes(linksShown(given))
   const {
     nodePositions,
     graph,
@@ -1284,6 +1338,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     hiddenEdges,
     version = 0,
   } = options
+  const raised = raisedUnder(given)?.raised
   const paint = graphPaint(spec, graph)
   const drawPaths = spec.paths?.show === true
   const contigThickness = paint.thickness
@@ -3701,6 +3756,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     edgeCurves,
     edgeCurveRuns,
     collapsed: collapse,
+    ...(raised ? { raised } : {}),
     ...(graph.hiddenSites?.length
       ? {
           hiddenSites: placedHiddenSites(

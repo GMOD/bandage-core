@@ -259,6 +259,76 @@ test('an open skip that lit haplotypes take is keyed, and the line of others tha
   expect(figureSvg(allLit, ordered(allLit), { spec })).toContain(keyed)
 })
 
+// Whichever place its walk has among the lit ones, and whichever are nested
+test.each(['ordered', 'anchored'] as const)(
+  'the strands of lit haplotypes along open skips are clear of those on the reference under them, and of each other: %s',
+  mode => {
+    const path = (name: string, ids: string[]) => ({
+      name: `${name}#1#c`,
+      nodeIds: ids.map(id => `${id}+`),
+    })
+    const walked: Graph = {
+      ...graph,
+      paths: [
+        path('REF', ['r0', 'r1', 'r2', 'r3', 'r4']),
+        path('NEAR', ['r0', 'r1', 'r2', 'near']),
+        path('FAR', ['r0', 'far']),
+        path('LEFT', ['left', 'r3', 'r4']),
+      ],
+    }
+    const layout = layoutModeByValue(mode).run(walked, undefined)!
+    const overlapping = (names: string[]) => {
+      const { nodes } = figureData(walked, layout, {
+        spec: {
+          width: 900,
+          nodes: { encoding: { strokeWidth: { value: 40 } } },
+          links: { encoding: { strokeWidth: { value: 30 } } },
+          walks: names.map(name => ({ name: `${name}#1` })),
+        },
+      })
+      const strokes = [
+        ...Map.groupBy(
+          nodes.node.flatMap((id, i) =>
+            nodes.mark[i] === 'lane'
+              ? [
+                  {
+                    id,
+                    walk: nodes.walk[i],
+                    x: nodes.x[i]!,
+                    y: nodes.y[i]!,
+                    half: nodes.width[i]! / 2,
+                  },
+                ]
+              : [],
+          ),
+          ({ id, walk }) => `${id} ${walk}`,
+        ).values(),
+      ].map(points => ({
+        id: points[0]!.id,
+        xs: points.map(p => p.x),
+        y: points[0]!.y,
+        half: points[0]!.half,
+      }))
+      const skips = strokes.filter(s => /near|far|left/.test(s.id))
+      expect(skips.length).toBeGreaterThan(0)
+      return skips.flatMap(a =>
+        strokes
+          .filter(
+            b =>
+              b.id !== a.id &&
+              minOf(a.xs) < maxOf(b.xs) &&
+              maxOf(a.xs) > minOf(b.xs) &&
+              Math.abs(a.y - b.y) < a.half + b.half,
+          )
+          .map(b => `${a.id} on ${b.id}`),
+      )
+    }
+    expect(overlapping(['REF', 'NEAR'])).toEqual([])
+    expect(overlapping(['NEAR', 'REF'])).toEqual([])
+    expect(overlapping(['LEFT', 'REF', 'FAR', 'NEAR'])).toEqual([])
+  },
+)
+
 // an open skip drawn from (410, 80) to (450, 80), up from the reference's end at
 // (400, 100), on a pane 460 px wide with level ink at each of `inkAt`
 const shortSkipLabel = (inkAt: readonly number[]) =>

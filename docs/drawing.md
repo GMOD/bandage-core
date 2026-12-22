@@ -315,11 +315,12 @@ hover give the whole of what it skips, `skips 11.8 kb`, the part past the window
 included. The label is placed before any length, on the line, beside it or
 before its foot, and gives the length alone where the words do not fit. On a
 straight reference it lies a row over it, those further out over the rest, so
-none crosses another; in a force layout it takes whichever side crosses least. A
-departure of which the graph lacks the fold's threshold or more draws nothing,
-as between two records: at chr10:46.80 Mb the 0.5 to 1.1 Mb the graph lacks past
-the window are GRCh38 46.84-47.50 Mb inverted in 28 of 29 haplotypes' own
-assemblies, not sequence off GRCh38. Where such walks break off inside the
+none crosses another, and higher where the lanes of lit haplotypes would meet
+(`renderer/raisedSkips.ts`); in a force layout it takes whichever side crosses
+least. A departure of which the graph lacks the fold's threshold or more draws
+nothing, as between two records: at chr10:46.80 Mb the 0.5 to 1.1 Mb the graph
+lacks past the window are GRCh38 46.84-47.50 Mb inverted in 28 of 29 haplotypes'
+own assemblies, not sequence off GRCh38. Where such walks break off inside the
 drawing, further than the fold's threshold from the end of the reference drawn,
 the key counts them (`breaksText`):
 `347 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each` at
