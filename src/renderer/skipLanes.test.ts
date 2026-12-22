@@ -1,3 +1,4 @@
+import { drawnMarks } from '../graphKey'
 import { layoutModeByValue } from '../layoutModes'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
@@ -76,7 +77,7 @@ function lanes(walks: GraphSpec['walks']) {
       .slice(start, start + count)
       .find(s => s.mark === 'lane' && s.walk === walk)!.thickness
   }
-  return { onNode, onLink }
+  return { onNode, onLink, marks: drawnMarks([batch]) }
 }
 
 const ALL = [{ name: 'REF#1' }, { name: 'SHORT#1' }, { name: 'OPEN#1' }]
@@ -94,4 +95,12 @@ test('a link of a lifted walk that skips nothing is as wide as the walk', () => 
   const { onNode, onLink } = lanes(ALL)
   expect(onLink(0, 0)).toBe(onNode('r0+', 0))
   expect(onLink(2, 1)).toBe(onNode('r2+', 1))
+})
+
+test('the key is told a lifted walk skips where one does, and not where only others do', () => {
+  expect(lanes(ALL).marks).toMatchObject({ litSkip: true, litOpenSkip: true })
+  expect(lanes([{ name: 'REF#1' }]).marks).toMatchObject({
+    litSkip: false,
+    litOpenSkip: false,
+  })
 })

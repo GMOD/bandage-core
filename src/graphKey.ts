@@ -269,6 +269,7 @@ export function drawnMarks(
         | 'collapsed'
         | 'hiddenSites'
         | 'nodeStrokeRuns'
+        | 'edgeCurveRuns'
         | 'laneOnly'
         | 'nodeThicknessesVary'
         | 'countedLanes'
@@ -282,6 +283,10 @@ export function drawnMarks(
     archSkip: false,
     // a deletion that runs past the window (layout/openSkips.ts)
     openSkip: false,
+    // a lifted walk's lane along reference it skips, with both ends of the skip
+    // in view, and along one that runs past the window
+    litSkip: false,
+    litOpenSkip: false,
     // a lifted turn's link goes on past its lane by a skip's arch
     turnSkip: false,
     turnArc: false,
@@ -410,9 +415,20 @@ export function drawnMarks(
         marks.foldedSkips.add(edge)
       }
     }
+    // a folded skip's lane runs along the reference, as wide as the others
+    const foldedStrokes = new Set(
+      Array.from(collapsed?.edges ?? []).flatMap(ei => {
+        const run = batch.edgeCurveRuns?.get(ei)
+        return run
+          ? batch.edgeCurves.slice(run.start, run.start + run.count)
+          : []
+      }),
+    )
     for (const stroke of edgeCurves) {
       const { skip, arch, walk } = stroke
-      if (walk === undefined) {
+      if (walk !== undefined) {
+        marks.litSkip ||= !!skip && !!arch && !foldedStrokes.has(stroke)
+      } else {
         const wide = wideSkip(stroke)
         marks.longSkip ||= wide
         marks.archSkip ||= !!skip && !!arch
@@ -437,6 +453,7 @@ export function drawnMarks(
         marks.placeholder = true
       } else if (openSkip) {
         marks.openSkip = true
+        marks.litOpenSkip ||= walk !== undefined
       } else {
         marks.plainNode ||= walk === undefined
       }
@@ -2132,12 +2149,17 @@ export function graphKey(
     ? lineDeletionKey(reference)
     : deletionKey(reference)
   const skipEntries: GraphKeyEntry[] =
+    o.marks.litSkip ||
     o.marks.archSkip ||
     (o.marks.turnSkip && !o.marks.longSkip && !o.marks.shortSkip)
       ? [
           entry('deletion', skipText, {
             kind: 'skip',
-            ink: recoloured ? fadedInk : EDGE_DEFAULT_COLOR,
+            ink: o.marks.litSkip
+              ? THREAD_INK
+              : recoloured
+                ? fadedInk
+                : EDGE_DEFAULT_COLOR,
           }),
         ]
       : o.marks.longSkip || o.marks.shortSkip
@@ -2154,7 +2176,11 @@ export function graphKey(
         entry('open-skip', openSkipKey(reference), {
           kind: 'skip',
           open: true,
-          ink: recoloured ? fadedInk : EDGE_DEFAULT_COLOR,
+          ink: o.marks.litOpenSkip
+            ? THREAD_INK
+            : recoloured
+              ? fadedInk
+              : EDGE_DEFAULT_COLOR,
         }),
       ]
     : []

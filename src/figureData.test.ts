@@ -445,7 +445,8 @@ test('the skip key is there only when a drawn deletion stays a skip', async () =
   }
   expect(await keyOf()).toMatch(/^skips part of .+$/)
   expect(await keyOf(['ref#0#chr'])).toMatch(/^skips part of .+$/)
-  expect(await keyOf(['a#1#c'])).toBeUndefined()
+  // lifted, the walk that skips is thinner there, which the key says
+  expect(await keyOf(['a#1#c'])).toMatch(/^skips part of .+$/)
 })
 
 test("the figure data holds each motif swatch's blocks and strokes as keyMotif draws them, a row a point, for a reader to paint", async () => {

@@ -497,7 +497,7 @@ test('a figure split into panels keys the skips once, above the grid, only when 
     },
   })
   expect(allTake).toContain('<svg x="')
-  expect(allTake).not.toMatch(/skips part of [^<]+/)
+  expect(allTake.match(/skips part of [^<]+/g)).toHaveLength(1)
   expect(
     figureSvg(graph, layout, {
       spec: { width: 600, walks, facet: { field: 'sample' } },
