@@ -38,10 +38,10 @@ import {
   translateCurves,
   yToXOf,
 } from '../util/geometry'
-import { pushTo } from '../util/groups'
+import { pushAll, pushTo } from '../util/groups'
 import { maxOf, minOf } from '../util/minMax'
 import { weakMemo } from '../util/weakMemo'
-import { linksAlongNodes } from './alongNodes'
+import { linksAlongNodes, linksLeaving } from './alongNodes'
 import {
   FADED_ALPHA,
   NOT_LOADED_FILL_COLOR,
@@ -3375,6 +3375,40 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   }
   // the half-width of each node the window culls, which the joints read
   const outOfView = new Map<string, number>()
+  const onScreen = (p: { x: number; y: number }) => ({
+    x: p.x * scale,
+    y: p.y * scale * yToX,
+  })
+  // the links linksAlongNodes judges, and the strokes of the nodes the window
+  // culls beside one that runs on out of it, which it judges that link by
+  const judgedLinks = edgeCurves.flatMap((stroke, k) => {
+    const first = stroke.curves[0]
+    const last = stroke.curves.at(-1)
+    return first &&
+      last &&
+      !stroke.skip &&
+      !stroke.turn &&
+      !bridgeStrokes.has(k) &&
+      !shortSkipStrokes.has(k)
+      ? [
+          {
+            id: k,
+            a: onScreen({ x: first.x0, y: first.y0 }),
+            b: onScreen({ x: last.x1, y: last.y1 }),
+            walk: stroke.walk,
+          },
+        ]
+      : []
+  })
+  const besideLinks: NodeStroke[] = []
+  const besideLeavingLink = viewportBounds
+    ? linksLeaving(judgedLinks, {
+        x0: viewportBounds.minX * scale,
+        y0: viewportBounds.minY * scale * yToX,
+        x1: viewportBounds.maxX * scale,
+        y1: viewportBounds.maxY * scale * yToX,
+      })
+    : () => false
   let thinnestStroke = Infinity
   let thickestStroke = -Infinity
   for (const [nodeId, laidOut] of Object.entries(nodePositions)) {
@@ -3438,19 +3472,27 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
     const body = Math.max(nodeThickness, thicknesses[0] ?? 0) * worldPerScreenPx
     const lanesOff = lanes ? lanesReach(nodeId) : NO_REACH
-    if (
-      viewportBounds &&
+    const culled =
+      viewportBounds !== undefined &&
       !isPolylineInBounds(
         laidOut,
         viewportBounds,
         body + lanesOff.x,
         body / yToX + lanesOff.y,
       )
-    ) {
+    if (culled) {
       if (lined && thicknesses[0] !== undefined) {
         outOfView.set(nodeId, thicknesses[0])
       }
-      continue
+      if (
+        !besideLeavingLink(
+          laidOut.map(onScreen),
+          (body + lanesOff.x) * scale,
+          (body + lanesOff.y * yToX) * scale,
+        )
+      ) {
+        continue
+      }
     }
 
     // Under lifted walks the lanes carry every colour, so the rest fades in
@@ -3556,6 +3598,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     } else if (drawable) {
       plainNode()
     }
+    if (culled) {
+      pushAll(besideLinks, nodeStrokes.splice(start))
+      continue
+    }
     const count = nodeStrokes.length - start
     if (count > 0) {
       nodeStrokeRuns.set(nodeId, { start, count })
@@ -3626,41 +3672,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
   }
 
-  const onScreen = (p: { x: number; y: number }) => ({
-    x: p.x * scale,
-    y: p.y * scale * yToX,
-  })
   const alongNodes = linksAlongNodes(
-    nodeStrokes.map(stroke => ({
+    [...nodeStrokes, ...besideLinks].map(stroke => ({
       points: stroke.points.map(onScreen),
       halfWidth: stroke.thickness,
       faded: stroke.faded === true,
       walk: stroke.walk,
     })),
-    edgeCurves.flatMap((stroke, k) => {
-      const last = stroke.curves.at(-1)
-      return stroke.curves[0] &&
-        last &&
-        !stroke.skip &&
-        !stroke.turn &&
-        !bridgeStrokes.has(k) &&
-        !shortSkipStrokes.has(k)
-        ? [
-            {
-              id: k,
-              a: onScreen({ x: stroke.curves[0].x0, y: stroke.curves[0].y0 }),
-              b: onScreen({ x: last.x1, y: last.y1 }),
-              walk: stroke.walk,
-            },
-          ]
-        : []
-    }),
-    viewportBounds && {
-      minX: viewportBounds.minX * scale,
-      minY: viewportBounds.minY * scale * yToX,
-      maxX: viewportBounds.maxX * scale,
-      maxY: viewportBounds.maxY * scale * yToX,
-    },
+    judgedLinks,
   )
   for (const k of alongNodes) {
     edgeCurves[k] = { ...edgeCurves[k]!, along: true }
