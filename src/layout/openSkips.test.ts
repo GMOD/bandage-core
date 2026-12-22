@@ -1,7 +1,9 @@
 import { figureSvg } from '../figure'
 import { figureData } from '../figureData'
+import { openSkipLabelCandidates, placeOpenSkipLabels } from '../graphLabels'
 import { layoutEngine } from '../layoutEngines'
 import { layoutModeByValue } from '../layoutModes'
+import { occupancy } from '../overlayLabels'
 import { forceLayout } from '../pipeline'
 import { maxOf, minOf } from '../util/minMax'
 import { levelOpenSkips, openSkips, withoutOpenSkips } from './openSkips'
@@ -218,5 +220,62 @@ test("figureData marks an open skip's stroke 'skip', at its link's width, so a r
   const near = graph.edges.findIndex(e => e.to === 'near+')
   expect(nodes.width[nodes.node.indexOf('near+')]).toBe(
     edges.width[edges.edge.indexOf(near)],
+  )
+})
+
+// an open skip drawn from (410, 80) to (450, 80), up from the reference's end at
+// (400, 100), on a pane 460 px wide with level ink at each of `inkAt`
+const shortSkipLabel = (inkAt: readonly number[]) =>
+  placeOpenSkipLabels(
+    openSkipLabelCandidates({
+      skips: [
+        {
+          node: 'skip',
+          foot: { node: 'ref', side: 'end' },
+          towards: 'end',
+          bp: 17_000,
+        },
+      ],
+      nodePositions: {
+        ref: [
+          { x: 0, y: 100 },
+          { x: 400, y: 100 },
+        ],
+        skip: [
+          { x: 410, y: 80 },
+          { x: 450, y: 80 },
+        ],
+      },
+      axis: { scaleX: 1, scaleY: 1, pixelRows: true },
+      translateX: 0,
+      translateY: 0,
+      width: 460,
+      height: 200,
+    }),
+    occupancy({ width: 460, height: 200 }),
+    box => inkAt.some(y => box.y0 < y && y < box.y1),
+  )
+
+test('an open skip too short to hold its label has it over the line, else before its foot and clear of the rise, and none where neither is free', () => {
+  const [over] = shortSkipLabel([100])
+  expect(over).toMatchObject({ text: 'skips 17 kb', node: 'skip' })
+  expect(over!.y).toBeLessThan(80 - 8)
+  // another line 14 px over it, as where two are nested
+  const [before] = shortSkipLabel([66, 100, 50])
+  expect(before).toMatchObject({ text: 'skips 17 kb', y: 80 })
+  expect(before!.x + ('skips 17 kb'.length * 5.7) / 2).toBeLessThan(400)
+  expect(shortSkipLabel([66, 100, 80, 50])).toEqual([])
+})
+
+test("no length takes an open skip's label from it", () => {
+  const texts = (g: Graph) =>
+    [
+      ...figureSvg(g, ordered(g), { spec: { width: 260 } }).matchAll(
+        /middle">([^<]*)</g,
+      ),
+    ].map(([, text]) => text)
+  // two give their length alone, as closed skips do, where the words do not fit
+  expect(texts(graph)).toEqual(
+    expect.arrayContaining(['skips 80 kb', '34 kb', '27 kb']),
   )
 })

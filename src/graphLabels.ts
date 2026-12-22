@@ -1322,11 +1322,57 @@ export function skipLabelCandidates({
 const OPEN_SKIP_SPOTS = [0, 0.25, 0.5, 0.75, 1]
 // the line shows this far before its label
 const OPEN_SKIP_LEAD_PX = 16
-// how far off a line too short to hold it a label's middle stands
-const OPEN_SKIP_BESIDE_PX = [-14, 14, -22, 22]
+// how far off its line a label beside it stands: clear of the tip's arms, and
+// no further, as past a line beside it it would name that one
+const OPEN_SKIP_OFF_PX = 6
+// a line shorter than this on screen takes no label
+const OPEN_SKIP_MIN_PX = 24
+
+// Where `text` may stand for an open skip that leaves the reference at `foot` and
+// is drawn along `line`, the first choice first: on the line where the line shows either side of it,
+// beside it, or before its foot, level with it
+function openSkipSpots(line: Point[], foot: Point, long: number, text: string) {
+  const halfW = labelHalfWidth(text)
+  const lead = OPEN_SKIP_LEAD_PX + halfW
+  const free = long - 2 * lead
+  const on =
+    free < 0
+      ? []
+      : OPEN_SKIP_SPOTS.map(share =>
+          polylinePointAt(line, (lead + share * free) / long),
+        )
+  // from the middle of a box to its edge the way (x, y) points
+  const reach = (x: number, y: number) =>
+    Math.abs(x) * halfW + Math.abs(y) * LABEL_HALF_HEIGHT
+  const beside = OPEN_SKIP_SPOTS.flatMap(share => {
+    const a = polylinePointAt(line, Math.max(0, share - 0.1))
+    const b = polylinePointAt(line, Math.min(1, share + 0.1))
+    const run = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    const [x, y] = [(b.y - a.y) / run, (a.x - b.x) / run]
+    const at = polylinePointAt(line, share)
+    const off = reach(x, y) + OPEN_SKIP_OFF_PX
+    return [off, -off].map(by => ({ x: at.x + x * by, y: at.y + y * by }))
+  })
+  // level with the line, clear of the rise to it from its foot
+  const from = line[0]!
+  const past = polylinePointAt(line, 0.2)
+  const run = Math.hypot(past.x - from.x, past.y - from.y) || 1
+  const [x, y] = [(past.x - from.x) / run, (past.y - from.y) / run]
+  const rise = Math.max(0, (from.x - foot.x) * x + (from.y - foot.y) * y)
+  const back = rise + reach(x, y) + LABEL_GAP_PX
+  const before = { x: from.x - x * back, y: from.y - y * back }
+  return [...on, ...beside, before].map(at => ({
+    text,
+    x: at.x,
+    y: at.y,
+    box: boxAt(halfW, at.x, at.y),
+  }))
+}
 
 // What each deletion that runs past the window skips, all of it, written on its
-// line just past its foot: in the middle it would read as the length of the line
+// line just past its foot: in the middle it would read as the length of the
+// line. Where the words fit nowhere, the length alone, as a closed skip writes
+// it. The longest first
 export function openSkipLabelCandidates({
   skips,
   nodePositions,
@@ -1338,54 +1384,57 @@ export function openSkipLabelCandidates({
 }: Pick<
   SizeLabelArgs,
   'nodePositions' | 'axis' | 'translateX' | 'translateY' | 'width' | 'height'
-> & { skips: readonly Pick<OpenSkip, 'node' | 'towards' | 'bp'>[] }) {
+> & { skips: readonly Pick<OpenSkip, 'node' | 'foot' | 'towards' | 'bp'>[] }) {
   const pane = { width, height }
-  return skips.flatMap(({ node, towards, bp }): SizeLabelCandidate[] => {
-    const onScreen = (nodePositions[node] ?? []).map(p => ({
-      x: p.x * axis.scaleX + translateX,
-      y: p.y * axis.scaleY + translateY,
-    }))
-    const line = towards === 'end' ? onScreen : onScreen.toReversed()
-    if (line.length < 2) {
-      return []
-    }
-    const long = polylinePx(line, 1, 1)
-    const text = openSkipText(bp)
-    const halfW = labelHalfWidth(text)
-    const free = long - 2 * (OPEN_SKIP_LEAD_PX + halfW)
-    const centre = polylinePointAt(line, 0.5)
-    // on the line where the line shows either side of it, else beside a line
-    // too short for that
-    const spots =
-      free >= 0
-        ? OPEN_SKIP_SPOTS.map(share =>
-            polylinePointAt(
-              line,
-              (OPEN_SKIP_LEAD_PX + halfW + share * free) / long,
-            ),
-          )
-        : OPEN_SKIP_BESIDE_PX.map(off => ({ x: centre.x, y: centre.y + off }))
-    const label = { key: `open-skip:${node}`, node, text }
-    const along = spots.map(at => ({
-      label: { ...label, x: at.x, y: at.y },
-      box: boxAt(halfW, at.x, at.y),
-    }))
-    const middle = { x: spots[0]!.x, y: spots[0]!.y }
-    return onPane(middle, pane)
-      ? [
-          {
-            id: label.key,
-            kept: false,
-            bp,
-            room: halfW,
-            middle,
-            along: along.filter(({ box }) => insideFrame(box, pane)),
-            own: piece => piece.node === node,
-          },
-        ]
-      : []
+  const screen = (p: Point) => ({
+    x: p.x * axis.scaleX + translateX,
+    y: p.y * axis.scaleY + translateY,
   })
+  return skips
+    .toSorted((a, b) => b.bp - a.bp || compareIds(a.node, b.node))
+    .flatMap(({ node, foot, towards, bp }) => {
+      const onScreen = (nodePositions[node] ?? []).map(screen)
+      const met = nodePositions[foot.node]
+      const leaves = foot.side === 'end' ? met?.at(-1) : met?.[0]
+      const line = towards === 'end' ? onScreen : onScreen.toReversed()
+      const long = polylinePx(line, 1, 1)
+      return line.length < 2 || long < OPEN_SKIP_MIN_PX
+        ? []
+        : [
+            {
+              node,
+              along: [openSkipText(bp), formatBp(bp)]
+                .flatMap(text =>
+                  openSkipSpots(
+                    line,
+                    leaves ? screen(leaves) : line[0]!,
+                    long,
+                    text,
+                  ),
+                )
+                .filter(({ box }) => insideFrame(box, pane))
+                .map(({ box, ...at }) => ({
+                  label: { key: `open-skip:${node}`, node, ...at },
+                  box,
+                })),
+            },
+          ]
+    })
 }
+
+// Each open skip's label at the first of its spots that is free and covers no
+// ink but its own line's
+export const placeOpenSkipLabels = (
+  candidates: ReturnType<typeof openSkipLabelCandidates>,
+  take: TakeBox,
+  under: LengthInk['under'] = noInk,
+) =>
+  candidates.flatMap(({ node, along }) => {
+    const spot = along.find(
+      ({ box }) => !under(box, piece => piece.node === node) && take(box),
+    )
+    return spot ? [spot.label] : []
+  })
 
 // What a drawn inversion says: `inversion, 1 of 8 hap.`, the haplotypes shown
 // that carry it of those shown, the reference's aside

@@ -312,14 +312,16 @@ a link's ink and width, up from where its haplotypes leave the reference, along
 the stretch they skip, and level with the end of the drawn reference
 (`layout/openSkips.ts`). Coming down there would say they rejoin. Its label and
 hover give the whole of what it skips, `skips 11.8 kb`, the part past the window
-included. On a straight reference it lies a row over it, those further out over
-the rest, so none crosses another; in a force layout it takes whichever side
-crosses least. A departure of which the graph lacks the fold's threshold or more
-draws nothing, as between two records: at chr10:46.80 Mb the 0.5 to 1.1 Mb the
-graph lacks past the window are GRCh38 46.84-47.50 Mb inverted in 28 of 29
-haplotypes' own assemblies, not sequence off GRCh38. Where such walks break off
-inside the drawing, further than the fold's threshold from the end of the
-reference drawn, the key counts them (`breaksText`):
+included. The label is placed before any length, on the line, beside it or
+before its foot, and gives the length alone where the words do not fit. On a
+straight reference it lies a row over it, those further out over the rest, so
+none crosses another; in a force layout it takes whichever side crosses least. A
+departure of which the graph lacks the fold's threshold or more draws nothing,
+as between two records: at chr10:46.80 Mb the 0.5 to 1.1 Mb the graph lacks past
+the window are GRCh38 46.84-47.50 Mb inverted in 28 of 29 haplotypes' own
+assemblies, not sequence off GRCh38. Where such walks break off inside the
+drawing, further than the fold's threshold from the end of the reference drawn,
+the key counts them (`breaksText`):
 `347 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each` at
 chr1:2.60-2.68 Mb. It does not say they leave the reference, which the graph
 does not say. In a force layout such a node is drawn no longer than an eighth of

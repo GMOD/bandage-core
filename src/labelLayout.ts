@@ -28,6 +28,7 @@ import {
   unlabelledPlaceholders,
   walkLoops,
   openSkipLabelCandidates,
+  placeOpenSkipLabels,
 } from './graphLabels'
 import { HALO_FACTOR } from './halo'
 import { keyColumnBox } from './keyColumn'
@@ -1105,21 +1106,18 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           height,
         })
       : []
-  const skips = new Set([...skipCandidates, ...openSkipCandidates])
+  const skips = new Set(skipCandidates)
   const centre = layoutCentre(m.nodePositions ?? {}, m.positionsVersion)
-  const keyed = [
-    ...sizeCandidates,
-    ...loopCandidates,
-    ...skipCandidates,
-    ...openSkipCandidates,
-  ].map(c => ({
-    c,
-    skip: skips.has(c),
-    off: Math.hypot(
-      (c.middle.x - translateX) / scaleX - centre.x,
-      (c.middle.y - translateY) / scaleY - centre.y,
-    ),
-  }))
+  const keyed = [...sizeCandidates, ...loopCandidates, ...skipCandidates].map(
+    c => ({
+      c,
+      skip: skips.has(c),
+      off: Math.hypot(
+        (c.middle.x - translateX) / scaleX - centre.x,
+        (c.middle.y - translateY) / scaleY - centre.y,
+      ),
+    }),
+  )
   const lengthRank = (a: (typeof keyed)[number], b: (typeof keyed)[number]) =>
     b.c.bp - a.c.bp ||
     Number(a.skip) - Number(b.skip) ||
@@ -1197,9 +1195,20 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     budget,
   )
   const passes = placeLabels(m.passLabels ?? [], frame, take, reserved)
-  const sizes = placeSizeLabels(lengthsShown, take, lengths.under).map(
-    ({ label }) => label,
+  // an open skip's label says what its line is, so it is thinned against no
+  // length and placed before them: among them it gave way at HLA-DRB and KIR,
+  // and the line read as a bare arrow
+  const openSkipLabels = placeOpenSkipLabels(
+    openSkipCandidates,
+    take,
+    lengths.under,
   )
+  const sizes = [
+    ...openSkipLabels,
+    ...placeSizeLabels(lengthsShown, take, lengths.under).map(
+      ({ label }) => label,
+    ),
+  ]
   const written = new Set(sizes.map(label => label.key))
   const loopNames = placeLabels(
     loopCandidates.flatMap(({ id, beside }) =>
