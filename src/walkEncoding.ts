@@ -108,6 +108,17 @@ const isField = (v: unknown): v is WalkField =>
 const isScheme = (v: unknown): v is WalkScheme =>
   WALK_SCHEMES.some(s => s.value === v)
 
+// A hex colour, #rgb or #rrggbb, as rgb 0-255
+export function hexRgb(hex: unknown): [number, number, number] | undefined {
+  const ink =
+    typeof hex === 'string' && /^#([0-9a-f]{3}){1,2}$/i.test(hex)
+      ? cssAbgr(hex)
+      : undefined
+  return ink === undefined
+    ? undefined
+    : [abgrRed(ink), abgrGreen(ink), abgrBlue(ink)]
+}
+
 const statedColor = (value: unknown) =>
   typeof value === 'string' ? cssAbgr(value) : undefined
 
