@@ -1,3 +1,12 @@
+## [35.1.0](https://github.com/GMOD/bandage-core/compare/v35.0.0...v35.1.0) (2026-12-22)
+
+### Bug Fixes
+
+- A walk takes the colour stated for it in any form the reader accepts. walks[].encoding.color.value as rgb(), hsl() or a hex with alpha, as R's viridis() writes, was read as unset, so the lane and its key took the family's ramp with no warning. src/cssColor.ts now reads a colour for a walk as for every other channel ([6323283](https://github.com/GMOD/bandage-core/commit/6323283bd6f7fa57b6c6647fb1668e7d22904227))
+- The key has a row for a thickness by any field. Nodes by length, haplotypes, rank or load order, by depth on a log scale, or on a threshold or ordinal scale, and links by haplotypes or bp skipped, varied in thickness with nothing in the key to read it by. A range is keyed at the least and most drawn, and ends at 5 kb or more where the scale stops widening; classes have a bar each; and nodes with no value for the field have a bar of their own, where one with no frequency drew as thick as one at 100% ([a699519](https://github.com/GMOD/bandage-core/commit/a6995196e4a414c34acd5199447029ae26016a07))
+- A walk of a GFA that stops short of its slice states a lower bound. A haplotype in two contigs had two rows, each reading 10 kb (−10 kb), as though both were deletions, and CFT073 in the pggb E. coli graph read 293 bp (−168 bp) where its path only stops there. The file does not say whether the contig goes on, so a row that ends on the reference and misses over 1% of the slice past its ends reads ≥ 293 bp, and its hover says where it stops ([de424a3](https://github.com/GMOD/bandage-core/commit/de424a3ad16ef2b4d7f06d7905ba9a6c74ca2564))
+- WalkEncoding exports hexRgb again, which the JBrowse plugin's synteny colours read ([dd6dac5](https://github.com/GMOD/bandage-core/commit/dd6dac5775e4e3d39e2869998b30d2225f65ef54))
+
 ## [35.0.0](https://github.com/GMOD/bandage-core/compare/v34.3.1...v35.0.0) (2026-12-22)
 
 ### Breaking
