@@ -223,6 +223,42 @@ test("figureData marks an open skip's stroke 'skip', at its link's width, so a r
   )
 })
 
+test('an open skip that lit haplotypes take is keyed, and the line of others that share it marked a skip', () => {
+  const path = (name: string, ids: string[]) => ({
+    name,
+    nodeIds: ids.map(id => `${id}+`),
+  })
+  const walked: Graph = {
+    ...graph,
+    paths: [
+      path('A#1#c', ['r0', 'r1', 'r2', 'near']),
+      path('B#1#c', ['r0', 'r1', 'r2', 'near']),
+      path('C#1#c', ['r0', 'r1', 'r2', 'r3', 'r4']),
+    ],
+  }
+  const layout = ordered(walked)
+  const spec = { width: 900, walks: [{ name: 'A#1' }, { name: 'C#1' }] }
+  const { nodes } = figureData(walked, layout, { spec })
+  expect(
+    new Set(nodes.mark.filter((_, i) => nodes.node[i] === 'near+')),
+  ).toEqual(new Set(['lane', 'skip']))
+  // only the skip the lit haplotype takes is in the graph
+  const only: Graph = {
+    ...walked,
+    nodes: walked.nodes.filter(n => !['far+', 'left+'].includes(n.id)),
+    edges: walked.edges.filter(
+      e => !['far+', 'left+'].some(id => e.from === id || e.to === id),
+    ),
+  }
+  const keyed = "skips chr past the region's edge"
+  expect(figureSvg(only, ordered(only), { spec })).toContain(keyed)
+  const allLit = {
+    ...only,
+    paths: only.paths!.filter(p => !p.name.startsWith('B')),
+  }
+  expect(figureSvg(allLit, ordered(allLit), { spec })).toContain(keyed)
+})
+
 // an open skip drawn from (410, 80) to (450, 80), up from the reference's end at
 // (400, 100), on a pane 460 px wide with level ink at each of `inkAt`
 const shortSkipLabel = (inkAt: readonly number[]) =>

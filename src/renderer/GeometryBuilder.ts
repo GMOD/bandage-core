@@ -3501,6 +3501,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     // nodes keep their own
     const color = faded && !lined ? LIFT_BACKDROP_COLOR : nodeInk(node)
     const fadedMark = faded ? { faded } : {}
+    const openSkipMark = openSkipLinks.has(nodeId)
+      ? { mark: 'skip' as const, openSkip: true as const }
+      : {}
     const segments = run ? pointsAlongRun(run, laidOut) : laidOut
     // the node as it is drawn without a lift
     const plainNode = (thickness = nodeThickness) => {
@@ -3522,9 +3525,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           points: segments,
           thickness,
           color,
-          ...(openSkipLinks.has(nodeId)
-            ? { mark: 'skip' as const, openSkip: true as const }
-            : { mark }),
+          mark,
+          ...openSkipMark,
           ...fadedMark,
         })
       }
@@ -3563,7 +3565,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           lanePieces(stroke, lane, nodeId),
         )
       for (const stroke of laned) {
-        nodeStrokes.push(stroke)
+        nodeStrokes.push(
+          openSkipLinks.has(nodeId) ? { ...stroke, openSkip: true } : stroke,
+        )
       }
       for (const stroke of node.alleleLengths
         ? laned.flatMap(lane => laneTicks(node, lane))
@@ -3576,6 +3580,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         nodeStrokes.push({
           points: segments,
           mark: 'node',
+          ...openSkipMark,
           thickness: nodeThickness,
           color: LIFT_BACKDROP_COLOR,
           faded: true,
