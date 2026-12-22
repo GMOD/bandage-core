@@ -1,3 +1,10 @@
+## [35.1.1](https://github.com/GMOD/bandage-core/compare/v35.1.0...v35.1.1) (2026-12-22)
+
+### Bug Fixes
+
+- The arrow of a lit haplotype that skips reference past the window is at the end of its strand. It was set on the skip's own line, which the strand runs to one side of, so at RHD it stood 10 px above the strand with half of it hidden, and where haplotypes left out of the lift skip there too it was drawn on their faded line. Any lit strand that leaves the window beside its node's line has its arrow on itself in the same way ([465475a](https://github.com/GMOD/bandage-core/commit/465475a14edf300ccda753287d64c4dcd97694db))
+- Walk rows under a folded graph measure the graph before the fold. bandage-figure read rows.show's rows off the threads, so haplotypes sharing a thread had one row under the first's name, a row's length left out the sites the fold hid, 23 kb (+3.2 kb) for 24.8 kb (+4.8 kb), and the reference row lost its genes. laidOutGraph also returns the graph before its transform as whole, which figureSvg reads the rows off, and rows.kept and data.haplotypes no longer call a haplotype inside a thread unmatched ([21fd75f](https://github.com/GMOD/bandage-core/commit/21fd75f30567d87b623b490d49c224078f24d7b3))
+
 ## [35.1.0](https://github.com/GMOD/bandage-core/compare/v35.0.0...v35.1.0) (2026-12-22)
 
 ### Bug Fixes
