@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'fs'
 import { gfaGraph } from '../gfa/gfaTables'
 import { anchorGraph, pathOrigin } from '../pathAnchoring'
 import { loadGraph } from '../pipeline'
+import { walkRowLine, walkRowReadout } from './walkRowDraw'
 import { filterSamples, walkRows } from './walkRows'
 
 import type { WalkRun } from './walkRows'
@@ -595,4 +596,48 @@ test('two haplotypes of one sample, named by P lines, label every row sample#hap
   const { reference, rows } = walkRows(graph)!
   expect(reference.label).toBe('ref')
   expect(rows.map(r => r.label).sort()).toEqual(['a#1', 'a#2', 'b#1'])
+})
+
+// a, b, c and d are 5 kb each along GRCh38, and x 5 kb in place of a
+const SLICE = [
+  ...['a', 'b', 'c', 'd', 'x'].map(id => `S\t${id}\t*\tLN:i:5000`),
+  ...['a+b+', 'b+c+', 'c+d+', 'x+b+', 'a+c+', 'd+a+'].map(
+    ([from, , to]) => `L\t${from}\t+\t${to}\t+\t0M`,
+  ),
+  'W\tGRCh38\t0\tchr1\t0\t20000\t>a>b>c>d',
+]
+const lineAndHover = (...walks: string[]) => {
+  const text = [
+    ...SLICE,
+    ...walks.map((walk, i) => {
+      const bp = 5000 * (walk.length / 2)
+      return `W\tHG1\t1\tctg${i + 1}\t0\t${bp}\t${walk}`
+    }),
+  ].join('\n')
+  const { reference, rows } = walkRows(anchorGraph(gfaGraph(text), 'GRCh38'))!
+  return rows.map(row => [
+    walkRowLine(row, reference),
+    walkRowReadout(row, reference),
+  ])
+}
+
+test('a walk a base short of an edge of its slice states its change', () => {
+  const { reference, rows } = walkRows(pggbGraph())!
+  const lines = new Map(rows.map(r => [r.label, walkRowLine(r, reference)]))
+  expect(lines.get('Sakai')).toBe('460 bp (−1 bp)')
+  expect(lines.get('CFT073')).toBe('≥ 293 bp')
+})
+
+test('a haplotype in two contigs of a GFA has at least the length of each, where it read as 10 kb deleted twice', () => {
+  const row = ['≥ 10 kb', '≥ 10 kb · stops on GRCh38 inside the window']
+  expect(lineAndHover('>a>b', '>c>d')).toEqual([row, row])
+})
+
+test.each([
+  ['its own sequence in place of an end', '>x>b>c>d', '20 kb'],
+  ['a deletion inside the slice', '>a>c>d', '15 kb (−5.0 kb)'],
+  ['the slice read backwards', '<d<c<b<a', '20 kb'],
+  ['a circle written from another start', '>c>d>a>b', '20 kb'],
+])('a GFA walk with %s is the slice whole', (_, walk, line) => {
+  expect(lineAndHover(walk)[0]![0]).toBe(line)
 })

@@ -138,7 +138,7 @@ export function walkRowLine(
     stop => stop !== undefined,
   )
   const exact =
-    row.complete ||
+    (row.complete && !row.endsShort) ||
     (stops.length === 2 &&
       stops.every(stop => stop.contigEnds && (stop.contigStart ?? 0) === 0))
   const shown =
@@ -147,7 +147,10 @@ export function walkRowLine(
       : (row.windowBp ?? row.bp)
   const of = reference ? (reference.windowBp ?? reference.bp) : shown
   const delta =
-    row.complete && hidden === 0 && row.replacedBp === undefined
+    row.complete &&
+    !row.endsShort &&
+    hidden === 0 &&
+    row.replacedBp === undefined
       ? shown - of
       : 0
   const called = call ? [`called ${bpText(call.bp)}`] : []
@@ -264,6 +267,7 @@ export function walkRowReadout(
     | 'bp'
     | 'gapBp'
     | 'complete'
+    | 'endsShort'
     | 'windowBp'
     | 'replacedBp'
     | 'fromElsewhereBp'
@@ -372,6 +376,9 @@ export function walkRowReadout(
         ` · ${k === 0 ? 'first pass' : 'passes again'}: ${lengthOf(pass, pass.windowBp)}`,
     )
     .join('')
+  if (complete && row.endsShort) {
+    return `≥ ${bpText(bp)}${units(bp, unit)}${parts}${passes} · stops on ${name} inside the ${region}${after}${called}`
+  }
   if (complete) {
     const length =
       row.windowBp !== undefined && reference.windowBp !== undefined

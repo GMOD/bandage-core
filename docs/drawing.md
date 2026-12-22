@@ -220,7 +220,7 @@ The text beside a bar is one line:
 | Text             | Meaning                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `22 kb`          | the haplotype's sequence the bar shows                                                                                         |
-| `≥ 3.9 kb`       | the haplotype's contig runs on past one end of the bar                                                                         |
+| `≥ 3.9 kb`       | at least this much: the contig runs on past the bar, or the file leaves that open                                              |
 | `22 kb (−18 kb)` | the haplotype crosses the whole region, none of it away, and is this much longer or shorter than the reference over the region |
 | `// 853 kb`      | the haplotype's sequence away from the region between two stretches in it, which the bar leaves out                            |
 

@@ -539,6 +539,10 @@ const steplessMeta = (
   ...(own.some(placementChoice) ? { placementChoice: true as const } : {}),
 })
 
+// The share of a slice's reference a walk may miss past its ends and still
+// state its change against it, which can be out by no more than that
+const ENDS_SHORT_SHARE = 0.01
+
 /**
  * The walk rows of a Graph, or of a cut's tables without the Graph of their
  * steps, as `walkRows` reads them. Tables name their reference by
@@ -579,7 +583,8 @@ const steplessMeta = (
  * so there a side with none and no departure is where the contig ends. A
  * source that states no trimmed bp, GFA text or a gbz-base extract, clips its
  * paths at the subgraph's edge, so where they end says nothing and each walk
- * is the slice whole.
+ * is the slice whole, marked `endsShort` where an end of it is on the
+ * reference and it misses over ENDS_SHORT_SHARE of the slice past its ends.
  *
  * The reference row carries the source's `revisited`, which `o.revisited`
  * overrides, and which says whether a run off the reference reads as the
@@ -984,6 +989,7 @@ export function walkRowRuns(
     let lo = fragLo
     let hi = fragHi + 1
     let complete = true
+    let endsShort = false
     let flankFrom = -1
     let flankTo = -1
     let stops: WalkStops = {}
@@ -1116,6 +1122,12 @@ export function walkRowRuns(
           .reduce((at, i) => Math.min(at, placeStart(i)), Infinity),
       }
     }
+    // a walk file's tables state each piece's trimmed bp, 0 included
+    const fromWalkFile = ordered.some(
+      p =>
+        heads[p]!.trimmedBefore !== undefined ||
+        heads[p]!.trimmedAfter !== undefined,
+    )
     if (cut && flanked) {
       let i0 = -1
       let i1 = -1
@@ -1204,14 +1216,7 @@ export function walkRowRuns(
           stops = atEnd(false, turnsBack)
         }
       }
-    } else if (
-      cut &&
-      ordered.some(
-        p =>
-          heads[p]!.trimmedBefore !== undefined ||
-          heads[p]!.trimmedAfter !== undefined,
-      )
-    ) {
+    } else if (cut && fromWalkFile) {
       let i0 = -1
       let i1 = -1
       for (let i = 0; i < length; i++) {
@@ -1226,6 +1231,24 @@ export function walkRowRuns(
       if (i0 < 0 || i1 < 0) {
         stopsInside(i0, i1, true)
       }
+    } else if (!fromWalkFile && walkName !== reference) {
+      let lowest = Infinity
+      let highest = -Infinity
+      for (let i = 0; i < length; i++) {
+        if (onReference(i)) {
+          lowest = Math.min(lowest, placeStart(i))
+          highest = Math.max(highest, placeStart(i) + lengthOf(steps[i]!))
+        }
+      }
+      const missed = lowest - referenceLo + (referenceHi - highest)
+      endsShort =
+        missed > ENDS_SHORT_SHARE * (referenceHi - referenceLo) &&
+        [fragLo, fragHi].some(
+          i =>
+            onReference(i) &&
+            placeStart(i) > referenceLo &&
+            placeStart(i) + lengthOf(steps[i]!) < referenceHi,
+        )
     }
     if (lead && leads && lo < fragLo) {
       extents.push([lead.start, lead.end])
@@ -1357,12 +1380,6 @@ export function walkRowRuns(
       runAtLeast = 0
     }
     const away = reach?.away ? awaySteps() : undefined
-    // a walk file's tables state each piece's trimmed bp, 0 included
-    const fromWalkFile = ordered.some(
-      p =>
-        heads[p]!.trimmedBefore !== undefined ||
-        heads[p]!.trimmedAfter !== undefined,
-    )
     visits?.reserve(hi - lo)
     for (let k = lo; k < hi; k++) {
       const index = k
@@ -1624,6 +1641,7 @@ export function walkRowRuns(
           offReferenceBp,
           gapBp,
           complete,
+          ...(endsShort ? { endsShort: true as const } : {}),
           ...(measured?.replacedBp !== undefined
             ? {
                 replacedBp: measured.replacedBp,

@@ -181,6 +181,10 @@ export interface WalkRow {
   // false when the walk does not reach both flanking reference nodes; one
   // that reaches one flank is measured from it, a lower bound
   complete: boolean
+  // set on a complete row whose walk ends on the reference well short of the
+  // slice's edge, in a source that does not say whether its contig goes on, so
+  // its bp are a lower bound and give no change against the reference
+  endsShort?: true
   // bp of the walk over the window alone, where it reaches a flank: its bp
   // from them less what lies between a flank and the window, so every row is
   // measured over the same reference interval
