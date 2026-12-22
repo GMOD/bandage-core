@@ -1,3 +1,14 @@
+## [34.2.0](https://github.com/GMOD/bandage-core/compare/v34.1.0...v34.2.0) (2026-12-22)
+
+### Features
+
+- An inversion's rail reads on a whole chromosome: it has its heads at any zoom, where the zoom that thins links' heads left it a bare dash the key drew with one; with no walks it is in a skip's near-black ink, as the key's swatch is, where it was a link's grey; and on a cut whose fold picked its sites it stands clear of a small skip's arch, whose top its head lay on at 17q21.31. A hover on a link that turns strand on the reference says "inversion, 4,721,753 bp of GRCh38 chr8" and where, by turnedStretch and inversionHoverText, where it named two node ids ([15ef5a5](https://github.com/GMOD/bandage-core/commit/15ef5a56c980856684a995401d1f42ffcf947359))
+- An inversion's rail has small open chevrons, one at the end it is read towards and one each 60 px back from it, where a solid head as long as a link's took half of an 18 px rail and looked like a fish; the key's swatch is drawn so too ([91d31f6](https://github.com/GMOD/bandage-core/commit/91d31f6b50ea821812efdb8e17ecd48b609d003b))
+
+### Other Changes
+
+- An inversion's rail is named wherever there is room: its name is placed before any length, the longest rail's first, where on a whole chromosome it ranked last, as 0 bp, and gave way to the lengths of reference nodes too short on screen to write one. At whole HPRC chr17 all six rails are named, where none was ([89d4bba](https://github.com/GMOD/bandage-core/commit/89d4bba5f1e532129f0c7b5a49f175c0d836dd9f))
+
 ## [34.1.0](https://github.com/GMOD/bandage-core/compare/v34.0.0...v34.1.0) (2026-12-22)
 
 ### Bug Fixes
