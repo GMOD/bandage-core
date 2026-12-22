@@ -112,13 +112,17 @@ export function linkHaplotypes(edge: GraphEdge, graph: WalkedGraph) {
     ? undefined
     : graph.threadFold
       ? linkPasses(edge)
-      : new Set(
-          (edge.pathIds ?? []).flatMap(name => {
-            const walk = haplotypesThrough(graph).walkNamed(name)
-            return walk === undefined ? [] : [walk]
-          }),
-        ).size
+      : haplotypesNamed(edge.pathIds ?? [], graph)
 }
+
+// How many haplotypes walks of a graph not folded to threads, by name, are of
+export const haplotypesNamed = (names: readonly string[], graph: WalkedGraph) =>
+  new Set(
+    names.flatMap(name => {
+      const walk = haplotypesThrough(graph).walkNamed(name)
+      return walk === undefined ? [] : [walk]
+    }),
+  ).size
 
 /**
  * The share of the graph's haplotypes that pass a node, from 0 to 1: its AF

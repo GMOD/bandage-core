@@ -324,8 +324,7 @@ export const nodeEventLines = (
 /**
  * The fold events the link at `edgeIndex` is drawn for, as `nodeEventLines`
  * words a node's: a deletion's, on the link its threads take past the
- * sequence they leave out. None on a link over one of two swapped blocks: the
- * fold counts each a deletion, and its threads have both
+ * sequence they leave out, or its swap's (rearrangements.ts withSwapsWorded)
  *
  * @category Haplotypes
  */
@@ -334,9 +333,7 @@ export const linkEventLines = (
   events: readonly ThreadEvent[] | undefined,
   edgeIndex: number,
 ): readonly string[] =>
-  graph.edges[edgeIndex]?.swapped
-    ? []
-    : ((events && eventPlaces(graph, events).links.get(edgeIndex)) ?? [])
+  (events && eventPlaces(graph, events).links.get(edgeIndex)) ?? []
 
 const pieceGapLine = (bp: number, walk: string) =>
   `${groupDigits(bp)} bp of ${haplotypeName(walk)}'s contig is not in the graph here`

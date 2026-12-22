@@ -168,30 +168,64 @@ describe('two blocks in swapped order', () => {
     expect(swappedLinks(cut)).toEqual([blocks, blocks])
   })
 
-  test('take one label between them, with the fewer of their haplotypes', () => {
+  test('take one label between them, with how many haplotypes where walks tell', () => {
     const graph = statedByLinks(
       rgfa(BLOCKS, [...ORDER, 'a+ B+', 'B+ A+', 'A+ z+']),
       10_000,
     )
     const over = graph.edges.flatMap((e, k) => (e.swapped ? [k] : []))
-    const label = (carried?: (edge: number) => number) =>
+    const label = (edges: Graph['edges']) =>
       swapLabelCandidates({
         midpoints: new Map([
           [over[0]!, { x: 100, y: 60 }],
           [over[1]!, { x: 200, y: 50 }],
         ]),
-        edges: graph.edges,
-        carried,
+        edges,
         axis: { scaleX: 1, scaleY: 1 },
         translateX: 0,
         translateY: 0,
         width: 400,
         height: 200,
       }).flatMap(c => c.along.map(a => a.label))
-    expect(label()).toMatchObject([{ text: SWAP_LABEL, x: 150, y: 41 }])
-    expect(label(edge => (edge === over[0] ? 10 : 12))).toMatchObject([
-      { text: 'swapped, 10 hap.' },
+    expect(label(graph.edges)).toMatchObject([
+      { text: SWAP_LABEL, x: 150, y: 41 },
     ])
+    expect(
+      label(
+        graph.edges.map(e =>
+          e.swapped ? { ...e, swapped: { ...e.swapped, haplotypes: 10 } } : e,
+        ),
+      ),
+    ).toMatchObject([{ text: 'swapped, 10 hap.' }])
+  })
+
+  test('are marked at a second pair of breakpoints, and through a piece on the link back', () => {
+    const graph = rgfa(
+      [
+        ...BLOCKS,
+        own('x', 9),
+        own('y', 17),
+        own('x2', 5),
+        own('y2', 6),
+        own('b', 4),
+      ],
+      [
+        ...ORDER,
+        'a+ x+',
+        'x+ B+',
+        'A+ y+',
+        'y+ z+',
+        'a+ x2+',
+        'x2+ B+',
+        'A+ y2+',
+        'y2+ z+',
+        'B+ b+',
+        'b+ A+',
+      ],
+    )
+    const stated = statedByLinks(graph, 10_000)
+    expect(stated.nodes.map(n => n.name)).toEqual(['a', 'A', 'B', 'z'])
+    expect(swappedLinks(stated)).toEqual([blocks, blocks])
   })
 
   test('are said by a hover to be swapped, not skipped', () => {
@@ -223,6 +257,43 @@ describe('two blocks in swapped order', () => {
   })
 })
 
+describe('a piece other alleles share', () => {
+  const S = [own('s', 10), own('x', 100)]
+
+  test('keeps the large allele that reaches the join through it', () => {
+    const graph = rgfa(
+      [...INVERTED, ...S, own('Z', 500_000)],
+      [...REFERENCE, 'a+ s+', 'a+ Z+', 'Z+ s+', 's+ x+', 'x+ b-', 'b- c+'],
+    )
+    expect(statedByLinks(graph, 250_000)).toBe(graph)
+  })
+
+  test('is left where it comes from two places of the reference, in either order', () => {
+    const segments = [
+      ref('d', 0, 50_000),
+      ref('m', 50_000, 500_000),
+      ref('b', 550_000, 100_000),
+      ref('c', 650_000, 50_000),
+      ...S,
+    ]
+    for (const both of [
+      ['m+ s+', 'd+ s+'],
+      ['d+ s+', 'm+ s+'],
+    ]) {
+      const graph = rgfa(segments, [
+        'd+ m+',
+        'm+ b+',
+        'b+ c+',
+        ...both,
+        's+ x+',
+        'x+ b-',
+        'b- c+',
+      ])
+      expect(statedByLinks(graph, 250_000)).toBe(graph)
+    }
+  })
+})
+
 describe('with walks', () => {
   const load = (walks: string[]) =>
     loadGraph(
@@ -236,12 +307,57 @@ describe('with walks', () => {
       { referencePath: 'GRCh38#0#chr1' },
     )
 
-  test('one walk that takes all three links has the blocks swapped', () => {
-    const graph = load(['>a>B>A>z'])
-    expect(swappedLinks(withWalkedSwaps(graph))).toMatchObject([
+  const links = (g: Graph) =>
+    g.edges.flatMap(e =>
+      e.swapped
+        ? [
+            `${e.from} ${e.to} ${e.swapped.haplotypes}${e.swapped.shared ? ' shared' : ''}`,
+          ]
+        : [],
+    )
+
+  test('one that reads the second block and then the first has them swapped', () => {
+    const marked = withWalkedSwaps(load(['>a>B>A>z']))
+    expect(swappedLinks(marked)).toMatchObject([
       { start: 20_000, middle: 50_000, end: 100_000 },
       { start: 20_000, middle: 50_000, end: 100_000 },
     ])
+    expect(links(marked)).toEqual(['a+ B+ 1', 'A+ z+ 1'])
+  })
+
+  test('one stated from its other end does too', () => {
+    expect(links(withWalkedSwaps(load(['<z<A<B<a'])))).toEqual([
+      'a+ B+ 1',
+      'A+ z+ 1',
+    ])
+  })
+
+  test('one haplotype’s swap leaves the others’ deletions theirs', () => {
+    const graph = load([
+      '>a>B>A>z',
+      ...Array.from({ length: 8 }, () => '>a>B>z'),
+    ])
+    const marked = withWalkedSwaps(graph)
+    expect(links(marked)).toEqual(['a+ B+ 1 shared', 'A+ z+ 1'])
+    const { threadEvents, graph: folded } = foldedCut(graph, 1000)
+    expect(links(folded)).toEqual(['a+ B+ 1 shared', 'A+ z+ 1'])
+    expect(threadEvents!.map(e => e.label)).toEqual([
+      'deletion 30 kb, 8 haplotypes; swapped with the 50 kb after it, 1 haplotype',
+      // the fold's own event for the link back
+      'out-of-order 80 kb, 1 haplotype',
+      '50 kb swapped with the 30 kb before it, 1 haplotype',
+    ])
+    const shared = deletionEdges(folded)
+      .filter(d => folded.edges[d.edgeIndex]!.swapped?.shared)
+      .map(d => edgeHoverText(folded.edges[d.edgeIndex]!, d))
+    expect(shared).toEqual([
+      { deletion: { bp: '30,000 bp', where: 'chr1:20,001-50,000' } },
+    ])
+  })
+
+  test('one that takes the three links in another order has not', () => {
+    const graph = load(['>a>A>B>A>z', '>a>B>z'])
+    expect(withWalkedSwaps(graph)).toBe(graph)
   })
 
   test('three walks that take one each have not', () => {

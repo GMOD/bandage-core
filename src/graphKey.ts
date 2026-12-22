@@ -434,6 +434,9 @@ export function drawnMarks(
       if (stroke.swapped && !foldedStrokes.has(stroke)) {
         marks.swappedSkip = true
         marks.litSwappedSkip ||= walk !== undefined
+      }
+      if (stroke.swapped === 'all') {
+        // named by the swap's row alone
       } else if (walk !== undefined) {
         marks.litSkip ||= !!skip && !!arch && !foldedStrokes.has(stroke)
       } else {
@@ -2064,7 +2067,13 @@ export function graphKey(
   const deletionValues =
     deletionField && drawsNodes && (o.marks.archSkip || o.marks.longSkip)
       ? deletionEdges(graph)
-          .filter(d => !o.marks.foldedSkips.has(d.edgeIndex))
+          .filter(({ edgeIndex }) => {
+            const { swapped } = graph.edges[edgeIndex]!
+            return (
+              !o.marks.foldedSkips.has(edgeIndex) &&
+              (!swapped || !!swapped.shared)
+            )
+          })
           .map(d =>
             Number(
               LINK_ACCESSORS[deletionField](

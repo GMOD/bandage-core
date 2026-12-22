@@ -1,9 +1,19 @@
+import { bpLabel } from '@jbrowse/graph-fold'
+
 import { footBp, isBackbone, readsAsReference } from './anchoredNodes'
-import { pushTo } from './util/groups'
+import { haplotypesNamed, linkHaplotypes } from './nodeWidths'
+import { groupBy, pushTo } from './util/groups'
 import { partitionPoint } from './util/partitionPoint'
 
 import type { AnchoredNode } from './anchoredNodes'
-import type { Graph, GraphEdge, GraphNode, SwappedBlocks } from './types'
+import type { ThreadEvent } from './threadFold'
+import type {
+  Graph,
+  GraphEdge,
+  GraphNode,
+  GraphPath,
+  SwappedBlocks,
+} from './types'
 
 // Two rearrangements of the reference that a graph states with a few bases of
 // its own sequence at their breakpoints, and what each is read as.
@@ -103,14 +113,16 @@ function waysOut(graph: Graph) {
     leaving.get(`${id}\t${strand}`) ?? []
 }
 
-// How many pieces that other alleles share a join may cross to the reference
-const MAX_SHARED_PIECES = 6
+// How many pieces other alleles share a join may cross on its way to the
+// reference: past so many it is a tangle, which is left as it is
+const MAX_SHARED_PIECES = 12
 
-// The joins through runs of pieces that each have one link at either end, so
-// that taking a run out loses no other way. A run can meet the reference
-// through a piece another allele shares, as the 4.8 kb at arabidopsis
-// Chr1:26.76 Mb does through a 1 bp substitution: the join is with the nearest
-// reference past it, and that piece stays
+// The joins through runs of pieces that each have one link at either end. A run
+// can meet the reference through pieces other alleles share, as the 4.8 kb at
+// arabidopsis Chr1:26.76 Mb does through a 1 bp substitution. It is a join only
+// where every way on from it, through such pieces under `belowBp`, comes to the
+// one reference end, so that a link between the join's two ends stands for all
+// its ways and taking the run out loses none
 function piecedJoins(
   graph: Graph,
   byId: ReadonlyMap<string, GraphNode>,
@@ -140,31 +152,42 @@ function piecedJoins(
     }
     return { way, links, bp }
   }
-  // the reference a way comes to over the fewest bp of shared pieces
+  // the one reference end a way comes to, over the fewest bp of shared pieces
   const landing = (way: Way) => {
-    let ways = [{ ...way, bp: 0 }]
-    const met = new Set<string>()
-    let best: { node: AnchoredNode; strand: Strand; bp: number } | undefined
-    for (let n = 0; n <= MAX_SHARED_PIECES && ways.length > 0; n++) {
-      ways = ways.flatMap(({ to, strand, bp }) => {
-        const node = byId.get(to)
-        if (node && isBackbone(node)) {
-          if (!best || bp < best.bp) {
-            best = { node, strand, bp }
-          }
-          return []
+    let found: { node: AnchoredNode; strand: Strand; bp: number } | undefined
+    const reached = new Map<string, number>()
+    const ways = [{ ...way, bp: 0 }]
+    for (let next = ways.pop(); next; next = ways.pop()) {
+      const { to, strand, bp } = next
+      const node = byId.get(to)
+      if (node && isBackbone(node)) {
+        if (found && (found.node !== node || found.strand !== strand)) {
+          return undefined
         }
-        const key = `${to}\t${strand}`
-        const piece = pieceAt(to)
-        const past = bp + (piece?.length ?? 0)
-        if (!piece || met.has(key) || past >= (best?.bp ?? belowBp)) {
-          return []
+        if (!found || bp < found.bp) {
+          found = { node, strand, bp }
         }
-        met.add(key)
-        return out(to, strand).map(next => ({ ...next, bp: past }))
-      })
+        continue
+      }
+      const piece = pieceAt(to)
+      const past = bp + (piece?.length ?? 0)
+      const on = out(to, strand)
+      if (!piece || past >= belowBp || on.length === 0) {
+        return undefined
+      }
+      const key = `${to}\t${strand}`
+      const before = reached.get(key)
+      if (before === undefined || past < before) {
+        reached.set(key, past)
+        if (reached.size > MAX_SHARED_PIECES) {
+          return undefined
+        }
+        for (const step of on) {
+          ways.push({ ...step, bp: past })
+        }
+      }
     }
-    return best
+    return found
   }
   const joins: Join[] = []
   for (const { id, length } of graph.nodes) {
@@ -198,48 +221,76 @@ function piecedJoins(
 // How far apart two links may meet the reference and be at one breakpoint, by
 // the bp of the two blocks together
 const breakpointBp = (span: number) => Math.max(200, span / 100)
+// and how many times that a block is at least, so that where its ends fall is
+// little of it
+const BLOCK_BREAKPOINTS = 10
 
-// Each pair of neighbouring blocks some walk reads in swapped order: a link back
-// over both, a link over the first and a link over the second
-function swaps(joins: readonly Join[], together: (three: Join[]) => boolean) {
+// Two blocks some walk reads in swapped order, and the walks seen to
+interface Swap {
+  blocks: SwappedBlocks
+  walks: Set<GraphPath>
+}
+
+// The links of each swap: those over a block, each with its swap, and those
+// back over both. `walksOf` gives the walks that read the blocks so by three
+// links, or none where the graph has no walks to ask
+function swapsOf(
+  joins: readonly Join[],
+  walksOf: (
+    links: { back: Join; first: Join; second: Join },
+    blocks: SwappedBlocks,
+  ) => readonly GraphPath[] | undefined,
+) {
   const straight = joins.filter(j => !j.turns)
-  const over = straight
+  const forward = straight
     .filter(j => j.arrives > j.leaves)
     .sort((a, b) => a.leaves - b.leaves)
-  const found = new Map<Join, SwappedBlocks>()
-  for (const back of straight) {
-    const start = back.arrives
-    const end = back.leaves
+  const over = new Map<Join, Swap>()
+  const back = new Set<Join>()
+  for (const link of straight) {
+    const start = link.arrives
+    const end = link.leaves
     const near = breakpointBp(end - start)
-    if (end - start <= 2 * near) {
+    if (end - start < 2 * BLOCK_BREAKPOINTS * near || link.bp > near) {
       continue
     }
-    const { refName } = back.from.stable
+    const { refName } = link.from.stable
     const at = (a: number, b: number) => Math.abs(a - b) <= near
     const from = (bp: number) =>
-      partitionPoint(over.length, i => over[i]!.leaves < bp)
-    const inside = over
+      partitionPoint(forward.length, i => forward[i]!.leaves < bp)
+    const inside = forward
       .slice(from(start - near), from(end))
       .filter(
         j =>
           j.from.stable.refName === refName &&
           j.bp <= near &&
-          spanOf(j) > near &&
-          spanOf(j) < end - start - near,
+          spanOf(j) >= BLOCK_BREAKPOINTS * near,
       )
     const seconds = inside.filter(j => at(j.arrives, end))
     for (const first of inside.filter(j => at(j.leaves, start))) {
-      const second = seconds.find(
-        j => at(j.leaves, first.arrives) && together([back, first, j]),
-      )
-      if (second && !found.has(first) && !found.has(second)) {
+      for (const second of seconds) {
         const blocks = { refName, start, middle: first.arrives, end }
-        found.set(first, blocks)
-        found.set(second, blocks)
+        const walks =
+          at(second.leaves, first.arrives) &&
+          walksOf({ back: link, first, second }, blocks)
+        if (walks) {
+          // another breakpoint of a swap found already is of that swap
+          const swap = over.get(first) ??
+            over.get(second) ?? { blocks, walks: new Set<GraphPath>() }
+          for (const walk of walks) {
+            swap.walks.add(walk)
+          }
+          for (const j of [first, second]) {
+            if (!over.has(j)) {
+              over.set(j, swap)
+            }
+          }
+          back.add(link)
+        }
       }
     }
   }
-  return found
+  return { over, back }
 }
 
 // A join's pieces are part of an inversion's breakpoint, and no insertion to
@@ -247,8 +298,8 @@ function swaps(joins: readonly Join[], together: (three: Join[]) => boolean) {
 const TURNED_PIECE_SHARE = 1 / 4
 // and where a link the other way, into the stretch or out of it, turns over
 // at least this share of what the two turn over together. On the four hosted
-// Minigraph-Cactus graphs some haplotype reads the stretch backwards at 175 of
-// 183 such joins, and at about half of those with no link the other way
+// Minigraph-Cactus graphs some haplotype reads the stretch backwards at 164 of
+// 172 such joins, and at about half of those with no link the other way
 const TURNED_BOTH_WAYS_SHARE = 1 / 2
 
 // The turning joins of `pieced` that are one end of an inversion whose other
@@ -290,9 +341,9 @@ export function statedByLinks(graph: Graph, belowBp: number): Graph {
   const byId = new Map(graph.nodes.map(n => [n.id, n]))
   const small = piecedJoins(graph, byId, belowBp)
   const whole = directJoins(graph, byId)
-  const swapped = swaps([...whole, ...small], () => true)
+  const { over: swapped, back } = swapsOf([...whole, ...small], () => [])
   const joined = [
-    ...small.filter(j => swapped.has(j)),
+    ...small.filter(j => swapped.has(j) || back.has(j)),
     ...inversionEnds(small, whole),
   ]
   if (joined.length === 0 && swapped.size === 0) {
@@ -304,9 +355,10 @@ export function statedByLinks(graph: Graph, belowBp: number): Graph {
     joined.flatMap(j => j.links),
   )
   const direct = new Map(
-    [...swapped].flatMap(([j, blocks]) =>
-      j.bp === 0 && j.links.length === 1 ? [[j.links[0]!, blocks]] : [],
-    ),
+    whole.flatMap(j => {
+      const swap = swapped.get(j)
+      return swap ? [[j.links[0]!, swap.blocks] as const] : []
+    }),
   )
   const kept = graph.edges.flatMap((edge, k): GraphEdge[] => {
     const blocks = direct.get(k)
@@ -318,7 +370,7 @@ export function statedByLinks(graph: Graph, belowBp: number): Graph {
   })
   const held = new Set(kept.map(linkKey))
   const made = joined.flatMap((j): GraphEdge[] => {
-    const blocks = swapped.get(j)
+    const blocks = swapped.get(j)?.blocks
     const edge = {
       from: j.from.id,
       to: j.to.id,
@@ -383,9 +435,58 @@ function linkKey({ from, to, fromStrand, toStrand }: GraphEdge) {
   return one < other ? one : other
 }
 
+// The share of a block a walk reads, and reads no more than once over, to have it
+const READ_SHARE = 0.9
+
+// Whether a walk's steps, in this order, take the link over the first block, read
+// the second whole, take the link back, read the first whole and take the link
+// over the second: each block once, and nothing else of the two between
+function readsSwapped(
+  ids: readonly string[],
+  { back, first, second }: { back: Join; first: Join; second: Join },
+  { refName, start, middle, end }: SwappedBlocks,
+  byId: ReadonlyMap<string, GraphNode>,
+) {
+  const take = (j: Join, from: number) => {
+    for (let i = from; i + 1 < ids.length; i++) {
+      if (ids[i] === j.from.id && ids[i + 1] === j.to.id) {
+        return i
+      }
+    }
+    return -1
+  }
+  const reads = (from: number, to: number, lo: number, hi: number) => {
+    let own = 0
+    let all = 0
+    for (let i = from; i <= to; i++) {
+      const node = byId.get(ids[i]!)
+      if (node && isBackbone(node) && node.stable.refName === refName) {
+        const a = node.stable.start
+        const b = a + node.length
+        own += Math.max(0, Math.min(b, hi) - Math.max(a, lo))
+        all += Math.max(0, Math.min(b, end) - Math.max(a, start))
+      }
+    }
+    return own >= (hi - lo) * READ_SHARE && all * READ_SHARE <= hi - lo
+  }
+  for (let i = take(first, 0); i >= 0; i = take(first, i + 1)) {
+    const j = take(back, i + 1)
+    const k = j < 0 ? -1 : take(second, j + 1)
+    if (k < 0) {
+      return false
+    }
+    if (reads(i + 1, j, middle, end) && reads(j + 1, k, start, middle)) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
- * A graph with walks, its links over each of two swapped blocks marked so
- * (`GraphEdge.swapped`) where one walk takes them both and the link back
+ * A graph with walks, its links over each of two blocks marked
+ * (`GraphEdge.swapped`) where some walk reads the two in swapped order, each
+ * whole and once, with how many haplotypes do. Others may take one of those
+ * links and lack the block: such a link is `shared`, and still a deletion's
  */
 export function withWalkedSwaps(graph: Graph): Graph {
   if (!graph.paths?.length) {
@@ -396,21 +497,107 @@ export function withWalkedSwaps(graph: Graph): Graph {
   if (!joins.some(j => !j.turns && j.arrives < j.leaves)) {
     return graph
   }
-  const walks = (j: Join) => graph.edges[j.links[0]!]!.pathIds ?? []
+  const pathsNamed = groupBy(graph.paths, path => path.name)
+  const walksOn = new Map<Join, ReadonlySet<string>>()
+  const namesOf = (j: Join) => {
+    const held =
+      walksOn.get(j) ?? new Set(graph.edges[j.links[0]!]!.pathIds ?? [])
+    walksOn.set(j, held)
+    return held
+  }
+  const { over } = swapsOf(joins, (links, blocks) => {
+    const walks = [...namesOf(links.back)]
+      .filter(
+        name =>
+          namesOf(links.first).has(name) && namesOf(links.second).has(name),
+      )
+      .flatMap(name => pathsNamed.get(name) ?? [])
+      .filter(
+        ({ nodeIds }) =>
+          readsSwapped(nodeIds, links, blocks, byId) ||
+          readsSwapped(nodeIds.toReversed(), links, blocks, byId),
+      )
+    return walks.length > 0 ? walks : undefined
+  })
+  if (over.size === 0) {
+    return graph
+  }
+  const haplotypesOf = (walks: ReadonlySet<GraphPath>) =>
+    graph.threadFold
+      ? [...walks].reduce((sum, path) => sum + (path.count ?? 1), 0)
+      : haplotypesNamed(
+          [...walks].map(path => path.name),
+          graph,
+        )
   const marked = new Map(
-    [
-      ...swaps(joins, ([first, ...rest]) =>
-        walks(first!).some(id => rest.every(j => walks(j).includes(id))),
-      ),
-    ].map(([j, blocks]) => [j.links[0]!, blocks]),
+    [...over].map(([j, { blocks, walks }]) => {
+      const edge = graph.edges[j.links[0]!]!
+      const haplotypes = haplotypesOf(walks)
+      return [
+        j.links[0]!,
+        {
+          ...blocks,
+          haplotypes,
+          ...((linkHaplotypes(edge, graph) ?? 0) > haplotypes
+            ? { shared: true as const }
+            : {}),
+        },
+      ]
+    }),
   )
-  return marked.size > 0
-    ? {
-        ...graph,
-        edges: graph.edges.map((edge, k) => {
-          const blocks = marked.get(k)
-          return blocks ? { ...edge, swapped: blocks } : edge
-        }),
-      }
-    : graph
+  return {
+    ...graph,
+    edges: graph.edges.map((edge, k) => {
+      const swapped = marked.get(k)
+      return swapped ? { ...edge, swapped } : edge
+    }),
+  }
+}
+
+const haplotypesText = (n: number, of: number | undefined) =>
+  of === undefined
+    ? `${n} haplotype${n === 1 ? '' : 's'}`
+    : `${n} of ${of} haplotypes`
+
+/**
+ * A fold's events with each deletion that is one of two swapped blocks in the
+ * drawing worded so: `278 kb swapped with the 486 kb after it, 10 of 26
+ * haplotypes`. Where other haplotypes do lack the block, the deletion counts
+ * those alone and the swap follows: `deletion 278 kb, 8 of 26 haplotypes;
+ * swapped with the 486 kb after it, 1 haplotype`
+ */
+export function withSwapsWorded(
+  events: ThreadEvent[],
+  { edges }: Pick<Graph, 'edges'>,
+): ThreadEvent[] {
+  const swaps = new Map(
+    edges.flatMap(({ from, to, swapped }) =>
+      swapped ? [[`${from}\t${to}`, swapped] as const] : [],
+    ),
+  )
+  return swaps.size === 0
+    ? events
+    : events.map(event => {
+        const swapped =
+          event.kind === 'deletion' && event.from && event.to
+            ? (swaps.get(`${event.from}\t${event.to}`) ??
+              swaps.get(`${event.to}\t${event.from}`))
+            : undefined
+        if (!swapped) {
+          return event
+        }
+        const { start, middle, end, haplotypes = 0 } = swapped
+        const first = event.refStart < (start + middle) / 2
+        const own = bpLabel(event.refEnd - event.refStart)
+        const other = bpLabel(first ? end - middle : middle - start)
+        const place = `swapped with the ${other} ${first ? 'after' : 'before'} it`
+        const lacking = event.haplotypes - haplotypes
+        return {
+          ...event,
+          label:
+            lacking > 0
+              ? `deletion ${own}, ${haplotypesText(lacking, event.crossing)}; ${place}, ${haplotypesText(haplotypes, undefined)}`
+              : `${own} ${place}, ${haplotypesText(event.haplotypes, event.crossing)}`,
+        }
+      })
 }

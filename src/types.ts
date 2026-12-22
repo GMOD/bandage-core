@@ -132,12 +132,16 @@ export interface SiteGroup {
 }
 
 // Two neighbouring blocks of the reference, `start` to `middle` and `middle` to
-// `end`
+// `end`, that some walks read in swapped order. On a link over one of them, how
+// many haplotypes read them so, where the graph has walks to count, and whether
+// the link is `shared` with others, which lack the block it is over
 export interface SwappedBlocks {
   refName: string
   start: number
   middle: number
   end: number
+  haplotypes?: number
+  shared?: true
 }
 
 export interface GraphEdge {
@@ -175,9 +179,10 @@ export interface GraphEdge {
     haplotypes: number
     of?: number
   }
-  // set on a link over one of two neighbouring blocks of the reference that a
-  // walk taking it reads in swapped order, the second before the first
-  // (rearrangements.ts): it skips the block there and reads it elsewhere
+  // set on a link over one of two neighbouring blocks of the reference that
+  // some walk taking it reads in swapped order, the second before the first
+  // (rearrangements.ts): that walk passes over the block here and reads it on
+  // the other side of its neighbour
   swapped?: SwappedBlocks
   // set on a link withWalkEvents drew on a coarse cut for events rows of a
   // walk file: a skip of the reference, or a way into or out of the node of

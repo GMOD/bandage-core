@@ -5,7 +5,7 @@ import { referenceOf, walkPathName } from './gfa/graphTables'
 import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
 import { pathOrigin } from './pathAnchoring'
-import { withWalkedSwaps } from './rearrangements'
+import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import {
   breaksInside,
   foldedEndKind,
@@ -339,10 +339,11 @@ export function foldThreadRunsInput(
       ownRuns,
       referenceGoesOn,
     })
-    const events = threadEvents(kept, walks, graph)
+    const drawn = withWalkedSwaps(graph)
+    const events = withSwapsWorded(threadEvents(kept, walks, drawn), drawn)
     return {
       folded: true,
-      graph: withWalkedSwaps({ ...graph, threadEvents: events }),
+      graph: { ...drawn, threadEvents: events },
       events,
       walks,
     }

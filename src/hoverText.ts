@@ -39,8 +39,8 @@ export function regionLabel(loc: {
 // What a hovered edge says. A deletion edge is the one link that means
 // something on its own — the backbone it skips is sequence some haplotype does
 // not carry — so it says how much and where rather than naming its endpoints.
-// One over either of two blocks its walks read in swapped order says that in
-// `swap`, since they carry what it skips.
+// One over either of two blocks that every haplotype on it reads in swapped order
+// says that in `swap`, since they carry what it passes over.
 // One that turns strand on the reference, `turn` its stretch (turnedStretch),
 // is an inversion's, and says the same of what it turns beside its ends.
 // Any other edge names its two ends as the graph joins them, which needs the
@@ -58,7 +58,7 @@ export function edgeHoverText(
   turn?: ReturnType<typeof turnedStretch>,
 ) {
   const { swapped } = edge
-  if (skip && swapped) {
+  if (skip && swapped && !swapped.shared) {
     const { refName, start, middle, end } = swapped
     const first = skip.start < middle && skip.end <= (middle + end) / 2
     const [own, other] = first

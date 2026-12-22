@@ -519,7 +519,7 @@ test('a skip over a swapped block is read as that and as no skip', () => {
     thickness: 1,
     color: 0,
     skip: true,
-    swapped: true as const,
+    swapped: 'all' as const,
     ...o,
   })
   const marks = (o: object) =>
@@ -536,6 +536,11 @@ test('a skip over a swapped block is read as that and as no skip', () => {
   expect(marks({ span: 200, arch: true, walk: 0 })).toMatchObject({
     litSwappedSkip: true,
     litSkip: false,
+  })
+  // where others on the link lack the block, it is both
+  expect(marks({ span: 200, arch: true, swapped: 'some' })).toMatchObject({
+    swappedSkip: true,
+    archSkip: true,
   })
 })
 

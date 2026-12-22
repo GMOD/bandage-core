@@ -1336,12 +1336,10 @@ export const swapCarriedText = (haplotypes: number) =>
 const SWAP_LABEL_RISE_PX = 9
 
 // One label for each pair of skips over two swapped blocks (GraphEdge.swapped),
-// between the two arches and clear of the higher, in place of the bp each
-// passes over, which would name a deletion
+// between the two arches and clear of the higher
 export function swapLabelCandidates({
   midpoints,
   edges,
-  carried,
   counts = true,
   axis,
   translateX,
@@ -1354,8 +1352,6 @@ export function swapLabelCandidates({
 > & {
   midpoints: ReadonlyMap<number, Point>
   edges: readonly Pick<GraphEdge, 'from' | 'swapped'>[]
-  // the haplotypes a link carries, where the graph's walks say
-  carried?: (edge: number) => number | undefined
   counts?: boolean
 }) {
   const pane = { width, height }
@@ -1382,14 +1378,12 @@ export function swapLabelCandidates({
     if (!onPane(middle, pane)) {
       return []
     }
-    // a haplotype that reads the blocks swapped takes both links
-    const haplotypes = links
-      .map(edge => carried?.(edge) ?? 0)
-      .reduce((least, n) => Math.min(least, n), Infinity)
+    const { start, end, haplotypes } = edges[links[0]!]!.swapped!
     const text =
-      counts && haplotypes > 0 ? swapCarriedText(haplotypes) : SWAP_LABEL
+      counts && haplotypes !== undefined
+        ? swapCarriedText(haplotypes)
+        : SWAP_LABEL
     const halfW = labelHalfWidth(text)
-    const { start, end } = edges[links[0]!]!.swapped!
     const label = { key: `swap:${key}`, node: edges[links[0]!]!.from, text }
     const at = { x: middle.x, y: middle.y - SWAP_LABEL_RISE_PX }
     const xs = tops.map(p => p.x)
