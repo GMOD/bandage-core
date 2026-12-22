@@ -405,7 +405,8 @@ At overview, the drawing shows structure, not every SNP.
   more is drawn. Hidden nodes get no labels and push none aside
 - `findHoveredNode` and `findHoveredEdge` take `drawnOf(options, batch)`, the
   options `buildGeometry` drew from and the batch it gave, which carries the
-  batch's `collapsed`. Pass the batch's folded nodes to `layoutLabels` as
+  batch's `collapsed` and its link strokes: a link lifted walks take is found on
+  the lanes it is drawn as. Pass the batch's folded nodes to `layoutLabels` as
   `folded`. `exonStretches` takes `nodesNotDrawn(batch)` so exons aren't
   outlined on hidden nodes. `figureData` lists hidden sites in `sites` and the
   setting in `meta.smallSites`, and `meta.spec` is the spec as resolved on the

@@ -4,7 +4,7 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { gfaGraph } from './gfa/gfaTables'
 import { anchorGraph } from './pathAnchoring'
 import { Canvas2DRenderer } from './renderer/Canvas2DRenderer'
-import { buildGeometry } from './renderer/GeometryBuilder'
+import { buildGeometry, drawnOf } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { recordingCanvas } from './renderer/recordingCanvas'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -91,6 +91,7 @@ function lifted(
   const nodeRun = batch.nodeStrokeRuns.get('r2+')!
   return {
     graph,
+    spec,
     batch,
     skip,
     axis,
@@ -159,28 +160,15 @@ test("a lifted skip's lanes are painted under the nodes, so where they cross the
   expect(stretch).toBeGreaterThan(arch)
 })
 
-test('the pointer finds a lifted skip where its lanes are drawn', () => {
-  const { graph, batch, skip, axis, inputs, skips } = lifted(1, 4)
-  const on = curvePointAt(skips[0]!.curves[1]!, 0.5)
-  const centre = on.y - (skips[0]!.offsetX ?? 0)
-  expect(
-    findHoveredEdge(
-      {
-        nodePositions: inputs.nodePositions,
-        graph,
-        axis,
-        drawPaths: false,
-        version: 0,
-        deletions: inputs.deletions,
-        hiddenEdges: undefined,
-        deletionRoutes: inputs.deletionRoutes,
-        stranded: undefined,
-        collapsed: batch.collapsed,
-        straight: false,
-        widths: undefined,
-      },
-      on.x,
-      centre,
-    ),
-  ).toBe(skip)
+test('the pointer finds a link lifted walks take on each lane it is drawn as, and not past the outermost', () => {
+  const { graph, batch, skip, axis, inputs, skips, spec } = lifted(1, 16)
+  const drawn = drawnOf({ ...inputs, graph, spec, axis }, batch)
+  const middles = skips.map(({ curves }) => curvePointAt(curves[1]!, 0.5))
+  for (const { x, y } of middles) {
+    expect(findHoveredEdge(drawn, x, y)).toBe(skip)
+  }
+  const ys = middles.map(({ y }) => y)
+  // wider than the reach either side of the link's own course
+  expect(maxOf(ys) - minOf(ys)).toBeGreaterThan(20)
+  expect(findHoveredEdge(drawn, middles[0]!.x, minOf(ys) - 11)).toBeNull()
 })

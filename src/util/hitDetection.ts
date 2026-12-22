@@ -1,5 +1,11 @@
-import { EdgeSpatialIndex, SpatialIndex } from './SpatialIndex'
 import {
+  BoxGrid,
+  EdgeSpatialIndex,
+  SpatialIndex,
+  cellSizeFrom,
+} from './SpatialIndex'
+import {
+  curveBounds,
   curvePointAt,
   distanceToSegment,
   pathRibbonOffsets,
@@ -166,6 +172,8 @@ function getEdgeSpatialIndex(
 // node catchable.
 const MIN_NODE_REACH_PX = 5
 
+export type LinkStrokes = Pick<RenderBatch, 'edgeCurves' | 'edgeCurveRuns'>
+
 export interface NodeInk {
   halfWidthPx: (nodeId: string) => number
   maxHalfWidthPx: number
@@ -198,6 +206,10 @@ export interface Drawn {
   stranded: boolean | undefined
   // RenderBatch.collapsed: the folded nodes and links, which draw nothing
   collapsed: RenderBatch['collapsed']
+  // the batch's strokes, off which a link lifted walks take is tested where its
+  // lanes are drawn, which lie to the side of the link's own course; none
+  // tests every link along its own
+  strokes: LinkStrokes | undefined
   // straightLayout(spec, graph), so a link that turns strand is tested where
   // it is lifted
   straight: boolean
@@ -322,6 +334,40 @@ export function otherNodeUnderBox(
 }
 
 const ON_EDGE = { x: 0, y: 0 }
+const EDGE_REACH_PX = 10
+
+const lanedCache = weakMemo<
+  LinkStrokes['edgeCurves'],
+  ReturnType<typeof indexLanes>
+>()
+
+// The links a batch draws as lifted walks' lanes, each with all its strokes, in
+// the box round them
+function indexLanes({ edgeCurves, edgeCurveRuns }: LinkStrokes) {
+  const strokesOf = new Map<number, LinkStrokes['edgeCurves']>()
+  const boxes: (ReturnType<typeof curveBounds> & { edge: number })[] = []
+  let extentX = 0
+  let extentY = 0
+  let widestPx = 0
+  for (const [edge, { start, count }] of edgeCurveRuns) {
+    const strokes = edgeCurves.slice(start, start + count)
+    if (strokes.some(s => s.mark === 'lane')) {
+      strokesOf.set(edge, strokes)
+      const box = curveBounds(strokes.flatMap(s => s.curves))
+      boxes.push({ edge, ...box })
+      extentX += box.maxX - box.minX
+      extentY += box.maxY - box.minY
+      for (const { thickness } of strokes) {
+        widestPx = Math.max(widestPx, thickness)
+      }
+    }
+  }
+  const grid = new BoxGrid<number>(cellSizeFrom(boxes, extentX, extentY))
+  for (const { edge, minX, minY, maxX, maxY } of boxes) {
+    grid.add(minX, minY, maxX, maxY, edge)
+  }
+  return { strokesOf, grid, widestPx }
+}
 
 /**
  * The link under the mouse pointer, of a drawing `drawnOf` describes
@@ -340,11 +386,14 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
     deletionRoutes,
     stranded,
     collapsed,
+    strokes,
     straight,
     widths,
   } = drawn
   const yToX = yToXOf(axis)
-  const edgeThreshold = 10 / axis.scaleX
+  const edgeThreshold = EDGE_REACH_PX / axis.scaleX
+  const laned =
+    strokes && lanedCache(strokes.edgeCurves, [], () => indexLanes(strokes))
   const edgeIndex = getEdgeSpatialIndex(
     nodePositions,
     graph,
@@ -366,9 +415,36 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
     edgeThreshold / yToX,
   )
 
+  const drawsNothing = (edgeIdx: number) =>
+    !!hiddenEdges?.has(edgeIdx) ||
+    !!collapsed?.edges.has(edgeIdx) ||
+    collapsed?.skipAlleles.get(edgeIdx)?.edges.includes(edgeIdx) === false
+
   // Nearest, not first — same reason as findHoveredNode.
   let hovered: number | null = null
-  let best = edgeThreshold
+  let best = Infinity
+  if (laned) {
+    const reach = Math.max(EDGE_REACH_PX, laned.widestPx) / axis.scaleX
+    for (const edgeIdx of laned.grid.query(
+      graphX,
+      graphY,
+      reach,
+      reach / yToX,
+    )) {
+      for (const { curves, thickness } of drawsNothing(edgeIdx)
+        ? []
+        : laned.strokesOf.get(edgeIdx)!) {
+        const dist = distanceToEdgeCurves(graphX, graphY * yToX, curves, yToX)
+        if (
+          dist < best &&
+          dist < Math.max(EDGE_REACH_PX, thickness) / axis.scaleX
+        ) {
+          best = dist
+          hovered = edgeIdx
+        }
+      }
+    }
+  }
   for (const edgeIdx of candidates) {
     const edge = graph.edges[edgeIdx]!
     const fromSegments = nodePositions[edge.from]
@@ -378,9 +454,8 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
       fromSegments?.length &&
       toSegments?.length &&
       baseCurves &&
-      !hiddenEdges?.has(edgeIdx) &&
-      !collapsed?.edges.has(edgeIdx) &&
-      collapsed?.skipAlleles.get(edgeIdx)?.edges.includes(edgeIdx) !== false
+      !laned?.strokesOf.has(edgeIdx) &&
+      !drawsNothing(edgeIdx)
     ) {
       const numPaths = edge.pathIds?.length ?? 0
       // The same offsets GeometryBuilder drew the ribbons at, from the one
@@ -404,7 +479,7 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
           baseCurves,
           yToX,
         )
-        if (dist < best) {
+        if (dist < best && dist < edgeThreshold) {
           best = dist
           hovered = edgeIdx
         }

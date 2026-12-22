@@ -1243,7 +1243,7 @@ export function drawnOf(
     | 'hiddenEdges'
     | 'version'
   >,
-  batch: Pick<RenderBatch, 'collapsed'>,
+  batch: Pick<RenderBatch, 'collapsed' | 'edgeCurves' | 'edgeCurveRuns'>,
 ): Drawn {
   const { nodePositions, graph, spec, axis, deletions, version = 0 } = options
   return {
@@ -1257,6 +1257,7 @@ export function drawnOf(
     deletionRoutes: options.deletionRoutes,
     stranded: options.stranded,
     collapsed: batch.collapsed,
+    strokes: batch,
     straight: straightLayout(spec, graph),
     widths: bandWidthsOf(options),
   }

@@ -258,6 +258,7 @@ describe('links that cross the whole drawing', () => {
           deletionRoutes: undefined,
           stranded: false,
           collapsed: undefined,
+          strokes: undefined,
           straight: false,
           widths: undefined,
         },

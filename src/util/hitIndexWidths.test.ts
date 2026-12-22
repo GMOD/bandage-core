@@ -41,6 +41,7 @@ test('the hit index is built once for widths made anew that paint the same', () 
         deletionRoutes: undefined,
         stranded: false,
         collapsed: undefined,
+        strokes: undefined,
         straight: true,
         widths: nodeWidthsOf(graph, () => width),
       },
