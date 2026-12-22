@@ -59,7 +59,9 @@ function endOf(
  * where it ends, both drawn with a body of their own and their ends within
  * their ink of each other on screen, so a cut across there reads as the
  * boundary between them rather than as a gap. Of joints each under
- * JOINT_MERGE_PX on screen from the last, only the middle one is cut
+ * JOINT_MERGE_PX on screen from the last, only the middle one is cut.
+ * `outOfView` is the body's half-width of each node a window culled, whose
+ * joints count toward a run's middle, so a pan never moves the cut
  */
 export function nodeJoints(
   nodes: readonly GraphNode[],
@@ -70,7 +72,12 @@ export function nodeJoints(
   },
   axis: Pick<AxisScale, 'scaleX' | 'scaleY'>,
   skip?: (id: string) => boolean,
+  outOfView?: ReadonlyMap<string, number>,
 ): NodeJoint[] {
+  const bodyOf = (id: string) =>
+    outOfView?.get(id) ??
+    bodyHalfWidth(id, strokes.nodeStrokes, strokes.nodeStrokeRuns)
+
   const drawn = nodes
     .filter(
       (node): node is AnchoredNode =>
@@ -101,16 +108,8 @@ export function nodeJoints(
     ) {
       continue
     }
-    const halfA = bodyHalfWidth(
-      a.id,
-      strokes.nodeStrokes,
-      strokes.nodeStrokeRuns,
-    )
-    const halfB = bodyHalfWidth(
-      b.id,
-      strokes.nodeStrokes,
-      strokes.nodeStrokeRuns,
-    )
+    const halfA = bodyOf(a.id)
+    const halfB = bodyOf(b.id)
     const halfWidth = Math.min(halfA, halfB) > 0 ? Math.max(halfA, halfB) : 0
     const lineA = nodePositions[a.id]!
     const lineB = nodePositions[b.id]!

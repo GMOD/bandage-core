@@ -433,6 +433,7 @@ function turnLaneHeads({
 const FIRST_THREADS = [[0, 0]] as const
 const ONE_PASS = [0]
 const NO_SHIFT = { dx: 0, dy: 0 }
+const NO_REACH = { x: 0, y: 0 }
 
 function nearerStart(
   at: { x: number; y: number },
@@ -796,20 +797,22 @@ export function endTangent(
 //
 // Segment bounding boxes, not exact line-rect intersection: culling only has to
 // avoid dropping something visible, and a diagonal kept by its bbox costs one
-// polyline.
+// polyline. `growX` and `growY` are how far its ink lies off that polyline.
 function isPolylineInBounds(
   segments: NodeSegment[],
   bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  growX: number,
+  growY: number,
 ) {
   let hit = false
   for (let i = 0; i < segments.length - 1 && !hit; i++) {
     const a = segments[i]!
     const b = segments[i + 1]!
     hit =
-      Math.max(a.x, b.x) >= bounds.minX &&
-      Math.min(a.x, b.x) <= bounds.maxX &&
-      Math.max(a.y, b.y) >= bounds.minY &&
-      Math.min(a.y, b.y) <= bounds.maxY
+      Math.max(a.x, b.x) >= bounds.minX - growX &&
+      Math.min(a.x, b.x) <= bounds.maxX + growX &&
+      Math.max(a.y, b.y) >= bounds.minY - growY &&
+      Math.min(a.y, b.y) <= bounds.maxY + growY
   }
   return hit
 }
@@ -1780,21 +1783,24 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
   }
   const bandPx = threaded ? bandWidthPx(lanePasses) * thinned : 0
-  const lanesMayShow = (curves: BezierCurve[], fromId: string) => {
-    if (!viewportBounds) {
-      return true
-    }
+  // the furthest a lane may run off a node's line, in layout units
+  const lanesReach = (nodeId: string) => {
     const offset = threaded
       ? bandPx
       : counted
         ? counted.band / 2
-        : ((liftedWalks.length - 1) / 2) * laneWidthOf(fromId)
+        : ((liftedWalks.length - 1) / 2) * laneWidthOf(nodeId)
     const reach = LONGEST_NORMAL * offset * worldPerScreenPx
-    return isBezierInBounds(
-      curves,
-      viewportBounds,
-      reach + (fields?.furthestShift.dx ?? 0),
-      reach / yToX + (fields?.furthestShift.dy ?? 0),
+    return {
+      x: reach + (fields?.furthestShift.dx ?? 0),
+      y: reach / yToX + (fields?.furthestShift.dy ?? 0),
+    }
+  }
+  const lanesMayShow = (curves: BezierCurve[], fromId: string) => {
+    const reach = lanesReach(fromId)
+    return (
+      !viewportBounds ||
+      isBezierInBounds(curves, viewportBounds, reach.x, reach.y)
     )
   }
   // the threads a walk's passes along a link join, at the node the link
@@ -2845,7 +2851,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
     if (
       laneWalks &&
-      (!lanesMayShow(baseCurves, edge.from) ||
+      // a lane along a run of folded sites is drawn off its link's own course,
+      // and is held to the window by its own
+      ((!passageLinks.has(ei) && !lanesMayShow(baseCurves, edge.from)) ||
         (fromSite && toSite && !passageLinks.has(ei)))
     ) {
       continue
@@ -3365,6 +3373,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ).map(tick => ({ ...tick, walk: lane.walk }))
       : []
   }
+  // the half-width of each node the window culls, which the joints read
+  const outOfView = new Map<string, number>()
   let thinnestStroke = Infinity
   let thickestStroke = -Infinity
   for (const [nodeId, laidOut] of Object.entries(nodePositions)) {
@@ -3426,7 +3436,20 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       thickestStroke = Math.max(thickestStroke, thickness)
     }
 
-    if (viewportBounds && !isPolylineInBounds(laidOut, viewportBounds)) {
+    const body = Math.max(nodeThickness, thicknesses[0] ?? 0) * worldPerScreenPx
+    const lanesOff = lanes ? lanesReach(nodeId) : NO_REACH
+    if (
+      viewportBounds &&
+      !isPolylineInBounds(
+        laidOut,
+        viewportBounds,
+        body + lanesOff.x,
+        body / yToX + lanesOff.y,
+      )
+    ) {
+      if (lined && thicknesses[0] !== undefined) {
+        outOfView.set(nodeId, thicknesses[0])
+      }
       continue
     }
 
@@ -3676,6 +3699,19 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             { nodeStrokes, nodeStrokeRuns },
             axis,
             id => laneOnly.nodes.has(id),
+            outOfView,
+          ).filter(
+            ({ x, y, halfWidth }) =>
+              !viewportBounds ||
+              isPolylineInBounds(
+                [
+                  { x, y },
+                  { x, y },
+                ],
+                viewportBounds,
+                halfWidth * worldPerScreenPx,
+                (halfWidth * worldPerScreenPx) / yToX,
+              ),
           ),
         }
       : {}),

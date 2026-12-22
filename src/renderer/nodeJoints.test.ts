@@ -130,3 +130,21 @@ test('joints each under JOINT_MERGE_PX on screen from the last are cut once, at 
     }).map(j => j.x),
   ).toEqual([20, 24, 28, 60])
 })
+
+test('the cut of a run of short nodes stands where it does whole when a window culls some of them', () => {
+  const ids = ['a+', 'b+', 'c+', 'd+', 'e+', 'f+']
+  const nodes = ids.map((id, i) => reference(id, i * 10, 10))
+  const positions = Object.fromEntries(
+    ids.map((id, i) => [id, line(i * 4, i * 4 + 4)]),
+  )
+  const whole = nodeJoints(nodes, positions, strokesOf(positions, {}), iso)
+  expect(whole).toHaveLength(1)
+  const { 'a+': _a, 'b+': _b, ...inView } = positions
+  const culled = new Map([
+    ['a+', 9],
+    ['b+', 9],
+  ])
+  expect(
+    nodeJoints(nodes, positions, strokesOf(inView, {}), iso, undefined, culled),
+  ).toEqual(whole)
+})
