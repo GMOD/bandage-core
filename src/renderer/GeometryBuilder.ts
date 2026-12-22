@@ -3454,10 +3454,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       } else {
         nodeStrokes.push({
           points: segments,
-          mark,
           thickness,
           color,
-          ...(openSkipLinks.has(nodeId) ? { openSkip: true as const } : {}),
+          ...(openSkipLinks.has(nodeId)
+            ? { mark: 'skip' as const, openSkip: true as const }
+            : { mark }),
           ...fadedMark,
         })
       }

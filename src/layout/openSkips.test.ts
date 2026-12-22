@@ -201,3 +201,22 @@ test('the drawing keys an open skip, writes all it skips on it, and puts a head 
     heads.has(linked('far+')),
   ]).toEqual([true, false, false])
 })
+
+test("figureData marks an open skip's stroke 'skip', at its link's width, so a reader that scales the nodes leaves it a line", () => {
+  const { nodes, edges } = figureData(graph, ordered(graph), {
+    spec: { width: 900 },
+  })
+  const marks = (open: boolean) => [
+    ...new Set(
+      nodes.mark.filter(
+        (_, i) => ['near+', 'far+', 'left+'].includes(nodes.node[i]!) === open,
+      ),
+    ),
+  ]
+  expect(marks(true)).toEqual(['skip'])
+  expect(marks(false)).toEqual(['node'])
+  const near = graph.edges.findIndex(e => e.to === 'near+')
+  expect(nodes.width[nodes.node.indexOf('near+')]).toBe(
+    edges.width[edges.edge.indexOf(near)],
+  )
+})

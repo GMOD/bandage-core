@@ -17,6 +17,7 @@ export const NODE_MARKS = [
   'node',
   'run',
   'placeholder',
+  'skip',
   'lane',
   'site',
   'tick',

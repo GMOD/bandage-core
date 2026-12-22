@@ -399,6 +399,7 @@ export const MARK_KINDS: Readonly<
   deletion: "a deletion, by the deletions' encoding",
   run: "a node or link in a run through folded sites, at the run's width",
   placeholder: 'a node standing for sequence not loaded',
+  skip: "a deletion that runs past the region's edge, raised where the drawing ends, at its link's width",
   lane: "a lifted walk's lane",
   site: "a folded site's band",
   tick: 'a tick across a band or lane',
