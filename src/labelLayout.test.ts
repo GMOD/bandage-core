@@ -3197,7 +3197,7 @@ test("an inversion's rail is named where the reference nodes about it are longer
 })
 
 test('a deletion that runs past the window writes what it skips where the host asks for that length alone', () => {
-  const reference = (i: number) => ({
+  const refNode = (i: number) => ({
     id: `r${i}+`,
     name: `r${i}`,
     length: 10_000,
@@ -3219,8 +3219,8 @@ test('a deletion that runs past the window writes what it skips where the host a
       source({
         graph: {
           nodes: [
-            reference(0),
-            reference(1),
+            refNode(0),
+            refNode(1),
             {
               id: 'skip+',
               name: 'skip',
