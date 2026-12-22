@@ -210,11 +210,13 @@ test('a kept site is a capsule only where it draws short, to scale where that is
   const site = {
     wayBp: 60_000,
     scalePx: 2,
+    toScalePx: 2,
     ownBp: 60_000,
     spanBp: 0,
     spanPx: 0,
     nodes: 1,
     rereads: false,
+    turns: false,
     live: false,
   }
   const { underPx } = KEPT_CAPSULE
@@ -241,7 +243,14 @@ test('a kept site is a capsule only where it draws short, to scale where that is
   // out; 900 nodes in under 40 px at chr8:85.6 Mb are a capsule, however many
   // px the layout's floor draws them along
   expect(
-    keptRule({ ...site, ownPx: 30, rereads: true, nodes: 41, spanPx: 50 }),
+    keptRule({
+      ...site,
+      ownPx: 50,
+      toScalePx: 50,
+      rereads: true,
+      nodes: 41,
+      spanPx: 50,
+    }),
   ).toBeUndefined()
   expect(
     keptRule({ ...site, ownPx: 30, rereads: true, nodes: 3, spanPx: 2 }),
@@ -255,6 +264,38 @@ test('a kept site is a capsule only where it draws short, to scale where that is
       spanPx: 39,
     }),
   ).toEqual({ capsulePx: LONG })
+})
+
+test('a site of many nodes is a capsule until its bp take the px a site opens at, one with an inversion, a reread or a live one too, and one of few nodes keeps its inversion', () => {
+  const site = {
+    ownPx: 30,
+    toScalePx: 9,
+    wayBp: 516_000,
+    scalePx: 9,
+    ownBp: 516_000,
+    spanBp: 50_000,
+    spanPx: 1,
+    nodes: 30,
+    rereads: false,
+    turns: false,
+    live: false,
+  }
+  const { underPx } = KEPT_CAPSULE
+  const capsule = { capsulePx: LONG }
+  // chr8:85.6 Mb, whose nodes the layout's floor draws past underPx
+  expect(keptRule({ ...site, ownPx: 41 })).toEqual(capsule)
+  // chr17:36.4 Mb, and 19.1 Mb, which a route rereads too
+  expect(keptRule({ ...site, turns: true })).toEqual(capsule)
+  expect(keptRule({ ...site, turns: true, rereads: true })).toEqual(capsule)
+  expect(keptRule({ ...site, live: true })).toEqual(capsule)
+  expect(keptRule({ ...site, spanBp: 2_000_000 })).toBe('arch')
+  // once its bp take the px, it opens
+  const open = { ...site, ownPx: underPx, toScalePx: underPx }
+  expect(keptRule(open)).toBeUndefined()
+  expect(keptRule({ ...open, turns: true })).toBeUndefined()
+  // an inverted allele, and one in three pieces, read as they are laid out
+  expect(keptRule({ ...site, nodes: 1, turns: true })).toBeUndefined()
+  expect(keptRule({ ...site, nodes: 3, turns: true })).toBeUndefined()
 })
 
 test('a site the drawing without a pick draws is left as laid out, and one the plain fold keeps but the collapse would fold away is an arch or a capsule', () => {
@@ -324,7 +365,7 @@ test('a site the drawing without a pick draws is left as laid out, and one the p
   expect(inverted.arches.has('narrow')).toBe(false)
 })
 
-test('a kept site with a link that turns strand, an inversion, is never a capsule or an arch', () => {
+test('a kept site with a link that turns strand is an inversion', () => {
   // ins read backwards between r0 and r1
   const inverted: Graph = {
     ...graph,

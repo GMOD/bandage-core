@@ -84,9 +84,10 @@ export function keptSites(graph: Graph, refName: string): KeptSite[] {
 
 /**
  * The off-reference nodes of every kept site with a link that turns strand,
- * an inversion's, which is never a capsule or an arch: drawn as either
- * it would no longer read as an inversion. At whole HPRC chr1, chr8 and chr21
- * and fly chr3R, five such sites were
+ * an inversion's, which is a capsule or an arch only where its nodes are too
+ * crowded to read (keptRule): drawn as either it no longer reads as an
+ * inversion. At whole HPRC chr1, chr8 and chr21 and fly chr3R, five such sites
+ * were
  */
 export function turningSites(graph: Graph) {
   const refName = graph.nodes.find(isBackbone)?.stable.refName
@@ -139,8 +140,9 @@ export interface KeptPlan {
  * left out
  */
 export function keptRule(site: {
-  // the px its own nodes draw along, as the layout floors them
+  // the px its own nodes draw along, as the layout floors them, and to scale
   ownPx: number
+  toScalePx: number
   // the bp of the longest way through it, and their px to scale
   wayBp: number
   scalePx: number
@@ -149,21 +151,29 @@ export function keptRule(site: {
   spanPx: number
   nodes: number
   rereads: boolean
+  // whether a link of it turns strand (turningSites)
+  turns: boolean
   // whether the drawing without a pick draws it (liveDrawn)
   live: boolean
 }) {
+  // nodes that would not fit, each as long as the tube is wide, in the length
+  // a site opens at are drawn as a knot until their bp take that length: 41
+  // nodes in 6 px at chr8:85.6 Mb, 30 about an inversion in 9 px at chr17:36.4
+  // Mb
+  const crowded =
+    site.nodes * NODE_PX >= KEPT_CAPSULE.underPx &&
+    site.toScalePx < KEPT_CAPSULE.underPx
   const smudge =
-    site.rereads && site.nodes > SMUDGE_NODES && site.spanPx < SMUDGE_PX
-  if ((site.rereads || site.live) && !smudge) {
+    crowded ||
+    (site.rereads && site.nodes > SMUDGE_NODES && site.spanPx < SMUDGE_PX)
+  if ((site.rereads || site.turns || site.live) && !smudge) {
     return undefined
   }
   // a deletion by its bp, under half what it bypasses: the layout's floor
   // draws a 1 bp allele longer than the 70 kb it bypasses on whole chr8
   if (2 * site.ownBp < site.spanBp) {
-    return site.ownPx < NODE_PX ? ('arch' as const) : undefined
+    return crowded || site.ownPx < NODE_PX ? ('arch' as const) : undefined
   }
-  // a smudge's many nodes, each at the layout's floor, add up to more px than
-  // its bp, and were drawn as a knot at chr8:85.6 Mb
   return smudge || site.ownPx < KEPT_CAPSULE.underPx
     ? { capsulePx: Math.max(leastCapsulePx(site.wayBp), site.scalePx) }
     : undefined
@@ -237,25 +247,28 @@ export function keptPlan(
   const turning = turningSites(graph)
   const after = linksAfter(graph)
   for (const site of keptSites(graph, refName)) {
-    if (site.nodes.some(id => turning.has(id))) {
-      continue
-    }
-    const wayBp = capsuleSteps(site.nodes, after).reduce(
-      (sum, ids) => sum + longestBp(ids, byId),
-      0,
-    )
+    const rereads = site.nodes.some(id => reread.has(id))
+    // a route that rereads a site is longer than any way straight through it
+    const wayBp = rereads
+      ? site.bp
+      : capsuleSteps(site.nodes, after).reduce(
+          (sum, ids) => sum + longestBp(ids, byId),
+          0,
+        )
     const rule = keptRule({
       ownPx: site.nodes.reduce(
         (sum, id) => sum + nodePx(byId.get(id)!, pxPerBp),
         0,
       ),
+      toScalePx: site.bp * pxPerBp,
       wayBp,
       scalePx: wayBp * (collapsePxPerBp ?? pxPerBp),
       ownBp: site.bp,
       spanBp: site.hi - site.lo,
       spanPx: (site.hi - site.lo) * pxPerBp,
       nodes: site.nodes.length,
-      rereads: site.nodes.some(id => reread.has(id)),
+      rereads,
+      turns: site.nodes.some(id => turning.has(id)),
       live: liveDrawn(
         site,
         graph.variantFold?.belowBp ?? Infinity,
