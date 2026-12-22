@@ -439,3 +439,18 @@ test("a progress lane's bar is the walk from start to end whatever stretch its s
   })
   expect(new Set(cut.key)).toEqual(cut.drawn)
 })
+
+test('the position ramp runs from the start of the reference drawn to its end, over one node or several', async () => {
+  const at = (name: string, start: number, bp: number) =>
+    `S\t${name}\t*\tLN:i:${bp}\tSN:Z:chr1\tSO:i:${start}\tSR:i:0`
+  const one = await drawn(['H\tVN:Z:1.0', at('s1', 0, 700_000)])
+  expect(one.data.meta.graphKey.under[0]).toBe('0-700 kb (700 kb)')
+  const several = await drawn([
+    'H\tVN:Z:1.0',
+    at('s1', 0, 5_000_000),
+    at('s2', 5_000_000, 2_000_000),
+    at('s3', 7_000_000, 3_000_000),
+    ...links(['s1>s2', 's2>s3']),
+  ])
+  expect(several.data.meta.graphKey.under[0]).toBe('0-10 Mb (10 Mb)')
+})

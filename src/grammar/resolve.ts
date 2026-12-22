@@ -1,5 +1,6 @@
 import { ONE_WIDTH_NOTE_TEXT } from '@gmod/gfa-tabix/text'
 
+import { isBackbone } from '../anchoredNodes'
 import { parseRegion } from '../gbzCut'
 import {
   COUNT_LANE_LOG_PX,
@@ -50,6 +51,7 @@ import { fallbackOf } from './fallbacks.ts'
 import {
   LINK_ACCESSORS,
   fieldContext,
+  onPositionContig,
   isNodeField,
   isRowField,
   nodeValue,
@@ -142,24 +144,19 @@ function aboveZeroUnderLog<S extends ColorScale | NumberScale>(
 const nodeValues = (field: NodeColumn, context: Context) =>
   loaded(context.graph).map(node => nodeValue(node, field, context.fields))
 
-function positionDomain(context: Context) {
-  const { region, fields } = context
-  const { graph } = context
-  const placed =
-    fields.positionContig === undefined
-      ? [...fields.midpoints.values()]
-      : graph.nodes.flatMap(node => {
-          const at = nodeValue(node, 'position', fields)
-          return typeof at === 'number' ? [at] : []
-        })
-  const mids = extent(placed)
-  const measured = placed.length > 0
+// What the position ramp runs over: the region, or the reference drawn, from
+// its first node's start to its last one's end, so the key states the stretch
+// the ramp covers and one long node is shaded along its length
+function positionDomain({ region, graph, fields }: Context) {
+  const ends = graph.nodes.flatMap(node =>
+    isBackbone(node) && onPositionContig(node, fields)
+      ? [node.stable.start, node.stable.start + node.length]
+      : [],
+  )
+  const { min, max } = extent(ends)
   return region && region.end > region.start
     ? { domainMin: region.start, domainMax: region.end }
-    : {
-        domainMin: measured ? mids.min : 0,
-        domainMax: measured && mids.max > mids.min ? mids.max : mids.min + 1,
-      }
+    : { domainMin: min, domainMax: max > min ? max : min + 1 }
 }
 
 const maxRank = (graph: Graph) =>

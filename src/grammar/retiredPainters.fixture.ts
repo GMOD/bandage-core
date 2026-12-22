@@ -145,9 +145,11 @@ export function computeReferenceRamp(
   }
   let min = Infinity
   let max = -Infinity
-  for (const mid of midpoints.values()) {
-    min = Math.min(min, mid)
-    max = Math.max(max, mid)
+  for (const node of graph.nodes) {
+    if (isBackbone(node)) {
+      min = Math.min(min, node.stable.start)
+      max = Math.max(max, node.stable.start + node.length)
+    }
   }
   return {
     start: min === Infinity ? 0 : min,

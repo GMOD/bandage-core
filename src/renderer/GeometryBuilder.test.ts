@@ -859,15 +859,14 @@ describe('the reference-position ramp', () => {
     expect(nodeColor(batch, 'deep7+')).toBe(packAbgr(60, 65, 72, 255))
   })
 
-  // A whole-file import states no region, so the ramp spans what it drew. The
-  // two backbone segments then take the ends of the ramp rather than sitting in
-  // the middle of a window nothing declared.
+  // A whole-file import states no region, so the ramp spans what it drew,
+  // from the first backbone segment's start to the last one's end
   test('falls back to the drawn extent with no region', () => {
     const at = piecesFor()
     for (const id of ['left+', 'right+']) {
       expect(at(id).length).toBeGreaterThan(1)
       for (const { bp, color } of at(id)) {
-        expect(color).toBe(expectedColor(bp, 50, 900))
+        expect(color).toBe(expectedColor(bp, 0, 1000))
       }
     }
   })
