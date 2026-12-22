@@ -6,6 +6,7 @@ import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
 import { pathOrigin } from './pathAnchoring'
 import {
+  breaksInside,
   foldedEndKind,
   foldedGraph,
   haplotypeOf,
@@ -14,6 +15,7 @@ import {
   threadEvents,
 } from './threadFold'
 import { pushTo } from './util/groups'
+import { maxOf, minOf } from './util/minMax'
 
 import type { PathEnd, WalkEndTable, WalkRunsTables } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
@@ -121,12 +123,34 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
     origins,
     belowBp,
   )
+  // the base of the reference a fragment leaves it at past its last stretch,
+  // or comes on to it at before its first
+  const leavesAt = (p: number, side: 'before' | 'after') => {
+    const k = side === 'before' ? walks.offsets[p]! : walks.offsets[p + 1]! - 1
+    return walks.offsets[p + 1]! > walks.offsets[p]!
+      ? stretches.starts[k]! +
+          ((side === 'after') === (stretches.against[k] === 0)
+            ? stretches.bp[k]!
+            : 0)
+      : undefined
+  }
   const joinedWalk = (group: readonly number[]): ThreadWalk => {
     const [first, last] = [group[0]!, group.at(-1)!]
-    const missing = missingAround(
+    const [before, after] = [
       endOf(walks.before, first),
       endOf(walks.after, last),
-    )
+    ]
+    const missing = {
+      ...missingAround(before, after),
+      ...breaksInside(
+        [
+          { end: before, at: leavesAt(first, 'before') },
+          { end: after, at: leavesAt(last, 'after') },
+        ],
+        drawn,
+        belowBp,
+      ),
+    }
     return group.length === 1
       ? { ...threadWalk(first), ...missing }
       : {
@@ -200,6 +224,10 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
       start: stretches.starts[k]!,
       end: stretches.starts[k]! + stretches.bp[k]!,
     })
+  }
+  const drawn = {
+    start: minOf(spans.map(({ start }) => start)),
+    end: maxOf(spans.map(({ end }) => end)),
   }
   const nodes = runs.reference.names.flatMap((name, i) => {
     const start = runs.reference.starts[i]!

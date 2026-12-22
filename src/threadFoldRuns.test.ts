@@ -408,6 +408,60 @@ test("a departure past the window is a node of its own bp where the graph lacks 
   expect(leavingWith(p, 5000)).toEqual([[], []])
 })
 
+// the window's runs, one walk's last stretch cut to end on the last reference
+// node boundary `short` bp or more before the end of the reference, and said to
+// depart there past the window through 9 kb that the graph lacks
+function breakingOff(short: number) {
+  const { refName, tables } = hostedTables('hla-ii-default')
+  const runs = fragmentRuns(tables, refName, [])
+  const { walks, stretches, reference } = runs
+  const { end } = runs.drawn
+  const at = reference.starts.findLast(start => start <= end - short)!
+  const lastOf = (q: number) => walks.offsets[q + 1]! - 1
+  const p = walks.names.findIndex((name, q) => {
+    const start = stretches.starts[lastOf(q)]!
+    return (
+      !name.startsWith('GRCh38') &&
+      stretches.against[lastOf(q)] === 0 &&
+      start < at &&
+      start + stretches.bp[lastOf(q)]! >= end
+    )
+  })
+  const set = (value: number) => (v: number, q: number) => (q === p ? value : v)
+  const fold = foldThreadRuns(
+    {
+      ...runs,
+      stretches: {
+        ...stretches,
+        bp: stretches.bp.map((bp, k) =>
+          k === lastOf(p) ? at - stretches.starts[k]! : bp,
+        ),
+      },
+      walks: {
+        ...walks,
+        after: {
+          kinds: walks.after.kinds.map(set(END_KINDS.indexOf('beyond'))),
+          pos: walks.after.pos.map(set(end + 50_000)),
+          ownBp: walks.after.ownBp.map(set(9000)),
+          missingBp: walks.after.missingBp.map(set(9000)),
+          reversed: walks.after.reversed.map(set(0)),
+        },
+      },
+    },
+    236,
+  )
+  if (!fold.folded) {
+    throw new Error(fold.reason)
+  }
+  return { at, breaks: fold.graph.threadFold?.breaks }
+}
+
+test('a walk that breaks off inside the window for bp the graph lacks is kept with where, from runs, and one at its edge is not', () => {
+  const { at, breaks } = breakingOff(3000)
+  expect(breaks?.map(b => [b.at, b.missingBp])).toEqual([[at, 9000]])
+  expect(breakingOff(0).breaks).toBeUndefined()
+})
+
 test('a deletion that runs past the window ends on a node of 0 bp that states no length, only what it skips and where its haplotypes come back', () => {
   const graph = loadGraph(hostedTables('hla-ii-default').tables, 'hla')
   const fold = foldThreads(graph, 236)

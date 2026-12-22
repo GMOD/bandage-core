@@ -306,6 +306,9 @@ export interface Graph {
     walks: number
     stepless: number
     departing: string[]
+    // each end of a haplotype's walk that breaks off inside the window and is
+    // drawn no further (threadFold.ts breaksInside), which the key counts
+    breaks?: { haplotype: string; at: number; missingBp: number }[]
     sites?: FoldStep['sites']
     // the site encoding the fold drew its bands for (siteEncoding.ts)
     encoding?: SiteEncoding

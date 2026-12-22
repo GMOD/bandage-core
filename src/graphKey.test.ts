@@ -22,6 +22,7 @@ import {
   drawnMarks,
   foldedSitesText,
   genesNamedText,
+  breaksText,
   graphKey,
   tooSmallText,
   lanesOverUnderlays,
@@ -3003,4 +3004,26 @@ test('a lifted walk is keyed only where a stroke of its lane meets the view', ()
       ?.entries.map(entry => entry.key)
   expect(walkRows()).toEqual([`walk-${REF}`, `walk-${ALT}`])
   expect(walkRows(middleOf(layout, a1))).toEqual([`walk-${ALT}`])
+})
+
+test('the key counts the haplotypes that break off inside the drawing once each, places them, and gives what the graph lacks of them', () => {
+  const off = (haplotype: string, at: number, missingBp: number) => ({
+    haplotype,
+    at,
+    missingBp,
+  })
+  const near = [
+    off('A#1', 2_645_016, 10_072),
+    off('B#1', 2_652_016, 319_765),
+    off('C#1', 2_655_368, 20_000),
+  ]
+  expect(breaksText(near, 82_731)).toBe(
+    '3 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each',
+  )
+  expect(breaksText(near.slice(1, 2), 82_731)).toBe(
+    '1 haplotype breaks off near 2.65 Mb: the graph lacks 320 kb of it',
+  )
+  expect(breaksText([...near, off('A#1', 2_671_000, 12_000)], 82_731)).toBe(
+    '3 haplotypes break off between 2.65 and 2.67 Mb: the graph lacks 10.1–320 kb of each',
+  )
 })

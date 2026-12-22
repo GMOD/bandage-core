@@ -34,6 +34,7 @@ import { graphPaint, nodeInk } from './renderer/graphPaint'
 import { LANE_HEADS_AGAINST_KEY } from './renderer/laneHeads'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
+  breaksInside,
   eventsAtNode,
   foldThreads,
   threadFoldInput,
@@ -48,6 +49,7 @@ import { encodedColor } from './walkEncoding'
 import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
 
+import type { PathEnd } from './gfa/walkRuns'
 import type { GraphSpec, WalkSpec } from './grammar/spec'
 import type { Graph, GraphNode, NodeSegment } from './types'
 import type { WalkLift } from './walkHighlight'
@@ -1977,4 +1979,69 @@ test('an event counts its carriers among the haplotypes with a walk across its s
   ])
   expect(events.filter(event => 'crossing' in event)).toHaveLength(2)
   expect(folded().events.filter(event => 'crossing' in event)).toEqual([])
+})
+
+test('each end of a walk that departs past the window for more than the fold takes that the graph lacks is a break where it leaves the reference, whichever way it reads it, and none at the edge of the reference or for less', () => {
+  const read = loadGraph(
+    `S\ta\t*\tLN:i:1000
+S\tb\t*\tLN:i:2000
+S\tc\t*\tLN:i:1000
+L\ta\t+\tb\t+\t0M
+L\tb\t+\tc\t+\t0M
+W\tref\t0\tchr\t0\t4000\t>a>b>c
+W\th1\t1\tchr\t0\t1000\t>a
+W\th2\t1\tchr\t0\t3000\t<b<a
+W\th3\t1\tchr\t0\t4000\t>a>b>c
+W\th4\t1\tchr\t0\t3000\t>a>b`,
+    'toy',
+  )
+  const reference = read.paths![0]!.name
+  const edge: PathEnd = {
+    kind: 'edge',
+    pos: Number.NaN,
+    reversed: false,
+    ownBp: 0,
+    missingBp: 0,
+  }
+  const past = (missingBp: number): PathEnd => ({
+    kind: 'beyond',
+    pos: 9000,
+    reversed: false,
+    ownBp: missingBp,
+    missingBp,
+  })
+  const ends = [
+    [edge, edge],
+    [edge, past(700)],
+    [past(800), edge],
+    [edge, past(900)],
+    [edge, past(99)],
+  ].map(([before, after]) => ({
+    refName: reference,
+    before: before!,
+    after: after!,
+  }))
+  const fold = foldThreads(
+    {
+      ...read,
+      referencePath: reference,
+      paths: read.paths!.map((path, i) => ({ ...path, ends: ends[i]! })),
+    },
+    100,
+  )
+  expect(fold.graph.threadFold?.breaks).toEqual([
+    { haplotype: 'h1#1', at: 1000, missingBp: 700 },
+    { haplotype: 'h2#1', at: 3000, missingBp: 800 },
+  ])
+})
+
+test("a break within the fold's threshold of either edge of the reference is none", () => {
+  const drawn = { start: 1000, end: 5000 }
+  const at = (base: number) =>
+    breaksInside(
+      [{ end: { kind: 'beyond', missingBp: 700 }, at: base }],
+      drawn,
+      100,
+    ).breaks?.length ?? 0
+  expect([1099, 1100, 4900, 4901].map(at)).toEqual([0, 1, 1, 0])
 })

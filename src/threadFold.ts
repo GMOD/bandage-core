@@ -65,6 +65,16 @@ export interface ThreadWalk {
   // departures there state them (missingPast)
   missingBefore?: number
   missingAfter?: number
+  // where it breaks off inside the window with nothing drawn past it
+  // (breaksInside)
+  breaks?: WalkBreak[]
+}
+
+// A base of the reference, short of the window's edge, that a walk leaves for
+// `missingBp` or more that the graph lacks, rejoining past the edge if at all
+export interface WalkBreak {
+  at: number
+  missingBp: number
 }
 
 // What a walk record's end says the graph lacks of its contig past it: a
@@ -206,6 +216,32 @@ export const foldedEndKind = (
   kind === 'beyond' && missingBp > 0 && missingBp >= belowBp
     ? 'elsewhere'
     : kind
+
+// Where a walk breaks off inside the reference `drawn`, as `breaks`: each end
+// foldedEndKind leaves undrawn, from the base it leaves the reference at,
+// `at`. One within `belowBp` of the end of the reference drawn differs there by
+// less than the fold draws: at chr10:46.80 Mb 29 haplotypes break off 247 bp
+// short of it, past the region asked for
+export function breaksInside(
+  ends: readonly {
+    end: Pick<PathEnd, 'kind' | 'missingBp'> | undefined
+    at: number | undefined
+  }[],
+  drawn: { start: number; end: number },
+  belowBp: number,
+): { breaks?: WalkBreak[] } {
+  const breaks = ends.flatMap(({ end, at }) =>
+    end &&
+    at !== undefined &&
+    at >= drawn.start + belowBp &&
+    at <= drawn.end - belowBp &&
+    end.kind === 'beyond' &&
+    foldedEndKind(end.kind, end.missingBp, belowBp) !== 'beyond'
+      ? [{ at, missingBp: end.missingBp }]
+      : [],
+  )
+  return breaks.length > 0 ? { breaks } : {}
+}
 
 // graph-fold's ends of walks in fold order, each record's own
 function foldEnds(rows: readonly PathEnds[], belowBp: number) {
@@ -535,6 +571,32 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
     return -1
   }
   const records = joinRecords(pieced.flat(), belowBp, offReference)
+  // the base of the reference a record leaves it at past its last step on it,
+  // or comes on to it at before its first
+  const drawnReference = (first?.nodeIds ?? []).flatMap(id => {
+    const node = byId.get(id)
+    return node?.stable
+      ? [{ start: node.stable.start, end: node.stable.start + node.length }]
+      : []
+  })
+  const drawn = {
+    start: minOf(drawnReference.map(({ start }) => start)),
+    end: maxOf(drawnReference.map(({ end }) => end)),
+  }
+  const leavesAt = (
+    { path, steps: sequence }: FoldRecord,
+    side: 'before' | 'after',
+  ) => {
+    const k =
+      side === 'before'
+        ? path.nodeIds.findIndex(id => stepsReference.has(id))
+        : path.nodeIds.findLastIndex(id => stepsReference.has(id))
+    const node = byId.get(path.nodeIds[k] ?? '')
+    const against = sequence[k]?.startsWith('-')
+    return node?.stable
+      ? node.stable.start + ((side === 'after') === !against ? node.length : 0)
+      : undefined
+  }
   return !first || !firstNode
     ? { reason: 'the graph has no reference walk' }
     : !steps
@@ -544,14 +606,25 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
             name: node.name,
             sequenceLength: node.length,
           })),
-          tracks: records.map(
-            ({ path, steps: sequence, unalignedBp }, at): ThreadTrack => ({
+          tracks: records.map((record, at): ThreadTrack => {
+            const { path, steps: sequence, unalignedBp } = record
+            const ends =
+              path.ends?.refName === reference ? path.ends : undefined
+            return {
               name: path.name,
               haplotype: haplotypeOf(path.name),
               start: path.start ?? 0,
               ...(path.end === undefined ? {} : { end: path.end }),
               ...(unalignedBp > 0 ? { unalignedBp } : {}),
               ...missingAround(path.ends?.before, path.ends?.after),
+              ...breaksInside(
+                [
+                  { end: ends?.before, at: leavesAt(record, 'before') },
+                  { end: ends?.after, at: leavesAt(record, 'after') },
+                ],
+                drawn,
+                belowBp,
+              ),
               sequence,
               ...(at === 0
                 ? {
@@ -559,8 +632,8 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
                       firstNode.stable?.start ?? first.start ?? 0,
                   }
                 : {}),
-            }),
-          ),
+            }
+          }),
           refName: firstNode.stable?.refName ?? pathOrigin(first.name).name,
           referencePath: reference,
           ends: pathEnds(
@@ -856,6 +929,9 @@ export function foldedGraph(
     walk === 0 || !zeroLength(node)
   const linkCounts = (walk: number, node: number) =>
     stepCounts(walk, node) || listsZero[walk]!.has(fold.nodes[node]!.name)
+  const breaks = tracks.flatMap(({ haplotype, breaks: held = [] }) =>
+    held.map(at => ({ haplotype, ...at })),
+  )
   const threads = threadsOfFold(fold, tracks)
   const lanes = laneOrder(fold).map(t => ({
     track: fold.tracks[t]!,
@@ -1259,6 +1335,7 @@ export function foldedGraph(
       walks: tracks.length,
       stepless,
       departing: [...new Set(departing)],
+      ...(breaks.length > 0 ? { breaks } : {}),
       sites,
       encoding: siteEncoding,
     },

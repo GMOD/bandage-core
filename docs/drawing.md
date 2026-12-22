@@ -317,10 +317,14 @@ the rest, so none crosses another; in a force layout it takes whichever side
 crosses least. A departure of which the graph lacks the fold's threshold or more
 draws nothing, as between two records: at chr10:46.80 Mb the 0.5 to 1.1 Mb the
 graph lacks past the window are GRCh38 46.84-47.50 Mb inverted in 28 of 29
-haplotypes' own assemblies, not sequence off GRCh38. In a force layout such a
-node is drawn no longer than an eighth of the window's reference (`drawnBpOf`),
-so that a megabase of it does not squeeze the window into a corner; its label
-and hover give its own bp
+haplotypes' own assemblies, not sequence off GRCh38. Where such walks break off
+inside the drawing, further than the fold's threshold from the end of the
+reference drawn, the key counts them (`breaksText`):
+`347 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each` at
+chr1:2.60-2.68 Mb. It does not say they leave the reference, which the graph
+does not say. In a force layout such a node is drawn no longer than an eighth of
+the window's reference (`drawnBpOf`), so that a megabase of it does not squeeze
+the window into a corner; its label and hover give its own bp
 
 ## Labels
 

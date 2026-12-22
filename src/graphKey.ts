@@ -23,6 +23,7 @@ import {
 } from './grammar/scale'
 import {
   formatBp,
+  formatBpSpan,
   groupDigits,
   roundDepth,
   sharesKey,
@@ -84,6 +85,7 @@ import { longSkip } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { addTo, pushTo } from './util/groups'
 import { segmentMeetsBox } from './util/hitDetection'
+import { maxOf, minOf } from './util/minMax'
 import { liftedStops } from './walkEncoding'
 import { fadedKey } from './walkHighlight'
 import { piecesKey, rangeText, walkKey } from './walkKey'
@@ -1321,6 +1323,14 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
               ),
             ]
           : []),
+        ...(keysCounts && graph.threadFold.breaks
+          ? [
+              entry(
+                'breaks',
+                breaksText(graph.threadFold.breaks, referenceBp(graph)),
+              ),
+            ]
+          : []),
         ...channels.flatMap(row =>
           legended(
             [entry(row.key, row.text(graph, site), row.swatch?.(o.marks))],
@@ -1392,6 +1402,39 @@ export const foldedSitesText = (
   `${counted(sites, 'variant', 'variants')} under ${formatBp(roundedUp(underBp))} hidden${
     common > 0 ? `, ${groupDigits(common)} in most haplotypes` : ''
   }`
+
+// the bp of the reference drawn
+const referenceBp = (graph: Graph) => {
+  const placed = graph.nodes.flatMap(({ stable, length }) =>
+    stable?.rank === 0 ? [[stable.start, stable.start + length] as const] : [],
+  )
+  return maxOf(placed.map(([, end]) => end)) - minOf(placed.map(([s]) => s))
+}
+
+// The haplotypes whose walks break off inside a drawing of `drawnBp` of the
+// reference, which nothing drawn there says: where, near the middle one of
+// their breaks or between the outermost where those are more than a sixth of
+// the drawing apart, and what the graph lacks of each past it. It does not say
+// they leave the reference: the graph does not say what it lacks
+export function breaksText(
+  breaks: NonNullable<NonNullable<Graph['threadFold']>['breaks']>,
+  drawnBp: number,
+) {
+  const at = breaks.map(b => b.at).toSorted((a, b) => a - b)
+  const missing = breaks.map(b => b.missingBp)
+  const [least, most] = [at[0]!, at.at(-1)!]
+  const middle = at[Math.floor(at.length / 2)]!
+  const [unit, name] = most >= 1e6 ? [1e6, 'Mb'] : [1e3, 'kb']
+  // the fewest that put a place within a tenth of the drawing
+  const decimals = Math.max(0, Math.ceil(Math.log10((5 * unit) / drawnBp)))
+  const place = (bp: number) => (bp / unit).toFixed(decimals)
+  const where =
+    most - least > drawnBp / 6 && place(least) !== place(most)
+      ? `between ${place(least)} and ${place(most)} ${name}`
+      : `near ${place(middle)} ${name}`
+  const haplotypes = new Set(breaks.map(b => b.haplotype)).size
+  return `${counted(haplotypes, 'haplotype breaks', 'haplotypes break')} off ${where}: the graph lacks ${formatBpSpan(minOf(missing), maxOf(missing))} of ${haplotypes === 1 ? 'it' : 'each'}`
+}
 
 // a box the tube map draws whose node the ramp does not place
 function tubeBoxOffRamp(
