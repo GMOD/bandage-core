@@ -5,9 +5,9 @@ import { tipArms, tipStroke } from './looseEnds'
 import type { GraphKeySwatch } from '../graphKey'
 
 export type KeyMotifSwatch =
-  | { kind: 'skip'; ink: number }
-  // a skip with one end in view, raised where the drawing ends
-  | { kind: 'openSkip'; ink: number }
+  // `open`: with one end in view, raised where the drawing ends. Not a kind of
+  // its own, so a host that draws skips by keyMotif draws it
+  | { kind: 'skip'; ink: number; open?: true }
   | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
   // a node off the reference as the drawing draws one: a piece of tube, `px`
@@ -18,7 +18,6 @@ export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
 ): swatch is KeyMotifSwatch =>
   swatch?.kind === 'skip' ||
-  swatch?.kind === 'openSkip' ||
   swatch?.kind === 'turn' ||
   swatch?.kind === 'lineEnd' ||
   swatch?.kind === 'tube'
@@ -211,14 +210,14 @@ interface MotifShape {
 
 export const keyMotif = (swatch: KeyMotifSwatch): MotifShape =>
   swatch.kind === 'skip'
-    ? skipMotif(swatch.ink)
-    : swatch.kind === 'openSkip'
+    ? swatch.open
       ? openSkipMotif(swatch.ink)
-      : swatch.kind === 'turn'
-        ? turnMotif(swatch.ink)
-        : swatch.kind === 'tube'
-          ? tubeMotif(swatch.ink, swatch.px)
-          : lineEndMotif(swatch.ink, swatch.node)
+      : skipMotif(swatch.ink)
+    : swatch.kind === 'turn'
+      ? turnMotif(swatch.ink)
+      : swatch.kind === 'tube'
+        ? tubeMotif(swatch.ink, swatch.px)
+        : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>
 export type KeyMotifBlock = KeyMotif['blocks'][number]

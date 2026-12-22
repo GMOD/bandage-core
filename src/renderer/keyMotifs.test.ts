@@ -1,6 +1,8 @@
 import { isMotifSwatch, keyMotif, motifPath, motifSvg } from './keyMotifs'
 import { tipArms, tipStroke } from './looseEnds'
 
+import type { KeyMotifSwatch } from './keyMotifs'
+
 const INK = 0xff112233
 const NODE = 0xffff0000
 
@@ -53,4 +55,10 @@ test('only a skip or a line end is a motif swatch', () => {
   expect(
     isMotifSwatch({ kind: 'line', ink: INK }) || isMotifSwatch(undefined),
   ).toBe(false)
+})
+
+test("a skip with one end in view is the skip's own kind, drawn otherwise, so a host that switches on kinds draws it", () => {
+  const open: KeyMotifSwatch = { kind: 'skip', ink: INK, open: true }
+  expect(isMotifSwatch(open)).toBe(true)
+  expect(keyMotif(open)).not.toEqual(keyMotif({ kind: 'skip', ink: INK }))
 })

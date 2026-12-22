@@ -2048,7 +2048,8 @@ export function graphKey(
   const openSkipEntries: GraphKeyEntry[] = o.marks.openSkip
     ? [
         entry('open-skip', openSkipKey(reference), {
-          kind: 'openSkip',
+          kind: 'skip',
+          open: true,
           ink: recoloured ? fadedInk : EDGE_DEFAULT_COLOR,
         }),
       ]
