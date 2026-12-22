@@ -386,6 +386,68 @@ describe('with walks', () => {
     ])
   })
 
+  test('at two breakpoints a few bases apart, each link counts the walks on it', () => {
+    // p is the last 50 bp before A: five leave after it, one before it, where
+    // three more leave and lack A
+    const graph = loadGraph(
+      [
+        ref('a', 0, 19_950),
+        ref('p', 19_950, 50),
+        ...BLOCKS.slice(1),
+        ...['a+ p+', 'p+ A+', 'A+ B+', 'B+ z+', 'p+ B+', 'a+ B+', 'B+ A+'].map(
+          link,
+        ),
+        link('A+ z+'),
+        'W\tGRCh38\t0\tchr1\t0\t120000\t>a>p>A>B>z',
+        ...[
+          ...Array.from({ length: 5 }, () => '>a>p>B>A>z'),
+          '>a>B>A>z',
+          ...Array.from({ length: 3 }, () => '>a>B>z'),
+        ].map((w, i) => `W\tHG${i + 1}\t1\tc\t0\t*\t${w}`),
+      ].join('\n'),
+      'toy',
+      { referencePath: 'GRCh38#0#chr1' },
+    )
+    expect(links(withWalkedSwaps(graph)).toSorted()).toEqual([
+      'A+ z+ 6',
+      'a+ B+ 1 shared',
+      'p+ B+ 5',
+    ])
+  })
+
+  test('two swaps that share a link leave a third haplotype’s deletion its own', () => {
+    // A past B alone, and A past B and C, where another lacks B and C
+    const graph = loadGraph(
+      [
+        ...BLOCKS.slice(0, 3),
+        ref('C', 100_000, 40_000),
+        ref('z', 140_000, 20_000),
+        ...[
+          'a+ A+',
+          'A+ B+',
+          'B+ C+',
+          'C+ z+',
+          'a+ B+',
+          'B+ A+',
+          'A+ C+',
+          'C+ A+',
+          'A+ z+',
+        ].map(link),
+        'W\tGRCh38\t0\tchr1\t0\t160000\t>a>A>B>C>z',
+        ...['>a>B>A>C>z', '>a>B>C>A>z', '>a>A>z'].map(
+          (w, i) => `W\tHG${i + 1}\t1\tc\t0\t*\t${w}`,
+        ),
+      ].join('\n'),
+      'toy',
+      { referencePath: 'GRCh38#0#chr1' },
+    )
+    expect(links(withWalkedSwaps(graph)).toSorted()).toEqual([
+      'A+ C+ 1',
+      'A+ z+ 1 shared',
+      'a+ B+ 2',
+    ])
+  })
+
   test('one that takes the three links in another order has not', () => {
     const graph = load(['>a>A>B>A>z', '>a>B>z'])
     expect(withWalkedSwaps(graph)).toBe(graph)

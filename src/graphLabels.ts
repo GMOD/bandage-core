@@ -1378,7 +1378,13 @@ export function swapLabelCandidates({
     if (!onPane(middle, pane)) {
       return []
     }
-    const { start, end, haplotypes } = edges[links[0]!]!.swapped!
+    const { start, end } = edges[links[0]!]!.swapped!
+    // each link counts those that take it: of two breakpoints some take each,
+    // and all of them the link they share
+    const haplotypes = links.reduce<number | undefined>((most, edge) => {
+      const of = edges[edge]!.swapped!.haplotypes
+      return of === undefined ? most : Math.max(most ?? 0, of)
+    }, undefined)
     const text =
       counts && haplotypes !== undefined
         ? swapCarriedText(haplotypes)
@@ -1540,6 +1546,8 @@ export const inversionCarriedText = (haplotypes: number) =>
 const RAIL_LABEL_RISE_PX = 9
 // and how far past the rail's end one beside it stands
 const RAIL_LABEL_BESIDE_PX = 6
+// how far under a word an arch's top is read as what the word names
+const ARCH_NAMED_PX = 20
 
 // A label over the middle of each turn's rail (`turnMidpoints`), which the
 // links over one stretch share. It gives the count, `inversion, 1 of 8 hap.`,
@@ -1558,6 +1566,7 @@ export function inversionLabelCandidates({
   carried,
   of: shown,
   counts = true,
+  arches,
 }: Pick<
   SizeLabelArgs,
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
@@ -1576,8 +1585,17 @@ export function inversionLabelCandidates({
   // labels.lengths.show: false writes no number on the drawing, and a rail
   // is named by the word alone
   counts?: boolean
+  // the tops of the skips' arches, which a label beside its rail stands over
+  // none of: over one, as at dog chrX:42 Mb, it named the arch an inversion
+  arches?: Iterable<Point>
 }) {
   const pane = { width, height }
+  const tops = [...(arches ?? [])].map(p => ({
+    x: p.x * axis.scaleX + translateX,
+    y: p.y * axis.scaleY + translateY,
+  }))
+  const overArch = ({ x0, x1, y1 }: Box) =>
+    tops.some(p => p.x > x0 && p.x < x1 && p.y > y1 && p.y < y1 + ARCH_NAMED_PX)
   // the links of each rail, which lie on one line and so share a middle
   const rails = new Map<string, number[]>()
   for (const [edge, at] of turns) {
@@ -1649,10 +1667,9 @@ export function inversionLabelCandidates({
       x: lo.x + (hi.x - lo.x) * t,
       y: lo.y + (hi.y - lo.y) * t - RAIL_LABEL_RISE_PX,
     })
+    const above = [middle, over(1 / 4), over(3 / 4)]
     const spots = [
-      middle,
-      over(1 / 4),
-      over(3 / 4),
+      ...above,
       // past an end of it, at the height the others stand, clear of the band
       {
         x: hi.x + halfW + RAIL_LABEL_BESIDE_PX,
@@ -1680,7 +1697,10 @@ export function inversionLabelCandidates({
           label: { ...label, ...spot },
           box: boxAt(halfW, spot.x, spot.y),
         }))
-        .filter(({ box }) => insideFrame(box, pane)),
+        .filter(
+          ({ box }, k) =>
+            insideFrame(box, pane) && (k < above.length || !overArch(box)),
+        ),
       own: piece => piece.edge !== undefined && links.includes(piece.edge),
     })
   }

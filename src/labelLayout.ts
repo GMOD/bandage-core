@@ -1118,6 +1118,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           turns: turnMidpoints(inversionInk, m.axisScale),
           edges: m.graph.edges,
           carried: turnCarried(m.graph),
+          arches: skipMidpoints(inversionInk, m.axisScale).values(),
           counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           axis: m.axisScale,
           translateX,

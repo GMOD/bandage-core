@@ -606,14 +606,34 @@ const turnedRound = (c: BezierCurve): BezierCurve => ({
   y1: c.y0,
 })
 
-// The link into a stretch and the link out of it share one lane over what
-// both span, which is the stretch read backwards. A fold's inversion event
-// names its two links; others pair by how much of their spans they share,
-// the closest first, so of two inversions that overlap each keeps its own
-// links. A link with no partner has a lane of its own.
-export function turnPartners<
-  T extends { lo: number; hi: number; into: boolean; event?: number },
->(turns: readonly T[]) {
+interface LaneTurn {
+  lo: number
+  hi: number
+  into: boolean
+  event?: number
+  refName?: string
+}
+
+// How much of what two links span together both of them span
+const shareOf = (a: LaneTurn, b: LaneTurn) =>
+  (Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo)) /
+  (Math.max(a.hi, b.hi) - Math.min(a.lo, b.lo))
+
+// The share of what a link in and a link out span that one inversion between
+// them reads both ways: a link in joins two ends of the reference and a link out
+// two starts, so what the link in reaches past the link out at either side is
+// read forward and backwards
+const readTwice = (into: LaneTurn, out: LaneTurn) =>
+  Math.max(into.lo - out.lo, into.hi - out.hi) /
+  (Math.max(into.hi, out.hi) - Math.min(into.lo, out.lo))
+
+// and how much of it two links of one inversion have at most. More is a block
+// read backwards somewhere else, as Boxer Tasha has dog chr11:9.80-10.86 Mb
+// before 8.65-9.80 Mb, where what the two links share is the block not turned
+export const TURNED_TWICE_SHARE = 1 / 10
+
+// The pairs a fold's inversion events name
+function eventPartners<T extends LaneTurn>(turns: readonly T[]) {
   const partnerOf = new Map<T, T>()
   const byEvent = new Map<number, T[]>()
   for (const turn of turns) {
@@ -634,6 +654,19 @@ export function turnPartners<
       partnerOf.set(out, into)
     }
   }
+  return partnerOf
+}
+
+// The link into a stretch and the link out of it share one lane over what
+// both span, which is the stretch read backwards. A fold's inversion event
+// names its two links; others pair by how much of their spans they share,
+// the closest first, so of two inversions that overlap each keeps its own
+// links. `fits` says which pairs may be one inversion
+function pairTurns<T extends LaneTurn>(
+  turns: readonly T[],
+  partnerOf: Map<T, T>,
+  fits: (shared: number, into: T, out: T) => boolean,
+) {
   const candidates: { into: T; out: T; share: number }[] = []
   for (const into of turns) {
     if (!into.into || partnerOf.has(into)) {
@@ -644,14 +677,8 @@ export function turnPartners<
         continue
       }
       const shared = Math.min(into.hi, out.hi) - Math.max(into.lo, out.lo)
-      // most of the shorter of the two: the other may also skip reference
-      if (2 * shared > Math.min(into.hi - into.lo, out.hi - out.lo)) {
-        candidates.push({
-          into,
-          out,
-          share:
-            shared / (Math.max(into.hi, out.hi) - Math.min(into.lo, out.lo)),
-        })
+      if (fits(shared, into, out)) {
+        candidates.push({ into, out, share: shareOf(into, out) })
       }
     }
   }
@@ -662,7 +689,6 @@ export function turnPartners<
       partnerOf.set(out, into)
     }
   }
-  return partnerOf
 }
 
 // Whether two pairs turn over one stretch but for where each breakpoint falls,
@@ -685,46 +711,57 @@ function sameTurn<
   )
 }
 
-// The links of each lane: a pair as turnPartners pairs them, and with it every
-// other link that turns over most of the same stretch, as where an
-// inversion's link out goes on to two nodes a bp apart (chr21:40.03 Mb on
-// the hosted HPRC graph: one link in, two out). A link a fold names for
+// The stretch a lane's rail stands over: what its first pair of links both span.
+// Another link of the inversion, as one that leaves 160 kb of it out at
+// arabidopsis Chr4:1.61-2.78 Mb, narrows it for no one else
+export function laneStretch<T extends LaneTurn>(lane: readonly T[]) {
+  const pair = lane.slice(0, 2)
+  return {
+    from: pair.reduce((a, b) => (b.lo > a.lo ? b : a)),
+    to: pair.reduce((a, b) => (b.hi < a.hi ? b : a)),
+  }
+}
+
+// The links of each lane, its pair first: a link in and a link out that share
+// most of what they span, and with it every other link that turns over most of
+// the same stretch, as where an inversion's link out goes on to two nodes a bp
+// apart (chr21:40.03 Mb on the hosted HPRC graph: one link in, two out). Two
+// that share most of the shorter's span alone pair first where one inversion
+// beside a deletion takes both, as rice chr4:14.94-15.14 Mb, whose walks lack
+// 14.61-14.94 and 15.14-15.33. Where it would read some of them twice they pair
+// last: a link in of arabidopsis Chr5:12.44-12.99 Mb took the link out of a
+// 28 kb inversion inside it. A link a fold names for
 // another inversion than the lane's keeps apart. One stretch read backwards
-// is one lane, however many links turn it.
-export function turnLanes<
-  T extends { lo: number; hi: number; into: boolean; event?: number },
->(turns: readonly T[]) {
-  const partnerOf = turnPartners(turns)
+// is one lane, however many links turn it, and a link with no partner has a
+// lane of its own.
+export function turnLanes<T extends LaneTurn>(turns: readonly T[]) {
+  const partnerOf = eventPartners(turns)
   const lanes: T[][] = []
-  const rest: T[] = []
   const seen = new Set<T>()
-  for (const turn of turns) {
-    const partner = partnerOf.get(turn)
-    if (partner && !seen.has(turn)) {
-      seen.add(turn)
-      seen.add(partner)
-      const pair = [turn, partner]
-      const same = lanes.find(lane => sameTurn(lane, pair))
-      if (same) {
-        same.push(turn, partner)
-      } else {
-        lanes.push(pair)
+  const lanePairs = () => {
+    for (const turn of turns) {
+      const partner = partnerOf.get(turn)
+      if (partner && !seen.has(turn)) {
+        seen.add(turn)
+        seen.add(partner)
+        const pair = [turn, partner]
+        const same = lanes.find(lane => sameTurn(lane, pair))
+        if (same) {
+          same.push(turn, partner)
+        } else {
+          lanes.push(pair)
+        }
       }
-    } else if (!partner) {
-      rest.push(turn)
     }
   }
-  for (const turn of rest) {
+  const joinsLane = (turn: T) => {
     let best: T[] | undefined
-    let bestShare = 0
+    // most of both: an inversion nested in the stretch is another
+    let bestShare = 0.5
     for (const lane of lanes) {
-      const lo = lane.reduce((most, t) => Math.max(most, t.lo), -Infinity)
-      const hi = lane.reduce((least, t) => Math.min(least, t.hi), Infinity)
-      const shared = Math.min(turn.hi, hi) - Math.max(turn.lo, lo)
-      const share = shared / (Math.max(turn.hi, hi) - Math.min(turn.lo, lo))
-      // most of both: an inversion nested in the stretch is another
+      const { from, to } = laneStretch(lane)
+      const share = shareOf(turn, { ...turn, lo: from.lo, hi: to.hi })
       if (
-        share > 0.5 &&
         share > bestShare &&
         (turn.event === undefined ||
           lane.every(t => t.event === undefined || t.event === turn.event))
@@ -733,9 +770,31 @@ export function turnLanes<
         bestShare = share
       }
     }
-    if (best) {
-      best.push(turn)
-    } else {
+    best?.push(turn)
+    return best !== undefined
+  }
+  const left = () => turns.filter(t => !seen.has(t))
+  // most of the shorter of the two: the other may also skip reference
+  const mostOfShorter = (shared: number, into: T, out: T) =>
+    2 * shared > Math.min(into.hi - into.lo, out.hi - out.lo)
+  pairTurns(turns, partnerOf, (_, into, out) => shareOf(into, out) >= 0.5)
+  pairTurns(
+    turns,
+    partnerOf,
+    (shared, into, out) =>
+      mostOfShorter(shared, into, out) &&
+      readTwice(into, out) <= TURNED_TWICE_SHARE,
+  )
+  lanePairs()
+  for (const turn of left()) {
+    if (joinsLane(turn)) {
+      seen.add(turn)
+    }
+  }
+  pairTurns(left(), partnerOf, mostOfShorter)
+  lanePairs()
+  for (const turn of left()) {
+    if (!joinsLane(turn)) {
       lanes.push([turn])
     }
   }
@@ -865,15 +924,15 @@ function liftTurns(
   }[] = []
   // the shortest stretch first, so that an inversion nested in another's
   // stretch has the lower lane, as brackets nest, and neither's sides cross
-  const stretchOf = (links: readonly Turn[]) =>
-    links.reduce((least, t) => Math.min(least, t.hi), Infinity) -
-    links.reduce((most, t) => Math.max(most, t.lo), -Infinity)
+  const stretchOf = (links: readonly Turn[]) => {
+    const { from, to } = laneStretch(links)
+    return to.hi - from.lo
+  }
   const shortestFirst = turnLanes(turns).toSorted(
     (a, b) => stretchOf(a) - stretchOf(b),
   )
   for (const both of shortestFirst) {
-    const from = both.reduce((a, b) => (b.lo > a.lo ? b : a))
-    const to = both.reduce((a, b) => (b.hi < a.hi ? b : a))
+    const { from, to } = laneStretch(both)
     // a level over each lane of another stretch this one shares reference with
     const level =
       1 +
@@ -960,7 +1019,9 @@ function liftTurns(
     const turned = [turnedRound(top)]
     // Where a link also skips reference at the stretch's edge, more than
     // TURN_LEG_REACH_PX of it, a low arch, a skip's mark, goes from the
-    // stretch's end over what it skips to the node the link joins
+    // stretch's end over what it skips to the node the link joins. A link in
+    // skips what is before the stretch and a link out what is after it: past the
+    // stretch the other way, the link's walk reads more of it backwards
     const skipOf = (foot: At, end: At) => {
       const far = Math.hypot(
         (foot.x - end.x) * axis.scaleX,
@@ -982,11 +1043,14 @@ function liftTurns(
           ]
         : []
     }
-    for (const { ei, along, loAt, hiAt } of both) {
+    for (const { ei, along, into, lo, hi, loAt, hiAt } of both) {
       curves.set(ei, along ? [top] : turned)
       curves.turnArcs.add(ei)
       curves.turnHeads.set(ei, { lane, top })
-      const skips = [...skipOf(loAt, origin), ...skipOf(hiAt, to.hiAt)]
+      const skips = [
+        ...(into && lo < from.lo ? skipOf(loAt, origin) : []),
+        ...(!into && hi > to.hi ? skipOf(hiAt, to.hiAt) : []),
+      ]
       if (skips.length > 0) {
         curves.turnSkips.set(ei, skips)
       }

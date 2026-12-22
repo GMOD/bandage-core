@@ -15,8 +15,8 @@ import {
   KEPT_TURN_PX,
   TURN_LEVEL_PX,
   TURN_RAIL_GAP_PX,
+  laneStretch,
   turnLanes,
-  turnPartners,
 } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
@@ -223,28 +223,63 @@ test('of two inversions that overlap, each keeps its own two links, whatever ord
   const into2 = { lo: 120, hi: 220, into: true }
   const out2 = { lo: 120, hi: 220, into: false }
   const out1 = { lo: 100, hi: 200, into: false }
-  const partners = turnPartners([into1, into2, out2, out1])
-  expect(partners.get(into1)).toBe(out1)
-  expect(partners.get(into2)).toBe(out2)
+  expect(turnLanes([into1, into2, out2, out1])).toEqual([
+    [into1, out1],
+    [into2, out2],
+  ])
 })
 
 test('a link out that also skips more reference than the stretch is long still pairs with the link in, and links that share little do not', () => {
   const into = { lo: 100, hi: 200, into: true }
   const out = { lo: 100, hi: 1000, into: false }
-  expect(turnPartners([into, out]).get(into)).toBe(out)
+  expect(turnLanes([into, out])).toEqual([[into, out]])
   const apart = { lo: 190, hi: 400, into: false }
-  expect(turnPartners([into, apart]).size).toBe(0)
-  // two links the same way never pair
-  expect(turnPartners([into, { ...into }]).size).toBe(0)
+  expect(turnLanes([into, apart])).toEqual([[into], [apart]])
 })
 
 test('the two links a fold names as one inversion pair before any others', () => {
   const into = { lo: 100, hi: 200, into: true, event: 7 }
   const near = { lo: 100, hi: 200, into: false }
   const named = { lo: 150, hi: 600, into: false, event: 7 }
-  const partners = turnPartners([into, near, named])
-  expect(partners.get(into)).toBe(named)
-  expect(partners.has(near)).toBe(false)
+  expect(turnLanes([into, near, named])[0]).toEqual([into, named])
+})
+
+test('a link of an inversion that leaves part of it out joins its lane and does not shorten it', () => {
+  // arabidopsis Chr4:1.61-2.78 Mb, in kb: one plant of 26 lacks 1,610-1,772
+  const into = { lo: 1610, hi: 2783, into: true }
+  const out = { lo: 1613, hi: 2783, into: false }
+  const lacking = { lo: 1772, hi: 2804, into: false }
+  const lanes = turnLanes([lacking, into, out])
+  expect(lanes).toEqual([[into, out, lacking]])
+  const { from, to } = laneStretch(lanes[0]!)
+  expect([from.lo, to.hi]).toEqual([1613, 2783])
+})
+
+test('an inversion beside deletions keeps its two links from a longer one over it', () => {
+  // rice chr4:14.47-15.33 Mb: eight haplotypes turn 14.94-15.14 and lack
+  // what is each side of it, and one turns the whole
+  const whole = [
+    { lo: 14_471_854, hi: 15_325_593, into: true },
+    { lo: 14_471_854, hi: 15_325_593, into: false },
+  ]
+  const into = { lo: 14_608_679, hi: 15_135_319, into: true }
+  const out = { lo: 14_939_911, hi: 15_330_162, into: false }
+  const lanes = turnLanes([into, ...whole, out])
+  expect(lanes).toHaveLength(2)
+  const { from, to } = laneStretch(lanes.find(l => l.includes(into))!)
+  expect([from.lo, to.hi]).toEqual([14_939_911, 15_135_319])
+})
+
+test('a link left by a pair joins the lane it turns most of before it pairs with a link inside it', () => {
+  // arabidopsis Chr5:12.32-13.05 Mb, in kb
+  const into = { lo: 12_316, hi: 12_991, into: true }
+  const out = { lo: 12_437, hi: 13_051, into: false }
+  const beside = { lo: 12_386, hi: 12_908, into: true }
+  const inside = { lo: 12_799, hi: 12_827, into: false }
+  expect(turnLanes([into, beside, inside, out])).toEqual([
+    [into, out, beside],
+    [inside],
+  ])
 })
 
 test('under stress the lane carries the only heads of the two links, on its flat top, pointing against the reference', () => {

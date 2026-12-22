@@ -2,6 +2,7 @@ import { bpLabel } from '@jbrowse/graph-fold'
 
 import { footBp, isBackbone, readsAsReference } from './anchoredNodes'
 import { haplotypesNamed, linkHaplotypes } from './nodeWidths'
+import { TURNED_TWICE_SHARE } from './util/edgeCurves'
 import { groupBy, pushTo } from './util/groups'
 import { partitionPoint } from './util/partitionPoint'
 
@@ -225,7 +226,9 @@ const breakpointBp = (span: number) => Math.max(200, span / 100)
 // little of it
 const BLOCK_BREAKPOINTS = 10
 
-// Two blocks some walk reads in swapped order, and the walks seen to
+// Two blocks a link over one of them is swapped by, and the walks seen to take
+// that link reading blocks in swapped order, these or, where another swap
+// shares the link, that one's
 interface Swap {
   blocks: SwappedBlocks
   walks: Set<GraphPath>
@@ -274,16 +277,26 @@ function swapsOf(
           at(second.leaves, first.arrives) &&
           walksOf({ back: link, first, second }, blocks)
         if (walks) {
-          // another breakpoint of a swap found already is of that swap
-          const swap = over.get(first) ??
-            over.get(second) ?? { blocks, walks: new Set<GraphPath>() }
-          for (const walk of walks) {
-            swap.walks.add(walk)
-          }
+          // another breakpoint of a swap found already is of that swap, but
+          // each link counts its own walks: others on it may lack its block
+          const known = [first, second]
+            .map(j => over.get(j)?.blocks)
+            .find(
+              b =>
+                b &&
+                at(b.start, start) &&
+                at(b.middle, blocks.middle) &&
+                at(b.end, end),
+            )
           for (const j of [first, second]) {
-            if (!over.has(j)) {
-              over.set(j, swap)
+            const swap = over.get(j) ?? {
+              blocks: known ?? blocks,
+              walks: new Set<GraphPath>(),
             }
+            for (const walk of walks) {
+              swap.walks.add(walk)
+            }
+            over.set(j, swap)
           }
           back.add(link)
         }
@@ -302,13 +315,6 @@ const TURNED_PIECE_SHARE = 1 / 4
 // 170 such joins, some of it at the other 6, and at about half of those with no
 // link the other way
 const TURNED_BOTH_WAYS_SHARE = 1 / 2
-// and where one inversion between the two reads no more than this share twice.
-// The way in joins two ends of the reference and the way out two starts, so a
-// way in past the way out, at either side, is reference read both ways. More of
-// it is a block read backwards somewhere else, as Boxer Tasha has dog
-// chr11:9.80-10.86 Mb before 8.65-9.80 Mb, where the stretch the two links share
-// is the block that is not turned
-const TURNED_TWICE_SHARE = 1 / 10
 
 // The turning joins of `pieced` that are one end of an inversion whose other
 // end is there too, by its own link or through a piece as well
