@@ -1,3 +1,9 @@
+## [35.2.1](https://github.com/GMOD/bandage-core/compare/v35.2.0...v35.2.1) (2026-12-22)
+
+### Bug Fixes
+
+- A folded tube map draws an inverted stretch as one box read backwards, whatever variants it carries, and a gene on the reference's later pass over a node lies on that node's box. The fold judged each run between two SNPs alone, so a haplotype stored in reverse looped back at every SNP, 22 nodes folding to 29, and a 1.5 kb inversion with SNPs was five forward steps under a 1000 bp fold where one without them was a box read backwards. Runs that follow one another right to left are now one inversion, and a walk that reads most of the reference right to left folds as read from its other end. referenceBoxes has a box per pass the reference makes, marked again, which the ruler leaves out ([d3f9b5f](https://github.com/GMOD/bandage-core/commit/d3f9b5ff10d1cdf60573ba15a6047f166ed66d8a))
+
 ## [35.2.0](https://github.com/GMOD/bandage-core/compare/v35.1.1...v35.2.0) (2026-12-22)
 
 ### Features
