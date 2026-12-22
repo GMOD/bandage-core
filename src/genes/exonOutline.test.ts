@@ -196,7 +196,8 @@ describe('exonStretches', () => {
       })
     })
 
-    it('follows a long exon round its bends, but for half its width at each end', () => {
+    // the last corner's piece would stand 11 px past the end, the first's none
+    it('follows a long exon round its bends, but for a corner whose ink would stand past an end', () => {
       expect(
         bent([
           { x: 0, y: 0 },
@@ -205,7 +206,48 @@ describe('exonStretches', () => {
           { x: 290, y: 5 },
           { x: 300, y: 0 },
         ]).hole,
-      ).toBe('M0,0L150,5L300,0')
+      ).toBe('M0,0L20,5L150,5L300,0')
+    })
+
+    // `length` px of a loop of `radius` px, a point every 2 px
+    const loop = (radius: number, length: number) =>
+      Array.from({ length: length / 2 + 1 }, (_, i) => ({
+        x: radius * Math.cos((2 * i) / radius),
+        y: radius * Math.sin((2 * i) / radius),
+      }))
+    const holeOf = (points: { x: number; y: number }[]) =>
+      Array.from(bent(points).hole!.matchAll(/([-\d.]+),([-\d.]+)/g), m => ({
+        x: Number(m[1]),
+        y: Number(m[2]),
+      }))
+
+    it('follows a loop that turns wider than its band is, however short the exon', () => {
+      const exon = loop(60, 70)
+      expect(holeOf(exon)).toHaveLength(exon.length)
+    })
+
+    it('ends flat on a loop that turns tighter than its band is', () => {
+      const hole = holeOf(loop(30, 180))
+      const end = hole.at(-1)!
+      const before = hole.at(-2)!
+      const length = Math.hypot(end.x - before.x, end.y - before.y)
+      const past = (x: number, y: number) =>
+        ((x - end.x) * (end.x - before.x) + (y - end.y) * (end.y - before.y)) /
+        length
+      // the corners of each piece within the band's half-width of the end
+      let along = length
+      for (let i = hole.length - 2; i > 0 && along < 50; i--) {
+        const p = hole[i]!
+        const q = hole[i - 1]!
+        const run = Math.hypot(p.x - q.x, p.y - q.y)
+        const side = {
+          x: (50 * (q.y - p.y)) / run,
+          y: (50 * (p.x - q.x)) / run,
+        }
+        expect(past(p.x + side.x, p.y + side.y)).toBeLessThan(1)
+        expect(past(p.x - side.x, p.y - side.y)).toBeLessThan(1)
+        along += run
+      }
     })
 
     it('gives a stretch of no length a hollow box along x', () => {

@@ -90,24 +90,87 @@ const JOIN_PX = 3 * EXON_LINE_PX
 // exon reads as the same hollow box, the shortest as one of this width inside
 const MIN_HOLE_PX = 3
 
-// A stretch without its corners within `px` on screen of either end, where a
-// stroke twice that wide would fan out round them across its flat end. One
-// shorter than 2 * px is its chord, so its two ends are parallel
+// the unit step from one point of a line in screen px to another
+function heading(a: NodeSegment, b: NodeSegment) {
+  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  return { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
+}
+
+// how far past a flat end the ink before it may stand, in px
+const OVERRUN_PX = 0.5
+
+// Whether a stroke `px` wide each way of a line, both in screen px, stands past
+// the line's flat end at one of its corners: the pieces either side of it end
+// square to themselves, and one turned from the way the line ends reaches ahead
+// by that turn's share of `px`, all of it where the corner's round join does
+function overrunsEnd(
+  line: readonly NodeSegment[],
+  corner: number,
+  px: number,
+  ahead: { x: number; y: number },
+) {
+  const p = line[corner]!
+  const end = line.at(-1)!
+  const back = heading(line[corner - 1]!, p)
+  const on = heading(p, line[corner + 1]!)
+  const sideways = (d: { x: number; y: number }) =>
+    Math.abs(d.x * ahead.y - d.y * ahead.x)
+  const turn =
+    back.x * on.x + back.y * on.y <= 0
+      ? 1
+      : Math.max(sideways(back), sideways(on))
+  const short = (end.x - p.x) * ahead.x + (end.y - p.y) * ahead.y
+  return px * turn - short > OVERRUN_PX
+}
+
+// A line in screen px without the corners within `px` of its end that a stroke
+// twice that wide would stand past it at, the nearest to the end first, as each
+// one dropped turns the way the line ends
+function endedFlat(given: readonly NodeSegment[], px: number) {
+  const line = [...given]
+  let corner: number
+  do {
+    const end = line.at(-1)!
+    const before = line.findLast(p => p.x !== end.x || p.y !== end.y)
+    corner = 0
+    if (before) {
+      const ahead = heading(before, end)
+      let along = 0
+      for (let i = line.length - 2; i > 0 && corner === 0; i--) {
+        along += Math.hypot(
+          line[i + 1]!.x - line[i]!.x,
+          line[i + 1]!.y - line[i]!.y,
+        )
+        if (along >= px) {
+          break
+        }
+        corner = overrunsEnd(line, i, px, ahead) ? i : 0
+      }
+    }
+    if (corner > 0) {
+      line.splice(corner, 1)
+    }
+  } while (corner > 0)
+  return line
+}
+
+// A stretch whose ends a stroke `px` wide each way on screen leaves flat. It
+// follows a bend, and is straight only where the bend turns tighter than the
+// stroke is wide
 function squared(
   stretch: NodeSegment[],
   px: number,
-  scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+  { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
 ) {
-  const total = polylinePx(stretch, scale.scaleX, scale.scaleY)
-  let along = 0
-  return stretch.filter((point, i) => {
-    along += i > 0 ? gapPx(stretch[i - 1]!, point, scale) : 0
-    return (
-      i === 0 ||
-      i === stretch.length - 1 ||
-      (along >= px && total - along >= px)
-    )
+  const at = new Map<NodeSegment, NodeSegment>()
+  const onScreen = stretch.map(point => {
+    const drawn = { x: point.x * scaleX, y: point.y * scaleY }
+    at.set(drawn, point)
+    return drawn
   })
+  return endedFlat(endedFlat(onScreen, px).reverse(), px)
+    .reverse()
+    .map(drawn => at.get(drawn)!)
 }
 
 // A stretch run on `px` further on screen past each end, the way it is going
