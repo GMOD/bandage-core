@@ -27,6 +27,8 @@ interface Bar {
   // each node's offsets along the bar, one per visit, ascending as the bar's
   // visits are
   offsets: Map<string, number[]>
+  // the strand each of those visits reads the node on, WalkVisit's `reversed`
+  strands: Map<string, (boolean | undefined)[]>
   lengths: Map<string, number>
 }
 
@@ -43,19 +45,21 @@ export function rowsNeedingRoutes(rows: WalkRow[]) {
 
 // A row cut from one flank, without visits, or with steps not loaded has no
 // bar to compare
-function barOf(row: WalkRow): Bar | undefined {
+export function barOf(row: WalkRow): Bar | undefined {
   if (!row.complete || !row.visits || needsRoutes(row)) {
     return undefined
   }
   const offsets = new Map<string, number[]>()
+  const strands = new Map<string, (boolean | undefined)[]>()
   const lengths = new Map<string, number>()
-  for (const { node, start, bp } of row.visits) {
+  for (const { node, start, bp, reversed } of row.visits) {
     if (!lengths.has(node)) {
       lengths.set(node, bp)
     }
     pushTo(offsets, node, start)
+    pushTo(strands, node, reversed)
   }
-  return { visits: row.visits, offsets, lengths }
+  return { visits: row.visits, offsets, strands, lengths }
 }
 
 // How far apart two shared stretches may lie and still join, by default a
@@ -140,7 +144,7 @@ interface Run {
   a1: number
   b0: number
   b1: number
-  // 1 forward, -1 backward, 0 while it holds one node
+  // 1 forward, -1 backward, 0 while it holds one node of unstated strand
   dir: number
   step: number
 }
@@ -148,15 +152,20 @@ interface Run {
 // Where a run's lower end lies for a visit before it to carry it on
 const low = (run: Run) => (run.dir === 0 ? run.b0 : run.b1)
 
-// Whether a lower-row visit at `b` carries a run on, and which way
-function continues(run: Run, b: number, len: number, join: number) {
-  if (run.dir >= 0 && b >= run.b1 && b - run.b1 <= join) {
-    return 1
-  }
-  if (run.dir <= 0 && b + len <= low(run) && low(run) - b - len <= join) {
-    return -1
-  }
-  return 0
+// Whether two rows read a node the same way, 1, or opposite ways, -1; 0 where
+// either states no strand
+function turnOf(upper: boolean | undefined, lower: boolean | undefined) {
+  return upper === undefined || lower === undefined
+    ? 0
+    : upper === lower
+      ? 1
+      : -1
+}
+
+// Which way a lower-row visit at `b` that a run can reach carries it on, for
+// a visit of `turn` turnOf: forward before backward where neither says
+function direction(run: Run, b: number, turn: number, join: number) {
+  return run.dir >= 0 && turn >= 0 && b >= run.b1 && b - run.b1 <= join ? 1 : -1
 }
 
 // The first of a node's ascending offsets that a run ending at `end` reaches
@@ -185,8 +194,15 @@ function firstReached(
 // The open runs each lower visit could carry on, as lists in the runs' order:
 // `first[j]` is offset j's first entry, `next` each entry's successor and
 // `owner` its run's index in `open`, -1 ending a list. A run's visits lie in
-// one or two windows of the node's ascending offsets.
-function claimants(open: Run[], offsets: number[], len: number, join: number) {
+// one or two windows of the node's ascending offsets, those `turns` lets run
+// its way.
+function claimants(
+  open: Run[],
+  offsets: number[],
+  turns: number[],
+  len: number,
+  join: number,
+) {
   const first = offsets.map(() => -1)
   const next: number[] = []
   const owner: number[] = []
@@ -203,7 +219,9 @@ function claimants(open: Run[], offsets: number[], len: number, join: number) {
         j < offsets.length && offsets[j]! + len <= end;
         j++
       ) {
-        claim(i, j)
+        if (turns[j]! <= 0) {
+          claim(i, j)
+        }
       }
     }
     if (run.dir >= 0) {
@@ -212,25 +230,32 @@ function claimants(open: Run[], offsets: number[], len: number, join: number) {
         j < offsets.length && offsets[j]! - run.b1 <= join;
         j++
       ) {
-        claim(i, j)
+        if (turns[j]! >= 0) {
+          claim(i, j)
+        }
       }
     }
   }
   return { first, next, owner }
 }
 
-// Every stretch two rows share, each a run of nodes both walk in step, joined
-// across unshared stretches of `join` bp or less in both. Each lower visit
-// carries on the first open run it can that no visit of this step has.
+// Every stretch two rows share, each a run of nodes both walk in step, on the
+// same strands or all on opposite ones, joined across unshared stretches of
+// `join` bp or less in both. Each lower visit carries on the first open run it
+// can that no visit of this step has.
 export function sharedRuns(upper: Bar, lower: Bar, join: number) {
   const runs: Run[] = []
   let open: Run[] = []
-  upper.visits.forEach(({ node, start: a, bp: len }, k) => {
+  upper.visits.forEach(({ node, start: a, bp: len, reversed }, k) => {
     const offsets = lower.offsets.get(node)
     if (offsets && len !== 0) {
       open = open.filter(run => a - run.a1 <= join)
-      const { first, next, owner } = claimants(open, offsets, len, join)
+      const turns = lower.strands
+        .get(node)!
+        .map(strand => turnOf(reversed, strand))
+      const { first, next, owner } = claimants(open, offsets, turns, len, join)
       offsets.forEach((b, j) => {
+        const turn = turns[j]!
         let e = first[j]!
         while (e >= 0 && open[owner[e]!]!.step === k) {
           e = next[e]!
@@ -240,14 +265,14 @@ export function sharedRuns(upper: Bar, lower: Bar, join: number) {
           const fresh = {
             a0: a,
             a1: a + len,
-            b0: b,
-            b1: b + len,
-            dir: 0,
+            b0: turn < 0 ? b + len : b,
+            b1: turn < 0 ? b : b + len,
+            dir: turn,
             step: k,
           }
           runs.push(fresh)
           open.push(fresh)
-        } else if (continues(run, b, len, join) > 0) {
+        } else if (direction(run, b, turn, join) > 0) {
           run.a1 = a + len
           run.b1 = b + len
           run.dir = 1

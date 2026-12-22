@@ -148,12 +148,15 @@ export interface WalkPass {
 }
 
 // A step of a row's bar through a graph node: its bp offset from the bar's
-// start, its bp, and whether the step lies on the reference in the cut
+// start, its bp, whether the step lies on the reference in the cut, and
+// whether it reads the node backwards, undefined where the source states no
+// strand
 export interface WalkVisit {
   node: string
   start: number
   bp: number
   onReference: boolean
+  reversed?: boolean
   unloaded?: true
 }
 

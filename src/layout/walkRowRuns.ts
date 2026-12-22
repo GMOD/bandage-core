@@ -79,7 +79,8 @@ export type WalkRowMeta = Omit<WalkRow, 'runs' | 'visits'>
 /**
  * Each row's visits, row i's at `offsets[i]` up to `offsets[i + 1]`: the
  * node as an index into `names`, its bp offset from the bar's start, its bp,
- * and 1 where the step lies on the reference in the cut
+ * 1 where the step lies on the reference in the cut, and 1 where it reads the
+ * node backwards, 0 forwards and -1 where the source states no strand
  */
 export interface WalkVisitColumns {
   offsets: Uint32Array
@@ -88,6 +89,7 @@ export interface WalkVisitColumns {
   bp: Float64Array
   onReference: Uint8Array
   unloaded: Uint8Array
+  reversed: Int8Array
   names: ArrayLike<string>
 }
 
@@ -420,10 +422,11 @@ class Columns {
   }
 }
 
-// A row per visit, its node, bp offset, bp and two flags, in typed arrays
-// reserved ahead of each row, which keep a big cut's visits out of the heap
+// A row per visit, its node, bp offset, bp, two flags and strand, in typed
+// arrays reserved ahead of each row, which keep a big cut's visits out of the
+// heap
 class VisitColumns {
-  values = Array.from({ length: 5 }, () => new Float64Array(1024))
+  values = Array.from({ length: 6 }, () => new Float64Array(1024))
   length = 0
   offsets = [0]
 
@@ -440,7 +443,14 @@ class VisitColumns {
     }
   }
 
-  push(node: number, start: number, bp: number, on: number, unloaded: number) {
+  push(
+    node: number,
+    start: number,
+    bp: number,
+    on: number,
+    unloaded: number,
+    reversed: number,
+  ) {
     const v = this.values
     const k = this.length++
     v[0]![k] = node
@@ -448,6 +458,7 @@ class VisitColumns {
     v[2]![k] = bp
     v[3]![k] = on
     v[4]![k] = unloaded
+    v[5]![k] = reversed
   }
 
   endRow() {
@@ -496,7 +507,7 @@ function reorder<T extends NumberArray>(
   return out
 }
 
-type NumberArray = Float64Array | Int32Array | Uint8Array
+type NumberArray = Float64Array | Int32Array | Uint8Array | Int8Array
 
 // whether a node is a placeholder, from a table's flags where it has them
 const placeholderOf = (flags: Uint8Array | undefined) => (node: number) =>
@@ -1430,6 +1441,7 @@ export function walkRowRuns(
           len,
           on ? 1 : 0,
           unloaded ? 1 : 0,
+          stepReversed[index]!,
         )
         const placed = !Number.isNaN(lastRef)
         // a node the reference passes both ways has no strand to read a step
@@ -1798,6 +1810,7 @@ function visitColumns(
     bp: visits.reorder(order, 2, float64),
     onReference: visits.reorder(order, 3, uint8),
     unloaded: visits.reorder(order, 4, uint8),
+    reversed: visits.reorder(order, 5, n => new Int8Array(n)),
     names,
   }
 }
@@ -1850,6 +1863,7 @@ function visitsOf(v: WalkVisitColumns, row: number) {
       start: v.start[k]!,
       bp: v.bp[k]!,
       onReference: v.onReference[k] === 1,
+      ...(v.reversed[k]! >= 0 ? { reversed: v.reversed[k] === 1 } : {}),
       ...(v.unloaded[k] === 1 ? { unloaded: true as const } : {}),
     })
   }

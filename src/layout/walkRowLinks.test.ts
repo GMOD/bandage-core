@@ -3,6 +3,7 @@ import { loadGraph } from '../pipeline'
 import { pushAll } from '../util/groups'
 import { maxOf } from '../util/minMax'
 import {
+  barOf,
   sharedRowOrder,
   sharedRuns,
   walkRowBlocks,
@@ -55,6 +56,54 @@ test('a ribbon to a row walking the stretch backwards runs from b0 down to b1', 
   ])
 })
 
+// Two walks over nodes 1 to 5, 1 kb each, as rows over the whole reference
+function ribbonsBetween(reference: string, walk: string) {
+  const cut = walkRows(
+    loadGraph(
+      [
+        'H\tVN:Z:1.1',
+        ...[1, 2, 3, 4, 5].map(n => `S\t${n}\t*\tLN:i:1000`),
+        `W\tR\t0\tchr\t0\t${1000 * reference.match(/\d/g)!.length}\t${reference}`,
+        `W\tA\t1\ta\t0\t${1000 * walk.match(/\d/g)!.length}\t${walk}`,
+      ].join('\n'),
+      'g',
+      { referencePath: 'R#0#chr' },
+    ),
+    undefined,
+    undefined,
+    { visits: true },
+  )!
+  return walkRowLinks([cut.reference, ...cut.rows])
+}
+
+test('a one-node inversion splits the ribbon, its own part backwards', () => {
+  expect(ribbonsBetween('>1>2>3', '>1<2>3')).toEqual([
+    { row: 0, a0: 0, a1: 1000, b0: 0, b1: 1000 },
+    { row: 0, a0: 1000, a1: 2000, b0: 2000, b1: 1000 },
+    { row: 0, a0: 2000, a1: 3000, b0: 2000, b1: 3000 },
+  ])
+})
+
+test('a one-node inversion splits the ribbon as one of two nodes does', () => {
+  expect(ribbonsBetween('>1>2>3>4', '>1<3<2>4')).toEqual([
+    { row: 0, a0: 0, a1: 1000, b0: 0, b1: 1000 },
+    { row: 0, a0: 1000, a1: 3000, b0: 3000, b1: 1000 },
+    { row: 0, a0: 3000, a1: 4000, b0: 3000, b1: 4000 },
+  ])
+})
+
+test('a node both rows walk backwards joins the ribbon forwards', () => {
+  expect(ribbonsBetween('>1<2>3', '>1<2>3')).toEqual([
+    { row: 0, a0: 0, a1: 3000, b0: 0, b1: 3000 },
+  ])
+})
+
+test('two nodes in the other order on the same strands are no inversion', () => {
+  const links = ribbonsBetween('>1>2>3>4', '>1>3>2>4')
+  expect(links.length).toBe(3)
+  expect(links.every(({ b0, b1 }) => b0 < b1)).toBe(true)
+})
+
 test('a row cut from one flank has no ribbons and joins no block', () => {
   const cut = rows(['A#1', 'P#1', 'B#1'])
   expect(cut[1]!.complete).toBe(false)
@@ -103,17 +152,19 @@ function pairwiseOrder(all: WalkRow[]) {
   return order
 }
 
-// A row walking `nodes`, each named by its bp
+// A row walking `nodes`, each named by its bp and negative where walked
+// backwards
 function walking(nodes: number[], o: Partial<WalkRow> = {}): WalkRow {
   let bp = 0
   const visits = nodes.map(node => {
     const visit = {
-      node: String(node),
+      node: String(Math.abs(node)),
       start: bp,
-      bp: node,
+      bp: Math.abs(node),
       onReference: false,
+      reversed: node < 0,
     }
-    bp += node
+    bp += Math.abs(node)
     return visit
   })
   return {
@@ -265,11 +316,16 @@ function runsTestingEveryRun(
   lower: WalkVisit[],
   join: number,
 ) {
-  const continues = (r: (typeof runs)[number], b: number, len: number) => {
+  const continues = (
+    r: (typeof runs)[number],
+    b: number,
+    len: number,
+    turn: number,
+  ) => {
     const low = r.dir === 0 ? r.b0 : r.b1
-    return r.dir >= 0 && b >= r.b1 && b - r.b1 <= join
+    return r.dir >= 0 && turn >= 0 && b >= r.b1 && b - r.b1 <= join
       ? 1
-      : r.dir <= 0 && b + len <= low && low - b - len <= join
+      : r.dir <= 0 && turn <= 0 && b + len <= low && low - b - len <= join
         ? -1
         : 0
   }
@@ -282,22 +338,28 @@ function runsTestingEveryRun(
     step: number
   }[] = []
   let open: typeof runs = []
-  upper.forEach(({ node, start: a, bp: len }, k) => {
-    const visits = lower.filter(v => v.node === node).map(v => v.start)
+  upper.forEach(({ node, start: a, bp: len, reversed }, k) => {
+    const visits = lower.filter(v => v.node === node)
     if (visits.length > 0 && len !== 0) {
       open = open.filter(run => a - run.a1 <= join)
-      for (const b of visits) {
+      for (const { start: b, reversed: strand } of visits) {
+        const turn =
+          reversed === undefined || strand === undefined
+            ? 0
+            : reversed === strand
+              ? 1
+              : -1
         let dir = 0
         const run = open.find(
-          r => r.step !== k && (dir = continues(r, b, len)) !== 0,
+          r => r.step !== k && (dir = continues(r, b, len, turn)) !== 0,
         )
         if (!run) {
           const fresh = {
             a0: a,
             a1: a + len,
-            b0: b,
-            b1: b + len,
-            dir: 0,
+            b0: turn < 0 ? b + len : b,
+            b1: turn < 0 ? b : b + len,
+            dir: turn,
             step: k,
           }
           runs.push(fresh)
@@ -318,15 +380,10 @@ test('the runs two rows share pair each lower visit with the first open run it c
   let seed = 11
   const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
   const pick = (n: number) => Math.floor(rand() * n)
-  const bar = (row: WalkRow) => {
-    const offsets = new Map<string, number[]>()
-    const lengths = new Map<string, number>()
-    for (const { node, start, bp } of row.visits!) {
-      offsets.set(node, [...(offsets.get(node) ?? []), start])
-      lengths.set(node, bp)
-    }
-    return { visits: row.visits!, offsets, lengths }
-  }
+  const unstated = (row: WalkRow): WalkRow => ({
+    ...row,
+    visits: row.visits!.map(({ reversed: _, ...visit }) => visit),
+  })
   const changed = (nodes: number[]) => {
     const out = [...nodes]
     for (let n = pick(5); n > 0; n--) {
@@ -336,7 +393,11 @@ test('the runs two rows share pair each lower visit with the first open run it c
       const after = out.splice(i).slice(r < 0.5 ? piece.length : 0)
       pushAll(
         out,
-        r < 0.25 ? [] : r < 0.5 ? piece.reverse() : [...piece, ...piece],
+        r < 0.25
+          ? []
+          : r < 0.5
+            ? piece.reverse().map(node => -node)
+            : [...piece, ...piece],
       )
       pushAll(out, after)
     }
@@ -349,11 +410,16 @@ test('the runs two rows share pair each lower visit with the first open run it c
       () => sizes[pick(sizes.length)]!,
     )
     const base = Array.from({ length: 1 + pick(6) }, () => unit).flat()
-    const [upper, lower] = [walking(changed(base)), walking(changed(base))]
-    for (const join of [0, pick(40), 1e9]) {
-      expect(sharedRuns(bar(upper), bar(lower), join)).toEqual(
-        runsTestingEveryRun(upper.visits!, lower.visits!, join),
-      )
+    const stated = [walking(changed(base)), walking(changed(base))]
+    for (const [upper, lower] of [
+      stated,
+      [stated[0]!, unstated(stated[1]!)],
+    ] as [WalkRow, WalkRow][]) {
+      for (const join of [0, pick(40), 1e9]) {
+        expect(sharedRuns(barOf(upper)!, barOf(lower)!, join)).toEqual(
+          runsTestingEveryRun(upper.visits!, lower.visits!, join),
+        )
+      }
     }
   }
 })
