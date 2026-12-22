@@ -8,8 +8,9 @@ export type KeyMotifSwatch =
   | { kind: 'skip'; ink: number }
   | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
-  // a node off the reference as the drawing draws one: a piece of tube
-  | { kind: 'tube'; ink: number }
+  // a node off the reference as the drawing draws one: a piece of tube, `px`
+  // along between its round ends where its length says its size
+  | { kind: 'tube'; ink: number; px?: number }
 
 export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
@@ -155,15 +156,15 @@ function lineEndMotif(ink: number, node: number) {
 // draws a node off the reference
 const TUBE_LENGTH_PX = 12
 
-function tubeMotif(ink: number) {
+function tubeMotif(ink: number, px = TUBE_LENGTH_PX) {
   return {
-    width: TUBE_LENGTH_PX + TUBE_PX,
+    width: px + TUBE_PX,
     blocks: [],
     strokes: [
       stroke(
         [
           { x: TUBE_PX / 2, y: 0 },
-          { x: TUBE_PX / 2 + TUBE_LENGTH_PX, y: 0 },
+          { x: TUBE_PX / 2 + px, y: 0 },
         ],
         { ink, width: TUBE_PX, round: true },
       ),
@@ -184,7 +185,7 @@ export const keyMotif = (swatch: KeyMotifSwatch): MotifShape =>
     : swatch.kind === 'turn'
       ? turnMotif(swatch.ink)
       : swatch.kind === 'tube'
-        ? tubeMotif(swatch.ink)
+        ? tubeMotif(swatch.ink, swatch.px)
         : lineEndMotif(swatch.ink, swatch.node)
 
 export type KeyMotif = ReturnType<typeof keyMotif>

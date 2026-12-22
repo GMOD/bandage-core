@@ -431,7 +431,7 @@ test('under compress a 100 kb run off the reference draws at least the loop floo
   expect(compressed).toBeLessThan((await ownDrawn(g, 'auto')) / 3)
 })
 
-test('under the proportional spread a loop a cut fold kept that draws short is a capsule, at least 10 px along and to scale where that is longer, and one longer or with no fold draws its own length', async () => {
+test('under the proportional spread a loop a cut fold kept that draws short is a capsule, at least the length of its size and to scale where that is longer, and one longer or with no fold draws its own length', async () => {
   // 2 kb insertions every 200 kb of 10 Mb of reference: 0.2 px each drawn
   // to scale
   const node = (id: string, length: number, start: number, rank: number) => ({
@@ -484,7 +484,7 @@ test('under the proportional spread a loop a cut fold kept that draws short is a
   }
   const drawnPx = (length: number, reference: number) =>
     length / (keptLoopFloor() * reference)
-  const least = KEPT_CAPSULE.lengthPx
+  const least = KEPT_CAPSULE.sizes[0].lengthPx
   const plain = await drawn(g)
   expect(drawnPx(plain.shortest, plain.reference)).toBeLessThan(least / 2)
   const kept = await drawn({
@@ -556,7 +556,7 @@ test('a kept allele under half the reference it bypasses is laid out as a skip, 
     0,
   )
   expect(arcLength(result.nodePositions.del)).toBeLessThan(
-    keptLoopFloor() * KEPT_CAPSULE.lengthPx * reference,
+    keptLoopFloor() * KEPT_CAPSULE.sizes[0].lengthPx * reference,
   )
 })
 

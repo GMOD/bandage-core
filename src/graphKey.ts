@@ -27,6 +27,7 @@ import {
   sharesKey,
   sharesShortKey,
 } from './graphLabels'
+import { KEPT_CAPSULE } from './layout/keptArches'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import { laneWidthPx, walksRevisit } from './nodeWidths'
 import { panSNMatchesPrefix, panSNSample } from './pansn'
@@ -305,8 +306,9 @@ export function drawnMarks(
     enlarged: false,
     // a kept skip in view drawn as an arch wider than it spans
     enlargedArch: false,
-    // a kept site in view drawn as a capsule longer than its bp
-    enlargedCapsule: false,
+    // the px along of each kept site in view drawn as a capsule longer than
+    // its bp
+    capsulesPx: new Set<number>(),
     hiddenSites: new Map<number, boolean>(),
     nodes: undefined as Set<string> | undefined,
     lanes: view && new Set<number>(),
@@ -370,8 +372,11 @@ export function drawnMarks(
     for (const at of collapsed?.enlarged ?? []) {
       if (inView([at])) {
         marks.enlarged = true
-        marks.enlargedArch ||= at.mark === 'arch'
-        marks.enlargedCapsule ||= at.mark === 'capsule'
+        if (at.capsulePx === undefined) {
+          marks.enlargedArch = true
+        } else {
+          marks.capsulesPx.add(at.capsulePx)
+        }
       }
     }
     for (const { index, common, lines } of batch.hiddenSites ?? []) {
@@ -590,6 +595,16 @@ export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
 // after it name each of the two drawn in view
 export const DRAWN_LARGER = 'Changes drawn larger than scale'
 
+// A size of KEPT_CAPSULE in the key: how much sequence, where "off the
+// reference, under 50 kb" read as how far off it
+export const capsuleText = (k: number) => {
+  const { underBp } = KEPT_CAPSULE.sizes[k]!
+  const size =
+    underBp === Infinity
+      ? `${formatBp(KEPT_CAPSULE.sizes[k - 1]!.underBp)} or more`
+      : `under ${formatBp(underBp)}`
+  return `${size} not in reference`
+}
 export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
@@ -1247,13 +1262,7 @@ export const keyedSiteEncoding = (graph: Graph, o: GraphKeyOptions) =>
   drawnSiteEncoding(graph, o.spec)
 
 // Each channel a fold's site encoding states that a drawn band varies in
-function siteEntries(
-  graph: Graph,
-  o: GraphKeyOptions,
-  // the row for nodes off the reference, and whether the key holds one already
-  offReference: GraphKeyEntry,
-  offKeyed: boolean,
-): GraphKeyEntry[] {
+function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
   const site = keyedSiteEncoding(graph, o)
   const channels = siteStatements(site).flatMap(statement =>
     SITE_CHANNEL_KEYS.filter(
@@ -1275,9 +1284,18 @@ function siteEntries(
   const enlarged = o.marks.enlarged
     ? [
         entry('enlarged', DRAWN_LARGER),
-        // the capsules' row, unless another row for nodes off the reference
-        // names them already
-        ...(o.marks.enlargedCapsule && !offKeyed ? [offReference] : []),
+        // a row for each size of capsule in view
+        ...KEPT_CAPSULE.sizes.flatMap(({ lengthPx }, k) =>
+          o.marks.capsulesPx.has(lengthPx)
+            ? [
+                entry(`capsule${k}`, capsuleText(k), {
+                  kind: 'tube',
+                  ink: REFERENCE_RAMP_ALT_COLOR,
+                  px: lengthPx,
+                }),
+              ]
+            : [],
+        ),
       ]
     : []
   return graph.threadFold
@@ -1985,14 +2003,7 @@ export function graphKey(
   // with an arch drawn wider than it spans, the skips' row stands under the
   // line saying changes are drawn larger than scale, with the
   // capsules'
-  const siteRows = siteEntries(
-    graph,
-    o,
-    offReference('enlarged-off'),
-    [...rampEntries, ...walkEntries].some(
-      e => e.key === 'off' || e.key === 'lift-off',
-    ),
-  )
+  const siteRows = siteEntries(graph, o)
   const archUnder =
     o.marks.enlargedArch && siteRows.some(e => e.key === 'enlarged')
   const sections: GraphKeySection[] = [

@@ -12,20 +12,36 @@ import type { Graph, NodeSegment } from '../types'
 export const KEPT_ARCH = { basePx: 18, risePx: 9 } as const
 
 /**
- * The capsule a small site a cut's fold kept is drawn as: at least `lengthPx`
- * long, and to scale where that is longer, `hangPx` under the reference, each
- * `levelPx` lower where it would come within `gapPx` of the one before it. A
- * site drawn `underPx` or longer keeps the course the layout gives it
+ * The capsule a small site a cut's fold kept is drawn as: at least the
+ * `lengthPx` of its size, the bp of the longest way through it, and to scale
+ * where that is longer, `hangPx` under the reference. One that would come
+ * within `gapPx` of its neighbour is moved along, its links leaning, so that
+ * all hang at one depth. A site drawn `underPx` or longer keeps the course the
+ * layout gives it
  *
  * @category Figures
  */
 export const KEPT_CAPSULE = {
-  lengthPx: 10,
+  sizes: [
+    { underBp: 50_000, lengthPx: 9 },
+    { underBp: Infinity, lengthPx: 18 },
+  ],
   underPx: 38,
   hangPx: 24,
-  levelPx: 12,
   gapPx: 3,
 } as const
+
+// The least length a capsule of `bp` is drawn at
+export const leastCapsulePx = (bp: number) =>
+  (
+    KEPT_CAPSULE.sizes.find(size => bp < size.underBp) ??
+    KEPT_CAPSULE.sizes.at(-1)!
+  ).lengthPx
+
+// Whether a capsule `px` long is drawn at its size's least length, longer than
+// its bp are to scale
+export const isLeastCapsule = (px: number) =>
+  KEPT_CAPSULE.sizes.some(size => size.lengthPx === px)
 
 const ARCH_STEPS = 12
 // the share of the way to its neighbour's middle an arch's base may take

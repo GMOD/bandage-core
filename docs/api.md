@@ -120,7 +120,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `PICK_COLUMN_PX` (`foldedCut`) | The px of the view each column a fold to `auto` picks a site in spans, and the px a reread site's landings span from which it is kept whole |
 | `columnPick(foldBelowBp)` (`foldedCut`) | The pick of a fold to `auto` under `foldBelowBp`, its columns as wide in bp as PICK_COLUMN_PX px of the view the fold was sized for |
 | `KEPT_ARCH` (`layout/keptArches`) | The open arch a skip a cut's fold kept is drawn as where it spans less on screen: `basePx` across its foot, the key's skip glyph's width, rising `risePx` over the reference |
-| `KEPT_CAPSULE` (`layout/keptArches`) | The capsule a small site a cut's fold kept is drawn as: at least `lengthPx` long, and to scale where that is longer, `hangPx` under the reference, each `levelPx` lower where it would come within `gapPx` of the one before it. A site drawn `underPx` or longer keeps the course the layout gives it |
+| `KEPT_CAPSULE` (`layout/keptArches`) | The capsule a small site a cut's fold kept is drawn as: at least the `lengthPx` of its size, the bp of the longest way through it, and to scale where that is longer, `hangPx` under the reference. One that would come within `gapPx` of its neighbour is moved along, its links leaning, so that all hang at one depth. A site drawn `underPx` or longer keeps the course the layout gives it |
 | `specFigureInputs(source, name, spec, genesOf, nodeTable)` (`specFigure`) | What bandage-figure hands `figureSvg`: the laid-out graph and the strip's walk rows, kept and sorted as `rows` says |
 <!-- prettier-ignore-end -->
 <!-- end generated: Figures -->

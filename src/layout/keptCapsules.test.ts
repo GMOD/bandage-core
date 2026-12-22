@@ -51,6 +51,7 @@ const graph: Graph = {
     { from: 'del', to: 'r3' },
   ],
 }
+const [{ lengthPx: SHORT }, { lengthPx: LONG }] = KEPT_CAPSULE.sizes
 const line = (x0: number, x1: number, y = 0): NodeSegment[] => [
   { x: x0, y },
   { x: x1, y },
@@ -71,8 +72,8 @@ const positions = {
 const plan = {
   capsules: new Map([
     ['ins', 20],
-    ['a', KEPT_CAPSULE.lengthPx],
-    ['b', KEPT_CAPSULE.lengthPx],
+    ['a', SHORT],
+    ['b', SHORT],
   ]),
   arches: new Set(['del']),
 }
@@ -94,10 +95,10 @@ test('after layout each kept site is a level capsule hung under the middle of wh
   const out = keptCapsules(graph, positions, new Set(), 1, plan)
   expect(out.ins).toEqual(line(390, 410, KEPT_CAPSULE.hangPx))
   // 30 kb in two nodes: one capsule through both, a's two thirds first
-  expect(out.a![0]).toEqual({ x: 695, y: KEPT_CAPSULE.hangPx })
+  expect(out.a![0]).toEqual({ x: 700 - SHORT / 2, y: KEPT_CAPSULE.hangPx })
   expect(out.a!.at(-1)).toEqual(out.b![0])
-  expect(out.a!.at(-1)!.x).toBeCloseTo(695 + (2 * KEPT_CAPSULE.lengthPx) / 3)
-  expect(out.b!.at(-1)!.x).toBeCloseTo(705)
+  expect(out.a!.at(-1)!.x).toBeCloseTo(700 + SHORT / 6)
+  expect(out.b!.at(-1)!.x).toBeCloseTo(700 + SHORT / 2)
   // the deletion's node at the top of an arch over 750 kb
   expect(out.del).toEqual([
     { x: 750, y: -KEPT_ARCH.risePx },
@@ -109,36 +110,43 @@ test('after layout each kept site is a level capsule hung under the middle of wh
   )
 })
 
-test('capsules that would run into one another hang at levels of their own, and the first level is taken again where there is room', () => {
-  // insertions at 100, 110, 120 and 200 px, each drawn 16 px across
+test('capsules that would run into one another are moved apart along one depth, no further than they need, and one with room stays where it belongs', () => {
+  // insertions at 100, 110, 120 and 200 px
   const starts = [0, 100, 110, 120, 200]
+  const ids = [1, 2, 3, 4].map(k => `i${k}`)
   const refs = starts.map((x, k) =>
     node(`r${k}`, ((starts[k + 1] ?? 1000) - x) * 1000, x * 1000),
   )
   const crowded: Graph = {
     name: 'crowded',
-    nodes: [...refs, ...[1, 2, 3, 4].map(k => node(`i${k}`, 500, 0, k))],
-    edges: [1, 2, 3, 4].flatMap(k => [
-      { from: `r${k - 1}`, to: `r${k}` },
-      { from: `r${k - 1}`, to: `i${k}` },
-      { from: `i${k}`, to: `r${k}` },
+    nodes: [...refs, ...ids.map((id, k) => node(id, 500, 0, k + 1))],
+    edges: ids.flatMap((id, k) => [
+      { from: `r${k}`, to: `r${k + 1}` },
+      { from: `r${k}`, to: id },
+      { from: id, to: `r${k + 1}` },
     ]),
   }
-  const at = Object.fromEntries([
-    ...starts.map((x, k) => [`r${k}`, line(x, starts[k + 1] ?? 1000)]),
-    ...[1, 2, 3, 4].map(k => [`i${k}`, line(0, 1)]),
-  ]) as Record<string, NodeSegment[]>
+  const at = {
+    ...Object.fromEntries(
+      starts.map((x, k) => [`r${k}`, line(x, starts[k + 1] ?? 1000)]),
+    ),
+    ...Object.fromEntries(ids.map(id => [id, line(0, 1)])),
+  }
+  const lengths = [SHORT, LONG, SHORT, SHORT]
   const out = keptCapsules(crowded, at, new Set(), 1, {
-    capsules: new Map([1, 2, 3, 4].map(k => [`i${k}`, KEPT_CAPSULE.lengthPx])),
+    capsules: new Map(ids.map((id, k) => [id, lengths[k]!])),
     arches: new Set(),
   })
-  const { hangPx, levelPx, lengthPx, gapPx } = KEPT_CAPSULE
-  expect(
-    [1, 2, 3, 4].map(k => (out[`i${k}`]![0]!.y - hangPx) / levelPx),
-  ).toEqual([0, 1, 0, 0])
-  // a level apart is clear of the capsule over it, and 20 px along is too
-  expect(levelPx).toBeGreaterThan(NODE_PX)
-  expect(20 - lengthPx - NODE_PX).toBeGreaterThanOrEqual(gapPx)
+  const centre = (id: string) => (out[id]![0]!.x + out[id]!.at(-1)!.x) / 2
+  for (const id of ids) {
+    expect(out[id]![0]!.y).toBe(KEPT_CAPSULE.hangPx)
+  }
+  // side by side about 110, the mean of where the three belong
+  const apart = (SHORT + LONG) / 2 + NODE_PX + KEPT_CAPSULE.gapPx
+  expect(centre('i1')).toBeCloseTo(110 - apart)
+  expect(centre('i2')).toBeCloseTo(110)
+  expect(centre('i3')).toBeCloseTo(110 + apart)
+  expect(centre('i4')).toBeCloseTo(200)
 })
 
 test("a capsule's nodes run left to right as its links do, whichever is listed first, with alleles in place of one another over one stretch", () => {
@@ -200,6 +208,7 @@ test('a kept site the plan leaves keeps its course', () => {
 
 test('a kept site is a capsule only where it draws short, to scale where that is longer than the least capsule, an arch only where it is a deletion by its bp and its own nodes draw under a tube, and a reread site only where it smudges', () => {
   const site = {
+    wayBp: 60_000,
     scalePx: 2,
     ownBp: 60_000,
     spanBp: 0,
@@ -208,9 +217,13 @@ test('a kept site is a capsule only where it draws short, to scale where that is
     rereads: false,
     live: false,
   }
-  const { lengthPx, underPx } = KEPT_CAPSULE
+  const { underPx } = KEPT_CAPSULE
   expect(keptRule({ ...site, ownPx: underPx - 1 })).toEqual({
-    capsulePx: lengthPx,
+    capsulePx: LONG,
+  })
+  // its size is the longest way through it, not the bp of every allele
+  expect(keptRule({ ...site, wayBp: 49_999, ownPx: underPx - 1 })).toEqual({
+    capsulePx: SHORT,
   })
   expect(keptRule({ ...site, ownPx: 25, scalePx: 25 })).toEqual({
     capsulePx: 25,
@@ -241,7 +254,7 @@ test('a kept site is a capsule only where it draws short, to scale where that is
       nodes: SMUDGE_NODES + 1,
       spanPx: 39,
     }),
-  ).toEqual({ capsulePx: lengthPx })
+  ).toEqual({ capsulePx: LONG })
 })
 
 test('a site the drawing without a pick draws is left as laid out, and one the plain fold keeps but the collapse would fold away is an arch or a capsule', () => {
@@ -287,10 +300,9 @@ test('a site the drawing without a pick draws is left as laid out, and one the p
   // drawn as live draws it: no arch, no capsule, its node not left out
   expect(planned.arches.has('wide')).toBe(false)
   expect(planned.capsules.has('wide')).toBe(false)
-  // what live would collapse is an arch or a capsule, here to scale: 120 kb of
-  // 10 Mb across the pane
+  // what live would collapse is an arch or a capsule, here of 120 kb
   expect(planned.arches.has('narrow')).toBe(true)
-  expect(planned.capsules.get('ins')).toBeCloseTo(120_000 * keptPxPerBp(g))
+  expect(planned.capsules.get('ins')).toBe(LONG)
   // read at the reference's scale as drawn, under half the view's, the
   // collapse would fold the 500 kb deletion too, and it is an arch
   const drawn = keptPlan(g, undefined, undefined, keptPxPerBp(g) / 2)

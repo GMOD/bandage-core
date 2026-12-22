@@ -9,7 +9,7 @@ import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
 import { foldedCut } from './foldedCut'
 import { exonStretches } from './genes/exonOutline'
-import { departureTable, offPathText } from './gfa/departures'
+import { departureTable } from './gfa/departures'
 import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
 import { cssAbgr } from './grammar/scale'
@@ -1954,7 +1954,7 @@ const keptSmallSites = (g: Graph): Scene => {
         capsules: Object.fromEntries(
           g.nodes
             .filter(n => n.stable?.rank !== 0)
-            .map(n => [n.id, KEPT_CAPSULE.lengthPx]),
+            .map(n => [n.id, KEPT_CAPSULE.sizes[0].lengthPx]),
         ),
         arches: [],
       },
@@ -2227,7 +2227,7 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(keyLines(500, keptOnly, false)).toEqual([
     '2 variants under 12 bp hidden, 1 in most haplotypes',
   ])
-  // the capsules' row names what they are
+  // a row for the size of capsule in view
   const kept: Graph = { ...SMALL, variantFold: { belowBp: 8, columnBp: 8 } }
   const { layout, batch } = drawn(kept, keptSmallSites(kept))
   const rows = graphKey(kept, layout, {
@@ -2253,23 +2253,26 @@ test('the sites a fold of a graph without walks hid in its region are counted in
   expect(toScale.indexOf('deletion')).toBeGreaterThanOrEqual(0)
   expect(toScale.indexOf('deletion')).toBeLessThan(toScale.indexOf('enlarged'))
   const at = rows.findIndex(e => e.text === DRAWN_LARGER)
-  expect(rows[at + 1]).toEqual({
-    key: 'enlarged-off',
-    text: offPathText('ref chr'),
-    swatch: { kind: 'tube', ink: REFERENCE_RAMP_ALT_COLOR },
-  })
-  // and is not repeated where the position ramp's row names them already
-  const ramped = drawnSpec(kept, {
-    layout: { mode: 'ordered' },
-    nodes: { encoding: { color: { field: 'position' } } },
-  })
-  const rampRows = graphKey(kept, layout, {
-    spec: ramped,
-    marks: { ...drawnMarks([batch]), offReference: true },
-  }).flatMap(sec => sec.entries)
-  expect(rampRows.filter(e => e.text === offPathText('ref chr'))).toEqual([
-    expect.objectContaining({ key: 'off' }),
+  const swatch = { kind: 'tube' as const, ink: REFERENCE_RAMP_ALT_COLOR }
+  const [short, long] = KEPT_CAPSULE.sizes
+  expect(rows.slice(at + 1)).toEqual([
+    {
+      key: 'capsule0',
+      text: 'under 50 kb not in reference',
+      swatch: { ...swatch, px: short.lengthPx },
+    },
   ])
+  // and one for each size in view
+  const both = graphKey(kept, layout, {
+    spec: sceneSpec(kept),
+    marks: {
+      ...drawnMarks([batch]),
+      capsulesPx: new Set([long.lengthPx, short.lengthPx]),
+    },
+  }).flatMap(sec => sec.entries)
+  expect(
+    both.filter(e => e.key.startsWith('capsule')).map(e => e.text),
+  ).toEqual(['under 50 kb not in reference', '50 kb or more not in reference'])
 })
 
 // what a host says outside the key of the nodes and skips a drawing folds

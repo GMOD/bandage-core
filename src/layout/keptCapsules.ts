@@ -4,7 +4,7 @@ import { NODE_PX } from '../grammar/channels'
 import { collapsedNodesAt } from '../levelOfDetail'
 import { rereadSites } from '../rereadSites'
 import { fitOrAssumed, fitRoom } from './fitAssumptions'
-import { KEPT_ARCH, KEPT_CAPSULE } from './keptArches'
+import { KEPT_ARCH, KEPT_CAPSULE, leastCapsulePx } from './keptArches'
 
 import type { Graph, GraphNode, NodeSegment } from '../types'
 import type { FitSize } from './fitAssumptions'
@@ -141,7 +141,8 @@ export interface KeptPlan {
 export function keptRule(site: {
   // the px its own nodes draw along, as the layout floors them
   ownPx: number
-  // the px its bp are to scale
+  // the bp of the longest way through it, and their px to scale
+  wayBp: number
   scalePx: number
   ownBp: number
   spanBp: number
@@ -164,7 +165,7 @@ export function keptRule(site: {
   // a smudge's many nodes, each at the layout's floor, add up to more px than
   // its bp, and were drawn as a knot at chr8:85.6 Mb
   return smudge || site.ownPx < KEPT_CAPSULE.underPx
-    ? { capsulePx: Math.max(KEPT_CAPSULE.lengthPx, site.scalePx) }
+    ? { capsulePx: Math.max(leastCapsulePx(site.wayBp), site.scalePx) }
     : undefined
 }
 
@@ -234,16 +235,22 @@ export function keptPlan(
   const collapsed = collapsedNodesAt(graph, collapsePxPerBp ?? pxPerBp)
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const turning = turningSites(graph)
+  const after = linksAfter(graph)
   for (const site of keptSites(graph, refName)) {
     if (site.nodes.some(id => turning.has(id))) {
       continue
     }
+    const wayBp = capsuleSteps(site.nodes, after).reduce(
+      (sum, ids) => sum + longestBp(ids, byId),
+      0,
+    )
     const rule = keptRule({
       ownPx: site.nodes.reduce(
         (sum, id) => sum + nodePx(byId.get(id)!, pxPerBp),
         0,
       ),
-      scalePx: site.bp * (collapsePxPerBp ?? pxPerBp),
+      wayBp,
+      scalePx: wayBp * (collapsePxPerBp ?? pxPerBp),
       ownBp: site.bp,
       spanBp: site.hi - site.lo,
       spanPx: (site.hi - site.lo) * pxPerBp,
@@ -326,6 +333,41 @@ function capsuleSteps(
   return steps
 }
 
+// The bp of the longest of some nodes
+const longestBp = (
+  ids: readonly string[],
+  byId: ReadonlyMap<string, GraphNode>,
+) => ids.reduce((most, id) => Math.max(most, byId.get(id)!.length), 0)
+
+// Where marks `widths` wide stand clear of one another, each as near where it
+// belongs (`wanted`, ascending) as the rest allow: a run that would overlap is
+// set side by side about the mean of where its marks belong
+function spacedOut(wanted: readonly number[], widths: readonly number[]) {
+  const runs: { from: number; sum: number; count: number }[] = []
+  // each mark's place in a row of all of them side by side
+  const inRow: number[] = []
+  let end = 0
+  for (const [i, x] of wanted.entries()) {
+    inRow.push(end + widths[i]! / 2)
+    end += widths[i]!
+    let run = { from: i, sum: x - inRow[i]!, count: 1 }
+    let before = runs.at(-1)
+    while (before && before.sum / before.count > run.sum / run.count) {
+      run = {
+        from: before.from,
+        sum: before.sum + run.sum,
+        count: before.count + run.count,
+      }
+      runs.pop()
+      before = runs.at(-1)
+    }
+    runs.push(run)
+  }
+  return runs.flatMap(({ from, sum, count }) =>
+    inRow.slice(from, from + count).map(at => at + sum / count),
+  )
+}
+
 /**
  * On a straight drawing of a cut whose fold kept sites to be drawn, each kept
  * site placed after the layout as `plan` (keptPlan) says it is drawn:
@@ -338,7 +380,8 @@ function capsuleSteps(
  *   through its nodes in the order its links take them (capsuleSteps), hung
  *   under the middle of where it lands by its links to the reference, as any
  *   node off it is; its links among its nodes lie inside it, and the drawing
- *   leaves them out. One that would run into its neighbour hangs a level lower
+ *   leaves them out. One that would run into its neighbour is moved along
+ *   (spacedOut)
  *
  * The engine bent such a site's few px of length into rods, flat ovals and
  * V shapes at whole chromosomes. They were drawn as rings of three sizes in
@@ -412,29 +455,21 @@ export function keptCapsules(
       hung.push({ site, middle, px })
     }
   }
-  // where the last capsule hung at each level ends
-  const ends: number[] = []
-  for (const { site, middle, px } of hung.toSorted(
-    (a, b) => a.middle.x - b.middle.x,
-  )) {
-    const half = ((px + NODE_PX) / 2) * perPx
-    const free = ends.findIndex(
-      end => middle.x - half - end >= KEPT_CAPSULE.gapPx * perPx,
-    )
-    const level = free === -1 ? ends.length : free
-    ends[level] = middle.x + half
-    const y =
-      middle.y + (KEPT_CAPSULE.hangPx + level * KEPT_CAPSULE.levelPx) * perPx
+  hung.sort((a, b) => a.middle.x - b.middle.x)
+  const centres = spacedOut(
+    hung.map(({ middle }) => middle.x),
+    hung.map(({ px }) => (px + NODE_PX + KEPT_CAPSULE.gapPx) * perPx),
+  )
+  for (const [i, { site, middle, px }] of hung.entries()) {
+    const y = middle.y + KEPT_CAPSULE.hangPx * perPx
     const steps = capsuleSteps(site.nodes, after)
     // each step as long as its longest node, none under a quarter of an even
     // share, so that a 1 bp node still shows
-    const bps = steps.map(ids =>
-      ids.reduce((most, id) => Math.max(most, byId.get(id)!.length), 0),
-    )
+    const bps = steps.map(ids => longestBp(ids, byId))
     const least = bps.reduce((sum, bp) => sum + bp, 0) / steps.length / 4
     const weights = bps.map(bp => Math.max(bp, least))
     const sum = weights.reduce((total, w) => total + w, 0)
-    let x = middle.x - (px / 2) * perPx
+    let x = centres[i]! - (px / 2) * perPx
     for (const [k, ids] of steps.entries()) {
       const next = x + (weights[k]! / sum) * px * perPx
       for (const id of ids) {

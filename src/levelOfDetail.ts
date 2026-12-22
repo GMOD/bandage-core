@@ -6,7 +6,7 @@ import {
 } from './anchoredNodes'
 import { departureTails } from './gfa/departures'
 import { NODE_PX } from './grammar/channels'
-import { KEPT_ARCH, KEPT_CAPSULE } from './layout/keptArches'
+import { KEPT_ARCH, isLeastCapsule } from './layout/keptArches'
 import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
 import { isPicked } from './pickedFold'
@@ -94,12 +94,19 @@ export interface SkipAllele {
   bp: number
 }
 
+// A kept site drawn larger than its scale, at the mean of its feet: as a
+// KEPT_CAPSULE, by its px along, or an arch without
+export interface Enlarged {
+  x: number
+  y: number
+  capsulePx?: number
+}
+
 export interface Fold {
   sites: Site[]
   // where each site a cut's fold kept (Graph.variantFold) is drawn larger
-  // than its scale, the mean of its feet, and which mark it is: a KEPT_CAPSULE
-  // or an arch
-  enlarged?: readonly { x: number; y: number; mark: 'capsule' | 'arch' }[]
+  // than its scale
+  enlarged?: readonly Enlarged[]
   // each skip allele by its links, those between its nodes too
   skipAlleles: ReadonlyMap<number, SkipAllele>
   shortSkips: ReadonlyMap<number, ShortSkip>
@@ -724,7 +731,7 @@ function foldOf(
   const edges = new Set<number>()
   const siteOf = new Map<string, Site>()
   const sites: Site[] = []
-  const enlarged: { x: number; y: number; mark: 'capsule' | 'arch' }[] = []
+  const enlarged: Enlarged[] = []
   const keptArches = new Set(keptSites?.arches)
   const joined = new Map<number, SkipAllele>()
   for (const unit of units) {
@@ -768,13 +775,13 @@ function foldOf(
             ? ('arch' as const)
             : undefined
     if (kept && feet.length > 0) {
-      // a capsule longer than the least one is drawn to scale
-      const larger =
-        kept === 'arch'
-          ? keptSpanBp * pxPerBp < KEPT_ARCH.basePx
-          : capsulePx !== undefined && capsulePx <= KEPT_CAPSULE.lengthPx
-      if (larger) {
-        enlarged.push({ ...mean(feet), mark: kept })
+      if (capsulePx === undefined) {
+        if (keptSpanBp * pxPerBp < KEPT_ARCH.basePx) {
+          enlarged.push(mean(feet))
+        }
+      } else if (isLeastCapsule(capsulePx)) {
+        // one longer than the least of its size is drawn to scale
+        enlarged.push({ ...mean(feet), capsulePx })
       }
     }
     if (
