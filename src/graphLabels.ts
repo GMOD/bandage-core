@@ -893,6 +893,16 @@ function spanDecimals(least: number, most: number, per: number) {
   )
 }
 
+// What a host says of a graph with Graph.walkOverlaps
+export function walkOverlapsText({
+  walks,
+  largestBp,
+}: NonNullable<Graph['walkOverlaps']>) {
+  const [cross, them] =
+    walks === 1 ? ['walk crosses', 'it'] : ['walks cross', 'them']
+  return `${groupDigits(walks)} ${cross} links whose segments overlap by up to ${formatBp(largestBp)}, so lengths and positions along ${them} count the shared sequence twice`
+}
+
 export function formatBpSpan(least: number, most: number) {
   const low = formatBp(least)
   const high = formatBp(most)

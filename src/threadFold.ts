@@ -1494,7 +1494,11 @@ export function foldThreads(
     const events = threadEvents(kept, tracks, folded)
     return {
       folded: true,
-      graph: { ...folded, threadEvents: events },
+      graph: {
+        ...folded,
+        ...(graph.walkOverlaps ? { walkOverlaps: graph.walkOverlaps } : {}),
+        threadEvents: events,
+      },
       events,
       walks: tracks.map(({ name, haplotype, start, end }) => ({
         name,

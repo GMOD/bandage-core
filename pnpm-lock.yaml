@@ -12,8 +12,8 @@ importers:
         specifier: ^7.4.1
         version: 7.4.1
       '@gmod/gfa':
-        specifier: ^1.1.0
-        version: 1.1.0
+        specifier: ^1.2.0
+        version: 1.2.0
       '@gmod/gfa-tabix':
         specifier: ^14.4.0
         version: 14.4.0
@@ -245,8 +245,8 @@ packages:
     resolution: {integrity: sha512-DD8M/4j/9e+9c01smho6pGipohFSgi0BEv9Rp3/YOTnoT/vIhBmSq5A5V3yXDtytwpZrjMRPmwHLJrKfssVSFA==}
     engines: {node: '>=20'}
 
-  '@gmod/gfa@1.1.0':
-    resolution: {integrity: sha512-Vpza0jyB/2ByWamj8w0XhMuuV6Ba9gppqzdbKCzazQZF2B6cfF9J6XQYVh+2tsVSF8FehcQei/lcs/7D0RcPgw==}
+  '@gmod/gfa@1.2.0':
+    resolution: {integrity: sha512-E68MnmRId2wj7ePBtWmQn0blj2T3gt3AtoSRe/W6LKEuONmDSHuUcafvGZpn7TWY/YF49iggQXcUByrj8SIEHg==}
 
   '@gmod/shared-read-cache@2.1.0':
     resolution: {integrity: sha512-AyiUt0hiEGl7lWc1fuigbXR/RToIw3h72dalaRoSNau9WL9ux9rEfkcsXDYTgSDudehfAEQac1jTvn2zrfnELQ==}
@@ -1475,7 +1475,7 @@ snapshots:
       '@gmod/shared-read-cache': 2.1.0
       generic-filehandle2: 2.7.1
 
-  '@gmod/gfa@1.1.0': {}
+  '@gmod/gfa@1.2.0': {}
 
   '@gmod/shared-read-cache@2.1.0': {}
 

@@ -41,6 +41,13 @@ test('a fallback on a key the spec leaves unset is a default, whatever its code'
   ).toBe('default')
 })
 
+test("a fallback on the graph's file keeps its level where the spec states no file", () => {
+  expect(fallbackOf({}, 'data.url', 'overlaps-ignored', 'has')).toMatchObject({
+    level: 'unhonoured',
+    stated: null,
+  })
+})
+
 test('every code is a kebab-case word', () => {
   for (const code of Object.keys(FALLBACK_CODES)) {
     expect(code).toMatch(/^[a-z]+(-[a-z]+)*$/)

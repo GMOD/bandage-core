@@ -271,6 +271,11 @@ export interface Graph {
   // the graph, not one running out of the cut (foldVariants' `wholeBubbles`),
   // save on a segment of a moved component (`GraphNode.moved`)
   wholeBubbles?: boolean
+  // set where walks cross links whose segments share sequence, an L line's
+  // overlap: how many walks do, and the most bp two segments share. Walks are
+  // placed by their segments' whole lengths, so each such walk's length and
+  // the positions along it count the shared bp twice
+  walkOverlaps?: { walks: number; largestBp: number }
   // set where a node's depth is one its file states, a dp/DP tag or an
   // RC/FC/KC count over its length, and not a count of the walks through it
   depthStated?: boolean

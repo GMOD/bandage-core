@@ -525,6 +525,7 @@ export type { KeyCorner, KeyCornerBox, KeyFrame } from './keyColumn'
 export {
   LABEL_DEFAULTS,
   formatBp,
+  walkOverlapsText,
   labelledNodeLengths,
   labelledNodeShares,
 } from './graphLabels'

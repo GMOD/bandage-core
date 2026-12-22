@@ -52,6 +52,35 @@ test('ids that are not plain decimal, undeclared segments and CRLF', () => {
   )
 })
 
+const overlapped = (...walks: string[]) =>
+  gfaGraph(
+    gfa(
+      ['a', 'b', 'c', 'd'].map(name => `S\t${name}\t*\tLN:i:1000`),
+      'L\ta\t+\tb\t+\t500M',
+      'L\tb\t+\tc\t+\t0M',
+      'L\td\t-\tc\t-\t70M',
+      'L\tc\t+\td\t+\t900M',
+      'L\ta\t+\td\t+\t*',
+      walks,
+    ),
+  ).walkOverlaps
+
+test('a graph counts the walks that cross an overlapping link, read either way round, and the most bp its first statement shares', () => {
+  expect(
+    overlapped(
+      'W\tref\t0\tchr1\t0\t2500\t>a>b>c>d',
+      'W\talt\t1\tc1\t0\t1500\t>a>d',
+      'P\tback\td-,c-\t*',
+    ),
+  ).toEqual({ walks: 2, largestBp: 500 })
+  expect(overlapped('P\tback\td-,c-\t*')).toEqual({ walks: 1, largestBp: 70 })
+})
+
+test('overlaps no walk crosses go uncounted, as on an assembly graph without walks', () => {
+  expect(overlapped()).toBeUndefined()
+  expect(overlapped('W\talt\t1\tc1\t0\t1500\t>a>d>b')).toBeUndefined()
+})
+
 test('an rGFA keeps its stable coordinates', () => {
   expectSameGraph(readFileSync('test_data/ecoli_rgfa_slice.gfa', 'utf8'))
   expectSameGraph(

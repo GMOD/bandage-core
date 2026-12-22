@@ -30,6 +30,7 @@ export const FALLBACK_CODES = {
   'mode-unavailable': 'unhonoured',
   'log-from-zero': 'unhonoured',
   'step-undrawn': 'unhonoured',
+  'overlaps-ignored': 'unhonoured',
   'mode-inapplicable': 'inapplicable',
   'engine-inapplicable': 'inapplicable',
   'needs-fold': 'inapplicable',
@@ -54,6 +55,10 @@ export const FALLBACK_CODES = {
 } as const satisfies Record<string, FallbackLevel>
 
 export type FallbackCode = keyof typeof FALLBACK_CODES
+
+// What the graph's file holds that no drawing of it honours, whichever keys
+// the spec states: a host may pass the graph beside a spec with no data.url
+const OF_THE_FILE: readonly FallbackCode[] = ['overlaps-ignored']
 
 export const isFallbackCode = (code: string): code is FallbackCode =>
   Object.hasOwn(FALLBACK_CODES, code)
@@ -94,7 +99,10 @@ export function fallbackOf(
   return {
     path,
     code,
-    level: stated === undefined ? 'default' : FALLBACK_CODES[code],
+    level:
+      stated === undefined && !OF_THE_FILE.includes(code)
+        ? 'default'
+        : FALLBACK_CODES[code],
     stated: stated ?? null,
     drew,
     reason,

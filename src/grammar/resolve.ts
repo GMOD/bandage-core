@@ -2,6 +2,7 @@ import { ONE_WIDTH_NOTE_TEXT } from '@gmod/gfa-tabix/text'
 
 import { isBackbone } from '../anchoredNodes'
 import { parseRegion } from '../gbzCut'
+import { walkOverlapsText } from '../graphLabels'
 import {
   COUNT_LANE_LOG_PX,
   COUNT_LANE_PX,
@@ -904,6 +905,20 @@ export function walkNamesMatched(walks: readonly WalkSpec[], graph: Graph) {
   return { walks: matched, fallbacks: context.fallbacks }
 }
 
+// Overlaps the graph's links state, which no layout takes off a walk
+function overlapsIgnored({ graph, spec }: Context) {
+  return graph.walkOverlaps
+    ? [
+        fallbackOf(
+          spec,
+          'data.url',
+          'overlaps-ignored',
+          `has overlapping links: ${walkOverlapsText(graph.walkOverlaps)}`,
+        ),
+      ]
+    : []
+}
+
 // A host may hand a tag-anchored graph its assembly's name as data.reference
 function anchorFallback(
   { graph, spec }: Context,
@@ -1089,6 +1104,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
     ...anchorFallback(context, 'data.reference', 'drawn'),
     ...anchorFallback(context, 'layout.along', 'laid out'),
     ...matched.fallbacks,
+    ...overlapsIgnored(context),
     ...(graph.foldRefusal !== undefined && fold >= 0
       ? [
           fallbackOf(

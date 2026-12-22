@@ -331,6 +331,8 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'pass-unmatched':
     'a `walks[].passes[].pass` past the passes the walk makes, or a pass by span that takes no step of the walk',
   'gene-unmatched': 'a `genes.data.names` name no gene read has',
+  'overlaps-ignored':
+    'a graph whose walks cross links with an overlap, as `L a + b + 55M` states: the shared sequence counts twice in lengths and positions along those walks',
   'fold-nothing':
     'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp',
   'column-unheld': 'a node field no node of `data.nodes` has',

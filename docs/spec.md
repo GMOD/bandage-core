@@ -659,7 +659,8 @@ A fallback is `{ path, code, level, stated, drew, reason }`:
 - `level`: `inapplicable`, a stated key this drawing has no use for, as another
   layout mode's or one whose own part is off; `unhonoured`, a stated key this
   graph cannot draw as stated, as a name that matches nothing; `default`, what
-  the graph decided for a key left unset, whatever the code
+  the graph decided for a key left unset, whatever the code, except
+  `overlaps-ignored`, which is about the graph's file and stays `unhonoured`
 - `stated`: the value the spec gave, `null` for a key left unset
 - `drew`: what was drawn in its place, `null` where nothing was
 - `reason`: a sentence for a reader, which follows the path:
@@ -681,6 +682,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `site-unmatched` | `unhonoured` | a fold step's `sites` span the fold made no site at, or its `sites` on a graph without walks |
 | `pass-unmatched` | `unhonoured` | a `walks[].passes[].pass` past the passes the walk makes, or a pass by span that takes no step of the walk |
 | `gene-unmatched` | `unhonoured` | a `genes.data.names` name no gene read has |
+| `overlaps-ignored` | `unhonoured` | a graph whose walks cross links with an overlap, as `L a + b + 55M` states: the shared sequence counts twice in lengths and positions along those walks |
 | `fold-nothing` | `unhonoured` | a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp |
 | `column-unheld` | `unhonoured` | a node field no node of `data.nodes` has |
 | `walks-unloaded` | `unhonoured` | a node field of the one walk, sample or haplotype stepping on a node, on a cut that did not load every step of every walk |

@@ -4,6 +4,8 @@ import path from 'node:path'
 import { hollowByHaplotype, hollowWalks } from '@gmod/gfa-tabix'
 
 import { resolveGraphSpec } from '../grammar/resolve'
+import { walkOverlapsText } from '../graphLabels'
+import { transformedGraph } from '../graphTransform'
 import { loadGraph } from '../pipeline'
 import { specFigureInputs } from '../specFigure'
 import {
@@ -522,6 +524,25 @@ function warningsOf(spec: GraphSpec, gfa = FIVE_WALKS) {
   const { fallbacks } = resolveGraphSpec(spec, graph)
   return fallbackWarnings(fallbacks, graph, 'toy.gfa')
 }
+
+test('walks over overlapping links are warned of, with or without a data.url, folded or not, and overlaps no walk crosses are not', () => {
+  const overlapping = FIVE_WALKS.replace('0M', '1M')
+  const warning =
+    'data.url has overlapping links: 5 walks cross links whose segments overlap by up to 1 bp, so lengths and positions along them count the shared sequence twice'
+  expect(warningsOf({}, overlapping)).toEqual([warning])
+  expect(warningsOf({ data: GFA }, overlapping)).toEqual([warning])
+  expect(warningsOf({}, FIVE_WALKS)).toEqual([])
+  expect(
+    warningsOf({}, overlapping.split('\n').slice(0, 3).join('\n')),
+  ).toEqual([])
+  const fold: GraphSpec = { transform: [{ type: 'fold', threshold: 100 }] }
+  const folded = transformedGraph(loadGraph(overlapping, 'toy.gfa'), fold)
+  expect(folded.threadFold).toBeDefined()
+  expect(folded.walkOverlaps).toEqual({ walks: 5, largestBp: 1 })
+  expect(walkOverlapsText({ walks: 1, largestBp: 55 })).toBe(
+    '1 walk crosses links whose segments overlap by up to 55 bp, so lengths and positions along it count the shared sequence twice',
+  )
+})
 
 test('a walk name no walk has is warned of once, in one line with the walks the graph does have, where a second line repeated it', () => {
   expect(warningsOf({ walks: [{ name: 'EUR1#1' }, { name: 'NOPE' }] })).toEqual(

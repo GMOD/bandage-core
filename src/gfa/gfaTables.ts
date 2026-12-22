@@ -185,6 +185,44 @@ function walkTables(gfa: Gfa, renumbered: Int32Array) {
   }
 }
 
+// The walks that cross a link whose two segments share sequence, and the most
+// bp two of them share; undefined where none does. A link stated twice has the
+// overlap of its first L line, the one drawn (graphTables.ts distinctLinks)
+function overlapsWalked({ links, paths, segments }: Gfa) {
+  const crossing = (from: number, to: number, strands: number) => {
+    const leaves = 2 * from + (strands & 1)
+    const enters = 2 * to + (strands & 2 ? 0 : 1)
+    return (
+      Math.min(leaves, enters) * 2 * segments.count + Math.max(leaves, enters)
+    )
+  }
+  const overlaps = new Map<number, number>()
+  if (links.overlaps.some(bp => bp > 0)) {
+    links.overlaps.forEach((bp, i) => {
+      const key = crossing(links.from[i]!, links.to[i]!, links.strands[i]!)
+      if (!overlaps.has(key)) {
+        overlaps.set(key, bp)
+      }
+    })
+  }
+  let walks = 0
+  let largestBp = 0
+  if (overlaps.size > 0) {
+    paths.steps.forEach((steps, p) => {
+      const reversed = paths.reversed[p]!
+      let largest = 0
+      for (let s = 1; s < steps.length; s++) {
+        const strands = (reversed[s - 1] ? 1 : 0) | (reversed[s] ? 2 : 0)
+        const key = crossing(steps[s - 1]!, steps[s]!, strands)
+        largest = Math.max(largest, overlaps.get(key) ?? 0)
+      }
+      walks += largest > 0 ? 1 : 0
+      largestBp = Math.max(largestBp, largest)
+    })
+  }
+  return walks > 0 ? { walks, largestBp } : undefined
+}
+
 /**
  * The tables a GFA stands for, read by
  * [@gmod/gfa](https://github.com/GMOD/gfa-js): the shape a walk file's region
@@ -210,6 +248,7 @@ export function gfaTables(source: string | Uint8Array): GfaTables {
     }
   })
   const revisited = gfa.header[REVISITED_TAG]
+  const walkOverlaps = overlapsWalked(gfa)
   return {
     nodes: {
       names: Array.from(order, row => segmentName(gfa, row)),
@@ -223,6 +262,7 @@ export function gfaTables(source: string | Uint8Array): GfaTables {
     walks,
     departures: departureTable(),
     ...(gfa.header[WHOLE_BUBBLES_TAG] === 1 ? { wholeBubbles: true } : {}),
+    ...(walkOverlaps ? { walkOverlaps } : {}),
     revisited: statedRevisited(revisited, () =>
       revisitedCount(
         walks.names.map((name, p) => ({

@@ -47,5 +47,6 @@ export function bubbleSubgraph(graph: Graph, segmentIds: string[]): Graph {
     referencePath: graph.referencePath,
     revisited: graph.revisited,
     ...(graph.depthStated ? { depthStated: true } : {}),
+    ...(graph.walkOverlaps ? { walkOverlaps: graph.walkOverlaps } : {}),
   }
 }

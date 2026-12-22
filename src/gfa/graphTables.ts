@@ -105,6 +105,8 @@ export interface GraphTables {
 export type GfaTables = GraphTables & {
   // the header's WHOLE_BUBBLES_TAG, which an anchored cut states
   wholeBubbles?: boolean
+  // which walks cross overlapping links, as Graph.walkOverlaps
+  walkOverlaps?: Graph['walkOverlaps']
   nodes: {
     depths?: Float64Array
     frequencies?: Float64Array
@@ -431,6 +433,7 @@ export function graphFromTables(
     revisited,
     gaps,
     wholeBubbles,
+    walkOverlaps,
   }: GfaTables,
   name = 'Imported GFA',
 ): Graph {
@@ -732,6 +735,7 @@ export function graphFromTables(
     anchoredBy: nodes.some(node => node.stable) ? 'tags' : undefined,
     revisited,
     ...(wholeBubbles ? { wholeBubbles } : {}),
+    ...(walkOverlaps ? { walkOverlaps } : {}),
     ...(depthStated ? { depthStated } : {}),
     ...(departures.names.length > 0 ? { departures } : {}),
     ...(gaps && gaps.names.length > 0 ? { gaps: graphGaps(gaps, ids) } : {}),
