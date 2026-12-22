@@ -231,6 +231,30 @@ test('a walk lifted alone with a stated value is that one colour', () => {
   expect(encodingStops(ref!.encoding)[0]!.color).toBe('rgb(170, 187, 204)')
 })
 
+test.each([
+  ['#ff0000ff', 'rgb(255, 0, 0)'],
+  ['#f00f', 'rgb(255, 0, 0)'],
+  ['rgb(255, 0, 0)', 'rgb(255, 0, 0)'],
+  ['hsl(0, 100%, 50%)', 'rgb(255, 0, 0)'],
+  ['#ff000080', `rgba(255, 0, 0, ${128 / 255})`],
+])(
+  'a walk stated as %s is keyed in the colour its lane draws',
+  (value, css) => {
+    const [alt] = walkLift(
+      walks,
+      drawnSpec(walks, {
+        walks: [{ name: 'alt#1#chr', encoding: { color: { value } } }],
+        data: { region: 'chr:0-9' },
+      }),
+    )!.walks
+    expect(alt!.encoding).toMatchObject({ field: 'walk', value })
+    expect([...new Set(alt!.colors.values())]).toEqual([
+      encodingStops(alt!.encoding)[0]!.abgr,
+    ])
+    expect(encodingStops(alt!.encoding).map(s => s.color)).toEqual([css])
+  },
+)
+
 test('a walk states where its stretch sits on its own contig, from its record', () => {
   const lift = walkLift(
     walks,

@@ -1,3 +1,4 @@
+import { cssAbgr } from './cssColor'
 import {
   REFERENCE_RAMP_LIGHTNESS,
   REFERENCE_RAMP_SATURATION,
@@ -5,8 +6,11 @@ import {
 } from './referenceRampCss'
 import {
   REFERENCE_RAMP_ALT_COLOR,
+  abgrAlpha,
+  abgrBlue,
+  abgrGreen,
+  abgrRed,
   hslToRgb,
-  opaqueAbgr,
   packAbgr,
 } from './renderer/colorBits'
 
@@ -104,16 +108,13 @@ const isField = (v: unknown): v is WalkField =>
 const isScheme = (v: unknown): v is WalkScheme =>
   WALK_SCHEMES.some(s => s.value === v)
 
-// A hex colour, #rgb or #rrggbb, as rgb 0-255
-export function hexRgb(hex: unknown): [number, number, number] | undefined {
-  const digits =
-    typeof hex === 'string' && /^#([0-9a-f]{3}){1,2}$/i.test(hex)
-      ? hex.length === 4
-        ? hex.slice(1).replaceAll(/./g, '$&$&')
-        : hex.slice(1)
-      : ''
-  const at = (i: number) => Number.parseInt(digits.slice(i, i + 2), 16)
-  return digits ? [at(0), at(2), at(4)] : undefined
+const statedColor = (value: unknown) =>
+  typeof value === 'string' ? cssAbgr(value) : undefined
+
+function cssOf(ink: number) {
+  const rgb = [abgrRed(ink), abgrGreen(ink), abgrBlue(ink)].join(', ')
+  const alpha = abgrAlpha(ink)
+  return alpha === 255 ? `rgb(${rgb})` : `rgba(${rgb}, ${alpha / 255})`
 }
 
 // A stated field, scheme or value this build does not have reads as unset
@@ -136,7 +137,7 @@ export function resolveEncoding(
       : askedScheme
     : family
   const round = Math.floor(picked / FAMILIES.length) % SHADES.length
-  return hexRgb(askedValue)
+  return statedColor(askedValue) !== undefined
     ? { field: 'walk', scheme, value: askedValue }
     : flatField(field) && scheme === family && round > 0
       ? { field, scheme, shade: SHADES[round] }
@@ -287,14 +288,15 @@ export function schemeColor(scheme: WalkScheme, t: number, darkest?: number) {
 // reference for `reference`
 export function encodedColor(encoding: WalkEncoding, t?: number) {
   const { field, scheme, value, darkest, shade = BASE_T } = encoding
-  const rgb = hexRgb(value)
-  return rgb
-    ? opaqueAbgr(rgb)
-    : flatField(field)
+  const stated = statedColor(value)
+  return (
+    stated ??
+    (flatField(field)
       ? schemeColor(scheme, shade)
       : t === undefined
         ? NO_VALUE_COLOR
-        : schemeColor(scheme, along(encoding, t), darkest)
+        : schemeColor(scheme, along(encoding, t), darkest))
+  )
 }
 
 export const NO_VALUE_COLOR = REFERENCE_RAMP_ALT_COLOR
@@ -307,15 +309,9 @@ export function encodingStops(encoding: WalkEncoding) {
     color: schemeCss(scheme, t, darkest),
     abgr: schemeColor(scheme, t, darkest),
   })
-  const rgb = hexRgb(value)
-  return rgb
-    ? [
-        {
-          offset: 0,
-          color: `rgb(${rgb.join(', ')})`,
-          abgr: opaqueAbgr(rgb),
-        },
-      ]
+  const stated = statedColor(value)
+  return stated !== undefined
+    ? [{ offset: 0, color: cssOf(stated), abgr: stated }]
     : flatField(field)
       ? [stop(0, shade)]
       : Array.from({ length: 7 }, (_, i) => stop(i / 6, along(encoding, i / 6)))
