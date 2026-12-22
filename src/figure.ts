@@ -145,6 +145,11 @@ export interface FigureOptions {
     rowGenes?: Map<string, RowGene[]>
     rowGeneGaps?: GeneGaps
   }
+  // the graph before the spec's `transform`, as laidOutGraph returns it, which
+  // the strip is read off: a graph folded to threads holds a path per thread,
+  // each without the sites the fold hid. Unset, the strip is read off the
+  // graph drawn
+  whole?: Graph
   abridged?: KeyedAbridged
 }
 
@@ -462,8 +467,8 @@ function settled<P, T>(
 /**
  * An SVG file of the drawing, with highlighted haplotypes, a panel per
  * haplotype, genes, a key and, under a layout that draws nodes, the walk rows
- * the spec's `rows.show` asks for, read off the graph unless a host hands its
- * own as `walkStrip`
+ * the spec's `rows.show` asks for, read off the graph, or off `whole` where the
+ * graph is a `transform`'s, unless a host hands its own as `walkStrip`
  *
  * @category Figures
  */
@@ -515,7 +520,7 @@ export function figureSvg(
   const strip =
     o.walkStrip ??
     (drawsNodes && !o.view
-      ? specWalkStrip(graph, spec, region, genes)
+      ? specWalkStrip(o.whole ?? graph, spec, region, genes)
       : undefined)
   const stripGenes = genesShown ? strip?.rowGenes : undefined
   const pins: GenePin[] =

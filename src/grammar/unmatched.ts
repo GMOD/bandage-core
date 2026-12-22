@@ -10,7 +10,9 @@ import type { GraphSpec } from './spec.ts'
 export const haplotypeNamed = (name: string) =>
   pathOrigin(name).name.split('#').slice(0, 2).join('#')
 
-const pathNames = (graph: Graph) => (graph.paths ?? []).map(path => path.name)
+// Every walk a graph's paths hold, a thread's or a route's members among them
+const pathNames = (graph: Graph) =>
+  (graph.paths ?? []).flatMap(path => [path.name, ...(path.members ?? [])])
 
 const rowsDrawn = (spec: GraphSpec) =>
   spec.rows?.show === true || spec.layout?.mode === ROWS_MODE

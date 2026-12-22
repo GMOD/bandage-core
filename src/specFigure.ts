@@ -27,17 +27,23 @@ export async function specFigureInputs(
     Promise.resolve(undefined),
   nodeTable?: NodeTable,
 ) {
-  const { graph, layout } = await laidOutGraph(source, name, spec, nodeTable)
+  const { graph, whole, layout } = await laidOutGraph(
+    source,
+    name,
+    spec,
+    nodeTable,
+  )
   const genes = await genesOf(graph)
   const options: FigureOptions = {
     spec,
     walkStrip: specWalkStrip(
-      graph,
+      whole,
       spec,
       figureRegion(spec),
       shownGenes(genes, spec),
     ),
     genes,
+    whole,
   }
   return { graph, layout, options }
 }

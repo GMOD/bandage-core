@@ -1597,8 +1597,9 @@ function checkLayout(mode: string) {
 /**
  * The graph and the layout a graph spec asks for, from GFA text or a region
  * read from a walk file, its `transform` run before layout, to pass to
- * `figureSvg` or `figureData`. It throws an error for a spec the grammar does
- * not read and a `layout.mode` that draws no nodes
+ * `figureSvg` or `figureData`, and as `whole` the graph before its
+ * `transform`, whose walks `figureSvg` measures walk rows on. It throws an error
+ * for a spec the grammar does not read and a `layout.mode` that draws no nodes
  *
  * A graph laid out as a spec asks: anchored on data.reference's path, its
  * transform's steps run on it, then laid out by its layout mode, or by the
@@ -1620,16 +1621,11 @@ export async function laidOutGraph(
   const spec = graphSpecOf(given)
   const mode = spec.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
   checkLayout(mode)
-  const graph = withNodeTable(
-    transformedGraph(
-      withFrequencies(
-        loadGraph(source, name, { referencePath: spec.data?.reference }),
-        spec.data?.frequencies,
-      ),
-      spec,
-    ),
-    nodeTable,
+  const whole = withFrequencies(
+    loadGraph(source, name, { referencePath: spec.data?.reference }),
+    spec.data?.frequencies,
   )
+  const graph = withNodeTable(transformedGraph(whole, spec), nodeTable)
   const along = spec.layout?.along
   const laid = along === undefined ? graph : anchorGraph(graph, along)
   const layout =
@@ -1640,7 +1636,7 @@ export async function laidOutGraph(
         height: spec.height ?? GRAPH_DEFAULTS.height,
       })
     ).result
-  return { graph, layout }
+  return { graph, whole, layout }
 }
 
 /**
