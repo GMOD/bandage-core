@@ -103,6 +103,10 @@ export function mixAbgr(c: number, to: number, t: number) {
   )
 }
 
+// An ink as it shows once over an opaque `paper`, itself opaque
+export const inkOver = (paper: number, ink: number) =>
+  mixAbgr(paper, ink, abgrAlpha(ink) / 255)
+
 export function hslToRgb(
   h: number,
   s: number,

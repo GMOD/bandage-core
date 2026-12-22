@@ -6,7 +6,7 @@ import { walkLift } from '../walkHighlight'
 import { Canvas2DRenderer } from './Canvas2DRenderer'
 import { buildGeometry } from './GeometryBuilder'
 import { linksAlongNodes } from './alongNodes'
-import { abgrToCssRgba } from './colorBits'
+import { abgrToCssRgba, inkOver, packAbgr } from './colorBits'
 import { recordingCanvas } from './recordingCanvas'
 import { drawnSpec } from './specFixtures.fixture'
 
@@ -184,7 +184,9 @@ test('a link along nodes is painted after them, as a skip is, and other plain li
     dpr: 1,
   })
   renderer.render([1, 1, 1, 1])
-  const linkInk = abgrToCssRgba(strokesOf(batch, 'XZ')[0]!.color)
+  const linkInk = abgrToCssRgba(
+    inkOver(packAbgr(255, 255, 255, 255), strokesOf(batch, 'XZ')[0]!.color),
+  )
   const nodeInk = abgrToCssRgba(batch.nodeStrokes[0]!.color)
   expect(strokes).toEqual([linkInk, nodeInk, linkInk])
 })

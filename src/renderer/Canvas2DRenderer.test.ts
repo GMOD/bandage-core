@@ -13,7 +13,7 @@ import {
   chevronOutline,
 } from './Canvas2DRenderer'
 import { buildGeometry } from './GeometryBuilder'
-import { FADED_ALPHA, abgrToCssRgba, packAbgr } from './colorBits'
+import { FADED_ALPHA, abgrToCssRgba, inkOver, packAbgr } from './colorBits'
 import { recordingCanvas } from './recordingCanvas'
 import { drawnSpec } from './specFixtures.fixture'
 import { svgCanvas } from './svgCanvas'
@@ -21,6 +21,10 @@ import { svgCanvas } from './svgCanvas'
 import type { GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
 import type { TransformUniform } from './types'
+
+const WHITE = packAbgr(255, 255, 255, 255)
+// an ink as it is drawn, over the white these tests clear to
+const drawnInk = (ink: number) => abgrToCssRgba(inkOver(WHITE, ink))
 
 const specOf = (
   graph: Graph,
@@ -549,11 +553,11 @@ function skipBatch(scale: number) {
 
 function paintsOf(batch: ReturnType<typeof skipBatch>) {
   const css = (edge: number) =>
-    abgrToCssRgba(batch.edgeCurves[batch.edgeCurveRuns.get(edge)!.start]!.color)
+    drawnInk(batch.edgeCurves[batch.edgeCurveRuns.get(edge)!.start]!.color)
   return {
     link: css(0),
     skip: css(2),
-    node: abgrToCssRgba(batch.nodeStrokes[0]!.color),
+    node: drawnInk(batch.nodeStrokes[0]!.color),
   }
 }
 
@@ -646,8 +650,8 @@ describe('a link turning strand against the reference is painted over the nodes 
     renderer.uploadGeometry(turning)
     renderer.updateTransform(TRANSFORM)
     renderer.render([1, 1, 1, 1])
-    const link = abgrToCssRgba(turning.edgeCurves[0]!.color)
-    const node = abgrToCssRgba(turning.nodeStrokes[0]!.color)
+    const link = drawnInk(turning.edgeCurves[0]!.color)
+    const node = drawnInk(turning.nodeStrokes[0]!.color)
     expect(strokes).toEqual([link, node, link])
   })
 })
@@ -1151,4 +1155,69 @@ test("under threads.mark 'line' each walk's line is painted over a casing in the
     abgrToCssRgba(node),
     abgrToCssRgba(line),
   ])
+})
+
+test('nodes at an opacity keep one tone where they overlap, however many strokes the canvas takes for them', () => {
+  const { renderer, strokes } = makeRenderer()
+  const count = SUBPATHS_PER_STROKE + 10
+  const ink = packAbgr(31, 119, 180, 102)
+  renderer.uploadGeometry({
+    nodeStrokes: Array.from({ length: count }, (_, i) => ({
+      points: [
+        { x: i * 10, y: 0 },
+        { x: i * 10 + 10, y: 0 },
+      ],
+      mark: 'node' as const,
+      thickness: 7,
+      color: ink,
+    })),
+    nodeStrokeRuns: new Map(),
+    arrows: [],
+    arrowRuns: new Map(),
+    edgeCurves: [],
+    edgeCurveRuns: new Map(),
+  })
+  renderer.updateTransform(TRANSFORM)
+  renderer.render([1, 1, 1, 1])
+  // 0.4 of the blue over white, opaque
+  expect(strokes).toEqual(['rgba(165,201,225,1)', 'rgba(165,201,225,1)'])
+})
+
+test('a node of no length is drawn as a dot, which a canvas strokes nothing of a single point for', () => {
+  const { renderer, points } = makeRenderer()
+  const at = { x: 5, y: 5 }
+  renderer.uploadGeometry({
+    nodeStrokes: [
+      { points: [at, at], mark: 'node', thickness: 5, color: WHITE },
+    ],
+    nodeStrokeRuns: new Map(),
+    arrows: [],
+    arrowRuns: new Map(),
+    edgeCurves: [],
+    edgeCurveRuns: new Map(),
+  })
+  renderer.updateTransform(TRANSFORM)
+  renderer.render([1, 1, 1, 1])
+  expect(new Set(points.map(p => Math.fround(p.x))).size).toBe(2)
+})
+
+test('an ink of no opacity draws nothing, and hides nothing under it', () => {
+  const { renderer, strokes } = makeRenderer()
+  const points = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+  ]
+  renderer.uploadGeometry({
+    nodeStrokes: [
+      { points, mark: 'node', thickness: 5, color: packAbgr(9, 9, 9, 0) },
+    ],
+    nodeStrokeRuns: new Map(),
+    arrows: [],
+    arrowRuns: new Map(),
+    edgeCurves: [],
+    edgeCurveRuns: new Map(),
+  })
+  renderer.updateTransform(TRANSFORM)
+  renderer.render([1, 1, 1, 1])
+  expect(strokes).toEqual([])
 })

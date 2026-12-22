@@ -1,8 +1,10 @@
 import { getDpr, syncCanvasSize } from './canvas'
 import {
   FADED_ALPHA,
+  abgrAlpha,
   abgrToCssRgba,
   brightenAbgr,
+  inkOver,
   normalizedRgbToCssRgba,
   packAbgr,
 } from './colorBits'
@@ -77,8 +79,8 @@ export class Canvas2DRenderer implements Renderer {
   private highlightFactor = 1
   private fit = 1
   private painted: PaintedGroups | null = null
-  // the colour a cased line's casing takes: the clear colour where it is
-  // opaque, else white (RenderBatch.casedLines)
+  // the colour a cased line's casing takes and a translucent ink is laid over:
+  // the clear colour where it is opaque, else white (RenderBatch.casedLines)
   private paper = WHITE
   private readonly raster: boolean
   private readonly weightOf: (thickness: number) => number
@@ -134,6 +136,14 @@ export class Canvas2DRenderer implements Renderer {
 
   updateTransform(transform: TransformUniform) {
     this.transform = transform
+  }
+
+  // An ink as it shows once over the paper, opaque. Laid down translucent, it
+  // darkened wherever two strokes of it overlap: at each joint of a chain, whose
+  // caps overlap, and all along a stretch SUBPATHS_PER_STROKE splits between two
+  // strokes, where nodes at an opacity of 0.4 drew at 0.64
+  private inkCss(color: number) {
+    return abgrToCssRgba(inkOver(this.paper, color))
   }
 
   private fitted() {
@@ -478,8 +488,11 @@ export class Canvas2DRenderer implements Renderer {
     { items, color, weight }: Group<EdgeCurveBatch>,
     t: TransformUniform,
   ) {
+    if (abgrAlpha(color) === 0) {
+      return
+    }
     const ctx = this.ctx
-    ctx.strokeStyle = abgrToCssRgba(color)
+    ctx.strokeStyle = this.inkCss(color)
     // weight is the half-width in css px, so the stroke is twice it at the
     // device ratio the transform already carries
     ctx.lineWidth = weight * 2 * t.dpr
@@ -534,8 +547,11 @@ export class Canvas2DRenderer implements Renderer {
 
   private strokeNodes(group: Group<NodeStroke>, t: TransformUniform) {
     const { items, color, weight } = group
+    if (abgrAlpha(color) === 0) {
+      return
+    }
     const ctx = this.ctx
-    ctx.strokeStyle = abgrToCssRgba(color)
+    ctx.strokeStyle = this.inkCss(color)
     ctx.lineWidth = weight * 2 * t.dpr
     // a ramp's flat pieces of a node square-ended, so each meets the next in a
     // straight edge: round, each piece's cap lay over its neighbour's end in
@@ -571,6 +587,12 @@ export class Canvas2DRenderer implements Renderer {
           ctx.lineTo(
             p.x * t.scaleX + t.translateX,
             p.y * t.scaleY + t.translateY,
+          )
+        }
+        if (this.raster && box.isPoint()) {
+          ctx.lineTo(
+            p0.x * t.scaleX + t.translateX + POINT_PX,
+            p0.y * t.scaleY + t.translateY,
           )
         }
       }
@@ -632,9 +654,9 @@ export class Canvas2DRenderer implements Renderer {
         halfWidth,
         t.dpr,
       )
-      if (arms) {
+      if (arms && abgrAlpha(end.color) > 0) {
         const [left, apex, right] = arms
-        ctx.strokeStyle = abgrToCssRgba(end.color)
+        ctx.strokeStyle = this.inkCss(end.color)
         ctx.lineWidth = tipStroke(halfWidth) * t.dpr
         ctx.beginPath()
         ctx.moveTo(left.x, left.y)
@@ -674,7 +696,10 @@ export class Canvas2DRenderer implements Renderer {
   }
 
   private fillArrows(items: Arrowhead[], color: number, t: TransformUniform) {
-    this.ctx.fillStyle = abgrToCssRgba(color)
+    if (abgrAlpha(color) === 0) {
+      return
+    }
+    this.ctx.fillStyle = this.inkCss(color)
     this.traceArrows(items, t)
     this.ctx.fill()
   }
@@ -747,6 +772,10 @@ export const SUBPATHS_PER_STROKE = 1024
 export const DOT_PX = 1 / 4
 export const DOT_CELL_PX = 1 / 8
 
+// A canvas strokes nothing of a line whose points are all one, round caps or
+// not, where SVG draws its dot, so a node of no length is drawn this long
+const POINT_PX = 1 / 64
+
 class ScreenBox {
   minX = Infinity
   minY = Infinity
@@ -768,6 +797,14 @@ class ScreenBox {
     this.maxX = Math.max(this.maxX, sx)
     this.minY = Math.min(this.minY, sy)
     this.maxY = Math.max(this.maxY, sy)
+  }
+
+  // Whether what it holds is one point as a canvas keeps it, in 32-bit floats
+  isPoint() {
+    return (
+      Math.fround(this.minX) === Math.fround(this.maxX) &&
+      Math.fround(this.minY) === Math.fround(this.maxY)
+    )
   }
 
   dotCell() {
