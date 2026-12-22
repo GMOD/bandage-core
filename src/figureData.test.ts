@@ -1431,3 +1431,36 @@ test("paths.show names each stripe's path as the key does, in the key's colour",
   )
   expect(plain.pathKey.path).toEqual([])
 })
+
+test("the arrows table gives an inversion's open chevrons their arms' px, and a solid head null", async () => {
+  const segment = (name: string, bp: number, at: number) =>
+    `S\t${name}\t*\tLN:i:${bp}\tSN:Z:chr1\tSO:i:${at}\tSR:i:0`
+  const gfa = [
+    segment('s1', 300_000, 0),
+    segment('s2', 250_000, 300_000),
+    segment('s3', 250_000, 550_000),
+    segment('s4', 300_000, 800_000),
+    'S\tins\t*\tLN:i:200000\tSN:Z:alt\tSO:i:0\tSR:i:1',
+    'L\ts1\t+\ts2\t+\t0M',
+    'L\ts2\t+\ts3\t+\t0M',
+    'L\ts3\t+\ts4\t+\t0M',
+    'L\ts1\t+\ts3\t-\t0M',
+    'L\ts2\t-\ts4\t+\t0M',
+    'L\ts3\t+\tins\t+\t0M',
+    'L\tins\t+\ts4\t+\t0M',
+  ].join('\n')
+  const { arrows, edges } = await gfaFigureData(gfa, 'inversion', {
+    layout: { mode: 'ordered' },
+  })
+  const turns = new Set(edges.edge.filter((_, i) => edges.turn[i]))
+  const drawn = arrows.edge.map((edge, i) => ({
+    turn: turns.has(edge!),
+    chevronPx: arrows.chevronPx[i] ?? null,
+  }))
+  const chevrons = drawn.filter(a => a.turn)
+  const heads = drawn.filter(a => !a.turn)
+  expect(chevrons.length).toBeGreaterThan(1)
+  expect(chevrons.every(a => (a.chevronPx ?? 0) > 1)).toBe(true)
+  expect(heads.length).toBeGreaterThan(0)
+  expect(heads.every(a => a.chevronPx === null)).toBe(true)
+})

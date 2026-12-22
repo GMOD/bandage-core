@@ -394,6 +394,8 @@ interface ArrowRow {
   angle: number
   length: number
   halfWidth: number
+  // an inversion's open chevron, its two arms this thick, null for a solid head
+  chevronPx: number | null
   color: string
   alpha: number
   lifted: boolean
@@ -880,6 +882,7 @@ export function figureData(
     angle: [],
     length: [],
     halfWidth: [],
+    chevronPx: [],
     color: [],
     alpha: [],
     lifted: [],
@@ -1074,6 +1077,7 @@ export function figureData(
           angle: a.angle,
           length: a.length,
           halfWidth: a.halfWidth,
+          chevronPx: a.chevronPx ?? null,
           color: abgrHex(a.color),
           alpha: alphaOf(a.color, a.faded, lift?.fadedAlpha),
           lifted: a.faded !== true,
