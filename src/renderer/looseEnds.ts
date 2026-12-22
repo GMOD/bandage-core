@@ -106,16 +106,25 @@ interface Point {
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-// the stroke of `strokes` that is drawn to `tip`
+// the stroke of `strokes` that is drawn nearest `tip`, and its end there
 function strokeTo(strokes: readonly NodeStroke[], tip: Point) {
-  const gap = (s: NodeStroke) =>
-    Math.min(apart(s.points[0]!, tip), apart(s.points.at(-1)!, tip))
-  return strokes.reduce<NodeStroke | undefined>(
-    (near, s) => (!near || gap(s) < gap(near) ? s : near),
-    undefined,
-  )
+  let near: { stroke: NodeStroke; end: Point; gap: number } | undefined
+  for (const stroke of strokes) {
+    for (const end of [stroke.points[0]!, stroke.points.at(-1)!]) {
+      const gap = apart(end, tip)
+      if (!near || gap < near.gap) {
+        near = { stroke, end, gap }
+      }
+    }
+  }
+  return near
 }
 
+// The end of a node's line, with the colour and width of the stroke drawn
+// nearest it. Under lifted walks a lane runs to one side of the node's line,
+// and has the end on itself. A lane along an open skip has it over the faded
+// line of the others that skip, which is no wider than a link and leaves the
+// lane beside it
 export function looseEndAt(
   node: string,
   segments: readonly NodeSegment[],
@@ -126,17 +135,27 @@ export function looseEndAt(
   const inward = (atStart ? segments : segments.toReversed()).find(
     p => p.x !== tip?.x || p.y !== tip.y,
   )
-  const stroke = tip && strokeTo(strokes, tip)
-  return tip && inward && stroke
-    ? {
-        node,
-        inward,
-        tip,
-        halfWidth: stroke.thickness,
-        color: stroke.color,
-        ...(stroke.faded ? { faded: true } : {}),
-      }
-    : undefined
+  if (!tip || !inward) {
+    return undefined
+  }
+  const lanes = strokes.filter(s => s.openSkip && s.mark === 'lane')
+  const near = strokeTo(lanes.length > 0 ? lanes : strokes, tip)
+  if (!near) {
+    return undefined
+  }
+  const { stroke, end } = near
+  const moved = (p: Point) =>
+    stroke.mark === 'lane'
+      ? { x: p.x + end.x - tip.x, y: p.y + end.y - tip.y }
+      : p
+  return {
+    node,
+    inward: moved(inward),
+    tip: moved(tip),
+    halfWidth: stroke.thickness,
+    color: stroke.color,
+    ...(stroke.faded ? { faded: true } : {}),
+  }
 }
 
 function outward(inward: Point, tip: Point) {

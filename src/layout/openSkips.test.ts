@@ -329,6 +329,63 @@ test.each(['ordered', 'anchored'] as const)(
   },
 )
 
+// Three lit of which one skips, so its strand is to a side of the skip's line,
+// a pair, whose strands are either side of it, and one of a pair, whose other has the
+// skip's own line drawn faded
+test.each(['ordered', 'anchored'] as const)(
+  'the arrow of an open skip that lit haplotypes take is at the end of one of their strands: %s',
+  mode => {
+    const path = (name: string, ids: string[]) => ({
+      name: `${name}#1#c`,
+      nodeIds: ids.map(id => `${id}+`),
+    })
+    const walked: Graph = {
+      ...graph,
+      paths: [
+        path('REF', ['r0', 'r1', 'r2', 'r3', 'r4']),
+        path('NEAR', ['r0', 'r1', 'r2', 'near']),
+        path('NEAR2', ['r0', 'r1', 'r2', 'near']),
+        path('FAR', ['r0', 'far']),
+        path('LEFT', ['left', 'r3', 'r4']),
+      ],
+    }
+    const layout = layoutModeByValue(mode).run(walked, undefined)!
+    const offLine = (names: string[]) => {
+      const { nodes, tips } = figureData(walked, layout, {
+        spec: {
+          width: 900,
+          nodes: { encoding: { strokeWidth: { value: 40 } } },
+          walks: names.map(name => ({ name: `${name}#1` })),
+        },
+      })
+      const laned = new Set(
+        nodes.node.filter((_, i) => nodes.mark[i] === 'lane'),
+      )
+      const skipTips = tips.node.flatMap((id, i) =>
+        /near|far|left/.test(id) && laned.has(id)
+          ? [{ id, y: tips.y[i]!, color: tips.color[i] }]
+          : [],
+      )
+      expect(skipTips.length).toBeGreaterThan(0)
+      return skipTips.filter(
+        tip =>
+          !nodes.node.some(
+            (id, i) =>
+              id === tip.id &&
+              nodes.mark[i] === 'lane' &&
+              nodes.color[i] === tip.color &&
+              Math.abs(nodes.y[i]! - tip.y) < 0.01,
+          ),
+      )
+    }
+    expect(offLine(['REF', 'NEAR', 'NEAR2', 'FAR'])).toEqual([])
+    expect(offLine(['NEAR', 'REF', 'FAR'])).toEqual([])
+    expect(offLine(['LEFT', 'REF', 'FAR'])).toEqual([])
+    expect(offLine(['NEAR', 'NEAR2'])).toEqual([])
+    expect(offLine(['REF', 'NEAR'])).toEqual([])
+  },
+)
+
 // an open skip drawn from (410, 80) to (450, 80), up from the reference's end at
 // (400, 100), on a pane 460 px wide with level ink at each of `inkAt`
 const shortSkipLabel = (inkAt: readonly number[]) =>
