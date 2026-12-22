@@ -556,6 +556,7 @@ export function figureSvg(
       | 'nodeStrokes'
       | 'nodeStrokeRuns'
       | 'edgeCurves'
+      | 'raised'
     >,
   ) {
     const out: string[] = halos

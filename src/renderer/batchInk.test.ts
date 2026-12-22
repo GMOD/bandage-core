@@ -1,5 +1,6 @@
 import { exonInnerPx } from '../genes/exonOutline'
 import { gfaGraph } from '../gfa/gfaTables'
+import { layoutModeByValue } from '../layoutModes'
 import { anchorGraph } from '../pathAnchoring'
 import { distanceToSegment } from '../util/geometry'
 import { findHoveredNode } from '../util/hitDetection'
@@ -10,7 +11,7 @@ import { batchInk } from './graphPaint'
 import { drawnSpec } from './specFixtures.fixture'
 
 import type { GraphSpec } from '../grammar/spec'
-import type { NodeSegment } from '../types'
+import type { Graph, NodeSegment } from '../types'
 
 // a repeat unit `u` the reference walks twice and the other walk three times
 const graph = anchorGraph(
@@ -145,4 +146,77 @@ test('on a bent node the reach is that of its outermost point', () => {
   const ink = batchInk(graph, nodeById, spec, lift, batch, bent, axis)
   expect(drawnPx).toBeGreaterThan(5)
   expect(Math.abs(ink.halfWidthPx('u+') - drawnPx)).toBeLessThan(0.02)
+})
+
+// A skip moved clear of the lanes under it is measured off the line it is drawn
+// along: off the one the layout set, the pointer found it in the clear above
+test('the ink of a raised open skip reaches as far as its lanes and no further', () => {
+  const joined = (from: string, to: string) => ({
+    from,
+    to,
+    fromStrand: '+' as const,
+    toStrand: '+' as const,
+  })
+  const open: Graph = {
+    name: 'open',
+    nodes: [
+      ...[0, 1, 2].map(i => ({
+        id: `r${i}+`,
+        name: `r${i}`,
+        length: 10_000,
+        depth: 9,
+        stable: { refName: 'chr', start: i * 10_000, rank: 0 },
+      })),
+      {
+        id: 'skip+',
+        name: 'skip',
+        length: 0,
+        depth: 2,
+        replaces: { start: 10_000, end: 57_000 },
+        continuesPastRead: 'end',
+      },
+    ],
+    edges: [joined('r0+', 'r1+'), joined('r1+', 'r2+'), joined('r0+', 'skip+')],
+    paths: [
+      { name: 'REF#1#c', nodeIds: ['r0+', 'r1+', 'r2+'] },
+      { name: 'SKIP#1#c', nodeIds: ['r0+', 'skip+'] },
+    ],
+  }
+  const layout = layoutModeByValue('ordered').run(open, undefined)!
+  const spec = drawnSpec(open, {
+    nodes: { encoding: { strokeWidth: { value: 40 } } },
+    links: { encoding: { strokeWidth: { value: 30 } } },
+    walks: [{ name: 'SKIP#1' }, { name: 'REF#1' }],
+  })
+  const lift = walkLift(open, spec)!
+  const nodeById = new Map(open.nodes.map(n => [n.id, n]))
+  const flat = { scaleX: 1, scaleY: 1, pixelRows: true }
+  const batch = buildGeometry({
+    nodePositions: layout.nodePositions,
+    graph: open,
+    nodeById,
+    spec,
+    highlight: lift,
+    axis: flat,
+  })
+  const line = batch.raised!['skip+']!
+  const { start, count } = batch.nodeStrokeRuns.get('skip+')!
+  const drawn = maxOf(
+    batch.nodeStrokes
+      .slice(start, start + count)
+      .map(s => Math.abs(s.points[0]!.y - line[0]!.y) + s.thickness),
+  )
+  const own = batchInk(open, nodeById, spec, undefined, batch, {}, flat)
+  const ink = batchInk(
+    open,
+    nodeById,
+    spec,
+    lift,
+    batch,
+    layout.nodePositions,
+    flat,
+  )
+  expect(ink.halfWidthPx('skip+')).toBeCloseTo(
+    Math.max(drawn, own.halfWidthPx('skip+')),
+  )
 })

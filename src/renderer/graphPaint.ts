@@ -299,18 +299,18 @@ function offLine(
   return { off, at }
 }
 
-// How far from its node's line each node's strokes are drawn, in px, their own
-// half-width included. A tick stands past the ink it crosses, and a step off
+// How far from its node's line, as drawn, each node's strokes lie, in px, their
+// own half-width included. A tick stands past the ink it crosses, and a step off
 // the band is no part of it
 function strokeReach(
-  { nodeStrokes, nodeStrokeRuns }: DrawnNodes,
+  { nodeStrokes, nodeStrokeRuns, raised }: DrawnNodes,
   nodePositions: Record<string, NodeSegment[]>,
   { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
 ) {
   return reachCache(nodeStrokes, [nodePositions, scaleX, scaleY], () => {
     const reach = new Map<string, number>()
     for (const [id, { start, count }] of nodeStrokeRuns) {
-      const line = (nodePositions[id] ?? []).map(p => ({
+      const line = (raised?.[id] ?? nodePositions[id] ?? []).map(p => ({
         x: p.x * scaleX,
         y: p.y * scaleY,
       }))
@@ -340,7 +340,7 @@ function strokeReach(
   })
 }
 
-type DrawnNodes = Pick<RenderBatch, 'nodeStrokes' | 'nodeStrokeRuns'>
+type DrawnNodes = Pick<RenderBatch, 'nodeStrokes' | 'nodeStrokeRuns' | 'raised'>
 
 // How far each node's ink reaches as a batch draws it at `axis`: lanes counted
 // where walks fold into threads, a folded run reaching as far as the run, and
