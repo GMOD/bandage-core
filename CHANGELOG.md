@@ -1,3 +1,14 @@
+## [35.2.0](https://github.com/GMOD/bandage-core/compare/v35.1.1...v35.2.0) (2026-12-22)
+
+### Features
+
+- A highlighted haplotype is thinner along reference it skips than along sequence, at 0.4 of its lane, whether the deletion ends in view or past the window. At RHD the strand of a haplotype without the gene ran over its exons as thick as one that has it, and at GSTM1 an insertion's loop and a deletion's arch were the same stroke ([e87a331](https://github.com/GMOD/bandage-core/commit/e87a331db0c49ecc19c21a39c618cd6fe883870e))
+- The key has the skip's row whenever a highlighted haplotype skips reference, in ink as dark as the strand's, now that a strand is thinner there. It had one only where a haplotype left out of the lift skips too, so nothing said what the thin stretch is ([a9a8d87](https://github.com/GMOD/bandage-core/commit/a9a8d872222b22cdd0c67778b14d062557c2ae1a))
+
+### Tests
+
+- The compact key's rows are read past a swatch drawn as a group, so the skip's words are ([9a009c0](https://github.com/GMOD/bandage-core/commit/9a009c01242f8028e79229e676b264ff9692ec90))
+
 ## [35.1.1](https://github.com/GMOD/bandage-core/compare/v35.1.0...v35.1.1) (2026-12-22)
 
 ### Bug Fixes
