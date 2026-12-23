@@ -590,5 +590,7 @@ export async function twoScaleLayout(
       ink.add(lines[i]!)
     })
   }
-  return out
+  // in the order FMMM returns them, which is the order they are painted in: the
+  // small pieces last lay over the reference as specks of their own colours
+  return Object.fromEntries(nodes.map(n => [n.id, out[n.id]!]))
 }

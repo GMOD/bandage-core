@@ -275,6 +275,16 @@ test('each node meets the next: a small piece on the curve FMMM drew stands at i
   }
 })
 
+// Nodes are painted in the order the layout returns them. Small pieces returned
+// last lay over GSTM1's reference as specks of their own colours
+test('nodes come back in the order plain FMMM returns them', async () => {
+  const graph = inserted([5000, 90_000, 6000, 3000])
+  const { result } = await forceLayout(graph, FMMM, plain, FIT)
+  expect(Object.keys(await drawn(graph))).toEqual(
+    Object.keys(result.nodePositions),
+  )
+})
+
 test('a second contig is drawn apart from the first, with its own small pieces on it', async () => {
   const reference = [
     ...backbone([60_000, 60_000]),
