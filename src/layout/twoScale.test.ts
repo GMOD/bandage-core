@@ -175,6 +175,66 @@ test('FMMM is handed the large pieces and the reference in chains, and no small 
   expect(given!.filter(id => id.startsWith('r')).sort()).toEqual(['r0+', 'r2+'])
 })
 
+// An insertion of `count` pieces of 8 kb with two alleles of `bp` between each
+// two of them, off the middle of 200 kb of reference
+const variedLoop = (count: number, bp: number) => {
+  const ids = Array.from({ length: count }, (_, i) => i)
+  const reference = backbone([100_000, 100_000])
+  return rgfa(
+    [
+      ...reference,
+      ...ids.flatMap(i => [
+        { id: `l${i}`, bp: 8000 },
+        ...(i > 0
+          ? [
+              { id: `x${i}`, bp: bp + 1 },
+              { id: `y${i}`, bp },
+            ]
+          : []),
+      ]),
+    ],
+    [
+      ...chain(2),
+      '>r0 >l0',
+      ...ids
+        .slice(1)
+        .flatMap(i => [
+          `>l${i - 1} >x${i}`,
+          `>x${i} >l${i}`,
+          `>l${i - 1} >y${i}`,
+          `>y${i} >l${i}`,
+        ]),
+      `>l${count - 1} >r1`,
+    ],
+  )
+}
+
+test('a big loop is handed to FMMM as one line, and drawn as a smooth ring its small variants stand on', async () => {
+  const graph = variedLoop(12, 40)
+  const [given] = await skeletonOf(graph)
+  expect([...given!].sort()).toEqual(['l0+', 'r0+', 'r1+'])
+  const at = await drawn(graph)
+  const loop = Array.from({ length: 12 }, (_, i) => [
+    ...(i > 0 ? at[`x${i}+`]! : []),
+    ...at[`l${i}+`]!,
+  ]).flat()
+  expect(openness(loop)).toBeGreaterThan(0.6)
+  // once round, and little more
+  expect(turning(loop)).toBeLessThan(2.4 * Math.PI)
+  const px = polylinePx(loop, 1, 1) / 12
+  for (let i = 1; i < 12; i++) {
+    const [first] = at[`y${i}+`]!
+    const end = at[`l${i - 1}+`]!.at(-1)!
+    expect(Math.hypot(first!.x - end.x, first!.y - end.y)).toBeLessThan(px / 4)
+  }
+})
+
+test('a variant large beside the loop it is on is left to FMMM', async () => {
+  const [given] = await skeletonOf(variedLoop(3, 9000))
+  expect(given).toContain('y1+')
+  expect(given).toContain('y2+')
+})
+
 test('a small piece that joins the reference backwards or on two contigs is left to FMMM', async () => {
   const reference = [
     ...backbone([40_000, 40_000, 40_000]),

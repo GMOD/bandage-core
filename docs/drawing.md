@@ -13,8 +13,10 @@ shows, and for reading walk rows. [API](api.md) lists the main exports.
 - The stress engine lays the reference straight and moves off-reference nodes
   clear of it (`clearOfReference`). FMMM bends the reference. It lays out only
   variants that reach 80 px or more along the reference at that size; smaller
-  ones are hung on the curve it drew (`twoScaleLayout`). A reference that passes
-  a segment twice is laid out whole
+  ones are hung on the curve it drew (`twoScaleLayout`), and what is small
+  beside a big loop is hung on that loop. Of up to eight drawings it keeps the
+  one with the fewest crossings. A reference that passes a segment twice is laid
+  out whole, once
 - If your key runs down the pane's right edge, take the size from `fitBesideKey`
   (the pane minus the key's column) and pass it to both `fitTransform` and
   `forceLayout`. Nothing is then drawn or labelled under the key

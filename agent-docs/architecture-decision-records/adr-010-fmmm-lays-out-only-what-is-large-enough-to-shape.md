@@ -1,7 +1,9 @@
 # ADR-010: FMMM lays out only what is large enough to shape
 
-**Status:** accepted, 2026-12-23. It redraws CFH's curl, which
-[ADR-007](adr-007-the-default-drawings-keep-their-knots.md) kept
+**Status:** accepted, 2026-12-23, and extended by
+[ADR-012](adr-012-a-big-loop-is-laid-out-as-the-reference-is.md). It redraws
+CFH's curl, which [ADR-007](adr-007-the-default-drawings-keep-their-knots.md)
+kept
 
 ## Context
 

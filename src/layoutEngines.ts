@@ -1,6 +1,7 @@
 import { fmmmLayout } from '@jbrowse/graph-fmmm-layout'
 import { stressLayout } from '@jbrowse/graph-stress-layout'
 
+import { fewestCrossings } from './layout/fewestCrossings'
 import { readAlongReference } from './layout/referenceReading'
 import { twoScaleLayout } from './layout/twoScale'
 
@@ -46,7 +47,11 @@ async function fmmmAlongReference(request: EngineRequest) {
   const nodePositions = await twoScaleLayout(
     read.request,
     fitWidth,
-    async r => (await fmmmLayout(r)).nodePositions,
+    r =>
+      fewestCrossings(
+        r,
+        async seeded => (await fmmmLayout(seeded)).nodePositions,
+      ),
     r => stressLayout(r).nodePositions,
   )
   return { nodePositions: read.turnedBack(nodePositions) }

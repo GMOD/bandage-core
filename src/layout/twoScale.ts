@@ -1,10 +1,11 @@
 import { ROUTE_ID } from '@jbrowse/graph-stress-layout'
 
-import { isBackbone } from '../anchoredNodes'
+import { REFERENCE_RANK, isBackbone } from '../anchoredNodes'
 import { ownStrand, strandSides } from '../util/geometry'
 import { pushTo } from '../util/groups'
 import { maxOf, minOf } from '../util/minMax'
 import { BANDAGE_MINIMUM_NODE_LENGTH, drawnNodeLength } from './drawnScale'
+import { longestWay } from './loopLines'
 import { loopSeeds } from './loopSeeds'
 import { FMMM_SEED_STRETCH } from './referenceSeeds'
 import { smoothChain } from './smoothChains'
@@ -27,6 +28,14 @@ const SMALL_PIECE_PX = 80
 
 // A loop of length L stands about this share of L across
 const LOOP_WIDTH_SHARE = 1 / 2.2
+
+// The most of a big loop's length a piece on it may reach over and still be hung
+// on its curve. FMMM opens the rest as arms, which lay against the loop
+const LOOP_PIECE_SHARE = 1 / 10
+
+// The px at the fit FMMM puts a point every, where its own step is finer: a
+// graph of many nodes is drawn in so many units that a loop had thousands
+const POINT_PX = 4
 
 // How near other ink a small piece may come before it tries the other side,
 // and how far past its own feet the reference does not count
@@ -59,6 +68,9 @@ interface Run {
   lo: number
   hi: number
 }
+
+// How far across what it hangs on a piece reaches
+const reachOf = (p: Piece) => Math.max(p.hi - p.lo, p.drawn * LOOP_WIDTH_SHARE)
 
 const compareAt = (a: { x?: number }, b: { x?: number }) =>
   (a.x ?? 0) - (b.x ?? 0)
@@ -297,7 +309,7 @@ function skeletonLinks(
   edges: readonly GraphEdge[],
   small: readonly Piece[],
   spanOf: (node: LayoutNode) => { lo: number; hi: number },
-  smallUnits: number,
+  smallOn: (refName: string) => number,
 ) {
   const gone = new Set(small.flatMap(p => p.nodes.map(n => n.id)))
   const rank = new Map(line.map((n, i) => [n.id, i]))
@@ -317,7 +329,7 @@ function skeletonLinks(
     }
     const lo = spanOf(line[a]!).hi
     const hi = spanOf(line[b]!).lo
-    if (hi - lo >= smallUnits) {
+    if (hi - lo >= smallOn(line[a]!.stable.refName)) {
       return true
     }
     skipped.push({ lo, hi })
@@ -421,13 +433,53 @@ function referenceRuns(
   })
 }
 
+// The nodes with the longest way through each big piece read as the reference of
+// a contig of its own, each laid out past the end of the one before, and how
+// long each such contig is. What is small beside it then hangs on it, as on the
+// reference
+function withLoopLines(
+  nodes: readonly LayoutNode[],
+  big: readonly Piece[],
+  edges: readonly GraphEdge[],
+  isReference: (id: string) => boolean,
+  drawnOf: (node: LayoutNode) => number,
+  { end, gap, link }: { end: number; gap: number; link: number },
+) {
+  const lengths = new Map<string, number>()
+  const onLoops = new Map<string, LayoutNode>()
+  let x = end + gap
+  for (const piece of big) {
+    const way = longestWay(piece.nodes, edges, isReference, drawnOf)
+    if (way && way.length < piece.nodes.length) {
+      const refName = `loop at ${way[0]!.id}`
+      const from = x
+      let start = 0
+      for (const node of way) {
+        onLoops.set(node.id, {
+          ...node,
+          x: x * FMMM_SEED_STRETCH,
+          y: 0,
+          stable: { refName, start, rank: REFERENCE_RANK },
+        })
+        x += drawnOf(node) + link
+        start += node.length
+      }
+      lengths.set(refName, x - from)
+      x += gap
+    }
+  }
+  return { nodes: nodes.map(n => onLoops.get(n.id) ?? n), lengths }
+}
+
 /**
  * Lays out a graph anchored to a reference at two scales. A piece off the
  * reference that would draw too small for FMMM to shape bends the reference
  * round it and folds into a hook, so `fmmm` lays out the rest without such
  * pieces, and `stress` places them against a straight reference, from where
  * each is carried onto the curve FMMM drew, square to it and on whichever side
- * is clearer. `width` is the room, in px, the drawing will be fitted across.
+ * is clearer. The longest way through a big piece is a line of the same kind,
+ * with what is small beside it hung on it. `width` is the room, in px, the
+ * drawing will be fitted across.
  */
 export async function twoScaleLayout(
   request: EngineRequest,
@@ -436,13 +488,13 @@ export async function twoScaleLayout(
   stress: Lay,
 ): Promise<Lines> {
   const { options } = request
-  const { nodes } = request.graph
   const edges = request.graph.edges.map(alongIds)
-  const line = nodes
+  const seeded = new Map(request.graph.nodes.map(n => [n.id, n]))
+  const backbone = request.graph.nodes
     .filter((n): n is ReferenceNode => isBackbone(n))
     .sort(compareAt)
-  const first = line[0]
-  const last = line.at(-1)
+  const first = backbone[0]
+  const last = backbone.at(-1)
   if (!first || !last) {
     return fmmm(request)
   }
@@ -455,18 +507,33 @@ export async function twoScaleLayout(
   }
   const px = (spanOf(last).hi - spanOf(first).lo) / width
   const smallUnits = SMALL_PIECE_PX * px
+  const backboneAt = new Map(backbone.map(n => [n.id, n]))
+  const { nodes, lengths } = withLoopLines(
+    request.graph.nodes,
+    piecesOff(request.graph.nodes, edges, backboneAt, spanOf).filter(
+      p => !p.turns && p.drawn * LOOP_WIDTH_SHARE >= smallUnits,
+    ),
+    edges,
+    id => backboneAt.has(id),
+    drawnOf,
+    { end: spanOf(last).hi, gap: smallUnits, link: options.edgeLength },
+  )
+  const line = nodes
+    .filter((n): n is ReferenceNode => isBackbone(n))
+    .sort(compareAt)
   const reference = new Map(line.map(n => [n.id, n]))
-  const pieces = piecesOff(nodes, edges, reference, spanOf)
-  const small = pieces.filter(
+  const smallOn = (refName: string) =>
+    Math.min(smallUnits, (lengths.get(refName) ?? Infinity) * LOOP_PIECE_SHARE)
+  const small = piecesOff(nodes, edges, reference, spanOf).filter(
     p =>
       p.feet.length > 0 &&
       !p.turns &&
       p.feet.every(f => f.refName === p.feet[0]!.refName) &&
-      Math.max(p.hi - p.lo, p.drawn * LOOP_WIDTH_SHARE) < smallUnits,
+      reachOf(p) < smallOn(p.feet[0]!.refName),
   )
   const smallIds = new Set(small.flatMap(p => p.nodes.map(n => n.id)))
 
-  const links = skeletonLinks(line, edges, small, spanOf, smallUnits)
+  const links = skeletonLinks(line, edges, small, spanOf, smallOn)
   const runs = referenceRuns(line, links, spanOf)
   const runOf = new Map(
     runs.flatMap(run => run.members.map(n => [n.id, run.id])),
@@ -481,11 +548,15 @@ export async function twoScaleLayout(
   })
   const skeleton = await fmmm({
     ...request,
+    options: {
+      ...options,
+      nodeSegmentLength: Math.max(options.nodeSegmentLength, POINT_PX * px),
+    },
     graph: {
       nodes: loopSeeds(
         [
           ...runs.map(run => ({
-            ...run.members[0]!,
+            ...seeded.get(run.id)!,
             length:
               ((run.hi - run.lo) * 1_000_000) / options.nodeLengthPerMegabase,
           })),
@@ -560,9 +631,9 @@ export async function twoScaleLayout(
       piece,
     )
     const points = flat.flat()
-    const across = maxOf(points.map(p => p.x)) - minOf(points.map(p => p.x))
+    const wide = maxOf(points.map(p => p.x)) - minOf(points.map(p => p.x))
     const deep = maxOf(points.map(p => Math.abs(p.y)))
-    const reach = Math.max(OWN_FEET_PX * px, Math.min(across, deep)) / 2
+    const reach = Math.max(OWN_FEET_PX * px, Math.min(wide, deep)) / 2
     const onSide = (side: 1 | -1) =>
       flat.map(bend =>
         bend.map(p => {
