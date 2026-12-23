@@ -1,3 +1,43 @@
+## [39.0.0](https://github.com/GMOD/bandage-core/compare/v38.0.0...v39.0.0) (2026-12-23)
+
+### Bug Fixes
+
+- A P line over overlapping links starts where its name says. A range in its name was checked against its segments' whole lengths, which count each overlap twice, so ref#0#chr1:10000-12500 over 500 bp overlaps was drawn from 0 on a path called chr1:10000-12500; it is drawn on chr1 from 10 kb, as its W line is ([073eea9](https://github.com/GMOD/bandage-core/commit/073eea9c16f39610b8a9775615da10cacb66e843))
+
+  The P lines todo no longer asks for ranges that count from 1 to be read: gfa-to-tabix's ADR 0014 rejects them
+- Under FMMM a graph whose reference nodes all start on one line opens its loops. An inversion with no other variant beside it lay folded on itself, as at HPRC chr12:86.85, chr21:40.03 and chrX:101.61 Mb, and tandem duplications, two swapped halves and a circular genome lay flat: FMMM's forces act along the line between two nodes, so nothing left a line all of them were on. The stretch such a link closes is seeded a lane off it, in each connected part of the reference with no node off the line, and every other layout is as it was. A circular genome of one node stays flat, and so does a part no reference node is in ([500cc3f](https://github.com/GMOD/bandage-core/commit/500cc3fbb67448a563377854a76f3d513f673dce))
+- In a GFA whose segments have no SN, SO and SR tags, each node is oriented as the file's first walk reads it, so the reference and the walks that match it no longer carry the heads that say a walk runs backwards, and an inverted walk carries them on its inverted nodes alone. Where the reference named is another walk, the heads follow that reference's reading of each node, on alleles off it too, as its links reach them; plain links point along it, and a walk's shading over a region follows it. Ids of such files' nodes can change between `+` and `-` ([f4d9477](https://github.com/GMOD/bandage-core/commit/f4d94771220b9dba76dfe23c7e52b1f4c5872f5a))
+- An inversion's arrow lies over the reference some haplotype reads backwards, where it lay over all that one of its links turns over: dog chr11:9.80-10.86 Mb, which Boxer Tasha has turned and moved, not 8.65-9.80, which she reads forwards. The arches beside it are what those haplotypes lack, so those over sequence they have are gone, as at rice chr6:26.36 Mb and arabidopsis Chr1:2.4631 Mb. An inversion with a piece of its own at a breakpoint keeps its arrow zoomed in, and an arrowhead is sized for the widest link on its rail. With no walks loaded, an inversion with one of its two links in the file has no arrow, since such a link alone is as often false. turnedStretch takes the graph and the link, and is exported from turnedStretches, not hoverText ([95f9472](https://github.com/GMOD/bandage-core/commit/95f94729d598ce6b8c3aff47027975739f663a30))
+
+  Where the walks are loaded, two links a fold names for different inversions
+  are no longer paired, a haplotype whose contig stops partway through a block
+  does not count as lacking it, and two inversions a few bases apart drawn as
+  one arrow keep each skip up to the arrow's end: at fly chr3L:19.473-19.475 Mb
+  one was drawn back over the stretch it lies beside. FMMM names an inversion's
+  loop by the same stretches.
+
+  Over 169 hosted views with walks, against the arrows before: none is lost,
+  and every arch added passes over what some haplotype on its link lacks. Of 56
+  arrows that moved, one lies over what fewer of its haplotypes read backwards,
+  7 of 9 for 9 of 9, at dog chr18:11.53 Mb, where it is six times as long.
+- FMMM names an inversion's loop whichever side of the reference it hangs on, level with its middle or over or under it. A name beside a loop stood 9 px up, as over an arrow, so at CTRB1/CTRB2, whose loop hangs under the band, it met the band and "inversion, 439 of 463 hap." was not drawn. A name past the end of a short arrow is tried close to it first, where it stood 21 px off at fly chr3L:19.47 Mb ([0c9fd36](https://github.com/GMOD/bandage-core/commit/0c9fd3620a04dfe2597ae3de1bf52f11fc90d522))
+- Small variants open as loops under every `layout.spread` and whichever way a file's walks are stored, where `open` and `wide` drew them flat; and an unrolled tube map claims only what it copies. A tagged graph with no walk of its reference no longer places a copy on it, a box states the stretch most of it copies and not a span over sequence it lacks, an inversion of most of a window is the box captioned `reversed`, walks of a contig the reference lacks share their nodes, and a stretch read once elsewhere is `moved`, not a `copy` ([e1de835](https://github.com/GMOD/bandage-core/commit/e1de8359eab45a719d124b5d3e9249602c427a22))
+- Under FMMM a small variant about as long as the reference it stands in for arches clear of it, where it lay on it: C4A and C4B's 67 bp in place of 6.4 kb was drawn on GRCh38. A piece stands at least a quarter as high as the stretch it reaches over is long. ADR-010 ([468bd40](https://github.com/GMOD/bandage-core/commit/468bd40c1b2f5952e4201153988fb2c2cc3e1e10))
+- Under FMMM small variants are painted among the nodes as they were, not over the reference, which they speckled at GSTM1 ([44aca69](https://github.com/GMOD/bandage-core/commit/44aca6914418ecb18fc5100f1233c9e0e5e2f00d))
+
+### Documentation
+
+- Scale.scheme says what each walk colour family looks like, and the open todos state what to do first ([27c029a](https://github.com/GMOD/bandage-core/commit/27c029a771854083be180b44d9e73c8a60f33512))
+
+  A P line whose name states its true range loses its start where its links overlap, which the overlaps todo did not say, and the P lines todo's own ranges count from 1, which pathRange refuses. describe-scale-values is done: tubes.encoding.strokeWidth already says what linear and log do to a width
+
+### Features
+
+- Under FMMM an inversion's loop is named `inversion`, beside it, with how many haplotypes read it backwards where a fold counts them, as the rail over one laid straight is. A loop on its own reads as inserted sequence does. A duplication's loop has no name, nor has a loop under 45 px round ([4d118e5](https://github.com/GMOD/bandage-core/commit/4d118e51932d6849a11b6cad4972fd10e6fdcf4f))
+- Under the stress engine a lit haplotype's thread steps off the reference over an inversion and runs backwards there, as threads.reversed `step` draws it, with the word `inversion` over it. `step` is the default under stress, where heads on a thread lying along the others were an inversion's mark; every other layout keeps `heads`, and a spec that states `heads` draws as before ([7b20f85](https://github.com/GMOD/bandage-core/commit/7b20f8513016f86559f93d674206e2249ce3af86))
+- FMMM lays out only what is large enough to shape on an anchored graph. A variant reaching under 80 px across the reference is hung on the curve FMMM drew by the stress placement, where it folded into a hook and bent the reference: CFH's curl and the humps of MHC class II, E. coli and a 200 kb fly window are gone, and their loops are open. A reference that passes a segment twice, as C4's syng graph does, is laid out whole as before. ADR-010 ([ebcaff0](https://github.com/GMOD/bandage-core/commit/ebcaff0fbfabc80e8b5c284a0e4cf30f5fb29b6c))
+- A tube map can unroll its walks before it folds, with `transform: [{ type: 'unroll' }]`. Each further copy of a repeat, and each stretch a walk reads backwards, is a box of its own in its original's colour, captioned `copy` or `reversed`, so no walk turns back: C4 with five haplotypes draws 1,820 px wide with no turn, where it drew 11,950 px wide with 48. A node's `copyOf` says what it copies, and copyOfText words it for a hover. ADR-011 ([6ff9f37](https://github.com/GMOD/bandage-core/commit/6ff9f37bb710a581b4e329e9c9d07dbf6e0e3245))
+
 ## [38.0.0](https://github.com/GMOD/bandage-core/compare/v37.0.0...v38.0.0) (2026-12-23)
 
 ### Bug Fixes
