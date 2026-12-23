@@ -176,25 +176,33 @@ region carry, for a reader who wants the finding rather than the shape: at RHD,
 `86 of 463 · 19% · deletion, 70.3 kb · removes RHD`.
 
 ```ts
-import { haplotypeStructures, structuresSvg } from '@jbrowse/bandage-core'
+import {
+  haplotypeStructures,
+  haplotypeStructuresSvg,
+} from '@jbrowse/bandage-core'
 
 const structures = haplotypeStructures(graph, 1000)
-const svg = structures && structuresSvg(structures, genes, { title: 'RHD' })
+if (!structures) {
+  throw new Error('the graph has no reference walk')
+}
+const svg = haplotypeStructuresSvg(structures, genes, { title: 'RHD' })
 ```
 
 - `graph` is the graph as loaded, not one `foldThreads` has folded, which does
   not keep a haplotype's length
 - `1000` is the smallest difference to report, in bp. Smaller ones are left out,
   and two haplotypes whose variants differ by less have the same variant
-- `genes` are the reference's, as `genesFromText` reads them. Those of other
-  chromosomes are passed over
-- The result is undefined for a graph with no reference walk
+- `genes` are all of the reference's, as `genesFromText` reads them. Those of
+  other chromosomes are not drawn, but tell a gene the reference lacks from one
+  it has elsewhere
 
-`structures.variants` has each difference from the reference once: its `kind`,
-where it is, its `insertedBp` and `deletedBp`, and how many `haplotypes` have
-it. `structures.combinations` has each set of variants found together, as
-`variantIndexes` into that list, with the `haplotypeNames` that have it. A
-haplotype's variants add up to its length, but for the differences left out.
+`structures.variants` has each difference from the reference once, the most
+carried first, with its `haplotypeNames`. `structureVariantText(variant)` is its
+kind and size in words, such as `deletion, 70.3 kb`. In numbers, an insertion's
+size is its `insertedBp`, a deletion's its `deletedBp`, and an inversion's,
+which has neither, its `end - start`. `structures.combinations` has each set of
+variants found together, as `variantIndexes` into that list. Positions are
+0-based and half-open.
 
 ### Reading the figure
 
@@ -215,44 +223,65 @@ haplotype's variants add up to its length, but for the differences left out.
 
 Counts are of the haplotypes with a contig that goes through the region once,
 from side to side, or that skips all of it. The others are in `notCounted`: a
-contig that breaks off, leaves without crossing, or comes back. Where they are
-the most, as at SMN2, whose haplotypes go on through its other copy, the figure
-says so and has no rows. A haplotype with nothing here at all is one the graph
-does not name, and is in neither number.
+contig that breaks off, leaves without crossing, comes back, or has sequence in
+place of the region that the graph lacks, which can be an inversion it did not
+align. Where they are the most, as at SMN2, the figure says so and has no rows.
+Where an inversion ends in the region its carriers are among them, and the
+figure says how many: in the middle of MAPT, all 42 are, and a wider region
+counts them.
 
 ### Genes a haplotype has (`haplotypeGenes`)
 
 Without it, the figure goes by where a variant lies on the reference, which can
 mislead between near copies and says nothing of new sequence. `haplotypeGenes`
-reads what each haplotype has from its own annotation.
+reads what each haplotype has from its walk and its own annotation.
 
 ```ts
 const annotated = haplotypeGenes(structures, genes, name =>
   genesByName.get(name),
 )
-const svg = structuresSvg(structures, genes, { haplotypeGenes: annotated })
+const svg = haplotypeStructuresSvg(structures, genes, {
+  haplotypeGenes: annotated,
+})
 ```
 
-The function is given a haplotype's name, `HG00438#1`, and returns its genes on
-its own contigs, or undefined where it has no annotation.
-`structures.regionSpans` says which stretch of which contig is the region. Give
-the genes for a few Mb either side of it too: one a haplotype has there is not
-one it has lost.
+The function is given a haplotype's name, `HG00438#1`, and returns its genes, as
+`genesFromText` reads them, on its own contigs, or undefined where it has no
+annotation. `structures.regionSpans` says which stretch of which contig is the
+region. Give the genes for a few Mb either side of it too: one a haplotype has
+there is not one it has lost.
 
-`annotated.byHaplotype` has each haplotype's `counts` of the genes annotated in
-the region, and its `differences` from the reference, which the rows say:
+An annotation has holes, and gives near copies each other's names. So genes that
+go by each other's names in any haplotype are counted together:
+`annotated.groups` has the names of each group and how many the reference has,
+and each haplotype in `annotated.byHaplotype` its `copies` of each. That is
+undefined where its walk and its annotation do not settle it:
 
-- `no RHD`, `extra CYP2D6`, `2 extra CYP2D6`, or `has GSTT1` for a gene the
-  reference lacks. A count follows where only some of a row have it, as
-  `no DEFA1 in 26 of 48`. What a tenth or fewer have is left out
-- An annotation has holes, so a gene is gone only where variants take a tenth or
-  more of its coding sequence. One a haplotype goes through as the reference
-  does is there, annotated or not. A gene is extra only where new sequence has
-  an exon of it
-- An annotation gives near copies each other's names, so those are counted
-  together: a gene under another name is neither lost nor gained
-- `new sequence holds part of C4B` is said of a longer haplotype where the
-  annotations do not settle how many copies that makes
+- A gene is there where it is annotated, or where the walk has all it codes. It
+  is gone only where the walk lacks most of what it codes, and extra only where
+  it has an exon in sequence the haplotype has put in
+- Sequence put in can have a copy the annotation missed. In a repeat, the count
+  stands only if the haplotype is as much longer or shorter as that many copies
+  make it
+
+```ts
+const group = annotated.groups.findIndex(g => g.names.includes('CYP2D6'))
+const copies = [...annotated.byHaplotype].map(([name, own]) => [
+  name,
+  own.groups[group]?.copies,
+])
+```
+
+The rows say what is not as in the reference:
+
+- `no RHD`, `extra CYP2D6`, `2 extra DEFA1/DEFA1B/DEFA3/DEFA4`, or `has GSTT1`
+  for a gene the reference lacks. A count follows where only some of a row have
+  it. What a tenth or fewer have is left out
+- `one fewer GSTT2B/GSTT2` is said where which of the two is left cannot be
+  told: these haplotypes lack the stretch GSTT2B is on, and have GSTT2B
+  annotated where GSTT2 is
+- `new sequence holds part of C4B` is said of a longer haplotype whose number of
+  copies is not settled
 - `one gene fewer: C4A joined to C4B` is a deletion from inside one gene to
   inside the next, with nothing put in
 

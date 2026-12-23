@@ -1,4 +1,3 @@
-import { hasGeneSymbol } from '../genes/geneNames'
 import { panSNContig } from '../pansn'
 
 import type { GeneModel } from '../genes/genePins'
@@ -45,22 +44,3 @@ export const isWithin = (v: Span, region: Span) =>
 // with its assembly's
 export const genesOn = (genes: readonly GeneModel[], refName: string) =>
   genes.filter(g => panSNContig(g.refName) === panSNContig(refName))
-
-// The genes of `region` with a symbol, and how many of each the reference has.
-// One that runs on past its edge is in `across` alone, since a haplotype's own
-// can end up on either side of it
-export function referenceCounts(genes: readonly GeneModel[], region: Span) {
-  const counts = new Map<string, number>()
-  const met = genes.filter(
-    g => hasGeneSymbol(g.name) && overlapBp(g, region) > 0,
-  )
-  const across = new Set(
-    met.filter(g => !isWhollyIn(g, region)).map(g => g.name),
-  )
-  for (const { name } of met) {
-    if (!across.has(name)) {
-      counts.set(name, (counts.get(name) ?? 0) + 1)
-    }
-  }
-  return { counts, across }
-}

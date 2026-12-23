@@ -12,7 +12,7 @@ import type { Graph, GraphPath } from '../types'
 import type { Change, OwnSteps, Reference, Span, Tie } from './walkChanges'
 
 /** @category Figures */
-export type VariantKind =
+export type StructureVariantKind =
   | 'deletion'
   | 'insertion'
   | 'inversion'
@@ -32,6 +32,22 @@ export interface ContigSpan {
 }
 
 /**
+ * A stretch of the reference a haplotype has, but for differences of a few
+ * bases, and where on its contig
+ *
+ * @category Figures
+ */
+export interface KeptSpan {
+  // on the reference
+  start: number
+  end: number
+  contigStart: number
+  contigEnd: number
+  // whether the contig has it against the reference
+  reversed: boolean
+}
+
+/**
  * What one haplotype has from one side of the region to the other, and the
  * reference that is of, which goes past the region where a variant does
  *
@@ -41,12 +57,35 @@ export interface RegionSpan extends ContigSpan {
   // whether its contig runs against the reference
   reversed: boolean
   referenceSpan: { start: number; end: number }
+  // in the reference's order
+  kept: KeptSpan[]
 }
 
-/** @category Figures */
-export interface Variant {
-  kind: VariantKind
-  // on the reference, past the region's own where the variant goes on past it
+/**
+ * A haplotype the graph names that is in no count, since its contig breaks off
+ * in the region, leaves without crossing it, comes back to it, or has sequence
+ * in place of it that is not in the graph
+ *
+ * @category Figures
+ */
+export interface NotCounted {
+  haplotypeName: string
+  // whether it goes from a place in the region to one past it on the other
+  // strand, as at the end of an inversion, which a wider region would show
+  atInversion: boolean
+}
+
+/**
+ * One difference from the reference. Its size is the bp it puts in, for a
+ * deletion the bp it takes out, and for an inversion its length on the
+ * reference: structureVariantText has it in words
+ *
+ * @category Figures
+ */
+export interface StructureVariant {
+  kind: StructureVariantKind
+  // on the reference, 0-based and half-open as every position here is, and past
+  // the region's own where the variant goes on past it
   start: number
   end: number
   // those of the most haplotypes with it, which differ by less than the
@@ -56,7 +95,9 @@ export interface Variant {
   // how much of the inserted sequence no walk steps here, so that nothing
   // here says what it is
   missingBp: number
+  // how many have it, and their names
   haplotypes: number
+  haplotypeNames: string[]
   // the reference it leaves out, in parts where a little is kept between them
   deletedSpans: { start: number; end: number }[]
   // the stretches of the reference its inserted sequence is, where it is any
@@ -69,11 +110,11 @@ export interface Variant {
   // taken out elsewhere in the region: C4's 32.7 kb deletion is on 155
   // haplotypes, and 59 end up shorter, since a repeat's copy can be aligned to
   // the one beside it
-  uncompensatedHaplotypes?: number
+  netChangedHaplotypes?: number
 }
 
 /** @category Figures */
-export interface Combination {
+export interface VariantCombination {
   // those with it, the reference's own left out
   haplotypeNames: string[]
   haplotypes: number
@@ -91,25 +132,24 @@ export interface HaplotypeStructures {
   // those with a contig that crosses the region, which every count here is of
   haplotypes: number
   // the most carried first
-  variants: Variant[]
+  variants: StructureVariant[]
   // the most carried first
-  combinations: Combination[]
-  // the others the graph names: a contig that breaks off here, that leaves the
-  // region without crossing it, or that comes back to it
-  notCounted: string[]
+  combinations: VariantCombination[]
+  // the others the graph names
+  notCounted: NotCounted[]
   // what each haplotype counted has from one side of the region to the other
   regionSpans: RegionSpan[]
 }
 
 // The bp a variant adds to the reference's length
-export const netBp = (v: Pick<Variant, 'insertedBp' | 'deletedBp'>) =>
+export const netBp = (v: Pick<StructureVariant, 'insertedBp' | 'deletedBp'>) =>
   v.insertedBp - v.deletedBp
 
 // Whether a variant puts in sequence the reference lacks there
-export const adds = ({ kind }: Pick<Variant, 'kind'>) =>
+export const adds = ({ kind }: Pick<StructureVariant, 'kind'>) =>
   kind !== 'deletion' && kind !== 'inversion'
 
-const kindOf = (change: Change, belowBp: number): VariantKind =>
+const kindOf = (change: Change, belowBp: number): StructureVariantKind =>
   change.inversion
     ? 'inversion'
     : change.insertedBp < belowBp
@@ -436,7 +476,16 @@ function skipping(
   )
 }
 
-type Kinded = Change & { kind: VariantKind }
+// Whether the graph has most of what a contig has in place of the region. An
+// inversion it did not align is left out of it as a deletion is, with sequence
+// it does not have in its place, so nothing here tells the two apart
+function isSeen({ steps, left, right }: Reading, { lengths }: Reference) {
+  const seen = steps.node.reduce((sum, n) => sum + lengths[n]!, 0)
+  const own = right.own - left.own
+  return own - seen <= own / 2
+}
+
+type Kinded = Change & { kind: StructureVariantKind }
 
 interface Carried {
   haplotype: string
@@ -611,7 +660,7 @@ export function haplotypeStructures(
     const { start, end } = departureSpan(d)
     return start <= reference.start && end >= reference.end
   }
-  const notCounted: string[] = []
+  const notCounted: NotCounted[] = []
   const carried: Carried[] = []
   const regionSpans: RegionSpan[] = []
   for (const haplotype of new Set([
@@ -640,6 +689,7 @@ export function haplotypeStructures(
       const reading = skip
         ? skipping(skip, held, reference, numbers)
         : readings[0]
+      const isUnseen = skip !== undefined && !isSeen(reading!, reference)
       return {
         name,
         reading,
@@ -647,6 +697,7 @@ export function haplotypeStructures(
         // it is here and does not cross once: one here for less than the
         // threshold makes no difference
         isAstray:
+          isUnseen ||
           readings.length > 1 ||
           passes.some(pass => !pass.reading && pass.onBp >= belowBp),
       }
@@ -657,19 +708,41 @@ export function haplotypeStructures(
       }
       const { left, right, against } = reading
       const stretch = ({ start, end }: Span) =>
-        against ? { start: -end, end: -start } : { start, end }
+        // from 0, since -0 is not 0 to all that reads it
+        against ? { start: 0 - end, end: 0 - start } : { start, end }
       const whole = stretch({ start: left.own, end: right.own })
       const around = enclosing(jumps, whole, against)
+      const { changes, kept } = walkChanges(
+        reading.steps,
+        reference,
+        left,
+        right,
+        belowBp,
+      )
       return [
         {
           contig: panSNContig(name),
           whole,
           reading,
+          kept: kept.map(({ start, end, from, to }): KeptSpan => {
+            const there = stretch({
+              start: Math.min(from, to),
+              end: Math.max(from, to),
+            })
+            return {
+              start,
+              end,
+              contigStart: there.start,
+              contigEnd: there.end,
+              reversed: from > to !== against,
+            }
+          }),
           changes: [
             ...(around ? [{ ...around, stretch: whole }] : []),
-            ...walkChanges(reading.steps, reference, left, right, belowBp).map(
-              change => ({ ...change, stretch: stretch(change.own) }),
-            ),
+            ...changes.map(change => ({
+              ...change,
+              stretch: stretch(change.own),
+            })),
           ].map(change => ({ ...change, kind: kindOf(change, belowBp) })),
         },
       ]
@@ -688,13 +761,14 @@ export function haplotypeStructures(
           ),
       )
     ) {
-      const { contig, whole, reading } = one
+      const { contig, whole, reading, kept } = one
       regionSpans.push({
         haplotype,
         contig,
         ...whole,
         reversed: reading.against,
         referenceSpan: { start: reading.left.ref, end: reading.right.ref },
+        kept,
       })
       for (const { stretch, ...change } of one.changes) {
         carried.push({
@@ -704,7 +778,15 @@ export function haplotypeStructures(
         })
       }
     } else if (haplotype !== haplotypeOf(first.path.name)) {
-      notCounted.push(haplotype)
+      const isHere = (bp: number) => bp > reference.start && bp < reference.end
+      notCounted.push({
+        haplotypeName: haplotype,
+        atInversion: (departed.get(haplotype) ?? []).some(
+          d =>
+            departureKind(d) === 'switch' &&
+            isHere(d.leavePos) !== isHere(d.rejoinPos),
+        ),
+      })
     }
   }
 
@@ -744,7 +826,7 @@ export function haplotypeStructures(
     netOf.set(haplotype, (netOf.get(haplotype) ?? 0) + netBp(change))
   }
   const near = (a: number, b: number) => Math.abs(a - b) < belowBp
-  const variants = found.map(({ names, variant }): Variant => {
+  const variants = found.map(({ names, variant }): StructureVariant => {
     const net = netBp(variant)
     const offset =
       Math.abs(net) >= belowBp &&
@@ -756,9 +838,10 @@ export function haplotypeStructures(
     return {
       ...variant,
       haplotypes: names.size,
+      haplotypeNames: [...names],
       ...(offset
         ? {
-            uncompensatedHaplotypes: [...names].filter(
+            netChangedHaplotypes: [...names].filter(
               name => Math.sign(net) * netOf.get(name)! >= belowBp,
             ).length,
           }

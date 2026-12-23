@@ -4,15 +4,15 @@ import {
   HARDLY,
   WHOLLY,
   bpIn,
+  isWhollyIn,
   isWithin,
-  referenceCounts,
   shareIn,
 } from './geneSpans'
 import { adds } from './structures'
 
 import type { GeneModel } from '../genes/genePins'
 import type { GeneCount, HaplotypeGenes, InsertedGenes } from './haplotypeGenes'
-import type { Variant } from './structures'
+import type { StructureVariant } from './structures'
 import type { Span } from './walkChanges'
 
 const MOST_NAMED = 4
@@ -63,7 +63,7 @@ const isMost = (g: GeneCount) => 2 * g.haplotypes > g.outOf
 // it, those it lies inside, and those it runs on out of. An end closer to a
 // gene's than breakpoints are told apart is outside the gene, but for a gene
 // not much longer than that. One in a stretch that is kept inside it is not met
-function genesMet(variant: Variant, genes: readonly GeneModel[]) {
+function genesMet(variant: StructureVariant, genes: readonly GeneModel[]) {
   const { kind, start, end, deletedSpans } = variant
   const spans = kind === 'inversion' ? [variant] : deletedSpans
   const slackOf = (g: GeneModel) =>
@@ -93,7 +93,10 @@ function genesMet(variant: Variant, genes: readonly GeneModel[]) {
 
 const FEWER = 'one gene fewer: '
 
-function insertionEffect(variant: Variant, genes: readonly GeneModel[]) {
+function insertionEffect(
+  variant: StructureVariant,
+  genes: readonly GeneModel[],
+) {
   const { start, end, copiedFrom, kind } = variant
   const { whole } = genesMet(variant, genes)
   const inside = genes.filter(g => g.start < start && end < g.end)
@@ -141,7 +144,7 @@ export interface Beside {
 // The genes a variant takes out, all of or an end, by where it lies that its
 // carriers' annotations still have
 export function stillThere(
-  variant: Variant,
+  variant: StructureVariant,
   genes: readonly GeneModel[],
   stillHave: Beside['stillHave'],
 ) {
@@ -165,7 +168,7 @@ export function stillThere(
 
 // What a variant does to the reference's genes it meets
 export function geneEffect(
-  variant: Variant,
+  variant: StructureVariant,
   genes: readonly GeneModel[],
   { alone, elsewhere, stillHave }: Beside,
 ) {
@@ -237,7 +240,7 @@ export function geneEffect(
 // variant covers: a stretch replaced by another allele of itself, which loses
 // none
 export function keepsGenes(
-  variant: Variant,
+  variant: StructureVariant,
   genes: readonly GeneModel[],
   inserted: InsertedGenes,
 ) {
@@ -271,41 +274,68 @@ export function insertedText({ whole, partial }: InsertedGenes) {
       : 'no exon of a named gene in the new sequence'
 }
 
-// How many more or fewer of a gene the haplotypes of a row have than the
-// reference, a number for each of those it is known of
+// How many more or fewer genes of a group the haplotypes of a row have than the
+// reference, a number for each of those with an annotation, 0 where it is not
+// known
 interface Gained {
-  name: string
+  // the names of the group
+  names: readonly string[]
   // how many the reference has
   usual: number
   gained: number[]
-  // how many of those with none here have it elsewhere
+  // how many of those with none here have one elsewhere
   elsewhere: number
 }
 
-// By the haplotypes' own annotations
+// A group in words, the reference's own first
+const MOST_IN_GROUP = 4
+const groupText = (names: readonly string[]) =>
+  names.length > MOST_IN_GROUP
+    ? `${names.slice(0, 2).join('/')}/… (${names.length} near copies)`
+    : names.join('/')
+
+// By the haplotypes' own annotations: by group, or gene by gene where all those
+// with more or fewer of a group have them of the same genes
 function gainedByAnnotation(
   haplotypes: readonly string[],
+  { groups, byHaplotype }: HaplotypeGenes,
   genes: readonly GeneModel[],
-  byHaplotype: HaplotypeGenes['byHaplotype'],
   region: Span,
 ): Gained[] {
-  const { counts } = referenceCounts(genes, region)
   const own = haplotypes.flatMap(name => byHaplotype.get(name) ?? [])
-  const names = new Set([
-    ...counts.keys(),
-    ...own.flatMap(({ differences }) => [...differences.keys()]),
-  ])
-  return [...names].map(name => {
-    const gained = own.map(({ differences }) => differences.get(name) ?? 0)
-    return {
-      name,
-      usual: counts.get(name) ?? 0,
-      gained,
-      elsewhere: own.filter(
-        (g, i) =>
-          gained[i]! < 0 && !g.counts.has(name) && g.elsewhere.has(name),
-      ).length,
-    }
+  const gainedOf = (
+    names: readonly string[],
+    usual: number,
+    gained: number[],
+  ) => ({
+    names,
+    usual,
+    gained,
+    elsewhere: own.filter(
+      ({ outsideRegion }, i) =>
+        gained[i]! < 0 &&
+        gained[i] === -usual &&
+        names.some(name => outsideRegion.has(name)),
+    ).length,
+  })
+  return groups.flatMap(({ names, referenceCopies: usual }, group) => {
+    const theirs = own.map(g => g.groups[group]!)
+    const gained = theirs.map(({ copies }) => (copies ?? usual) - usual)
+    const which = theirs
+      .filter((_, i) => gained[i] !== 0)
+      .map(({ changed }) => changed.toSorted())
+    const [first] = which
+    return first?.length && which.every(w => w.join() === first.join())
+      ? [...new Set(first)].map(name =>
+          gainedOf(
+            [name],
+            genes.filter(g => g.name === name && isWhollyIn(g, region)).length,
+            gained.map(
+              n => Math.sign(n) * first.filter(other => other === name).length,
+            ),
+          ),
+        )
+      : [gainedOf(names, usual, gained)]
   })
 }
 
@@ -313,7 +343,7 @@ function gainedByAnnotation(
 // reference. A gene they may have again in sequence nothing says the genes of is
 // not known to be lost
 function gainedByPosition(
-  variants: readonly Variant[],
+  variants: readonly StructureVariant[],
   genes: readonly GeneModel[],
 ): Gained[] {
   const taken = variants.flatMap(v => v.deletedSpans)
@@ -325,7 +355,7 @@ function gainedByPosition(
     const unsaid = variants.filter(adds).length > put
     const kept = left >= WHOLLY ? 1 : left <= HARDLY ? 0 : undefined
     return {
-      name: gene.name,
+      names: [gene.name],
       usual: 1,
       gained:
         kept === undefined || (unsaid && kept + put === 0)
@@ -336,37 +366,61 @@ function gainedByPosition(
   })
 }
 
-// `gained` in words: `no A or B`, `extra C`, `2 extra D`, `has E in 3 of 9`
-function gainedWords(genes: readonly Gained[]) {
+// How many, where it is not one: `2 `, or `1 or 2 ` where they differ
+function numberText(numbers: readonly number[]) {
+  const least = numbers.reduce((n, other) => Math.min(n, other), Infinity)
+  const most = numbers.reduce((n, other) => Math.max(n, other), 0)
+  return least === most
+    ? most === 1
+      ? ''
+      : `${most} `
+    : `${least} ${most === least + 1 ? 'or' : 'to'} ${most} `
+}
+
+// `gained` in words: `no A or B`, `extra C`, `2 extra D/E`, `one fewer F/G`,
+// `has H in 3 of 9`
+function gainedWords(
+  genes: readonly Gained[],
+  isElsewhere: (names: readonly string[]) => boolean,
+) {
   const said = (
     word: string,
     test: (n: number, g: Gained) => boolean,
+    isCounted: boolean,
     join?: string,
   ) => {
     const found = genes.flatMap(g => {
-      const n = g.gained.filter(gained => test(gained, g)).length
-      return n > HARDLY * g.gained.length
-        ? [{ name: g.name, haplotypes: n, outOf: g.gained.length, g }]
+      const numbers = g.gained.filter(n => test(n, g)).map(Math.abs)
+      return numbers.length > HARDLY * g.gained.length
+        ? [
+            {
+              name: groupText(g.names),
+              haplotypes: numbers.length,
+              outOf: g.gained.length,
+              number: isCounted ? numberText(numbers) : '',
+              g,
+            },
+          ]
         : []
     })
-    const some = found.filter(g => !isAll(g))
-    // how many more, where all have as many more
-    const byNumber = groupBy(found.filter(isAll), ({ g: { gained } }) =>
-      gained.every(n => n === gained[0]) ? Math.max(1, gained[0]!) : 1,
+    const words = [...groupBy(found.filter(isAll), ({ number }) => number)].map(
+      ([number, all]) =>
+        `${word === 'fewer' && number === '' ? 'one ' : number}${word} ${listed(
+          all.map(({ name }) => name),
+          join,
+        )}`,
     )
-    const words = [
-      ...[...byNumber].map(
-        ([n, all]) =>
-          `${n > 1 ? `${n} ` : ''}${word} ${listed(
-            all.map(g => g.name),
-            join,
-          )}`,
-      ),
-      ...(some.length > 0 ? [`${word} ${listedOf(some)}`] : []),
-    ]
-    return { words, found }
+    const some = found.filter(g => !isAll(g))
+    return {
+      words: [
+        ...words,
+        ...(some.length > 0 ? [`${word} ${listedOf(some)}`] : []),
+      ],
+      found,
+    }
   }
-  const lost = said('no', (n, g) => n < 0 && n === -g.usual, 'or')
+  const isNew = ({ names, usual }: Gained) => usual === 0 && !isElsewhere(names)
+  const lost = said('no', (n, g) => n < 0 && n === -g.usual, false, 'or')
   const elsewhere = lost.found
     .map(({ name, haplotypes, g }) => ({
       name,
@@ -385,9 +439,9 @@ function gainedWords(genes: readonly Gained[]) {
           }`,
         ]
       : lost.words),
-    ...said('fewer', (n, g) => n < 0 && n > -g.usual).words,
-    ...said('extra', (n, g) => n > 0 && g.usual > 0).words,
-    ...said('has', (n, g) => n > 0 && g.usual === 0).words,
+    ...said('fewer', (n, g) => n < 0 && n > -g.usual, true).words,
+    ...said('extra', (n, g) => n > 0 && !isNew(g), true).words,
+    ...said('has', (n, g) => n > 0 && isNew(g), false).words,
   ]
 }
 
@@ -398,10 +452,10 @@ export function partlyInserted(
   byHaplotype: HaplotypeGenes['byHaplotype'] | undefined,
 ) {
   const own = haplotypes.flatMap(name => byHaplotype?.get(name) ?? [])
-  const partial = [...new Set(own.flatMap(g => [...g.partlyInserted]))]
+  const partial = [...new Set(own.flatMap(g => [...g.insertedPartial]))]
     .map(name => ({
       name,
-      haplotypes: own.filter(g => g.partlyInserted.has(name)).length,
+      haplotypes: own.filter(g => g.insertedPartial.has(name)).length,
       outOf: own.length,
     }))
     .filter(isOften)
@@ -411,26 +465,37 @@ export function partlyInserted(
 /** A row of haplotypes with the same variants, and what is known of its genes */
 export interface Row {
   haplotypes: readonly string[]
-  variants: readonly Variant[]
+  variants: readonly StructureVariant[]
   region: Span
-  byHaplotype?: HaplotypeGenes['byHaplotype'] | undefined
+  haplotypeGenes?: HaplotypeGenes | undefined
+  // whether the reference has any gene of these names, here or not
+  isElsewhere?: (names: readonly string[]) => boolean
 }
 
 // What the haplotypes of a row have of the genes, by their own annotations
-// where any has one: those of the reference they have none of, those they have
-// again, and those the reference lacks
+// where any has one: those of the reference they have none or fewer of, those
+// they have more of, and those the reference lacks
 export function genesTogether(
-  { haplotypes, variants, region, byHaplotype }: Row,
+  {
+    haplotypes,
+    variants,
+    region,
+    haplotypeGenes,
+    isElsewhere = () => false,
+  }: Row,
   genes: readonly GeneModel[],
 ) {
-  const isAnnotated = haplotypes.some(name => byHaplotype?.has(name))
   if (variants.length === 0) {
     return ''
   }
-  const gained =
-    byHaplotype && isAnnotated
-      ? gainedByAnnotation(haplotypes, genes, byHaplotype, region)
-      : gainedByPosition(variants, genes)
+  const known =
+    haplotypeGenes &&
+    haplotypes.some(name => haplotypeGenes.byHaplotype.has(name))
+      ? haplotypeGenes
+      : undefined
+  const gained = known
+    ? gainedByAnnotation(haplotypes, known, genes, region)
+    : gainedByPosition(variants, genes)
   // a deletion that joins two genes leaves one, which goes by either's name,
   // where nothing put in, here or past the region, can be the other
   const joins = variants.some(adds)
@@ -441,18 +506,21 @@ export function genesTogether(
         return found ? [found] : []
       })
   const [joined] = joins
-  const isLost = ({ name, gained: n }: Gained) =>
-    joined?.some(gene => gene === name) &&
+  const isLost = ({ names, gained: n }: Gained) =>
+    joined?.some(gene => names.includes(gene)) &&
     n.length > 0 &&
-    n.every(more => more < 0)
+    n.every(more => more === -1)
   const said =
     joined !== undefined &&
     joins.length === 1 &&
-    (!isAnnotated || gained.filter(isLost).length === 1)
+    (!known || gained.filter(isLost).length === 1)
       ? joined.join(' joined to ')
       : undefined
   const isInside = variants.every(v => isWithin(v, region))
-  const others = gainedWords(said ? gained.filter(g => !isLost(g)) : gained)
+  const others = gainedWords(
+    said ? gained.filter(g => !isLost(g)) : gained,
+    isElsewhere,
+  )
   return [
     ...(said
       ? [others.length === 0 && isInside ? `${FEWER}${said}` : said]

@@ -17,10 +17,14 @@ import type { El } from '../el'
 import type { GeneModel } from '../genes/genePins'
 import type { Beside } from './geneEffect'
 import type { HaplotypeGenes, InsertedGenes } from './haplotypeGenes'
-import type { Combination, HaplotypeStructures, Variant } from './structures'
+import type {
+  VariantCombination,
+  HaplotypeStructures,
+  StructureVariant,
+} from './structures'
 
 /** @category Figures */
-export interface StructuresSvgOptions {
+export interface HaplotypeStructuresSvgOptions {
   // 1000 unless given, and at least 640
   width?: number
   // the reference's name in words
@@ -51,9 +55,10 @@ const GENE_CHAR_PX = 7
 // room for a character of the words beside a row, in 12 px
 const WORDS_CHAR_PX = 6.6
 
-const cuts = ({ kind }: Pick<Variant, 'kind'>) => kind === 'deletion'
-const swaps = ({ kind }: Pick<Variant, 'kind'>) => kind === 'replacement'
-const turns = ({ kind }: Pick<Variant, 'kind'>) => kind === 'inversion'
+const cuts = ({ kind }: Pick<StructureVariant, 'kind'>) => kind === 'deletion'
+const swaps = ({ kind }: Pick<StructureVariant, 'kind'>) =>
+  kind === 'replacement'
+const turns = ({ kind }: Pick<StructureVariant, 'kind'>) => kind === 'inversion'
 
 const text = (
   x: number,
@@ -98,17 +103,22 @@ const counted = (n: number, one: string, more = `${one}s`) =>
 
 // Whether the graph lacks so much of what a variant puts in that it cannot say
 // how that differs: 181 kb at NPHP1 may be the reference's own turned round
-const isUnseen = (v: Variant) => 2 * v.missingBp > v.insertedBp
+const isUnseen = (v: StructureVariant) => 2 * v.missingBp > v.insertedBp
 
 const countOf = (n: number) => (n === 0 ? 'none' : `${n}`)
 
 // Whether all of the region is turned round, in an inversion that ends past it
 const isAround = (
-  v: Variant,
+  v: StructureVariant,
   { start, end }: Pick<HaplotypeStructures, 'start' | 'end'>,
 ) => turns(v) && v.start <= start && v.end >= end
 
-export function variantText(v: Variant) {
+/**
+ * A variant in words: `deletion, 70.3 kb`, `4 kb replaced by 8 kb`
+ *
+ * @category Figures
+ */
+export function structureVariantText(v: StructureVariant) {
   const own = formatBp(v.insertedBp)
   const lost = formatBp(v.deletedBp)
   return v.kind === 'replacement'
@@ -119,7 +129,7 @@ export function variantText(v: Variant) {
 }
 
 function variantLines(
-  v: Variant,
+  v: StructureVariant,
   genes: readonly GeneModel[],
   inserted: InsertedGenes | undefined,
   beside: Beside,
@@ -139,10 +149,10 @@ function variantLines(
       ? [`${formatBp(v.missingBp)} of it is not in this graph`]
       : []),
     ...(isWithin(v, { start, end }) ? [] : ['runs on past the region']),
-    ...(v.uncompensatedHaplotypes === undefined
+    ...(v.netChangedHaplotypes === undefined
       ? []
       : [
-          `${countOf(v.uncompensatedHaplotypes)} of them ${v.uncompensatedHaplotypes === 1 ? 'ends' : 'end'} up ${netBp(v) < 0 ? 'shorter' : 'longer'} overall`,
+          `${countOf(v.netChangedHaplotypes)} of them ${v.netChangedHaplotypes === 1 ? 'ends' : 'end'} up ${netBp(v) < 0 ? 'shorter' : 'longer'} overall`,
         ]),
   ]
 }
@@ -156,9 +166,9 @@ interface Scale {
 const insertedAt = (x: number, y: number) =>
   el('path', { d: `M${x} ${y}l5 8h-10Z`, fill: INSERTED })
 
-const isPoint = (v: Variant) => adds(v) && !swaps(v)
+const isPoint = (v: StructureVariant) => adds(v) && !swaps(v)
 
-const midOf = (v: Variant, { at, x0, x1 }: Scale) =>
+const midOf = (v: StructureVariant, { at, x0, x1 }: Scale) =>
   Math.max(x0, Math.min(x1, (at(v.start) + at(v.end)) / 2))
 
 // A variant over a bar at `y`: a stretch gone is a gap, one turned round has
@@ -166,7 +176,7 @@ const midOf = (v: Variant, { at, x0, x1 }: Scale) =>
 // goes in, since a bar of its length would lie over reference it has nothing
 // to do with. An end past the region has no tick
 function variantMarks(
-  v: Variant,
+  v: StructureVariant,
   y: number,
   scale: Scale,
   s: HaplotypeStructures,
@@ -238,7 +248,7 @@ function variantMarks(
 // triangle where nothing else is, else centred under it on the first line with
 // room. And how many lines those take
 function rowMarks(
-  variants: readonly Variant[],
+  variants: readonly StructureVariant[],
   y: number,
   scale: Scale,
   s: HaplotypeStructures,
@@ -371,10 +381,10 @@ function ruler(s: HaplotypeStructures, y: number, { at, x0, x1 }: Scale) {
  *
  * @category Figures
  */
-export function structuresSvg(
+export function haplotypeStructuresSvg(
   structures: HaplotypeStructures,
   genes: readonly GeneModel[] = [],
-  options: StructuresSvgOptions = {},
+  options: HaplotypeStructuresSvgOptions = {},
 ) {
   return serializeEl(figureOf(structures, genes, options))
 }
@@ -387,7 +397,7 @@ function figureOf(
     reference = 'the reference',
     title,
     haplotypeGenes,
-  }: StructuresSvgOptions,
+  }: HaplotypeStructuresSvgOptions,
 ) {
   const width = Math.max(LEAST_WIDTH, wanted)
   const x0 = LEFT
@@ -403,8 +413,16 @@ function figureOf(
   const genes = genesOn(given, s.refName).filter(g => overlapBp(g, s) > 0)
   const besides = x1 + 14
   const left = s.notCounted.length
+  const turned = s.notCounted.filter(({ atInversion }) => atInversion).length
+  // those an inversion keeps out are not a sample of the rest either
+  const leftOut = `${left} ${turned > 0 && turned === left ? 'cannot be followed across the region, as' : 'cannot be followed across the region'}${
+    turned === 0
+      ? ''
+      : `${turned === left ? '' : `, ${turned} of them as`} an inversion ends here that a wider region may show`
+  }.`
   // the few that can be followed are not a sample of the rest
   const isTold = s.haplotypes >= left
+  const lower = isTold && left > 0 ? 17 : 0
   const out: (El | El[])[] = [
     el(
       'text',
@@ -418,26 +436,18 @@ function figureOf(
       title !== undefined && el('tspan', bold, title),
       `${title === undefined ? '' : '\u2003'}${s.refName.split('#').at(-1)}:${groupDigits(s.start + 1)}-${groupDigits(s.end)}`,
     ),
-    isTold
-      ? text(
-          8,
-          36,
-          `${
-            left > 0
-              ? `${s.haplotypes} of the ${s.haplotypes + left} haplotypes this graph has here, against ${reference}: the other ${left === 1 ? 'one' : left} cannot be followed across the region.`
-              : `${counted(s.haplotypes, 'haplotype')} against ${reference}.`
-          } Differences under ${formatBp(s.belowBp)} are not drawn.`,
-          { fill: SOFT },
-        )
-      : text(
-          8,
-          36,
-          `No summary: ${left} of the ${s.haplotypes + left} haplotypes this graph has here cannot be followed across the region.`,
-          bold,
-        ),
-    ruler(s, 66, scale),
+    text(
+      8,
+      36,
+      isTold
+        ? `${left > 0 ? `${s.haplotypes} of the ${s.haplotypes + left} haplotypes this graph has here` : counted(s.haplotypes, 'haplotype')}, against ${reference}. Differences under ${formatBp(s.belowBp)} are not drawn.`
+        : `No summary: of the ${s.haplotypes + left} haplotypes this graph has here, ${leftOut}`,
+      isTold ? { fill: SOFT } : bold,
+    ),
+    ...(isTold && left > 0 ? [text(8, 53, leftOut)] : []),
+    ruler(s, 66 + lower, scale),
   ]
-  const top = 94
+  const top = 94 + lower
   const track = geneTrack(genes, top, scale)
   out.push(track.marks)
   if (genes.length > 0) {
@@ -481,17 +491,19 @@ function figureOf(
     )
   }
   const byHaplotype = haplotypeGenes?.byHaplotype
-  const together = ({ haplotypeNames, variantIndexes }: Combination) =>
+  const everywhere = new Set(given.map(g => g.name))
+  const together = ({ haplotypeNames, variantIndexes }: VariantCombination) =>
     genesTogether(
       {
         haplotypes: haplotypeNames,
         variants: variantIndexes.map(i => s.variants[i]!),
         region: s,
-        byHaplotype,
+        haplotypeGenes,
+        isElsewhere: names => names.some(name => everywhere.has(name)),
       },
       genes,
     )
-  const described = (v: Variant, row?: Combination) => {
+  const described = (v: StructureVariant, row?: VariantCombination) => {
     const index = s.variants.indexOf(v)
     const having = s.combinations.filter(({ variantIndexes }) =>
       variantIndexes.includes(index),
@@ -508,15 +520,16 @@ function figureOf(
         ? ({ name }: GeneModel) => {
             const usual = genes.filter(g => g.name === name).length
             const less = known.filter(
-              ({ counts, shortened }) =>
-                (counts.get(name) ?? 0) - (shortened.get(name) ?? 0) < usual,
+              ({ counts, truncatedCounts }) =>
+                (counts.get(name) ?? 0) - (truncatedCounts.get(name) ?? 0) <
+                usual,
             )
             const outOf = known.length
             return {
               here: { name, haplotypes: outOf - less.length, outOf },
               elsewhere: {
                 name,
-                haplotypes: less.filter(g => g.elsewhere.has(name)).length,
+                haplotypes: less.filter(g => g.outsideRegion.has(name)).length,
                 outOf,
               },
             }
@@ -546,7 +559,9 @@ function figureOf(
       text(
         besides,
         y,
-        isAround(v, s) ? 'all of the region turned round' : variantText(v),
+        isAround(v, s)
+          ? 'all of the region turned round'
+          : structureVariantText(v),
         bold,
       ),
     )
@@ -610,7 +625,7 @@ function figureOf(
     ...listed,
     ...rows.flatMap(row => row.variantIndexes.map(i => s.variants[i]!)),
   ]
-  const any = (test: (v: Variant) => boolean) => drawn.some(test)
+  const any = (test: (v: StructureVariant) => boolean) => drawn.some(test)
   const swatch = { y: y - BAR / 2, width: 24, height: BAR }
   const key: { name: string; mark: (x: number) => El }[] = [
     {
@@ -681,7 +696,7 @@ function figureOf(
       : []),
     ...(left > 0
       ? [
-          `${counted(left, 'haplotype')} ${isTold ? 'left out of every count' : 'cannot be followed'}: ${left === 1 ? 'its contig breaks off here, leaves the region without crossing it, or comes' : 'their contigs break off here, leave the region without crossing it, or come'} back to it.`,
+          `${counted(left, 'haplotype')} ${isTold ? 'left out of every count' : 'cannot be followed'}: ${left === 1 ? 'its contig breaks off, leaves without crossing, comes back, or has' : 'their contigs break off, leave without crossing, come back, or have'} sequence this graph lacks.`,
         ]
       : []),
     ...(any(v => !isWithin(v, s))
@@ -692,7 +707,7 @@ function figureOf(
     ...(genes.length > 0 && isTold
       ? [
           byHaplotype
-            ? `Genes are drawn where ${reference} has them. What a combination says of genes is from the annotations of its haplotypes that have one, which can name one of two near copies as the other, or miss one.`
+            ? `Genes are drawn where ${reference} has them. What a combination says of genes is from its haplotypes' own sequence and annotations, and near copies those do not tell apart are counted together, as A/B.`
             : `Genes are drawn where ${reference} has them. One said to be gone is ${reference}'s copy, and a near copy elsewhere can go by the same name.`,
         ]
       : []),

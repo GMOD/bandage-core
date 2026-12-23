@@ -109,18 +109,24 @@ export type { ThreadEvent, ThreadFoldResult } from './threadFold'
 export { threadLabel } from './threadKey'
 export { haplotypeStructures } from './structures/structures'
 export type {
-  Combination,
   ContigSpan,
   HaplotypeStructures,
+  KeptSpan,
+  NotCounted,
   RegionSpan,
-  Variant,
-  VariantKind,
+  StructureVariant,
+  StructureVariantKind,
+  VariantCombination,
 } from './structures/structures'
-export { structuresSvg } from './structures/structuresSvg'
-export type { StructuresSvgOptions } from './structures/structuresSvg'
+export {
+  haplotypeStructuresSvg,
+  structureVariantText,
+} from './structures/haplotypeStructuresSvg'
+export type { HaplotypeStructuresSvgOptions } from './structures/haplotypeStructuresSvg'
 export { haplotypeGenes } from './structures/haplotypeGenes'
 export type {
   GeneCount,
+  GeneGroup,
   HaplotypeGenes,
   InsertedGenes,
   OwnGenes,

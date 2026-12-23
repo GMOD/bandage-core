@@ -55,6 +55,42 @@ export interface Change extends Span {
   missingBp: number
 }
 
+// A stretch of the reference the haplotype has, in one piece but for differences
+// of a few bases, and where along its own sequence each end of it is, the end
+// first where it is turned round
+export interface Kept extends Span {
+  from: number
+  to: number
+}
+
+// The differences within one such stretch are shorter than this
+const DRIFT_BP = 20
+
+// The links of a chain as such stretches, each a step of the walk that is on the
+// reference
+function keptOf(links: readonly Kept[]) {
+  const out: Kept[] = []
+  for (const link of links.toSorted((a, b) => a.start - b.start)) {
+    const last = out.at(-1)
+    const isTurned = link.from > link.to
+    const apart = isTurned
+      ? (last?.to ?? 0) - link.from
+      : link.from - (last?.to ?? 0)
+    if (
+      last &&
+      last.from > last.to === isTurned &&
+      apart >= 0 &&
+      Math.max(apart, link.start - last.end) < DRIFT_BP
+    ) {
+      last.end = link.end
+      last.to = link.to
+    } else {
+      out.push({ ...link })
+    }
+  }
+  return out
+}
+
 // Between two links: the steps from `from` to before `to`, the blocks from `lo`
 // to before `hi`, and the bases either side
 interface Gap {
@@ -201,6 +237,7 @@ function explained(
   gap: Gap,
   reference: Reference,
   belowBp: number,
+  links: Kept[],
 ): Found[] {
   const { lengths, at, node, firstBlock, reversed } = reference
   let turnedBp = 0
@@ -232,6 +269,10 @@ function explained(
     return [plain(gap)]
   }
   const inner: Found[] = []
+  for (let k = 0; k < chain.steps.length; k++) {
+    const { start, end, opens, closes } = ends(k)
+    links.push({ start, end, from: closes, to: opens })
+  }
   for (let k = chain.steps.length - 1; k > 0; k--) {
     const link = ends(k)
     const after = ends(k - 1)
@@ -262,6 +303,7 @@ function explained(
       },
       reference,
       belowBp,
+      links,
     ),
     {
       start: last.start,
@@ -284,6 +326,7 @@ function explained(
       },
       reference,
       belowBp,
+      links,
     ),
   ]
 }
@@ -345,6 +388,7 @@ function readWhole(
   steps: OwnSteps,
   reference: Reference,
   belowBp: number,
+  links: Kept[],
 ) {
   const { parts, start, end, own } = change
   const whole =
@@ -362,6 +406,7 @@ function readWhole(
           },
           reference,
           belowBp,
+          links,
         )
   return whole.some(({ inversion }) => inversion) ? whole : [change]
 }
@@ -369,7 +414,7 @@ function readWhole(
 /**
  * The changes of `belowBp` or more between a haplotype's walk and the
  * reference's from `left` to `right`, where the haplotype is on it, in the
- * reference's order
+ * reference's order, and the stretches of the reference the walk has
  */
 export function walkChanges(
   steps: OwnSteps,
@@ -377,7 +422,7 @@ export function walkChanges(
   left: Tie,
   right: Tie,
   belowBp: number,
-): Change[] {
+): { changes: Change[]; kept: Kept[] } {
   const { lengths, at, node, firstBlock } = reference
   const whole: Gap = {
     from: 0,
@@ -389,9 +434,10 @@ export function walkChanges(
   }
   const chain = longestChain(steps, whole, reference, false)
   const found: Found[] = []
+  const links: Kept[] = []
   const between = (gap: Gap) => {
     if (gap.left.ref !== gap.right.ref || gap.left.own !== gap.right.own) {
-      for (const change of explained(steps, gap, reference, belowBp)) {
+      for (const change of explained(steps, gap, reference, belowBp, links)) {
         pushChange(found, change, belowBp)
       }
     }
@@ -418,6 +464,7 @@ export function walkChanges(
     lo = block + 1
     ref = start + length
     own = opens + length
+    links.push({ start, end: ref, from: opens, to: own })
   })
   between({ ...whole, from, lo, left: { ref, own } })
 
@@ -431,8 +478,8 @@ export function walkChanges(
     }
     return walked.get(n)!
   }
-  return found
-    .flatMap(change => readWhole(change, steps, reference, belowBp))
+  const changes = found
+    .flatMap(change => readWhole(change, steps, reference, belowBp, links))
     .filter(
       change =>
         change.inversion ||
@@ -470,4 +517,5 @@ export function walkChanges(
           besidesBp >= COPIED_SHARE * change.insertedBp,
       }
     })
+  return { changes, kept: keptOf(links) }
 }
