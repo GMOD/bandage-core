@@ -6,6 +6,7 @@ import {
   geneEffect,
   genesTogether,
   insertedText,
+  partlyInserted,
   keepsGenes,
   stillThere,
 } from './geneEffect'
@@ -362,10 +363,11 @@ function ruler(s: HaplotypeStructures, y: number, { at, x0, x1 }: Scale) {
 
 /**
  * `haplotypeStructures` as a figure against the reference's coordinates: its
- * genes, each variant with who carries it and what it does to them, and each
- * combination of variants as a bar. Where no haplotype has two variants the
- * combinations are the variants, and one table says both. `genes` are the
- * reference's, those of other chromosomes passed over
+ * genes, each combination of variants as a bar with how many haplotypes have it
+ * and of which genes they have more or fewer, and then each variant. Where no haplotype has two variants the
+ * combinations are the variants, and one table says both. Where more haplotypes
+ * cannot be followed across the region than can, it says that and has no rows.
+ * `genes` are the reference's, those of other chromosomes passed over
  *
  * @category Figures
  */
@@ -400,6 +402,9 @@ function figureOf(
   }
   const genes = genesOn(given, s.refName).filter(g => overlapBp(g, s) > 0)
   const besides = x1 + 14
+  const left = s.notCounted.length
+  // the few that can be followed are not a sample of the rest
+  const isTold = s.haplotypes >= left
   const out: (El | El[])[] = [
     el(
       'text',
@@ -413,16 +418,23 @@ function figureOf(
       title !== undefined && el('tspan', bold, title),
       `${title === undefined ? '' : '\u2003'}${s.refName.split('#').at(-1)}:${groupDigits(s.start + 1)}-${groupDigits(s.end)}`,
     ),
-    text(
-      8,
-      36,
-      `${
-        s.notCounted.length > 0
-          ? `${s.haplotypes} of the ${s.haplotypes + s.notCounted.length} haplotypes this graph has here, against ${reference}: the other ${s.notCounted.length === 1 ? 'one' : s.notCounted.length} cannot be followed across the region.`
-          : `${counted(s.haplotypes, 'haplotype')} against ${reference}.`
-      } Differences under ${formatBp(s.belowBp)} are not drawn.`,
-      { fill: SOFT },
-    ),
+    isTold
+      ? text(
+          8,
+          36,
+          `${
+            left > 0
+              ? `${s.haplotypes} of the ${s.haplotypes + left} haplotypes this graph has here, against ${reference}: the other ${left === 1 ? 'one' : left} cannot be followed across the region.`
+              : `${counted(s.haplotypes, 'haplotype')} against ${reference}.`
+          } Differences under ${formatBp(s.belowBp)} are not drawn.`,
+          { fill: SOFT },
+        )
+      : text(
+          8,
+          36,
+          `No summary: ${left} of the ${s.haplotypes + left} haplotypes this graph has here cannot be followed across the region.`,
+          bold,
+        ),
     ruler(s, 66, scale),
   ]
   const top = 94
@@ -541,18 +553,13 @@ function figureOf(
     beside([...said, ...(instead ? [instead] : [])], lines)
   }
 
-  const rows = s.combinations.slice(0, MOST_ROWS)
+  const rows = isTold ? s.combinations.slice(0, MOST_ROWS) : []
   const oneEach = s.combinations.every(row => row.variantIndexes.length < 2)
-  if (oneEach) {
-    heading('Haplotypes', 'by the variant they have, the most common first')
-  } else {
-    heading('Variants', 'and the haplotypes with each')
-    for (const v of s.variants.slice(0, MOST_ROWS)) {
-      out.push(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: '#ddd' }))
-      described(v)
-    }
-    y += 10
-    heading('Haplotypes', 'by the variants they have together')
+  if (isTold) {
+    heading(
+      'Haplotypes',
+      `by the ${oneEach ? 'variant' : 'variants'} they have, the most common first`,
+    )
   }
   for (const row of rows) {
     const held = row.variantIndexes.map(i => s.variants[i]!)
@@ -561,8 +568,14 @@ function figureOf(
     if (oneEach && only) {
       described(only, row)
     } else {
-      const words = together(row)
       const net = held.reduce((sum, v) => sum + netBp(v), 0)
+      const genesSaid = together(row)
+      // a longer one with no gene to show for it says what is in what it has
+      // more of, which can be a copy the annotations do not tell apart
+      const words =
+        genesSaid || net < s.belowBp
+          ? genesSaid
+          : partlyInserted(row.haplotypeNames, byHaplotype)
       const { marks, lines } = rowMarks(held, y, scale, s)
       out.push(
         marks,
@@ -581,11 +594,20 @@ function figureOf(
       beside(words ? [words] : [], lines)
     }
   }
+  const listed = isTold && !oneEach ? s.variants.slice(0, MOST_ROWS) : []
+  if (listed.length > 0) {
+    y += 10
+    heading('Variants', 'each with all the haplotypes that have it')
+    for (const v of listed) {
+      out.push(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: '#ddd' }))
+      described(v)
+    }
+  }
 
   const bandEnd = y - 12
   y += 8
   const drawn = [
-    ...(oneEach ? [] : s.variants.slice(0, MOST_ROWS)),
+    ...listed,
     ...rows.flatMap(row => row.variantIndexes.map(i => s.variants[i]!)),
   ]
   const any = (test: (v: Variant) => boolean) => drawn.some(test)
@@ -637,28 +659,29 @@ function figureOf(
         ]
       : []),
   ]
-  let x = x0
-  for (const { name, mark } of key) {
-    out.push(mark(x), text(x + 30, y, name, { fill: SOFT }))
-    x += 30 + labelWidth(name) + 20
+  if (isTold) {
+    let x = x0
+    for (const { name, mark } of key) {
+      out.push(mark(x), text(x + 30, y, name, { fill: SOFT }))
+      x += 30 + labelWidth(name) + 20
+    }
+    y += 22
   }
-  y += 22
-  const rest = s.combinations.slice(MOST_ROWS)
+  const rest = isTold ? s.combinations.slice(MOST_ROWS) : []
   const undrawn = rest.reduce((n, r) => n + r.haplotypes, 0)
-  const unlisted = s.variants.length - MOST_ROWS
-  const left = s.notCounted.length
+  const unlisted = isTold && !oneEach ? s.variants.length - MOST_ROWS : 0
   const notes = [
     ...(rest.length > 0
       ? [
           `${counted(rest.length, 'rarer combination')}, in ${counted(undrawn, 'haplotype')}, not drawn.`,
         ]
       : []),
-    ...(!oneEach && unlisted > 0
+    ...(unlisted > 0
       ? [`${counted(unlisted, 'rarer variant')} not listed.`]
       : []),
     ...(left > 0
       ? [
-          `${counted(left, 'haplotype')} left out of every count: ${left === 1 ? 'its contig breaks off here, leaves the region without crossing it, or comes' : 'their contigs break off here, leave the region without crossing it, or come'} back to it.`,
+          `${counted(left, 'haplotype')} ${isTold ? 'left out of every count' : 'cannot be followed'}: ${left === 1 ? 'its contig breaks off here, leaves the region without crossing it, or comes' : 'their contigs break off here, leave the region without crossing it, or come'} back to it.`,
         ]
       : []),
     ...(any(v => !isWithin(v, s))
@@ -666,7 +689,7 @@ function figureOf(
           'What runs on past the region may be made up for there, which a wider region would show.',
         ]
       : []),
-    ...(genes.length > 0
+    ...(genes.length > 0 && isTold
       ? [
           byHaplotype
             ? `Genes are drawn where ${reference} has them. What a combination says of genes is from the annotations of its haplotypes that have one, which can name one of two near copies as the other, or miss one.`

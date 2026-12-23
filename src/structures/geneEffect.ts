@@ -391,6 +391,23 @@ function gainedWords(genes: readonly Gained[]) {
   ]
 }
 
+// The genes the new sequence of a row of haplotypes holds part of, by their own
+// annotations
+export function partlyInserted(
+  haplotypes: readonly string[],
+  byHaplotype: HaplotypeGenes['byHaplotype'] | undefined,
+) {
+  const own = haplotypes.flatMap(name => byHaplotype?.get(name) ?? [])
+  const partial = [...new Set(own.flatMap(g => [...g.partlyInserted]))]
+    .map(name => ({
+      name,
+      haplotypes: own.filter(g => g.partlyInserted.has(name)).length,
+      outOf: own.length,
+    }))
+    .filter(isOften)
+  return partial.length > 0 ? insertedText({ whole: [], partial }) : ''
+}
+
 /** A row of haplotypes with the same variants, and what is known of its genes */
 export interface Row {
   haplotypes: readonly string[]

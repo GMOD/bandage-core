@@ -675,18 +675,13 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     ).not.toContain('no LONG')
     // b has its first exon
     expect(none(['>a>c>d>e>f', '>a>c>d>x>e>f'], [long])).toContain('no LONG')
-    // turned round from inside it, it is in two
-    expect(none(['>a>b<d<c>e>f', '>a>b<d<c>x>e>f'], [long])).not.toContain(
-      'no LONG',
-    )
-    expect(none(['>a>b>c<e<d>f', '>a>b>c<e<d>x>f'], [long])).toContain(
-      'no LONG',
-    )
-    // but only the other way round where all of it is
-    const inside = gene('INSIDE', 9000, 15_000)
-    expect(none(['>a>b<d<c>e>f', '>a>b<d<c>x>e>f'], [inside])).not.toContain(
-      'no INSIDE',
-    )
+    // nor where an inversion lies in it or ends in it
+    for (const walks of [
+      ['>a>b<d<c>e>f', '>a>b<d<c>x>e>f'],
+      ['>a>b>c<e<d>f', '>a>b>c<e<d>x>f'],
+    ]) {
+      expect(none(walks, [long])).not.toContain('no LONG')
+    }
     // and is there still, longer, with a repeat of its exon longer
     const wide = { ...long, exons: [{ start: 5000, end: 19_000 }] }
     expect(none(['>a>b>c>x>d>e>f', '>a>b>c>x>d>e>y>f'], [wide])).not.toContain(
@@ -707,6 +702,68 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     ])
     expect(repeated).toContain(' extra G1')
     expect(repeated).not.toContain('2 extra G1')
+  })
+
+  test('are not another on the other strand that lies over them', () => {
+    // CUT loses its start with b, and its end lies over WHOLE, not annotated
+    const cut = { ...gene('CUT', 6000, 10_000), strand: 1 }
+    const whole = { ...gene('WHOLE', 9000, 11_500), strand: -1 }
+    const genes = [cut, whole]
+    const left = (start: number, end: number, strand: number) => ({
+      ...gene('CUT', start, end),
+      strand,
+    })
+    const walks = ['>a>c>d>e>f', '>a>c>d>e>x>f']
+    expect(drawn(walks, () => [left(4900, 6500, 1)], genes)).not.toContain(
+      'no WHOLE',
+    )
+    // whichever way its contig is stored, the first of these 20 kb long
+    const back = ['<f<e<d<c<a', '>a>c>d>e>x>f']
+    const stored = (haplotype: string) =>
+      haplotype === 'S1#0'
+        ? [left(20_000 - 6500, 20_000 - 4900, -1)]
+        : [left(4900, 6500, 1)]
+    expect(drawn(back, stored, genes)).not.toContain('no WHOLE')
+    // and is, by CUT's name, where that is on its own strand
+    expect(drawn(walks, () => [left(5000, 7500, -1)], genes)).toContain(
+      'no WHOLE',
+    )
+  })
+
+  test('are gained where the annotation has the new copy and misses the old', () => {
+    // G1 is in x, and in b, which nothing changes and nothing is annotated in
+    const walks = ['>a>b>x>c>d>e>f', '>a>b>x>c>d>e>y>f']
+    const said = drawn(walks, () => [gene('G1', 8500, 11_000)])
+    expect(said).toContain('extra G1')
+    expect(said).not.toMatch(/no G|extra G2/)
+    // nor is one with a part gone there all the same
+    const cut = {
+      ...gene('CUT', 5000, 8040),
+      coding: [{ start: 7990, end: 8040 }],
+    }
+    expect(drawn(['>a>b>d>e>f', '>a>b>d>e>x>f'], () => [], [cut])).toContain(
+      'no CUT',
+    )
+  })
+
+  test('are named where new sequence holds a part and nothing says how many', () => {
+    // x and y go in inside G1, whose one annotated copy ends in x
+    const inside = [gene('G1', 5000, 11_000)]
+    const walks = ['>a>b>x>c>d>e>f', '>a>b>x>c>d>e>y>f', '>a>b>x>c>d>f']
+    const said = drawn(walks, () => [gene('G1', 5000, 11_900)], inside)
+    const [, rows] = /Haplotypes(.*)Variants/.exec(said)!
+    expect(rows).toContain('4 kb longer new sequence holds part of G1')
+    expect(rows).not.toMatch(/extra G1|same length new sequence/)
+    expect(rows).toContain('same length')
+    // but not one all in it, which is more only where it is said to be extra
+    const swapped = drawn(
+      ['>a>x>y>c>d>e>f', '>a>x>y>c>d>e>w>f'],
+      () => [gene('G1', 4500, 7500)],
+      [gene('G1', 5000, 7500)],
+    )
+    const [, swaps] = /Haplotypes(.*)Variants/.exec(swapped)!
+    expect(swaps).toContain('4 kb longer')
+    expect(swaps).not.toContain('G1')
   })
 
   test('are not gained where the reference has a hole in its annotation', () => {
@@ -1172,10 +1229,11 @@ test('what lies in an inversion is drawn over it', () => {
     'deletion 8000-12000 3',
     'inversion 4000-20000 1',
   ])
-  const drawn = drawnText(s)
-  expect(
-    drawn.lastIndexOf('stroke-dasharray', drawn.indexOf('>missing<') - 400),
-  ).toBeGreaterThan(drawn.lastIndexOf('stroke-width="1.3"'))
+  const [, rows] = />Haplotypes<(.*)>Variants</.exec(drawnText(s))!
+  expect(rows!.lastIndexOf('stroke-dasharray')).toBeGreaterThan(
+    rows!.lastIndexOf('stroke-width="1.3"'),
+  )
+  expect(rows).toContain('stroke-width="1.3"')
 })
 
 test('two like insertions of one haplotype are both counted', () => {
@@ -1219,6 +1277,25 @@ test('says at the top how many haplotypes cannot be followed', () => {
   )
   expect(drawnText(structuresOf([REF, REF]))).toContain(
     '1 haplotype against REF. ',
+  )
+})
+
+test('has no rows where fewer haplotypes can be followed than cannot', () => {
+  const s = structuresOf([REF, '>a>d>e>f', '>a>b', '>a>b>c'])
+  const drawn = structuresSvg(s, [gene('G', 5000, 11_000)])
+  expect(drawn).toContain(
+    'No summary: 2 of the 3 haplotypes this graph has here cannot be followed across the region.',
+  )
+  expect(drawn).toContain('G →')
+  expect(drawn).toContain('2 haplotypes cannot be followed: their contigs')
+  expect(drawn).not.toMatch(/deletion|Haplotypes|1 of 1|missing/)
+})
+
+test('the haplotypes come before the variants they are made of', () => {
+  const drawn = drawnText(structuresOf([REF, '>a>d>e>f', '>a>d>x>e>f']))
+  expect(drawn.indexOf('>Haplotypes<')).toBeGreaterThan(0)
+  expect(drawn.indexOf('>Variants<')).toBeGreaterThan(
+    drawn.indexOf('>Haplotypes<'),
   )
 })
 

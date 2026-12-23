@@ -172,129 +172,100 @@ tips off.
 ## What the haplotypes have (`haplotypeStructures`)
 
 Every other drawing here shows a graph. This one shows what the haplotypes of a
-region carry, for a reader who wants the finding rather than the shape.
-`haplotypeStructures` reads each haplotype's own walk against the reference's
-and gives each difference of a threshold or more once, with how many haplotypes
-have it, and each combination of them, with how many have that. `structuresSvg`
-draws it against the reference's coordinates.
+region carry, for a reader who wants the finding rather than the shape: at RHD,
+`86 of 463 · 19% · deletion, 70.3 kb · removes RHD`.
 
 ```ts
 import { haplotypeStructures, structuresSvg } from '@jbrowse/bandage-core'
 
-const structures = haplotypeStructures(graph, 1000)!
-const svg = structuresSvg(structures, genes, { title: 'RHD' })
+const structures = haplotypeStructures(graph, 1000)
+const svg = structures && structuresSvg(structures, genes, { title: 'RHD' })
 ```
 
-`graph` is the graph as loaded, not one `foldThreads` has folded: a fold keeps
-one length for the alleles of a site and none for a repeat, and a haplotype's
-length cannot be told from it.
+- `graph` is the graph as loaded, not one `foldThreads` has folded, which does
+  not keep a haplotype's length
+- `1000` is the smallest difference to report, in bp. Smaller ones are left out,
+  and two haplotypes whose variants differ by less have the same variant
+- `genes` are the reference's, as `genesFromText` reads them. Those of other
+  chromosomes are passed over
+- The result is undefined for a graph with no reference walk
 
-At RHD across 463 HPRC haplotypes, the first variant reads
-`86 of 463 · 19% · deletion, 70.3 kb · removes RHD`.
+`structures.variants` has each difference from the reference once: its `kind`,
+where it is, its `insertedBp` and `deletedBp`, and how many `haplotypes` have
+it. `structures.combinations` has each set of variants found together, as
+`variantIndexes` into that list, with the `haplotypeNames` that have it. A
+haplotype's variants add up to its length, but for the differences left out.
 
-- The steps a haplotype shares with the reference in the reference's order are a
-  chain, and what lies between is a variant. So a haplotype's variants add up to
-  its length, but for the differences under the threshold
-- A **deletion** is a dashed gap, an **inversion** a block of arrows pointing
-  against the reference, and sequence **put in** a triangle at the point it goes
-  in, labelled with its length. A triangle is never drawn as a span, because its
-  sequence lies nowhere on the reference's coordinates. It is a **duplication**
-  where nearly all of it is reference the haplotype has besides
+### Reading the figure
+
+- The haplotypes come first, a row for each combination, and then the variants
+  one by one. Where no haplotype has two, one table says both
+- A **deletion** is a dashed gap and an **inversion** a block of arrows against
+  the reference. An **insertion** is a triangle where it goes in, with its
+  length, since it lies nowhere on the reference. It is a **duplication** where
+  nearly all of it is reference the haplotype has besides
 - A **replacement** is a stretch deleted with other sequence in its place, as 84
-  haplotypes have at GSTM1. It is one block over the reference it replaces,
-  labelled with its new length. Counting its carriers as deletions would say
-  they lost the gene when they have another copy of it
-- Two haplotypes have the same variant where its ends and its lengths differ by
-  less than the threshold, so a 4 kb and a 60 kb insertion at one place are two.
-  The lengths given are those of the most haplotypes, and one like two variants
-  is of the nearer in length
-- Two of one length at one place are also two where they repeat different
-  reference
-- Every count is of the haplotypes with a contig that goes through the region
-  once, from side to side. A contig that leaves the graph inside the region and
-  is back on the reference further on is counted, as what it has in place of
-  what it leaves out. So is one that skips the region, as a deletion of all of
-  it: at GSTM1's own coordinates, 391 of 463
-- `notCounted` holds the rest the graph names, and the line under the title says
-  how many: a contig that breaks off here, that leaves without crossing, or that
-  comes back. Where the region is part of a longer repeat that can be most of
-  them. At SMN2 it is 403 of 462, since their contigs go through the repeat's
-  other copy and return. A haplotype with nothing here, not even a contig that
-  skips it, is one the graph does not name, so it is in neither number
+  haplotypes have at GSTM1. Counted as deletions, they would have lost a gene
+  they have another copy of
 - A variant may `run on past the region`, and what it leaves out may be made up
-  for there. Draw a wider region to see
-- `all of the region turned round` is a haplotype whose contig goes through the
-  region backwards inside a longer inversion, as 42 of 463 do inside MAPT. One
-  that is only stored back to front is not. Of a contig that changes strand once
-  and does not change back, the part turned round is the one before the change
-  where that is short enough to lie in what the change jumps over, else the one
-  after
-- Where some of a variant's carriers gain or lose as much elsewhere,
-  `uncompensatedHaplotypes` is how many of the others end up longer or shorter
-  overall: of the 155 haplotypes with C4's 32.7 kb deletion, 59 do
-- Where no haplotype has two variants, the variants and the combinations are the
-  same list, and one table says both
+  for there. `all of the region turned round` is a haplotype that goes through
+  it backwards, inside a longer inversion, as 42 of 463 do inside MAPT
+- `59 of them end up shorter overall` is said of a deletion where the rest of
+  its carriers have as much put in elsewhere
+
+Counts are of the haplotypes with a contig that goes through the region once,
+from side to side, or that skips all of it. The others are in `notCounted`: a
+contig that breaks off, leaves without crossing, or comes back. Where they are
+the most, as at SMN2, whose haplotypes go on through its other copy, the figure
+says so and has no rows. A haplotype with nothing here at all is one the graph
+does not name, and is in neither number.
 
 ### Genes a haplotype has (`haplotypeGenes`)
 
-What a variant does to the reference's genes is read from coordinates, which can
-mislead between near copies, and says nothing of new sequence. `haplotypeGenes`
-reads what each haplotype has from its own annotation, given one.
+Without it, the figure goes by where a variant lies on the reference, which can
+mislead between near copies and says nothing of new sequence. `haplotypeGenes`
+reads what each haplotype has from its own annotation.
 
 ```ts
-const annotated = haplotypeGenes(structures, genes, genesOf)
+const annotated = haplotypeGenes(structures, genes, name =>
+  genesByName.get(name),
+)
 const svg = structuresSvg(structures, genes, { haplotypeGenes: annotated })
 ```
 
-`genes` are the reference's, and those of other chromosomes are passed over.
-`genesOf` gives a haplotype's by `sample#haplotype`, in the coordinates of its
-own contigs. `structures.regionSpans` says where on those each haplotype's
-stretch is. Give the genes for a few Mb either side of it too, or for all of the
-haplotype: a gene it has there is not one it has lost.
+The function is given a haplotype's name, `HG00438#1`, and returns its genes on
+its own contigs, or undefined where it has no annotation.
+`structures.regionSpans` says which stretch of which contig is the region. Give
+the genes for a few Mb either side of it too: one a haplotype has there is not
+one it has lost.
 
-`byHaplotype` has each haplotype's `counts` of the genes it is annotated with in
-the region, and its `differences` from the reference. The figure says the
-differences:
+`annotated.byHaplotype` has each haplotype's `counts` of the genes annotated in
+the region, and its `differences` from the reference, which the rows say:
 
-- `no RHD`, `extra FCGR3B`, `2 extra CYP2D6`, or `has GSTT1` for a gene the
+- `no RHD`, `extra CYP2D6`, `2 extra CYP2D6`, or `has GSTT1` for a gene the
   reference lacks. A count follows where only some of a row have it, as
-  `no DEFA1 in 26 of 48`, of those with an annotation
-- A gene is gone only where variants take a tenth or more of its coding
-  sequence, or an inversion parts it, since an annotation has holes: 350
-  haplotypes have no IFITM3 annotated, and every one goes through it as GRCh38
-  does. It is there again only where new sequence has an exon of it. A gene
-  whose file states no coding sequence is measured by its exons
-- Annotations name near copies for each other, so a gene whose place goes by the
-  name of a copy that a variant takes is gone too. The haplotypes that lack the
-  stretch GSTT2B is on have GSTT2B annotated where they have GSTT2, and read
-  `no GSTT2`
-- The genes that share a name this way are counted together, so a gene under
-  another name is neither lost nor gained. At AMY1, 43 haplotypes as long as
-  GRCh38 have an AMY1C called AMY1A, and nothing is said of them
-- `45 of 46 still have SMN1, elsewhere` is a deletion's own line where most of
-  its carriers have the gene annotated outside their stretch of the region, all
-  of it or running on past the edge. Where few have, it reads
-  `removes GSTM1, which 84 of 390 have elsewhere`
-- What a tenth or fewer of a row have or lack is left out
-- A deletion's own line goes by where it lies, and says where the annotations do
-  not agree: at FCGR3, 81.3 kb
-  `covers HSPA6 and FCGR3A, still annotated in 37 of 40`, and the rows with it
-  have `no FCGR2C or FCGR3B`. The two pairs are near copies. A copy with under
-  nine tenths of the reference's coding sequence is not `still annotated`: the
-  37.2 kb deletion at GSTT2B `removes part of DDTL`, though 207 of its 209
-  annotated carriers have what is left of DDTL under that name
+  `no DEFA1 in 26 of 48`. What a tenth or fewer have is left out
+- An annotation has holes, so a gene is gone only where variants take a tenth or
+  more of its coding sequence. One a haplotype goes through as the reference
+  does is there, annotated or not. A gene is extra only where new sequence has
+  an exon of it
+- An annotation gives near copies each other's names, so those are counted
+  together: a gene under another name is neither lost nor gained
+- `new sequence holds part of C4B` is said of a longer haplotype where the
+  annotations do not settle how many copies that makes
 - `one gene fewer: C4A joined to C4B` is a deletion from inside one gene to
-  inside the next, on a haplotype with nothing put in, where neither runs on
-  past the region: 46 of the 155 with C4's 32.7 kb deletion have one C4 gene,
-  and the rest have as much put in elsewhere
-- A gene wholly inside new sequence is `new sequence holds GSTT1`, with a count
-  where some annotated carriers lack it. Of the 215 haplotypes with GSTT4's 54.2
-  kb insertion, 214 have an annotation and all 214 have GSTT1 there, a gene
-  GRCh38's primary assembly does not have at all. One with an exon in it that
-  runs on past it is `new sequence holds part of C4A`: it may be the gene the
-  new sequence interrupts or another copy
-- A stretch replaced by another allele of itself reads
-  `still has GSTM1, in the new sequence`, since it loses nothing
+  inside the next, with nothing put in
+
+A variant's own line goes by where it lies, and says where annotations do not
+agree:
+
+- `covers HSPA6 and FCGR3A, still annotated in 37 of 40`, where a near copy has
+  the name. A copy with under nine tenths of the coding sequence is not
+  `still annotated`: at GSTT2B a deletion `removes part of DDTL`
+- `445 of 453 still have DHRS4L2, elsewhere` is a gene most have outside the
+  region
+- `still has GSTM1, in the new sequence` is a stretch replaced by another allele
+  of itself
 - An inversion `ends inside` a gene and does not `break` it, since the nine at
   RHD end past its stop codon
 
