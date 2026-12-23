@@ -175,11 +175,33 @@ test('FMMM is handed the large pieces and the reference in chains, and no small 
   expect(given!.filter(id => id.startsWith('r')).sort()).toEqual(['r0+', 'r2+'])
 })
 
+// How far apart FMMM is asked to put its points
+async function stepOf(graph: Graph) {
+  const steps: number[] = []
+  const engine: LayoutEngine = request =>
+    twoScaleLayout(
+      readAlongReference(request).request,
+      request.options.fitWidth!,
+      inner => {
+        steps.push(inner.options.nodeSegmentLength)
+        return Promise.reject(new Error('asked'))
+      },
+      () => ({}),
+    ).then(nodePositions => ({ result: { nodePositions }, duration: 0 }))
+  await expect(forceLayout(graph, FMMM, engine, FIT)).rejects.toThrow('asked')
+  return steps[0]!
+}
+
 // An insertion of `count` pieces of 8 kb with two alleles of `bp` between each
-// two of them, off the middle of 200 kb of reference
-const variedLoop = (count: number, bp: number) => {
+// two of them, off the middle of 200 kb of reference or as much as `half` twice
+const variedLoop = (
+  count: number,
+  bp: number,
+  more: string[] = [],
+  half = 100_000,
+) => {
   const ids = Array.from({ length: count }, (_, i) => i)
-  const reference = backbone([100_000, 100_000])
+  const reference = backbone([half, half])
   return rgfa(
     [
       ...reference,
@@ -205,6 +227,7 @@ const variedLoop = (count: number, bp: number) => {
           `>y${i} >l${i}`,
         ]),
       `>l${count - 1} >r1`,
+      ...more,
     ],
   )
 }
@@ -233,6 +256,14 @@ test('a variant large beside the loop it is on is left to FMMM', async () => {
   const [given] = await skeletonOf(variedLoop(3, 9000))
   expect(given).toContain('y1+')
   expect(given).toContain('y2+')
+})
+
+test('FMMM puts its points four times closer in a loop it is handed in small nodes', async () => {
+  // a loop that turns strand has no line through it
+  const turned = await stepOf(variedLoop(800, 40, ['>l1 <l2'], 5_000_000))
+  expect(turned).toBeGreaterThan(20)
+  const oneLine = await stepOf(variedLoop(800, 40, [], 5_000_000))
+  expect(oneLine / turned).toBeCloseTo(4)
 })
 
 test('a small piece that joins the reference backwards or on two contigs is left to FMMM', async () => {

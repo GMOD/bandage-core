@@ -37,6 +37,11 @@ const LOOP_PIECE_SHARE = 1 / 10
 // graph of many nodes is drawn in so many units that a loop had thousands
 const POINT_PX = 4
 
+// And where most of what it lays out is shorter than that, as in a big insertion
+// no one line runs through. At 4 px FMMM crossed KIR's and MHC class II's lines 8
+// and 6 times a drawing, where points 20 units apart crossed them 3 and 0
+const CROWDED_POINT_PX = 1
+
 // How near other ink a small piece may come before it tries the other side,
 // and how far past its own feet the reference does not count
 const CLEAR_PX = 8
@@ -546,24 +551,23 @@ export async function twoScaleLayout(
       ? []
       : [{ ...edge, from, to }]
   })
+  const skeletonNodes = [
+    ...runs.map(run => ({
+      ...seeded.get(run.id)!,
+      length: ((run.hi - run.lo) * 1_000_000) / options.nodeLengthPerMegabase,
+    })),
+    ...nodes.filter(n => !reference.has(n.id) && !smallIds.has(n.id)),
+  ]
+  const short = skeletonNodes.filter(n => drawnOf(n) < POINT_PX * px).length
+  const pointPx = short > skeletonNodes.length / 2 ? CROWDED_POINT_PX : POINT_PX
   const skeleton = await fmmm({
     ...request,
     options: {
       ...options,
-      nodeSegmentLength: Math.max(options.nodeSegmentLength, POINT_PX * px),
+      nodeSegmentLength: Math.max(options.nodeSegmentLength, pointPx * px),
     },
     graph: {
-      nodes: loopSeeds(
-        [
-          ...runs.map(run => ({
-            ...seeded.get(run.id)!,
-            length:
-              ((run.hi - run.lo) * 1_000_000) / options.nodeLengthPerMegabase,
-          })),
-          ...nodes.filter(n => !reference.has(n.id) && !smallIds.has(n.id)),
-        ],
-        skeletonEdges,
-      ),
+      nodes: loopSeeds(skeletonNodes, skeletonEdges),
       edges: skeletonEdges,
     },
   })

@@ -10,8 +10,9 @@ type Lines = Record<string, NodeSegment[]>
 const SEEDS = 8
 
 // The most points a drawing may have for others to be tried: each costs FMMM's
-// time over again, and counting crossings grows as the points' square
-const MOST_POINTS = 1000
+// time over again, and counting crossings grows as the points' square. A cut of
+// KIR is 4,300 points, where eight seeds take about 7 s of a layout of 30 s
+const MOST_POINTS = 6000
 
 interface Stroke {
   a: NodeSegment

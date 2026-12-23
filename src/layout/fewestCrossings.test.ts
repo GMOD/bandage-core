@@ -44,8 +44,12 @@ test('no more is drawn once a drawing crosses nowhere', async () => {
   expect(await choose([2, 0])).toEqual({ seeds: [1, 2], kept: 'seed 2' })
 })
 
+test('a drawing of 2,000 points, as a cut of KIR is, is chosen from several', async () => {
+  expect(await choose([2000, 0])).toEqual({ seeds: [1, 2], kept: 'seed 2' })
+})
+
 test('a large graph is drawn once, whatever it crosses', async () => {
-  expect((await choose([2000])).seeds).toEqual([1])
+  expect((await choose([7000])).seeds).toEqual([1])
 })
 
 const level = (xs: number[], y: number) => xs.map(x => ({ x, y }))
