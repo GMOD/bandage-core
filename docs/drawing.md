@@ -11,8 +11,10 @@ shows, and for reading walk rows. [API](api.md) lists the main exports.
   set in px at that size, so the same size always gives the same layout. With no
   size, it uses the default figure width and a JBrowse track's default height
 - The stress engine lays the reference straight and moves off-reference nodes
-  clear of it (`clearOfReference`). FMMM bends the reference, so nodes stay
-  where FMMM put them
+  clear of it (`clearOfReference`). FMMM bends the reference. It lays out only
+  variants that reach 80 px or more along the reference at that size; smaller
+  ones are hung on the curve it drew (`twoScaleLayout`). A reference that passes
+  a segment twice is laid out whole
 - If your key runs down the pane's right edge, take the size from `fitBesideKey`
   (the pane minus the key's column) and pass it to both `fitTransform` and
   `forceLayout`. Nothing is then drawn or labelled under the key

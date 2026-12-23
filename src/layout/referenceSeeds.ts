@@ -20,6 +20,11 @@ interface Seed {
 // the gap needs to say "below the line", not to place a lane.
 export const LANE_GAP = 30
 
+// FMMM's coarsest level buckled a chain seeded at drawn length into waves.
+// Fitted to FMMM's force law, not derived from it: any stretch from 3 to 6
+// straightens it
+export const FMMM_SEED_STRETCH = 4
+
 // Initial positions for a reference-anchored graph: the backbone end to end
 // along x at drawn length, one contig after another, each off-reference node
 // at the midpoint of the node a BFS from the backbone reached it from, a lane
@@ -87,6 +92,31 @@ export function referenceSeeds(
     }
   }
   return seeds
+}
+
+/**
+ * Whether the reference passes a segment a second time, as one read off a path
+ * can: a backbone node then starts past the bp the one before it ends. In an
+ * rGFA such a gap is only where the cut left reference out.
+ */
+export function rereadsReference(graph: Graph) {
+  if (graph.anchoredBy === 'tags') {
+    return false
+  }
+  const backbone = graph.nodes
+    .filter(isBackbone)
+    .sort(
+      (a, b) =>
+        compareValues(a.stable.refName, b.stable.refName) ||
+        a.stable.start - b.stable.start,
+    )
+  return backbone.some((node, i) => {
+    const before = backbone[i - 1]
+    return (
+      before?.stable.refName === node.stable.refName &&
+      before.stable.start + before.length < node.stable.start
+    )
+  })
 }
 
 export function seededNodes(

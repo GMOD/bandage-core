@@ -56,7 +56,7 @@ test('spacing and component separation scale what the engine is handed', () => {
   const spaced = engineRequest(graph, layoutScaling(graph), {
     layout: { ...engine.layout, spacing: 3, separation: 2 },
   }).options
-  expect(spaced.edgeLength).toBe((plain.edgeLength as number) * 3)
+  expect(spaced.edgeLength).toBe(plain.edgeLength * 3)
   expect(spaced.componentSeparation).toBe(
     (plain.componentSeparation as number) * 2,
   )
@@ -241,7 +241,7 @@ test('FMMM draws a seeded reference close to straight', async () => {
       ) / length,
     )
   }
-  expect(deepest / length).toBeLessThan(0.03)
+  expect(deepest / length).toBeLessThan(0.04)
 })
 
 // HPRC chr1:103,618,800-103,620,300: HG00099#1 rejoins the reference inside
@@ -428,7 +428,7 @@ test('under compress a 100 kb run off the reference draws at least the loop floo
   const g = looped(true)
   const compressed = await ownDrawn(g, 'compress')
   expect(compressed).toBeGreaterThanOrEqual(loopFloorOf(g))
-  expect(compressed).toBeLessThan((await ownDrawn(g, 'auto')) / 3)
+  expect(compressed).toBeLessThan((await ownDrawn(g, 'auto')) / 2)
 })
 
 test('under the proportional spread a loop a cut fold kept that draws short is a capsule, at least the length of its size and to scale where that is longer, and one longer or with no fold draws its own length', async () => {

@@ -2,6 +2,7 @@ import { fmmmLayout } from '@jbrowse/graph-fmmm-layout'
 import { stressLayout } from '@jbrowse/graph-stress-layout'
 
 import { readAlongReference } from './layout/referenceReading'
+import { twoScaleLayout } from './layout/twoScale'
 
 import type { EngineRequest, LayoutEngine } from './pipeline'
 
@@ -34,12 +35,29 @@ function stressAlongReference(request: EngineRequest) {
   return { ...result, nodePositions: read.turnedBack(result.nodePositions) }
 }
 
+// FMMM, but for a graph anchored to a reference, whose pieces too small for it
+// to shape the stress placement hangs on the curve it draws
+async function fmmmAlongReference(request: EngineRequest) {
+  const { fitWidth } = request.options
+  if (fitWidth === undefined) {
+    return fmmmLayout(request)
+  }
+  const read = readAlongReference(request)
+  const nodePositions = await twoScaleLayout(
+    read.request,
+    fitWidth,
+    async r => (await fmmmLayout(r)).nodePositions,
+    r => stressLayout(r).nodePositions,
+  )
+  return { nodePositions: read.turnedBack(nodePositions) }
+}
+
 // Runs whichever engine a request names: the Bandage wasm module, or the stress layout. What a worker or a CLI hands `forceLayout`.
 export const layoutEngine: LayoutEngine = async request => {
   const start = performance.now()
   const result =
     request.options.engine === 'stress'
       ? stressAlongReference(request)
-      : await fmmmLayout(request)
+      : await fmmmAlongReference(request)
   return { result, duration: performance.now() - start }
 }

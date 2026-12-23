@@ -19,6 +19,13 @@ import type { LayoutEngineKind } from '../layoutEngines'
 import type { EngineRequest } from '../pipeline'
 import type { Graph, NodeSegment } from '../types'
 
+const BANDAGE = {
+  nodeLengthPerMegabase: 1000,
+  minimumNodeLength: 5,
+  nodeSegmentLength: 20,
+  edgeLength: 5,
+}
+
 interface Case {
   segments: Record<string, number>
   links: string[]
@@ -396,7 +403,7 @@ test("figureSvg outlines an exon at the end of its node the reference reads it f
   expect(maxOf(exon)).toBeLessThan(left + (maxOf(ink) - left) / 10)
 })
 
-test('FMMM is handed a request as it is given and its lines come back as it laid them', async () => {
+test('FMMM is handed a request with no pane to fit as it is given, and its lines come back as it laid them', async () => {
   const requests: EngineRequest[] = []
   await forceLayout(
     drawnAgainst(ALL_BACKWARDS),
@@ -407,10 +414,14 @@ test('FMMM is handed a request as it is given and its lines come back as it laid
     },
     { width: 1000, height: 700 },
   )
-  const [request] = requests
-  expect(readAlongReference(request!).request).not.toEqual(request)
-  expect((await layoutEngine(request!)).result).toEqual(
-    await fmmmLayout(request!),
+  const [given] = requests
+  const request = {
+    ...given!,
+    options: { ...given!.options, fitWidth: undefined },
+  }
+  expect(readAlongReference(request).request).not.toEqual(request)
+  expect((await layoutEngine(request)).result).toEqual(
+    await fmmmLayout(request),
   )
 })
 
@@ -428,7 +439,7 @@ test('a backbone node whose id names no strand is handed to the stress engine as
       ],
       edges: [],
     },
-    options: {},
+    options: BANDAGE,
   }
   expect(readAlongReference(request).request).toBe(request)
 })
@@ -455,7 +466,7 @@ test('the stress engine is handed a backbone node the reference steps against it
         { from: 'c-', to: 'd-', fromStrand: '-' as const },
       ],
     },
-    options: {},
+    options: BANDAGE,
   }
   const read = readAlongReference(request)
   expect(read.request.graph.nodes.map(n => n.id)).toEqual([

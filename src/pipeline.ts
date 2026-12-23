@@ -35,7 +35,11 @@ import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { archedOpenSkips, withoutOpenSkips } from './layout/openSkips'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference } from './layout/referenceClearance'
-import { seededNodes } from './layout/referenceSeeds'
+import {
+  FMMM_SEED_STRETCH,
+  rereadsReference,
+  seededNodes,
+} from './layout/referenceSeeds'
 import { footRoutes, paddedFeet } from './layout/replacementFeet'
 import { archFlatRoutes } from './layout/routeArches'
 import { smoothChain } from './layout/smoothChains'
@@ -54,7 +58,7 @@ import { clampZoom } from './zoomLimits'
 import type { BubbleSpread } from './bubbleSpreads'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
-import type { LayoutScaling } from './layout/drawnScale'
+import type { BandageScaleOpts, LayoutScaling } from './layout/drawnScale'
 import type { FitSize } from './layout/fitAssumptions'
 import type { KeptAllele } from './layout/keptArches'
 import type { LayoutNode } from './layout/referenceSeeds'
@@ -125,7 +129,7 @@ export function loadGraph(
 // the engine reads as where its chain starts (referenceSeeds.ts).
 export interface EngineRequest {
   graph: { nodes: LayoutNode[]; edges: Graph['edges'] }
-  options: Record<string, unknown>
+  options: BandageScaleOpts & { fitWidth?: number } & Record<string, unknown>
 }
 
 export type LayoutEngine = (
@@ -180,11 +184,6 @@ export function engineSettingsOf(s: EngineSettings = {}) {
   }
 }
 
-// FMMM's coarsest level buckled a chain seeded at drawn length into waves.
-// Fitted to FMMM's force law, not derived from it: any stretch from 3 to 6
-// straightens it
-const FMMM_SEED_STRETCH = 4
-
 // the engine's own gap between components, which `componentSeparation` scales
 const COMPONENT_SEPARATION = 15
 
@@ -199,6 +198,7 @@ export function engineRequest(
   graph: Graph,
   scaling: LayoutScaling,
   settings: EngineSettings,
+  fit?: FitSize,
 ): EngineRequest {
   const anchored = graph.nodes.some(isBackbone)
   const s = engineSettingsOf(settings)
@@ -240,6 +240,12 @@ export function engineRequest(
       componentSeparation: COMPONENT_SEPARATION * s.separation,
       ...(anchored ? { rotateComponents: false } : { iterations: 'scaled' }),
       engine: s.engine,
+      // what twoScaleLayout reads a piece's px against. A reference that reads
+      // a segment twice is a ring, which FMMM draws alike at every seed whole
+      // and not without its small pieces: C4's tail fell inside its ring
+      ...(anchored && s.engine === 'fmmm' && !rereadsReference(canonical)
+        ? { fitWidth: fitRoom(fitOrAssumed(fit)).width }
+        : {}),
     },
   }
 }
@@ -247,7 +253,8 @@ export function engineRequest(
 // What a force layout of this graph is a function of, as a cache key: every
 // engine setting, whether it seeds, the reference path the seeds follow, and
 // what it reads of the pane it is sized for: the stress engine's clearance
-// its width and height, a compressing spread's loop floor its width.
+// its width and height; FMMM's split of an anchored graph (twoScaleLayout) and
+// a compressing spread's loop floor its width.
 export function engineKey(
   graph: Graph,
   settings: EngineSettings,
@@ -262,7 +269,7 @@ export function engineKey(
     graph.referencePath ?? '',
     ...(s.engine === 'stress'
       ? [width, height]
-      : isProportional(spreadFor(s.spread).law)
+      : !anchored && isProportional(spreadFor(s.spread).law)
         ? []
         : [width]),
   ].join('|')
@@ -509,6 +516,7 @@ async function placedByForce(
         ],
       },
       settings,
+      sized,
     ),
   )
   const scaling = layoutScaling(graph, spread, 0, perMegabase)
