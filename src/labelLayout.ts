@@ -32,6 +32,7 @@ import {
   placeOpenSkipLabels,
 } from './graphLabels'
 import { HALO_FACTOR } from './halo'
+import { inversionLoops } from './inversionLoops'
 import { keyColumnBox } from './keyColumn'
 import { polylineSlice } from './layout/mergeRuns'
 import { openSkips } from './layout/openSkips'
@@ -1115,7 +1116,10 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const inversionCandidates =
     inversionInk && m.graph
       ? inversionLabelCandidates({
-          turns: turnMidpoints(inversionInk, m.axisScale),
+          turns: new Map([
+            ...inversionLoops(m.graph, m.nodePositions ?? {}, m.axisScale),
+            ...turnMidpoints(inversionInk, m.axisScale),
+          ]),
           edges: m.graph.edges,
           carried: turnCarried(m.graph),
           arches: skipMidpoints(inversionInk, m.axisScale).values(),
