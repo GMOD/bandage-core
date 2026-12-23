@@ -59,8 +59,9 @@
 | MHC class II, 90 kb   | 0.2            | 5.9          | 2.9          | 0                 |
 | One seed, KIR and MHC | 45 s, 30 s     | 0.4 s, 0.3 s | 0.8 s, 0.7 s |                   |
 
-- **A point every 1 or 2 px at every locus.** C4, CYP2D6, GSTM1 and RHD crossed
-  as much or a little more, and at 1 px C4 and RHD took three times as long.
+- **A point every 1 or 2 px at every locus.** Over eight nudged copies C4
+  crossed 0.3 times less, CYP2D6 0.5 more and GSTM1 and RHD about the same, and
+  at 1 px C4 and RHD took three times as long.
 
 ## Consequences
 
