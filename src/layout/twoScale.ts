@@ -37,11 +37,6 @@ const LOOP_PIECE_SHARE = 1 / 10
 // graph of many nodes is drawn in so many units that a loop had thousands
 const POINT_PX = 4
 
-// And where most of what it lays out is shorter than that, as in a big insertion
-// no one line runs through. At 4 px FMMM crossed KIR's and MHC class II's lines 8
-// and 6 times a drawing, where points 20 units apart crossed them 3 and 0
-const CROWDED_POINT_PX = 1
-
 // How near other ink a small piece may come before it tries the other side,
 // and how far past its own feet the reference does not count
 const CLEAR_PX = 8
@@ -73,6 +68,11 @@ interface Run {
   lo: number
   hi: number
 }
+
+// The nearest fourth root of a power of two, so that a pane a few px wider asks
+// FMMM for the same pieces at the same points. Asked for one point more, it drew
+// C4's tail on the other side
+const rounded = (units: number) => 2 ** (Math.round(Math.log2(units) * 4) / 4)
 
 // How far across what it hangs on a piece reaches
 const reachOf = (p: Piece) => Math.max(p.hi - p.lo, p.drawn * LOOP_WIDTH_SHARE)
@@ -438,42 +438,67 @@ function referenceRuns(
   })
 }
 
-// The nodes with the longest way through each big piece read as the reference of
-// a contig of its own, each laid out past the end of the one before, and how
-// long each such contig is. What is small beside it then hangs on it, as on the
-// reference
+// The nodes with the longest way through each piece `leftOf` names read as the
+// reference of a contig of its own, each laid out past the end of the one
+// before, and how long each such contig is. What is small beside it then hangs
+// on it, as on the reference. A piece between such a line and the reference, or
+// two of them, is given a line in its turn
 function withLoopLines(
-  nodes: readonly LayoutNode[],
-  big: readonly Piece[],
+  given: readonly LayoutNode[],
   edges: readonly GraphEdge[],
-  isReference: (id: string) => boolean,
+  leftOf: (
+    nodes: readonly LayoutNode[],
+    lengths: ReadonlyMap<string, number>,
+  ) => readonly Piece[],
   drawnOf: (node: LayoutNode) => number,
   { end, gap, link }: { end: number; gap: number; link: number },
 ) {
   const lengths = new Map<string, number>()
-  const onLoops = new Map<string, LayoutNode>()
+  let nodes = given
   let x = end + gap
-  for (const piece of big) {
-    const way = longestWay(piece.nodes, edges, isReference, drawnOf)
-    if (way && way.length < piece.nodes.length) {
-      const refName = `loop at ${way[0]!.id}`
-      const from = x
-      let start = 0
-      for (const node of way) {
-        onLoops.set(node.id, {
-          ...node,
-          x: x * FMMM_SEED_STRETCH,
-          y: 0,
-          stable: { refName, start, rank: REFERENCE_RANK },
-        })
-        x += drawnOf(node) + link
-        start += node.length
+  for (let found = true; found;) {
+    const lines = new Set(nodes.filter(isBackbone).map(n => n.id))
+    const pieces = leftOf(nodes, lengths).filter(p => p.nodes.length > 1)
+    const pieceOf = new Map(
+      pieces.flatMap(p => p.nodes.map((n): [string, Piece] => [n.id, p])),
+    )
+    const linksOf = new Map<Piece, GraphEdge[]>()
+    for (const edge of edges) {
+      const piece = pieceOf.get(edge.from) ?? pieceOf.get(edge.to)
+      if (piece) {
+        pushTo(linksOf, piece, edge)
       }
-      lengths.set(refName, x - from)
-      x += gap
     }
+    const onLines = new Map<string, LayoutNode>()
+    for (const piece of pieces) {
+      const way = longestWay(
+        piece.nodes,
+        linksOf.get(piece) ?? [],
+        id => lines.has(id),
+        drawnOf,
+      )
+      if (way) {
+        const refName = `loop at ${way[0]!.id}`
+        const from = x
+        let start = 0
+        for (const node of way) {
+          onLines.set(node.id, {
+            ...node,
+            x: x * FMMM_SEED_STRETCH,
+            y: 0,
+            stable: { refName, start, rank: REFERENCE_RANK },
+          })
+          x += drawnOf(node) + link
+          start += node.length
+        }
+        lengths.set(refName, x - from)
+        x += gap
+      }
+    }
+    nodes = nodes.map(n => onLines.get(n.id) ?? n)
+    found = onLines.size > 0
   }
-  return { nodes: nodes.map(n => onLoops.get(n.id) ?? n), lengths }
+  return { nodes, lengths }
 }
 
 /**
@@ -511,15 +536,40 @@ export async function twoScaleLayout(
     return { lo, hi: lo + drawnOf(n) }
   }
   const px = (spanOf(last).hi - spanOf(first).lo) / width
-  const smallUnits = SMALL_PIECE_PX * px
-  const backboneAt = new Map(backbone.map(n => [n.id, n]))
+  const roundPx = rounded(px)
+  const smallUnits = SMALL_PIECE_PX * roundPx
+  const smallOf = (
+    pieces: readonly Piece[],
+    loops: ReadonlyMap<string, number>,
+  ) =>
+    pieces.filter(
+      p =>
+        p.feet.length > 0 &&
+        !p.turns &&
+        p.feet.every(f => f.refName === p.feet[0]!.refName) &&
+        reachOf(p) < smallOn(p.feet[0]!.refName, loops),
+    )
+  const smallOn = (refName: string, loops: ReadonlyMap<string, number>) =>
+    Math.min(smallUnits, (loops.get(refName) ?? Infinity) * LOOP_PIECE_SHARE)
+  const piecesOn = (all: readonly LayoutNode[]) =>
+    piecesOff(
+      all,
+      edges,
+      new Map(
+        all
+          .filter((n): n is ReferenceNode => isBackbone(n))
+          .map(n => [n.id, n]),
+      ),
+      spanOf,
+    )
   const { nodes, lengths } = withLoopLines(
     request.graph.nodes,
-    piecesOff(request.graph.nodes, edges, backboneAt, spanOf).filter(
-      p => !p.turns && p.drawn * LOOP_WIDTH_SHARE >= smallUnits,
-    ),
     edges,
-    id => backboneAt.has(id),
+    (all, found) => {
+      const pieces = piecesOn(all)
+      const small = new Set(smallOf(pieces, found))
+      return pieces.filter(p => p.feet.length > 0 && !p.turns && !small.has(p))
+    },
     drawnOf,
     { end: spanOf(last).hi, gap: smallUnits, link: options.edgeLength },
   )
@@ -527,18 +577,12 @@ export async function twoScaleLayout(
     .filter((n): n is ReferenceNode => isBackbone(n))
     .sort(compareAt)
   const reference = new Map(line.map(n => [n.id, n]))
-  const smallOn = (refName: string) =>
-    Math.min(smallUnits, (lengths.get(refName) ?? Infinity) * LOOP_PIECE_SHARE)
-  const small = piecesOff(nodes, edges, reference, spanOf).filter(
-    p =>
-      p.feet.length > 0 &&
-      !p.turns &&
-      p.feet.every(f => f.refName === p.feet[0]!.refName) &&
-      reachOf(p) < smallOn(p.feet[0]!.refName),
-  )
+  const small = smallOf(piecesOn(nodes), lengths)
   const smallIds = new Set(small.flatMap(p => p.nodes.map(n => n.id)))
 
-  const links = skeletonLinks(line, edges, small, spanOf, smallOn)
+  const links = skeletonLinks(line, edges, small, spanOf, refName =>
+    smallOn(refName, lengths),
+  )
   const runs = referenceRuns(line, links, spanOf)
   const runOf = new Map(
     runs.flatMap(run => run.members.map(n => [n.id, run.id])),
@@ -558,13 +602,14 @@ export async function twoScaleLayout(
     })),
     ...nodes.filter(n => !reference.has(n.id) && !smallIds.has(n.id)),
   ]
-  const short = skeletonNodes.filter(n => drawnOf(n) < POINT_PX * px).length
-  const pointPx = short > skeletonNodes.length / 2 ? CROWDED_POINT_PX : POINT_PX
   const skeleton = await fmmm({
     ...request,
     options: {
       ...options,
-      nodeSegmentLength: Math.max(options.nodeSegmentLength, pointPx * px),
+      nodeSegmentLength: Math.max(
+        options.nodeSegmentLength,
+        POINT_PX * roundPx,
+      ),
     },
     graph: {
       nodes: loopSeeds(skeletonNodes, skeletonEdges),

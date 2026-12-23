@@ -22,7 +22,8 @@ export function longestWay(
   const ends = new Set<string>()
   for (const edge of edges) {
     const { from, to } = strandSides(edge)
-    if (from === 'end' && to === 'start') {
+    // a node that repeats is read once
+    if (from === 'end' && to === 'start' && edge.from !== edge.to) {
       const leaves = byId.has(edge.from)
       const enters = byId.has(edge.to)
       if (leaves && enters) {

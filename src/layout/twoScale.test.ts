@@ -175,21 +175,23 @@ test('FMMM is handed the large pieces and the reference in chains, and no small 
   expect(given!.filter(id => id.startsWith('r')).sort()).toEqual(['r0+', 'r2+'])
 })
 
-// How far apart FMMM is asked to put its points
-async function stepOf(graph: Graph) {
-  const steps: number[] = []
+// What FMMM is asked for in a pane so wide
+async function requestAt(graph: Graph, width: number) {
+  const asked: EngineRequest[] = []
   const engine: LayoutEngine = request =>
     twoScaleLayout(
       readAlongReference(request).request,
       request.options.fitWidth!,
       inner => {
-        steps.push(inner.options.nodeSegmentLength)
+        asked.push(inner)
         return Promise.reject(new Error('asked'))
       },
       () => ({}),
     ).then(nodePositions => ({ result: { nodePositions }, duration: 0 }))
-  await expect(forceLayout(graph, FMMM, engine, FIT)).rejects.toThrow('asked')
-  return steps[0]!
+  await expect(
+    forceLayout(graph, FMMM, engine, { width, height: 400 }),
+  ).rejects.toThrow('asked')
+  return asked[0]!
 }
 
 // An insertion of `count` pieces of 8 kb with two alleles of `bp` between each
@@ -258,12 +260,78 @@ test('a variant large beside the loop it is on is left to FMMM', async () => {
   expect(given).toContain('y2+')
 })
 
-test('FMMM puts its points four times closer in a loop it is handed in small nodes', async () => {
-  // a loop that turns strand has no line through it
-  const turned = await stepOf(variedLoop(800, 40, ['>l1 <l2'], 5_000_000))
-  expect(turned).toBeGreaterThan(20)
-  const oneLine = await stepOf(variedLoop(800, 40, [], 5_000_000))
-  expect(oneLine / turned).toBeCloseTo(4)
+test('a big loop whose only variants skip a piece, or repeat one, is one line as well', async () => {
+  const reference = backbone([100_000, 100_000])
+  const pieces = Array.from({ length: 23 }, (_, i) => ({
+    id: `l${i}`,
+    bp: i % 2 === 0 ? 8000 : 41,
+  }))
+  const through = [
+    ...chain(2),
+    '>r0 >l0',
+    ...pieces.slice(1).map((_, i) => `>l${i} >l${i + 1}`),
+    '>l22 >r1',
+  ]
+  const skips = Array.from(
+    { length: 11 },
+    (_, i) => `>l${2 * i} >l${2 * i + 2}`,
+  )
+  const given = async (more: string[]) =>
+    (
+      await skeletonOf(rgfa([...reference, ...pieces], [...through, ...more]))
+    )[0]!.sort()
+  expect(await given(skips)).toEqual(['l0+', 'r0+', 'r1+'])
+  // the piece that repeats is a node of its own on the line, for its ring
+  expect(await given(['>l5 >l5', '>l4 >l6'])).toEqual([
+    'l0+',
+    'l5+',
+    'l6+',
+    'r0+',
+    'r1+',
+  ])
+})
+
+test('a branch of many nodes from a big loop to the reference is handed to FMMM as one line', async () => {
+  const branch = Array.from({ length: 60 }, (_, i) => ({
+    id: `b${i}`,
+    bp: 300,
+  }))
+  const detours = branch.slice(0, -2).map((_, i) => `>b${i} >b${i + 2}`)
+  const [given] = await skeletonOf(
+    rgfa(
+      [
+        ...backbone([60_000, 60_000, 60_000]),
+        { id: 'l0', bp: 45_000 },
+        { id: 'l1', bp: 45_000 },
+        ...branch,
+      ],
+      [
+        ...chain(3),
+        '>r0 >l0',
+        '>l0 >l1',
+        '>l1 >r1',
+        '>l0 >b0',
+        ...branch.slice(1).map((_, i) => `>b${i} >b${i + 1}`),
+        ...detours,
+        '>b59 >r2',
+      ],
+    ),
+  )
+  expect(given!.filter(id => id.startsWith('b')).length).toBeLessThan(4)
+})
+
+test('a pane a few px wider asks FMMM for the same drawing', async () => {
+  const graph = variedLoop(200, 40, [], 1_000_000)
+  const asked = await Promise.all(
+    [1000, 1001, 1010, 1020].map(width => requestAt(graph, width)),
+  )
+  expect(asked[0]!.options.nodeSegmentLength).toBeGreaterThan(20)
+  for (const other of asked.slice(1)) {
+    expect(other.options.nodeSegmentLength).toBe(
+      asked[0]!.options.nodeSegmentLength,
+    )
+    expect(other.graph).toEqual(asked[0]!.graph)
+  }
 })
 
 test('a small piece that joins the reference backwards or on two contigs is left to FMMM', async () => {
@@ -433,7 +501,8 @@ test('the pane width decides which pieces are small, so the cache key of an anch
   expect(engineKey(graph, FMMM, { width: 600, height: 400 })).not.toBe(
     engineKey(graph, FMMM, { width: 1200, height: 400 }),
   )
-  expect(engineKey(graph, FMMM, { width: 600, height: 400 })).toBe(
+  // and how high it is, which loops are turned off other ink (standClear)
+  expect(engineKey(graph, FMMM, { width: 600, height: 400 })).not.toBe(
     engineKey(graph, FMMM, { width: 600, height: 300 }),
   )
 })

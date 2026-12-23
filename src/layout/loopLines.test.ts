@@ -41,6 +41,12 @@ test('a longer branch that does not come back to the reference is not taken', ()
   ])
 })
 
+test('a node that repeats itself is read once', () => {
+  expect(
+    way(nodes, links('r0+ a+', 'a+ b+', 'b+ b+', 'b+ d+', 'd+ r1+')),
+  ).toEqual(['a+', 'b+', 'd+'])
+})
+
 test('a piece that only leaves the reference, or circles, has no way through', () => {
   expect(way(nodes, links('r0+ a+', 'a+ tail+'))).toBeUndefined()
   expect(
