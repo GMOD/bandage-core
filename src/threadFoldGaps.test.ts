@@ -113,6 +113,12 @@ test('at 200 kb, where both gaps are under the fold, HG01123#1 is one thread tha
   ).toEqual([])
 })
 
+test('at 21.5 kb the middle piece, which its contig enters and leaves on the other strand, is an inversion that ends where the walk turns', () => {
+  expect(
+    eventsOf(folded(cutOf())).filter(event => event.startsWith('inversion')),
+  ).toEqual(['inversion inversion 45578419-46444470'])
+})
+
 test('the records are three tracks with no length-only node at 21.5 kb, and one track at 200 kb that counts both gaps as its unaligned bp', () => {
   const tracks = (belowBp: number) => {
     const input = threadFoldInput(cutOf(), belowBp)

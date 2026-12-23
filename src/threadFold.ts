@@ -53,6 +53,13 @@ import type {
 // (graphLabels.ts), and `threadEvents` hands a host what the fold kept there,
 // as data and in the words graph-fold gives every host of the fold.
 
+// What graph-fold joins by default that this package does not yet: a change the
+// graph breaks into pieces, each under the threshold, and the lengths of a
+// junction. jb2hubs' rows beside the graph join departures by another rule, so
+// a thread lit for "No change of 1 kb or more" would draw one, and AMY1 would
+// be drawn there with changes its check cannot place
+export const JOINS = { joinPieces: false, clusterJunctions: false } as const
+
 // A walk record a fold takes: its name as a path, its haplotype, where it
 // starts on its contig, where it ends there if the record states it, and the
 // contig its joined records part by (joinRecords)
@@ -1529,6 +1536,7 @@ export function foldThreads(
     foldGraph(read.nodes, read.tracks, {
       threshold: belowBp,
       cluster,
+      ...JOINS,
       openSites: sites === 'open' ? 'all' : [...(sites ?? [])],
       referenceRevisits: read.referenceRevisits,
       ends: read.ends,

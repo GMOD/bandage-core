@@ -11,6 +11,7 @@ import {
   foldedEndKind,
   foldedGraph,
   haplotypeOf,
+  JOINS,
   missingAround,
   recordJoin,
   threadEvents,
@@ -314,6 +315,7 @@ export function foldThreadRunsInput(
     foldRuns(ready.input, {
       threshold: belowBp,
       cluster,
+      ...JOINS,
       openSites: sites === 'open' ? 'all' : [...(sites ?? [])],
       referenceRevisits: 0,
     })
