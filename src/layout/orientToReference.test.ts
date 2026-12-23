@@ -278,3 +278,23 @@ test('alleles above two stacked reference sequences are reflected below each', (
   expect(out['y+']![0]!.y).toBeGreaterThan(out['b1+']![0]!.y)
   expect(slope(out['a1+']!)).toBeCloseTo(0, 9)
 })
+
+test('one long loop outweighs a speck of many points on the other side', () => {
+  const speck = { ...graph.nodes[4]!, id: 'speck+', name: 'speck' }
+  const out = orientToReference(
+    { ...graph, nodes: [...graph.nodes, speck] },
+    {
+      ...oriented,
+      'a0+': [
+        { x: 25, y: 0 },
+        { x: 30, y: -40 },
+        { x: 35, y: 0 },
+      ],
+      'speck+': Array.from({ length: 40 }, (_, i) => ({
+        x: 50 + i / 40,
+        y: 2,
+      })),
+    },
+  )
+  expect(out['a0+']![1]!.y).toBeGreaterThan(out['b1+']![0]!.y)
+})

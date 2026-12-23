@@ -94,20 +94,19 @@ export function orientToReference(graph: Graph, positions: Positions) {
     levels.reduce((near, level) =>
       Math.abs(y - level) < Math.abs(y - near) ? level : near,
     )
+  // how far below its sequence each allele is drawn, by its drawn length. Points
+  // were counted here, and a few specks of many points each outweighed KIV-2's
+  // 68 kb loop, which changed sides at every other step of a pan
   let below = 0
-  let above = 0
   for (const node of graph.nodes) {
-    if (!isBackbone(node)) {
-      for (const p of out[node.id] ?? []) {
-        if (p.y > levelNear(p.y)) {
-          below++
-        } else {
-          above++
-        }
-      }
-    }
+    const line = isBackbone(node) ? undefined : out[node.id]
+    line?.forEach((p, i) => {
+      const from = line[Math.max(0, i - 1)]!
+      const y = (p.y + from.y) / 2
+      below += Math.hypot(p.x - from.x, p.y - from.y) * (y - levelNear(y))
+    })
   }
-  if (above > below) {
+  if (below < 0) {
     for (const segments of Object.values(out)) {
       for (const p of segments) {
         p.y = 2 * cy - p.y
