@@ -16,6 +16,9 @@ npm install @jbrowse/bandage-core
 
 Reading walk files also needs `@gmod/gfa-tabix`.
 
+In a browser, force-directed layouts need WebAssembly SIMD: Chrome 91, Firefox
+89, Safari 16.4 or later.
+
 ## Usage
 
 The example below reads LPA's KIV-2 repeat from the HPRC release 2.1 walk file
