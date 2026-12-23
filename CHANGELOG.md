@@ -1,3 +1,27 @@
+## [39.1.0](https://github.com/GMOD/bandage-core/compare/v39.0.0...v39.1.0) (2026-12-23)
+
+### Bug Fixes
+
+- A gene's leader ends on its own box, 4 px in from its end. It ended as if the box's ends were round, so a name that slid sideways pointed past its box: at E. coli K12's lac operon mhpR's leader ended inside mhpA ([47e9727](https://github.com/GMOD/bandage-core/commit/47e9727c8bac33c94760190c8fd8e41953336fd0))
+- A gene is filled only where its fill hides nothing: outlined on an insertion while nodes are coloured by rank, and wherever node opacity carries data. A gene the scale fixes no colour for keeps its gold outline, so a range or a ramp with no domain, whose colours followed the genes loaded, colours none and is named. A ramp's key has its two ends, figureData's exons table has each gene's colour and fill, and `legend.invalid` names a colour key's row for what has no value ([1ade0be](https://github.com/GMOD/bandage-core/commit/1ade0be35bd47a8cc34d43468f0ccddd0fc58569))
+- A see-through gene colour is drawn as the ink it makes on white, as the key shows it, where its dark rim showed through. A ramp whose `domain` lists its ends has them under its bar in the key, nodes' ramps too ([bd78c55](https://github.com/GMOD/bandage-core/commit/bd78c550da203661dd052ed5723d83933802f388))
+- An inversion's label has a count only where as many haplotypes read the stretch backwards as take the links into it, or those out of it. Of 177 hosted windows 58 showed a count under 39.0.0 and 9 of those a wrong one, as at rice chr6:15.41 Mb, which said 4 of 40 where 25 have it, inside a larger inversion that the 4 turn back; now 37 show one, all right, and the rest say "inversion" ([3255076](https://github.com/GMOD/bandage-core/commit/3255076bc03dd3b1aa07dc48fd113c809b20dd8f))
+
+  This replaces the check for a stretch between two copies of its neighbour (25e4cd9c), which the two counts tell apart as well
+- A coloured gene's fill is as wide as each node under it, where one box as wide as the widest hid the nodes' thickness, and the shorter exon lies over the longer, where a gene's exon vanished under a shorter gene's. A `domain` with no `range` leaves the genes outside it gold, a ramp's key has the colours between a listed domain's ends, and a gene field finds the file's attribute in lower case ([620f48c](https://github.com/GMOD/bandage-core/commit/620f48c4d8322349fe9c866b5778179b2eed6861))
+
+### Chores
+
+- The changelog skips two inversion counts replaced before release ([5772ab8](https://github.com/GMOD/bandage-core/commit/5772ab84c0c34aefd3a5e5b5fed028d288fab8f8))
+
+### Features
+
+- Genes on a graph can take colours of their own, with `genes.encoding.color`: a `value`, or a `field` and a `scale`, by the gene's name or an attribute of its GFF3 or GTF row. Where the reference's nodes are one colour, as grey under `value` or `rank`, a gene's exons are filled inside a darker outline; over any other node colour or a lifted walk's lane, which a fill would hide, the outline alone takes the colour. The key names the colours. Unset, the exons are outlined in gold as before ([294792c](https://github.com/GMOD/bandage-core/commit/294792cee4d5c7ccdd96ea10391535532bb48e00))
+
+### Tests
+
+- A test has a minute, as one that draws C4 ran out of its 15 s on a busy machine ([a234c88](https://github.com/GMOD/bandage-core/commit/a234c88b902cd76cfd2efb1406bff957f3702ece))
+
 ## [39.0.0](https://github.com/GMOD/bandage-core/compare/v38.0.0...v39.0.0) (2026-12-23)
 
 ### Bug Fixes
