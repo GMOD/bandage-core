@@ -1,5 +1,4 @@
-import { walksAgainstReference } from './againstReference'
-import { isBackbone, isLoadedBackbone, readsAsReference } from './anchoredNodes'
+import { isBackbone, readsAsReference } from './anchoredNodes'
 import { deletionEdges } from './deletionEdges'
 import {
   inkUnderBox,
@@ -39,7 +38,7 @@ import { polylineSlice } from './layout/mergeRuns'
 import { openSkips } from './layout/openSkips'
 import { referencePxPerBpAt } from './levelOfDetail'
 import { nameChipBox, nameChipHalfWidth } from './nodeNames'
-import { haplotypesNamed, linkHaplotypes } from './nodeWidths'
+import { linkHaplotypes } from './nodeWidths'
 import {
   LABEL_CHAR_PX,
   LABEL_PAD,
@@ -52,15 +51,13 @@ import {
   overlaps,
   placeLabels,
 } from './overlayLabels'
-import { panSNHaplotype } from './pansn'
-import { pathOrigin } from './pathAnchoring'
+import { linksReadPast } from './readPast'
 import {
   drawnReferenceSpan,
   placeReferenceTicks,
   referenceTickPoints,
   tickInterval,
 } from './referenceTicks'
-import { turnedStretches } from './turnedStretches'
 import { compareIds } from './util/canonicalOrder'
 import { distanceToSegment, nearestOnSegment } from './util/geometry'
 import { pushTo } from './util/groups'
@@ -68,7 +65,6 @@ import { otherNodeUnderBox, segmentInBox } from './util/hitDetection'
 import { weakMemo } from './util/weakMemo'
 import { MAX_ZOOM } from './zoomLimits'
 
-import type { WalkedGraph } from './againstReference'
 import type { BubbleHalo } from './bubbles/bubbleHalos'
 import type { SkipGraph } from './deletionEdges'
 import type { Frame, InkBatch, InkCover, Piece } from './drawnInk'
@@ -106,10 +102,11 @@ import type { AxisScale } from './util/geometry'
 
 export { HALO_FACTOR } from './halo'
 export { LEGEND_INSET_PX } from './keyColumn'
-// Each turning link's haplotypes, those of them that read its stretch
-// backwards, and whether it is the link into its stretch, the one that arrives
-// at a node read against the reference
-function turnCarried(graph: WalkedGraph) {
+// Each turning link's haplotypes and whether it is the link into its stretch,
+// the one that arrives at a node read against the reference
+function turnCarried(
+  graph: Pick<Graph, 'edges' | 'nodes' | 'paths' | 'threadFold'>,
+) {
   let nodeById: Map<string, GraphNode> | undefined
   return (index: number) => {
     const edge = graph.edges[index]
@@ -117,41 +114,9 @@ function turnCarried(graph: WalkedGraph) {
     nodeById ??= new Map(graph.nodes.map(n => [n.id, n]))
     const to = edge && nodeById.get(edge.to)
     return edge && haplotypes && to && isBackbone(to)
-      ? {
-          into: !readsAsReference(to, edge.toStrand),
-          haplotypes,
-          backwards: graph.threadFold
-            ? edge.inversion?.backwards
-            : backwardsBy(graph, index),
-        }
+      ? { into: !readsAsReference(to, edge.toStrand), haplotypes }
       : undefined
   }
-}
-
-// how many of the haplotypes that take a link read the stretch it turns
-// backwards, by the walks of a graph not folded to threads
-function backwardsBy(graph: WalkedGraph, index: number) {
-  const edge = graph.edges[index]!
-  const stretch = turnedStretches(graph).find(s => s.links.includes(index))
-  const inside =
-    stretch &&
-    graph.nodes.find(
-      n =>
-        (n.id === edge.from || n.id === edge.to) &&
-        isLoadedBackbone(n) &&
-        n.stable.start >= stretch.start &&
-        n.stable.start < stretch.end,
-    )
-  const readers = inside && new Set(walksAgainstReference(graph).get(inside.id))
-  return (
-    readers &&
-    haplotypesNamed(
-      (edge.pathIds ?? []).filter(name =>
-        readers.has(panSNHaplotype(name) ?? pathOrigin(name).name),
-      ),
-      graph,
-    )
-  )
 }
 
 const GENE_PIN_DROP_PX = 18
@@ -1159,6 +1124,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           ]),
           edges: m.graph.edges,
           carried: turnCarried(m.graph),
+          readPast: linksReadPast(m.graph),
           arches: skipMidpoints(inversionInk, m.axisScale).values(),
           counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           axis: m.axisScale,

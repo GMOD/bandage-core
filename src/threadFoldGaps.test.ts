@@ -613,49 +613,90 @@ test("of two inversions that overlap, each one's turns are its own, one into it 
   ])
 })
 
-// b lies facing itself at both sides of a, as at chr5:70.64-70.66 Mb of the
-// hosted HPRC graph, so whoever reads a either way takes the link between the
-// starts of a and b; h4 is a whole contig stored against the reference
-const betweenMirroredCopies = () =>
-  toyTables(
-    ['c', 'a', 'b'],
-    [
-      ['ref#0#chr', 0, 7000, 'c a b'],
-      ['h1#1#ctg1', 0, 8000, '-b -a b'],
-      ['h2#1#ctg1', 0, 8000, '-b -a b'],
-      ['h3#1#ctg1', 0, 8000, '-b a b'],
-      ['h4#1#ctg1', 0, 7000, '-b -a -c'],
-      ['h5#1#ctg1', 0, 5000, '-a b'],
-    ],
+// c a b as the reference reads them, x a piece off it, and h1 on their steps. b
+// lies facing itself at both sides of a, as at chr5:70.64-70.66 Mb of the hosted
+// HPRC graph, so whoever reads a either way takes the link between the starts of
+// a and b
+const LENGTHS: Record<string, number> = { a: 2000, b: 3000, c: 2000, x: 300 }
+const mirrored = (walks: readonly string[]) => {
+  const tables = toyTables(
+    ['c', 'a', 'b', 'x'],
+    ['c a b', ...walks].map((steps, i) => [
+      i === 0 ? 'ref#0#chr' : `h${i}#1#ctg1`,
+      0,
+      steps
+        .split(' ')
+        .reduce((bp, step) => bp + LENGTHS[step.replace('-', '')]!, 0),
+      steps,
+    ]),
     [],
-    { a: 2000, b: 3000, c: 2000 },
+    LENGTHS,
+  )
+  return {
+    ...tables,
+    nodes: { ...tables.nodes, ranks: Int32Array.from([0, 0, 0, 1]) },
+  }
+}
+
+// haplotypes that read b backwards in contigs that start in it
+const pastTheContigs = (walks: readonly string[]) =>
+  toyTables(
+    ['a', 'b', 'c', 'd', 'e'],
+    ['a b c d e', ...walks, 'a b c d e'].map((steps, i) => [
+      i === 0 ? 'ref#0#chr' : `h${i}#1#ctg1`,
+      0,
+      steps.includes('a') ? 36_000 : 26_000,
+      steps,
+    ]),
+    [],
+    { a: 10_000, b: 4000, c: 8000, d: 4000, e: 10_000 },
   )
 
-test('an inversion drawn by one link counts the haplotypes that take it and read the stretch backwards, not those that take it to read the stretch forwards', async () => {
-  const { graph, labels } = await drawnFold(
-    betweenMirroredCopies(),
-    'ref#0#chr',
-    200,
-  )
-  expect(
-    graph.edges.flatMap(({ inversion }) =>
-      inversion ? [[inversion.haplotypes, inversion.backwards]] : [],
-    ),
-  ).toEqual([[4, 3]])
-  expect(
-    labels.sizes.map(l => l.text).filter(t => t.startsWith('inversion')),
-  ).toEqual([expect.stringMatching(/^inversion, 3 /)])
-  // nor does a view that shows the walks unfolded
-  const unfolded = await drawnFold(
-    betweenMirroredCopies(),
-    'ref#0#chr',
-    200,
-    false,
-  )
-  expect(unfolded.graph.threadFold).toBeUndefined()
-  expect(
-    unfolded.labels.sizes
-      .map(l => l.text)
-      .filter(t => t.startsWith('inversion')),
-  ).toEqual(['inversion, 3 hap.'])
+const inversionNames = async (tables: GraphTables, folds: boolean) => {
+  const { labels } = await drawnFold(tables, 'ref#0#chr', 200, folds)
+  return labels.sizes.map(l => l.text).filter(t => t.startsWith('inversion'))
+}
+
+describe.each([
+  ['folded to threads', true],
+  ['with its walks unfolded', false],
+])('an inversion drawn by one link, %s,', (_, folds) => {
+  test('has no count where a haplotype reads on past its other end, whichever way round its contig is stored', async () => {
+    for (const walks of [
+      ['-b -a b', '-b -a b', '-b a b', '-b -a -c', '-a b'],
+      ['-b a b', '-b a b', '-b a b'],
+    ]) {
+      expect(await inversionNames(mirrored(walks), folds)).toEqual([
+        'inversion',
+      ])
+    }
+  })
+
+  test('counts the haplotypes that take the link alike whichever way round their contigs are stored', async () => {
+    const one = '-b c d e'
+    const other = '-e -d -c b'
+    for (const walks of [
+      [one, one, one],
+      [other, other, other],
+      [one, other, other],
+    ]) {
+      expect(await inversionNames(pastTheContigs(walks), folds)).toEqual([
+        expect.stringMatching(/^inversion, 3 /),
+      ])
+    }
+  })
 })
+
+test('an inversion drawn by a link through a piece at its breakpoint has no count either where a haplotype reads on past its other end', async () => {
+  const walks = ['-b -a x b', '-b -x a b', '-b -x a b', '-a x b']
+  expect(await inversionNames(mirrored(walks), true)).toEqual(['inversion'])
+})
+
+test.each(['a b d -c', 'c -d -b -a', 'a d -c', '-c b d e'])(
+  'an inversion drawn by one link counts those of a block moved as well, %s, who read no neighbour twice',
+  async walk => {
+    expect(await inversionNames(pastTheContigs([walk, walk]), true)).toEqual([
+      expect.stringMatching(/^inversion, 2 /),
+    ])
+  },
+)
