@@ -1530,8 +1530,7 @@ export const inversionLabelText = (haplotypes: number, of: number) =>
 
 // What a rail with no count to give says
 export const INVERSION_LABEL = 'inversion'
-// and one whose links' haplotypes are known but not how many are shown: the
-// haplotypes that take a link into the stretch, and so read it backwards
+// and one whose links' haplotypes are known but not how many are shown
 export const inversionCarriedText = (haplotypes: number) =>
   `inversion, ${groupDigits(haplotypes)} hap.`
 // how far over its rail a label's middle stands
@@ -1562,7 +1561,7 @@ export function inversionLabelCandidates({
   width,
   height,
   carried,
-  readPast,
+  readers,
   of: shown,
   counts = true,
   arches,
@@ -1584,9 +1583,9 @@ export function inversionLabelCandidates({
   // each turning link's haplotypes, and whether it is the link into its
   // stretch, where the graph's walks say
   carried?: (edge: number) => { into: boolean; haplotypes: number } | undefined
-  // the turning links some walk takes and reads on past the stretch
-  // (`linksReadPast`)
-  readPast?: ReadonlySet<number>
+  // by turning link, how many haplotypes read the stretch it turns backwards
+  // (`backwardsReaders`), which a count is held to
+  readers?: ReadonlyMap<number, number>
   // how many haplotypes, the reference's aside, have a walk across the
   // stretch, where the host knows and the rail draws no event's two links
   of?: number
@@ -1648,15 +1647,17 @@ export function inversionLabelCandidates({
     )
     const sum = (side: boolean) =>
       takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
-    // where the links drawn are of one end and a walk reads on past the other, the
-    // stretch lies between two copies of its neighbour, facing each other, and
-    // those who take the link read it either way: 348 take the one at
-    // chr5:70.64-70.66 Mb of the hosted HPRC graph, where 203 are inverted
-    const mirrored =
-      new Set(takes.map(t => t.into)).size === 1 &&
-      links.some(edge => readPast?.has(edge))
+    // a count only where as many read the stretch backwards as take the links
+    // into it, or those out of it, since a contig may break inside. More read it
+    // so where their inversion has other ends, 33 of rice's 47 at chr6:15.00 Mb
+    // where 4 take the links, and fewer where the link is taken from its other
+    // end too, 204 at chr5:70.64 Mb of the hosted HPRC graph where 348 take it, or
+    // a contig is stored against the reference
+    const taking = [sum(true), sum(false)]
+    const read = links.flatMap(edge => readers?.get(edge) ?? [])[0]
+    const agreed = taking.find(n => n === read) ?? 0
     const carrying =
-      at.shared || !counts || mirrored ? 0 : sum(true) || sum(false)
+      at.shared || !counts ? 0 : readers ? agreed : taking[0]! || taking[1]!
     // of how many only where one event is drawn whole, or the host counts the
     // haplotypes across the stretch: a link's carriers are not an event's, so a
     // rail whose links name one event but draw one link does not count them of

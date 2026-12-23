@@ -644,6 +644,35 @@ export function turnedStretches(graph: WalkedGraph): readonly TurnedStretch[] {
   })
 }
 
+const readersCache = weakMemo<WalkedGraph, ReadonlyMap<number, number>>()
+
+/**
+ * By each link that turns a stretch of the reference, how many haplotypes read
+ * at least half of the stretch backwards, as their contigs are stored
+ */
+export function backwardsReaders(graph: WalkedGraph) {
+  return readersCache(graph, [], () => {
+    const against = walksAgainstReference(graph)
+    const nodes = graph.nodes.filter(isLoadedBackbone)
+    return new Map(
+      turnedStretches(graph).flatMap(({ refName, start, end, links }) => {
+        const backwards = new Map<string, number>()
+        for (const { id, stable, length } of nodes) {
+          const bp =
+            Math.min(end, stable.start + length) - Math.max(start, stable.start)
+          if (stable.refName === refName && bp > 0) {
+            for (const haplotype of against.get(id) ?? []) {
+              backwards.set(haplotype, (backwards.get(haplotype) ?? 0) + bp)
+            }
+          }
+        }
+        const most = [...backwards.values()].filter(bp => 2 * bp >= end - start)
+        return links.map(link => [link, most.length] as const)
+      }),
+    )
+  })
+}
+
 /**
  * `graph` with each link that turns a stretch saying which, for a fold of it
  * that may keep one of an inversion's two links and not the other

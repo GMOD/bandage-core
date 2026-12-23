@@ -34,13 +34,17 @@ where it lacks the rest.
   - fly (of 29): chr3L:18.53-18.54 1
   - human, not counted over every zoom: chr1:108.31-108.38 206,
     chr17:19.11-19.19 about 70-100
-- An inversion between two copies of its neighbour, facing each other, has no
-  count where one link of it is drawn, as at GRCh38 chr5:70.64-70.66 Mb, where
-  203 of 356 have it inverted, by contigs placed in unique sequence far off.
-  Those who don't take the same link the other way, and only the way a contig
-  runs far from the site tells the two apart, which a window doesn't hold. A
-  haplotype whose records break between the two copies, or whose steps only a
-  departure holds, is not seen to have them, and the count stands.
+- An inversion's label has no count where the haplotypes that take its links and
+  those that read the stretch backwards differ in number, so 37 of 177 hosted
+  windows show one, all right, where 58 did and 9 of those wrong. The readers
+  alone would be a few out where a contig is stored against the reference, as
+  both haplotypes of the dog MexicanWolf are on many chromosomes, which a window
+  can't tell from a larger inversion, and where the fold drops a stretch some
+  haplotype lacks, since a folded node counts whole for whoever reads any of it.
+  gfa-to-tabix's idea contig-direction-in-walk-files would settle the first.
+- Of "N of M", M is the haplotypes with a walk across the stretch: it counts one
+  that lacks the stretch, 1 of 29 at fly chr3R:26.42-26.61 Mb where 3 have it,
+  and leaves out one whose contigs break in it.
 - In a view under about 5 kb the walks are not folded, and an inversion with a
   piece off the reference at its breakpoint has no rail.
 - Anchored layouts draw no rail where a turning link bows round its stretch.
@@ -67,14 +71,6 @@ where it lacks the rest.
 - A block read backwards elsewhere keeps the arch of the link that passes over
   it, which reads as a deletion.
 - An inverted copy is named an inversion.
-- A rail with both links drawn counts the haplotypes that take the link in.
-  Where one inversion lies inside a larger, those are the ones turned back to
-  read the stretch forwards: rice chr6:15.003-15.011 Mb says 4 of 47 where 33
-  read it backwards, chr6:15.405-15.412 says 4 of 46 where 25 do, and dog
-  chr8:67.446-67.452 says 25 of 25 where 24 do.
-- A rail with one link drawn counts the haplotypes that take that link, and none
-  whose inversion of the stretch has other ends: human chr15:30.77-31.63 Mb says
-  1 where 55 of 463 read it backwards.
 - At dog chr21:27.37-27.41 Mb the arch beside a rail passes over what 2 of the
   11 haplotypes on its link lack.
 - An arch at dog chr38 near 21.8 Mb, drawn since 38.0.0, has not been matched to

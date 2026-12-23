@@ -613,43 +613,45 @@ test("of two inversions that overlap, each one's turns are its own, one into it 
   ])
 })
 
-// c a b as the reference reads them, x a piece off it, and h1 on their steps. b
-// lies facing itself at both sides of a, as at chr5:70.64-70.66 Mb of the hosted
-// HPRC graph, so whoever reads a either way takes the link between the starts of
-// a and b
-const LENGTHS: Record<string, number> = { a: 2000, b: 3000, c: 2000, x: 300 }
-const mirrored = (walks: readonly string[]) => {
-  const tables = toyTables(
-    ['c', 'a', 'b', 'x'],
-    ['c a b', ...walks].map((steps, i) => [
-      i === 0 ? 'ref#0#chr' : `h${i}#1#ctg1`,
-      0,
-      steps
-        .split(' ')
-        .reduce((bp, step) => bp + LENGTHS[step.replace('-', '')]!, 0),
-      steps,
-    ]),
-    [],
-    LENGTHS,
-  )
-  return {
-    ...tables,
-    nodes: { ...tables.nodes, ranks: Int32Array.from([0, 0, 0, 1]) },
-  }
+// walks over a reference that reads `reference`, the ref's own path first
+const BP: Record<string, number> = {
+  a: 10_000,
+  b: 4000,
+  c: 8000,
+  d: 4000,
+  e: 10_000,
 }
-
-// haplotypes that read b backwards in contigs that start in it
-const pastTheContigs = (walks: readonly string[]) =>
+const walksOver = (reference: string, walks: readonly string[]) =>
   toyTables(
-    ['a', 'b', 'c', 'd', 'e'],
-    ['a b c d e', ...walks, 'a b c d e'].map((steps, i) => [
+    reference.split(' '),
+    [reference, ...walks].map((steps, i) => [
       i === 0 ? 'ref#0#chr' : `h${i}#1#ctg1`,
       0,
-      steps.includes('a') ? 36_000 : 26_000,
+      steps.split(' ').reduce((bp, step) => bp + BP[step.replace('-', '')]!, 0),
       steps,
     ]),
     [],
-    { a: 10_000, b: 4000, c: 8000, d: 4000, e: 10_000 },
+    BP,
+  )
+
+// the same, a haplotype's contigs apart by |
+const contigsOver = (reference: string, haplotypes: readonly string[]) =>
+  toyTables(
+    reference.split(' '),
+    [reference, ...haplotypes].flatMap((walks, i) =>
+      walks
+        .split(' | ')
+        .map((steps, k): [string, number, number, string] => [
+          i === 0 ? 'ref#0#chr' : `h${i}#1#ctg${k + 1}`,
+          0,
+          steps
+            .split(' ')
+            .reduce((bp, step) => bp + BP[step.replace('-', '')]!, 0),
+          steps,
+        ]),
+    ),
+    [],
+    BP,
   )
 
 const inversionNames = async (tables: GraphTables, folds: boolean) => {
@@ -657,46 +659,73 @@ const inversionNames = async (tables: GraphTables, folds: boolean) => {
   return labels.sizes.map(l => l.text).filter(t => t.startsWith('inversion'))
 }
 
+const REFERENCE = 'a b c d e'
 describe.each([
   ['folded to threads', true],
   ['with its walks unfolded', false],
-])('an inversion drawn by one link, %s,', (_, folds) => {
-  test('has no count where a haplotype reads on past its other end, whichever way round its contig is stored', async () => {
-    for (const walks of [
-      ['-b -a b', '-b -a b', '-b a b', '-b -a -c', '-a b'],
-      ['-b a b', '-b a b', '-b a b'],
-    ]) {
-      expect(await inversionNames(mirrored(walks), folds)).toEqual([
-        'inversion',
-      ])
-    }
+])('an inversion %s', (_, folds) => {
+  test('drawn by one link counts the haplotypes that take it, where as many read the stretch backwards', async () => {
+    expect(
+      await inversionNames(
+        walksOver(REFERENCE, ['-b c d e', '-b c d e', '-b c d e', REFERENCE]),
+        folds,
+      ),
+    ).toEqual([expect.stringMatching(/^inversion, 3 /)])
   })
 
-  test('counts the haplotypes that take the link alike whichever way round their contigs are stored', async () => {
-    const one = '-b c d e'
-    const other = '-e -d -c b'
-    for (const walks of [
-      [one, one, one],
-      [other, other, other],
-      [one, other, other],
-    ]) {
-      expect(await inversionNames(pastTheContigs(walks), folds)).toEqual([
-        expect.stringMatching(/^inversion, 3 /),
-      ])
-    }
+  test('has no count where its link is taken by haplotypes that read the stretch forwards', async () => {
+    // c between two copies of d facing each other, as chr5:70.64-70.66 Mb of the
+    // hosted HPRC graph is
+    expect(
+      await inversionNames(
+        walksOver(REFERENCE, ['-d -c d e', '-d -c d e', '-d c d e']),
+        folds,
+      ),
+    ).toEqual(['inversion'])
+  })
+
+  test('has no count where a contig that carries it is stored against the reference', async () => {
+    expect(
+      await inversionNames(
+        walksOver(REFERENCE, ['-b c d e', '-b c d e', '-e -d -c b']),
+        folds,
+      ),
+    ).toEqual(['inversion'])
+  })
+
+  test('has no count where haplotypes that take none of its links read the stretch backwards, inside a larger one', async () => {
+    // as at rice chr6:15.00 Mb, whose links are taken by the 4 of 47 that turn
+    // the stretch back
+    expect(
+      await inversionNames(
+        walksOver(REFERENCE, [
+          ...Array.from({ length: 5 }, () => '-e -d -c -b -a'),
+          '-e -d c -b -a',
+          REFERENCE,
+        ]),
+        folds,
+      ),
+    ).toEqual(['inversion'])
   })
 })
 
-test('an inversion drawn by a link through a piece at its breakpoint has no count either where a haplotype reads on past its other end', async () => {
-  const walks = ['-b -a x b', '-b -x a b', '-b -x a b', '-a x b']
-  expect(await inversionNames(mirrored(walks), true)).toEqual(['inversion'])
-})
-
-test.each(['a b d -c', 'c -d -b -a', 'a d -c', '-c b d e'])(
-  'an inversion drawn by one link counts those of a block moved as well, %s, who read no neighbour twice',
-  async walk => {
-    expect(await inversionNames(pastTheContigs([walk, walk]), true)).toEqual([
-      expect.stringMatching(/^inversion, 2 /),
-    ])
+test.each(['a b -d | -c e', 'a b | -d -c e'])(
+  'an inversion counts a haplotype whose contigs break at one end of it, %s, like one that takes both its links',
+  async broken => {
+    expect(
+      await inversionNames(
+        contigsOver(REFERENCE, ['a b -d -c e', 'a b -d -c e', broken]),
+        true,
+      ),
+    ).toEqual([expect.stringMatching(/^inversion, 3 /)])
   },
 )
+
+test('an inversion of a block moved as well counts those who carry it', async () => {
+  expect(
+    await inversionNames(
+      walksOver(REFERENCE, ['a b d -c', 'a b d -c', REFERENCE]),
+      true,
+    ),
+  ).toEqual([expect.stringMatching(/^inversion, 2 /)])
+})

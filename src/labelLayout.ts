@@ -51,13 +51,13 @@ import {
   overlaps,
   placeLabels,
 } from './overlayLabels'
-import { linksReadPast } from './readPast'
 import {
   drawnReferenceSpan,
   placeReferenceTicks,
   referenceTickPoints,
   tickInterval,
 } from './referenceTicks'
+import { backwardsReaders } from './turnedStretches'
 import { compareIds } from './util/canonicalOrder'
 import { distanceToSegment } from './util/geometry'
 import { pushTo } from './util/groups'
@@ -1152,7 +1152,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           ]),
           edges: m.graph.edges,
           carried: turnCarried(m.graph),
-          readPast: linksReadPast(m.graph),
+          readers: backwardsReaders(m.graph),
           arches: skipMidpoints(inversionInk, m.axisScale).values(),
           counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           axis: m.axisScale,
