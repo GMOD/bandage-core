@@ -287,13 +287,13 @@ test('genes.encoding.color draws and keys each gene in its own colour, over node
       genes,
     })
   const plain = drawn({ encoding: { color: { value: '#cccccc' } } }, true)
-  expect(plain).toContain('stroke="rgba(214,39,40,1)"')
-  expect(plain).toContain('stroke="rgba(150,27,28,1)"')
+  expect(plain).toContain('stroke="#d62728"')
+  expect(plain).toContain('stroke="#961b1c"')
   expect(plain).not.toContain(EXON_COLOR)
   expect(plain).toMatch(/Operon<\/[^]*>GENE1<\/text>/)
   const ramp = drawn({ encoding: { color: { field: 'position' } } }, false)
-  expect(ramp).toContain('stroke="rgba(214,39,40,1)"')
-  expect(ramp).not.toContain('stroke="rgba(150,27,28,1)"')
+  expect(ramp).toContain('stroke="#d62728"')
+  expect(ramp).not.toContain('stroke="#961b1c"')
 })
 
 test('genes outline their exons, are named under their pins and keyed', () => {
