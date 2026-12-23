@@ -252,9 +252,9 @@ export function engineRequest(
 
 // What a force layout of this graph is a function of, as a cache key: every
 // engine setting, whether it seeds, the reference path the seeds follow, and
-// what it reads of the pane it is sized for: the stress engine's clearance
-// its width and height; FMMM's split of an anchored graph (twoScaleLayout) and
-// a compressing spread's loop floor its width.
+// what it reads of the pane it is sized for: the stress engine's clearance, and
+// the turning of an anchored graph's loops off other ink (standClear), its width
+// and height; a compressing spread's loop floor its width.
 export function engineKey(
   graph: Graph,
   settings: EngineSettings,
@@ -267,9 +267,9 @@ export function engineKey(
     ...Object.values(s),
     anchored,
     graph.referencePath ?? '',
-    ...(s.engine === 'stress'
+    ...(s.engine === 'stress' || anchored
       ? [width, height]
-      : !anchored && isProportional(spreadFor(s.spread).law)
+      : isProportional(spreadFor(s.spread).law)
         ? []
         : [width]),
   ].join('|')
