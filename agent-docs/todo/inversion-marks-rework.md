@@ -42,3 +42,19 @@ graphs: `ada:~/claude-scratch/inversion-rework/`.
   straight under the nodes and can't be told from the reference.
 - Swaps are the least tested mark: one is known in the hosted files, at
   arabidopsis Chr1:20.27-21.03 Mb.
+
+## What readers of the release's pictures tripped on, worst first
+
+1. The "inversion" label at arabidopsis Chr1:19.6 Mb on the whole chromosome
+   stands about 45 px left of its arrow, as near to "swapped" as to its own. One
+   at dog chr38 drifts too.
+2. Two neighbouring deletions, as near THO2 at arabidopsis Chr1:8.45 and 8.77
+   Mb, draw as the key's swap does.
+3. The key lists inversions above "Changes drawn larger than scale", though a
+   small one is enlarged: 40 kb drawn about 440 kb wide.
+4. The arrow near SKIP on fly chr3R has no label.
+5. E. coli at 1 Mb with `--tier 1000`: the key says "under 50 kb" and a shape is
+   labelled 114 kb.
+6. Dark shapes and large grey arrowheads cover the band in E. coli at 1 Mb.
+7. A pggb graph's key says "walks" where others say "haplotypes".
+8. The swap label gives neither block's size.
