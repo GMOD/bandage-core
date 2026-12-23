@@ -40,7 +40,7 @@ const MIN_TOTAL_GRAPH_LENGTH = 500
 // Bandage's own floor on a node's drawn length. Right for an assembly graph,
 // whose nodes are kb to Mb, and the reason a variation graph draws as a rope:
 // see BUBBLE_SPREADS, which is how a view asks for more.
-const BANDAGE_MINIMUM_NODE_LENGTH = 5
+export const BANDAGE_MINIMUM_NODE_LENGTH = 5
 
 // The engine's own rule (`settings.h`, `getDrawnNodeLength`), so a seed computed
 // here spans exactly the chain the engine builds from the same numbers.

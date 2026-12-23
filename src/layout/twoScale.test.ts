@@ -2,6 +2,7 @@ import { gfaGraph } from '../gfa/gfaTables'
 import { layoutEngine } from '../layoutEngines'
 import { engineKey, forceLayout, loadGraph } from '../pipeline'
 import { polylinePx } from '../util/geometry'
+import { readAlongReference } from './referenceReading'
 import { twoScaleLayout } from './twoScale'
 
 import type { EngineRequest, LayoutEngine } from '../pipeline'
@@ -61,7 +62,7 @@ async function skeletonOf(graph: Graph) {
     FMMM,
     async request => {
       const nodePositions = await twoScaleLayout(
-        request,
+        readAlongReference(request).request,
         request.options.fitWidth!,
         async inner => {
           given.push(inner.graph.nodes.map(n => n.id))
@@ -162,6 +163,66 @@ test('a small piece that joins the reference backwards or on two contigs is left
   )
   expect(given).toContain('turns+')
   expect(given).toContain('joins+')
+})
+
+test('small insertions open as wide under every spread', async () => {
+  const graph = inserted([4000, 6000, 9000, 5000, 7000])
+  for (const spread of ['auto', 'open', 'wide'] as const) {
+    const { result } = await forceLayout(
+      graph,
+      { layout: { ...FMMM.layout, spread } },
+      layoutEngine,
+      FIT,
+    )
+    for (let i = 0; i < 5; i++) {
+      expect(openness(result.nodePositions[`i${i}+`]!), spread).toBeGreaterThan(
+        0.6,
+      )
+    }
+  }
+})
+
+test('insertions open whichever end the first walk of an untagged file is stored from, and whatever a node is named', async () => {
+  const letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+  const forwards = [...letters].flatMap(id =>
+    id === 'c' ? ['c', 'x1'] : id === 'f' ? ['f', 'x2'] : [id],
+  )
+  const read = (ids: string[], strand: string) =>
+    ids.map(id => strand + id).join('')
+  const linked = (ids: string[]) =>
+    ids.slice(1).map((id, i) => `L\t${ids[i]}\t+\t${id}\t+\t0M`)
+  for (const first of [read(letters, '>'), read([...letters].reverse(), '<')]) {
+    const graph = loadGraph(
+      [
+        'H\tVN:Z:1.1',
+        ...letters.map(id => `S\t${id}\t*\tLN:i:20000`),
+        'S\tx1\t*\tLN:i:3000',
+        'S\tx2\t*\tLN:i:3000',
+        ...new Set([...linked(letters), ...linked(forwards)]),
+        `W\tFIRST\t0\tchr1\t0\t160000\t${first}`,
+        `W\tREF\t0\tchr1\t0\t160000\t${read(letters, '>')}`,
+        `W\tALT\t1\tchr1\t0\t166000\t${read(forwards, '>')}`,
+      ].join('\n'),
+      'g',
+      { referencePath: 'REF#0#chr1' },
+    )
+    const at = await drawn(graph)
+    const [given] = await skeletonOf(graph)
+    for (const name of ['x1', 'x2']) {
+      const { id } = graph.nodes.find(node => node.name === name)!
+      expect(given, `${name} beside ${first}`).not.toContain(id)
+      expect(openness(at[id]!), `${name} beside ${first}`).toBeGreaterThan(0.5)
+    }
+  }
+  for (const name of ['turns', 'aturns']) {
+    const [given] = await skeletonOf(
+      rgfa(
+        [...backbone([80_000, 1000, 1000, 80_000]), { id: name, bp: 4000 }],
+        [...chain(4), `>r0 >${name}`, `>${name} <r2`],
+      ),
+    )
+    expect(given).toContain(`${name}+`)
+  }
 })
 
 test('each node meets the next: a small piece on the curve FMMM drew stands at its feet', async () => {

@@ -49,3 +49,5 @@
 - The layout of an anchored graph depends on the pane's width, which its cache
   key holds.
 - KIV-2's rGFA cut and AMY1 keep their knots.
+- It is slower on a large graph, by what the stress placement takes: 4,000 nodes
+  in bubbles took 4 to 7 s against 1.5.

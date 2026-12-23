@@ -117,13 +117,17 @@ export interface GraphNode {
 }
 
 // The nodes a copy is of, by name, where on the reference they lie, if they do,
-// and whether the copy is read the other way from them
+// and whether the copy is read the other way from them. A box of copies from
+// several places states the longest stretch, `partly`. `moved` is set where no
+// walk through it reads the sequence anywhere else, so it is no further copy
 export interface CopyOf {
   names: readonly string[]
   refName?: string
   start?: number
   end?: number
+  partly?: true
   reversed?: true
+  moved?: true
 }
 
 export interface SiteCarrier {

@@ -3,6 +3,7 @@ import { join } from 'path'
 import { gunzipSync } from 'zlib'
 
 import { isBackbone } from '../anchoredNodes'
+import { gfaGraph } from '../gfa/gfaTables'
 import { resolveGraphSpec } from '../grammar/resolve'
 import { transformedGraph } from '../graphTransform'
 import { copyOfText } from '../hoverText'
@@ -235,6 +236,75 @@ test("C4's syng graph draws with no turn, each walk of the length it had", () =>
   const bpOf = (g: Graph) =>
     pathSteps(g).map(walk => walk.reduce((bp, s) => bp + s.node.length, 0))
   expect(bpOf(unrolled(graph))).toEqual(bpOf(graph))
+})
+
+const tagged = (walks: Record<string, string>, at = 0) =>
+  gfaGraph(
+    [
+      'H\tVN:Z:1.1',
+      ...['a', 'b', 'c', 'd'].map(
+        (id, i) =>
+          `S\t${id}\t*\tLN:i:4000\tSN:Z:chr1\tSO:i:${at + i * 4000}\tSR:i:0`,
+      ),
+      ...new Set(
+        Object.values(walks).flatMap(walk =>
+          steps(walk)
+            .slice(1)
+            .map(
+              (step, i) => `L\t${signed(steps(walk)[i]!)}\t${signed(step)}\t0M`,
+            ),
+        ),
+      ),
+      ...Object.entries(walks).map(
+        ([name, walk]) =>
+          `W\t${name}\t1\tctg\t0\t${steps(walk).length * 4000}\t${walk}`,
+      ),
+    ].join('\n'),
+  )
+
+test("a graph tagged with its reference's coordinates, and holding no walk of it, places no copy on the reference", () => {
+  const graph = tagged({ H1: '>a>b>b>d', H2: '>a>b>c>d' })
+  const flat = unrolled(graph)
+  const copy = flat.nodes.find(node => node.copyOf)!
+  expect(isBackbone(copy)).toBe(false)
+  const { drawn } = laidOut(graph, [UNROLL, FOLD])
+  const ids = drawn.nodes.map(node => node.id)
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(drawn.paths![0]!.nodeIds).not.toEqual(drawn.paths![1]!.nodeIds)
+})
+
+test('an inversion of most of a window is the box said to be reversed, and not the sequence either side of it', () => {
+  const { drawn } = laidOut(graphOf(['>a>b>c>d>e>f', '>a<e<d<c<b>f']), [
+    UNROLL,
+    FOLD,
+  ])
+  expect(copies(drawn)).toMatchObject([
+    { start: 4000, end: 20_000, reversed: true, moved: true },
+  ])
+})
+
+test('two walks of a contig the reference does not hold, stored from opposite ends, share its nodes', () => {
+  const graph = graphOf(['>a>b', '>x>y>z', '<z<y<x'])
+  expect(unrolled(graph)).toBe(graph)
+})
+
+test('a box states the stretch most of it copies, and never one that spans sequence it does not hold', () => {
+  const graph = graphOf(['>a>b>c>d>e>f>g', '>a>b>e>b>c>d>e>f>g'])
+  for (const step of [FOLD, { type: 'merge' }] as const) {
+    const { drawn } = laidOut(graph, [UNROLL, step])
+    for (const node of drawn.nodes) {
+      const { start = 0, end = 0 } = node.copyOf ?? {}
+      expect(end - start).toBeLessThanOrEqual(node.length)
+    }
+  }
+})
+
+test('a stretch its walk reads once, elsewhere than the others, is said to be moved and not another copy', () => {
+  const swap = copies(unrolled(graphOf(['>a>b>c>d>e>f', '>a>b>d>c>e>f'])))
+  expect(swap).toMatchObject([{ moved: true }])
+  expect(copyOfText({ copyOf: swap[0]! })).toMatch(/^moved from s0 chr1:/)
+  const twice = copies(unrolled(graphOf(['>a>b>c>d', '>a>b>c>b>c>d'])))
+  expect(twice.map(copy => copy.moved)).toEqual([undefined, undefined])
 })
 
 test('the step is named where it unrolls nothing: under a layout that is no tube map', () => {

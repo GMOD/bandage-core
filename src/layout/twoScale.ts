@@ -1,10 +1,10 @@
 import { ROUTE_ID } from '@jbrowse/graph-stress-layout'
 
 import { isBackbone } from '../anchoredNodes'
-import { strandSides } from '../util/geometry'
+import { ownStrand, strandSides } from '../util/geometry'
 import { pushTo } from '../util/groups'
 import { maxOf, minOf } from '../util/minMax'
-import { drawnNodeLength } from './drawnScale'
+import { BANDAGE_MINIMUM_NODE_LENGTH, drawnNodeLength } from './drawnScale'
 import { loopSeeds } from './loopSeeds'
 import { FMMM_SEED_STRETCH } from './referenceSeeds'
 import { smoothChain } from './smoothChains'
@@ -37,13 +37,13 @@ interface Foot {
   // where along the reference, in drawn units, the piece joins it
   at: number
   refName: string
-  // whether the link reads the reference forward through the foot
-  forward: boolean
 }
 
 interface Piece {
   nodes: LayoutNode[]
   feet: Foot[]
+  // whether some link of it turns strand against the reference
+  turns: boolean
   lo: number
   hi: number
   drawn: number
@@ -150,6 +150,55 @@ class Ink {
   }
 }
 
+// A link stated from its far end, as `L b - a -` states a+ to b+, said from the
+// near one, so that no rule here hangs on which way a file or a node's id says it
+function alongIds(edge: GraphEdge): GraphEdge {
+  const sides = strandSides(edge)
+  return sides.from === 'start' && sides.to === 'end'
+    ? {
+        ...edge,
+        from: edge.to,
+        to: edge.from,
+        fromStrand: ownStrand(edge.to),
+        toStrand: ownStrand(edge.from),
+      }
+    : edge
+}
+
+type Side = 'start' | 'end'
+
+// Whether a piece turns strand anywhere: whether no way of running its nodes
+// along the reference has each link leave one node's far end for the next one's
+// near end. The reference's own nodes run along it
+function turnsStrand(
+  joins: readonly (readonly [string, Side, string, Side])[],
+  isReference: (id: string) => boolean,
+) {
+  const linksOf = new Map<string, (readonly [Side, string, Side])[]>()
+  for (const [a, sideA, b, sideB] of joins) {
+    pushTo(linksOf, a, [sideA, b, sideB])
+    pushTo(linksOf, b, [sideB, a, sideA])
+  }
+  const along = new Map(
+    [...linksOf.keys()].filter(isReference).map(id => [id, true]),
+  )
+  const queue = [...along.keys()]
+  // for-of over an array that grows as it goes
+  for (const id of queue) {
+    for (const [side, other, otherSide] of linksOf.get(id)!) {
+      const runs = (side === otherSide) !== along.get(id)!
+      const held = along.get(other)
+      if (held === undefined) {
+        along.set(other, runs)
+        queue.push(other)
+      } else if (held !== runs) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
 // The connected pieces off the reference, each with where it joins it
 function piecesOff(
   nodes: readonly LayoutNode[],
@@ -173,6 +222,7 @@ function piecesOff(
     seen.add(start.id)
     const members = [start]
     const feet: Foot[] = []
+    const joins: [string, Side, string, Side][] = []
     // for-of over an array that grows as it goes
     for (const { id } of members) {
       for (const edge of links.get(id) ?? []) {
@@ -180,14 +230,14 @@ function piecesOff(
         const otherId = leaves ? edge.from : edge.to
         const anchor = reference.get(otherId)
         const other = byId.get(otherId)
+        const sides = strandSides(edge)
+        const side = leaves ? sides.from : sides.to
+        joins.push([id, leaves ? sides.to : sides.from, otherId, side])
         if (anchor) {
-          const sides = strandSides(edge)
-          const side = leaves ? sides.from : sides.to
           const span = spanOf(anchor)
           feet.push({
             at: side === 'end' ? span.hi : span.lo,
             refName: anchor.stable.refName,
-            forward: (side === 'end') === leaves,
           })
         } else if (other && !seen.has(otherId)) {
           seen.add(otherId)
@@ -199,6 +249,7 @@ function piecesOff(
       {
         nodes: members,
         feet,
+        turns: turnsStrand(joins, id => reference.has(id)),
         lo: minOf(feet.map(f => f.at)),
         hi: maxOf(feet.map(f => f.at)),
         drawn: members
@@ -361,7 +412,8 @@ export async function twoScaleLayout(
   stress: Lay,
 ): Promise<Lines> {
   const { options } = request
-  const { nodes, edges } = request.graph
+  const { nodes } = request.graph
+  const edges = request.graph.edges.map(alongIds)
   const line = nodes
     .filter((n): n is ReferenceNode => isBackbone(n))
     .sort(compareAt)
@@ -384,7 +436,8 @@ export async function twoScaleLayout(
   const small = pieces.filter(
     p =>
       p.feet.length > 0 &&
-      p.feet.every(f => f.forward && f.refName === p.feet[0]!.refName) &&
+      !p.turns &&
+      p.feet.every(f => f.refName === p.feet[0]!.refName) &&
       Math.max(p.hi - p.lo, p.drawn * LOOP_WIDTH_SHARE) < smallUnits,
   )
   const smallIds = new Set(small.flatMap(p => p.nodes.map(n => n.id)))
@@ -464,7 +517,8 @@ export async function twoScaleLayout(
     },
     options: {
       ...options,
-      nodeSegmentLength: options.minimumNodeLength,
+      // fine enough to round a loop, whatever least length a spread sets
+      nodeSegmentLength: BANDAGE_MINIMUM_NODE_LENGTH,
     },
   })
   // the engine may move the whole drawing

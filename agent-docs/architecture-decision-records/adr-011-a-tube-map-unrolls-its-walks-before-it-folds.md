@@ -20,7 +20,8 @@
   nodes of their own.
 - Such a node's `copyOf` says what it copies, where on the reference that lies,
   and whether it is reversed. Its box takes the original's colour and is
-  captioned `copy` or `reversed`.
+  captioned `copy`, `reversed`, or `moved` where no walk through it reads the
+  sequence anywhere else.
 - It is a step on the graph, in this package. The fold, the merge, the columns
   and the reference axis then see a graph with no repeat and needed no second
   notion of a node, and tubemap-core did not change.
@@ -41,3 +42,6 @@
   one copy of it.
 - Small variants still make tubes cross. Boxing them in their tubes' own lanes
   was prototyped and needs tubemap-core.
+- A box of copies from several places states only the longest stretch it copies.
+- A tandem repeat of over 400 copies is slow: 1,000 copies in 50 walks took 17
+  s.

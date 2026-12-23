@@ -331,7 +331,13 @@ export function tubeMapPicture({
                 bp: own.length,
                 least: own.lengthSpan?.least ?? own.length,
                 ...(own.copyOf
-                  ? { word: own.copyOf.reversed ? 'reversed' : 'copy' }
+                  ? {
+                      word: own.copyOf.reversed
+                        ? 'reversed'
+                        : own.copyOf.moved
+                          ? 'moved'
+                          : 'copy',
+                    }
                   : {}),
                 y0: node.y - node.pad,
                 y1: node.y + node.contentHeight + node.pad,

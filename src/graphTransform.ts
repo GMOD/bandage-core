@@ -10,7 +10,7 @@ import { PathVisits, PathVisitsBuilder } from './pathVisits'
 import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { specTubeMapFold } from './tubeMap/fold'
-import { copyKind, joinedCopies, unrolled } from './tubeMap/unroll'
+import { copiesRunOn, copyKind, joinedCopies, unrolled } from './tubeMap/unroll'
 import { ownStrand, strandSides } from './util/geometry'
 import { pushTo } from './util/groups.ts'
 
@@ -170,8 +170,18 @@ function chainBreaks(graph: Graph, strands: readonly Strand[][]) {
     }),
   )
   const backbone = new Set(graph.nodes.filter(isBackbone).map(node => node.id))
-  // a copy and what it lies beside stay two boxes
-  const kindOf = new Map(graph.nodes.map(node => [node.id, copyKind(node)]))
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  // a copy and what it lies beside stay two boxes, as do copies of two places
+  const joinsCopies = (edge: GraphEdge) => {
+    const from = byId.get(edge.from)
+    const to = byId.get(edge.to)
+    return (
+      !from ||
+      !to ||
+      (copyKind(from) === copyKind(to) &&
+        (copiesRunOn(from, to) || copiesRunOn(to, from)))
+    )
+  }
   const everyVisitCrosses = (edge: GraphEdge, i: number) =>
     crossings[i] === (visits.get(edge.from) ?? 0) &&
     crossings[i] === (visits.get(edge.to) ?? 0)
@@ -181,7 +191,7 @@ function chainBreaks(graph: Graph, strands: readonly Strand[][]) {
     graph.edges.flatMap((edge, i) =>
       everyVisitCrosses(edge, i) &&
       !leavesReference(edge) &&
-      kindOf.get(edge.from) === kindOf.get(edge.to) &&
+      joinsCopies(edge) &&
       !brokenLinks.has(i)
         ? []
         : [i],

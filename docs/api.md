@@ -133,7 +133,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 <!-- prettier-ignore-start -->
 | Export | What it does |
 | --- | --- |
-| `copyOfText(options)` | What a box of an unrolled tube map copies, for its hover: `another copy of GRCh38 chr6:31,980,001-31,985,000`, or `reversed copy of` it, and the nodes' names where what it copies lies off the reference. Undefined for any other |
+| `copyOfText(options)` | What a box of an unrolled tube map copies, for its hover: `another copy of GRCh38 chr6:31,980,001-31,985,000`, or `reversed copy of` it, and for a stretch its walks read nowhere else `moved from` or `reversed from` it. It gives the nodes' names where what it copies lies off the reference, and `partly` before the place that most of a box of several comes from. Undefined for any other node |
 | `placeholderHoverText(node, abridged, medium)` | A hollow node's hover in the reader's words for its walk among the cut's `abridged.walks`: `not read yet`, `not read, to make room for the others`, `too large to read in this region` or `sequence could not be read` by the walk's `status`, and `not read` under the `'print'` medium, which is what a GFA file's length-only node and a figure take |
 | `nodeFrequency(node, graph)` | The share of the graph's haplotypes that pass a node, from 0 to 1: its AF tag, or the haplotypes through it over all of them, and none with neither |
 | `nodeHaplotypes(node, graph)` | The haplotypes whose walks pass a node, each once however often it passes: on a fold to threads the node's depth, which counts them so, and none in a graph without walks |

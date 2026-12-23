@@ -4,9 +4,9 @@ import { referenceWalkName } from '../layout/walkRowRuns'
 import { pathOrigin, recordWalk } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
 import { stepVisits } from '../stepVisits'
+import { compareValues } from '../util/canonicalOrder'
 import { ownStrand } from '../util/geometry'
 import { pushTo } from '../util/groups'
-import { maxOf, minOf } from '../util/minMax'
 
 import type { PathStep } from '../layout/tubeMapLayout'
 import type { CopyOf, Graph, GraphEdge, GraphNode, GraphPath } from '../types'
@@ -42,7 +42,7 @@ const readBackwards = (steps: readonly PathStep[]) =>
 // What a copy of `node` read on `strand` copies: where on the reference that
 // lies, for a reference node or a copy of one, and whether it is read the other
 // way from there, or from `home`, the strand the node was first read on
-function copyOf(node: GraphNode, strand: Strand, home: Strand): CopyOf {
+function sourceOfCopy(node: GraphNode, strand: Strand, home: Strand): CopyOf {
   const forwards = isBackbone(node) ? (node.stable.strand ?? '+') : home
   return {
     names: [node.name],
@@ -111,7 +111,7 @@ class Line {
               : { ...node.stable, rank: Math.max(1, node.stable.rank) },
           }
         : {}),
-      copyOf: copyOf(node, strand, home),
+      copyOf: sourceOfCopy(node, strand, home),
     }
   }
 
@@ -124,13 +124,29 @@ class Line {
     })
   }
 
-  // The bp of `steps` that read a node on the strand the line does
+  // How a step reads its node against the line's first reading of it: 1 the
+  // same way, -1 the other, 0 where the line has none
+  private way({ node, strand }: PathStep) {
+    const home = this.home.get(node.id)
+    return home === undefined ? 0 : home === strand ? 1 : -1
+  }
+
+  // The bp of `steps` on nodes the line holds, on either strand
   sharedBp(steps: readonly PathStep[]) {
     return steps.reduce(
-      (bp, step) =>
-        bp + (this.byStep.has(stepKey(step)) ? step.node.length : 0),
+      (bp, step) => bp + Math.abs(this.way(step)) * step.node.length,
       0,
     )
+  }
+
+  // Whether a walk is stored from its other end. Its two ends say, since an
+  // inversion can hold most of a window; where they differ, most of its bp does
+  isTurned(steps: readonly PathStep[]) {
+    const ways = steps.map(step => this.way(step))
+    const ends = (ways.find(way => way) ?? 0) + (ways.findLast(way => way) ?? 0)
+    return ends === 0
+      ? steps.reduce((bp, { node }, i) => bp + ways[i]! * node.length, 0) < 0
+      : ends < 0
   }
 
   // Each step's place, making places for those off the walk's heaviest chain
@@ -238,13 +254,24 @@ function referenceSteps(
       ? [{ start: path.start ?? pathOrigin(path.name).start, steps: walks[p]! }]
       : [],
   )
-  return records.length > 0
-    ? records
-        .sort((a, b) => a.start - b.start)
-        .flatMap(({ start, steps }) => withStarts(steps, start))
-    : graph.nodes
-        .filter(isBackbone)
-        .sort((a, b) => a.stable.start - b.stable.start)
+  const read = records
+    .sort((a, b) => a.start - b.start)
+    .flatMap(({ start, steps }) => withStarts(steps, start))
+  const backbone = graph.nodes.filter(isBackbone)
+  // a tagged graph's coordinates may be of a walk it does not hold, and the walk
+  // named for it another haplotype's, on coordinates of its own
+  const first = new Map(read.toReversed().map(step => [step.node.id, step]))
+  const agrees = backbone.every(
+    node => first.get(node.id)?.start === node.stable.start,
+  )
+  return backbone.length === 0 || agrees
+    ? read
+    : backbone
+        .sort(
+          (a, b) =>
+            compareValues(a.stable.refName, b.stable.refName) ||
+            a.stable.start - b.stable.start,
+        )
         .map(node => ({
           node,
           strand: node.stable.strand ?? '+',
@@ -273,28 +300,49 @@ export function unrolled(graph: Graph): Graph {
   const line = new Line(new Set(graph.nodes.map(node => node.name)))
   line.start(reference.length > 0 ? reference : withStarts(walks[0]!, 0))
 
-  // a walk stored from its other end is lined up as the reference reads it
-  const flipped = walks.map(
-    steps => line.sharedBp(readBackwards(steps)) > line.sharedBp(steps),
-  )
-  const read = walks.map((steps, p) =>
-    flipped[p] ? readBackwards(steps) : steps,
-  )
-  const shared = read.map(steps => line.sharedBp(steps))
+  const shared = walks.map(steps => line.sharedBp(steps))
+  const flipped: boolean[] = []
   const order = paths
     .map((path, p) => ({ p, own: isReference(path) }))
     .sort((a, b) => +b.own - +a.own || shared[b.p]! - shared[a.p]! || a.p - b.p)
   const slots: Slot[][] = []
   const known = new Map<string, Slot[]>()
   for (const { p } of order) {
-    const route = read[p]!.map(stepKey).join(' ')
-    const taken = known.get(route) ?? line.align(read[p]!)
+    // against the line as it stands, which may hold a contig the reference
+    // does not
+    flipped[p] = line.isTurned(walks[p]!)
+    const read = flipped[p] ? readBackwards(walks[p]!) : walks[p]!
+    const route = read.map(stepKey).join(' ')
+    const taken = known.get(route) ?? line.align(read)
     known.set(route, taken)
     slots[p] = taken
   }
   return line.slots.some(slot => slot.node.copyOf)
     ? rebuilt(graph, line.slots, slots, flipped)
     : graph
+}
+
+// The copies whose every walk reads their sequence there alone: a stretch
+// moved or turned, and not one read again
+function movedHere(line: readonly Slot[], slots: readonly (readonly Slot[])[]) {
+  const sourceOf = ({ node }: Slot) => node.copyOf?.names[0] ?? node.name
+  const again = new Set<string>()
+  for (const walk of new Set(slots)) {
+    const at = new Map<string, Slot>()
+    for (const slot of walk) {
+      const other = at.get(sourceOf(slot))
+      if (other) {
+        again.add(other.node.id)
+        again.add(slot.node.id)
+      }
+      at.set(sourceOf(slot), slot)
+    }
+  }
+  return new Set(
+    line.flatMap(({ node }) =>
+      node.copyOf && !again.has(node.id) ? [node.id] : [],
+    ),
+  )
 }
 
 // The graph of the line's nodes, with those no walk visits, and the walks'
@@ -352,6 +400,7 @@ function rebuilt(
     }
   })
   const visited = (node: GraphNode) => depth.get(node.id)
+  const moved = movedHere(line, slots)
   const given = new Set(graph.nodes.map(node => node.name))
   const lined = new Map(
     line.flatMap(({ node }) =>
@@ -363,7 +412,13 @@ function rebuilt(
     nodes: [
       ...graph.nodes.map(node => lined.get(node.name) ?? node),
       ...line.flatMap(({ node }) => (lined.has(node.name) ? [] : [node])),
-    ].map(node => ({ ...node, depth: visited(node) ?? node.depth })),
+    ].map(node => ({
+      ...node,
+      depth: visited(node) ?? node.depth,
+      ...(node.copyOf && moved.has(node.id)
+        ? { copyOf: { ...node.copyOf, moved: true as const } }
+        : {}),
+    })),
     edges: [...edges.values()],
     paths: walked,
     pathVisits: pathVisits.build(),
@@ -379,24 +434,69 @@ const NEITHER = 'own'
 export const copyKind = (node: GraphNode) =>
   node.copyOf ? (node.copyOf.reversed ? 'reversed' : 'copied') : NEITHER
 
-// What a node made of several copies, copies: their names and the span of the
-// reference they cover, where any lies on it
-export function joinedCopies(nodes: readonly GraphNode[]): CopyOf | undefined {
-  const copies = nodes.flatMap(node => (node.copyOf ? [node.copyOf] : []))
-  const placed = copies.filter(copy => copy.refName !== undefined)
-  const first = copies[0]
-  const { refName } = placed[0] ?? {}
+// Whether two copies, the second read straight after the first, copy one
+// stretch of the reference, but for under `tolerance` bp between them
+export function copiesRunOn(a: GraphNode, b: GraphNode, tolerance = 1) {
+  const from = a.copyOf?.reversed ? a.copyOf.start : a.copyOf?.end
+  const to = b.copyOf?.reversed ? b.copyOf.end : b.copyOf?.start
   return (
-    first && {
-      names: copies.flatMap(copy => copy.names),
-      ...(refName === undefined
-        ? {}
-        : {
-            refName,
-            start: minOf(placed.map(copy => copy.start!)),
-            end: maxOf(placed.map(copy => copy.end!)),
-          }),
-      ...(first.reversed ? { reversed: true as const } : {}),
-    }
+    from === undefined || to === undefined || Math.abs(to - from) < tolerance
   )
+}
+
+const bpOf = (of: readonly { length: number }[]) =>
+  of.reduce((bp, { length }) => bp + length, 0)
+
+// What a node made of several copies, copies: their names, and the stretch of
+// the reference that most of their bp lies on, copies under `tolerance` bp
+// apart being one stretch
+export function joinedCopies(
+  nodes: readonly GraphNode[],
+  tolerance = 1,
+): CopyOf | undefined {
+  const copied = nodes.flatMap(({ copyOf, length }) =>
+    copyOf ? [{ copyOf, length }] : [],
+  )
+  const first = copied[0]?.copyOf
+  if (!first) {
+    return undefined
+  }
+  const stretches: {
+    refName: string
+    start: number
+    end: number
+    bp: number
+  }[] = []
+  const placed = copied
+    .flatMap(({ copyOf: { refName, start, end }, length }) =>
+      refName !== undefined && start !== undefined && end !== undefined
+        ? [{ refName, start, end, bp: length }]
+        : [],
+    )
+    .sort((a, b) => compareValues(a.refName, b.refName) || a.start - b.start)
+  for (const copy of placed) {
+    const last = stretches.at(-1)
+    if (last?.refName === copy.refName && copy.start - last.end < tolerance) {
+      last.end = Math.max(last.end, copy.end)
+      last.bp += copy.bp
+    } else {
+      stretches.push({ ...copy })
+    }
+  }
+  const [most] = stretches.sort((a, b) => b.bp - a.bp)
+  return {
+    names: copied.flatMap(({ copyOf }) => copyOf.names),
+    ...(most
+      ? {
+          refName: most.refName,
+          start: most.start,
+          end: most.end,
+          ...(stretches.length > 1 ? { partly: true as const } : {}),
+        }
+      : {}),
+    ...(first.reversed ? { reversed: true as const } : {}),
+    ...(2 * bpOf(copied.filter(({ copyOf }) => copyOf.moved)) > bpOf(copied)
+      ? { moved: true as const }
+      : {}),
+  }
 }
