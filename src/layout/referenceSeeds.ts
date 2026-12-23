@@ -18,7 +18,7 @@ interface Seed {
 // y per BFS step off the backbone. FMMM keeps only the coarse shape of these
 // (OGDF applies the initial placement at its coarsest multilevel graph), so
 // the gap needs to say "below the line", not to place a lane.
-const LANE_GAP = 30
+export const LANE_GAP = 30
 
 // Initial positions for a reference-anchored graph: the backbone end to end
 // along x at drawn length, one contig after another, each off-reference node

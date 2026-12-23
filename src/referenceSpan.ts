@@ -19,7 +19,7 @@ export interface ReferenceSpan {
 // Undirected adjacency over node ids. Edges carry the topology in both
 // directions for this purpose: finding the backbone a node hangs off doesn't
 // care which way the L line was written.
-export function buildNeighbors(graph: Graph) {
+export function buildNeighbors(graph: Pick<Graph, 'edges'>) {
   const neighbors = new Map<string, string[]>()
   for (const edge of graph.edges) {
     pushTo(neighbors, edge.from, edge.to)

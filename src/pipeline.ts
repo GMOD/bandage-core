@@ -30,6 +30,7 @@ import {
   turningSites,
   plainlyKept,
 } from './layout/keptCapsules'
+import { loopSeeds } from './layout/loopSeeds'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { archedOpenSkips, withoutOpenSkips } from './layout/openSkips'
 import { orientToReference } from './layout/orientToReference'
@@ -225,7 +226,10 @@ export function engineRequest(
     graph: {
       nodes:
         anchored && s.engine === 'fmmm'
-          ? archSeeds(seeded, canonical.edges, spaced.opts)
+          ? loopSeeds(
+              archSeeds(seeded, canonical.edges, spaced.opts),
+              canonical.edges,
+            )
           : seeded,
       edges: canonical.edges,
     },

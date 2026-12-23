@@ -20,7 +20,7 @@ interface Join {
   via?: string
 }
 
-interface Stretch {
+export interface Stretch {
   lo: number
   hi: number
 }
@@ -38,13 +38,13 @@ const strandAt = (id: string, strand: Edge['fromStrand']) =>
 const readsOwn = (id: string, strand: Edge['fromStrand']) =>
   strandAt(id, strand) === ownStrand(id)
 
-const isSeededReference = (node: LayoutNode): node is Seeded =>
+export const isSeededReference = (node: LayoutNode): node is Seeded =>
   node.x !== undefined && node.y === 0 && isBackbone(node)
 
-const leaving = (node: Seeded, strand: Edge['fromStrand']): Side =>
+export const leaving = (node: Seeded, strand: Edge['fromStrand']): Side =>
   readsAsReference(node, strandAt(node.id, strand)) ? 'right' : 'left'
 
-const entering = (node: Seeded, strand: Edge['toStrand']): Side =>
+export const entering = (node: Seeded, strand: Edge['toStrand']): Side =>
   readsAsReference(node, strandAt(node.id, strand)) ? 'left' : 'right'
 
 const joinKey = (j: Join) =>
@@ -182,7 +182,7 @@ export function closedStretches(
   }
 }
 
-function merged(stretches: readonly Stretch[]) {
+export function merged(stretches: readonly Stretch[]) {
   const out: Stretch[] = []
   for (const s of stretches) {
     const last = out.at(-1)
