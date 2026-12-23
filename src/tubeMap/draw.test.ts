@@ -56,7 +56,7 @@ test('every shape is filled from the colour of the track it names', () => {
   const colors = trackColors(layout, tubeMap.pathColors)
   const [haplotypes, reads] = tubeMapPicture(tubeMap).layers
   const fills = (type: string) =>
-    [...layout.shapes.rectangles, ...layout.shapes.verticalRectangles]
+    layout.shapes.rectangles
       .filter(r => r.type === type)
       .map(r => colors.get(r.id))
   expect(haplotypes!.rects.map(r => r.color)).toEqual(fills('haplotype'))

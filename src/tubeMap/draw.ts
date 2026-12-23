@@ -231,7 +231,7 @@ function layerOf(
   const haplotype = type === 'haplotype'
   const colorOf = (s: { id: number }) => colors.get(s.id)!
   const isReference = (s: { id: number }) => haplotype && referenceIds.has(s.id)
-  const rects = [...shapes.rectangles, ...shapes.verticalRectangles]
+  const rects = shapes.rectangles
     .filter(r => r.type === type)
     .map(r => {
       const rect = {
@@ -252,10 +252,10 @@ function layerOf(
   const curves = curvePaths(shapes.curves, type, { gapWidth }).map(c =>
     shapeOf(c.path!, colorOf(c), c.id, haplotype, isReference(c)),
   )
-  const corners = shapes.corners
-    .filter(c => c.type === type)
-    .map(c => shapeOf(c.path, colorOf(c), c.id, haplotype, isReference(c)))
-  return { rects, shapes: [...curves, ...corners] }
+  const turns = shapes.turns
+    .filter(t => t.type === type)
+    .map(t => shapeOf(t.path, colorOf(t), t.id, haplotype, isReference(t)))
+  return { rects, shapes: [...curves, ...turns] }
 }
 
 // The track ids of the reference's paths: a path's track id is its index
