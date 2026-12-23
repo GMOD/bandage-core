@@ -2,11 +2,13 @@ import { bpLabel } from '@jbrowse/graph-fold'
 
 import { footBp, isBackbone, readsAsReference } from './anchoredNodes'
 import { haplotypesNamed, linkHaplotypes } from './nodeWidths'
+import { rereadSites } from './rereadSites'
 import { TURNED_TWICE_SHARE } from './util/edgeCurves'
 import { groupBy, pushTo } from './util/groups'
 import { partitionPoint } from './util/partitionPoint'
 
 import type { AnchoredNode } from './anchoredNodes'
+import type { RereadSites } from './rereadSites'
 import type { ThreadEvent } from './threadFold'
 import type {
   Graph,
@@ -226,11 +228,16 @@ const breakpointBp = (span: number) => Math.max(200, span / 100)
 // little of it
 const BLOCK_BREAKPOINTS = 10
 
-// Two blocks a link over one of them is swapped by, and the walks seen to take
-// that link reading blocks in swapped order, these or, where another swap
-// shares the link, that one's
+// Two blocks some walks read in swapped order, and those seen to
 interface Swap {
   blocks: SwappedBlocks
+  walks: Set<GraphPath>
+}
+
+// A swap a link over one of its blocks is taken for, and the walks seen to take
+// that link reading blocks in swapped order, these or another swap's
+interface SwappedLink {
+  swap: Swap
   walks: Set<GraphPath>
 }
 
@@ -248,7 +255,8 @@ function swapsOf(
   const forward = straight
     .filter(j => j.arrives > j.leaves)
     .sort((a, b) => a.leaves - b.leaves)
-  const over = new Map<Join, Swap>()
+  const swaps: Swap[] = []
+  const over = new Map<Join, SwappedLink>()
   const back = new Set<Join>()
   for (const link of straight) {
     const start = link.arrives
@@ -279,24 +287,24 @@ function swapsOf(
         if (walks) {
           // another breakpoint of a swap found already is of that swap, but
           // each link counts its own walks: others on it may lack its block
-          const known = [first, second]
-            .map(j => over.get(j)?.blocks)
-            .find(
-              b =>
-                b &&
-                at(b.start, start) &&
-                at(b.middle, blocks.middle) &&
-                at(b.end, end),
-            )
+          let swap = swaps.find(
+            s =>
+              s.blocks.refName === refName &&
+              at(s.blocks.start, start) &&
+              at(s.blocks.middle, blocks.middle) &&
+              at(s.blocks.end, end),
+          )
+          if (!swap) {
+            swap = { blocks, walks: new Set() }
+            swaps.push(swap)
+          }
           for (const j of [first, second]) {
-            const swap = over.get(j) ?? {
-              blocks: known ?? blocks,
-              walks: new Set<GraphPath>(),
-            }
+            const on = over.get(j) ?? { swap, walks: new Set<GraphPath>() }
             for (const walk of walks) {
+              on.walks.add(walk)
               swap.walks.add(walk)
             }
-            over.set(j, swap)
+            over.set(j, on)
           }
           back.add(link)
         }
@@ -355,8 +363,16 @@ function inversionEnds(pieced: readonly Join[], direct: readonly Join[]) {
  * their meeting at three breakpoints. In the twelve coarse tiers hosted on
  * 2026-12-22, links do so once with blocks of 10 kb or more, at arabidopsis
  * Chr1:20.27-21.03 Mb, where ten haplotypes read the blocks swapped
+ *
+ * `rereads` is the cut's reread sites (rereadSites), found before a piece is
+ * taken out, which can be all a site has off the reference, and named in the
+ * graph returned: the links of each still there and the links made of its own
  */
-export function statedByLinks(graph: Graph, belowBp: number): Graph {
+export function statedByLinks(
+  graph: Graph,
+  belowBp: number,
+): { graph: Graph; rereads: RereadSites } {
+  const rereads = rereadSites(graph)
   const byId = new Map(graph.nodes.map(n => [n.id, n]))
   const small = piecedJoins(graph, byId, belowBp)
   const whole = directJoins(graph, byId)
@@ -366,7 +382,7 @@ export function statedByLinks(graph: Graph, belowBp: number): Graph {
     ...inversionEnds(small, whole),
   ]
   if (joined.length === 0 && swapped.size === 0) {
-    return graph
+    return { graph, rereads }
   }
   const { dropped, pieces } = takenOut(
     graph,
@@ -376,11 +392,15 @@ export function statedByLinks(graph: Graph, belowBp: number): Graph {
   const direct = new Map(
     whole.flatMap(j => {
       const swap = swapped.get(j)
-      return swap ? [[j.links[0]!, swap.blocks] as const] : []
+      return swap ? [[j.links[0]!, swap.swap.blocks] as const] : []
     }),
   )
+  const reread = new Set<string>()
   const kept = graph.edges.flatMap((edge, k): GraphEdge[] => {
     const blocks = direct.get(k)
+    if (!dropped.has(k) && rereads.edges.has(k)) {
+      reread.add(linkKey(edge))
+    }
     return dropped.has(k)
       ? []
       : blocks
@@ -389,7 +409,7 @@ export function statedByLinks(graph: Graph, belowBp: number): Graph {
   })
   const held = new Set(kept.map(linkKey))
   const made = joined.flatMap((j): GraphEdge[] => {
-    const blocks = swapped.get(j)?.blocks
+    const blocks = swapped.get(j)?.swap.blocks
     const edge = {
       from: j.from.id,
       to: j.to.id,
@@ -399,16 +419,28 @@ export function statedByLinks(graph: Graph, belowBp: number): Graph {
     }
     // two alleles of one breakpoint make one link
     const key = linkKey(edge)
+    if (j.links.some(k => rereads.edges.has(k))) {
+      reread.add(key)
+    }
     if (held.has(key)) {
       return []
     }
     held.add(key)
     return [edge]
   })
+  const edges = [...kept, ...made]
   return {
-    ...graph,
-    nodes: graph.nodes.filter(n => !pieces.has(n.id)),
-    edges: [...kept, ...made],
+    graph: {
+      ...graph,
+      nodes: graph.nodes.filter(n => !pieces.has(n.id)),
+      edges,
+    },
+    rereads: {
+      nodes: rereads.nodes,
+      edges: new Set(
+        edges.flatMap((edge, k) => (reread.has(linkKey(edge)) ? [k] : [])),
+      ),
+    },
   }
 }
 
@@ -549,14 +581,15 @@ export function withWalkedSwaps(graph: Graph): Graph {
           graph,
         )
   const marked = new Map(
-    [...over].map(([j, { blocks, walks }]) => {
+    [...over].map(([j, { swap, walks }]) => {
       const edge = graph.edges[j.links[0]!]!
       const haplotypes = haplotypesOf(walks)
       return [
         j.links[0]!,
         {
-          ...blocks,
+          ...swap.blocks,
           haplotypes,
+          swapping: haplotypesOf(swap.walks),
           ...((linkHaplotypes(edge, graph) ?? 0) > haplotypes
             ? { shared: true as const }
             : {}),

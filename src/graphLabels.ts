@@ -1378,17 +1378,9 @@ export function swapLabelCandidates({
     if (!onPane(middle, pane)) {
       return []
     }
-    const { start, end } = edges[links[0]!]!.swapped!
-    // each link counts those that take it: of two breakpoints some take each,
-    // and all of them the link they share
-    const haplotypes = links.reduce<number | undefined>((most, edge) => {
-      const of = edges[edge]!.swapped!.haplotypes
-      return of === undefined ? most : Math.max(most ?? 0, of)
-    }, undefined)
+    const { start, end, swapping } = edges[links[0]!]!.swapped!
     const text =
-      counts && haplotypes !== undefined
-        ? swapCarriedText(haplotypes)
-        : SWAP_LABEL
+      counts && swapping !== undefined ? swapCarriedText(swapping) : SWAP_LABEL
     const halfW = labelHalfWidth(text)
     const label = { key: `swap:${key}`, node: edges[links[0]!]!.from, text }
     const at = { x: middle.x, y: middle.y - SWAP_LABEL_RISE_PX }

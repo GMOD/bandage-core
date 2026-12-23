@@ -3,10 +3,15 @@ import { foldedCut } from './foldedCut'
 import { SWAP_LABEL, swapLabelCandidates } from './graphLabels'
 import { edgeHoverText } from './hoverText'
 import { loadGraph } from './pipeline'
-import { statedByLinks, withWalkedSwaps } from './rearrangements'
+import {
+  statedByLinks as statedWithRereads,
+  withWalkedSwaps,
+} from './rearrangements'
 
 import type { Graph } from './types'
 
+const statedByLinks = (graph: Graph, belowBp: number) =>
+  statedWithRereads(graph, belowBp).graph
 const ref = (id: string, start: number, length: number) =>
   `S\t${id}\t*\tLN:i:${length}\tSN:Z:chr1\tSO:i:${start}\tSR:i:0`
 const own = (id: string, length: number) =>
@@ -224,7 +229,7 @@ describe('two blocks in swapped order', () => {
     expect(
       label(
         graph.edges.map(e =>
-          e.swapped ? { ...e, swapped: { ...e.swapped, haplotypes: 10 } } : e,
+          e.swapped ? { ...e, swapped: { ...e.swapped, swapping: 10 } } : e,
         ),
       ),
     ).toMatchObject([{ text: 'swapped, 10 hap.' }])
@@ -415,6 +420,43 @@ describe('with walks', () => {
     ])
   })
 
+  test('a swap counts each haplotype that reads it once, at whichever breakpoints', () => {
+    // three swap A and B, and two more swap them 50 bp out at both ends
+    const graph = loadGraph(
+      [
+        ref('a', 0, 19_950),
+        ref('p', 19_950, 50),
+        ...BLOCKS.slice(1, 3),
+        ref('q', 100_000, 50),
+        ref('z', 100_050, 19_950),
+        ...[
+          'a+ p+',
+          'p+ A+',
+          'A+ B+',
+          'B+ q+',
+          'q+ z+',
+          'p+ B+',
+          'B+ A+',
+          'A+ q+',
+          'a+ B+',
+          'q+ p+',
+          'A+ z+',
+        ].map(link),
+        'W\tGRCh38\t0\tchr1\t0\t120000\t>a>p>A>B>q>z',
+        ...[
+          ...Array.from({ length: 3 }, () => '>a>p>B>A>q>z'),
+          ...Array.from({ length: 2 }, () => '>a>B>q>p>A>z'),
+        ].map((w, i) => `W\tHG${i + 1}\t1\tc\t0\t*\t${w}`),
+      ].join('\n'),
+      'toy',
+      { referencePath: 'GRCh38#0#chr1' },
+    )
+    const swapped = withWalkedSwaps(graph).edges.flatMap(e => e.swapped ?? [])
+    expect(swapped.map(s => s.haplotypes)).toEqual([3, 3, 2, 2])
+    expect(swapped.map(s => s.swapping)).toEqual([5, 5, 5, 5])
+    expect(new Set(swapped.map(s => s.start)).size).toBe(1)
+  })
+
   test('two swaps that share a link leave a third haplotype’s deletion its own', () => {
     // A past B alone, and A past B and C, where another lacks B and C
     const graph = loadGraph(
@@ -446,6 +488,12 @@ describe('with walks', () => {
       'A+ z+ 1 shared',
       'a+ B+ 2',
     ])
+    // one of the two on a+ B+ swaps A with B alone
+    expect(
+      withWalkedSwaps(graph).edges.find(
+        e => e.from === 'a+' && e.to === 'B+' && e.swapped,
+      )?.swapped,
+    ).toMatchObject({ haplotypes: 2, swapping: 1 })
   })
 
   test('one that takes the three links in another order has not', () => {
@@ -457,4 +505,59 @@ describe('with walks', () => {
     const graph = load(['>a>B>z', '>a>A>z', '>a>A>B>A>B>z'])
     expect(withWalkedSwaps(graph)).toBe(graph)
   })
+})
+
+test('a site a route rereads keeps its links through the fold though the piece that told it is taken out', () => {
+  // rice chr4:14,162,195-14,275,533 of the hosted zoomed-out file, whose stretch
+  // C-H 22 of 47 haplotypes read backwards by C+ H- and C- r+ J+, and a larger
+  // insertion beside it, which its column's pick goes to
+  const at = [
+    14_162_195, 14_175_472, 14_185_201, 14_187_082, 14_196_591, 14_201_887,
+    14_210_318, 14_244_210, 14_264_078, 14_266_708, 14_269_831, 14_273_522,
+    14_275_533, 14_400_000, 14_500_000,
+  ]
+  const names = 'ABCDEFGHIJKMYZ'
+  const graph = rgfa(
+    [
+      ...at.slice(1).map((end, k) => ref(names[k]!, at[k]!, end - at[k]!)),
+      own('p', 19_440),
+      own('q', 22_632),
+      own('r', 916),
+      own('s', 20_227),
+      own('t', 12_827),
+      own('u', 11),
+      own('x', 300_000),
+    ],
+    [
+      ...Array.from(names.slice(1), (name, k) => `${names[k]}+ ${name}+`),
+      'B+ p+',
+      'p+ F-',
+      'F+ s+',
+      's+ K+',
+      'F- t+',
+      't+ E-',
+      'E- u+',
+      'u+ M+',
+      'G+ q-',
+      'q- H+',
+      'C+ H-',
+      'C- r+',
+      'r+ J+',
+      'Y+ x+',
+      'x+ Z+',
+    ],
+  )
+  const { graph: cut } = foldedCut({ ...graph, wholeBubbles: true }, 341_881, {
+    pick: { columnBp: 820_514, rereadSpanBp: 1_367_524 },
+  })
+  // the links that turn it, which the fold took for small skips
+  const start = (id: string) => cut.nodes.find(n => n.id === id)!.stable!.start
+  expect(
+    cut.edges
+      .filter(e => e.fromStrand !== e.toStrand)
+      .map(e => [start(e.from), start(e.to)]),
+  ).toEqual([
+    [14_185_201, 14_187_082],
+    [14_185_201, 14_266_708],
+  ])
 })

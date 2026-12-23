@@ -105,7 +105,7 @@ export function foldedCut(
   const stated =
     !walked && foldBelowBp > 0 && pick && graph.wholeBubbles
       ? statedByLinks(graph, foldBelowBp)
-      : graph
+      : undefined
   const threaded =
     foldsThreads(foldBelowBp, threads) &&
     graph.paths?.some(path => path.nodeIds.length > 0)
@@ -113,7 +113,7 @@ export function foldedCut(
       : undefined
   const variants =
     !walked && foldBelowBp > 0
-      ? foldedVariants(stated, foldBelowBp, {
+      ? foldedVariants(stated?.graph ?? graph, foldBelowBp, {
           cut: true,
           wholeBubbles: graph.wholeBubbles,
           // only a cut of an anchored tier, whose text says it holds every
@@ -122,6 +122,7 @@ export function foldedCut(
           // hosted tomato and rice tiers as a wall of rings at the line's
           // start
           ...(graph.wholeBubbles ? { pick } : {}),
+          ...(stated ? { rereads: stated.rereads } : {}),
         })
       : undefined
   const folded = walked

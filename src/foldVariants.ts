@@ -3,6 +3,7 @@ import { rereadSites } from './rereadSites'
 import { ownStrand } from './util/geometry'
 import { groupBy } from './util/groups'
 
+import type { RereadSites } from './rereadSites'
 import type { Graph, GraphEdge, GraphNode, HiddenSite } from './types'
 
 // A graph drawn at a zoom where nothing under `belowBp` can show: every allele
@@ -66,6 +67,8 @@ interface FoldOptions {
   cut?: boolean
   wholeBubbles?: boolean
   pick?: FoldPick
+  // the cut's reread sites, where a pass before the fold changed the graph
+  rereads?: RereadSites
 }
 
 /**
@@ -112,7 +115,7 @@ export const SMUDGE_NODES = 40
 export function foldedVariants(
   graph: Graph,
   belowBp: number,
-  { cut = false, wholeBubbles = false, pick }: FoldOptions = {},
+  { cut = false, wholeBubbles = false, pick, rereads: found }: FoldOptions = {},
 ): { graph: Graph; hidden: HiddenSite[] } {
   if (
     !(belowBp > 0) ||
@@ -127,7 +130,14 @@ export function foldedVariants(
   const links = linksAt(nodes.length, edges, sides, index)
   const allele = alleleOf(nodes, edges, sides, index)
   const members = groupBy(allele.keys(), i => allele[i]!)
-  const rereads = cut ? rereadSites({ nodes, edges }) : undefined
+  const own = cut ? rereadSites({ nodes, edges }) : undefined
+  const rereads =
+    own && found
+      ? {
+          nodes: new Set([...own.nodes, ...found.nodes]),
+          edges: new Set([...own.edges, ...found.edges]),
+        }
+      : own
   const ends = edges.map(edge => [index.get(edge.from), index.get(edge.to)])
   const picked = pick
     ? pickedSites(nodes, sides, ends, links, allele, members, pick)
