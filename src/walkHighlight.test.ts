@@ -194,10 +194,10 @@ test("a walk's shading over a region is the same where the reference named is no
     'v3-',
     'a1-',
   ])
-  const shades = (graph: Graph, name: string) => {
+  const shades = (drawn: Graph, name: string) => {
     const { colors } = walkLift(
-      graph,
-      drawnSpec(graph, { walks: [{ name }], data: { region: 'chr:5-9' } }),
+      drawn,
+      drawnSpec(drawn, { walks: [{ name }], data: { region: 'chr:5-9' } }),
     )!.walks[0]!
     return new Map([...colors].map(([id, color]) => [id.slice(0, -1), color]))
   }

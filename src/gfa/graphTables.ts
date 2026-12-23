@@ -375,13 +375,15 @@ function tableOrientation(
   const backbone = placed
     ? new Uint8Array(n.names.length)
     : firstWalkReadings(w, n.lengths.length, n.names.length)
-  for (let i = 0; placed && i < n.lengths.length; i++) {
-    backbone[i] =
-      n.refs[i]! >= 0 && n.ranks[i] === REFERENCE_RANK
-        ? referenceReversals[i]! > 0
-          ? REVERSED
-          : FORWARD
-        : 0
+  if (placed) {
+    for (let i = 0; i < n.lengths.length; i++) {
+      backbone[i] =
+        n.refs[i]! >= 0 && n.ranks[i] === REFERENCE_RANK
+          ? referenceReversals[i]! > 0
+            ? REVERSED
+            : FORWARD
+          : 0
+    }
   }
   const reversals = new Int32Array(n.names.length)
   const stepCount = w.offsets[w.names.length] ?? 0
