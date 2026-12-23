@@ -7,6 +7,7 @@ export default defineConfig({
     environment: 'node',
     environmentOptions: { jsdom: { url: 'http://localhost' } },
     include: ['src/**/*.test.ts'],
-    testTimeout: 15000,
+    // catches a hang: the slowest test took 15 s on a busy machine
+    testTimeout: 60000,
   },
 })
