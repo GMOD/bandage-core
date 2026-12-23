@@ -324,6 +324,33 @@ function namesByList(
   })
 }
 
+// How the file's first walk with steps reads each segment it steps on, FORWARD
+// or REVERSED at its first step there, and 0 for any other: the backbone of a
+// file whose segments state no place. The first walk is the reference unless a
+// caller names one (chooseReferencePath), and it is the backbone here whichever
+// is named, so a node's id depends on the file alone and drawings on two
+// references share a layout.
+function firstWalkReadings(
+  w: GfaTables['walks'],
+  declared: number,
+  count: number,
+) {
+  const readings = new Uint8Array(count)
+  const first = w.names.findIndex((_, p) => w.offsets[p + 1]! > w.offsets[p]!)
+  const origin = first < 0 ? undefined : walkOrigin(w, first)
+  for (let p = Math.max(first, 0); p < w.names.length; p++) {
+    if (walkOrigin(w, p) === origin) {
+      for (let s = w.offsets[p]!; s < w.offsets[p + 1]!; s++) {
+        const node = w.steps[s]!
+        if (node < declared && readings[node] === 0) {
+          readings[node] = w.reversed[s] ? REVERSED : FORWARD
+        }
+      }
+    }
+  }
+  return readings
+}
+
 /**
  * Each segment's drawn orientation (segmentOrientation.ts). Counts each
  * segment's walk steps into `traversals` when given one.
@@ -344,14 +371,19 @@ function tableOrientation(
       }
     }
   }
-  const backbone = new Uint8Array(n.names.length)
-  for (let i = 0; i < n.lengths.length; i++) {
-    backbone[i] =
-      n.refs[i]! >= 0 && n.ranks[i] === REFERENCE_RANK
-        ? referenceReversals[i]! > 0
-          ? REVERSED
-          : FORWARD
-        : 0
+  const placed = n.refs.some(ref => ref >= 0)
+  const backbone = placed
+    ? new Uint8Array(n.names.length)
+    : firstWalkReadings(w, n.lengths.length, n.names.length)
+  if (placed) {
+    for (let i = 0; i < n.lengths.length; i++) {
+      backbone[i] =
+        n.refs[i]! >= 0 && n.ranks[i] === REFERENCE_RANK
+          ? referenceReversals[i]! > 0
+            ? REVERSED
+            : FORWARD
+          : 0
+    }
   }
   const reversals = new Int32Array(n.names.length)
   const stepCount = w.offsets[w.names.length] ?? 0

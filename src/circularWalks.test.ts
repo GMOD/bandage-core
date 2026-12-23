@@ -42,7 +42,11 @@ test('a walk that starts partway along its contig is no circle, though a link jo
 })
 
 test('a circle read backwards takes its closing link the way it reads it', async () => {
-  const backwards = CIRCLE.replace('a+,b+,c+', 'c-,b-,a-')
+  // the first walk reads a forward, so the ring reads every node against it
+  const backwards = CIRCLE.replace(
+    'P\tring\ta+,b+,c+',
+    'P\tfirst\ta+\t*\nP\tring\tc-,b-,a-',
+  )
   expect(await laneLinks(backwards, 'ring')).toEqual(
     new Set(['a+>b+', 'b+>c+', 'c+>a+']),
   )

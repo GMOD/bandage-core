@@ -1,4 +1,4 @@
-import { isBackbone, isLoadedBackbone } from './anchoredNodes'
+import { drawnAlongStable, isBackbone, isLoadedBackbone } from './anchoredNodes'
 import { parseRegion } from './gbzCut'
 import { departureAt, gapParts } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
@@ -675,8 +675,9 @@ function regionStretch(
       const half = node.length / 2 / span
       const turned = walk.backwards.get(id)
       visits.forEach((t, i) => {
-        // whether the walk's progress runs with the node's bp here
-        const forward = (turned?.[i] ?? false) === walk.readsFromEnd
+        // whether the walk's progress runs with the reference's bp here
+        const alongId = (turned?.[i] ?? false) === walk.readsFromEnd
+        const forward = alongId === drawnAlongStable(node)
         lo = Math.min(lo, t - half + (forward ? before : after) / span)
         hi = Math.max(hi, t + half - (forward ? after : before) / span)
       })

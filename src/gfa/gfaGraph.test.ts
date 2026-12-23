@@ -1,6 +1,9 @@
 import { mergeRuns } from '../layout/mergeRuns.ts'
 import { pathLegend } from '../pathColors'
+import { loadGraph } from '../pipeline'
 import { gfaGraph } from './gfaTables'
+
+import type { Graph } from '../types'
 
 test('converts simple GFA to graph with strand-specific nodes', () => {
   const gfa = `S\t1\tACGT
@@ -132,7 +135,7 @@ S\t3\tTTAA
 L\t1\t+\t2\t+\t0M
 L\t2\t+\t3\t+\t0M
 P\tsampleA\t3-,2-,1-\t*`)
-  expect(graph.nodes.map(n => n.id).sort()).toEqual(['1+', '2+', '3+'])
+  expect(graph.nodes.map(n => n.id).sort()).toEqual(['1-', '2-', '3-'])
   const edgeless = new Set(graph.nodes.map(n => n.id))
   for (const e of graph.edges) {
     edgeless.delete(e.from)
@@ -554,4 +557,51 @@ test('a link naming a segment no S line declares is left out', () => {
   )
   expect(graph.edges.map(edge => [edge.from, edge.to])).toEqual([['a+', 'b+']])
   expect(mergeRuns(graph).runs).toEqual(new Map([['a+', ['a+', 'b+']]]))
+})
+
+test('with no tags each node reads as the first walk reads it, as the same file tagged with that walk reads, whichever reference is named', () => {
+  const lines = (tagged: boolean) => {
+    const at = (start: number) =>
+      tagged ? `\tSN:Z:REF#0#chr1\tSO:i:${start}\tSR:i:0` : ''
+    return [
+      `S\ta\tACGT${at(0)}`,
+      `S\tm1\tACGT${at(8)}`,
+      `S\tm2\tACGT${at(4)}`,
+      `S\tz\tACGT${at(12)}`,
+      'S\tx\tAC',
+      'L\ta\t+\tm2\t-\t0M',
+      'L\tm2\t-\tm1\t-\t0M',
+      'L\tm1\t-\tz\t+\t0M',
+      'L\ta\t+\tm1\t+\t0M',
+      'L\tm2\t+\tz\t+\t0M',
+      'L\tm2\t-\tx\t-\t0M',
+      'L\tx\t-\tz\t+\t0M',
+      'W\tREF\t0\tchr1\t0\t16\t>a<m2<m1>z',
+      'W\tHG1\t1\tchr1\t0\t16\t>a>m1>m2>z',
+      'W\tHG2\t1\tchr1\t0\t14\t>a<m2<x>z',
+    ].join('\n')
+  }
+  const ids = ['a+', 'm1-', 'm2-', 'z+', 'x-']
+  const idsOf = (graph: Graph) => graph.nodes.map(node => node.id)
+  expect(idsOf(gfaGraph(lines(true)))).toEqual(ids)
+  expect(idsOf(gfaGraph(lines(false)))).toEqual(ids)
+  for (const referencePath of [undefined, 'REF', 'HG1']) {
+    expect(idsOf(loadGraph(lines(false), 'cut', { referencePath }))).toEqual(
+      ids,
+    )
+  }
+})
+
+test("a node the first walk passes twice reads as its first pass does, and a second record of that walk's contig orients what the first does not reach", () => {
+  const graph = gfaGraph(
+    [
+      ...['a', 'b', 'c'].map(name => `S\t${name}\tACGT`),
+      'L\ta\t+\tb\t+\t0M',
+      'L\tb\t+\ta\t-\t0M',
+      'W\tREF\t0\tchr1\t0\t12\t<a>b>a',
+      'W\tHG1\t1\tchr1\t0\t4\t>c',
+      'W\tREF\t0\tchr1\t20\t24\t<c',
+    ].join('\n'),
+  )
+  expect(graph.nodes.map(node => node.id)).toEqual(['a-', 'b+', 'c-'])
 })
