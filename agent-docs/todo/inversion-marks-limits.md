@@ -46,6 +46,9 @@ where it lacks the rest.
   `foldedCut`, which marks them, only for a fold.
 - A link back along the reference, as a circular rearrangement has, is drawn
   straight under the nodes and can't be told from the reference.
+- Three stretches may be inversions the graph has no link for: dog
+  chr11:9.67-11.68, arabidopsis Chr1:15.2-17.0 and fly chr3R:0.34-0.65 Mb. They
+  need evidence from outside the graph before anything is drawn.
 - A link that leaves out part of an inversion, as five of 26 plants do at
   arabidopsis Chr4:1.61-1.77 Mb, has no mark of its own.
 
@@ -64,6 +67,9 @@ where it lacks the rest.
   of 12 across it.
 - At dog chr21:27.37-27.41 Mb the arch beside a rail passes over what 2 of the
   11 haplotypes on its link lack.
+- An arch at dog chr38 near 21.8 Mb, drawn since 38.0.0, has not been matched to
+  coordinates. It is probably true: 18 of 25 dogs lack 21.776-21.780 Mb and all
+  lack 21.812-21.830.
 - Swaps are the least tested mark: one is known in the hosted files, at
   arabidopsis Chr1:20.27-21.03 Mb.
 - Of the rails on 1,500 random graphs of six blocks, five haplotypes and up to
@@ -95,13 +101,6 @@ What readers of the pictures tripped on, worst first:
     skip's arch.
 11. With a bubble open in the JBrowse plugin under FMMM, as in its
     `force_kiv2_open` figure, the inner bubbles' labels pile over the graph.
-
-## With the next release
-
-`turnedStretch` takes the graph and the link, and is exported from
-`turnedStretches` and the index, not `hoverText`. Two consumers call it the old
-way: the JBrowse plugin's `HoverTooltip.tsx`, changed on its branch
-`inversion-rails-on-main`, and panbandage's `describe.ts`, not changed yet.
 
 ## Comparing two builds
 
