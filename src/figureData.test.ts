@@ -1504,7 +1504,11 @@ describe('the heads that say a walk runs backwards', () => {
         { mode: 'anchored' },
         { engine: 'stress' },
       ] as const) {
-        const heads = await headsOf(file, { layout, walks: WALKS })
+        const heads = await headsOf(file, {
+          layout,
+          threads: { reversed: 'heads' },
+          walks: WALKS,
+        })
         expect(new Set(heads.map(head => head.node))).toEqual(
           new Set(['m1', 'm2']),
         )

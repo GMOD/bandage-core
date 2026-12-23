@@ -3,6 +3,7 @@ import { turnedStretch } from './hoverText'
 import { maxOf, minOf } from './util/minMax'
 
 import type { AnchoredNode } from './anchoredNodes'
+import type { RenderBatch } from './renderer/types'
 import type { Graph, GraphNode, NodeSegment } from './types'
 import type { AxisScale } from './util/geometry'
 
@@ -53,6 +54,75 @@ function turnedStretches(
   return loops
 }
 
+// The reference nodes that lie in a stretch
+const nodesOver = (backbone: readonly AnchoredNode[], loop: Loop) =>
+  backbone.filter(
+    ({ stable, length }) =>
+      stable.refName === loop.refName &&
+      stable.start >= loop.start &&
+      stable.start + length <= loop.end,
+  )
+
+const sharesReference = (loops: readonly Loop[], loop: Loop) =>
+  loops.some(other => other !== loop && shared(other, loop) > 0)
+
+function stretchesOf(graph: Pick<Graph, 'nodes' | 'edges'>) {
+  const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
+  const loops = turnedStretches(graph, nodeById)
+  const backbone =
+    loops.length > 0
+      ? graph.nodes
+          .filter(isLoadedBackbone)
+          .sort((a, b) => a.stable.start - b.stable.start)
+      : []
+  return { loops, backbone }
+}
+
+/**
+ * Where an inversion a lit thread steps off the reference over
+ * (inversionSteps.ts) is named, by each of its links: over the highest of the
+ * threads lifted there
+ */
+export function steppedInversions(
+  graph: Pick<Graph, 'nodes' | 'edges'>,
+  batch: Pick<RenderBatch, 'nodeStrokes' | 'nodeStrokeRuns'>,
+  axis: AxisScale,
+) {
+  const { loops, backbone } = stretchesOf(graph)
+  return new Map(
+    loops.flatMap(loop => {
+      const strokes = nodesOver(backbone, loop).flatMap(node => {
+        const run = batch.nodeStrokeRuns.get(node.id)
+        return run
+          ? batch.nodeStrokes
+              .slice(run.start, run.start + run.count)
+              .filter(stroke => stroke.stepped)
+          : []
+      })
+      if (strokes.length === 0) {
+        return []
+      }
+      const xs = strokes.flatMap(stroke => stroke.points.map(p => p.x))
+      const y = minOf(
+        strokes.flatMap(({ points, thickness }) =>
+          points.map(p => p.y - thickness / axis.scaleY),
+        ),
+      )
+      const [x0, x1] = [minOf(xs), maxOf(xs)]
+      const at = {
+        x: (x0 + x1) / 2,
+        y,
+        shared: sharesReference(loops, loop),
+        ends: [
+          { x: x0, y },
+          { x: x1, y },
+        ] as const,
+      }
+      return loop.links.map(link => [link, at] as const)
+    }),
+  )
+}
+
 /**
  * Where an inversion a bent layout draws as a loop is named, by each of its
  * links, as turnMidpoints places a rail's name: the loop's middle and its two
@@ -65,28 +135,12 @@ export function inversionLoops(
 ) {
   const px = (a: NodeSegment, b: NodeSegment) =>
     Math.hypot((a.x - b.x) * axis.scaleX, (a.y - b.y) * axis.scaleY)
-  const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
-  const loops = turnedStretches(graph, nodeById)
-  const backbone: AnchoredNode[] =
-    loops.length > 0
-      ? graph.nodes
-          .filter(isLoadedBackbone)
-          .sort((a, b) => a.stable.start - b.stable.start)
-      : []
+  const { loops, backbone } = stretchesOf(graph)
   return new Map(
     loops.flatMap(loop => {
-      const points = backbone.flatMap(node => {
-        const { refName, start } = node.stable
-        const line = positions[node.id] ?? []
-        const first = line[0]
-        const last = line.at(-1)
-        return refName === loop.refName &&
-          start >= loop.start &&
-          start + node.length <= loop.end &&
-          first &&
-          last
-          ? [line]
-          : []
+      const points = nodesOver(backbone, loop).flatMap(node => {
+        const line = positions[node.id]
+        return line?.length ? [line] : []
       })
       const xs = points.flat().map(p => p.x)
       const ys = points.flat().map(p => p.y)
@@ -118,7 +172,7 @@ export function inversionLoops(
       const at = {
         x: (x0 + x1) / 2,
         y,
-        shared: loops.some(other => other !== loop && shared(other, loop) > 0),
+        shared: sharesReference(loops, loop),
         ends: [
           { x: x0 - BAND_PX / axis.scaleX, y },
           { x: x1 + BAND_PX / axis.scaleX, y },

@@ -263,13 +263,18 @@ test('under FMMM, which bends the reference, step draws no step and keeps the he
   )
 })
 
-test('unset, threads.reversed is heads: no step, and heads on the lane that reads backwards', () => {
-  const unset = drawnWindow('flna', {})
-  expect(JSON.stringify(unset.batch)).toBe(
-    JSON.stringify(drawnWindow('flna', { reversed: 'heads' }).batch),
-  )
-  expect(unset.batch.nodeStrokes.some(s => s.stepped)).toBe(false)
-  expect(unset.batch.arrows.some(a => a.against)).toBe(true)
+test('unset, threads.reversed is step under stress and heads under FMMM', () => {
+  const same = (name: string, reversed: 'step' | 'heads') => {
+    const { batch } = drawnWindow(name, {})
+    expect(JSON.stringify(batch)).toBe(
+      JSON.stringify(drawnWindow(name, { reversed }).batch),
+    )
+    return batch
+  }
+  expect(same('flna', 'step').nodeStrokes.some(s => s.stepped)).toBe(true)
+  const bent = same('flna-fmmm', 'heads')
+  expect(bent.nodeStrokes.some(s => s.stepped)).toBe(false)
+  expect(bent.arrows.some(a => a.against)).toBe(true)
 })
 
 // The reference reads a to f, each 400 bp; x is off it. `walks` are lit after

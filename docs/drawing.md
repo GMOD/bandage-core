@@ -563,20 +563,20 @@ An inversion adds no node: a haplotype that carries one reads a run of the
 reference's nodes backwards. `threads.reversed` says how a lit thread (a walk
 the spec's `walks` lifts) shows it.
 
-- `heads`, the default: heads on the thread's lane wherever it reads a node
-  backwards
-- `step`: the thread leaves the band at the run's first base, runs above it and
-  rejoins it at the run's last base. The step is exactly as long as the run is
-  drawn. Runs are stepped shortest first, and where a link, a node or another
-  thread's step is in the way above, a step stands a level further out, 12 px,
-  on straight sides, up to three levels, so a run nested in a longer one steps
-  under the longer one's step as brackets nest. It goes below the band only
-  where none of those levels is clear. Threads through one inversion, their
-  runs' ends within 4 px, step together: each stands beside the last, 1.5 px of
-  white between, as they lie side by side along the band and in that order,
-  since a level apart they read as two inversions. Where the walk starts at the
-  run's first node or ends at its last, the step has no side there and stops at
-  its top, as the walk does
+- `heads`, the default but under the `stress` engine: heads on the thread's lane
+  wherever it reads a node backwards
+- `step`, the default under `stress`: the thread leaves the band at the run's
+  first base, runs above it and rejoins it at the run's last base. The step is
+  exactly as long as the run is drawn. Runs are stepped shortest first, and
+  where a link, a node or another thread's step is in the way above, a step
+  stands a level further out, 12 px, on straight sides, up to three levels, so a
+  run nested in a longer one steps under the longer one's step as brackets nest.
+  It goes below the band only where none of those levels is clear. Threads
+  through one inversion, their runs' ends within 4 px, step together: each
+  stands beside the last, 1.5 px of white between, as they lie side by side
+  along the band and in that order, since a level apart they read as two
+  inversions. Where the walk starts at the run's first node or ends at its last,
+  the step has no side there and stops at its top, as the walk does
 - Under `step` the heads say which way each lit thread runs: one on the step, or
   two past 300 px, one on each other lit thread straight across from it, and one
   on every lit thread just outside each end of the run. The key names them
@@ -594,7 +594,12 @@ read backwards lies the other way on its contig, and has no runs.
 
 Wherever a backward run gets no step, its lane keeps the heads `heads` draws,
 and the key keeps their row, so every lit line still shows its direction. The
-figure's fallbacks name this as `step-undrawn`.
+figure's fallbacks name this as `step-undrawn` where the spec states `step`.
+
+An inversion is named `inversion` where it is drawn: over the thread that steps
+off the reference, over the rail of one no lit thread steps over, and beside the
+loop FMMM bends one into (`inversionLoops`), which alone reads as inserted
+sequence does.
 
 `threads.encoding.strokeWidth.scale.rangeMin` is the px of a thread's thin end,
 so a row of few haplotypes shows beside the reference's lane. It then looks

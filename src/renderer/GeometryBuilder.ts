@@ -1619,7 +1619,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
 
   const liftedWalks = highlight?.walks ?? []
   const threaded = threadsPasses(liftedWalks)
-  const stepping = spec.threads?.reversed === 'step'
+  const stepping =
+    (spec.threads?.reversed ??
+      (spec.layout?.mode === 'force' && spec.layout.engine === 'stress'
+        ? 'step'
+        : 'heads')) === 'step'
   // threads.mark 'line': each lifted walk a thin line over nodes and links
   // drawn as they are without a lift, in their own colours and widths
   const lined = spec.threads?.mark === 'line' && liftedWalks.length > 0

@@ -1,5 +1,5 @@
 import { figureSvg } from './figure'
-import { laidOutGraph } from './figureData'
+import { figureData, laidOutGraph } from './figureData'
 import { inversionLoops } from './inversionLoops'
 import { layoutEngine } from './layoutEngines'
 import { forceLayout } from './pipeline'
@@ -25,6 +25,31 @@ test.each([
   const { result } = await forceLayout(graph, drawn, layoutEngine, pane)
   expect(figureSvg(graph, result, { spec: drawn })).toMatch(NAMED)
 })
+
+test.each([
+  'chr12-86.85',
+  'chr16-20.50',
+  'chr21-40.03',
+  'chrX-101.61',
+  'flna',
+  'gstt1',
+  'rhd',
+])(
+  'stress lifts the threads that read the inversion at %s backwards and names it over them, unless the spec states heads',
+  async name => {
+    const { graph, spec } = read(name)
+    const drawn = { ...spec, ...pane, layout: { engine: 'stress' } } as const
+    const { result } = await forceLayout(graph, drawn, layoutEngine, pane)
+    const linesOf = (reversed?: 'step' | 'heads') => {
+      const stated = { ...drawn, threads: { ...drawn.threads, reversed } }
+      expect(figureSvg(graph, result, { spec: stated })).toMatch(NAMED)
+      return figureData(graph, result, { spec: stated }).nodes.y
+    }
+    const lines = linesOf()
+    expect(lines).toEqual(linesOf('step'))
+    expect(lines).not.toEqual(linesOf('heads'))
+  },
+)
 
 const gfa = (links: string[], alt: string) =>
   [
