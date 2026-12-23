@@ -2,8 +2,7 @@
 name: link-overlaps-not-trimmed
 description:
   A walk over overlapping links counts the shared sequence twice in its length
-  and positions, and a P line whose name states its true range loses its start.
-  The start is worth a small fix; trimming the lengths waits for a graph that
+  and positions. A warning says so; trimming the lengths waits for a graph that
   needs it.
 ---
 
@@ -21,19 +20,9 @@ refuses any other overlap, so indexed graphs are unaffected. Of the 163 GFAs
 tracked in panbandage, ggbandage, ggbandagepaper, gfa-to-tabix and the JBrowse
 plugin, one has overlaps, `assembly_graph.gfa`, and it has no walks.
 
-## Do first: a P line's start
-
-`walkTables` (`src/gfa/gfaTables.ts`) hands `pathRange` the sum of whole segment
-lengths, and `pathRange` reads a range in a name only where it spans that many
-bp. Four 1 kb segments under `500M` overlaps, named `ref#0#chr1:10000-12500`,
-are 2.5 kb and state so, but sum to 4 kb. The range stays in the name: the
-reference is drawn as `chr1:10000-12500` from 0 to 4 kb, where the same graph
-with `0M` and `10000-14000` is `chr1` from 10 to 14 kb. The warning does not say
-this.
-
-Try `pathRange` with the bp less the overlaps the path crosses, which
-`overlapsWalked` in the same file already looks up link by link. Nothing without
-an overlap changes.
+A W line's columns and a P line's name state the range the walk spans with each
+overlap counted once, so a walk starts and ends where its file says. Only what
+is added up along its steps runs long.
 
 ## Not now: trimming the lengths
 

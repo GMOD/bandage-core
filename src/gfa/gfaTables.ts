@@ -133,7 +133,13 @@ function nodeTables(gfa: Gfa, order: Int32Array, declaredCount: number) {
   }
 }
 
-function walkTables(gfa: Gfa, renumbered: Int32Array) {
+// A P line's name states a range over the bp its path spans, each overlap once
+// (`shared`), as a W line's columns do
+function walkTables(
+  gfa: Gfa,
+  renumbered: Int32Array,
+  shared: Float64Array | undefined,
+) {
   const { paths, segments } = gfa
   const total = paths.steps.reduce((sum, steps) => sum + steps.length, 0)
   const steps = new Int32Array(total)
@@ -146,7 +152,7 @@ function walkTables(gfa: Gfa, renumbered: Int32Array) {
   for (let p = 0; p < paths.count; p++) {
     const pathSteps = paths.steps[p]!
     const first = offsets[p]!
-    let bp = 0
+    let bp = -(shared?.[p] ?? 0)
     for (let s = 0; s < pathSteps.length; s++) {
       steps[first + s] = renumbered[pathSteps[s]!]!
       bp += segments.lengths[pathSteps[s]!]!
@@ -185,9 +191,10 @@ function walkTables(gfa: Gfa, renumbered: Int32Array) {
   }
 }
 
-// The walks that cross a link whose two segments share sequence, and the most
-// bp two of them share; undefined where none does. A link stated twice has the
-// overlap of its first L line, the one drawn (graphTables.ts distinctLinks)
+// The bp each path's steps share with the step before, and how many paths
+// cross such a link and the most bp one shares; undefined where none does. A
+// link stated twice has the overlap of its first L line, the one drawn
+// (graphTables.ts distinctLinks)
 function overlapsWalked({ links, paths, segments }: Gfa) {
   const crossing = (from: number, to: number, strands: number) => {
     const leaves = 2 * from + (strands & 1)
@@ -205,22 +212,23 @@ function overlapsWalked({ links, paths, segments }: Gfa) {
       }
     })
   }
+  const shared = new Float64Array(paths.count)
   let walks = 0
   let largestBp = 0
   if (overlaps.size > 0) {
     paths.steps.forEach((steps, p) => {
       const reversed = paths.reversed[p]!
-      let largest = 0
       for (let s = 1; s < steps.length; s++) {
         const strands = (reversed[s - 1] ? 1 : 0) | (reversed[s] ? 2 : 0)
         const key = crossing(steps[s - 1]!, steps[s]!, strands)
-        largest = Math.max(largest, overlaps.get(key) ?? 0)
+        const bp = overlaps.get(key) ?? 0
+        shared[p]! += bp
+        largestBp = Math.max(largestBp, bp)
       }
-      walks += largest > 0 ? 1 : 0
-      largestBp = Math.max(largestBp, largest)
+      walks += shared[p]! > 0 ? 1 : 0
     })
   }
-  return walks > 0 ? { walks, largestBp } : undefined
+  return walks > 0 ? { shared, walkOverlaps: { walks, largestBp } } : undefined
 }
 
 /**
@@ -239,7 +247,8 @@ export function gfaTables(source: string | Uint8Array): GfaTables {
   const gfa = parseGfa(source, { segmentTags: SEGMENT_TAGS })
   const { order, renumbered, declaredCount } = segmentOrder(gfa.segments)
   const nodes = nodeTables(gfa, order, declaredCount)
-  const walks = walkTables(gfa, renumbered)
+  const overlaps = overlapsWalked(gfa)
+  const walks = walkTables(gfa, renumbered, overlaps?.shared)
   const links = gfa.links
   const rankZero = new Set<string>()
   nodes.refs.forEach((ref, i) => {
@@ -248,7 +257,6 @@ export function gfaTables(source: string | Uint8Array): GfaTables {
     }
   })
   const revisited = gfa.header[REVISITED_TAG]
-  const walkOverlaps = overlapsWalked(gfa)
   return {
     nodes: {
       names: Array.from(order, row => segmentName(gfa, row)),
@@ -262,7 +270,7 @@ export function gfaTables(source: string | Uint8Array): GfaTables {
     walks,
     departures: departureTable(),
     ...(gfa.header[WHOLE_BUBBLES_TAG] === 1 ? { wholeBubbles: true } : {}),
-    ...(walkOverlaps ? { walkOverlaps } : {}),
+    ...(overlaps ? { walkOverlaps: overlaps.walkOverlaps } : {}),
     revisited: statedRevisited(revisited, () =>
       revisitedCount(
         walks.names.map((name, p) => ({

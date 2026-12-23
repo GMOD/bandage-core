@@ -81,6 +81,40 @@ test('overlaps no walk crosses go uncounted, as on an assembly graph without wal
   expect(overlapped('W\talt\t1\tc1\t0\t1500\t>a>d>b')).toBeUndefined()
 })
 
+test("a P line whose name states the range its path spans, overlaps once, sits where a W line's columns put it", () => {
+  const placed = (...walks: string[]) => {
+    const { paths } = gfaGraph(
+      gfa(
+        ['a', 'b', 'c', 'd'].map(name => `S\t${name}\t*\tLN:i:1000`),
+        'L\ta\t+\tb\t+\t500M',
+        'L\tb\t+\tc\t+\t0M',
+        'L\td\t-\tc\t-\t70M',
+        walks,
+      ),
+    )
+    return paths?.map(({ start, end, contig }) => ({ start, end, contig }))
+  }
+  const columns = placed(
+    'W\tref\t0\tchr1\t10000\t13430\t>a>b>c>d',
+    'W\talt\t1\tc1\t5000\t6930\t<d<c',
+  )
+  expect(columns).toEqual([
+    { start: 10000, end: 13430, contig: 'chr1' },
+    { start: 5000, end: 6930, contig: 'c1' },
+  ])
+  for (const range of [
+    (start: number, end: number) => `:${start}-${end}`,
+    (start: number, end: number) => `[${start}-${end}]`,
+  ]) {
+    expect(
+      placed(
+        `P\tref#0#chr1${range(10000, 13430)}\ta+,b+,c+,d+\t*`,
+        `P\talt#1#c1${range(5000, 6930)}\td-,c-\t*`,
+      ),
+    ).toEqual(columns)
+  }
+})
+
 test('an rGFA keeps its stable coordinates', () => {
   expectSameGraph(readFileSync('test_data/ecoli_rgfa_slice.gfa', 'utf8'))
   expectSameGraph(
