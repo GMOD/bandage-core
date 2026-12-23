@@ -1,3 +1,21 @@
+## [38.0.0](https://github.com/GMOD/bandage-core/compare/v37.0.0...v38.0.0) (2026-12-23)
+
+### Bug Fixes
+
+- One inversion whose walks leave the reference a few bases apart is one arrow, where each pair of its links drew its own: In(3R)Payne at fly chr3R drew as two ([daf3b17](https://github.com/GMOD/bandage-core/commit/daf3b1706d47007f65c82c16690a32c1b6bc8f20))
+- A piece at an inversion's breakpoint is taken out only where every way on from it comes to one place on the reference, so no other allele loses a way, and two blocks are swapped only for haplotypes seen to read each whole, once and in that order. Others that take one of the links keep their deletion, by its own count. A swap's name is placed before gene names, so a rail beside it keeps room for its own ([fba3cb9](https://github.com/GMOD/bandage-core/commit/fba3cb92359160efbaec854e3a0571e988e0b048))
+- On a zoomed-out cut, a small piece is not made one end of an inversion that reads more than a tenth of its stretch both ways. Two links were one inversion's by how much of their spans they share alone, so a piece at dog chr11:8.65 Mb was taken out and 8.65-9.80 Mb, which no haplotype turns, gained an arrow of its own. The arrow over 8.65-10.86 Mb, of which Boxer Tasha turns 9.80-10.86, stays as it was ([949b7f9](https://github.com/GMOD/bandage-core/commit/949b7f90d58eb9a7bb082dbd7761a471610e9e4b))
+- An inversion's arrow keeps its length and draws no skip its haplotypes do not take. Links of one inversion joined after its pair cut the arrow to what all of them span, and what was left over was drawn as skipped, as at arabidopsis Chr4:1.61-1.77 Mb, which 19 of 26 plants read backwards. A link left over joins the lane it turns most of before it pairs with a link inside it, and an arch stands only before a way in and after a way out. Each link of a swap counts its own walks, so another breakpoint's or another swap's do not hide a deletion. An inversion's name does not stand over a skip's arch beside it, as at dog chrX:42 Mb ([d48d14b](https://github.com/GMOD/bandage-core/commit/d48d14b508e8f916fc74de7b6885213f6ee2a107))
+- A site a route rereads keeps its links on a zoomed-out cut though the small piece that told it is taken out, so rice chr4:14.19-14.26 Mb, read backwards by 22 of 47 haplotypes, keeps its arrow. A swap's label counts each haplotype that reads it once, at whichever of its breakpoints ([5aa2c5d](https://github.com/GMOD/bandage-core/commit/5aa2c5d7d4d12c2ca8d118cd0e12a3478af84fb0))
+
+### Documentation
+
+- **BREAKING** EdgeHoverText returns `swap` for a link over one of two swapped blocks, where it returned `deletion`, so a caller that reads only `deletion` and `ends` would print "Edge: undefined"; swapHoverText words it. turnPartners is no longer exported from util/edgeCurves ([746fa98](https://github.com/GMOD/bandage-core/commit/746fa98de24a261161b0dd058f405bf9dfefaecd))
+
+### Features
+
+- An inversion with a few bases of its own at a breakpoint reads as an inversion on a coarse cut, where it drew as a small insertion, and two neighbouring blocks some haplotypes carry in swapped order are labelled swapped, where they drew as two deletions of sequence those haplotypes have. At arabidopsis Chr1 three inversions of 41 to 117 kb and a swap of 278 and 486 kb in ten plants were drawn so ([22409ac](https://github.com/GMOD/bandage-core/commit/22409acb3a26e01264462e7aac474b2c6a4da024))
+
 ## [37.0.0](https://github.com/GMOD/bandage-core/compare/v36.0.0...v37.0.0) (2026-12-23)
 
 ### Features
