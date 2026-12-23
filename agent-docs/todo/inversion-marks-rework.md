@@ -18,10 +18,10 @@ loaded.
   each skip's own end, so `liftTurns` takes `skip.end === lo` for false and
   draws the skip from the wrong side. Add it as a test.
 - **What it fixes of what is released:** an arrow over all its link turns, twice
-  too long at dog chr11:8.65-10.86 Mb; arches over the gap between nodes that
-  abut, at CTRB1/CTRB2 and FLNA; an inversion with a piece at its breakpoint
-  losing its arrow zoomed in, as arabidopsis Chr1:19.58-19.64 Mb does at 400 kb;
-  the arch at rice chr6:26.36-26.45 Mb over sequence no haplotype lacks.
+  too long at dog chr11:8.65-10.86 Mb; an inversion with a piece at its
+  breakpoint losing its arrow zoomed in, as arabidopsis Chr1:19.58-19.64 Mb does
+  at 400 kb; the arch at rice chr6:26.36-26.45 Mb over sequence no haplotype
+  lacks.
 - **What it costs:** 23 inversions at least half read backwards lose their arrow
   where no walks are loaded, since their files hold one end. The branch's
   `inversion-marks-limits.md` lists them.
