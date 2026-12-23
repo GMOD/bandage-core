@@ -250,7 +250,7 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.reverse': 'turns the range round',
   'scale.names': "names the domain's values in order, in the key",
   'scale.scheme':
-    "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+    "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
   'scale.scheme.name': 'the scheme, where it is stated as an object',
   'scale.scheme.extent': 'the part of the scheme taken, from 0 to 1',
   'scale.range':
