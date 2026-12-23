@@ -76,6 +76,24 @@ test('a gene the scale fixes no colour for stays gold: a value its domain leaves
   expect(colors.fills(lacZ, true)).toBe(true)
 })
 
+test('a domain with no range gives the values it lists the hues hashed from them and leaves the rest gold', () => {
+  const [lac, cyn] = inksOf({ field: 'group' })
+  expect(
+    inksOf({ field: 'group', scale: { domain: ['cyn', 'lac'] } }).slice(0, 2),
+  ).toEqual([lac, cyn])
+  const scale = { domain: ['lac'], scheme: 'random' as const }
+  expect(inksOf({ field: 'group', scale }).slice(0, 2)).toEqual([
+    lac,
+    undefined,
+  ])
+  expect(
+    inksOf({ field: 'group', scale: { ...scale, unknown: '#9a9a9a' } }).slice(
+      0,
+      2,
+    ),
+  ).toEqual([lac, cssAbgr('#9a9a9a')])
+})
+
 test('a gene attribute named gene is read before the gene name', () => {
   const scale = { domain: ['b0344'], range: ['#d62728'], unknown: '#9a9a9a' }
   const colors = colored({ field: 'gene', scale })!

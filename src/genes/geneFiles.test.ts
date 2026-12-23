@@ -367,14 +367,16 @@ test('genesFromText reads a GTF file under gtf as it does under gff3', () => {
   expect(read).toEqual(genesFromText(file, 'gff3'))
 })
 
-test('a gene keeps the attributes of its own row, which genes.encoding.color may name', () => {
+test('a gene keeps the attributes of its own row, in lower case too, which genes.encoding.color may name', () => {
   const [gene] = genesFromGff3Lines([
     gff('chr1', 'gene', 101, 900, '+', 'ID=g1;Name=ABC;gene_biotype=lncRNA'),
     gff('chr1', 'exon', 101, 200, '+', 'Parent=g1;gene_biotype=other'),
   ])
   expect(gene!.fields).toEqual({
     ID: 'g1',
+    id: 'g1',
     Name: 'ABC',
+    name: 'ABC',
     gene_biotype: 'lncRNA',
   })
 })

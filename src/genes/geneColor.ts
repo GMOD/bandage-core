@@ -4,7 +4,7 @@ import {
   hasDomain,
   hashesValues,
 } from '../grammar/scale'
-import { onPaper } from '../renderer/colorBits'
+import { abgrToCssRgba, onPaper } from '../renderer/colorBits'
 import { EXON_COLOR } from './exonOutline'
 
 import type { FieldValue } from '../grammar/scale'
@@ -40,21 +40,33 @@ export function geneValue(gene: GeneModel, field: GeneColumn) {
 export function geneChannel(
   channel: MarkColorChannel<GeneColumn>,
 ): MarkColorChannel<GeneColumn> {
-  const { field, scale } = channel
-  const type = scale?.type ?? 'ordinal'
-  return field === undefined
-    ? channel
-    : {
-        ...channel,
-        field,
-        scale: {
-          ...(type === 'ordinal' && !scale?.range?.length
-            ? { scheme: 'random' as const }
-            : {}),
-          ...scale,
-          type,
-        },
-      }
+  const { field, scale: stated } = channel
+  if (field === undefined) {
+    return channel
+  }
+  const type = stated?.type ?? 'ordinal'
+  const scale: ColorScale = {
+    ...(type === 'ordinal' && !stated?.range?.length
+      ? { scheme: 'random' }
+      : {}),
+    ...stated,
+    type,
+  }
+  // a listed domain takes its hues as a range, so that a gene outside it stays
+  // gold and the key names each
+  return {
+    ...channel,
+    field,
+    scale:
+      type === 'ordinal' && scale.domain?.length && hashesValues(scale)
+        ? {
+            ...scale,
+            range: scale.domain
+              .map(compileColorScale({ scheme: 'random', type }))
+              .map(abgrToCssRgba),
+          }
+        : scale,
+  }
 }
 
 // Whether a scale's colours would follow the genes a host has loaded: one with

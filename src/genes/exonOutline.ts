@@ -41,6 +41,20 @@ export const EXON_LINE_PX = 2
 // how far an outline reaches past its node's ink
 export const EXON_RIM_PX = EXON_GAP_PX + EXON_LINE_PX
 
+interface ExonBox {
+  d: string
+  hole: string
+  inner: number
+}
+
+// One run of exon as it is coloured: outlined as one box, or filled node by
+// node, so that the fill is as wide as the ink under it
+interface ExonRun extends ExonBox {
+  px: number
+  // the run at its narrowest node's width, then each node wider than that
+  fills: ExonBox[]
+}
+
 export interface ExonStretch {
   key: string
   // the stretch's path, in whatever units the tree is drawn in
@@ -55,6 +69,8 @@ export interface ExonStretch {
   nodeId: string
   // the stretches the path draws, in layout units, which the key reads
   stretches: NodeSegment[][]
+  // each run of `d` on its own, where the outline ends flat
+  runs?: ExonRun[]
 }
 
 interface ExonLift {
@@ -225,6 +241,8 @@ const pathThrough = (lines: readonly NodeSegment[][]) =>
 interface Joined {
   line: NodeSegment[]
   nodeIds: string[]
+  // the line node by node, each from the end of the one before
+  parts: NodeSegment[][]
 }
 
 // Exon stretches as drawn at `scale`, in the order the gene reads them:
@@ -236,7 +254,7 @@ function joinedAtScale(
   scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
 ) {
   const joined: Joined[] = []
-  for (const { line, nodeIds } of stretches) {
+  for (const { line, nodeIds, parts } of stretches) {
     const last = joined.at(-1)
     const [first, end] = [line[0]!, line.at(-1)!]
     // onto the end of the last or before its start, each the way the stretch
@@ -252,16 +270,39 @@ function joinedAtScale(
       const way = gaps.indexOf(least)
       const run = way < 2 ? line : line.toReversed()
       if (way % 2 === 0) {
+        last.parts.push([last.line.at(-1)!, ...run])
         pushAll(last.line, run)
       } else {
+        last.parts.push([...run, last.line[0]!])
         last.line = [...run, ...last.line]
       }
       pushAll(last.nodeIds, nodeIds)
     } else {
-      joined.push({ line: [...line], nodeIds: [...nodeIds] })
+      joined.push({ line: [...line], nodeIds: [...nodeIds], parts: [...parts] })
     }
   }
   return joined
+}
+
+// A joined line's parts with neighbours of one width run together, so that no
+// seam shows between them
+function evenWidths(
+  parts: readonly NodeSegment[][],
+  widths: readonly number[],
+) {
+  const out: { line: NodeSegment[]; width: number }[] = []
+  parts.forEach((line, i) => {
+    const width = widths[i]!
+    const last = out.at(-1)
+    if (last?.width === width && last.line.at(-1) === line[0]) {
+      last.line = [...last.line, ...line.slice(1)]
+    } else if (last?.width === width && last.line[0] === line.at(-1)) {
+      last.line = [...line, ...last.line.slice(1)]
+    } else {
+      out.push({ line, width })
+    }
+  })
+  return out
 }
 
 // A node's exon stretches as drawn at `scale`, as joinedAtScale joins them
@@ -270,7 +311,7 @@ export const stretchesAtScale = (
   scale: Pick<AxisScale, 'scaleX' | 'scaleY'>,
 ) =>
   joinedAtScale(
-    stretches.map(line => ({ line, nodeIds: [] })),
+    stretches.map(line => ({ line, nodeIds: [], parts: [] })),
     scale,
   ).map(({ line }) => line)
 
@@ -333,7 +374,7 @@ export function exonStretches(
     }
     const joined = joinedAtScale(
       shown.flatMap(({ nodeId, stretches }) =>
-        stretches.map(line => ({ line, nodeIds: [nodeId] })),
+        stretches.map(line => ({ line, nodeIds: [nodeId], parts: [line] })),
       ),
       scale,
     )
@@ -345,6 +386,11 @@ export function exonStretches(
         const ended = lines.map(line =>
           opened(squared(line, inner / 2 + linePx, scale), scale),
         )
+        const boxAlong = (line: NodeSegment[], width: number): ExonBox => ({
+          d: pathOf(svgPath(runOn(line, linePx, scale))),
+          hole: pathOf(svgPath(line)),
+          inner: width,
+        })
         return {
           key: stretchKey(gene, nodeId),
           d: pathOf(pathThrough(ended.map(line => runOn(line, linePx, scale)))),
@@ -354,6 +400,21 @@ export function exonStretches(
           onReference,
           nodeId,
           stretches: lines,
+          runs: runs.map(({ line, nodeIds, parts }, i) => {
+            const widths = nodeIds.map(innerPx)
+            const px = polylinePx(line, scale.scaleX, scale.scaleY)
+            const least = px < MIN_HOLE_PX ? maxOf(widths) : minOf(widths)
+            return {
+              ...boxAlong(ended[i]!, maxOf(widths)),
+              px,
+              fills: [
+                boxAlong(ended[i]!, least),
+                ...evenWidths(parts, widths)
+                  .filter(({ width }) => width > least)
+                  .map(part => boxAlong(part.line, part.width)),
+              ],
+            }
+          }),
         }
       },
     )
@@ -532,14 +593,14 @@ export const geneRim = (ink: number) => mixAbgr(ink, BLACK, 0.3)
  * `exonStretches` was given it, and `opacity` the wash's. Each of `cuts`,
  * exonCuts', is cut from the outlines, so a walk's line and its casing lie
  * over them unbroken. Under `colors` each gene's stretches are outlined in its
- * colour, or filled with it inside a darker line, the shorter gene over the
- * longer where two overlap.
+ * colour, or filled with it inside a darker line, the shorter exon over the
+ * longer where two genes' overlap.
  *
  * @category Genes and variants
  */
 export function exonOutlineTree(
   stretches: readonly (Pick<ExonStretch, 'key' | 'd' | 'hole' | 'inner'> &
-    Partial<Pick<ExonStretch, 'gene' | 'onReference'>>)[],
+    Partial<Pick<ExonStretch, 'gene' | 'onReference' | 'runs'>>)[],
   o: {
     id: string
     width: number
@@ -555,6 +616,7 @@ export function exonOutlineTree(
     return undefined
   }
   type Stretch = (typeof stretches)[number]
+  type Box = Pick<Stretch, 'd' | 'hole' | 'inner'>
   const { colors, linePx = EXON_LINE_PX } = o
   const wash = { width: o.width, height: o.height }
   const opacity = o.opacity === 1 ? undefined : o.opacity
@@ -568,10 +630,10 @@ export function exonOutlineTree(
       'stroke-linejoin': 'round',
       'vector-effect': o.transform ? 'non-scaling-stroke' : undefined,
     })
-  const capOf = ({ hole }: Stretch) => (hole === undefined ? 'round' : 'butt')
-  const rim = (s: Stretch, color: string) =>
+  const capOf = ({ hole }: Box) => (hole === undefined ? 'round' : 'butt')
+  const rim = (s: Box, color: string) =>
     stroke(s.d, color, s.inner + 2 * linePx, capOf(s))
-  const inside = (s: Stretch, color: string) => {
+  const inside = (s: Box, color: string) => {
     const d = s.hole ?? s.d
     return d ? [stroke(d, color, s.inner, capOf(s))] : []
   }
@@ -585,15 +647,19 @@ export function exonOutlineTree(
     ),
     { ...drawn, attrs: { ...drawn.attrs, mask: `url(#${id})` } },
   ]
-  const span = ({ gene }: Stretch) => (gene ? gene.end - gene.start : 0)
-  const longestFirst = stretches.toSorted((a, b) => span(b) - span(a))
-  const isFilled = ({ gene, onReference = true }: Stretch) =>
-    !!gene && !!colors?.fills(gene, onReference)
   const inkOf = ({ gene }: Stretch) => (gene && colors?.inkOf(gene)) ?? EXON_INK
-  const filled = longestFirst.filter(isFilled)
-  const hollow = colors
-    ? longestFirst.filter(s => !isFilled(s))
-    : [...stretches]
+  // each run of exon in its gene's colour, the longest under the rest
+  const runs = stretches
+    .flatMap(s =>
+      (s.runs ?? [{ ...s, px: 0, fills: [s] }]).map(run => ({
+        ...run,
+        ink: inkOf(s),
+        filled: !!s.gene && !!colors?.fills(s.gene, s.onReference ?? true),
+      })),
+    )
+    .sort((a, b) => b.px - a.px)
+  const filled = runs.filter(run => run.filled)
+  const hollow = runs.filter(run => !run.filled)
   const layer = (paths: El[]) =>
     el('g', { opacity }, elOf('g', { transform: o.transform }, paths))
   return elOf('g', {}, [
@@ -602,9 +668,9 @@ export function exonOutlineTree(
           `${o.id}-fill`,
           [],
           layer(
-            filled.flatMap(s => [
-              rim(s, abgrToCssRgba(geneRim(inkOf(s)))),
-              ...inside(s, abgrToCssRgba(inkOf(s))),
+            filled.flatMap(({ fills, ink }) => [
+              ...fills.map(box => rim(box, abgrToCssRgba(geneRim(ink)))),
+              ...fills.flatMap(box => inside(box, abgrToCssRgba(ink))),
             ]),
           ),
           true,
@@ -613,12 +679,14 @@ export function exonOutlineTree(
     ...(hollow.length > 0
       ? masked(
           o.id,
-          [
-            ...hollow.map(s => rim(s, '#fff')),
-            ...hollow.flatMap(s => inside(s, '#000')),
-          ],
           colors
-            ? layer(hollow.map(s => rim(s, abgrToCssRgba(inkOf(s)))))
+            ? hollow.flatMap(s => [rim(s, '#fff'), ...inside(s, '#000')])
+            : [
+                ...stretches.map(s => rim(s, '#fff')),
+                ...stretches.flatMap(s => inside(s, '#000')),
+              ],
+          colors
+            ? layer(hollow.map(s => rim(s, abgrToCssRgba(s.ink))))
             : el('rect', {
                 ...wash,
                 fill: EXON_COLOR,

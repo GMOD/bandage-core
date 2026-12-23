@@ -571,17 +571,75 @@ describe("exonOutlineTree in the genes' own colours", () => {
       })!,
     )
 
-  it('fills each stretch inside a darker line, the shorter gene last', () => {
-    const svg = drawn(true)
-    const at = [
-      'd="M0,0L10,0" fill="none" stroke="rgba(0,0,179,1)" stroke-width="12"',
-      'd="M0,0L10,0" fill="none" stroke="rgba(0,0,255,1)" stroke-width="8"',
-      'd="M4,0L6,0" fill="none" stroke="rgba(179,0,0,1)" stroke-width="12"',
-      'd="M4,0L6,0" fill="none" stroke="rgba(255,0,0,1)" stroke-width="8"',
-    ].map(path => svg.indexOf(path))
-    expect(at).not.toContain(-1)
-    expect(at).toEqual(at.toSorted((a, b) => a - b))
-    expect(svg).not.toContain(EXON_COLOR)
+  const scale = { scaleX: 1, scaleY: 1 }
+  const strokes = (pins: GenePin[], halfWidthPx: (id: string) => number) =>
+    Array.from(
+      serializeEl(
+        exonOutlineTree(
+          exonStretches(pins, halfWidthPx, undefined, d => d, undefined, scale),
+          {
+            id: 'm',
+            width: 100,
+            height: 50,
+            colors: { fills: () => true, inkOf },
+          },
+        )!,
+      ).matchAll(
+        /d="([^"]+)" fill="none" stroke="([^"]+)" stroke-width="(\d+)"/g,
+      ),
+      ([, d, color, px]) => `${d} ${color} ${px}`,
+    )
+  const over = (
+    each: ReturnType<typeof gene>,
+    ...exons: [nodeId: string, from: number, to: number][]
+  ) => ({
+    ...pin(
+      exons.map(([nodeId, from, to]) => ({
+        nodeId,
+        d: '',
+        stretches: [[at0(from), at0(to)]],
+      })),
+    ),
+    gene: each,
+  })
+
+  it('fills each exon inside a darker line, the shorter exon last, whichever gene is longer', () => {
+    expect(
+      strokes(
+        [
+          over(gene('long', 900), ['a+', 20, 30]),
+          over(gene('short', 50), ['a+', 0, 50]),
+        ],
+        () => 3,
+      ),
+    ).toEqual([
+      'M-2,0L52,0 rgba(179,0,0,1) 12',
+      'M0,0L50,0 rgba(255,0,0,1) 8',
+      'M18,0L32,0 rgba(0,0,179,1) 12',
+      'M20,0L30,0 rgba(0,0,255,1) 8',
+    ])
+  })
+
+  it('fills an exon that runs on over nodes as wide as each, those of one width as one', () => {
+    const half: Record<string, number> = { 'a+': 9, 'b+': 9, 'c+': 3, 'd+': 9 }
+    expect(
+      strokes(
+        [
+          over(
+            gene('short', 50),
+            ['a+', 0, 10],
+            ['b+', 10, 20],
+            ['c+', 20, 40],
+            ['d+', 40, 50],
+          ),
+        ],
+        id => half[id]!,
+      ).filter(stroke => stroke.includes('(255')),
+    ).toEqual([
+      'M0,0L10,0L20,0L20,0L40,0L50,0 rgba(255,0,0,1) 8',
+      'M0,0L10,0L10,0L20,0 rgba(255,0,0,1) 20',
+      'M40,0L40,0L50,0 rgba(255,0,0,1) 20',
+    ])
   })
 
   it('fills some and outlines the rest, in gold where a gene has no ink', () => {

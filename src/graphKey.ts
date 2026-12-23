@@ -1059,8 +1059,12 @@ function keyValues(
   scale: ColorScale | NumberScale | undefined,
   values: () => readonly FieldValue[],
 ) {
-  const min = isContinuous(scale) ? scale?.domainMin : undefined
-  const max = isContinuous(scale) ? scale?.domainMax : undefined
+  const [min, max] = isContinuous(scale)
+    ? [
+        scale?.domainMin ?? scale?.domain?.[0],
+        scale?.domainMax ?? scale?.domain?.at(-1),
+      ].map(end => (end === undefined ? undefined : Number(end)))
+    : []
   return min !== undefined && max !== undefined
     ? Array.from(
         { length: KEY_SAMPLES },

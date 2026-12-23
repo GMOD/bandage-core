@@ -183,7 +183,8 @@ Exons are outlined in gold unless `genes.encoding.color` gives the genes colours
 of their own. It is a channel as `nodes.encoding.color` is: a `value` for every
 gene, or a `field` and a `scale`. The field is `gene`, the gene's name or its
 `gene` attribute where it has one, or another attribute of its own row in a GFF3
-or GTF file, such as `gene_biotype`:
+or GTF file, such as `gene_biotype`, written as the file has it or in lower
+case:
 
 ```json
 {
@@ -192,12 +193,11 @@ or GTF file, such as `gene_biotype`:
       "color": {
         "field": "rank",
         "scale": {
-          "type": "ordinal",
-          "domain": [0],
-          "range": ["#c9ced6"],
-          "unknown": "#3b3f46",
-          "invalid": "#3b3f46",
-          "names": ["reference"]
+          "type": "threshold",
+          "domain": [1],
+          "range": ["#c9ced6", "#3b3f46"],
+          "names": ["reference", "not in the reference"],
+          "invalid": "#3b3f46"
         },
         "legend": { "invalid": "not in the reference" }
       }
@@ -220,7 +220,8 @@ or GTF file, such as `gene_biotype`:
 ```
 
 The `nodes` part here draws the reference grey and every node off it charcoal,
-so the genes carry the colour and an insertion still stands out.
+so the genes carry the colour and an insertion still stands out. The two
+`invalid` keys are for a graph whose nodes off the reference have no rank.
 
 - **Fill or outline.** A gene's exons are filled with its colour inside a darker
   outline where that hides nothing: the nodes are one colour by
@@ -231,13 +232,14 @@ so the genes carry the colour and an insertion still stands out.
   walks' lines run on over the fill
 - **Node width still shows.** A fill is as wide as the node under it, so a
   thickness by depth or haplotypes reads through the genes
-- **Overlapping genes.** The shorter gene lies over the longer
+- **Overlapping genes.** The shorter exon lies over the longer
 - **Genes left gold.** A gene whose value `scale.domain` leaves out keeps its
   gold outline, unless `scale.unknown` gives it a colour. A `range`, or a
   `linear`, `log` or `sqrt` scale, with no domain stated colours no gene, since
   the colours would change with the genes loaded. `bandage-figure` warns of it.
   A field whose scale states no `range` or `scheme` gives each value a hue
-  hashed from it, the same in every drawing
+  hashed from it, the same in every drawing, and a `domain` then says which
+  values get one
 - **The key** names each class of an `ordinal` or `threshold` scale, up to
   eight, and gives a ramp's bar its two ends. `legend.title` heads it, and
   `legend.invalid` names the row for genes with no value

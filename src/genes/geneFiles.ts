@@ -234,7 +234,11 @@ export function genesFromGff3Lines(lines: Iterable<string>): GeneModel[] {
         : transcribed
           ? mergedIntervals(coding)
           : [{ start, end }],
-      fields: Object.fromEntries(a),
+      // `name` finds `Name`, as JBrowse reads a feature's attributes
+      fields: Object.fromEntries([
+        ...[...a].map(([name, text]) => [name.toLowerCase(), text] as const),
+        ...a,
+      ]),
     })
   }
   return genes

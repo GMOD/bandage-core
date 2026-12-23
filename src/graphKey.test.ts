@@ -859,12 +859,12 @@ describe("the genes' colours", () => {
     expect(new Set(stops.map(stop => stop.ink)).size).toBe(stops.length)
   })
 
-  test('a ramp whose domain lists its ends has them under its bar', () => {
+  test('a ramp whose domain lists its ends has them under its bar, and the colours between', () => {
     const listed: Color = {
       field: 'score',
       scale: { type: 'linear', domain: [1, 99] },
     }
-    expect(rows(listed, scores)[1]!.text).toBe('1 to 99')
+    expect(rows(listed, scores)).toEqual(rows(ramp, scores))
   })
 
   test('each class is a mark as its genes are drawn, and the genes no colour is fixed for are gold', () => {
