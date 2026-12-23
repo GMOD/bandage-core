@@ -1,3 +1,18 @@
+## [37.0.0](https://github.com/GMOD/bandage-core/compare/v36.0.0...v37.0.0) (2026-12-23)
+
+### Features
+
+- A graph whose walks cross overlapping links is drawn with a warning that lengths and positions along those walks count the shared sequence twice, as Graph.walkOverlaps and the fallback overlaps-ignored, which bandage-figure and ggbandage print whichever keys the spec states; overlaps no walk crosses, as on an assembly graph without paths, are not warned of ([b45851f](https://github.com/GMOD/bandage-core/commit/b45851f49fdb6e00b1319880ecaf5593fa6dd957))
+- **BREAKING** The spec key threads.minWidth is threads.encoding.strokeWidth.scale.rangeMin, tubes.encoding.strokeWidth.scale.range is [0, px] over a domain of [0, walks], and a thread width stating field count with no scale type is linear ([2b3db48](https://github.com/GMOD/bandage-core/commit/2b3db489a5cdc2633b766a17ae261824b3aeec25))
+
+  - The two widths of a tube map take tubemap-core's own keys: domain, range and, for a tube on a log scale, invalid, and a box a px value too. A tube's range was read by its last number alone, so [1, 5], [9, 5] and [1, 2, 3, 5] drew one map, three walks 15 px wide, and on a log scale the range was not read at all, none of it named
+  - rangeMin is Vega-Lite's word for the thin end alone. minWidth floored a width stated as a value too, without a word; a spec stating it is refused with the key's new place
+  - A tube colour by count runs over the domain it states, where the measured ends stood in for it
+  - Named as fallbacks where they were dropped in silence: threads.mark and threads.reversed with no walk lifted, axis.ticks.interval while its show is false, genes.copies, encoding and data.names while genes.show is false, facet.columns by sample, and the keys of a tube colour's or a tube map width's scale that its type does not read. A key of another layout mode's is named once
+  - scaledChannels lists every channel that maps a field through a scale, once, where the reader and two lists of the fallbacks each kept their own and the tubes had fallen out of two; neverSilent.test.ts holds tube maps to the rule that no stated key is silent
+  - graph-grammar.md says when a part takes a mark, which it ruled out while threads.mark stood
+- A tube that turns around in a tube map is as wide all the way round as its tube, and turns that ring each other bend about one centre, where a stack of them met in a mitre and a wide band ran through a 7 px neck: each is one path from tubemap-core 9's shapes.turns, in place of corners and verticalRectangles ([134f6f8](https://github.com/GMOD/bandage-core/commit/134f6f8cbabe31a33da405a634f9fd31d7a23274))
+
 ## [36.0.0](https://github.com/GMOD/bandage-core/compare/v35.2.1...v36.0.0) (2026-12-22)
 
 ### Bug Fixes
