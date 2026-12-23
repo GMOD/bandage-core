@@ -4,6 +4,7 @@ import {
   hasDomain,
   hashesValues,
 } from '../grammar/scale'
+import { onPaper } from '../renderer/colorBits'
 import { EXON_COLOR } from './exonOutline'
 
 import type { FieldValue } from '../grammar/scale'
@@ -91,7 +92,8 @@ export function geneColors(
     !(lifted && spec.threads?.mark !== 'line')
   const fills = (onReference: boolean) => plain && (onReference || !byRank)
   if (stated?.value !== undefined) {
-    const ink = cssAbgr(stated.value) ?? 0
+    // a see-through fill would show its own dark rim through it
+    const ink = onPaper(cssAbgr(stated.value) ?? 0)
     return {
       channel: stated,
       inkAt: () => ink,
@@ -110,7 +112,8 @@ export function geneColors(
       ? new Set(scale.domain?.map(String))
       : undefined
   const keyed = listed ? { ...scale, unknown: EXON_COLOR } : scale
-  const inkAt = compileColorScale(keyed)
+  const paint = compileColorScale(keyed)
+  const inkAt = (value: FieldValue) => onPaper(paint(value))
   const inkOf = (gene: GeneModel) => {
     const value = geneValue(gene, field)
     return value === null || (value && listed && !listed.has(value))

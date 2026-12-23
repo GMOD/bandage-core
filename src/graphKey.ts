@@ -58,10 +58,9 @@ import {
   NOT_LOADED_FILL_COLOR,
   NOT_LOADED_RIM_PX,
   REFERENCE_RAMP_ALT_COLOR,
-  abgrAlpha,
   fadeAbgr,
   hexAbgr,
-  mixAbgr,
+  onPaper,
   packAbgr,
   packHsl,
 } from './renderer/colorBits'
@@ -1021,7 +1020,6 @@ export function widthRangeEntry(
 }
 
 const KEY_SAMPLES = 9
-const PAPER = packAbgr(255, 255, 255, 255)
 
 const FIELD_WORDS: Readonly<Record<string, string>> = {
   node: 'node',
@@ -1077,14 +1075,18 @@ function keyValues(
         .slice(0, KEY_SAMPLES)
 }
 
-const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
-  !isContinuous(scale) ||
-  scale?.domainMin === undefined ||
-  scale.domainMax === undefined
+function keyRange(field: string, scale: ColorScale | NumberScale | undefined) {
+  if (!isContinuous(scale)) {
+    return undefined
+  }
+  const min = scale?.domainMin ?? scale?.domain?.[0]
+  const max = scale?.domainMax ?? scale?.domain?.at(-1)
+  return min === undefined || max === undefined
     ? undefined
-    : scale.domainMin === scale.domainMax
-      ? fieldValueText(field, scale.domainMin)
-      : `${fieldValueText(field, scale.domainMin)} to ${fieldValueText(field, scale.domainMax)}`
+    : min === max
+      ? fieldValueText(field, Number(min))
+      : `${fieldValueText(field, Number(min))} to ${fieldValueText(field, Number(max))}`
+}
 
 const HASHED_BANDS = 5
 
@@ -1108,8 +1110,6 @@ function hashedEntry(
     },
   }
 }
-
-const onPaper = (ink: number) => mixAbgr(ink, PAPER, 1 - abgrAlpha(ink) / 255)
 
 function channelEntry(
   key: string,

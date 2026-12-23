@@ -35,6 +35,15 @@ test('a value colours every gene', () => {
   expect(inksOf({ value: '#d62728' })).toEqual([red, red, red])
 })
 
+test('a see-through colour is the ink it makes on white', () => {
+  const pink = cssAbgr('rgb(255, 178, 178)')
+  const value = 'rgba(255, 0, 0, 0.3)'
+  expect(inksOf({ value })).toEqual([pink, pink, pink])
+  expect(
+    inksOf({ field: 'group', scale: { domain: ['lac'], range: [value] } })[0],
+  ).toBe(pink)
+})
+
 test('a field maps through its scale, unknown for a value outside the domain and invalid for none', () => {
   const scale = {
     domain: ['lac'],

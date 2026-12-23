@@ -236,8 +236,8 @@ so the genes carry the colour and an insertion still stands out.
   gold outline, unless `scale.unknown` gives it a colour. A `range`, or a
   `linear`, `log` or `sqrt` scale, with no domain stated colours no gene, since
   the colours would change with the genes loaded. `bandage-figure` warns of it.
-  A field with no `scale` at all gives each value a hue hashed from it, the same
-  in every drawing
+  A field whose scale states no `range` or `scheme` gives each value a hue
+  hashed from it, the same in every drawing
 - **The key** names each class of an `ordinal` or `threshold` scale, up to
   eight, and gives a ramp's bar its two ends. `legend.title` heads it, and
   `legend.invalid` names the row for genes with no value

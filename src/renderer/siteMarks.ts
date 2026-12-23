@@ -1,5 +1,5 @@
 import { polylinePointAt, polylineSlice } from '../layout/mergeRuns'
-import { mixAbgr, packAbgr } from './colorBits'
+import { PAPER, mixAbgr, packAbgr } from './colorBits'
 
 import type { NodeSegment, SiteGroup, SiteLength } from '../types'
 import type { NodeStroke } from './types'
@@ -9,7 +9,6 @@ interface Point {
   y: number
 }
 
-const PAPER = packAbgr(255, 255, 255, 255)
 // how far a band's pale stretch is mixed from its ink toward the paper
 export const PALE_MIX = 0.6
 

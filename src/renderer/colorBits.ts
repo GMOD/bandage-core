@@ -103,6 +103,12 @@ export function mixAbgr(c: number, to: number, t: number) {
   )
 }
 
+export const PAPER = packAbgr(255, 255, 255, 255)
+
+/** An ink as it looks on white paper, opaque */
+export const onPaper = (ink: number) =>
+  mixAbgr(ink, PAPER, 1 - abgrAlpha(ink) / 255)
+
 // An ink as it shows once over an opaque `paper`, itself opaque
 export const inkOver = (paper: number, ink: number) =>
   mixAbgr(paper, ink, abgrAlpha(ink) / 255)
