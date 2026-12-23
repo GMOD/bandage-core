@@ -179,11 +179,12 @@ async function drawnFold(
   tables: GraphTables,
   reference: string,
   belowBp: number,
+  folds = true,
 ) {
   const { graph, layout } = await laidOutGraph(tables, 'cut', {
     layout: STRESS,
     data: { reference },
-    transform: [{ type: 'fold', threshold: belowBp }],
+    transform: folds ? [{ type: 'fold', threshold: belowBp }] : [],
   })
   const spec = drawnSpec(graph, {
     layout: STRESS,
@@ -610,4 +611,51 @@ test("of two inversions that overlap, each one's turns are its own, one into it 
     ['into 0-2000 1 hap. 3000 bp', 'out 1000-4000 1 hap. 3000 bp'],
     ['into 1000-4000 1 hap. 3000 bp', 'out 2000-5000 1 hap. 3000 bp'],
   ])
+})
+
+// b lies facing itself at both sides of a, as at chr5:70.64-70.66 Mb of the
+// hosted HPRC graph, so whoever reads a either way takes the link between the
+// starts of a and b; h4 is a whole contig stored against the reference
+const betweenMirroredCopies = () =>
+  toyTables(
+    ['c', 'a', 'b'],
+    [
+      ['ref#0#chr', 0, 7000, 'c a b'],
+      ['h1#1#ctg1', 0, 8000, '-b -a b'],
+      ['h2#1#ctg1', 0, 8000, '-b -a b'],
+      ['h3#1#ctg1', 0, 8000, '-b a b'],
+      ['h4#1#ctg1', 0, 7000, '-b -a -c'],
+      ['h5#1#ctg1', 0, 5000, '-a b'],
+    ],
+    [],
+    { a: 2000, b: 3000, c: 2000 },
+  )
+
+test('an inversion drawn by one link counts the haplotypes that take it and read the stretch backwards, not those that take it to read the stretch forwards', async () => {
+  const { graph, labels } = await drawnFold(
+    betweenMirroredCopies(),
+    'ref#0#chr',
+    200,
+  )
+  expect(
+    graph.edges.flatMap(({ inversion }) =>
+      inversion ? [[inversion.haplotypes, inversion.backwards]] : [],
+    ),
+  ).toEqual([[4, 3]])
+  expect(
+    labels.sizes.map(l => l.text).filter(t => t.startsWith('inversion')),
+  ).toEqual([expect.stringMatching(/^inversion, 3 /)])
+  // nor does a view that shows the walks unfolded
+  const unfolded = await drawnFold(
+    betweenMirroredCopies(),
+    'ref#0#chr',
+    200,
+    false,
+  )
+  expect(unfolded.graph.threadFold).toBeUndefined()
+  expect(
+    unfolded.labels.sizes
+      .map(l => l.text)
+      .filter(t => t.startsWith('inversion')),
+  ).toEqual(['inversion, 3 hap.'])
 })

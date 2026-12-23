@@ -60,11 +60,6 @@ where it lacks the rest.
 - A block read backwards elsewhere keeps the arch of the link that passes over
   it, which reads as a deletion.
 - An inverted copy is named an inversion.
-- A rail with one of its links drawn counts the haplotypes that take the link,
-  not those that read the stretch the other way: 348 at chr5:70.64-70.66 Mb of
-  the hosted HPRC graph, where 145 read it so once and 203 read what is beside
-  it both ways or it both ways. The fold's event there holds `haplotypes: 348`
-  of 12 across it.
 - At dog chr21:27.37-27.41 Mb the arch beside a rail passes over what 2 of the
   11 haplotypes on its link lack.
 - An arch at dog chr38 near 21.8 Mb, drawn since 38.0.0, has not been matched to

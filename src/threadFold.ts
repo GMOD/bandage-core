@@ -1313,13 +1313,17 @@ export function foldedGraph(
     if (found) {
       const { event, start, end } = found
       const of = crossing[event]
+      const inside = nodeById.get(found.ids.has(a) ? a : b)
+      const readers = against.get(index.get(inside?.name ?? '') ?? -1)
+      const walkers = [...linkHaplotypes[link]!]
       return {
         event,
         into,
         start,
         end,
         bp: end - start,
-        haplotypes: linkHaplotypes[link]!.size,
+        haplotypes: walkers.length,
+        backwards: walkers.filter(walker => readers?.has(walker)).length,
         ...(of === undefined ? {} : { of }),
       }
     }

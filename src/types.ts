@@ -189,9 +189,10 @@ export interface GraphEdge {
   // reference it reports an inversion event over, straight from the reference
   // or through a piece off it at the breakpoint: which event, by its index
   // among the fold's events, whether the link leads into the stretch or out,
-  // where the stretch lies and its bp, how many haplotypes walk this link, and of how many,
-  // the reference's aside, with a walk across the stretch, as a VCF's AN
-  // counts them; none where the stretch goes on past the window
+  // where the stretch lies and its bp, how many haplotypes walk this link, how
+  // many of those read the stretch backwards, and of how many, the reference's
+  // aside, with a walk across the stretch, as a VCF's AN counts them; none
+  // where the stretch goes on past the window
   inversion?: {
     event: number
     into: boolean
@@ -199,6 +200,7 @@ export interface GraphEdge {
     end: number
     bp: number
     haplotypes: number
+    backwards?: number
     of?: number
   }
   // set on a link that turns a stretch of the reference, on a graph without

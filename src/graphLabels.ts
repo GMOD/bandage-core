@@ -1531,7 +1531,8 @@ export const inversionLabelText = (haplotypes: number, of: number) =>
 // What a rail with no count to give says
 export const INVERSION_LABEL = 'inversion'
 // and one whose links' haplotypes are known but not how many are shown: the
-// haplotypes that take a link into the stretch, and so read it backwards
+// haplotypes that take a link into the stretch, and so read it backwards, or
+// of those that take the one link drawn, the ones that do
 export const inversionCarriedText = (haplotypes: number) =>
   `inversion, ${groupDigits(haplotypes)} hap.`
 // how far over its rail a label's middle stands
@@ -1582,7 +1583,9 @@ export function inversionLabelCandidates({
   edges: readonly Pick<GraphEdge, 'from' | 'inversion'>[]
   // each turning link's haplotypes, and whether it is the link into its
   // stretch, where the graph's walks say
-  carried?: (edge: number) => { into: boolean; haplotypes: number } | undefined
+  carried?: (
+    edge: number,
+  ) => { into: boolean; haplotypes: number; backwards?: number } | undefined
   // how many haplotypes, the reference's aside, have a walk across the
   // stretch, where the host knows and the rail draws no event's two links
   of?: number
@@ -1642,8 +1645,18 @@ export function inversionLabelCandidates({
     const takes = links.flatMap(
       edge => carried?.(edge) ?? edges[edge]?.inversion ?? [],
     )
+    // a haplotype that reads the stretch forwards takes a lone link too, where
+    // the stretch lies between two copies of what is beside it, facing each
+    // other: 348 take the one at chr5:70.64-70.66 Mb of the hosted HPRC graph
+    // and 203 of them read the stretch backwards
+    const lone = new Set(takes.map(t => t.into)).size === 1
     const sum = (side: boolean) =>
-      takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
+      takes
+        .filter(t => t.into === side)
+        .reduce(
+          (n, t) => n + (lone ? (t.backwards ?? t.haplotypes) : t.haplotypes),
+          0,
+        )
     const carrying = at.shared || !counts ? 0 : sum(true) || sum(false)
     // of how many only where one event is drawn whole, or the host counts the
     // haplotypes across the stretch: a link's carriers are not an event's, so a

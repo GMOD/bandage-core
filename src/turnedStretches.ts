@@ -411,8 +411,7 @@ function walkReader(graph: WalkedGraph, refName: string) {
   const everywhere = over({ lo: -Infinity, hi: Infinity })
   // The haplotypes that read at least `share` of a span the other way from most
   // of what else they read here: backwards in a contig that runs as the
-  // reference does, and apart from those, forwards in one stored against it, as
-  // 145 of 349 read chr5:70.64-70.66 Mb of the hosted HPRC graph
+  // reference does, and apart from those, forwards in one stored against it
   const turners = (span: Span, share: number) => {
     const least = share * (span.hi - span.lo)
     const backwards: string[] = []
