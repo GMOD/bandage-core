@@ -399,6 +399,7 @@ test('heads on short nodes keep their distance along the thread', () => {
       thread: 0,
       threads: 1,
       node: `n${i}`,
+      back: false,
       against: false,
     }),
   ).flat()
@@ -470,7 +471,11 @@ test.each([
   ['a walk alone', [roundBy(ROUND)], 1],
   ['a walk beside another', [roundBy(ROUND), besideIt], 1],
   ['a walk round twice on threads', [roundBy(ROUND.repeat(2))], 1],
-  ['a walk reading every node against', [roundBy(ROUND_BACK)], -1],
+  [
+    'a walk reading every node against the first',
+    [besideIt, roundBy(ROUND_BACK)],
+    -1,
+  ],
 ])(
   'on %s, every head over nodes a fraction of a pixel long points the way the line runs there, round the ring',
   (_, walks, way) => {

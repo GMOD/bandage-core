@@ -1433,6 +1433,118 @@ test("paths.show names each stripe's path as the key does, in the key's colour",
   expect(plain.pathKey.path).toEqual([])
 })
 
+describe('the heads that say a walk runs backwards', () => {
+  const REF = 'W\tREF\t0\tchr1\t0\t12000\t>a>m1>m2>z'
+  const SAME = 'W\tHG1\t1\tchr1\t0\t12000\t>a>m1>m2>z'
+  const INVERTED = 'W\tHG2\t1\tchr1\t0\t12000\t>a<m2<m1>z'
+  interface File {
+    tagged?: boolean
+    walks: string[]
+    reference?: string
+  }
+  const TAGGED: File = { tagged: true, walks: [REF, SAME, INVERTED] }
+  const FIRST: File = { walks: [REF, SAME, INVERTED] }
+  const NAMED: File = { walks: [INVERTED, REF, SAME], reference: 'REF' }
+  const headsOf = async (file: File, spec: GraphSpec) => {
+    const text = [
+      ...['a', 'm1', 'm2', 'z'].map(
+        (name, i) =>
+          `S\t${name}\t*\tLN:i:3000${file.tagged ? `\tSN:Z:REF#0#chr1\tSO:i:${3000 * i}\tSR:i:0` : ''}`,
+      ),
+      'L\ta\t+\tm1\t+\t0M',
+      'L\tm1\t+\tm2\t+\t0M',
+      'L\tm2\t+\tz\t+\t0M',
+      'L\ta\t+\tm2\t-\t0M',
+      'L\tm1\t-\tz\t+\t0M',
+      ...file.walks,
+    ].join('\n')
+    const { arrows, nodes } = await gfaFigureData(text, 'inversion', {
+      ...spec,
+      data: { reference: file.reference },
+    })
+    const segment = (id: string | null | undefined) => id?.slice(0, -1)
+    const middle = (name: string) => {
+      const at = nodes.node.flatMap((id, i) =>
+        segment(id) === name ? [i] : [],
+      )
+      const mean = (column: number[]) =>
+        at.reduce((sum, i) => sum + column[i]!, 0) / at.length
+      return { x: mean(nodes.x), y: mean(nodes.y) }
+    }
+    const [from, to] = [middle('a'), middle('z')]
+    return arrows.mark.flatMap((mark, i) =>
+      mark === 'lane'
+        ? [
+            {
+              node: segment(arrows.node[i]),
+              walk: arrows.walk[i],
+              against: arrows.against[i],
+              x: Math.round(arrows.x[i]!),
+              y: Math.round(arrows.y[i]!),
+              // 1 where the head points the way the reference runs, -1 back
+              way: Math.sign(
+                Math.cos(arrows.angle[i]!) * (to.x - from.x) +
+                  Math.sin(arrows.angle[i]!) * (to.y - from.y),
+              ),
+            },
+          ]
+        : [],
+    )
+  }
+  const WALKS = ['REF', 'HG1', 'HG2'].map(name => ({ name }))
+
+  test.each([
+    { name: 'tags', file: TAGGED },
+    { name: 'the first walk', file: FIRST },
+    { name: 'a walk named, after the inverted one', file: NAMED },
+  ])(
+    'are on the inverted walk alone and point back along a reference given by $name',
+    async ({ file }) => {
+      for (const layout of [
+        { mode: 'anchored' },
+        { engine: 'stress' },
+      ] as const) {
+        const heads = await headsOf(file, { layout, walks: WALKS })
+        expect(new Set(heads.map(head => head.node))).toEqual(
+          new Set(['m1', 'm2']),
+        )
+        expect(new Set(heads.map(head => head.walk)).size).toBe(1)
+        expect(new Set(heads.map(head => head.way))).toEqual(new Set([-1]))
+      }
+      expect(
+        await headsOf(file, {
+          layout: { mode: 'anchored' },
+          walks: [{ name: 'REF' }, { name: 'HG1' }],
+        }),
+      ).toEqual([])
+    },
+  )
+
+  test.each(['heads', 'step'] as const)(
+    'land on the same spots whichever walk the file states first, under threads.reversed %s',
+    async reversed => {
+      const spec = {
+        layout: { mode: 'anchored' },
+        threads: { reversed },
+        walks: WALKS,
+      } as const
+      const first = await headsOf(FIRST, spec)
+      expect(first.length).toBeGreaterThan(0)
+      expect(await headsOf(NAMED, spec)).toEqual(first)
+      expect(await headsOf(TAGGED, spec)).toEqual(first)
+    },
+  )
+})
+
+test("no node of the cactus fixture's reference is drawn as read backwards", async () => {
+  const { arrows } = await gfaFigureData(
+    read('cactus/cactus_240_280.gfa'),
+    'cactus',
+    { layout: { mode: 'anchored' }, walks: [{ name: 'GI262359905' }] },
+  )
+  expect(arrows.against.filter(Boolean)).toEqual([])
+})
+
 test("the arrows table gives an inversion's open chevrons their arms' px, and a solid head null", async () => {
   const segment = (name: string, bp: number, at: number) =>
     `S\t${name}\t*\tLN:i:${bp}\tSN:Z:chr1\tSO:i:${at}\tSR:i:0`

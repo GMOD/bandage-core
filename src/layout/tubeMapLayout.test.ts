@@ -246,8 +246,8 @@ test('a link looping back over a run stays, as a loop on its box', () => {
 test('a reference read backwards merges its run as the layout turns it', () => {
   const graph = walks('6-,4-,3-,2-,1-', '6-,5-,3-,2-,1-')
   const { members } = tubeMapLayout(graph, MERGED)!.tubeMap!
-  expect(members).toEqual(new Map([['3+', ['3+', '2+', '1+']]]))
-  expect(boxOf(graph, '3+')).toEqual({ start: 11, end: 41 })
+  expect(members).toEqual(new Map([['3-', ['3-', '2-', '1-']]]))
+  expect(boxOf(graph, '3-')).toEqual({ start: 11, end: 41 })
 })
 
 test('the links inside a run read each node against its own strand', () => {

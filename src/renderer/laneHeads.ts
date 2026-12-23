@@ -95,6 +95,10 @@ export interface LaneHeadStroke {
   thread: number
   threads: number
   node: string
+  // the walk runs against the order of `points`
+  back: boolean
+  // the walk reads the node against the way the reference reads it, which the
+  // key names; a stranded layout can draw the node against its reference too
   against: boolean
   // a stroke a spacing long whose heads all fall by other strokes' keeps
   // its middle one
@@ -136,8 +140,17 @@ export function laneHeadPlacer(scale: number, yToX: number) {
     return held
   }
   return (stroke: LaneHeadStroke) => {
-    const { points, halfWidth, color, walk, thread, threads, node, against } =
-      stroke
+    const {
+      points,
+      halfWidth,
+      color,
+      walk,
+      thread,
+      threads,
+      node,
+      back,
+      against,
+    } = stroke
     const turn =
       LANE_HEAD_SPACING_PX * Math.min(Math.max(1, threads), LANE_HEAD_TURNS)
     const width = laneHeadWidth(halfWidth)
@@ -145,7 +158,7 @@ export function laneHeadPlacer(scale: number, yToX: number) {
     const behind = stroke.behind ?? []
     const ahead = stroke.ahead ?? []
     const n = points.length
-    const own = (i: number) => points[against ? n - 1 - i : i]!
+    const own = (i: number) => points[back ? n - 1 - i : i]!
     // the walk's line in the way it runs, in px
     const line = Array.from(
       { length: behind.length + n + ahead.length },

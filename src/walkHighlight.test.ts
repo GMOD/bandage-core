@@ -182,6 +182,30 @@ test("a reference node across the region's edge counts for the part inside, at t
   expect(inv.colors.get('v2+')).toBe(schemeColor('blue', 1))
 })
 
+test("a walk's shading over a region is the same where the reference named is not the file's first walk, and reads the nodes against it", () => {
+  const lines = WALKS.split('\n')
+  const invFirst = anchorGraph(
+    gfaGraph([...lines.slice(0, 8), lines[10], lines[8], lines[9]].join('\n')),
+    'ref',
+  )
+  expect(invFirst.nodes.map(node => node.id)).toEqual([
+    'v1-',
+    'v2-',
+    'v3-',
+    'a1-',
+  ])
+  const shades = (graph: Graph, name: string) => {
+    const { colors } = walkLift(
+      graph,
+      drawnSpec(graph, { walks: [{ name }], data: { region: 'chr:5-9' } }),
+    )!.walks[0]!
+    return new Map([...colors].map(([id, color]) => [id.slice(0, -1), color]))
+  }
+  for (const name of ['ref#0#chr', 'inv#1#chr']) {
+    expect(shades(invFirst, name)).toEqual(shades(walks, name))
+  }
+})
+
 test('a stated value paints a walk that colour, the reference too, and its key', () => {
   const lift = walkLift(
     walks,

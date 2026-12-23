@@ -7,7 +7,8 @@
 // which of a link's two spellings it uses (`L a + b -` is `L b + a -`).
 //
 // - A backbone segment reads as the reference walks it: forward, unless the
-//   reference steps it backwards, as pggb's can.
+//   reference steps it backwards, as pggb's can. In a file whose segments state
+//   no place, the backbone is what its first walk steps on.
 // - Orientation spreads out through links, a round at a time from the segments
 //   oriented so far. A link from an oriented segment says which way the walk
 //   along the reference reads the other end, and a segment takes the reading

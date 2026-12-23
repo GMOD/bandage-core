@@ -699,13 +699,13 @@ test('nothing on the reference is folded, nor a link turning the reference back 
   const positions = {
     'r1+': at(0, 1000),
     'r2+': at(1000, 1001),
-    'r3-': at(1001, 2001),
+    'r3+': at(1001, 2001),
   }
   for (const scale of [0.0001, 0.01, 1]) {
     const batch = build(graph, positions, scale)
     expect(batch.collapsed?.sites).toEqual([])
     expect(drawnNodes(batch)).toEqual(new Set(Object.keys(positions)))
-    expect(batch.edgeCurveRuns.has(edgeIndex(graph, 'r1+', 'r3-'))).toBe(true)
+    expect(batch.edgeCurveRuns.has(edgeIndex(graph, 'r1+', 'r3+'))).toBe(true)
   }
 })
 
@@ -1970,6 +1970,7 @@ describe('the drawing through a folded site', () => {
           'L\tr2\t-\tr3\t-\t0M',
           'L\tr1\t-\ta1\t-\t0M',
           'L\ta1\t-\tr3\t-\t0M',
+          'W\tfirst\t0\tc\t0\t*\t>r1',
           'W\tref\t0\tchr\t0\t2001\t<r1<r2<r3',
           'W\talt\t1\tchr\t0\t*\t<r1<a1<r3',
         ],

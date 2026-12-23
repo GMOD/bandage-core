@@ -69,7 +69,9 @@ const graphs = {
   rgfa: RGFA,
   unanchored: untagged(RGFA),
   'reference stepped backwards, by tags': BACKWARDS,
-  'reference stepped backwards, by paths': untagged(BACKWARDS),
+  // the file's first walk reads b1 forward, so the nodes the reference steps
+  // backwards are drawn against it
+  'reference stepped backwards, by paths': `W\tfirst\t0\tc\t0\t*\t>b1\n${untagged(BACKWARDS)}`,
 }
 
 const fromBothEnds = (lines: string[]) =>
@@ -97,7 +99,7 @@ async function laidOut(
   engine: LayoutEngineKind,
   bubbleSpread: BubbleSpread,
 ) {
-  const graph = loadGraph(text, 'cut')
+  const graph = loadGraph(text, 'cut', { referencePath: 'ref#0#chr' })
   const requests: EngineRequest[] = []
   const { result } = await forceLayout(
     graph,
@@ -166,7 +168,11 @@ describe.each(['S', 'L'] as const)('the order of the %s lines', record => {
 test.each(['by tags', 'by paths'] as const)(
   'the reference stepped backwards %s is anchored on chr with five nodes stepped backwards',
   by => {
-    const graph = loadGraph(graphs[`reference stepped backwards, ${by}`], 'cut')
+    const graph = loadGraph(
+      graphs[`reference stepped backwards, ${by}`],
+      'cut',
+      { referencePath: 'ref#0#chr' },
+    )
     expect(graph.referencePath).toBe('ref#0#chr')
     expect(
       graph.nodes.filter(n => n.stable?.rank === 0).map(n => n.stable?.strand),

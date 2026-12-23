@@ -84,6 +84,13 @@ const steppedOn = (c: Case, segment: string) =>
 const load = (c: Case, tagged: boolean) =>
   loadGraph(gfa(c, tagged), 'cut', { referencePath: 'ref#0#chr' })
 
+// with no tags the first walk orients the nodes, and this one reads segment 1
+// forward, so a reference stepping it backwards is drawn against its reading
+const drawnAgainst = (c: Case) =>
+  loadGraph(`W\tfirst\t0\tc\t0\t*\t>1\n${gfa(c, false)}`, 'cut', {
+    referencePath: 'ref#0#chr',
+  })
+
 const backboneOf = (graph: Graph) =>
   graph.nodes.filter(isBackbone).sort((a, b) => a.stable.start - b.stable.start)
 
@@ -345,7 +352,7 @@ const FIRST_EXON = [
 ]
 
 async function backwardsByPaths() {
-  const graph = load(ALL_BACKWARDS, false)
+  const graph = drawnAgainst(ALL_BACKWARDS)
   const { result } = await forceLayout(
     graph,
     { layout: { engine: 'stress' } },
@@ -392,7 +399,7 @@ test("figureSvg outlines an exon at the end of its node the reference reads it f
 test('FMMM is handed a request as it is given and its lines come back as it laid them', async () => {
   const requests: EngineRequest[] = []
   await forceLayout(
-    load(ALL_BACKWARDS, false),
+    drawnAgainst(ALL_BACKWARDS),
     { layout: { engine: 'fmmm' } },
     request => {
       requests.push(request)

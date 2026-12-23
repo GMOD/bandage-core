@@ -1743,6 +1743,17 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ...(pass === undefined ? {} : { walkPass: pass }),
     }
   }
+  // A node's id is the strand the file's first walk reads it on, so a reference
+  // that walk is not can read one the other way
+  const drawnAgainstReference = (nodeId: string) => {
+    const node = nodeById.get(nodeId)
+    return !!node && isBackbone(node) && !drawnAlongStable(node)
+  }
+  // Whether a walk that reads the node against its id (`turned`) runs against
+  // the order of its line's points: the id's strand in a stranded layout, and
+  // the reference's reading in any other (laidAlongReference)
+  const againstLine = (nodeId: string, turned: boolean | undefined) =>
+    (turned === true) !== (!stranded && drawnAgainstReference(nodeId))
   const headsOn = (
     place: ReturnType<typeof laneHeadPlacer>,
     around: ReturnType<typeof walkAround>,
@@ -1754,8 +1765,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const walk = liftedWalks[lane]
     const turns = walk?.backwards.get(nodeId) ?? []
     const drawn = threaded ? [turns[visitOf(lane, nodeId, thread)]] : turns
-    const against = drawn.every(turned => turned === true)
-    const along = drawn.every(turned => turned !== true)
+    const flipped = drawnAgainstReference(nodeId)
+    const against = drawn.every(turned => (turned === true) !== flipped)
+    const along = drawn.every(turned => (turned === true) === flipped)
     // a lane read backwards carries its heads, under threads.reversed 'step'
     // too: a stroke a step drew over is no longer laned here, so these are
     // the backward runs no step could be drawn for (a bent layout, a contig
@@ -1778,6 +1790,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           thread,
           threads: threads?.[lane]?.nodeThreads.get(nodeId)?.length ?? 1,
           node: nodeId,
+          back: againstLine(nodeId, drawn[0]),
           against,
         })
       : []
@@ -2310,7 +2323,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         const piece = route.map(id => {
           const visit = visits.get(id) ?? 0
           visits.set(id, visit + 1)
-          return { id, visit, back: walk.backwards.get(id)?.[visit] === true }
+          return {
+            id,
+            visit,
+            back: againstLine(id, walk.backwards.get(id)?.[visit]),
+          }
         })
         piece.forEach(({ id, visit }, at) => {
           const key = ridingKey(lane, id, visit)
@@ -2467,10 +2484,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           id,
           points: stroke.points.map(toPx),
           halfWidth: stroke.thickness,
-          back:
-            liftedWalks[lane]?.backwards.get(id)?.[
-              visitOf(lane, id, thread)
-            ] === true,
+          back: againstLine(
+            id,
+            liftedWalks[lane]?.backwards.get(id)?.[visitOf(lane, id, thread)],
+          ),
         }
       }),
     )
@@ -2609,12 +2626,14 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }))
     return { strokes, stepOf, turns, heads }
   }
-  const headsMayShow = (nodeId: string) =>
-    liftedWalks.some(
+  const headsMayShow = (nodeId: string) => {
+    const reading = !drawnAgainstReference(nodeId)
+    return liftedWalks.some(
       walk =>
         walk.encoding.field === 'pass' ||
-        !!walk.backwards.get(nodeId)?.includes(true),
+        !!walk.backwards.get(nodeId)?.includes(reading),
     )
+  }
   const lanedAt = (node: GraphNode, nodeId: string, segments: NodeSegment[]) =>
     segments.length >= 2 &&
     !node.placeholder &&

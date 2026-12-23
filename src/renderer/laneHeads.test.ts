@@ -19,6 +19,7 @@ const headsOf = (
     thread: 0,
     threads: 1,
     node: 'b',
+    back: false,
     against: false,
     ...stroke,
   })
@@ -30,6 +31,7 @@ test.each([
       points: along(106, 112),
       behind: along(0, 100),
       ahead: along(118, 218),
+      back: true,
       against: true,
     },
     -1,
@@ -40,6 +42,7 @@ test.each([
       points: along(106, 112),
       behind: along(0, 115),
       ahead: along(103, 215),
+      back: true,
       against: true,
     },
     -1,

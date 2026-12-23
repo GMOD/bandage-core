@@ -30,7 +30,7 @@ test('edits land on the node they fall in, split at node boundaries', () => {
     '139\t36\t133\t96\t101\t60\tcs:Z::70*ag:19-ac+tt:5',
   )
   const [read] = tubeMapReads(cactus(), [record], 3)
-  expect(read!.sequence).toEqual(['249+', '250+', '251+', '253+'])
+  expect(read!.sequence).toEqual(['-249-', '-250-', '-251-', '-253-'])
   expect(read!.sequenceNew!.map(e => e.mismatches)).toEqual([
     [],
     [
@@ -56,7 +56,7 @@ test('a read running out of the cut keeps its steps inside it', () => {
     '177\t10\t170\t100\t101\t60\tcs:Z::100*ac:59',
   )
   const [read] = tubeMapReads(cactus(), [record], 0)
-  expect(read!.sequence).toEqual(['249+', '250+'])
+  expect(read!.sequence).toEqual(['-249-', '-250-'])
   expect(read!.sequenceNew![0]!.mismatches).toEqual([
     { type: 'substitution', pos: 60, seq: 'C' },
   ])
@@ -97,7 +97,7 @@ test('an insertion where a read enters the cut is drawn', () => {
 test('a read walking the graph backwards visits its nodes in reverse', () => {
   const record = gaf('<250<249', '127\t2\t120\t100\t101\t60')
   const [read] = tubeMapReads(cactus(), [record], 0)
-  expect(read!.sequence).toEqual(['-250+', '-249+'])
+  expect(read!.sequence).toEqual(['250-', '249-'])
 })
 
 test('a read touching no node of the cut is dropped', () => {

@@ -458,12 +458,14 @@ test("a haplotype's copy of a gene the reference names in another copy's name is
 
 // ring passes a twice, at 0 and again at 200, the second time backwards;
 // the graph names c by the strand its first link reads it on, c-
+// `first` reads c backwards, so c is drawn against the ring
 const TWICE = `S\ta\t*\tLN:i:100
 S\tb\t*\tLN:i:100
 S\tc\t*\tLN:i:100
 L\ta\t+\tb\t+\t0M
 L\tb\t+\ta\t-\t0M
 L\ta\t-\tc\t+\t0M
+P\tfirst\tc-\t*
 P\tring\ta+,b+,a-,c+\t*`
 
 const lineOf = (x: number) => [
