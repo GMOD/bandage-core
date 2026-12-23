@@ -223,12 +223,14 @@ variants found together, as `variantIndexes` into that list. Positions are
 
 Counts are of the haplotypes with a contig that goes through the region once,
 from side to side, or that skips all of it. The others are in `notCounted`: a
-contig that breaks off, leaves without crossing, comes back, or has sequence in
-place of the region that the graph lacks, which can be an inversion it did not
-align. Where they are the most, as at SMN2, the figure says so and has no rows.
-Where an inversion ends in the region its carriers are among them, and the
-figure says how many: in the middle of MAPT, all 42 are, and a wider region
-counts them.
+contig that breaks off, leaves without crossing, or comes back. Where they are
+the most, as at SMN2, the figure says so and has no rows. It says how many are
+left out for either of two reasons, which `because` has for each:
+
+- `inversionEnd`: an inversion ends in the region. In the middle of MAPT all 42
+  with it are left out, and a wider region counts them
+- `unaligned`: in place of the region is sequence the graph lacks, about as long
+  as what is skipped. It can be the region turned round, as in 169 at SULT1A1
 
 ### Genes a haplotype has (`haplotypeGenes`)
 
@@ -252,7 +254,8 @@ region. Give the genes for a few Mb either side of it too: one a haplotype has
 there is not one it has lost.
 
 An annotation has holes, and gives near copies each other's names. So genes that
-go by each other's names in any haplotype are counted together:
+go by each other's names are counted together, but for a slip in one haplotype
+in a hundred or fewer between genes that code for different lengths:
 `annotated.groups` has the names of each group and how many the reference has,
 and each haplotype in `annotated.byHaplotype` its `copies` of each. That is
 undefined where its walk and its annotation do not settle it:
@@ -260,9 +263,9 @@ undefined where its walk and its annotation do not settle it:
 - A gene is there where it is annotated, or where the walk has all it codes. It
   is gone only where the walk lacks most of what it codes, and extra only where
   it has an exon in sequence the haplotype has put in
-- Sequence put in can have a copy the annotation missed. In a repeat, the count
-  stands only if the haplotype is as much longer or shorter as that many copies
-  make it
+- Sequence put in can have a copy the annotation missed, as it does where others
+  with the same variant have more annotated in it. In a repeat, the count stands
+  only if the haplotype is as much longer or shorter as that many copies make it
 
 ```ts
 const group = annotated.groups.findIndex(g => g.names.includes('CYP2D6'))
@@ -274,14 +277,16 @@ const copies = [...annotated.byHaplotype].map(([name, own]) => [
 
 The rows say what is not as in the reference:
 
-- `no RHD`, `extra CYP2D6`, `2 extra DEFA1/DEFA1B/DEFA3/DEFA4`, or `has GSTT1`
-  for a gene the reference lacks. A count follows where only some of a row have
-  it. What a tenth or fewer have is left out
+- `no RHD`, `extra CYP2D6`, `2 extra DEFA1/DEFA1B/DEFA3`, or `has GSTT1` for a
+  gene the reference lacks. A count follows where only some of a row have it.
+  What a tenth or fewer have is left out
+- `extra BOLA2B/BOLA2 (104 unclear)` is one more in every haplotype of the row
+  whose number is settled, which that of 104 is not
 - `one fewer GSTT2B/GSTT2` is said where which of the two is left cannot be
   told: these haplotypes lack the stretch GSTT2B is on, and have GSTT2B
   annotated where GSTT2 is
-- `new sequence holds part of C4B` is said of a longer haplotype whose number of
-  copies is not settled
+- `new sequence holds part of C4B`, or `number of C4A/C4B unclear`, is said
+  where nothing is settled for most of a row
 - `one gene fewer: C4A joined to C4B` is a deletion from inside one gene to
   inside the next, with nothing put in
 

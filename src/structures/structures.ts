@@ -70,9 +70,11 @@ export interface RegionSpan extends ContigSpan {
  */
 export interface NotCounted {
   haplotypeName: string
-  // whether it goes from a place in the region to one past it on the other
-  // strand, as at the end of an inversion, which a wider region would show
-  atInversion: boolean
+  // `inversionEnd` where it goes from a place in the region to one past it on
+  // the other strand, which a wider region would show, and `unaligned` where it
+  // has about as much sequence in place of the region that the graph lacks,
+  // which may be the region turned round
+  because?: 'inversionEnd' | 'unaligned'
 }
 
 /**
@@ -385,13 +387,20 @@ function crossing(
 // The one jump that takes all of the region out of a contig with no pass through
 // it, or undefined where it goes over it more than once: it jumps over it twice
 // to the other strand where the region lies in an inversion, and more often only
-// where it is past it, or past its near copy, again
+// where it is past it, or past its near copy, again. One that has some of what
+// it jumps over elsewhere has it out of place, not gone, as those that go from
+// 40.7 to 68.2 Mb of chr9 in 341 kb have what is at 41.2 and 43.4 Mb
 function skipOf(over: readonly Departure[]) {
   const kinds = groupBy(over, departureKind)
   const [skip, ...more] = kinds.get('forward') ?? []
+  const switches = kinds.get('switch') ?? []
+  const gone = skip && departureSpan(skip)
+  const isGone = (pos: number) =>
+    gone !== undefined && pos > gone.start && pos < gone.end
   return more.length === 0 &&
     !kinds.has('back') &&
-    (kinds.get('switch')?.length ?? 0) <= 2
+    switches.length <= 2 &&
+    !switches.some(d => isGone(d.leavePos) || isGone(d.rejoinPos))
     ? skip
     : undefined
 }
@@ -476,13 +485,27 @@ function skipping(
   )
 }
 
-// Whether the graph has most of what a contig has in place of the region. An
-// inversion it did not align is left out of it as a deletion is, with sequence
-// it does not have in its place, so nothing here tells the two apart
-function isSeen({ steps, left, right }: Reading, { lengths }: Reference) {
+// How much of what a contig skips it has to have in place of it, in sequence the
+// graph lacks, for that to be what it skips: an inversion the graph did not align
+// is left out of it as a deletion is, and is about as long as what it turns
+// round. The 37.2 kb skipped at GSTT2B with 6 bp in place of it are gone
+const INSTEAD_SHARE = 1 / 4
+
+// Whether what a contig has in place of the region may be the region, in
+// sequence the graph lacks
+function isUnaligned(
+  { steps, left, right }: Reading,
+  { lengths }: Reference,
+  belowBp: number,
+) {
   const seen = steps.node.reduce((sum, n) => sum + lengths[n]!, 0)
   const own = right.own - left.own
-  return own - seen <= own / 2
+  const unseen = own - seen
+  return (
+    unseen >= belowBp &&
+    unseen > own / 2 &&
+    unseen >= INSTEAD_SHARE * (right.ref - left.ref)
+  )
 }
 
 type Kinded = Change & { kind: StructureVariantKind }
@@ -689,11 +712,13 @@ export function haplotypeStructures(
       const reading = skip
         ? skipping(skip, held, reference, numbers)
         : readings[0]
-      const isUnseen = skip !== undefined && !isSeen(reading!, reference)
+      const isUnseen =
+        skip !== undefined && isUnaligned(reading!, reference, belowBp)
       return {
         name,
         reading,
         jumps: skip ? [] : jumps,
+        isUnseen,
         // it is here and does not cross once: one here for less than the
         // threshold makes no difference
         isAstray:
@@ -779,13 +804,18 @@ export function haplotypeStructures(
       }
     } else if (haplotype !== haplotypeOf(first.path.name)) {
       const isHere = (bp: number) => bp > reference.start && bp < reference.end
+      const isEnd = (departed.get(haplotype) ?? []).some(
+        d =>
+          departureKind(d) === 'switch' &&
+          isHere(d.leavePos) !== isHere(d.rejoinPos),
+      )
       notCounted.push({
         haplotypeName: haplotype,
-        atInversion: (departed.get(haplotype) ?? []).some(
-          d =>
-            departureKind(d) === 'switch' &&
-            isHere(d.leavePos) !== isHere(d.rejoinPos),
-        ),
+        ...(isEnd
+          ? { because: 'inversionEnd' }
+          : read.some(({ isUnseen }) => isUnseen)
+            ? { because: 'unaligned' }
+            : {}),
       })
     }
   }

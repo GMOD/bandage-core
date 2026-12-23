@@ -9,6 +9,7 @@ import {
   partlyInserted,
   keepsGenes,
   stillThere,
+  unclearGenes,
 } from './geneEffect'
 import { genesOn, isWithin, overlapBp } from './geneSpans'
 import { adds, netBp } from './structures'
@@ -413,13 +414,15 @@ function figureOf(
   const genes = genesOn(given, s.refName).filter(g => overlapBp(g, s) > 0)
   const besides = x1 + 14
   const left = s.notCounted.length
-  const turned = s.notCounted.filter(({ atInversion }) => atInversion).length
   // those an inversion keeps out are not a sample of the rest either
-  const leftOut = `${left} ${turned > 0 && turned === left ? 'cannot be followed across the region, as' : 'cannot be followed across the region'}${
-    turned === 0
-      ? ''
-      : `${turned === left ? '' : `, ${turned} of them as`} an inversion ends here that a wider region may show`
-  }.`
+  const why = [
+    ['inversionEnd', 'an inversion ends here that a wider region may show'],
+    ['unaligned', 'they have sequence here that the graph lacks'],
+  ].flatMap(([because, words]) => {
+    const n = s.notCounted.filter(other => other.because === because).length
+    return n > 0 ? [`${n === left ? '' : `${n} `}as ${words}`] : []
+  })
+  const leftOut = `${left} cannot be followed across the region${why.map(words => `, ${words}`).join('')}.`
   // the few that can be followed are not a sample of the rest
   const isTold = s.haplotypes >= left
   const lower = isTold && left > 0 ? 17 : 0
@@ -588,9 +591,13 @@ function figureOf(
       // a longer one with no gene to show for it says what is in what it has
       // more of, which can be a copy the annotations do not tell apart
       const words =
-        genesSaid || net < s.belowBp
-          ? genesSaid
-          : partlyInserted(row.haplotypeNames, byHaplotype)
+        genesSaid ||
+        (net < s.belowBp
+          ? ''
+          : partlyInserted(row.haplotypeNames, byHaplotype)) ||
+        (held.length > 0
+          ? unclearGenes(row.haplotypeNames, haplotypeGenes)
+          : '')
       const { marks, lines } = rowMarks(held, y, scale, s)
       out.push(
         marks,

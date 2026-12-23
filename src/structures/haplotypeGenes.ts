@@ -1,6 +1,7 @@
 import { hasGeneSymbol } from '../genes/geneNames'
 import { groupBy, pushAll } from '../util/groups'
 import {
+  HARDLY,
   WHOLLY,
   codingBp,
   codingShareIn,
@@ -13,7 +14,12 @@ import {
 import { adds } from './structures'
 
 import type { GeneModel } from '../genes/genePins'
-import type { HaplotypeStructures, KeptSpan, RegionSpan } from './structures'
+import type {
+  HaplotypeStructures,
+  KeptSpan,
+  RegionSpan,
+  StructureVariant,
+} from './structures'
 import type { Span } from './walkChanges'
 
 /**
@@ -117,8 +123,12 @@ const tally = (names: readonly string[]) =>
     [...groupBy(names, name => name)].map(([name, all]) => [name, all.length]),
   )
 
+const sizeOf = (g: Span) => g.end - g.start
+
 // Where on a haplotype's contig the parts of a gene of the reference that it
-// has are, from the first to the last, and on which strand
+// has are, from the first to the last of those beside the longest and facing as
+// it does, and on which strand. An inversion that ends in the gene leaves the
+// rest of it past other genes, which are not where it is
 function placeOf(gene: GeneModel, kept: readonly KeptSpan[]) {
   const parts = kept.filter(k => overlapBp(gene, k) > 0)
   const main = parts.reduce<KeptSpan | undefined>(
@@ -133,7 +143,11 @@ function placeOf(gene: GeneModel, kept: readonly KeptSpan[]) {
       ? { start: k.contigStart + after, end: k.contigEnd - before }
       : { start: k.contigStart + before, end: k.contigEnd - after }
   }
-  const spans = parts.map(along)
+  const longest = main && along(main)
+  const spans = parts
+    .filter(k => k.reversed === main?.reversed)
+    .map(along)
+    .filter(p => longest && -overlapBp(p, longest) < sizeOf(gene))
   return (
     main && {
       start: spans.reduce((least, p) => Math.min(least, p.start), Infinity),
@@ -143,8 +157,6 @@ function placeOf(gene: GeneModel, kept: readonly KeptSpan[]) {
     }
   )
 }
-
-const sizeOf = (g: Span) => g.end - g.start
 
 // What one haplotype has of each of the reference's genes: how much of what it
 // codes, and what is annotated where it lies, on its strand. A gene over it on
@@ -169,25 +181,33 @@ function readGenes(
       gene,
       share: place?.share ?? 0,
       isAnnotated: over.length > 0,
-      // the names it goes by instead of its own, of genes about as long: one
-      // that lies in an intron of it is another gene
+      // those there instead of one of its own name, about as long: one that lies
+      // in an intron of it is another gene
       others: over.some(g => g.name === gene.name)
         ? []
-        : over
-            .filter(
-              g =>
-                overlapBp(g, place!) >=
-                MOSTLY * Math.max(sizeOf(g), sizeOf(place!)),
-            )
-            .map(g => g.name),
+        : over.filter(
+            g =>
+              overlapBp(g, place!) >=
+              MOSTLY * Math.max(sizeOf(g), sizeOf(place!)),
+          ),
     }
   })
 }
 
 type Reading = ReturnType<typeof readGenes>
 
-// The names that are counted together, each with any it goes by in a haplotype
-function linked(names: Iterable<string>, readings: Iterable<Reading>) {
+// The share of the haplotypes with a gene up to which a name it goes by in them
+// is a slip, unless the gene of that name codes for as many bases: DEFA4 is
+// where DEFA1 should be in one haplotype, and codes for 294 to its 285
+const RARELY = 1 / 100
+
+// The names that are counted together, each with any it goes by. `coding` is how
+// many bases the reference's gene of a name codes
+function linked(
+  names: Iterable<string>,
+  readings: readonly Reading[],
+  coding: ReadonlyMap<string, number>,
+) {
   const setOf = new Map<string, Set<string>>()
   const own = (name: string) => {
     const group = setOf.get(name) ?? new Set([name])
@@ -197,14 +217,21 @@ function linked(names: Iterable<string>, readings: Iterable<Reading>) {
   for (const name of names) {
     own(name)
   }
-  for (const reading of readings) {
-    for (const { gene, others } of reading) {
-      for (const other of others) {
-        const [a, b] = [own(gene.name), own(other)]
+  const annotated = readings.flat().filter(({ isAnnotated }) => isAnnotated)
+  for (const [{ name }, all] of groupBy(annotated, g => g.gene)) {
+    const called = tally(
+      all.flatMap(({ others }) => [...new Set(others.map(g => g.name))]),
+    )
+    for (const [other, haplotypes] of called) {
+      if (
+        haplotypes > RARELY * all.length ||
+        coding.get(name) === coding.get(other)
+      ) {
+        const [a, b] = [own(name), own(other)]
         if (a !== b) {
-          for (const name of b) {
-            a.add(name)
-            setOf.set(name, a)
+          for (const joined of b) {
+            a.add(joined)
+            setOf.set(joined, a)
           }
         }
       }
@@ -213,12 +240,16 @@ function linked(names: Iterable<string>, readings: Iterable<Reading>) {
   return [...new Set(setOf.values())]
 }
 
+interface Put extends Span {
+  variant: StructureVariant
+}
+
 interface Own {
   span: RegionSpan
   // the genes annotated in any of its stretch
   here: GeneModel[]
   // the sequence its variants put in
-  put: Span[]
+  put: Put[]
   // whether all of its variants end inside the region
   isInside: boolean
   reading: Reading
@@ -233,7 +264,25 @@ interface Group extends GeneGroup {
   // whether the reference has more than one or some haplotype has one in new
   // sequence, so that new sequence nothing is annotated in may hold one
   isRepeated: boolean
+  // how many each variant puts in: as many as more than a tenth of its carriers
+  // have annotated in it, where the others' annotations have holes
+  inVariant: ReadonlyMap<StructureVariant, number>
+  // the variants with none in what they put in, by the annotations of enough of
+  // their carriers and since it is not where the reference has one
+  without: ReadonlySet<StructureVariant>
 }
+
+// How many haplotypes have to have a stretch, and a tenth or fewer of them a gene
+// annotated in it, for none to be there. One alone can miss it, as 104 of 264 do
+// the BOLA2 that they have more of
+const ENOUGH = 10
+
+// How many genes of these names have an exon in a stretch
+const countIn = (
+  names: ReadonlySet<string>,
+  here: readonly GeneModel[],
+  stretch: Span,
+) => here.filter(g => names.has(g.name) && hasExonIn(g, stretch)).length
 
 function groupOf(
   names: ReadonlySet<string>,
@@ -251,6 +300,21 @@ function groupOf(
       g.strand === theirs[k]!.strand ? [g.start - theirs[k]!.start] : [],
     )
     .sort((a, b) => a - b)
+  const counted = [
+    ...groupBy(
+      owns.flatMap(({ here, put }) =>
+        put.map(p => ({ variant: p.variant, count: countIn(names, here, p) })),
+      ),
+      ({ variant }) => variant,
+    ),
+  ].map(([variant, all]) => {
+    const counts = all.map(({ count }) => count).sort((a, b) => b - a)
+    return {
+      variant,
+      carriers: counts.length,
+      most: counts[Math.floor(HARDLY * counts.length)]!,
+    }
+  })
   return {
     names: [
       ...known.filter(name => names.has(name)),
@@ -261,9 +325,18 @@ function groupOf(
     unit: steps[Math.floor(steps.length / 2)],
     isRepeated:
       theirs.length > 1 ||
-      owns.some(({ here, put }) =>
-        here.some(g => names.has(g.name) && put.some(p => hasExonIn(g, p))),
-      ),
+      owns.some(({ here, put }) => put.some(p => countIn(names, here, p) > 0)),
+    inVariant: new Map(counted.map(({ variant, most }) => [variant, most])),
+    without: new Set(
+      counted
+        .filter(
+          ({ variant, carriers, most }) =>
+            most === 0 &&
+            carriers >= ENOUGH &&
+            !theirs.some(g => codingShareIn(g, variant.copiedFrom) >= MOSTLY),
+        )
+        .map(({ variant }) => variant),
+    ),
   }
 }
 
@@ -273,9 +346,20 @@ function groupOf(
 // reference only as far as its walk lacks most of what they code, and more only
 // where one has an exon in sequence it has put in. What is put in can have holes
 // as well, one copy annotated of the two it holds, so where it may hold one the
-// number stands only if the haplotype's length is what that many copies make it
+// number stands only if the haplotype's length is what that many copies make it.
+// It may where nothing is annotated in it, and where others with the variant
+// have more in it: 160 of the 264 with 102 kb more at BOLA2B have a BOLA2
+// annotated there, and all of them have its sequence
 function copiesOf(
-  { names, usual, referenceCopies, unit, isRepeated }: Group,
+  {
+    names,
+    usual,
+    referenceCopies,
+    unit,
+    isRepeated,
+    inVariant,
+    without,
+  }: Group,
   { span, here, put, isInside, reading }: Own,
   region: Span,
 ): GroupCopies {
@@ -285,14 +369,24 @@ function copiesOf(
   )
   // one that runs on past the region can end up all in it in a haplotype
   const isCut = has.length < usual.length
-  const theirs = here.filter(({ name }) => names.includes(name))
+  const known = new Set(names)
+  // one in the place of a gene of another group is that gene, by a slip
+  const slips = new Set(
+    reading.flatMap(({ gene, others }) => (known.has(gene.name) ? [] : others)),
+  )
+  const theirs = here.filter(g => known.has(g.name) && !slips.has(g))
   const inNew = theirs.filter(g => put.some(p => hasExonIn(g, p)))
   const least = [...usual, ...theirs].reduce(
     (bp, g) => Math.min(bp, sizeOf(g)),
     Infinity,
   )
   const isUnread = put.some(
-    p => sizeOf(p) >= least && !here.some(g => hasExonIn(g, p)),
+    p =>
+      countIn(known, theirs, p) < inVariant.get(p.variant)! ||
+      (sizeOf(p) >= least &&
+        !here.some(g => hasExonIn(g, p)) &&
+        // in a repeat the length tells
+        (unit !== undefined || !without.has(p.variant))),
   )
   const lost = has.filter(({ share }) => share < MOSTLY).length
   const own =
@@ -390,7 +484,9 @@ export function haplotypeGenes(
         named,
         here,
         put: changes.flatMap(({ variant, stretch }) =>
-          adds(variant) ? [stretch] : [],
+          adds(variant)
+            ? [{ variant, start: stretch.start, end: stretch.end }]
+            : [],
         ),
         isInside: changes.every(({ variant }) => isWithin(variant, structures)),
         reading: readGenes(usual, here, kept),
@@ -407,6 +503,7 @@ export function haplotypeGenes(
       ),
     ],
     all.map(({ reading }) => reading),
+    codingByName,
   ).map(names => groupOf(names, usual, all, structures))
   const byHaplotype = new Map(
     [...owns].map(([haplotype, own]): [string, OwnGenes] => {
