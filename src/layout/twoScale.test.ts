@@ -2,6 +2,7 @@ import { gfaGraph } from '../gfa/gfaTables'
 import { layoutEngine } from '../layoutEngines'
 import { engineKey, forceLayout, loadGraph } from '../pipeline'
 import { polylinePx } from '../util/geometry'
+import { maxOf, minOf } from '../util/minMax'
 import { readAlongReference } from './referenceReading'
 import { twoScaleLayout } from './twoScale'
 
@@ -132,6 +133,37 @@ test('insertions small at the fit draw as open loops on a reference they do not 
     (_, i) => result.nodePositions[`r${i}+`]!,
   ).flat()
   expect(turning(before)).toBeGreaterThan(2 * turning(reference))
+})
+
+// An allele about as long as the reference it stands in for has no slack to
+// open with, and lay on that reference: C4A and C4B's 67 bp in place of 6.4 kb
+test('a small allele stands clear of the reference it stands in for, whatever its length', async () => {
+  const replaced = 6000
+  const alts = [1, 2500, 5000, 5900, 6100, 7000]
+  const reference = backbone([
+    ...alts.flatMap(() => [15_000, replaced]),
+    15_000,
+  ])
+  const graph = rgfa(
+    [...reference, ...alts.map((bp, i) => ({ id: `a${i}`, bp }))],
+    [
+      ...chain(reference.length),
+      ...alts.flatMap((_, i) => [`>r${2 * i} >a${i}`, `>a${i} >r${2 * i + 2}`]),
+    ],
+  )
+  const at = await drawn(graph)
+  const line = reference.flatMap(({ id }) => at[`${id}+`]!)
+  const px = polylinePx(line, 1, 1) / FIT.width
+  alts.forEach((bp, i) => {
+    const own = at[`r${2 * i + 1}+`]!
+    const width = polylinePx(own, 1, 1) / px
+    const alt = at[`a${i}+`]!
+    const height =
+      maxOf(
+        alt.map(p => minOf(own.map(q => Math.hypot(p.x - q.x, p.y - q.y)))),
+      ) / px
+    expect(height, `${bp} bp over ${width} px`).toBeGreaterThan(width / 5)
+  })
 })
 
 test('FMMM is handed the large pieces and the reference in chains, and no small piece', async () => {

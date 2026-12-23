@@ -16,6 +16,11 @@
   short. The stress placement hangs such pieces against a straight reference,
   and each is carried onto FMMM's curve, square to it, on the clearer side
   (`src/layout/twoScale.ts`).
+- A piece stands at least a quarter as high as the reference it reaches over is
+  long. The stress placement leaves one about as long as that reference lying on
+  it, and `clearOfReference`, which lifts it under the stress engine, does not
+  run here: C4A and C4B's 67 bp in place of 6.4 kb was drawn on GRCh38, as were
+  half the pieces over 4 px wide on 177 hosted views.
 - A piece that joins the reference backwards, or joins two contigs, stays with
   FMMM whatever its size.
 - A reference read off a path that passes a segment twice is laid out whole, as
@@ -31,6 +36,9 @@
 - **A 12 to 35 px spacer on each link of a piece with more than two feet**, for
   KIV-2's knot. 35 px took KIV-2 from 5 crossings to 1 and drew long grey arrows
   instead, and the drawing moved twice as far between seeds.
+
+- **At least 8 px of height for every piece**, however narrow: each variant a
+  few px wide drew as a spike on the reference.
 
 ## Consequences
 

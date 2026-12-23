@@ -33,6 +33,10 @@ const LOOP_WIDTH_SHARE = 1 / 2.2
 const CLEAR_PX = 8
 const OWN_FEET_PX = 14
 
+// How high a piece stands per unit of the reference it reaches over, as the
+// stress engine arches a deletion
+const ARCH_SHARE = 1 / 4
+
 interface Foot {
   // where along the reference, in drawn units, the piece joins it
   at: number
@@ -258,6 +262,26 @@ function piecesOff(
       },
     ]
   })
+}
+
+// A piece about as long as the reference it stands in for has no slack to open
+// with, and the stress placement leaves it lying there. Bowed to stand as high
+// as a deletion's arch over the same stretch, with its feet where they were. No
+// least height is asked of it, which drew each few px of variant as a spike
+function arched(lines: NodeSegment[][], { lo, hi }: Piece) {
+  const points = lines.flat()
+  const top = maxOf(points.map(p => Math.abs(p.y)))
+  const lift = (hi - lo) * ARCH_SHARE - top
+  if (lift <= 0) {
+    return lines
+  }
+  const side = points.reduce((sum, p) => sum + p.y, 0) < 0 ? -1 : 1
+  return lines.map(line =>
+    line.map(p => {
+      const t = Math.min(1, Math.max(0, (p.x - lo) / (hi - lo)))
+      return { x: p.x, y: p.y + side * lift * 4 * t * (1 - t) }
+    }),
+  )
 }
 
 // Whether a link reads on from one reference node to the next
@@ -526,11 +550,14 @@ export async function twoScaleLayout(
   const startsAt = spanOf(first).lo
   for (const piece of small.sort((a, b) => b.drawn - a.drawn)) {
     const track = tracks.get(piece.feet[0]!.refName)!
-    const flat = piece.nodes.map(n =>
-      placed[n.id]!.map(p => ({
-        x: p.x - origin.x + startsAt,
-        y: p.y - origin.y,
-      })),
+    const flat = arched(
+      piece.nodes.map(n =>
+        placed[n.id]!.map(p => ({
+          x: p.x - origin.x + startsAt,
+          y: p.y - origin.y,
+        })),
+      ),
+      piece,
     )
     const points = flat.flat()
     const across = maxOf(points.map(p => p.x)) - minOf(points.map(p => p.x))
