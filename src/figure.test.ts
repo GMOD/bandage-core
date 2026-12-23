@@ -5,6 +5,7 @@ import { FACET_TITLE_PX } from './facetGrid'
 import { figureSvg } from './figure'
 import { figureData } from './figureData'
 import { figureScene } from './figureScene'
+import { EXON_COLOR } from './genes/exonOutline'
 import { gfaGraph } from './gfa/gfaTables'
 import { tubeMapLayout } from './layout/tubeMapLayout'
 import { walkRows } from './layout/walkRows'
@@ -263,6 +264,36 @@ test('the ramp key names the sample and contig, or what the host says, over the 
       spec: { ...spec, labels: { reference: { value: 'hg38 chr6' } } },
     }),
   ).toContain('position on hg38 chr6')
+})
+
+test('genes.encoding.color draws and keys each gene in its own colour, over nodes of one colour as a fill and over the reference ramp as an outline', () => {
+  const drawn = (color: GraphSpec['nodes'], scaled: boolean) =>
+    figureSvg(graph, layout, {
+      spec: {
+        width: 600,
+        nodes: color,
+        genes: {
+          encoding: {
+            color: scaled
+              ? {
+                  field: 'gene',
+                  scale: { domain: ['GENE1'], range: ['#d62728'] },
+                  legend: { title: 'Operon' },
+                }
+              : { value: '#d62728' },
+          },
+        },
+      },
+      genes,
+    })
+  const plain = drawn({ encoding: { color: { value: '#cccccc' } } }, true)
+  expect(plain).toContain('stroke="rgba(214,39,40,1)"')
+  expect(plain).toContain('stroke="rgba(150,27,28,1)"')
+  expect(plain).not.toContain(EXON_COLOR)
+  expect(plain).toMatch(/Operon<\/[^]*>GENE1<\/text>/)
+  const ramp = drawn({ encoding: { color: { field: 'position' } } }, false)
+  expect(ramp).toContain('stroke="rgba(214,39,40,1)"')
+  expect(ramp).not.toContain('stroke="rgba(150,27,28,1)"')
 })
 
 test('genes outline their exons, are named under their pins and keyed', () => {

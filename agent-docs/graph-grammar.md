@@ -181,6 +181,8 @@ Auto-generated from the field tables in `spec.ts` and the reader's answer to eac
 | Sites | `count` | none: a column only |
 | Sites | `total` | none: a column only |
 | Threads | `count` | `threads.encoding.strokeWidth` |
+| Genes | `gene` | `genes.encoding.color` |
+| Genes | a column of `genes.data` | `genes.encoding.color` |
 | Rows and tubes | `walk` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` |
 | Rows and tubes | `sample` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` |
 | Rows and tubes | `haplotype` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color` |
@@ -716,6 +718,15 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   figureSvg and figureData alike (figureScene's shownGenes)
   - The list narrows the graph's pins and exon outlines and the gene boxes on
     the reference walk row together
+- **`genes.encoding.color`** colours a gene's stretch of node, never the node: a
+  node carries several genes and a gene several nodes, so no node field could
+  say it. The resolver fills the scale's type and scheme, and its domain waits
+  on the genes, which a host may hand over after it resolves the spec
+  (`geneColors` in `genes/geneColor.ts`)
+  - It fills only where the reference's nodes are one colour, which `rank` is
+    too, and outlines elsewhere, so no setting of it hides a node's colour or a
+    lifted walk's lane. That follows from the spec, not from the colours on
+    screen, so a pan or a zoom never turns a fill into an outline
 - **`genes.data.contigs`** names the gene source's sequence for each of the
   graph's contigs, `{ chr6: 'NC_000006.12' }`, whether the source is a file
   under `url` or a hub's assembly under `hubs` and `assembly`.

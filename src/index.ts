@@ -544,6 +544,8 @@ export {
   outlinedCopies,
 } from './genes/exonOutline'
 export type { ExonCut, ExonStretch } from './genes/exonOutline'
+export { geneColors } from './genes/geneColor'
+export type { GeneColors } from './genes/geneColor'
 export { genePins } from './genes/genePins'
 export { genesOverNode, hasGeneSymbol, namedGenePins } from './genes/geneNames'
 export type { NamedGenePin } from './genes/geneNames'

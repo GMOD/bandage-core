@@ -134,6 +134,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'genes.show': 'draws the genes `genes.data` names',
   'genes.copies':
     "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover",
+  'genes.encoding.color':
+    "each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset; gold outlines with the channel unset. A gene's stretch of node is filled with its colour inside a darker outline where the reference's nodes are one colour, as under `nodes.encoding.color.value` or `field: 'rank'`. By any other node field, with `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the nodes show, so the outline alone takes the colour. The shorter of two overlapping genes lies over the longer",
   'genes.encoding.strokeWidth':
     "the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink",
   'genes.encoding.opacity':
@@ -240,7 +242,7 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
     "the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both",
   value: 'one colour or amount for every mark',
   'scale.type':
-    "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+    "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
   'scale.domain':
     "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
   'scale.domainMin':
@@ -250,7 +252,7 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.reverse': 'turns the range round',
   'scale.names': "names the domain's values in order, in the key",
   'scale.scheme':
-    "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+    "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`; a gene's colour on an ordinal scale `random`",
   'scale.scheme.name': 'the scheme, where it is stated as an object',
   'scale.scheme.extent': 'the part of the scheme taken, from 0 to 1',
   'scale.range':
@@ -306,6 +308,9 @@ export const FIELD_KINDS: Readonly<Record<string, string>> = {
     'at each point along a site, the haplotypes whose allele is at least that long',
   'Sites: haplotypes': 'every haplotype through the site',
   'Threads: count': 'the haplotypes a thread stands for',
+  'Genes: gene': "the gene's name",
+  'Genes: genes.data':
+    "the attribute of that name on the gene's own row of a GFF3 or GTF file, or what a host reads off its track",
   'Rows and tubes: walk': "the walk's name",
   'Rows and tubes: sample': "the walk's sample, as its PanSN name gives it",
   'Rows and tubes: haplotype': "the walk's `sample#haplotype`",
@@ -336,7 +341,8 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     'a graph whose walks cross links with an overlap, as `L a + b + 55M` states: the shared sequence counts twice in lengths and positions along those walks',
   'fold-nothing':
     'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp; or an unroll step on a graph with reads',
-  'column-unheld': 'a node field no node of `data.nodes` has',
+  'column-unheld':
+    'a node field no node of `data.nodes` has, or a `genes.encoding.color.field` no gene read has',
   'walks-unloaded':
     'a node field of the one walk, sample or haplotype stepping on a node, on a cut that did not load every step of every walk',
   'column-shadowed':

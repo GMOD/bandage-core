@@ -1,5 +1,6 @@
 import { el, elOf } from '../el'
 import { walkLaneWidthPx } from '../nodeWidths'
+import { abgrToCssRgba, mixAbgr, packAbgr } from '../renderer/colorBits'
 import { LINE_CASING_PX } from '../renderer/walkLanes'
 import { polylinePx, svgPath } from '../util/geometry'
 import { groupBy, pushAll } from '../util/groups'
@@ -9,6 +10,7 @@ import type { El } from '../el'
 import type { RenderBatch } from '../renderer/types'
 import type { NodeSegment } from '../types'
 import type { AxisScale } from '../util/geometry'
+import type { GeneColors } from './geneColor'
 import type { GeneModel, GenePin } from './genePins'
 
 // Each exon outlined in the gene track's CDS colour: a rounded box round the
@@ -507,20 +509,29 @@ export function outlinedCopies<P extends Pick<GenePin, 'onReference'>>(
     : pins
 }
 
+const BLACK = packAbgr(0, 0, 0, 255)
+
+// The outline round a gene's fill: its colour, darkened
+export const geneRim = (ink: number) => mixAbgr(ink, BLACK, 0.3)
+
 /**
- * The gold outlines round `exonStretches` as an element tree
+ * The outlines round `exonStretches` as an element tree, gold unless `colors`
+ * gives each gene's
  *
  * The outlines over a `width` by `height` px drawing, as a mask cut from a wash
  * of the exon colour. `transform` takes paths in layout units to px, and their
  * strokes keep their px widths under it. `linePx` is the outline's line, as
  * `exonStretches` was given it, and `opacity` the wash's. Each of `cuts`,
  * exonCuts', is cut from the outlines, so a walk's line and its casing lie
- * over them unbroken.
+ * over them unbroken. Under `colors` each gene's stretches are outlined in its
+ * colour, or filled with it inside a darker line, the shorter gene over the
+ * longer where two overlap.
  *
  * @category Genes and variants
  */
 export function exonOutlineTree(
-  stretches: readonly Pick<ExonStretch, 'key' | 'd' | 'hole' | 'inner'>[],
+  stretches: readonly (Pick<ExonStretch, 'key' | 'd' | 'hole' | 'inner'> &
+    Partial<Pick<ExonStretch, 'gene'>>)[],
   o: {
     id: string
     width: number
@@ -529,11 +540,13 @@ export function exonOutlineTree(
     linePx?: number
     opacity?: number
     cuts?: readonly ExonCut[]
+    colors?: Pick<GeneColors, 'filled' | 'inkOf'>
   },
 ): El | undefined {
   if (stretches.length === 0) {
     return undefined
   }
+  const linePx = o.linePx ?? EXON_LINE_PX
   const stroke = (
     { hole }: (typeof stretches)[number],
     d: string,
@@ -549,52 +562,69 @@ export function exonOutlineTree(
       'stroke-linejoin': 'round',
       'vector-effect': o.transform ? 'non-scaling-stroke' : undefined,
     })
+  const rim = (s: (typeof stretches)[number], color: string) =>
+    stroke(s, s.d, color, s.inner + 2 * linePx)
+  const inside = (s: (typeof stretches)[number], color: string) => {
+    const d = s.hole ?? s.d
+    return d ? [stroke(s, d, color, s.inner)] : []
+  }
+  const wash = { width: o.width, height: o.height }
+  const opacity = o.opacity === 1 ? undefined : o.opacity
+  const { colors } = o
+  const inked = colors
+    ? stretches
+        .flatMap(s => (s.gene ? [{ s, gene: s.gene }] : []))
+        .toSorted(
+          (a, b) => b.gene.end - b.gene.start - (a.gene.end - a.gene.start),
+        )
+        .flatMap(({ s, gene }) => {
+          const ink = colors.inkOf(gene)
+          return colors.filled
+            ? [
+                rim(s, abgrToCssRgba(geneRim(ink))),
+                ...inside(s, abgrToCssRgba(ink)),
+              ]
+            : [rim(s, abgrToCssRgba(ink))]
+        })
+    : []
   return el(
     'g',
     {},
     el(
       'mask',
-      {
-        id: o.id,
-        maskUnits: 'userSpaceOnUse',
-        x: 0,
-        y: 0,
-        width: o.width,
-        height: o.height,
-      },
-      elOf(
-        'g',
-        { transform: o.transform },
-        stretches
-          .map(s =>
-            stroke(s, s.d, '#fff', s.inner + 2 * (o.linePx ?? EXON_LINE_PX)),
-          )
-          .concat(
-            stretches.flatMap(s => {
-              const d = s.hole ?? s.d
-              return d ? [stroke(s, d, '#000', s.inner)] : []
-            }),
-            (o.cuts ?? []).map(c =>
-              el('path', {
-                d: c.d,
-                fill: 'none',
-                stroke: '#000',
-                'stroke-width': c.width,
-                'stroke-linecap': 'round',
-                'stroke-linejoin': 'round',
-                'vector-effect': o.transform ? 'non-scaling-stroke' : undefined,
-              }),
-            ),
-          ),
-      ),
+      { id: o.id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, ...wash },
+      colors?.filled && el('rect', { ...wash, fill: '#fff' }),
+      elOf('g', { transform: o.transform }, [
+        ...(colors?.filled
+          ? []
+          : [
+              ...stretches.map(s => rim(s, '#fff')),
+              ...stretches.flatMap(s => inside(s, '#000')),
+            ]),
+        ...(o.cuts ?? []).map(c =>
+          el('path', {
+            d: c.d,
+            fill: 'none',
+            stroke: '#000',
+            'stroke-width': c.width,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            'vector-effect': o.transform ? 'non-scaling-stroke' : undefined,
+          }),
+        ),
+      ]),
     ),
-    el('rect', {
-      width: o.width,
-      height: o.height,
-      fill: EXON_COLOR,
-      'fill-opacity':
-        o.opacity === undefined || o.opacity === 1 ? undefined : o.opacity,
-      mask: `url(#${o.id})`,
-    }),
+    colors
+      ? el(
+          'g',
+          { mask: `url(#${o.id})`, opacity },
+          elOf('g', { transform: o.transform }, inked),
+        )
+      : el('rect', {
+          ...wash,
+          fill: EXON_COLOR,
+          'fill-opacity': opacity,
+          mask: `url(#${o.id})`,
+        }),
   )
 }

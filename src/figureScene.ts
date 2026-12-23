@@ -76,6 +76,7 @@ function figureFallbacks(
 ) {
   const facetField = stated.facet?.field
   const genes = o.genes?.map(gene => gene.name)
+  const colorField = stated.genes?.encoding?.color?.field
   const autoFold = (stated.transform ?? []).findIndex(
     step => step.type === 'fold' && step.threshold === 'auto',
   )
@@ -97,6 +98,19 @@ function figureFallbacks(
             'genes.data.names',
             'needs-genes',
             'picks among the genes a figure is handed beside its spec, and it was handed none',
+          ),
+        ]
+      : []),
+    ...(colorField !== undefined &&
+    colorField !== 'gene' &&
+    genes !== undefined &&
+    !o.genes?.some(gene => gene.fields?.[colorField] !== undefined)
+      ? [
+          fallbackOf(
+            stated,
+            'genes.encoding.color.field',
+            'column-unheld',
+            `names ${colorField}, which no gene read has, so every gene draws as one with no value`,
           ),
         ]
       : []),

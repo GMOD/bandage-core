@@ -40,7 +40,7 @@ test("genesFromGff3Lines merges a RefSeq gene's transcripts' exons", () => {
     gff('chr6', 'transcript', 131, 400, '-', 'ID=NM_2;Parent=LPA;gene_id=LPA'),
     gff('chr6', 'exon', 131, 200, '-', 'ID=e3;Parent=NM_2;gene_id=LPA'),
   ])
-  expect(genes).toEqual([
+  expect(genes).toMatchObject([
     {
       name: 'LPA',
       refName: 'chr6',
@@ -65,7 +65,7 @@ test('genesFromGff3Lines climbs Parent to the gene and names it by Name', () => 
     '##FASTA',
     gff('1', 'gene', 201, 250, '+', 'ID=gene:G3'),
   ])
-  expect(genes).toEqual([
+  expect(genes).toMatchObject([
     {
       name: 'ABC;1',
       refName: '1',
@@ -134,7 +134,7 @@ test('genesFromGff3Lines spans every row of a gene that gene_id alone groups', (
     gff('chr1', 'exon', 101, 200, '+', 'gene_id=G1;gene_name=ABC'),
     gff('chr1', 'exon', 801, 900, '+', 'gene_id=G1;gene_name=ABC'),
   ])
-  expect(genes).toEqual([
+  expect(genes).toMatchObject([
     {
       name: 'ABC',
       refName: 'chr1',
@@ -171,7 +171,7 @@ test("genesFromText reads a GENCODE GTF's quoted attributes as one gene", () => 
       gtf('exon', 501, 600, 'ENST2'),
     ].join('\n'),
   )
-  expect(genes).toEqual([
+  expect(genes).toMatchObject([
     {
       name: 'ABC',
       refName: 'chr1',
@@ -314,7 +314,7 @@ test('genesFromBed reads blocks and merges rows that share a name', () => {
       '',
     ].join('\n'),
   )
-  expect(genes).toEqual([
+  expect(genes).toMatchObject([
     {
       name: 'G',
       refName: 'chr6',
@@ -365,4 +365,16 @@ test('genesFromText reads a GTF file under gtf as it does under gff3', () => {
   expect(read.map(g => g.name)).toEqual(['ALPHA'])
   expect(read[0]?.exons).toHaveLength(2)
   expect(read).toEqual(genesFromText(file, 'gff3'))
+})
+
+test('a gene keeps the attributes of its own row, which genes.encoding.color may name', () => {
+  const [gene] = genesFromGff3Lines([
+    gff('chr1', 'gene', 101, 900, '+', 'ID=g1;Name=ABC;gene_biotype=lncRNA'),
+    gff('chr1', 'exon', 101, 200, '+', 'Parent=g1;gene_biotype=other'),
+  ])
+  expect(gene!.fields).toEqual({
+    ID: 'g1',
+    Name: 'ABC',
+    gene_biotype: 'lncRNA',
+  })
 })

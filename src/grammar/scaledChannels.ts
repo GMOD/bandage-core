@@ -66,6 +66,7 @@ export function scaledChannels(spec: GraphSpec<string>): ScaledChannel[] {
       field => (field === 'count' ? 'linear' : 'ordinal'),
     ],
     ['tubes.encoding.strokeWidth', tubes?.strokeWidth, () => 'linear'],
+    ['genes.encoding.color', spec.genes?.encoding?.color, () => 'ordinal'],
     ...(spec.walks ?? []).map(
       (walk, i) =>
         [

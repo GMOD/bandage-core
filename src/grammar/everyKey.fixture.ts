@@ -91,6 +91,7 @@ export const GENES: GeneModel[] = [
       { start: 200, end: 900 },
       { start: 3100, end: 3800 },
     ],
+    fields: { score: '1', biotype: 'coding' },
   },
   // a copy on t, the 1 bp node h1#1 takes for s, so genes.copies has a copy
   // off the reference to leave unoutlined
@@ -101,6 +102,7 @@ export const GENES: GeneModel[] = [
     end: 1001,
     strand: 1,
     exons: [{ start: 1000, end: 1001 }],
+    fields: { score: '3' },
   },
 ]
 
@@ -367,6 +369,7 @@ export const TEXTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
     NODE_FIELDS.filter(field => field !== 'lifted'),
   ],
   [/^labels\.nodes\.field$/, ['node', 'length']],
+  [/^genes\.encoding\.color\.field$/, ['gene', 'score', 'biotype']],
   [
     /^data\.region$/,
     ['chr:1000-3000', 'chr11:5226000-5227500', 'chr1:1000-2000'],

@@ -547,6 +547,60 @@ describe('exonOutlineTree', () => {
   })
 })
 
+describe("exonOutlineTree in the genes' own colours", () => {
+  const gene = (name: string, end: number) => ({
+    ...pin([]).gene,
+    name,
+    end,
+  })
+  const inks = { short: 0xff0000ff, long: 0xffff0000 }
+  const inkOf = ({ name }: { name: string }) =>
+    name === 'short' ? inks.short : inks.long
+  const stretches = [
+    { key: 's', d: 'M4,0L6,0', inner: 8, gene: gene('short', 10) },
+    { key: 'l', d: 'M0,0L10,0', inner: 8, gene: gene('long', 100) },
+  ]
+  const drawn = (filled: boolean, o = {}) =>
+    serializeEl(
+      exonOutlineTree(stretches, {
+        id: 'm',
+        width: 100,
+        height: 50,
+        colors: { filled, inkOf },
+        ...o,
+      })!,
+    )
+
+  it('fills each stretch inside a darker line, the shorter gene last', () => {
+    const svg = drawn(true)
+    const at = [
+      'd="M0,0L10,0" fill="none" stroke="rgba(0,0,179,1)" stroke-width="12"',
+      'd="M0,0L10,0" fill="none" stroke="rgba(0,0,255,1)" stroke-width="8"',
+      'd="M4,0L6,0" fill="none" stroke="rgba(179,0,0,1)" stroke-width="12"',
+      'd="M4,0L6,0" fill="none" stroke="rgba(255,0,0,1)" stroke-width="8"',
+    ].map(path => svg.indexOf(path))
+    expect(at).not.toContain(-1)
+    expect(at).toEqual(at.toSorted((a, b) => a - b))
+    expect(svg).not.toContain(EXON_COLOR)
+  })
+
+  it('outlines alone keep the node clear', () => {
+    const svg = drawn(false)
+    expect(svg).toContain('stroke="#000" stroke-width="8"')
+    expect(svg).toContain('stroke="rgba(255,0,0,1)" stroke-width="12"')
+    expect(svg).not.toContain('stroke="rgba(255,0,0,1)" stroke-width="8"')
+  })
+
+  it("lets a walk's line run on over a fill, and fades all as one", () => {
+    const svg = drawn(true, {
+      cuts: [{ d: 'M0,1L10,1', width: 3 }],
+      opacity: 0.5,
+    })
+    expect(svg).toMatch(/<mask.*d="M0,1L10,1"[^>]*stroke="#000".*<\/mask>/)
+    expect(svg).toContain('mask="url(#m)" opacity="0.5"')
+  })
+})
+
 describe('outlinedCopies', () => {
   const on = pin([{ nodeId: 'a+', d: 'M0,0L10,0', stretches: [] }])
   const off = { ...on, onReference: false }

@@ -331,7 +331,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -373,7 +373,7 @@
                       "items": { "type": "string", "minLength": 1 }
                     },
                     "scheme": {
-                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`; a gene's colour on an ordinal scale `random`",
                       "anyOf": [
                         {
                           "enum": [
@@ -492,7 +492,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -595,7 +595,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["log", "linear", "identity"]
                     },
                     "domain": {
@@ -655,7 +655,7 @@
                       "type": "object",
                       "properties": {
                         "type": {
-                          "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                          "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                           "enum": [
                             "ordinal",
                             "linear",
@@ -780,7 +780,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -822,7 +822,7 @@
                       "items": { "type": "string", "minLength": 1 }
                     },
                     "scheme": {
-                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`; a gene's colour on an ordinal scale `random`",
                       "anyOf": [
                         {
                           "enum": [
@@ -929,7 +929,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -1028,7 +1028,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -1140,7 +1140,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -1377,6 +1377,161 @@
         "encoding": {
           "type": "object",
           "properties": {
+            "color": {
+              "description": "each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset; gold outlines with the channel unset. A gene's stretch of node is filled with its colour inside a darker outline where the reference's nodes are one colour, as under `nodes.encoding.color.value` or `field: 'rank'`. By any other node field, with `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the nodes show, so the outline alone takes the colour. The shorter of two overlapping genes lies over the longer",
+              "type": "object",
+              "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "string",
+                  "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "enum": [
+                        "ordinal",
+                        "linear",
+                        "log",
+                        "sqrt",
+                        "threshold",
+                        "identity"
+                      ]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "minLength": 1 },
+                          { "type": "number" }
+                        ]
+                      }
+                    },
+                    "domainMin": {
+                      "description": "a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range",
+                      "type": "number"
+                    },
+                    "domainMax": {
+                      "description": "a continuous domain's top",
+                      "type": "number"
+                    },
+                    "domainMid": {
+                      "description": "the value a ramp's middle stop sits at",
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "description": "turns the range round",
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "description": "names the domain's values in order, in the key",
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "scheme": {
+                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`; a gene's colour on an ordinal scale `random`",
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "rainbow",
+                            "wheel",
+                            "random",
+                            "rank",
+                            "depth",
+                            "length",
+                            "grey",
+                            "blue",
+                            "red",
+                            "purple",
+                            "green",
+                            "orange"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "description": "the scheme, where it is stated as an object",
+                              "enum": [
+                                "rainbow",
+                                "wheel",
+                                "random",
+                                "rank",
+                                "depth",
+                                "length",
+                                "grey",
+                                "blue",
+                                "red",
+                                "purple",
+                                "green",
+                                "orange"
+                              ]
+                            },
+                            "extent": {
+                              "description": "the part of the scheme taken, from 0 to 1",
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "required": ["name"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                      }
+                    },
+                    "unknown": {
+                      "description": "a value outside the domain",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    },
+                    "invalid": {
+                      "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                      "type": "string",
+                      "$comment": "a colour as #rrggbb, rgb() or hsl(), which the reader checks"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "legend": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "description": "names the channel's one key entry, or heads its several",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "descending": {
+                      "description": "lists the key's entries highest first",
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "not": { "required": ["field", "value"] }
+            },
             "strokeWidth": {
               "description": "the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink",
               "type": "object",
@@ -1537,7 +1692,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["log", "linear"]
                     },
                     "range": {
@@ -1608,7 +1763,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": [
                         "ordinal",
                         "linear",
@@ -1645,7 +1800,7 @@
                       "type": "boolean"
                     },
                     "scheme": {
-                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                      "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`; a gene's colour on an ordinal scale `random`",
                       "anyOf": [
                         {
                           "enum": [
@@ -1742,7 +1897,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                      "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["linear", "log"]
                     },
                     "domain": {
@@ -1819,7 +1974,7 @@
                     "type": "object",
                     "properties": {
                       "type": {
-                        "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
+                        "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                         "enum": [
                           "ordinal",
                           "linear",
@@ -1861,7 +2016,7 @@
                         "items": { "type": "string", "minLength": 1 }
                       },
                       "scheme": {
-                        "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`",
+                        "description": "a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`; a gene's colour on an ordinal scale `random`",
                         "anyOf": [
                           {
                             "enum": [

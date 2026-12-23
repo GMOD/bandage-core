@@ -7,6 +7,7 @@ import { gfaFigureData } from '../../src/figureData.ts'
 import { MARK_KINDS } from '../../src/grammar/descriptions.ts'
 import { readGraphSpec, specPaths } from '../../src/grammar/read.ts'
 import {
+  GENE_FIELDS,
   LANE_FIELDS,
   LINK_FIELDS,
   NODE_FIELDS,
@@ -40,6 +41,7 @@ const ROW_NAMES = [
   'Lanes',
   'Sites',
   'Threads',
+  'Genes',
   'Rows and tubes',
 ] as const
 
@@ -51,6 +53,7 @@ const FIELDS: Record<Rows, readonly string[]> = {
   Lanes: LANE_FIELDS,
   Sites: SITE_FIELDS,
   Threads: THREAD_FIELDS,
+  Genes: GENE_FIELDS,
   'Rows and tubes': TUBE_FIELDS,
 }
 
@@ -64,6 +67,7 @@ const ROWS_OF_PART: Record<string, Rows | undefined> = {
   'walks[]': 'Lanes',
   sites: 'Sites',
   threads: 'Threads',
+  genes: 'Genes',
   tubes: 'Rows and tubes',
   facet: 'Rows and tubes',
   'labels.loops': 'Rows and tubes',
@@ -72,6 +76,7 @@ const ROWS_OF_PART: Record<string, Rows | undefined> = {
 
 const TABLES: readonly { name: string; rows: Rows; data: object }[] = [
   { name: 'data.nodes', rows: 'Nodes', data: { nodes: { url: 'nodes.tsv' } } },
+  { name: 'genes.data', rows: 'Genes', data: {} },
   {
     name: 'data.samples',
     rows: 'Rows and tubes',

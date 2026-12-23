@@ -234,6 +234,7 @@ export function genesFromGff3Lines(lines: Iterable<string>): GeneModel[] {
         : transcribed
           ? mergedIntervals(coding)
           : [{ start, end }],
+      fields: Object.fromEntries(a),
     })
   }
   return genes
@@ -243,9 +244,9 @@ export function genesFromGff3Lines(lines: Iterable<string>): GeneModel[] {
 // gene's
 // transcripts merge, and its copies down the contig stay apart, so an amylase
 // haplotype's two AMY1C copies 58 kb apart are two genes
-export function mergeOverlappingByName(genes: GeneModel[]) {
-  const out: GeneModel[] = []
-  const open = new Map<string, GeneModel>()
+export function mergeOverlappingByName<G extends GeneModel>(genes: G[]) {
+  const out: G[] = []
+  const open = new Map<string, G>()
   for (const g of [...genes].sort((a, b) => a.start - b.start)) {
     const key = `${g.refName}\t${g.strand}\t${g.name}`
     const last = open.get(key)

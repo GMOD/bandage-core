@@ -17,6 +17,9 @@ export interface GeneModel {
   end: number
   strand: number
   exons: { start: number; end: number }[]
+  // the attributes genes.encoding.color may name: its own row's in a GFF3 or
+  // GTF file, or what a host reads off its track
+  fields?: Readonly<Record<string, string>>
 }
 
 // A gene drawn onto the graph: its exons as stretches of the nodes that carry

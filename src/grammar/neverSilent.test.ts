@@ -73,16 +73,22 @@ const RICH = [
   'W\th8\t1\tchr\t0\t3500\t>a>c>d>f',
 ].join('\n')
 
-const gene = (name: string, start: number, end: number): GeneModel => ({
+const gene = (
+  name: string,
+  start: number,
+  end: number,
+  score: string,
+): GeneModel => ({
   name,
   refName: 'ref#0#chr',
   start,
   end,
   strand: 1,
   exons: [{ start, end }],
+  fields: { score },
 })
 
-const GENES = [gene('TOY1', 200, 3800), gene('TOY2', 4400, 5200)]
+const GENES = [gene('TOY1', 200, 3800, '1'), gene('TOY2', 4400, 5200, '3')]
 
 const FIGURE_MODES = ['force', 'anchored', 'ordered', 'samplerows'] as const
 
@@ -184,7 +190,7 @@ const sameValue = (a: unknown, b: unknown) =>
 
 const statedPath = (path: string) => path.replaceAll('[]', '[0]')
 
-const PREFERRED_FIELDS = ['depth', 'count', 'progress', 'reaching']
+const PREFERRED_FIELDS = ['depth', 'count', 'progress', 'reaching', 'score']
 
 function channelBase(p: SpecPath) {
   const channel = channelOf(p.path)
@@ -358,9 +364,14 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, no loop or length is written',
   },
   {
-    keys: /^genes\.(copies|encoding\.(strokeWidth|opacity)\.value)$/,
+    keys: /^genes\.(copies|encoding\.(color\..*|(strokeWidth|opacity)\.value))$/,
     when: without('genes'),
     why: 'styles the exon outlines, and no genes were handed',
+  },
+  {
+    keys: /^genes\.encoding\.color\.scale\.type$/,
+    when: stating('ordinal'),
+    why: "the default: a gene's colour is a class per value",
   },
   {
     keys: /^genes\.copies$/,

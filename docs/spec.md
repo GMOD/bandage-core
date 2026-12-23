@@ -141,6 +141,7 @@ genes:
     track: a string
   copies: "all" | "reference" = "all"
   encoding:
+    color: channel
     strokeWidth: channel = {"value":2}
     opacity: channel = {"value":1}
 repeats:
@@ -355,6 +356,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `genes.data.contigs` | an object whose values are each a string |  | **Host:** the gene source's name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }` |
 | `genes.data.track` | a string |  | **Host:** the track a host reads genes from |
 | `genes.copies` | `all`, `reference` | `all` | the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover |
+| `genes.encoding.color` | a channel; see [Channels](#channels) |  | each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset; gold outlines with the channel unset. A gene's stretch of node is filled with its colour inside a darker outline where the reference's nodes are one colour, as under `nodes.encoding.color.value` or `field: 'rank'`. By any other node field, with `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the nodes show, so the outline alone takes the colour. The shorter of two overlapping genes lies over the longer |
 | `genes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"value":2}` | the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink |
 | `genes.encoding.opacity` | a channel; see [Channels](#channels) | `{"value":1}` | the opacity of the exon outlines, from 0 to 1, so they recede behind the nodes and walks |
 
@@ -491,6 +493,7 @@ lists them.
 | `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `links.encoding.opacity` | `depth`, `haplotypes`, `skipped` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `deletions.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
+| `genes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
 | `genes.encoding.strokeWidth` |  | a number of 0 or more |  |  |
 | `genes.encoding.opacity` |  | a number from 0 to 1 |  |  |
 | `sites.encoding.strokeWidth` | `reaching`, `haplotypes` |  |  |  |
@@ -515,14 +518,14 @@ nothing, and is refused.
 | --- | --- | --- |
 | `field` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `count`, `walk`, `pass`, `progress`, `position`, `sample`, `haplotype`, or a string | the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both |
 | `value` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | one colour or amount for every mark |
-| `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is |
+| `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype`, a `data.nodes` column of text and any field of a gene, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is |
 | `scale.domain` | a list, each a string or a number, or 0 then a number above 0 | an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log` |
 | `scale.domainMin` | a number | a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range |
 | `scale.domainMax` | a number | a continuous domain's top |
 | `scale.domainMid` | a number | the value a ramp's middle stop sits at |
 | `scale.reverse` | true or false | turns the range round |
 | `scale.names` | a list, each a string | names the domain's values in order, in the key |
-| `scale.scheme` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`, or an object of the keys below | a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random` |
+| `scale.scheme` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`, or an object of the keys below | a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, each a ramp from light to dark: `grey`, grey to black; `blue`, cyan to navy; `red`, yellow to red; `purple`, pink to plum; `green`, lime to forest green; `orange`, peach to rust. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random`; a gene's colour on an ordinal scale `random` |
 | `scale.scheme.name` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`; required | the scheme, where it is stated as an object |
 | `scale.scheme.extent` | two values, each a number from 0 to 1 | the part of the scheme taken, from 0 to 1 |
 | `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or 0 then a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them |
@@ -575,6 +578,8 @@ above 1.
 | `reaching` | `sites.encoding.strokeWidth`, `sites.encoding.lightness` | at each point along a site, the haplotypes whose allele is at least that long |
 | `haplotypes` | `sites.encoding.strokeWidth` | every haplotype through the site |
 | `count` | `threads.encoding.strokeWidth` | the haplotypes a thread stands for |
+| `gene` | `genes.encoding.color` | the gene's name |
+| a column of `genes.data` | `genes.encoding.color` | the attribute of that name on the gene's own row of a GFF3 or GTF file, or what a host reads off its track |
 | `walk` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` | the walk's name |
 | `sample` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` | the walk's sample, as its PanSN name gives it |
 | `haplotype` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color` | the walk's `sample#haplotype` |
@@ -683,7 +688,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `gene-unmatched` | `unhonoured` | a `genes.data.names` name no gene read has |
 | `overlaps-ignored` | `unhonoured` | a graph whose walks cross links with an overlap, as `L a + b + 55M` states: the shared sequence counts twice in lengths and positions along those walks |
 | `fold-nothing` | `unhonoured` | a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp; or an unroll step on a graph with reads |
-| `column-unheld` | `unhonoured` | a node field no node of `data.nodes` has |
+| `column-unheld` | `unhonoured` | a node field no node of `data.nodes` has, or a `genes.encoding.color.field` no gene read has |
 | `walks-unloaded` | `unhonoured` | a node field of the one walk, sample or haplotype stepping on a node, on a cut that did not load every step of every walk |
 | `column-shadowed` | `unhonoured` | a column of `data.nodes` named as one of the grammar's node fields, which stands in for it in a channel and the node tables |
 | `no-walks` | `unhonoured` | widths by walks in a graph without walks |

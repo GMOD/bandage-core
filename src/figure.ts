@@ -15,6 +15,7 @@ import {
   exonStretches,
   outlinedCopies,
 } from './genes/exonOutline'
+import { geneColors } from './genes/geneColor'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { graphSpecOf } from './grammar/read'
@@ -267,7 +268,7 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
     case 'tube':
       return `<g transform="translate(0 9)">${motifSvg(keyMotif(swatch))}</g>`
     case 'outline':
-      return `<rect x="1" y="4" width="${SWATCH_PX - 2}" height="10" rx="4" fill="none" ${inkAttrs('stroke', swatch.ink)} stroke-width="2"/>`
+      return `<rect x="1" y="4" width="${SWATCH_PX - 2}" height="10" rx="${swatch.fill === undefined ? 4 : 0}" ${swatch.fill === undefined ? 'fill="none"' : inkAttrs('fill', swatch.fill)} ${inkAttrs('stroke', swatch.ink)} stroke-width="2"/>`
     case 'halo':
       return `<line y1="9" y2="9" x1="5" x2="13" ${inkAttrs('stroke', swatch.ink)} stroke-opacity="0.35" stroke-width="8" stroke-linecap="round"/>`
     case 'threads':
@@ -531,6 +532,7 @@ export function figureSvg(
         )
       : []
   const outlineStyle = exonOutlineStyle(spec.genes)
+  const colors = geneColors(spec, genes, !!lift || !!facets)
   const legend = spec.legend
   const keyShown = legend?.show !== false
   const keyCorner = legend?.placement === 'corner'
@@ -587,8 +589,8 @@ export function figureSvg(
       d => screenPath(d, t),
       notDrawn,
       // round ends as wide as a band of lanes would run an outline over the
-      // exons either side, so there it ends flat
-      drawnInk.maxHalfWidthPx > contigThickness ? t : undefined,
+      // exons either side, so there it ends flat, as a colour does at its gene's
+      colors || drawnInk.maxHalfWidthPx > contigThickness ? t : undefined,
       outlineStyle.linePx,
     )
     const outlines = exonOutlineTree(stretches, {
@@ -596,6 +598,7 @@ export function figureSvg(
       width: w,
       height: h,
       ...outlineStyle,
+      colors,
       cuts: exonCuts(
         batch,
         stretches,
@@ -910,6 +913,7 @@ export function figureSvg(
           shown,
         ),
         genePins: pins,
+        geneColors: colors,
         halos,
         unlabelled: labels?.unlabelled,
         genesNamed: labels?.genesNamed,

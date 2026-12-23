@@ -10,7 +10,8 @@ import {
   lineDeletionKey,
   openSkipKey,
 } from './deletionEdges'
-import { EXON_COLOR } from './genes/exonOutline'
+import { EXON_COLOR, geneRim } from './genes/exonOutline'
+import { geneValue } from './genes/geneColor'
 import { offPathText } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
 import { LINK_ACCESSORS, NODE_ACCESSORS, nodeValue } from './grammar/fields'
@@ -93,7 +94,8 @@ import { piecesKey, rangeText, walkKey } from './walkKey'
 
 import type { KeyMedium, KeyedAbridged } from './abridgedKey'
 import type { ExonStretch } from './genes/exonOutline'
-import type { GenePin } from './genes/genePins'
+import type { GeneColors } from './genes/geneColor'
+import type { GeneModel, GenePin } from './genes/genePins'
 import type { FieldValue } from './grammar/scale'
 import type {
   ChannelLegend,
@@ -146,7 +148,8 @@ export type GraphKeySwatch =
   // a skip's stroke over the reference nodes it passes, or a line leaving
   // its node for sequence outside the region (renderer/keyMotifs.ts)
   | KeyMotifSwatch
-  | { kind: 'outline'; ink: number }
+  // a gene's outline, `fill` where its stretch of node is filled
+  | { kind: 'outline'; ink: number; fill?: number }
   | { kind: 'halo'; ink: number }
   // a lane's threads side by side, one per pass through a node
   | { kind: 'threads'; ink: number }
@@ -578,6 +581,8 @@ export interface GraphKeyOptions {
   // the exon outlines drawn, exonStretches of the pins, which the key's exon
   // row is read off in place of every exon the pins lay out
   exons?: readonly Pick<ExonStretch, 'gene' | 'nodeId' | 'stretches'>[]
+  // the genes' colours, geneColors' of the spec; gold outlines where absent
+  geneColors?: GeneColors
   // where the genes came from, named after their outline's entry
   genesFrom?: string
   // the halos drawn, each keyed where a node it rings is drawn in the view
@@ -785,6 +790,53 @@ function genesNamedUnder(
     : under === ''
       ? {}
       : { under }
+}
+
+// The gene marks' rows: the outline and what it is round, and where a field
+// colours the genes a mark per class under them, or one in a few of their inks
+// where there are more classes than a key lists
+function geneEntries(
+  genes: readonly GeneModel[],
+  text: string,
+  colors: GeneColors | undefined,
+  named: Pick<GraphKeyEntry, 'under' | 'reserved'>,
+): GraphKeyEntry[] {
+  const mark = (ink: number): GraphKeySwatch =>
+    colors?.filled
+      ? { kind: 'outline', ink: geneRim(ink), fill: ink }
+      : { kind: 'outline', ink }
+  const channel = colors?.channel
+  const field = channel?.field
+  const title = channel?.legend?.title
+  if (!colors || !channel || field === undefined) {
+    const ink = colors ? colors.inkAt(undefined) : EXON_INK
+    return [{ key: 'exon', text: title ?? text, swatch: mark(ink), ...named }]
+  }
+  const byField = `${text}, by ${field === 'gene' ? 'name' : field}`
+  const values = genes.map(gene => geneValue(gene, field))
+  const chips = classedEntries(
+    'gene-color',
+    '',
+    field,
+    channel,
+    values,
+    colors.inkAt,
+  )
+    ?.slice(1)
+    .map(e =>
+      e.swatch?.kind === 'chip' ? { ...e, swatch: mark(e.swatch.ink) } : e,
+    )
+  const inks = [...new Set(genes.map(colors.inkOf))].slice(0, HASHED_BANDS)
+  return chips
+    ? [{ key: 'exon', text: '', strong: title ?? byField, ...named }, ...chips]
+    : [
+        {
+          key: 'exon',
+          text: title ?? byField,
+          swatch: { kind: 'scale', stops: bandStops(inks) },
+          ...named,
+        },
+      ]
 }
 
 export function unlabelledText(unlabelled?: UnlabelledPlaceholders) {
@@ -1015,6 +1067,12 @@ const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
 
 const HASHED_BANDS = 5
 
+const bandStops = (inks: readonly number[]) =>
+  inks.flatMap((ink, i) => [
+    { offset: i / inks.length, ink },
+    { offset: (i + 1) / inks.length, ink },
+  ])
+
 // A few of the hues a scale hashes its values to, as hard-edged bands
 function hashedEntry(
   key: string,
@@ -1028,10 +1086,7 @@ function hashedEntry(
     text: `a random hue per ${fieldWords(field)}`,
     swatch: {
       kind: 'scale',
-      stops: inks.flatMap((ink, i) => [
-        { offset: i / inks.length, ink },
-        { offset: (i + 1) / inks.length, ink },
-      ]),
+      stops: bandStops(inks),
     },
   }
 }
@@ -2362,16 +2417,12 @@ export function graphKey(
       group: 'Marks',
       entries:
         marked.size > 0
-          ? [
-              {
-                key: 'exon',
-                text: o.genesFrom
-                  ? `${outlined}, from ${o.genesFrom}`
-                  : outlined,
-                swatch: { kind: 'outline', ink: EXON_INK },
-                ...genesNamedUnder(o.genesNamed, o.medium),
-              },
-            ]
+          ? geneEntries(
+              [...marked],
+              o.genesFrom ? `${outlined}, from ${o.genesFrom}` : outlined,
+              o.geneColors,
+              genesNamedUnder(o.genesNamed, o.medium),
+            )
           : [],
     },
     {

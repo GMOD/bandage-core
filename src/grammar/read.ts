@@ -48,6 +48,7 @@ import {
 
 import type {
   FieldOrValue,
+  GeneColumn,
   GraphSpec,
   NodeColumn,
   ScaleType,
@@ -662,6 +663,8 @@ const links = shape({
   }),
 })
 
+const geneColumn: Guard<GeneColumn> = text
+
 const genes = shape({
   show: bool,
   data: shape({
@@ -676,6 +679,7 @@ const genes = shape({
   }),
   copies: oneOf(GENE_COPIES),
   encoding: shape({
+    color: colorChannel(geneColumn, colorScaleOf(SCHEMES)),
     strokeWidth: shape({ value: atLeast(0) }),
     opacity: shape({ value: unit }),
   }),

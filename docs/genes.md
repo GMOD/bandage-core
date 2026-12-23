@@ -177,6 +177,64 @@ the walk rows:
 
 `genes.show: false` draws no genes and keeps `genes.data` in the spec.
 
+## Gene colours
+
+Exons are outlined in gold unless `genes.encoding.color` gives the genes colours
+of their own. It is a channel as `nodes.encoding.color` is: a `value` for every
+gene, or a `field` and a `scale`. The field is `gene`, the gene's name, or an
+attribute of its own row in a GFF3 or GTF file, such as `gene_biotype`:
+
+```json
+{
+  "nodes": {
+    "encoding": {
+      "color": {
+        "field": "rank",
+        "scale": {
+          "type": "ordinal",
+          "domain": [0],
+          "range": ["#c9ced6"],
+          "unknown": "#3b3f46",
+          "invalid": "#3b3f46",
+          "names": ["reference"]
+        }
+      }
+    }
+  },
+  "genes": {
+    "encoding": {
+      "color": {
+        "field": "gene_biotype",
+        "scale": {
+          "domain": ["protein_coding", "lncRNA"],
+          "range": ["#d62728", "#1f77b4"],
+          "unknown": "#9a9a9a"
+        },
+        "legend": { "title": "Biotype" }
+      }
+    }
+  }
+}
+```
+
+The `nodes` part here draws the reference grey and every node off it charcoal,
+so the genes carry the colour and an insertion still stands out.
+
+- **Fill or outline.** Where the reference's nodes are one colour, under
+  `nodes.encoding.color.value` or `field: 'rank'`, a gene's exons are filled
+  with its colour inside a darker outline. By any other node field, with
+  `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the
+  nodes show, so the outline alone takes the colour. Under
+  `threads.mark: 'line'` the walks' lines run on over the fill
+- **Node width still shows.** A fill is as wide as the node under it, so a
+  thickness by depth or haplotypes reads through the genes
+- **Overlapping genes.** The shorter gene lies over the longer
+- **The key** names each class of an `ordinal` or `threshold` scale, up to
+  eight, and `other` for what `scale.unknown` paints. With more classes it says
+  what colours the genes and shows a few of the colours
+- **No scale.** A field with no `scale` gives each value a hue hashed from it,
+  the same in every drawing
+
 ## What genes add to each layout
 
 | Layout                                                                   | What the genes add                                                                                                                                                | Drawn by                                                      |
@@ -208,8 +266,11 @@ in a host app.
 
 ## Limitations
 
-- **Nodes are not coloured by gene.** `nodes.encoding.color` has no gene field.
-  Genes are drawn as outlines and labels over the node colours
+- **A node has no gene field.** `nodes.encoding.color` takes none. A gene's
+  colour is drawn over the stretch of node under its exons, as
+  [Gene colours](#gene-colours) says, and a node between exons keeps its own
+- **Walk rows and tube maps draw genes in one colour.** `genes.encoding.color`
+  colours the exons on a graph layout's nodes alone
 - **A gene file's genes stay on the reference.** A gene file annotates the
   reference, and exons are outlined on reference nodes. A node on an alternate
   allele gets no outline, even where that haplotype has the same exon, and the

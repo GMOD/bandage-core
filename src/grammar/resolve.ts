@@ -2,6 +2,7 @@ import { ONE_WIDTH_NOTE_TEXT } from '@gmod/gfa-tabix/text'
 
 import { isBackbone } from '../anchoredNodes'
 import { parseRegion } from '../gbzCut'
+import { geneChannel } from '../genes/geneColor'
 import { walkOverlapsText } from '../graphLabels'
 import {
   COUNT_LANE_LOG_PX,
@@ -1162,6 +1163,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
       opacity(encoding.opacity, field => nodeValues(field, context)),
   }
   const linkChannel = full.links?.encoding?.strokeWidth
+  const genesBy = full.genes?.encoding?.color
   const loops = full.labels?.loops
   const loopsColored =
     loops?.field !== undefined &&
@@ -1191,6 +1193,17 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
       },
     },
     paths: pathsShown(full.paths, context),
+    ...(genesBy
+      ? {
+          genes: {
+            ...full.genes,
+            encoding: {
+              ...full.genes?.encoding,
+              color: geneChannel(genesBy),
+            },
+          },
+        }
+      : {}),
     deletions: deletionWidth(full.deletions, linkChannel, context),
     sites: siteWidth(full.sites, strokeWidth, context),
     threads: {

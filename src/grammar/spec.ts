@@ -62,6 +62,8 @@ export const WALK_COLOR_FIELDS = [
 export const SITE_FIELDS = ['reaching', 'haplotypes', 'count', 'total'] as const
 export const THREAD_FIELDS = ['count'] as const
 export const ROW_FIELDS = ['walk', 'sample', 'haplotype'] as const
+// a gene's own field; any other a gene channel names is an attribute of it
+export const GENE_FIELDS = ['gene'] as const
 export const FACET_BY = ['walk', 'sample'] as const
 export const TUBE_FIELDS = [...ROW_FIELDS, 'count'] as const
 
@@ -73,6 +75,7 @@ export type SiteField = (typeof SITE_FIELDS)[number]
 export type ThreadField = (typeof THREAD_FIELDS)[number]
 export type RowField = (typeof ROW_FIELDS)[number]
 export type TubeField = (typeof TUBE_FIELDS)[number]
+export type GeneField = (typeof GENE_FIELDS)[number]
 
 export const NOMINAL_FIELDS: readonly string[] = [
   'node',
@@ -379,6 +382,9 @@ export type BoxWidth = FieldOrValue<{
 // names
 export type NodeColumn = NodeField | (string & {})
 
+// The gene's name, or an attribute its file or a host gives it
+export type GeneColumn = GeneField | (string & {})
+
 export interface NodeEncoding {
   color?: ColorChannel<NodeColumn>
   strokeWidth?: NumberChannel<NodeWidthField>
@@ -473,8 +479,10 @@ export interface GraphSpec<S extends string = WalkScheme> {
     show?: boolean
     data?: GeneData
     copies?: (typeof GENE_COPIES)[number]
-    // the exon outlines' line, in px, and their opacity
+    // each gene's colour, gold outlines unset, and the exon outlines' line,
+    // in px, and their opacity
     encoding?: {
+      color?: ColorChannel<GeneColumn>
       strokeWidth?: { value?: number }
       opacity?: { value?: number }
     }
