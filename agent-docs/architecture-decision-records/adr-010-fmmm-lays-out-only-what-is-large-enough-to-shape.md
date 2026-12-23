@@ -57,5 +57,9 @@
 - The layout of an anchored graph depends on the pane's width, which its cache
   key holds.
 - KIV-2's rGFA cut and AMY1 keep their knots.
+- CYP2D6's two large loops cross more often: 7 of 12 copies with node lengths
+  nudged by up to 2% have a crossing, against 3 of 12 before. Over those copies
+  the mean number of crossings went from 7.4 to 0.1 at MHC class II, 2.8 to 1.4
+  at C4, 0.3 to 0.9 at CYP2D6 and 1.7 to 2.3 at KIV-2.
 - It is slower on a large graph, by what the stress placement takes: 4,000 nodes
   in bubbles took 4 to 7 s against 1.5.
