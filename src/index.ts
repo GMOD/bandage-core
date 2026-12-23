@@ -59,8 +59,9 @@ export {
   regionLabel,
   skipAt,
   statedLocus,
-  turnedStretch,
 } from './hoverText'
+export { turnedStretch } from './turnedStretches'
+export type { TurnedStretch } from './turnedStretches'
 export { layoutGeometryInputs } from './renderer/geometryInputs'
 
 export {

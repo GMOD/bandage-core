@@ -169,17 +169,29 @@ export interface GraphEdge {
   // read as the two ends touching. A host may set it
   ownNotInGraph?: readonly { haplotype: string; bp: number }[]
   // set on a link a thread fold drew into or out of a stretch of the
-  // reference it reports an inversion event over: which event, by its index
+  // reference it reports an inversion event over, straight from the reference
+  // or through a piece off it at the breakpoint: which event, by its index
   // among the fold's events, whether the link leads into the stretch or out,
-  // the stretch's bp, how many haplotypes walk this link, and of how many,
+  // where the stretch lies and its bp, how many haplotypes walk this link, and of how many,
   // the reference's aside, with a walk across the stretch, as a VCF's AN
   // counts them; none where the stretch goes on past the window
   inversion?: {
     event: number
     into: boolean
+    start: number
+    end: number
     bp: number
     haplotypes: number
     of?: number
+  }
+  // set on a link that turns a stretch of the reference, on a graph without
+  // walks, before a fold of it (turnedStretches.ts withTurns): the stretch,
+  // which the inversion's two links tell between them and a fold may keep one
+  // of, and any reference the link also skips beside it
+  turned?: {
+    start: number
+    end: number
+    skips?: { start: number; end: number }
   }
   // set on a link over one of two neighbouring blocks of the reference that
   // some walk taking it reads in swapped order, the second before the first

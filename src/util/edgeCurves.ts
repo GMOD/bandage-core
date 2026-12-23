@@ -1,4 +1,4 @@
-import { footBp, isBackbone, readsAsReference } from '../anchoredNodes'
+import { drawnAlongStable, footBp, isBackbone } from '../anchoredNodes'
 import { deletionEdges, edgeCurvesOf } from '../deletionEdges'
 import {
   SMALL_SITE_PX,
@@ -7,6 +7,7 @@ import {
   referencePxPerBpAt,
 } from '../levelOfDetail'
 import { isPicked } from '../pickedFold'
+import { turnedStretches } from '../turnedStretches'
 import { APEX_FRACTION, curvePointAt, pointsNearPolyline } from './geometry'
 import { groupBy } from './groups'
 import { maxOf, minOf } from './minMax'
@@ -54,7 +55,11 @@ export class EdgeCurves extends Map<number, BezierCurve[]> {
   readonly turnHeads = new Map<number, { lane: number; top: BezierCurve }>()
   // of those, the links that also skip reference at their stretch's edge:
   // the arch each goes on by from the stretch's end to the node it joins
-  readonly turnSkips = new Map<number, BezierCurve[][]>()
+  readonly turnSkips = new Map<number, BezierCurve[]>()
+  // the rail of each link that turns a stretch through a piece off the
+  // reference at its breakpoint, which is drawn beside the link: the link keeps
+  // its own course to the piece
+  readonly turnBeside = new Map<number, BezierCurve[]>()
   // the stretches the rails lie over, on the reference, each with the links
   // its rail is drawn for: an ordinary link between two nodes of one draws no
   // head, which would point the other way right under the rail's, where one
@@ -351,7 +356,15 @@ export function baseEdgeCurves(
         }
       }
       if (straight) {
-        liftTurns(curves, graph, nodePositions, axis, widths?.of, lanes?.px)
+        liftTurns(
+          curves,
+          graph,
+          nodePositions,
+          axis,
+          widths?.of,
+          lanes?.px,
+          stranded,
+        )
       }
       if (deletions) {
         const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
@@ -566,23 +579,6 @@ export const TURN_LEVEL_PX = 9
 const TURN_ARCH_CLEAR_PX = 6
 const TURN_CLEARED_ARCH_PX = 18
 
-// A link that turns strand along a stretch a straight layout holds: the bp its
-// feet stand at, low and high, where they are drawn, whether it runs the way
-// the reference does, and whether it is the link into the stretch
-interface Turn {
-  ei: number
-  lo: number
-  hi: number
-  along: boolean
-  into: boolean
-  loAt: At
-  hiAt: At
-  // the inversion a fold reports this link turns
-  event?: number
-  bandHalf: number
-  refName: string
-}
-
 // A straight line as a cubic
 const straight = (from: At, to: At) =>
   cubicOf(
@@ -605,201 +601,6 @@ const turnedRound = (c: BezierCurve): BezierCurve => ({
   x1: c.x0,
   y1: c.y0,
 })
-
-interface LaneTurn {
-  lo: number
-  hi: number
-  into: boolean
-  event?: number
-  refName?: string
-}
-
-// How much of what two links span together both of them span
-const shareOf = (a: LaneTurn, b: LaneTurn) =>
-  (Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo)) /
-  (Math.max(a.hi, b.hi) - Math.min(a.lo, b.lo))
-
-// The share of what a link in and a link out span that one inversion between
-// them reads both ways: a link in joins two ends of the reference and a link out
-// two starts, so what the link in reaches past the link out at either side is
-// read forward and backwards
-const readTwice = (into: LaneTurn, out: LaneTurn) =>
-  Math.max(into.lo - out.lo, into.hi - out.hi) /
-  (Math.max(into.hi, out.hi) - Math.min(into.lo, out.lo))
-
-// and how much of it two links of one inversion have at most. More is a block
-// read backwards somewhere else, as Boxer Tasha has dog chr11:9.80-10.86 Mb
-// before 8.65-9.80 Mb, where what the two links share is the block not turned
-export const TURNED_TWICE_SHARE = 1 / 10
-
-// The pairs a fold's inversion events name
-function eventPartners<T extends LaneTurn>(turns: readonly T[]) {
-  const partnerOf = new Map<T, T>()
-  const byEvent = new Map<number, T[]>()
-  for (const turn of turns) {
-    if (turn.event !== undefined) {
-      const of = byEvent.get(turn.event)
-      if (of) {
-        of.push(turn)
-      } else {
-        byEvent.set(turn.event, [turn])
-      }
-    }
-  }
-  for (const of of byEvent.values()) {
-    const into = of.find(t => t.into)
-    const out = of.find(t => !t.into)
-    if (into && out) {
-      partnerOf.set(into, out)
-      partnerOf.set(out, into)
-    }
-  }
-  return partnerOf
-}
-
-// The link into a stretch and the link out of it share one lane over what
-// both span, which is the stretch read backwards. A fold's inversion event
-// names its two links; others pair by how much of their spans they share,
-// the closest first, so of two inversions that overlap each keeps its own
-// links. `fits` says which pairs may be one inversion
-function pairTurns<T extends LaneTurn>(
-  turns: readonly T[],
-  partnerOf: Map<T, T>,
-  fits: (shared: number, into: T, out: T) => boolean,
-) {
-  const candidates: { into: T; out: T; share: number }[] = []
-  for (const into of turns) {
-    if (!into.into || partnerOf.has(into)) {
-      continue
-    }
-    for (const out of turns) {
-      if (out.into || partnerOf.has(out)) {
-        continue
-      }
-      const shared = Math.min(into.hi, out.hi) - Math.max(into.lo, out.lo)
-      if (fits(shared, into, out)) {
-        candidates.push({ into, out, share: shareOf(into, out) })
-      }
-    }
-  }
-  candidates.sort((a, b) => b.share - a.share)
-  for (const { into, out } of candidates) {
-    if (!partnerOf.has(into) && !partnerOf.has(out)) {
-      partnerOf.set(into, out)
-      partnerOf.set(out, into)
-    }
-  }
-}
-
-// Whether two pairs turn over one stretch but for where each breakpoint falls,
-// one inversion whose walks leave the reference a few bases apart, as
-// In(3R)Payne's do at fly chr3R:16.43-24.75 Mb. Two a fold reports apart are two
-const SAME_TURN_SHARE = 0.95
-function sameTurn<
-  T extends { lo: number; hi: number; event?: number; refName?: string },
->(one: readonly T[], other: readonly T[]) {
-  const all = [...one, ...other]
-  const shared =
-    all.reduce((least, t) => Math.min(least, t.hi), Infinity) -
-    all.reduce((most, t) => Math.max(most, t.lo), -Infinity)
-  const whole =
-    all.reduce((most, t) => Math.max(most, t.hi), -Infinity) -
-    all.reduce((least, t) => Math.min(least, t.lo), Infinity)
-  return (
-    all.every(t => t.event === undefined && t.refName === all[0]!.refName) &&
-    shared >= whole * SAME_TURN_SHARE
-  )
-}
-
-// The stretch a lane's rail stands over: what its first pair of links both span.
-// Another link of the inversion, as one that leaves 160 kb of it out at
-// arabidopsis Chr4:1.61-2.78 Mb, narrows it for no one else
-export function laneStretch<T extends LaneTurn>(lane: readonly T[]) {
-  const pair = lane.slice(0, 2)
-  return {
-    from: pair.reduce((a, b) => (b.lo > a.lo ? b : a)),
-    to: pair.reduce((a, b) => (b.hi < a.hi ? b : a)),
-  }
-}
-
-// The links of each lane, its pair first: a link in and a link out that share
-// most of what they span, and with it every other link that turns over most of
-// the same stretch, as where an inversion's link out goes on to two nodes a bp
-// apart (chr21:40.03 Mb on the hosted HPRC graph: one link in, two out). Two
-// that share most of the shorter's span alone pair first where one inversion
-// beside a deletion takes both, as rice chr4:14.94-15.14 Mb, whose walks lack
-// 14.61-14.94 and 15.14-15.33. Where it would read some of them twice they pair
-// last: a link in of arabidopsis Chr5:12.44-12.99 Mb took the link out of a
-// 28 kb inversion inside it. A link a fold names for
-// another inversion than the lane's keeps apart. One stretch read backwards
-// is one lane, however many links turn it, and a link with no partner has a
-// lane of its own.
-export function turnLanes<T extends LaneTurn>(turns: readonly T[]) {
-  const partnerOf = eventPartners(turns)
-  const lanes: T[][] = []
-  const seen = new Set<T>()
-  const lanePairs = () => {
-    for (const turn of turns) {
-      const partner = partnerOf.get(turn)
-      if (partner && !seen.has(turn)) {
-        seen.add(turn)
-        seen.add(partner)
-        const pair = [turn, partner]
-        const same = lanes.find(lane => sameTurn(lane, pair))
-        if (same) {
-          same.push(turn, partner)
-        } else {
-          lanes.push(pair)
-        }
-      }
-    }
-  }
-  const joinsLane = (turn: T) => {
-    let best: T[] | undefined
-    // most of both: an inversion nested in the stretch is another
-    let bestShare = 0.5
-    for (const lane of lanes) {
-      const { from, to } = laneStretch(lane)
-      const share = shareOf(turn, { ...turn, lo: from.lo, hi: to.hi })
-      if (
-        share > bestShare &&
-        (turn.event === undefined ||
-          lane.every(t => t.event === undefined || t.event === turn.event))
-      ) {
-        best = lane
-        bestShare = share
-      }
-    }
-    best?.push(turn)
-    return best !== undefined
-  }
-  const left = () => turns.filter(t => !seen.has(t))
-  // most of the shorter of the two: the other may also skip reference
-  const mostOfShorter = (shared: number, into: T, out: T) =>
-    2 * shared > Math.min(into.hi - into.lo, out.hi - out.lo)
-  pairTurns(turns, partnerOf, (_, into, out) => shareOf(into, out) >= 0.5)
-  pairTurns(
-    turns,
-    partnerOf,
-    (shared, into, out) =>
-      mostOfShorter(shared, into, out) &&
-      readTwice(into, out) <= TURNED_TWICE_SHARE,
-  )
-  lanePairs()
-  for (const turn of left()) {
-    if (joinsLane(turn)) {
-      seen.add(turn)
-    }
-  }
-  pairTurns(left(), partnerOf, mostOfShorter)
-  lanePairs()
-  for (const turn of left()) {
-    if (!joinsLane(turn)) {
-      lanes.push([turn])
-    }
-  }
-  return lanes
-}
 
 // The highest any small skip's arch stands off a rail's chord where it lies over
 // the rail, 0 with none: `at` gives a point's px along the chord and off it, on
@@ -830,6 +631,29 @@ function archUnderRail(
   return highest
 }
 
+// Where a bp of the reference lies as laid, along the node that holds it
+function pointAtBp(
+  bp: number,
+  stretch: readonly AnchoredNode[],
+  nodePositions: Record<string, NodeSegment[]>,
+  // an engine's layout runs a node the way its id reads it, and any other the way
+  // the reference does
+  stranded: boolean,
+): At | undefined {
+  const node = stretch.find(
+    n => n.stable.start <= bp && bp <= n.stable.start + n.length,
+  )
+  const points = node && nodePositions[node.id]
+  if (!node || !points?.length) {
+    return undefined
+  }
+  const along = (bp - node.stable.start) / Math.max(node.length, 1)
+  const t = !stranded || drawnAlongStable(node) ? along : 1 - along
+  const from = points[0]!
+  const to = points.at(-1)!
+  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }
+}
+
 function liftTurns(
   curves: EdgeCurves,
   graph: Graph,
@@ -837,83 +661,101 @@ function liftTurns(
   axis: AxisScale,
   widthOf: ((node: GraphNode) => number) | undefined,
   lanesPx: number | undefined,
+  // an engine's layout, whose links join the ends their strands name
+  stranded: boolean,
 ) {
-  let backbone: AnchoredNode[] | undefined
-  let nodeById: Map<string, GraphNode> | undefined
-  const turns: Turn[] = []
   const kept = isPicked(graph)
-  for (const [ei, drawn] of curves) {
-    if (curves.arcs.has(ei)) {
-      continue
-    }
-    const edge = graph.edges[ei]!
-    nodeById ??= new Map(graph.nodes.map(n => [n.id, n]))
-    const a = nodeById.get(edge.from)
-    const b = nodeById.get(edge.to)
-    if (
-      !a ||
-      !b ||
-      !isBackbone(a) ||
-      !isBackbone(b) ||
-      a.placeholder ||
-      b.placeholder ||
-      a.stable.refName !== b.stable.refName ||
-      readsAsReference(a, edge.fromStrand) ===
-        readsAsReference(b, edge.toStrand) ||
-      (!kept && spanPx(drawn, axis) < TURN_MIN_PX)
-    ) {
-      continue
-    }
-    // too short on screen to stray from the stretch it reads backwards
-    const short = spanPx(drawn, axis) < TURN_MIN_PX
-    const from = footBp(a, edge.fromStrand, true)
-    const to = footBp(b, edge.toStrand, false)
-    const lo = Math.min(from, to)
-    const hi = Math.max(from, to)
-    backbone ??= graph.nodes.filter(isBackbone)
-    const stretch = backbone.flatMap(n =>
-      n.stable.refName === a.stable.refName &&
-      n.stable.start < hi &&
-      n.stable.start + n.length > lo
-        ? [n.id]
-        : [],
-    )
-    if (
-      stretch.length &&
-      (short ||
-        (Math.abs(leanPx(drawn, stretch, nodePositions, axis)) <
-          ALONG_STRETCH_PX &&
-          runsAlong(drawn, stretch, nodePositions, axis)))
-    ) {
-      const along = from < to
-      const first = drawn[0]!
-      const last = drawn.at(-1)!
-      const start = { x: first.x0, y: first.y0 }
-      const end = { x: last.x1, y: last.y1 }
-      turns.push({
-        ei,
-        lo,
-        hi,
-        along,
-        // it arrives at a node read against the reference
-        into: !readsAsReference(b, edge.toStrand),
-        loAt: along ? start : end,
-        hiAt: along ? end : start,
-        event: edge.inversion?.event,
-        refName: a.stable.refName,
-        // half the band under the stretch: its widest node, or the lit
-        // walks' lanes where they are wider
-        bandHalf:
-          Math.max(
-            lanesPx ?? 0,
-            stretch.reduce((most, id) => {
-              const node = nodeById!.get(id)
-              return Math.max(most, node && widthOf ? widthOf(node) : 0)
-            }, 0),
-          ) / 2,
-      })
-    }
+  const stretches = turnedStretches(graph)
+  if (stretches.length === 0) {
+    return
   }
+  const nodeById = new Map(graph.nodes.map(n => [n.id, n]))
+  const byRef = groupBy(
+    graph.nodes
+      .filter(isBackbone)
+      .sort((a, b) => a.stable.start - b.stable.start),
+    n => n.stable.refName,
+  )
+  const backboneOf = (refName: string) => byRef.get(refName) ?? []
+  // a reference sequence's nodes lie end to end, so those over a span are a run
+  const nodesBetween = (refName: string, start: number, end: number) => {
+    const nodes = backboneOf(refName)
+    return nodes.slice(
+      partitionPoint(
+        nodes.length,
+        i => nodes[i]!.stable.start + nodes[i]!.length <= start,
+      ),
+      partitionPoint(nodes.length, i => nodes[i]!.stable.start < end),
+    )
+  }
+  const liesAlong = (course: BezierCurve[], nodes: readonly AnchoredNode[]) => {
+    const ids = nodes.map(n => n.id)
+    return (
+      Math.abs(leanPx(course, ids, nodePositions, axis)) < ALONG_STRETCH_PX &&
+      runsAlong(course, ids, nodePositions, axis)
+    )
+  }
+  const lanes = stretches.flatMap(({ refName, start, end, links, skips }) => {
+    // a link drawn off the stretch, as one an anchored layout bows round it, is
+    // seen as it is, and so is one to a piece such a layout sets on a row apart
+    const drawn = links.filter(ei => {
+      const link = curves.get(ei)
+      const { from, to } = graph.edges[ei]!
+      const a = nodeById.get(from)!
+      const b = nodeById.get(to)!
+      if (!link || curves.arcs.has(ei)) {
+        return false
+      }
+      if (!isBackbone(a) || !isBackbone(b)) {
+        return stranded
+      }
+      const feet = [
+        footBp(a, graph.edges[ei]!.fromStrand, true),
+        footBp(b, graph.edges[ei]!.toStrand, false),
+      ]
+      return spanPx(link, axis) < TURN_MIN_PX
+        ? kept || stranded
+        : liesAlong(link, nodesBetween(refName, minOf(feet), maxOf(feet)))
+    })
+    const nodes = nodesBetween(refName, start, end)
+    const loAt = pointAtBp(start, nodes, nodePositions, stranded)
+    const hiAt = pointAtBp(end, nodes, nodePositions, stranded)
+    if (drawn.length === 0 || !loAt || !hiAt) {
+      return []
+    }
+    const chord = [straight(loAt, hiAt)]
+    // too short on screen to stray from the stretch it lies over. One of a link
+    // that goes on past it has its lane all the same, so that what the link
+    // skips is drawn: at dog chr18:11.53 Mb links of 117 px turned 10 px, and lay
+    // flat along the band as though it were read through
+    const lies =
+      spanPx(chord, axis) < TURN_MIN_PX
+        ? kept || drawn.some(ei => spanPx(curves.get(ei)!, axis) >= TURN_MIN_PX)
+        : liesAlong(chord, nodes)
+    return lies
+      ? [
+          {
+            refName,
+            lo: start,
+            hi: end,
+            loAt,
+            hiAt,
+            links: drawn,
+            skips,
+            // half the band under the stretch: its widest node, or the lit
+            // walks' lanes where they are wider
+            bandHalf:
+              Math.max(
+                lanesPx ?? 0,
+                nodes.reduce(
+                  (most, n) => Math.max(most, widthOf ? widthOf(n) : 0),
+                  0,
+                ),
+              ) / 2,
+          },
+        ]
+      : []
+  })
   const laned: {
     lo: number
     hi: number
@@ -924,50 +766,47 @@ function liftTurns(
   }[] = []
   // the shortest stretch first, so that an inversion nested in another's
   // stretch has the lower lane, as brackets nest, and neither's sides cross
-  const stretchOf = (links: readonly Turn[]) => {
-    const { from, to } = laneStretch(links)
-    return to.hi - from.lo
-  }
-  const shortestFirst = turnLanes(turns).toSorted(
-    (a, b) => stretchOf(a) - stretchOf(b),
-  )
-  for (const both of shortestFirst) {
-    const { from, to } = laneStretch(both)
+  const shortestFirst = lanes.toSorted((a, b) => a.hi - a.lo - (b.hi - b.lo))
+  for (const {
+    refName,
+    lo,
+    hi,
+    loAt,
+    hiAt,
+    links,
+    skips,
+    bandHalf,
+  } of shortestFirst) {
     // a level over each lane of another stretch this one shares reference with
     const level =
       1 +
       laned.reduce(
-        (most, l) =>
-          l.lo < to.hi && from.lo < l.hi ? Math.max(most, l.level) : most,
+        (most, l) => (l.lo < hi && lo < l.hi ? Math.max(most, l.level) : most),
         0,
       )
     const lane = laned.length
     curves.turnStretches.push({
-      refName: from.refName,
-      lo: from.lo,
-      hi: to.hi,
-      links: both.map(t => t.ei),
+      refName,
+      lo,
+      hi,
+      links,
     })
     // The lane's frame on screen: from the stretch's first base to its last,
     // `high` px off that chord, over the band, which is up the screen
-    const chord = screenChord(
-      [cubicOf(from.loAt, from.loAt, to.hiAt, to.hiAt)],
-      axis,
-    )
+    const chord = screenChord([cubicOf(loAt, loAt, hiAt, hiAt)], axis)
     // a stretch under a px has no direction of its own: it runs along x
     const [ux, uy] =
       chord.length > 1e-6
         ? [chord.ux, chord.uy]
-        : [Math.sign(to.hiAt.x - from.loAt.x) || 1, 0]
-    // on a kept cut, at least KEPT_TURN_PX about the stretch's middle
-    const pad =
-      kept && chord.length < KEPT_TURN_PX
-        ? (KEPT_TURN_PX - chord.length) / 2
-        : 0
+        : [Math.sign(hiAt.x - loAt.x) || 1, 0]
+    // at least KEPT_TURN_PX about the stretch's middle on a kept cut, and room
+    // for a head on any
+    const least = kept ? KEPT_TURN_PX : TURN_MIN_PX
+    const pad = Math.max(0, least - chord.length) / 2
     const length = chord.length + 2 * pad
     const origin = {
-      x: from.loAt.x - (ux * pad) / axis.scaleX,
-      y: from.loAt.y - (uy * pad) / axis.scaleY,
+      x: loAt.x - (ux * pad) / axis.scaleX,
+      y: loAt.y - (uy * pad) / axis.scaleY,
     }
     const up = -(Math.sign(ux) || 1)
     // The rail lies along the band, TURN_RAIL_GAP_PX clear of it, from the
@@ -975,7 +814,6 @@ function liftTurns(
     // that leaves the band and comes back to it is a route, a skip's or an
     // allele's, and an inversion is no route but the band's own nodes read
     // the other way
-    const bandHalf = both.reduce((most, t) => Math.max(most, t.bandHalf), 0)
     const arch = kept
       ? archUnderRail(
           curves,
@@ -990,18 +828,17 @@ function liftTurns(
       : 0
     // as high as any rail it nests was lifted
     const lift = laned.reduce(
-      (most, l) =>
-        l.lo < to.hi && from.lo < l.hi ? Math.max(most, l.lift) : most,
+      (most, l) => (l.lo < hi && lo < l.hi ? Math.max(most, l.lift) : most),
       arch > 0
         ? Math.max(0, arch + TURN_ARCH_CLEAR_PX - bandHalf - TURN_RAIL_GAP_PX)
         : 0,
     )
     laned.push({
-      lo: from.lo,
-      hi: to.hi,
+      lo,
+      hi,
       level,
       lift,
-      links: both.map(t => t.ei),
+      links,
     })
     const high =
       (bandHalf + TURN_RAIL_GAP_PX + (level - 1) * TURN_LEVEL_PX + lift) * up
@@ -1019,40 +856,53 @@ function liftTurns(
     const turned = [turnedRound(top)]
     // Where a link also skips reference at the stretch's edge, more than
     // TURN_LEG_REACH_PX of it, a low arch, a skip's mark, goes from the
-    // stretch's end over what it skips to the node the link joins. A link in
-    // skips what is before the stretch and a link out what is after it: past the
-    // stretch the other way, the link's walk reads more of it backwards
-    const skipOf = (foot: At, end: At) => {
+    // stretch's end over what it skips to the node the link joins
+    const skipArch = (from: At, to: At) => {
       const far = Math.hypot(
-        (foot.x - end.x) * axis.scaleX,
-        (foot.y - end.y) * axis.scaleY,
+        (to.x - from.x) * axis.scaleX,
+        (to.y - from.y) * axis.scaleY,
       )
       return far > TURN_LEG_REACH_PX
-        ? [
-            lowArchOf(
-              [straight(end, foot)],
-              axis,
-              // over the band as the rail is, whichever way the arch runs
-              Math.min(TURN_SKIP_RISE_PX, far / 4) *
-                up *
-                (Math.sign(
-                  (foot.x - end.x) * axis.scaleX * ux +
-                    (foot.y - end.y) * axis.scaleY * uy,
-                ) || 1),
-            ),
-          ]
-        : []
+        ? lowArchOf(
+            [straight(from, to)],
+            axis,
+            // over the band as the rail is, whichever way the arch runs
+            Math.min(TURN_SKIP_RISE_PX, far / 4) *
+              up *
+              (Math.sign(
+                (to.x - from.x) * axis.scaleX * ux +
+                  (to.y - from.y) * axis.scaleY * uy,
+              ) || 1),
+          )
+        : undefined
     }
-    for (const { ei, along, into, lo, hi, loAt, hiAt } of both) {
-      curves.set(ei, along ? [top] : turned)
-      curves.turnArcs.add(ei)
+    for (const ei of links) {
+      const edge = graph.edges[ei]!
+      const from = nodeById.get(edge.from)!
+      const to = nodeById.get(edge.to)!
+      // a link to a piece at the breakpoint keeps its own course beside the rail
+      if (isBackbone(from) && isBackbone(to)) {
+        const along =
+          footBp(from, edge.fromStrand, true) < footBp(to, edge.toStrand, false)
+        curves.set(ei, along ? [top] : turned)
+        curves.turnArcs.add(ei)
+      } else {
+        curves.turnBeside.set(ei, [top])
+      }
       curves.turnHeads.set(ei, { lane, top })
-      const skips = [
-        ...(into && lo < from.lo ? skipOf(loAt, origin) : []),
-        ...(!into && hi > to.hi ? skipOf(hiAt, to.hiAt) : []),
-      ]
-      if (skips.length > 0) {
-        curves.turnSkips.set(ei, skips)
+      const skip = skips.find(s => s.ei === ei)
+      const before = skip?.end === lo
+      const foot =
+        skip &&
+        pointAtBp(
+          before ? skip.start : skip.end,
+          backboneOf(refName),
+          nodePositions,
+          stranded,
+        )
+      const over = foot ? skipArch(before ? loAt : hiAt, foot) : undefined
+      if (over) {
+        curves.turnSkips.set(ei, over)
       }
     }
   }

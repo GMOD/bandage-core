@@ -1,13 +1,7 @@
 import { bpReadout, hollowHoverText } from '@gmod/gfa-tabix/text'
 
 import { hollowWalkOf } from './abridgedKey'
-import {
-  footBp,
-  isBackbone,
-  isLoadedBackbone,
-  isWindowExit,
-  readsAsReference,
-} from './anchoredNodes'
+import { isBackbone, isWindowExit } from './anchoredNodes'
 import {
   formatBpSpan,
   groupDigits,
@@ -23,6 +17,7 @@ import type { KeyMedium } from './abridgedKey'
 import type { DeletionEdge } from './deletionEdges'
 import type { DeletionRoutes } from './layout/deletionRoutes'
 import type { PaddedFoot } from './layout/replacementFeet'
+import type { TurnedStretch } from './turnedStretches'
 import type { Graph, GraphEdge, GraphNode } from './types'
 import type { AbridgedCut } from '@gmod/gfa-tabix'
 
@@ -41,7 +36,7 @@ export function regionLabel(loc: {
 // not carry — so it says how much and where rather than naming its endpoints.
 // One over either of two blocks that every haplotype on it reads in swapped order
 // says that in `swap`, since they carry what it passes over.
-// One that turns strand on the reference, `turn` its stretch (turnedStretch),
+// One that turns a stretch of the reference, `turn` as turnedStretch gives it,
 // is an inversion's, and says the same of what it turns beside its ends.
 // Any other edge names its two ends as the graph joins them, which needs the
 // node's name rather than its id, strand and all. A link with
@@ -55,7 +50,7 @@ export function edgeHoverText(
     id,
     strand,
   ) => `${nameOf(id)}${strand}`,
-  turn?: ReturnType<typeof turnedStretch>,
+  turn?: TurnedStretch,
 ) {
   const { swapped } = edge
   if (skip && swapped && !swapped.shared) {
@@ -98,41 +93,6 @@ export function edgeHoverText(
         notInGraph: edge.ownNotInGraph?.length
           ? edge.ownNotInGraph.map(notInGraphText)
           : undefined,
-      }
-}
-
-/**
- * The reference between the two ends of a link that joins two nodes of one
- * reference sequence and turns strand, which an inversion's haplotypes read
- * backwards: the stretch its rail is drawn over. None for any other link, nor
- * for one that turns round on a single base, a hairpin
- *
- * @category Drawing to a canvas
- */
-export function turnedStretch(
-  edge: GraphEdge,
-  nodeOf: (id: string) => GraphNode | undefined,
-) {
-  const from = nodeOf(edge.from)
-  const to = nodeOf(edge.to)
-  if (
-    !isLoadedBackbone(from) ||
-    !isLoadedBackbone(to) ||
-    from.stable.refName !== to.stable.refName ||
-    readsAsReference(from, edge.fromStrand) ===
-      readsAsReference(to, edge.toStrand)
-  ) {
-    return undefined
-  }
-  const leaves = footBp(from, edge.fromStrand, true)
-  const arrives = footBp(to, edge.toStrand, false)
-  return leaves === arrives
-    ? undefined
-    : {
-        refName: from.stable.refName,
-        start: Math.min(leaves, arrives),
-        end: Math.max(leaves, arrives),
-        startUnstated: from.stable.startUnstated,
       }
 }
 

@@ -476,7 +476,7 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
         const dist = distanceToEdgeCurves(
           graphX - offset.x,
           (graphY - offset.y) * yToX,
-          baseCurves,
+          [...baseCurves, ...edgeIndex.getRail(edgeIdx)],
           yToX,
         )
         if (dist < best && dist < edgeThreshold) {

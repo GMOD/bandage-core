@@ -1,18 +1,13 @@
 import { isLoadedBackbone } from './anchoredNodes'
-import { turnedStretch } from './hoverText'
+import { turnedStretches } from './turnedStretches'
 import { maxOf, minOf } from './util/minMax'
 
+import type { WalkedGraph } from './againstReference'
 import type { AnchoredNode } from './anchoredNodes'
 import type { RenderBatch } from './renderer/types'
-import type { Graph, GraphNode, NodeSegment } from './types'
+import type { TurnedStretch } from './turnedStretches'
+import type { NodeSegment } from './types'
 import type { AxisScale } from './util/geometry'
-
-interface Loop {
-  refName: string
-  start: number
-  end: number
-  links: number[]
-}
 
 // Its ends come within this share of its length of each other: a stretch laid
 // straight has a rail over it and is named there (turnMidpoints)
@@ -21,41 +16,11 @@ const LEAST_PX = 45
 // how far past the loop's own points its side is, clear of the band drawn there
 const BAND_PX = 10
 
-const shared = (a: Loop, b: Loop) =>
-  a.refName === b.refName
-    ? Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start))
-    : 0
-
-// The stretches turning links close, two links over most of one stretch, as
-// an inversion's way in and way out are, as one
-function turnedStretches(
-  graph: Pick<Graph, 'edges'>,
-  nodeById: Map<string, GraphNode>,
-) {
-  const loops: Loop[] = []
-  graph.edges.forEach((edge, i) => {
-    const stretch = turnedStretch(edge, id => nodeById.get(id))
-    if (stretch) {
-      const loop = { ...stretch, links: [i] }
-      const same = loops.find(
-        other =>
-          2 * shared(other, loop) >
-          Math.max(other.end - other.start, loop.end - loop.start),
-      )
-      if (same) {
-        same.links.push(i)
-        same.start = Math.min(same.start, loop.start)
-        same.end = Math.max(same.end, loop.end)
-      } else {
-        loops.push(loop)
-      }
-    }
-  })
-  return loops
-}
+const overlap = (a: TurnedStretch, b: TurnedStretch) =>
+  a.refName === b.refName && a.start < b.end && b.start < a.end
 
 // The reference nodes that lie in a stretch
-const nodesOver = (backbone: readonly AnchoredNode[], loop: Loop) =>
+const nodesOver = (backbone: readonly AnchoredNode[], loop: TurnedStretch) =>
   backbone.filter(
     ({ stable, length }) =>
       stable.refName === loop.refName &&
@@ -63,12 +28,13 @@ const nodesOver = (backbone: readonly AnchoredNode[], loop: Loop) =>
       stable.start + length <= loop.end,
   )
 
-const sharesReference = (loops: readonly Loop[], loop: Loop) =>
-  loops.some(other => other !== loop && shared(other, loop) > 0)
+const sharesReference = (
+  loops: readonly TurnedStretch[],
+  loop: TurnedStretch,
+) => loops.some(other => other !== loop && overlap(other, loop))
 
-function stretchesOf(graph: Pick<Graph, 'nodes' | 'edges'>) {
-  const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
-  const loops = turnedStretches(graph, nodeById)
+function stretchesOf(graph: WalkedGraph) {
+  const loops = turnedStretches(graph)
   const backbone =
     loops.length > 0
       ? graph.nodes
@@ -84,7 +50,7 @@ function stretchesOf(graph: Pick<Graph, 'nodes' | 'edges'>) {
  * threads lifted there
  */
 export function steppedInversions(
-  graph: Pick<Graph, 'nodes' | 'edges'>,
+  graph: WalkedGraph,
   batch: Pick<RenderBatch, 'nodeStrokes' | 'nodeStrokeRuns'>,
   axis: AxisScale,
 ) {
@@ -129,7 +95,7 @@ export function steppedInversions(
  * sides, in layout units. A loop on its own reads as inserted sequence does
  */
 export function inversionLoops(
-  graph: Pick<Graph, 'nodes' | 'edges'>,
+  graph: WalkedGraph,
   positions: Readonly<Record<string, NodeSegment[]>>,
   axis: AxisScale,
 ) {

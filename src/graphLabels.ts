@@ -1617,7 +1617,7 @@ export function inversionLabelCandidates({
       links.find(edge => edges[edge]?.inversion?.into === into)
     const into = of(true)
     const out = of(false)
-    const counted =
+    const named =
       counts &&
       !at.shared &&
       events.size === 1 &&
@@ -1625,26 +1625,26 @@ export function inversionLabelCandidates({
       out !== undefined
         ? edges[into]!.inversion
         : undefined
-    // with no event to count by, the haplotypes that take a link into the
-    // stretch, or out of it where none into it is drawn
-    const takes = links.flatMap(edge => carried?.(edge) ?? [])
+    // the haplotypes that take a link into the stretch, a link to a piece at its
+    // breakpoint too, or out of it where none into it is drawn
+    const takes = links.flatMap(
+      edge => carried?.(edge) ?? edges[edge]?.inversion ?? [],
+    )
     const sum = (side: boolean) =>
       takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
     const carrying = at.shared || !counts ? 0 : sum(true) || sum(false)
-    // of how many only where the host counts the haplotypes across the
-    // stretch: a link's carriers are not an event's, so a rail whose links
-    // name one event but draw one link does not count them of that event's
-    // crossing, which at chr17:19.1 Mb read "22 of 336" by a link taken by 22
-    // where the event counts 1 of 336
-    const text = counted
-      ? counted.of === undefined
-        ? inversionCarriedText(counted.haplotypes)
-        : inversionLabelText(counted.haplotypes, counted.of)
-      : carrying > 0
-        ? shown !== undefined && shown >= carrying
-          ? inversionLabelText(carrying, shown)
+    // of how many only where one event is drawn whole, or the host counts the
+    // haplotypes across the stretch: a link's carriers are not an event's, so a
+    // rail whose links name one event but draw one link does not count them of
+    // that event's crossing, which at chr17:19.1 Mb read "22 of 336" by a link
+    // taken by 22 where the event counts 1 of 336
+    const across = named ? named.of : shown
+    const text =
+      carrying === 0
+        ? INVERSION_LABEL
+        : across !== undefined && across >= carrying
+          ? inversionLabelText(carrying, across)
           : inversionCarriedText(carrying)
-        : INVERSION_LABEL
     const halfW = labelHalfWidth(text)
     const middle = { x: rail.x, y: rail.y - RAIL_LABEL_RISE_PX }
     // over the rail's middle, else over a quarter of it, else past an end of
@@ -1660,40 +1660,59 @@ export function inversionLabelCandidates({
       y: lo.y + (hi.y - lo.y) * t - RAIL_LABEL_RISE_PX,
     })
     const above = [middle, over(1 / 4), over(3 / 4)]
-    const spots = [
+    const spotsFor = (half: number) => [
       ...above,
       // past an end of it, at the height the others stand, clear of the band
       {
-        x: hi.x + halfW + RAIL_LABEL_BESIDE_PX,
+        x: hi.x + half + RAIL_LABEL_BESIDE_PX,
         y: hi.y - RAIL_LABEL_RISE_PX,
       },
       {
-        x: lo.x - halfW - RAIL_LABEL_BESIDE_PX,
+        x: lo.x - half - RAIL_LABEL_BESIDE_PX,
         y: lo.y - RAIL_LABEL_RISE_PX,
       },
     ]
+    // the word alone may stand over the tip of another rail on this one's line,
+    // which it names as truly: at whole dog chrX four lie in 30 px, and none had
+    // a name
+    const onLine = new Set(
+      [...rails.values()].flatMap(others => {
+        const other = turns.get(others[0]!)!
+        return Math.abs((other.y - at.y) * axis.scaleY) < 1 ? others : []
+      }),
+    )
     const label = {
-      key: `inversion:${counted ? counted.event : `rail:${first}`}`,
+      key: `inversion:${named ? named.event : `rail:${first}`}`,
       node: edges[into ?? first]!.from,
       text,
     }
     candidates.push({
       id: label.key,
       kept: false,
-      bp: counted?.bp ?? 0,
+      bp: named?.bp ?? 0,
       spanPx: Math.hypot(hi.x - lo.x, hi.y - lo.y),
       room: halfW,
       middle,
-      along: spots
-        .map(spot => ({
-          label: { ...label, ...spot },
-          box: boxAt(halfW, spot.x, spot.y),
-        }))
+      // the count where it has room, else the word alone, as between the arches
+      // at arabidopsis Chr1:19.4-19.8 Mb
+      along: (text === INVERSION_LABEL ? [text] : [text, INVERSION_LABEL])
+        .flatMap(words => {
+          const half = labelHalfWidth(words)
+          return spotsFor(half).map((spot, k) => ({
+            label: { ...label, text: words, ...spot },
+            box: boxAt(half, spot.x, spot.y),
+            beside: k >= above.length,
+          }))
+        })
         .filter(
-          ({ box }, k) =>
-            insideFrame(box, pane) && (k < above.length || !overArch(box)),
-        ),
-      own: piece => piece.edge !== undefined && links.includes(piece.edge),
+          ({ box, beside }) =>
+            insideFrame(box, pane) && !(beside && overArch(box)),
+        )
+        .map(({ label: placed, box }) => ({ label: placed, box })),
+      own: piece =>
+        piece.edge !== undefined &&
+        (links.includes(piece.edge) ||
+          (text === INVERSION_LABEL && onLine.has(piece.edge))),
     })
   }
   return candidates

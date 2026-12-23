@@ -4,7 +4,7 @@ import { curveBounds, pathRibbonOffsets } from './geometry'
 import type { DeletionRoutes } from '../layout/deletionRoutes'
 import type { Graph, NodeSegment } from '../types'
 import type { EdgeCurves, LaneBand, NodeWidths } from './edgeCurves'
-import type { AxisScale } from './geometry'
+import type { AxisScale, BezierCurve } from './geometry'
 
 interface CellEntry {
   nodeId: string
@@ -368,7 +368,10 @@ export class EdgeSpatialIndex {
         // The control polygon's box, which contains the curve — the same
         // measure the geometry builder culls by, from the one function that
         // takes it.
-        let { minX, minY, maxX, maxY } = curveBounds(curves)
+        let { minX, minY, maxX, maxY } = curveBounds([
+          ...curves,
+          ...this.getRail(ei),
+        ])
 
         // Ribbons sit off the edge itself, so the box has to hold them too. Per
         // axis and off the offsets actually used, rather than one number on
@@ -413,6 +416,11 @@ export class EdgeSpatialIndex {
 
   getCurves(ei: number) {
     return this.edgeCurves.get(ei)
+  }
+
+  // the rail a link draws beside its own course (EdgeCurves.turnBeside)
+  getRail(ei: number): readonly BezierCurve[] {
+    return this.edgeCurves.turnBeside.get(ei) ?? []
   }
 
   query(x: number, y: number, radiusX: number, radiusY = radiusX) {

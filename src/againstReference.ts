@@ -5,13 +5,19 @@ import { weakMemo } from './util/weakMemo'
 
 import type { Graph } from './types'
 
-const cache = weakMemo<Graph, ReadonlyMap<string, readonly string[]>>()
+// What says how a graph's walks read its nodes
+export type WalkedGraph = Pick<
+  Graph,
+  'nodes' | 'edges' | 'paths' | 'pathVisits' | 'threadFold'
+>
+
+const cache = weakMemo<WalkedGraph, ReadonlyMap<string, readonly string[]>>()
 
 // By reference node id, the haplotypes reading it on the strand the
 // reference does not, those of every walk a thread or a bundled route holds;
 // none where the reference reads it both ways. A fold states its own, since a
 // thread is drawn one way through a stretch some of its walks turn
-export function walksAgainstReference(graph: Graph) {
+export function walksAgainstReference(graph: WalkedGraph) {
   return cache(graph, [], () => {
     const visits = graph.pathVisits
     const out = new Map<string, readonly string[]>()

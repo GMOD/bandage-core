@@ -52,7 +52,7 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 | `fitTransform(bounds, paneWidth, paneHeight, pixelRows, options)` | The zoom and offset that fit the drawing to a pane |
 | `notInGraphText(options)` | What a hover says of a haplotype's own sequence a link crosses that the graph leaves out, as a link's `ownNotInGraph` states it: `HG01123#1: 167 kb of its sequence here is not in the graph` |
 | `nodeDepthText(graph, node)` | A node's depth as a hover states it, `depth 2.5`, rounded as the key rounds it; none where the file states no depth, whose nodes' depth is a default |
-| `turnedStretch(edge, nodeOf)` | The reference between the two ends of a link that joins two nodes of one reference sequence and turns strand, which an inversion's haplotypes read backwards: the stretch its rail is drawn over. None for any other link, nor for one that turns round on a single base, a hairpin |
+| `turnedStretch(graph, edge)` | The stretch of the reference a link turns, which its rail is drawn over and a hover states. None for a link that turns strand where nothing says how much of the reference is read backwards, which a hover names by its ends alone |
 | `layoutGeometryInputs(layout, drawing, o)` | The options to `buildGeometry` that come from the layout |
 | `buildGeometry(given)` | Turns a layout into the shapes to draw, as the resolved spec under `spec` says |
 | `drawnOf(options, batch)` | What a hit test reads of the drawing `buildGeometry` made of `options` as `batch`, for `findHoveredNode` and `findHoveredEdge`. A host that tests other positions than it drew, as one whose overlay draws some nodes itself, gives those as the options' `nodePositions` |

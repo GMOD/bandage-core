@@ -7,6 +7,7 @@ import {
   statedByLinks as statedWithRereads,
   withWalkedSwaps,
 } from './rearrangements'
+import { turnedStretches } from './turnedStretches'
 
 import type { Graph } from './types'
 
@@ -46,9 +47,9 @@ describe('an inversion with a piece at its breakpoint', () => {
   )
 
   test('is stated by one link in and one out', () => {
-    const stated = statedByLinks(graph, 10_000)
-    expect(named(stated)).toEqual(['a+ b+', 'a+ b-', 'b+ c+', 'b- c+'])
-    expect(stated.nodes.map(n => n.name)).toEqual(['a', 'b', 'c'])
+    const read = statedByLinks(graph, 10_000)
+    expect(named(read)).toEqual(['a+ b+', 'a+ b-', 'b+ c+', 'b- c+'])
+    expect(read.nodes.map(n => n.name)).toEqual(['a', 'b', 'c'])
   })
 
   test('is left as it is where a piece is at or over the size the view folds under', () => {
@@ -99,9 +100,8 @@ describe('an inversion with a piece at its breakpoint', () => {
     expect(named(statedByLinks(lacking, 10_000))).toContain('a+ b-')
   })
 
-  test('is not a block read backwards before the one ahead of it', () => {
-    // a c- b, as Boxer Tasha reads dog chr11:8.65-10.86 Mb: the stretch both
-    // links span is b, which no walk turns
+  test('may be moved ahead of the block before it', () => {
+    // a c- b, as Boxer Tasha reads dog chr11:8.65-10.86 Mb
     const moved = rgfa(
       [
         ref('a', 0, 50_000),
@@ -112,7 +112,12 @@ describe('an inversion with a piece at its breakpoint', () => {
       ],
       ['a+ b+', 'b+ c+', 'c+ d+', 'a+ c-', 'c- x+', 'x+ b+'],
     )
-    expect(statedByLinks(moved, 10_000)).toBe(moved)
+    const read = statedByLinks(moved, 10_000)
+    expect(named(read)).toEqual(['a+ b+', 'a+ c-', 'b+ c+', 'c+ d+', 'c- b+'])
+    // c is what is read backwards, and b, which both links span, is not
+    expect(turnedStretches(read)).toMatchObject([
+      { start: 150_000, end: 245_000, skips: [] },
+    ])
   })
 
   test('meets the reference through a piece another allele shares, which stays', () => {
@@ -144,9 +149,9 @@ describe('an inversion with a piece at its breakpoint', () => {
       [...INVERTED, own('s', 1), own('x', 4800), own('z', 4000)],
       [...REFERENCE, 'a+ s+', 's+ x+', 's+ z+', 'x+ b-', 'z+ b-', 'b- c+'],
     )
-    const stated = statedByLinks(spur, 10_000)
-    expect(stated.nodes.map(n => n.name)).toEqual(['a', 'b', 'c'])
-    expect(named(stated)).toEqual(['a+ b+', 'a+ b-', 'b+ c+', 'b- c+'])
+    const read = statedByLinks(spur, 10_000)
+    expect(read.nodes.map(n => n.name)).toEqual(['a', 'b', 'c'])
+    expect(named(read)).toEqual(['a+ b+', 'a+ b-', 'b+ c+', 'b- c+'])
   })
 
   test('leaves an insertion and a deletion alone', () => {
@@ -176,9 +181,9 @@ describe('two blocks in swapped order', () => {
       [...BLOCKS, own('x', 9), own('y', 17)],
       [...ORDER, 'a+ x+', 'x+ B+', 'B+ A+', 'A+ y+', 'y+ z+'],
     )
-    const stated = statedByLinks(graph, 10_000)
-    expect(swappedLinks(stated)).toEqual([blocks, blocks])
-    expect(stated.nodes.map(n => n.name)).toEqual(['a', 'A', 'B', 'z'])
+    const read = statedByLinks(graph, 10_000)
+    expect(swappedLinks(read)).toEqual([blocks, blocks])
+    expect(read.nodes.map(n => n.name)).toEqual(['a', 'A', 'B', 'z'])
   })
 
   test('are not two deletions, nor a block read twice', () => {
@@ -259,9 +264,9 @@ describe('two blocks in swapped order', () => {
         'b+ A+',
       ],
     )
-    const stated = statedByLinks(graph, 10_000)
-    expect(stated.nodes.map(n => n.name)).toEqual(['a', 'A', 'B', 'z'])
-    expect(swappedLinks(stated)).toEqual([blocks, blocks])
+    const read = statedByLinks(graph, 10_000)
+    expect(read.nodes.map(n => n.name)).toEqual(['a', 'A', 'B', 'z'])
+    expect(swappedLinks(read)).toEqual([blocks, blocks])
   })
 
   test('are said by a hover to be swapped, not skipped', () => {
@@ -550,14 +555,7 @@ test('a site a route rereads keeps its links through the fold though the piece t
   const { graph: cut } = foldedCut({ ...graph, wholeBubbles: true }, 341_881, {
     pick: { columnBp: 820_514, rereadSpanBp: 1_367_524 },
   })
-  // the links that turn it, which the fold took for small skips
-  const start = (id: string) => cut.nodes.find(n => n.id === id)!.stable!.start
-  expect(
-    cut.edges
-      .filter(e => e.fromStrand !== e.toStrand)
-      .map(e => [start(e.from), start(e.to)]),
-  ).toEqual([
-    [14_185_201, 14_187_082],
-    [14_185_201, 14_266_708],
+  expect(turnedStretches(cut)).toMatchObject([
+    { start: 14_185_201, end: 14_264_078 },
   ])
 })

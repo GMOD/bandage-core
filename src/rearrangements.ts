@@ -3,7 +3,7 @@ import { bpLabel } from '@jbrowse/graph-fold'
 import { footBp, isBackbone, readsAsReference } from './anchoredNodes'
 import { haplotypesNamed, linkHaplotypes } from './nodeWidths'
 import { rereadSites } from './rereadSites'
-import { TURNED_TWICE_SHARE } from './util/edgeCurves'
+import { breakpointBp, turnedBetween } from './turnedStretches'
 import { groupBy, pushTo } from './util/groups'
 import { partitionPoint } from './util/partitionPoint'
 
@@ -116,6 +116,17 @@ function waysOut(graph: Graph) {
     leaving.get(`${id}\t${strand}`) ?? []
 }
 
+// Whether two reference ends are one breakpoint, as the two 4 bp apart that a
+// 1 bp piece at rice chr6:26.44 Mb leads to are
+const oneEnd = (
+  a: { node: AnchoredNode; strand: Strand },
+  b: { node: AnchoredNode; strand: Strand },
+) =>
+  a.node.stable.refName === b.node.stable.refName &&
+  readsAsReference(a.node, a.strand) === readsAsReference(b.node, b.strand) &&
+  Math.abs(footBp(a.node, a.strand, false) - footBp(b.node, b.strand, false)) <=
+    breakpointBp(0)
+
 // How many pieces other alleles share a join may cross on its way to the
 // reference: past so many it is a tangle, which is left as it is
 const MAX_SHARED_PIECES = 12
@@ -124,7 +135,7 @@ const MAX_SHARED_PIECES = 12
 // can meet the reference through pieces other alleles share, as the 4.8 kb at
 // arabidopsis Chr1:26.76 Mb does through a 1 bp substitution. It is a join only
 // where every way on from it, through such pieces under `belowBp`, comes to the
-// one reference end, so that a link between the join's two ends stands for all
+// one breakpoint, so that a link between the join's two ends stands for all
 // its ways and taking the run out loses none
 function piecedJoins(
   graph: Graph,
@@ -164,7 +175,7 @@ function piecedJoins(
       const { to, strand, bp } = next
       const node = byId.get(to)
       if (node && isBackbone(node)) {
-        if (found && (found.node !== node || found.strand !== strand)) {
+        if (found && !oneEnd(found, { node, strand })) {
           return undefined
         }
         if (!found || bp < found.bp) {
@@ -221,10 +232,7 @@ function piecedJoins(
   return joins
 }
 
-// How far apart two links may meet the reference and be at one breakpoint, by
-// the bp of the two blocks together
-const breakpointBp = (span: number) => Math.max(200, span / 100)
-// and how many times that a block is at least, so that where its ends fall is
+// How many times `breakpointBp` a block is at least, so that where its ends fall is
 // little of it
 const BLOCK_BREAKPOINTS = 10
 
@@ -317,13 +325,6 @@ function swapsOf(
 // A join's pieces are part of an inversion's breakpoint, and no insertion to
 // draw, where they are at most this share of the reference it turns over
 const TURNED_PIECE_SHARE = 1 / 4
-// and where a link the other way, into the stretch or out of it, turns over
-// at least this share of what the two turn over together. On the four hosted
-// Minigraph-Cactus graphs some haplotype reads the stretch backwards at 164 of
-// 170 such joins, some of it at the other 6, and at about half of those with no
-// link the other way
-const TURNED_BOTH_WAYS_SHARE = 1 / 2
-
 // The turning joins of `pieced` that are one end of an inversion whose other
 // end is there too, by its own link or through a piece as well
 function inversionEnds(pieced: readonly Join[], direct: readonly Join[]) {
@@ -331,22 +332,34 @@ function inversionEnds(pieced: readonly Join[], direct: readonly Join[]) {
   const ends = pieced.filter(
     j => j.turns && j.bp <= spanOf(j) * TURNED_PIECE_SHARE,
   )
-  const turning = [...ends, ...direct.filter(j => j.turns)]
-  return ends.filter(j =>
-    turning.some(o => {
-      const [way, out] = into(j) ? [j, o] : [o, j]
-      const whole =
-        Math.max(highOf(o), highOf(j)) - Math.min(lowOf(o), lowOf(j))
-      const both = Math.min(highOf(o), highOf(j)) - Math.max(lowOf(o), lowOf(j))
-      const twice = Math.max(highOf(way) - highOf(out), lowOf(way) - lowOf(out))
-      return (
-        into(o) !== into(j) &&
-        o.from.stable.refName === j.from.stable.refName &&
-        both >= TURNED_BOTH_WAYS_SHARE * whole &&
-        twice <= TURNED_TWICE_SHARE * whole
-      )
-    }),
+  const span = (j: Join) => ({ lo: lowOf(j), hi: highOf(j) })
+  // the links that turn the other way, by where they start, for those that can
+  // reach a join to be found without reading them all
+  const side = (j: Join, way: boolean) => `${j.from.stable.refName}\t${way}`
+  const turning = groupBy([...ends, ...direct.filter(j => j.turns)], j =>
+    side(j, into(j)),
   )
+  const longest = new Map<string, number>()
+  for (const [key, joins] of turning) {
+    joins.sort((a, b) => lowOf(a) - lowOf(b))
+    longest.set(
+      key,
+      joins.reduce((most, j) => Math.max(most, spanOf(j)), 0),
+    )
+  }
+  return ends.filter(j => {
+    const key = side(j, !into(j))
+    const others = turning.get(key) ?? []
+    const before = (bp: number) =>
+      partitionPoint(others.length, i => lowOf(others[i]!) < bp)
+    return others
+      .slice(before(lowOf(j) - (longest.get(key) ?? 0)), before(highOf(j)))
+      .some(o =>
+        into(j)
+          ? turnedBetween(span(j), span(o))
+          : turnedBetween(span(o), span(j)),
+      )
+  })
 }
 
 /**

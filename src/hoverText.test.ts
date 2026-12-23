@@ -8,10 +8,10 @@ import {
   regionLabel,
   replacedStretchText,
   skipAt,
-  turnedStretch,
 } from './hoverText'
 import { paddedFeet } from './layout/replacementFeet'
 import { loadGraph } from './pipeline'
+import { turnedStretch } from './turnedStretches'
 
 import type { DeletionEdge } from './deletionEdges'
 import type { GraphEdge } from './types'
@@ -310,14 +310,13 @@ test('a link that turns strand says how much of the reference its inversion turn
     ].join('\n'),
     'inversion',
   )
-  const nodes = new Map(graph.nodes.map(node => [node.id, node]))
   const said = graph.edges.map(link =>
     edgeHoverText(
       link,
       undefined,
       undefined,
       undefined,
-      turnedStretch(link, id => nodes.get(id)),
+      turnedStretch(graph, link),
     ),
   )
   const inversion = { bp: '5,000 bp', where: 'chr8:2,001-7,000' }

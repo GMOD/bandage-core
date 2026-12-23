@@ -6,6 +6,7 @@ import {
   foldGraph,
 } from '@jbrowse/graph-fold'
 
+import { footBp, isLoadedBackbone } from './anchoredNodes'
 import { foldedSitesOf } from './foldedSites'
 import { departureTable } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
@@ -20,7 +21,7 @@ import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { threadCount, threadLabel } from './threadKey'
-import { pushTo } from './util/groups'
+import { addTo, pushTo } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
 
 import type { GraphTables } from './gfa/graphTables'
@@ -935,6 +936,7 @@ export function foldedGraph(
   )
   const threads = threadsOfFold(fold, tracks)
   const lanes = laneOrder(fold).map(t => ({
+    at: t,
     track: fold.tracks[t]!,
     thread: threads[t]!,
   }))
@@ -943,6 +945,10 @@ export function foldedGraph(
   const offsets = [0]
   const linked = new Map<string, number>()
   const linkHaplotypes: Set<string>[] = []
+  // the links on either side of pieces off the reference between two reference
+  // steps a thread reads opposite ways, which a piece's own strand does not say,
+  // each with the threads that do, by index into the fold's tracks
+  const turnsPastPiece = new Map<number, Set<number>>()
   const through = new Map<number, Set<string>>()
   const against = new Map<number, Set<string>>()
   const from: number[] = []
@@ -950,8 +956,9 @@ export function foldedGraph(
   const strands: number[] = []
   const starts: number[] = []
   const ends: number[] = []
-  for (const { track, thread } of lanes) {
+  for (const { at, track, thread } of lanes) {
     let before = -1
+    let lastOnReference: { back: boolean; past: number[] } | undefined
     for (const i of track.sequence.keys()) {
       const step = track.sequence[i]!
       const back = step.startsWith('-') && !index.has(step)
@@ -973,6 +980,7 @@ export function foldedGraph(
           strands.push(strand)
           linkHaplotypes.push(new Set())
         }
+        lastOnReference?.past.push(link)
         for (const walk of thread.held) {
           if (
             !off.links[walk]?.has(before) &&
@@ -983,6 +991,14 @@ export function foldedGraph(
             linkHaplotypes[link]!.add(tracks[walk]!.haplotype)
           }
         }
+      }
+      if (fold.nodes[node]!.kind === 'reference') {
+        const past = lastOnReference?.past ?? []
+        if (past.length > 1 && lastOnReference?.back !== back) {
+          addTo(turnsPastPiece, past[0]!, at)
+          addTo(turnsPastPiece, past.at(-1)!, at)
+        }
+        lastOnReference = { back, past: [] }
       }
       const onNode = through.get(node) ?? new Set<string>()
       const opposite = against.get(node) ?? new Set<string>()
@@ -1218,46 +1234,94 @@ export function foldedGraph(
             ),
             first: idOf.get(branch.nodes[0] ?? ''),
             last: idOf.get(branch.nodes.at(-1) ?? ''),
-            bp: branch.refEnd - branch.refStart,
+            start: branch.refStart,
+            end: branch.refEnd,
+            carriers: branch.haplotypes,
+            tracks: branch.tracks,
           },
         ]
       : [],
   )
-  // a link that turns strand with one end outside an inversion's stretch and
+  // a link that turns strand, or leads to a piece its walks turn past, with one
+  // end outside an inversion's stretch and
   // the other on the stretch's own edge: into it at the far end of its last
   // node, where a walk starts reading the stretch against the reference, out
   // of it at the near end of its first, where that reading leaves. A turn
   // that lands inside the stretch, as one of an overlapping inversion with
   // other ends does, is neither. The count is of the haplotypes that walk
   // the link, so it is of the turn drawn
-  const inversionOf = (
-    { from: a, to: b, fromStrand, toStrand }: GraphEdge,
-    haplotypes: number,
+  const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
+  const feetOf = (
+    a: string,
+    fromStrand: GraphEdge['fromStrand'],
+    b: string,
+    toStrand: GraphEdge['toStrand'],
   ) => {
-    if (fromStrand === toStrand) {
+    const one = nodeById.get(a)
+    const other = nodeById.get(b)
+    if (!isLoadedBackbone(one) || !isLoadedBackbone(other)) {
       return undefined
     }
-    // of two events over one stretch, as where a record stops on it and the
-    // fold reports that walk's as an open inversion beside the carriers',
-    // the one with a walk count across it, which a link's walkers cross
-    let found: { event: number; into: boolean; bp: number } | undefined
-    for (const { event, ids, first, last, bp } of inversions) {
-      if (ids.has(a) !== ids.has(b)) {
+    const leaves = footBp(one, fromStrand, true)
+    const arrives = footBp(other, toStrand, false)
+    return { lo: Math.min(leaves, arrives), hi: Math.max(leaves, arrives) }
+  }
+  const inversionOf = (
+    { from: a, to: b, fromStrand, toStrand }: GraphEdge,
+    link: number,
+  ) => {
+    // a link to a piece is an end only of what a thread that turns past the piece
+    // carries: of c+ x+ d-, c+ x+ is none of an inversion of c
+    const feet = feetOf(a, fromStrand, b, toStrand)
+    const turners = turnsPastPiece.get(link)
+    if (feet ? fromStrand === toStrand : !turners) {
+      return undefined
+    }
+    // of the events a link is an end of, one it spans, from past the stretch's
+    // other end, since where two inversions touch a link of one ends at the edge of
+    // the other. Then one with a walk count across it, and the one most haplotypes
+    // carry, as 22 of 25 dogs leave chr15:17.13-17.15 Mb by one link, whichever of
+    // its four other ends they come in by
+    let found: (typeof inversions)[number] | undefined
+    let into = false
+    let best: number[] = []
+    for (const inversion of inversions) {
+      const { event, ids, first, last, start, end, carriers } = inversion
+      if (
+        ids.has(a) !== ids.has(b) &&
+        (feet || inversion.tracks.some(t => turners!.has(t)))
+      ) {
         const inside = ids.has(a) ? a : b
         const farEnd = ids.has(a) ? fromStrand === '+' : toStrand === '-'
+        const spans = !feet || (farEnd ? feet.lo <= start : feet.hi >= end)
+        const fit = [
+          spans ? 1 : 0,
+          crossing[event] === undefined ? 0 : 1,
+          carriers,
+        ]
+        const differs = fit.findIndex((f, k) => f !== best[k])
         if (
           (farEnd ? inside === last : inside === first) &&
-          (found === undefined ||
-            (crossing[found.event] === undefined &&
-              crossing[event] !== undefined))
+          (!found || (differs >= 0 && fit[differs]! > best[differs]!))
         ) {
-          found = { event, into: farEnd, bp }
+          found = inversion
+          into = farEnd
+          best = fit
         }
       }
     }
     if (found) {
-      const of = crossing[found.event]
-      return { ...found, haplotypes, ...(of === undefined ? {} : { of }) }
+      const { event, start, end } = found
+      const of = crossing[event]
+      return {
+        event,
+        into,
+        start,
+        end,
+        bp: end - start,
+        haplotypes: linkHaplotypes[link]!.size,
+        ...(of === undefined ? {} : { of }),
+      }
     }
     return undefined
   }
@@ -1320,7 +1384,7 @@ export function foldedGraph(
       }
     }),
     edges: graph.edges.map((edge, i) => {
-      const inversion = inversionOf(edge, linkHaplotypes[i]!.size)
+      const inversion = inversionOf(edge, i)
       return {
         ...edge,
         ...(inversion ? { inversion } : {}),

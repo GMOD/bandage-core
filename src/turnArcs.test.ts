@@ -11,12 +11,11 @@ import { EDGE_DELETION_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
+import { laneStretch, turnLanes } from './turnedStretches'
 import {
   KEPT_TURN_PX,
   TURN_LEVEL_PX,
   TURN_RAIL_GAP_PX,
-  laneStretch,
-  turnLanes,
 } from './util/edgeCurves'
 import { curvePointAt } from './util/geometry'
 import { maxOf, minOf } from './util/minMax'
@@ -293,6 +292,34 @@ test('under stress the lane carries the only heads of the two links, on its flat
   }
 })
 
+test('a rail’s head is as wide as the widest of its links asks, whichever is drawn first', () => {
+  const given = read('chr21-40.03')
+  const drawn = [given.graph.edges, given.graph.edges.toReversed()].map(
+    edges => {
+      const { batch } = unlit('chr21-40.03', 900, undefined, [], {
+        ...given,
+        graph: { ...given.graph, edges },
+      })
+      return {
+        widths: batch.edgeCurves.flatMap(e => (e.turnArc ? [e.thickness] : [])),
+        chevrons: batch.arrows.filter(head => head.chevronPx !== undefined),
+      }
+    },
+  )
+  const [{ widths, chevrons }, reversed] = drawn as [
+    (typeof drawn)[number],
+    (typeof drawn)[number],
+  ]
+  // one haplotype takes one of the links out
+  expect(widths[0]).not.toBe(widths.at(-1))
+  expect(reversed.widths).toEqual(widths.toReversed())
+  expect(chevrons.length).toBeGreaterThan(0)
+  expect(reversed.chevrons).toEqual(chevrons)
+  for (const { halfWidth } of chevrons) {
+    expect(halfWidth).toBeGreaterThan(maxOf(widths))
+  }
+})
+
 test('a link stored against the reference still heads its lane against the reference', () => {
   const { heads } = unlit('chr16-20.50')
   expect(heads.length).toBeGreaterThan(0)
@@ -368,6 +395,17 @@ test('links that turn over nearly the same stretch join one lane, and one nested
   expect(
     turnLanes([{ ...into, event: 1 }, { ...out, event: 1 }, other]),
   ).toHaveLength(2)
+})
+
+test('a link in and a link out a fold names for two inversions are no pair', () => {
+  // rice chr6:31.41-31.52 Mb: the way into 31.505-31.523 passes over another,
+  // 31.456-31.462, which the link out is of
+  const into = { lo: 31_410_810, hi: 31_523_486, into: true, event: 82 }
+  const out = { lo: 31_456_231, hi: 31_461_673, into: false, event: 59 }
+  expect(turnLanes([into, out])).toEqual([[into], [out]])
+  // where the fold names one of the two alone they may be one's
+  const unnamed = { ...into, hi: 31_461_673, event: undefined }
+  expect(turnLanes([unnamed, out])).toEqual([[unnamed, out]])
 })
 
 test('two pairs over one stretch but for a few bases are one lane, and two nested or reported apart are two', () => {
@@ -528,6 +566,8 @@ test("a rail with one link of its event drawn counts that link's haplotypes and 
   const inversion = (event: number, of?: number) => ({
     event,
     into: true,
+    start: 0,
+    end: 1000,
     bp: 1000,
     haplotypes: 3,
     ...(of === undefined ? {} : { of }),
@@ -618,8 +658,12 @@ test('on a cut whose fold kept sites, an inversion too short on screen for a rai
     [id('r2')]: line(10000, 10100),
     [id('r3')]: line(10100, 20100),
   }
-  const rails = (variantFold?: Graph['variantFold']) => {
-    const drawn = variantFold ? { ...graph, variantFold } : graph
+  const rails = (variantFold?: Graph['variantFold'], links = 4) => {
+    const drawn = {
+      ...graph,
+      edges: graph.edges.slice(0, links),
+      ...(variantFold ? { variantFold } : {}),
+    }
     const spec = drawnSpec(drawn, {
       layout: { mode: 'force', engine: 'stress' },
       walks: [],
@@ -647,17 +691,22 @@ test('on a cut whose fold kept sites, an inversion too short on screen for a rai
         .filter(stroke => stroke.turnArc)
         .map(stroke => topOf(stroke.curves)),
       keyed: key.includes('turn'),
+      under: batch.edgeCurves.filter(e => e.turn).map(e => e.under),
     }
   }
-  expect(rails()).toEqual({ tops: [], keyed: false })
+  expect(rails()).toMatchObject({ tops: [], keyed: false })
   // a fine cut's fold picks nothing, and its inversions are drawn to scale
-  expect(rails({ belowBp: 50_000 })).toEqual({ tops: [], keyed: false })
+  expect(rails({ belowBp: 50_000 })).toMatchObject({ tops: [], keyed: false })
   const kept = rails({ belowBp: 50_000, columnBp: 120_000 })
   expect(kept.tops).toHaveLength(2)
   for (const top of kept.tops) {
     expect(Math.abs(top.x1 - top.x0) * 0.01).toBeCloseTo(KEPT_TURN_PX)
   }
   expect(kept.keyed).toBe(true)
+  expect(kept.under).toEqual([undefined, undefined])
+  // one of the two alone names no stretch, and lies under the nodes
+  const lone = rails({ belowBp: 50_000, columnBp: 120_000 }, 3)
+  expect(lone).toEqual({ tops: [], keyed: false, under: [true] })
 })
 
 test('on a whole sequence with no walks a rail has its heads, a skip’s ink and clears the small arch on its stretch, and the key draws it in that ink', () => {
@@ -754,3 +803,24 @@ function link(ends: string) {
   const [from, fromStrand, to, toStrand] = ends.split(' ')
   return `L\tr${from}\t${fromStrand}\tr${to}\t${toStrand}\t0M`
 }
+
+test('a link that turns strand along the band and names no stretch lies under the nodes with no head', () => {
+  const { graph } = read('flna')
+  const along = graph.nodes
+    .filter(isBackbone)
+    .toSorted((a, b) => a.stable.start - b.stable.start)
+  // clear of the inversion, whose rail another link over it would share
+  const extra: GraphEdge = {
+    from: along.at(-4)!.id,
+    fromStrand: '+',
+    to: along.at(-2)!.id,
+    toStrand: '-',
+    passes: 1,
+  }
+  const { batch, graph: drawn } = unlit('flna', 900, undefined, [extra])
+  const at = drawn.edges.length - 1
+  const run = batch.edgeCurveRuns.get(at)!
+  const strokes = batch.edgeCurves.slice(run.start, run.start + run.count)
+  expect(strokes.map(e => [e.turnArc, e.under])).toEqual([[undefined, true]])
+  expect(batch.arrowRuns.get(at)?.count ?? 0).toBe(0)
+})

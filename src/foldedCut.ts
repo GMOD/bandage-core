@@ -2,6 +2,7 @@ import { foldedVariants } from './foldVariants'
 import { clipToWindow } from './layout/trimToWindow'
 import { statedByLinks, withWalkedSwaps } from './rearrangements'
 import { foldThreads } from './threadFold'
+import { withTurns } from './turnedStretches'
 
 import type { FoldPick } from './foldVariants'
 import type { FoldStep } from './grammar/spec'
@@ -113,7 +114,7 @@ export function foldedCut(
       : undefined
   const variants =
     !walked && foldBelowBp > 0
-      ? foldedVariants(stated?.graph ?? graph, foldBelowBp, {
+      ? foldedVariants(withTurns(stated?.graph ?? graph), foldBelowBp, {
           cut: true,
           wholeBubbles: graph.wholeBubbles,
           // only a cut of an anchored tier, whose text says it holds every

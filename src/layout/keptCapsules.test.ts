@@ -217,6 +217,7 @@ test('a kept site is a capsule only where it draws short, to scale where that is
     nodes: 1,
     rereads: false,
     turns: false,
+    skips: true,
     live: false,
   }
   const { underPx } = KEPT_CAPSULE
@@ -278,6 +279,7 @@ test('a site of many nodes is a capsule until its bp take the px a site opens at
     nodes: 30,
     rereads: false,
     turns: false,
+    skips: true,
     live: false,
   }
   const { underPx } = KEPT_CAPSULE
@@ -379,4 +381,45 @@ test('a kept site with a link that turns strand is an inversion', () => {
   }
   expect([...turningSites(inverted)]).toEqual(['ins'])
   expect(turningSites(graph).size).toBe(0)
+})
+
+test('the pieces at one breakpoint of an inversion pass over nothing, and are no deletion', () => {
+  // r1 read backwards, and left from its start through many small pieces for the
+  // start of r2, as rice chr6:26.36-26.45 Mb is
+  const pieces = Array.from({ length: 30 }, (_, i) => node(`p${i}`, 1, i, 1))
+  const inverted: Graph = {
+    ...graph,
+    nodes: [...graph.nodes.filter(n => n.stable?.rank === 0), ...pieces],
+    edges: [
+      ...graph.edges.slice(0, 3),
+      ...pieces.flatMap(({ id }) => [
+        {
+          from: 'r1',
+          to: id,
+          fromStrand: '-' as const,
+          toStrand: '+' as const,
+        },
+        {
+          from: id,
+          to: 'r2',
+          fromStrand: '+' as const,
+          toStrand: '+' as const,
+        },
+      ]),
+      ...pieces.slice(1).map(({ id }, i) => ({ from: `p${i}`, to: id })),
+    ],
+  }
+  const [site] = keptSites(inverted, 'chr1')
+  expect(site).toMatchObject({ lo: 400_000, hi: 700_000, skips: false })
+  expect(deletionLike(site!)).toBe(false)
+  const { arches, capsules } = keptPlan(inverted)
+  expect(arches.size).toBe(0)
+  expect(capsules.has('p0')).toBe(true)
+  // where one of them leaves r0's end, some way through does pass over r1
+  const passes = {
+    ...inverted,
+    edges: [...inverted.edges, { from: 'r0', to: 'p0' }],
+  }
+  expect(keptSites(passes, 'chr1')[0]!.skips).toBe(true)
+  expect(keptPlan(passes).arches.has('p0')).toBe(true)
 })

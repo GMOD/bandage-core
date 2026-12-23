@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
+import { footBp, isBackbone } from '../anchoredNodes'
 import { deletionDrawing, deletionEdges } from '../deletionEdges'
 import { PathVisits } from '../pathVisits'
 import { drawingBounds, fitTransform } from '../pipeline'
+import { maxOf, minOf } from '../util/minMax'
 import { axisScaleOf } from '../viewport'
 import { walkLift } from '../walkHighlight'
 import { buildGeometry } from './GeometryBuilder'
@@ -19,6 +21,48 @@ import type { Graph, LayoutResult } from '../types'
 // An HPRC window as jb2hubs' page draws it with an inversion's row lit: the
 // folded graph, its layout and its spec (test_data/inversion/*.json.gz)
 export function read(name: string) {
+  const window = readRaw(name)
+  return { ...window, graph: withStretches(window.graph) }
+}
+
+// The files were written before a fold's inversion said where its stretch lies:
+// from where the link out of it leaves to where the link into it arrives, or
+// what the one of them the window has turns over
+function withStretches(graph: Graph): Graph {
+  const byId = new Map(graph.nodes.map(n => [n.id, n]))
+  const feet = graph.edges.map(({ from, to, fromStrand, toStrand }) => {
+    const a = byId.get(from)
+    const b = byId.get(to)
+    return a && b && isBackbone(a) && isBackbone(b)
+      ? [footBp(a, fromStrand, true), footBp(b, toStrand, false)]
+      : []
+  })
+  return {
+    ...graph,
+    edges: graph.edges.map(edge => {
+      const { inversion } = edge
+      if (!inversion) {
+        return edge
+      }
+      const of = (into: boolean) =>
+        graph.edges.findIndex(
+          e =>
+            e.inversion?.event === inversion.event && e.inversion.into === into,
+        )
+      const own = feet[graph.edges.indexOf(edge)]!
+      return {
+        ...edge,
+        inversion: {
+          ...inversion,
+          start: minOf(of(false) < 0 ? own : feet[of(false)]!),
+          end: maxOf(of(true) < 0 ? own : feet[of(true)]!),
+        },
+      }
+    }),
+  }
+}
+
+function readRaw(name: string) {
   const raw = readFileSync(
     join(__dirname, `../../test_data/inversion/${name}.json.gz`),
   )

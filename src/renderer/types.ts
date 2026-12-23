@@ -62,7 +62,8 @@ export interface EdgeCurveBatch {
   // (GraphEdge.swapped): `all` of them, which makes it no deletion, or `some`
   swapped?: 'all' | 'some'
   // a skip a lifted walk takes: painted under the nodes, whose own lanes it
-  // would otherwise cover where it crosses them on its way clear
+  // would otherwise cover where it crosses them on its way clear, or on a
+  // picked cut a link that turns strand and names no stretch
   under?: true
   // a stroke of a link between two reference nodes reading one as the
   // reference does and the other against it

@@ -1053,7 +1053,7 @@ function paintRuns<T>(
 }
 
 const overNodes = (e: EdgeCurveBatch) =>
-  (e.skip === true && !e.under) || e.turn === true || e.along === true
+  ((e.skip === true || e.turn === true) && !e.under) || e.along === true
 
 function overNodesLongestFirst(edgeCurves: EdgeCurveBatch[]) {
   return edgeCurves

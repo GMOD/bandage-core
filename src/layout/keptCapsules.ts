@@ -16,6 +16,11 @@ export interface KeptSite {
   lo: number
   hi: number
   bp: number
+  // whether some way through it leaves an end of the reference for a later start.
+  // The pieces at one breakpoint of an inversion land on starts alone, or ends,
+  // and pass over nothing: at rice chr6:26.36-26.45 Mb they drew as a deletion
+  // that no haplotype has
+  skips: boolean
 }
 
 // Each set of off-reference segments that links join among themselves and
@@ -45,6 +50,8 @@ export function keptSites(graph: Graph, refName: string): KeptSite[] {
     }
   }
   const sites = new Map<string, KeptSite>()
+  // each site's first landing on an end of the reference and last on a start
+  const feet = new Map<KeptSite, { end: number; start: number }>()
   const siteOf = (id: string) => {
     const root = find(id)
     const held = sites.get(root) ?? {
@@ -52,6 +59,7 @@ export function keptSites(graph: Graph, refName: string): KeptSite[] {
       lo: Infinity,
       hi: -Infinity,
       bp: 0,
+      skips: false,
     }
     sites.set(root, held)
     return held
@@ -66,17 +74,30 @@ export function keptSites(graph: Graph, refName: string): KeptSite[] {
   for (const { from, to, fromStrand, toStrand } of graph.edges) {
     const a = byId.get(from)
     const b = byId.get(to)
-    const land = (reference: GraphNode | undefined, at: number, id: string) => {
+    const land = (
+      reference: GraphNode | undefined,
+      end: boolean,
+      id: string,
+    ) => {
       if (reference?.stable?.refName === refName) {
         const site = siteOf(id)
+        const at = reference.stable.start + (end ? reference.length : 0)
         site.lo = Math.min(site.lo, at)
         site.hi = Math.max(site.hi, at)
+        const side = feet.get(site) ?? { end: Infinity, start: -Infinity }
+        feet.set(site, side)
+        if (end) {
+          side.end = Math.min(side.end, at)
+        } else {
+          side.start = Math.max(side.start, at)
+        }
+        site.skips = side.end < side.start
       }
     }
     if (a && b && isBackbone(a) && !isBackbone(b)) {
-      land(a, a.stable.start + (fromStrand === '-' ? 0 : a.length), to)
+      land(a, fromStrand !== '-', to)
     } else if (a && b && isBackbone(b) && !isBackbone(a)) {
-      land(b, b.stable.start + (toStrand === '-' ? b.length : 0), from)
+      land(b, toStrand === '-', from)
     }
   }
   return [...sites.values()].filter(site => site.lo <= site.hi)
@@ -153,6 +174,8 @@ export function keptRule(site: {
   rereads: boolean
   // whether a link of it turns strand (turningSites)
   turns: boolean
+  // KeptSite.skips
+  skips: boolean
   // whether the drawing without a pick draws it (liveDrawn)
   live: boolean
 }) {
@@ -171,7 +194,7 @@ export function keptRule(site: {
   }
   // a deletion by its bp, under half what it bypasses: the layout's floor
   // draws a 1 bp allele longer than the 70 kb it bypasses on whole chr8
-  if (2 * site.ownBp < site.spanBp) {
+  if (site.skips && 2 * site.ownBp < site.spanBp) {
     return crowded || site.ownPx < NODE_PX ? ('arch' as const) : undefined
   }
   return smudge || site.ownPx < KEPT_CAPSULE.underPx
@@ -269,6 +292,7 @@ export function keptPlan(
       nodes: site.nodes.length,
       rereads,
       turns: site.nodes.some(id => turning.has(id)),
+      skips: site.skips,
       live: liveDrawn(
         site,
         graph.variantFold?.belowBp ?? Infinity,
@@ -292,7 +316,8 @@ export const deletionLike = ({
   bp,
   lo,
   hi,
-}: Pick<KeptSite, 'bp' | 'lo' | 'hi'>) => 2 * bp < hi - lo
+  skips,
+}: Pick<KeptSite, 'bp' | 'lo' | 'hi' | 'skips'>) => skips && 2 * bp < hi - lo
 
 // The nodes each node's links lead to, each link read the way it runs along
 // both its nodes forward

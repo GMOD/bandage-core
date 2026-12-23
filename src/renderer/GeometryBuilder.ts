@@ -28,6 +28,7 @@ import {
   longSkip,
   spanPx,
   nodeWidthsOf,
+  TURN_MIN_PX,
 } from '../util/edgeCurves'
 import {
   curvePointAt,
@@ -2764,6 +2765,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     )
   }
 
+  const straightReference = straightLayout(spec, graph)
   const laidLinks: number[] = []
   for (let ei = 0; ei < graph.edges.length; ei++) {
     const { from, to } = graph.edges[ei]!
@@ -2776,10 +2778,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       laidLinks.push(ei)
     }
   }
-  // the heads each lifted turn's lane has drawn, by lane
+  // the heads each lifted turn's lane has drawn, by lane: where they start among
+  // the arrows, and the half width and ink of the link they are drawn for
   const headedLanes = new Map<
     number,
-    { start: number; count: number; faded: boolean }
+    { start: number; edgeHalfWidth: number; color: number; faded: boolean }
   >()
   const headsDropped = showArrows
     ? droppedHeadsCache(
@@ -2945,7 +2948,13 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ? highlight.walks
         : undefined
     const collapsed = collapse.edges.has(ei)
-    if (!laneWalks && (collapsed || (!ribbons && !inView(baseCurves)))) {
+    // the rail of a turn through a piece, which the link draws beside itself
+    const rail = collapsed ? undefined : sharedCurves.turnBeside.get(ei)
+    if (
+      !laneWalks &&
+      (collapsed ||
+        (!ribbons && !inView(baseCurves) && !(rail && inView(rail))))
+    ) {
       continue
     }
     const fromSite = laneSiteOf(edge.from)
@@ -3021,10 +3030,22 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           ...(isPicked(graph) && !walked ? { under: true as const } : {}),
         }
       : {}
+    // a turning link that names no stretch, and lies along the band all the same:
+    // under the nodes and with no head, where over them it drew a line the key
+    // names not, or read as a way forward through what it passes over
+    const flatTurn =
+      turnsAgainstReference(edge) &&
+      !onTurnLane &&
+      !isDeletion &&
+      ((isPicked(graph) && !walked) ||
+        (straightReference &&
+          !!stranded &&
+          spanPx(baseCurves, axis) >= TURN_MIN_PX))
     const turnMark = turnsAgainstReference(edge)
       ? {
           turn: true,
           ...(onTurnLane ? { turnArc: true as const } : {}),
+          ...(flatTurn ? { under: true as const } : {}),
           ...(onTurnLane && sharedCurves.turnShared.has(ei)
             ? { turnShared: true as const }
             : {}),
@@ -3051,7 +3072,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     // the arch a turn's link goes on by where it also skips reference at its
     // stretch's edge: a stroke of its own, since it and the rail do not join
     const turnSkipArches = (color: number, faded: boolean) => {
-      for (const curves of sharedCurves.turnSkips.get(ei) ?? []) {
+      const curves = sharedCurves.turnSkips.get(ei)
+      if (curves) {
         edgeCurves.push({
           curves,
           mark: 'link',
@@ -3061,6 +3083,21 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           turnSkip: true,
           ...(faded && { faded }),
         })
+      }
+    }
+    const railBeside = (color: number, faded: boolean) => {
+      if (rail) {
+        edgeCurves.push({
+          curves: rail,
+          mark: 'link',
+          thickness: edgeThickness,
+          color,
+          turn: true,
+          turnArc: true,
+          ...(sharedCurves.turnShared.has(ei) && { turnShared: true }),
+          ...(faded && { faded }),
+        })
+        laneHeads(color)
       }
     }
     const laneStroke = (
@@ -3102,42 +3139,41 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           to: fromSegments,
         }
       : { into: edge.to, node: toNode, from: fromSegments, to: toSegments }
-    const arrowOn = (curves: BezierCurve[]) => {
-      // A lifted turn's lane carries its stretch's heads, which point the way
-      // the stretch is read, and no head of the link's own. Whichever of the
-      // lane's links is drawn first draws them, and they fade only where
-      // every link drawn on the lane does.
-      const turn = onTurnLane ? sharedCurves.turnHeads.get(ei) : undefined
-      if (turn) {
-        // behind lit threads the lane is drawn as every link they leave is
-        const laneFaded = edgeFaded || (!!laneWalks && !lined)
-        const drawn = headedLanes.get(turn.lane)
-        if (drawn) {
-          if (drawn.faded && !laneFaded) {
-            drawn.faded = false
-            for (let k = drawn.start; k < drawn.start + drawn.count; k++) {
-              delete arrows[k]!.faded
-            }
-          }
-        } else if (!lifting) {
-          // at any zoom, since a rail has a head each TURN_HEAD_SPACING_PX of
-          // it however short the nodes under it, and without one is a dash
-          const start = arrows.length
-          for (const head of turnLaneHeads({
-            top: turn.top,
-            edgeHalfWidth: edgeThickness,
-            scale,
-            yToX,
-            color: laneFaded && !lined ? LIFT_BACKDROP_COLOR : edgeColor,
-          })) {
-            arrows.push({ ...head, ...(laneFaded && { faded: true as const }) })
-          }
-          headedLanes.set(turn.lane, {
-            start,
-            count: arrows.length - start,
-            faded: laneFaded,
-          })
+    // A lifted turn's lane carries its stretch's heads, which point the way the
+    // stretch is read, and no head of the link's own. Whichever of the lane's
+    // links is drawn first draws them. A wider one draws them again at its own
+    // size, since its stroke would hide them, and they fade only where every
+    // link drawn on the lane does.
+    const laneHeads = (color: number) => {
+      const turn = sharedCurves.turnHeads.get(ei)
+      if (!turn || lifting) {
+        return
+      }
+      const held = headedLanes.get(turn.lane)
+      const unfades = held?.faded && !edgeFaded
+      if (held && !unfades && edgeThickness <= held.edgeHalfWidth) {
+        return
+      }
+      const lane = {
+        start: held?.start ?? arrows.length,
+        edgeHalfWidth: Math.max(edgeThickness, held?.edgeHalfWidth ?? 0),
+        color: held && !unfades ? held.color : color,
+        faded: edgeFaded && (held?.faded ?? true),
+      }
+      headedLanes.set(turn.lane, lane)
+      // at any zoom, since a rail has a head each TURN_HEAD_SPACING_PX of it
+      // however short the nodes under it, and without one is a dash
+      const heads = turnLaneHeads({ top: turn.top, scale, yToX, ...lane })
+      for (const [k, head] of heads.entries()) {
+        arrows[lane.start + k] = {
+          ...head,
+          ...(lane.faded && { faded: true as const }),
         }
+      }
+    }
+    const arrowOn = (curves: BezierCurve[]) => {
+      if (onTurnLane) {
+        laneHeads(edgeColor)
         return
       }
       const head =
@@ -3146,6 +3182,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         (headed || !isDeletion) &&
         !plainLink &&
         !underRail &&
+        !flatTurn &&
         // a head where one rises off the reference would read as an arrival;
         // one that comes back on it in view keeps its own there
         !openSkipLinks.has(taken.into) &&
@@ -3196,6 +3233,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         )
         stroke(drawn, skips ? 'deletion' : 'link', edgeThickness, edgeColor)
         arrowOn(drawn)
+        railBeside(
+          edgeFaded && !lined ? LIFT_BACKDROP_COLOR : turnRailInk(walked),
+          edgeFaded,
+        )
       }
     }
     if (laneWalks && lined && !collapsed && inView(baseCurves)) {
@@ -3387,6 +3428,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         arrowOn(baseCurves)
       } else if (!lined && edgeCurves.length > edgeCurveStart && !across) {
         arrowOn(threadBase)
+        if (!stepped) {
+          railBeside(LIFT_BACKDROP_COLOR, true)
+        }
       }
     } else if (!ribbons) {
       plainUnder()
