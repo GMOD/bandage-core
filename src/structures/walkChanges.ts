@@ -128,7 +128,7 @@ function longestChain(
   const steps: number[] = []
   const blocks: number[] = []
   const totals: number[] = []
-  const befores: number[] = []
+  const previous: number[] = []
   // a Fenwick tree of the best link so far that ends before each block
   const best = new Int32Array(size + 1).fill(-1)
   let last = -1
@@ -160,7 +160,7 @@ function longestChain(
         }
         steps.push(step)
         blocks.push(block)
-        befores.push(before)
+        previous.push(before)
         totals.push(total + lengths[n]!)
       }
     }
@@ -182,7 +182,7 @@ function longestChain(
     }
   }
   const chain: number[] = []
-  for (let link = last; link >= 0; link = befores[link]!) {
+  for (let link = last; link >= 0; link = previous[link]!) {
     chain.push(link)
   }
   chain.reverse()
