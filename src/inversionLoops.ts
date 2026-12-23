@@ -139,6 +139,7 @@ export function inversionLoops(
         x: (x0 + x1) / 2,
         y,
         shared: sharesReference(loops, loop),
+        loop: [y0, y1] as const,
         ends: [
           { x: x0 - BAND_PX / axis.scaleX, y },
           { x: x1 + BAND_PX / axis.scaleX, y },

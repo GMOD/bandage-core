@@ -114,3 +114,45 @@ test('the two links of one inversion share one place, and a stretch laid straigh
   ])
   expect(inversionLoops(graph, straight, axis(1)).size).toBe(0)
 })
+
+test.each([
+  ['under', 1],
+  ['over', -1],
+])('a shallow loop hanging %s the band is named', (_, side) => {
+  // as deep as CTRB1/CTRB2's in a 300 px pane, where the name was refused under
+  // the band
+  const line = (...points: [number, number][]) =>
+    points.map(([x, y]) => ({ x, y: y * side }))
+  const nodes = ['a', 'b', 'c'].map((name, i) => ({
+    id: `${name}+`,
+    name,
+    length: 10_000,
+    depth: 1,
+    stable: { refName: 'r', start: i * 10_000, rank: 0 },
+  }))
+  const graph = {
+    name: 'toy',
+    nodes,
+    edges: [
+      {
+        from: 'a+',
+        fromStrand: '+' as const,
+        to: 'b+',
+        toStrand: '-' as const,
+      },
+      {
+        from: 'b+',
+        fromStrand: '-' as const,
+        to: 'c+',
+        toStrand: '+' as const,
+      },
+    ],
+  }
+  const nodePositions = {
+    'a+': line([0, 0], [400, 0]),
+    'b+': line([420, 2], [440, 36], [390, 36], [408, 2]),
+    'c+': line([420, 0], [820, 0]),
+  }
+  const spec = { ...pane, layout: { engine: 'fmmm' } } as const
+  expect(figureSvg(graph, { nodePositions }, { spec })).toMatch(NAMED)
+})

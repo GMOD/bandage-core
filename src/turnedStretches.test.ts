@@ -270,6 +270,36 @@ test('a rail whose count has no room is named by the word alone', () => {
   expect(texts.lastIndexOf(counted)).toBeLessThan(texts.indexOf('inversion'))
 })
 
+test('a name past the end of a short rail is tried close to it first', () => {
+  const [short] = inversionLabelCandidates({
+    turns: new Map([
+      [
+        0,
+        {
+          x: 200,
+          y: 50,
+          ends: [
+            { x: 190, y: 50 },
+            { x: 210, y: 50 },
+          ],
+        },
+      ],
+    ]),
+    edges: [{ from: 'a' }],
+    axis: axisScaleOf(1, false),
+    translateX: 0,
+    translateY: 0,
+    width: 400,
+    height: 100,
+  })
+  // the box holds some 15 px more than the word at each side
+  expect(
+    short!.along
+      .slice(3)
+      .map(({ box }) => (box.x0 > 200 ? box.x0 - 210 : 190 - box.x1)),
+  ).toEqual([-6, -6, 6, 6].map(gap => expect.closeTo(gap, 0) as number))
+})
+
 describe('a cut no wider than an inversion, with one link that turns', () => {
   // each reads what is right of b backwards, as contigs stored against the
   // reference do, and b forwards, past which its record stops

@@ -1536,8 +1536,14 @@ export const inversionCarriedText = (haplotypes: number) =>
   `inversion, ${groupDigits(haplotypes)} hap.`
 // how far over its rail a label's middle stands
 const RAIL_LABEL_RISE_PX = 9
-// and how far past the rail's end one beside it stands
-const RAIL_LABEL_BESIDE_PX = 6
+// and how far past the rail's end the box of one beside it starts: before the
+// end where that is free, since a box holds some 15 px more than its text at each
+// side and the name stood 21 px off its arrow at fly chr3L:19.47 Mb
+const RAIL_LABEL_BESIDE_PX = [-6, 6]
+const LOOP_LABEL_BESIDE_PX = 6
+// how far off a loop's highest or lowest point the middle of one over or under it
+// stands, clear of the band drawn there
+const LOOP_LABEL_OFF_PX = 16
 // how far under a word an arch's top is read as what the word names
 const ARCH_NAMED_PX = 20
 
@@ -1565,7 +1571,13 @@ export function inversionLabelCandidates({
 > & {
   turns: ReadonlyMap<
     number,
-    Point & { shared?: boolean; ends?: readonly [Point, Point] }
+    // `loop`, the highest and lowest y of it, where the links close a loop in
+    // place of lying under a rail
+    Point & {
+      shared?: boolean
+      loop?: readonly [number, number]
+      ends?: readonly [Point, Point]
+    }
   >
   edges: readonly Pick<GraphEdge, 'from' | 'inversion'>[]
   // each turning link's haplotypes, and whether it is the link into its
@@ -1660,17 +1672,24 @@ export function inversionLabelCandidates({
       y: lo.y + (hi.y - lo.y) * t - RAIL_LABEL_RISE_PX,
     })
     const above = [middle, over(1 / 4), over(3 / 4)]
+    // past an end of it: at the height the others stand, clear of the band, or
+    // level with a loop's middle, which can hang on either side of the band
+    const past = at.loop
+      ? [0, RAIL_LABEL_RISE_PX, -RAIL_LABEL_RISE_PX].map(rise => ({
+          rise,
+          gap: LOOP_LABEL_BESIDE_PX,
+        }))
+      : RAIL_LABEL_BESIDE_PX.map(gap => ({ rise: RAIL_LABEL_RISE_PX, gap }))
     const spotsFor = (half: number) => [
       ...above,
-      // past an end of it, at the height the others stand, clear of the band
-      {
-        x: hi.x + half + RAIL_LABEL_BESIDE_PX,
-        y: hi.y - RAIL_LABEL_RISE_PX,
-      },
-      {
-        x: lo.x - half - RAIL_LABEL_BESIDE_PX,
-        y: lo.y - RAIL_LABEL_RISE_PX,
-      },
+      ...past.flatMap(({ rise, gap }) => [
+        { x: hi.x + half + gap, y: hi.y - rise },
+        { x: lo.x - half - gap, y: lo.y - rise },
+      ]),
+      ...(at.loop ?? []).map((y, k) => ({
+        x: rail.x,
+        y: y * axis.scaleY + translateY + (k ? 1 : -1) * LOOP_LABEL_OFF_PX,
+      })),
     ]
     // the word alone may stand over the tip of another rail on this one's line,
     // which it names as truly: at whole dog chrX four lie in 30 px, and none had
