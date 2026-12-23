@@ -70,6 +70,23 @@ test('a loop lying along the reference is turned about its foot to stand off it,
   expect(placed['b0+']).toEqual(backbone['b0+'])
 })
 
+test('a loop drawn in 80,000 points, as one of thousands of nodes is, is turned off the reference in no great time', () => {
+  const plain = loopTowards(0, 6)
+  const fine = plain.flatMap((b, i) => {
+    const a = plain[i - 1] ?? b
+    return Array.from({ length: 2000 }, (_, k) => ({
+      x: a.x + ((b.x - a.x) * (k + 1)) / 2000,
+      y: a.y + ((b.y - a.y) * (k + 1)) / 2000,
+    }))
+  })
+  const turned = standClear(graph, { ...backbone, 'ins+': fine }, [], fit)[
+    'ins+'
+  ]!
+  const tip = turned[41_000]!
+  expect(Math.hypot(tip.x - 100, tip.y)).toBeCloseTo(12, 1)
+  expect(Math.abs(tip.y)).toBeGreaterThan(5)
+}, 5_000)
+
 test('a loop standing clear of the reference is left where it is', () => {
   const clear = loopTowards(Math.PI / 2)
   expect(

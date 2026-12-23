@@ -55,7 +55,32 @@ function sampled(line: readonly Point[], step: number) {
   })
 }
 
-const turned = (p: NodeSegment, about: Point, angle: number) => {
+// The points that stand at least `apart` from every one kept before them. A 47 kb
+// insertion at KIR is thousands of nodes, most of whose bends stand under a px
+// apart, and each was weighed at every turn
+function thinned(points: readonly Point[], apart: number) {
+  const cells = new Map<number, Map<number, Point[]>>()
+  return points.filter(p => {
+    const x = Math.floor(p.x / apart)
+    const y = Math.floor(p.y / apart)
+    const crowded = [-1, 0, 1].some(dx =>
+      [-1, 0, 1].some(dy =>
+        cells
+          .get(x + dx)
+          ?.get(y + dy)
+          ?.some(q => distance(p, q) < apart),
+      ),
+    )
+    if (!crowded) {
+      const column = cells.get(x) ?? new Map<number, Point[]>()
+      cells.set(x, column)
+      column.set(y, [...(column.get(y) ?? []), p])
+    }
+    return !crowded
+  })
+}
+
+const turned = <P extends Point>(p: P, about: Point, angle: number): P => {
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
   return {
@@ -198,29 +223,40 @@ export function standClear(
     room.height / (maxOf(all.map(p => p.y)) - minOf(all.map(p => p.y)) || 1),
   )
   const clear = TOUCHING_PX / pxPerUnit
+  const inkOf = (lines: readonly (readonly Point[])[]) =>
+    thinned(
+      lines.flatMap(line => sampled(line, clear / 2)),
+      // no nearer than `sampled` puts the points of a line drawn in long strokes
+      clear / 4,
+    )
   const groups = offReferenceGroups(graph, positions).map((g, index) => {
     const about = mean(g.feet)
-    const points = g.members.flatMap(id => sampled(positions[id]!, clear))
+    const points = inkOf(g.members.map(id => positions[id]!))
     return {
       ...g,
       index,
       about,
+      points,
       reach: maxOf(points.map(p => distance(p, about))),
       spread: maxOf(g.feet.map(f => distance(f, about))),
       lean: distance(mean(points), about),
     }
   })
-  const owner = new Map(
-    groups.flatMap(g => g.members.map(id => [id, g.index] as const)),
-  )
+  const grouped = new Set(groups.flatMap(g => g.members))
   const ink = new Ink(clear)
   const placed = { ...positions }
-  for (const [id, line] of Object.entries(placed)) {
-    ink.add(owner.get(id) ?? REFERENCE, sampled(line, clear / 2))
+  for (const g of groups) {
+    ink.add(g.index, g.points)
   }
-  for (const line of otherInk) {
-    ink.add(REFERENCE, sampled(line, clear / 2))
-  }
+  ink.add(
+    REFERENCE,
+    inkOf([
+      ...Object.entries(placed).flatMap(([id, line]) =>
+        grouped.has(id) ? [] : [line],
+      ),
+      ...otherInk,
+    ]),
+  )
   const standing = groups
     .filter(
       g =>
@@ -232,51 +268,38 @@ export function standClear(
     .sort((a, b) => b.reach - a.reach)
   for (const g of standing) {
     const foot = Math.max(2 * clear, FOOT_SHARE_OF_REACH * g.reach)
-    const costOf = (at: NodeSegment[][], under: number) => {
+    const away = g.points.filter(p => distance(p, g.about) > foot)
+    const costOf = (turn: number, under: number) => {
       let touches = 0
       let cost = 0
-      for (let l = 0; l < at.length && cost < under; l++) {
-        const points = sampled(at[l]!, clear / 2)
-        for (let i = 0; i < points.length && cost < under; i++) {
-          const p = points[i]!
-          if (distance(p, g.about) > foot) {
-            const closeness = ink.closeness(
-              p,
-              g.index,
-              clear,
-              NEAR_IN_TOUCHING_WIDTHS * clear,
-            )
-            touches += closeness === TOUCHING ? 1 : 0
-            cost +=
-              closeness === TOUCHING
-                ? TOUCH_WEIGHT + 1
-                : closeness === NEAR
-                  ? 1
-                  : 0
-          }
-        }
+      for (let i = 0; i < away.length && cost < under; i++) {
+        const closeness = ink.closeness(
+          turned(away[i]!, g.about, turn),
+          g.index,
+          clear,
+          NEAR_IN_TOUCHING_WIDTHS * clear,
+        )
+        touches += closeness === TOUCHING ? 1 : 0
+        cost +=
+          closeness === TOUCHING ? TOUCH_WEIGHT + 1 : closeness === NEAR ? 1 : 0
       }
-      return { at, touches, cost }
+      return { turn, touches, cost }
     }
-    const lines = g.members.map(id => placed[id]!)
-    const now = costOf(lines, Infinity)
+    const now = costOf(0, Infinity)
     const best =
       now.touches < FEWEST_TOUCHES_SEEN
         ? now
         : TURNS.reduce((least, turn) => {
-            const turnedTo = costOf(
-              lines.map(line => line.map(p => turned(p, g.about, turn))),
-              least.cost,
-            )
+            const turnedTo = costOf(turn, least.cost)
             return turnedTo.cost < least.cost ? turnedTo : least
           }, now)
     if (best.touches < now.touches) {
+      const swung = <P extends Point>(p: P) => turned(p, g.about, best.turn)
       ink.remove(g.index)
-      g.members.forEach((id, i) => {
-        const line = best.at[i]!
-        placed[id] = line
-        ink.add(g.index, sampled(line, clear / 2))
-      })
+      ink.add(g.index, g.points.map(swung))
+      for (const id of g.members) {
+        placed[id] = placed[id]!.map(swung)
+      }
     }
   }
   return placed
