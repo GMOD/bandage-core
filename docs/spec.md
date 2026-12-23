@@ -99,7 +99,7 @@ nodes:
   encoding:
     color: channel
     strokeWidth: channel = {"field":"depth","scale":{"type":"linear","range":[1,6]}}
-    width: channel = {"scale":{"type":"log"}}
+    width: channel = {"field":"length","scale":{"type":"log"}}
     opacity: channel | null = {"field":"lifted","scale":{"range":[0.3,1]}}
 links:
   show: true or false = true
@@ -158,7 +158,6 @@ sites:
 threads:
   reversed: "step" | "heads"
   mark: "lane" | "line"
-  minWidth: a number of 0 or more
   encoding:
     strokeWidth: channel = {"field":"count","scale":{"type":"log"}}
 tubes:
@@ -168,7 +167,7 @@ tubes:
     show: true or false = true
   encoding:
     color: channel
-    strokeWidth: channel = {"field":"count"}
+    strokeWidth: channel = {"field":"count","scale":{"type":"linear"}}
 walks[]:
   name: a string (required)
   label: a string
@@ -299,7 +298,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
 | `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
-| `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"scale":{"type":"log"}}` | a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there |
+| `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"field":"length","scale":{"type":"log"}}` | a tube map box's length along the map, by its node's `length` on a `log` scale, a `linear` one, whose `domain` of `[0, bp]` maps to its `range` of `[0, px]` and is 100 bp a character unset, or an `identity` one, a base a character; or a px `value` for every box. Not drawn under any other mode, and named as a fallback there |
 | `nodes.encoding.opacity` | a channel, or `null` for none; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included |
 
 ### `links`
@@ -381,8 +380,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | --- | --- | --- | --- |
 | `threads.reversed` | `step`, `heads` |  | how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), over a contig lying the other way, and over a run with no clear side, the lane keeps its heads there as under `heads`, and a `step-undrawn` fallback says so |
 | `threads.mark` | `lane`, `line` |  | how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour, cased in the paper's colour so it reads over any node, over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the reference's nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it. A node off the reference is drawn thin and light grey, so the line shows inside it, and thinner and paler where no lifted walk takes it, so other haplotypes' variants recede; the reference strip writes each walk's label at the left end of its line. A thread of passes is a line either way; a counted thread's count then sets only where its line lies |
-| `threads.minWidth` | a number of 0 or more |  | the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths |
-| `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count` |
+| `threads.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"log"}}` | a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`, on the default `log` scale unless it names a type. Lanes are laid side by side at these widths, so one never covers its neighbour; a thread of passes keeps its own |
 
 ### `tubes`
 
@@ -392,7 +390,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `tubes.sort` | `route` |  | orders tubes by route without merging them |
 | `tubes.arrows.show` | true or false | `true` | arrowheads along each stretch a walk runs right to left through a box |
 | `tubes.encoding.color` | a channel; see [Channels](#channels) |  | the tubes' colour, by `walk`, `sample`, `haplotype`, `count` or a `data.samples` column; the walks' colours unset |
-| `tubes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count"}` | a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for |
+| `tubes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"count","scale":{"type":"linear"}}` | a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for. On a `linear` scale its `domain` of `[0, walks]` maps to its `range` of `[0, px]`, unset one walk to 15 px or less, as many tubes need; on a `log` one a tube is (ln n + 1) × 4 px, and `invalid` px where it states no count, as every tube does but under `tubes.stat: route` |
 
 ### `walks`
 
@@ -487,7 +485,7 @@ lists them.
 | --- | --- | --- | --- | --- |
 | `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
 | `nodes.encoding.strokeWidth` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
-| `nodes.encoding.width` |  |  | `type` (`log`, `linear`, `identity`) |  |
+| `nodes.encoding.width` | `length` | a number of 0 or more | `type` (`log`, `linear`, `identity`), `domain`, `range` |  |
 | `nodes.encoding.opacity` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
 | `links.encoding.color` | `from`, `to`, `depth`, `haplotypes`, `skipped` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown` | `title`, `descending` |
 | `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
@@ -497,9 +495,9 @@ lists them.
 | `genes.encoding.opacity` |  | a number from 0 to 1 |  |  |
 | `sites.encoding.strokeWidth` | `reaching`, `haplotypes` |  |  |  |
 | `sites.encoding.lightness` | `reaching` |  |  | `title` |
-| `threads.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`log`, `linear`), `range` |  |
+| `threads.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`log`, `linear`), `range`, `rangeMin` |  |
 | `tubes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `scheme`, `range`, `unknown`, `invalid` |  |
-| `tubes.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`linear`, `log`), `range` |  |
+| `tubes.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`linear`, `log`), `domain`, `range`, `invalid` |  |
 | `walks[].encoding.color` | `walk`, `pass`, `progress`, `position` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme` (`grey`, `blue`, `red`, `purple`, `green`, `orange`, `rainbow`), `range`, `unknown`, `invalid` | `title`, `descending` |
 | `labels.loops.encoding.color` | `walk`, `sample`, `haplotype` | a colour as #rrggbb, rgb() or hsl() |  |  |
 <!-- prettier-ignore-end -->
@@ -518,7 +516,7 @@ nothing, and is refused.
 | `field` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted`, `from`, `to`, `skipped`, `reaching`, `count`, `walk`, `pass`, `progress`, `position`, `sample`, `haplotype`, or a string | the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both |
 | `value` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | one colour or amount for every mark |
 | `scale.type` | `ordinal`, `linear`, `log`, `sqrt`, `threshold`, `identity` | how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is |
-| `scale.domain` | a list, each a string or a number | an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log` |
+| `scale.domain` | a list, each a string or a number, or 0 then a number above 0 | an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log` |
 | `scale.domainMin` | a number | a continuous domain's bottom; unset, measured on the graph, and `data.region` under `position`. Above 0 under `log`, where the least value above 0 is measured and a value of 0 or less draws at the bottom of the range |
 | `scale.domainMax` | a number | a continuous domain's top |
 | `scale.domainMid` | a number | the value a ramp's middle stop sits at |
@@ -527,7 +525,8 @@ nothing, and is refused.
 | `scale.scheme` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`, or an object of the keys below | a colour scale's palette: `rainbow`, the reference ramp; `wheel`, the hue circle by load order; `random`, a hue hashed from each value; `rank`, `depth` and `length`; or a walk family, `grey`, `blue`, `red`, `purple`, `green`, `orange`. Unset, a node colour takes its field's: `node` `random`, `order` `wheel`, `depth` `depth`, `length` `length`, `rank` `rank`, `position` `rainbow`; a link colour by `depth` `depth`, by `skipped` `length`, on an ordinal scale `random` |
 | `scale.scheme.name` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`; required | the scheme, where it is stated as an object |
 | `scale.scheme.extent` | two values, each a number from 0 to 1 | the part of the scheme taken, from 0 to 1 |
-| `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last |
+| `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or 0 then a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them |
+| `scale.rangeMin` | a number of 0 or more | a thread width's thin end alone, in px, under the wide end the graph's haplotypes set, so a row of few haplotypes shows beside the reference's lane, wider than its share |
 | `scale.unknown` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a value outside the domain |
 | `scale.invalid` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency |
 | `scale.clamp` | true or false | holds a value past the domain at its end |
@@ -555,7 +554,7 @@ above 1.
 | `order` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its place in the order the graph lists its nodes, from 0 |
 | `depth` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the passes the walks make through it, a walk that passes twice counted twice, or the depth its tags state; on a graph folded to threads, its haplotypes |
 | `haplotypes` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the haplotypes whose walks pass it, each counted once however often it passes; none in a graph without walks |
-| `length` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its length in bp |
+| `length` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.width`, `nodes.encoding.opacity`, `labels.nodes` | its length in bp |
 | `rank` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | its stable rank, 0 on the reference: as an `SR` tag states it, or, on a graph anchored by its reference walk, 0 where that walk steps on it; a graph nothing anchors has none |
 | `position` | `nodes.encoding.color`, `labels.nodes` | the reference bp of its middle; a node off the reference has none |
 | `frequency` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the share of the haplotypes that pass it, `haplotypes` over all the haplotypes of the graph, never above 1; its `AF` tag or its `data.frequencies` entry stands in its place, as stated |
@@ -697,8 +696,8 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `step-undrawn` | `unhonoured` | `threads.reversed: "step"` where a run read backwards gets no step: under FMMM, over a run with no clear side or drawn too short, or on a contig lying the other way. Its lane keeps the heads `heads` draws |
 | `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one or under walk rows |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
-| `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks`, `threads.encoding` or `threads.minWidth` where `transform` has no fold step |
-| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset |
+| `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks`, or `threads.encoding` with a walk lifted, where `transform` has no fold step |
+| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, `facet.columns` by `sample`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset |
 | `needs-plain-band` | `inapplicable` | `sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales |
 | `needs-walks` | `inapplicable` | a `facet.field` of `walk` or `sample` with fewer than two lifted walks, and `resolve.scale.color: "shared"` or `threads` with none |
 | `needs-pass-color` | `inapplicable` | `walks[].passes` on a walk not coloured by `pass` |
@@ -709,10 +708,10 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `log-from-zero` | `unhonoured` | a `log` scale on a walk coloured by `progress`, which runs from 0 where a log scale cannot start: one colour |
 | `needs-genes` | `inapplicable` | `genes.data.names` in a figure handed no genes |
 | `needs-domain` | `inapplicable` | a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none |
-| `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one |
+| `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one; for the widths a tube map draws, `domain` or `range` off a linear scale and `invalid` on one |
 | `lifted-over` | `inapplicable` | what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one |
 | `key-shared` | `inapplicable` | a link width's `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"` |
-| `not-shown` | `inapplicable` | a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false |
+| `not-shown` | `inapplicable` | a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`; and where its part's `show` is false, `axis.ticks.interval`, `genes.copies`, `genes.encoding`, `genes.data.names`, `deletions.encoding` or a key of the legend's |
 | `walk-repeated` | `inapplicable` | a walk `walks` names twice |
 | `color-shared` | `inapplicable` | a walk's own colour under `resolve.scale.color: "shared"` |
 | `host-drawn` | `inapplicable` | a key a host's pane draws or its adapter reads, stated to `bandage-figure`, which has neither: `hover`, `extent`, `heightMode`, `strip.show`, `data.hops`, `data.resolution`, `data.samples`, `genes.data.hubs` and the rest of [its list](cli.md) |

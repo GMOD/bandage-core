@@ -2,7 +2,7 @@ import { forward, isReverse, layoutTubeMap } from '@jbrowse/tubemap-core'
 
 import { hasOneContigBackbone, isBackbone } from '../anchoredNodes'
 import { rowValue } from '../grammar/fields'
-import { compileColorScale } from '../grammar/scale'
+import { compileColorScale, unlessStated } from '../grammar/scale'
 import { pathOrigin } from '../pathAnchoring'
 import { pathCssColor, pathGreyCssColor } from '../pathColors'
 import { abgrToCssRgba } from '../renderer/colorBits'
@@ -360,8 +360,10 @@ function statedTubeColors(
   const scale = compileColorScale(
     counted
       ? {
-          domainMin: minOf(numbers),
-          domainMax: maxOf(numbers),
+          ...unlessStated(channel.scale ?? {}, {
+            domainMin: minOf(numbers),
+            domainMax: maxOf(numbers),
+          }),
           scheme: 'depth',
           ...channel.scale,
         }
@@ -375,44 +377,67 @@ function statedTubeColors(
   return values.map(value => channel.value ?? abgrToCssRgba(scale(value)))
 }
 
+interface TubeMapWidths {
+  nodes: NonNullable<NonNullable<TubeMapSpec['nodes']>['encoding']>['width']
+  tubes: NonNullable<
+    NonNullable<TubeMapSpec['tubes']>['encoding']
+  >['strokeWidth']
+}
+
+// The spec's two widths as tubemap-core reads them, each scale with the keys
+// its type reads; `px` is a walk's width where the spec states none
+function widthsOf(spec: ResolvedGraphSpec, px: number): TubeMapWidths {
+  const box = spec.nodes?.encoding?.width ?? { scale: { type: 'log' } }
+  const tube = spec.tubes?.encoding?.strokeWidth
+  const boxType = box.scale?.type ?? 'linear'
+  return {
+    nodes:
+      box.value !== undefined
+        ? { value: box.value }
+        : boxType === 'linear'
+          ? {
+              scale: {
+                type: 'linear',
+                ...(box.scale?.domain ? { domain: box.scale.domain } : {}),
+                ...(box.scale?.range ? { range: box.scale.range } : {}),
+              },
+            }
+          : boxType === 'identity'
+            ? { scale: { type: 'identity' } }
+            : { scale: { type: 'log' } },
+    tubes:
+      tube?.value !== undefined
+        ? { value: tube.value }
+        : tube?.scale?.type === 'log'
+          ? {
+              field: 'count',
+              scale: { type: 'log', invalid: tube.scale.invalid ?? px },
+            }
+          : {
+              field: 'count',
+              scale: {
+                type: 'linear',
+                domain: tube?.scale?.domain ?? [0, 1],
+                range: tube?.scale?.range ?? [0, px],
+              },
+            },
+  }
+}
+
 function tubeMapSpecOf(
   spec: ResolvedGraphSpec,
   { merge, px }: { merge: boolean; px: number },
-) {
-  const box = spec.nodes?.encoding?.width?.scale?.type
-  const tube = spec.tubes?.encoding?.strokeWidth
-  const walkPx = tube?.scale?.range?.at(-1) ?? px
-  const coreSpec: TubeMapSpec = {
+): TubeMapSpec {
+  const widths = widthsOf(spec, px)
+  return {
     transform: (spec.transform ?? []).flatMap(step =>
       step.type === 'unstrand' || (step.type === 'merge' && merge)
         ? [{ type: step.type }]
         : [],
     ),
-    nodes: {
-      encoding: {
-        width:
-          box === 'linear'
-            ? { scale: { type: 'linear' } }
-            : box === 'identity'
-              ? { scale: { type: 'identity' } }
-              : { scale: { type: 'log' } },
-      },
-    },
-    tubes: {
-      encoding: {
-        strokeWidth:
-          tube?.value !== undefined
-            ? { value: tube.value }
-            : tube?.scale?.type === 'log'
-              ? { field: 'count', scale: { type: 'log', invalid: walkPx } }
-              : {
-                  field: 'count',
-                  scale: { type: 'linear', domain: [0, 1], range: [0, walkPx] },
-                },
-      },
-    },
+    nodes: { encoding: { width: widths.nodes } },
+    tubes: { encoding: { strokeWidth: widths.tubes } },
   }
-  return coreSpec
 }
 
 export interface TubeMapOptions {

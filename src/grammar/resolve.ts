@@ -61,7 +61,13 @@ import {
 } from './fields'
 import { inapplicableFallbacks } from './inapplicable.ts'
 import { graphSpecOf } from './read'
-import { MISSING_COLOR, UNIFORM_COLOR, cssAbgr } from './scale'
+import {
+  MISSING_COLOR,
+  UNIFORM_COLOR,
+  cssAbgr,
+  hasDomain,
+  unlessStated,
+} from './scale'
 import { BOX_MODES, NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 import { panelsSorted, unmatchedFallbacks } from './unmatched.ts'
 
@@ -224,15 +230,6 @@ const INVALID_COLORS: Readonly<Partial<Record<string, string>>> = {
   position: OFF_REFERENCE_COLOR,
   rank: MISSING_COLOR,
 }
-
-const hasDomain = (scale: ColorScale | NumberScale) =>
-  scale.domain !== undefined ||
-  (scale.domainMin !== undefined && scale.domainMax !== undefined)
-
-const unlessStated = (
-  scale: ColorScale | NumberScale,
-  ends: { domainMin: number; domainMax: number },
-) => (hasDomain(scale) ? {} : ends)
 
 function nodeColor(
   channel: ColorChannel<NodeColumn> | undefined,
@@ -643,21 +640,32 @@ function deletionWidth(
       }
 }
 
+// The range with its thin end at `rangeMin`, and its wide end no thinner
+function fromRangeMin(range: readonly number[], rangeMin: number | undefined) {
+  const thin = (range[0] ?? 0) <= (range.at(-1) ?? 0) ? 0 : range.length - 1
+  return rangeMin === undefined
+    ? range
+    : range.map((px, i) => (i === thin ? rangeMin : Math.max(px, rangeMin)))
+}
+
 function threadWidth(channel: ThreadWidth | undefined, context: Context) {
   const folded = context.graph.threadFold?.haplotypes
   const haplotypes = Math.max(1, folded ?? haplotypeCount(context.graph))
-  const scale = channel?.scale ?? {}
-  const share = scale.type === 'linear'
+  const { rangeMin, ...scale } = channel?.scale ?? {}
+  const share = scale.type !== 'log'
   const log = {
     ...channel,
     scale: {
       domainMin: 1,
       domainMax: haplotypes,
-      range: [
-        COUNT_LANE_PX,
-        COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(haplotypes),
-      ],
       ...scale,
+      range: fromRangeMin(
+        scale.range ?? [
+          COUNT_LANE_PX,
+          COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(haplotypes),
+        ],
+        rangeMin,
+      ),
       type: 'log' as const,
     },
   }
@@ -677,8 +685,11 @@ function threadWidth(channel: ThreadWidth | undefined, context: Context) {
             scale: {
               domainMin: 0,
               domainMax: haplotypes,
-              range: [MIN_SHARE_LANE_PX, SHARE_LANE_PX],
               ...scale,
+              range: fromRangeMin(
+                scale.range ?? [MIN_SHARE_LANE_PX, SHARE_LANE_PX],
+                rangeMin,
+              ),
             },
           }
         : log

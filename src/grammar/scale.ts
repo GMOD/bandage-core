@@ -100,6 +100,16 @@ export const hashesValues = (scale: ColorScale = {}) =>
 const extentOf = (scheme: ColorScale['scheme']) =>
   typeof scheme === 'object' ? scheme.extent : undefined
 
+export const hasDomain = (scale: ColorScale | NumberScale) =>
+  scale.domain !== undefined ||
+  (scale.domainMin !== undefined && scale.domainMax !== undefined)
+
+// A domain's measured ends, for a scale that states none of its own
+export const unlessStated = (
+  scale: ColorScale | NumberScale,
+  ends: { domainMin: number; domainMax: number },
+) => (hasDomain(scale) ? {} : ends)
+
 const curves = {
   linear: (v: number) => v,
   log: Math.log,

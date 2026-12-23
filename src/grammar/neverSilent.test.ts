@@ -1,14 +1,17 @@
 import { figureSvg } from '../figure.ts'
 import { figureData } from '../figureData.ts'
+import { loadGraph } from '../pipeline.ts'
 import { specFigureInputs } from '../specFigure.ts'
 import { pushAll } from '../util/groups'
 import { GRAPH_DEFAULTS } from './defaults.ts'
 import {
   FOLD_500,
   PATHS,
+  SCENES as SCENES_DRAWN,
   candidates,
   channelOf,
   digest,
+  drawn as drawnTubes,
   fieldsOf,
   fillersOf,
   isPlain,
@@ -19,6 +22,7 @@ import {
 } from './everyKey.fixture.ts'
 import { statedAt } from './fallbacks.ts'
 import { readGraphSpec } from './read.ts'
+import { resolveGraphSpec } from './resolve.ts'
 import { HOST_DRAWN } from './spec.ts'
 
 import type { GeneModel } from '../genes/genePins.ts'
@@ -408,13 +412,9 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'draws each lifted walk as its lane, as a spec stating no mark does',
   },
   {
-    keys: /^threads\.mark$/,
-    when: without('walks'),
-    why: 'draws a lifted walk, and no walk is lifted',
-  },
-  {
-    keys: /^threads\.minWidth$/,
-    why: 'the least width a lit thread is drawn at, which every lit thread of this drawing already reaches, or no thread is lit',
+    keys: /^threads\.encoding\.strokeWidth\.scale\.(range|rangeMin)$/,
+    when: stating([1, 12], 0.5),
+    why: 'a thin end under the 1.5 px that one of eight haplotypes is a share of, the least a lit thread of this drawing holds, and the wide end the default',
   },
   {
     keys: /^resolve\.scale\.strokeWidth$/,
@@ -566,4 +566,105 @@ test.each(
     expect(await failuresIn(BARE, p, scaleStatements(p))).toEqual([])
   },
   600_000,
+)
+
+// A tube map has no figure in core, so its keys are tried on its layout: the
+// walks as they are, and bundled by route, where a tube states its count. A key
+// is silent where no scene draws it apart, since one may hold nothing for it
+const TUBE_MAPS = [
+  SCENES_DRAWN.tubes,
+  SCENES_DRAWN.routes,
+  [
+    SCENES_DRAWN.hbbTubes[0],
+    { ...SCENES_DRAWN.hbbTubes[1], tubes: { stat: 'route' } },
+  ],
+] as const
+
+const QUIET_IN_TUBES: readonly {
+  keys: RegExp
+  values?: readonly unknown[]
+  why: string
+}[] = [
+  {
+    keys: /\.scale\.type$/,
+    values: ['linear'],
+    why: 'the default beside the field each key is tried with',
+  },
+  {
+    keys: /^tubes\.encoding\.color\.scale\.(type|domain)$/,
+    values: ['log', 'sqrt', [0.5, 2]],
+    why: 'a curve moves what lies between the ends of a domain, and the tubes of these scenes stand for one walk or two',
+  },
+  {
+    keys: /\.scale\.reverse$/,
+    values: [false],
+    why: 'the default: a range runs as stated',
+  },
+  {
+    keys: /\.scale\.scheme(\.name)?$/,
+    values: ['depth', 'wheel', { name: 'depth' }, { name: 'wheel' }],
+    why: 'the default: the scheme of a colour by count, and by a name',
+  },
+  {
+    keys: /^tubes\.encoding\.color\.scale\.invalid$/,
+    why: 'paints a tube its field has no value for, and every tube has one',
+  },
+]
+
+const quietInTubes = (path: string, value: unknown) =>
+  QUIET_IN_TUBES.some(
+    ({ keys, values }) =>
+      keys.test(path) &&
+      (values === undefined || values.some(known => sameValue(known, value))),
+  )
+
+// Whether a scene draws a statement as it does without it and names nothing,
+// or undefined where the two are one spec or either is refused
+async function silentIn(
+  [source, scene]: (typeof TUBE_MAPS)[number],
+  { fillers, base, variant }: Statement,
+  path: string,
+) {
+  const over = (part: unknown) =>
+    readGraphSpec(merged(merged(fillers, scene), part)).spec
+  const stated = over(variant)
+  const baseline = over(base)
+  if (!stated || !baseline || sameValue(stated, baseline)) {
+    return undefined
+  }
+  const graph = loadGraph(await source.graph(), source.name, {
+    referencePath: scene.data?.reference,
+  })
+  return (
+    (await drawnTubes(source, stated)) ===
+      (await drawnTubes(source, baseline)) &&
+    !resolveGraphSpec(stated, graph).fallbacks.some(fallback =>
+      names(fallback, path),
+    )
+  )
+}
+
+test.each(
+  KEYS.filter(p => /^(tubes\.|nodes\.encoding\.width\.)/.test(p.path)).map(
+    p => [p.path, p] as const,
+  ),
+)(
+  '%s under a tube map changes the drawing, is named or is quiet on purpose',
+  async (_, p) => {
+    const failures: string[] = []
+    for (const statement of [...statements(p), ...scaleStatements(p)]) {
+      const silent = await Promise.all(
+        TUBE_MAPS.map(scene => silentIn(scene, statement, p.path)),
+      )
+      if (
+        silent.includes(true) &&
+        !silent.includes(false) &&
+        !quietInTubes(p.path, statement.value)
+      ) {
+        failures.push(`silent: ${JSON.stringify(statement.variant)}`)
+      }
+    }
+    expect(failures).toEqual([])
+  },
+  300_000,
 )

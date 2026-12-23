@@ -381,6 +381,13 @@ export const FIRST_NUMBERS: readonly (readonly [RegExp, readonly number[]])[] =
 
 export const LISTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
   [
+    /^(nodes\.encoding\.width|tubes\.encoding\.strokeWidth)\.scale\.(domain|range)$/,
+    [
+      [0, 3],
+      [0, 40],
+    ],
+  ],
+  [
     /\.scale\.range$/,
     [
       [1, 12],
@@ -420,10 +427,12 @@ export function candidates(p: SpecPath): readonly unknown[] {
       : p.leaf === 'color'
         ? ['#ff0000', '#00aa00']
         : p.leaf === 'pair'
-          ? [
-              [0.2, 0.5],
-              [0.6, 0.9],
-            ]
+          ? p.path.endsWith('.extent')
+            ? [
+                [0.2, 0.5],
+                [0.6, 0.9],
+              ]
+            : listed(LISTS, p.path)
           : p.leaf === 'keyed'
             ? [{ b: 0.5, '28634322': 0.5 }]
             : p.leaf === 'list'

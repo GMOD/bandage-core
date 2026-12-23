@@ -117,6 +117,7 @@ export const DELETION_WIDTH_FIELDS = ['depth', 'skipped'] as const
 export const SITE_WIDTH_FIELDS = ['reaching', 'haplotypes'] as const
 export const SITE_LIGHTNESS_FIELDS = ['reaching'] as const
 export const TUBE_WIDTH_FIELDS = ['count'] as const
+export const BOX_WIDTH_FIELDS = ['length'] as const
 export const TUBE_WIDTH_SCALES = ['linear', 'log'] as const
 export const THREAD_WIDTH_SCALES = ['log', 'linear'] as const
 export const BOX_WIDTH_SCALES = ['log', 'linear', 'identity'] as const
@@ -334,12 +335,20 @@ export interface LayoutSpec {
   linear?: boolean
 }
 
+// A linear scale through zero, as tubemap-core spells one: `domain[1]` maps to
+// `range[1]`
+export type ZeroAnchored = readonly [0, number]
+
+// A tube's width, tubemap-core's TubeWidth: `domain[1]` walks to `range[1]` px
+// on a linear scale, and `invalid` px on a log one for a tube with no count
 export type TubeWidth = FieldOrValue<{
   field?: (typeof TUBE_WIDTH_FIELDS)[number]
   value?: number
   scale?: {
     type?: (typeof TUBE_WIDTH_SCALES)[number]
-    range?: readonly number[]
+    domain?: ZeroAnchored
+    range?: ZeroAnchored
+    invalid?: number
   }
 }>
 
@@ -349,13 +358,22 @@ export type ThreadWidth = FieldOrValue<{
   scale?: {
     type?: (typeof THREAD_WIDTH_SCALES)[number]
     range?: readonly number[]
+    // the range's thin end alone, whose wide end the graph's haplotypes set
+    rangeMin?: number
   }
 }>
 
-// a tube map box's length along the map
-export interface BoxWidth {
-  scale?: { type?: (typeof BOX_WIDTH_SCALES)[number] }
-}
+// A tube map box's length along the map, tubemap-core's NodeWidth: `domain[1]`
+// bp to `range[1]` px on a linear scale
+export type BoxWidth = FieldOrValue<{
+  field?: (typeof BOX_WIDTH_FIELDS)[number]
+  value?: number
+  scale?: {
+    type?: (typeof BOX_WIDTH_SCALES)[number]
+    domain?: ZeroAnchored
+    range?: ZeroAnchored
+  }
+}>
 
 // A node field of the grammar's, or a column of the node table data.nodes
 // names
@@ -485,9 +503,6 @@ export interface GraphSpec<S extends string = WalkScheme> {
     // nodes it visits; `line` draws it as a thin line over them, the nodes
     // and links keeping their own colours and widths
     mark?: ThreadMark
-    // the least width, in px, a lit thread of counted haplotypes is drawn
-    // and laid out at
-    minWidth?: number
     encoding?: { strokeWidth?: ThreadWidth }
   }
   tubes?: {

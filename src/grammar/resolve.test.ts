@@ -253,7 +253,10 @@ test('sites widened by reaching are one width where nodes count no haplotypes', 
 test("a tube map's nodes are boxes, as long as their width says", () => {
   const { spec } = resolved({ layout: { mode: 'tubemap' } }, hbb)
   expect(spec.nodes?.encoding?.strokeWidth).toBeUndefined()
-  expect(spec.nodes?.encoding?.width).toEqual({ scale: { type: 'log' } })
+  expect(spec.nodes?.encoding?.width).toEqual({
+    field: 'length',
+    scale: { type: 'log' },
+  })
 })
 
 test('one walk alone shades along itself, walks together take a family each', () => {

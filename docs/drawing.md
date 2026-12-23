@@ -591,9 +591,9 @@ Wherever a backward run gets no step, its lane keeps the heads `heads` draws,
 and the key keeps their row, so every lit line still shows its direction. The
 figure's fallbacks name this as `step-undrawn`.
 
-`threads.minWidth` floors a thread's width, so a row of few haplotypes shows
-beside the reference's lane. It then looks wider than its share of the
-haplotypes.
+`threads.encoding.strokeWidth.scale.rangeMin` is the px of a thread's thin end,
+so a row of few haplotypes shows beside the reference's lane. It then looks
+wider than its share of the haplotypes.
 
 `renderer/inversionSteps.ts` finds the runs and places the steps and heads
 ([ADR-009](../agent-docs/architecture-decision-records/adr-009-a-lit-thread-steps-off-a-run-it-reads-the-other-way.md)).

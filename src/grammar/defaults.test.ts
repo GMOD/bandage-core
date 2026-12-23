@@ -148,7 +148,7 @@ test("a channel stating a field or a value takes none of the default's scale, an
     withDefaults({
       nodes: { encoding: { width: { scale: { type: 'identity' } } } },
     }).nodes?.encoding?.width,
-  ).toEqual({ scale: { type: 'identity' } })
+  ).toEqual({ field: 'length', scale: { type: 'identity' } })
 })
 
 test('null turns off a channel that can be off, and the stated-only writer keeps it', () => {

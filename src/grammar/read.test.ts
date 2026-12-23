@@ -799,6 +799,23 @@ test('data.unabridged takes "auto", "all", "none", a list of names or { only }, 
   ])
 })
 
+test('threads.minWidth, a floor beside the scale, is refused naming rangeMin, the thin end of the range', () => {
+  expect(problemsOf({ threads: { minWidth: 3 } })).toEqual([
+    {
+      path: 'threads.minWidth',
+      message:
+        'is no key here: threads takes reversed, mark, encoding; it is threads.encoding.strokeWidth.scale.rangeMin now',
+    },
+  ])
+  expect(
+    problemsOf({
+      threads: {
+        encoding: { strokeWidth: { scale: { type: 'linear', rangeMin: 3 } } },
+      },
+    }),
+  ).toEqual([])
+})
+
 test('a region ends past its start', () => {
   expect(problemsOf({ data: { region: 'chr6:5-10' } })).toEqual([])
   expect(
@@ -832,11 +849,25 @@ test('amounts under a linear, log or sqrt scale are its two ends, and an ordinal
   expect(widthOver({ range: [] })).toEqual([
     'nodes.encoding.strokeWidth.scale.range',
   ])
+  for (const range of [[8], [1, 5], [9, 5], [0, 5, 9]]) {
+    expect(
+      problemsOf({
+        tubes: { encoding: { strokeWidth: { scale: { range } } } },
+      }),
+    ).toEqual([
+      {
+        path: 'tubes.encoding.strokeWidth.scale.range',
+        message: `takes 0 then a number of 0 or more, not ${JSON.stringify(range)}`,
+      },
+    ])
+  }
   expect(
     problemsOf({
-      tubes: { encoding: { strokeWidth: { scale: { range: [8] } } } },
-    }),
-  ).toEqual([])
+      nodes: {
+        encoding: { width: { scale: { type: 'linear', domain: [0, 0] } } },
+      },
+    }).map(p => p.path),
+  ).toEqual(['nodes.encoding.width.scale.domain'])
   expect(
     problemsOf({
       nodes: {

@@ -38,7 +38,7 @@ export const GRAPH_DEFAULTS = {
         field: 'depth',
         scale: { type: 'linear', range: [MIN_WALKS_PX, NODE_PX] },
       },
-      width: { scale: { type: 'log' } },
+      width: { field: 'length', scale: { type: 'log' } },
       opacity: { field: 'lifted', scale: { range: [FADED_ALPHA, 1] } },
     },
   },
@@ -79,7 +79,7 @@ export const GRAPH_DEFAULTS = {
   tubes: {
     stat: 'identity',
     arrows: { show: true },
-    encoding: { strokeWidth: { field: 'count' } },
+    encoding: { strokeWidth: { field: 'count', scale: { type: 'linear' } } },
   },
   rows: { show: false, ribbons: { show: false }, blocks: { show: false } },
   labels: {

@@ -429,7 +429,7 @@
                       ]
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -534,7 +534,7 @@
                       "items": { "type": "string", "minLength": 1 }
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": { "type": "number", "minimum": 0 }
                     },
@@ -579,22 +579,52 @@
               }
             },
             "width": {
-              "description": "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there",
+              "description": "a tube map box's length along the map, by its node's `length` on a `log` scale, a `linear` one, whose `domain` of `[0, bp]` maps to its `range` of `[0, px]` and is 100 bp a character unset, or an `identity` one, a base a character; or a px `value` for every box. Not drawn under any other mode, and named as a fallback there",
               "type": "object",
               "properties": {
+                "field": {
+                  "description": "the column of the graph's tables the channel maps through its scale, each measured as [Fields](#fields) says; a channel holds a field or a value, not both",
+                  "enum": ["length"]
+                },
+                "value": {
+                  "description": "one colour or amount for every mark",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "scale": {
                   "type": "object",
                   "properties": {
                     "type": {
                       "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["log", "linear", "identity"]
+                    },
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
+                      "type": "array",
+                      "prefixItems": [
+                        { "const": 0 },
+                        { "type": "number", "exclusiveMinimum": 0 }
+                      ],
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
+                      "type": "array",
+                      "prefixItems": [
+                        { "const": 0 },
+                        { "type": "number", "minimum": 0 }
+                      ],
+                      "minItems": 2,
+                      "maxItems": 2
                     }
                   },
                   "additionalProperties": false
                 }
               },
               "additionalProperties": false,
-              "default": { "scale": { "type": "log" } }
+              "not": { "required": ["field", "value"] },
+              "default": { "field": "length", "scale": { "type": "log" } }
             },
             "opacity": {
               "description": "fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included",
@@ -667,7 +697,7 @@
                           "items": { "type": "string", "minLength": 1 }
                         },
                         "range": {
-                          "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                          "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                           "type": "array",
                           "items": {
                             "type": "number",
@@ -848,7 +878,7 @@
                       ]
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -941,7 +971,7 @@
                       "items": { "type": "string", "minLength": 1 }
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": { "type": "number", "minimum": 0 }
                     },
@@ -1040,7 +1070,7 @@
                       "items": { "type": "string", "minLength": 1 }
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": { "type": "number", "minimum": 0, "maximum": 1 }
                     },
@@ -1152,7 +1182,7 @@
                       "items": { "type": "string", "minLength": 1 }
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": { "type": "number", "minimum": 0 }
                     },
@@ -1487,16 +1517,11 @@
           "description": "how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour, cased in the paper's colour so it reads over any node, over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the reference's nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it. A node off the reference is drawn thin and light grey, so the line shows inside it, and thinner and paler where no lifted walk takes it, so other haplotypes' variants recede; the reference strip writes each walk's label at the left end of its line. A thread of passes is a line either way; a counted thread's count then sets only where its line lies",
           "enum": ["lane", "line"]
         },
-        "minWidth": {
-          "description": "the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths",
-          "type": "number",
-          "minimum": 0
-        },
         "encoding": {
           "type": "object",
           "properties": {
             "strokeWidth": {
-              "description": "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
+              "description": "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`, on the default `log` scale unless it names a type. Lanes are laid side by side at these widths, so one never covers its neighbour; a thread of passes keeps its own",
               "type": "object",
               "properties": {
                 "field": {
@@ -1516,9 +1541,14 @@
                       "enum": ["log", "linear"]
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": { "type": "number", "minimum": 0 }
+                    },
+                    "rangeMin": {
+                      "description": "a thread width's thin end alone, in px, under the wide end the graph's haplotypes set, so a row of few haplotypes shows beside the reference's lane, wider than its share",
+                      "type": "number",
+                      "minimum": 0
                     }
                   },
                   "additionalProperties": false
@@ -1671,7 +1701,7 @@
                       ]
                     },
                     "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -1696,7 +1726,7 @@
               "not": { "required": ["field", "value"] }
             },
             "strokeWidth": {
-              "description": "a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for",
+              "description": "a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for. On a `linear` scale its `domain` of `[0, walks]` maps to its `range` of `[0, px]`, unset one walk to 15 px or less, as many tubes need; on a `log` one a tube is (ln n + 1) × 4 px, and `invalid` px where it states no count, as every tube does but under `tubes.stat: route`",
               "type": "object",
               "properties": {
                 "field": {
@@ -1715,10 +1745,30 @@
                       "description": "how a value meets the range: `ordinal` gives each value of the domain an entry of the range in turn; `linear`, `log` and `sqrt` run between the range's two ends; `threshold` gives each interval between the domain's cuts an entry. Unset, `ordinal` for `node`, `from`, `to`, `walk`, `sample`, `haplotype` and a `data.nodes` column of text, else `linear`. `sqrt` centres its default domain on the length-weighted mean depth; `identity` paints each value as the colour it names, or draws it as the px it is",
                       "enum": ["linear", "log"]
                     },
-                    "range": {
-                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                    "domain": {
+                      "description": "an ordinal scale's values, a threshold scale's cuts, or a continuous scale's ends; numbers on every scale but an ordinal one, and above 0 under `log`",
                       "type": "array",
-                      "items": { "type": "number", "minimum": 0 }
+                      "prefixItems": [
+                        { "const": 0 },
+                        { "type": "number", "exclusiveMinimum": 0 }
+                      ],
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "range": {
+                      "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
+                      "type": "array",
+                      "prefixItems": [
+                        { "const": 0 },
+                        { "type": "number", "minimum": 0 }
+                      ],
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "invalid": {
+                      "description": "a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency",
+                      "type": "number",
+                      "minimum": 0
                     }
                   },
                   "additionalProperties": false
@@ -1726,7 +1776,7 @@
               },
               "additionalProperties": false,
               "not": { "required": ["field", "value"] },
-              "default": { "field": "count" }
+              "default": { "field": "count", "scale": { "type": "linear" } }
             }
           },
           "additionalProperties": false
@@ -1857,7 +1907,7 @@
                         ]
                       },
                       "range": {
-                        "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+                        "description": "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them",
                         "type": "array",
                         "items": {
                           "type": "string",

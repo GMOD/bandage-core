@@ -103,7 +103,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'nodes.encoding.strokeWidth':
     "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
   'nodes.encoding.width':
-    "a tube map box's length along the map: `log`, `linear` (100 bp a character) or `identity` (a base a character). Not drawn under any other mode, and named as a fallback there",
+    "a tube map box's length along the map, by its node's `length` on a `log` scale, a `linear` one, whose `domain` of `[0, bp]` maps to its `range` of `[0, px]` and is 100 bp a character unset, or an `identity` one, a base a character; or a px `value` for every box. Not drawn under any other mode, and named as a fallback there",
   'nodes.encoding.opacity':
     'fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included',
   'links.show': 'draws the links',
@@ -165,10 +165,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'how a lit thread shows a run of reference nodes it reads the other way. `heads` (the default) puts heads on its lane there. `step` lifts it off the band over the run, at the length the run is drawn, with a few heads on every lit thread for the way each runs. It does so where the layout holds the reference straight; where the layout bends it (FMMM), over a contig lying the other way, and over a run with no clear side, the lane keeps its heads there as under `heads`, and a `step-undrawn` fallback says so',
   'threads.mark':
     "how a lifted walk is drawn along the nodes it visits. `lane` (the default) draws it in its colour in place of them, as wide as the node shared among the walks on it, and greys what no lifted walk takes. `line` draws it as a thin line in its colour, cased in the paper's colour so it reads over any node, over the nodes, side by side with the other lifted walks where they share a node and peeling off with it where it leaves the reference, while the reference's nodes and links keep their own colours and widths, so `nodes.encoding.color` still shows under it. A node off the reference is drawn thin and light grey, so the line shows inside it, and thinner and paler where no lifted walk takes it, so other haplotypes' variants recede; the reference strip writes each walk's label at the left end of its line. A thread of passes is a line either way; a counted thread's count then sets only where its line lies",
-  'threads.minWidth':
-    'the least width, in px, a lit thread of counted haplotypes is drawn at; lanes are laid side by side at these widths, so one never covers its neighbour. A row of few haplotypes then looks wider than its share. Unset, a thread is as wide as its count says; a thread of passes keeps its own widths',
   'threads.encoding.strokeWidth':
-    "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`",
+    "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`, on the default `log` scale unless it names a type. Lanes are laid side by side at these widths, so one never covers its neighbour; a thread of passes keeps its own",
   'tubes.stat':
     "`identity` draws a tube per walk, `route` one per route, split by the tubes' colour field",
   'tubes.sort': 'orders tubes by route without merging them',
@@ -177,7 +175,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'tubes.encoding.color':
     "the tubes' colour, by `walk`, `sample`, `haplotype`, `count` or a `data.samples` column; the walks' colours unset",
   'tubes.encoding.strokeWidth':
-    "a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for",
+    "a tube's width: a px `value` for every tube, or by `count`, the walks a tube stands for. On a `linear` scale its `domain` of `[0, walks]` maps to its `range` of `[0, px]`, unset one walk to 15 px or less, as many tubes need; on a `log` one a tube is (ln n + 1) × 4 px, and `invalid` px where it states no count, as every tube does but under `tubes.stat: route`",
   'walks[].name':
     "the walk lifted, in full, by one of its pieces or by the start of one walk's name up to a `#`, as `HG00097#1`, the rule every key that names a walk reads by; a name that begins several walks, or none, lifts nothing and is named as a fallback, as a walk named twice is",
   'walks[].label':
@@ -256,7 +254,10 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.scheme.name': 'the scheme, where it is stated as an object',
   'scale.scheme.extent': 'the part of the scheme taken, from 0 to 1',
   'scale.range':
-    "what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends, but for a tube's width, which reads the last",
+    'what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them',
+  'scale.rangeMin':
+    "a thread width's thin end alone, in px, under the wide end the graph's haplotypes set, so a row of few haplotypes shows beside the reference's lane, wider than its share",
+
   'scale.unknown': 'a value outside the domain',
   'scale.invalid':
     'a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency',
@@ -359,9 +360,9 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'engine-inapplicable':
     "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
   'needs-fold':
-    '`sites.encoding`, `sites.ticks`, `threads.encoding` or `threads.minWidth` where `transform` has no fold step',
+    '`sites.encoding`, `sites.ticks`, or `threads.encoding` with a walk lifted, where `transform` has no fold step',
   'needs-field':
-    "`facet.columns` or `facet.sort` without `facet.field`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset",
+    "`facet.columns` or `facet.sort` without `facet.field`, `facet.columns` by `sample`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset",
   'needs-plain-band':
     '`sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales',
   'needs-walks':
@@ -378,13 +379,13 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'needs-domain':
     'a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none',
   'scale-unread':
-    'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one',
+    'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one; for the widths a tube map draws, `domain` or `range` off a linear scale and `invalid` on one',
   'lifted-over':
     'what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one',
   'key-shared':
     'a link width\'s `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"`',
   'not-shown':
-    "a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`, and `deletions.encoding` or the legend's keys while their `show` is false",
+    "a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`; and where its part's `show` is false, `axis.ticks.interval`, `genes.copies`, `genes.encoding`, `genes.data.names`, `deletions.encoding` or a key of the legend's",
   'walk-repeated': 'a walk `walks` names twice',
   'color-shared': 'a walk\'s own colour under `resolve.scale.color: "shared"`',
   'host-drawn':

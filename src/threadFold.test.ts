@@ -44,7 +44,7 @@ import {
   threadsThrough,
 } from './threadFold'
 import { threadLabel } from './threadKey'
-import { maxOf } from './util/minMax'
+import { maxOf, minOf } from './util/minMax'
 import { encodedColor } from './walkEncoding'
 import { facetLifts, walkLift } from './walkHighlight'
 import { walkKey } from './walkKey'
@@ -1067,15 +1067,18 @@ test('a thread is as wide as its count on every node, and runs straight', () => 
   expect(thin.batch.countedLanes).toBe(true)
 })
 
-test('threads.minWidth floors a counted lane and lays the lanes side by side at the floored widths; unset, a lane is as wide as its count says', () => {
+test("a thread width's rangeMin is the thin end of its range, the wide end as it was, and the lanes lie side by side at those widths; unset, a lane is as wide as its count says", () => {
   const { graph } = folded()
-  const thin = (minWidth?: number): GraphSpec => ({
+  const thin = (rangeMin?: number): GraphSpec => ({
     threads: {
-      ...(minWidth === undefined ? {} : { minWidth }),
       encoding: {
         strokeWidth: {
           field: 'count',
-          scale: { type: 'linear', range: [0.5, 2] },
+          scale: {
+            type: 'linear',
+            range: [0.5, 2],
+            ...(rangeMin === undefined ? {} : { rangeMin }),
+          },
         },
       },
     },
@@ -1090,10 +1093,16 @@ test('threads.minWidth floors a counted lane and lays the lanes side by side at 
     const b = across[i]!
     expect(b.y - b.thickness).toBeGreaterThanOrEqual(a.y + a.thickness - 1e-9)
   }
-  const plain = JSON.stringify(lanesOf(graph, 5).batch)
-  expect(
-    JSON.stringify(lanesOf(graph, 5, { threads: { minWidth: 0 } }).batch),
-  ).toBe(plain)
+  const byLog = (scale: object) =>
+    lanesOf(graph, 5, {
+      threads: { encoding: { strokeWidth: { scale } } },
+    }).lanes('a+')
+  const pxOf = (lanes: readonly { thickness: number }[]) =>
+    lanes.map(l => l.thickness * 2)
+  expect(minOf(pxOf(byLog({ rangeMin: 4 })))).toBe(4)
+  expect(maxOf(pxOf(byLog({ rangeMin: 4 })))).toBeLessThanOrEqual(
+    maxOf(pxOf(byLog({}))),
+  )
 })
 
 test('lanes of walks with no count split their node as before', () => {
@@ -1236,7 +1245,6 @@ test('countLaneScale thins every count lane, its key swatch and its reach alike'
     threads: {
       encoding: {
         strokeWidth: {
-          field: 'count',
           scale: {
             range: [
               0.4 * COUNT_LANE_PX,

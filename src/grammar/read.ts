@@ -1,6 +1,8 @@
 import { commaNumber } from '../locus'
 import { isCssColor } from './scale'
+import { scaledChannels } from './scaledChannels.ts'
 import {
+  BOX_WIDTH_FIELDS,
   BOX_WIDTH_SCALES,
   DATA_FORMATS,
   DATA_LINKS,
@@ -19,7 +21,6 @@ import {
   NODE_FIELDS,
   NODE_NUMBER_FIELDS,
   NODE_WIDTH_FIELDS,
-  NOMINAL_FIELDS,
   REFERENCE_LABEL_FIELDS,
   ROW_FIELDS,
   RESOLUTIONS,
@@ -46,12 +47,11 @@ import {
 } from './spec'
 
 import type {
-  ColorScale,
   FieldOrValue,
   GraphSpec,
   NodeColumn,
-  NumberScale,
   ScaleType,
+  ZeroAnchored,
 } from './spec'
 
 export interface Problem {
@@ -221,6 +221,31 @@ const unit = primitive(
   { type: 'number', minimum: 0, maximum: 1 },
 )
 
+// A linear end through zero, `[0, end]`, whose end a domain has above 0
+const zeroTo = (end: 'domain' | 'range') =>
+  primitive(
+    (value): value is ZeroAnchored =>
+      Array.isArray(value) &&
+      value.length === 2 &&
+      value[0] === 0 &&
+      finite(value[1]) &&
+      (end === 'domain' ? value[1] > 0 : value[1] >= 0),
+    `0 then a number ${end === 'domain' ? 'above 0' : 'of 0 or more'}`,
+    'pair',
+    {
+      type: 'array',
+      prefixItems: [
+        { const: 0 },
+        {
+          type: 'number',
+          ...(end === 'domain' ? { exclusiveMinimum: 0 } : { minimum: 0 }),
+        },
+      ],
+      minItems: 2,
+      maxItems: 2,
+    },
+  )
+
 const COLOR_WANTS = 'a colour as #rrggbb, rgb() or hsl()'
 
 const color = primitive(
@@ -326,7 +351,14 @@ function refusing<T>(
 
 function shape<F extends Fields, R extends keyof F = never>(
   fields: F,
-  { required = [] }: { required?: readonly R[] } = {},
+  {
+    required = [],
+    moved = {},
+  }: {
+    required?: readonly R[]
+    // a key this shape had, and the one that says it now
+    moved?: Readonly<Record<string, string>>
+  } = {},
 ): Guard<Shaped<F, R>> {
   const keys = Object.keys(fields)
   return described(
@@ -342,7 +374,11 @@ function shape<F extends Fields, R extends keyof F = never>(
                   : fail(
                       problems,
                       at(path, key),
-                      `is no key here: ${path || 'a spec'} takes ${keys.join(', ')}`,
+                      `is no key here: ${path || 'a spec'} takes ${keys.join(', ')}${
+                        Object.hasOwn(moved, key)
+                          ? `; it is ${moved[key]} now`
+                          : ''
+                      }`,
                     )
             }),
             ...required.map(
@@ -378,8 +414,6 @@ function colorSchemeOf<const S extends string>(schemes: readonly S[]) {
     shape({ name: scheme, extent: pair(unit) }, { required: ['name'] }),
   )
 }
-
-const colorScheme = colorSchemeOf(SCHEMES)
 
 const colorScaleFields = <const S extends string>(schemes: readonly S[]) => ({
   ...scaleCommon,
@@ -435,20 +469,8 @@ function oneState<T extends { field?: unknown; value?: unknown }>(
   )
 }
 
-function colorChannel<const F extends string, const S extends string>(
-  fields: readonly F[],
-  schemes: readonly S[],
-  reasons: Readonly<Record<string, string>> = {},
-) {
-  return oneState(
-    shape({
-      field: fieldOf(fields, reasons),
-      value: color,
-      scale: colorScaleOf(schemes),
-      legend,
-    }),
-  )
-}
+const colorChannel = <F extends string, S>(field: Guard<F>, scale: Guard<S>) =>
+  oneState(shape({ field, value: color, scale, legend }))
 
 function numberChannel<const F extends string>(
   fields: readonly F[],
@@ -465,12 +487,14 @@ function numberChannel<const F extends string>(
   )
 }
 
-const nodeColumn: Guard<NodeColumn> = text
-
 const ONLY_FADED: Readonly<Record<string, string>> = {
   lifted:
     'is drawn only as nodes.encoding.opacity: under a lift the lifted nodes and links draw as their walks, and the rest fade by it',
 }
+
+const nodeColumn: Guard<NodeColumn> = refusing(text, value =>
+  typeof value === 'string' ? ONLY_FADED[value] : undefined,
+)
 
 function linkChannel<const F extends string>(
   fields: readonly F[],
@@ -609,18 +633,19 @@ const layout = shape({
 
 const nodes = shape({
   encoding: shape({
-    color: oneState(
+    color: colorChannel(nodeColumn, colorScaleOf(SCHEMES)),
+    strokeWidth: numberChannel(NODE_WIDTH_FIELDS, ONLY_FADED),
+    width: oneState(
       shape({
-        field: refusing(nodeColumn, value =>
-          typeof value === 'string' ? ONLY_FADED[value] : undefined,
-        ),
-        value: color,
-        scale: colorScaleOf(SCHEMES),
-        legend,
+        field: oneOf(BOX_WIDTH_FIELDS),
+        value: atLeast(0),
+        scale: shape({
+          type: oneOf(BOX_WIDTH_SCALES),
+          domain: zeroTo('domain'),
+          range: zeroTo('range'),
+        }),
       }),
     ),
-    strokeWidth: numberChannel(NODE_WIDTH_FIELDS, ONLY_FADED),
-    width: shape({ scale: shape({ type: oneOf(BOX_WIDTH_SCALES) }) }),
     opacity: orOff(numberChannel(NODE_NUMBER_FIELDS, {}, unit)),
   }),
 })
@@ -628,13 +653,9 @@ const nodes = shape({
 const links = shape({
   show: bool,
   encoding: shape({
-    color: oneState(
-      shape({
-        field: fieldOf(LINK_COLOR_FIELDS, ONLY_FADED),
-        value: color,
-        scale: shape(colorScaleFields(SCHEMES)),
-        legend,
-      }),
+    color: colorChannel(
+      fieldOf(LINK_COLOR_FIELDS, ONLY_FADED),
+      shape(colorScaleFields(SCHEMES)),
     ),
     strokeWidth: linkChannel(LINK_NUMBER_FIELDS),
     opacity: linkChannel(LINK_NUMBER_FIELDS, unit),
@@ -674,23 +695,31 @@ const sites = shape({
   ticks: shownPart,
 })
 
-const threads = shape({
-  reversed: oneOf(THREAD_REVERSED),
-  mark: oneOf(THREAD_MARKS),
-  minWidth: atLeast(0),
-  encoding: shape({
-    strokeWidth: oneState(
-      shape({
-        field: oneOf(THREAD_FIELDS),
-        value: atLeast(0),
-        scale: shape({
-          type: oneOf(THREAD_WIDTH_SCALES),
-          range: list(atLeast(0)),
+const threads = shape(
+  {
+    reversed: oneOf(THREAD_REVERSED),
+    mark: oneOf(THREAD_MARKS),
+    encoding: shape({
+      strokeWidth: oneState(
+        shape({
+          field: oneOf(THREAD_FIELDS),
+          value: atLeast(0),
+          scale: shape({
+            type: oneOf(THREAD_WIDTH_SCALES),
+            range: list(atLeast(0)),
+            rangeMin: atLeast(0),
+          }),
         }),
-      }),
-    ),
-  }),
-})
+      ),
+    }),
+  },
+  { moved: { minWidth: 'threads.encoding.strokeWidth.scale.rangeMin' } },
+)
+
+const { names: _unkeyed, ...tubeColorScale } = {
+  ...colorScaleFields(SCHEMES),
+  invalid: color,
+}
 
 const tubes = shape({
   stat: oneOf(STATS),
@@ -701,18 +730,7 @@ const tubes = shape({
       shape({
         field: text,
         value: color,
-        scale: shape({
-          type: oneOf(SCALE_TYPES),
-          domain: list(either(isString, text, num)),
-          domainMin: num,
-          domainMax: num,
-          domainMid: num,
-          reverse: bool,
-          scheme: colorScheme,
-          range: list(color),
-          unknown: color,
-          invalid: color,
-        }),
+        scale: shape(tubeColorScale),
       }),
     ),
     strokeWidth: oneState(
@@ -721,7 +739,9 @@ const tubes = shape({
         value: atLeast(0),
         scale: shape({
           type: oneOf(TUBE_WIDTH_SCALES),
-          range: list(atLeast(0)),
+          domain: zeroTo('domain'),
+          range: zeroTo('range'),
+          invalid: atLeast(0),
         }),
       }),
     ),
@@ -750,7 +770,10 @@ const numberedPasses = refusing(
   },
 )
 
-const walkColor = colorChannel(WALK_COLOR_FIELDS, WALK_COLOR_SCHEMES)
+const walkColor = colorChannel(
+  oneOf(WALK_COLOR_FIELDS),
+  colorScaleOf(WALK_COLOR_SCHEMES),
+)
 
 const walkColorOnRamp = through(
   (value, path, problems): value is Guarded<typeof walkColor> =>
@@ -810,9 +833,7 @@ const labels = shape({
     shape({ field: oneOf(REFERENCE_LABEL_FIELDS), value: text }),
   ),
   nodes: shape({
-    field: refusing(nodeColumn, value =>
-      typeof value === 'string' ? ONLY_FADED[value] : undefined,
-    ),
+    field: nodeColumn,
   }),
 })
 
@@ -1067,87 +1088,10 @@ const NUMBERED_DOMAIN_TYPES: readonly ScaleType[] = [
   'threshold',
 ]
 
-const typeByField = (field: string | undefined): ScaleType =>
-  field !== undefined && NOMINAL_FIELDS.includes(field) ? 'ordinal' : 'linear'
-
 const TWO_ENDED_TYPES: readonly ScaleType[] = ['linear', 'log', 'sqrt']
 
-interface ScaledChannel {
-  path: string
-  scale: ColorScale<string> | NumberScale | undefined
-  typeUnset: ScaleType
-}
-
-// typeUnset is the type the resolver gives a scale that states none
-function scaledChannels(read: GraphSpec): ScaledChannel[] {
-  const nodeEncoding = read.nodes?.encoding
-  const linkEncoding = read.links?.encoding
-  const nodeColorField = nodeEncoding?.color?.field
-  const tubeColor = read.tubes?.encoding?.color
-  return [
-    {
-      path: 'nodes.encoding.color',
-      scale: nodeEncoding?.color?.scale,
-      typeUnset:
-        nodeColorField === undefined ||
-        NODE_FIELDS.some(known => known === nodeColorField)
-          ? typeByField(nodeColorField)
-          : 'ordinal',
-    },
-    {
-      path: 'nodes.encoding.strokeWidth',
-      scale: nodeEncoding?.strokeWidth?.scale,
-      typeUnset: 'linear',
-    },
-    {
-      path: 'nodes.encoding.opacity',
-      scale: nodeEncoding?.opacity?.scale,
-      typeUnset: 'linear',
-    },
-    {
-      path: 'links.encoding.color',
-      scale: linkEncoding?.color?.scale,
-      typeUnset: typeByField(linkEncoding?.color?.field),
-    },
-    {
-      path: 'links.encoding.strokeWidth',
-      scale: linkEncoding?.strokeWidth?.scale,
-      typeUnset: 'linear',
-    },
-    {
-      path: 'links.encoding.opacity',
-      scale: linkEncoding?.opacity?.scale,
-      typeUnset: 'linear',
-    },
-    {
-      path: 'deletions.encoding.strokeWidth',
-      scale: read.deletions?.encoding?.strokeWidth?.scale,
-      typeUnset: 'linear',
-    },
-    {
-      path: 'tubes.encoding.color',
-      scale: tubeColor?.scale,
-      typeUnset: tubeColor?.field === 'count' ? 'linear' : 'ordinal',
-    },
-    {
-      path: 'threads.encoding.strokeWidth',
-      scale: read.threads?.encoding?.strokeWidth?.scale,
-      typeUnset: 'log',
-    },
-    ...(read.walks ?? []).map((lifted, i) => {
-      const field = lifted.encoding?.color?.field
-      return {
-        path: `walks[${i}].encoding.color`,
-        scale: lifted.encoding?.color?.scale,
-        typeUnset: field === 'pass' ? 'ordinal' : typeByField(field),
-      }
-    }),
-  ]
-}
-
 function scaleDomainProblems(read: GraphSpec): Problem[] {
-  return scaledChannels(read).flatMap(({ path, scale, typeUnset }) => {
-    const type = scale?.type ?? typeUnset
+  return scaledChannels(read).flatMap(({ path, scale, type }) => {
     const domain = scale?.domain ?? []
     const range = scale?.range
     const ends = [

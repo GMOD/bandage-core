@@ -2,11 +2,12 @@ import { backboneContigCount } from '../anchoredNodes.ts'
 import { ROWS_MODE } from '../layoutModeValues.ts'
 import { layoutModeByValue, modeUsesLayoutEngine } from '../layoutModes.ts'
 import { fallbackOf, statedAt } from './fallbacks.ts'
+import { scaledChannels } from './scaledChannels.ts'
 import { BOX_MODES } from './spec.ts'
 
 import type { Graph } from '../types.ts'
 import type { FallbackCode } from './fallbacks.ts'
-import type { GraphSpec, ResolvedGraphSpec } from './spec.ts'
+import type { GraphSpec, ResolvedGraphSpec, ScaleType } from './spec.ts'
 
 interface Unused {
   path: string
@@ -152,31 +153,37 @@ const hasFold = (spec: GraphSpec) =>
 
 function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
   return [
-    ...(!hasFold(spec)
-      ? under(
+    ...(hasFold(spec)
+      ? []
+      : under(
           [
             'sites.encoding',
             'sites.ticks.show',
-            'threads.encoding',
-            'threads.minWidth',
+            ...(spec.walks?.length ? ['threads.encoding'] : []),
           ],
           'needs-fold',
           'is drawn on a graph folded to threads, and transform has no fold step',
-        )
-      : spec.walks?.length
-        ? []
-        : under(
-            ['threads'],
-            'needs-walks',
-            "is the width of a lifted walk's thread, and walks lifts none",
-          )),
+        )),
+    ...(spec.walks?.length
+      ? []
+      : under(
+          ['threads'],
+          'needs-walks',
+          'is how a lifted walk is drawn, and walks lifts none',
+        )),
     ...(spec.facet?.field === undefined
       ? under(
           ['facet.columns', 'facet.sort'],
           'needs-field',
           'arranges panels, and no facet.field splits the drawing into any',
         )
-      : []),
+      : spec.facet.field === 'sample'
+        ? under(
+            ['facet.columns'],
+            'needs-field',
+            "wraps a facet by walk, and by 'sample' the panels are a row per sample and a column per haplotype",
+          )
+        : []),
     ...(spec.rows?.show === true || mode === ROWS_MODE
       ? []
       : under(
@@ -189,6 +196,20 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
           ['deletions.encoding'],
           'not-shown',
           'is not drawn while deletions.show is false',
+        )
+      : []),
+    ...(spec.axis?.ticks?.show === false
+      ? under(
+          ['axis.ticks.interval'],
+          'not-shown',
+          'is not drawn while axis.ticks.show is false',
+        )
+      : []),
+    ...(spec.genes?.show === false
+      ? under(
+          ['genes.copies', 'genes.encoding', 'genes.data.names'],
+          'not-shown',
+          'is not drawn while genes.show is false',
         )
       : []),
     ...(spec.legend?.show === false
@@ -208,23 +229,6 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
   ]
 }
 
-const SCALED_CHANNELS = [
-  'nodes.encoding.color',
-  'nodes.encoding.strokeWidth',
-  'nodes.encoding.opacity',
-  'links.encoding.color',
-  'links.encoding.strokeWidth',
-  'links.encoding.opacity',
-  'deletions.encoding.strokeWidth',
-]
-
-const VALUED_CHANNELS = [
-  ...SCALED_CHANNELS,
-  'threads.encoding.strokeWidth',
-  'tubes.encoding.color',
-  'tubes.encoding.strokeWidth',
-]
-
 const oneValueDrawn = (channel: string, value: unknown): Unused => ({
   path: `${channel}.scale`,
   code: 'needs-field',
@@ -232,12 +236,11 @@ const oneValueDrawn = (channel: string, value: unknown): Unused => ({
   drew: { value },
 })
 
+const channelPaths = (spec: GraphSpec) =>
+  scaledChannels(spec).map(({ path }) => path)
+
 function scaleBesideValue(spec: GraphSpec): Unused[] {
-  const channels = [
-    ...VALUED_CHANNELS,
-    ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
-  ]
-  return channels.flatMap(channel => {
+  return channelPaths(spec).flatMap(channel => {
     const value = statedAt(spec, `${channel}.value`)
     return value === undefined ? [] : [oneValueDrawn(channel, value)]
   })
@@ -252,11 +255,7 @@ function scaleWithNothingToMap(
   spec: GraphSpec,
   resolved: ResolvedGraphSpec,
 ): Unused[] {
-  const channels = [
-    ...VALUED_CHANNELS,
-    ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
-  ]
-  return channels
+  return channelPaths(spec)
     .filter(
       channel =>
         statesNeither(spec, channel) &&
@@ -277,27 +276,16 @@ function scaleWithNothingToMap(
 const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function unknownOffOrdinal(
-  spec: GraphSpec,
-  resolved: ResolvedGraphSpec,
-): Unused[] {
-  const channels = [
-    ...SCALED_CHANNELS,
-    ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
-  ]
-  return channels.flatMap(channel => {
-    const scale = statedAt(resolved, `${channel}.scale`)
-    const type =
-      isPlain(scale) && typeof scale.type === 'string' ? scale.type : 'linear'
-    return type === 'ordinal'
+const unknownOffOrdinal = (resolved: ResolvedGraphSpec): Unused[] =>
+  scaledChannels(resolved).flatMap(({ path, type }) =>
+    type === 'ordinal'
       ? []
       : under(
-          [`${channel}.scale.unknown`],
+          [`${path}.scale.unknown`],
           'needs-ordinal-scale',
           `paints a value outside an ordinal scale's domain, and this scale is ${type}`,
-        )
-  })
-}
+        ),
+  )
 
 const KEYED_BY_CLASS = ['nodes.encoding.color', 'links.encoding.color']
 
@@ -305,32 +293,32 @@ const CONTINUOUS = ['domainMin', 'domainMax', 'domainMid', 'reverse', 'clamp']
 
 const article = (word: string) => (/^[aeio]/.test(word) ? 'an' : 'a')
 
-const keysUnreadBy = (type: string) =>
-  type === 'identity'
-    ? [...CONTINUOUS, 'domain', 'range', 'scheme']
-    : type === 'ordinal' || type === 'threshold'
-      ? CONTINUOUS
-      : []
+// The widths tubemap-core draws, whose log scale is its own and takes no ends
+const TUBE_MAP_WIDTHS = ['nodes.encoding.width', 'tubes.encoding.strokeWidth']
+
+const keysUnreadBy = (type: ScaleType, channel: string) =>
+  TUBE_MAP_WIDTHS.includes(channel)
+    ? type === 'linear'
+      ? ['invalid']
+      : ['domain', 'range']
+    : type === 'identity'
+      ? [...CONTINUOUS, 'domain', 'range', 'scheme']
+      : type === 'ordinal' || type === 'threshold'
+        ? CONTINUOUS
+        : []
 
 function unreadByScaleType(
   spec: GraphSpec,
   resolved: ResolvedGraphSpec,
 ): Unused[] {
-  const channels = [
-    ...SCALED_CHANNELS,
-    ...(spec.walks ?? []).map((_, i) => `walks[${i}].encoding.color`),
-  ]
-  return channels.flatMap(channel => {
-    const scale = statedAt(resolved, `${channel}.scale`)
-    const type =
-      isPlain(scale) && typeof scale.type === 'string' ? scale.type : 'linear'
-    const domainless = !(isPlain(scale) && Array.isArray(scale.domain))
+  return scaledChannels(resolved).flatMap(({ path: channel, scale, type }) => {
+    const domainless = !Array.isArray(scale?.domain)
     // a domain measured from the drawing holds every value drawn, so a value
     // outside it is painted only where the spec states one
     const unstated = !Array.isArray(statedAt(spec, `${channel}.scale.domain`))
     return [
       ...under(
-        keysUnreadBy(type).map(key => `${channel}.scale.${key}`),
+        keysUnreadBy(type, channel).map(key => `${channel}.scale.${key}`),
         'scale-unread',
         `is not read by ${article(type)} ${type} scale`,
       ),
@@ -426,6 +414,14 @@ function unusedLoopNames(
           : []
 }
 
+// Another mode's key is named once, at its part or channel, and what lies
+// under it not again
+const underNamed = (named: readonly Unused[], path: string) =>
+  named.some(
+    ({ code, path: outer }) =>
+      code === 'mode-inapplicable' && path.startsWith(`${outer}.`),
+  )
+
 export function inapplicableFallbacks(
   spec: GraphSpec,
   resolved: ResolvedGraphSpec,
@@ -433,18 +429,18 @@ export function inapplicableFallbacks(
   graph: Graph,
   lifted: number,
 ) {
-  return [
-    ...unavailableMode(mode, graph),
-    ...unusedByMode(spec, mode, graph),
+  const byMode = unusedByMode(spec, mode, graph)
+  const byKey = [
     ...scaleBesideValue(spec),
     ...unusedWithoutItsPart(spec, mode),
     ...unusedUnderALift(spec, resolved, lifted, graph),
     ...scaleWithNothingToMap(spec, resolved),
-    ...unknownOffOrdinal(spec, resolved),
+    ...unknownOffOrdinal(resolved),
     ...unreadByScaleType(spec, resolved),
     ...linkKeySharedWithNodes(resolved),
     ...unusedLoopNames(spec, resolved, graph),
-  ]
+  ].filter(({ path }) => !underNamed(byMode, path))
+  return [...unavailableMode(mode, graph), ...byMode, ...byKey]
     .filter(({ path }) => asksForSomething(statedAt(spec, path)))
     .map(({ path, code, reason, drew }) =>
       fallbackOf(spec, path, code, reason, drew),

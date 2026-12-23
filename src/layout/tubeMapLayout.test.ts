@@ -1,6 +1,8 @@
 import fs from 'fs'
 import path from 'path'
 
+import { layoutTubeMap } from '@jbrowse/tubemap-core'
+
 import { parseGaf, parseGafLine } from '../gaf/parseGaf'
 import { gfaGraph } from '../gfa/gfaTables'
 import { resolvedSpecOf } from '../grammar/resolve'
@@ -17,6 +19,12 @@ import {
 
 import type { GraphSpec } from '../grammar/spec'
 import type { Graph } from '../types'
+import type { NodeWidth, TubeMapSpec, TubeWidth } from '@jbrowse/tubemap-core'
+
+interface DrawnBox {
+  name: string
+  pixelWidth: number
+}
 
 // Five E. coli haplotypes through a pggb subgraph; IAI39 walks it on the
 // reverse strand and CFT073 covers only its right half.
@@ -377,6 +385,21 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
     ).toEqual(['ref#0#chr', 'x#1#chr', 'z#1#chr', 'y#1#chr'])
   })
 
+  test('a tube colour by count runs over the domain stated, where the measured ends stood in for it', () => {
+    const colorsOver = (scale: object) =>
+      drawn({
+        tubes: {
+          stat: 'route',
+          encoding: { color: { field: 'count', scale } },
+        },
+      }).pathColors
+    expect(colorsOver({ domain: [0, 50] })).toEqual(
+      colorsOver({ domainMin: 0, domainMax: 50 }),
+    )
+    expect(colorsOver({ domain: [0, 50] })).not.toEqual(colorsOver({}))
+    expect(colorsOver({ domainMin: 0 })).not.toEqual(colorsOver({}))
+  })
+
   test("a tube-map mode colours the tubes by a column of the host's sample table", () => {
     const spec = resolvedSpecOf(
       {
@@ -419,11 +442,89 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
         tubes: {
           stat: 'route',
           encoding: {
-            strokeWidth: { field: 'count', scale: { range: [1, 5] } },
+            strokeWidth: { field: 'count', scale: { range: [0, 5] } },
           },
         },
       }),
     ).toEqual([5, 15, 5])
+    expect(
+      widths({
+        tubes: {
+          stat: 'route',
+          encoding: {
+            strokeWidth: { scale: { domain: [0, 3], range: [0, 12] } },
+          },
+        },
+      }),
+    ).toEqual([4, 12, 4])
+    expect(
+      new Set(
+        widths({
+          tubes: {
+            encoding: { strokeWidth: { scale: { type: 'log', invalid: 9 } } },
+          },
+        }),
+      ),
+    ).toEqual(new Set([9]))
+  })
+
+  // typed by tubemap-core, so what it takes core takes too
+  test('a width stated in the words of tubemap-core draws as tubemap-core reads it', () => {
+    const unstated = drawn({ tubes: { stat: 'route' } }).layout
+    const direct = (spec: TubeMapSpec) =>
+      layoutTubeMap(
+        unstated.nodes.map(({ name, sequenceLength }) => ({
+          name,
+          sequenceLength,
+        })),
+        byId(unstated.tracks).map(({ id, name, sequence, count }) => ({
+          id,
+          name,
+          sequence,
+          count,
+          sourceTrackID: 0,
+        })),
+        [],
+        spec,
+      )!
+    const tubeWidths: TubeWidth[] = [
+      { scale: { type: 'linear', domain: [0, 2], range: [0, 9] } },
+      { field: 'count', scale: { type: 'linear' } },
+      { scale: { type: 'log' } },
+      { value: 6 },
+    ]
+    for (const strokeWidth of tubeWidths) {
+      const tubes = { encoding: { strokeWidth } }
+      expect(
+        byId(drawn({ tubes: { stat: 'route', ...tubes } }).layout.tracks).map(
+          track => track.width,
+        ),
+      ).toEqual(byId(direct({ tubes }).tracks).map(track => track.width))
+    }
+    const boxWidths: NodeWidth[] = [
+      { scale: { type: 'linear', domain: [0, 10], range: [0, 3] } },
+      { scale: { type: 'linear' } },
+      { scale: { type: 'identity' } },
+      { scale: { type: 'log' } },
+      { value: 84 },
+    ]
+    const boxesOf = ({ nodes }: { nodes: readonly DrawnBox[] }) =>
+      // the layout leaves a hole at index 0
+      nodes
+        .flatMap(node => [[node.name, node.pixelWidth] as const])
+        .toSorted(([a], [b]) => (a < b ? -1 : 1))
+    for (const width of boxWidths) {
+      const nodes = { encoding: { width } }
+      expect(
+        boxesOf(
+          drawn({
+            layout: { mode: 'tubemap' },
+            tubes: { stat: 'route' },
+            nodes,
+          }).layout,
+        ),
+      ).toEqual(boxesOf(direct({ nodes })))
+    }
   })
 
   test("under tubes.stat 'route' every route states its count, a route of one walk 1, so on a log scale a tube is never thinner than one of fewer walks: a lone walk's route stated none and drew 15 px beside three walks' 8", () => {
@@ -465,6 +566,27 @@ W\tz\t1\tchr\t0\t401\t>a>t>c`,
     })
     expect(linear).not.toEqual(log)
     expect(identity).not.toEqual(linear)
+    expect(
+      boxes({ nodes: { encoding: { width: { field: 'length' } } } }),
+    ).toEqual(linear)
+    expect(
+      boxes({
+        nodes: {
+          encoding: {
+            width: {
+              scale: { type: 'linear', domain: [0, 10], range: [0, 1] },
+            },
+          },
+        },
+      }),
+    ).not.toEqual(linear)
+    expect(
+      new Set(
+        boxes({ nodes: { encoding: { width: { value: 84 } } } }).flatMap(px => [
+          px,
+        ]),
+      ),
+    ).toEqual(new Set([84]))
     const lengths = drawn({ layout: { mode: 'tubemap' } }).layout.nodes.map(
       node => node.sequenceLength,
     )

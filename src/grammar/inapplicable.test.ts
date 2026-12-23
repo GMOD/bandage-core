@@ -260,6 +260,48 @@ const CASES: readonly Case[] = [
   ],
 ]
 
+const HIDDEN_AND_UNLIFTED: readonly Case[] = [
+  [
+    { ...ORDERED, threads: { mark: 'line' } },
+    ORDERED,
+    'threads',
+    'needs-walks',
+  ],
+  [
+    { ...ORDERED, threads: { reversed: 'step' } },
+    ORDERED,
+    'threads',
+    'needs-walks',
+  ],
+  [
+    { ...ORDERED, axis: { ticks: { show: false, interval: 5 } } },
+    { ...ORDERED, axis: { ticks: { show: false } } },
+    'axis.ticks.interval',
+    'not-shown',
+  ],
+  [
+    {
+      ...ORDERED,
+      genes: { show: false, encoding: { opacity: { value: 0.4 } } },
+    },
+    { ...ORDERED, genes: { show: false } },
+    'genes.encoding',
+    'not-shown',
+  ],
+  [
+    { ...ORDERED, genes: { show: false, copies: 'reference' } },
+    { ...ORDERED, genes: { show: false } },
+    'genes.copies',
+    'not-shown',
+  ],
+  [
+    { ...LIFTED, facet: { field: 'sample', columns: 1 } },
+    { ...LIFTED, facet: { field: 'sample' } },
+    'facet.columns',
+    'needs-field',
+  ],
+]
+
 const MORE_CASES: readonly Case[] = [
   [
     {
@@ -327,7 +369,7 @@ const MORE_CASES: readonly Case[] = [
   ],
 ]
 
-test.each([...CASES, ...MORE_CASES])(
+test.each([...CASES, ...HIDDEN_AND_UNLIFTED, ...MORE_CASES])(
   '%j draws as %j does, and names %s as %s',
   async (stated, baseline, path, code) => {
     const drawn = await drawing(stated)
@@ -410,6 +452,81 @@ test.each([
     )
   },
 )
+
+const ROUTES: GraphSpec = { ...TUBES, tubes: { stat: 'route' } }
+const tubesOver = (encoding: object): GraphSpec => ({
+  ...ROUTES,
+  tubes: { stat: 'route', encoding },
+})
+const boxesOver = (width: object): GraphSpec => ({
+  ...TUBES,
+  nodes: { encoding: { width } },
+})
+
+test.each([
+  [
+    tubesOver({ strokeWidth: { scale: { type: 'log', range: [0, 9] } } }),
+    tubesOver({ strokeWidth: { scale: { type: 'log' } } }),
+    'tubes.encoding.strokeWidth.scale.range',
+    'scale-unread',
+  ],
+  [
+    tubesOver({ strokeWidth: { scale: { invalid: 9 } } }),
+    ROUTES,
+    'tubes.encoding.strokeWidth.scale.invalid',
+    'scale-unread',
+  ],
+  [
+    tubesOver({ strokeWidth: { value: 6, scale: { range: [0, 9] } } }),
+    tubesOver({ strokeWidth: { value: 6 } }),
+    'tubes.encoding.strokeWidth.scale',
+    'needs-field',
+  ],
+  [
+    boxesOver({ scale: { range: [0, 9] } }),
+    TUBES,
+    'nodes.encoding.width.scale.range',
+    'scale-unread',
+  ],
+  [
+    tubesOver({ color: { field: 'count', scale: { unknown: '#000000' } } }),
+    tubesOver({ color: { field: 'count' } }),
+    'tubes.encoding.color.scale.unknown',
+    'needs-ordinal-scale',
+  ],
+  [
+    tubesOver({ color: { field: 'sample', scale: { domainMax: 3 } } }),
+    tubesOver({ color: { field: 'sample' } }),
+    'tubes.encoding.color.scale.domainMax',
+    'scale-unread',
+  ],
+  [
+    tubesOver({ color: { field: 'sample', scale: { unknown: '#000000' } } }),
+    tubesOver({ color: { field: 'sample' } }),
+    'tubes.encoding.color.scale.unknown',
+    'needs-domain',
+  ],
+] satisfies [GraphSpec, GraphSpec, string, FallbackCode][])(
+  'a tube map of %j is the tube map of %j, and names %s as %s',
+  (stated, baseline, path, code) => {
+    const drawn = tubeMap(stated)
+    expect(drawn.drawn).toBe(tubeMap(baseline).drawn)
+    expect(drawn.fallbacks).toContainEqual(
+      expect.objectContaining({ path, code, level: 'inapplicable' }),
+    )
+  },
+)
+
+test("a channel of another mode's is named once, and not its scale again", () => {
+  expect(
+    tubeMap({
+      ...TUBES,
+      nodes: { encoding: { strokeWidth: { scale: { range: [1, 9] } } } },
+    })
+      .fallbacks.filter(f => f.level === 'inapplicable')
+      .map(f => f.path),
+  ).toEqual(['nodes.encoding.strokeWidth'])
+})
 
 test('a tube map names none of its own keys, an auto fold included, nor the walks and facet a host draws over it', () => {
   const { fallbacks } = tubeMap({

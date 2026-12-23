@@ -45,7 +45,7 @@ const least = (xs: readonly number[]) =>
 const most = (xs: readonly number[]) =>
   xs.reduce((a, b) => Math.max(a, b), -Infinity)
 
-const STEP = { reversed: 'step', minWidth: 3 } as const
+const STEP = { reversed: 'step' } as const
 
 function toSegment(p: Point, a: Point, b: Point) {
   const dx = b.x - a.x
