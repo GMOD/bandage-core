@@ -16,6 +16,10 @@ type Positions = Record<string, NodeSegment[]>
 const TOUCHING_PX = 5
 const SHORTEST_SEEN_PX = 14
 const FEET_APART_SHARE_OF_REACH = 0.25
+// and in px at the fit. Turning a loop pulls its links off feet that stand apart:
+// feet 150 px apart under KIV-2's 111 kb loop passed the share, and nine links
+// were left strung across the drawing
+const FEET_APART_PX = 15
 const FOOT_SHARE_OF_REACH = 0.25
 const STRADDLES_FOOT_SHARE_OF_REACH = 0.3
 const FEWEST_TOUCHES_SEEN = 3
@@ -222,6 +226,7 @@ export function standClear(
       g =>
         g.reach * pxPerUnit >= SHORTEST_SEEN_PX &&
         g.spread <= FEET_APART_SHARE_OF_REACH * g.reach &&
+        g.spread * pxPerUnit <= FEET_APART_PX &&
         g.lean >= STRADDLES_FOOT_SHARE_OF_REACH * g.reach,
     )
     .sort((a, b) => b.reach - a.reach)

@@ -36,8 +36,10 @@
   reference that links join without crossing it.
 - A group stands on one foot where its links to the reference meet within a
   quarter of how far it reaches from them, and its middle lies at least 0.3 of
-  that reach from the foot. A bubble's arm, whose feet stand apart, and a ring
-  that straddles its own foot are left alone.
+  that reach from the foot.
+  [ADR-012](adr-012-a-big-loop-is-laid-out-as-the-reference-is.md) also keeps
+  the links within 15 px of their middle. A bubble's arm, whose feet stand
+  apart, and a ring that straddles its own foot are left alone.
 - Such a group is moved only where at least three samples of it, 2.5 px apart
   and further from the foot than a quarter of its reach, lie within 5 px of
   other ink at the pane's fit: the reference, a deletion route or another group.

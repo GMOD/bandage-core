@@ -120,6 +120,23 @@ test("a bubble's arm, whose feet stand apart, is left where it is", () => {
   expect(standClear(graph, positions, [], fit)['ins+']).toEqual(arm)
 })
 
+test('a wide loop on feet that stand apart on screen is not turned off them', () => {
+  const wide = {
+    'b0+': line(0, 500),
+    'b1+': line(540, 1000),
+  }
+  // along the reference, 400 across on feet 40 apart
+  const loop = [
+    { x: 500, y: 0 },
+    ...Array.from({ length: 41 }, (_, i) => ({ x: 500 + 10 * i, y: -2 })),
+    ...Array.from({ length: 37 }, (_, i) => ({ x: 900 - 10 * i, y: 2 })),
+    { x: 540, y: 0 },
+  ]
+  expect(standClear(graph, { ...wide, 'ins+': loop }, [], fit)['ins+']).toEqual(
+    loop,
+  )
+})
+
 const WIDE = 1120
 const JUNCTIONS = 16
 
