@@ -299,7 +299,7 @@ interface Gained {
 const MOST_IN_GROUP = 4
 const groupText = (names: readonly string[]) =>
   names.length > MOST_IN_GROUP
-    ? `${names.slice(0, 2).join('/')}/${names.length - 2} more`
+    ? `${names.slice(0, 2).join('/')}/others`
     : names.join('/')
 
 // By the haplotypes' own annotations: by group, or gene by gene where all those
@@ -412,21 +412,24 @@ function gainedWords(
     isCounted: boolean,
     join?: string,
   ) => {
-    const found = genes.flatMap(g => {
-      const numbers = g.gained.filter(n => test(n, g)).map(Math.abs)
-      return numbers.length > HARDLY * (g.gained.length + g.unclear)
-        ? [
-            {
-              name: groupText(g.names),
-              haplotypes: numbers.length,
-              outOf: g.gained.length,
-              unclear: g.unclear,
-              word: isCounted ? `${numberText(numbers)}${what}` : what,
-              g,
-            },
-          ]
-        : []
-    })
+    const found = genes
+      .flatMap(g => {
+        const numbers = g.gained.filter(n => test(n, g)).map(Math.abs)
+        return numbers.length > HARDLY * (g.gained.length + g.unclear)
+          ? [
+              {
+                name: groupText(g.names),
+                haplotypes: numbers.length,
+                outOf: g.gained.length,
+                unclear: g.unclear,
+                word: isCounted ? `${numberText(numbers)}${what}` : what,
+                g,
+              },
+            ]
+          : []
+      })
+      // what is known of the most of them first
+      .sort((a, b) => a.unclear - b.unclear)
     return {
       words: [
         ...[
@@ -477,38 +480,37 @@ function gainedWords(
   ]
 }
 
-// The genes the new sequence of a row of haplotypes holds part of, by their own
-// annotations
-export function partlyInserted(
-  haplotypes: readonly string[],
-  byHaplotype: HaplotypeGenes['byHaplotype'] | undefined,
-) {
-  const own = haplotypes.flatMap(name => byHaplotype?.get(name) ?? [])
-  const partial = [...new Set(own.flatMap(g => [...g.insertedPartial]))]
-    .map(name => ({
-      name,
-      haplotypes: own.filter(g => g.insertedPartial.has(name)).length,
-      outOf: own.length,
-    }))
-    .filter(isOften)
-  return partial.length > 0 ? insertedText({ whole: [], partial }) : ''
-}
-
-// The genes that how many of most of a row's haplotypes have is not known, by
-// their walks and their own annotations
-export function unclearGenes(
+// What is known of the genes of a row of haplotypes where nothing says that they
+// have more or fewer: of a longer one, those its new sequence holds part of, and
+// then the others that how many most have is not known
+export function unsettledGenes(
   haplotypes: readonly string[],
   known: HaplotypeGenes | undefined,
+  isLonger: boolean,
 ) {
   const own = haplotypes.flatMap(name => known?.byHaplotype.get(name) ?? [])
+  const partial = isLonger
+    ? [...new Set(own.flatMap(g => [...g.insertedPartial]))]
+        .map(name => ({
+          name,
+          haplotypes: own.filter(g => g.insertedPartial.has(name)).length,
+          outOf: own.length,
+        }))
+        .filter(isOften)
+    : []
   const unclear = (known?.groups ?? []).filter(
-    (_, i) =>
+    ({ names }, i) =>
       2 * own.filter(g => g.groups[i]!.copies === undefined).length >
-      own.length,
+        own.length && !partial.some(({ name }) => names.includes(name)),
   )
-  return unclear.length > 0
-    ? `number of ${listed(unclear.map(({ names }) => groupText(names)))} unclear`
-    : ''
+  return [
+    ...(partial.length > 0 ? [insertedText({ whole: [], partial })] : []),
+    ...(unclear.length > 0
+      ? [
+          `number of ${listed(unclear.map(({ names }) => groupText(names)))} unclear`,
+        ]
+      : []),
+  ].join(', ')
 }
 
 /** A row of haplotypes with the same variants, and what is known of its genes */

@@ -2,14 +2,14 @@ import { el, elOf, serializeEl } from '../el'
 import { formatBp, formatShare, groupDigits } from '../graphLabels'
 import { labelWidth } from '../overlayLabels'
 import { tickInterval, tickText } from '../referenceTicks'
+import { pushAll } from '../util/groups'
 import {
   geneEffect,
   genesTogether,
   insertedText,
-  partlyInserted,
   keepsGenes,
   stillThere,
-  unclearGenes,
+  unsettledGenes,
 } from './geneEffect'
 import { genesOn, isWithin, overlapBp } from './geneSpans'
 import { adds, netBp } from './structures'
@@ -484,8 +484,10 @@ function figureOf(
       height: BAR,
       fill: REFERENCE,
     })
+  const allWords: string[] = []
   // words under the first beside a row, and how tall they leave it
   const beside = (lines: readonly string[], under: number) => {
+    pushAll(allWords, lines)
     const all = lines.flatMap(line => wrapped(line, width - besides - 6))
     out.push(all.map((line, i) => text(besides, y + LINE * (i + 1), line)))
     y += Math.max(
@@ -587,16 +589,10 @@ function figureOf(
       described(only, row)
     } else {
       const net = held.reduce((sum, v) => sum + netBp(v), 0)
-      const genesSaid = together(row)
-      // a longer one with no gene to show for it says what is in what it has
-      // more of, which can be a copy the annotations do not tell apart
       const words =
-        genesSaid ||
-        (net < s.belowBp
-          ? ''
-          : partlyInserted(row.haplotypeNames, byHaplotype)) ||
+        together(row) ||
         (held.length > 0
-          ? unclearGenes(row.haplotypeNames, haplotypeGenes)
+          ? unsettledGenes(row.haplotypeNames, haplotypeGenes, net >= s.belowBp)
           : '')
       const { marks, lines } = rowMarks(held, y, scale, s)
       out.push(
@@ -714,7 +710,7 @@ function figureOf(
     ...(genes.length > 0 && isTold
       ? [
           byHaplotype
-            ? `Genes are drawn where ${reference} has them. What a combination says of genes is from its haplotypes' own sequence and annotations, and near copies those do not tell apart are counted together, as A/B.`
+            ? `Genes are drawn where ${reference} has them. What a combination says of genes is from its haplotypes' own sequence and annotations, and near copies those do not tell apart are counted together, as A/B.${allWords.some(line => line.includes('unclear')) ? ' Unclear are haplotypes whose number those do not settle.' : ''}`
             : `Genes are drawn where ${reference} has them. One said to be gone is ${reference}'s copy, and a near copy elsewhere can go by the same name.`,
         ]
       : []),

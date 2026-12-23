@@ -144,16 +144,20 @@ function placeOf(gene: GeneModel, kept: readonly KeptSpan[]) {
       : { start: k.contigStart + before, end: k.contigEnd - after }
   }
   const longest = main && along(main)
-  const spans = parts
-    .filter(k => k.reversed === main?.reversed)
-    .map(along)
-    .filter(p => longest && -overlapBp(p, longest) < sizeOf(gene))
+  const beside = parts.filter(
+    k =>
+      longest &&
+      k.reversed === main.reversed &&
+      -overlapBp(along(k), longest) < sizeOf(gene),
+  )
+  const spans = beside.map(along)
   return (
     main && {
       start: spans.reduce((least, p) => Math.min(least, p.start), Infinity),
       end: spans.reduce((most, p) => Math.max(most, p.end), -Infinity),
       strand: gene.strand * (main.reversed ? -1 : 1),
       share: codingShareIn(gene, parts),
+      shareThere: codingShareIn(gene, beside),
     }
   )
 }
@@ -179,7 +183,9 @@ function readGenes(
       : []
     return {
       gene,
+      // of what it codes, how much is anywhere and how much at its place
       share: place?.share ?? 0,
+      shareThere: place?.shareThere ?? 0,
       isAnnotated: over.length > 0,
       // those there instead of one of its own name, about as long: one that lies
       // in an intron of it is another gene
@@ -268,7 +274,8 @@ interface Group extends GeneGroup {
   // have annotated in it, where the others' annotations have holes
   inVariant: ReadonlyMap<StructureVariant, number>
   // the variants with none in what they put in, by the annotations of enough of
-  // their carriers and since it is not where the reference has one
+  // their carriers and since it is not where the reference has one. All of them
+  // can miss it: 8.6 kb more at OR51A2 is another in 18 of 22, annotated in none
   without: ReadonlySet<StructureVariant>
 }
 
@@ -389,9 +396,15 @@ function copiesOf(
         (unit !== undefined || !without.has(p.variant))),
   )
   const lost = has.filter(({ share }) => share < MOSTLY).length
+  // a gene in parts far from each other, as PCDHB8 is where 5.2 kb goes in inside
+  // it, is no gene its annotation misses, unless the length can tell
   const own =
     theirs.filter(g => isWhollyIn(g, span)).length +
-    has.filter(g => g.share >= WHOLLY && !g.isAnnotated).length
+    has.filter(
+      g =>
+        (unit === undefined ? g.shareThere : g.share) >= WHOLLY &&
+        !g.isAnnotated,
+    ).length
   const more = own - referenceCopies
   const change =
     lost === 0 && (more <= 0 || inNew.length === 0)

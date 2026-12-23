@@ -5,7 +5,7 @@ import {
   genesTogether,
   insertedText,
   keepsGenes,
-  unclearGenes,
+  unsettledGenes,
 } from './geneEffect'
 import { haplotypeGenes } from './haplotypeGenes'
 import {
@@ -986,6 +986,32 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     expect(said([1, ...unknown(9)])).toBe('')
   })
 
+  test('are named with the most settled first, and two of a large group', () => {
+    const s = structuresOf([REF, '>a>b>c>d>x>e>f'])
+    const { names, known } = gaining([1, 1, undefined])
+    const own = [...known.byHaplotype.values()].map(genes => ({
+      ...genes,
+      groups: [...genes.groups, { copies: 6, changed: [] }],
+    }))
+    const said = genesTogether(
+      {
+        haplotypes: names,
+        variants: s.variants,
+        region: s,
+        haplotypeGenes: {
+          ...known,
+          groups: [
+            ...known.groups,
+            { names: ['H1', 'H2', 'H3', 'H4', 'H5'], referenceCopies: 5 },
+          ],
+          byHaplotype: new Map(names.map((name, i) => [name, own[i]!])),
+        },
+      },
+      near,
+    )
+    expect(said).toBe('extra H1/H2/others, extra G1 (1 unclear)')
+  })
+
   test('are said to be unclear where nothing else is said of a row', () => {
     // x holds a G1 by neither's annotation, and the repeat's length is another
     const twice = [near[0]!, gene('G1', 13_000, 15_500)]
@@ -993,13 +1019,37 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     expect(drawn(walks, () => twice, twice)).toContain(
       '4 kb longer number of G1 unclear',
     )
+    // which a note explains there alone
+    const note = 'Unclear are haplotypes whose number those do not settle.'
+    expect(drawn(walks, () => twice, twice)).toContain(note)
+    expect(drawn(walks, () => near)).not.toContain(note)
     // and not where that is so of half of them or fewer
     const said = (gained: (number | undefined)[]) => {
       const { names, known } = gaining(gained)
-      return unclearGenes(names, known)
+      return unsettledGenes(names, known, false)
     }
     expect(said([0, ...unknown(2)])).toBe('number of G1 unclear')
     expect(said([0, 0, ...unknown(2)])).toBe('')
+    // and of a longer one after what its new sequence holds part of
+    const { names, known } = gaining(unknown(2))
+    const holding = (name: string) =>
+      unsettledGenes(
+        names,
+        {
+          ...known,
+          byHaplotype: new Map(
+            [...known.byHaplotype].map(([haplotype, genes]) => [
+              haplotype,
+              { ...genes, insertedPartial: new Set([name]) },
+            ]),
+          ),
+        },
+        true,
+      )
+    expect(holding('H')).toBe(
+      'new sequence holds part of H, number of G1 unclear',
+    )
+    expect(holding('G1')).toBe('new sequence holds part of G1')
   })
 
   test('are at their place past differences too small to be a variant', () => {
@@ -1206,6 +1256,11 @@ describe('how many of a gene a haplotype has', () => {
         [turnedRound, gene('G', 16_100, 19_900)],
       ),
     ).toEqual({ G: 2 })
+    // whose name there is one of its own
+    const other = { ...turnedRound, name: 'H' }
+    expect(
+      copiesIn('>a>b<c>d>e>f', [gene('G', 7000, 12_000)], [other]),
+    ).toEqual({ 'G/H': 1 })
   })
 
   test('is no fewer than its walk lacks', () => {
@@ -1371,6 +1426,27 @@ describe('how many of a gene a haplotype has', () => {
     expect(unsaid(9, '>a>b>c>d>y>e>f')).toBeUndefined()
     expect(unsaid(10, '>a>b>c>d>y>e>f')).toBe(1)
     expect(unsaid(10, '>a>b>c>d>b>e>f')).toBeUndefined()
+  })
+
+  test('is not one more where sequence put in inside it leaves it in far parts', () => {
+    // the end of LONG is 8 kb on from the rest, and a copy is whole there
+    const long = gene('LONG', 6000, 9500)
+    const own = gene('LONG', 14_000, 17_500)
+    expect(copiesIn('>a>b>x>y>c>d>e>f', [long], [own])).toEqual({
+      LONG: undefined,
+    })
+    // and is where all of it is at its place, and not annotated
+    const second = gene('LONG', 8300, 11_800)
+    // and one more of a repeat, which the length bears out
+    const next = gene('LONG', 14_000, 17_500)
+    const after = gene('LONG', 22_000, 25_500)
+    expect(copiesIn('>a>b>x>y>c>d>e>f', [long, next], [own, after])).toEqual({
+      LONG: 3,
+    })
+    const whole = gene('LONG', 4100, 7600)
+    expect(copiesIn('>a>b>x>y>c>d>e>f', [whole], [second])).toEqual({
+      LONG: 2,
+    })
   })
 
   test('is not known where new sequence in it has a part of one', () => {
