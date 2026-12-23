@@ -148,6 +148,27 @@ function unusedUnderALift(
       ]
 }
 
+// The unroll step lines walks up for a tube map alone, and leaves a graph with
+// reads as it is, since a read aligns to a node and not to one copy of it
+const unusedUnroll = (spec: GraphSpec, mode: string, graph: Graph) =>
+  (spec.transform ?? []).flatMap((step, i) =>
+    step.type !== 'unroll'
+      ? []
+      : !BOX_MODES.some(m => m === mode)
+        ? under(
+            [`transform[${i}]`],
+            'mode-inapplicable',
+            `unrolls nothing under layout.mode '${mode}': its copies are a tube map's boxes`,
+          )
+        : graph.reads
+          ? under(
+              [`transform[${i}]`],
+              'fold-nothing',
+              'unrolls nothing on a graph with reads, which align to a node and not to one copy of it',
+            )
+          : [],
+  )
+
 const hasFold = (spec: GraphSpec) =>
   (spec.transform ?? []).some(step => step.type === 'fold')
 
@@ -432,6 +453,7 @@ export function inapplicableFallbacks(
   const byMode = unusedByMode(spec, mode, graph)
   const byKey = [
     ...scaleBesideValue(spec),
+    ...unusedUnroll(spec, mode, graph),
     ...unusedWithoutItsPart(spec, mode),
     ...unusedUnderALift(spec, resolved, lifted, graph),
     ...scaleWithNothingToMap(spec, resolved),

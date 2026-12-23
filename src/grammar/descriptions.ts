@@ -71,7 +71,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'the most nodes a cut reads before it stops; 100,000 for a gbz-base cut by default',
   'data.limits.bp': 'the longest `data.region` a spec may ask for',
   'transform[].type':
-    "the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
+    "the step: `unroll`, under a tube map alone, lines the walks up so that none turns back, and draws each further copy of a repeat and each stretch read backwards as a box of its own; `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `unroll`, `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
   'transform[].threshold':
     "the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host; under a tube map, which has no zoom, it folds nothing where the spec's `width` (1200 px unset) gives 16 px to each node the walks need once the reference between their variants is one node, else under the smallest of 3, 10, 50 and 1000 bp whose nodes each get 16 px, or 1000. It counts nodes, not columns, so where a site's alleles share a column it folds a little sooner than its columns need. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph and as `auto` is where it comes to under 50 bp in a figure with no host",
   'transform[].sites':
@@ -335,7 +335,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'overlaps-ignored':
     'a graph whose walks cross links with an overlap, as `L a + b + 55M` states: the shared sequence counts twice in lengths and positions along those walks',
   'fold-nothing':
-    'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp',
+    'a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp; or an unroll step on a graph with reads',
   'column-unheld': 'a node field no node of `data.nodes` has',
   'walks-unloaded':
     'a node field of the one walk, sample or haplotype stepping on a node, on a cut that did not load every step of every walk',

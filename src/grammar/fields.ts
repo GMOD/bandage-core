@@ -14,7 +14,7 @@ import { weakMemo } from '../util/weakMemo'
 import { NODE_FIELDS, ROW_FIELDS } from './spec'
 
 import type { Site } from '../levelOfDetail'
-import type { Graph, GraphEdge, GraphNode, GraphPath } from '../types'
+import type { CopyOf, Graph, GraphEdge, GraphNode, GraphPath } from '../types'
 import type { FieldValue } from './scale'
 import type {
   LaneField,
@@ -162,6 +162,17 @@ export const onPositionContig = (
   { positionContig }: Pick<FieldContext, 'positionContig'>,
 ) => positionContig === undefined || node.stable?.refName === positionContig
 
+// A copy takes the place of what it copies, so it draws in that one's colour
+const copiedPosition = (
+  { refName, start, end }: CopyOf,
+  { positionContig }: Pick<FieldContext, 'positionContig'>,
+) =>
+  start !== undefined &&
+  end !== undefined &&
+  (positionContig === undefined || refName === positionContig)
+    ? (start + end) / 2
+    : undefined
+
 export const NODE_ACCESSORS: Record<
   NodeField,
   (node: GraphNode, context: FieldContext) => FieldValue
@@ -173,9 +184,11 @@ export const NODE_ACCESSORS: Record<
   length: node => node.length,
   rank: node => node.stable?.rank,
   position: (node, context) =>
-    isBackbone(node) && onPositionContig(node, context)
-      ? context.midpoints.get(node.id)
-      : undefined,
+    node.copyOf
+      ? copiedPosition(node.copyOf, context)
+      : isBackbone(node) && onPositionContig(node, context)
+        ? context.midpoints.get(node.id)
+        : undefined,
   frequency: (node, { graph }) => nodeFrequency(node, graph),
   lifted: (node, { liftedNodes }) => liftedOf(liftedNodes, node.id),
   walk: (node, { graph }) => soleRowValues(graph, 'walk').get(node.id),

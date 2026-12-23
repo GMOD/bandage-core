@@ -139,7 +139,14 @@ export interface TubeMapPicture {
     x0: number
     x1: number
     notShown?: { bp: number; y: number }
-    offReference?: { bp: number; least: number; y0: number; y1: number }
+    offReference?: {
+      bp: number
+      least: number
+      // the word for a copy, before its length
+      word?: string
+      y0: number
+      y1: number
+    }
   }[]
   mismatches: TubeMapMismatch[]
 }
@@ -323,6 +330,9 @@ export function tubeMapPicture({
               offReference: {
                 bp: own.length,
                 least: own.lengthSpan?.least ?? own.length,
+                ...(own.copyOf
+                  ? { word: own.copyOf.reversed ? 'reversed' : 'copy' }
+                  : {}),
                 y0: node.y - node.pad,
                 y1: node.y + node.contentHeight + node.pad,
               },
@@ -500,11 +510,14 @@ export function lengthCaption(
   box: { width: number; height: number },
   textPx: (text: string) => number,
   least = bp,
+  word?: string,
 ) {
-  const text = formatBpSpan(least, bp)
-  return box.height >= CAPTION_LINE_PX &&
-    textPx(text) + CAPTION_PAD_PX <= box.width
-    ? text
+  const length = formatBpSpan(least, bp)
+  return box.height >= CAPTION_LINE_PX
+    ? [
+        ...(word === undefined ? [] : [`${word}, ${length}`, word]),
+        length,
+      ].find(text => textPx(text) + CAPTION_PAD_PX <= box.width)
     : undefined
 }
 
@@ -539,6 +552,7 @@ function drawCaptions(
                 },
                 textPx,
                 offReference.least,
+                offReference.word,
               ),
               cy: (y(offReference.y0) + y(offReference.y1)) / 2,
             }

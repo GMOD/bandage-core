@@ -10,6 +10,7 @@ import { PathVisits, PathVisitsBuilder } from './pathVisits'
 import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { specTubeMapFold } from './tubeMap/fold'
+import { copyKind, joinedCopies, unrolled } from './tubeMap/unroll'
 import { ownStrand, strandSides } from './util/geometry'
 import { pushTo } from './util/groups.ts'
 
@@ -169,6 +170,8 @@ function chainBreaks(graph: Graph, strands: readonly Strand[][]) {
     }),
   )
   const backbone = new Set(graph.nodes.filter(isBackbone).map(node => node.id))
+  // a copy and what it lies beside stay two boxes
+  const kindOf = new Map(graph.nodes.map(node => [node.id, copyKind(node)]))
   const everyVisitCrosses = (edge: GraphEdge, i: number) =>
     crossings[i] === (visits.get(edge.from) ?? 0) &&
     crossings[i] === (visits.get(edge.to) ?? 0)
@@ -178,6 +181,7 @@ function chainBreaks(graph: Graph, strands: readonly Strand[][]) {
     graph.edges.flatMap((edge, i) =>
       everyVisitCrosses(edge, i) &&
       !leavesReference(edge) &&
+      kindOf.get(edge.from) === kindOf.get(edge.to) &&
       !brokenLinks.has(i)
         ? []
         : [i],
@@ -213,6 +217,9 @@ export function mergedChains(graph: Graph): Graph {
           ...byId.get(node.id),
           ...node,
           members: [...new Set(run.flatMap(namesHeld))],
+          ...(byId.get(node.id)?.copyOf
+            ? { copyOf: joinedCopies(run.flatMap(id => byId.get(id) ?? [])) }
+            : {}),
         }
       : byId.get(node.id)!
   })
@@ -566,20 +573,27 @@ function turnedVisitStarts(
 const drawsBoxes = (spec: GraphSpec) =>
   BOX_MODES.some(mode => mode === spec.layout?.mode)
 
-// a tube map merges at layout, in tubemap-core
+const hasCopies = (graph: Graph) => graph.nodes.some(node => node.copyOf)
+
+// A tube map merges at layout, in tubemap-core, which would join a copy to
+// what it lies beside, so an unrolled graph merges here
 const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
   step.type === 'fold'
     ? folded(graph, spec, step)
     : step.type === 'merge'
-      ? drawsBoxes(spec)
+      ? drawsBoxes(spec) && !hasCopies(graph)
         ? graph
         : mergedChains(graph)
-      : unstranded(graph)
+      : step.type === 'unroll'
+        ? drawsBoxes(spec)
+          ? unrolled(graph)
+          : graph
+        : unstranded(graph)
 
 /**
- * The graph a spec's `transform` makes of a loaded one: the fold to threads, or
- * a tube map's fold under its modes, the merge of chains and the drop of
- * strand, in that order
+ * The graph a spec's `transform` makes of a loaded one: a tube map's walks
+ * unrolled, the fold to threads, or a tube map's fold under its modes, the merge
+ * of chains and the drop of strand, in that order
  *
  * @category Figures
  */

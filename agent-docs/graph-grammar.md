@@ -335,11 +335,15 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   cuts keep bp, draws without it for every source it reads and names it
   `host-drawn`
 - **`transform`** holds the steps that run on the graph before layout. Each runs
-  at most once, in the order `fold`, `merge`, `unstrand`, and the reader refuses
-  any other order
+  at most once, in the order `unroll`, `fold`, `merge`, `unstrand`, and the
+  reader refuses any other order
 - **A graph's transform is not a display's.** jbrowse ADR-257 refuses a
   display's transform of feature records, and ADR-001 rules that the refusal
   does not reach this one, which runs on the graph
+- **`unroll`** is a tube map's alone (`src/tubeMap/unroll.ts`). It lines the
+  walks up, the reference first, and gives each visit out of the order the
+  others keep a node of its own, whose `copyOf` names what it copies, so no walk
+  turns back and the fold runs on a graph with no repeat (ADR-011)
 - **`fold`** takes a `threshold` in bp, or `auto` from the zoom, and `sites`,
   the sites left open
   - On a graph with walks it is foldedCut's foldThreads over graph-fold, from 50

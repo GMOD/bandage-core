@@ -187,7 +187,7 @@ export const GENE_FORMATS = ['gff3', 'gtf', 'bed'] as const
 // the copies of a gene whose exons are outlined: every one, or the
 // reference's alone
 export const GENE_COPIES = ['all', 'reference'] as const
-export const TRANSFORM_STEPS = ['fold', 'merge', 'unstrand'] as const
+export const TRANSFORM_STEPS = ['unroll', 'fold', 'merge', 'unstrand'] as const
 export const STATS = ['identity', 'route'] as const
 export const TUBE_SORTS = ['route'] as const
 // how a lit thread shows a run it reads against the reference
@@ -300,7 +300,7 @@ export interface FoldStep {
   sites?: 'open' | readonly SiteSpan[]
 }
 
-export type TransformStep = FoldStep | { type: 'merge' | 'unstrand' }
+export type TransformStep = FoldStep | { type: 'unroll' | 'merge' | 'unstrand' }
 
 export interface GraphData {
   url?: string

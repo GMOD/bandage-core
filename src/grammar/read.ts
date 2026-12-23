@@ -541,7 +541,7 @@ const foldStep = shape(
 )
 
 const bareStep = shape(
-  { type: oneOf(['merge', 'unstrand']) },
+  { type: oneOf(['unroll', 'merge', 'unstrand']) },
   { required: ['type'] },
 )
 

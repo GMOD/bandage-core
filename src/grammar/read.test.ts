@@ -242,7 +242,7 @@ test('a channel holds a field or a value, never both', () => {
   ).toBe('nodes.encoding.color')
 })
 
-test('transform steps run once each, in the order fold, merge, unstrand', () => {
+test('transform steps run once each, in the order unroll, fold, merge, unstrand', () => {
   expect(
     problemsOf({
       transform: [{ type: 'merge' }, { type: 'fold', threshold: 50 }],
@@ -250,7 +250,7 @@ test('transform steps run once each, in the order fold, merge, unstrand', () => 
   ).toEqual([
     {
       path: 'transform[1]',
-      message: 'runs once, in the order fold, merge, unstrand',
+      message: 'runs once, in the order unroll, fold, merge, unstrand',
     },
   ])
   expect(problemsOf({ transform: [{ type: 'fold' }] })[0]?.path).toBe(
@@ -262,13 +262,15 @@ test('a step of a type the grammar does not have is told every type it has, fold
   expect(problemsOf({ transform: [{ type: 'folds', threshold: 5 }] })).toEqual([
     {
       path: 'transform[0].type',
-      message: 'takes one of "fold", "merge", "unstrand", not "folds"',
+      message:
+        'takes one of "unroll", "fold", "merge", "unstrand", not "folds"',
     },
   ])
   expect(problemsOf({ transform: [{ type: 'merges' }] })).toEqual([
     {
       path: 'transform[0].type',
-      message: 'takes one of "fold", "merge", "unstrand", not "merges"',
+      message:
+        'takes one of "unroll", "fold", "merge", "unstrand", not "merges"',
     },
   ])
   expect(problemsOf({ transform: [{ threshold: 5 }] })).toContainEqual({

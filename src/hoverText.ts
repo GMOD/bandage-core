@@ -280,6 +280,26 @@ export function placeholderHoverText(
       )
 }
 
+/**
+ * What a box of an unrolled tube map copies, for its hover: `another copy of
+ * GRCh38 chr6:31,980,001-31,985,000`, or `reversed copy of` it, and the nodes'
+ * names where what it copies lies off the reference. Undefined for any other
+ *
+ * @category Haplotypes
+ */
+export function copyOfText({ copyOf }: Pick<GraphNode, 'copyOf'>) {
+  if (!copyOf) {
+    return undefined
+  }
+  const { names, refName, start, end, reversed } = copyOf
+  const more = names.length > 1 ? ` and ${names.length - 1} more` : ''
+  const what =
+    refName !== undefined && start !== undefined && end !== undefined
+      ? regionLabel({ refName: sampleContigLabel(refName), start, end })
+      : `${names[0]}${more}`
+  return `${reversed ? 'reversed' : 'another'} copy of ${what}`
+}
+
 const feetCache = weakMemo<Graph, ReadonlyMap<number, PaddedFoot>>()
 
 // The skip a link is drawn as: the deletion it is, or a foot a force layout

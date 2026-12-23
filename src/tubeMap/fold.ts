@@ -6,6 +6,7 @@ import { recordWalk } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
 import { pushAll } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
+import { copyKind, joinedCopies } from './unroll'
 
 import type { AnchoredNode } from '../anchoredNodes'
 import type { GraphSpec } from '../grammar/spec'
@@ -377,6 +378,62 @@ function sameDetour(
   return small && Math.max(skipped(cursor, founder.length), own) < threshold
 }
 
+const bpOf = (steps: readonly PathStep[]) =>
+  steps.reduce((bp, { node }) => bp + node.length, 0)
+
+// Where one step ends and the next begins on the reference they copy
+function runsOn(a: GraphNode, b: GraphNode, threshold: number) {
+  const from = a.copyOf?.reversed ? a.copyOf.start : a.copyOf?.end
+  const to = b.copyOf?.reversed ? b.copyOf.end : b.copyOf?.start
+  return (
+    from === undefined || to === undefined || Math.abs(to - from) < threshold
+  )
+}
+
+// A detour on an unrolled graph cut where what it copies changes, so that a
+// copy, or an inversion, is a box of its own and not part of an insertion. A
+// stretch under the threshold stays with the one before it.
+function copyStretches(detour: readonly PathStep[], threshold: number) {
+  const stretches: PathStep[][] = []
+  for (const step of detour) {
+    const last = stretches.at(-1)
+    const before = last?.at(-1)
+    if (
+      last &&
+      before &&
+      copyKind(before.node) === copyKind(step.node) &&
+      runsOn(before.node, step.node, threshold)
+    ) {
+      last.push(step)
+    } else {
+      stretches.push([step])
+    }
+  }
+  const kept: PathStep[][] = []
+  for (const stretch of stretches) {
+    const last = kept.at(-1)
+    if (last && (bpOf(stretch) < threshold || bpOf(last) < threshold)) {
+      pushAll(last, stretch)
+    } else {
+      kept.push(stretch)
+    }
+  }
+  return kept
+}
+
+// What a route's box copies, where most of its bp is a copy
+function copiedBy(detour: readonly PathStep[]) {
+  const copies = detour.filter(({ node }) => node.copyOf)
+  const reversed = copies.filter(({ node }) => node.copyOf!.reversed)
+  const most =
+    2 * bpOf(reversed) > bpOf(copies)
+      ? reversed
+      : copies.filter(({ node }) => !node.copyOf!.reversed)
+  return 2 * bpOf(copies) > bpOf(detour)
+    ? joinedCopies(most.map(({ node }) => node))
+    : undefined
+}
+
 export function foldTubeMap(
   graph: Graph,
   threshold: number,
@@ -419,6 +476,7 @@ export function foldTubeMap(
     const atSite = routesAt.get(site) ?? []
     routesAt.set(site, atSite)
     const found = atSite.find(r => sameDetour(r.founder, gap.detour, threshold))
+    const copied = found ? undefined : copiedBy(gap.detour)
     const route: Route = found ?? {
       founder: gap.detour,
       node: {
@@ -434,6 +492,7 @@ export function foldTubeMap(
           strand: '+',
         },
         ...(placeholder ? { placeholder: true as const } : {}),
+        ...(copied ? { copyOf: copied } : {}),
       },
       least: gap.bp,
       most: gap.bp,
@@ -483,9 +542,11 @@ export function foldTubeMap(
     }
     const structural = (gap: Gap) => {
       continuing = false
-      if (gap.detour.length > 0) {
-        append(routeFor(gap), gap.inverted ? '-' : '+')
-        ownBp.set(steps.length - 1, gap.bp)
+      const stretches = copyStretches(gap.detour, threshold)
+      for (const detour of gap.inverted ? stretches.reverse() : stretches) {
+        const bp = bpOf(detour)
+        append(routeFor({ ...gap, detour, bp }), gap.inverted ? '-' : '+')
+        ownBp.set(steps.length - 1, bp)
         continuing = false
       }
     }

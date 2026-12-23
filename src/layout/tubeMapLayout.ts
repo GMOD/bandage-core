@@ -484,7 +484,9 @@ function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
     tracks,
     reads,
     tubeMapSpecOf(spec, {
-      merge: !mergesPlaceholder(graph, [...tracks, ...reads]),
+      merge:
+        !graph.nodes.some(node => node.copyOf) &&
+        !mergesPlaceholder(graph, [...tracks, ...reads]),
       px: tubeWidth(bundled ? walks : tracks.length),
     }),
   )

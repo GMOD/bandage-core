@@ -54,6 +54,7 @@ export {
   edgeHoverText,
   notInGraphText,
   nodeDepthText,
+  copyOfText,
   placeholderHoverText,
   placeholderWalk,
   regionLabel,
@@ -197,6 +198,7 @@ export {
   foldTubeMap,
   specTubeMapFold,
 } from './tubeMap/fold'
+export { unrolled } from './tubeMap/unroll'
 export { FOLD_PX, THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 export type { FoldedCut } from './foldedCut'
 export {
@@ -580,6 +582,7 @@ export type {
   HiddenSite,
   LayoutResult,
   NodeSegment,
+  CopyOf,
   SiteCarrier,
   SiteGroup,
   SiteLength,

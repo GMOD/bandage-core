@@ -176,7 +176,7 @@
             "type": "object",
             "properties": {
               "type": {
-                "description": "the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
+                "description": "the step: `unroll`, under a tube map alone, lines the walks up so that none turns back, and draws each further copy of a repeat and each stretch read backwards as a box of its own; `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `unroll`, `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
                 "enum": ["fold"]
               },
               "threshold": {
@@ -218,8 +218,8 @@
             "type": "object",
             "properties": {
               "type": {
-                "description": "the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
-                "enum": ["merge", "unstrand"]
+                "description": "the step: `unroll`, under a tube map alone, lines the walks up so that none turns back, and draws each further copy of a repeat and each stretch read backwards as a box of its own; `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `unroll`, `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone",
+                "enum": ["unroll", "merge", "unstrand"]
               }
             },
             "required": ["type"],

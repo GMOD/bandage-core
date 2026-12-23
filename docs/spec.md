@@ -77,7 +77,7 @@ data:
     nodes: a whole number of 1 or more
     bp: a whole number of 1 or more
 transform[]:
-  type: "fold" | "merge" | "unstrand" (required)
+  type: "fold" | "unroll" | "merge" | "unstrand" (required)
   threshold: "auto" | a number of 0 or more (required in a fold step)
   sites: "open" | a list of the keys below
     leaves: a number (required)
@@ -266,7 +266,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `transform[].type` | `fold`, `merge`, `unstrand`; required |  | the step: `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone |
+| `transform[].type` | `fold`, `unroll`, `merge`, `unstrand`; required |  | the step: `unroll`, under a tube map alone, lines the walks up so that none turns back, and draws each further copy of a repeat and each stretch read backwards as a box of its own; `fold` folds the walks to threads, merging differences under `threshold` into the reference; `merge` draws each chain of nodes with no branch between as one node, a chain stopping where a walk starts or ends and where the reference does; `unstrand` reads every walk forward and joins every link end to start. Each step runs at most once, in the order `unroll`, `fold`, `merge`, `unstrand`, and `threshold` and `sites` are a `fold` step's alone |
 | `transform[].threshold` | `auto`, or a number of 0 or more; required in a `fold` step |  | the size in bp a fold merges under; `auto` is 10 px of the figure's width over `data.region`, set by the zoom in a host; under a tube map, which has no zoom, it folds nothing where the spec's `width` (1200 px unset) gives 16 px to each node the walks need once the reference between their variants is one node, else under the smallest of 3, 10, 50 and 1000 bp whose nodes each get 16 px, or 1000. It counts nodes, not columns, so where a site's alleles share a column it folds a little sooner than its columns need. A graph with walks folds to threads only from 50 bp, the size a host stops folding at as it zooms in, so a number from 1 to 49 folds nothing there and is named as a fallback, as 0 is on every graph and as `auto` is where it comes to under 50 bp in a figure with no host |
 | `transform[].sites` | `open`, or a list of the keys below |  | the fold's sites left open: `open` keeps a node for each allele of every site, or a list of the sites by span, one that spans no site the fold made named as a fallback, as either is on a graph without walks |
 | `transform[].sites[].leaves` | a number; required |  | the reference position where a site left open leaves the reference |
@@ -587,8 +587,8 @@ above 1.
 
 The reader also refuses:
 
-- a `transform` whose steps repeat or run out of the order `fold`, `merge`,
-  `unstrand`
+- a `transform` whose steps repeat or run out of the order `unroll`, `fold`,
+  `merge`, `unstrand`
 - a `data.region` that ends at or before it starts
 - a `nodes.encoding.color.field` or `labels.nodes.field` that is no node field
   of the grammar's, without `data.nodes`
@@ -682,7 +682,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `pass-unmatched` | `unhonoured` | a `walks[].passes[].pass` past the passes the walk makes, or a pass by span that takes no step of the walk |
 | `gene-unmatched` | `unhonoured` | a `genes.data.names` name no gene read has |
 | `overlaps-ignored` | `unhonoured` | a graph whose walks cross links with an overlap, as `L a + b + 55M` states: the shared sequence counts twice in lengths and positions along those walks |
-| `fold-nothing` | `unhonoured` | a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp |
+| `fold-nothing` | `unhonoured` | a fold step that folds nothing: a graph with no reference walk, a threshold of 0, one under the 50 bp walks fold from, or in a figure with no host `auto` where it comes to under 50 bp; or an unroll step on a graph with reads |
 | `column-unheld` | `unhonoured` | a node field no node of `data.nodes` has |
 | `walks-unloaded` | `unhonoured` | a node field of the one walk, sample or haplotype stepping on a node, on a cut that did not load every step of every walk |
 | `column-shadowed` | `unhonoured` | a column of `data.nodes` named as one of the grammar's node fields, which stands in for it in a channel and the node tables |

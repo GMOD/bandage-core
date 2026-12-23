@@ -111,6 +111,19 @@ export interface GraphNode {
   // ends: the node's id and where it starts, so a layout lays the pieces end
   // to end as it laid the node
   cutFrom?: { id: string; start: number }
+  // set on a node the unroll step drew for a visit out of the order the walks
+  // keep: what it is a further copy of
+  copyOf?: CopyOf
+}
+
+// The nodes a copy is of, by name, where on the reference they lie, if they do,
+// and whether the copy is read the other way from them
+export interface CopyOf {
+  names: readonly string[]
+  refName?: string
+  start?: number
+  end?: number
+  reversed?: true
 }
 
 export interface SiteCarrier {
