@@ -37,7 +37,9 @@ where it lacks the rest.
 - In a view under about 5 kb the walks are not folded, and an inversion with a
   piece off the reference at its breakpoint has no rail.
 - Anchored layouts draw no rail where a turning link bows round its stretch.
-- FMMM draws forward arrowheads at CTRB1/CTRB2.
+- Under FMMM an inversion's loop under 45 px long at the fit has no name, as the
+  knot at GRCh38 chr5:70.64-70.66 Mb in a 400 kb window, which reads as a fault
+  in the drawing.
 - Where several rails crowd one place, as at dog chr18:11.53-11.63 Mb with walks
   loaded, none has room for its label.
 - A figure drawn with no fold step marks no swap: `graphTransform.ts` calls
@@ -87,6 +89,12 @@ What readers of the pictures tripped on, worst first:
 6. Dark shapes and large grey arrowheads cover the band in E. coli at 1 Mb.
 7. A pggb graph's key says "walks" where others say "haplotypes".
 8. The swap label gives neither block's size.
+9. Under FMMM at dog chr18:11.53 Mb "inversion" stands beside a ladder of links,
+   which it can be read as naming.
+10. A name beside a loop has no line to it, and at CTRB1/CTRB2 stands under a
+    skip's arch.
+11. With a bubble open in the JBrowse plugin under FMMM, as in its
+    `force_kiv2_open` figure, the inner bubbles' labels pile over the graph.
 
 ## With the next release
 
