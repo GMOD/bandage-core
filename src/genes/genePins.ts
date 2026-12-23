@@ -17,6 +17,8 @@ export interface GeneModel {
   end: number
   strand: number
   exons: { start: number; end: number }[]
+  // what of them is coding sequence, where the file states it
+  coding?: { start: number; end: number }[]
   // what genes.encoding.color may name; null where a host reads several values
   fields?: Readonly<Record<string, string | null>>
 }

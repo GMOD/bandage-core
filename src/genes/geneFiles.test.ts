@@ -380,3 +380,36 @@ test('a gene keeps the attributes of its own row, in lower case too, which genes
     gene_biotype: 'lncRNA',
   })
 })
+
+test('a gene has its coding sequence apart from its exons where the file states it', () => {
+  // two transcripts, and a gene that codes for nothing
+  const bed = genesFromBed(
+    [
+      'chr1\t100\t500\tA\t0\t+\t150\t420\t0\t2\t100,100\t0,300',
+      'chr1\t100\t500\tA\t0\t+\t120\t180\t0\t2\t100,100\t0,300',
+      'chr1\t900\t950\tRNA\t0\t+\t900\t900\t0\t1\t50\t0',
+      'chr1\t960\t990\tPLAIN',
+    ].join('\n'),
+  )
+  expect(bed.map(({ name, coding }) => [name, coding])).toEqual([
+    [
+      'A',
+      [
+        { start: 120, end: 200 },
+        { start: 400, end: 420 },
+      ],
+    ],
+    ['RNA', undefined],
+    ['PLAIN', undefined],
+  ])
+  const [stated] = genesFromGff3Lines([
+    'chr1\tx\tgene\t101\t500\t.\t+\t.\tID=g;Name=A',
+    'chr1\tx\tmRNA\t101\t500\t.\t+\t.\tID=t;Parent=g',
+    'chr1\tx\texon\t101\t500\t.\t+\t.\tParent=t',
+    'chr1\tx\tCDS\t151\t420\t.\t+\t0\tParent=t',
+  ])
+  expect(stated).toMatchObject({
+    exons: [{ start: 100, end: 500 }],
+    coding: [{ start: 150, end: 420 }],
+  })
+})

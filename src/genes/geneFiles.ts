@@ -234,6 +234,7 @@ export function genesFromGff3Lines(lines: Iterable<string>): GeneModel[] {
         : transcribed
           ? mergedIntervals(coding)
           : [{ start, end }],
+      ...(coding.length ? { coding: mergedIntervals(coding) } : {}),
       // `name` finds `Name`, as JBrowse reads a feature's attributes
       fields: Object.fromEntries([
         ...[...a].map(([name, text]) => [name.toLowerCase(), text] as const),
@@ -257,6 +258,10 @@ export function mergeOverlappingByName<G extends GeneModel>(genes: G[]) {
     if (last && g.start < last.end) {
       last.end = Math.max(last.end, g.end)
       last.exons = mergedIntervals([...last.exons, ...g.exons])
+      const coding = [...(last.coding ?? []), ...(g.coding ?? [])]
+      if (coding.length) {
+        last.coding = mergedIntervals(coding)
+      }
     } else {
       const gene = { ...g, exons: mergedIntervals(g.exons) }
       out.push(gene)
@@ -310,6 +315,13 @@ export function genesFromBed(text: string): GeneModel[] {
             end: start + starts[i]! + size,
           }))
         : [{ start, end }]
+    // none where the thick columns are absent, or equal, as for a gene with none
+    const coding = blocks
+      .map(b => ({
+        start: Math.max(b.start, Number(cols[6])),
+        end: Math.min(b.end, Number(cols[7])),
+      }))
+      .filter(b => b.end > b.start)
     rows.push({
       name,
       refName,
@@ -317,6 +329,7 @@ export function genesFromBed(text: string): GeneModel[] {
       end,
       strand: strandOf(cols[5]),
       exons: blocks,
+      ...(coding.length ? { coding } : {}),
     })
   }
   return mergeOverlappingByName(rows)
