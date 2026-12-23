@@ -189,7 +189,7 @@ lists the strings.
 | `exonOutlineTree(stretches, o)` | The outlines round `exonStretches` as an element tree, gold unless `colors` gives each gene's |
 | `exonStretches(pins, halfWidthPx, lift, pathOf, folded, scale, linePx, spanPx)` | The stretches of node under exons |
 | `outlinedCopies(pins, copies)` | The pins whose exons a drawing outlines under `genes.copies` |
-| `geneColors(spec, genes, lifted)` | The colours a spec's `genes.encoding.color` gives `genes`, or undefined where it states none and the outlines are gold |
+| `geneColors(spec, lifted)` | The colours a spec's `genes.encoding.color` gives its genes, or undefined where it fixes none and the outlines are gold |
 | `genePins(graph, genes, positions, stranded)` | Where each gene lies on the laid-out nodes. `stranded` is the layout's own `stranded`, which a force layout sets |
 | `genesOverNode(pins, nodeId, labels)` | The names of the genes over a node, for its hover |
 | `hasGeneSymbol(name)` | Whether a gene name is a symbol, not an identifier such as `ENSG00000198670` |

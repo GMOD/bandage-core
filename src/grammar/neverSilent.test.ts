@@ -346,7 +346,7 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'a walk by progress draws one colour on an ordinal scale with no domain, as on a log one, which is named',
   },
   {
-    keys: /\.scale\.invalid$/,
+    keys: /\.(scale|legend)\.invalid$/,
     why: 'paints a mark its field has no value for, and every mark of this graph has one',
   },
   {

@@ -517,6 +517,22 @@ test.each([
   },
 )
 
+test('a gene colour with no domain to deal its range over is named once and draws gold, and one whose colours stand without a domain is not', () => {
+  const graph = loadGraph(GFA, 'toy')
+  const named = (scale?: object) =>
+    resolveGraphSpec(
+      { genes: { encoding: { color: { field: 'gene_biotype', scale } } } },
+      graph,
+    )
+      .fallbacks.filter(({ path }) => path.startsWith('genes.'))
+      .map(({ path, code, drew }) => [path, code, drew])
+  const gold = [['genes.encoding.color', 'needs-domain', 'gold outlines']]
+  expect(named({ range: ['#111111', '#222222'] })).toEqual(gold)
+  expect(named({ type: 'linear', domainMin: 0 })).toEqual(gold)
+  expect(named({ domain: ['lncRNA'], range: ['#111111'] })).toEqual([])
+  expect(named()).toEqual([])
+})
+
 test("a channel of another mode's is named once, and not its scale again", () => {
   expect(
     tubeMap({

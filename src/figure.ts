@@ -532,7 +532,7 @@ export function figureSvg(
         )
       : []
   const outlineStyle = exonOutlineStyle(spec.genes)
-  const colors = geneColors(spec, genes, !!lift || !!facets)
+  const colors = geneColors(spec, !!lift || !!facets)
   const legend = spec.legend
   const keyShown = legend?.show !== false
   const keyCorner = legend?.placement === 'corner'

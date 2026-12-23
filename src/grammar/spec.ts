@@ -260,11 +260,11 @@ export type FieldOrValue<Members> =
   | (Omit<Members, 'value'> & { value?: never })
   | (Omit<Members, 'field'> & { field?: never })
 
-interface ColorChannelMembers<F extends string, Scale> {
+interface ColorChannelMembers<F extends string, Scale, Legend = ChannelLegend> {
   field?: F
   value?: string
   scale?: Scale
-  legend?: ChannelLegend
+  legend?: Legend
 }
 
 interface NumberChannelMembers<F extends string, Scale> {
@@ -278,6 +278,11 @@ export type ColorChannel<
   F extends string = string,
   S extends string = Scheme,
 > = FieldOrValue<ColorChannelMembers<F, ColorScale<S>>>
+
+// A colour channel whose key has a row for what has no value, `invalid` its name
+export type MarkColorChannel<F extends string = string> = FieldOrValue<
+  ColorChannelMembers<F, ColorScale, ChannelLegend & { invalid?: string }>
+>
 
 export type NumberChannel<F extends string = string> = FieldOrValue<
   NumberChannelMembers<F, NumberScale>
@@ -386,7 +391,7 @@ export type NodeColumn = NodeField | (string & {})
 export type GeneColumn = GeneField | (string & {})
 
 export interface NodeEncoding {
-  color?: ColorChannel<NodeColumn>
+  color?: MarkColorChannel<NodeColumn>
   strokeWidth?: NumberChannel<NodeWidthField>
   width?: BoxWidth
   opacity?: NumberChannel<NodeNumberField> | null
@@ -482,7 +487,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
     // each gene's colour, gold outlines unset, and the exon outlines' line,
     // in px, and their opacity
     encoding?: {
-      color?: ColorChannel<GeneColumn>
+      color?: MarkColorChannel<GeneColumn>
       strokeWidth?: { value?: number }
       opacity?: { value?: number }
     }

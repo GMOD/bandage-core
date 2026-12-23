@@ -276,7 +276,6 @@ export type {
   KeyMotifSwatch,
 } from './renderer/keyMotifs'
 export {
-  EXON_INK,
   FADED_KEY_INK,
   LINE_END_KEY,
   RAMP_KEY_STOPS,
@@ -536,6 +535,7 @@ export {
 export type { UnlabelledPlaceholders } from './graphLabels'
 export {
   EXON_COLOR,
+  EXON_INK,
   EXON_LINE_PX,
   exonCuts,
   exonOutlineStyle,
@@ -767,6 +767,7 @@ export {
 export type {
   ChannelLegend,
   ColorChannel,
+  MarkColorChannel,
   ColorScale,
   FieldOrValue,
   FoldStep,

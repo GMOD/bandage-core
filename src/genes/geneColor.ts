@@ -1,11 +1,16 @@
-import { cssAbgr, compileColorScale, hasDomain } from '../grammar/scale'
-import { maxOf, minOf } from '../util/minMax'
+import {
+  compileColorScale,
+  cssAbgr,
+  hasDomain,
+  hashesValues,
+} from '../grammar/scale'
+import { EXON_COLOR } from './exonOutline'
 
 import type { FieldValue } from '../grammar/scale'
 import type {
-  ColorChannel,
   ColorScale,
   GeneColumn,
+  MarkColorChannel,
   ResolvedGraphSpec,
 } from '../grammar/spec'
 import type { GeneModel } from './genePins'
@@ -16,24 +21,24 @@ import type { GeneModel } from './genePins'
  * @category Genes and variants
  */
 export interface GeneColors {
-  // the channel, its domain measured on the genes where it states none
-  channel: ColorChannel<GeneColumn>
-  // whether a gene's stretch of node is filled with its colour, or outlined
-  // in it where the nodes' own colours say something a fill would hide
-  filled: boolean
+  channel: MarkColorChannel<GeneColumn>
   inkAt: (value: FieldValue) => number
-  inkOf: (gene: GeneModel) => number
+  // undefined for a gene the spec fixes no colour for, which is outlined in gold
+  inkOf: (gene: GeneModel) => number | undefined
+  // whether a gene's stretch of node is filled, or outlined where a fill would
+  // hide what the nodes show
+  fills: (gene: GeneModel, onReference: boolean) => boolean
 }
 
-// A gene's value for a field: its name, or an attribute its file or host gave
-export const geneValue = (gene: GeneModel, field: GeneColumn): FieldValue =>
-  field === 'gene' ? gene.name : gene.fields?.[field]
+// null where the host cannot say which of several values the gene has
+export function geneValue(gene: GeneModel, field: GeneColumn) {
+  const value = gene.fields?.[field]
+  return value === undefined && field === 'gene' ? gene.name : value
+}
 
-// A gene colour's scale: a class per value and a hue per class unless stated.
-// Its domain waits on the genes, which geneColors measures
 export function geneChannel(
-  channel: ColorChannel<GeneColumn>,
-): ColorChannel<GeneColumn> {
+  channel: MarkColorChannel<GeneColumn>,
+): MarkColorChannel<GeneColumn> {
   const { field, scale } = channel
   const type = scale?.type ?? 'ordinal'
   return field === undefined
@@ -51,35 +56,20 @@ export function geneChannel(
       }
 }
 
-function measured(
-  scale: ColorScale = {},
-  values: readonly FieldValue[],
-): Partial<ColorScale> {
-  const held = values.filter(value => value !== undefined && value !== '')
-  const numbers = held.map(Number).filter(Number.isFinite)
-  return hasDomain(scale) || held.length === 0
-    ? {}
-    : scale.type === 'ordinal'
-      ? { domain: [...new Set(held.map(String))].toSorted() }
-      : scale.type === 'threshold' ||
-          scale.type === 'identity' ||
-          numbers.length === 0
-        ? {}
-        : { domainMin: minOf(numbers), domainMax: maxOf(numbers) }
-}
+// Whether a scale's colours would follow the genes a host has loaded: one with
+// no domain, but for a hue hashed from each value, a colour each value names and
+// a threshold's one class
+export const followsGenes = (scale: ColorScale) =>
+  !hasDomain(scale) &&
+  scale.type !== 'threshold' &&
+  scale.type !== 'identity' &&
+  !hashesValues(scale)
 
 type Drawn = Pick<ResolvedGraphSpec, 'nodes' | 'paths' | 'threads' | 'genes'>
 
-// Whether every reference node is one colour, so a fill over it hides nothing:
-// the reference is all of rank 0
-const plainReference = ({ nodes, paths }: Drawn) => {
-  const color = nodes?.encoding?.color
-  return !paths?.show && (color?.value !== undefined || color?.field === 'rank')
-}
-
 /**
- * The colours a spec's `genes.encoding.color` gives `genes`, or
- * undefined where it states none and the outlines are gold
+ * The colours a spec's `genes.encoding.color` gives its genes, or undefined
+ * where it fixes none and the outlines are gold
  *
  * `lifted` is whether walks are lifted: under threads.mark 'lane' their lanes
  * stand in for the nodes, so the genes are outlined and the lanes show
@@ -88,29 +78,54 @@ const plainReference = ({ nodes, paths }: Drawn) => {
  */
 export function geneColors(
   spec: Drawn,
-  genes: readonly GeneModel[],
   lifted: boolean,
 ): GeneColors | undefined {
   const color = spec.genes?.encoding?.color
   const stated = color && geneChannel(color)
-  const filled =
-    plainReference(spec) && !(lifted && spec.threads?.mark !== 'line')
+  const nodes = spec.nodes?.encoding
+  const byRank = nodes?.color?.field === 'rank'
+  const plain =
+    (byRank || nodes?.color?.value !== undefined) &&
+    (nodes.opacity?.field ?? 'lifted') === 'lifted' &&
+    !spec.paths?.show &&
+    !(lifted && spec.threads?.mark !== 'line')
+  const fills = (onReference: boolean) => plain && (onReference || !byRank)
   if (stated?.value !== undefined) {
     const ink = cssAbgr(stated.value) ?? 0
-    const inkAt = () => ink
-    return { channel: stated, filled, inkAt, inkOf: inkAt }
+    return {
+      channel: stated,
+      inkAt: () => ink,
+      inkOf: () => ink,
+      fills: (_, onReference) => fills(onReference),
+    }
   }
-  const field = stated?.field
-  if (field === undefined) {
+  const { field, scale = {} } = stated ?? {}
+  if (!stated || field === undefined || followsGenes(scale)) {
     return undefined
   }
-  const values = genes.map(gene => geneValue(gene, field))
-  const scale = { ...measured(stated?.scale, values), ...stated?.scale }
-  const inkAt = compileColorScale(scale)
+  const listed =
+    scale.type === 'ordinal' &&
+    scale.unknown === undefined &&
+    !hashesValues(scale)
+      ? new Set(scale.domain?.map(String))
+      : undefined
+  const keyed = listed ? { ...scale, unknown: EXON_COLOR } : scale
+  const inkAt = compileColorScale(keyed)
+  const inkOf = (gene: GeneModel) => {
+    const value = geneValue(gene, field)
+    return value === null || (value && listed && !listed.has(value))
+      ? undefined
+      : inkAt(value)
+  }
   return {
-    channel: { ...stated, field, scale },
-    filled,
+    channel: {
+      field,
+      scale: keyed,
+      ...(stated.legend ? { legend: stated.legend } : {}),
+    },
     inkAt,
-    inkOf: gene => inkAt(geneValue(gene, field)),
+    inkOf,
+    fills: (gene, onReference) =>
+      fills(onReference) && inkOf(gene) !== undefined,
   }
 }

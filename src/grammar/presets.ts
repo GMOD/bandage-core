@@ -5,6 +5,7 @@ import { NODE_DEFAULT_SCHEMES, NOMINAL_FIELDS } from './spec'
 
 import type {
   ColorChannel,
+  MarkColorChannel,
   WalkColorField,
   LinkNumberField,
   NodeField,
@@ -27,7 +28,9 @@ const labelOf = (
 
 // Auto is unset: the resolver colours an anchored graph by position and any
 // other one colour
-export const NODE_COLOR_PRESETS: readonly Preset<ColorChannel<NodeField>>[] = [
+export const NODE_COLOR_PRESETS: readonly Preset<
+  MarkColorChannel<NodeField>
+>[] = [
   { value: 'auto', label: 'Auto', channel: undefined },
   { value: 'uniform', label: 'Uniform', channel: { value: UNIFORM_COLOR } },
   {

@@ -135,7 +135,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'genes.copies':
     "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover",
   'genes.encoding.color':
-    "each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset; gold outlines with the channel unset. A gene's stretch of node is filled with its colour inside a darker outline where the reference's nodes are one colour, as under `nodes.encoding.color.value` or `field: 'rank'`. By any other node field, with `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the nodes show, so the outline alone takes the colour. The shorter of two overlapping genes lies over the longer",
+    "each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset. Gold outlines with the channel unset, and for a gene whose value `scale.domain` leaves out where `scale.unknown` is unset. A `range`, or a `linear`, `log` or `sqrt` scale, with no domain stated colours no gene and is named as a fallback, as its colours would follow the genes loaded. A gene's stretch of node is filled with its colour inside a darker outline where that hides nothing: the nodes are one colour by `value`, or it lies on the reference under `field: 'rank'`, with no node opacity by a field, no `paths.show` and no walk lifted as a `lane`. Elsewhere the outline alone takes the colour. The shorter of two overlapping genes lies over the longer",
   'genes.encoding.strokeWidth':
     "the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink",
   'genes.encoding.opacity':
@@ -265,6 +265,8 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
     'a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency',
   'scale.clamp': 'holds a value past the domain at its end',
   'legend.title': "names the channel's one key entry, or heads its several",
+  'legend.invalid':
+    "names the key's row for what the field has no value for, `no rank` and the like unset",
   'legend.descending': "lists the key's entries highest first",
 }
 
@@ -308,7 +310,7 @@ export const FIELD_KINDS: Readonly<Record<string, string>> = {
     'at each point along a site, the haplotypes whose allele is at least that long',
   'Sites: haplotypes': 'every haplotype through the site',
   'Threads: count': 'the haplotypes a thread stands for',
-  'Genes: gene': "the gene's name",
+  'Genes: gene': "the gene's name, or its `gene` attribute where it has one",
   'Genes: genes.data':
     "the attribute of that name on the gene's own row of a GFF3 or GTF file, or what a host reads off its track",
   'Rows and tubes: walk': "the walk's name",

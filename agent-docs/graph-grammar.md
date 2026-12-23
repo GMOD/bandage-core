@@ -206,7 +206,7 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 | `passRuns` | `walk`, `pass`, `start`, `end`, `color` |
 | `passBars` | `walk`, `bp`, `ownLengths` |
 | `pins` | `gene`, `label`, `x`, `y`, `covered`, `bp` |
-| `exons` | `panel`, `gene`, `node`, `stretch`, `x`, `y`, `inner` |
+| `exons` | `panel`, `gene`, `node`, `stretch`, `x`, `y`, `inner`, `color`, `fill` |
 | `labels` | `kind`, `item`, `text`, `size`, `x`, `y`, `x1`, `y1`, `x2`, `y2`, `color` |
 | `halos` | `bubble`, `stroke`, `x`, `y` |
 | `haloTicks` | `bubble`, `x`, `y` |
@@ -720,13 +720,14 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
     the reference walk row together
 - **`genes.encoding.color`** colours a gene's stretch of node, never the node: a
   node carries several genes and a gene several nodes, so no node field could
-  say it. The resolver fills the scale's type and scheme, and its domain waits
-  on the genes, which a host may hand over after it resolves the spec
-  (`geneColors` in `genes/geneColor.ts`)
-  - It fills only where the reference's nodes are one colour, which `rank` is
-    too, and outlines elsewhere, so no setting of it hides a node's colour or a
-    lifted walk's lane. That follows from the spec, not from the colours on
-    screen, so a pan or a zoom never turns a fill into an outline
+  say it
+  - It fixes a gene's colour or leaves the gene gold. Which genes are loaded
+    depends on the host and the window, so no domain is measured on them, as a
+    node colour's is on the graph
+  - It fills only where the spec says a fill hides nothing (`fills` in
+    `genes/geneColor.ts`), so a pan or a zoom never turns a fill into an outline
+  - A host that reads several values for one gene, as its transcripts' own,
+    hands it a `null`, and the gene stays gold
 - **`genes.data.contigs`** names the gene source's sequence for each of the
   graph's contigs, `{ chr6: 'NC_000006.12' }`, whether the source is a file
   under `url` or a hub's assembly under `hubs` and `assembly`.
@@ -757,7 +758,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - An ordinal class is keyed by its value
   - Either is keyed by `scale.names` where stated
   - `other` keys the values an ordinal domain leaves to `unknown`
-  - `no <field>`, in the `invalid` colour, keys a mark with no value
+  - `no <field>`, in the `invalid` colour, keys a mark with no value, or what
+    `legend.invalid` calls it, as on the mark display
 
 ### Host-drawn keys
 

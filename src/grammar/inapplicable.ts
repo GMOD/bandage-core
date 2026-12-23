@@ -1,4 +1,5 @@
 import { backboneContigCount } from '../anchoredNodes.ts'
+import { followsGenes } from '../genes/geneColor'
 import { ROWS_MODE } from '../layoutModeValues.ts'
 import { layoutModeByValue, modeUsesLayoutEngine } from '../layoutModes.ts'
 import { fallbackOf, statedAt } from './fallbacks.ts'
@@ -310,6 +311,21 @@ const unknownOffOrdinal = (resolved: ResolvedGraphSpec): Unused[] =>
 
 const KEYED_BY_CLASS = ['nodes.encoding.color', 'links.encoding.color']
 
+function genesWithoutADomain(resolved: ResolvedGraphSpec): Unused[] {
+  const color = resolved.genes?.encoding?.color
+  return color?.field !== undefined && followsGenes(color.scale ?? {})
+    ? [
+        {
+          path: 'genes.encoding.color',
+          code: 'needs-domain',
+          reason:
+            'maps a field over no stated domain, so its colours would follow the genes loaded: every gene outlined in gold',
+          drew: 'gold outlines',
+        },
+      ]
+    : []
+}
+
 const CONTINUOUS = ['domainMin', 'domainMax', 'domainMid', 'reverse', 'clamp']
 
 const article = (word: string) => (/^[aeio]/.test(word) ? 'an' : 'a')
@@ -459,6 +475,7 @@ export function inapplicableFallbacks(
     ...scaleWithNothingToMap(spec, resolved),
     ...unknownOffOrdinal(resolved),
     ...unreadByScaleType(spec, resolved),
+    ...genesWithoutADomain(resolved),
     ...linkKeySharedWithNodes(resolved),
     ...unusedLoopNames(spec, resolved, graph),
   ].filter(({ path }) => !underNamed(byMode, path))

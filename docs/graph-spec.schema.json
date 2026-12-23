@@ -460,6 +460,11 @@
                     "descending": {
                       "description": "lists the key's entries highest first",
                       "type": "boolean"
+                    },
+                    "invalid": {
+                      "description": "names the key's row for what the field has no value for, `no rank` and the like unset",
+                      "type": "string",
+                      "minLength": 1
                     }
                   },
                   "additionalProperties": false
@@ -1378,7 +1383,7 @@
           "type": "object",
           "properties": {
             "color": {
-              "description": "each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset; gold outlines with the channel unset. A gene's stretch of node is filled with its colour inside a darker outline where the reference's nodes are one colour, as under `nodes.encoding.color.value` or `field: 'rank'`. By any other node field, with `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the nodes show, so the outline alone takes the colour. The shorter of two overlapping genes lies over the longer",
+              "description": "each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset. Gold outlines with the channel unset, and for a gene whose value `scale.domain` leaves out where `scale.unknown` is unset. A `range`, or a `linear`, `log` or `sqrt` scale, with no domain stated colours no gene and is named as a fallback, as its colours would follow the genes loaded. A gene's stretch of node is filled with its colour inside a darker outline where that hides nothing: the nodes are one colour by `value`, or it lies on the reference under `field: 'rank'`, with no node opacity by a field, no `paths.show` and no walk lifted as a `lane`. Elsewhere the outline alone takes the colour. The shorter of two overlapping genes lies over the longer",
               "type": "object",
               "properties": {
                 "field": {
@@ -1524,6 +1529,11 @@
                     "descending": {
                       "description": "lists the key's entries highest first",
                       "type": "boolean"
+                    },
+                    "invalid": {
+                      "description": "names the key's row for what the field has no value for, `no rank` and the like unset",
+                      "type": "string",
+                      "minLength": 1
                     }
                   },
                   "additionalProperties": false

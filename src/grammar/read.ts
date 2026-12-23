@@ -395,7 +395,8 @@ function shape<F extends Fields, R extends keyof F = never>(
 
 const isString = (value: unknown) => typeof value === 'string'
 
-const legend = shape({ title: text, descending: bool })
+const legendFields = { title: text, descending: bool }
+const legend = shape(legendFields)
 
 const scaleCommon = {
   type: oneOf(SCALE_TYPES),
@@ -472,6 +473,16 @@ function oneState<T extends { field?: unknown; value?: unknown }>(
 
 const colorChannel = <F extends string, S>(field: Guard<F>, scale: Guard<S>) =>
   oneState(shape({ field, value: color, scale, legend }))
+
+const markColorChannel = <F extends string>(field: Guard<F>) =>
+  oneState(
+    shape({
+      field,
+      value: color,
+      scale: colorScaleOf(SCHEMES),
+      legend: shape({ ...legendFields, invalid: text }),
+    }),
+  )
 
 function numberChannel<const F extends string>(
   fields: readonly F[],
@@ -634,7 +645,7 @@ const layout = shape({
 
 const nodes = shape({
   encoding: shape({
-    color: colorChannel(nodeColumn, colorScaleOf(SCHEMES)),
+    color: markColorChannel(nodeColumn),
     strokeWidth: numberChannel(NODE_WIDTH_FIELDS, ONLY_FADED),
     width: oneState(
       shape({
@@ -679,7 +690,7 @@ const genes = shape({
   }),
   copies: oneOf(GENE_COPIES),
   encoding: shape({
-    color: colorChannel(geneColumn, colorScaleOf(SCHEMES)),
+    color: markColorChannel(geneColumn),
     strokeWidth: shape({ value: atLeast(0) }),
     opacity: shape({ value: unit }),
   }),

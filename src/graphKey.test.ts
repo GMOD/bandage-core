@@ -8,7 +8,8 @@ import { COMPRESSED_KEY } from './bubbleSpreads'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { figureSvg } from './figure'
 import { foldedCut } from './foldedCut'
-import { exonStretches } from './genes/exonOutline'
+import { EXON_INK, exonStretches } from './genes/exonOutline'
+import { geneColors } from './genes/geneColor'
 import { departureTable } from './gfa/departures'
 import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
@@ -782,6 +783,146 @@ test('the outline is keyed as exons, or as genes where every gene is one exon', 
       { genePins: [pin([{ start: 0, end: 9 }])], genesFrom: 'genes.gff3' },
     ),
   ).toContain('gene, from genes.gff3')
+})
+
+describe("the genes' colours", () => {
+  const v1 = graph.nodes.find(n => n.name === 'v1')!.id
+  const pin = (
+    name: string,
+    fields: Record<string, string | null>,
+    onReference = true,
+  ) => ({
+    gene: {
+      name,
+      refName: 'chr6',
+      start: 0,
+      end: 9,
+      strand: 1,
+      exons: [{ start: 0, end: 9 }],
+      fields,
+    },
+    exons: 'M0,0',
+    exonsByNode: [{ nodeId: v1, d: 'M0,0', stretches: [] }],
+    nodeIds: new Set([v1]),
+    at: { x: 0, y: 0 },
+    covered: 1,
+    anchored: 1,
+    body: [],
+    onReference,
+    walks: 1,
+  })
+  type Color = NonNullable<NonNullable<GraphSpec['genes']>['encoding']>['color']
+  const rows = (
+    color: Color,
+    pins: ReturnType<typeof pin>[],
+    nodes: GraphSpec['nodes'] = {
+      encoding: { color: { value: '#cccccc' } },
+    },
+    genesNamed?: GraphKeyOptions['genesNamed'],
+  ) =>
+    keyOf(
+      graph,
+      {},
+      {
+        genePins: pins,
+        genesNamed,
+        geneColors: geneColors(
+          { nodes, genes: { encoding: { color } } },
+          false,
+        ),
+      },
+    ).find(section => section.id === 'exon')!.entries
+  const scores = ['1', '40', '99'].map(score => pin(`g${score}`, { score }))
+  const ramp: Color = {
+    field: 'score',
+    scale: { type: 'linear', domainMin: 1, domainMax: 99 },
+  }
+
+  test('a ramp is a bar with its numbers under what colours the genes', () => {
+    const [heading, bar] = rows(ramp, scores, undefined, {
+      named: 2,
+      of: 3,
+      deeper: 1,
+    })
+    expect(heading).toMatchObject({
+      key: 'exon',
+      strong: 'gene, by score',
+      under: '2 of 3 genes named',
+    })
+    expect(bar!.text).toBe('1 to 99')
+    const { stops } = bar!.swatch as {
+      stops: { offset: number; ink: number }[]
+    }
+    expect(stops.map(stop => stop.offset)).toEqual(
+      stops.map((_, i) => i / (stops.length - 1)),
+    )
+    expect(new Set(stops.map(stop => stop.ink)).size).toBe(stops.length)
+  })
+
+  test('each class is a mark as its genes are drawn, and the genes no colour is fixed for are gold', () => {
+    const color: Color = {
+      field: 'group',
+      scale: { domain: ['lac', 'off'], range: ['#d62728', '#1f77b4'] },
+      legend: { title: 'Operon', invalid: 'no operon' },
+    }
+    const shown = rows(
+      color,
+      [
+        pin('lacZ', { group: 'lac' }),
+        pin('hap', { group: 'off' }, false),
+        pin('trp', { group: 'trp' }),
+        pin('none', { group: '' }),
+        pin('two', { group: null }),
+      ],
+      { encoding: { color: { field: 'rank' } } },
+    )
+    expect(shown.map(({ text, strong }) => strong ?? text)).toEqual([
+      'Operon',
+      'lac',
+      'off',
+      'other',
+      'no operon',
+      'several values',
+    ])
+    const swatchOf = (text: string) =>
+      shown.find(row => row.text === text)!.swatch
+    expect(swatchOf('lac')).toMatchObject({ fill: cssAbgr('#d62728') })
+    expect(swatchOf('off')).toEqual({
+      kind: 'outline',
+      ink: cssAbgr('#1f77b4'),
+    })
+    expect(swatchOf('other')).toEqual({ kind: 'outline', ink: EXON_INK })
+    expect(swatchOf('several values')).toEqual({
+      kind: 'outline',
+      ink: EXON_INK,
+    })
+  })
+
+  test('more classes than a key lists are one row of a few of their inks', () => {
+    const many = Array.from({ length: 9 }, (_, i) => `v${i}`)
+    const [row, ...rest] = rows(
+      {
+        field: 'group',
+        scale: { domain: many, range: many.map((_, i) => `#0000${i}0`) },
+      },
+      many.map(group => pin(group, { group })),
+    )
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({ key: 'exon', text: 'gene, by group' })
+    expect(row!.swatch).toMatchObject({ kind: 'scale' })
+    expect((row!.swatch as { stops: unknown[] }).stops).not.toEqual([])
+  })
+})
+
+test("legend.invalid names a node colour's row for what has no value", () => {
+  const unwalked = { ...graph, paths: undefined }
+  const shown = (legend?: { invalid: string }) =>
+    texts(unwalked, {
+      spec: { nodes: { encoding: { color: { field: 'sample', legend } } } },
+    })
+  expect(shown()).toContain('no sole sample')
+  expect(shown({ invalid: 'not in K12' })).toContain('not in K12')
+  expect(shown({ invalid: 'not in K12' })).not.toContain('no sole sample')
 })
 
 // Names thinned to the room the pane has: the key says how many genes are

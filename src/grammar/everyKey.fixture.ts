@@ -362,7 +362,7 @@ export const TEXTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
   [/^layout\.along$/, ['h1#1#chr', 'HG00097#1#CM094067.1']],
   [/^labels\.reference\.value$/, ['hg38 chr11']],
   [/^facet\.field$/, ['walk', 'sample', 'haplotype']],
-  [/\.legend\.title$/, ['Stated title']],
+  [/\.legend\.(title|invalid)$/, ['Stated title']],
   [/^tubes\.encoding\.color\.field$/, ['walk', 'sample', 'haplotype', 'count']],
   [
     /^nodes\.encoding\.color\.field$/,
@@ -490,6 +490,7 @@ export const SCALES: readonly Plain[] = [
   { type: 'log' },
   { domainMin: 0, domainMax: 1 },
   { domainMin: 1, domainMax: 4 },
+  { type: 'linear', domainMin: 1, domainMax: 4 },
 ]
 
 // The keys that must stand beside a key, at their first values, one set for
@@ -522,7 +523,10 @@ export function fieldVariants(p: SpecPath, constant: SpecPath) {
 export function valueVariants(p: SpecPath) {
   const channel = channelOf(p.path)
   const fields = channel ? fieldsOf(channel) : [undefined]
-  const scales = channel && p.path.includes('.scale.') ? SCALES : [undefined]
+  const scales =
+    channel && /\.(scale\.|legend\.invalid$)/.test(p.path)
+      ? SCALES
+      : [undefined]
   const bases = fields.flatMap(field =>
     scales.map(scale => {
       const withField =

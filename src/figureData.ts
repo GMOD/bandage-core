@@ -7,7 +7,14 @@ import {
   shownGenes,
   stepUndrawn,
 } from './figureScene'
-import { EXON_COLOR, exonInnerPx, outlinedCopies } from './genes/exonOutline'
+import {
+  EXON_COLOR,
+  EXON_INK,
+  exonInnerPx,
+  geneRim,
+  outlinedCopies,
+} from './genes/exonOutline'
+import { geneColors } from './genes/geneColor'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
@@ -241,7 +248,8 @@ interface PinRow {
 }
 
 // a point of an exon's stretch of node, one `stretch` per polyline, in each
-// panel that draws the node; `inner` is the px its outline clears
+// panel that draws the node; `inner` is the px its outline clears, `color` its
+// outline's and `fill` its node's under it, null where the node shows
 interface ExonRow {
   panel: string
   gene: string
@@ -250,6 +258,8 @@ interface ExonRow {
   x: number
   y: number
   inner: number
+  color: string
+  fill: string | null
 }
 
 // a label the figure places, as the canvas places it: a node's length, a
@@ -326,6 +336,7 @@ interface GraphKeyRow {
   motifWidth: number | null
   rim: string
   rimPx: number | null
+  fill: string
 }
 
 // a part of a key's motif swatch (renderer/keyMotifs.ts), a row a point: a
@@ -527,6 +538,7 @@ function graphKeyTable(sections: GraphKeySection[]) {
     motifWidth: [],
     rim: [],
     rimPx: [],
+    fill: [],
   })
   for (const { id, group, entries } of sections) {
     for (const entry of entries) {
@@ -556,6 +568,10 @@ function graphKeyTable(sections: GraphKeySection[]) {
         motifWidth: isMotifSwatch(swatch) ? keyMotif(swatch).width : null,
         rim: swatch?.kind === 'hollow' ? abgrHex(swatch.rim) : '',
         rimPx: swatch?.kind === 'hollow' ? swatch.rimPx : null,
+        fill:
+          swatch?.kind === 'outline' && swatch.fill !== undefined
+            ? abgrHex(swatch.fill)
+            : '',
       })
     }
   }
@@ -754,10 +770,13 @@ export function figureData(
     x: [],
     y: [],
     inner: [],
+    color: [],
+    fill: [],
   })
   let stretch = 0
   const exonRows: Omit<ExonRow, 'panel' | 'inner'>[] = []
   const genes = shownGenes(o.genes, spec)
+  const colors = geneColors(spec, !!lift || !!facets)
   const pinned = genes.length
     ? outlinedCopies(
         genePins(graph, genes, layout.nodePositions, layout.stranded),
@@ -780,11 +799,17 @@ export function figureData(
       covered: pin.covered,
       bp: pin.gene.end - pin.gene.start,
     })
+    const ink = colors?.inkOf(pin.gene) ?? EXON_INK
+    const filled = !!colors?.fills(pin.gene, pin.onReference)
+    const inks = {
+      color: abgrHex(filled ? geneRim(ink) : ink),
+      fill: filled ? abgrHex(ink) : null,
+    }
     for (const { nodeId, stretches } of pin.exonsByNode) {
       for (const points of stretches) {
         stretch++
         for (const { x, y } of points) {
-          exonRows.push({ gene, node: nodeId, stretch, x, y })
+          exonRows.push({ gene, node: nodeId, stretch, x, y, ...inks })
         }
       }
     }
@@ -1328,6 +1353,7 @@ export function figureData(
     counts: spec.legend?.counts !== false,
     marks,
     genePins: pinned,
+    geneColors: colors,
     halos,
     unlabelled: placed.unlabelled,
     genesNamed: placed.genesNamed,

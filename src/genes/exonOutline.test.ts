@@ -566,7 +566,7 @@ describe("exonOutlineTree in the genes' own colours", () => {
         id: 'm',
         width: 100,
         height: 50,
-        colors: { filled, inkOf },
+        colors: { fills: () => filled, inkOf },
         ...o,
       })!,
     )
@@ -584,6 +584,21 @@ describe("exonOutlineTree in the genes' own colours", () => {
     expect(svg).not.toContain(EXON_COLOR)
   })
 
+  it('fills some and outlines the rest, in gold where a gene has no ink', () => {
+    const svg = drawn(true, {
+      colors: {
+        fills: (g: { name: string }) => g.name === 'long',
+        inkOf: (g: { name: string }) =>
+          g.name === 'long' ? inks.long : undefined,
+      },
+    })
+    expect(svg).toContain('stroke="rgba(0,0,255,1)" stroke-width="8"')
+    expect(svg).toContain('d="M4,0L6,0" fill="none" stroke="#000"')
+    expect(svg).toContain(
+      'd="M4,0L6,0" fill="none" stroke="rgba(218,165,32,1)" stroke-width="12"',
+    )
+  })
+
   it('outlines alone keep the node clear', () => {
     const svg = drawn(false)
     expect(svg).toContain('stroke="#000" stroke-width="8"')
@@ -597,7 +612,7 @@ describe("exonOutlineTree in the genes' own colours", () => {
       opacity: 0.5,
     })
     expect(svg).toMatch(/<mask.*d="M0,1L10,1"[^>]*stroke="#000".*<\/mask>/)
-    expect(svg).toContain('mask="url(#m)" opacity="0.5"')
+    expect(svg).toContain('opacity="0.5" mask="url(#m-fill)"')
   })
 })
 

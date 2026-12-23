@@ -181,8 +181,9 @@ the walk rows:
 
 Exons are outlined in gold unless `genes.encoding.color` gives the genes colours
 of their own. It is a channel as `nodes.encoding.color` is: a `value` for every
-gene, or a `field` and a `scale`. The field is `gene`, the gene's name, or an
-attribute of its own row in a GFF3 or GTF file, such as `gene_biotype`:
+gene, or a `field` and a `scale`. The field is `gene`, the gene's name or its
+`gene` attribute where it has one, or another attribute of its own row in a GFF3
+or GTF file, such as `gene_biotype`:
 
 ```json
 {
@@ -197,7 +198,8 @@ attribute of its own row in a GFF3 or GTF file, such as `gene_biotype`:
           "unknown": "#3b3f46",
           "invalid": "#3b3f46",
           "names": ["reference"]
-        }
+        },
+        "legend": { "invalid": "not in the reference" }
       }
     }
   },
@@ -220,20 +222,25 @@ attribute of its own row in a GFF3 or GTF file, such as `gene_biotype`:
 The `nodes` part here draws the reference grey and every node off it charcoal,
 so the genes carry the colour and an insertion still stands out.
 
-- **Fill or outline.** Where the reference's nodes are one colour, under
-  `nodes.encoding.color.value` or `field: 'rank'`, a gene's exons are filled
-  with its colour inside a darker outline. By any other node field, with
-  `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the
-  nodes show, so the outline alone takes the colour. Under
-  `threads.mark: 'line'` the walks' lines run on over the fill
+- **Fill or outline.** A gene's exons are filled with its colour inside a darker
+  outline where that hides nothing: the nodes are one colour by
+  `nodes.encoding.color.value`, or the gene lies on the reference under
+  `field: 'rank'`. By any other node field, on an insertion under `rank`, with a
+  `nodes.encoding.opacity` field, with `paths.show`, or with a walk lifted as a
+  `lane`, the outline alone takes the colour. Under `threads.mark: 'line'` the
+  walks' lines run on over the fill
 - **Node width still shows.** A fill is as wide as the node under it, so a
   thickness by depth or haplotypes reads through the genes
 - **Overlapping genes.** The shorter gene lies over the longer
+- **Genes left gold.** A gene whose value `scale.domain` leaves out keeps its
+  gold outline, unless `scale.unknown` gives it a colour. A `range`, or a
+  `linear`, `log` or `sqrt` scale, with no domain stated colours no gene, since
+  the colours would change with the genes loaded. `bandage-figure` warns of it.
+  A field with no `scale` at all gives each value a hue hashed from it, the same
+  in every drawing
 - **The key** names each class of an `ordinal` or `threshold` scale, up to
-  eight, and `other` for what `scale.unknown` paints. With more classes it says
-  what colours the genes and shows a few of the colours
-- **No scale.** A field with no `scale` gives each value a hue hashed from it,
-  the same in every drawing
+  eight, and gives a ramp's bar its two ends. `legend.title` heads it, and
+  `legend.invalid` names the row for genes with no value
 
 ## What genes add to each layout
 

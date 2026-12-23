@@ -10,7 +10,7 @@ import {
   lineDeletionKey,
   openSkipKey,
 } from './deletionEdges'
-import { EXON_COLOR, geneRim } from './genes/exonOutline'
+import { EXON_INK, geneRim } from './genes/exonOutline'
 import { geneValue } from './genes/geneColor'
 import { offPathText } from './gfa/departures'
 import { isDepthLinear } from './grammar/channels'
@@ -99,10 +99,11 @@ import type { GeneModel, GenePin } from './genes/genePins'
 import type { FieldValue } from './grammar/scale'
 import type {
   ChannelLegend,
-  ColorChannel,
   ColorScale,
+  GeneField,
   ResolvedGraphSpec,
   LinkField,
+  MarkColorChannel,
   NodeField,
   NumberChannel,
   NumberScale,
@@ -580,7 +581,10 @@ export interface GraphKeyOptions {
   genePins?: readonly GenePin[]
   // the exon outlines drawn, exonStretches of the pins, which the key's exon
   // row is read off in place of every exon the pins lay out
-  exons?: readonly Pick<ExonStretch, 'gene' | 'nodeId' | 'stretches'>[]
+  exons?: readonly Pick<
+    ExonStretch,
+    'gene' | 'onReference' | 'nodeId' | 'stretches'
+  >[]
   // the genes' colours, geneColors' of the spec; gold outlines where absent
   geneColors?: GeneColors
   // where the genes came from, named after their outline's entry
@@ -647,7 +651,6 @@ export const capsuleText = (k: number) => {
       : `under ${formatBp(underBp)}`
   return `${size} not in reference`
 }
-export const EXON_INK = hexAbgr(EXON_COLOR)
 const HALO_INK = hexAbgr(BUBBLE_HALO_COLOR)
 export const THREAD_INK = packAbgr(68, 68, 68, 255)
 
@@ -792,19 +795,26 @@ function genesNamedUnder(
       : { under }
 }
 
-// The gene marks' rows: the outline and what it is round, and where a field
-// colours the genes a mark per class under them, or one in a few of their inks
-// where there are more classes than a key lists
+// The gene marks' rows, `onReference` whether each gene drawn lies on the
+// reference. The first is keyed 'exon', which a host fills the named count under
 function geneEntries(
-  genes: readonly GeneModel[],
+  onReference: ReadonlyMap<GeneModel, boolean>,
   text: string,
   colors: GeneColors | undefined,
   named: Pick<GraphKeyEntry, 'under' | 'reserved'>,
 ): GraphKeyEntry[] {
-  const mark = (ink: number): GraphKeySwatch =>
-    colors?.filled
+  const genes = [...onReference.keys()]
+  const filled = new Set(
+    genes
+      .filter(gene => colors?.fills(gene, !!onReference.get(gene)))
+      .map(gene => onPaper(colors?.inkOf(gene) ?? EXON_INK)),
+  )
+  const mark = (given: number): GraphKeySwatch => {
+    const ink = onPaper(given)
+    return filled.has(ink)
       ? { kind: 'outline', ink: geneRim(ink), fill: ink }
       : { kind: 'outline', ink }
+  }
   const channel = colors?.channel
   const field = channel?.field
   const title = channel?.legend?.title
@@ -812,31 +822,41 @@ function geneEntries(
     const ink = colors ? colors.inkAt(undefined) : EXON_INK
     return [{ key: 'exon', text: title ?? text, swatch: mark(ink), ...named }]
   }
-  const byField = `${text}, by ${field === 'gene' ? 'name' : field}`
-  const values = genes.map(gene => geneValue(gene, field))
-  const chips = classedEntries(
-    'gene-color',
-    '',
-    field,
-    channel,
-    values,
-    colors.inkAt,
-  )
-    ?.slice(1)
-    .map(e =>
-      e.swatch?.kind === 'chip' ? { ...e, swatch: mark(e.swatch.ink) } : e,
-    )
-  const inks = [...new Set(genes.map(colors.inkOf))].slice(0, HASHED_BANDS)
-  return chips
-    ? [{ key: 'exon', text: '', strong: title ?? byField, ...named }, ...chips]
-    : [
-        {
-          key: 'exon',
-          text: title ?? byField,
-          swatch: { kind: 'scale', stops: bandStops(inks) },
-          ...named,
-        },
-      ]
+  const all = genes.map(gene => geneValue(gene, field))
+  const values = all.filter(value => value !== null)
+  const byField = title ?? `${text}, by ${fieldWords(field)}`
+  const [first, ...rest] =
+    values.length > 0
+      ? colorEntries(
+          'gene-color',
+          byField,
+          field,
+          channel,
+          () => values,
+          colors.inkAt,
+        )
+      : []
+  const several = all.includes(null)
+    ? [entry('gene-several', 'several values', mark(EXON_INK))]
+    : []
+  const heading = { key: 'exon', text: '', strong: byField, ...named }
+  return !first
+    ? [{ key: 'exon', text, swatch: mark(EXON_INK), ...named }]
+    : first.under !== undefined
+      ? [
+          heading,
+          { key: 'gene-color', text: first.under, swatch: first.swatch },
+          ...several,
+        ]
+      : [
+          first.swatch ? { ...first, key: 'exon', ...named } : heading,
+          ...rest.map(e =>
+            e.swatch?.kind === 'chip'
+              ? { ...e, swatch: mark(e.swatch.ink) }
+              : e,
+          ),
+          ...several,
+        ]
 }
 
 export function unlabelledText(unlabelled?: UnlabelledPlaceholders) {
@@ -1016,10 +1036,11 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   walk: 'sole walk',
   sample: 'sole sample',
   haplotype: 'sole haplotype',
+  gene: 'gene name',
   from: 'node left',
   to: 'node entered',
   skipped: 'bp skipped',
-} satisfies Record<LinkField | NodeField, string>
+} satisfies Record<LinkField | NodeField | GeneField, string>
 
 const fieldWords = (field: string) => FIELD_WORDS[field] ?? field
 
@@ -1067,12 +1088,6 @@ const keyRange = (field: string, scale: ColorScale | NumberScale | undefined) =>
 
 const HASHED_BANDS = 5
 
-const bandStops = (inks: readonly number[]) =>
-  inks.flatMap((ink, i) => [
-    { offset: i / inks.length, ink },
-    { offset: (i + 1) / inks.length, ink },
-  ])
-
 // A few of the hues a scale hashes its values to, as hard-edged bands
 function hashedEntry(
   key: string,
@@ -1086,7 +1101,10 @@ function hashedEntry(
     text: `a random hue per ${fieldWords(field)}`,
     swatch: {
       kind: 'scale',
-      stops: bandStops(inks),
+      stops: inks.flatMap((ink, i) => [
+        { offset: i / inks.length, ink },
+        { offset: (i + 1) / inks.length, ink },
+      ]),
     },
   }
 }
@@ -1184,7 +1202,7 @@ function classedEntries(
   key: string,
   heading: string,
   field: string,
-  channel: ColorChannel,
+  channel: MarkColorChannel,
   values: readonly FieldValue[],
   inkAt: (value: FieldValue) => number,
 ): GraphKeyEntry[] | undefined {
@@ -1211,10 +1229,35 @@ function classedEntries(
         },
         ...(channel.legend?.descending === true ? chips.toReversed() : chips),
         ...(valued.length < values.length
-          ? [chip('none', `no ${fieldWords(field)}`, undefined)]
+          ? [
+              chip(
+                'none',
+                channel.legend?.invalid ?? `no ${fieldWords(field)}`,
+                undefined,
+              ),
+            ]
           : []),
       ]
 }
+
+// A colour channel's rows: a few of the hues a scale hashes, a chip per class,
+// or the scale as a bar over its range
+const colorEntries = (
+  key: string,
+  heading: string,
+  field: string,
+  channel: MarkColorChannel,
+  values: () => readonly FieldValue[],
+  inkAt: (value: FieldValue) => number,
+) =>
+  hashesValues(channel.scale)
+    ? legended([hashedEntry(key, field, values(), inkAt)], channel, key)
+    : (classedEntries(key, heading, field, channel, values(), inkAt) ??
+      legended(
+        [channelEntry(key, heading, field, channel.scale, values, inkAt)],
+        channel,
+        key,
+      ))
 
 // The thickness of marks by a field: the least and the most of it drawn as
 // one range, each class of a threshold or ordinal scale as a bar, and the
@@ -1694,41 +1737,14 @@ export function graphKey(
     !emptyDomain &&
     !recoloured &&
     (layout.tubeMap ? paint.tinted : drawsNodes && o.marks.plainNode)
-      ? hashesValues(nodeColor.scale)
-        ? legended(
-            [
-              hashedEntry(
-                'node-color',
-                nodeColorField,
-                drawnNodeValues(nodeColorField)(),
-                paint.colorAt,
-              ),
-            ],
-            nodeColor,
-            'node-color',
-          )
-        : (classedEntries(
-            'node-color',
-            `nodes by ${fieldWords(nodeColorField)}`,
-            nodeColorField,
-            nodeColor,
-            drawnNodeValues(nodeColorField)(),
-            paint.colorAt,
-          ) ??
-          legended(
-            [
-              channelEntry(
-                'node-color',
-                `nodes by ${fieldWords(nodeColorField)}`,
-                nodeColorField,
-                nodeColor.scale,
-                drawnNodeValues(nodeColorField),
-                paint.colorAt,
-              ),
-            ],
-            nodeColor,
-            'node-color',
-          ))
+      ? colorEntries(
+          'node-color',
+          `nodes by ${fieldWords(nodeColorField)}`,
+          nodeColorField,
+          nodeColor,
+          drawnNodeValues(nodeColorField),
+          paint.colorAt,
+        )
       : []
 
   const walksLabel = (lift: WalkLift) =>
@@ -2293,11 +2309,11 @@ export function graphKey(
       : []
 
   const { nodes: shown, view } = o.marks
-  const marked = new Set(
+  const marked = new Map(
     (
       o.exons ??
-      (o.genePins ?? []).flatMap(({ gene, exonsByNode }) =>
-        exonsByNode.map(e => ({ ...e, gene })),
+      (o.genePins ?? []).flatMap(({ gene, onReference, exonsByNode }) =>
+        exonsByNode.map(e => ({ ...e, gene, onReference })),
       )
     )
       .filter(
@@ -2305,9 +2321,9 @@ export function graphKey(
           (!shown || shown.has(nodeId)) &&
           (!view || stretches.some(stretch => lineMeetsView(stretch, view))),
       )
-      .map(({ gene }) => gene),
+      .map(({ gene, onReference }) => [gene, onReference] as const),
   )
-  const wholeGenes = [...marked].every(g =>
+  const wholeGenes = [...marked.keys()].every(g =>
     g.exons.every(e => e.start <= g.start && e.end >= g.end),
   )
   const outlined = wholeGenes ? 'gene' : 'exon'
@@ -2418,7 +2434,7 @@ export function graphKey(
       entries:
         marked.size > 0
           ? geneEntries(
-              [...marked],
+              marked,
               o.genesFrom ? `${outlined}, from ${o.genesFrom}` : outlined,
               o.geneColors,
               genesNamedUnder(o.genesNamed, o.medium),

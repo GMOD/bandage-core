@@ -258,6 +258,36 @@ test('a gene is pinned, its exons polylines along the nodes under them', async (
     expect(d.exons.stretch.filter(s => s === stretch).length).toBeGreaterThan(1)
   }
   expect(figureData(graph, layout).pins.gene).toEqual([])
+  expect(new Set(d.exons.color)).toEqual(new Set([EXON_COLOR]))
+  expect(new Set(d.exons.fill)).toEqual(new Set([null]))
+
+  const colored = figureData(graph, layout, {
+    genes: [
+      {
+        name: 'geneA',
+        refName,
+        start,
+        end: mid,
+        strand: 1,
+        exons: [{ start: start + 10, end: mid - 10 }],
+      },
+    ],
+    spec: {
+      nodes: { encoding: { color: { value: '#cccccc' } } },
+      genes: {
+        encoding: {
+          color: {
+            field: 'gene',
+            scale: { domain: ['geneA'], range: ['#d62728'] },
+          },
+        },
+      },
+    },
+  })
+  expect(new Set(colored.exons.fill)).toEqual(new Set(['#d62728']))
+  expect(new Set(colored.exons.color)).toEqual(new Set(['#961b1c']))
+  const row = colored.meta.graphKey.text.indexOf('geneA')
+  expect(colored.meta.graphKey.fill[row]).toBe('#d62728')
 })
 
 test('colours are css hex', async () => {

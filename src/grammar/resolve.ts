@@ -85,6 +85,7 @@ import type {
   LinkEncoding,
   LinkColorField,
   LinkField,
+  MarkColorChannel,
   NamedPass,
   NodeEncoding,
   NodeColumn,
@@ -233,12 +234,12 @@ const INVALID_COLORS: Readonly<Partial<Record<string, string>>> = {
 }
 
 function nodeColor(
-  channel: ColorChannel<NodeColumn> | undefined,
+  channel: MarkColorChannel<NodeColumn> | undefined,
   context: Context,
   boxes: boolean,
-): ColorChannel<NodeColumn> {
+): MarkColorChannel<NodeColumn> {
   const anchored = !!context.graph.anchoredBy && !boxes
-  const implied: ColorChannel<NodeColumn> = anchored
+  const implied: MarkColorChannel<NodeColumn> = anchored
     ? {
         field: 'position',
         ...(channel?.scale ? { scale: channel.scale } : {}),

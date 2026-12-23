@@ -3,7 +3,7 @@ import { geneColors } from './geneColor'
 
 import type { GraphSpec } from '../grammar/spec'
 
-const gene = (name: string, fields?: Record<string, string>) => ({
+const gene = (name: string, fields?: Record<string, string | null>) => ({
   name,
   refName: 'chr1',
   start: 0,
@@ -22,12 +22,12 @@ const plain: GraphSpec = {
   nodes: { encoding: { color: { value: '#cccccc' } } },
 }
 const colored = (color: Color, spec = plain, lifted = false) =>
-  geneColors({ ...spec, genes: { encoding: { color } } }, genes, lifted)
-const inksOf = (color: Color) => genes.map(colored(color)!.inkOf)
+  geneColors({ ...spec, genes: { encoding: { color } } }, lifted)
+const inksOf = (color: Color) => genes.map(each => colored(color)?.inkOf(each))
 
 test('unset colours no gene', () => {
   expect(colored(undefined)).toBe(undefined)
-  expect(geneColors(plain, genes, false)).toBe(undefined)
+  expect(geneColors(plain, false)).toBe(undefined)
 })
 
 test('a value colours every gene', () => {
@@ -36,17 +36,15 @@ test('a value colours every gene', () => {
 })
 
 test('a field maps through its scale, unknown for a value outside the domain and invalid for none', () => {
-  expect(
-    inksOf({
-      field: 'group',
-      scale: {
-        domain: ['lac'],
-        range: ['#d62728'],
-        unknown: '#9a9a9a',
-        invalid: '#eeeeee',
-      },
-    }),
-  ).toEqual(['#d62728', '#9a9a9a', '#eeeeee'].map(cssAbgr))
+  const scale = {
+    domain: ['lac'],
+    range: ['#d62728'],
+    unknown: '#9a9a9a',
+    invalid: '#eeeeee',
+  }
+  expect(inksOf({ field: 'group', scale })).toEqual(
+    ['#d62728', '#9a9a9a', '#eeeeee'].map(cssAbgr),
+  )
   expect(
     inksOf({
       field: 'gene',
@@ -55,30 +53,62 @@ test('a field maps through its scale, unknown for a value outside the domain and
   ).toEqual(['#9a9a9a', '#ff7f0e', '#9a9a9a'].map(cssAbgr))
 })
 
-test('a scale with no domain deals its range in the order of the values, whatever order the genes come in', () => {
-  const scale = { range: ['#111111', '#222222'] }
-  expect(inksOf({ field: 'group', scale }).slice(0, 2)).toEqual(
-    ['#222222', '#111111'].map(cssAbgr),
-  )
-  expect(
-    inksOf({ field: 'score', scale: { ...scale, type: 'linear' } }).slice(0, 2),
-  ).toEqual(['#111111', '#222222'].map(cssAbgr))
+test('a gene the scale fixes no colour for stays gold: a value its domain leaves out with no unknown, and one the host cannot tell', () => {
+  const scale = { domain: ['lac'], range: ['#d62728'], invalid: '#eeeeee' }
+  expect(inksOf({ field: 'group', scale })).toEqual([
+    cssAbgr('#d62728'),
+    undefined,
+    cssAbgr('#eeeeee'),
+  ])
+  const colors = colored({ field: 'group', scale })!
+  const several = gene('several', { group: null })
+  expect(colors.inkOf(several)).toBe(undefined)
+  expect(colors.fills(several, true)).toBe(false)
+  expect(colors.fills(lacZ, true)).toBe(true)
 })
 
-test('genes are filled where the reference is one colour, and outlined where a fill would hide what the nodes or the lifted walks show', () => {
-  const color = { value: '#d62728' }
-  const by = (field: string): GraphSpec => ({
-    nodes: { encoding: { color: { field } } },
-  })
-  expect(colored(color)!.filled).toBe(true)
-  expect(colored(color, by('rank'))!.filled).toBe(true)
-  expect(colored(color, by('position'))!.filled).toBe(false)
-  expect(colored(color, by('depth'))!.filled).toBe(false)
-  expect(colored(color, { ...plain, paths: { show: true } })!.filled).toBe(
-    false,
-  )
-  expect(colored(color, plain, true)!.filled).toBe(false)
+test('a gene attribute named gene is read before the gene name', () => {
+  const scale = { domain: ['b0344'], range: ['#d62728'], unknown: '#9a9a9a' }
+  const colors = colored({ field: 'gene', scale })!
+  expect(colors.inkOf(gene('lacZ', { gene: 'b0344' }))).toBe(cssAbgr('#d62728'))
+  expect(colors.inkOf(gene('b0344'))).toBe(cssAbgr('#d62728'))
+})
+
+test('a scale whose colours would follow the genes loaded colours none', () => {
+  const range = ['#111111', '#222222']
+  expect(colored({ field: 'group', scale: { range } })).toBe(undefined)
   expect(
-    colored(color, { ...plain, threads: { mark: 'line' } }, true)!.filled,
-  ).toBe(true)
+    colored({ field: 'score', scale: { type: 'linear', domainMin: 0 } }),
+  ).toBe(undefined)
+  expect(
+    inksOf({
+      field: 'score',
+      scale: { type: 'linear', domainMin: 1, domainMax: 9, range },
+    }).slice(0, 2),
+  ).toEqual(range.map(cssAbgr))
+  expect(inksOf({ field: 'group' }).slice(0, 2)).not.toContain(undefined)
+})
+
+test('genes are filled only where a fill hides nothing the nodes or the lifted walks show', () => {
+  const color = { value: '#d62728' }
+  const by = (field: string, opacity?: 'haplotypes' | 'lifted'): GraphSpec => ({
+    nodes: {
+      encoding: {
+        color: { field },
+        ...(opacity ? { opacity: { field: opacity } } : {}),
+      },
+    },
+  })
+  const fills = (spec?: GraphSpec, lifted?: boolean, onReference = true) =>
+    colored(color, spec, lifted)!.fills(lacZ, onReference)
+  expect(fills()).toBe(true)
+  expect(fills(by('rank'))).toBe(true)
+  expect(fills(by('rank', 'lifted'))).toBe(true)
+  expect(fills(by('rank'), false, false)).toBe(false)
+  expect(fills(plain, false, false)).toBe(true)
+  expect(fills(by('rank', 'haplotypes'))).toBe(false)
+  expect(fills(by('position'))).toBe(false)
+  expect(fills({ ...plain, paths: { show: true } })).toBe(false)
+  expect(fills(plain, true)).toBe(false)
+  expect(fills({ ...plain, threads: { mark: 'line' } }, true)).toBe(true)
 })

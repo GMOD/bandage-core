@@ -356,7 +356,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `genes.data.contigs` | an object whose values are each a string |  | **Host:** the gene source's name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }` |
 | `genes.data.track` | a string |  | **Host:** the track a host reads genes from |
 | `genes.copies` | `all`, `reference` | `all` | the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover |
-| `genes.encoding.color` | a channel; see [Channels](#channels) |  | each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset; gold outlines with the channel unset. A gene's stretch of node is filled with its colour inside a darker outline where the reference's nodes are one colour, as under `nodes.encoding.color.value` or `field: 'rank'`. By any other node field, with `paths.show`, or with a walk lifted as a `lane`, a fill would hide what the nodes show, so the outline alone takes the colour. The shorter of two overlapping genes lies over the longer |
+| `genes.encoding.color` | a channel; see [Channels](#channels) |  | each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset. Gold outlines with the channel unset, and for a gene whose value `scale.domain` leaves out where `scale.unknown` is unset. A `range`, or a `linear`, `log` or `sqrt` scale, with no domain stated colours no gene and is named as a fallback, as its colours would follow the genes loaded. A gene's stretch of node is filled with its colour inside a darker outline where that hides nothing: the nodes are one colour by `value`, or it lies on the reference under `field: 'rank'`, with no node opacity by a field, no `paths.show` and no walk lifted as a `lane`. Elsewhere the outline alone takes the colour. The shorter of two overlapping genes lies over the longer |
 | `genes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"value":2}` | the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink |
 | `genes.encoding.opacity` | a channel; see [Channels](#channels) | `{"value":1}` | the opacity of the exon outlines, from 0 to 1, so they recede behind the nodes and walks |
 
@@ -485,7 +485,7 @@ lists them.
 <!-- prettier-ignore-start -->
 | Channel | `field` | `value` | `scale` | `legend` |
 | --- | --- | --- | --- | --- |
-| `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
+| `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending`, `invalid` |
 | `nodes.encoding.strokeWidth` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
 | `nodes.encoding.width` | `length` | a number of 0 or more | `type` (`log`, `linear`, `identity`), `domain`, `range` |  |
 | `nodes.encoding.opacity` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
@@ -493,7 +493,7 @@ lists them.
 | `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `links.encoding.opacity` | `depth`, `haplotypes`, `skipped` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `deletions.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
-| `genes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending` |
+| `genes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending`, `invalid` |
 | `genes.encoding.strokeWidth` |  | a number of 0 or more |  |  |
 | `genes.encoding.opacity` |  | a number from 0 to 1 |  |  |
 | `sites.encoding.strokeWidth` | `reaching`, `haplotypes` |  |  |  |
@@ -534,6 +534,7 @@ nothing, and is refused.
 | `scale.invalid` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency |
 | `scale.clamp` | true or false | holds a value past the domain at its end |
 | `legend.title` | a string | names the channel's one key entry, or heads its several |
+| `legend.invalid` | a string | names the key's row for what the field has no value for, `no rank` and the like unset |
 | `legend.descending` | true or false | lists the key's entries highest first |
 <!-- prettier-ignore-end -->
 <!-- end generated: channel keys -->
@@ -578,7 +579,7 @@ above 1.
 | `reaching` | `sites.encoding.strokeWidth`, `sites.encoding.lightness` | at each point along a site, the haplotypes whose allele is at least that long |
 | `haplotypes` | `sites.encoding.strokeWidth` | every haplotype through the site |
 | `count` | `threads.encoding.strokeWidth` | the haplotypes a thread stands for |
-| `gene` | `genes.encoding.color` | the gene's name |
+| `gene` | `genes.encoding.color` | the gene's name, or its `gene` attribute where it has one |
 | a column of `genes.data` | `genes.encoding.color` | the attribute of that name on the gene's own row of a GFF3 or GTF file, or what a host reads off its track |
 | `walk` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` | the walk's name |
 | `sample` | `tubes.encoding.color`, `labels.loops`, `labels.loops.encoding.color`, `facet` | the walk's sample, as its PanSN name gives it |
