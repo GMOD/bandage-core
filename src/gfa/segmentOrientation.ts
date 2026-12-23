@@ -39,17 +39,17 @@ export interface SegmentLinks {
 export const FORWARD = 1
 export const REVERSED = 2
 
-// `names` index every segment the links and walks name; `backbone[i]` is how
-// the reference reads a rank-0 segment, FORWARD or REVERSED, and 0 for any
-// other; `walkReversals[i]` is how many more walk steps read segment i
-// reversed than forward
-export function orientSegments(
-  names: readonly string[],
+// How each segment a backbone reaches through links reads, FORWARD or REVERSED,
+// and 0 for one no backbone reaches; `spread` goes on from more segments.
+// `backbone[i]` is how the reference reads a segment on it, FORWARD or
+// REVERSED, and 0 for any other, and `onTie` how one reads whose links split
+// evenly
+function orientFromBackbone(
+  count: number,
   backbone: ArrayLike<number>,
   links: SegmentLinks,
-  walkReversals: ArrayLike<number>,
+  onTie: (i: number) => number,
 ) {
-  const count = names.length
   const orient = new Uint8Array(count)
   const linkCount = links.from.length
   const degree = new Int32Array(count + 1)
@@ -102,7 +102,7 @@ export function orientSegments(
         for (let e = degree[i]!; e < degree[i + 1]!; e++) {
           sum += vote(i, incident[e]!)
         }
-        return [i, sum < 0 ? REVERSED : FORWARD] as const
+        return [i, sum === 0 ? onTie(i) : sum < 0 ? REVERSED : FORWARD] as const
       })
       for (const [i, o] of decided) {
         orient[i] = o
@@ -119,6 +119,30 @@ export function orientSegments(
     }
   }
   spread(seeds)
+  return { orient, degree, spread }
+}
+
+export const readingsFromBackbone = (
+  ...given: Parameters<typeof orientFromBackbone>
+) => orientFromBackbone(...given).orient
+
+// `names` index every segment the links and walks name; `backbone[i]` is how
+// the reference reads a rank-0 segment, FORWARD or REVERSED, and 0 for any
+// other; `walkReversals[i]` is how many more walk steps read segment i
+// reversed than forward
+export function orientSegments(
+  names: readonly string[],
+  backbone: ArrayLike<number>,
+  links: SegmentLinks,
+  walkReversals: ArrayLike<number>,
+) {
+  const count = names.length
+  const { orient, degree, spread } = orientFromBackbone(
+    count,
+    backbone,
+    links,
+    () => FORWARD,
+  )
 
   const unreached: number[] = []
   for (let i = 0; i < count; i++) {

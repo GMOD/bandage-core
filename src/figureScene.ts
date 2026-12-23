@@ -18,6 +18,7 @@ import { countLanes } from './nodeWidths'
 import { walkNamed } from './pathAnchoring.ts'
 import { pathLegend, walkLabelsOf } from './pathColors'
 import { drawingBounds, fitTransform } from './pipeline'
+import { readAgainstReference } from './readAgainstReference'
 import { referenceNameOf } from './reference'
 import {
   buildGeometry,
@@ -175,10 +176,14 @@ function figureFallbacks(
   ]
 }
 
-const readsBackwards = (lift: WalkLift | undefined) =>
-  !!lift?.walks.some(walk =>
-    Array.from(walk.backwards.values()).some(turns => turns.includes(true)),
+function readsBackwards(graph: Graph, lift: WalkLift | undefined) {
+  const against = readAgainstReference(graph)
+  return !!lift?.walks.some(walk =>
+    Array.from(walk.backwards).some(([id, turns]) =>
+      turns.includes(!against.has(id)),
+    ),
   )
+}
 
 // threads.reversed 'step' under FMMM, which bends the reference, so no run
 // read backwards gets a step
@@ -190,7 +195,7 @@ function stepUnderFmmm(
 ) {
   return spec.threads?.reversed === 'step' &&
     !straightLayout(spec, graph) &&
-    readsBackwards(lift)
+    readsBackwards(graph, lift)
     ? [
         fallbackOf(
           stated,

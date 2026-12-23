@@ -252,6 +252,18 @@ export function slideCurves(
   return out
 }
 
+export const reversedCurves = (curves: readonly BezierCurve[]): BezierCurve[] =>
+  curves.toReversed().map(c => ({
+    x0: c.x1,
+    y0: c.y1,
+    cx0: c.cx1,
+    cy0: c.cy1,
+    cx1: c.cx0,
+    cy1: c.cy0,
+    x1: c.x0,
+    y1: c.y0,
+  }))
+
 export function translateCurves(
   curves: BezierCurve[],
   dx: number,

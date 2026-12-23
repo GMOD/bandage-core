@@ -20,6 +20,7 @@ import { runWidthPx, countLanes, walkLaneWidthPx } from '../nodeWidths'
 import { onOtherWalks } from '../otherWalks'
 import { PATH_LIGHTNESS, PATH_SATURATION, pathHueAt } from '../pathColors'
 import { isPicked } from '../pickedFold'
+import { readAgainstReference } from '../readAgainstReference'
 import { drawnSiteEncoding } from '../siteEncoding'
 import {
   SKIP_LEVEL_PX,
@@ -33,6 +34,7 @@ import {
   ownStrand,
   pathRibbonOffsets,
   polylinePx,
+  reversedCurves,
   slideCurves,
   strandSides,
   translateCurves,
@@ -1743,17 +1745,25 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       ...(pass === undefined ? {} : { walkPass: pass }),
     }
   }
-  // A node's id is the strand the file's first walk reads it on, so a reference
-  // that walk is not can read one the other way
-  const drawnAgainstReference = (nodeId: string) => {
+  const readAgainst = readAgainstReference(graph)
+  // whether an unstranded layout runs the node's points along the reference
+  // and not along its id: a reference node's in each, and in one placed on the
+  // reference's axis every node's
+  const laidByReference = (nodeId: string) => {
     const node = nodeById.get(nodeId)
-    return !!node && isBackbone(node) && !drawnAlongStable(node)
+    return (
+      !stranded && !!node && (isBackbone(node) || spec.layout?.mode !== 'force')
+    )
   }
   // Whether a walk that reads the node against its id (`turned`) runs against
-  // the order of its line's points: the id's strand in a stranded layout, and
-  // the reference's reading in any other (laidAlongReference)
+  // the order of its line's points
   const againstLine = (nodeId: string, turned: boolean | undefined) =>
-    (turned === true) !== (!stranded && drawnAgainstReference(nodeId))
+    (turned === true) !== (laidByReference(nodeId) && readAgainst.has(nodeId))
+  const readsLinkBack = ({ from, to, fromStrand, toStrand }: GraphEdge) =>
+    readAgainst.has(from) &&
+    readAgainst.has(to) &&
+    (fromStrand ?? ownStrand(from)) === ownStrand(from) &&
+    (toStrand ?? ownStrand(to)) === ownStrand(to)
   const headsOn = (
     place: ReturnType<typeof laneHeadPlacer>,
     around: ReturnType<typeof walkAround>,
@@ -1765,7 +1775,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const walk = liftedWalks[lane]
     const turns = walk?.backwards.get(nodeId) ?? []
     const drawn = threaded ? [turns[visitOf(lane, nodeId, thread)]] : turns
-    const flipped = drawnAgainstReference(nodeId)
+    const flipped = readAgainst.has(nodeId)
     const against = drawn.every(turned => (turned === true) !== flipped)
     const along = drawn.every(turned => (turned === true) === flipped)
     // a lane read backwards carries its heads, under threads.reversed 'step'
@@ -2627,7 +2637,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     return { strokes, stepOf, turns, heads }
   }
   const headsMayShow = (nodeId: string) => {
-    const reading = !drawnAgainstReference(nodeId)
+    const reading = !readAgainst.has(nodeId)
     return liftedWalks.some(
       walk =>
         walk.encoding.field === 'pass' ||
@@ -2993,7 +3003,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       edgeFaded && !deletionInk && !lined ? LIFT_BACKDROP_COLOR : plainEdgeColor
     const fadedMark = edgeFaded ? { faded: true as const } : {}
     const toNode = nodeById.get(edge.to)
-    const intoHalfWidth = (toNode ? widthOf(toNode) : contigThickness) / 2
     const skipMark = skips
       ? {
           skip: true,
@@ -3079,6 +3088,16 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         ...(arched ? { under: true as const } : {}),
       })
     }
+    // a link is spelled as its two nodes' ids read it, so a reference that
+    // reads both the other way takes it from its other end
+    const taken = readsLinkBack(edge)
+      ? {
+          into: edge.from,
+          node: nodeById.get(edge.from),
+          from: toSegments,
+          to: fromSegments,
+        }
+      : { into: edge.to, node: toNode, from: fromSegments, to: toSegments }
     const arrowOn = (curves: BezierCurve[]) => {
       // A lifted turn's lane carries its stretch's heads, which point the way
       // the stretch is read, and no head of the link's own. Whichever of the
@@ -3125,18 +3144,19 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         !underRail &&
         // a head where one rises off the reference would read as an arrival;
         // one that comes back on it in view keeps its own there
-        !openSkipLinks.has(edge.to) &&
+        !openSkipLinks.has(taken.into) &&
         !headsDropped.has(ei)
           ? arrowheadFor({
-              curves,
+              curves: readsLinkBack(edge) ? reversedCurves(curves) : curves,
               edgeHalfWidth:
                 isDeletion || ribbons ? connectorThickness / 2 : edgeThickness,
-              nodeHalfWidth: intoHalfWidth,
+              nodeHalfWidth:
+                (taken.node ? widthOf(taken.node) : contigThickness) / 2,
               scale,
               yToX,
               color: edgeColor,
-              fromSegments,
-              toSegments,
+              fromSegments: taken.from,
+              toSegments: taken.to,
             })
           : undefined
       if (head) {
