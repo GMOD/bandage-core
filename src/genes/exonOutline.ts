@@ -1,11 +1,6 @@
 import { el, elOf } from '../el'
 import { walkLaneWidthPx } from '../nodeWidths'
-import {
-  abgrToCssRgba,
-  hexAbgr,
-  mixAbgr,
-  packAbgr,
-} from '../renderer/colorBits'
+import { abgrHex, hexAbgr, mixAbgr, packAbgr } from '../renderer/colorBits'
 import { LINE_CASING_PX } from '../renderer/walkLanes'
 import { polylinePx, svgPath } from '../util/geometry'
 import { groupBy, pushAll } from '../util/groups'
@@ -647,6 +642,7 @@ export function exonOutlineTree(
     ),
     { ...drawn, attrs: { ...drawn.attrs, mask: `url(#${id})` } },
   ]
+  // opaque, and written as hex: Inkscape draws no stroke given as rgba()
   const inkOf = ({ gene }: Stretch) => (gene && colors?.inkOf(gene)) ?? EXON_INK
   // each run of exon in its gene's colour, the longest under the rest
   const runs = stretches
@@ -669,8 +665,8 @@ export function exonOutlineTree(
           [],
           layer(
             filled.flatMap(({ fills, ink }) => [
-              ...fills.map(box => rim(box, abgrToCssRgba(geneRim(ink)))),
-              ...fills.flatMap(box => inside(box, abgrToCssRgba(ink))),
+              ...fills.map(box => rim(box, abgrHex(geneRim(ink)))),
+              ...fills.flatMap(box => inside(box, abgrHex(ink))),
             ]),
           ),
           true,
@@ -686,7 +682,7 @@ export function exonOutlineTree(
                 ...stretches.flatMap(s => inside(s, '#000')),
               ],
           colors
-            ? layer(hollow.map(s => rim(s, abgrToCssRgba(s.ink))))
+            ? layer(hollow.map(s => rim(s, abgrHex(s.ink))))
             : el('rect', {
                 ...wash,
                 fill: EXON_COLOR,

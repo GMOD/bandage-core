@@ -613,10 +613,10 @@ describe("exonOutlineTree in the genes' own colours", () => {
         () => 3,
       ),
     ).toEqual([
-      'M-2,0L52,0 rgba(179,0,0,1) 12',
-      'M0,0L50,0 rgba(255,0,0,1) 8',
-      'M18,0L32,0 rgba(0,0,179,1) 12',
-      'M20,0L30,0 rgba(0,0,255,1) 8',
+      'M-2,0L52,0 #b30000 12',
+      'M0,0L50,0 #ff0000 8',
+      'M18,0L32,0 #0000b3 12',
+      'M20,0L30,0 #0000ff 8',
     ])
   })
 
@@ -634,11 +634,11 @@ describe("exonOutlineTree in the genes' own colours", () => {
           ),
         ],
         id => half[id]!,
-      ).filter(stroke => stroke.includes('(255')),
+      ).filter(stroke => stroke.includes('#ff')),
     ).toEqual([
-      'M0,0L10,0L20,0L20,0L40,0L50,0 rgba(255,0,0,1) 8',
-      'M0,0L10,0L10,0L20,0 rgba(255,0,0,1) 20',
-      'M40,0L40,0L50,0 rgba(255,0,0,1) 20',
+      'M0,0L10,0L20,0L20,0L40,0L50,0 #ff0000 8',
+      'M0,0L10,0L10,0L20,0 #ff0000 20',
+      'M40,0L40,0L50,0 #ff0000 20',
     ])
   })
 
@@ -650,18 +650,25 @@ describe("exonOutlineTree in the genes' own colours", () => {
           g.name === 'long' ? inks.long : undefined,
       },
     })
-    expect(svg).toContain('stroke="rgba(0,0,255,1)" stroke-width="8"')
+    expect(svg).toContain('stroke="#0000ff" stroke-width="8"')
     expect(svg).toContain('d="M4,0L6,0" fill="none" stroke="#000"')
     expect(svg).toContain(
-      'd="M4,0L6,0" fill="none" stroke="rgba(218,165,32,1)" stroke-width="12"',
+      'd="M4,0L6,0" fill="none" stroke="#daa520" stroke-width="12"',
     )
   })
 
   it('outlines alone keep the node clear', () => {
     const svg = drawn(false)
     expect(svg).toContain('stroke="#000" stroke-width="8"')
-    expect(svg).toContain('stroke="rgba(255,0,0,1)" stroke-width="12"')
-    expect(svg).not.toContain('stroke="rgba(255,0,0,1)" stroke-width="8"')
+    expect(svg).toContain('stroke="#ff0000" stroke-width="12"')
+    expect(svg).not.toContain('stroke="#ff0000" stroke-width="8"')
+  })
+
+  // Inkscape 1.4 draws no stroke whose colour is rgba(), so the outlines went
+  // missing there; only the markup is checked, as no test opens Inkscape
+  it('writes no rgba() colour, filled or outlined, so Inkscape draws them', () => {
+    expect(drawn(true)).not.toContain('rgba(')
+    expect(drawn(false)).not.toContain('rgba(')
   })
 
   it("lets a walk's line run on over a fill, and fades all as one", () => {
