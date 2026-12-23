@@ -107,6 +107,24 @@ export {
 } from './threadFold'
 export type { ThreadEvent, ThreadFoldResult } from './threadFold'
 export { threadLabel } from './threadKey'
+export { haplotypeStructures } from './structures/structures'
+export type {
+  Combination,
+  ContigSpan,
+  HaplotypeStructures,
+  RegionSpan,
+  Variant,
+  VariantKind,
+} from './structures/structures'
+export { structuresSvg } from './structures/structuresSvg'
+export type { StructuresSvgOptions } from './structures/structuresSvg'
+export { haplotypeGenes } from './structures/haplotypeGenes'
+export type {
+  GeneCount,
+  HaplotypeGenes,
+  InsertedGenes,
+  OwnGenes,
+} from './structures/haplotypeGenes'
 export { BUBBLE_SPREADS, COMPRESSED_KEY } from './bubbleSpreads'
 export { LAYOUT_QUALITIES } from './layoutQualities'
 export type { LayoutQuality } from './layoutQualities'

@@ -112,7 +112,7 @@ const stepped = (steps: (string | undefined)[]): steps is string[] =>
 // graph does not say which way a record reads one of its steps: a node's id
 // carries the way it is drawn, not the way a walk reads it, which the step's
 // own visit states (stepVisits.ts)
-function recordSteps(graph: Graph, walked: readonly GraphPath[]) {
+export function recordSteps(graph: Graph, walked: readonly GraphPath[]) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const visits = graph.pathVisits
   const reversedNames = new Map<string, string>()

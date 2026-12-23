@@ -1,0 +1,703 @@
+import { el, elOf, serializeEl } from '../el'
+import { formatBp, formatShare, groupDigits } from '../graphLabels'
+import { labelWidth } from '../overlayLabels'
+import { tickInterval, tickText } from '../referenceTicks'
+import {
+  geneEffect,
+  genesTogether,
+  insertedText,
+  keepsGenes,
+  stillThere,
+} from './geneEffect'
+import { genesOn, isWithin, overlapBp } from './geneSpans'
+import { adds, netBp } from './structures'
+
+import type { El } from '../el'
+import type { GeneModel } from '../genes/genePins'
+import type { Beside } from './geneEffect'
+import type { HaplotypeGenes, InsertedGenes } from './haplotypeGenes'
+import type { Combination, HaplotypeStructures, Variant } from './structures'
+
+/** @category Figures */
+export interface StructuresSvgOptions {
+  // 1000 unless given, and at least 640
+  width?: number
+  // the reference's name in words
+  reference?: string
+  // words before the region
+  title?: string
+  // what the haplotypes' own annotations say, from the function of that name
+  haplotypeGenes?: HaplotypeGenes
+}
+
+const LEFT = 130
+const RIGHT = 290
+const INK = '#191919'
+const SOFT = '#666'
+const REFERENCE = '#b8b8b8'
+const GENE = '#444'
+const BAND = '#f3f3f3'
+const DELETED = '#d9480f'
+const INSERTED = '#1f6fc4'
+const INVERTED = '#7a2fa0'
+const BAR = 9
+const LINE = 15
+const LANE = 30
+const MOST_ROWS = 14
+const LEAST_WIDTH = 640
+// room for a gene's name in 12 px italics
+const GENE_CHAR_PX = 7
+// room for a character of the words beside a row, in 12 px
+const WORDS_CHAR_PX = 6.6
+
+const cuts = ({ kind }: Pick<Variant, 'kind'>) => kind === 'deletion'
+const swaps = ({ kind }: Pick<Variant, 'kind'>) => kind === 'replacement'
+const turns = ({ kind }: Pick<Variant, 'kind'>) => kind === 'inversion'
+
+const text = (
+  x: number,
+  y: number,
+  words: string,
+  attrs: Record<string, string | number> = {},
+) =>
+  el(
+    'text',
+    {
+      x,
+      y,
+      'font-size': 12,
+      fill: INK,
+      'dominant-baseline': 'central',
+      ...attrs,
+    },
+    words,
+  )
+
+const bold = { 'font-weight': 700 }
+
+// Words in lines of at most `width` px, a count and what it is of on one
+function wrapped(words: string, width: number) {
+  const most = Math.floor(width / WORDS_CHAR_PX)
+  const lines: string[] = []
+  for (const word of words
+    .replaceAll(/(\d+) of (\d+)/g, '$1\u00A0of\u00A0$2')
+    .split(' ')) {
+    const last = lines.at(-1)
+    if (last !== undefined && last.length + 1 + word.length <= most) {
+      lines[lines.length - 1] = `${last} ${word}`
+    } else {
+      lines.push(word)
+    }
+  }
+  return lines
+}
+
+const counted = (n: number, one: string, more = `${one}s`) =>
+  `${n} ${n === 1 ? one : more}`
+
+// Whether the graph lacks so much of what a variant puts in that it cannot say
+// how that differs: 181 kb at NPHP1 may be the reference's own turned round
+const isUnseen = (v: Variant) => 2 * v.missingBp > v.insertedBp
+
+const countOf = (n: number) => (n === 0 ? 'none' : `${n}`)
+
+// Whether all of the region is turned round, in an inversion that ends past it
+const isAround = (
+  v: Variant,
+  { start, end }: Pick<HaplotypeStructures, 'start' | 'end'>,
+) => turns(v) && v.start <= start && v.end >= end
+
+export function variantText(v: Variant) {
+  const own = formatBp(v.insertedBp)
+  const lost = formatBp(v.deletedBp)
+  return v.kind === 'replacement'
+    ? own === lost && !isUnseen(v)
+      ? `replaced by a different ${own}`
+      : `${lost} replaced by ${own}`
+    : `${v.kind}, ${adds(v) ? own : cuts(v) ? lost : formatBp(v.end - v.start)}`
+}
+
+function variantLines(
+  v: Variant,
+  genes: readonly GeneModel[],
+  inserted: InsertedGenes | undefined,
+  beside: Beside,
+  { start, end, belowBp }: HaplotypeStructures,
+) {
+  const kept = inserted && keepsGenes(v, genes, inserted)
+  // the genes in an inversion of all of the region are those of any other row
+  const effect =
+    kept ??
+    (isAround(v, { start, end }) ? undefined : geneEffect(v, genes, beside))
+  return [
+    ...(effect ? [effect] : []),
+    ...(inserted && !kept && (effect || inserted.whole.length > 0)
+      ? [insertedText(inserted)]
+      : []),
+    ...(v.missingBp >= belowBp
+      ? [`${formatBp(v.missingBp)} of it is not in this graph`]
+      : []),
+    ...(isWithin(v, { start, end }) ? [] : ['runs on past the region']),
+    ...(v.uncompensatedHaplotypes === undefined
+      ? []
+      : [
+          `${countOf(v.uncompensatedHaplotypes)} of them ${v.uncompensatedHaplotypes === 1 ? 'ends' : 'end'} up ${netBp(v) < 0 ? 'shorter' : 'longer'} overall`,
+        ]),
+  ]
+}
+
+interface Scale {
+  at: (bp: number) => number
+  x0: number
+  x1: number
+}
+
+const insertedAt = (x: number, y: number) =>
+  el('path', { d: `M${x} ${y}l5 8h-10Z`, fill: INSERTED })
+
+const isPoint = (v: Variant) => adds(v) && !swaps(v)
+
+const midOf = (v: Variant, { at, x0, x1 }: Scale) =>
+  Math.max(x0, Math.min(x1, (at(v.start) + at(v.end)) / 2))
+
+// A variant over a bar at `y`: a stretch gone is a gap, one turned round has
+// arrows against the reference's, and sequence put in is a marker where it
+// goes in, since a bar of its length would lie over reference it has nothing
+// to do with. An end past the region has no tick
+function variantMarks(
+  v: Variant,
+  y: number,
+  scale: Scale,
+  s: HaplotypeStructures,
+) {
+  const a = scale.at(v.start)
+  const b = scale.at(v.end)
+  const block = (fill: string) =>
+    el('rect', {
+      x: a,
+      y: y - BAR / 2,
+      width: Math.max(2, b - a),
+      height: BAR,
+      fill,
+    })
+  return cuts(v)
+    ? [
+        el('rect', {
+          x: a,
+          y: y - BAR / 2 - 1,
+          width: Math.max(1, b - a),
+          height: BAR + 2,
+          fill: '#fff',
+        }),
+        el('line', {
+          x1: a,
+          x2: b,
+          y1: y,
+          y2: y,
+          stroke: DELETED,
+          'stroke-width': 2,
+          'stroke-dasharray': '5 3',
+        }),
+        ...[
+          ...(v.start < s.start ? [] : [a]),
+          ...(v.end > s.end ? [] : [b]),
+        ].map(x =>
+          el('line', {
+            x1: x,
+            x2: x,
+            y1: y - BAR / 2,
+            y2: y + BAR / 2,
+            stroke: DELETED,
+            'stroke-width': 2,
+          }),
+        ),
+      ]
+    : swaps(v)
+      ? [block(INSERTED)]
+      : turns(v)
+        ? [
+            block(INVERTED),
+            ...Array.from(
+              { length: Math.max(0, Math.floor((b - a - 4) / 12)) },
+              (_, i) => {
+                const x = a + 6 + i * 12
+                return el('path', {
+                  d: `M${x + 3} ${y - 2.5}L${x} ${y}L${x + 3} ${y + 2.5}`,
+                  fill: 'none',
+                  stroke: '#fff',
+                  'stroke-width': 1.3,
+                })
+              },
+            ),
+          ]
+        : [insertedAt(midOf(v, scale), y + BAR / 2 + 1)]
+}
+
+// The variants of one row, with the length each puts in under it: beside its
+// triangle where nothing else is, else centred under it on the first line with
+// room. And how many lines those take
+function rowMarks(
+  variants: readonly Variant[],
+  y: number,
+  scale: Scale,
+  s: HaplotypeStructures,
+) {
+  const { x0, x1 } = scale
+  const taken = variants.filter(isPoint).map(v => {
+    const mid = midOf(v, scale)
+    return { line: 0, from: mid - 6, to: mid + 6 }
+  })
+  const labels = variants
+    .filter(adds)
+    .sort((a, b) => a.start - b.start)
+    .map(v => {
+      const words = `${swaps(v) ? 'now ' : '+'}${formatBp(v.insertedBp)}`
+      const wide = labelWidth(words)
+      const mid = midOf(v, scale)
+      const under = Math.max(x0, Math.min(x1 - wide, mid - wide / 2))
+      const fits = (line: number, from: number) =>
+        from >= x0 &&
+        from + wide <= x1 &&
+        !taken.some(
+          other =>
+            other.line === line && other.from < from + wide && from < other.to,
+        )
+      const beside = isPoint(v) ? [mid + 7, mid - 7 - wide] : [under]
+      let line = 0
+      let from = beside.find(x => fits(0, x))
+      while (from === undefined) {
+        line++
+        // its line is its own in the end, however little room there is
+        from =
+          fits(line, under) || !taken.some(other => other.line === line)
+            ? under
+            : undefined
+      }
+      taken.push({ line, from, to: from + wide })
+      return text(from + wide / 2, y + BAR / 2 + 7 + line * 12, words, {
+        'font-size': 11,
+        fill: INSERTED,
+        'text-anchor': 'middle',
+      })
+    })
+  return {
+    // an inversion under what lies in it
+    marks: [
+      ...[...variants]
+        .sort((a, b) => Number(turns(b)) - Number(turns(a)))
+        .flatMap(v => variantMarks(v, y, scale, s)),
+      ...labels,
+    ],
+    lines: taken.reduce((most, { line }) => Math.max(most, line + 1), 0),
+  }
+}
+
+// The genes in lanes, each in the first with room for it and its name, and a
+// band behind the rows under each
+function geneTrack(
+  genes: readonly GeneModel[],
+  top: number,
+  { at, x0, x1 }: Scale,
+) {
+  const lanes: number[] = []
+  const marks: (El | El[])[] = []
+  const bands: { x: number; width: number }[] = []
+  for (const gene of [...genes].sort((a, b) => a.start - b.start)) {
+    const from = at(gene.start)
+    const to = at(gene.end)
+    const name = `${gene.strand < 0 ? '← ' : ''}${gene.name}${gene.strand > 0 ? ' →' : ''}`
+    const half = (name.length * GENE_CHAR_PX) / 2
+    const mid = Math.min(x1 - half, Math.max(x0 + half, (from + to) / 2))
+    const free = lanes.findIndex(end => end < Math.min(from, mid - half) - 14)
+    const lane = free < 0 ? lanes.length : free
+    lanes[lane] = Math.max(to, mid + half)
+    const y = top + lane * LANE
+    bands.push({ x: from, width: Math.max(1, to - from) })
+    marks.push(
+      el('line', { x1: from, x2: to, y1: y, y2: y, stroke: GENE }),
+      gene.exons
+        .filter(e => at(e.end) > x0 && at(e.start) < x1)
+        .map(e =>
+          el('rect', {
+            x: at(e.start),
+            y: y - 4,
+            width: Math.max(1.2, at(e.end) - at(e.start)),
+            height: 8,
+            fill: GENE,
+          }),
+        ),
+      text(mid, y + 14, name, {
+        'text-anchor': 'middle',
+        'font-style': 'italic',
+      }),
+    )
+  }
+  return { marks: marks.flat(), bands, height: lanes.length * LANE }
+}
+
+function ruler(s: HaplotypeStructures, y: number, { at, x0, x1 }: Scale) {
+  const interval = tickInterval(s.end - s.start, 5) ?? 1
+  const first = Math.ceil(s.start / interval)
+  const count = Math.max(0, Math.floor(s.end / interval) - first + 1)
+  return [
+    ...Array.from({ length: count }, (_, i) => (first + i) * interval).flatMap(
+      bp => [
+        el('line', {
+          x1: at(bp),
+          x2: at(bp),
+          y1: y + 7,
+          y2: y + 12,
+          stroke: SOFT,
+        }),
+        text(at(bp), y, tickText(bp, 1), {
+          fill: SOFT,
+          'font-size': 11,
+          'text-anchor': 'middle',
+        }),
+      ],
+    ),
+    el('line', { x1: x0, x2: x1, y1: y + 12, y2: y + 12, stroke: SOFT }),
+  ]
+}
+
+/**
+ * `haplotypeStructures` as a figure against the reference's coordinates: its
+ * genes, each variant with who carries it and what it does to them, and each
+ * combination of variants as a bar. Where no haplotype has two variants the
+ * combinations are the variants, and one table says both. `genes` are the
+ * reference's, those of other chromosomes passed over
+ *
+ * @category Figures
+ */
+export function structuresSvg(
+  structures: HaplotypeStructures,
+  genes: readonly GeneModel[] = [],
+  options: StructuresSvgOptions = {},
+) {
+  return serializeEl(figureOf(structures, genes, options))
+}
+
+function figureOf(
+  s: HaplotypeStructures,
+  given: readonly GeneModel[],
+  {
+    width: wanted = 1000,
+    reference = 'the reference',
+    title,
+    haplotypeGenes,
+  }: StructuresSvgOptions,
+) {
+  const width = Math.max(LEAST_WIDTH, wanted)
+  const x0 = LEFT
+  const x1 = width - RIGHT
+  const scale: Scale = {
+    x0,
+    x1,
+    at: bp =>
+      x0 +
+      ((Math.min(s.end, Math.max(s.start, bp)) - s.start) * (x1 - x0)) /
+        (s.end - s.start),
+  }
+  const genes = genesOn(given, s.refName).filter(g => overlapBp(g, s) > 0)
+  const besides = x1 + 14
+  const out: (El | El[])[] = [
+    el(
+      'text',
+      {
+        x: 8,
+        y: 16,
+        'font-size': 15,
+        fill: INK,
+        'dominant-baseline': 'central',
+      },
+      title !== undefined && el('tspan', bold, title),
+      `${title === undefined ? '' : '\u2003'}${s.refName.split('#').at(-1)}:${groupDigits(s.start + 1)}-${groupDigits(s.end)}`,
+    ),
+    text(
+      8,
+      36,
+      `${
+        s.notCounted.length > 0
+          ? `${s.haplotypes} of the ${s.haplotypes + s.notCounted.length} haplotypes this graph has here, against ${reference}: the other ${s.notCounted.length === 1 ? 'one' : s.notCounted.length} cannot be followed across the region.`
+          : `${counted(s.haplotypes, 'haplotype')} against ${reference}.`
+      } Differences under ${formatBp(s.belowBp)} are not drawn.`,
+      { fill: SOFT },
+    ),
+    ruler(s, 66, scale),
+  ]
+  const top = 94
+  const track = geneTrack(genes, top, scale)
+  out.push(track.marks)
+  if (genes.length > 0) {
+    out.push(text(8, top, 'Genes', bold))
+  }
+  let y = top + track.height + 12
+
+  const count = (haplotypes: number) => [
+    text(8, y, `${haplotypes} of ${s.haplotypes}`),
+    text(
+      LEFT - 14,
+      y,
+      haplotypes === s.haplotypes
+        ? '100%'
+        : formatShare(haplotypes, s.haplotypes),
+      { 'text-anchor': 'end', ...bold },
+    ),
+  ]
+  const heading = (name: string, rest: string) => {
+    out.push(
+      text(8, y, name, bold),
+      text(8 + name.length * 7.2 + 6, y, rest, { fill: SOFT }),
+    )
+    y += 22
+  }
+  const bar = () =>
+    el('rect', {
+      x: x0,
+      y: y - BAR / 2,
+      width: x1 - x0,
+      height: BAR,
+      fill: REFERENCE,
+    })
+  // words under the first beside a row, and how tall they leave it
+  const beside = (lines: readonly string[], under: number) => {
+    const all = lines.flatMap(line => wrapped(line, width - besides - 6))
+    out.push(all.map((line, i) => text(besides, y + LINE * (i + 1), line)))
+    y += Math.max(
+      under > 0 ? 20 + 12 * under : 24,
+      (all.length > 0 ? 20 : 24) + LINE * all.length,
+    )
+  }
+  const byHaplotype = haplotypeGenes?.byHaplotype
+  const together = ({ haplotypeNames, variantIndexes }: Combination) =>
+    genesTogether(
+      {
+        haplotypes: haplotypeNames,
+        variants: variantIndexes.map(i => s.variants[i]!),
+        region: s,
+        byHaplotype,
+      },
+      genes,
+    )
+  const described = (v: Variant, row?: Combination) => {
+    const index = s.variants.indexOf(v)
+    const having = s.combinations.filter(({ variantIndexes }) =>
+      variantIndexes.includes(index),
+    )
+    const others = having
+      .flatMap(({ variantIndexes }) => variantIndexes.filter(i => i !== index))
+      .map(i => s.variants[i]!)
+      .filter(adds)
+    const known = having.flatMap(({ haplotypeNames }) =>
+      haplotypeNames.flatMap(name => byHaplotype?.get(name) ?? []),
+    )
+    const stillHave =
+      known.length > 0
+        ? ({ name }: GeneModel) => {
+            const usual = genes.filter(g => g.name === name).length
+            const less = known.filter(
+              ({ counts, shortened }) =>
+                (counts.get(name) ?? 0) - (shortened.get(name) ?? 0) < usual,
+            )
+            const outOf = known.length
+            return {
+              here: { name, haplotypes: outOf - less.length, outOf },
+              elsewhere: {
+                name,
+                haplotypes: less.filter(g => g.elsewhere.has(name)).length,
+                outOf,
+              },
+            }
+          }
+        : undefined
+    const said = variantLines(
+      v,
+      genes,
+      haplotypeGenes?.insertedGenes[index],
+      {
+        alone: others.length === 0 && isWithin(v, s),
+        elsewhere: [...new Set(others)].flatMap(other => other.copiedFrom),
+        stillHave,
+      },
+      s,
+    )
+    // where this is the haplotypes' only row, what their annotations lack
+    // instead of a gene it covers
+    const instead =
+      row && stillThere(v, genes, stillHave).some(g => g.isHere && !g.isPart)
+        ? together(row)
+        : ''
+    const { marks, lines } = rowMarks([v], y, scale, s)
+    out.push(
+      marks,
+      count(v.haplotypes),
+      text(
+        besides,
+        y,
+        isAround(v, s) ? 'all of the region turned round' : variantText(v),
+        bold,
+      ),
+    )
+    beside([...said, ...(instead ? [instead] : [])], lines)
+  }
+
+  const rows = s.combinations.slice(0, MOST_ROWS)
+  const oneEach = s.combinations.every(row => row.variantIndexes.length < 2)
+  if (oneEach) {
+    heading('Haplotypes', 'by the variant they have, the most common first')
+  } else {
+    heading('Variants', 'and the haplotypes with each')
+    for (const v of s.variants.slice(0, MOST_ROWS)) {
+      out.push(el('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: '#ddd' }))
+      described(v)
+    }
+    y += 10
+    heading('Haplotypes', 'by the variants they have together')
+  }
+  for (const row of rows) {
+    const held = row.variantIndexes.map(i => s.variants[i]!)
+    const [only] = held
+    out.push(bar())
+    if (oneEach && only) {
+      described(only, row)
+    } else {
+      const words = together(row)
+      const net = held.reduce((sum, v) => sum + netBp(v), 0)
+      const { marks, lines } = rowMarks(held, y, scale, s)
+      out.push(
+        marks,
+        count(row.haplotypes),
+        text(
+          besides,
+          y,
+          held.length === 0
+            ? `as ${reference}`
+            : Math.abs(net) < s.belowBp
+              ? 'same length'
+              : `${formatBp(Math.abs(net))} ${net > 0 ? 'longer' : 'shorter'}`,
+          bold,
+        ),
+      )
+      beside(words ? [words] : [], lines)
+    }
+  }
+
+  const bandEnd = y - 12
+  y += 8
+  const drawn = [
+    ...(oneEach ? [] : s.variants.slice(0, MOST_ROWS)),
+    ...rows.flatMap(row => row.variantIndexes.map(i => s.variants[i]!)),
+  ]
+  const any = (test: (v: Variant) => boolean) => drawn.some(test)
+  const swatch = { y: y - BAR / 2, width: 24, height: BAR }
+  const key: { name: string; mark: (x: number) => El }[] = [
+    {
+      name: `${reference} sequence`,
+      mark: x => el('rect', { x, ...swatch, fill: REFERENCE }),
+    },
+    ...(any(cuts)
+      ? [
+          {
+            name: 'missing',
+            mark: (x: number) =>
+              el('line', {
+                x1: x,
+                x2: x + 24,
+                y1: y,
+                y2: y,
+                stroke: DELETED,
+                'stroke-width': 2,
+                'stroke-dasharray': '5 3',
+              }),
+          },
+        ]
+      : []),
+    ...(any(swaps)
+      ? [
+          {
+            name: 'replaced',
+            mark: (x: number) => el('rect', { x, ...swatch, fill: INSERTED }),
+          },
+        ]
+      : []),
+    ...(any(isPoint)
+      ? [
+          {
+            name: 'extra sequence goes in here',
+            mark: (x: number) => insertedAt(x + 16, y - 4),
+          },
+        ]
+      : []),
+    ...(any(turns)
+      ? [
+          {
+            name: 'turned round',
+            mark: (x: number) => el('rect', { x, ...swatch, fill: INVERTED }),
+          },
+        ]
+      : []),
+  ]
+  let x = x0
+  for (const { name, mark } of key) {
+    out.push(mark(x), text(x + 30, y, name, { fill: SOFT }))
+    x += 30 + labelWidth(name) + 20
+  }
+  y += 22
+  const rest = s.combinations.slice(MOST_ROWS)
+  const undrawn = rest.reduce((n, r) => n + r.haplotypes, 0)
+  const unlisted = s.variants.length - MOST_ROWS
+  const left = s.notCounted.length
+  const notes = [
+    ...(rest.length > 0
+      ? [
+          `${counted(rest.length, 'rarer combination')}, in ${counted(undrawn, 'haplotype')}, not drawn.`,
+        ]
+      : []),
+    ...(!oneEach && unlisted > 0
+      ? [`${counted(unlisted, 'rarer variant')} not listed.`]
+      : []),
+    ...(left > 0
+      ? [
+          `${counted(left, 'haplotype')} left out of every count: ${left === 1 ? 'its contig breaks off here, leaves the region without crossing it, or comes' : 'their contigs break off here, leave the region without crossing it, or come'} back to it.`,
+        ]
+      : []),
+    ...(any(v => !isWithin(v, s))
+      ? [
+          'What runs on past the region may be made up for there, which a wider region would show.',
+        ]
+      : []),
+    ...(genes.length > 0
+      ? [
+          byHaplotype
+            ? `Genes are drawn where ${reference} has them. What a combination says of genes is from the annotations of its haplotypes that have one, which can name one of two near copies as the other, or miss one.`
+            : `Genes are drawn where ${reference} has them. One said to be gone is ${reference}'s copy, and a near copy elsewhere can go by the same name.`,
+        ]
+      : []),
+    ...(genes.length > 0 && any(adds) && !byHaplotype
+      ? [
+          'New sequence, replaced or extra, has not been checked for genes or copies of them.',
+        ]
+      : []),
+  ]
+  for (const note of notes.flatMap(line => wrapped(line, width - x0))) {
+    out.push(text(x0, y, note, { fill: SOFT }))
+    y += 17
+  }
+  return elOf(
+    'svg',
+    {
+      xmlns: 'http://www.w3.org/2000/svg',
+      width,
+      height: y,
+      viewBox: `0 0 ${width} ${y}`,
+      'font-family': 'Helvetica, Arial, sans-serif',
+    },
+    [
+      el('rect', { width, height: y, fill: '#fff' }),
+      ...track.bands.map(band =>
+        el('rect', { ...band, y: top - 6, height: bandEnd - top, fill: BAND }),
+      ),
+      ...out.flat(),
+    ],
+  )
+}
