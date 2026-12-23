@@ -503,6 +503,11 @@ The key describes exactly what the pane shows.
 - A hover over a skip names it in the key's words,
   `deletionHoverText('1,839 bp', 'GRCh38 chr5')`,
   `skips 1,839 bp of GRCh38 chr5`
+- A link over one of two neighbouring blocks that its haplotypes read in swapped
+  order skips neither, so `edgeHoverText` returns `swap` for it, in place of
+  `deletion`. `swapHoverText(swap.bp, swap.other, swap.first, 'GRCh38 chr1')`
+  names it, `278,000 bp of GRCh38 chr1, swapped with the 486,000 bp after it`,
+  and `swap.where` places it
 - If the pane grows to fit the key, size it for the whole layout, not each view,
   so panning never resizes it. A taller key scrolls
 
