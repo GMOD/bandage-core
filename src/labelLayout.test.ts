@@ -2760,12 +2760,7 @@ test("a gene's leader ends on its exon outline, at the point nearest its chip", 
       () => 3,
     ),
   )
-  expect(leaning.x2).toBeGreaterThan(90)
-  expect(leaning.x2).toBeLessThan(100)
-  expect(Math.hypot(leaning.x2 - 90, leaning.y2 - 100)).toBeCloseTo(
-    3 + EXON_RIM_PX,
-  )
-  expect(leaning.y2).toBeLessThan(100)
+  expect(leaning).toMatchObject({ x2: 86, y2: 100 - 3 - EXON_RIM_PX })
   const screen = (p: { x: number; y: number }) => p
   const outlined = exonPin([exonOn('drb5', 80, 120, 100)], { x: 100, y: 100 })
   const outline = exonOutlinePieces(outlined, screen, () => 3)
@@ -2773,13 +2768,49 @@ test("a gene's leader ends on its exon outline, at the point nearest its chip", 
   expect(leader).toEqual({ x1: 90, y1: 117, x2: 90, y2: 106 })
   expect(Math.hypot(leader.x2 - 90, leader.y2 - 100)).toBe(3 + EXON_RIM_PX)
   const above = geneLeader({ x: 140, y: 70 }, { x: 100, y: 100 }, 6, outline)
-  expect(above.y2).toBeLessThan(100)
-  expect(Math.hypot(above.x2 - 120, above.y2 - 100)).toBeCloseTo(
-    3 + EXON_RIM_PX,
-  )
+  expect(above).toMatchObject({ x2: 116, y2: 100 - 3 - EXON_RIM_PX })
   expect(
     exonOutlinePieces(outlined, screen, () => 3, undefined, new Set(['drb5'])),
   ).toEqual([])
+})
+
+// E. coli K12's mhpR and mhpA are 191 bp apart, and mhpR's name, slid right,
+// had its leader end 10 px into mhpA's box
+test("a gene's leader ends on its own box, not past its end on the next gene's", () => {
+  const [mhpR, mhpA] = [
+    [623, 658],
+    [662, 766],
+  ].map(([from, to]) =>
+    exonPin([exonOn('bb', from!, to!, 100)], { x: (from! + to!) / 2, y: 100 }),
+  )
+  const box = (gene: GenePin) =>
+    exonOutlinePieces(
+      gene,
+      p => p,
+      () => 11,
+    )
+  for (const x of [600, 640, 692]) {
+    const { x2, y2 } = geneLeader({ x, y: 70 }, mhpR!.at, 22, box(mhpR!))
+    expect(x2).toBeGreaterThan(623)
+    expect(x2).toBeLessThan(658)
+    expect(y2).toBe(100 - 11 - EXON_RIM_PX)
+    const [next] = box(mhpA!)
+    expect(x2).toBeLessThan(next!.a.x)
+  }
+})
+
+test("a gene's leader runs straight to a box of several pieces, over a joint of them too", () => {
+  const outline = exonOutlinePieces(
+    exonPin([exonOn('n1', 200, 250, 100), exonOn('n2', 252, 300, 100)], {
+      x: 250,
+      y: 100,
+    }),
+    p => p,
+    () => 11,
+  )
+  for (const x of [240, 249, 253, 260]) {
+    expect(geneLeader({ x, y: 70 }, { x: 250, y: 100 }, 22, outline).x2).toBe(x)
+  }
 })
 
 test("a gene with no exon outline within a name's drop of its pin has its leader end at its pin's node", () => {

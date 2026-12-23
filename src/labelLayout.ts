@@ -59,7 +59,7 @@ import {
   tickInterval,
 } from './referenceTicks'
 import { compareIds } from './util/canonicalOrder'
-import { distanceToSegment, nearestOnSegment } from './util/geometry'
+import { distanceToSegment } from './util/geometry'
 import { pushTo } from './util/groups'
 import { otherNodeUnderBox, segmentInBox } from './util/hitDetection'
 import { weakMemo } from './util/weakMemo'
@@ -143,6 +143,8 @@ const INK_COST: Record<InkCover, number> = {
 }
 const LENGTH_DISPLACED_COST = 200
 const LEADER_GRAZE_PX = 2
+// how far inside the end of a gene's box its name's leader stops
+const LEADER_INSET_PX = 4
 // a gene's name drops a row or two rather than vanish under a bubble's
 const GENE_STACK = 2
 // structural variants inside one array sit side by side at a zoom that shows
@@ -712,41 +714,67 @@ export function geneLeader(
     x: label.x,
     y: below ? label.y - LABEL_PX - 2 : label.y + LABEL_PAD,
   }
-  const near = outline.filter(
+  const end = nearestOnOutline(
+    from,
+    outline,
     ({ a, b, halfWidth }) =>
       distanceToSegment(pin.x, pin.y, a.x, a.y, b.x, b.y) <=
       halfWidth + GENE_PIN_DROP_PX,
-  )
-  const end = nearestOnOutline(from, near) ?? {
+  ) ?? {
     x: pin.x,
     y: pin.y + ((below ? 1 : -1) * contigThickness) / 2,
   }
   return { x1: from.x, y1: from.y, x2: end.x, y2: end.y }
 }
 
-// The point of an outline, pieces reaching their halfWidth past their
-// centrelines, nearest `from`, or its centreline's where `from` lies within it
-function nearestOnOutline(from: Point, outline: readonly Piece[]) {
-  const nearest = outline
-    .map(({ a, b, halfWidth }) => {
-      const on = nearestOnSegment(from, a, b)
-      return { on, halfWidth, away: Math.hypot(from.x - on.x, from.y - on.y) }
-    })
-    .reduce<{ on: Point; halfWidth: number; away: number } | undefined>(
-      (best, p) =>
-        best && best.away - best.halfWidth <= p.away - p.halfWidth ? best : p,
-      undefined,
+// The point nearest `from` of an outline's `near` pieces, or their centreline's
+// where `from` lies within one. A box ends flat, and the next gene's can start
+// where it ends, so the point is straight out from the centreline, and
+// LEADER_INSET_PX in from an end no other piece of the outline carries on from
+function nearestOnOutline(
+  from: Point,
+  outline: readonly Piece[],
+  near: (piece: Piece) => boolean,
+) {
+  const carriesOn = (k: number, p: Point) =>
+    [outline[k - 1], outline[k + 1]].some(
+      next =>
+        next &&
+        Math.min(
+          Math.hypot(next.a.x - p.x, next.a.y - p.y),
+          Math.hypot(next.b.x - p.x, next.b.y - p.y),
+        ) <
+          2 * LEADER_INSET_PX,
     )
-  return nearest && nearest.away > nearest.halfWidth
-    ? {
-        x:
-          nearest.on.x +
-          ((from.x - nearest.on.x) * nearest.halfWidth) / nearest.away,
-        y:
-          nearest.on.y +
-          ((from.y - nearest.on.y) * nearest.halfWidth) / nearest.away,
-      }
-    : nearest?.on
+  let best: { end: Point; past: number } | undefined
+  for (const [k, piece] of outline.entries()) {
+    if (!near(piece)) {
+      continue
+    }
+    const { a, b, halfWidth } = piece
+    const long = Math.hypot(b.x - a.x, b.y - a.y)
+    const along =
+      long === 0
+        ? { x: 1, y: 0 }
+        : { x: (b.x - a.x) / long, y: (b.y - a.y) / long }
+    const inset = Math.min(LEADER_INSET_PX, long / 2)
+    const at = Math.max(
+      carriesOn(k, a) ? 0 : inset,
+      Math.min(
+        carriesOn(k, b) ? long : long - inset,
+        (from.x - a.x) * along.x + (from.y - a.y) * along.y,
+      ),
+    )
+    const on = { x: a.x + along.x * at, y: a.y + along.y * at }
+    const off = (from.y - on.y) * along.x - (from.x - on.x) * along.y
+    const out = Math.abs(off) > halfWidth ? Math.sign(off) * halfWidth : 0
+    const end = { x: on.x - along.y * out, y: on.y + along.x * out }
+    const past = Math.hypot(from.x - end.x, from.y - end.y)
+    if (!best || past < best.past) {
+      best = { end, past }
+    }
+  }
+  return best?.end
 }
 
 function once<T>(make: () => T) {
