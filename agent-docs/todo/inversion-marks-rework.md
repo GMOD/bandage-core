@@ -25,3 +25,20 @@ loaded.
 - **What it costs:** 23 inversions at least half read backwards lose their arrow
   where no walks are loaded, since their files hold one end. The branch's
   `inversion-marks-limits.md` lists them.
+
+Notes and scripts that compare two builds, against the walks and on random
+graphs: `ada:~/claude-scratch/inversion-rework/`.
+
+## Faults the release keeps, beside those above
+
+- Dog chr18:11.54-11.63 Mb with walks loaded: the skip arch starts at 11.5405,
+  where 15 of its 19 dogs lack 11.603-11.630 alone.
+- A small false arch at arabidopsis Chr1:2.4631 Mb.
+- Dog chr38:21.780-21.797 Mb, read backwards by 9 of 25, loses its arrow in a
+  view of a quarter of the chromosome.
+- A figure drawn with no fold step marks no swap: `graphTransform.ts` calls
+  `foldedCut`, which marks them, only for a fold.
+- A link back along the reference, as a circular rearrangement has, is drawn
+  straight under the nodes and can't be told from the reference.
+- Swaps are the least tested mark: one is known in the hosted files, at
+  arabidopsis Chr1:20.27-21.03 Mb.
