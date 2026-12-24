@@ -48,6 +48,9 @@ where it lacks the rest.
 - Of "N of M", M is the haplotypes with a walk across the stretch: it counts one
   that lacks the stretch, 1 of 29 at fly chr3R:26.42-26.61 Mb where 3 have it,
   and leaves out one whose contigs break in it.
+- An inversion whose haplotype is in several records, parted by as much missing
+  sequence as the fold's threshold or more, has no rail: 17q21.31 in HG01123#1.
+  gfa-to-tabix's todo cut-flattens-split-inversion has it.
 - In a view under about 5 kb the walks are not folded, and an inversion with a
   piece off the reference at its breakpoint has no rail.
 - Anchored layouts draw no rail where a turning link bows round its stretch.

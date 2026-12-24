@@ -39,6 +39,12 @@ kept
   KIV-2's knot. 35 px took KIV-2 from 5 crossings to 1 and drew long grey arrows
   instead, and the drawing moved twice as far between seeds.
 
+- **A fixed limit under which a force layout hides a site,** in place of 2π node
+  thicknesses, about 38 px: 3 px (branch `force-shows-small-sites`) or 10 px
+  (`force-limit-10px`). The fly window kept hooks at every limit from 3 to 38
+  px. 10 px cleared many of the specks at MHC, and was to be taken up only if
+  this decision was not.
+
 - **At least 8 px of height for every piece**, however narrow: each variant a
   few px wide drew as a spike on the reference.
 
