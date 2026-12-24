@@ -123,12 +123,6 @@ export interface StructureVariant {
   // where each haplotype with it has it: the sequence it puts in or turns
   // round, or for a deletion the bases either side
   contigSpans: ContigSpan[]
-  // how many of them end up longer or shorter than the reference as the variant
-  // alone would leave them, stated only where others have as much put back or
-  // taken out elsewhere in the region: C4's 32.7 kb deletion is on 155
-  // haplotypes, and 59 end up shorter, since a repeat's copy can be aligned to
-  // the one beside it
-  netChangedHaplotypes?: number
 }
 
 /** @category Figures */
@@ -929,33 +923,11 @@ export function haplotypeStructures(
       (a, b) =>
         b.names.size - a.names.size || a.variant.start - b.variant.start,
     )
-  const netOf = new Map<string, number>()
-  for (const { haplotype, change } of carried) {
-    netOf.set(haplotype, (netOf.get(haplotype) ?? 0) + netBp(change))
-  }
-  const near = (a: number, b: number) => Math.abs(a - b) < belowBp
-  const variants = found.map(({ names, variant }): StructureVariant => {
-    const net = netBp(variant)
-    const offset =
-      Math.abs(net) >= belowBp &&
-      found.some(
-        other =>
-          near(netBp(other.variant), -net) &&
-          [...names].some(name => other.names.has(name)),
-      )
-    return {
-      ...variant,
-      haplotypes: names.size,
-      haplotypeNames: [...names],
-      ...(offset
-        ? {
-            netChangedHaplotypes: [...names].filter(
-              name => Math.sign(net) * netOf.get(name)! >= belowBp,
-            ).length,
-          }
-        : {}),
-    }
-  })
+  const variants = found.map(({ names, variant }): StructureVariant => ({
+    ...variant,
+    haplotypes: names.size,
+    haplotypeNames: [...names],
+  }))
   const combinations = [
     ...groupBy(regionSpans, ({ haplotype }) =>
       found.flatMap(({ names }, i) => (names.has(haplotype) ? [i] : [])).join(),

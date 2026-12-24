@@ -207,15 +207,15 @@ variants found together, as `variantIndexes` into that list. Positions are
 ### Reading the figure
 
 - **Copies**, at the top, is the answer for a gene whose number varies: at AMY1,
-  `52 have 1, 19 have 2, 232 have 3 like GRCh38, 12 have 4, 82 have 5`. It has
-  the genes that more than one haplotype in 20 has another number of, at most
-  four, and needs `haplotypeGenes`. Only copies inside the region are counted.
-  For a repeat inside a gene it has the repeat's length and number instead: at
-  LPA,
+  `GRCh38 has 3. Of the 456 haplotypes annotated, 52 have 1, 19 have 2, 232 have 3`
+  and so on. It has the genes that more than one haplotype in 20 has another
+  number of, at most four, and needs `haplotypeGenes`. Only copies inside the
+  region are counted. For a repeat inside a gene it has the repeat's length and
+  number instead: at LPA,
   `a repeat of 5.5 kb inside it, of which there are 5 fewer to 26 more than in GRCh38`
 - The line under a gene's is of samples, which is what a test of a person finds:
   at RHD,
-  `of 231 samples, both haplotypes together, 12 have none, 62 have 1, 156 have 2, 1 unclear`.
+  `Of 231 samples with both haplotypes here, added together, 12 have none, 62 have 1, 156 have 2, 1 unclear`.
   A sample is in it where the graph has two or more haplotypes of it here and
   each is counted and annotated, so a man's one X is not
 - `390 have none here, though 84 of those have it elsewhere` is a gene some have
@@ -237,8 +237,14 @@ variants found together, as `variantIndexes` into that list. Positions are
 - A variant may `run on past the region`, and what it leaves out may be put back
   beyond it. `all of the region turned round` is a haplotype that goes through
   it backwards, inside a longer inversion, as 42 of 463 do inside MAPT
-- `59 of them end up shorter than GRCh38 overall` is said of a deletion where
-  the rest of its carriers have as much put in elsewhere
+- `length cancelled out by other variants in 179 of 245` is said of a deletion
+  where those carriers have as much put in elsewhere, to within a tenth of it
+- `insertion, 94.1 kb (A)` and `insertion, 94.1 kb (B)` are two that look the
+  same, of one length at one place. A line under each says what tells them
+  apart: `19.1 kb of it aligned to GRCh38 in this graph` of A, and
+  `none of it aligned to GRCh38 in this graph` of B
+- A row is as much longer or shorter as what is drawn of it adds up to, which
+  leaves out a deletion's few hundred bases of other sequence
 
 `widerRegion(structures)` is the region that holds every variant that runs on
 past this one and that 1 haplotype in 20 or more has, or undefined where there
@@ -327,8 +333,8 @@ The rows say what is not as in the reference:
 - `no RHD`, `extra CYP2D6`, `2 extra DEFA1/DEFA1B/DEFA3`, or `has GSTT1` for a
   gene the reference lacks. A count follows where only some of a row have it.
   What a tenth or fewer have is left out
-- `extra KIR2DL3 (unclear in 1)` is one more in every haplotype of the row whose
-  number is settled, which that of 1 is not
+- `extra KIR2DL3 (unclear in 1 haplotype)` is one more in every haplotype of the
+  row whose number is settled, which that of 1 is not
 - `one fewer GSTT2B/GSTT2` is said where which of the two is left cannot be
   told: these haplotypes lack the stretch GSTT2B is on, and have GSTT2B
   annotated where GSTT2 is
@@ -338,14 +344,21 @@ The rows say what is not as in the reference:
 - `one gene fewer: C4A joined to C4B` is a deletion from inside one gene to
   inside the next, with nothing put in
 
-A variant's own line goes by where it lies, and says where annotations do not
-agree:
+A variant's own line goes by where it lies, and near copies are counted there as
+in the rows:
 
-- `removes this AMY1A, but another of the same name is in 190 of 245`, where a
-  near copy has the name. Of a replacement it is
-  `covers AMY1A and part of AMY2A, which all 69 annotated still have whole`. A
-  copy with under nine tenths of the coding sequence is not one they still have:
-  at GSTT2B a deletion `removes most of DDTL`
+- `removes 1 of the 2 GSTT2B/GSTT2` does not say which one is left, since its
+  annotation can have either name. `new sequence holds 2 AMY1A/AMY1B/AMY1C` is
+  the same of what an insertion brings, and has a gene's own name where nine in
+  ten carriers agree on it
+- `removes 2 of the 3 AMY1A/AMY1B/AMY1C and part of AMY2A, but 240 of 244 still have the whole coding sequence of AMY2A`
+  is a gene cut where it lies, whose rest the sequence beside it makes up. Of a
+  stretch with other sequence in its place it is `replaces`
+- `removes CCL3L3 and CCL4L2, but the number of CCL3L3 and CCL4L2 is unclear in 6 of 6`
+  has the number open, as the rows do
+- `removes most of the coding sequence of DDTL` is a gene the rows count as gone
+- `new sequence annotated with KIR3DL1 in 5 of 6` says nothing of the sixth,
+  whose annotation can have missed it
 - `445 of 453 still have DHRS4L2, elsewhere` is a gene most have outside the
   region
 - `still has GSTM1, in the new sequence` is a stretch replaced by another allele

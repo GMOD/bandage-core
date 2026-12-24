@@ -1,15 +1,17 @@
 import { hasGeneSymbol } from '../genes/geneNames'
-import { groupBy, pushAll } from '../util/groups'
+import { groupBy } from '../util/groups'
 import {
   HARDLY,
   WHOLLY,
   codingBp,
   codingShareIn,
+  eachOnce,
   genesOn,
   isWhollyIn,
   isWithin,
   overlapBp,
   shareIn,
+  sizeOf,
 } from './geneSpans'
 import { missedGenes } from './missedGenes'
 import { adds } from './structures'
@@ -25,15 +27,26 @@ import type {
 import type { Span } from './walkChanges'
 
 /**
- * How many haplotypes have a gene, out of how many: of those with a variant,
- * the ones with an annotation
+ * How many haplotypes have a gene in the sequence a variant puts in, out of how
+ * many: of those with the variant, the ones with an annotation
  *
  * @category Figures
  */
-export interface GeneCount {
-  name: string
+export interface InsertedCount {
+  // the gene, or all those of its group where fewer than nine in ten of them go
+  // by the same names there
+  names: string[]
   haplotypes: number
   outOf: number
+}
+
+/**
+ * And how many each of those that have it has
+ *
+ * @category Figures
+ */
+export interface InsertedCopies extends InsertedCount {
+  copies: number[]
 }
 
 /**
@@ -46,8 +59,8 @@ export interface GeneCount {
  * @category Figures
  */
 export interface InsertedGenes {
-  whole: GeneCount[]
-  partial: GeneCount[]
+  whole: InsertedCopies[]
+  partial: InsertedCount[]
 }
 
 /**
@@ -126,8 +139,6 @@ const tally = (names: readonly string[]) =>
   new Map(
     [...groupBy(names, name => name)].map(([name, all]) => [name, all.length]),
   )
-
-const sizeOf = (g: Span) => g.end - g.start
 
 // Where on a haplotype's contig the parts of a gene of the reference that it
 // has are, from the first to the last of those beside the longest and facing as
@@ -308,23 +319,77 @@ interface Group extends GeneGroup {
 // the BOLA2 that they have more of
 const ENOUGH = 10
 
-// Genes of one group, each place once: one copy can be annotated twice, as five of
-// a haplotype's eleven AMY1 are, or by two names, as NUTM2E and NUTM2B. The
-// shorter is kept, since a longer one can run over two
-function eachOnce(genes: readonly GeneModel[]) {
-  const kept: GeneModel[] = []
-  for (const gene of genes.toSorted((a, b) => sizeOf(a) - sizeOf(b))) {
-    if (
-      !kept.some(
-        g =>
-          g.strand * gene.strand >= 0 &&
-          overlapBp(g, gene) >= MOSTLY * sizeOf(g),
+// A haplotype with a variant that puts sequence in, and where
+interface Carrier extends Own {
+  stretch: ContigSpan
+}
+
+// The genes of a group a carrier has wholly in what it has put in. One annotated
+// with less than half of what it codes is another where the length says so, as in
+// a row: 43 of 129 with 94 kb more at AMY1, two repeats, have 315 of the 1536
+// bases of the second
+function wholeIn(
+  { names, unit }: Group,
+  { here, pieces, stretch }: Carrier,
+): GeneModel[] {
+  const all = eachOnce(
+    here.filter(g => names.includes(g.name) && isWhollyIn(g, stretch)),
+  )
+  return unit !== undefined &&
+    Math.abs(sizeOf(stretch) - all.length * unit) < unit / 2
+    ? all
+    : all.filter(g => !pieces.has(g))
+}
+
+// And those that run on out of it, or are only a piece
+function partlyIn(group: Group, carrier: Carrier): GeneModel[] {
+  const whole = new Set(wholeIn(group, carrier).map(g => g.name))
+  return eachOnce(
+    carrier.here.filter(
+      g =>
+        group.names.includes(g.name) &&
+        !whole.has(g.name) &&
+        hasExonIn(g, carrier.stretch),
+    ),
+  )
+}
+
+// How many of a variant's carriers have each gene in what it puts in: by name
+// where nearly all go by the same ones, and else by group, since annotations give
+// near copies each other's names
+function insertedCounts(
+  groups: readonly Group[],
+  carriers: readonly Carrier[],
+  genesIn: (group: Group, carrier: Carrier) => GeneModel[],
+): InsertedCopies[] {
+  return groups
+    .flatMap(group => {
+      const having = carriers
+        .map(carrier => genesIn(group, carrier).map(g => g.name))
+        .filter(names => names.length > 0)
+      const called = groupBy(having, names => names.toSorted().join())
+      const isNamed = [...called.values()].some(
+        alike => alike.length >= WHOLLY * having.length,
       )
-    ) {
-      kept.push(gene)
-    }
-  }
-  return kept.sort((a, b) => a.start - b.start)
+      return (
+        isNamed ? group.names.map(name => [name]) : [group.names]
+      ).flatMap(names => {
+        const copies = having
+          .map(theirs => theirs.filter(name => names.includes(name)).length)
+          .filter(n => n > 0)
+        return copies.length > 0
+          ? [
+              {
+                names,
+                haplotypes: copies.length,
+                outOf: carriers.length,
+                copies,
+              },
+            ]
+          : []
+      })
+    })
+    .sort((a, b) => b.haplotypes - a.haplotypes)
 }
 
 // How many genes of these names have an exon in a stretch
@@ -695,39 +760,20 @@ export function haplotypeGenes(
     })),
     byHaplotype,
     insertedGenes: variants.map(variant => {
-      const whole: string[] = []
-      const partial: string[] = []
-      const annotated = adds(variant)
-        ? variant.contigSpans.filter(({ haplotype }) => owns.has(haplotype))
+      const carriers = adds(variant)
+        ? variant.contigSpans.flatMap(stretch => {
+            const own = read.get(stretch.haplotype)
+            return own ? [{ stretch, ...own }] : []
+          })
         : []
-      for (const stretch of annotated) {
-        const { here, pieces } = owns.get(stretch.haplotype)!
-        const inside = new Set(
-          here
-            .filter(g => isWhollyIn(g, stretch) && !pieces.has(g))
-            .map(g => g.name),
-        )
-        pushAll(whole, inside)
-        pushAll(
-          partial,
-          new Set(
-            here
-              .filter(g => !inside.has(g.name) && hasExonIn(g, stretch))
-              .map(g => g.name),
-          ),
-        )
-      }
-      const counted = (names: readonly string[]) =>
-        [...tally(names)]
-          .map(([name, haplotypes]) => ({
-            name,
-            haplotypes,
-            outOf: annotated.length,
-          }))
-          .sort((a, b) => b.haplotypes - a.haplotypes)
-      return annotated.length === 0
+      return carriers.length === 0
         ? undefined
-        : { whole: counted(whole), partial: counted(partial) }
+        : {
+            whole: insertedCounts(groups, carriers, wholeIn),
+            partial: insertedCounts(groups, carriers, partlyIn).map(
+              ({ names, haplotypes, outOf }) => ({ names, haplotypes, outOf }),
+            ),
+          }
     }),
   }
 }

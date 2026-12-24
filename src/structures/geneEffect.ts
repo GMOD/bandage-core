@@ -5,6 +5,7 @@ import {
   WHOLLY,
   bpIn,
   codingShareIn,
+  eachOnce,
   isWhollyIn,
   isWithin,
   shareIn,
@@ -12,11 +13,24 @@ import {
 import { adds } from './structures'
 
 import type { GeneModel } from '../genes/genePins'
-import type { GeneCount, HaplotypeGenes, InsertedGenes } from './haplotypeGenes'
+import type {
+  GeneGroup,
+  HaplotypeGenes,
+  InsertedCopies,
+  InsertedCount,
+  InsertedGenes,
+} from './haplotypeGenes'
 import type { StructureVariant } from './structures'
 import type { Span } from './walkChanges'
 
 const MOST_NAMED = 4
+
+// How many haplotypes have a gene, out of how many
+interface GeneCount {
+  name: string
+  haplotypes: number
+  outOf: number
+}
 
 export const listed = (names: readonly string[], join = 'and') =>
   names.length > MOST_NAMED
@@ -27,7 +41,9 @@ export const listed = (names: readonly string[], join = 'and') =>
 
 // How many of a row's haplotypes what is said of the rest is not known of
 const unclearText = (unclear: number) =>
-  unclear > 0 ? ` (unclear in ${unclear})` : ''
+  unclear > 0
+    ? ` (unclear in ${unclear} ${unclear === 1 ? 'haplotype' : 'haplotypes'})`
+    : ''
 
 // Genes that some of `of` haplotypes have or lack, the most first
 function listedOf(genes: readonly (GeneCount & { unclear?: number })[]) {
@@ -53,12 +69,13 @@ const REACHES = {
   deletion: ['removes', 'part of'],
   // not `removes`: the new sequence may hold a copy of the gene, which
   // coordinates do not say
-  replacement: ['covers', 'part of'],
+  replacement: ['replaces', 'part of'],
   // not `breaks`: an end past a gene's stop codon leaves its protein whole
   inversion: ['turns round', 'ends inside'],
 } as const
 
-const isAll = (g: GeneCount) => g.haplotypes === g.outOf
+const isAll = (g: Pick<GeneCount, 'haplotypes' | 'outOf'>) =>
+  g.haplotypes === g.outOf
 // Up to which share of the carriers a gene is said only where there is nothing
 // else to say
 export const isOften = (g: Pick<GeneCount, 'haplotypes' | 'outOf'>) =>
@@ -97,6 +114,46 @@ function genesMet(variant: StructureVariant, genes: readonly GeneModel[]) {
   }
 }
 
+// A group in words, the reference's own first
+const MOST_IN_GROUP = 4
+export const groupText = (names: readonly string[]) =>
+  names.length > MOST_IN_GROUP
+    ? `${names.slice(0, 2).join('/')}/others`
+    : names.join('/')
+
+// How many, where it is not one: `2 `, or `1 or 2 ` where they differ
+function numberText(numbers: readonly number[]) {
+  const least = numbers.reduce((n, other) => Math.min(n, other), Infinity)
+  const most = numbers.reduce((n, other) => Math.max(n, other), 0)
+  return least === most
+    ? most === 1
+      ? ''
+      : `${most} `
+    : `${least} ${most === least + 1 ? 'or' : 'to'} ${most} `
+}
+
+// Genes a variant takes by where it lies: `A`, and of near copies, which
+// annotations give each other's names, how many: `2 of the 3 B/C/D`
+function takenOf(
+  genes: readonly GeneModel[],
+  nearCopies: Beside['nearCopies'],
+) {
+  const groupOf = (g: GeneModel) => nearCopies?.(g)
+  return [
+    ...genes.filter(g => !groupOf(g)).map(g => g.name),
+    ...[...groupBy(genes, groupOf)].flatMap(([group, all]) => {
+      if (!group) {
+        return []
+      }
+      const { names, referenceCopies: of } = group
+      const n = eachOnce(all).length
+      return [
+        `${n < of ? `${n} of the ${of}` : of === 2 ? 'both' : `all ${of}`} ${groupText(names)}`,
+      ]
+    }),
+  ]
+}
+
 const FEWER = 'one gene fewer: '
 
 // Whether a stretch of a gene is before or past all that it codes, so that what
@@ -112,6 +169,7 @@ const OFF_CODING = 'outside its coding sequence'
 function insertionEffect(
   variant: StructureVariant,
   genes: readonly GeneModel[],
+  { nearCopies, isHeld = () => false }: Beside,
 ) {
   const { start, end, copiedFrom, kind } = variant
   const { whole } = genesMet(variant, genes)
@@ -122,10 +180,13 @@ function insertionEffect(
   )
   const inIntron = inside.filter(g => !inExon.includes(g))
   const isOff = (g: GeneModel) => isOffCoding(g, start, end)
-  const copied = genes.filter(g => shareIn(g, copiedFrom) >= WHOLLY)
+  // annotations say what is in it, by the names the copies go by there
+  const copied = genes.filter(
+    g => shareIn(g, copiedFrom) >= WHOLLY && !isHeld(g),
+  )
   return [
     ...(whole.length > 0
-      ? [`in place of ${listed(whole.map(g => g.name))}`]
+      ? [`in place of ${listed(takenOf(whole, nearCopies))}`]
       : []),
     ...(copied.length > 0
       ? [
@@ -142,6 +203,17 @@ function insertionEffect(
   ]
 }
 
+interface StillHave {
+  // by the name of the gene, or of all it is counted with
+  here: GeneCount
+  elsewhere: GeneCount
+  unclear: number
+  // whether nearly all of those it is settled for, and most of them all, have
+  // none by their own sequence. That nothing whole is annotated does not say so:
+  // LPA is annotated short where it has more of its repeat
+  isGone: boolean
+}
+
 /** What else is known of the haplotypes with a variant */
 export interface Beside {
   // no haplotype with it has sequence put in as well, here or past the region,
@@ -150,132 +222,221 @@ export interface Beside {
   alone: boolean
   // the reference other variants of some of them put in elsewhere
   elsewhere: readonly Span[]
-  // how many of them have as many whole copies of a gene as the reference by
-  // their own annotations, where any has one, and how many of the rest have one
-  // elsewhere: two near copies can be told apart one way by where a deletion
-  // lies and the other by which of them is left
-  stillHave?:
-    | ((gene: GeneModel) => { here: GeneCount; elsewhere: GeneCount })
-    | undefined
+  // how many of them have a gene the reference has one of, as the rows count
+  // them, how many of the rest have one elsewhere, and of how many that is not
+  // known
+  stillHave?: ((gene: GeneModel) => StillHave) | undefined
+  // the group of a gene the reference has near copies of here. Which of them is
+  // left cannot be told by name, so they are counted, as the rows do: of the 209
+  // without GSTT2B's stretch 205 have GSTT2B annotated where GSTT2 is
+  nearCopies?: ((gene: GeneModel) => GeneGroup | undefined) | undefined
+  // whether annotations have a gene in the sequence it puts in
+  isHeld?: (gene: GeneModel) => boolean
 }
 
 // The genes a variant takes out, all of or an end, by where it lies that its
-// carriers' annotations still have
-export function stillThere(
+// carriers' annotations still have. Not of near copies, which are counted
+function stillThere(
   variant: StructureVariant,
   genes: readonly GeneModel[],
-  stillHave: Beside['stillHave'],
+  { stillHave, nearCopies }: Pick<Beside, 'stillHave' | 'nearCopies'>,
 ) {
   const { whole, cut, joined } = genesMet(variant, genes)
   return stillHave && variant.kind !== 'inversion'
-    ? [...whole, ...(joined ? [] : cut)].flatMap(gene => {
-        const { here, elsewhere } = stillHave(gene)
-        const isPart = cut.includes(gene)
-        // one with an end left may run on past the region
-        const had = isPart
-          ? { ...here, haplotypes: here.haplotypes + elsewhere.haplotypes }
-          : here
-        return isOften(had)
-          ? [{ gene, had, isPart, isHere: true }]
-          : isOften(elsewhere)
-            ? [{ gene, had: elsewhere, isPart, isHere: false }]
-            : []
-      })
+    ? [...whole, ...(joined ? [] : cut)]
+        .filter(gene => !nearCopies?.(gene))
+        .flatMap(gene => {
+          const { here, elsewhere, unclear } = stillHave(gene)
+          const isPart = cut.includes(gene)
+          // one with an end left may run on past the region
+          const had = isPart
+            ? { ...here, haplotypes: here.haplotypes + elsewhere.haplotypes }
+            : here
+          return isOften(had)
+            ? [{ gene, had, unclear, isPart, isHere: true }]
+            : isOften(elsewhere)
+              ? [{ gene, had: elsewhere, unclear, isPart, isHere: false }]
+              : []
+        })
     : []
+}
+
+// Who still have what a variant takes, by where it lies, of the `named` genes it
+// is said to: `240 of 244 still have the whole coding sequence of AMY2A`, `10 of 91 still have another`, and
+// of several, `331 of 332 still have A and B (unclear in 1 haplotype), 319 have
+// the whole coding sequence of C`
+function stillText(
+  still: ReturnType<typeof stillThere>,
+  { kind }: StructureVariant,
+  named: number,
+) {
+  const alike = [
+    ...groupBy(still, ({ had }) => `${had.haplotypes} ${had.outOf}`).values(),
+  ].sort(([a], [b]) => b!.had.haplotypes - a!.had.haplotypes)
+  const isDeleted = kind === 'deletion'
+  const isEach = alike.length === 1 && still.length === named
+  const anyPart = still.some(g => g.isPart)
+  const whatOf = (genes: typeof still) => {
+    const [first] = genes
+    return isEach && named === 1 && first!.had.name === first!.gene.name
+      ? anyPart
+        ? 'its whole coding sequence'
+        : isDeleted
+          ? 'another'
+          : 'it'
+      : isEach && named > 1 && !isDeleted
+        ? `${named === 2 ? 'both' : 'them'}${anyPart ? ' whole' : ''}`
+        : listed(
+            genes.map(
+              ({ had, isPart }) =>
+                `${isPart ? 'the whole coding sequence of ' : isDeleted ? 'another ' : ''}${had.name}`,
+            ),
+          )
+  }
+  return alike
+    .map((genes, i) => {
+      const { unclear } = genes[0]!
+      const { haplotypes: n, outOf } = genes[0]!.had
+      const isSame = i > 0 && outOf === alike[0]![0]!.had.outOf
+      const who = isSame
+        ? n
+        : n < outOf || outOf === 1
+          ? `${n} of ${outOf}`
+          : outOf === 2 && unclear === 0
+            ? 'both'
+            : `all ${outOf}`
+      return `${who} ${i === 0 ? 'still ' : ''}${n === 1 ? 'has' : 'have'} ${whatOf(genes)}${isSame ? '' : unclearText(unclear)}`
+    })
+    .join(', ')
 }
 
 // What a variant does to the reference's genes it meets
 export function geneEffect(
   variant: StructureVariant,
   genes: readonly GeneModel[],
-  { alone, elsewhere, stillHave }: Beside,
+  beside: Beside,
 ) {
+  const { alone, elsewhere, stillHave, nearCopies } = beside
   const { kind, start, end } = variant
   if (kind === 'insertion' || kind === 'duplication') {
-    return insertionEffect(variant, genes).join(', ') || undefined
+    return insertionEffect(variant, genes, beside).join(', ') || undefined
   }
   const { whole, around, cut, joined } = genesMet(variant, genes)
   const [all, part] = REACHES[kind]
   const holds = genes.filter(g => shareIn(g, variant.copiedFrom) >= WHOLLY)
-  const still = stillThere(variant, genes, stillHave)
+  const still = stillThere(variant, genes, beside)
+  const away = still.filter(g => !g.isHere)
   const back = stillHave
     ? []
     : whole.filter(g => shareIn(g, elsewhere) >= WHOLLY)
   const gone = whole.filter(
-    g => !back.includes(g) && !still.some(({ gene }) => gene === g),
+    g => !back.includes(g) && !away.some(({ gene }) => gene === g),
   )
-  const wholly = gone.length > 0 && `${all} ${listed(gone.map(g => g.name))}`
-  const cutOnly = cut.filter(g => !still.some(({ gene }) => gene === g))
+  // whether a stretch with other sequence in its place is known not to have a gene
+  // again: the one haplotype at NPHP1 with 2.7 kb for 301 kb has none of it
+  const isLost = (gene: GeneModel) =>
+    kind === 'replacement' &&
+    !nearCopies?.(gene) &&
+    (stillHave?.(gene).isGone ?? false)
+  const verbOf = (gene: GeneModel) => (isLost(gene) ? 'removes' : all)
+  const lost = gone.filter(isLost)
+  // the genes an inversion turns are those there, and none is fewer
+  const taken = takenOf(
+    gone.filter(g => !isLost(g)),
+    kind === 'inversion' ? undefined : nearCopies,
+  )
+  const cutOnly = cut.filter(g => !away.some(({ gene }) => gene === g))
   // where one end of an inversion lies in a gene, that is where it ends
   const endsOff = (g: GeneModel) =>
     kind === 'inversion' && isOffCoding(g, g.start < start ? start : end)
-  // `most of` where the rows count the gene as gone
+  // where the rows count the gene as gone
   const partOf = (g: GeneModel) =>
     kind === 'deletion' && codingShareIn(g, variant.deletedSpans) > 1 / 2
-      ? 'most of'
+      ? 'most of the coding sequence of'
       : part
-  const partly =
-    kind === 'deletion' && joined
-      ? `${whole.length > 0 || !alone ? '' : FEWER}joins ${joined[0]} to ${joined[1]}`
-      : [...groupBy(cutOnly, g => `${partOf(g)} ${endsOff(g)}`).values()]
-          .map(
-            found =>
-              `${partOf(found[0]!)} ${listed(found.map(g => g.name))}${endsOff(found[0]!) ? `, ${OFF_CODING}` : ''}`,
-          )
-          .join(' and ')
-  const apart = kind === 'inversion' || (kind === 'deletion' && joined)
-  // a copy that is left can go by the name of the one a deletion takes out
-  const byName = kind === 'deletion' ? still.filter(g => g.isHere) : []
-  const [only] = byName
-  const byNameText =
-    only &&
-    (byName.length === 1
-      ? `removes ${only.isPart ? 'part of ' : ''}this ${only.gene.name}, but ${only.isPart ? 'a whole one' : 'another'} of the same name is in ${only.had.haplotypes} of ${only.had.outOf}`
-      : `removes ${listed(byName.map(g => `${g.isPart ? 'part of ' : ''}${g.gene.name}`))}, but others of the same names are in ${
-          new Set(byName.map(g => g.had.haplotypes)).size === 1
-            ? only.had.haplotypes
-            : listed(byName.map(g => `${g.had.haplotypes}`))
-        } of ${only.had.outOf}`)
-  const outright = apart
-    ? [wholly, partly]
-    : [
-        wholly && partly
-          ? `${wholly} and ${partly}`
-          : wholly || (partly && `${all} ${partly}`),
+  const isJoined = kind === 'deletion' && joined !== undefined
+  const partly = isJoined
+    ? [
+        `${whole.length > 0 || !alone ? '' : FEWER}joins ${joined[0]} to ${joined[1]}`,
       ]
+    : [...groupBy(cutOnly, g => `${partOf(g)} ${endsOff(g)}`).values()].map(
+        found =>
+          `${partOf(found[0]!)} ${listed(found.map(g => g.name))}${endsOff(found[0]!) ? `, ${OFF_CODING}` : ''}`,
+      )
+  const outright =
+    isJoined || kind === 'inversion'
+      ? [
+          ...(taken.length > 0 ? [`${all} ${listed(taken)}`] : []),
+          ...(partly.length > 0 ? [partly.join(' and ')] : []),
+        ].join(', ')
+      : taken.length + partly.length > 0
+        ? `${all} ${
+            taken.length + partly.length > MOST_NAMED && taken.length > 0
+              ? [listed(taken), ...partly].join(', and ')
+              : listed([...taken, ...partly])
+          }`
+        : ''
+  // by a copy put in elsewhere, or a near one the reference has none of here
+  const has = stillText(
+    still.filter(g => g.isHere),
+    variant,
+    taken.length + (isJoined ? 0 : cutOnly.length),
+  )
+  // a near copy with its name can be all that is annotated, as of HSPA6
+  const untold =
+    stillHave && kind !== 'inversion'
+      ? [...gone, ...(isJoined ? [] : cutOnly)].flatMap(gene => {
+          const { here, unclear } = stillHave(gene)
+          return !nearCopies?.(gene) &&
+            !still.some(g => g.gene === gene) &&
+            unclear > here.outOf
+            ? [
+                {
+                  name: gene.name,
+                  of: `${unclear} of ${unclear + here.outOf}`,
+                },
+              ]
+            : []
+        })
+      : []
+  const unknown = [...groupBy(untold, ({ of }) => of)].map(
+    ([of, those]) =>
+      `the number of ${listed(those.map(({ name }) => name))} is unclear in ${of}`,
+  )
+  const but = [...(has ? [has] : []), ...unknown].join(', and ')
   return (
     [
-      ...outright,
+      lost.length > 0 && `removes ${listed(lost.map(g => g.name))}`,
+      `${outright}${but ? `, but ${but}` : ''}`,
       back.length > 0 &&
         `${all} ${listed(back.map(g => g.name))}, which some have elsewhere`,
-      byNameText,
       ...[
         ...groupBy(
-          still.filter(g => !byName.includes(g)),
+          away,
           g =>
-            g.isHere
-              ? `${g.had.haplotypes}`
-              : `elsewhere ${g.isPart} ${g.had.haplotypes}`,
+            `${g.isPart} ${g.had.haplotypes} ${g.had.outOf} ${verbOf(g.gene)}`,
         ).values(),
       ].map(alike => {
-        const { had, isHere, isPart } = alike[0]!
+        const { had, isPart, unclear } = alike[0]!
         const names = listed(alike.map(({ gene }) => gene.name))
-        const met = `${isPart ? `${part} ` : ''}${names}`
-        return isHere
-          ? `covers ${listed(
-              alike.map(g => `${g.isPart ? `${part} ` : ''}${g.gene.name}`),
-            )}, which ${isAll(had) && had.outOf > 1 ? `all ${had.outOf} annotated still have` : haveOf(had, 'still ')}${alike.some(g => g.isPart) ? ' whole' : ''}`
-          : // not `removes`: the copy beside the region is what most have
-            isMost(had)
+        // not `removes`: the copy beside the region is what most have
+        return `${
+          isMost(had)
             ? `${haveOf(had, 'still ')} ${names}, elsewhere`
-            : `${all} ${met}, which ${haveOf(had)} elsewhere`
+            : `${verbOf(alike[0]!.gene)} ${isPart ? `${part} ` : ''}${names}, which ${haveOf(had)} elsewhere`
+        }${unclearText(unclear)}`
       }),
-      ...around.map(({ name, exons }) => {
+      ...around.map(gene => {
+        const { name, exons } = gene
+        const verb = verbOf(gene)
         const met = exons.filter(e => e.start < end && start < e.end)
-        const inPart = met.some(e => e.start < start || end < e.end)
+        const inPart = met.filter(e => e.start < start || end < e.end).length
+        const inAll = met.length - inPart
         return met.length === 0
           ? `in an intron of ${name}`
-          : `${all} ${inPart ? 'all or part of ' : ''}${met.length} of ${exons.length} exons of ${name}`
+          : inAll === 0
+            ? `${verb} part of ${inPart} of the ${exons.length} exons of ${name}`
+            : `${verb} ${inAll} of the ${exons.length} exons of ${name}${inPart > 0 ? ` and part of ${inPart === 1 ? 'another' : `${inPart} more`}` : ''}`
       }),
       // annotations say what the new sequence holds
       !stillHave &&
@@ -287,43 +448,82 @@ export function geneEffect(
   )
 }
 
-// Whether every annotated carrier has, in the new sequence, each gene the
-// variant covers: a stretch replaced by another allele of itself, which loses
-// none
+// Whether every annotated carrier has, in the new sequence, as many of each gene
+// as the variant covers: a stretch replaced by another allele of itself, which
+// loses none
 export function keepsGenes(
   variant: StructureVariant,
   genes: readonly GeneModel[],
   inserted: InsertedGenes,
 ) {
   const { whole, cut, around } = genesMet(variant, genes)
-  const kept = whole.map(g => g.name)
+  const covered = groupBy(whole, g =>
+    inserted.whole.find(({ names }) => names.includes(g.name)),
+  )
   return variant.kind === 'replacement' &&
     cut.length + around.length === 0 &&
-    kept.length > 0 &&
-    kept.every(name => inserted.whole.some(g => g.name === name && isAll(g)))
-    ? `still has ${listed(kept)}, in the new sequence`
+    whole.length > 0 &&
+    // and nothing more, as five DEFA1 where one was
+    inserted.whole.every(held => covered.has(held) || !isOften(held)) &&
+    [...covered].every(
+      ([held, all]) =>
+        held &&
+        isAll(held) &&
+        held.copies.every(n => n === eachOnce(all).length),
+    )
+    ? `still has ${listed([...covered.keys()].flatMap(held => (held ? [heldText(held)] : [])))}, in the new sequence`
     : undefined
 }
+
+// `A`, `2 A`, `one A/B` or `1 to 3 A/B`
+const heldText = ({ names, copies }: InsertedCopies) =>
+  `${numberText(copies) || (names.length > 1 ? 'one ' : '')}${groupText(names)}`
 
 // What the sequence a variant puts in holds, by its carriers' annotations. Where
 // only some have a gene annotated in it the others can have it too, their
 // sequence being the same
 export function insertedText({ whole, partial }: InsertedGenes) {
-  const said = (genes: readonly GeneCount[], part = '') => {
+  const said = <T extends InsertedCount>(
+    genes: readonly T[],
+    nameOf: (g: T) => string,
+    part = '',
+  ) => {
     const often = genes.filter(isOften)
     const named = often.length > 0 ? often : genes
     const all = named.filter(isAll)
-    return `new sequence ${all.length < named.length ? 'annotated with' : 'holds'} ${part}${[
-      ...(all.length > 0 ? [listed(all.map(g => g.name))] : []),
-      ...(all.length < named.length
-        ? [listedOf(named.filter(g => !isAll(g)))]
+    const some = named.filter(g => !isAll(g))
+    return `new sequence ${[
+      ...(all.length > 0 ? [`holds ${part}${listed(all.map(nameOf))}`] : []),
+      ...(some.length > 0
+        ? [
+            `${all.length > 0 ? 'and is ' : ''}annotated with ${part}${listedOf(
+              some.map(g => ({
+                name: nameOf(g),
+                haplotypes: g.haplotypes,
+                outOf: g.outOf,
+              })),
+            )}`,
+          ]
         : []),
     ].join(', ')}`
   }
+  // the number nearly all have, where a few have a copy missed or one more
+  const nearly = whole.map(g => {
+    const alike = [...groupBy(g.copies, n => n).values()].find(
+      same => same.length >= WHOLLY * g.outOf,
+    )
+    return alike
+      ? {
+          ...g,
+          haplotypes: g.copies.filter(n => n >= alike[0]!).length,
+          copies: alike,
+        }
+      : g
+  })
   return whole.some(isOften) || (whole.length > 0 && !partial.some(isOften))
-    ? said(whole)
+    ? said(nearly, heldText)
     : partial.length > 0
-      ? said(partial, 'part of ')
+      ? said(partial, ({ names }) => groupText(names), 'part of ')
       : 'no exon of a named gene in the new sequence'
 }
 
@@ -344,13 +544,6 @@ export interface Gained {
   // how many of those with none here have one elsewhere
   elsewhere: number
 }
-
-// A group in words, the reference's own first
-const MOST_IN_GROUP = 4
-export const groupText = (names: readonly string[]) =>
-  names.length > MOST_IN_GROUP
-    ? `${names.slice(0, 2).join('/')}/others`
-    : names.join('/')
 
 const unclearNumbers = (groups: readonly (readonly string[])[]) =>
   groups.length > 0
@@ -455,17 +648,6 @@ function gainedByPosition(
       elsewhere: 0,
     }
   })
-}
-
-// How many, where it is not one: `2 `, or `1 or 2 ` where they differ
-function numberText(numbers: readonly number[]) {
-  const least = numbers.reduce((n, other) => Math.min(n, other), Infinity)
-  const most = numbers.reduce((n, other) => Math.max(n, other), 0)
-  return least === most
-    ? most === 1
-      ? ''
-      : `${most} `
-    : `${least} ${most === least + 1 ? 'or' : 'to'} ${most} `
 }
 
 const inWords = (word: string) => (word === 'fewer' ? 'one fewer' : word)
@@ -600,7 +782,7 @@ export function unsettledGenes(
   const partial = isLonger
     ? [...new Set(own.flatMap(g => [...g.insertedPartial]))]
         .map(name => ({
-          name,
+          names: [name],
           haplotypes: own.filter(g => g.insertedPartial.has(name)).length,
           outOf: own.length,
         }))
@@ -609,7 +791,7 @@ export function unsettledGenes(
   const unclear = (known?.groups ?? []).filter(
     ({ names }, i) =>
       2 * own.filter(g => g.groups[i]!.copies === undefined).length >
-        own.length && !partial.some(({ name }) => names.includes(name)),
+        own.length && !partial.some(g => names.includes(g.names[0]!)),
   )
   return [
     ...(partial.length > 0 ? [insertedText({ whole: [], partial })] : []),

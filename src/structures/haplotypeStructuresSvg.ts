@@ -8,18 +8,19 @@ import { copyLines } from './copyNumbers'
 import {
   geneEffect,
   genesTogether,
+  groupText,
   insertedText,
+  isOften,
   keepsGenes,
-  stillThere,
   unsettledGenes,
 } from './geneEffect'
-import { genesOn, isWithin, overlapBp } from './geneSpans'
+import { WHOLLY, genesOn, isWhollyIn, isWithin, overlapBp } from './geneSpans'
 import { adds, netBp, widerRegion } from './structures'
 
 import type { El } from '../el'
 import type { GeneModel } from '../genes/genePins'
 import type { Beside } from './geneEffect'
-import type { HaplotypeGenes, InsertedGenes } from './haplotypeGenes'
+import type { HaplotypeGenes, InsertedGenes, OwnGenes } from './haplotypeGenes'
 import type {
   VariantCombination,
   HaplotypeStructures,
@@ -57,8 +58,11 @@ const LEAST_WIDTH = 640
 const MOST_NAMED = 2
 // room for a gene's name in 12 px italics
 const GENE_CHAR_PX = 7
-// room for a character of the words beside a row, in 12 px
+// room for a character of words in 12 px, and how much more a capital takes, of
+// which the names of genes are made
 const WORDS_CHAR_PX = 6.6
+const CAPITAL_PX = 1.9
+const WIDE_CAPITAL_PX = 4.2
 
 const cuts = ({ kind }: Pick<StructureVariant, 'kind'>) => kind === 'deletion'
 const swaps = ({ kind }: Pick<StructureVariant, 'kind'>) =>
@@ -86,15 +90,22 @@ const text = (
 
 const bold = { 'font-weight': 700 }
 
+const NOT_IN_GRAPH = 'is not in this graph'
+const ANNOTATED_WITH = 'annotated with'
+
+const wordsPx = (words: string) =>
+  words.length * WORDS_CHAR_PX +
+  (words.match(/[A-LN-VX-Z]/g)?.length ?? 0) * CAPITAL_PX +
+  (words.match(/[MW]/g)?.length ?? 0) * WIDE_CAPITAL_PX
+
 // Words in lines of at most `width` px, a count and what it is of on one
 function wrapped(words: string, width: number) {
-  const most = Math.floor(width / WORDS_CHAR_PX)
   const lines: string[] = []
   for (const word of words
     .replaceAll(/(\d+) of (\d+)/g, '$1\u00A0of\u00A0$2')
     .split(' ')) {
     const last = lines.at(-1)
-    if (last !== undefined && last.length + 1 + word.length <= most) {
+    if (last !== undefined && wordsPx(`${last} ${word}`) <= width) {
       lines[lines.length - 1] = `${last} ${word}`
     } else {
       lines.push(word)
@@ -110,16 +121,26 @@ const counted = (n: number, one: string, more = `${one}s`) =>
 // how that differs: 181 kb at NPHP1 may be the reference's own turned round
 const isUnseen = (v: StructureVariant) => 2 * v.missingBp > v.insertedBp
 
-// `94.2 kb missing, 94.1 kb extra`, of variants that leave a haplotype about as
-// long as it was, which its length alone would have as nothing changed
-function balanceText(held: readonly StructureVariant[]) {
+// What variants take out and put in, as they are drawn. A deletion of 75.1 kb with
+// 0.9 kb in its place is said to be of 75.1 kb, so its row is as much shorter: a
+// reader adds up what is there
+function drawnBp(held: readonly StructureVariant[], belowBp: number) {
   const sum = (of: (v: StructureVariant) => number) =>
-    held.reduce((bp, v) => bp + of(v), 0)
+    held.reduce((bp, v) => bp + (of(v) >= belowBp ? of(v) : 0), 0)
   const missing = sum(v => v.deletedBp)
   const extra = sum(v => v.insertedBp)
-  const turned = sum(v => (turns(v) ? v.end - v.start : 0))
-  return 2 * Math.abs(extra - missing) < Math.max(missing, extra) ||
-    missing + extra === 0
+  return { missing, extra, net: extra - missing }
+}
+
+// `94.2 kb missing, 94.1 kb extra`, of variants that leave a haplotype about as
+// long as it was, which its length alone would have as nothing changed
+function balanceText(held: readonly StructureVariant[], belowBp: number) {
+  const { missing, extra, net } = drawnBp(held, belowBp)
+  const turned = held.reduce(
+    (bp, v) => bp + (turns(v) ? v.end - v.start : 0),
+    0,
+  )
+  return 2 * Math.abs(net) < Math.max(missing, extra) || missing + extra === 0
     ? [
         ...(missing > 0 ? [`${formatBp(missing)} missing`] : []),
         ...(extra > 0 ? [`${formatBp(extra)} extra`] : []),
@@ -128,7 +149,162 @@ function balanceText(held: readonly StructureVariant[]) {
     : ''
 }
 
-const countOf = (n: number) => (n === 0 ? 'none' : `${n}`)
+// How far from the reference's length a haplotype may be, by the length of one of
+// its variants, for the others to make up for it
+const UNBALANCED = 1 / 10
+
+// How many of those with a variant have as much put back or taken out by their
+// others, which the variant's own length does not say: of the 245 at AMY1 with
+// 94 kb missing, 186 have as much extra beside it. Not the 144 at GSTT1 with
+// 54 kb extra and 37 kb missing
+function balancedText(v: StructureVariant, s: HaplotypeStructures) {
+  const index = s.variants.indexOf(v)
+  const netOf = (held: readonly StructureVariant[]) =>
+    Math.abs(drawnBp(held, s.belowBp).net)
+  const size = netOf([v])
+  const balanced = s.combinations
+    .filter(
+      ({ variantIndexes: held }) =>
+        held.includes(index) &&
+        netOf(held.map(i => s.variants[i]!)) <
+          Math.max(s.belowBp, UNBALANCED * size),
+    )
+    .reduce((n, { haplotypes }) => n + haplotypes, 0)
+  const all = v.haplotypes
+  return size >= s.belowBp && isOften({ haplotypes: balanced, outOf: all })
+    ? `length cancelled out by other variants in ${balanced === all && all > 1 ? `all ${all}` : `${balanced} of ${all}`}`
+    : ''
+}
+
+// How near two variants of the same words are drawn for them to look like one
+const ALIKE_PX = 6
+
+interface Lettered {
+  letter: string
+  // what it is that the others that look like it are not
+  apart: string
+}
+
+// The variants that look the same as another, kind, length and place, each with
+// a letter: AMY1 has two kinds of 94.1 kb put in at one place, one with 19.1 kb
+// of the reference's own sequence in it and one with none, and both hold two
+// genes
+function letteredOf(
+  variants: readonly StructureVariant[],
+  { at }: Scale,
+  s: HaplotypeStructures,
+  reference: string,
+) {
+  const alike: StructureVariant[][] = []
+  for (const v of variants) {
+    const near = alike.find(
+      ([first]) =>
+        structureVariantText(first!) === structureVariantText(v) &&
+        Math.abs(at(first!.start) - at(v.start)) < ALIKE_PX &&
+        Math.abs(at(first!.end) - at(v.end)) < ALIKE_PX,
+    )
+    if (near) {
+      near.push(v)
+    } else {
+      alike.push([v])
+    }
+  }
+  return new Map(
+    alike
+      .filter(all => all.length > 1)
+      .flatMap(all => all.map(v => ({ v, all })))
+      .map(({ v, all }, i): [StructureVariant, Lettered] => [
+        v,
+        {
+          letter: String.fromCodePoint(65 + i),
+          apart: apartText(v, all, s, reference),
+        },
+      ]),
+  )
+}
+
+const copiedBp = ({ copiedFrom }: StructureVariant) =>
+  copiedFrom.reduce((bp, { start, end }) => bp + end - start, 0)
+
+// What tells a variant from those that look like it, which is what they are two
+// variants by: where it is, how long, or how much of the reference it puts in
+// again, and which
+function apartText(
+  v: StructureVariant,
+  alike: readonly StructureVariant[],
+  { refName, belowBp }: HaplotypeStructures,
+  reference: string,
+) {
+  const differ = (of: (v: StructureVariant) => number) =>
+    alike.some(other => Math.abs(of(other) - of(v)) >= belowBp)
+  const contig = refName.split('#').at(-1)
+  const longest = v.copiedFrom.toSorted(
+    (a, b) => b.end - b.start - (a.end - a.start),
+  )[0]
+  return differ(({ start }) => start) || differ(({ end }) => end)
+    ? `${adds(v) && !swaps(v) ? 'goes in' : 'starts'} at ${contig}:${groupDigits(v.start + 1)}`
+    : differ(netBp)
+      ? `${groupDigits(Math.max(v.insertedBp, v.deletedBp))} bp`
+      : !longest
+        ? `none of it aligned to ${reference} in this graph`
+        : `${formatBp(copiedBp(v))} of it aligned to ${reference} in this graph${
+            differ(copiedBp)
+              ? ''
+              : `, at ${contig}:${groupDigits(longest.start + 1)}`
+          }`
+}
+
+// How many of a variant's annotated carriers still have a gene. As the rows count
+// it where the reference has one, if what is annotated of it is whole: of the 245
+// with 94 kb of AMY2A and AMY1 missing 47 have no AMY2A annotated, and 42 of those
+// have its sequence. Else by annotation alone
+function stillHaveOf(
+  gene: GeneModel,
+  known: readonly OwnGenes[],
+  genes: readonly GeneModel[],
+  region: HaplotypeStructures,
+  haplotypeGenes: HaplotypeGenes | undefined,
+) {
+  const { name } = gene
+  const usual = genes.filter(g => g.name === name).length
+  const wholeOf = ({ counts, truncatedCounts }: OwnGenes) =>
+    (counts.get(name) ?? 0) - (truncatedCounts.get(name) ?? 0)
+  const annotated = known.filter(({ counts }) => counts.has(name))
+  const i = haplotypeGenes?.groups.findIndex(g => g.names.includes(name)) ?? -1
+  const group = haplotypeGenes?.groups[i]
+  const isOne = group?.referenceCopies === 1 && isWhollyIn(gene, region)
+  const copies = isOne ? known.flatMap(own => own.groups[i]!.copies ?? []) : []
+  const isCounted =
+    isOne &&
+    annotated.filter(own => wholeOf(own) > 0).length >=
+      WHOLLY * annotated.length
+  const settled = known.flatMap(own => {
+    const n = isCounted ? own.groups[i]!.copies : wholeOf(own)
+    return n === undefined ? [] : [{ own, has: n >= (isCounted ? 1 : usual) }]
+  })
+  const outOf = settled.length
+  const without = settled.filter(({ has }) => !has)
+  return {
+    here: {
+      name: isCounted ? groupText(group.names) : name,
+      haplotypes: outOf - without.length,
+      outOf,
+    },
+    elsewhere: {
+      name,
+      haplotypes: without.filter(({ own }) => own.outsideRegion.has(name))
+        .length,
+      outOf,
+    },
+    unclear: known.length - outOf,
+    isGone:
+      2 * copies.length > known.length &&
+      !isOften({
+        haplotypes: copies.filter(n => n > 0).length,
+        outOf: copies.length,
+      }),
+  }
+}
 
 // Whether all of the region is turned round, in an inversion that ends past it
 const isAround = (
@@ -147,7 +323,7 @@ export function structureVariantText(v: StructureVariant) {
   return v.kind === 'replacement'
     ? own === lost
       ? isUnseen(v)
-        ? `${lost} replaced by as much`
+        ? `${lost} replaced by as much new sequence`
         : `replaced by a different ${own}`
       : `${lost} replaced by ${own}`
     : `${v.kind}, ${adds(v) ? own : cuts(v) ? lost : formatBp(v.end - v.start)}`
@@ -158,9 +334,10 @@ function variantLines(
   genes: readonly GeneModel[],
   inserted: InsertedGenes | undefined,
   beside: Beside,
-  { start, end, belowBp }: HaplotypeStructures,
-  reference: string,
+  s: HaplotypeStructures,
 ) {
+  const { start, end, belowBp } = s
+  const balanced = balancedText(v, s)
   const kept = inserted && keepsGenes(v, genes, inserted)
   // the genes in an inversion of all of the region are those of any other row
   const effect =
@@ -172,14 +349,12 @@ function variantLines(
       ? [insertedText(inserted)]
       : []),
     ...(v.missingBp >= belowBp
-      ? [`${formatBp(v.missingBp)} of the new sequence is not in this graph`]
+      ? [`${formatBp(v.missingBp)} of the new sequence ${NOT_IN_GRAPH}`]
       : []),
-    ...(isWithin(v, { start, end }) ? [] : ['runs on past the region']),
-    ...(v.netChangedHaplotypes === undefined
+    ...(isWithin(v, { start, end })
       ? []
-      : [
-          `${countOf(v.netChangedHaplotypes)} of them ${v.netChangedHaplotypes === 1 ? 'ends' : 'end'} up ${netBp(v) < 0 ? 'shorter' : 'longer'} than ${reference} overall`,
-        ]),
+      : ['the variant runs on past the region']),
+    ...(balanced ? [balanced] : []),
   ]
 }
 
@@ -188,6 +363,9 @@ interface Scale {
   x0: number
   x1: number
 }
+
+const letterText = (found: Lettered | undefined) =>
+  found ? ` (${found.letter})` : ''
 
 const insertedAt = (x: number, y: number) =>
   el('path', { d: `M${x} ${y}l5 8h-10Z`, fill: INSERTED })
@@ -278,6 +456,7 @@ function rowMarks(
   y: number,
   scale: Scale,
   s: HaplotypeStructures,
+  lettered: ReadonlyMap<StructureVariant, Lettered>,
 ) {
   const { x0, x1 } = scale
   const taken = variants.filter(isPoint).map(v => {
@@ -288,7 +467,7 @@ function rowMarks(
     .filter(adds)
     .sort((a, b) => a.start - b.start)
     .map(v => {
-      const words = `${swaps(v) ? 'now ' : '+'}${formatBp(v.insertedBp)}`
+      const words = `${swaps(v) ? 'now ' : '+'}${formatBp(v.insertedBp)}${letterText(lettered.get(v))}`
       const wide = labelWidth(words)
       const mid = midOf(v, scale)
       const under = Math.max(x0, Math.min(x1 - wide, mid - wide / 2))
@@ -447,7 +626,7 @@ function figureOf(
       'inversionEnd',
       'an inversion ends inside it (a wider region may count them)',
     ],
-    ['unaligned', 'they have sequence here that the graph lacks'],
+    ['unaligned', 'the graph lacks what they have in place of the region'],
   ].flatMap(([because, words]) => {
     const n = s.notCounted.filter(other => other.because === because).length
     return n > 0 ? [`${n === left ? '' : `${n} `}as ${words}`] : []
@@ -577,7 +756,25 @@ function figureOf(
       },
       genes,
     )
-  const described = (v: StructureVariant, row?: VariantCombination) => {
+  // the group of a gene the reference has near copies of in the region
+  const nearCopies = (gene: GeneModel) =>
+    isWhollyIn(gene, s)
+      ? haplotypeGenes?.groups.find(
+          ({ names, referenceCopies }) =>
+            referenceCopies > 1 && names.includes(gene.name),
+        )
+      : undefined
+  const rows = isTold ? s.combinations.slice(0, MOST_ROWS) : []
+  const oneEach = s.combinations.every(row => row.variantIndexes.length < 2)
+  const listed = isTold && !oneEach ? s.variants.slice(0, MOST_ROWS) : []
+  const drawn = [
+    ...new Set([
+      ...listed,
+      ...rows.flatMap(row => row.variantIndexes.map(i => s.variants[i]!)),
+    ]),
+  ]
+  const lettered = letteredOf(drawn, scale, s, reference)
+  const described = (v: StructureVariant) => {
     const index = s.variants.indexOf(v)
     const having = s.combinations.filter(({ variantIndexes }) =>
       variantIndexes.includes(index),
@@ -591,43 +788,32 @@ function figureOf(
     )
     const stillHave =
       known.length > 0
-        ? ({ name }: GeneModel) => {
-            const usual = genes.filter(g => g.name === name).length
-            const less = known.filter(
-              ({ counts, truncatedCounts }) =>
-                (counts.get(name) ?? 0) - (truncatedCounts.get(name) ?? 0) <
-                usual,
-            )
-            const outOf = known.length
-            return {
-              here: { name, haplotypes: outOf - less.length, outOf },
-              elsewhere: {
-                name,
-                haplotypes: less.filter(g => g.outsideRegion.has(name)).length,
-                outOf,
-              },
-            }
-          }
+        ? (gene: GeneModel) =>
+            stillHaveOf(gene, known, genes, s, haplotypeGenes)
         : undefined
+    const inserted = haplotypeGenes?.insertedGenes[index]
     const said = variantLines(
       v,
       genes,
-      haplotypeGenes?.insertedGenes[index],
+      inserted,
       {
         alone: others.length === 0 && isWithin(v, s),
         elsewhere: [...new Set(others)].flatMap(other => other.copiedFrom),
         stillHave,
+        nearCopies,
+        isHeld: gene =>
+          (inserted?.whole ?? []).some(
+            held =>
+              isOften(held) &&
+              (nearCopies(gene)?.names ?? [gene.name]).some(name =>
+                held.names.includes(name),
+              ),
+          ),
       },
       s,
-      reference,
     )
-    // where this is the haplotypes' only row, what their annotations lack
-    // instead of a gene it covers
-    const instead =
-      row && stillThere(v, genes, stillHave).some(g => g.isHere && !g.isPart)
-        ? together(row)
-        : ''
-    const { marks, lines } = rowMarks([v], y, scale, s)
+    const alike = lettered.get(v)
+    const { marks, lines } = rowMarks([v], y, scale, s, lettered)
     const names = v.haplotypeNames.map(haplotypeName)
     out.push(
       marks,
@@ -637,19 +823,17 @@ function figureOf(
         y,
         isAround(v, s)
           ? 'all of the region turned round'
-          : structureVariantText(v),
+          : `${structureVariantText(v)}${letterText(alike)}`,
         bold,
       ),
     )
     beside(
-      [...said, ...(instead ? [instead] : [])],
+      [...(alike ? [alike.apart] : []), ...said],
       lines,
       namesUnder(names).length,
     )
   }
 
-  const rows = isTold ? s.combinations.slice(0, MOST_ROWS) : []
-  const oneEach = s.combinations.every(row => row.variantIndexes.length < 2)
   if (isTold) {
     heading(
       'Haplotypes',
@@ -661,17 +845,17 @@ function figureOf(
     const [only] = held
     out.push(bar())
     if (oneEach && only) {
-      described(only, row)
+      described(only)
     } else {
-      const net = held.reduce((sum, v) => sum + netBp(v), 0)
+      const { net } = drawnBp(held, s.belowBp)
       const words =
         together(row) ||
         (held.length > 0
           ? unsettledGenes(row.haplotypeNames, haplotypeGenes, net >= s.belowBp)
           : '')
-      const balance = balanceText(held)
+      const balance = balanceText(held, s.belowBp)
       const names = row.haplotypeNames.map(haplotypeName)
-      const { marks, lines } = rowMarks(held, y, scale, s)
+      const { marks, lines } = rowMarks(held, y, scale, s, lettered)
       out.push(
         marks,
         count(row.haplotypes, names),
@@ -693,7 +877,6 @@ function figureOf(
       )
     }
   }
-  const listed = isTold && !oneEach ? s.variants.slice(0, MOST_ROWS) : []
   if (listed.length > 0) {
     y += 10
     heading('Variants', 'each with all the haplotypes that have it')
@@ -705,10 +888,6 @@ function figureOf(
 
   const bandEnd = y - 12
   y += 8
-  const drawn = [
-    ...listed,
-    ...rows.flatMap(row => row.variantIndexes.map(i => s.variants[i]!)),
-  ]
   const any = (test: (v: StructureVariant) => boolean) => drawn.some(test)
   const swatch = { y: y - BAR / 2, width: 24, height: BAR }
   const key: { name: string; mark: (x: number) => El }[] = [
@@ -783,17 +962,27 @@ function figureOf(
       : []),
     ...(left > 0
       ? [
-          `${counted(left, 'haplotype')} ${isTold ? 'left out of every count' : 'cannot be followed'}: ${left === 1 ? 'its contig breaks off, leaves without crossing, comes back, or has' : 'their contigs break off, leave without crossing, come back, or have'} sequence this graph lacks.`,
+          `${counted(left, 'haplotype')} ${isTold ? 'left out of every count' : 'cannot be followed'}: ${left === 1 ? 'its contig breaks off, leaves without crossing, comes back, or has' : 'their contigs break off, leave without crossing, come back, or have'} sequence this graph lacks in place of the region.`,
         ]
       : []),
     ...(any(v => !isWithin(v, s))
       ? [
-          `What runs on past the region may be put back beyond it, which a wider region would show${wider ? `: ${contig}:${groupDigits(wider.start + 1)}-${groupDigits(wider.end)} for what 1 in 20 or more have` : ''}.`,
+          `A variant that runs on past the region may be balanced by another beyond it, which a wider region would show${wider ? `. ${contig}:${groupDigits(wider.start + 1)}-${groupDigits(wider.end)} holds all of those that 1 haplotype in 20 or more has` : ''}.`,
         ]
       : []),
     ...(any(v => v.kind === 'duplication') && any(v => v.kind === 'insertion')
       ? [
           `A duplication is ${reference}'s own sequence again. An insertion is mostly sequence the graph has nowhere on ${reference}, though it can be a near copy.`,
+        ]
+      : []),
+    ...(byHaplotype && allWords.some(line => line.endsWith(NOT_IN_GRAPH))
+      ? [
+          `Sequence that ${NOT_IN_GRAPH} is known from the haplotype's contig, with the genes annotated on it.`,
+        ]
+      : []),
+    ...(allWords.some(line => line.includes(ANNOTATED_WITH))
+      ? [
+          `New sequence is \u201C${ANNOTATED_WITH}\u201D a gene where only some have it annotated there. The others may have it too.`,
         ]
       : []),
     ...(genes.length > 0 && isTold

@@ -126,10 +126,11 @@ export {
 export type { HaplotypeStructuresSvgOptions } from './structures/haplotypeStructuresSvg'
 export { haplotypeGenes } from './structures/haplotypeGenes'
 export type {
-  GeneCount,
   GeneGroup,
   GroupCopies,
   HaplotypeGenes,
+  InsertedCopies,
+  InsertedCount,
   InsertedGenes,
   OwnGenes,
 } from './structures/haplotypeGenes'

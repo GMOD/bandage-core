@@ -21,6 +21,30 @@ export const bpIn = (gene: Span, spans: readonly Span[]) =>
 export const shareIn = (gene: Span, spans: readonly Span[]) =>
   bpIn(gene, spans) / (gene.end - gene.start)
 
+// The share of a gene in another from which one is where the other is
+const MOSTLY = 1 / 2
+
+export const sizeOf = (g: Span) => g.end - g.start
+
+// Genes of one group, each place once: one copy can be annotated twice, as five of
+// a haplotype's eleven AMY1 are, or by two names, as NUTM2E and NUTM2B. The
+// shorter is kept, since a longer one can run over two
+export function eachOnce(genes: readonly GeneModel[]) {
+  const kept: GeneModel[] = []
+  for (const gene of genes.toSorted((a, b) => sizeOf(a) - sizeOf(b))) {
+    if (
+      !kept.some(
+        g =>
+          g.strand * gene.strand >= 0 &&
+          overlapBp(g, gene) >= MOSTLY * sizeOf(g),
+      )
+    ) {
+      kept.push(gene)
+    }
+  }
+  return kept.sort((a, b) => a.start - b.start)
+}
+
 export const isWhollyIn = (gene: Span, span: Span) =>
   shareIn(gene, [span]) >= WHOLLY
 

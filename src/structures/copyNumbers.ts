@@ -21,13 +21,12 @@ const have = (n: number) => (n === 1 ? 'has' : 'have')
 const spanText = (from: number, to: number) =>
   from === to ? `${from}` : `${from} ${to === from + 1 ? 'or' : 'to'} ${to}`
 
-// `48 have 2, 243 have 3 like GRCh38, 17 have 7 to 9`, the highest numbers together
-// where few have them. Not `3 in 243`, which reads as a share
+// `48 have 2, 243 have 3, 17 have between 7 and 9`, the highest numbers together where few
+// have them. Not `3 in 243`, which reads as a share
 function numbersText(
   numbers: readonly number[],
   unclear: number,
-  noneText: (n: number) => string = () => 'none',
-  usual?: { copies: number; reference: string },
+  noneText = 'none',
 ) {
   const counts = [...groupBy(numbers, copies => copies)]
     .map(([copies, all]) => ({ copies, n: all.length }))
@@ -42,17 +41,14 @@ function numbersText(
   const rest = counts.slice(apart.length)
   return [
     ...apart.map(
-      ({ copies, n }) =>
-        `${n} ${have(n)} ${copies === 0 ? noneText(n) : copies}${copies === usual?.copies ? ` like ${usual.reference}` : ''}`,
+      ({ copies, n }) => `${n} ${have(n)} ${copies === 0 ? noneText : copies}`,
     ),
     ...(rest.length > 0
       ? [
-          `${from(apart.length)} have ${spanText(rest[0]!.copies, rest.at(-1)!.copies)}`,
+          // `8 have 8 to 11` reads as a slip
+          `${from(apart.length)} have ${rest.at(-1)!.copies > rest[0]!.copies + 1 ? `between ${rest[0]!.copies} and ${rest.at(-1)!.copies}` : spanText(rest[0]!.copies, rest.at(-1)!.copies)}`,
         ]
       : []),
-    ...(!usual || apart.some(({ copies }) => copies === usual.copies)
-      ? []
-      : [`${usual.reference} has ${usual.copies}`]),
     ...(unclear > 0 ? [`${unclear} unclear`] : []),
   ].join(', ')
 }
@@ -63,15 +59,13 @@ const elsewhereOften = ({ elsewhere, gained, usual }: Gained) =>
     outOf: gained.filter(more => more === -usual).length,
   })
 
-const copiesText = (g: Gained, reference: string) =>
+const copiesText = (g: Gained) =>
   numbersText(
     g.gained.map(more => g.usual + more),
     g.unclear,
-    () =>
-      elsewhereOften(g)
-        ? `none here, though ${g.elsewhere} of those ${have(g.elsewhere)} it elsewhere`
-        : 'none',
-    { copies: g.usual, reference },
+    elsewhereOften(g)
+      ? `none here, though ${g.elsewhere} of those ${have(g.elsewhere)} it elsewhere`
+      : 'none',
   )
 
 // The haplotypes of each sample with two or more, all of them annotated: a man's
@@ -96,7 +90,7 @@ function samplesText(g: Gained, samples: readonly (readonly string[])[]) {
   const settled = samples.filter(all => all.every(name => copies.has(name)))
   const unclear = samples.length - settled.length
   return settled.length > unclear && !elsewhereOften(g)
-    ? `of ${samples.length} ${samples.length === 1 ? 'sample' : 'samples'}, ${samples.every(all => all.length === 2) ? 'both' : 'all'} haplotypes together, ${numbersText(
+    ? `Of ${samples.length} ${samples.length === 1 ? 'sample' : 'samples'} with ${samples.every(all => all.length === 2) ? 'both' : 'all'} haplotypes here, added together, ${numbersText(
         settled.map(all =>
           all.reduce((sum, name) => sum + copies.get(name)!, 0),
         ),
@@ -242,7 +236,7 @@ export function copyLines(
     ).values(),
   ].map(all => ({
     name: `${nameOf(all)}${all.length > 1 ? ', each' : ''}`,
-    text: `of ${annotated.length} haplotypes, ${copiesText(all[0]!, reference)}`,
+    text: `${reference} has ${all[0]!.usual || 'none'}. Of ${annotated.length < s.haplotypes ? `the ${annotated.length} haplotypes annotated` : `${s.haplotypes} haplotypes`}, ${copiesText(all[0]!)}`,
     samples: samplesText(all[0]!, samples),
   }))
   const untold = varied.filter(g => !isTold(g))

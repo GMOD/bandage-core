@@ -101,10 +101,56 @@ test('a stretch deleted with another put in its place is not a deletion', () => 
   ])
 })
 
-test('counts those a deletion leaves shorter, where some gain as much elsewhere', () => {
-  const s = structuresOf([REF, '>a>c>d>e>f', '>a>c>d>e>x>f'])
-  const deletion = s.variants.find(v => v.kind === 'deletion')
-  expect(deletion).toMatchObject({ haplotypes: 2, netChangedHaplotypes: 1 })
+test('the figure says of how many others make up for a variant', () => {
+  const said = (walks: readonly string[], lengths?: Record<string, number>) =>
+    drawnText(structuresOf([REF, ...walks], lengths))
+      .replaceAll(/<[^>]*>/g, ' ')
+      .replaceAll(/[ \u00A0]+/g, ' ')
+  const both = said(['>a>c>d>e>f', '>a>c>d>e>x>f', '>a>b>c>d>e>x>f'])
+  expect(
+    both.match(/length cancelled out by other variants in 1 of 2 /g),
+  ).toHaveLength(2)
+  expect(said(['>a>c>d>e>x>f', '>a>c>d>e>x>f'])).toContain(
+    'length cancelled out by other variants in all 2 ',
+  )
+  // and not where they leave it longer, as 54 kb with GSTT1 and 37 kb less do
+  expect(said(['>a>c>d>e>f', '>a>c>d>e>x>f'], { x: 6000 })).not.toContain(
+    'cancelled',
+  )
+})
+
+test('two variants that look the same are lettered, and said what tells them apart', () => {
+  const said = (walks: readonly string[], lengths?: Record<string, number>) =>
+    drawnText(structuresOf([REF, ...walks], lengths))
+      .replaceAll(/<[^>]*>/g, ' ')
+      .replaceAll(/[ \u00A0]+/g, ' ')
+  // 12 kb each, with b or none of the reference's in it
+  const two = said(['>a>b>c>d>x>b>y>e>f', '>a>b>c>d>x>z>y>e>f'])
+  expect(two).toContain('+12 kb (A)')
+  expect(two).toContain('+12 kb (B)')
+  expect(two).toMatch(
+    /insertion, 12 kb \([AB]\) 4 kb of it aligned to REF in this graph (?!,)/,
+  )
+  expect(two).toMatch(
+    /insertion, 12 kb \([AB]\) none of it aligned to REF in this graph/,
+  )
+  // or another stretch of it, as long
+  const stretches = said(['>a>b>c>d>x>b>e>f', '>a>b>c>d>x>c>e>f'])
+  expect(stretches).toContain(
+    '4 kb of it aligned to REF in this graph, at chr1:4,001',
+  )
+  expect(stretches).toContain(
+    '4 kb of it aligned to REF in this graph, at chr1:8,001',
+  )
+  // or a place too near to see
+  const far = { a: 600_000, b: 1500, f: 600_000 }
+  expect(said(['>a>x>b>c>d>e>f', '>a>b>x>c>d>e>f'], far)).toMatch(
+    /\(A\) goes in at chr1:600,001.*\(B\) goes in at chr1:601,501/,
+  )
+  // and not one alone, nor two of other lengths or places
+  expect(said(['>a>b>c>d>x>e>f', '>a>b>c>d>x>e>f'])).not.toContain('(A)')
+  expect(said(['>a>b>c>d>x>e>f', '>a>b>c>d>x>y>e>f'])).not.toContain('(A)')
+  expect(said(['>a>b>c>d>x>e>f', '>a>b>c>d>e>x>f'])).not.toContain('(A)')
 })
 
 test('a haplotype that stops inside the region is in no count', () => {
@@ -113,8 +159,12 @@ test('a haplotype that stops inside the region is in no count', () => {
   expect(words(s)).toEqual(['deletion 4000-12000 1'])
   expect(s.combinations.map(r => r.haplotypes)).toEqual([1, 1])
   expect(s.notCounted.map(n => n.haplotypeName)).toEqual(['S3#0'])
-  expect(drawnText(s)).toContain(
-    '1 haplotype left out of every count: its contig breaks off, leaves without crossing, comes back, or has sequence this graph lacks.',
+  expect(
+    drawnText(s)
+      .replaceAll(/<[^>]*>+/g, ' ')
+      .replaceAll(/ +/g, ' '),
+  ).toContain(
+    '1 haplotype left out of every count: its contig breaks off, leaves without crossing, comes back, or has sequence this graph lacks in place of the region.',
   )
 })
 
@@ -379,7 +429,7 @@ test('says each gene a variant meets by what it does to that one', () => {
     'removes NESTED, in an intron of BIG',
   )
   expect(effect(variant('deletion', 40_200, 45_000), big)).toBe(
-    'removes all or part of 1 of 2 exons of BIG',
+    'removes part of 1 of the 2 exons of BIG',
   )
   // a gene shorter than breakpoints of a long deletion are told apart by
   expect(
@@ -396,7 +446,7 @@ test('says each gene a variant meets by what it does to that one', () => {
   // most of one is what it codes, as the rows count it
   const last = { ...big, coding: [{ start: 40_000, end: 40_500 }] }
   expect(effect(variant('deletion', 30_000, 130_000), last)).toBe(
-    'removes most of BIG',
+    'removes most of the coding sequence of BIG',
   )
   // or past the end of what it codes, but not where it takes that out
   const coded = (start: number, end: number) => ({
@@ -485,15 +535,16 @@ test('the figure says one gene fewer of the haplotypes that are, not of the dele
   expect(some).not.toContain('one gene fewer: joins')
   expect(some).toContain('>joins A to B<')
   expect(some).toContain('one gene fewer: A joined to B')
-  expect(some).toContain('1 of them ends up shorter than the')
 })
 
 test('a gene few of the carriers have in new sequence is not said to be missing', () => {
-  const held = [{ name: 'NEW', haplotypes: 5, outOf: 100 }]
+  const held = [
+    { names: ['NEW'], haplotypes: 5, outOf: 100, copies: [1, 1, 1, 1, 1] },
+  ]
   expect(insertedText({ whole: held, partial: [] })).toBe(
     'new sequence annotated with NEW in 5 of 100',
   )
-  const runsOn = [{ name: 'A', haplotypes: 90, outOf: 100 }]
+  const runsOn = [{ names: ['A'], haplotypes: 90, outOf: 100 }]
   expect(insertedText({ whole: held, partial: runsOn })).toBe(
     'new sequence annotated with part of A in 90 of 100',
   )
@@ -517,7 +568,7 @@ describe('the genes in new sequence', () => {
       haplotype === 'S1#0' ? at(4500, 7500) : at(12_500, 15_500),
     )
     expect(found).toEqual({
-      whole: [{ name: 'NEW', haplotypes: 2, outOf: 2 }],
+      whole: [{ names: ['NEW'], haplotypes: 2, outOf: 2, copies: [1, 1] }],
       partial: [],
     })
     expect(insertedText(found!)).toBe('new sequence holds NEW')
@@ -529,7 +580,7 @@ describe('the genes in new sequence', () => {
     )
     expect(found).toEqual({
       whole: [],
-      partial: [{ name: 'NEW', haplotypes: 1, outOf: 1 }],
+      partial: [{ names: ['NEW'], haplotypes: 1, outOf: 1 }],
     })
     expect(insertedText(found!)).toBe('new sequence holds part of NEW')
   })
@@ -538,7 +589,9 @@ describe('the genes in new sequence', () => {
     const s = structuresOf([REF, '>a>b>x>b>y>c>d>e>f'])
     const [found] = newSequence(s, () => at(16_500, 19_500))
     expect(s.variants).toHaveLength(1)
-    expect(found!.whole).toEqual([{ name: 'NEW', haplotypes: 1, outOf: 1 }])
+    expect(found!.whole).toEqual([
+      { names: ['NEW'], haplotypes: 1, outOf: 1, copies: [1] },
+    ])
   })
 
   test('are not those of another contig', () => {
@@ -584,12 +637,23 @@ describe('the genes in new sequence', () => {
       'still has OLD, in the new sequence',
     )
     expect(keeps(annotated('NEW', 'NEW'))).toBeUndefined()
+    // nor where there is more in it than was covered
+    const [held] = annotated('OLD', 'OLD').insertedGenes[0]!.whole
+    const more = { ...held!, names: ['NEAR'] }
+    expect(
+      keepsGenes(structures.variants[0]!, covering, {
+        whole: [held!, more],
+        partial: [],
+      }),
+    ).toBeUndefined()
   })
 
   test('a gene only some have annotated there is not said to be gone from the rest', () => {
     const some = annotated('OLD')
-    expect(together(some)).toBe('still has OLD (unclear in 1)')
-    expect(together(annotated('NEW'))).toBe('no OLD, has NEW (unclear in 1)')
+    expect(together(some)).toBe('still has OLD (unclear in 1 haplotype)')
+    expect(together(annotated('NEW'))).toBe(
+      'no OLD, has NEW (unclear in 1 haplotype)',
+    )
     expect(keeps(some)).toBeUndefined()
     expect(insertedText(some.insertedGenes[0]!)).toBe(
       'new sequence annotated with OLD in 1 of 2',
@@ -602,9 +666,10 @@ describe('the genes in new sequence', () => {
 
   test('each of several that some carriers have is named', () => {
     const held = ['A', 'B', 'C', 'D', 'E', 'F'].map((name, i) => ({
-      name,
+      names: [name],
       haplotypes: 9 - i,
       outOf: 10,
+      copies: Array.from({ length: 9 - i }, () => 1),
     }))
     expect(insertedText({ whole: held.slice(0, 3), partial: [] })).toBe(
       'new sequence annotated with A in 9 of 10, B in 8, C in 7',
@@ -612,6 +677,43 @@ describe('the genes in new sequence', () => {
     expect(insertedText({ whole: held, partial: [] })).toBe(
       'new sequence annotated with A in 9 of 10, B in 8, C in 7, D in 6, 2 more genes in fewer',
     )
+  })
+
+  test('are counted where near copies share names', () => {
+    const held = (names: string[], copies: number[], outOf = copies.length) => [
+      { names, haplotypes: copies.length, outOf, copies },
+    ]
+    const said = (...whole: ReturnType<typeof held>[]) =>
+      insertedText({ whole: whole.flat(), partial: [] })
+    expect(said(held(['A', 'B'], [2, 2]))).toBe('new sequence holds 2 A/B')
+    expect(said(held(['A', 'B'], [1, 1]))).toBe('new sequence holds one A/B')
+    expect(said(held(['A', 'B'], [1, 2]))).toBe('new sequence holds 1 or 2 A/B')
+    // what nearly all have, where one has a copy missed
+    expect(
+      said(held(['A', 'B'], [1, ...Array.from({ length: 19 }, () => 2)])),
+    ).toBe('new sequence annotated with 2 A/B in 19 of 20')
+    expect(said(held(['A'], [1, 1]), held(['C'], [1], 2))).toBe(
+      'new sequence holds A, and is annotated with C in 1 of 2',
+    )
+  })
+
+  test('go by name where nearly all carriers have the same ones, else by group', () => {
+    // G1 goes by the name of G2 in S1, so that they are counted together
+    const near = [gene('G1', 5000, 7500), gene('G2', 13_000, 15_500)]
+    const walks = Array.from({ length: 4 }, () => '>a>b>c>d>x>e>f')
+    const whole = (nameOf: (haplotype: string) => string) =>
+      haplotypeGenes(structuresOf([REF, ...walks]), near, haplotype => [
+        gene(haplotype === 'S1#0' ? 'G2' : 'G1', 5000, 7500),
+        gene('G2', 13_000, 15_500),
+        gene(nameOf(haplotype), 16_500, 19_000),
+      ]).insertedGenes[0]!.whole.map(({ names, copies }) => [names, copies])
+    expect(whole(() => 'G2')).toEqual([[['G2'], [1, 1, 1, 1]]])
+    expect(whole(name => (name === 'S2#0' ? 'G1' : 'G2'))).toEqual([
+      [
+        ['G1', 'G2'],
+        [1, 1, 1, 1],
+      ],
+    ])
   })
 })
 
@@ -637,16 +739,13 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     const said = drawn(['>a>c>d>e>f', '>a>c>d>e>x>f'], () => [
       gene('G1', 9000, 11_500),
     ])
-    expect(said).toContain(
-      'removes this G1, but another of the same name is in 2 of 2',
-    )
+    // which of the two is left cannot be told by its name
+    expect(said).toContain('removes 1 of the 2 G1/G2 ')
     expect(said).toContain('one fewer G1/G2')
     expect(said).not.toMatch(/removes G1|no G/)
     // and where the deletion is its haplotypes' only row
     const one = drawn(['>a>c>d>e>f'], () => [gene('G1', 9000, 11_500)])
-    expect(one).toContain(
-      'removes this G1, but another of the same name is in 1 of 1 one fewer G1/G2',
-    )
+    expect(one).toContain('removes 1 of the 2 G1/G2 ')
   })
 
   test('are not gone where their contigs have them past the region', () => {
@@ -655,7 +754,10 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       gene('G2', 9000, 11_500),
       ...(haplotype === 'S1#0' ? [gene('G1', 90_000, 92_500)] : []),
     ])
-    expect(said).toContain('removes G1, which 1 of 2 has elsewhere')
+    // that the annotation of S2 has a gene only where G1 is leaves its number open
+    expect(said).toContain(
+      '1 of 1 still has G1, elsewhere (unclear in 1 haplotype)',
+    )
     expect(said).toContain('no G1 here, but 1 of 1 has it elsewhere')
     expect(said).not.toContain('no G1,')
   })
@@ -689,7 +791,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
         { start: 6900, end: 7000 },
       ]),
     ).toContain(
-      'removes part of this G, but a whole one of the same name is in 1 of 1',
+      'removes part of G, but 1 of 1 still has its whole coding sequence',
     )
 
     // and is whole where what is gone of it does not code
@@ -707,7 +809,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
         [{ ...cut, coding }],
       ),
     ).toContain(
-      'removes part of this G, but a whole one of the same name is in 1 of 1',
+      'removes part of G, but 1 of 1 still has its whole coding sequence',
     )
   })
 
@@ -867,7 +969,9 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     const { byHaplotype, insertedGenes } = haplotypeGenes(s, near, () => [
       gene('NEXT', 1000, 4000),
     ])
-    expect(insertedGenes[0]!.whole.map(({ name }) => name)).toEqual(['NEXT'])
+    expect(insertedGenes[0]!.whole.map(({ names }) => names)).toEqual([
+      ['NEXT'],
+    ])
     // G1 and G2 are gone, and nothing says that NEXT is more than is usual there
     expect(byHaplotype.get('S2#0')!.groups).toEqual([
       { copies: 0, changed: ['G1'] },
@@ -961,7 +1065,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       ['>a>b>c>d>x>e>f', '>a>b>c>d>x>e>f', '>a>b>c>d>x>e>y>f'],
       haplotype => [...near, ...again(haplotype === 'S2#0' ? 2 : 1)],
     )
-    expect(said).toContain('2 extra G1 (unclear in 1)')
+    expect(said).toContain('2 extra G1 (unclear in 1 haplotype)')
     // a stretch is none of a gene's if one in ten or fewer have it there
     const few = drawn(
       Array.from({ length: 10 }, () => '>a>b>c>d>x>e>f'),
@@ -983,13 +1087,14 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       return [...byHaplotype.values()].map(own => own.groups[0]!.copies)
     }
 
-    test('are counted, and said to be annotated only where they are', () => {
+    test('are counted, as what the new sequence holds, and not said to be annotated', () => {
       const missing = (haplotype: string) =>
         haplotype === 'S1#0' ? near : [...near, ...again(1)]
       expect(copiesOf([walk, walk, walk], missing)).toEqual([2, 2, 2])
       const said = drawn([walk, walk, '>a>b>c>d>x>e>y>f'], missing)
       expect(said).toContain('4 kb longer extra G1')
-      expect(said).toContain('new sequence annotated with G1 in 2 of 3')
+      expect(said).toContain('new sequence holds G1')
+      expect(said).not.toContain('annotated with')
     })
 
     test('are not known where half of them or fewer have them', () => {
@@ -1106,9 +1211,11 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     expect(said([2, 0])).toBe('2 extra G1 in 1 of 2')
     expect(said([-1, 0])).toBe('one fewer G1 in 1 of 2')
     expect(said([-2, -2])).toBe('2 fewer G1')
-    expect(said([1, 0, undefined])).toBe('extra G1 in 1 of 2 (unclear in 1)')
+    expect(said([1, 0, undefined])).toBe(
+      'extra G1 in 1 of 2 (unclear in 1 haplotype)',
+    )
     // and not where that is a tenth or fewer of them
-    expect(said([1, ...unknown(8)])).toBe('extra G1 (unclear in 8)')
+    expect(said([1, ...unknown(8)])).toBe('extra G1 (unclear in 8 haplotypes)')
     expect(said([1, ...unknown(9)])).toBe('')
   })
 
@@ -1135,7 +1242,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       },
       near,
     )
-    expect(said).toBe('extra H1/H2/others, extra G1 (unclear in 1)')
+    expect(said).toBe('extra H1/H2/others, extra G1 (unclear in 1 haplotype)')
   })
 
   test('are said to be unclear where nothing else is said of a row', () => {
@@ -1309,9 +1416,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       ],
       three,
     )
-    expect(said).toContain(
-      'removes this G1, but another of the same name is in 2 of 2',
-    )
+    expect(said).toContain('removes 1 of the 3 G1/G2/G3 ')
     expect(said).toContain('one fewer G1/G2/G3')
     expect(said).not.toContain('no G')
   })
@@ -1368,7 +1473,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     const said = haplotypeStructuresSvg({ ...s, end: 29_000 }, genes, {
       haplotypeGenes: annotated,
     })
-    expect(said).toContain('removes part of this G, but')
+    expect(said).toContain('removes part of G, but')
   })
 
   test('leave out a gene that runs on past the region', () => {
@@ -1662,7 +1767,7 @@ describe('how many of a gene a haplotype has', () => {
       piece,
     ])
     expect(insertedGenes).toEqual([
-      { whole: [], partial: [{ name: 'G', haplotypes: 1, outOf: 1 }] },
+      { whole: [], partial: [{ names: ['G'], haplotypes: 1, outOf: 1 }] },
     ])
     expect(byHaplotype.get('S1#0')!.insertedPartial).toEqual(new Set(['G']))
   })
@@ -2033,7 +2138,7 @@ describe('a haplotype with no step on the reference here', () => {
       { haplotypeName: 'S2#0', because: 'unaligned' },
     ])
     expect(drawnText(s)).toContain(
-      '1 cannot be followed across the region, as they have sequence here that the graph lacks.',
+      '1 cannot be followed across the region, as the graph lacks what they have in place of the region.',
     )
     // and not where that is far shorter than the 33 kb it skips
     const kinds = (ownBp: number) =>
@@ -2324,7 +2429,7 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
 
   test('says how many have each number, the fewest first', () => {
     expect(linesOf([REF, REF, without], near, () => [])).toEqual([
-      'G1: of 3 haplotypes, 1 has none, 2 have 1 like REF',
+      'G1: REF has 1. Of 3 haplotypes, 1 has none, 2 have 1',
     ])
     // and nothing of a gene all have as many of
     expect(linesOf([REF, '>a>b>c>d>x>e>f'], near, () => near)).toEqual([])
@@ -2333,7 +2438,7 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
   test('says it once of genes that go together', () => {
     const beside = [near[0]!, gene('G3', 7600, 7900), near[1]!]
     expect(linesOf([REF, without], beside, () => [])).toEqual([
-      'G1 and G3, each: of 2 haplotypes, 1 has none, 1 has 1 like REF',
+      'G1 and G3, each: REF has 1. Of 2 haplotypes, 1 has none, 1 has 1',
     ])
   })
 
@@ -2342,7 +2447,7 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
       haplotype === 'S2#0' ? [gene('G1', 90_000, 92_500)] : [],
     )
     expect(line).toBe(
-      'G1: of 2 haplotypes, 1 has none here, though 1 of those has it elsewhere, 1 has 1 like REF',
+      'G1: REF has 1. Of 2 haplotypes, 1 has none here, though 1 of those has it elsewhere, 1 has 1',
     )
   })
 
@@ -2352,7 +2457,7 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
       haplotype === 'S3#0' ? [] : [gene('OTHER', 5000, 7500)],
     )
     expect(line).toBe(
-      'G1/OTHER: of 3 haplotypes, 1 has none, 2 have 1 like REF',
+      'G1/OTHER: REF has 1. Of 3 haplotypes, 1 has none, 2 have 1',
     )
   })
 
@@ -2445,11 +2550,11 @@ describe('the samples', () => {
         ['A#1', 'A#2', 'B#1', 'B#2', 'C#1', 'C#2'],
       ),
     ).toEqual([
-      'of 3 samples, both haplotypes together, 1 has none, 1 has 1, 1 has 2',
+      'Of 3 samples with both haplotypes here, added together, 1 has none, 1 has 1, 1 has 2',
     ])
     expect(
       samplesOf([without, REF, REF, REF], ['A#1', 'A#2', 'A#3', 'A#4']),
-    ).toEqual(['of 1 sample, all haplotypes together, 1 has 3'])
+    ).toEqual(['Of 1 sample with all haplotypes here, added together, 1 has 3'])
   })
 
   test('are those with every haplotype counted and annotated', () => {
@@ -2460,7 +2565,9 @@ describe('the samples', () => {
         ['A#1', 'A#2', 'B#1', 'C#1', 'C#2', 'D#1', 'D#2'],
         name => (name === 'D#2' ? undefined : []),
       ),
-    ).toEqual(['of 1 sample, both haplotypes together, 1 has 1'])
+    ).toEqual([
+      'Of 1 sample with both haplotypes here, added together, 1 has 1',
+    ])
     expect(samplesOf([without, REF], ['A#1', 'B#1'])).toEqual([undefined])
   })
 
@@ -2486,6 +2593,19 @@ describe('the samples', () => {
   })
 })
 
+test('a row is as much longer or shorter as what is drawn of it adds up to', () => {
+  // 900 bp in place of the 8 kb, which is too little to draw
+  const said = drawnText(
+    structuresOf([REF, '>a>d>e>f', '>a>s>d>e>x>f'], { s: 900 }),
+  )
+    .replaceAll(/<[^>]*>/g, ' ')
+    .replaceAll(/[ \u00A0]+/g, ' ')
+  expect(said).toContain('8 kb shorter')
+  expect(said).toContain('4 kb shorter')
+  expect(said).not.toContain('4.9 kb')
+  expect(said).not.toContain('3.1 kb')
+})
+
 test('a row whose variants cancel out says what is missing and extra', () => {
   // S2 has only the deletion, for the rows to be of combinations
   const s = structuresOf([REF, '>a>c>d>e>x>f', '>a>c>d>e>f', '>a>b<d<c>e>f'])
@@ -2505,16 +2625,18 @@ test('several genes a deletion takes out that go on by name are said together', 
       stillHave: ({ name }) => ({
         here: { name, haplotypes: here[name === 'G1' ? 0 : 1]!, outOf: 10 },
         elsewhere: { name, haplotypes: 0, outOf: 10 },
+        unclear: 0,
+        isGone: false,
       }),
     })
   expect(effect([9, 8])).toBe(
-    'removes G1 and G2, but others of the same names are in 9 and 8 of 10',
+    'removes G1 and G2, but 9 of 10 still have another G1, 8 have another G2',
   )
   expect(effect([9, 9])).toBe(
-    'removes G1 and G2, but others of the same names are in 9 of 10',
+    'removes G1 and G2, but 9 of 10 still have another G1 and another G2',
   )
   expect(effect([9, 0])).toBe(
-    'removes G2, removes this G1, but another of the same name is in 9 of 10',
+    'removes G1 and G2, but 9 of 10 still have another G1',
   )
 })
 
@@ -2528,18 +2650,56 @@ test('genes a replacement covers that all go on having are said together', () =>
       stillHave: ({ name }) => ({
         here: { name, haplotypes: here[name === 'G1' ? 0 : 1]!, outOf },
         elsewhere: { name, haplotypes: 0, outOf },
+        unclear: 0,
+        isGone: false,
       }),
     })
   expect(s.variants[0]!.kind).toBe('replacement')
   expect(effect([10, 10])).toBe(
-    'covers G1 and part of G2, which all 10 annotated still have whole',
+    'replaces G1 and part of G2, but all 10 still have both whole',
   )
   expect(effect([8, 0])).toBe(
-    'covers part of G2, covers G1, which 8 of 10 still have',
+    'replaces G1 and part of G2, but 8 of 10 still have G1',
   )
   expect(effect([1, 0], 1)).toBe(
-    'covers part of G2, covers G1, which 1 of 1 still has',
+    'replaces G1 and part of G2, but 1 of 1 still has G1',
   )
+})
+
+test('a gene known to be gone from a stretch replaced is removed, not replaced', () => {
+  const s = structuresOf([REF, '>a>x>y>e>f'])
+  const genes = [
+    gene('LOST', 4500, 5500),
+    gene('KEPT', 6000, 7000),
+    gene('AWAY', 7200, 7900),
+  ]
+  const effect = (unclear: number) =>
+    geneEffect(s.variants[0]!, genes, {
+      alone: true,
+      elsewhere: [],
+      stillHave: ({ name }) => ({
+        here: { name, haplotypes: name === 'KEPT' ? 10 : 0, outOf: 10 },
+        elsewhere: { name, haplotypes: name === 'AWAY' ? 3 : 0, outOf: 10 },
+        unclear,
+        isGone: unclear === 0 && name !== 'KEPT',
+      }),
+    })
+  expect(effect(0)).toBe(
+    'removes LOST, replaces KEPT, but all 10 still have it, removes AWAY, which 3 of 10 have elsewhere',
+  )
+  // and not where that is not known of most
+  expect(effect(20)).toContain('replaces LOST and KEPT')
+  expect(effect(20)).toContain('the number of LOST is unclear in 20 of 30')
+})
+
+test('words beside a row are wrapped by how wide the names in them are', () => {
+  const s = structuresOf([REF, '>a>c>d>e>f'])
+  const longest = (name: string) =>
+    haplotypeStructuresSvg(s, [gene(name, 5000, 7500)])
+      .matchAll(/<text x="724"[^>]*>([^<]*)</g)
+      .reduce((most, [, line]) => Math.max(most, line!.length), 0)
+  const name = (letter: string) => `${letter.repeat(14)} ${letter.repeat(16)}`
+  expect(longest(name('a'))).toBeGreaterThan(longest(name('M')))
 })
 
 test('a figure with a duplication and an insertion says how they differ', () => {
