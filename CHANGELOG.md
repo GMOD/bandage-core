@@ -1,3 +1,46 @@
+## [40.0.0](https://github.com/GMOD/bandage-core/compare/v39.3.0...v40.0.0) (2026-12-24)
+
+### Bug Fixes
+
+- A fold's labels say `2 of 4 spanning haplotypes`, by @jbrowse/graph-fold 6.2.1, which a new install of bandage-core already took while the tests here ran on 6.1.0 ([7563b04](https://github.com/GMOD/bandage-core/commit/7563b04663879487af39d0932a82919e0528a89e))
+
+  Its other change, which lengths at one junction are drawn as one, is of an option a fold here has off
+- The haplotype figure states no number of a gene where the haplotypes with the same new sequence do not agree on it. At ARHGEF5 104 haplotypes go through the same nodes, and by whether each was annotated were said to have 2 or 1; so is a gene walked twice in one stretch put in and annotated there once. Of 301 regions 342 counts are now unclear, and none is another number ([d0ba9e4](https://github.com/GMOD/bandage-core/commit/d0ba9e416d9eb2e65f0b7d37c9d39c2402891e61))
+
+  A variant's line no longer says who still has a gene whose number its rows have as unclear: 14 of 31 at KIR3DL1, where 30 are unclear
+
+  A gene the reference has twice at one place, as two gene ids of one name, is one: it was `removes MATR3 and MATR3`, and one too many in each count. A gene with no exons in its file is read by its whole span, where any base kept was the gene. `widerRegion` starts at 0 at the least
+- An unrolled tube map has a walk that reads the reference's node on it, where it could be on another walk's copy of it and drawn to skip the reference. In C4's syng graph 77 of 89 walks went through a copy of 3 kb or more, and 5 do, and the map is half as wide ([952ab99](https://github.com/GMOD/bandage-core/commit/952ab990abc86fdaf8f5b1c666e505cc41128c96))
+- A force drawing no longer depends on the order of a file's links where a loop is turned off other ink ([d4f7d80](https://github.com/GMOD/bandage-core/commit/d4f7d8076675984212669ab34dd9b800a03e587c))
+- `genes.encoding.color` under walk rows or a tube map is said not to be drawn, where it was ignored with no word ([6bee05c](https://github.com/GMOD/bandage-core/commit/6bee05c94a8e72132661f199625fb91f2a415545))
+- A folded tube map has each haplotype where it is on its own contig, in `pathVisits`, where every one started at 0: 900,000 on a contig was read as the first base ([00bec46](https://github.com/GMOD/bandage-core/commit/00bec46d65a3cad5256f9a258069e5b7673dc656))
+
+  What follows a variant folded away is still off by that variant's length, so a place to the base is read from the graph that was folded
+
+### Features
+
+- **BREAKING** The haplotype figure's variant lines count near copies as its rows do, and say what tells apart two that look the same. At AMY1 a deletion is `removes 2 of the 3 AMY1A/AMY1B/AMY1C`, where three counts had to be matched to three names, and two insertions of 94.1 kb at one place are A and B, one with 19.1 kb of GRCh38's own sequence and one with none ([fa391a4](https://github.com/GMOD/bandage-core/commit/fa391a48482146f8d7bff91de769876d755bc126))
+
+  A gene known to be gone from a stretch replaced is `removes NPHP1`, where the one haplotype without it was said to have it replaced. Who still has a gene is by the number the rows go by: 47 of the 245 with the AMY1 deletion were said to lack AMY2A, whose annotation missed it. `length cancelled out by other variants in 179 of 245` was `58 of them end up shorter than GRCh38 overall`
+
+  A row is as much longer or shorter as what is drawn of it: 45 of 362 rows of one variant had another length than it. Words no longer run past the edge where names are long
+
+  `insertedGenes` counts by group, with how many each haplotype has, as `InsertedCopies` and `InsertedCount`, in place of `GeneCount`. `netChangedHaplotypes` is gone
+- `bandage-haplotypes` draws what the haplotypes of a region have from the command line, and writes a table of a line per haplotype with its variants and its number of copies of each gene. RHD in 463 haplotypes takes 22 s from the files on jbrowse.org ([62be83f](https://github.com/GMOD/bandage-core/commit/62be83f43c720c3b6d7cc2f1135faf44e52671c1))
+
+  `haplotypeTable` is the table, for a host that has the structures and genes. The readers of files and urls bandage-figure had are in src/cli/readSource.ts, for both
+- **BREAKING** Walk rows under a folded drawing can be linked to it: `nodeHolders` gives the drawn node of each node read, `heldNodes` the nodes read of each drawn one, and `stripMarks` takes a list of nodes, `[node]` for one ([5edb0d4](https://github.com/GMOD/bandage-core/commit/5edb0d447cc22573e07933cf0efab5084dd840e1))
+
+  A folded drawing has one walk per thread, and the rows under it one per haplotype. Given the fold, `stripMarks` marked only the haplotype a thread is named for, and `segmentAt` found nothing on the others' bars. Give both the graph as read: mark a drawn node by `stripMarks(read, rows, heldNodes(read, holders).get(id))`, and look up in `holders` what `segmentAt` finds.
+
+### Other Changes
+
+- Gfa-tabix 14.4.2, where cancelling one read of a one-file graph no longer fails the others waiting on its header ([746089b](https://github.com/GMOD/bandage-core/commit/746089b6595ca98124796eb867982c5eed383576))
+
+### Performance Improvements
+
+- Inversion marks are found five times faster on a cut of many inversions and haplotypes: 27 s is 5 s at 450 haplotypes over 10,000 nodes with 2,196 links that turn ([e9f3de6](https://github.com/GMOD/bandage-core/commit/e9f3de6c9a997e9e066237e3120a893886bad4e9))
+
 ## [39.3.0](https://github.com/GMOD/bandage-core/compare/v39.2.0...v39.3.0) (2026-12-24)
 
 ### Bug Fixes
