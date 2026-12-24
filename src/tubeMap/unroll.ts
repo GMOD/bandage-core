@@ -202,13 +202,20 @@ class Line {
           }
         }
         const before = links[from]
-        // of two chains alike, the one whose places lie side by side
+        // of chains alike, the one through the most nodes that are no copy, and
+        // then the one whose places lie side by side: with neither, a walk that
+        // reads the reference's node could be drawn to skip it for another
+        // walk's copy of it
         const joined = before?.step === i - 1 && before.slot.at === slot.at - 1
         links.push({
           step: i,
           slot,
           from,
-          score: score + step.node.length + (joined ? 0.5 : 0),
+          score:
+            score +
+            step.node.length +
+            (joined ? 0.5 : 0) +
+            (slot.node.copyOf ? 0 : 1),
         })
       }
       // a step takes one place, so its places are entered together

@@ -105,6 +105,20 @@ test('an inversion, a tandem copy and two swapped blocks each draw as a box of w
   }
 })
 
+test("a walk that reads the reference's node once is on it, whatever copies other walks have of it", () => {
+  const graph = graphOf(['>a>b>c>d', '>a>b>b>c>d', '>a>y>b>c>d'])
+  const drawn = unrolled(graph)
+  const own = pathSteps(drawn)[2]!
+  expect(own.map(({ node }) => node.copyOf?.names[0] ?? node.name)).toEqual([
+    'a',
+    'y',
+    'b',
+    'c',
+    'd',
+  ])
+  expect(own.filter(({ node }) => node.copyOf)).toEqual([])
+})
+
 test('a walk stored from its other end is lined up as the reference reads it, and one that turns nowhere keeps the graph as it is', () => {
   const graph = graphOf(['>a>b>c>d', '<d<c<b<a', '>a>c>d', '>a>x>d'])
   expect(unrolled(graph)).toBe(graph)
