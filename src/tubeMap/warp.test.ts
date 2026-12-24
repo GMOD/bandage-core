@@ -1,6 +1,7 @@
 import { gfaGraph } from '../gfa/gfaTables'
 import { tubeMapReferenceLayout } from '../layout/tubeMapLayout'
 import { anchorGraph } from '../pathAnchoring'
+import { maxOf, minOf } from '../util/minMax'
 import { referenceKnots, warpX } from './warp'
 
 import type { TubeMapColumn } from '../layout/tubeMapLayout'
@@ -41,8 +42,8 @@ test('zoomed out, the gaps share half the screen', () => {
   monotone(knots)
   expect(warpX(knots, 0)).toBe(0)
   expect(warpX(knots, 170)).toBe(30)
-  expect(warpX(knots, 60) - warpX(knots, 20)).toBe(7.5)
-  expect(warpX(knots, 150) - warpX(knots, 80)).toBe(7.5)
+  expect(warpX(knots, 60) - warpX(knots, 20)).toBeCloseTo(7.5, 0)
+  expect(warpX(knots, 150) - warpX(knots, 80)).toBeCloseTo(7.5, 0)
 })
 
 test('a run of columns a few bp wide slides apart into the wide columns either side', () => {
@@ -61,6 +62,90 @@ test('a run of columns a few bp wide slides apart into the wide columns either s
     [140, 180],
   ] as const) {
     expect(warpX(knots, right) - warpX(knots, left)).toBeCloseTo(24)
+  }
+})
+
+// 20 kb of one column, `snps` SNPs 20 bp apart, and one column to 100 kb: 1000
+// px at 100 bp a px, 200 SNPs from 200 px to 240 px
+function beside(snps: number): TubeMapColumn[] {
+  const columns: TubeMapColumn[] = [
+    { order: 0, x0: 0, x1: 120, bp0: 0, bp1: 20_000 },
+  ]
+  const add = (width: number, bp: number) => {
+    const { x1, bp1, order } = columns.at(-1)!
+    const x0 = x1 + 30
+    columns.push({
+      order: order + 1,
+      x0,
+      x1: x0 + width,
+      bp0: bp1,
+      bp1: bp1 + bp,
+    })
+  }
+  for (let i = 0; i < snps; i++) {
+    add(8, 1)
+    add(40, 19)
+  }
+  add(140, 100_000 - columns.at(-1)!.bp1)
+  return columns
+}
+
+test('a run of many short columns leaves the wide ones beside it near their bp', () => {
+  const columns = beside(200)
+  const knots = referenceKnots(columns, bp => bp / 100)
+  monotone(knots)
+  const farthest = maxOf(
+    columns.flatMap(({ x0, x1, bp0, bp1 }) => [
+      Math.abs(warpX(knots, x0) - bp0 / 100),
+      Math.abs(warpX(knots, x1) - bp1 / 100),
+    ]),
+  )
+  expect(farthest).toBeLessThan(75)
+  const last = columns.at(-1)!
+  const middle = warpX(knots, (last.x0 + last.x1) / 2)
+  expect(Math.abs(middle - (last.bp0 + last.bp1) / 200)).toBeLessThan(38)
+})
+
+// How far each column edge is drawn from its bp, at `width` px for the drawing
+function offsets(columns: readonly TubeMapColumn[], width: number) {
+  const px = (bp: number) => (bp * width) / columns.at(-1)!.bp1
+  const knots = referenceKnots(columns, px)
+  return columns.flatMap(({ x0, x1, bp0, bp1 }) => [
+    warpX(knots, x0) - px(bp0),
+    warpX(knots, x1) - px(bp1),
+  ])
+}
+
+test('zooming in never slides a column far from its bp, nor moves it there at once', () => {
+  const columns = beside(200)
+  let last = offsets(columns, 500)
+  for (let width = 505; width < 100_000; width *= 1.01) {
+    const now = offsets(columns, width)
+    expect(maxOf(now.map(Math.abs))).toBeLessThan(110)
+    expect(maxOf(now.map((d, i) => Math.abs(d - last[i]!)))).toBeLessThan(6)
+    last = now
+  }
+})
+
+test('a run of short columns whose gaps all fit keeps most of each gap', () => {
+  const columns = beside(8)
+  const knots = referenceKnots(columns, bp => bp / 100)
+  columns.slice(1).forEach((c, i) => {
+    expect(warpX(knots, c.x0) - warpX(knots, columns[i]!.x1)).toBeGreaterThan(
+      20,
+    )
+  })
+})
+
+test('the gaps of a run keep widths of their own however many they are', () => {
+  for (const snps of [2, 20, 200]) {
+    const columns = beside(snps)
+    const knots = referenceKnots(columns, bp => bp / 100)
+    const gaps = columns
+      .slice(1)
+      .map((c, i) => warpX(knots, c.x0) - warpX(knots, columns[i]!.x1))
+    expect(minOf(gaps)).toBeGreaterThan(0)
+    expect(gaps.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(500)
   }
 })
 

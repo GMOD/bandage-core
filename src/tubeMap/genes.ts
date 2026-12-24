@@ -1,3 +1,6 @@
+import { groupBy } from '../util/groups'
+import { partitionPoint } from '../util/partitionPoint'
+import { spreadApart } from '../util/spreadApart'
 import { boxesIn, tubeSpan } from './axis'
 
 import type { GeneModel } from '../genes/genePins'
@@ -61,10 +64,12 @@ const MAX_GENE_ROWS = 4
 const EXON_PX = 8
 const NAME_FONT = '11px sans-serif'
 const NAME_GAP_PX = 8
+// how far past its gene's end a name may start
+const NAME_REACH_PX = 10
 
 // The rows the genes need at least: as many as overlap at one point, which
-// holds at every zoom. A name wider than its gene can want more, and shares
-// the top row.
+// holds at every zoom. A name wider than its gene can want more, and slides
+// along the top row.
 export function tubeMapGeneRows(genes: readonly TubeMapGene[]) {
   const edges = genes
     .flatMap(g => [
@@ -81,12 +86,97 @@ export function tubeMapGeneRows(genes: readonly TubeMapGene[]) {
   return Math.min(MAX_GENE_ROWS, most)
 }
 
+interface PlacedGene {
+  gene: TubeMapGene
+  row: number
+  s0: number
+  s1: number
+  label: string
+  width: number
+  mid: number
+}
+
+// Where each name of a row goes: over its gene, or as near it as keeps the names
+// apart. Where they do not all fit, the longest genes are named first, which a
+// pan does not change, and a name that would put one off its gene is left out.
+function placedNames(row: readonly PlacedGene[]) {
+  const all = namesApart(row.toSorted((a, b) => a.mid - b.mid))
+  if (all) {
+    return all
+  }
+  let named: PlacedName[] = []
+  let ends = nameEnds(named)
+  for (const gene of row.toSorted((a, b) => tubeLength(b) - tubeLength(a))) {
+    const i = partitionPoint(named.length, k => named[k]!.gene.mid < gene.mid)
+    const { lo, hi } = nameReach(gene)
+    // most of a crowded row stops here, without placing the names again
+    const fits =
+      Math.max(lo, ends.left[i]! + gene.width / 2) <=
+      Math.min(hi, ends.right[i]! - gene.width / 2)
+    const placed =
+      fits && namesApart(named.map(n => n.gene).toSpliced(i, 0, gene))
+    if (placed) {
+      named = placed
+      ends = nameEnds(named)
+    }
+  }
+  return named
+}
+
+// In tube x, as rounding makes genes of one length differ on screen, and differ
+// again on a pan
+const tubeLength = ({ gene }: PlacedGene) => gene.x1 - gene.x0
+
+interface PlacedName {
+  gene: PlacedGene
+  at: number
+}
+
+// How far left and right the middle of a gene's name may go
+const nameReach = ({ s0, s1, width }: PlacedGene) => ({
+  lo: s0 - width / 2 - NAME_REACH_PX,
+  hi: s1 + width / 2 + NAME_REACH_PX,
+})
+
+// For a name put in before each `named` or after the last: where it may start
+// with every name left of it as far left as it goes, and where it may end with
+// every name right of it as far right
+function nameEnds(named: readonly PlacedName[]) {
+  const left = [-Infinity]
+  for (const { gene } of named) {
+    const at = Math.max(nameReach(gene).lo, left.at(-1)! + gene.width / 2)
+    left.push(at + gene.width / 2 + NAME_GAP_PX)
+  }
+  const right = [Infinity]
+  for (const { gene } of named.toReversed()) {
+    const at = Math.min(nameReach(gene).hi, right.at(-1)! - gene.width / 2)
+    right.push(at - gene.width / 2 - NAME_GAP_PX)
+  }
+  return { left, right: right.reverse() }
+}
+
+// `row`, in order, with each name's place, or nothing where one leaves its gene
+function namesApart(row: readonly PlacedGene[]): PlacedName[] | undefined {
+  const at = spreadApart(
+    row.map(g => g.mid),
+    row.map((g, i) =>
+      i === 0 ? 0 : (row[i - 1]!.width + g.width) / 2 + NAME_GAP_PX,
+    ),
+  )
+  const near = row.every((g, i) => {
+    const { lo, hi } = nameReach(g)
+    return at[i]! >= lo && at[i]! <= hi
+  })
+  return near ? row.map((gene, i) => ({ gene, at: at[i]! })) : undefined
+}
+
 /**
  * Draws `tubeMapGenes` on a canvas in rows above the tubes
  *
  * Rows of genes above the tubes, bottom row nearest them, packed so neither
  * glyphs nor names overlap. Packed per frame, since the reference axis warps x
- * by zoom. The rows go up to `top`; past that, genes share the top row.
+ * by zoom. The rows go up to `top`; past that, genes share the top row, where a
+ * name slides off another's, and is left out where it would leave its gene.
  *
  * @category Genes and variants
  */
@@ -107,33 +197,42 @@ export function drawTubeMapGenes(
   ctx.fillStyle = ink
   ctx.strokeStyle = ink
   ctx.lineWidth = 1
-  const placed = genes
-    .map(g => ({ g, s0: x(g.x0), s1: x(g.x1) }))
+  const placed: PlacedGene[] = []
+  const shown = genes
+    .map(gene => ({ gene, s0: x(gene.x0), s1: x(gene.x1) }))
     .filter(({ s0, s1 }) => s1 >= 0 && s0 <= width)
     .sort((a, b) => a.s0 - b.s0)
-  for (const { g, s0, s1 } of placed) {
-    const strand = g.reversed ? -g.gene.strand : g.gene.strand
+  for (const { gene, s0, s1 } of shown) {
+    const strand = gene.reversed ? -gene.gene.strand : gene.gene.strand
     const arrow = strand > 0 ? ' →' : strand < 0 ? '← ' : ''
     const label =
-      strand < 0 ? `${arrow}${g.gene.name}` : `${g.gene.name}${arrow}`
+      strand < 0 ? `${arrow}${gene.gene.name}` : `${gene.gene.name}${arrow}`
     const mid = (Math.max(s0, 0) + Math.min(s1, width)) / 2
-    const half = ctx.measureText(label).width / 2
-    const left = Math.min(s0, mid - half)
-    const right = Math.max(s1, mid + half)
+    const labelWidth = ctx.measureText(label).width
+    const left = Math.min(s0, mid - labelWidth / 2)
+    const right = Math.max(s1, mid + labelWidth / 2)
     let row = rowEnds.findIndex(end => end + NAME_GAP_PX <= left)
     if (row === -1) {
       row = Math.min(rowEnds.length, rows - 1)
     }
     rowEnds[row] = Math.max(rowEnds[row] ?? -Infinity, right)
-    const glyphY = bottom - row * GENE_ROW_PX - EXON_PX / 2
+    placed.push({ gene, row, s0, s1, label, width: labelWidth, mid })
+  }
+  const glyphY = (row: number) => bottom - row * GENE_ROW_PX - EXON_PX / 2
+  for (const { gene, row, s0, s1 } of placed) {
+    const y = glyphY(row)
     ctx.beginPath()
-    ctx.moveTo(s0, glyphY + 0.5)
-    ctx.lineTo(s1, glyphY + 0.5)
+    ctx.moveTo(s0, y + 0.5)
+    ctx.lineTo(s1, y + 0.5)
     ctx.stroke()
-    for (const e of g.exons) {
+    for (const e of gene.exons) {
       const e0 = x(e.x0)
-      ctx.fillRect(e0, glyphY - EXON_PX / 2, Math.max(1, x(e.x1) - e0), EXON_PX)
+      ctx.fillRect(e0, y - EXON_PX / 2, Math.max(1, x(e.x1) - e0), EXON_PX)
     }
-    ctx.fillText(label, mid, glyphY - EXON_PX / 2 - 2)
+  }
+  for (const [row, inRow] of groupBy(placed, g => g.row)) {
+    for (const { gene, at } of placedNames(inRow)) {
+      ctx.fillText(gene.label, at, glyphY(row) - EXON_PX / 2 - 2)
+    }
   }
 }
