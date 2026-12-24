@@ -7,6 +7,9 @@ description:
 
 # What the inversion and swap marks still miss
 
+A record of limits, not a list of work. Swaps that go unmarked or unlabelled are
+in [swap-marks-missing](../../todo/swap-marks-missing.md).
+
 On whole chromosomes of the four hosted Minigraph-Cactus graphs (arabidopsis,
 dog, fly, rice), 80 rails of 10 kb or more are drawn. The haplotype that reads
 most of a rail's stretch backwards reads at least 80% of it at 68, 50-80% at 9
@@ -53,8 +56,6 @@ where it lacks the rest.
   in the drawing.
 - Where several rails crowd one place, as at dog chr18:11.53-11.63 Mb with walks
   loaded, none has room for its label.
-- A figure drawn with no fold step marks no swap: `graphTransform.ts` calls
-  `foldedCut`, which marks them, only for a fold.
 - A link back along the reference, as a circular rearrangement has, is drawn
   straight under the nodes and can't be told from the reference.
 - Three stretches may be inversions the graph has no link for: dog
@@ -90,23 +91,19 @@ What readers of the pictures tripped on, worst first:
 1. The "inversion" label at arabidopsis Chr1:19.6 Mb on the whole chromosome
    stands about 45 px left of its arrow, as near to "swapped" as to its own. One
    at dog chr38 drifts too.
-2. The key's glyph for a swap is two arches side by side, as two neighbouring
-   deletions draw, near THO2 at arabidopsis Chr1:8.45 and 8.77 Mb. The word
-   alone tells them apart.
-3. The key lists inversions above "Changes drawn larger than scale", though a
+2. The key lists inversions above "Changes drawn larger than scale", though a
    small one is enlarged: 40 kb drawn about 440 kb wide.
-4. The arrow near SKIP on fly chr3R has no label.
-5. E. coli at 1 Mb with `--tier 1000`: the key says "under 50 kb" and a shape is
+3. The arrow near SKIP on fly chr3R has no label.
+4. E. coli at 1 Mb with `--tier 1000`: the key says "under 50 kb" and a shape is
    labelled 114 kb.
-6. Dark shapes and large grey arrowheads cover the band in E. coli at 1 Mb.
-7. A pggb graph's key says "walks" where others say "haplotypes".
-8. The swap label gives neither block's size.
-9. Under FMMM at dog chr18:11.53 Mb "inversion" stands beside a ladder of links,
+5. Dark shapes and large grey arrowheads cover the band in E. coli at 1 Mb.
+6. A pggb graph's key says "walks" where others say "haplotypes".
+7. Under FMMM at dog chr18:11.53 Mb "inversion" stands beside a ladder of links,
    which it can be read as naming.
-10. A name beside a loop has no line to it, and at CTRB1/CTRB2 stands under a
-    skip's arch.
-11. With a bubble open in the JBrowse plugin under FMMM, as in its
-    `force_kiv2_open` figure, the inner bubbles' labels pile over the graph.
+8. A name beside a loop has no line to it, and at CTRB1/CTRB2 stands under a
+   skip's arch.
+9. With a bubble open in the JBrowse plugin under FMMM, as in its
+   `force_kiv2_open` figure, the inner bubbles' labels pile over the graph.
 
 ## Comparing two builds
 

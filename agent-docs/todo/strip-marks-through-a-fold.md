@@ -22,6 +22,8 @@ the fold's, whose walks are threads.
 
 ## What to do
 
+Land step 1 before the next release, since both hosts get it only through one.
+
 1. Move `heldNodes` and `heldMarks` here, beside `stripMarks`, and give
    `segmentAt` the same map from a node read to the node that draws it
 2. After a release, take both hosts to them, and drop panbandage's copy

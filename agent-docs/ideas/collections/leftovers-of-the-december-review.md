@@ -21,11 +21,7 @@ description:
 
 ## Layouts and keys
 
-- Under FMMM the word `swapped` has one place to stand, among the loop's own
-  nodes, so 190 of 200 random swaps had the key's row and no label, and 3 of 200
-  under stress (`graphLabels.ts`). An inversion's loop has places beside, over
-  and under it
 - `legend.invalid` is read for ordinal and threshold scales alone
-  (`graphKey.ts`), and nothing says so for the others
+  (`classedEntries`, `graphKey.ts`), and nothing says so for the others
 - An unrolled tube map can still turn back where a walk starts in the middle of
   the graph: 2 of 900 random graphs. The order is tubemap-core's
