@@ -207,10 +207,11 @@ variants found together, as `variantIndexes` into that list. Positions are
 ### Reading the figure
 
 - **Copies**, at the top, is the answer for a gene whose number varies: at AMY1,
-  `52 have 1, 19 have 2, 232 have 3 as GRCh38, 12 have 4, 82 have 5`. It has the
-  genes that more than one haplotype in 20 has another number of, at most four,
-  and needs `haplotypeGenes`. Only copies inside the region are counted. For a
-  repeat inside a gene it has the repeat's length and number instead: at LPA,
+  `52 have 1, 19 have 2, 232 have 3 like GRCh38, 12 have 4, 82 have 5`. It has
+  the genes that more than one haplotype in 20 has another number of, at most
+  four, and needs `haplotypeGenes`. Only copies inside the region are counted.
+  For a repeat inside a gene it has the repeat's length and number instead: at
+  LPA,
   `a repeat of 5.5 kb inside it, of which there are 5 fewer to 26 more than in GRCh38`
 - The line under a gene's is of samples, which is what a test of a person finds:
   at RHD,
@@ -299,6 +300,16 @@ undefined where its walk and its annotation do not settle it:
 - Where others with the same variant still have more annotated in it, nothing is
   settled. In a repeat, the count stands only if the haplotype is as much longer
   or shorter as that many copies make it
+- A gene that runs on out of sequence put in may leave room for the rest of
+  another there. It is the only one where that sequence is too short or lies
+  inside it, as 5.5 kb repeats do in LPA, or where nine in ten or more of at
+  least ten haplotypes with the variant agree: 207 of 214 with GSTT1 have one
+  GSTT4, and beside it is the pseudogene GSTTP2. Of the few that differ the
+  number is not known
+- What is annotated of a gene the walk lacks most of is not the gene: 200
+  haplotypes have 222 of the 405 bases DDTL codes, and `no DDTL`
+- Where the walk goes through a whole gene again and no annotation has it there,
+  nothing is settled
 - Two genes of a group annotated over each other are one copy
 
 ```ts
@@ -319,8 +330,8 @@ The rows say what is not as in the reference:
 - `one fewer GSTT2B/GSTT2` is said where which of the two is left cannot be
   told: these haplotypes lack the stretch GSTT2B is on, and have GSTT2B
   annotated where GSTT2 is
-- `number of GSTT4 unclear` is said where the number is not settled for most of
-  a row. A row that has nothing else to say of genes has
+- `number of SULT1A1 unclear` is said where the number is not settled for most
+  of a row. A row that has nothing else to say of genes has
   `new sequence holds part of C4B` first
 - `one gene fewer: C4A joined to C4B` is a deletion from inside one gene to
   inside the next, with nothing put in
@@ -330,15 +341,15 @@ agree:
 
 - `removes this AMY1A, but another of the same name is in 190 of 245`, where a
   near copy has the name. Of a replacement it is
-  `covers AMY1A, which 69 of 69 still have`. A copy with under nine tenths of
-  the coding sequence is not one they still have: at GSTT2B a deletion
-  `removes part of DDTL`
+  `covers AMY1A and part of AMY2A, which all 69 annotated still have whole`. A
+  copy with under nine tenths of the coding sequence is not one they still have:
+  at GSTT2B a deletion `removes most of DDTL`
 - `445 of 453 still have DHRS4L2, elsewhere` is a gene most have outside the
   region
 - `still has GSTM1, in the new sequence` is a stretch replaced by another allele
   of itself
-- An inversion `ends inside` a gene and does not `break` it, since the nine at
-  RHD end past its stop codon
+- `in an exon of RHD, outside its coding sequence` leaves the protein whole. So
+  does an inversion that `ends inside RHD, outside its coding sequence`
 
 ## Walk rows and departures
 

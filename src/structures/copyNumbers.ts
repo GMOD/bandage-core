@@ -21,7 +21,7 @@ const have = (n: number) => (n === 1 ? 'has' : 'have')
 const spanText = (from: number, to: number) =>
   from === to ? `${from}` : `${from} ${to === from + 1 ? 'or' : 'to'} ${to}`
 
-// `48 have 2, 243 have 3 as GRCh38, 17 have 7 to 9`, the highest numbers together
+// `48 have 2, 243 have 3 like GRCh38, 17 have 7 to 9`, the highest numbers together
 // where few have them. Not `3 in 243`, which reads as a share
 function numbersText(
   numbers: readonly number[],
@@ -43,7 +43,7 @@ function numbersText(
   return [
     ...apart.map(
       ({ copies, n }) =>
-        `${n} ${have(n)} ${copies === 0 ? noneText(n) : copies}${copies === usual?.copies ? ` as ${usual.reference}` : ''}`,
+        `${n} ${have(n)} ${copies === 0 ? noneText(n) : copies}${copies === usual?.copies ? ` like ${usual.reference}` : ''}`,
     ),
     ...(rest.length > 0
       ? [

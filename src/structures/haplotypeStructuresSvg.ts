@@ -145,8 +145,10 @@ export function structureVariantText(v: StructureVariant) {
   const own = formatBp(v.insertedBp)
   const lost = formatBp(v.deletedBp)
   return v.kind === 'replacement'
-    ? own === lost && !isUnseen(v)
-      ? `replaced by a different ${own}`
+    ? own === lost
+      ? isUnseen(v)
+        ? `${lost} replaced by as much`
+        : `replaced by a different ${own}`
       : `${lost} replaced by ${own}`
     : `${v.kind}, ${adds(v) ? own : cuts(v) ? lost : formatBp(v.end - v.start)}`
 }
@@ -170,7 +172,7 @@ function variantLines(
       ? [insertedText(inserted)]
       : []),
     ...(v.missingBp >= belowBp
-      ? [`${formatBp(v.missingBp)} of it is not in this graph`]
+      ? [`${formatBp(v.missingBp)} of the new sequence is not in this graph`]
       : []),
     ...(isWithin(v, { start, end }) ? [] : ['runs on past the region']),
     ...(v.netChangedHaplotypes === undefined
@@ -787,6 +789,11 @@ function figureOf(
     ...(any(v => !isWithin(v, s))
       ? [
           `What runs on past the region may be put back beyond it, which a wider region would show${wider ? `: ${contig}:${groupDigits(wider.start + 1)}-${groupDigits(wider.end)} for what 1 in 20 or more have` : ''}.`,
+        ]
+      : []),
+    ...(any(v => v.kind === 'duplication') && any(v => v.kind === 'insertion')
+      ? [
+          `A duplication is ${reference}'s own sequence again. An insertion is mostly sequence the graph has nowhere on ${reference}, though it can be a near copy.`,
         ]
       : []),
     ...(genes.length > 0 && isTold

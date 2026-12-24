@@ -393,6 +393,32 @@ test('says each gene a variant meets by what it does to that one', () => {
       gene('OTHER', 30_000, 60_000),
     ),
   ).toBe('in an exon of BIG, in an intron of OTHER')
+  // most of one is what it codes, as the rows count it
+  const last = { ...big, coding: [{ start: 40_000, end: 40_500 }] }
+  expect(effect(variant('deletion', 30_000, 130_000), last)).toBe(
+    'removes most of BIG',
+  )
+  // or past the end of what it codes, but not where it takes that out
+  const coded = (start: number, end: number) => ({
+    ...big,
+    coding: [{ start, end }],
+  })
+  const into = variant('insertion', 40_200, 40_200, put)
+  expect(effect(into, coded(100, 40_100))).toBe(
+    'in an exon of BIG, outside its coding sequence',
+  )
+  expect(effect(into, coded(40_300, 40_400))).toBe(
+    'in an exon of BIG, outside its coding sequence',
+  )
+  expect(effect(into, coded(100, 40_400))).toBe('in an exon of BIG')
+  expect(
+    effect(variant('insertion', 39_900, 40_450, put), coded(40_000, 40_400)),
+  ).toBe('in an exon of BIG')
+  const reversed = variant('inversion', 40_200, 130_000)
+  expect(
+    effect(reversed, coded(100, 40_100), gene('IN', 110_000, 120_000)),
+  ).toBe('turns round IN, ends inside BIG, outside its coding sequence')
+  expect(effect(reversed, coded(100, 40_400))).toBe('ends inside BIG')
   // one that takes out an exon as it goes in
   expect(effect(variant('insertion', 39_800, 40_600, put), big)).toBe(
     'in an exon of BIG',
@@ -1154,10 +1180,10 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
 
   test('are said to be unclear beside those that are not', () => {
     // e and H are gone, and x goes in inside G1, whose one annotated copy ends
-    // in it
-    const genes = [gene('G1', 5000, 11_000), gene('H', 17_000, 19_500)]
+    // in it, with room for the start of another
+    const genes = [gene('G1', 6000, 10_000), gene('H', 17_000, 19_500)]
     expect(
-      drawn(['>a>b>x>c>d>f'], () => [gene('G1', 5000, 11_900)], genes),
+      drawn(['>a>b>x>c>d>f'], () => [gene('G1', 6000, 10_000)], genes),
     ).toContain(
       'same length overall 4 kb missing, 4 kb extra no H, number of G1 unclear',
     )
@@ -1633,12 +1659,88 @@ describe('how many of a gene a haplotype has', () => {
     expect(byHaplotype.get('S1#0')!.insertedPartial).toEqual(new Set(['G']))
   })
 
-  test('is not known where new sequence in it has a part of one', () => {
+  describe('where one runs on out of new sequence that goes in in it', () => {
+    // x goes in 3 kb into G, which is 6 kb long
     const long = gene('G', 5000, 11_000)
-    const into = gene('G', 5000, 11_900)
-    expect(copiesIn('>a>b>x>c>d>e>f', [long], [into])).toEqual({
-      G: undefined,
+    const into = gene('G', 5000, 10_900)
+    const walk = '>a>b>x>c>d>e>f'
+    // of the haplotypes of these annotations, in the order of the first of each
+    const copiesOfAll = (
+      own: GeneModel[][],
+      lengths: Record<string, number>,
+      each = walk,
+    ) => {
+      const s = structuresOf([REF, ...own.map(() => each)], lengths)
+      const { byHaplotype } = haplotypeGenes(
+        s,
+        [long],
+        name => own[Number(name.slice(1, -2)) - 1],
+      )
+      return own.map(
+        (_, i) => byHaplotype.get(`S${i + 1}#0`)!.groups[0]!.copies,
+      )
+    }
+
+    test('is not known where that has room for the rest of another', () => {
+      expect(copiesOfAll([[into]], { x: 8000 })).toEqual([undefined])
     })
+
+    test('is one where that is too short to, or lies inside the gene', () => {
+      expect(copiesOfAll([[into]], { x: 4000 })).toEqual([1])
+      expect(copiesOfAll([[gene('G', 5000, 19_000)]], { x: 8000 })).toEqual([1])
+    })
+
+    test('is what nearly all of ten or more with it have annotated', () => {
+      const other = gene('G', 13_000, 19_000)
+      const one = (n: number) => Array.from({ length: n }, () => [into])
+      expect(copiesOfAll(one(10), { x: 8000 })).toEqual(
+        Array.from({ length: 10 }, () => 1),
+      )
+      expect(copiesOfAll(one(9), { x: 8000 })).toEqual(
+        Array.from({ length: 9 }, () => undefined),
+      )
+      // and of the few that have another it is not known
+      expect(copiesOfAll([...one(19), [into, other]], { x: 8000 })).toEqual([
+        ...Array.from({ length: 19 }, () => 1),
+        undefined,
+      ])
+      // nor of any where a good many have
+      expect(
+        copiesOfAll([...one(8), [into, other], [into, other]], { x: 8000 }),
+      ).toEqual([...Array.from({ length: 8 }, () => undefined), 2, 2])
+    })
+  })
+
+  test('is not known where its walk goes through it again and no annotation has it', () => {
+    const own = gene('G', 5000, 11_000)
+    expect(copiesIn('>a>b>c>b>c>d>e>f', [own], [own])).toEqual({ G: undefined })
+    expect(
+      copiesIn('>a>b>c>b>c>d>e>f', [own], [own, gene('G', 13_000, 19_000)]),
+    ).toEqual({ G: 2 })
+  })
+
+  test('is not one by what is left of it, or a piece beside it', () => {
+    // b is gone, and with it most of what G codes
+    const g = { ...gene('G', 5000, 9000) }
+    const part = (start: number, end: number, bp: number): GeneModel => ({
+      ...gene('G', start, end),
+      coding: [{ start, end: start + bp }],
+    })
+    const whole = { ...g, coding: [{ start: 5000, end: 9000 }] }
+    expect(copiesIn('>a>c>d>e>f', [whole], [part(4000, 6500, 2400)])).toEqual({
+      G: 0,
+    })
+    // of two, the first is gone but for a piece annotated past the second
+    const two = [gene('G', 5000, 7500), gene('G', 13_000, 15_500)]
+    expect(
+      copiesIn('>a>c>d>e>f', two, [
+        gene('G', 9000, 11_500),
+        {
+          ...gene('G', 14_000, 14_100),
+          exons: [{ start: 14_000, end: 14_020 }],
+        },
+      ]),
+    ).toEqual({ G: 1 })
   })
 })
 
@@ -2214,7 +2316,7 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
 
   test('says how many have each number, the fewest first', () => {
     expect(linesOf([REF, REF, without], near, () => [])).toEqual([
-      'G1: of 3 haplotypes, 1 has none, 2 have 1 as REF',
+      'G1: of 3 haplotypes, 1 has none, 2 have 1 like REF',
     ])
     // and nothing of a gene all have as many of
     expect(linesOf([REF, '>a>b>c>d>x>e>f'], near, () => near)).toEqual([])
@@ -2223,7 +2325,7 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
   test('says it once of genes that go together', () => {
     const beside = [near[0]!, gene('G3', 7600, 7900), near[1]!]
     expect(linesOf([REF, without], beside, () => [])).toEqual([
-      'G1 and G3, each: of 2 haplotypes, 1 has none, 1 has 1 as REF',
+      'G1 and G3, each: of 2 haplotypes, 1 has none, 1 has 1 like REF',
     ])
   })
 
@@ -2232,7 +2334,7 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
       haplotype === 'S2#0' ? [gene('G1', 90_000, 92_500)] : [],
     )
     expect(line).toBe(
-      'G1: of 2 haplotypes, 1 has none here, though 1 of those has it elsewhere, 1 has 1 as REF',
+      'G1: of 2 haplotypes, 1 has none here, though 1 of those has it elsewhere, 1 has 1 like REF',
     )
   })
 
@@ -2241,7 +2343,9 @@ describe('how many copies the haplotypes have, at the top of the figure', () => 
     const [line] = linesOf([REF, REF, without], near, haplotype =>
       haplotype === 'S3#0' ? [] : [gene('OTHER', 5000, 7500)],
     )
-    expect(line).toBe('G1/OTHER: of 3 haplotypes, 1 has none, 2 have 1 as REF')
+    expect(line).toBe(
+      'G1/OTHER: of 3 haplotypes, 1 has none, 2 have 1 like REF',
+    )
   })
 
   test('is not where the haplotypes cannot be followed', () => {
@@ -2404,6 +2508,39 @@ test('several genes a deletion takes out that go on by name are said together', 
   expect(effect([9, 0])).toBe(
     'removes G2, removes this G1, but another of the same name is in 9 of 10',
   )
+})
+
+test('genes a replacement covers that all go on having are said together', () => {
+  const s = structuresOf([REF, '>a>x>y>e>f'])
+  const genes = [gene('G1', 4500, 5500), gene('G2', 14_500, 17_500)]
+  const effect = (here: readonly number[], outOf = 10) =>
+    geneEffect(s.variants[0]!, genes, {
+      alone: true,
+      elsewhere: [],
+      stillHave: ({ name }) => ({
+        here: { name, haplotypes: here[name === 'G1' ? 0 : 1]!, outOf },
+        elsewhere: { name, haplotypes: 0, outOf },
+      }),
+    })
+  expect(s.variants[0]!.kind).toBe('replacement')
+  expect(effect([10, 10])).toBe(
+    'covers G1 and part of G2, which all 10 annotated still have whole',
+  )
+  expect(effect([8, 0])).toBe(
+    'covers part of G2, covers G1, which 8 of 10 still have',
+  )
+  expect(effect([1, 0], 1)).toBe(
+    'covers part of G2, covers G1, which 1 of 1 still has',
+  )
+})
+
+test('a figure with a duplication and an insertion says how they differ', () => {
+  const said = 'A duplication is'
+  const both = drawnText(
+    structuresOf([REF, '>a>b>c>b>c>d>e>f', '>a>b>c>d>x>e>f']),
+  )
+  expect(both).toContain(said)
+  expect(drawnText(structuresOf([REF, '>a>b>c>b>c>d>e>f']))).not.toContain(said)
 })
 
 describe('the wider region', () => {

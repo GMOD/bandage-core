@@ -4,6 +4,7 @@ import {
   HARDLY,
   WHOLLY,
   bpIn,
+  codingShareIn,
   isWhollyIn,
   isWithin,
   shareIn,
@@ -98,6 +99,16 @@ function genesMet(variant: StructureVariant, genes: readonly GeneModel[]) {
 
 const FEWER = 'one gene fewer: '
 
+// Whether a stretch of a gene is before or past all that it codes, so that what
+// goes in or ends there leaves its protein whole. Not where nothing states what
+// it codes
+const isOffCoding = ({ coding = [] }: GeneModel, from: number, to = from) =>
+  coding.length > 0 &&
+  (coding.every(({ start }) => to <= start) ||
+    coding.every(({ end }) => from >= end))
+
+const OFF_CODING = 'outside its coding sequence'
+
 function insertionEffect(
   variant: StructureVariant,
   genes: readonly GeneModel[],
@@ -110,6 +121,7 @@ function insertionEffect(
     g.exons.some(e => e.start < end && start < e.end),
   )
   const inIntron = inside.filter(g => !inExon.includes(g))
+  const isOff = (g: GeneModel) => isOffCoding(g, start, end)
   const copied = genes.filter(g => shareIn(g, copiedFrom) >= WHOLLY)
   return [
     ...(whole.length > 0
@@ -120,9 +132,10 @@ function insertionEffect(
           `${kind === 'duplication' ? 'repeats' : 'holds'} ${listed(copied.map(g => g.name))}`,
         ]
       : []),
-    ...(inExon.length > 0
-      ? [`in an exon of ${listed(inExon.map(g => g.name))}`]
-      : []),
+    ...[...groupBy(inExon, isOff)].map(
+      ([isOutside, all]) =>
+        `in an exon of ${listed(all.map(g => g.name))}${isOutside ? `, ${OFF_CODING}` : ''}`,
+    ),
     ...(inIntron.length > 0
       ? [`in an intron of ${listed(inIntron.map(g => g.name))}`]
       : []),
@@ -193,11 +206,23 @@ export function geneEffect(
   )
   const wholly = gone.length > 0 && `${all} ${listed(gone.map(g => g.name))}`
   const cutOnly = cut.filter(g => !still.some(({ gene }) => gene === g))
-  const cutNames = cutOnly.length > 0 && listed(cutOnly.map(g => g.name))
+  // where one end of an inversion lies in a gene, that is where it ends
+  const endsOff = (g: GeneModel) =>
+    kind === 'inversion' && isOffCoding(g, g.start < start ? start : end)
+  // `most of` where the rows count the gene as gone
+  const partOf = (g: GeneModel) =>
+    kind === 'deletion' && codingShareIn(g, variant.deletedSpans) > 1 / 2
+      ? 'most of'
+      : part
   const partly =
     kind === 'deletion' && joined
       ? `${whole.length > 0 || !alone ? '' : FEWER}joins ${joined[0]} to ${joined[1]}`
-      : cutNames && `${part} ${cutNames}`
+      : [...groupBy(cutOnly, g => `${partOf(g)} ${endsOff(g)}`).values()]
+          .map(
+            found =>
+              `${partOf(found[0]!)} ${listed(found.map(g => g.name))}${endsOff(found[0]!) ? `, ${OFF_CODING}` : ''}`,
+          )
+          .join(' and ')
   const apart = kind === 'inversion' || (kind === 'deletion' && joined)
   // a copy that is left can go by the name of the one a deletion takes out
   const byName = kind === 'deletion' ? still.filter(g => g.isHere) : []
@@ -227,14 +252,19 @@ export function geneEffect(
       ...[
         ...groupBy(
           still.filter(g => !byName.includes(g)),
-          g => `${g.isHere} ${g.isPart} ${g.had.haplotypes}`,
+          g =>
+            g.isHere
+              ? `${g.had.haplotypes}`
+              : `elsewhere ${g.isPart} ${g.had.haplotypes}`,
         ).values(),
       ].map(alike => {
         const { had, isHere, isPart } = alike[0]!
         const names = listed(alike.map(({ gene }) => gene.name))
         const met = `${isPart ? `${part} ` : ''}${names}`
         return isHere
-          ? `covers ${met}, which ${haveOf(had, 'still ')}${isPart ? ' whole' : ''}`
+          ? `covers ${listed(
+              alike.map(g => `${g.isPart ? `${part} ` : ''}${g.gene.name}`),
+            )}, which ${isAll(had) && had.outOf > 1 ? `all ${had.outOf} annotated still have` : haveOf(had, 'still ')}${alike.some(g => g.isPart) ? ' whole' : ''}`
           : // not `removes`: the copy beside the region is what most have
             isMost(had)
             ? `${haveOf(had, 'still ')} ${names}, elsewhere`
@@ -247,7 +277,10 @@ export function geneEffect(
           ? `in an intron of ${name}`
           : `${all} ${inPart ? 'all or part of ' : ''}${met.length} of ${exons.length} exons of ${name}`
       }),
-      holds.length > 0 && `holds ${listed(holds.map(g => g.name))}`,
+      // annotations say what the new sequence holds
+      !stillHave &&
+        holds.length > 0 &&
+        `holds ${listed(holds.map(g => g.name))}`,
     ]
       .filter(Boolean)
       .join(', ') || undefined
