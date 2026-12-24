@@ -6,6 +6,7 @@ import {
   codingBp,
   codingShareIn,
   eachOnce,
+  exonsOf,
   genesOn,
   isWhollyIn,
   isWithin,
@@ -13,7 +14,7 @@ import {
   shareIn,
   sizeOf,
 } from './geneSpans'
-import { missedGenes } from './missedGenes'
+import { missedGenes, passesOf } from './missedGenes'
 import { adds } from './structures'
 
 import type { GeneModel } from '../genes/genePins'
@@ -133,7 +134,7 @@ export interface HaplotypeGenes {
 const MOSTLY = 1 / 2
 
 const hasExonIn = (g: GeneModel, stretch: Span) =>
-  g.exons.some(e => shareIn(e, [stretch]) >= MOSTLY)
+  exonsOf(g).some(e => shareIn(e, [stretch]) >= MOSTLY)
 
 const tally = (names: readonly string[]) =>
   new Map(
@@ -279,6 +280,9 @@ interface Own {
   // those of `here` with under nine tenths of the coding sequence the
   // reference's has
   short: ReadonlySet<GeneModel>
+  // the genes others have annotated on nodes it goes through too, too few of them
+  // to say that it has them or that it does not
+  doubted: ReadonlySet<string>
   // whether all of its variants end inside the region
   isInside: boolean
   reading: Reading
@@ -501,7 +505,7 @@ function copiesOf(
     agreed,
     places,
   }: Group,
-  { span, here, pieces, short, put, isInside, reading }: Own,
+  { span, here, pieces, short, put, doubted, isInside, reading }: Own,
   region: Span,
 ): GroupCopies {
   const unknown = { copies: undefined, changed: [] }
@@ -597,16 +601,20 @@ function copiesOf(
   const isPartly = run.some(p => !agrees(p))
   // one of a few that have it otherwise than nearly all with the same variant
   const isOdd = run.some(p => agreed.has(p.variant) && !agrees(p))
-  // the walk goes through a whole gene of the reference again, and no annotation
-  // has it there
-  const isAgain = put.some(
-    p =>
-      countIn(known, theirs, p) <
-      usual.filter(g => codingShareIn(g, p.variant.copiedFrom) >= WHOLLY)
-        .length,
-  )
+  // the walk goes through a whole gene of the reference again, or twice through one
+  // put in, and no annotation has it there
+  const isAgain = put.some(p => {
+    const n = countIn(known, theirs, p)
+    return (
+      n <
+        usual.filter(g => codingShareIn(g, p.variant.copiedFrom) >= WHOLLY)
+          .length ||
+      theirs.some(g => isWhollyIn(g, p) && n < passesOf(g, p.stretch))
+    )
+  })
   const isRead =
     !isAgain &&
+    !names.some(name => doubted.has(name)) &&
     (isRepeated
       ? !isUnread && !isOdd && (!isPartly || change > 0)
       : !isUnread || lost === 0)
@@ -690,12 +698,13 @@ export function haplotypeGenes(
             ? [{ variant, stretch, start: stretch.start, end: stretch.end }]
             : [],
         ),
+        doubted: new Set(),
         isInside: changes.every(({ variant }) => isWithin(variant, structures)),
         reading: readGenes(usual, here, kept),
       })
     }
   }
-  const missed = missedGenes(
+  const { missed, doubted } = missedGenes(
     [...owns.values()].flatMap(({ here, put }) =>
       put.map(({ stretch }) => ({ stretch, here })),
     ),
@@ -707,9 +716,15 @@ export function haplotypeGenes(
       const here = [...own.here, ...more]
       return [
         haplotype,
-        more.length > 0
-          ? { ...own, here, reading: readGenes(usual, here, own.span.kept) }
-          : own,
+        {
+          ...own,
+          here,
+          doubted: doubted.get(haplotype) ?? own.doubted,
+          reading:
+            more.length > 0
+              ? readGenes(usual, here, own.span.kept)
+              : own.reading,
+        },
       ]
     }),
   )

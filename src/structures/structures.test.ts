@@ -2718,7 +2718,7 @@ describe('the wider region', () => {
 
   test('holds what runs on past this one, on the side it does', () => {
     expect(widerRegion(s)).toBeUndefined()
-    expect(past('deletion', -5000, 9000)).toEqual({ start: -6000, end: s.end })
+    expect(past('deletion', -5000, 9000)).toEqual({ start: 0, end: s.end })
     expect(past('deletion', 9000, 30_000)).toEqual({ start: 0, end: 31_000 })
   })
 
@@ -2732,5 +2732,78 @@ describe('the wider region', () => {
         variants: [{ ...s.variants[0]!, start: -5000 }],
       }),
     ).toBeUndefined()
+  })
+})
+
+describe('a gene is counted as one, once, or not at all', () => {
+  const figure = (
+    walks: readonly string[],
+    genes: readonly GeneModel[],
+    genesOf: (haplotype: string) => readonly GeneModel[],
+  ) => {
+    const s = structuresOf([REF, ...walks])
+    const known = haplotypeGenes(s, genes, genesOf)
+    const names = known.groups[0]!.names
+    return {
+      copies: [...known.byHaplotype.values()].map(own => own.groups[0]!.copies),
+      names,
+      drawn: haplotypeStructuresSvg(s, genes, {
+        reference: 'REF',
+        haplotypeGenes: known,
+      }).replaceAll(/<title>.*?<\/title>|<[^>]+>/gs, ' '),
+    }
+  }
+
+  test('where the reference has it twice at one place, as two gene ids of one name', () => {
+    const two = [gene('G', 4500, 7500), gene('G', 4550, 7500)]
+    const { copies, drawn } = figure(
+      [REF, '>a>c>d>e>f', '>a>c>d>e>f'],
+      two,
+      name => (name === 'S1#0' ? two : []),
+    )
+    expect(copies).toEqual([1, 0, 0])
+    expect(drawn).toContain('REF has 1. Of 3 haplotypes, 2 have none, 1 has 1')
+    expect(drawn).toContain('removes G')
+    expect(drawn).not.toContain('G and G')
+  })
+
+  test('not where it is walked twice in one stretch put in, and annotated there once', () => {
+    const at = (start: number) => gene('G', start + 500, start + 3500)
+    const walks = [REF, '>a>b>c>c>c>d>e>f', '>a>b>c>c>c>d>e>f']
+    const once = [at(8000), at(12_000)]
+    const copiesWith = (annotated: readonly GeneModel[]) =>
+      figure(walks, [at(8000)], name =>
+        name === 'S1#0' ? [at(8000)] : annotated,
+      ).copies
+    expect(copiesWith(once)).toEqual([1, undefined, undefined])
+    expect(copiesWith([...once, at(16_000)])).toEqual([1, 3, 3])
+  })
+
+  test('not where four in ten of those with the same new sequence have it annotated', () => {
+    const { copies, names } = figure(
+      [
+        ...Array.from({ length: 4 }, () => '>a>x>b>c>d>e>f'),
+        ...Array.from({ length: 6 }, () => '>a>b>c>d>x>e>f'),
+      ],
+      [],
+      name => (Number(name.slice(1, -2)) <= 4 ? [gene('N', 4500, 7500)] : []),
+    )
+    expect(names).toEqual(['N'])
+    expect(copies).toEqual([
+      ...Array.from({ length: 4 }, () => 1),
+      ...Array.from({ length: 6 }, () => undefined),
+    ])
+  })
+
+  test('by its whole span where a file has no exons for it, so 100 bp kept is not the gene', () => {
+    const bare = { ...gene('G', 3900, 7500), exons: [] }
+    const { copies, drawn } = figure(
+      ['>a>c>d>e>f', '>a>c>d>e>f'],
+      [bare],
+      () => [],
+    )
+    expect(copies).toEqual([0, 0])
+    expect(drawn).toContain('removes G')
+    expect(drawn).not.toContain('still have')
   })
 })

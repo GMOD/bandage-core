@@ -48,10 +48,15 @@ export function eachOnce(genes: readonly GeneModel[]) {
 export const isWhollyIn = (gene: Span, span: Span) =>
   shareIn(gene, [span]) >= WHOLLY
 
+// A gene's exons, or its whole span where a file has none of them
+export const exonsOf = ({ exons, start, end }: GeneModel) =>
+  exons.length > 0 ? exons : [{ start, end }]
+
 // A gene's coding sequence, or its exons where nothing states that: a deletion
 // can take most of a last exon and none of the protein, as the one of APOBEC3B
 // does of APOBEC3A
-export const codingOf = ({ coding, exons }: GeneModel) => coding ?? exons
+export const codingOf = (gene: GeneModel) =>
+  gene.coding?.length ? gene.coding : exonsOf(gene)
 
 export const codingBp = (gene: GeneModel) =>
   codingOf(gene).reduce((sum, { start, end }) => sum + end - start, 0)

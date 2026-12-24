@@ -181,7 +181,9 @@ export function widerRegion(structures: HaplotypeStructures) {
     ? {
         start: past.reduce(
           (least, v) =>
-            v.start < start ? Math.min(least, v.start - belowBp) : least,
+            v.start < start
+              ? Math.max(0, Math.min(least, v.start - belowBp))
+              : least,
           start,
         ),
         end: past.reduce(

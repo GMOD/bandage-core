@@ -3,7 +3,7 @@ import { formatBp, formatShare, groupDigits } from '../graphLabels'
 import { labelWidth } from '../overlayLabels'
 import { tickInterval, tickText } from '../referenceTicks'
 import { haplotypeName } from '../threadFold'
-import { pushAll } from '../util/groups'
+import { groupBy, pushAll } from '../util/groups'
 import { copyLines } from './copyNumbers'
 import {
   geneEffect,
@@ -14,7 +14,14 @@ import {
   keepsGenes,
   unsettledGenes,
 } from './geneEffect'
-import { WHOLLY, genesOn, isWhollyIn, isWithin, overlapBp } from './geneSpans'
+import {
+  WHOLLY,
+  eachOnce,
+  genesOn,
+  isWhollyIn,
+  isWithin,
+  overlapBp,
+} from './geneSpans'
 import { adds, netBp, widerRegion } from './structures'
 
 import type { El } from '../el'
@@ -278,8 +285,13 @@ function stillHaveOf(
     isOne &&
     annotated.filter(own => wholeOf(own) > 0).length >=
       WHOLLY * annotated.length
+  // a number its rows have as unclear is not said here either
   const settled = known.flatMap(own => {
-    const n = isCounted ? own.groups[i]!.copies : wholeOf(own)
+    const inGroup = own.groups[i]
+    const n =
+      inGroup && (isCounted || inGroup.copies === undefined)
+        ? inGroup.copies
+        : wholeOf(own)
     return n === undefined ? [] : [{ own, has: n >= (isCounted ? 1 : usual) }]
   })
   const outOf = settled.length
@@ -617,7 +629,10 @@ function figureOf(
       ((Math.min(s.end, Math.max(s.start, bp)) - s.start) * (x1 - x0)) /
         (s.end - s.start),
   }
-  const genes = genesOn(given, s.refName).filter(g => overlapBp(g, s) > 0)
+  // a gene annotated twice at one place is one here, as in the counts
+  const genes = [
+    ...groupBy(genesOn(given, s.refName), g => g.name).values(),
+  ].flatMap(all => eachOnce(all).filter(g => overlapBp(g, s) > 0))
   const besides = x1 + 14
   const left = s.notCounted.length
   // those an inversion keeps out are not a sample of the rest either
