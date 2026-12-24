@@ -632,8 +632,9 @@ export interface GraphKeyOptions {
 export const FADED_KEY_INK = fadeAbgr(LIFT_BACKDROP_COLOR, FADED_ALPHA)
 export const LINE_END_KEY = 'continues outside the region'
 // a coarse tier's line: what it folded when it was built has no record, so
-// neither a count nor a size of it holds
-export const NOT_EVERY_CHANGE = 'Not every change is drawn at this zoom'
+// neither a count nor a size of it holds. It promises nothing of another zoom,
+// since a track of a tier alone draws no more at any
+export const NOT_EVERY_CHANGE = 'Not every change is drawn'
 export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
 // a site a cut's fold kept that the drawing draws larger than its scale, a
 // site with sequence of its own as a KEPT_CAPSULE, a skip as an arch; the rows

@@ -277,7 +277,7 @@ test('on a cut of a coarse tier the line states neither a number nor a size', ()
     viewOver(graph, positions, 5100, 6400),
   ]) {
     expect(hiddenLine(graph, drawing, view, { coarseTier: true })).toBe(
-      'Not every change is drawn at this zoom',
+      'Not every change is drawn',
     )
   }
 })
