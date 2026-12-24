@@ -1,0 +1,29 @@
+---
+name: strip-marks-through-a-fold
+description:
+  Over a graph folded to threads, the walk rows under the drawing are of the
+  walks as read, and pointing at a bar or a node finds nothing for most of them
+  in the JBrowse plugin and in part in panbandage. The mapping belongs here.
+---
+
+# Walk rows over a fold don't find each other's nodes
+
+The rows under a folded drawing measure the walks as read. `stripMarks` and
+`segmentAt` (`src/layout/walkStrip.ts`) take one graph, and both hosts give them
+the fold's, whose walks are threads.
+
+- **JBrowse plugin:** `walkStripMarks` (`pane/walkRowViews.ts`) and
+  `setStripHover` (`pane/settingActions.ts`). With `rows.show` and a fold of
+  5000, three haplotypes on one thread: a hovered node is marked on two of four
+  rows, and pointing at two of the bars lights nothing. An `auto` fold is right
+- **panbandage:** the marks are right, by `heldMarks` and `heldNodes` in its
+  `src/heldMarks.ts`. `rowNodeAtScreen` (`src/input.ts`) reads the fold as the
+  plugin does; not yet tried on a page
+
+## What to do
+
+1. Move `heldNodes` and `heldMarks` here, beside `stripMarks`, and give
+   `segmentAt` the same map from a node read to the node that draws it
+2. After a release, take both hosts to them, and drop panbandage's copy
+3. The plugin's `runsLoad.test.ts` checks a strip's labels and lengths over a
+   fold, and wants its marks and its pointer checked too
