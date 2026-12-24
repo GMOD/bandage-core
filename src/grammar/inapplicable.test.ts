@@ -533,6 +533,21 @@ test('a gene colour with no domain to deal its range over is named once and draw
   expect(named()).toEqual([])
 })
 
+test.each(['walkrows', 'tubemap', 'tubemapref'] as const)(
+  'a gene colour is named under %s, which draws every gene in one, and not under a mode that draws it',
+  mode => {
+    const named = (spec: GraphSpec) =>
+      resolveGraphSpec(spec, loadGraph(GFA, 'toy')).fallbacks.flatMap(
+        ({ path, code }) => (path.startsWith('genes.') ? [[path, code]] : []),
+      )
+    const genes = { encoding: { color: { value: '#c00' } } }
+    expect(named({ layout: { mode }, genes })).toEqual([
+      ['genes.encoding.color', 'mode-inapplicable'],
+    ])
+    expect(named({ ...ORDERED, genes })).toEqual([])
+  },
+)
+
 test("a channel of another mode's is named once, and not its scale again", () => {
   expect(
     tubeMap({

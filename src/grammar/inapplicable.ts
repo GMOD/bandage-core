@@ -60,11 +60,18 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
         ]),
     ...(drawsNodes
       ? []
-      : under(
-          ['paths.show', 'deletions'],
-          'mode-inapplicable',
-          `is not drawn under layout.mode '${mode}', which draws ${picture} and no links`,
-        )),
+      : [
+          ...under(
+            ['paths.show', 'deletions'],
+            'mode-inapplicable',
+            `is not drawn under layout.mode '${mode}', which draws ${picture} and no links`,
+          ),
+          ...under(
+            ['genes.encoding.color'],
+            'mode-inapplicable',
+            `is not drawn under layout.mode '${mode}', which draws ${picture} and its genes in one colour`,
+          ),
+        ]),
     ...(modeUsesLayoutEngine(mode, graph)
       ? under(
           spec.layout?.engine === 'stress' ? ['layout.quality'] : [],
