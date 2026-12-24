@@ -9,6 +9,7 @@ import { figureSvg } from './figure'
 import { departureTable } from './gfa/departures'
 import { graphFromTables, graphTablesGFA } from './gfa/graphTables'
 import { writeRgfa } from './gfa/writeRgfa'
+import { transformedGraph } from './graphTransform'
 import { placeholderHoverText } from './hoverText'
 import { ROW_HEIGHT_PX } from './layout/rowSpacing'
 import { sampleRowLayout } from './layout/sampleRowLayout'
@@ -55,6 +56,7 @@ import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { WalkRow, WalkRows, WalkRun } from './layout/walkRows'
 import type { TubeMapContext } from './tubeMap/draw'
+import type { Graph } from './types'
 import type { HollowStatus } from '@gmod/gfa-tabix'
 
 // Walk format 8 files built by test_data/walks8/build.sh, every piece
@@ -688,6 +690,107 @@ test('the tube map merges no placeholder with a loaded node, and keeps its box n
   expect(boxes(besideTables())).toContain('3:500')
   expect(boxes(besideTables())).toContain('E#1#e:1500-1800:300?')
   expect(boxes(besideTables(new Uint8Array(5)))).toContain('3:800')
+})
+
+// ref walks a, b, c and d. alt leaves it after a for p, q, 300 bp of `hole`, r
+// and s, and rejoins at c, so c-d, p-q and r-s are each a run every walk on
+// them reads through, and the hole lies between two of them
+const holed = (tags: string, alt = '>a>p>q>hole>r>s>c>d') =>
+  loadGraph(
+    `S\ta\t*\tLN:i:1000
+S\tb\t*\tLN:i:1000
+S\tc\t*\tLN:i:1000
+S\td\t*\tLN:i:1000
+S\tp\t*\tLN:i:500
+S\tq\t*\tLN:i:40
+S\tr\t*\tLN:i:60
+S\ts\t*\tLN:i:700
+S\thole\t*\tLN:i:300${tags}
+S\thole2\t*\tLN:i:200${tags}
+W\tref\t0\tchr\t0\t4000\t>a>b>c>d
+W\talt\t1\tchr\t*\t*\t${alt}`,
+    'holed',
+    { referencePath: 'ref#0#chr' },
+  )
+const NOT_LOADED_TAG = '\tnl:i:1'
+const MERGE = [{ type: 'merge' as const }]
+
+const boxesOf = (graph: Graph, spec: GraphSpec = {}) =>
+  tubeMapLayout(graph, { transform: MERGE, ...spec })!.tubeMap!
+
+// each box drawn, its length as the layout has it and `?` where it is hollow
+const boxLengths = ({ graph, layout }: ReturnType<typeof boxesOf>) => {
+  const hollow = new Set(
+    graph.nodes.flatMap(node => (node.placeholder ? [node.id] : [])),
+  )
+  return layout.nodes
+    .filter(box => box.order >= 0)
+    .map(
+      ({ name, sequenceLength }) =>
+        `${name}:${sequenceLength}${hollow.has(name) ? '?' : ''}`,
+    )
+    .toSorted()
+}
+
+test('under a merge the runs around a placeholder are each one box, and it keeps its own, of its bp', () => {
+  const drawing = boxesOf(holed(NOT_LOADED_TAG))
+  expect(boxLengths(drawing)).toEqual([
+    'a+:1000',
+    'b+:1000',
+    'c+:2000',
+    'hole+:300?',
+    'p+:540',
+    'r+:760',
+  ])
+  expect(drawing.graph.paths!.map(path => path.nodeIds)).toEqual([
+    ['a+', 'b+', 'c+'],
+    ['a+', 'p+', 'hole+', 'r+', 'c+'],
+  ])
+  expect(
+    tubeMapPicture(drawing).nodes.flatMap(node =>
+      node.notShown ? [[node.name, node.notShown.bp]] : [],
+    ),
+  ).toEqual([['hole+', 300]])
+})
+
+test('a placeholder is as wide under a merge as without one, whatever the box width', () => {
+  const widthIn = (transform: GraphSpec['transform'], spec: GraphSpec) => {
+    const { layout } = boxesOf(holed(NOT_LOADED_TAG), { ...spec, transform })
+    return layout.nodes[layout.nodeMap.get('hole+')!]!.pixelWidth
+  }
+  for (const width of [
+    { scale: { type: 'log' } },
+    { scale: { type: 'linear' } },
+    { value: 40 },
+  ] as const) {
+    const spec = { nodes: { encoding: { width } } }
+    expect(widthIn(MERGE, spec)).toBe(widthIn([], spec))
+  }
+})
+
+test('two placeholders in a row stay two boxes, as the merge of a node layout leaves them', () => {
+  const graph = holed(NOT_LOADED_TAG, '>a>hole>hole2>c>d')
+  expect(boxLengths(boxesOf(graph))).toEqual([
+    'a+:1000',
+    'b+:1000',
+    'c+:2000',
+    'hole+:300?',
+    'hole2+:200?',
+  ])
+  expect(
+    transformedGraph(graph, { transform: MERGE })
+      .nodes.filter(node => node.placeholder)
+      .map(node => node.length),
+  ).toEqual([300, 200])
+})
+
+test('with every node loaded, the same walk off the reference is one box', () => {
+  expect(boxLengths(boxesOf(holed('')))).toEqual([
+    'a+:1000',
+    'b+:1000',
+    'c+:2000',
+    'p+:1600',
+  ])
 })
 
 test('a folded tube map route through a placeholder is not loaded, and one through loaded nodes is', () => {

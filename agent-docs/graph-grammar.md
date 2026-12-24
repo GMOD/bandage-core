@@ -843,10 +843,10 @@ Under `src/grammar/`:
 
 tubemap-core 6.0 takes the same words in its `TubeMapSpec`.
 
-- `tubeMapLayout` hands it the unstrand step, the merge step where its merge
-  would swallow no placeholder, the box width's scale type and the tube width by
-  `count`, the walks a track stands for, which a bundled track states as its
-  `count`
+- `tubeMapLayout` hands it the unstrand step, the merge step where no walk was
+  unrolled, the box width's scale type and the tube width by `count`, the walks
+  a track stands for, which a bundled track states as its `count`. A placeholder
+  states `merge: false`, so the merge step leaves it a box of its own
 - It also takes `walks` and `facet: { field: 'walk' }`. Its `liftedWalkNames`
   resolves `walks[].name` as core does, names compared after `pathOrigin`
   (`walkOrigin` there), against the haplotypes the host shows, so a hidden walk

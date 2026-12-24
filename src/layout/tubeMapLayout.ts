@@ -10,7 +10,7 @@ import { stepVisits } from '../stepVisits'
 import { bundleRoutes } from '../tubeMap/bundle'
 import { stepName, tubeMapReads } from '../tubeMap/reads'
 import { ownStrand, strandSides } from '../util/geometry'
-import { addTo, groupBy } from '../util/groups'
+import { groupBy } from '../util/groups'
 import { maxOf, minOf } from '../util/minMax'
 import { referenceWalkName } from './walkRows'
 
@@ -140,11 +140,14 @@ export function tubeMapTracks(graph: Graph, routes = false): InputTrack[] {
   return tracks
 }
 
+// A placeholder keeps its box, so its length and hollow fill are its own. The
+// box is as wide as the spec's scale draws its length, so no boxWidth is stated
 function tubeMapNodes(graph: Graph): InputNode[] {
   return graph.nodes.map(n => ({
     name: n.id,
     seq: '',
     sequenceLength: Math.max(1, n.length),
+    ...(n.placeholder ? { merge: false } : {}),
   }))
 }
 
@@ -285,51 +288,6 @@ function boxGraph(graph: Graph, { members, flipped }: BoxRuns): Graph {
       segment => !absorbedNames.has(segment),
     ),
   }
-}
-
-const WALK_END = ''
-
-function addNeighbour(
-  side: Map<string, Set<string>>,
-  node: string,
-  neighbour: string | undefined,
-) {
-  if (neighbour !== undefined) {
-    addTo(side, node, neighbour)
-  }
-}
-
-// Read without neighbours' strands, so it finds every pair tubemap-core's
-// merge joins, and some it does not
-function mergesPlaceholder(graph: Graph, walks: readonly InputTrack[]) {
-  const placeholders = new Set(
-    graph.nodes.flatMap(node => (node.placeholder ? [node.id] : [])),
-  )
-  const after = new Map<string, Set<string>>()
-  const before = new Map<string, Set<string>>()
-  if (placeholders.size > 0) {
-    for (const { sequence, type } of walks) {
-      const end = type === 'haplotype' ? WALK_END : undefined
-      sequence.forEach((step, i) => {
-        const node = forward(step)
-        const previous = i > 0 ? forward(sequence[i - 1]!) : end
-        const next = i < sequence.length - 1 ? forward(sequence[i + 1]!) : end
-        const reversed = isReverse(step)
-        addNeighbour(after, node, reversed ? previous : next)
-        addNeighbour(before, node, reversed ? next : previous)
-      })
-    }
-  }
-  return [...after].some(([node, next]) => {
-    const [successor] = next
-    return (
-      next.size === 1 &&
-      successor !== undefined &&
-      successor !== WALK_END &&
-      before.get(successor)?.size === 1 &&
-      placeholders.has(node) !== placeholders.has(successor)
-    )
-  })
 }
 
 // A tube's value for the field its colour is by: a row field or a sample
@@ -484,9 +442,7 @@ function runTubeMap(given: Graph, spec: ResolvedGraphSpec, o: TubeMapOptions) {
     tracks,
     reads,
     tubeMapSpecOf(spec, {
-      merge:
-        !graph.nodes.some(node => node.copyOf) &&
-        !mergesPlaceholder(graph, [...tracks, ...reads]),
+      merge: !graph.nodes.some(node => node.copyOf),
       px: tubeWidth(bundled ? walks : tracks.length),
     }),
   )

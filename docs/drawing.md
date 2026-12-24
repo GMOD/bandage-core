@@ -497,6 +497,7 @@ the text beside their walk rows ends with `· not compared`.
   `length only: sequence not read yet`, with `abridgedCountText(abridged)`,
   `3 of 90 haplotypes`, under it. A walk row draws it as a hollow grey bar, and
   the tube map as a pale grey box, `300 bp · length only`
+- A `merge` step joins it to no other node, so it keeps its own box and length
 - Its length is labelled where it fits on the loop, ranked with every other
   length. Nearby placeholders share one label. `layoutLabels` returns the rest
   as `unlabelled`; pass that to `graphKey` to show
