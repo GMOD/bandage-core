@@ -107,7 +107,7 @@ export {
 } from './threadFold'
 export type { ThreadEvent, ThreadFoldResult } from './threadFold'
 export { threadLabel } from './threadKey'
-export { haplotypeStructures } from './structures/structures'
+export { haplotypeStructures, widerRegion } from './structures/structures'
 export type {
   ContigSpan,
   ContigStep,

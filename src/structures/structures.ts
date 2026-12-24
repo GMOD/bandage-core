@@ -163,6 +163,41 @@ export interface HaplotypeStructures {
 export const netBp = (v: Pick<StructureVariant, 'insertedBp' | 'deletedBp'>) =>
   v.insertedBp - v.deletedBp
 
+// The share of the haplotypes from which a variant is common
+const COMMON = 1 / 20
+
+/**
+ * The region that holds all of the variants that run on past the one drawn and
+ * that one haplotype in 20 or more has, with `belowBp` either side of them, or
+ * undefined where there are none. Drawn over that, what they take out and put in
+ * is known. An inversion the whole region lies in is left out, since it changes
+ * nothing in it and can be megabases long
+ *
+ * @category Figures
+ */
+export function widerRegion(structures: HaplotypeStructures) {
+  const { variants, haplotypes, belowBp, start, end } = structures
+  const past = variants.filter(
+    v =>
+      (v.start < start || v.end > end) &&
+      v.haplotypes >= COMMON * haplotypes &&
+      !(v.kind === 'inversion' && v.start <= start && v.end >= end),
+  )
+  return past.length > 0
+    ? {
+        start: past.reduce(
+          (least, v) =>
+            v.start < start ? Math.min(least, v.start - belowBp) : least,
+          start,
+        ),
+        end: past.reduce(
+          (most, v) => (v.end > end ? Math.max(most, v.end + belowBp) : most),
+          end,
+        ),
+      }
+    : undefined
+}
+
 // Whether a variant puts in sequence the reference lacks there
 export const adds = ({ kind }: Pick<StructureVariant, 'kind'>) =>
   kind !== 'deletion' && kind !== 'inversion'

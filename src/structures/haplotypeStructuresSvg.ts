@@ -2,6 +2,7 @@ import { el, elOf, serializeEl } from '../el'
 import { formatBp, formatShare, groupDigits } from '../graphLabels'
 import { labelWidth } from '../overlayLabels'
 import { tickInterval, tickText } from '../referenceTicks'
+import { haplotypeName } from '../threadFold'
 import { pushAll } from '../util/groups'
 import { copyLines } from './copyNumbers'
 import {
@@ -13,7 +14,7 @@ import {
   unsettledGenes,
 } from './geneEffect'
 import { genesOn, isWithin, overlapBp } from './geneSpans'
-import { adds, netBp } from './structures'
+import { adds, netBp, widerRegion } from './structures'
 
 import type { El } from '../el'
 import type { GeneModel } from '../genes/genePins'
@@ -52,6 +53,8 @@ const LINE = 15
 const LANE = 30
 const MOST_ROWS = 14
 const LEAST_WIDTH = 640
+// up to how many haplotypes a row is of for them to be named under their number
+const MOST_NAMED = 2
 // room for a gene's name in 12 px italics
 const GENE_CHAR_PX = 7
 // room for a character of the words beside a row, in 12 px
@@ -107,6 +110,24 @@ const counted = (n: number, one: string, more = `${one}s`) =>
 // how that differs: 181 kb at NPHP1 may be the reference's own turned round
 const isUnseen = (v: StructureVariant) => 2 * v.missingBp > v.insertedBp
 
+// `94.2 kb missing, 94.1 kb extra`, of variants that leave a haplotype about as
+// long as it was, which its length alone would have as nothing changed
+function balanceText(held: readonly StructureVariant[]) {
+  const sum = (of: (v: StructureVariant) => number) =>
+    held.reduce((bp, v) => bp + of(v), 0)
+  const missing = sum(v => v.deletedBp)
+  const extra = sum(v => v.insertedBp)
+  const turned = sum(v => (turns(v) ? v.end - v.start : 0))
+  return 2 * Math.abs(extra - missing) < Math.max(missing, extra) ||
+    missing + extra === 0
+    ? [
+        ...(missing > 0 ? [`${formatBp(missing)} missing`] : []),
+        ...(extra > 0 ? [`${formatBp(extra)} extra`] : []),
+        ...(turned > 0 ? [`${formatBp(turned)} turned round`] : []),
+      ].join(', ')
+    : ''
+}
+
 const countOf = (n: number) => (n === 0 ? 'none' : `${n}`)
 
 // Whether all of the region is turned round, in an inversion that ends past it
@@ -136,6 +157,7 @@ function variantLines(
   inserted: InsertedGenes | undefined,
   beside: Beside,
   { start, end, belowBp }: HaplotypeStructures,
+  reference: string,
 ) {
   const kept = inserted && keepsGenes(v, genes, inserted)
   // the genes in an inversion of all of the region are those of any other row
@@ -154,7 +176,7 @@ function variantLines(
     ...(v.netChangedHaplotypes === undefined
       ? []
       : [
-          `${countOf(v.netChangedHaplotypes)} of them ${v.netChangedHaplotypes === 1 ? 'ends' : 'end'} up ${netBp(v) < 0 ? 'shorter' : 'longer'} overall`,
+          `${countOf(v.netChangedHaplotypes)} of them ${v.netChangedHaplotypes === 1 ? 'ends' : 'end'} up ${netBp(v) < 0 ? 'shorter' : 'longer'} than ${reference} overall`,
         ]),
   ]
 }
@@ -376,10 +398,12 @@ function ruler(s: HaplotypeStructures, y: number, { at, x0, x1 }: Scale) {
 /**
  * `haplotypeStructures` as a figure against the reference's coordinates: its
  * genes, each combination of variants as a bar with how many haplotypes have it
- * and of which genes they have more or fewer, and then each variant. Where no haplotype has two variants the
- * combinations are the variants, and one table says both. Where more haplotypes
- * cannot be followed across the region than can, it says that and has no rows.
- * `genes` are the reference's, those of other chromosomes passed over
+ * and of which genes they have more or fewer, and then each variant. Where no
+ * haplotype has two variants the combinations are the variants, and one table
+ * says both. A row's haplotypes are in the `title` of their number, and under it
+ * where they are one or two. Where more haplotypes cannot be followed across the
+ * region than can, it says that and has no rows. `genes` are the reference's,
+ * those of other chromosomes passed over
  *
  * @category Figures
  */
@@ -417,7 +441,10 @@ function figureOf(
   const left = s.notCounted.length
   // those an inversion keeps out are not a sample of the rest either
   const why = [
-    ['inversionEnd', 'an inversion ends here that a wider region may show'],
+    [
+      'inversionEnd',
+      'an inversion ends inside it (a wider region may count them)',
+    ],
     ['unaligned', 'they have sequence here that the graph lacks'],
   ].flatMap(([because, words]) => {
     const n = s.notCounted.filter(other => other.because === because).length
@@ -451,19 +478,26 @@ function figureOf(
     ...(isTold && left > 0 ? [text(8, 53, leftOut)] : []),
   ]
   // the answer for a gene whose number varies, before what it is made of
-  const copies = (
-    isTold ? copyLines(s, genes, haplotypeGenes, reference) : []
-  ).flatMap(({ name, text: said }) =>
-    wrapped(`${name}: ${said}`, width - 16).map(line =>
+  const told = isTold ? copyLines(s, genes, haplotypeGenes, reference) : []
+  const copies = told.flatMap(({ name, text: said, samples }) => [
+    ...wrapped(`${name}: ${said}`, width - 16).map(line =>
       line.startsWith(`${name}:`)
         ? [el('tspan', bold, name), line.slice(name.length)]
         : [line],
     ),
-  )
+    ...(samples ? wrapped(samples, width - 16).map(line => [line]) : []),
+  ])
   if (copies.length > 0) {
     out.push(
       text(8, 60 + lower, 'Copies', bold),
-      text(58, 60 + lower, 'in one haplotype', { fill: SOFT }),
+      text(
+        58,
+        60 + lower,
+        told.some(({ samples }) => samples)
+          ? 'in this region, per haplotype and per sample'
+          : 'in this region, per haplotype',
+        { fill: SOFT },
+      ),
       copies.map((line, i) => text(8, 60 + lower + LINE * (i + 1), line)),
     )
   }
@@ -477,8 +511,20 @@ function figureOf(
   }
   let y = top + track.height + 12
 
-  const count = (haplotypes: number) => [
-    text(8, y, `${haplotypes} of ${s.haplotypes}`),
+  // who they are is under the number of a few, and the title of any
+  const namesUnder = (names: readonly string[]) =>
+    names.length <= MOST_NAMED &&
+    names.every(name => labelWidth(name) <= LEFT - 14)
+      ? names
+      : []
+  const count = (haplotypes: number, names: readonly string[]) => [
+    text(8, y, [
+      el('title', {}, names.join(', ')),
+      `${haplotypes} of ${s.haplotypes}`,
+    ]),
+    ...namesUnder(names).map((name, i) =>
+      text(8, y + 14 + 12 * i, name, { fill: SOFT, 'font-size': 11 }),
+    ),
     text(
       LEFT - 14,
       y,
@@ -504,13 +550,15 @@ function figureOf(
       fill: REFERENCE,
     })
   const allWords: string[] = []
-  // words under the first beside a row, and how tall they leave it
-  const beside = (lines: readonly string[], under: number) => {
+  // words under the first beside a row, and how tall they leave it with the
+  // lines there are under its bar and its number
+  const beside = (lines: readonly string[], under: number, named: number) => {
     pushAll(allWords, lines)
     const all = lines.flatMap(line => wrapped(line, width - besides - 6))
     out.push(all.map((line, i) => text(besides, y + LINE * (i + 1), line)))
     y += Math.max(
       under > 0 ? 20 + 12 * under : 24,
+      named > 0 ? 24 + 12 * named : 0,
       (all.length > 0 ? 20 : 24) + LINE * all.length,
     )
   }
@@ -569,6 +617,7 @@ function figureOf(
         stillHave,
       },
       s,
+      reference,
     )
     // where this is the haplotypes' only row, what their annotations lack
     // instead of a gene it covers
@@ -577,9 +626,10 @@ function figureOf(
         ? together(row)
         : ''
     const { marks, lines } = rowMarks([v], y, scale, s)
+    const names = v.haplotypeNames.map(haplotypeName)
     out.push(
       marks,
-      count(v.haplotypes),
+      count(v.haplotypes, names),
       text(
         besides,
         y,
@@ -589,7 +639,11 @@ function figureOf(
         bold,
       ),
     )
-    beside([...said, ...(instead ? [instead] : [])], lines)
+    beside(
+      [...said, ...(instead ? [instead] : [])],
+      lines,
+      namesUnder(names).length,
+    )
   }
 
   const rows = isTold ? s.combinations.slice(0, MOST_ROWS) : []
@@ -613,22 +667,28 @@ function figureOf(
         (held.length > 0
           ? unsettledGenes(row.haplotypeNames, haplotypeGenes, net >= s.belowBp)
           : '')
+      const balance = balanceText(held)
+      const names = row.haplotypeNames.map(haplotypeName)
       const { marks, lines } = rowMarks(held, y, scale, s)
       out.push(
         marks,
-        count(row.haplotypes),
+        count(row.haplotypes, names),
         text(
           besides,
           y,
           held.length === 0
             ? `as ${reference}`
             : Math.abs(net) < s.belowBp
-              ? 'same length'
+              ? 'same length overall'
               : `${formatBp(Math.abs(net))} ${net > 0 ? 'longer' : 'shorter'}`,
           bold,
         ),
       )
-      beside(words ? [words] : [], lines)
+      beside(
+        [...(balance ? [balance] : []), ...(words ? [words] : [])],
+        lines,
+        namesUnder(names).length,
+      )
     }
   }
   const listed = isTold && !oneEach ? s.variants.slice(0, MOST_ROWS) : []
@@ -707,6 +767,8 @@ function figureOf(
   const rest = isTold ? s.combinations.slice(MOST_ROWS) : []
   const undrawn = rest.reduce((n, r) => n + r.haplotypes, 0)
   const unlisted = isTold && !oneEach ? s.variants.length - MOST_ROWS : 0
+  const wider = widerRegion(s)
+  const contig = s.refName.split('#').at(-1)
   const unannotated = s.haplotypes - (byHaplotype?.size ?? s.haplotypes)
   const notes = [
     ...(rest.length > 0
@@ -724,7 +786,7 @@ function figureOf(
       : []),
     ...(any(v => !isWithin(v, s))
       ? [
-          'What runs on past the region may be made up for there, which a wider region would show.',
+          `What runs on past the region may be put back beyond it, which a wider region would show${wider ? `: ${contig}:${groupDigits(wider.start + 1)}-${groupDigits(wider.end)} for what 1 in 20 or more have` : ''}.`,
         ]
       : []),
     ...(genes.length > 0 && isTold

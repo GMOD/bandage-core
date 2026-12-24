@@ -505,8 +505,8 @@ function copiesOf(
  * `sample#haplotype`, on its own contigs, over its stretch in
  * `structures.regionSpans` and well past it: one it has beside the region is
  * said to be elsewhere, not gone, as DHRS4L2 is in 445 of 453 haplotypes with
- * none where GRCh38 has it. One its annotation misses is counted where most of the others that go through
- * the same nodes there have it annotated
+ * none where GRCh38 has it. One its annotation misses is counted where most of
+ * the others that go through the same nodes there have it annotated
  *
  * @category Figures
  */

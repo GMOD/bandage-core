@@ -26,7 +26,7 @@ export const listed = (names: readonly string[], join = 'and') =>
 
 // How many of a row's haplotypes what is said of the rest is not known of
 const unclearText = (unclear: number) =>
-  unclear > 0 ? ` (${unclear} unclear)` : ''
+  unclear > 0 ? ` (unclear in ${unclear})` : ''
 
 // Genes that some of `of` haplotypes have or lack, the most first
 function listedOf(genes: readonly (GeneCount & { unclear?: number })[]) {
@@ -199,6 +199,18 @@ export function geneEffect(
       ? `${whole.length > 0 || !alone ? '' : FEWER}joins ${joined[0]} to ${joined[1]}`
       : cutNames && `${part} ${cutNames}`
   const apart = kind === 'inversion' || (kind === 'deletion' && joined)
+  // a copy that is left can go by the name of the one a deletion takes out
+  const byName = kind === 'deletion' ? still.filter(g => g.isHere) : []
+  const [only] = byName
+  const byNameText =
+    only &&
+    (byName.length === 1
+      ? `removes ${only.isPart ? 'part of ' : ''}this ${only.gene.name}, but ${only.isPart ? 'a whole one' : 'another'} of the same name is in ${only.had.haplotypes} of ${only.had.outOf}`
+      : `removes ${listed(byName.map(g => `${g.isPart ? 'part of ' : ''}${g.gene.name}`))}, but others of the same names are in ${
+          new Set(byName.map(g => g.had.haplotypes)).size === 1
+            ? only.had.haplotypes
+            : listed(byName.map(g => `${g.had.haplotypes}`))
+        } of ${only.had.outOf}`)
   const outright = apart
     ? [wholly, partly]
     : [
@@ -211,9 +223,10 @@ export function geneEffect(
       ...outright,
       back.length > 0 &&
         `${all} ${listed(back.map(g => g.name))}, which some have elsewhere`,
+      byNameText,
       ...[
         ...groupBy(
-          still,
+          still.filter(g => !byName.includes(g)),
           g => `${g.isHere} ${g.isPart} ${g.had.haplotypes}`,
         ).values(),
       ].map(alike => {
@@ -221,7 +234,7 @@ export function geneEffect(
         const names = listed(alike.map(({ gene }) => gene.name))
         const met = `${isPart ? `${part} ` : ''}${names}`
         return isHere
-          ? `covers ${met}, still annotated in ${had.haplotypes} of ${had.outOf}`
+          ? `covers ${met}, which ${haveOf(had, 'still ')}${isPart ? ' whole' : ''}`
           : // not `removes`: the copy beside the region is what most have
             isMost(had)
             ? `${haveOf(had, 'still ')} ${names}, elsewhere`
@@ -290,8 +303,9 @@ export interface Gained {
   group: readonly string[]
   // how many the reference has
   usual: number
-  // a number for each of those it is known of
+  // a number for each of those it is known of, and who those are, by annotation
   gained: number[]
+  settled: readonly string[]
   // how many of those with an annotation it is not known of
   unclear: number
   // how many of those with none here have one elsewhere
@@ -320,14 +334,21 @@ export function gainedByAnnotation(
   region: Span,
   mayName: (name: string, group: number) => boolean = () => true,
 ): Gained[] {
-  const own = haplotypes.flatMap(name => byHaplotype.get(name) ?? [])
+  const own = haplotypes.flatMap(haplotype => {
+    const genesOf = byHaplotype.get(haplotype)
+    return genesOf ? [{ ...genesOf, haplotype }] : []
+  })
   return groups.flatMap((group, i) => {
-    const theirs = own.flatMap(({ groups: counts, outsideRegion }) => {
-      const { copies, changed } = counts[i]!
-      return copies === undefined
-        ? []
-        : [{ more: copies - group.referenceCopies, changed, outsideRegion }]
-    })
+    const theirs = own.flatMap(
+      ({ groups: counts, outsideRegion, haplotype }) => {
+        const { copies, changed } = counts[i]!
+        const more = (copies ?? 0) - group.referenceCopies
+        return copies === undefined
+          ? []
+          : [{ more, changed, outsideRegion, haplotype }]
+      },
+    )
+    const settled = theirs.map(({ haplotype }) => haplotype)
     const gainedOf = (
       names: readonly string[],
       usual: number,
@@ -337,6 +358,7 @@ export function gainedByAnnotation(
       group: group.names,
       usual,
       gained,
+      settled,
       unclear: own.length - theirs.length,
       elsewhere: theirs.filter(
         ({ outsideRegion }, k) =>
@@ -395,6 +417,7 @@ function gainedByPosition(
         kept === undefined || (unsaid && kept + put === 0)
           ? []
           : [kept + put - 1],
+      settled: [],
       unclear: 0,
       elsewhere: 0,
     }
@@ -414,12 +437,14 @@ function numberText(numbers: readonly number[]) {
 
 const inWords = (word: string) => (word === 'fewer' ? 'one fewer' : word)
 
-// `gained` in words: `no A or B`, `extra C (5 unclear)`, `2 extra D/E`, `one
-// fewer F/G`, `has H in 3 of 9`. And the groups none of that is of, whose number
-// is not known of most
+// `gained` in words: `no A or B`, `extra C (unclear in 5)`, `2 extra D/E`, `one
+// fewer F/G`, `has H in 3 of 9`, and `still has 3 I/J` of those their variants
+// take out and put in again. And the groups none of that is of, whose number is
+// not known of most
 function gainedWords(
   genes: readonly Gained[],
   isElsewhere: (names: readonly string[]) => boolean,
+  isTaken: (g: Gained) => boolean,
 ) {
   const said = (
     what: string,
@@ -504,7 +529,30 @@ function gainedWords(
   const untold = genes.filter(
     g => !told.has(g.group) && g.unclear > g.gained.length,
   )
-  return { words, untold: [...new Set(untold.map(({ group }) => group))] }
+  // those that have as many as the reference of a gene the row is drawn without
+  const still = genes.filter(
+    g =>
+      isTaken(g) &&
+      !told.has(g.group) &&
+      !untold.includes(g) &&
+      g.gained.length > 0,
+  )
+  return {
+    words: [
+      ...words,
+      ...(still.length > 0
+        ? [
+            `still has ${listed(
+              still.map(
+                g =>
+                  `${g.usual > 1 ? `${g.usual} ` : ''}${groupText(g.names)}${unclearText(g.unclear)}`,
+              ),
+            )}`,
+          ]
+        : []),
+    ],
+    untold: [...new Set(untold.map(({ group }) => group))],
+  }
 }
 
 // What is known of the genes of a row of haplotypes where nothing says that they
@@ -592,9 +640,13 @@ export function genesTogether(
       ? joined.join(' joined to ')
       : undefined
   const isInside = variants.every(v => isWithin(v, region))
+  const taken = variants.flatMap(v => v.deletedSpans)
   const { words, untold } = gainedWords(
     said ? gained.filter(g => !isLost(g)) : gained,
     isElsewhere,
+    ({ names, settled }) =>
+      settled.length > 0 &&
+      genes.some(g => names.includes(g.name) && shareIn(g, taken) >= WHOLLY),
   )
   const all = [
     ...(said

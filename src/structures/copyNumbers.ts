@@ -1,4 +1,5 @@
 import { formatBp } from '../graphLabels'
+import { panSNSample } from '../pansn'
 import { groupBy } from '../util/groups'
 import { gainedByAnnotation, groupText, isOften, listed } from './geneEffect'
 import { bpIn } from './geneSpans'
@@ -20,43 +21,88 @@ const have = (n: number) => (n === 1 ? 'has' : 'have')
 const spanText = (from: number, to: number) =>
   from === to ? `${from}` : `${from} ${to === from + 1 ? 'or' : 'to'} ${to}`
 
-// `of 462 haplotypes, 48 have 2, 243 have 3 as GRCh38, 17 have 7 to 9`, the
-// highest numbers together where few have them. Not `3 in 243`, which reads as
-// a share
-function copiesText(
-  { gained, usual, unclear, elsewhere }: Gained,
-  reference: string,
+// `48 have 2, 243 have 3 as GRCh38, 17 have 7 to 9`, the highest numbers together
+// where few have them. Not `3 in 243`, which reads as a share
+function numbersText(
+  numbers: readonly number[],
+  unclear: number,
+  noneText: (n: number) => string = () => 'none',
+  usual?: { copies: number; reference: string },
 ) {
-  const counts = [...groupBy(gained, more => usual + more)]
-    .map(([copies, all]) => ({ copies, haplotypes: all.length }))
+  const counts = [...groupBy(numbers, copies => copies)]
+    .map(([copies, all]) => ({ copies, n: all.length }))
     .sort((a, b) => a.copies - b.copies)
-  const from = (k: number) =>
-    counts.slice(k).reduce((sum, { haplotypes }) => sum + haplotypes, 0)
+  const from = (k: number) => counts.slice(k).reduce((sum, { n }) => sum + n, 0)
   const tail = counts.findIndex(
-    (_, k) => from(k) <= VARIES * (gained.length + unclear),
+    (_, k) => from(k) <= VARIES * (numbers.length + unclear),
   )
   // one alone is itself
   const apart =
     tail < 0 || tail === counts.length - 1 ? counts : counts.slice(0, tail)
   const rest = counts.slice(apart.length)
-  const together = from(apart.length)
-  const noneText = (haplotypes: number) =>
-    isOften({ haplotypes: elsewhere, outOf: haplotypes })
-      ? `none here, though ${elsewhere} of those ${have(elsewhere)} it elsewhere`
-      : 'none'
   return [
     ...apart.map(
-      ({ copies, haplotypes }) =>
-        `${haplotypes} ${have(haplotypes)} ${copies === 0 ? noneText(haplotypes) : copies}${copies === usual ? ` as ${reference}` : ''}`,
+      ({ copies, n }) =>
+        `${n} ${have(n)} ${copies === 0 ? noneText(n) : copies}${copies === usual?.copies ? ` as ${usual.reference}` : ''}`,
     ),
     ...(rest.length > 0
-      ? [`${together} have ${spanText(rest[0]!.copies, rest.at(-1)!.copies)}`]
+      ? [
+          `${from(apart.length)} have ${spanText(rest[0]!.copies, rest.at(-1)!.copies)}`,
+        ]
       : []),
-    ...(apart.some(({ copies }) => copies === usual)
+    ...(!usual || apart.some(({ copies }) => copies === usual.copies)
       ? []
-      : [`${reference} has ${usual}`]),
+      : [`${usual.reference} has ${usual.copies}`]),
     ...(unclear > 0 ? [`${unclear} unclear`] : []),
   ].join(', ')
+}
+
+const elsewhereOften = ({ elsewhere, gained, usual }: Gained) =>
+  isOften({
+    haplotypes: elsewhere,
+    outOf: gained.filter(more => more === -usual).length,
+  })
+
+const copiesText = (g: Gained, reference: string) =>
+  numbersText(
+    g.gained.map(more => g.usual + more),
+    g.unclear,
+    () =>
+      elsewhereOften(g)
+        ? `none here, though ${g.elsewhere} of those ${have(g.elsewhere)} it elsewhere`
+        : 'none',
+    { copies: g.usual, reference },
+  )
+
+// The haplotypes of each sample with two or more, all of them annotated: a man's
+// one X is not two haplotypes, and one that cannot be followed may have any number
+function samplesOf(s: HaplotypeStructures, annotated: readonly string[]) {
+  const known = new Set(annotated)
+  const named = [
+    ...s.combinations.flatMap(({ haplotypeNames }) => haplotypeNames),
+    ...s.notCounted.map(({ haplotypeName }) => haplotypeName),
+  ]
+  return [...groupBy(named, panSNSample).values()].filter(
+    all => all.length > 1 && all.every(name => known.has(name)),
+  )
+}
+
+// What a sample has in its haplotypes together, which is what a test of a person
+// says: 12 of 230 have no RHD, where 86 of 462 haplotypes have none
+function samplesText(g: Gained, samples: readonly (readonly string[])[]) {
+  const copies = new Map(
+    g.settled.map((name, i) => [name, g.usual + g.gained[i]!]),
+  )
+  const settled = samples.filter(all => all.every(name => copies.has(name)))
+  const unclear = samples.length - settled.length
+  return settled.length > unclear && !elsewhereOften(g)
+    ? `of ${samples.length} ${samples.length === 1 ? 'sample' : 'samples'}, ${samples.every(all => all.length === 2) ? 'both' : 'all'} haplotypes together, ${numbersText(
+        settled.map(all =>
+          all.reduce((sum, name) => sum + copies.get(name)!, 0),
+        ),
+        unclear,
+      )}`
+    : undefined
 }
 
 // How far from a whole number of repeats a length may be, how many of the
@@ -163,12 +209,14 @@ const nameOf = (all: readonly Gained[]) =>
 export interface CopyLine {
   name: string
   text: string
+  // the same of the samples, where they have two haplotypes or more
+  samples?: string | undefined
 }
 
 /**
  * The genes with a repeat inside them, with how many more or fewer of it the
  * haplotypes have, and those whose number varies, those of the most haplotypes
- * first, with how many haplotypes have each number
+ * first, with how many haplotypes have each number, and how many samples
  */
 export function copyLines(
   s: HaplotypeStructures,
@@ -186,14 +234,16 @@ export function copyLines(
   )
     .filter(g => changedOf(g) > VARIES * annotated.length)
     .sort((a, b) => changedOf(b) - changedOf(a))
+  const samples = samplesOf(s, annotated)
   // genes on one stretch, which each haplotype has as many of
   const lines = [
     ...groupBy(varied.filter(isTold), g =>
-      [g.usual, g.elsewhere, g.unclear, ...g.gained].join(),
+      [g.usual, g.elsewhere, g.unclear, ...g.gained, ...g.settled].join(),
     ).values(),
   ].map(all => ({
     name: `${nameOf(all)}${all.length > 1 ? ', each' : ''}`,
     text: `of ${annotated.length} haplotypes, ${copiesText(all[0]!, reference)}`,
+    samples: samplesText(all[0]!, samples),
   }))
   const untold = varied.filter(g => !isTold(g))
   const rest = lines.length - MOST_GENES
