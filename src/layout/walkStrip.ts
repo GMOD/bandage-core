@@ -146,28 +146,107 @@ export interface StripMark {
   bp: number
 }
 
-// Where each row's walk passes `node`, as offsets along its bar: once per
-// visit, so a walk through a collapsed repeat gets a tick per pass
-export function stripMarks(graph: Graph, rows: WalkRow[], node: GraphNode) {
-  const visits = graph.pathVisits?.get(node.name) ?? []
-  const marks: StripMark[] = []
-  for (const row of rows) {
-    const along = row.along
-    if (!along) {
-      continue
-    }
-    const path = pathOrigin(row.name).name
-    for (const v of visits) {
-      if (v.path !== path) {
-        continue
-      }
-      const { start, end } = alongRow(along, v.start, v.start + node.length)
-      if (end > 0 && start < barEnd(row)) {
-        marks.push({ row: row.name, start, bp: end - start })
+/**
+ * For each node of `read`, the id of the node of `drawn` that draws it
+ *
+ * `drawn` is `read` folded or merged. A node is drawn by itself, or by the node
+ * that lists its name in `members`. One drawn by neither has no entry. The rows
+ * of a strip are of the walks read, so a host marks a drawn node by the nodes
+ * `heldNodes` gives for it, and looks up here what `segmentAt` finds.
+ *
+ * @category Figures
+ */
+export function nodeHolders(
+  read: Pick<Graph, 'nodes'>,
+  drawn: Pick<Graph, 'nodes'>,
+) {
+  const kept = new Set(drawn.nodes.map(node => node.id))
+  const holderOf = new Map(
+    drawn.nodes.flatMap(node =>
+      (node.members ?? []).map(name => [name, node.id] as const),
+    ),
+  )
+  return new Map(
+    read.nodes.flatMap(({ id, name }) => {
+      const holder = kept.has(id) ? id : holderOf.get(name)
+      return holder === undefined ? [] : [[id, holder] as const]
+    }),
+  )
+}
+
+/**
+ * The nodes of `read` that each drawn node stands for, by the drawn node's id
+ *
+ * @category Figures
+ */
+export function heldNodes(
+  read: Pick<Graph, 'nodes'>,
+  holders: ReadonlyMap<string, string>,
+) {
+  const held = new Map<string, GraphNode[]>()
+  for (const node of read.nodes) {
+    const holder = holders.get(node.id)
+    if (holder !== undefined) {
+      const nodes = held.get(holder)
+      if (nodes) {
+        nodes.push(node)
+      } else {
+        held.set(holder, [node])
       }
     }
   }
-  return marks
+  return held
+}
+
+// Marks of one row that meet or overlap, as one
+function joinedMarks(marks: StripMark[]) {
+  const out: StripMark[] = []
+  for (const mark of marks.toSorted((a, b) => a.start - b.start)) {
+    const last = out.at(-1)
+    if (last && mark.start <= last.start + last.bp) {
+      last.bp = Math.max(last.bp, mark.start + mark.bp - last.start)
+    } else {
+      out.push({ ...mark })
+    }
+  }
+  return out
+}
+
+// Where each row's walk passes the nodes one drawn node stands for
+// (`heldNodes`), as offsets along its bar. One node gives a mark per visit, so
+// a walk through a collapsed repeat gets a tick per pass; several give the
+// stretches they cover together
+export function stripMarks(
+  graph: Graph,
+  rows: WalkRow[],
+  nodes: readonly GraphNode[],
+) {
+  const passes = new Map<string, { start: number; end: number }[]>()
+  for (const { name, length } of nodes) {
+    for (const { path, start } of graph.pathVisits?.get(name) ?? []) {
+      const pass = { start, end: start + length }
+      const own = passes.get(path)
+      if (own) {
+        own.push(pass)
+      } else {
+        passes.set(path, [pass])
+      }
+    }
+  }
+  return rows.flatMap((row): StripMark[] => {
+    const { along } = row
+    const own = along && passes.get(pathOrigin(row.name).name)
+    if (!own) {
+      return []
+    }
+    const marks = own.flatMap(pass => {
+      const { start, end } = alongRow(along, pass.start, pass.end)
+      return end > 0 && start < barEnd(row)
+        ? [{ row: row.name, start, bp: end - start }]
+        : []
+    })
+    return nodes.length > 1 ? joinedMarks(marks) : marks
+  })
 }
 
 interface Spans {
@@ -216,7 +295,8 @@ function spansOf(graph: Graph, name: string) {
 
 // The node under a point on a row's bar, `offset` bp from its left end: of the
 // nodes within half a pixel either side, the longest, so a pointer at 100 bp a
-// pixel still lands on something that draws
+// pixel still lands on something that draws. `graph` is the one the rows are of,
+// so where another drawn from it is on screen `nodeHolders` has the drawn node
 export function segmentAt(
   graph: Graph,
   row: WalkRow,

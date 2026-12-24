@@ -1,10 +1,13 @@
 import { serializeEl } from '../el'
+import { transformedGraph } from '../graphTransform'
 import { loadGraph } from '../pipeline'
 import { coalesceRuns } from './walkRowDraw'
 import { longestBar } from './walkRowLayout'
 import { walkRows } from './walkRows'
 import {
   LABELLED_ROW_PX,
+  heldNodes,
+  nodeHolders,
   segmentAt,
   stripGeneGaps,
   stripMarks,
@@ -38,7 +41,7 @@ function setup() {
 
 test('a node marks every pass each walk makes through it, on its own bar', () => {
   const { graph, bars, node } = setup()
-  const marks = stripMarks(graph, [bars.reference, ...bars.rows], node('c'))
+  const marks = stripMarks(graph, [bars.reference, ...bars.rows], [node('c')])
   expect(marks).toEqual(
     expect.arrayContaining([
       { row: 'GRCh38#0#chr1', start: 10, bp: 10 },
@@ -52,7 +55,74 @@ test('a node marks every pass each walk makes through it, on its own bar', () =>
 
 test('a node off the bar leaves no mark', () => {
   const { graph, bars, node } = setup()
-  expect(stripMarks(graph, bars.rows, node('a'))).toEqual([])
+  expect(stripMarks(graph, bars.rows, [node('a')])).toEqual([])
+})
+
+// Ten 1 kb reference nodes. HG1 has a 90 bp insertion after each and one of
+// 3 kb; HG2 and HG3 walk the reference, so a fold under 100 bp gives them one
+// thread
+const each = [...Array(10).keys()]
+const straight = each.map(i => `>r${i}`).join('')
+const FOLDED = [
+  'H\tVN:Z:1.1',
+  ...each.flatMap(i => [
+    `S\tr${i}\t${'A'.repeat(1000)}`,
+    `S\ti${i}\t${'A'.repeat(90)}`,
+  ]),
+  `S\tsv\t${'A'.repeat(3000)}`,
+  `W\tGRCh38\t0\tchr6\t0\t10000\t${straight}`,
+  `W\tHG1\t1\tc1\t0\t13900\t${each.map(i => `${i === 5 ? '>sv' : ''}>r${i}>i${i}`).join('')}`,
+  `W\tHG2\t1\tc2\t0\t10000\t${straight}`,
+  `W\tHG3\t1\tc3\t0\t10000\t${straight}`,
+].join('\n')
+
+function folded() {
+  const read = loadGraph(FOLDED, 'folded', { referencePath: 'GRCh38#0#chr6' })
+  const drawn = transformedGraph(read, {
+    transform: [{ type: 'fold', threshold: 100 }],
+  })
+  const bars = walkRows(read)!
+  return {
+    read,
+    drawn,
+    holders: nodeHolders(read, drawn),
+    rows: [bars.reference, ...bars.rows],
+  }
+}
+
+test('a node a fold drew marks the stretch of every row it stands for, a haplotype on a shared thread included', () => {
+  const { read, drawn, holders, rows } = folded()
+  expect(drawn.threadFold).toBeDefined()
+  const idOf = (name: string) => read.nodes.find(n => n.name === name)!.id
+  const holder = holders.get(idOf('r7'))!
+  expect(holder).not.toBe(idOf('r7'))
+  const nodes = heldNodes(read, holders).get(holder)!
+  expect(nodes.map(n => n.name)).toEqual(
+    expect.arrayContaining(['r5', 'r6', 'r7', 'r8', 'r9']),
+  )
+  const marks = stripMarks(read, rows, nodes)
+  expect(marks.map(m => m.row)).toEqual(rows.map(r => r.name))
+  expect(marks.filter(m => /^HG[23]/.test(m.row))).toEqual([
+    { row: 'HG2#1#c2', start: 5000, bp: 5000 },
+    { row: 'HG3#1#c3', start: 5000, bp: 5000 },
+  ])
+})
+
+test('a point on any row over a fold finds the node that draws it', () => {
+  const { read, drawn, holders, rows } = folded()
+  const drawnIds = new Set(drawn.nodes.map(n => n.id))
+  for (const row of rows) {
+    const id = holders.get(segmentAt(read, row, row.bp - 500, 0.1)!)
+    expect(id).toBe(holders.get(read.nodes.find(n => n.name === 'r9')!.id))
+    expect(drawnIds).toContain(id)
+  }
+})
+
+test('a graph drawn as read has each node drawn by itself', () => {
+  const { graph } = setup()
+  expect([...nodeHolders(graph, graph)]).toEqual(
+    graph.nodes.map(n => [n.id, n.id]),
+  )
 })
 
 test('the node under a point on a bar, forward, stored back to front and past a gap', () => {
@@ -191,7 +261,7 @@ test('a point on the strip finds its row and bar offset, and ticks draw there', 
     walkMarksTree(
       bars,
       frame,
-      stripMarks(graph, [bars.reference, ...bars.rows], node('c')),
+      stripMarks(graph, [bars.reference, ...bars.rows], [node('c')]),
     ),
   )
   expect(svg.match(/<rect /g)).toHaveLength(2 * 4)

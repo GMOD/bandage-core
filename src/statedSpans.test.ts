@@ -377,7 +377,7 @@ test("a row with no contig axis still marks where its walk passes a node, and fi
   const graph = loadGraph(SHORT, 'short', { referencePath: 'ref#0#chr' })
   const bars = walkRows(graph)!
   const node = (name: string) => graph.nodes.find(n => n.name === name)!
-  const marks = stripMarks(graph, rowsOf(bars), node('c'))
+  const marks = stripMarks(graph, rowsOf(bars), [node('c')])
   for (const name of ['h2#1#ctg2', 'h4#1#ctg4', 'h5#1#ctg5']) {
     const row = bars.rows.find(r => r.name === name)!
     expect(row.axis).toBeUndefined()

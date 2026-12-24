@@ -500,6 +500,8 @@ export type { RowInk } from './layout/rowInks'
 export {
   LABELLED_ROW_PX,
   WALK_STRIP_CEILING_PX,
+  heldNodes,
+  nodeHolders,
   segmentAt,
   stripGeneGaps,
   stripMarks,

@@ -27,10 +27,12 @@ walk's name in the fold's paths. No mark is in a wrong place.
 
 ## What to do
 
-Land step 1 before the next release, since both hosts get it only through one.
+Core has the mapping from 40.0.0, in `src/layout/walkStrip.ts`: `nodeHolders`
+gives the drawn node of each node read, `heldNodes` the nodes read of each drawn
+node, and `stripMarks` takes a list of nodes. `segmentAt` is given the graph as
+read, and `nodeHolders` looks its answer up.
 
-1. Move `heldNodes` and `heldMarks` here, beside `stripMarks`, and give
-   `segmentAt` the same map from a node read to the node that draws it
-2. After a release, take both hosts to them, and drop panbandage's copy
-3. The plugin's `runsLoad.test.ts` checks a strip's labels and lengths over a
+1. Take both hosts to it, and drop panbandage's `src/heldMarks.ts` and the
+   `holders` of its `src/transform.ts`
+2. The plugin's `runsLoad.test.ts` checks a strip's labels and lengths over a
    fold, and wants its marks and its pointer checked too
