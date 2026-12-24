@@ -288,8 +288,9 @@ The rows say what is not as in the reference:
 - `one fewer GSTT2B/GSTT2` is said where which of the two is left cannot be
   told: these haplotypes lack the stretch GSTT2B is on, and have GSTT2B
   annotated where GSTT2 is
-- `new sequence holds part of C4B`, or `number of C4A/C4B unclear`, is said
-  where nothing is settled for most of a row
+- `number of GSTT4 unclear` is said where the number is not settled for most of
+  a row. A row that has nothing else to say of genes has
+  `new sequence holds part of C4B` first
 - `one gene fewer: C4A joined to C4B` is a deletion from inside one gene to
   inside the next, with nothing put in
 

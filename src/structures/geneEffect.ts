@@ -283,8 +283,10 @@ export function insertedText({ whole, partial }: InsertedGenes) {
 // How many more or fewer genes of a group the haplotypes of a row have than the
 // reference
 interface Gained {
-  // the names of the group
+  // the names of the group, or one of them where which it is can be told
   names: readonly string[]
+  // the names of the group
+  group: readonly string[]
   // how many the reference has
   usual: number
   // a number for each of those it is known of
@@ -301,6 +303,11 @@ const groupText = (names: readonly string[]) =>
   names.length > MOST_IN_GROUP
     ? `${names.slice(0, 2).join('/')}/others`
     : names.join('/')
+
+const unclearNumbers = (groups: readonly (readonly string[])[]) =>
+  groups.length > 0
+    ? [`number of ${listed(groups.map(groupText))} unclear`]
+    : []
 
 // By the haplotypes' own annotations: by group, or gene by gene where all those
 // with more or fewer of a group have them of the same genes
@@ -324,6 +331,7 @@ function gainedByAnnotation(
       gained: number[],
     ) => ({
       names,
+      group: group.names,
       usual,
       gained,
       unclear: own.length - theirs.length,
@@ -376,6 +384,7 @@ function gainedByPosition(
     const kept = left >= WHOLLY ? 1 : left <= HARDLY ? 0 : undefined
     return {
       names: [gene.name],
+      group: [gene.name],
       usual: 1,
       gained:
         kept === undefined || (unsaid && kept + put === 0)
@@ -401,7 +410,8 @@ function numberText(numbers: readonly number[]) {
 const inWords = (word: string) => (word === 'fewer' ? 'one fewer' : word)
 
 // `gained` in words: `no A or B`, `extra C (5 unclear)`, `2 extra D/E`, `one
-// fewer F/G`, `has H in 3 of 9`
+// fewer F/G`, `has H in 3 of 9`. And the groups none of that is of, whose number
+// is not known of most
 function gainedWords(
   genes: readonly Gained[],
   isElsewhere: (names: readonly string[]) => boolean,
@@ -464,7 +474,15 @@ function gainedWords(
     }))
     .filter(isOften)
   const [only] = elsewhere
-  return [
+  const fewer = said('fewer', (n, g) => n < 0 && n > -g.usual, true)
+  const extra = said('extra', (n, g) => n > 0 && !isNew(g), true)
+  const has = said('has', (n, g) => n > 0 && isNew(g), false)
+  const told = new Set(
+    [lost, fewer, extra, has].flatMap(({ found }) =>
+      found.map(({ g }) => g.group),
+    ),
+  )
+  const words = [
     ...(only
       ? [
           `${lost.words.join(', ')} here, but ${
@@ -474,10 +492,14 @@ function gainedWords(
           }`,
         ]
       : lost.words),
-    ...said('fewer', (n, g) => n < 0 && n > -g.usual, true).words,
-    ...said('extra', (n, g) => n > 0 && !isNew(g), true).words,
-    ...said('has', (n, g) => n > 0 && isNew(g), false).words,
+    ...fewer.words,
+    ...extra.words,
+    ...has.words,
   ]
+  const untold = genes.filter(
+    g => !told.has(g.group) && g.unclear > g.gained.length,
+  )
+  return { words, untold: [...new Set(untold.map(({ group }) => group))] }
 }
 
 // What is known of the genes of a row of haplotypes where nothing says that they
@@ -505,11 +527,7 @@ export function unsettledGenes(
   )
   return [
     ...(partial.length > 0 ? [insertedText({ whole: [], partial })] : []),
-    ...(unclear.length > 0
-      ? [
-          `number of ${listed(unclear.map(({ names }) => groupText(names)))} unclear`,
-        ]
-      : []),
+    ...unclearNumbers(unclear.map(({ names }) => names)),
   ].join(', ')
 }
 
@@ -525,7 +543,8 @@ export interface Row {
 
 // What the haplotypes of a row have of the genes, by their own annotations
 // where any has one: those of the reference they have none or fewer of, those
-// they have more of, and those the reference lacks
+// they have more of, those the reference lacks, and after any of these the ones
+// whose number is not known of most, which would else read as unchanged
 export function genesTogether(
   {
     haplotypes,
@@ -568,14 +587,15 @@ export function genesTogether(
       ? joined.join(' joined to ')
       : undefined
   const isInside = variants.every(v => isWithin(v, region))
-  const others = gainedWords(
+  const { words, untold } = gainedWords(
     said ? gained.filter(g => !isLost(g)) : gained,
     isElsewhere,
   )
-  return [
+  const all = [
     ...(said
-      ? [others.length === 0 && isInside ? `${FEWER}${said}` : said]
+      ? [words.length === 0 && isInside ? `${FEWER}${said}` : said]
       : []),
-    ...others,
-  ].join(', ')
+    ...words,
+  ]
+  return [...all, ...(all.length > 0 ? unclearNumbers(untold) : [])].join(', ')
 }

@@ -1052,6 +1052,48 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     expect(holding('G1')).toBe('new sequence holds part of G1')
   })
 
+  test('are said to be unclear beside those that are not', () => {
+    // e and H are gone, and x goes in inside G1, whose one annotated copy ends
+    // in it
+    const genes = [gene('G1', 5000, 11_000), gene('H', 17_000, 19_500)]
+    expect(
+      drawn(['>a>b>x>c>d>f'], () => [gene('G1', 5000, 11_900)], genes),
+    ).toContain('same length no H, number of G1 unclear')
+    // and not where that is so of half of a row or fewer
+    const said = (unsettled: number) => {
+      const { names, known } = gaining([1, 1, 1, 1])
+      return genesTogether(
+        {
+          haplotypes: names,
+          variants: structuresOf([REF, '>a>b>c>d>x>e>f']).variants,
+          region: { start: 0, end: 24_000 },
+          haplotypeGenes: {
+            ...known,
+            groups: [
+              ...known.groups,
+              { names: ['H1', 'H2'], referenceCopies: 2 },
+            ],
+            byHaplotype: new Map(
+              [...known.byHaplotype].map(([name, own], i) => [
+                name,
+                {
+                  ...own,
+                  groups: [
+                    ...own.groups,
+                    { copies: i < unsettled ? undefined : 2, changed: [] },
+                  ],
+                },
+              ]),
+            ),
+          },
+        },
+        near,
+      )
+    }
+    expect(said(3)).toBe('extra G1, number of H1/H2 unclear')
+    expect(said(2)).toBe('extra G1')
+  })
+
   test('are at their place past differences too small to be a variant', () => {
     // 900 bp put in 3 times before G2, which is annotated where that leaves it
     const s = structuresOf(
