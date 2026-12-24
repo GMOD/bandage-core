@@ -1,3 +1,29 @@
+## [39.3.0](https://github.com/GMOD/bandage-core/compare/v39.2.0...v39.3.0) (2026-12-24)
+
+### Bug Fixes
+
+- Genes given a colour by `genes.encoding.color` had no outline or fill when a figure's SVG was opened in Inkscape or converted by ImageMagick, which draw no stroke whose colour is written as rgba() ([0bfaa8c](https://github.com/GMOD/bandage-core/commit/0bfaa8cfc59df56f7f1f0fa6f8a86fd0174705d5))
+- A piece of a gene is no longer counted as the gene in the haplotype figure. At HLA-DRB5 69 haplotypes have one exon of six annotated by that name beside a whole HLA-DRB4, so five rows, of 124 haplotypes, were `extra HLA-DRB5/HLA-DRB3/HLA-DRB4`; they are said to have part of HLA-DRB5 in new sequence. One with less than half of what the gene codes counts only in a repeat, where the length tells. The haplotype whose 1.4 kb deletion takes most of HBB has `no HBB`, where its number was unclear ([dbae881](https://github.com/GMOD/bandage-core/commit/dbae8815d3286a2b17ecc7e9f21c032c75416a9b))
+- A row of the haplotype figure that says what is known of some genes also says which others' number is not. 144 haplotypes at GSTT1 were `one fewer GSTT2B/GSTT2, has GSTT1`, with nothing of GSTT4, whose number is known of none of them, beside nine with the same insertion and `extra GSTT4 (4 unclear)`. They now end with `number of DDTL and GSTT4 unclear`. 108 of 1,071 rows over 159 regions left such genes out ([a4a52f9](https://github.com/GMOD/bandage-core/commit/a4a52f9d542eb127ee8a8c76d1d97e2e888770fd))
+- The haplotype figure counts a gene an annotation missed, and one annotated twice once. A gene that most others going through the same nodes have annotated there is counted: at BOLA2B the number was unclear of 151 of 456 haplotypes, and is of 7, and at XAGE1 of 92 of 342, and is of 1. Two genes of a group annotated over each other are one: an AMY1 haplotype had 16 copies and has 11, and 183 at POLR2J3 without one gene had 2 fewer. Copies that each face against the one before are checked by length, which with the rest leaves 18 of 456 unclear at AMY1, where 98 were ([cc70b17](https://github.com/GMOD/bandage-core/commit/cc70b17a3c09cc1eee5ac0265c961b519ca67994))
+
+  `contigSpans` of a variant that puts sequence in has the graph's nodes it goes through, as `steps`
+- The haplotype figure settles 3,239 of the 39,559 counts of genes it had as unclear over 301 regions, most where a gene runs on out of the sequence a variant puts in. At GSTT1 the 144 haplotypes of the first row were `number of DDTL and GSTT4 unclear`, and are `no DDTL, one fewer GSTT2B/GSTT2, has GSTT1` ([cdc2426](https://github.com/GMOD/bandage-core/commit/cdc2426b6b24995d711a2ba3908413fef6599a59))
+
+  A gene that runs on out of new sequence is the only one there where that is too short for another or lies inside the gene, as in LPA, or where nine in ten of ten or more haplotypes with the variant agree. What is annotated of a gene the walk lacks most of, or of a piece beside it, is not the gene. Where a walk goes through a whole gene again and no annotation has it, the number is unclear: 6 were said to be as in the reference
+
+  It says whether an insertion in an exon or an inversion that ends in a gene is outside its coding sequence, as the insertions at RHD are, that a deletion removes `most of` a gene where its rows count it as gone, and how a duplication differs from an insertion
+- The haplotype figure no longer has the number of a gene as unclear for sequence put in too far from it to hold a copy. At HBA2, 1.4 kb put in 90 kb away left 7 haplotypes unclear in a wide region that are settled in a narrow one. A tandem copy goes in no further from the gene than it is long, as all but 31 of the 44,690 genes annotated in new sequence do, from the reference's or another haplotype's. A gene the haplotype lacks may still be anywhere ([d8b429a](https://github.com/GMOD/bandage-core/commit/d8b429a9f6a919c98c766aa81c325b69395ca393))
+
+### Features
+
+- The haplotype figure says at the top how many copies of a gene the haplotypes have, where that varies. At AMY1 `52 have 1, 19 have 2, 232 have 3 as GRCh38, 12 have 4, 82 have 5`, which its rows left to be added up over 96 combinations. Of a repeat inside a gene it says the length and how many more or fewer there are: at LPA 5.5 kb, 5 fewer to 26 more than in GRCh38. It says how many haplotypes have no annotation ([f246d93](https://github.com/GMOD/bandage-core/commit/f246d9338633d82148d49e20c27d39724adbda17))
+- The haplotype figure says what samples have, both haplotypes together, and who is behind a row. At RHD `of 231 samples, both haplotypes together, 12 have none, 62 have 1, 156 have 2`, which 86 of 462 haplotypes with none did not tell. A row's haplotypes are in the title of its number, and under it where they are one or two ([9e46378](https://github.com/GMOD/bandage-core/commit/9e46378751c29bb2fabf79519e6576e7ed5bf9dc))
+
+  A row whose variants cancel out says so: `same length overall`, `94.2 kb missing, 94.1 kb extra`, `still has 3 AMY1A/AMY1B/AMY1C`, where 123 haplotypes at AMY1 were only `same length` beside a 94 kb deletion. A deletion of a gene whose name another copy has is `removes this GSTT2B, but another of the same name is in 205 of 209`, where it `covers GSTT2B, still annotated in 205 of 209`
+
+  `widerRegion(structures)` is the region that holds the variants that run on past the one drawn, and the figure names it. Of 30 regions drawn again over it, the numbers unclear went from 8.7% to 5.7%, though at 5 of them 8% to 19% fewer haplotypes could be followed
+
 ## [39.2.0](https://github.com/GMOD/bandage-core/compare/v39.1.0...v39.2.0) (2026-12-23)
 
 **Force-directed layouts now need a browser with WebAssembly SIMD: Chrome 91, Firefox 89, Safari 16.4, or later.**
