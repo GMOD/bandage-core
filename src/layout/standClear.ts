@@ -204,7 +204,11 @@ function offReferenceGroups(graph: Graph, positions: Positions) {
         }
       }
     }
-    return members.length > 0 && feet.length > 0 ? [{ members, feet }] : []
+    // in one order however the file's links run, since which of two crowded
+    // points `thinned` keeps can tip whether a loop is turned
+    return members.length > 0 && feet.length > 0
+      ? [{ members: members.toSorted(), feet }]
+      : []
   })
 }
 
