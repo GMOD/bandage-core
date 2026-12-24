@@ -1580,7 +1580,12 @@ describe('how many of a gene a haplotype has', () => {
   test('is not known where new sequence as long as it has nothing annotated', () => {
     const own = [g1, gene('G', 8200, 10_700)]
     expect(copiesIn('>a>b>x>c>d>e>f', [g1], own)).toEqual({ G: 2 })
-    expect(copiesIn('>a>b>x>c>d>y>e>f', [g1], own)).toEqual({ G: undefined })
+    expect(copiesIn('>a>b>x>c>y>d>e>f', [g1], own)).toEqual({ G: undefined })
+    // or goes in further from either G than it is long
+    expect(copiesIn('>a>b>x>c>d>y>e>f', [g1], own)).toEqual({ G: 2 })
+    expect(copiesIn('>a>b>x>c>d>y>e>f', [g1], own, { y: 8000 })).toEqual({
+      G: undefined,
+    })
     // but for sequence that ten have and none has one annotated in, unless it is
     // the gene's own again
     const unsaid = (n: number, walk: string) => {
@@ -1595,9 +1600,12 @@ describe('how many of a gene a haplotype has', () => {
       expect(groups).toHaveLength(1)
       return byHaplotype.get('S2#0')!.groups[0]!.copies
     }
-    expect(unsaid(9, '>a>b>c>d>y>e>f')).toBeUndefined()
-    expect(unsaid(10, '>a>b>c>d>y>e>f')).toBe(1)
+    expect(unsaid(9, '>a>b>c>y>d>e>f')).toBeUndefined()
+    expect(unsaid(10, '>a>b>c>y>d>e>f')).toBe(1)
+    expect(unsaid(1, '>a>b>c>d>y>e>f')).toBe(1)
     expect(unsaid(10, '>a>b>c>d>b>e>f')).toBeUndefined()
+    // and one it lacks where the others have it may be anywhere
+    expect(unsaid(1, '>a>c>d>y>e>f')).toBeUndefined()
   })
 
   test('is not one more where sequence put in inside it leaves it in far parts', () => {

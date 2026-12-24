@@ -299,6 +299,8 @@ interface Group extends GeneGroup {
   // agree on is what is there: 207 of the 214 with 54 kb more at GSTT4 have one,
   // and what is left over is the pseudogene GSTTP2
   agreed: ReadonlyMap<StructureVariant, number>
+  // where on the reference one of them is, or some haplotype has one put in
+  places: Span[]
 }
 
 // How many haplotypes have to have a stretch, and a tenth or fewer of them a gene
@@ -370,6 +372,7 @@ function groupOf(
     return {
       variant,
       carriers: counts.length,
+      any: counts[0]!,
       most: counts[Math.floor(HARDLY * counts.length)]!,
       least: counts[Math.ceil((1 - HARDLY) * counts.length) - 1]!,
     }
@@ -404,6 +407,10 @@ function groupOf(
         )
         .map(({ variant, most }) => [variant, most]),
     ),
+    places: [
+      ...theirs,
+      ...counted.filter(({ any }) => any > 0).map(({ variant }) => variant),
+    ],
   }
 }
 
@@ -427,6 +434,7 @@ function copiesOf(
     inVariant,
     without,
     agreed,
+    places,
   }: Group,
   { span, here, pieces, short, put, isInside, reading }: Own,
   region: Span,
@@ -465,15 +473,23 @@ function copiesOf(
     (bp, g) => Math.min(bp, sizeOf(g)),
     Infinity,
   )
+  const lost = has.filter(({ share }) => share < MOSTLY).length
+  // a stretch with a gene in it that is there again goes in no further from the
+  // gene than it is long. So do all but 182 of the 44,690 genes annotated in new
+  // sequence, and all but 31 from where that or another haplotype's is: 1.4 kb
+  // put in 90 kb from HBA2 says nothing of it. One the haplotype lacks may be
+  // anywhere
+  const isNear = (p: Put) =>
+    places.some(place => -overlapBp(place, p.variant) <= sizeOf(p))
   const isUnread = put.some(
     p =>
       countIn(known, theirs, p) < inVariant.get(p.variant)! ||
       (sizeOf(p) >= least &&
+        (lost > 0 || isNear(p)) &&
         !here.some(g => hasExonIn(g, p)) &&
         // in a repeat the length tells
         (unit !== undefined || !without.has(p.variant))),
   )
-  const lost = has.filter(({ share }) => share < MOSTLY).length
   // a gene in parts far from each other, as PCDHB8 is where 5.2 kb goes in inside
   // it, is no gene its annotation misses, unless the length can tell
   const own =

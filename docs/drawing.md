@@ -309,7 +309,9 @@ undefined where its walk and its annotation do not settle it:
 - What is annotated of a gene the walk lacks most of is not the gene: 200
   haplotypes have 222 of the 405 bases DDTL codes, and `no DDTL`
 - Where the walk goes through a whole gene again and no annotation has it there,
-  nothing is settled
+  nothing is settled. Nor is it where as much sequence as a gene is put in with
+  nothing annotated, unless that goes in further from the gene than it is long,
+  which a tandem copy cannot, or none of ten or more with it has one
 - Two genes of a group annotated over each other are one copy
 
 ```ts
