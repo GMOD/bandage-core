@@ -110,6 +110,7 @@ export { threadLabel } from './threadKey'
 export { haplotypeStructures } from './structures/structures'
 export type {
   ContigSpan,
+  ContigStep,
   HaplotypeStructures,
   KeptSpan,
   NotCounted,
@@ -127,6 +128,7 @@ export { haplotypeGenes } from './structures/haplotypeGenes'
 export type {
   GeneCount,
   GeneGroup,
+  GroupCopies,
   HaplotypeGenes,
   InsertedGenes,
   OwnGenes,

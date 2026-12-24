@@ -11,10 +11,12 @@ import {
   overlapBp,
   shareIn,
 } from './geneSpans'
+import { missedGenes } from './missedGenes'
 import { adds } from './structures'
 
 import type { GeneModel } from '../genes/genePins'
 import type {
+  ContigSpan,
   HaplotypeStructures,
   KeptSpan,
   RegionSpan,
@@ -250,6 +252,7 @@ function linked(
 
 interface Put extends Span {
   variant: StructureVariant
+  stretch: ContigSpan
 }
 
 interface Own {
@@ -270,9 +273,13 @@ interface Own {
 interface Group extends GeneGroup {
   // those of the reference in the region
   usual: GeneModel[]
-  // the bp from one of them to the next that faces the same way, where any does:
-  // how much longer or shorter a repeat's copy more or fewer leaves a haplotype
+  // the bp from one of them to the next, where they are a repeat: how much
+  // longer or shorter a copy more or fewer leaves a haplotype
   unit: number | undefined
+  // whether each of them faces against the one before it. Another gene can be
+  // gone from between those, as AMY2A is with 28 kb where there are two AMY1, so
+  // that the length is not needed where the annotation has no hole
+  isMirrored: boolean
   // whether the reference has more than one or some haplotype has one in new
   // sequence, so that new sequence nothing is annotated in may hold one
   isRepeated: boolean
@@ -290,12 +297,49 @@ interface Group extends GeneGroup {
 // the BOLA2 that they have more of
 const ENOUGH = 10
 
+// Genes of one group, each place once: one copy can be annotated twice, as five of
+// a haplotype's eleven AMY1 are, or by two names, as NUTM2E and NUTM2B. The
+// shorter is kept, since a longer one can run over two
+function eachOnce(genes: readonly GeneModel[]) {
+  const kept: GeneModel[] = []
+  for (const gene of genes.toSorted((a, b) => sizeOf(a) - sizeOf(b))) {
+    if (
+      !kept.some(
+        g =>
+          g.strand * gene.strand >= 0 &&
+          overlapBp(g, gene) >= MOSTLY * sizeOf(g),
+      )
+    ) {
+      kept.push(gene)
+    }
+  }
+  return kept.sort((a, b) => a.start - b.start)
+}
+
 // How many genes of these names have an exon in a stretch
 const countIn = (
   names: ReadonlySet<string>,
   here: readonly GeneModel[],
   stretch: Span,
-) => here.filter(g => names.has(g.name) && hasExonIn(g, stretch)).length
+) =>
+  eachOnce(here.filter(g => names.has(g.name) && hasExonIn(g, stretch))).length
+
+// The bp from one gene of a repeat to the next, of those that face the same way,
+// or where each faces against the one before it, half of that to the next but
+// one, as AMY1 is every 47 kb
+function unitOf(genes: readonly GeneModel[]) {
+  const apart = (by: number) =>
+    genes
+      .slice(by)
+      .flatMap((g, k) =>
+        g.strand === genes[k]!.strand ? [(g.start - genes[k]!.start) / by] : [],
+      )
+      .sort((a, b) => a - b)
+  const next = apart(1)
+  const isMirrored = next.length === 0
+  const steps = isMirrored ? apart(2) : next
+  return { unit: steps[Math.floor(steps.length / 2)], isMirrored }
+}
 
 function groupOf(
   names: ReadonlySet<string>,
@@ -304,15 +348,7 @@ function groupOf(
   region: Span,
 ): Group {
   const known = [...new Set(usual.map(g => g.name))]
-  const theirs = usual
-    .filter(g => names.has(g.name))
-    .sort((a, b) => a.start - b.start)
-  const steps = theirs
-    .slice(1)
-    .flatMap((g, k) =>
-      g.strand === theirs[k]!.strand ? [g.start - theirs[k]!.start] : [],
-    )
-    .sort((a, b) => a - b)
+  const theirs = eachOnce(usual.filter(g => names.has(g.name)))
   const counted = [
     ...groupBy(
       owns.flatMap(({ here, put }) =>
@@ -335,7 +371,7 @@ function groupOf(
     ],
     referenceCopies: theirs.filter(g => isWhollyIn(g, region)).length,
     usual: theirs,
-    unit: steps[Math.floor(steps.length / 2)],
+    ...unitOf(theirs),
     isRepeated:
       theirs.length > 1 ||
       owns.some(({ here, put }) => put.some(p => countIn(names, here, p) > 0)),
@@ -361,14 +397,14 @@ function groupOf(
 // as well, one copy annotated of the two it holds, so where it may hold one the
 // number stands only if the haplotype's length is what that many copies make it.
 // It may where nothing is annotated in it, and where others with the variant
-// have more in it: 160 of the 264 with 102 kb more at BOLA2B have a BOLA2
-// annotated there, and all of them have its sequence
+// have more in it, that missedGenes did not find on the haplotype's own nodes
 function copiesOf(
   {
     names,
     usual,
     referenceCopies,
     unit,
+    isMirrored,
     isRepeated,
     inVariant,
     without,
@@ -391,8 +427,8 @@ function copiesOf(
   // nothing what else is in sequence put in, which it leaves unread. In a repeat
   // the length tells
   const isCopy = (g: GeneModel) => unit !== undefined || !pieces.has(g)
-  const theirs = here.filter(
-    g => known.has(g.name) && !slips.has(g) && isCopy(g),
+  const theirs = eachOnce(
+    here.filter(g => known.has(g.name) && !slips.has(g) && isCopy(g)),
   )
   const inNew = theirs.filter(g => put.some(p => hasExonIn(g, p)))
   const least = [...usual, ...theirs].reduce(
@@ -435,12 +471,13 @@ function copiesOf(
   }
   const net = sizeOf(span) - sizeOf(span.referenceSpan)
   const isPartly = inNew.some(g => !put.some(p => isWhollyIn(g, p)))
+  const isRead = isRepeated
+    ? !isUnread && (!isPartly || change > 0)
+    : !isUnread || lost === 0
   const isSettled =
     unit !== undefined && (inNew.length > 0 || isUnread)
-      ? Math.abs(net - change * unit) < unit / 2
-      : isRepeated
-        ? !isUnread && (!isPartly || change > 0)
-        : !isUnread || lost === 0
+      ? Math.abs(net - change * unit) < unit / 2 || (isMirrored && isRead)
+      : isRead
   const gone = has.filter(({ share }) => share < MOSTLY)
   const isNamed = has.every(g => gone.includes(g) || g.others.length === 0)
   const added = inNew.map(g => g.name)
@@ -468,7 +505,8 @@ function copiesOf(
  * `sample#haplotype`, on its own contigs, over its stretch in
  * `structures.regionSpans` and well past it: one it has beside the region is
  * said to be elsewhere, not gone, as DHRS4L2 is in 445 of 453 haplotypes with
- * none where GRCh38 has it
+ * none where GRCh38 has it. One its annotation misses is counted where most of the others that go through
+ * the same nodes there have it annotated
  *
  * @category Figures
  */
@@ -512,7 +550,7 @@ export function haplotypeGenes(
         pieces: new Set(here.filter(g => isUnder(g, MOSTLY))),
         put: changes.flatMap(({ variant, stretch }) =>
           adds(variant)
-            ? [{ variant, start: stretch.start, end: stretch.end }]
+            ? [{ variant, stretch, start: stretch.start, end: stretch.end }]
             : [],
         ),
         isInside: changes.every(({ variant }) => isWithin(variant, structures)),
@@ -520,7 +558,25 @@ export function haplotypeGenes(
       })
     }
   }
-  const all = [...owns.values()]
+  const missed = missedGenes(
+    [...owns.values()].flatMap(({ here, put }) =>
+      put.map(({ stretch }) => ({ stretch, here })),
+    ),
+  )
+  // with the genes others show that a haplotype has, for its number of copies
+  const read = new Map(
+    [...owns].map(([haplotype, own]): [string, Own] => {
+      const more = missed.get(haplotype) ?? []
+      const here = [...own.here, ...more]
+      return [
+        haplotype,
+        more.length > 0
+          ? { ...own, here, reading: readGenes(usual, here, own.span.kept) }
+          : own,
+      ]
+    }),
+  )
+  const all = [...read.values()]
   const groups = linked(
     [
       ...usual.map(g => g.name),
@@ -539,7 +595,9 @@ export function haplotypeGenes(
       return [
         haplotype,
         {
-          groups: groups.map(group => copiesOf(group, own, structures)),
+          groups: groups.map(group =>
+            copiesOf(group, read.get(haplotype)!, structures),
+          ),
           counts: tally([...inside].map(g => g.name)),
           truncatedCounts: tally([...inside].filter(isShort).map(g => g.name)),
           insertedPartial: new Set(

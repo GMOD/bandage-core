@@ -29,6 +29,22 @@ export interface ContigSpan {
   contig: string
   start: number
   end: number
+  // what it is in the graph, of a stretch a variant puts in
+  steps?: ContigStep[]
+}
+
+/**
+ * A node a contig goes through, by its index in the graph, and where on the
+ * contig
+ *
+ * @category Figures
+ */
+export interface ContigStep {
+  node: number
+  start: number
+  end: number
+  // whether the contig has the node against its own direction
+  reversed: boolean
 }
 
 /**
@@ -235,6 +251,28 @@ const facing = (
         against,
       }
     : { steps: { node, reversed, at }, left: from, right: to, against }
+
+// The steps of a reading in one stretch of it, along the contig
+function stepsIn(
+  { steps: { node, reversed, at }, against }: Reading,
+  { start, end }: Span,
+  lengths: Float64Array,
+) {
+  const found: ContigStep[] = []
+  for (let k = 0; k < node.length; k++) {
+    const from = at[k]!
+    const to = from + lengths[node[k]!]!
+    if (from >= start && to <= end) {
+      found.push({
+        node: node[k]!,
+        start: against ? -to : from,
+        end: against ? -from : to,
+        reversed: (reversed[k] === 1) !== against,
+      })
+    }
+  }
+  return found
+}
 
 function columnsOf(
   records: readonly WalkRecord[],
@@ -766,7 +804,12 @@ export function haplotypeStructures(
             ...(around ? [{ ...around, stretch: whole }] : []),
             ...changes.map(change => ({
               ...change,
-              stretch: stretch(change.own),
+              stretch: {
+                ...stretch(change.own),
+                ...(change.inversion || change.insertedBp < belowBp
+                  ? {}
+                  : { steps: stepsIn(reading, change.own, reference.lengths) }),
+              },
             })),
           ].map(change => ({ ...change, kind: kindOf(change, belowBp) })),
         },

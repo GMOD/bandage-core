@@ -926,7 +926,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
   test('are as many more as others with the variant have, or not known', () => {
     const said = drawn(
       ['>a>b>c>d>x>e>f', '>a>b>c>d>x>e>f', '>a>b>c>d>x>e>y>f'],
-      haplotype => [...near, ...again(haplotype === 'S1#0' ? 1 : 2)],
+      haplotype => [...near, ...again(haplotype === 'S2#0' ? 2 : 1)],
     )
     expect(said).toContain('2 extra G1 (1 unclear)')
     // a stretch is none of a gene's if one in ten or fewer have it there
@@ -936,6 +936,99 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     )
     expect(few).not.toContain('unclear')
     expect(few).toContain('new sequence holds G1')
+  })
+
+  describe('missed where most others have them on the same nodes', () => {
+    // x is put in between d and e, and holds a G1 at 16.1 kb
+    const walk = '>a>b>c>d>x>e>f'
+    const copiesOf = (
+      walks: string[],
+      genesOf: (haplotype: string) => GeneModel[],
+    ) => {
+      const s = structuresOf([REF, ...walks])
+      const { byHaplotype } = haplotypeGenes(s, near, genesOf)
+      return [...byHaplotype.values()].map(own => own.groups[0]!.copies)
+    }
+
+    test('are counted, and said to be annotated only where they are', () => {
+      const missing = (haplotype: string) =>
+        haplotype === 'S1#0' ? near : [...near, ...again(1)]
+      expect(copiesOf([walk, walk, walk], missing)).toEqual([2, 2, 2])
+      const said = drawn([walk, walk, '>a>b>c>d>x>e>y>f'], missing)
+      expect(said).toContain('4 kb longer extra G1')
+      expect(said).toContain('new sequence annotated with G1 in 2 of 3')
+    })
+
+    test('are not known where half of them or fewer have them', () => {
+      const half = (haplotype: string) =>
+        haplotype === 'S1#0' ? near : [...near, ...again(1)]
+      expect(copiesOf([walk, walk], half)).toEqual([undefined, 2])
+    })
+
+    test('are not known where the sequence is another as long', () => {
+      const missing = (haplotype: string) =>
+        haplotype === 'S1#0' ? near : [...near, ...again(1)]
+      expect(copiesOf([walk.replace('x', 'y'), walk, walk], missing)).toEqual([
+        undefined,
+        2,
+        2,
+      ])
+    })
+
+    test('are where the contig has them, whichever way it is stored', () => {
+      // S3's contig is 28 kb back to front, so that G1 is at 28 - 17.3 kb
+      const back = '<f<e<x<d<c<b<a'
+      const backward = [...near, ...again(1)].map(g => ({
+        ...gene(g.name, 28_000 - g.end, 28_000 - g.start),
+        strand: -1,
+      }))
+      const genesOf = (missing: string) => (haplotype: string) => {
+        const own = haplotype === 'S3#0' ? backward : [...near, ...again(1)]
+        return haplotype === missing
+          ? own.filter((_, i) => i !== own.length - 1)
+          : own
+      }
+      const walks = [walk, walk, back]
+      expect(copiesOf(walks, genesOf('S1#0'))).toEqual([2, 2, 2])
+      expect(copiesOf(walks, genesOf('S3#0'))).toEqual([2, 2, 2])
+    })
+
+    test('are not known where the haplotype has a node of it twice', () => {
+      const missing = (haplotype: string) =>
+        haplotype === 'S1#0' ? near : [...near, ...again(1)]
+      const twice = '>a>b>c>d>x>x>e>f'
+      expect(copiesOf([twice, walk, walk], missing)[0]).toBeUndefined()
+    })
+  })
+
+  test('are counted once where one place is annotated twice', () => {
+    // the second a kb longer
+    const s = structuresOf([REF, '>a>b>c>d>x>e>f'], { x: 8000 })
+    const alike = near.map(g => ({ ...g, name: 'G1' }))
+    const { byHaplotype, groups } = haplotypeGenes(s, alike, () => [
+      ...alike,
+      ...again(1),
+      gene('G1', 16_100, 18_300),
+    ])
+    expect(groups).toEqual([{ names: ['G1'], referenceCopies: 2 }])
+    expect(byHaplotype.get('S1#0')!.groups[0]!.copies).toBe(3)
+  })
+
+  test('are settled by length where each faces against the one before it', () => {
+    // G1 every 8 kb, and x as long, with one in S1 and two annotated in S2
+    const facing = [5000, 13_000, 21_000].map((start, i) => ({
+      ...gene('G1', start, start + 2000),
+      strand: i === 1 ? -1 : 1,
+    }))
+    const walk = '>a>b>c>d>x>e>f'
+    const s = structuresOf([REF, walk, walk], { x: 8000 })
+    const { byHaplotype } = haplotypeGenes(s, facing, haplotype => [
+      ...facing.slice(0, 2),
+      gene('G1', 17_000, 19_000),
+      ...(haplotype === 'S2#0' ? [gene('G1', 20_500, 22_500)] : []),
+      gene('G1', 29_000, 31_000),
+    ])
+    expect(byHaplotype.get('S1#0')!.groups[0]!.copies).toBe(4)
   })
 
   // haplotypes S0 and on that have so many more of three G1 each, or not known

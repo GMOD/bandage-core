@@ -266,9 +266,15 @@ undefined where its walk and its annotation do not settle it:
 - Less than half of what a gene codes, annotated at its place, is not the gene.
   In sequence put in it may be a copy annotated in part, and settles nothing: at
   HLA-DRB5, 69 haplotypes have one exon of six there
-- Sequence put in can have a copy the annotation missed, as it does where others
-  with the same variant have more annotated in it. In a repeat, the count stands
-  only if the haplotype is as much longer or shorter as that many copies make it
+- Sequence put in can have a copy the annotation missed. It is counted where the
+  haplotype goes through the same nodes of the graph as others do there, and
+  most of those have the gene annotated on them: 104 of the 264 haplotypes with
+  102 kb more at BOLA2B have no BOLA2 annotated in it, and all of them have its
+  sequence
+- Where others with the same variant still have more annotated in it, nothing is
+  settled. In a repeat, the count stands only if the haplotype is as much longer
+  or shorter as that many copies make it
+- Two genes of a group annotated over each other are one copy
 
 ```ts
 const group = annotated.groups.findIndex(g => g.names.includes('CYP2D6'))
@@ -283,8 +289,8 @@ The rows say what is not as in the reference:
 - `no RHD`, `extra CYP2D6`, `2 extra DEFA1/DEFA1B/DEFA3`, or `has GSTT1` for a
   gene the reference lacks. A count follows where only some of a row have it.
   What a tenth or fewer have is left out
-- `extra BOLA2B/BOLA2 (104 unclear)` is one more in every haplotype of the row
-  whose number is settled, which that of 104 is not
+- `extra KIR2DL3 (1 unclear)` is one more in every haplotype of the row whose
+  number is settled, which that of 1 is not
 - `one fewer GSTT2B/GSTT2` is said where which of the two is left cannot be
   told: these haplotypes lack the stretch GSTT2B is on, and have GSTT2B
   annotated where GSTT2 is
