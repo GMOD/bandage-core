@@ -1,3 +1,17 @@
+## [40.0.1](https://github.com/GMOD/bandage-core/compare/v40.0.0...v40.0.1) (2026-12-24)
+
+### Bug Fixes
+
+- Two blocks in swapped order are marked and named in every figure of a graph with walks ([d17e6e6](https://github.com/GMOD/bandage-core/commit/d17e6e6da7c7d15ecffbbd27c0eed922d9a602a7))
+
+  Without a fold step they drew as two plain skips, which read as two deletions: transformedGraph marks them now, on what its steps have made, so a drop of strand that joins two links loses no mark either.
+
+  Under FMMM the name had one place, between the two arches, which is among the blocks' own nodes: of 200 random swaps 185 had the key's row and no name. It may now stand on an arch, or beside, over or under the loop the blocks are drawn as, the places an inversion's loop has, and last on an arch others take to lack its block, whose length is written there.
+
+### Other Changes
+
+- A coarse tier's key says not every change is drawn, without "at this zoom": a track that shows a tier alone draws no more at any zoom ([4e4a223](https://github.com/GMOD/bandage-core/commit/4e4a223559c18410514b212eab428cf0acbacecf))
+
 ## [40.0.0](https://github.com/GMOD/bandage-core/compare/v39.3.0...v40.0.0) (2026-12-24)
 
 ### Bug Fixes
