@@ -387,8 +387,16 @@ function walkReader(graph: WalkedGraph, refName: string) {
       readers: [...readersOf(graph, n)],
       back: new Set((against.get(n.id) ?? []).map(walk => shownName(walk))),
     }))
+  // a stretch is asked for by each link that ends at it
+  const known = new Map<string, Map<string, Read>>()
   const over = ({ lo, hi }: Span) => {
+    const key = `${lo} ${hi}`
+    const held = known.get(key)
+    if (held) {
+      return held
+    }
     const read = new Map<string, Read>()
+    known.set(key, read)
     for (
       let i = partitionPoint(nodes.length, k => nodes[k]!.end <= lo);
       i < nodes.length && nodes[i]!.start < hi;
@@ -397,13 +405,16 @@ function walkReader(graph: WalkedGraph, refName: string) {
       const { start, end, readers, back } = nodes[i]!
       const bp = Math.min(end, hi) - Math.max(start, lo)
       for (const haplotype of readers) {
-        const had = read.get(haplotype) ?? NOT_READ
-        read.set(
-          haplotype,
-          back.has(haplotype)
-            ? { ...had, back: had.back + bp }
-            : { ...had, forward: had.forward + bp },
-        )
+        let had = read.get(haplotype)
+        if (!had) {
+          had = { back: 0, forward: 0 }
+          read.set(haplotype, had)
+        }
+        if (back.has(haplotype)) {
+          had.back += bp
+        } else {
+          had.forward += bp
+        }
       }
     }
     return read
