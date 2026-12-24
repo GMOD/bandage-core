@@ -2,7 +2,7 @@ import { isBackbone } from '../anchoredNodes'
 import { BOX_MODES } from '../grammar/spec'
 import { FIGURE_WIDTH_PX } from '../layout/fitAssumptions'
 import { pathSteps } from '../layout/tubeMapLayout'
-import { recordWalk } from '../pathAnchoring'
+import { pathOrigin, recordWalk } from '../pathAnchoring'
 import { PathVisitsBuilder } from '../pathVisits'
 import { pushAll } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
@@ -602,7 +602,10 @@ export function foldTubeMap(
     structural(gaps.at(-1)!)
 
     const visitName = recordWalk(graph.pathVisits, path.name)
-    let pos = 0
+    // on the walk's own contig. A merged node is as long as the reference there,
+    // so what follows is off by the variants folded into it: a place to the base
+    // is read from the graph folded
+    let pos = path.start ?? pathOrigin(path.name).start
     const drawn = flipped ? readBackwards(steps) : steps
     drawn.forEach(({ node, strand }, i) => {
       depth.set(node.id, (depth.get(node.id) ?? 0) + 1)

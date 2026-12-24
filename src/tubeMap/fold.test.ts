@@ -478,3 +478,38 @@ test("a spec's auto fold under a tube map folds by the figure's width, and a num
     specTubeMapFold(graph, { ...spec('auto', 800), layout: { mode: 'force' } }),
   ).toBeUndefined()
 })
+
+test('a fold has each walk where it is on its own contig', () => {
+  const graph = loadGraph(
+    [
+      'H\tVN:Z:1.1',
+      ...['a', 'c', 'd', 'x'].map(id => `S\t${id}\t*\tLN:i:4000`),
+      'S\tb\t*\tLN:i:10',
+      'L\ta\t+\tb\t+\t0M',
+      'L\tb\t+\tc\t+\t0M',
+      'L\ta\t+\tc\t+\t0M',
+      'L\tc\t+\tx\t+\t0M',
+      'L\tx\t+\td\t+\t0M',
+      'L\tc\t+\td\t+\t0M',
+      'W\tREF\t0\tchr1\t50000\t62010\t>a>b>c>d',
+      'W\tS1\t1\tctg\t900000\t916010\t>a>b>c>x>d',
+      'W\tS2\t1\tctg\t700000\t716010\t<d<x<c<b<a',
+    ].join('\n'),
+    'g',
+    { referencePath: 'REF#0#chr1' },
+  )
+  const startsAt = (g: typeof graph, node: string) =>
+    Object.fromEntries(
+      (g.pathVisits?.get(node) ?? []).map(visit => [visit.path, visit.start]),
+    )
+  const fold = foldTubeMap(graph, 1000)!
+  const cut = startsAt(graph, 'x')
+  expect(cut).toEqual({ 'S1#1#ctg': 908_010, 'S2#1#ctg': 704_000 })
+  const box = (id: string) =>
+    fold.graph.nodes.find(
+      n =>
+        n.id === fold.foldedInto.get(graph.nodes.find(m => m.name === id)!.id),
+    )!.name
+  expect(startsAt(fold.graph, box('x'))).toEqual(cut)
+  expect(startsAt(fold.graph, box('d'))).toEqual(startsAt(graph, 'd'))
+})
