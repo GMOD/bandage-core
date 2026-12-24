@@ -263,6 +263,9 @@ undefined where its walk and its annotation do not settle it:
 - A gene is there where it is annotated, or where the walk has all it codes. It
   is gone only where the walk lacks most of what it codes, and extra only where
   it has an exon in sequence the haplotype has put in
+- Less than half of what a gene codes, annotated at its place, is not the gene.
+  In sequence put in it may be a copy annotated in part, and settles nothing: at
+  HLA-DRB5, 69 haplotypes have one exon of six there
 - Sequence put in can have a copy the annotation missed, as it does where others
   with the same variant have more annotated in it. In a repeat, the count stands
   only if the haplotype is as much longer or shorter as that many copies make it

@@ -36,9 +36,10 @@ export interface GeneCount {
 
 /**
  * What annotations say of the sequence a variant puts in: the genes wholly in
- * it, and those with an exon in it that run on past it, each the most carried
- * first. One that runs on may be the gene the sequence interrupts or another
- * copy: C4's 32.7 kb insertion is a whole repeat unit, and lies inside C4A
+ * it, and those with an exon in it that run on past it or have under half of
+ * their coding sequence, each the most carried first. One that runs on may be
+ * the gene the sequence interrupts or another copy: C4's 32.7 kb insertion is a
+ * whole repeat unit, and lies inside C4A
  *
  * @category Figures
  */
@@ -88,9 +89,10 @@ export interface OwnGenes {
   // how many of those have under nine tenths of the coding sequence the
   // reference's has
   truncatedCounts: ReadonlyMap<string, number>
-  // those with an exon in sequence its variants put in that run on past it: C4's
-  // insertions go in inside a C4 gene, and hold the end of one copy and the
-  // start of the next, which the annotations do not always have both of
+  // those with an exon in sequence its variants put in that run on past it, or
+  // are a piece of one: C4's insertions go in inside a C4 gene, and hold the end
+  // of one copy and the start of the next, which the annotations do not always
+  // have both of
   insertedPartial: ReadonlySet<string>
   // those it has a whole copy of that is not wholly in the region
   outsideRegion: ReadonlySet<string>
@@ -186,7 +188,7 @@ function readGenes(
       // of what it codes, how much is anywhere and how much at its place
       share: place?.share ?? 0,
       shareThere: place?.shareThere ?? 0,
-      isAnnotated: over.length > 0,
+      over,
       // those there instead of one of its own name, about as long: one that lies
       // in an intron of it is another gene
       others: over.some(g => g.name === gene.name)
@@ -223,7 +225,7 @@ function linked(
   for (const name of names) {
     own(name)
   }
-  const annotated = readings.flat().filter(({ isAnnotated }) => isAnnotated)
+  const annotated = readings.flat().filter(({ over }) => over.length > 0)
   for (const [{ name }, all] of groupBy(annotated, g => g.gene)) {
     const called = tally(
       all.flatMap(({ others }) => [...new Set(others.map(g => g.name))]),
@@ -254,6 +256,10 @@ interface Own {
   span: RegionSpan
   // the genes annotated in any of its stretch
   here: GeneModel[]
+  // those of them that are a piece of a gene, with less than half of what it
+  // codes: 69 haplotypes at HLA-DRB5 have one exon of six by that name, beside a
+  // whole HLA-DRB4
+  pieces: ReadonlySet<GeneModel>
   // the sequence its variants put in
   put: Put[]
   // whether all of its variants end inside the region
@@ -367,7 +373,7 @@ function copiesOf(
     inVariant,
     without,
   }: Group,
-  { span, here, put, isInside, reading }: Own,
+  { span, here, pieces, put, isInside, reading }: Own,
   region: Span,
 ): GroupCopies {
   const unknown = { copies: undefined, changed: [] }
@@ -381,7 +387,13 @@ function copiesOf(
   const slips = new Set(
     reading.flatMap(({ gene, others }) => (known.has(gene.name) ? [] : others)),
   )
-  const theirs = here.filter(g => known.has(g.name) && !slips.has(g))
+  // a piece is not counted: the walk says what else is at a gene's place, and
+  // nothing what else is in sequence put in, which it leaves unread. In a repeat
+  // the length tells
+  const isCopy = (g: GeneModel) => unit !== undefined || !pieces.has(g)
+  const theirs = here.filter(
+    g => known.has(g.name) && !slips.has(g) && isCopy(g),
+  )
   const inNew = theirs.filter(g => put.some(p => hasExonIn(g, p)))
   const least = [...usual, ...theirs].reduce(
     (bp, g) => Math.min(bp, sizeOf(g)),
@@ -403,7 +415,7 @@ function copiesOf(
     has.filter(
       g =>
         (unit === undefined ? g.shareThere : g.share) >= WHOLLY &&
-        !g.isAnnotated,
+        !g.over.some(isCopy),
     ).length
   const more = own - referenceCopies
   const change =
@@ -477,8 +489,9 @@ export function haplotypeGenes(
       Math.min(codingBp(gene), codingByName.get(name) ?? Infinity),
     )
   }
-  const isShort = (g: GeneModel) =>
-    codingBp(g) < WHOLLY * (codingByName.get(g.name) ?? 0)
+  const isUnder = (g: GeneModel, share: number) =>
+    codingBp(g) < share * (codingByName.get(g.name) ?? 0)
+  const isShort = (g: GeneModel) => isUnder(g, WHOLLY)
   const changesOf = groupBy(
     variants.flatMap(variant =>
       variant.contigSpans.map(stretch => ({ variant, stretch })),
@@ -496,6 +509,7 @@ export function haplotypeGenes(
         span,
         named,
         here,
+        pieces: new Set(here.filter(g => isUnder(g, MOSTLY))),
         put: changes.flatMap(({ variant, stretch }) =>
           adds(variant)
             ? [{ variant, start: stretch.start, end: stretch.end }]
@@ -520,7 +534,7 @@ export function haplotypeGenes(
   ).map(names => groupOf(names, usual, all, structures))
   const byHaplotype = new Map(
     [...owns].map(([haplotype, own]): [string, OwnGenes] => {
-      const { span, named, here, put } = own
+      const { span, named, here, pieces, put } = own
       const inside = new Set(here.filter(g => isWhollyIn(g, span)))
       return [
         haplotype,
@@ -533,7 +547,7 @@ export function haplotypeGenes(
               .filter(
                 g =>
                   put.some(p => hasExonIn(g, p)) &&
-                  !put.some(p => isWhollyIn(g, p)),
+                  (pieces.has(g) || !put.some(p => isWhollyIn(g, p))),
               )
               .map(g => g.name),
           ),
@@ -557,9 +571,11 @@ export function haplotypeGenes(
         ? variant.contigSpans.filter(({ haplotype }) => owns.has(haplotype))
         : []
       for (const stretch of annotated) {
-        const { here } = owns.get(stretch.haplotype)!
+        const { here, pieces } = owns.get(stretch.haplotype)!
         const inside = new Set(
-          here.filter(g => isWhollyIn(g, stretch)).map(g => g.name),
+          here
+            .filter(g => isWhollyIn(g, stretch) && !pieces.has(g))
+            .map(g => g.name),
         )
         pushAll(whole, inside)
         pushAll(

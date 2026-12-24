@@ -1449,6 +1449,44 @@ describe('how many of a gene a haplotype has', () => {
     })
   })
 
+  test('is not told by a piece of one, but where the length says so', () => {
+    // G codes 200 bp, and x and y have some of that annotated
+    const pieceOf = (start: number, bp: number) => ({
+      ...gene('G', start, start + bp),
+      exons: [{ start, end: start + bp }],
+    })
+    const piece = pieceOf(17_000, 90)
+    const walk = '>a>b>c>d>x>y>e>f'
+    expect(copiesIn(walk, [g1], [g1, piece])).toEqual({ G: undefined })
+    expect(copiesIn(walk, [g1], [g1, pieceOf(17_000, 110)])).toEqual({ G: 2 })
+    // the walk has all of it, or little, where a piece is annotated at its place
+    const second = gene('G', 17_000, 19_500)
+    expect(copiesIn(walk, [g1], [pieceOf(5000, 90), second])).toEqual({ G: 2 })
+    const over = {
+      ...gene('G', 3900, 7500),
+      exons: [
+        { start: 3900, end: 3980 },
+        { start: 7300, end: 7500 },
+      ],
+    }
+    expect(copiesIn('>a>c>d>e>f', [over], [pieceOf(3900, 80)])).toEqual({
+      G: 0,
+    })
+    // a repeat every 8 kb, and 8 kb more
+    const twice = [g1, gene('G', 13_000, 15_500)]
+    expect(copiesIn(walk, twice, [...twice, piece])).toEqual({ G: 3 })
+    // the new sequence holds a part of it, not the gene
+    const s = structuresOf([REF, walk])
+    const { insertedGenes, byHaplotype } = haplotypeGenes(s, [g1], () => [
+      g1,
+      piece,
+    ])
+    expect(insertedGenes).toEqual([
+      { whole: [], partial: [{ name: 'G', haplotypes: 1, outOf: 1 }] },
+    ])
+    expect(byHaplotype.get('S1#0')!.insertedPartial).toEqual(new Set(['G']))
+  })
+
   test('is not known where new sequence in it has a part of one', () => {
     const long = gene('G', 5000, 11_000)
     const into = gene('G', 5000, 11_900)
