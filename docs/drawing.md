@@ -206,7 +206,15 @@ variants found together, as `variantIndexes` into that list. Positions are
 
 ### Reading the figure
 
-- The haplotypes come first, a row for each combination, and then the variants
+- **Copies**, at the top, is the answer for a gene whose number varies: at AMY1,
+  `52 have 1, 19 have 2, 232 have 3 as GRCh38, 12 have 4, 82 have 5`. It has the
+  genes that more than one haplotype in 20 has another number of, at most four,
+  and needs `haplotypeGenes`. For a repeat inside a gene it has the repeat's
+  length and number instead: at LPA,
+  `a repeat of 5.5 kb inside it, of which there are 5 fewer to 26 more than in GRCh38`
+- `390 have none here, though 84 of those have it elsewhere` is a gene some have
+  past the region, which a wider region would count
+- The haplotypes come next, a row for each combination, and then the variants
   one by one. Where no haplotype has two, one table says both
 - A **deletion** is a dashed gap and an **inversion** a block of arrows against
   the reference. An **insertion** is a triangle where it goes in, with its

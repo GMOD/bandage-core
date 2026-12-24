@@ -3,6 +3,7 @@ import { formatBp, formatShare, groupDigits } from '../graphLabels'
 import { labelWidth } from '../overlayLabels'
 import { tickInterval, tickText } from '../referenceTicks'
 import { pushAll } from '../util/groups'
+import { copyLines } from './copyNumbers'
 import {
   geneEffect,
   genesTogether,
@@ -64,10 +65,10 @@ const turns = ({ kind }: Pick<StructureVariant, 'kind'>) => kind === 'inversion'
 const text = (
   x: number,
   y: number,
-  words: string,
+  words: string | readonly (El | string)[],
   attrs: Record<string, string | number> = {},
 ) =>
-  el(
+  elOf(
     'text',
     {
       x,
@@ -77,7 +78,7 @@ const text = (
       'dominant-baseline': 'central',
       ...attrs,
     },
-    words,
+    [words].flat(),
   )
 
 const bold = { 'font-weight': 700 }
@@ -448,9 +449,27 @@ function figureOf(
       isTold ? { fill: SOFT } : bold,
     ),
     ...(isTold && left > 0 ? [text(8, 53, leftOut)] : []),
-    ruler(s, 66 + lower, scale),
   ]
-  const top = 94 + lower
+  // the answer for a gene whose number varies, before what it is made of
+  const copies = (
+    isTold ? copyLines(s, genes, haplotypeGenes, reference) : []
+  ).flatMap(({ name, text: said }) =>
+    wrapped(`${name}: ${said}`, width - 16).map(line =>
+      line.startsWith(`${name}:`)
+        ? [el('tspan', bold, name), line.slice(name.length)]
+        : [line],
+    ),
+  )
+  if (copies.length > 0) {
+    out.push(
+      text(8, 60 + lower, 'Copies', bold),
+      text(58, 60 + lower, 'in one haplotype', { fill: SOFT }),
+      copies.map((line, i) => text(8, 60 + lower + LINE * (i + 1), line)),
+    )
+  }
+  const above = lower + (copies.length > 0 ? 24 + LINE * copies.length : 0)
+  out.push(ruler(s, 66 + above, scale))
+  const top = 94 + above
   const track = geneTrack(genes, top, scale)
   out.push(track.marks)
   if (genes.length > 0) {
@@ -688,6 +707,7 @@ function figureOf(
   const rest = isTold ? s.combinations.slice(MOST_ROWS) : []
   const undrawn = rest.reduce((n, r) => n + r.haplotypes, 0)
   const unlisted = isTold && !oneEach ? s.variants.length - MOST_ROWS : 0
+  const unannotated = s.haplotypes - (byHaplotype?.size ?? s.haplotypes)
   const notes = [
     ...(rest.length > 0
       ? [
@@ -710,7 +730,13 @@ function figureOf(
     ...(genes.length > 0 && isTold
       ? [
           byHaplotype
-            ? `Genes are drawn where ${reference} has them. What a combination says of genes is from its haplotypes' own sequence and annotations, and near copies those do not tell apart are counted together, as A/B.${allWords.some(line => line.includes('unclear')) ? ' Unclear are haplotypes whose number those do not settle.' : ''}`
+            ? `Genes are drawn where ${reference} has them. What is said of a haplotype's genes is from its own sequence and annotation, and from the annotations of others with the same sequence. Near copies, whose names annotations mix up, are counted together, as A/B.${
+                [...allWords, ...copies.flat()].some(
+                  line => typeof line === 'string' && line.includes('unclear'),
+                )
+                  ? ' A number is unclear where sequence, annotation and length do not agree on it.'
+                  : ''
+              }${unannotated > 0 ? ` ${counted(unannotated, 'haplotype has', 'haplotypes have')} no annotation, and ${unannotated === 1 ? 'is' : 'are'} in no count of genes.` : ''}`
             : `Genes are drawn where ${reference} has them. One said to be gone is ${reference}'s copy, and a near copy elsewhere can go by the same name.`,
         ]
       : []),

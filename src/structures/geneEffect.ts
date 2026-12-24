@@ -17,7 +17,7 @@ import type { Span } from './walkChanges'
 
 const MOST_NAMED = 4
 
-const listed = (names: readonly string[], join = 'and') =>
+export const listed = (names: readonly string[], join = 'and') =>
   names.length > MOST_NAMED
     ? `${names.slice(0, MOST_NAMED - 1).join(', ')} and ${names.length - MOST_NAMED + 1} more genes`
     : names.length > 1
@@ -60,7 +60,8 @@ const REACHES = {
 const isAll = (g: GeneCount) => g.haplotypes === g.outOf
 // Up to which share of the carriers a gene is said only where there is nothing
 // else to say
-const isOften = (g: GeneCount) => g.haplotypes > HARDLY * g.outOf
+export const isOften = (g: Pick<GeneCount, 'haplotypes' | 'outOf'>) =>
+  g.haplotypes > HARDLY * g.outOf
 const isMost = (g: GeneCount) => 2 * g.haplotypes > g.outOf
 
 // The genes a variant over a stretch of the reference meets: those wholly in
@@ -282,7 +283,7 @@ export function insertedText({ whole, partial }: InsertedGenes) {
 
 // How many more or fewer genes of a group the haplotypes of a row have than the
 // reference
-interface Gained {
+export interface Gained {
   // the names of the group, or one of them where which it is can be told
   names: readonly string[]
   // the names of the group
@@ -299,7 +300,7 @@ interface Gained {
 
 // A group in words, the reference's own first
 const MOST_IN_GROUP = 4
-const groupText = (names: readonly string[]) =>
+export const groupText = (names: readonly string[]) =>
   names.length > MOST_IN_GROUP
     ? `${names.slice(0, 2).join('/')}/others`
     : names.join('/')
@@ -310,12 +311,14 @@ const unclearNumbers = (groups: readonly (readonly string[])[]) =>
     : []
 
 // By the haplotypes' own annotations: by group, or gene by gene where all those
-// with more or fewer of a group have them of the same genes
-function gainedByAnnotation(
+// with more or fewer of a group have them of the same genes, which `mayName`
+// lets be named
+export function gainedByAnnotation(
   haplotypes: readonly string[],
   { groups, byHaplotype }: HaplotypeGenes,
   genes: readonly GeneModel[],
   region: Span,
+  mayName: (name: string, group: number) => boolean = () => true,
 ): Gained[] {
   const own = haplotypes.flatMap(name => byHaplotype.get(name) ?? [])
   return groups.flatMap((group, i) => {
@@ -346,7 +349,9 @@ function gainedByAnnotation(
       .filter(({ more }) => more !== 0)
       .map(({ changed }) => changed.toSorted())
     const [first] = which
-    return first?.length && which.every(w => w.join() === first.join())
+    return first?.length &&
+      which.every(w => w.join() === first.join()) &&
+      first.every(name => mayName(name, i))
       ? [...new Set(first)].map(name =>
           gainedOf(
             [name],

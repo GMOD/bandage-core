@@ -1,5 +1,6 @@
 import { departureTable } from '../gfa/departures'
 import { loadGraph } from '../pipeline'
+import { copyLines } from './copyNumbers'
 import {
   geneEffect,
   genesTogether,
@@ -1113,7 +1114,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       '4 kb longer number of G1 unclear',
     )
     // which a note explains there alone
-    const note = 'Unclear are haplotypes whose number those do not settle.'
+    const note = 'A number is unclear where'
     expect(drawn(walks, () => twice, twice)).toContain(note)
     expect(drawn(walks, () => near)).not.toContain(note)
     // and not where that is so of half of them or fewer
@@ -2181,4 +2182,103 @@ test('a figure too narrow for its words is drawn all the same', () => {
     },
   )
   expect(drawn).toContain('width="640"')
+})
+
+describe('how many copies the haplotypes have, at the top of the figure', () => {
+  const linesOf = (
+    walks: readonly string[],
+    genes: readonly GeneModel[],
+    genesOf?: (haplotype: string) => GeneModel[],
+    lengths?: Record<string, number>,
+  ) => {
+    const s = structuresOf([REF, ...walks], lengths)
+    return copyLines(
+      s,
+      genes,
+      genesOf && haplotypeGenes(s, genes, genesOf),
+      'REF',
+    ).map(({ name, text }) => `${name}: ${text}`)
+  }
+  const near = [gene('G1', 5000, 7500), gene('G2', 13_000, 15_500)]
+  const without = '>a>c>d>e>f'
+
+  test('says how many have each number, the fewest first', () => {
+    expect(linesOf([REF, REF, without], near, () => [])).toEqual([
+      'G1: of 3 haplotypes, 1 has none, 2 have 1 as REF',
+    ])
+    // and nothing of a gene all have as many of
+    expect(linesOf([REF, '>a>b>c>d>x>e>f'], near, () => near)).toEqual([])
+  })
+
+  test('says it once of genes that go together', () => {
+    const beside = [near[0]!, gene('G3', 7600, 7900), near[1]!]
+    expect(linesOf([REF, without], beside, () => [])).toEqual([
+      'G1 and G3, each: of 2 haplotypes, 1 has none, 1 has 1 as REF',
+    ])
+  })
+
+  test('says where those with none have it past the region', () => {
+    const [line] = linesOf([REF, without], near, haplotype =>
+      haplotype === 'S2#0' ? [gene('G1', 90_000, 92_500)] : [],
+    )
+    expect(line).toBe(
+      'G1: of 2 haplotypes, 1 has none here, though 1 of those has it elsewhere, 1 has 1 as REF',
+    )
+  })
+
+  test('names the group where others have another of it in its place', () => {
+    // OTHER is where G1 is in S1 and S2, and S3 has neither
+    const [line] = linesOf([REF, REF, without], near, haplotype =>
+      haplotype === 'S3#0' ? [] : [gene('OTHER', 5000, 7500)],
+    )
+    expect(line).toBe('G1/OTHER: of 3 haplotypes, 1 has none, 2 have 1 as REF')
+  })
+
+  test('is not where the haplotypes cannot be followed', () => {
+    const s = structuresOf([REF, without, '>a>b', '>a>b'])
+    const drawn = haplotypeStructuresSvg(s, near, {
+      haplotypeGenes: haplotypeGenes(s, near, () => []),
+    })
+    expect(drawn).toContain('No summary')
+    expect(drawn).not.toContain('Copies')
+  })
+
+  describe('of a repeat inside a gene', () => {
+    // G has an exon in c and one in d, and a 2 kb repeat goes in after d
+    const long: GeneModel = {
+      ...gene('G', 1000, 23_000),
+      exons: [
+        { start: 1000, end: 1100 },
+        { start: 9000, end: 9100 },
+        { start: 22_900, end: 23_000 },
+      ],
+    }
+    const lengths = { u: 2000, v: 4000, w: 6000, y: 8000 }
+    const put = ['u', 'v', 'w', 'y'].map(id => `>a>b>c>d>${id}>e>f`)
+
+    test('says its length, and how many more or fewer they have', () => {
+      expect(
+        linesOf(
+          [REF, without, '>a>b>d>e>f', ...put],
+          [long],
+          undefined,
+          lengths,
+        ),
+      ).toEqual([
+        'G: a repeat of 2 kb inside it, of which there are 2 fewer to 4 more than in REF, and 2 fewer to 2 more in the middle half of the 7 haplotypes',
+      ])
+    })
+
+    test('is none where no exon goes with it, or lengths are not whole numbers of one', () => {
+      expect(linesOf([REF, ...put], [long], undefined, lengths)).toEqual([])
+      expect(
+        linesOf([REF, '>a>b>d>e>f', ...put], [long], undefined, {
+          u: 2700,
+          v: 3300,
+          w: 7900,
+          y: 11_300,
+        }),
+      ).toEqual([])
+    })
+  })
 })
