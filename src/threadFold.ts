@@ -1424,8 +1424,8 @@ export interface ThreadEvent {
   refEnd: number
   haplotypes: number
   // graph-fold's branchLabels, as the tube maps print it: `deletion 45.5 kb,
-  // 306 haplotypes`, or `deletion 45.5 kb, 263 of 406 haplotypes` where
-  // `crossing` is given; an inversion continues past the window only where
+  // 306 haplotypes`, or `deletion 45.5 kb, 263 of 406 spanning haplotypes`
+  // where `crossing` is given; an inversion continues past the window only where
   // its stretch reaches the window's edge
   label: string
   // only where fewer haplotypes than the fold took aside from the

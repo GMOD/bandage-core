@@ -666,17 +666,18 @@ haplotype crosses a band as a lane of one width.
 
 A fold's `events`, one `ThreadEvent` per branch it kept, give each its `label`
 in the words the tube map apps print for it, graph-fold's `branchLabels`:
-`deletion 45.5 kb, 306 haplotypes`, or `deletion 45.5 kb, 263 of 406 haplotypes`
-where fewer haplotypes than the fold took have a walk across the site, as one
-whose contig ends inside the window has not. There `crossing` is that count, the
-haplotypes graph-fold's `crossingHaplotypes` finds across the site; elsewhere it
-is unset. A host that writes an event in words prints `label` rather than its
-own. A hover finds them with `nodeEventLines`, the labels of the events a node
-is drawn for, and `linkEventLines`, those of a link, the skip a deletion's
-threads take from one breakpoint to the other. An event the graph draws no node
-or link for, as a branch that continues past the window, or a deletion beside an
-inversion whose threads leave its first breakpoint for the far end of the
-stretch they turn, is on the nodes at its breakpoints instead, as
+`deletion 45.5 kb, 306 haplotypes`, or
+`deletion 45.5 kb, 263 of 406 spanning haplotypes` where fewer haplotypes than
+the fold took have a walk across the site, as one whose contig ends inside the
+window has not. There `crossing` is that count, the haplotypes graph-fold's
+`crossingHaplotypes` finds across the site; elsewhere it is unset. A host that
+writes an event in words prints `label` rather than its own. A hover finds them
+with `nodeEventLines`, the labels of the events a node is drawn for, and
+`linkEventLines`, those of a link, the skip a deletion's threads take from one
+breakpoint to the other. An event the graph draws no node or link for, as a
+branch that continues past the window, or a deletion beside an inversion whose
+threads leave its first breakpoint for the far end of the stretch they turn, is
+on the nodes at its breakpoints instead, as
 `breakpoint of deletion 86 kb, continues past the window, 2 haplotypes`. A
 walk's end has no breakpoint in the graph and is in no hover; the walk rows show
 where a walk stops. The plugin puts a node's under its length and a skip's above

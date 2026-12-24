@@ -1983,8 +1983,8 @@ test('an event counts its carriers among the haplotypes with a walk across its s
     ['walk-end', 'walk end at 1,001, 1 haplotype', undefined],
     // of the 5 haplotypes aside from the reference's, the 4 with a walk
     // across each site, as a VCF's AN counts them
-    ['detour', 'deletion 2 kb, 2 of 4 haplotypes', 4],
-    ['inversion', 'inversion 2 kb, 1 of 4 haplotypes', 4],
+    ['detour', 'deletion 2 kb, 2 of 4 spanning haplotypes', 4],
+    ['inversion', 'inversion 2 kb, 1 of 4 spanning haplotypes', 4],
   ])
   expect(events.filter(event => 'crossing' in event)).toHaveLength(2)
   expect(folded().events.filter(event => 'crossing' in event)).toEqual([])

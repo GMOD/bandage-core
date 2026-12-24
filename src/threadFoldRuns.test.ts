@@ -155,13 +155,13 @@ describe.each(FIXTURES)('the hosted cut %s', fixture => {
     const crossed = events(foldThreadRuns(runs, 236, { name: fixture }))
     expect(
       crossed.some(
-        ({ label }) => label === 'deletion 24 kb, 2 of 6 haplotypes',
+        ({ label }) => label === 'deletion 24 kb, 2 of 6 spanning haplotypes',
       ),
     ).toBe(fixture !== 'sv-mul-1k-10k')
     expect(
       crossed.filter(
         ({ label, haplotypes, crossing }) =>
-          !label.endsWith(`, ${haplotypes} of ${crossing} haplotypes`),
+          !label.endsWith(`, ${haplotypes} of ${crossing} spanning haplotypes`),
       ),
     ).toEqual([])
   })
@@ -1133,7 +1133,7 @@ test("a node an inversion is drawn as names who run through it opposite to the r
       // inv#1, inv#2 and rev#1 cross the stretch; gap#1's records break on
       // it, so it has no call there, and the reference is no haplotype it is
       // counted of
-      'inversion 1 kb, 2 of 3 haplotypes',
+      'inversion 1 kb, 2 of 3 spanning haplotypes',
     ]),
   )
   // rev#1's walk reads b backwards too, so the line names it with the
