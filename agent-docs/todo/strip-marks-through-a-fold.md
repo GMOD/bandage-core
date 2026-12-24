@@ -20,6 +20,11 @@ the fold's, whose walks are threads.
   `src/heldMarks.ts`. `rowNodeAtScreen` (`src/input.ts`) reads the fold as the
   plugin does; not yet tried on a page
 
+Seen in core alone on 2026-12-24: four walks folded at 5000 to one node and two
+threads. `stripMarks` and `segmentAt` find that node on the two rows whose names
+the threads took, and nothing on the other two, since both look a row up by its
+walk's name in the fold's paths. No mark is in a wrong place.
+
 ## What to do
 
 Land step 1 before the next release, since both hosts get it only through one.

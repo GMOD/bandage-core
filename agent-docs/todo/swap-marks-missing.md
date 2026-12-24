@@ -10,7 +10,9 @@ description:
 1. **No mark without a fold step.** `withWalkedSwaps` marks swaps from the
    walks, and a figure reaches it only through `foldedCut`, which
    `graphTransform.ts` calls for a fold step alone. The same graph drawn with no
-   fold shows two plain skips, which read as two deletions
+   fold shows two plain skips, which read as two deletions. A fold step with a
+   `threshold` of 0, which folds nothing, marks them: seen on 2026-12-24 with
+   blocks of 30 and 50 kb and three P lines
 2. **No label under FMMM.** The word `swapped` has one place to stand, between
    its two arches (`swapLabelCandidates`, `graphLabels.ts`), which there is
    among the loop's own nodes, so 190 of 200 random swaps had the key's row and
