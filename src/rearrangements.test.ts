@@ -228,16 +228,32 @@ describe('two blocks in swapped order', () => {
         width: 400,
         height: 200,
       }).flatMap(c => c.along.map(a => a.label))
+    // between the arches, else on one of them
     expect(label(graph.edges)).toMatchObject([
       { text: SWAP_LABEL, x: 150, y: 41 },
+      { text: SWAP_LABEL, x: 100, y: 60 },
+      { text: SWAP_LABEL, x: 200, y: 50 },
     ])
+    // an arch some take to lack its block has that length to write
+    expect(
+      label(
+        graph.edges.map((e, k) =>
+          e.swapped && k === over[0]
+            ? { ...e, swapped: { ...e.swapped, shared: true } }
+            : e,
+        ),
+      ).map(l => l.x),
+    ).toEqual([150, 200, 100])
     expect(
       label(
         graph.edges.map(e =>
           e.swapped ? { ...e, swapped: { ...e.swapped, swapping: 10 } } : e,
         ),
-      ),
-    ).toMatchObject([{ text: 'swapped, 10 hap.' }])
+      ).map(l => l.text),
+    ).toEqual([
+      ...Array.from({ length: 3 }, () => 'swapped, 10 hap.'),
+      ...Array.from({ length: 3 }, () => SWAP_LABEL),
+    ])
   })
 
   test('are marked at a second pair of breakpoints, and through a piece on the link back', () => {

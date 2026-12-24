@@ -67,6 +67,57 @@ test('a spec with no transform draws the graph it was given', () => {
   expect(run(sites, [])).toBe(sites)
 })
 
+test('blocks a walk reads in swapped order are marked with no fold step as they are with one', () => {
+  const graph = loadGraph(
+    [
+      ...['a', 'b', 'c', 'd'].map(n => `S\t${n}\t*\tLN:i:3000`),
+      ...['a b', 'b c', 'c d', 'a c', 'c b', 'b d'].map(
+        l => `L\t${l.replace(' ', '\t+\t')}\t+\t0M`,
+      ),
+      'W\tREF\t0\tchr1\t0\t12000\t>a>b>c>d',
+      'W\tH1\t1\tchr1\t0\t12000\t>a>c>b>d',
+    ].join('\n'),
+    'g',
+  )
+  const marked = (spec: GraphSpec) =>
+    transformedGraph(graph, spec).edges.flatMap(({ from, to, swapped }) =>
+      swapped ? [`${from} ${to} ${swapped.swapping}`] : [],
+    )
+  const both = ['a+ c+ 1', 'b+ d+ 1']
+  expect(marked({})).toEqual(both)
+  expect(marked({ transform: [{ type: 'merge' }] })).toEqual(both)
+  expect(marked({ transform: [{ type: 'fold', threshold: 1000 }] })).toEqual(
+    both,
+  )
+  // a link that differs by strand alone joins the marked one, and comes first
+  const turned = loadGraph(
+    [
+      ...['a', 'b', 'c', 'd'].map(n => `S\t${n}\t*\tLN:i:3000`),
+      ...['a+ b+', 'b+ c+', 'c+ d+', 'a+ c-', 'a+ c+', 'c+ b+', 'b+ d+'].map(
+        l =>
+          `L\t${l.replace(/([a-d])([+-])/g, '$1\t$2').replace(' ', '\t')}\t0M`,
+      ),
+      'L\tc\t-\td\t+\t0M',
+      'W\tREF\t0\tchr1\t0\t12000\t>a>b>c>d',
+      'W\tH1\t1\tchr1\t0\t12000\t>a>c>b>d',
+      'W\tH2\t1\tchr1\t0\t9000\t>a<c>d',
+    ].join('\n'),
+    'g',
+  )
+  for (const transform of [
+    [{ type: 'unstrand' }],
+    [{ type: 'fold', threshold: 1000 }, { type: 'unstrand' }],
+  ] satisfies GraphSpec['transform'][]) {
+    expect(
+      transformedGraph(turned, { transform })
+        .edges.filter(e => e.swapped)
+        .map(e => `${e.from} ${e.to}`),
+    ).toEqual(['a+ c+', 'b+ d+'])
+  }
+  // a tube map draws the order itself
+  expect(marked({ layout: { mode: 'tubemap' } })).toEqual([])
+})
+
 test('a fold step folds the walks to threads under its threshold, each thread counting the haplotypes on it', () => {
   const folded = run(sites, [{ type: 'fold', threshold: 500 }])
   expect(folded.threadFold?.belowBp).toBe(500)

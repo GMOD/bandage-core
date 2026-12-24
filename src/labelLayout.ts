@@ -32,7 +32,7 @@ import {
   placeOpenSkipLabels,
 } from './graphLabels'
 import { HALO_FACTOR } from './halo'
-import { inversionLoops, steppedInversions } from './inversionLoops'
+import { inversionLoops, steppedInversions, swapLoops } from './inversionLoops'
 import { keyColumnBox } from './keyColumn'
 import { polylineSlice } from './layout/mergeRuns'
 import { openSkips } from './layout/openSkips'
@@ -1109,6 +1109,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
               swappedSkips.includes(edge),
             ),
           ),
+          loops: swapLoops(m.graph, m.nodePositions ?? {}, m.axisScale),
           edges: m.graph.edges,
           counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           axis: m.axisScale,
@@ -1221,9 +1222,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     )
       .filter(roomNow)
       .map(({ c }) => c)
-  // a swap's name stands over its two arches or nowhere, so it is placed before
-  // any other: a gene's name then sees which places are left for a rail's beside
-  // it, as at arabidopsis Chr1:19.6 Mb, where TOR took the only one
+  // a swap's name has few places, so it is placed before any other: a gene's
+  // name then sees which places are left for a rail's beside it, as at
+  // arabidopsis Chr1:19.6 Mb, where TOR took the only one
   const swapLabels = placeSizeLabels(
     withRoom(swapCandidates),
     take,

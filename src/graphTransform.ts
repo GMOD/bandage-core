@@ -7,6 +7,7 @@ import { BOX_MODES } from './grammar/spec'
 import { mergeRuns } from './layout/mergeRuns'
 import { pathOrigin } from './pathAnchoring'
 import { PathVisits, PathVisitsBuilder } from './pathVisits'
+import { withWalkedSwaps } from './rearrangements'
 import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { specTubeMapFold } from './tubeMap/fold'
@@ -603,12 +604,16 @@ const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
 /**
  * The graph a spec's `transform` makes of a loaded one: a tube map's walks
  * unrolled, the fold to threads, or a tube map's fold under its modes, the merge
- * of chains and the drop of strand, in that order
+ * of chains and the drop of strand, in that order. Blocks its walks read in
+ * swapped order are marked with or without a fold
  *
  * @category Figures
  */
-export const transformedGraph = (graph: Graph, spec: GraphSpec) =>
-  (spec.transform ?? []).reduce<Graph>(
-    (drawn, step) => stepOf(drawn, spec, step),
+export function transformedGraph(graph: Graph, spec: GraphSpec) {
+  const drawn = (spec.transform ?? []).reduce<Graph>(
+    (before, step) => stepOf(before, spec, step),
     graph,
   )
+  // on what is drawn, since a step that joins two links keeps the marks of one
+  return drawsBoxes(spec) ? drawn : withWalkedSwaps(drawn)
+}

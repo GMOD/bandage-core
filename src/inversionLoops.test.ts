@@ -1,6 +1,6 @@
 import { figureSvg } from './figure'
 import { figureData, laidOutGraph } from './figureData'
-import { inversionLoops } from './inversionLoops'
+import { inversionLoops, swapLoops } from './inversionLoops'
 import { layoutEngine } from './layoutEngines'
 import { forceLayout } from './pipeline'
 import { read } from './renderer/inversionWindows.fixture'
@@ -155,4 +155,82 @@ test.each([
   }
   const spec = { ...pane, layout: { engine: 'fmmm' } } as const
   expect(figureSvg(graph, { nodePositions }, { spec })).toMatch(NAMED)
+})
+
+// b and c in swapped order, their lengths and the flanks' as given in kb
+const swapGfa = (kb: Record<'a' | 'b' | 'c' | 'd', number>) => {
+  const bp = 1000 * (kb.a + kb.b + kb.c + kb.d)
+  return [
+    ...Object.entries(kb).map(([n, l]) => `S\t${n}\t*\tLN:i:${l * 1000}`),
+    ...['a b', 'b c', 'c d', 'a c', 'c b', 'b d'].map(
+      l => `L\t${l.replace(' ', '\t+\t')}\t+\t0M`,
+    ),
+    `W\tREF\t0\tchr1\t0\t${bp}\t>a>b>c>d`,
+    `W\tH1\t1\tchr1\t0\t${bp}\t>a>c>b>d`,
+  ].join('\n')
+}
+
+test.each([
+  ['fmmm', undefined],
+  ['fmmm', 5000],
+  ['stress', undefined],
+] as const)(
+  'two blocks in swapped order are named under %s with a fold of %s',
+  async (engine, threshold) => {
+    const spec = {
+      ...pane,
+      layout: { mode: 'force', engine },
+      ...(threshold === undefined
+        ? {}
+        : { transform: [{ type: 'fold' as const, threshold }] }),
+    } as const
+    for (const kb of [
+      { a: 50, b: 60, c: 30, d: 40 },
+      { a: 190, b: 25, c: 30, d: 180 },
+      { a: 100, b: 12, c: 13, d: 130 },
+    ]) {
+      const { graph, layout } = await laidOutGraph(swapGfa(kb), 'g', spec)
+      const svg = figureSvg(graph, layout, { spec })
+      expect(svg).toMatch(/>swapped, 1 hap\./)
+      expect(svg).toContain('two blocks in swapped order')
+      expect(svg).not.toContain('skips part of')
+    }
+  },
+)
+
+test('a swap is named beside its loop before it takes the arch some take to lack a block, whose length stays', async () => {
+  const spec = { ...pane, layout: { mode: 'force', engine: 'fmmm' } } as const
+  const lacking = ['H2', 'H3'].map(h => `W\t${h}\t1\tchr1\t0\t120000\t>a>c>d`)
+  const { graph, layout } = await laidOutGraph(
+    [swapGfa({ a: 50, b: 60, c: 30, d: 40 }), ...lacking].join('\n'),
+    'g',
+    spec,
+  )
+  const svg = figureSvg(graph, layout, { spec })
+  expect(svg).toMatch(/>swapped, 1 hap\./)
+  expect(svg).toMatch(/>60 kb</)
+})
+
+test('two swapped blocks laid straight are no loop, though they meet each other', async () => {
+  for (const [mode, loops] of [
+    ['anchored', 0],
+    ['force', 2],
+  ] as const) {
+    const { graph, layout } = await laidOutGraph(
+      swapGfa({ a: 50, b: 60, c: 30, d: 40 }),
+      'g',
+      {
+        ...pane,
+        layout: mode === 'force' ? { mode, engine: 'fmmm' } : { mode },
+      },
+    )
+    const axis = { scaleX: 1, scaleY: 1 }
+    const wide = Object.fromEntries(
+      Object.entries(layout.nodePositions).map(([id, line]) => [
+        id,
+        line.map(p => ({ ...p, x: p.x * 100, y: p.y * 100 })),
+      ]),
+    )
+    expect(swapLoops(graph, wide, axis).size).toBe(loops)
+  }
 })

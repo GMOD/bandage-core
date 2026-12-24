@@ -1335,10 +1335,41 @@ export const swapCarriedText = (haplotypes: number) =>
 // how far over the higher of the two arches the label's middle stands
 const SWAP_LABEL_RISE_PX = 9
 
-// One label for each pair of skips over two swapped blocks (GraphEdge.swapped),
-// between the two arches and clear of the higher
+// how far over its rail a label's middle stands
+const RAIL_LABEL_RISE_PX = 9
+// how far past a loop's side the box of a label beside it starts
+const LOOP_LABEL_BESIDE_PX = 6
+// how far off a loop's highest or lowest point the middle of one over or under it
+// stands, clear of the band drawn there
+const LOOP_LABEL_OFF_PX = 16
+
+// A loop on screen: its sides, and its highest and lowest y
+interface ScreenLoop {
+  lo: Point
+  hi: Point
+  tops: readonly [number, number]
+}
+
+// Where a label `half` as wide as its box may stand round a loop: past its right
+// or left side, level with its middle or a little off that, then over or under it
+const spotsRound = ({ lo, hi, tops }: ScreenLoop, half: number) => [
+  ...[0, RAIL_LABEL_RISE_PX, -RAIL_LABEL_RISE_PX].flatMap(rise => [
+    { x: hi.x + half + LOOP_LABEL_BESIDE_PX, y: hi.y - rise },
+    { x: lo.x - half - LOOP_LABEL_BESIDE_PX, y: lo.y - rise },
+  ]),
+  ...tops.map((y, k) => ({
+    x: (lo.x + hi.x) / 2,
+    y: y + (k ? 1 : -1) * LOOP_LABEL_OFF_PX,
+  })),
+]
+
+// One label for each pair of skips over two swapped blocks (GraphEdge.swapped):
+// between the two arches and clear of the higher, else on one of them, as a
+// skip's length is, else beside the loop a bent layout draws the blocks as,
+// whose nodes lie between the arches
 export function swapLabelCandidates({
   midpoints,
+  loops,
   edges,
   counts = true,
   axis,
@@ -1351,6 +1382,11 @@ export function swapLabelCandidates({
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
 > & {
   midpoints: ReadonlyMap<number, Point>
+  // the loop the two blocks are drawn as (`swapLoops`), by link over either
+  loops?: ReadonlyMap<
+    number,
+    { loop: readonly [number, number]; ends: readonly [Point, Point] }
+  >
   edges: readonly Pick<GraphEdge, 'from' | 'swapped'>[]
   counts?: boolean
 }) {
@@ -1363,14 +1399,12 @@ export function swapLabelCandidates({
       pairs.set(key, [...(pairs.get(key) ?? []), edge])
     }
   }
+  const screen = ({ x, y }: Point) => ({
+    x: x * axis.scaleX + translateX,
+    y: y * axis.scaleY + translateY,
+  })
   return [...pairs].flatMap(([key, links]): SizeLabelCandidate[] => {
-    const tops = links.map(edge => {
-      const at = midpoints.get(edge)!
-      return {
-        x: at.x * axis.scaleX + translateX,
-        y: at.y * axis.scaleY + translateY,
-      }
-    })
+    const tops = links.map(edge => screen(midpoints.get(edge)!))
     const middle = {
       x: tops.reduce((sum, p) => sum + p.x, 0) / tops.length,
       y: tops.reduce((least, p) => Math.min(least, p.y), Infinity),
@@ -1381,10 +1415,31 @@ export function swapLabelCandidates({
     const { start, end, swapping } = edges[links[0]!]!.swapped!
     const text =
       counts && swapping !== undefined ? swapCarriedText(swapping) : SWAP_LABEL
-    const halfW = labelHalfWidth(text)
-    const label = { key: `swap:${key}`, node: edges[links[0]!]!.from, text }
-    const at = { x: middle.x, y: middle.y - SWAP_LABEL_RISE_PX }
+    const label = { key: `swap:${key}`, node: edges[links[0]!]!.from }
     const xs = tops.map(p => p.x)
+    // an arch others take to lack its block has that length to write, so the
+    // name stands there last of all
+    const onArch = (shared: boolean) =>
+      links
+        .flatMap((edge, k) =>
+          (edges[edge]!.swapped!.shared ?? false) === shared ? [tops[k]!] : [],
+        )
+        .sort((a, b) => a.x - b.x)
+    const drawn = loops?.get(links[0]!)
+    const round = drawn && {
+      lo: screen(drawn.ends[0]),
+      hi: screen(drawn.ends[1]),
+      tops: [
+        drawn.loop[0] * axis.scaleY + translateY,
+        drawn.loop[1] * axis.scaleY + translateY,
+      ] as const,
+    }
+    const spotsFor = (half: number) => [
+      { x: middle.x, y: middle.y - SWAP_LABEL_RISE_PX },
+      ...onArch(false),
+      ...(round ? spotsRound(round, half) : []),
+      ...onArch(true),
+    ]
     return [
       {
         id: label.key,
@@ -1393,11 +1448,18 @@ export function swapLabelCandidates({
         spanPx:
           xs.reduce((a, b) => Math.max(a, b), -Infinity) -
           xs.reduce((a, b) => Math.min(a, b), Infinity),
-        room: halfW,
+        room: labelHalfWidth(text),
         middle,
-        along: [
-          { label: { ...label, ...at }, box: boxAt(halfW, at.x, at.y) },
-        ].filter(({ box }) => insideFrame(box, pane)),
+        // the count where it has room, else the word alone
+        along: [...new Set([text, SWAP_LABEL])]
+          .flatMap(words => {
+            const half = labelHalfWidth(words)
+            return spotsFor(half).map(at => ({
+              label: { ...label, text: words, ...at },
+              box: boxAt(half, at.x, at.y),
+            }))
+          })
+          .filter(({ box }) => insideFrame(box, pane)),
         own: piece => piece.edge !== undefined && links.includes(piece.edge),
       },
     ]
@@ -1533,16 +1595,10 @@ export const INVERSION_LABEL = 'inversion'
 // and one whose links' haplotypes are known but not how many are shown
 export const inversionCarriedText = (haplotypes: number) =>
   `inversion, ${groupDigits(haplotypes)} hap.`
-// how far over its rail a label's middle stands
-const RAIL_LABEL_RISE_PX = 9
 // and how far past the rail's end the box of one beside it starts: before the
 // end where that is free, since a box holds some 15 px more than its text at each
 // side and the name stood 21 px off its arrow at fly chr3L:19.47 Mb
 const RAIL_LABEL_BESIDE_PX = [-6, 6]
-const LOOP_LABEL_BESIDE_PX = 6
-// how far off a loop's highest or lowest point the middle of one over or under it
-// stands, clear of the band drawn there
-const LOOP_LABEL_OFF_PX = 16
 // how far under a word an arch's top is read as what the word names
 const ARCH_NAMED_PX = 20
 
@@ -1687,22 +1743,22 @@ export function inversionLabelCandidates({
     const above = [middle, over(1 / 4), over(3 / 4)]
     // past an end of it: at the height the others stand, clear of the band, or
     // level with a loop's middle, which can hang on either side of the band
-    const past = at.loop
-      ? [0, RAIL_LABEL_RISE_PX, -RAIL_LABEL_RISE_PX].map(rise => ({
-          rise,
-          gap: LOOP_LABEL_BESIDE_PX,
-        }))
-      : RAIL_LABEL_BESIDE_PX.map(gap => ({ rise: RAIL_LABEL_RISE_PX, gap }))
+    const round = at.loop && {
+      lo,
+      hi,
+      tops: [
+        at.loop[0] * axis.scaleY + translateY,
+        at.loop[1] * axis.scaleY + translateY,
+      ] as const,
+    }
     const spotsFor = (half: number) => [
       ...above,
-      ...past.flatMap(({ rise, gap }) => [
-        { x: hi.x + half + gap, y: hi.y - rise },
-        { x: lo.x - half - gap, y: lo.y - rise },
-      ]),
-      ...(at.loop ?? []).map((y, k) => ({
-        x: rail.x,
-        y: y * axis.scaleY + translateY + (k ? 1 : -1) * LOOP_LABEL_OFF_PX,
-      })),
+      ...(round
+        ? spotsRound(round, half)
+        : RAIL_LABEL_BESIDE_PX.flatMap(gap => [
+            { x: hi.x + half + gap, y: hi.y - RAIL_LABEL_RISE_PX },
+            { x: lo.x - half - gap, y: lo.y - RAIL_LABEL_RISE_PX },
+          ])),
     ]
     // the word alone may stand over the tip of another rail on this one's line,
     // which it names as truly: at whole dog chrX four lie in 30 px, and none had
