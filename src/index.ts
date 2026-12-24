@@ -125,6 +125,7 @@ export {
 } from './structures/haplotypeStructuresSvg'
 export type { HaplotypeStructuresSvgOptions } from './structures/haplotypeStructuresSvg'
 export { haplotypeGenes } from './structures/haplotypeGenes'
+export { haplotypeTable } from './structures/haplotypeTable'
 export type {
   GeneGroup,
   GroupCopies,

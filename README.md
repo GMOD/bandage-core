@@ -87,7 +87,8 @@ names.
 - [Drawing reference](docs/drawing.md): for an app that draws with bandage-core,
   and walk rows and departures
 - [Graph spec reference](docs/spec.md): every key a graph spec takes
-- [Command-line tools](docs/cli.md): `bandage-figure` and `bandage-fold`
+- [Command-line tools](docs/cli.md): `bandage-figure`, `bandage-fold` and
+  `bandage-haplotypes`
 
 ## See also
 

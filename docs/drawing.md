@@ -174,6 +174,8 @@ tips off.
 Every other drawing here shows a graph. This one shows what the haplotypes of a
 region carry, for a reader who wants the finding rather than the shape: at RHD,
 `86 of 463 · 19% · deletion, 70.3 kb · removes RHD`.
+[`bandage-haplotypes`](cli.md#bandage-haplotypes) draws it from the command
+line.
 
 ```ts
 import {

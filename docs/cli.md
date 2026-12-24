@@ -3,12 +3,15 @@
 ```bash
 npx -p @jbrowse/bandage-core bandage-figure spec.json -o figure.svg
 npx -p @jbrowse/bandage-core bandage-fold graph.rgfa.gz --below 10000 -o fold.gfa
+npx -p @jbrowse/bandage-core bandage-haplotypes graph.walks.gz --region chr1:25,258,925-25,371,018 -o rhd.svg
 ```
 
 - `bandage-figure` draws a graph to an SVG file from a JSON spec, without a
   browser
 - `bandage-fold` merges small variants into the reference, for a graph track to
   show when zoomed out
+- `bandage-haplotypes` says what the haplotypes of a region have, which variants
+  and how many copies of each gene, as a figure and as a table
 
 ## bandage-figure
 
@@ -230,3 +233,53 @@ npx -p @jbrowse/bandage-core bandage-fold graph.rgfa.gz --below 10000 \
   whole graph into one string, so it cannot simplify a whole human pangenome.
   `gfa-to-tabix fold` runs the same simplification and writes the index in one
   pass: `gfa-to-tabix fold graph.rgfa.gz --below 10000 -o graph.fold10000`
+
+## bandage-haplotypes
+
+`bandage-haplotypes` compares each haplotype of a region with the reference. The
+figure has the haplotypes grouped by the variants they have, the most common
+first, and the table has a line for each haplotype. This draws RHD from the HPRC
+release 2.1 files on jbrowse.org, in about 20 seconds:
+
+```bash
+hprc=https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz
+genes=https://jbrowse.org/pangenome/hprc-grch38/genes
+npx -p @jbrowse/bandage-core bandage-haplotypes $hprc \
+  --region chr1:25,258,925-25,371,018 --title RHD \
+  --genes $genes/GRCh38.genes.bed.gz \
+  --haplotype-genes "$genes/{sample}.{haplotype}.genes.bed.gz" \
+  -o rhd.svg --table rhd.tsv
+```
+
+![RHD in 463 haplotypes against GRCh38: 364 are as GRCh38, 86 have a 70.3 kb deletion that removes RHD, 9 have a 33.4 kb inversion of TMEM50A, and four have insertions. A line at the top says that of 231 samples 12 have no RHD, 62 have 1 and 156 have 2](../img/haplotypes_rhd.svg)
+
+- **The graph** is a walk file or a gbz-base database, cut to `--region`, or a
+  GFA file with walks, read whole. `--reference` names the reference's sample,
+  or in a GFA file its path
+- **`--genes`** is the reference's genes, as GFF3, GTF or BED. Where the file
+  says which genes code for protein, the others are left out
+- **`--haplotype-genes`** is a gene file for each haplotype, on its own contigs,
+  with a `.csi` or `.tbi` index beside it. `{sample}` and `{haplotype}` stand
+  for `HG002` and `1` of `HG002#1`. Without it nothing is said of the genes in
+  new sequence or of how many copies a haplotype has
+- **`--below`** leaves out differences of fewer bp, 1000 unless given
+
+[What the haplotypes have](drawing.md#what-the-haplotypes-have-haplotypestructures)
+says how to read the figure and how genes are counted.
+
+`--table` writes a tab-separated line for each haplotype:
+
+| Column                             | What it is                                                                                                                                                       |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `haplotype`, `sample`              | `HG01106#1` and `HG01106`                                                                                                                                        |
+| `contig`, `start`, `end`, `strand` | its own stretch that is the region, from base 1                                                                                                                  |
+| `variants`                         | `none`, or each as `deletion:25265419-25335744:-70326`: its place on the reference, then the bp taken out and put in. An insertion has the base it goes in after |
+| a column for each gene             | how many it has in the region. Near copies whose names annotations mix up share one, `AMY1A/AMY1B/AMY1C`. A gene the region's edge cuts has none                 |
+
+`NA` is a number that sequence and annotation do not settle, a haplotype with no
+gene file, or one whose contig does not cross the region. In R:
+
+```r
+rhd <- read.delim("rhd.tsv", check.names = FALSE)
+table(rhd$RHD, useNA = "ifany")
+```

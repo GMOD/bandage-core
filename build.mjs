@@ -30,7 +30,11 @@ await build({
   packages: 'external',
   logLevel: 'info',
 })
-for (const cli of ['dist/cli/figure.js', 'dist/cli/fold.js']) {
+for (const cli of [
+  'dist/cli/figure.js',
+  'dist/cli/fold.js',
+  'dist/cli/haplotypes.js',
+]) {
   writeFileSync(cli, `#!/usr/bin/env node\n${readFileSync(cli, 'utf8')}`)
 }
 

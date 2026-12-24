@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 //
-// Runs the built bandage-figure and bandage-fold on committed inputs, so a
-// bundle that builds but fails as it loads or draws stops CI and a release.
+// Runs the built bandage-figure, bandage-fold and bandage-haplotypes on
+// committed inputs, so a bundle that builds but fails as it loads or draws stops
+// CI and a release.
 //
 //   pnpm build && pnpm smoke
 import { execFileSync } from 'node:child_process'
@@ -12,6 +13,8 @@ import path from 'node:path'
 const work = mkdtempSync(path.join(tmpdir(), 'bandage-smoke-'))
 const svg = path.join(work, 'figure.svg')
 const gfa = path.join(work, 'folded.gfa')
+const haplotypes = path.join(work, 'haplotypes.svg')
+const table = path.join(work, 'haplotypes.tsv')
 
 const run = (cli, args) => {
   console.log(`node ${cli} ${args.join(' ')}`)
@@ -48,6 +51,20 @@ try {
     lines.some(line => line.startsWith('S\t')),
     `${gfa} has no segment`,
   )
+
+  run('dist/cli/haplotypes.js', [
+    'figures/kiv2_walks.gfa.gz',
+    '-o',
+    haplotypes,
+    '--table',
+    table,
+  ])
+  expect(
+    readFileSync(haplotypes, 'utf8').includes('against GRCh38'),
+    `${haplotypes} does not name its reference`,
+  )
+  const rows = readFileSync(table, 'utf8').trimEnd().split('\n')
+  expect(rows.length === 4, `${table} has ${rows.length} lines, not 4`)
 } catch (error) {
   failures.push(String(error.stderr || error.message))
 } finally {

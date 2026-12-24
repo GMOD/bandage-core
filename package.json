@@ -33,7 +33,8 @@
   },
   "bin": {
     "bandage-figure": "dist/cli/figure.js",
-    "bandage-fold": "dist/cli/fold.js"
+    "bandage-fold": "dist/cli/fold.js",
+    "bandage-haplotypes": "dist/cli/haplotypes.js"
   },
   "files": [
     "dist"
