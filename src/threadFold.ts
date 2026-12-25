@@ -19,6 +19,7 @@ import { loadGraph } from './pipeline'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
+import { skippedReference } from './skippedReference'
 import { stepVisits } from './stepVisits'
 import { threadCount, threadLabel } from './threadKey'
 import { addTo, pushTo } from './util/groups'
@@ -29,6 +30,7 @@ import type { EndKind, PathEnd, PathEnds } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
+import type { Stretch, WalkedReference } from './skippedReference'
 import type {
   Graph,
   GraphEdge,
@@ -632,6 +634,8 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
   const reversedOnReference = new Set(
     first?.nodeIds.filter((_, k) => steps?.[referenceAt]?.[k]?.startsWith('-')),
   )
+  const readsAgainst = (id: string, step: string | undefined) =>
+    (step?.startsWith('-') ?? false) !== reversedOnReference.has(id)
   // the base of the reference a record leaves it at past its last step on it,
   // or comes on to it at before its first, and whether it reads it reversed
   const leavesFrom = (
@@ -644,8 +648,7 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
         : path.nodeIds.findLastIndex(id => stepsReference.has(id))
     const id = path.nodeIds[k] ?? ''
     const node = byId.get(id)
-    const against =
-      (sequence[k]?.startsWith('-') ?? false) !== reversedOnReference.has(id)
+    const against = readsAgainst(id, sequence[k])
     return node?.stable
       ? {
           at:
@@ -673,6 +676,31 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
           },
         }
       : record
+  }
+  const walkedReference = new Map<string, Stretch[][]>()
+  for (const { path, steps: sequence } of pieced.flat()) {
+    const stretches: Stretch[] = []
+    let own = 0
+    path.nodeIds.forEach((id, k) => {
+      const node = byId.get(id)
+      if (node?.stable && stepsReference.has(id)) {
+        const { start } = node.stable
+        const end = start + node.length
+        const against = readsAgainst(id, sequence[k])
+        const last = own === 0 ? stretches.at(-1) : undefined
+        if (last?.against === false && !against && last.end === start) {
+          last.end = end
+        } else if (last?.against && against && last.start === end) {
+          last.start = start
+        } else {
+          stretches.push({ start, end, against, own })
+        }
+        own = 0
+      } else {
+        own += node?.length ?? 0
+      }
+    })
+    pushTo(walkedReference, haplotypeOf(path.name), stretches)
   }
   const records = joinRecords(
     pieced.flat().map(withBrokenSkips),
@@ -723,6 +751,7 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
             reference,
             belowBp,
           ),
+          walked: walkedReference,
           referenceRevisits: referenceRevisits(graph, origin),
           referenceGoesOn: {
             start: (first.trimmedBefore ?? 0) > 0,
@@ -1507,8 +1536,12 @@ export interface ThreadEvent {
   // graph-fold's branchLabels, as the tube maps print it: `deletion 45.5 kb,
   // 306 haplotypes`, or `deletion 45.5 kb, 263 of 406 spanning haplotypes`
   // where `crossing` is given; an inversion continues past the window only where
-  // its stretch reaches the window's edge
+  // its stretch reaches the window's edge. Of reference an event skips, it says
+  // that a haplotype lacks it only where it does (skippedReference.ts)
   label: string
+  // on an event that skips as much reference as the fold draws, how many of
+  // `haplotypes` lack it
+  lacking?: number
   // only where fewer haplotypes than the fold took aside from the
   // reference's have a walk across the event's site: those that do,
   // graph-fold's crossingHaplotypes, of which `haplotypes` carry it
@@ -1528,11 +1561,12 @@ export interface ThreadEvent {
 // The fold's events over `graph`, foldedGraph's of the same fold of `tracks`,
 // which are one per walk of the fold and count haplotypes as the fold's own
 // tracks do: those foldGraph took, or foldRuns' reference track and then its
-// tracks
+// tracks. `walked` is the reference their haplotypes walk in the read
 export function threadEvents(
   fold: FoldedThreads,
   tracks: readonly ThreadWalk[],
   graph: Pick<Graph, 'nodes'>,
+  walked: WalkedReference,
 ): ThreadEvent[] {
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
   const threads = threadsOfFold(fold, tracks)
@@ -1565,7 +1599,23 @@ export function threadEvents(
     crossing,
   )
   return fold.branches.map((branch, i) => {
-    const across = crossing[i]
+    const counted = crossing[i]
+    const across =
+      counted !== undefined && counted < besideReference ? counted : undefined
+    const skipped =
+      branch.deletedBp >= fold.threshold
+        ? skippedReference(
+            branch,
+            [
+              ...new Set(
+                branch.tracks.flatMap(t => threads[t]?.haplotypes ?? []),
+              ),
+            ],
+            walked,
+            fold.threshold,
+            across,
+          )
+        : undefined
     return {
       kind: branch.kind,
       form: branch.form,
@@ -1573,9 +1623,8 @@ export function threadEvents(
       refEnd: branch.refEnd,
       haplotypes: branch.haplotypes,
       label: labels[i]!,
-      ...(across !== undefined && across < besideReference
-        ? { crossing: across }
-        : {}),
+      ...skipped,
+      ...(across === undefined ? {} : { crossing: across }),
       paths: branch.tracks.flatMap(t => threads[t]?.name ?? []),
       nodeIds: branch.nodes.flatMap(n => idOf.get(n) ?? []),
       from: branch.from === undefined ? undefined : idOf.get(branch.from),
@@ -1630,6 +1679,7 @@ export function foldThreads(
       referencePath,
       stepless,
       referenceGoesOn,
+      walked,
     }: NonNullable<typeof read>,
   ): ThreadFoldResult => {
     const folded = foldedGraph(kept, {
@@ -1646,7 +1696,10 @@ export function foldThreads(
       referenceGoesOn,
     })
     const drawn = withWalkedSwaps(folded)
-    const events = withSwapsWorded(threadEvents(kept, tracks, drawn), drawn)
+    const events = withSwapsWorded(
+      threadEvents(kept, tracks, drawn, walked),
+      drawn,
+    )
     return {
       folded: true,
       graph: {

@@ -94,9 +94,7 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   No skip is dashed. The key's row is the skip's arch alone in the ink it is
   drawn in, `skips part of GRCh38 chr6`. It says what the link does and calls
   nothing a deletion, since a haplotype that takes it may carry new sequence
-  nearby. Under `threads.mark: line` that sequence is drawn apart, as a pale
-  stub off the reference keyed `other haplotypes' insertions`, so the row reads
-  `deletion from GRCh38 chr6`
+  nearby, or have what it skips elsewhere
 - A plain link has no key line. Its arrowhead does, `link direction`
 - A cut of an rGFA that follows links past its window takes in reference
   segments far along the reference without the reference between, joined only by
@@ -538,7 +536,7 @@ lacks past the window are GRCh38 46.84-47.50 Mb inverted in 28 of 29 haplotypes'
 own assemblies, not sequence off GRCh38. Where such walks break off inside the
 drawing, further than the fold's threshold from the end of the reference drawn,
 the key counts them (`breaksText`):
-`347 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each` at
+`347 haplotypes break off near 2.65 Mb: 10.1–320 kb of each is left out` at
 chr1:2.60-2.68 Mb. It counts those that stop at a break too, however little the
 graph lacks there. It does not say they leave the reference, which the graph
 does not say. In a force layout such a node is drawn no longer than an eighth of
@@ -635,8 +633,6 @@ At overview, the drawing shows structure, not every SNP.
   graph lacks (`breaksText`). Minigraph-Cactus clips 10 kb or more out of one
   alignment, and a skip across that is no deletion either: nothing tells one
   from a break where the second side lies on another copy. Not covered:
-  - a contig that changes strand at the break: reference beside the inversion
-    can still be named as deleted
   - a break the source states no missing bp at, as a plain GFA doesn't, or where
     two records touch
   - an inversion or a repeat with such a skip inside it: it is named by the part
@@ -703,19 +699,39 @@ in the words the tube map apps print for it, graph-fold's `branchLabels`:
 the fold took have a walk across the site, as one whose contig ends inside the
 window has not. There `crossing` is that count, the haplotypes graph-fold's
 `crossingHaplotypes` finds across the site; elsewhere it is unset. A host that
-writes an event in words prints `label` rather than its own. A hover finds them
-with `nodeEventLines`, the labels of the events a node is drawn for, and
-`linkEventLines`, those of a link, the skip a deletion's threads take from one
-breakpoint to the other. An event the graph draws no node or link for, as a
-branch that continues past the window, or a deletion beside an inversion whose
-threads leave its first breakpoint for the far end of the stretch they turn, is
-on the nodes at its breakpoints instead, as
-`breakpoint of deletion 86 kb, continues past the window, 2 haplotypes`. A
-walk's end has no breakpoint in the graph and is in no hover; the walk rows show
-where a walk stops. The plugin puts a node's under its length and a skip's above
-its deletion text. The graph a fold to threads draws carries its events as
-`threadEvents`, so a host that draws a spec's `transform` finds them there, and
-a merge of chains after the fold moves each to the node that holds its nodes.
+writes an event in words prints `label` rather than its own.
+
+A deletion is reference that a haplotype lacks at a place. An event that skips
+as much reference as the fold draws is said to be one, or to have sequence in
+place of it, for the haplotypes with no other walk on that stretch
+(`skippedReference`), and `lacking` counts those. The others are one count after
+them, as
+`deletion 94.2 kb, 246 of 452 spanning haplotypes; 127 more skip it and have some of it elsewhere`.
+A haplotype with one piece of its own within 2% of the skip's size, within the
+skip's length on either side, is among them too, as
+`deletion 32.7 kb, 46 haplotypes; 109 more skip it and have as much of their own beside it`
+at C4. The piece can be the copy that is skipped, or an insertion of like size:
+the graph does not say. Where none lacks it, the label says how much they have:
+`skips 413 kb, has 388 kb of it elsewhere, 1 haplotype` or, with sequence of
+their own there, `skips 707 kb, has it elsewhere, adds 3.8 kb, 1 haplotype`. Of
+what a haplotype has and what it lacks, the lesser is left unsaid where it is
+under the fold's threshold. It reads `skips 413 kb, 1 haplotype` where the read
+holds one side of the skip, or the contig runs opposite ways at its two sides,
+as beside an inversion. A haplotype that has another copy of the stretch, which
+no walk places there, still lacks it at the place.
+
+A hover finds the events with `nodeEventLines`, the labels of the events a node
+is drawn for, and `linkEventLines`, those of a link, the skip a deletion's
+threads take from one breakpoint to the other. An event the graph draws no node
+or link for, as a branch that continues past the window, or a skip beside an
+inversion whose threads leave its first breakpoint for the far end of the
+stretch they turn, is on the nodes at its breakpoints instead, as
+`breakpoint: skips 86 kb, 2 haplotypes`. A walk's end has no breakpoint in the
+graph and is in no hover; the walk rows show where a walk stops. The plugin puts
+a node's under its length and a skip's above its deletion text. The graph a fold
+to threads draws carries its events as `threadEvents`, so a host that draws a
+spec's `transform` finds them there, and a merge of chains after the fold moves
+each to the node that holds its nodes.
 
 ## The key
 
