@@ -17,6 +17,7 @@ import { panSNContig, panSNFields } from './pansn'
 import { haplotypeOf, pathOrigin, walkOriginName } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
+import { stepReferenceGaps } from './referenceGaps'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
 import { skippedReference } from './skippedReference'
@@ -28,6 +29,7 @@ import { maxOf, minOf } from './util/minMax'
 import type { GraphTables } from './gfa/graphTables'
 import type { EndKind, PathEnd, PathEnds } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
+import type { ReferenceGaps } from './referenceGaps'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
 import type { Stretch, WalkedReference } from './skippedReference'
@@ -292,7 +294,10 @@ export function breaksInside(
 }
 
 // graph-fold's ends of walks in fold order, each record's own
-function foldEnds(rows: readonly PathEnds[], belowBp: number) {
+function foldEnds(
+  rows: readonly Pick<PathEnds, 'before' | 'after'>[],
+  belowBp: number,
+) {
   const table = (side: 'before' | 'after') => ({
     kinds: Uint8Array.from(rows, row =>
       END_KINDS.indexOf(foldedEndKind(row[side], belowBp)),
@@ -495,7 +500,11 @@ function joinRecords(
 // the reference's record is left out, as a read of its runs leaves it out.
 // Records of one contig that a gap of less than `belowBp` parts are one
 // record (joinRecords).
-export function threadFoldInput(graph: Graph, belowBp = 0) {
+export function threadFoldInput(
+  graph: Graph,
+  belowBp = 0,
+  referenceGaps: ReferenceGaps = [],
+) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const reference = graph.referencePath ?? referenceWalkName(graph)
   const origin =
@@ -707,6 +716,38 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
     belowBp,
     offReference,
   )
+  const ends = pathEnds(
+    records.map(({ path }) => path),
+    reference,
+    belowBp,
+  )
+  const stepped = stepReferenceGaps(
+    records.map(record => record.steps),
+    ends ??
+      foldEnds(
+        records.map(() => ({ before: UNSTATED, after: UNSTATED })),
+        belowBp,
+      ),
+    {
+      reference: (first?.nodeIds ?? []).flatMap((id, k) => {
+        const node = byId.get(id)
+        const step = steps?.[referenceAt]?.[k]
+        return node?.stable && step !== undefined
+          ? [
+              {
+                step,
+                start: node.stable.start,
+                end: node.stable.start + node.length,
+              },
+            ]
+          : []
+      }),
+      lengths: new Map(graph.nodes.map(node => [node.name, node.length])),
+      drawn,
+    },
+    belowBp,
+    referenceGaps,
+  )
   return !first || !firstNode
     ? { reason: 'the graph has no reference walk' }
     : !steps
@@ -717,8 +758,8 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
             sequenceLength: node.length,
           })),
           tracks: records.map((record, at): ThreadTrack => {
-            const { path, steps: sequence, unalignedBp } = record
-            const ends =
+            const { path, unalignedBp } = record
+            const stated =
               path.ends?.refName === reference ? path.ends : undefined
             return {
               name: path.name,
@@ -729,13 +770,13 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
               ...missingAround(path.ends?.before, path.ends?.after),
               ...breaksInside(
                 [
-                  { end: ends?.before, at: leavesFrom(record, 'before')?.at },
-                  { end: ends?.after, at: leavesFrom(record, 'after')?.at },
+                  { end: stated?.before, at: leavesFrom(record, 'before')?.at },
+                  { end: stated?.after, at: leavesFrom(record, 'after')?.at },
                 ],
                 drawn,
                 belowBp,
               ),
-              sequence,
+              sequence: stepped[at]!,
               ...(at === 0
                 ? {
                     indexOfFirstBase:
@@ -746,11 +787,7 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
           }),
           refName: firstNode.stable?.refName ?? pathOrigin(first.name).name,
           referencePath: reference,
-          ends: pathEnds(
-            records.map(({ path }) => path),
-            reference,
-            belowBp,
-          ),
+          ends,
           walked: walkedReference,
           referenceRevisits: referenceRevisits(graph, origin),
           referenceGoesOn: {
@@ -1648,10 +1685,13 @@ export function foldThreads(
     cluster = true,
     sites,
     encoding,
+    referenceGaps,
   }: {
     cluster?: boolean
     sites?: FoldStep['sites']
     encoding?: SiteEncoding
+    // where the reference is N, as foldThreadRuns takes it
+    referenceGaps?: ReferenceGaps
   } = {},
 ): ThreadFoldResult {
   const unfolded = (reason: string): ThreadFoldResult => ({
@@ -1659,7 +1699,8 @@ export function foldThreads(
     graph,
     reason,
   })
-  const input = belowBp > 0 ? threadFoldInput(graph, belowBp) : undefined
+  const input =
+    belowBp > 0 ? threadFoldInput(graph, belowBp, referenceGaps) : undefined
   const read = input?.reason === undefined ? input : undefined
   const fold =
     read &&
@@ -1697,7 +1738,12 @@ export function foldThreads(
     })
     const drawn = withWalkedSwaps(folded)
     const events = withSwapsWorded(
-      threadEvents(kept, tracks, drawn, walked),
+      threadEvents(
+        kept,
+        tracks,
+        drawn,
+        referenceGaps === 'unread' ? new Map() : walked,
+      ),
       drawn,
     )
     return {

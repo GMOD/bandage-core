@@ -7,6 +7,7 @@ import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
 import { haplotypeOf, pathOrigin } from './pathAnchoring'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
+import { walkReferenceGaps } from './referenceGaps'
 import {
   breaksInside,
   foldedEndKind,
@@ -22,6 +23,7 @@ import { maxOf, minOf } from './util/minMax'
 
 import type { PathEnd, WalkEndTable, WalkRunsTables } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
+import type { ReferenceGaps } from './referenceGaps'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
 import type { Stretch } from './skippedReference'
@@ -115,7 +117,11 @@ function joinedFragments(
 // The runs as graph-fold's foldRuns reads them: the backbone foldThreads
 // would pick of the same window's cut, its nodes the reference's, and every
 // other fragment a track in the runs' order with its ends; or why not
-export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
+export function threadRunsInput(
+  runs: WalkRunsTables,
+  belowBp = 0,
+  referenceGaps: ReferenceGaps = [],
+) {
   const { walks, stretches } = runs
   const names = walks.names.map((name, p) =>
     walkPathName(name, walks.starts[p]!, walks.ends[p]!),
@@ -262,6 +268,19 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
   // the fold's walks are its reference's track and then these, so the walks
   // a fold hands threadEvents are these same records
   const joined = order.map(joinedWalk)
+  const tracks = {
+    offsets: Int32Array.from(offsets),
+    stretches: {
+      starts: Float64Array.from(at, k => stretches.starts[k]!),
+      bp: Float64Array.from(at, k => stretches.bp[k]!),
+      against: Uint8Array.from(at, k => stretches.against[k]!),
+      offBefore: Float64Array.from(offBefore),
+    },
+    leadBp: Float64Array.from(order, g => walks.leadBp[g[0]!]!),
+    tailBp: Float64Array.from(order, g => walks.tailBp[g.at(-1)!]!),
+    ends: { before: held('before'), after: held('after') },
+  }
+  walkReferenceGaps(tracks, drawn, belowBp, referenceGaps)
   const input = (
     track: ThreadWalk,
   ): RunsInput<ThreadWalk & { indexOfFirstBase?: number }> => ({
@@ -273,17 +292,8 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
       })),
       starts: Float64Array.from(nodes, node => node.start),
     },
+    ...tracks,
     tracks: joined,
-    offsets: Int32Array.from(offsets),
-    stretches: {
-      starts: Float64Array.from(at, k => stretches.starts[k]!),
-      bp: Float64Array.from(at, k => stretches.bp[k]!),
-      against: Uint8Array.from(at, k => stretches.against[k]!),
-      offBefore: Float64Array.from(offBefore),
-    },
-    leadBp: Float64Array.from(order, g => walks.leadBp[g[0]!]!),
-    tailBp: Float64Array.from(order, g => walks.tailBp[g.at(-1)!]!),
-    ends: { before: held('before'), after: held('after') },
   })
   return runs.revisited !== 0
     ? {
@@ -323,13 +333,22 @@ export interface ThreadRunsOptions {
   sites?: FoldStep['sites']
   encoding?: SiteEncoding
   ownRuns?: OwnRows
+  // where the reference is N, so that no walk that skips it is said to lack it
+  referenceGaps?: ReferenceGaps
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
 export function foldThreadRunsInput(
   read: ThreadRunsRead,
   belowBp: number,
-  { cluster = true, name, sites, encoding, ownRuns }: ThreadRunsOptions = {},
+  {
+    cluster = true,
+    name,
+    sites,
+    encoding,
+    ownRuns,
+    referenceGaps,
+  }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
   const fold =
@@ -366,7 +385,12 @@ export function foldThreadRunsInput(
     })
     const drawn = withWalkedSwaps(graph)
     const events = withSwapsWorded(
-      threadEvents(kept, walks, drawn, walked),
+      threadEvents(
+        kept,
+        walks,
+        drawn,
+        referenceGaps === 'unread' ? new Map() : walked,
+      ),
       drawn,
     )
     return {
@@ -393,7 +417,9 @@ export function foldThreadRunsInput(
  * an end that leaves the window drawn as far as the runs say it goes; or why
  * not. `name` names the graph, the reference sequence by default. The key
  * tells a haplotype that departs across the whole window from one with no
- * walk there by the runs' `departing`. With `ownRuns`, @gmod/gfa-tabix's
+ * walk there by the runs' `departing`. With `referenceGaps`, a walk that skips
+ * no more than N of the reference is drawn on it, and with 'unread' a skip is
+ * said to be one and not a deletion. With `ownRuns`, @gmod/gfa-tabix's
  * `ownRuns` of the same runs, each site's node holds its `carriers`.
  */
 export function foldThreadRuns(
@@ -402,6 +428,10 @@ export function foldThreadRuns(
   opts: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   return belowBp > 0
-    ? foldThreadRunsInput(threadRunsInput(runs, belowBp), belowBp, opts)
+    ? foldThreadRunsInput(
+        threadRunsInput(runs, belowBp, opts.referenceGaps),
+        belowBp,
+        opts,
+      )
     : { folded: false, reason: 'nothing to fold' }
 }
