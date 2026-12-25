@@ -26,12 +26,12 @@ import {
 } from '../renderer/laneHeads'
 import { groupBy } from '../util/groups'
 import { weakMemo } from '../util/weakMemo'
-import { crowdedBoxAlphas } from './crowding'
+import { crowdedBoxAlphas, rowsOnScreen, sortRows } from './crowding'
 import { tubeMapMismatches } from './mismatches'
 import { MAX_GAP_PX } from './warp'
 
 import type { TubeMapDrawing } from '../layout/tubeMapLayout'
-import type { MarkBox } from './crowding'
+import type { Mark } from './crowding'
 import type { TubeMapTransform } from './frame'
 import type { TubeMapMismatch } from './mismatches'
 import type { TrackType, TubeMapLayout } from '@jbrowse/tubemap-core'
@@ -476,13 +476,18 @@ function outlineAlpha(screenWidth: number) {
 
 type NodeBox = TubeMapPicture['nodes'][number]
 
-const orderMemo = weakMemo<readonly NodeBox[], NodeBox[]>()
+const orderMemo = weakMemo<
+  readonly NodeBox[],
+  { sorted: NodeBox[]; rows: ReturnType<typeof sortRows> }
+>()
 
-// A frame's x only ever rises, so this order holds in every one
+// A frame's x only ever rises and its y never turns back, so both orders hold in
+// every one
 function acrossTheMap(nodes: readonly NodeBox[]) {
-  return orderMemo(nodes, [], () =>
-    [...nodes].sort((a, b) => a.x0 + a.x1 - (b.x0 + b.x1)),
-  )
+  return orderMemo(nodes, [], () => {
+    const sorted = [...nodes].sort((a, b) => a.x0 + a.x1 - (b.x0 + b.x1))
+    return { sorted, rows: sortRows(sorted) }
+  })
 }
 
 // The opacity of each outline that is fainter than its box's width alone makes
@@ -493,8 +498,10 @@ function crowdedOutlines(
   { x, y, width }: TubeMapFrame,
   lineWidth: number,
 ) {
-  const boxes: (MarkBox & { node: NodeBox; alpha: number })[] = []
-  for (const node of acrossTheMap(nodes)) {
+  const { sorted, rows } = acrossTheMap(nodes)
+  const boxes: (Mark & { node: NodeBox; alpha: number })[] = []
+  const at: number[] = []
+  sorted.forEach((node, i) => {
     const left = x(node.x0)
     const right = x(node.x1)
     // as far past the pane as a box in it can be crowded from
@@ -503,17 +510,16 @@ function crowdedOutlines(
       right >= -FULL_OUTLINE_PX * 2 &&
       left <= width + FULL_OUTLINE_PX * 2
     ) {
+      at.push(i)
       boxes.push({
         node,
         alpha: outlineAlpha(right - left),
         px: (left + right) / 2,
         ink: 2 * lineWidth,
-        y0: y(node.y0),
-        y1: y(node.y1),
       })
     }
-  }
-  const crowded = crowdedBoxAlphas(boxes)
+  })
+  const crowded = crowdedBoxAlphas(boxes, rowsOnScreen(rows, y, at))
   return new Map(
     boxes.map(({ node, alpha }, i) => [node, Math.min(alpha, crowded[i]!)]),
   )

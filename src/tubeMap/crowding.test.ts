@@ -1,11 +1,27 @@
-import { crowdedAlphas, crowdedBoxAlphas } from './crowding'
+import {
+  PLAY_PX,
+  crowdedAlphas,
+  crowdedBoxAlphas,
+  rowsOnScreen,
+  sortRows,
+} from './crowding'
 import { drawDeviationMarks } from './deviations'
 import { drawTubeMap } from './draw'
 
+import type { Mark, Span } from './crowding'
 import type { TubeMapContext, TubeMapPicture } from './draw'
+import type { TubeMapTransform } from './frame'
 
 const evenly = (count: number, gap: number, ink = 1) =>
   Array.from({ length: count }, (_, i) => ({ px: i * gap, ink }))
+
+const boxAlphas = (boxes: readonly (Mark & Span)[]) => {
+  const at = boxes.map((_, i) => i)
+  return crowdedBoxAlphas(
+    boxes,
+    rowsOnScreen(sortRows(boxes), v => v, at),
+  )
+}
 
 const darkest = (inks: readonly number[]) =>
   inks.reduce((a, b) => Math.max(a, b), 0)
@@ -32,7 +48,7 @@ test('a mark is crowded only by those it lies beside', () => {
   const crowd = evenly(400, 0.2).map(m => ({ ...m, ...row(0) }))
   const lone = { px: 40, ink: 1, ...row(19) }
   const marks = [...crowd, lone].sort((a, b) => a.px - b.px)
-  const alphas = crowdedBoxAlphas(marks)
+  const alphas = boxAlphas(marks)
   expect(alphas[marks.indexOf(lone)]).toBe(1)
   expect(alphas[100]).toBeLessThan(0.1)
 })
@@ -46,7 +62,7 @@ test('boxes stacked in columns fade by the columns beside them, however tall the
       y1: (i % tall) * 19 + 15,
     }))
     // 80 of a row lie within reach, 4 px of ink each: true crowd 20
-    expect(darkest(crowdedBoxAlphas(marks))).toBeLessThan(0.05)
+    expect(darkest(boxAlphas(marks))).toBeLessThan(0.05)
   }
 })
 
@@ -211,4 +227,122 @@ test('the outlines of boxes too narrow to tell apart shade the tubes, and one cl
   expect(b).toBe(0.15)
   // two edges a box, each 2 px of ink, so 40 strokes over a px
   expect(1 - (1 - darkest(each)) ** 40).toBeLessThan(0.25)
+})
+
+// Pseudorandom in [0, 1), the same on every run
+function random(seed: number) {
+  let n = seed
+  return () => {
+    n = (n * 48271) % 2147483647
+    return n / 2147483647
+  }
+}
+
+// A picture of boxes on few enough y values that many share or touch one
+function scattered(seed: number, count: number): TubeMapPicture {
+  const next = random(seed)
+  return {
+    bounds: { minX: 0, maxX: 4000, minY: 0, maxY: 600 },
+    layers: [],
+    mismatches: [],
+    nodes: Array.from({ length: count }, (_, i) => {
+      const x0 = next() * 4000
+      const y0 = Math.floor(next() * 120) * 5
+      return {
+        name: `${i}`,
+        x0,
+        x1: x0 + next() * 20,
+        y0,
+        y1: y0 + 5 + Math.floor(next() * 6) * 5,
+        commands: [{ op: 'M', x: i, y: 0 }],
+      }
+    }),
+  }
+}
+
+// Each box's stroked opacity, counted against every other box on screen
+function counted(picture: TubeMapPicture, frame: TubeMapTransform) {
+  const { x, y, yScale } = frame
+  const ink = 4 * Math.max(0.25, Math.min(1, yScale))
+  const boxes = picture.nodes
+    .toSorted((a, b) => a.x0 + a.x1 - (b.x0 + b.x1))
+    .filter(n => x(n.x1) >= -24 && x(n.x0) <= WIDTH + 24)
+    .map(n => ({
+      name: n.name,
+      wide: x(n.x1) - x(n.x0),
+      px: (x(n.x0) + x(n.x1)) / 2,
+      y0: y(n.y0),
+      y1: y(n.y1),
+    }))
+    .filter(b => b.wide < 12)
+  const alphas = new Map(
+    boxes.map((box, i) => {
+      // all in reach but those that end above the box or start below it
+      const crowd = [boxes.slice(0, i + 1), boxes.slice(i)].map(side => {
+        const near = side.filter(b => Math.abs(b.px - box.px) <= 16 + PLAY_PX)
+        const beside =
+          near.filter(b => b.y0 < box.y1).length -
+          near.filter(b => b.y1 <= box.y0).length
+        return ((ink * beside) / 16) * (1 - 1 / beside)
+      })
+      const most = darkest(crowd)
+      return [
+        box.name,
+        Math.min(
+          Math.max(0.15, Math.min(1, box.wide / 12)),
+          most > 0.15 ? 0.15 / most : 1,
+        ),
+      ]
+    }),
+  )
+  return picture.nodes
+    .filter(n => x(n.x1) >= 0 && x(n.x0) <= WIDTH)
+    .map(n => alphas.get(n.name) ?? 1)
+}
+
+function stroked(picture: TubeMapPicture, frame: TubeMapTransform) {
+  const strokes: number[] = []
+  const ctx = {
+    globalAlpha: 1,
+    beginPath: () => {},
+    moveTo: () => {},
+    fill: () => {
+      strokes.push(0)
+    },
+    stroke(this: TubeMapContext) {
+      strokes[strokes.length - 1] = this.globalAlpha
+    },
+  } as unknown as TubeMapContext
+  drawTubeMap(ctx, picture, { ...frame, width: WIDTH })
+  return strokes
+}
+
+test('outlines are as counting every pair of boxes has them, frame after frame and picture after picture', () => {
+  const frame = (
+    k: number,
+    pan: number,
+    y: (v: number) => number,
+    yScale: number,
+  ) => ({ x: (v: number) => v * k + pan, y, yScale })
+  const frames = [
+    frame(0.1, 0, v => v, 1),
+    frame(0.1, -37.25, v => v, 1),
+    frame(0.4, -300, v => v, 1),
+    frame(0.1, 0, v => v * 0.25 + 3, 0.25),
+    frame(0.1, 0, v => 500 - v * 0.5, 0.5),
+    // rounds neighbouring y values into one
+    frame(0.1, 0, v => Math.round(v / 40), 1),
+    frame(0.1, 0, v => v, 1),
+  ]
+  const pictures = [scattered(1, 3000), scattered(2, 1800)]
+  let faded = 0
+  for (const f of frames) {
+    for (const picture of pictures) {
+      const expected = counted(picture, f)
+      faded += expected.filter(a => a < 0.15).length
+      const got = stroked(picture, f)
+      expect(got).toEqual(expected.map(a => (a >= 1 / 255 ? a : 0)))
+    }
+  }
+  expect(faded).toBeGreaterThan(200)
 })

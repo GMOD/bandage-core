@@ -12,10 +12,64 @@ export interface Mark {
   ink: number
 }
 
-// A mark with an extent down the pane, which crowds only those beside it
-export interface MarkBox extends Mark {
+// A mark's extent down the pane
+export interface Span {
   y0: number
   y1: number
+}
+
+// Where boxes start and end, as ranks among `ranks` y values: equal values
+// share a rank and a higher one ranks higher
+export interface Rows {
+  top: Int32Array
+  foot: Int32Array
+  ranks: number
+}
+
+// Boxes' y values in order, each once, and where each box's two lie among
+// them. Sorting is most of what boxes cost, so a picture does it once.
+export function sortRows(boxes: readonly Span[]) {
+  const ys = new Set<number>()
+  for (const { y0, y1 } of boxes) {
+    ys.add(y0)
+    ys.add(y1)
+  }
+  const values = Float64Array.from(ys).sort()
+  const placeOf = new Map<number, number>()
+  values.forEach((v, i) => placeOf.set(v, i))
+  return {
+    values,
+    top: Int32Array.from(boxes, b => placeOf.get(b.y0)!),
+    foot: Int32Array.from(boxes, b => placeOf.get(b.y1)!),
+  }
+}
+
+// The rows of the boxes `at` those places, as `y` puts them on screen, where it
+// only rises or only falls. Values it rounds together share a rank.
+export function rowsOnScreen(
+  { values, top, foot }: ReturnType<typeof sortRows>,
+  y: (v: number) => number,
+  at: readonly number[],
+): Rows {
+  const n = values.length
+  const falls = n > 0 && y(values[n - 1]!) < y(values[0]!)
+  const rank = new Int32Array(n)
+  let ranks = 0
+  let last: number | undefined
+  for (let k = 0; k < n; k++) {
+    const i = falls ? n - 1 - k : k
+    const on = y(values[i]!)
+    if (on !== last) {
+      ranks++
+      last = on
+    }
+    rank[i] = ranks - 1
+  }
+  return {
+    top: Int32Array.from(at, i => rank[top[i]!]!),
+    foot: Int32Array.from(at, i => rank[foot[i]!]!),
+    ranks,
+  }
 }
 
 // Counts of ranked values, for how many lie at or under a rank: a Fenwick tree
@@ -39,17 +93,9 @@ function tally(ranks: number) {
 
 // How many of the boxes let in lie beside one of them: all but those that end
 // above it or start below it
-function besideCounter(boxes: readonly MarkBox[]) {
-  const ys = new Set<number>()
-  for (const { y0, y1 } of boxes) {
-    ys.add(y0)
-    ys.add(y1)
-  }
-  const rankOf = new Map([...ys].sort((a, b) => a - b).map((y, i) => [y, i]))
-  const top = boxes.map(b => rankOf.get(b.y0)!)
-  const foot = boxes.map(b => rankOf.get(b.y1)!)
-  const tops = tally(ys.size)
-  const feet = tally(ys.size)
+function besideCounter({ top, foot, ranks }: Rows) {
+  const tops = tally(ranks)
+  const feet = tally(ranks)
   return {
     move(i: number, n: 1 | -1) {
       tops.add(top[i]!, n)
@@ -62,14 +108,10 @@ function besideCounter(boxes: readonly MarkBox[]) {
 // Per mark, the ink over the px from it to REACH_PX to one side, `step` -1 or
 // 1, of the marks it lies beside: 0 for a mark alone there, 1 and over where
 // no px is clear
-function crowds(
-  marks: readonly Mark[],
-  step: -1 | 1,
-  boxes?: readonly MarkBox[],
-) {
+function crowds(marks: readonly Mark[], step: -1 | 1, beside?: Rows) {
   const n = marks.length
   const out = new Float64Array(n)
-  const rows = boxes && besideCounter(boxes)
+  const rows = beside && besideCounter(beside)
   const begin = step === 1 ? n - 1 : 0
   let far = begin
   let ink = 0
@@ -106,6 +148,6 @@ export function crowdedAlphas(marks: readonly Mark[]) {
 }
 
 // The same for boxes of one ink each, on rows of their own
-export function crowdedBoxAlphas(boxes: readonly MarkBox[]) {
-  return mostAlphas(crowds(boxes, -1, boxes), crowds(boxes, 1, boxes))
+export function crowdedBoxAlphas(boxes: readonly Mark[], rows: Rows) {
+  return mostAlphas(crowds(boxes, -1, rows), crowds(boxes, 1, rows))
 }
