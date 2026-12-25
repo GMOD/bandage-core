@@ -1,3 +1,18 @@
+## [40.0.2](https://github.com/GMOD/bandage-core/compare/v40.0.1...v40.0.2) (2026-12-25)
+
+### Bug Fixes
+
+- A swap's name leaves a deletion its length, and an inversion of two blocks is no swap once strand is dropped ([e9c0f13](https://github.com/GMOD/bandage-core/commit/e9c0f13cbf2fa13773c16c8dd8e3acc7e8a33d7c))
+
+  The name could stand on an arch that other haplotypes take to lack its block, or over it, and the length written there was lost: in 41 of 80 anchored figures of random graphs folded at 2 kb. It stands on no such arch now, and nowhere the length could still be written.
+
+  The marks were computed after the unstrand step, where an inversion of two blocks reads as the two in swapped order: 160 of 4,000 random graphs with inversions alone had one. They are computed before it and kept through the links it joins.
+- A swap's name leaves every deletion its length, and a fold counts a haplotype once where two of its contigs read the swap ([e2e0176](https://github.com/GMOD/bandage-core/commit/e2e0176f7cc5dc36d80e4b61a5b2c46914111a25))
+
+  The name was kept off the arches the swap shares with a deletion, but could cover the length of another deletion beside them.
+
+  A fold to threads summed the threads that read two blocks swapped, so a haplotype with two contigs there counted as two, and a deletion others have on the same link was drawn as part of the swap, with no length and no row in the key.
+
 ## [40.0.1](https://github.com/GMOD/bandage-core/compare/v40.0.0...v40.0.1) (2026-12-24)
 
 ### Bug Fixes
