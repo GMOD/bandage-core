@@ -1,3 +1,12 @@
+## [40.1.0](https://github.com/GMOD/bandage-core/compare/v40.0.2...v40.1.0) (2026-12-25)
+
+### Features
+
+- A contig is never joined across a gap in its assembly, which a walk file states as nBp, so the reference there is no longer drawn or named as deleted ([cfdfd8a](https://github.com/GMOD/bandage-core/commit/cfdfd8a28d7a542d9ec472cb07d45a69c48a6648))
+
+  The key counts the haplotypes with a gap in view, and rows, hovers and haplotype
+  structures say it is one. A break without nBp is read as before.
+
 ## [40.0.2](https://github.com/GMOD/bandage-core/compare/v40.0.1...v40.0.2) (2026-12-25)
 
 ### Bug Fixes
