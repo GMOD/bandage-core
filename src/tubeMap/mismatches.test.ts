@@ -24,7 +24,7 @@ const tracks: InputTrack[] = [
 
 function read(id: number, steps: [string, Mismatch[]][]): InputTrack {
   return {
-    id,
+    id: 10 + id,
     name: `r${id}`,
     type: 'read',
     sourceTrackID: 1,
@@ -70,7 +70,7 @@ test('a substitution spans its bases on the tube of the read that carries it', (
   )!
   expect(mark).toEqual({
     kind: 'substitution',
-    readId: 0,
+    readId: 10,
     x0: baseX(layout, '1', 2),
     x1: baseX(layout, '1', 4),
     seq: 'TT',
