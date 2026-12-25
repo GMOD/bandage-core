@@ -234,7 +234,7 @@ describe('two blocks in swapped order', () => {
       { text: SWAP_LABEL, x: 100, y: 60 },
       { text: SWAP_LABEL, x: 200, y: 50 },
     ])
-    // an arch some take to lack its block has that length to write
+    // an arch some take to lack its block is a deletion's too
     expect(
       label(
         graph.edges.map((e, k) =>
@@ -243,7 +243,7 @@ describe('two blocks in swapped order', () => {
             : e,
         ),
       ).map(l => l.x),
-    ).toEqual([150, 200, 100])
+    ).toEqual([150, 200])
     expect(
       label(
         graph.edges.map(e =>

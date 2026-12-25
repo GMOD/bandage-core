@@ -1222,14 +1222,6 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     )
       .filter(roomNow)
       .map(({ c }) => c)
-  // a swap's name has few places, so it is placed before any other: a gene's
-  // name then sees which places are left for a rail's beside it, as at
-  // arabidopsis Chr1:19.6 Mb, where TOR took the only one
-  const swapLabels = placeSizeLabels(
-    withRoom(swapCandidates),
-    take,
-    lengths.under,
-  ).map(({ label }) => label)
   // a rail's name says what the mark is, so it is thinned among the rails' names
   // alone and stands before any length: ranked with the lengths, it gave way on
   // a whole chromosome to those of reference nodes too short there to write one
@@ -1241,6 +1233,28 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     ),
     ...withRoom(ranked),
   ]
+  // a swap's name has few places, so it is placed before any other: a gene's
+  // name then sees which places are left for a rail's beside it, as at
+  // arabidopsis Chr1:19.6 Mb, where TOR took the only one. It leaves the length
+  // of an arch others take, which lack its block, the place that is written at
+  const deletionsToo = swappedSkips.filter(
+    edge => m.graph?.edges[edge]?.swapped?.shared,
+  )
+  const hidesDeletion = displacedLengths(
+    lengthsShown.filter(
+      c => skips.has(c) && deletionsToo.some(edge => c.own({ edge })),
+    ),
+    take,
+    lengths.under,
+  )
+  const swapLabels = placeSizeLabels(
+    withRoom(swapCandidates).map(c => ({
+      ...c,
+      along: c.along.filter(({ box }) => !hidesDeletion(box)),
+    })),
+    take,
+    lengths.under,
+  ).map(({ label }) => label)
   const { candidates: geneCandidates, roomed } = genesWithRoom(
     m,
     otherNodeUnder,

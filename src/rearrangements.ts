@@ -546,6 +546,34 @@ function readsSwapped(
   return false
 }
 
+// `swapped` as it stands on `edge`: `shared` where more haplotypes take the link
+// than read the blocks swapped by it
+function swappedOn(
+  edge: GraphEdge,
+  { shared: _, ...swapped }: SwappedBlocks,
+  graph: Graph,
+): SwappedBlocks {
+  return (linkHaplotypes(edge, graph) ?? 0) > (swapped.haplotypes ?? 0)
+    ? { ...swapped, shared: true }
+    : swapped
+}
+
+/**
+ * A graph marked by `withWalkedSwaps` whose links have been joined since, each
+ * mark `shared` or not by the haplotypes on its link now
+ */
+export const withSwapsShared = (graph: Graph): Graph =>
+  graph.edges.some(edge => edge.swapped)
+    ? {
+        ...graph,
+        edges: graph.edges.map(edge =>
+          edge.swapped
+            ? { ...edge, swapped: swappedOn(edge, edge.swapped, graph) }
+            : edge,
+        ),
+      }
+    : graph
+
 /**
  * A graph with walks, its links over each of two blocks marked
  * (`GraphEdge.swapped`) where some walk reads the two in swapped order, each
@@ -595,19 +623,12 @@ export function withWalkedSwaps(graph: Graph): Graph {
         )
   const marked = new Map(
     [...over].map(([j, { swap, walks }]) => {
-      const edge = graph.edges[j.links[0]!]!
-      const haplotypes = haplotypesOf(walks)
-      return [
-        j.links[0]!,
-        {
-          ...swap.blocks,
-          haplotypes,
-          swapping: haplotypesOf(swap.walks),
-          ...((linkHaplotypes(edge, graph) ?? 0) > haplotypes
-            ? { shared: true as const }
-            : {}),
-        },
-      ]
+      const counted = {
+        ...swap.blocks,
+        haplotypes: haplotypesOf(walks),
+        swapping: haplotypesOf(swap.walks),
+      }
+      return [j.links[0]!, swappedOn(graph.edges[j.links[0]!]!, counted, graph)]
     }),
   )
   return {

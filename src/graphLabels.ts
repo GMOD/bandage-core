@@ -1417,14 +1417,11 @@ export function swapLabelCandidates({
       counts && swapping !== undefined ? swapCarriedText(swapping) : SWAP_LABEL
     const label = { key: `swap:${key}`, node: edges[links[0]!]!.from }
     const xs = tops.map(p => p.x)
-    // an arch others take to lack its block has that length to write, so the
-    // name stands there last of all
-    const onArch = (shared: boolean) =>
-      links
-        .flatMap((edge, k) =>
-          (edges[edge]!.swapped!.shared ?? false) === shared ? [tops[k]!] : [],
-        )
-        .sort((a, b) => a.x - b.x)
+    // an arch others take to lack its block is a deletion's too, so the name
+    // does not stand on it
+    const onArch = links
+      .flatMap((edge, k) => (edges[edge]!.swapped!.shared ? [] : [tops[k]!]))
+      .sort((a, b) => a.x - b.x)
     const drawn = loops?.get(links[0]!)
     const round = drawn && {
       lo: screen(drawn.ends[0]),
@@ -1436,9 +1433,8 @@ export function swapLabelCandidates({
     }
     const spotsFor = (half: number) => [
       { x: middle.x, y: middle.y - SWAP_LABEL_RISE_PX },
-      ...onArch(false),
+      ...onArch,
       ...(round ? spotsRound(round, half) : []),
-      ...onArch(true),
     ]
     return [
       {

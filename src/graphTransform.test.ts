@@ -111,11 +111,44 @@ test('blocks a walk reads in swapped order are marked with no fold step as they 
     expect(
       transformedGraph(turned, { transform })
         .edges.filter(e => e.swapped)
-        .map(e => `${e.from} ${e.to}`),
-    ).toEqual(['a+ c+', 'b+ d+'])
+        .map(e => `${e.from} ${e.to}${e.swapped!.shared ? ' shared' : ''}`),
+      // H2, which lacks b, is on the joined link too
+    ).toEqual(['a+ c+ shared', 'b+ d+'])
   }
   // a tube map draws the order itself
   expect(marked({ layout: { mode: 'tubemap' } })).toEqual([])
+})
+
+test('an inversion of two blocks is no swap of them once strand is dropped', () => {
+  const graph = loadGraph(
+    [
+      ...Object.entries({
+        a: 50_000,
+        b: 60_000,
+        m: 100,
+        c: 29_900,
+        d: 40_000,
+      }).map(([n, bp]) => `S\t${n}\t*\tLN:i:${bp}`),
+      ...['a+ b+', 'b+ m+', 'm+ c+', 'c+ d+', 'a+ c-', 'c- b-', 'b- d+'].map(
+        l =>
+          `L\t${l.replace(/([a-z])([+-])/g, '$1\t$2').replace(' ', '\t')}\t0M`,
+      ),
+      'W\tREF\t0\tchr1\t0\t180000\t>a>b>m>c>d',
+      'W\tH1\t1\tchr1\t0\t179900\t>a<c<b>d',
+    ].join('\n'),
+    'g',
+  )
+  const swapped = (transform: GraphSpec['transform']) =>
+    transformedGraph(graph, { transform }).edges.filter(e => e.swapped)
+  for (const before of [
+    [],
+    [{ type: 'merge' }],
+    [{ type: 'fold', threshold: 1000 }],
+    [{ type: 'fold', threshold: 1000 }, { type: 'merge' }],
+  ] satisfies GraphSpec['transform'][]) {
+    expect(swapped(before)).toEqual([])
+    expect(swapped([...before, { type: 'unstrand' }])).toEqual([])
+  }
 })
 
 test('a fold step folds the walks to threads under its threshold, each thread counting the haplotypes on it', () => {

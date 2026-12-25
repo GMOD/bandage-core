@@ -7,7 +7,7 @@ import { BOX_MODES } from './grammar/spec'
 import { mergeRuns } from './layout/mergeRuns'
 import { pathOrigin } from './pathAnchoring'
 import { PathVisits, PathVisitsBuilder } from './pathVisits'
-import { withWalkedSwaps } from './rearrangements'
+import { withSwapsShared, withWalkedSwaps } from './rearrangements'
 import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { specTubeMapFold } from './tubeMap/fold'
@@ -100,8 +100,10 @@ function joinedLinks(held: GraphEdge, edge: GraphEdge): GraphEdge {
   const pathIds = [
     ...new Set([...(held.pathIds ?? []), ...(edge.pathIds ?? [])]),
   ]
+  const swapped = held.swapped ?? edge.swapped
   return {
     ...held,
+    ...(swapped ? { swapped } : {}),
     ...(pathIds.length ? { pathIds } : {}),
     ...(held.passes !== undefined || edge.passes !== undefined
       ? { passes: (held.passes ?? 0) + (edge.passes ?? 0) }
@@ -499,7 +501,7 @@ export function unstranded(graph: Graph): Graph {
     paths.flatMap((path, p) => (turned[p] ? [pathOrigin(path.name).name] : [])),
   )
   const visits = graph.pathVisits
-  return {
+  return withSwapsShared({
     ...graph,
     // with every walk read forward none reads a node against the reference
     nodes: graph.nodes.map(({ walkedAgainstBy: _, ...node }) => node),
@@ -543,7 +545,7 @@ export function unstranded(graph: Graph): Graph {
           }),
         }
       : {}),
-  }
+  })
 }
 
 function turnedPath(path: GraphPath): GraphPath {
@@ -586,6 +588,10 @@ const drawsBoxes = (spec: GraphSpec) =>
 
 const hasCopies = (graph: Graph) => graph.nodes.some(node => node.copyOf)
 
+// A tube map draws the order itself
+const withSwaps = (graph: Graph, spec: GraphSpec) =>
+  drawsBoxes(spec) ? graph : withWalkedSwaps(graph)
+
 // A tube map merges at layout, in tubemap-core, which would join a copy to
 // what it lies beside, so an unrolled graph merges here
 const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
@@ -599,7 +605,7 @@ const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
         ? drawsBoxes(spec)
           ? unrolled(graph)
           : graph
-        : unstranded(graph)
+        : unstranded(withSwaps(graph, spec))
 
 /**
  * The graph a spec's `transform` makes of a loaded one: a tube map's walks
@@ -610,10 +616,14 @@ const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
  * @category Figures
  */
 export function transformedGraph(graph: Graph, spec: GraphSpec) {
-  const drawn = (spec.transform ?? []).reduce<Graph>(
+  const steps = spec.transform ?? []
+  const drawn = steps.reduce<Graph>(
     (before, step) => stepOf(before, spec, step),
     graph,
   )
-  // on what is drawn, since a step that joins two links keeps the marks of one
-  return drawsBoxes(spec) ? drawn : withWalkedSwaps(drawn)
+  // a drop of strand has marked them already: after it, an inversion of two
+  // blocks is read as their swap
+  return steps.some(step => step.type === 'unstrand')
+    ? drawn
+    : withSwaps(drawn, spec)
 }

@@ -198,7 +198,7 @@ test.each([
   },
 )
 
-test('a swap is named beside its loop before it takes the arch some take to lack a block, whose length stays', async () => {
+test('a swap is named beside its loop where some take an arch to lack its block, whose length stays', async () => {
   const spec = { ...pane, layout: { mode: 'force', engine: 'fmmm' } } as const
   const lacking = ['H2', 'H3'].map(h => `W\t${h}\t1\tchr1\t0\t120000\t>a>c>d`)
   const { graph, layout } = await laidOutGraph(
@@ -210,6 +210,38 @@ test('a swap is named beside its loop before it takes the arch some take to lack
   expect(svg).toMatch(/>swapped, 1 hap\./)
   expect(svg).toMatch(/>60 kb</)
 })
+
+test.each([
+  ['anchored', { mode: 'anchored' }, { a: 80, b: 40, c: 10, d: 80 }, 40],
+  [
+    'stress',
+    { mode: 'force', engine: 'stress' },
+    { a: 80, b: 25, c: 30, d: 80 },
+    25,
+  ],
+] as const)(
+  'a swap’s name leaves the length of an arch others take to lack its block under %s, or is not written',
+  async (_, layout, kb, lacked) => {
+    const bp = 1000 * (kb.a + kb.c + kb.d)
+    const lacking = ['H2', 'H3', 'H4'].map(
+      h => `W\t${h}\t1\tchr1\t0\t${bp}\t>a>c>d`,
+    )
+    for (const transform of [
+      undefined,
+      [{ type: 'fold' as const, threshold: 5000 }],
+    ]) {
+      const spec = { ...pane, layout, ...(transform ? { transform } : {}) }
+      const { graph, layout: laid } = await laidOutGraph(
+        [swapGfa(kb), ...lacking].join('\n'),
+        'g',
+        spec,
+      )
+      const svg = figureSvg(graph, laid, { spec })
+      expect(svg).toContain(`>${lacked} kb<`)
+      expect(svg).toContain('two blocks in swapped order')
+    }
+  },
+)
 
 test('two swapped blocks laid straight are no loop, though they meet each other', async () => {
   for (const [mode, loops] of [
