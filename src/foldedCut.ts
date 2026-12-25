@@ -6,6 +6,7 @@ import { withTurns } from './turnedStretches'
 
 import type { FoldPick } from './foldVariants'
 import type { FoldStep } from './grammar/spec'
+import type { ReferenceGaps } from './referenceGaps'
 import type { SiteEncoding } from './siteEncoding'
 import type { ThreadEvent } from './threadFold'
 import type { Graph, PathOrigin } from './types'
@@ -89,6 +90,7 @@ export function foldedCut(
     encoding,
     pick,
     drawn,
+    referenceGaps,
   }: {
     region?: { start: number; end: number }
     threads?: boolean
@@ -98,6 +100,8 @@ export function foldedCut(
     // how a host draws the cut: the cut's span and the bp its view takes in,
     // as windowScale reads them
     drawn?: { start: number; end: number; viewBp: number }
+    // where the reference is N, for a fold to threads
+    referenceGaps?: ReferenceGaps
   } = {},
 ): FoldedCut {
   const walked = !!graph.paths?.length
@@ -110,7 +114,7 @@ export function foldedCut(
   const threaded =
     foldsThreads(foldBelowBp, threads) &&
     graph.paths?.some(path => path.nodeIds.length > 0)
-      ? foldThreads(graph, foldBelowBp, { sites, encoding })
+      ? foldThreads(graph, foldBelowBp, { sites, encoding, referenceGaps })
       : undefined
   const variants =
     !walked && foldBelowBp > 0
