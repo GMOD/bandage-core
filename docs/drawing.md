@@ -147,10 +147,11 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   links into the stretch nor those out of it are taken by as many haplotypes as
   read it backwards (`backwardsReaders`). An inversion with an end past the
   window has its rail on past the end of the drawing on that side, by the room a
-  fit leaves there. A rail that shows less than its whole stretch is named over
-  the part in view, with the length of all of it, `inversion, 10.9 Mb`, unless
-  it shares reference with another. The names of rails take their places before
-  any length does, the longest rail's first (`layoutLabels`), so a whole
+  fit leaves there, or to the bp it ends at where x is bp (the anchored modes).
+  A rail that shows less than its whole stretch is named over the part in view,
+  with the length of all of it, `inversion, 10.9 Mb`, unless it shares reference
+  with another, and so is a loop of FMMM's. The names of rails take their places
+  before any length does, the longest rail's first (`layoutLabels`), so a whole
   chromosome's rails are named wherever there is room. Where
   `labels.lengths.show` is false, which writes no number on the drawing, a rail
   is named by the word alone. The key's row, `inversion`, its swatch the band
