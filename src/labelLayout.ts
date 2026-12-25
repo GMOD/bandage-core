@@ -57,7 +57,7 @@ import {
   referenceTickPoints,
   tickInterval,
 } from './referenceTicks'
-import { backwardsReaders, turnedStretches } from './turnedStretches'
+import { backwardsReaders, stretchLengths } from './turnedStretches'
 import { compareIds } from './util/canonicalOrder'
 import { distanceToSegment } from './util/geometry'
 import { pushTo } from './util/groups'
@@ -1154,11 +1154,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           edges: m.graph.edges,
           carried: turnCarried(m.graph),
           readers: backwardsReaders(m.graph),
-          stretchBp: new Map(
-            turnedStretches(m.graph).flatMap(({ start, end, links }) =>
-              links.map(link => [link, end - start] as const),
-            ),
-          ),
+          stretchBp: stretchLengths(m.graph),
           arches: skipMidpoints(inversionInk, m.axisScale).values(),
           counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           axis: m.axisScale,

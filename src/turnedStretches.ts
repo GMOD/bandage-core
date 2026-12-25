@@ -655,6 +655,39 @@ export function turnedStretches(graph: WalkedGraph): readonly TurnedStretch[] {
   })
 }
 
+const lengthsCache = weakMemo<
+  WalkedGraph,
+  ReadonlyMap<number, { whole: number; drawn: number }>
+>()
+
+/**
+ * By each link that turns a stretch of the reference, the bp of the stretch and
+ * how many of them the graph's reference nodes draw, fewer where the stretch
+ * runs past the window the graph was cut to
+ */
+export function stretchLengths(graph: WalkedGraph) {
+  return lengthsCache(graph, [], () => {
+    const nodes = graph.nodes.filter(isLoadedBackbone)
+    return new Map(
+      turnedStretches(graph).flatMap(({ refName, start, end, links }) => {
+        const drawn = nodes.reduce(
+          (sum, { stable, length }) =>
+            stable.refName === refName
+              ? sum +
+                Math.max(
+                  0,
+                  Math.min(end, stable.start + length) -
+                    Math.max(start, stable.start),
+                )
+              : sum,
+          0,
+        )
+        return links.map(link => [link, { whole: end - start, drawn }] as const)
+      }),
+    )
+  })
+}
+
 const readersCache = weakMemo<WalkedGraph, ReadonlyMap<number, number>>()
 
 /**

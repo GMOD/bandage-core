@@ -13,7 +13,7 @@ import { EDGE_DELETION_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { read } from './renderer/inversionWindows.fixture'
 import { drawnSpec } from './renderer/specFixtures.fixture'
-import { laneStretch, turnLanes } from './turnedStretches'
+import { laneStretch, stretchLengths, turnLanes } from './turnedStretches'
 import {
   KEPT_TURN_PX,
   TURN_LEVEL_PX,
@@ -556,13 +556,20 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
   expect(named(false, 9, false)).toEqual(['inversion'])
 })
 
-test('a rail that runs off the pane is named over the part in view, with the length of its whole stretch, and one in view by the word alone', () => {
+test('a rail that shows less than its whole stretch is named over the part in view with the length of all of it, and one drawn whole in view by the word alone', () => {
   const placed = (
     from: number,
     to: number,
-    given: { shared?: boolean; counts?: boolean; haplotypes?: number } = {},
+    given: {
+      shared?: boolean
+      counts?: boolean
+      haplotypes?: number
+      drawn?: number
+    } = {},
   ) => {
     const { shared = false, counts, haplotypes } = given
+    const whole = 10_926_274
+    const lengths = { whole, drawn: given.drawn ?? whole }
     const at = {
       x: (from + to) / 2,
       y: 100,
@@ -580,8 +587,8 @@ test('a rail that runs off the pane is named over the part in view, with the len
       ]),
       edges: [{ from: 'a' }, { from: 'b' }],
       stretchBp: new Map([
-        [0, 10_926_274],
-        [1, 10_926_274],
+        [0, lengths],
+        [1, lengths],
       ]),
       carried: haplotypes
         ? edge => ({ into: edge === 0, haplotypes })
@@ -595,6 +602,11 @@ test('a rail that runs off the pane is named over the part in view, with the len
     return label && [label.text, label.x]
   }
   expect(placed(100, 300)).toEqual(['inversion', 200])
+  // in view, but only to where the drawn reference stops
+  expect(placed(100, 300, { drawn: 70_000 })).toEqual([
+    'inversion, 10.9 Mb',
+    200,
+  ])
   expect(placed(200, 9000)).toEqual(['inversion, 10.9 Mb', 300])
   expect(placed(-9000, 200)).toEqual(['inversion, 10.9 Mb', 100])
   expect(placed(-9000, 9000)).toEqual(['inversion, 10.9 Mb', 200])
@@ -660,6 +672,11 @@ test.each([
     })
     const rails = batch.edgeCurves.filter(e => e.turnArc)
     expect(rails).toHaveLength(2)
+    // whose links say how much of it is drawn
+    for (const { whole, drawn } of stretchLengths(graph).values()) {
+      expect(whole).toBe(10_926_274)
+      expect(drawn).toBeLessThan(201_000)
+    }
     // the nodes the inversion starts and ends on, one of them or both clipped
     const whole = graph.nodes.map(({ id, stable, length, unclipped }) => ({
       id,
