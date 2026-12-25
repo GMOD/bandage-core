@@ -1,3 +1,32 @@
+## [40.1.1](https://github.com/GMOD/bandage-core/compare/v40.1.0...v40.1.1) (2026-12-25)
+
+### Bug Fixes
+
+- An inversion with an end past the window keeps its arrow, lost since 39.0.0: its far end lay on reference the window's cut clips away, and the arrow was dropped where that end was not found. It runs to where the drawn reference stops, and is named over the part in view with the length of the whole inversion, "inversion, 10.9 Mb" ([eb551ce](https://github.com/GMOD/bandage-core/commit/eb551ceb3df7e7e117a19128c56c8c59de417bdd))
+
+  At each end of every inversion of 100 kb or more on four hosted tiers, in a 60 kb
+  window: human 70 of 70 drawn where 2 were, rice 15 of 15 where 2 were, fly 4 of 4
+  where 1 was, arabidopsis 10 of 12 where 1 was. The cut of the last two holds one of
+  the inversion's two links, which alone names no stretch.
+- An inversion drawn only in part says the length of all of it, where the drawn reference stops in view too, as at human 17q21.31 zoomed out to fit a tall loop, and in more places along its arrow before the length is left off ([33b7c2b](https://github.com/GMOD/bandage-core/commit/33b7c2b2c3ac5d4c685a48bc7086181023d5a51c))
+- An inversion with an end past the window has its arrow on to the end of the drawing on that side, where it stopped at the stub of reference its link reaches: in view, at human chr17:45.54-45.60 Mb zoomed out to fit a tall loop, a first-time reader took 916 kb for the 30 kb between its ends ([479ce17](https://github.com/GMOD/bandage-core/commit/479ce173ac1db604b423442d22326409bd384fdb))
+- Of two inversions a window lies inside, the outer is named: measured by what is in view they were as long as each other, and the inner took the first place, where the outer's arrow left its name no room ([357253f](https://github.com/GMOD/bandage-core/commit/357253f2d3919548b6849f011342725463b61092))
+- The arrow of an inversion with an end past the window runs past the end of the drawing there, by the room a fit leaves, so that it leaves the pane: where it stopped with the drawing, a second first-time reader took it for an inversion that ends there ([4aa3f8d](https://github.com/GMOD/bandage-core/commit/4aa3f8dda4db1428ef9a4126a66361a4ec40ba39))
+- An arrow past the window ends at the inversion's own bp on the anchored layouts, where x is bp, in place of the end of the drawing: arabidopsis Chr5:12.44-13.05 Mb, 613 kb, drew 770 kb. What is past the window is read off the window the cut was clipped to, which the graph now states (clippedTo), and no longer guessed from the longest run of reference: a stub longer than the window, as a stated fold makes, put an arrow over reference before the inversion ([078195e](https://github.com/GMOD/bandage-core/commit/078195e5735d1d9530ae0882930262b61e25ed03))
+
+  The inversions gate judges every arrow of a view, its ends, direction and length, and not only that one fits, takes inversions of 20 kb up, and draws the anchored layout, where the file alone says where an arrow ends. 337 faults in 40.1.0, 116 in the commit before this one, none now, over 840 views.
+- An inversion wholly outside a cut's window, as one on another sequence, keeps its arrow over it alone, and the inversions gate no longer reads a file another of its processes is still downloading ([2d7721f](https://github.com/GMOD/bandage-core/commit/2d7721f142e75d914054cd90b7398d5066357af3))
+
+### Chores
+
+- A release and every push draw each inversion of 100 kb or more in the eight hosted coarse tiers, at both ends, in its middle and whole, and fail where its arrow, its place or its length is not what the file's rows say. 40.1.0 fails it on six tiers with 156 faults ([4ad8637](https://github.com/GMOD/bandage-core/commit/4ad863753194fdb76cc3a3e323c2026f527d07cc))
+
+  Seven faults planted in what each view was seen to draw must each turn it red.
+
+### Documentation
+
+- How far an inversion's arrow runs past the window, and when it says its length ([56083f9](https://github.com/GMOD/bandage-core/commit/56083f96b15d268f12a635b5c6718f84f4170941))
+
 ## [40.1.0](https://github.com/GMOD/bandage-core/compare/v40.0.2...v40.1.0) (2026-12-25)
 
 ### Features
