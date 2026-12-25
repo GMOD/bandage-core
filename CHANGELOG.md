@@ -1,3 +1,15 @@
+## [40.1.2](https://github.com/GMOD/bandage-core/compare/v40.1.1...v40.1.2) (2026-12-25)
+
+### Bug Fixes
+
+- A tube map under a merge step joins every run but a placeholder's: one placeholder beside a node only its own walk visits left the whole graph unmerged, so 160 kb over the amylase genes drew 6,054 boxes for 220. Each placeholder states merge: false to @jbrowse/tubemap-core 9.1.0, so it keeps its own box, width and length. Two placeholders in a row, once joined to one box, are two, as in a node layout ([6133d6c](https://github.com/GMOD/bandage-core/commit/6133d6cd82c97114289b778420afb7522790a26d))
+- A tube map on the reference axis no longer pushes boxes and genes far off their bp where many short nodes sit beside a long one. The gaps its curves change lanes in shared half the whole drawing, so once the amylase genes' 6,054 boxes merge to 220, the push ran to hundreds of px and took genes off the pane. A gap now shares half the screen near it, out to 1200 px at most, so the push is bounded at every zoom and grows gradually. Two costs: curves in a dense run are narrower, and on the merged amylase graph AMY2A and AMY1A are drawn up to 81 and 45 px off, where the unmerged one, its variants too narrow to see, had them in place. Names of genes closer together than their names slide apart, where they were written over each other; where they do not all fit, the longest genes are named first and a name that would leave its gene is left out, so a name can shift or drop out as the view pans ([4de45a5](https://github.com/GMOD/bandage-core/commit/4de45a597331239f907fb85d474db4f6a384d216))
+- Small variants and narrow boxes crowded on a tube map shade it and no longer blacken it. Each folded variant was a tick at 80% black and each box outline kept 15%, however many shared a px, so four samples over CFHR, 115 kb, had solid black blocks under JBrowse's default fold. Side by side they now add up to about 15% ink; one with room round it is as dark as before, and a variant drawn 8 px wide or more is a block at 35% ([4b71903](https://github.com/GMOD/bandage-core/commit/4b71903a552aa52fd224277d31d86cce839de009))
+
+### Other Changes
+
+- Tubemap-core 9.1.1: a read stored on the reverse strand draws as its forward twin does, where one with an insertion no haplotype shown has looped back to it ([a3bffcc](https://github.com/GMOD/bandage-core/commit/a3bffcc026a5333ae4670e3d2e7751b521fc7f10))
+
 ## [40.1.1](https://github.com/GMOD/bandage-core/compare/v40.1.0...v40.1.1) (2026-12-25)
 
 ### Bug Fixes
