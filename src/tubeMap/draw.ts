@@ -26,10 +26,12 @@ import {
 } from '../renderer/laneHeads'
 import { groupBy } from '../util/groups'
 import { weakMemo } from '../util/weakMemo'
+import { crowdedBoxAlphas } from './crowding'
 import { tubeMapMismatches } from './mismatches'
 import { MAX_GAP_PX } from './warp'
 
 import type { TubeMapDrawing } from '../layout/tubeMapLayout'
+import type { MarkBox } from './crowding'
 import type { TubeMapTransform } from './frame'
 import type { TubeMapMismatch } from './mismatches'
 import type { TrackType, TubeMapLayout } from '@jbrowse/tubemap-core'
@@ -138,6 +140,8 @@ export interface TubeMapPicture {
     commands: Command[]
     x0: number
     x1: number
+    y0: number
+    y1: number
     notShown?: { bp: number; y: number }
     offReference?: {
       bp: number
@@ -321,6 +325,8 @@ export function tubeMapPicture({
         name: node.name,
         commands,
         ...extentOf(commands),
+        y0: node.y - node.pad,
+        y1: node.y + node.contentHeight + node.pad,
         ...(bp === undefined
           ? {}
           : { notShown: { bp, y: node.y + node.contentHeight / 2 } }),
@@ -461,9 +467,56 @@ function fillRuns<T extends Filled>(
 // tubes between them, so an outline fades as its box narrows
 const FULL_OUTLINE_PX = 12
 const MIN_OUTLINE_ALPHA = 0.15
+// fainter ink is no colour a canvas holds
+const LEAST_ALPHA = 1 / 255
 
 function outlineAlpha(screenWidth: number) {
   return Math.max(MIN_OUTLINE_ALPHA, Math.min(1, screenWidth / FULL_OUTLINE_PX))
+}
+
+type NodeBox = TubeMapPicture['nodes'][number]
+
+const orderMemo = weakMemo<readonly NodeBox[], NodeBox[]>()
+
+// A frame's x only ever rises, so this order holds in every one
+function acrossTheMap(nodes: readonly NodeBox[]) {
+  return orderMemo(nodes, [], () =>
+    [...nodes].sort((a, b) => a.x0 + a.x1 - (b.x0 + b.x1)),
+  )
+}
+
+// The opacity of each outline that is fainter than its box's width alone makes
+// it. Boxes narrower than a full outline fade further where they crowd: at 15%
+// each, thousands of them over a 160 kb cut made black bands.
+function crowdedOutlines(
+  nodes: readonly NodeBox[],
+  { x, y, width }: TubeMapFrame,
+  lineWidth: number,
+) {
+  const boxes: (MarkBox & { node: NodeBox; alpha: number })[] = []
+  for (const node of acrossTheMap(nodes)) {
+    const left = x(node.x0)
+    const right = x(node.x1)
+    // as far past the pane as a box in it can be crowded from
+    if (
+      right - left < FULL_OUTLINE_PX &&
+      right >= -FULL_OUTLINE_PX * 2 &&
+      left <= width + FULL_OUTLINE_PX * 2
+    ) {
+      boxes.push({
+        node,
+        alpha: outlineAlpha(right - left),
+        px: (left + right) / 2,
+        ink: 2 * lineWidth,
+        y0: y(node.y0),
+        y1: y(node.y1),
+      })
+    }
+  }
+  const crowded = crowdedBoxAlphas(boxes)
+  return new Map(
+    boxes.map(({ node, alpha }, i) => [node, Math.min(alpha, crowded[i]!)]),
+  )
 }
 
 // What the tube map draws with: a 2D canvas, or anything that takes the same
@@ -618,6 +671,7 @@ export function drawTubeMap(
   const fill = frame.darkMode ? 'rgba(40,40,40,0.4)' : 'rgba(255,255,255,0.4)'
   const hollowFill = frame.darkMode ? HOLLOW_DARK_FILL : HOLLOW_FILL
   ctx.lineWidth = outlineWidth(frame)
+  const outlines = crowdedOutlines(picture.nodes, frame, outlineWidth(frame))
   for (const node of picture.nodes) {
     if (visible(node) && node.name !== frame.highlightNode) {
       ctx.beginPath()
@@ -627,8 +681,11 @@ export function drawTubeMap(
       ctx.strokeStyle = node.notShown ? NOT_LOADED_CSS : stroke
       ctx.globalAlpha = tint && !node.notShown ? NODE_TINT_ALPHA : 1
       ctx.fill()
-      ctx.globalAlpha = outlineAlpha(x(node.x1) - x(node.x0))
-      ctx.stroke()
+      const alpha = outlines.get(node) ?? outlineAlpha(x(node.x1) - x(node.x0))
+      if (alpha >= LEAST_ALPHA) {
+        ctx.globalAlpha = alpha
+        ctx.stroke()
+      }
       ctx.globalAlpha = 1
     }
   }

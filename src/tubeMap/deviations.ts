@@ -1,6 +1,8 @@
 import { pathOrigin } from '../pathAnchoring'
-import { pushTo } from '../util/groups'
+import { groupBy, pushTo } from '../util/groups'
+import { weakMemo } from '../util/weakMemo'
 import { boxX, referenceBoxes } from './axis'
+import { PLAY_PX, crowdedAlphas } from './crowding'
 import { lastAtMost } from './fold'
 
 import type { TubeMapDrawing } from '../layout/tubeMapLayout'
@@ -98,28 +100,97 @@ export function deviationMarks(
 }
 
 // Dark on light and light on dark, since the tubes themselves carry every hue
-export function deviationInk(darkMode?: boolean) {
-  return darkMode ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.8)'
+export function deviationInk(darkMode?: boolean, alpha = darkMode ? 0.9 : 0.8) {
+  return darkMode ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`
 }
 
-// A tick at least a px wide across the tube
+const TICK_PX = 1
+// A variant this wide is seen at this opacity, whatever is beside it
+const WIDE_PX = 8
+const WIDE_ALPHA = 0.35
+// opacities apart, as one path fills all the ticks of each
+const ALPHA_STEP = 0.05
+
+const tubeMemo = weakMemo<readonly DeviationMark[], DeviationMark[][]>()
+
+// The marks of each tube, left to right
+function marksByTube(marks: readonly DeviationMark[]) {
+  return tubeMemo(marks, [], () =>
+    [...groupBy(marks, m => m.y).values()].map(tube =>
+      tube.sort((a, b) => a.x0 - b.x0),
+    ),
+  )
+}
+
+interface Tick {
+  mark: DeviationMark
+  left: number
+  right: number
+  px: number
+  ink: number
+}
+
+// One tube's ticks. One lying within a px of the tick before it adds nothing
+// to see and is left out.
+function ticksOf(tube: readonly DeviationMark[], x: TubeMapFrame['x']) {
+  const ticks: Tick[] = []
+  let last: Tick | undefined
+  for (const mark of tube) {
+    const left = x(mark.x0)
+    const right = Math.max(x(mark.x1), left + TICK_PX)
+    if (
+      !last ||
+      left >= last.left + TICK_PX - PLAY_PX ||
+      right > last.right + TICK_PX + PLAY_PX
+    ) {
+      // a wide variant crowds its neighbours no more than a tick does
+      last = { mark, left, right, px: left, ink: Math.min(right - left, 2) }
+      ticks.push(last)
+    }
+  }
+  return ticks
+}
+
+// A tick is `full` where it stands clear and faint in a crowd. The wider the
+// variant the less either counts, since a block of ink is seen at less
+function tickAlpha(widthPx: number, full: number, crowded: number) {
+  const wide = Math.max(
+    0,
+    Math.min(1, (widthPx - TICK_PX) / (WIDE_PX - TICK_PX)),
+  )
+  return wide * WIDE_ALPHA + (1 - wide) * Math.min(full, crowded)
+}
+
+// Up to a step, less the play rounding in a pan needs to keep to one
+const stepped = (alpha: number) =>
+  Math.round(Math.ceil(alpha / ALPHA_STEP - PLAY_PX) * ALPHA_STEP * 100) / 100
+
+// A tick at least a px wide across the tube, fainter where they crowd: at 80%
+// black each, a haplotype's SNPs over the HLA genes made a black bar
 export function drawDeviationMarks(
   ctx: CanvasRenderingContext2D,
   marks: readonly DeviationMark[],
   { x, y, width, darkMode }: TubeMapFrame,
 ) {
-  if (marks.length === 0) {
-    return
+  const full = darkMode ? 0.9 : 0.8
+  const byAlpha = new Map<number, Tick[]>()
+  for (const tube of marksByTube(marks)) {
+    const ticks = ticksOf(tube, x)
+    const crowded = crowdedAlphas(ticks)
+    ticks.forEach((tick, i) => {
+      if (tick.right >= 0 && tick.left <= width) {
+        const alpha = tickAlpha(tick.right - tick.left, full, crowded[i]!)
+        pushTo(byAlpha, stepped(alpha), tick)
+      }
+    })
   }
-  ctx.fillStyle = deviationInk(darkMode)
-  ctx.beginPath()
-  for (const m of marks) {
-    const left = x(m.x0)
-    const right = Math.max(x(m.x1), left + 1)
-    if (right >= 0 && left <= width) {
-      const top = y(m.y)
-      ctx.rect(left, top, right - left, y(m.y + m.height) - top)
+  for (const [alpha, ticks] of byAlpha) {
+    ctx.fillStyle = deviationInk(darkMode, alpha)
+    ctx.beginPath()
+    for (const { mark, left, right } of ticks) {
+      const top = y(mark.y)
+      ctx.rect(left, top, right - left, y(mark.y + mark.height) - top)
     }
+    ctx.fill()
   }
-  ctx.fill()
 }
