@@ -16,6 +16,7 @@ import { buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
 import { keyMotif } from './renderer/keyMotifs'
 import { drawnSpec } from './renderer/specFixtures.fixture'
+import { haplotypeStructures } from './structures/structures'
 import { foldThreads, recordJoin, threadFoldInput } from './threadFold'
 import {
   departure,
@@ -734,4 +735,190 @@ test('an inversion of a block moved as well counts those who carry it', async ()
       true,
     ),
   ).toEqual([expect.stringMatching(/^inversion, 2 /)])
+})
+
+// h1 as FVB_NJ at mouse chr19:39.77-39.97 Mb: one contig that stops at the end of
+// a and goes on at the start of d, 122 bp on, `nBp` of them N
+const skipOver = (nBp?: number) =>
+  toyTables(
+    ['a', 'b', 'c', 'd'],
+    [
+      ['ref#0#chr', 0, 4000, 'a b c d'],
+      ['h1#1#ctg1', 0, 1000, 'a'],
+      ['h1#1#ctg1', 1122, 2122, 'd'],
+    ],
+    [
+      departure({
+        hapStart: 1000,
+        ownBp: 122,
+        missingBp: 122,
+        leavePos: 1000,
+        rejoinPos: 3000,
+        ...(nBp ? { nBp } : {}),
+      }),
+    ],
+  )
+
+// The same, in a view that ends inside the reference it skips
+const skipPast = (nBp?: number) =>
+  toyTables(
+    ['a', 'b', 'c'],
+    [
+      ['ref#0#chr', 0, 3000, 'a b c'],
+      ['h1#1#ctg1', 0, 1000, 'a'],
+    ],
+    [
+      departure({
+        hapStart: 1000,
+        ownBp: 122,
+        missingBp: 122,
+        leavePos: 1000,
+        rejoinPos: 9000,
+        ...(nBp ? { nBp } : {}),
+      }),
+    ],
+  )
+
+describe.each([
+  [
+    'the cut',
+    (tables: GraphTables) =>
+      foldThreads(
+        loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' }),
+        500,
+      ),
+  ],
+  [
+    'the runs',
+    (tables: GraphTables) =>
+      foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 500),
+  ],
+])(
+  'a contig that skips reference over a break under the threshold, folded from %s',
+  (_, fold) => {
+    const drawn = (nBp?: number) => {
+      const drawing = fold(skipOver(nBp))
+      if (!drawing.folded) {
+        throw new Error(drawing.reason)
+      }
+      return {
+        events: drawing.events.map(e => `${e.kind} ${e.refStart}-${e.refEnd}`),
+        pieces: drawing.graph.paths!.filter(p => p.name.startsWith('h1#'))
+          .length,
+        breaks: drawing.graph.threadFold?.breaks,
+        gaps: drawing.graph.threadFold?.gaps,
+      }
+    }
+
+    test('is drawn as a deletion where the graph left the bases out', () => {
+      expect(drawn()).toEqual({
+        events: ['deletion 1000-3000'],
+        pieces: 1,
+        breaks: undefined,
+        gaps: undefined,
+      })
+    })
+
+    test('is two pieces with no deletion where the break holds N, and the fold says where', () => {
+      const { events, pieces, breaks, gaps } = drawn(100)
+      expect(events).toEqual([])
+      expect(pieces).toBe(2)
+      expect(breaks).toBeUndefined()
+      expect(gaps?.map(g => [g.start, g.haplotype]).toSorted()).toEqual([
+        [1000, 'h1#1'],
+        [3000, 'h1#1'],
+      ])
+    })
+  },
+)
+
+test('a window whose haplotypes are in more pieces only by short gaps in their assemblies is still folded from its runs', () => {
+  const stop = (hapStart: number, leavePos: number, nBp?: number) =>
+    departure({
+      hapStart,
+      ownBp: 122,
+      missingBp: 122,
+      leavePos,
+      rejoinPos: leavePos + 1000,
+      ...(nBp ? { nBp } : {}),
+    })
+  const tables = (nBp?: number) =>
+    toyTables(
+      ['a', 'b', 'c', 'd', 'e'],
+      [
+        ['ref#0#chr', 0, 5000, 'a b c d e'],
+        ['h1#1#ctg1', 0, 1000, 'a'],
+        ['h1#1#ctg1', 1122, 2122, 'c'],
+        ['h1#1#ctg1', 2244, 3244, 'e'],
+      ],
+      [stop(1000, 1000, nBp), stop(2122, 3000, nBp)],
+    )
+  const fold = (nBp?: number) =>
+    foldThreadRuns(fragmentRuns(tables(nBp), 'ref#0#chr', []), 500)
+  const deletions = (nBp?: number) =>
+    foldedEvents(fold(nBp)).filter(e => e.startsWith('deletion'))
+  expect(deletions()).toEqual(['deletion 1000-2000', 'deletion 3000-4000'])
+  expect(deletions(100)).toEqual([])
+})
+
+function foldedEvents(fold: ReturnType<typeof foldThreadRuns>) {
+  if (!fold.folded) {
+    throw new Error(fold.reason)
+  }
+  return fold.events.map(e => `${e.kind} ${e.refStart}-${e.refEnd}`)
+}
+
+test.each([
+  ['with both sides in view', skipOver],
+  ['with one side past the view', skipPast],
+])(
+  'haplotype structures call reference skipped across a gap in the assembly no deletion, %s, and say why the haplotype is not counted',
+  (_, tables) => {
+    const structures = (nBp?: number) =>
+      haplotypeStructures(
+        loadGraph(tables(nBp), 'cut', { referencePath: 'ref#0#chr' }),
+        500,
+      )
+    const deletions = (nBp?: number) =>
+      structures(nBp)?.variants.filter(v => v.kind === 'deletion').length
+    expect(deletions()).toBe(1)
+    expect(deletions(100)).toBe(0)
+    expect(structures(100)?.notCounted).toEqual([
+      { haplotypeName: 'h1#1', because: 'assemblyGap' },
+    ])
+  },
+)
+
+// h1 turned round over all of the view, then on from past its end, as AKR_J at mouse
+// chr7:4.2-5.2 Mb: `nBp` of the bases between are N
+const turnedRound = (nBp?: number) =>
+  toyTables(
+    ['b', 'c', 'd'],
+    [
+      ['ref#0#chr', 0, 3000, 'b c d'],
+      ['h1#1#ctg1', 0, 3000, '-d -c -b'],
+    ],
+    [
+      departure({
+        hapStart: 3000,
+        ownBp: 122,
+        missingBp: 122,
+        leavePos: 0,
+        leaveReversed: true,
+        rejoinPos: 9000,
+        ...(nBp ? { nBp } : {}),
+      }),
+    ],
+  )
+
+test('haplotype structures call no inversion by where a contig goes past a gap in its assembly', () => {
+  const inversions = (nBp?: number) =>
+    haplotypeStructures(
+      loadGraph(turnedRound(nBp), 'cut', { referencePath: 'ref#0#chr' }),
+      500,
+    )
+      ?.variants.filter(v => v.kind === 'inversion')
+      .map(v => [v.start, v.end])
+  expect(inversions()).toEqual([[0, 9000]])
+  expect(inversions(100)).toEqual([])
 })

@@ -1,6 +1,7 @@
 import { foldRuns } from '@jbrowse/graph-fold'
 
 import { foldedSitesOf } from './foldedSites'
+import { countedN } from './gfa/departures'
 import { referenceOf, walkPathName } from './gfa/graphTables'
 import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
@@ -46,6 +47,7 @@ const endOf = (table: WalkEndTable, p: number): PathEnd => ({
   reversed: table.reversed[p] !== 0,
   ownBp: table.ownBp[p]!,
   missingBp: table.missingBp[p]!,
+  ...countedN(table.nBp?.[p]),
 })
 
 // The fragments of `order` as tracks, each a list of fragments: those of one
@@ -54,7 +56,8 @@ const endOf = (table: WalkEndTable, p: number): PathEnd => ({
 // than `belowBp` of its own sequence off the reference, the contig between
 // them and what each holds off the reference past its last stretch and before
 // its first, all of which the joined track holds as its own bp before the
-// next fragment's first stretch. A gap of `belowBp` or more leaves them apart.
+// next fragment's first stretch. A gap of `belowBp` or more leaves them apart,
+// and so does one in the assembly, as `end` states it.
 function joinedFragments(
   { walks }: WalkRunsTables,
   order: readonly number[],
@@ -67,6 +70,7 @@ function joinedFragments(
     pushTo(byOrigin, origins[p]!, p)
   }
   const groupOf = new Map<number, number[]>()
+  let pieces = byOrigin.size
   for (const held of byOrigin.values()) {
     held.sort((a, b) => walks.starts[a]! - walks.starts[b]!)
     let group = [held[0]!]
@@ -75,28 +79,33 @@ function joinedFragments(
       const p = group.at(-1)!
       const gap = walks.starts[q]! - walks.ends[p]!
       const betweenBp = walks.tailBp[p]! + gap + walks.leadBp[q]!
-      if (
+      const after = endOf(walks.after, p)
+      const before = endOf(walks.before, q)
+      const hops = (ends: Parameters<typeof recordJoin>[0]) =>
         belowBp > 0 &&
         gap >= 0 &&
         stretched(p) &&
         stretched(q) &&
-        recordJoin(
-          { after: endOf(walks.after, p), before: endOf(walks.before, q) },
-          betweenBp,
-          belowBp,
-        ) === 'hop'
-      ) {
+        recordJoin(ends, betweenBp, belowBp) === 'hop'
+      if (hops({ after, before })) {
         group.push(q)
       } else {
         group = [q]
         groupOf.set(q, group)
+        pieces += hops({
+          after: { ...after, nBp: 0 },
+          before: { ...before, nBp: 0 },
+        })
+          ? 0
+          : 1
       }
     }
   }
-  return order.flatMap(p => {
+  const groups = order.flatMap(p => {
     const group = groupOf.get(p)
     return group ? [group] : []
   })
+  return { groups, pieces }
 }
 
 // The runs as graph-fold's foldRuns reads them: the backbone foldThreads
@@ -118,7 +127,7 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
   const referencePath = referenceOf(origins, undefined, new Set([runs.refName]))
   const backbone =
     referencePath === undefined ? -1 : origins.indexOf(referencePath)
-  const order = joinedFragments(
+  const { groups: order, pieces } = joinedFragments(
     runs,
     walks.names.flatMap((_, p) => (p === backbone ? [] : [p])),
     origins,
@@ -178,13 +187,7 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
       side === 'before' ? group[0]! : group.at(-1)!
     return {
       kinds: Uint8Array.from(order, g =>
-        END_KINDS.indexOf(
-          foldedEndKind(
-            END_KINDS[table.kinds[of(g)]!]!,
-            table.missingBp[of(g)]!,
-            belowBp,
-          ),
-        ),
+        END_KINDS.indexOf(foldedEndKind(endOf(table, of(g)), belowBp)),
       ),
       pos: Float64Array.from(order, g => table.pos[of(g)]!),
       reversed: Uint8Array.from(order, g => table.reversed[of(g)]!),
@@ -269,9 +272,9 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
           ? 'the walk file does not say how many nodes its reference passes more than once, so a run off it may be a copy of reference sequence and not a variant'
           : `the reference passes ${runs.revisited} nodes of the graph more than once, so a run off it may be a copy of reference sequence and not a variant`,
       }
-    : order.length + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
+    : pieces + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
       ? {
-          reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(order.length + 1)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
+          reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(pieces + 1)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
         }
       : !reference
         ? { reason: 'the graph has no reference walk' }

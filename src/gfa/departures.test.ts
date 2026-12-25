@@ -25,6 +25,7 @@ import {
   departureAt,
   departureKind,
   departureTable,
+  departureOwnText,
   departureText,
   gapParts,
   placementChoice,
@@ -673,4 +674,56 @@ test('a bp count takes its unit from its rounded value', () => {
     '10.0 Mb',
     '10.0 Mb',
   ])
+})
+
+test('a departure at a gap in the assembly gives how many N it holds, then what else the graph lacks there and what is known', () => {
+  const at = (ownBp: number, missingBp: number) =>
+    departureOwnText({ ownBp, missingBp, nBp: 100 }, 'mm39', 0)
+  expect(at(100, 100)).toBe('gap in the assembly (100 N)')
+  expect(at(122, 122)).toBe(
+    'gap in the assembly (100 N), 22 bp left out of graph',
+  )
+  expect(at(17_114_000, 17_050_132)).toBe(
+    'gap in the assembly (100 N), 17.1 Mb left out of graph, 64 kb of its own',
+  )
+})
+
+test('a stretch of a walk that holds N is a gap in the assembly and not sequence left out of graph', () => {
+  const at = (nBp?: number) =>
+    gapParts(1000, 1122, {}, [
+      departure({
+        hapStart: 1000,
+        ownBp: 122,
+        missingBp: 122,
+        ...(nBp ? { nBp } : {}),
+      }),
+    ])
+  expect(at()).toEqual([{ bp: 122, cause: 'missing' }])
+  expect(at(100)).toEqual([{ bp: 122, cause: 'assembly' }])
+})
+
+test('a row across a gap in the assembly says so in its readout and key, and gives no length against the reference', () => {
+  const { row, gap, rows } = gapOf(
+    twoFragments([departure({ missingBp: 1000, nBp: 100 })]),
+  )
+  expect(gap).toMatchObject({ bp: 1000, cause: 'assembly' })
+  const reference = { ...rows.reference, bp: 9000, windowBp: 9000 }
+  expect(walkRowReadout(row, reference)).toBe(
+    '5.0 kb, of which 1.0 kb at a gap in the assembly',
+  )
+  const labels = walkRowsKey(rows, { referenceName: 'GRCh38' }).map(
+    e => e.label,
+  )
+  expect(labels).toContain('at a gap in the assembly')
+  expect(labels).not.toContain('left out of graph')
+})
+
+test('a stretch that is part gap in the assembly and part known sequence gives each in the readout', () => {
+  const { row, rows } = gapOf(
+    twoFragments([departure({ missingBp: 400, nBp: 100 })]),
+  )
+  expect(walkRowReadout(row, rows.reference)).toMatch(
+    /400 bp at a gap in the assembly/,
+  )
+  expect(walkRowReadout(row, rows.reference)).not.toMatch(/left out of graph/)
 })

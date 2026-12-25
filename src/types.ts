@@ -221,6 +221,17 @@ export interface GraphEdge {
   walkEvent?: WalkEventMark
 }
 
+/**
+ * The bp the graph lacks of a walk's contig before a piece's first step and
+ * after its last, and how many of them are N, a gap in its assembly
+ */
+export interface MemberMissing {
+  before?: number
+  after?: number
+  nBefore?: number
+  nAfter?: number
+}
+
 export interface GraphPath {
   name: string
   nodeIds: string[]
@@ -255,7 +266,7 @@ export interface GraphPath {
   // set on a thread: by each walk it holds, as memberSpans, the bp of its
   // contig the graph lacks before its first record's first step here and
   // after its last record's last, where the departure there states them
-  memberMissing?: Record<string, { before?: number; after?: number }>
+  memberMissing?: Record<string, MemberMissing>
   // set on a walk-file cut's walk from its tables: the bp of the walk the cut
   // read but kept out, before its start on its contig and after its end, 0
   // where it kept all; absent where the source states none, as GFA text does
@@ -363,6 +374,9 @@ export interface Graph {
     // each end of a haplotype's walk that breaks off inside the window and is
     // drawn no further (threadFold.ts breaksInside), which the key counts
     breaks?: { haplotype: string; at: number; missingBp: number }[]
+    // those that break off at a gap in the haplotype's assembly, which the key
+    // counts where the drawing places them in view, as it does hiddenSites
+    gaps?: (HiddenSite & { haplotype: string })[]
     sites?: FoldStep['sites']
     // the site encoding the fold drew its bands for (siteEncoding.ts)
     encoding?: SiteEncoding

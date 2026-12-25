@@ -52,10 +52,13 @@ const amount = (bp: number, text: string) => `${formatBp(bp)} ${text}`
 function leftOutBp(walk: LiftedWalk) {
   // what the walk spans on its contig, which its pieces may not all show
   const spanned = walk.extent ? walk.extent.end - walk.extent.start : walk.bp
-  const unstated = spanned - walk.bp - walk.missingBp - walk.ownBp
+  const { assemblyGapBp = 0 } = walk
+  const unstated =
+    spanned - walk.bp - walk.missingBp - assemblyGapBp - walk.ownBp
   return {
     unloaded: walk.unloadedBp,
     missing: walk.missingBp,
+    assembly: assemblyGapBp,
     own: walk.ownBp,
     unread: walk.readBp === undefined ? 0 : unstated - walk.readBp,
     outside: walk.readBp ?? unstated,
@@ -67,6 +70,7 @@ type LeftOut = ReturnType<typeof leftOutBp>
 const leftOutSum = (a: LeftOut, b: LeftOut): LeftOut => ({
   unloaded: a.unloaded + b.unloaded,
   missing: a.missing + b.missing,
+  assembly: a.assembly + b.assembly,
   own: a.own + b.own,
   unread: a.unread + b.unread,
   outside: a.outside + b.outside,
@@ -81,6 +85,7 @@ function gapsText(bp: LeftOut, walk: LiftedWalk, medium: KeyMedium) {
         : notReadYetText(bp.unloaded),
     ],
     [bp.missing, amount(bp.missing, GAP_CAUSE_TEXT.missing)],
+    [bp.assembly, amount(bp.assembly, GAP_CAUSE_TEXT.assembly)],
     [
       bp.own,
       amount(

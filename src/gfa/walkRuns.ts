@@ -1,3 +1,5 @@
+import { countedN } from './departures'
+
 import type { GraphTables } from './graphTables'
 
 /**
@@ -27,6 +29,7 @@ export interface WalkEndTable {
   reversed: Uint8Array
   ownBp: Float64Array
   missingBp: Float64Array
+  nBp?: Float64Array
 }
 
 /**
@@ -72,6 +75,7 @@ export interface WalkRunsTables {
     hapStarts: Float64Array
     ownBp: Float64Array
     missingBp: Float64Array
+    nBp?: Float64Array
     leavePos: Float64Array
     leaveReversed: Uint8Array
     rejoinPos: Float64Array
@@ -85,6 +89,9 @@ export interface PathEnd {
   reversed: boolean
   ownBp: number
   missingBp: number
+  // how many of missingBp are N: past them the contig is not known to go on
+  // from where it stopped, so nothing joins the two sides
+  nBp?: number
 }
 
 /** What lies past a cut walk's two ends, against the reference `refName` */
@@ -188,6 +195,7 @@ export function cutEnds(
             ? readBp
             : Number.NaN,
       missingBp: k === undefined ? 0 : departures.missingBp[k]!,
+      ...countedN(k === undefined ? 0 : departures.nBp?.[k]),
     }
   }
   // walk p's ends, its first step on the reference `firstOn` and its last

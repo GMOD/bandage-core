@@ -53,6 +53,7 @@ const GAP_CAUSES = [
   'departure',
   'mixed',
   'unread',
+  'assembly',
 ] as const
 const CAUSE_SHIFT = 3
 const RUN_UNLOADED =
@@ -113,6 +114,8 @@ export interface WalkRowRuns {
   held: Float64Array
   // 1 where a gap's bp left out of graph are a lower bound
   atLeast: Uint8Array
+  // 1 where the missing bp are at a gap in the assembly
+  assemblyGap: Uint8Array
   visits?: WalkVisitColumns
 }
 
@@ -690,7 +693,7 @@ export function walkRowRuns(
   // a cut that stops at the window carries no flanking reference for anyone
   const flanked =
     cut === undefined || (flankEnd > -Infinity && flankStart < Infinity)
-  const runs = new Columns(7)
+  const runs = new Columns(8)
   const visits = o.visits ? new VisitColumns() : undefined
   // the walk's steps, each gap between its pieces a step of -bp; reused
   // across rows
@@ -806,7 +809,9 @@ export function walkRowRuns(
         } else if (x.bp > 0) {
           const part = segmentPart(x)
           parts.push(
-            part.cause === 'missing' || part.cause === 'mixed'
+            part.cause === 'missing' ||
+              part.cause === 'assembly' ||
+              part.cause === 'mixed'
               ? segments.some(y => y.kind === 'unread')
                 ? { ...part, atLeast: true }
                 : part
@@ -1361,6 +1366,7 @@ export function walkRowRuns(
     let lastFlags = -1
     let runMissing = Number.NaN
     let runAtLeast = 0
+    let runAssemblyGap = 0
     let lastAway = false
     let lastBoth = false
     const breakWidth =
@@ -1374,10 +1380,12 @@ export function walkRowRuns(
       if (lastFlags >= 0) {
         runs.push(runStart, runLength, lastRef, lastFlags, runMissing)
         runs.values[6]![runs.length - 1] = runAtLeast
+        runs.values[7]![runs.length - 1] = runAssemblyGap
       }
       shortened += shortBy()
       runMissing = Number.NaN
       runAtLeast = 0
+      runAssemblyGap = 0
     }
     const away = reach?.away ? awaySteps() : undefined
     visits?.reserve(hi - lo)
@@ -1402,7 +1410,10 @@ export function walkRowRuns(
           !parts.some(part => part.cause === 'own' || part.cause === 'mixed')
         for (const part of parts) {
           const missing =
-            part.cause === 'missing' ? part.bp : (part.missingBp ?? 0)
+            part.cause === 'missing' || part.cause === 'assembly'
+              ? part.bp
+              : (part.missingBp ?? 0)
+          const atGap = part.cause === 'assembly' || part.nBp !== undefined
           const awayPart = trip || (notKept(part) && cut !== undefined)
           const unsure =
             awayPart &&
@@ -1415,6 +1426,7 @@ export function walkRowRuns(
                 ? (Number.isNaN(runMissing) ? 0 : runMissing) + missing
                 : runMissing
             runAtLeast = runAtLeast || (unsure ? 1 : 0)
+            runAssemblyGap = runAssemblyGap || (atGap ? 1 : 0)
           } else {
             close()
             runStart = bp
@@ -1430,6 +1442,7 @@ export function walkRowRuns(
                   ? Number.NaN
                   : (part.missingBp ?? Number.NaN)
             runAtLeast = part.atLeast || unsure ? 1 : 0
+            runAssemblyGap = atGap ? 1 : 0
           }
           lastAway = awayPart
           bp += part.bp
@@ -1757,6 +1770,7 @@ export function walkRowRuns(
   const missing = runs.reorder(order, 4, float64)
   const held = runs.reorder(order, 5, float64)
   const atLeast = runs.reorder(order, 6, uint8)
+  const assemblyGap = runs.reorder(order, 7, uint8)
   return {
     origin: cut ? cut.start : (startOf(first) ?? 0),
     rows: [referenceRow, ...rows.map(r => r.meta)],
@@ -1768,6 +1782,7 @@ export function walkRowRuns(
     missing,
     held,
     atLeast,
+    assemblyGap,
     visits: visits && visitColumns(visits, order, names),
   }
 }
@@ -1852,6 +1867,9 @@ export function runAt(t: WalkRowRuns, k: number): WalkRun {
     }
     if (t.atLeast[k] === 1) {
       run.atLeast = true
+    }
+    if (t.assemblyGap[k] === 1) {
+      run.assemblyGap = true
     }
     if (!Number.isNaN(t.held[k]!)) {
       run.heldBp = t.held[k]

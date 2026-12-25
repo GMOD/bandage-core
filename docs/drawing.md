@@ -259,12 +259,14 @@ Counts are of the haplotypes with a contig that goes through the region once,
 from side to side, or that skips all of it. The others are in `notCounted`: a
 contig that breaks off, leaves without crossing, or comes back. Where they are
 the most, as at SMN2, the figure says so and has no rows. It says how many are
-left out for either of two reasons, which `because` has for each:
+left out for any of three reasons, which `because` has for each:
 
 - `inversionEnd`: an inversion ends in the region. In the middle of MAPT all 42
   with it are left out, and a wider region counts them
 - `unaligned`: in place of the region is sequence the graph lacks, about as long
   as what is skipped. It can be the region turned round, as in 169 at SULT1A1
+- `assemblyGap`: its assembly has a gap in the region, and nothing says how the
+  contig goes across it
 
 ### Genes a haplotype has (`haplotypeGenes`)
 
@@ -448,6 +450,7 @@ Everything else is in the hover over the bar:
 | `538 kb not drawn or left out of graph`                | sequence between two stretches in the region that the departures read do not account for: it may lie outside the region or be missing from the graph                                                                                                                                            |
 | `left out of graph`                                    | sequence of the haplotype that is missing from the graph                                                                                                                                                                                                                                        |
 | `at least 600 bp left out of graph`                    | the cut did not read every departure across the gap, so more may be missing                                                                                                                                                                                                                     |
+| `122 bp at a gap in the assembly`                      | sequence missing from the graph where the haplotype's assembly has a run of N. The run's length is often a placeholder, so the bar states no change in length                                                                                                                                   |
 | `own sequence not drawn`                               | sequence of the haplotype that was not loaded with the region                                                                                                                                                                                                                                   |
 | `off GRCh38's path`                                    | replaces `of its own` and `own sequence not drawn` when the walk file counts reference nodes the reference passes more than once, as in a collapsed repeat; sequence off the reference may then be a copy of that repeat. `walkRows` takes a `revisited` option that overrides the file's count |
 | `1.0 kb GRCh38 from elsewhere`                         | reference sequence the haplotype follows at another pass of the reference, outside the region; it is drawn off the path, and counted as reference sequence                                                                                                                                      |
@@ -611,6 +614,10 @@ At overview, the drawing shows structure, not every SNP.
   With walks, each skip is drawn as its arch or counted there, never both or
   neither. Everything counted is under B bp, and every site and skip of B bp or
   more is drawn. Hidden nodes get no labels and push none aside
+- No walk is drawn across a gap in its assembly, which a walk file states as
+  `nBp`. The key counts the haplotypes with one in view
+  (`graph.threadFold.gaps`, `batch.gaps`):
+  `3 haplotypes have a gap in their assembly here`
 - `findHoveredNode` and `findHoveredEdge` take `drawnOf(options, batch)`, the
   options `buildGeometry` drew from and the batch it gave, which carries the
   batch's `collapsed` and its link strokes: a link lifted walks take is found on

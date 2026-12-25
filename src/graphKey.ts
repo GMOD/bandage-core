@@ -272,6 +272,7 @@ export function drawnMarks(
         | 'looseEnds'
         | 'collapsed'
         | 'hiddenSites'
+        | 'gaps'
         | 'nodeStrokeRuns'
         | 'edgeCurveRuns'
         | 'laneOnly'
@@ -329,6 +330,9 @@ export function drawnMarks(
     // its bp
     capsulesPx: new Set<number>(),
     hiddenSites: new Map<number, boolean>(),
+    // the ends of walks at a gap in an assembly, by their index in the fold's
+    // `gaps`
+    gaps: new Set<number>(),
     nodes: undefined as Set<string> | undefined,
     lanes: view && new Set<number>(),
     view,
@@ -401,6 +405,11 @@ export function drawnMarks(
     for (const { index, common, lines } of batch.hiddenSites ?? []) {
       if (lines.some(line => inView(line))) {
         marks.hiddenSites.set(index, common)
+      }
+    }
+    for (const { index, lines } of batch.gaps ?? []) {
+      if (lines.some(line => inView(line))) {
+        marks.gaps.add(index)
       }
     }
     marks.foldedUnderBp = Math.max(
@@ -1492,6 +1501,8 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
   // the collapse's
   const walkless = hidden.size + o.marks.foldedSites.size
   const keysCounts = o.counts ?? true
+  const { breaks = [], gaps: everyGap = [] } = graph.threadFold ?? {}
+  const gaps = everyGap.filter((_, i) => o.marks.gaps.has(i))
   const enlarged = o.marks.enlarged
     ? [
         entry('enlarged', DRAWN_LARGER),
@@ -1523,13 +1534,11 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
               ),
             ]
           : []),
-        ...(keysCounts && graph.threadFold.breaks
-          ? [
-              entry(
-                'breaks',
-                breaksText(graph.threadFold.breaks, referenceBp(graph)),
-              ),
-            ]
+        ...(keysCounts && gaps.length > 0
+          ? [entry('gaps', assemblyGapsText(gaps))]
+          : []),
+        ...(keysCounts && breaks.length > 0
+          ? [entry('breaks', breaksText(breaks, referenceBp(graph)))]
           : []),
         ...channels.flatMap(row =>
           legended(
@@ -1634,6 +1643,15 @@ export function breaksText(
       : `near ${place(middle)} ${name}`
   const haplotypes = new Set(breaks.map(b => b.haplotype)).size
   return `${counted(haplotypes, 'haplotype breaks', 'haplotypes break')} off ${where}: the graph lacks ${formatBpSpan(minOf(missing), maxOf(missing))} of ${haplotypes === 1 ? 'it' : 'each'}`
+}
+
+// The haplotypes whose walks stop at a gap in their assembly in view, which
+// nothing drawn there says either
+function assemblyGapsText(gaps: readonly { haplotype: string }[]) {
+  const haplotypes = new Set(gaps.map(g => g.haplotype)).size
+  return haplotypes === 1
+    ? '1 haplotype has a gap in its assembly here'
+    : `${groupDigits(haplotypes)} haplotypes have a gap in their assembly here`
 }
 
 // a box the tube map draws whose node the ramp does not place

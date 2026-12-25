@@ -21,7 +21,13 @@ import { MAX_ZOOM } from './zoomLimits'
 import type { AnchoredNode } from './anchoredNodes'
 import type { Landing } from './deletionEdges'
 import type { RenderBatch } from './renderer/types'
-import type { Graph, GraphNode, LayoutResult, NodeSegment } from './types'
+import type {
+  Graph,
+  GraphNode,
+  HiddenSite,
+  LayoutResult,
+  NodeSegment,
+} from './types'
 import type { EdgeCurves, LaneBand } from './util/edgeCurves'
 import type { AxisScale } from './util/geometry'
 
@@ -1035,12 +1041,13 @@ function drawnReferences(
 
 function placeSites(
   graph: Graph,
+  sites: readonly HiddenSite[],
   positions: Record<string, NodeSegment[]>,
   stranded: boolean,
 ) {
   const references = drawnReferences(graph, positions)
   const placed: PlacedSite[] = []
-  for (const [index, site] of (graph.hiddenSites ?? []).entries()) {
+  for (const [index, site] of sites.entries()) {
     const { start, end } = site
     const point = start === end
     const lines: NodeSegment[][] = []
@@ -1089,6 +1096,10 @@ const placedCache = weakMemo<
   Record<string, NodeSegment[]>,
   readonly PlacedSite[]
 >()
+const placedGapsCache = weakMemo<
+  Record<string, NodeSegment[]>,
+  readonly PlacedSite[]
+>()
 
 // The sites a fold hid before the drawing, each on the reference it draws: a
 // site whose reference the drawing does not draw is left out. `stranded` is
@@ -1100,9 +1111,26 @@ export function placedHiddenSites(
   stranded = false,
   version = 0,
 ): readonly PlacedSite[] {
-  return graph.hiddenSites?.length
+  const { hiddenSites = [] } = graph
+  return hiddenSites.length > 0
     ? placedCache(positions, [graph, stranded, version], () =>
-        placeSites(graph, positions, stranded),
+        placeSites(graph, hiddenSites, positions, stranded),
+      )
+    : []
+}
+
+// The ends of walks at a gap in an assembly (threadFold.gaps), placed as
+// placedHiddenSites places the sites a fold hid
+export function placedGaps(
+  graph: Graph,
+  positions: Record<string, NodeSegment[]>,
+  stranded = false,
+  version = 0,
+): readonly PlacedSite[] {
+  const gaps = graph.threadFold?.gaps ?? []
+  return gaps.length > 0
+    ? placedGapsCache(positions, [graph, stranded, version], () =>
+        placeSites(graph, gaps, positions, stranded),
       )
     : []
 }

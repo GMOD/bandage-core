@@ -3,7 +3,7 @@ import { departureAt, departureKind, departureSpan } from '../gfa/departures'
 import { referenceWalkName } from '../layout/walkRowRuns'
 import { panSNContig } from '../pansn'
 import { haplotypeOf, pathOrigin, walkOriginName } from '../pathAnchoring'
-import { recordSteps } from '../threadFold'
+import { isAssemblyGap, recordSteps } from '../threadFold'
 import { groupBy } from '../util/groups'
 import { walkChanges } from './walkChanges'
 
@@ -90,7 +90,7 @@ export interface NotCounted {
   // the other strand, which a wider region would show, and `unaligned` where it
   // has about as much sequence in place of the region that the graph lacks,
   // which may be the region turned round
-  because?: 'inversionEnd' | 'unaligned'
+  because?: 'inversionEnd' | 'unaligned' | 'assemblyGap'
 }
 
 /**
@@ -334,7 +334,7 @@ type Facing = Tie & { against: boolean }
 // A record of a contig on the reference: how many of its bases are, where the
 // first and last of those are along the contig, and where the walk is on the
 // reference past each end of them, if that is out of the region: where it
-// rejoins it there, or the region's edge
+// rejoins it there, unless across a gap in its assembly, or the region's edge
 interface Piece {
   record: WalkRecord
   onBp: number
@@ -359,7 +359,7 @@ function pieceOf(
     const end = record.path.ends?.[isTail ? 'after' : 'before']
     const own = at[step]! + (isTail ? lengths[node[step]!]! : 0)
     const ties: Facing[] = []
-    if (end?.kind === 'beyond') {
+    if (end?.kind === 'beyond' && !isAssemblyGap(end)) {
       ties.push({
         ref: end.pos,
         own: isTail ? own + end.ownBp : own - end.ownBp,
@@ -752,6 +752,10 @@ export function haplotypeStructures(
     const { start, end } = departureSpan(d)
     return start <= reference.start && end >= reference.end
   }
+  const isAcross = (d: Departure) => {
+    const { start, end } = departureSpan(d)
+    return start < reference.end && end > reference.start
+  }
   const notCounted: NotCounted[] = []
   const carried: Carried[] = []
   const regionSpans: RegionSpan[] = []
@@ -759,14 +763,23 @@ export function haplotypeStructures(
     ...byHaplotype.keys(),
     ...departed.keys(),
   ])) {
-    const contigs = groupBy(byHaplotype.get(haplotype) ?? [], contigOf)
-    const over = groupBy(
-      (departed.get(haplotype) ?? []).filter(isOver),
-      d => pathOrigin(d.name).name,
+    const leaves = departed.get(haplotype) ?? []
+    const gaps = leaves.filter(isAssemblyGap)
+    const jumped = leaves.filter(d => !isAssemblyGap(d))
+    // a contig is another past each gap in its assembly, since nothing says how
+    // it goes across one
+    const stretchOf = (contig: string, at: number) =>
+      `${gaps.filter(d => pathOrigin(d.name).name === contig && d.hapStart < at).length} ${contig}`
+    const contigs = groupBy(byHaplotype.get(haplotype) ?? [], record =>
+      stretchOf(contigOf(record), record.path.start ?? 0),
     )
-    const read = [...new Set([...contigs.keys(), ...over.keys()])].map(name => {
-      const held = contigs.get(name) ?? []
-      const jumps = over.get(name) ?? []
+    const over = groupBy(jumped.filter(isOver), d =>
+      stretchOf(pathOrigin(d.name).name, d.hapStart),
+    )
+    const read = [...new Set([...contigs.keys(), ...over.keys()])].map(key => {
+      const name = key.slice(key.indexOf(' ') + 1)
+      const held = contigs.get(key) ?? []
+      const jumps = over.get(key) ?? []
       const passes = passesOf(
         held.flatMap(
           record => pieceOf(record, reference, numbers, belowBp) ?? [],
@@ -878,7 +891,7 @@ export function haplotypeStructures(
       }
     } else if (haplotype !== haplotypeOf(first.path.name)) {
       const isHere = (bp: number) => bp > reference.start && bp < reference.end
-      const isEnd = (departed.get(haplotype) ?? []).some(
+      const isEnd = jumped.some(
         d =>
           departureKind(d) === 'switch' &&
           isHere(d.leavePos) !== isHere(d.rejoinPos),
@@ -889,7 +902,9 @@ export function haplotypeStructures(
           ? { because: 'inversionEnd' }
           : read.some(({ isUnseen }) => isUnseen)
             ? { because: 'unaligned' }
-            : {}),
+            : gaps.some(isAcross)
+              ? { because: 'assemblyGap' }
+              : {}),
       })
     }
   }

@@ -12,6 +12,7 @@ import {
   NO_FOLD,
   SMALL_SITE_PX,
   foldedSites,
+  placedGaps,
   placedHiddenSites,
   skipBpOf,
   smallSitePx,
@@ -3884,6 +3885,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             version,
           ),
         }
+      : {}),
+    ...(graph.threadFold?.gaps
+      ? { gaps: placedGaps(graph, nodePositions, !!stranded, version) }
       : {}),
     fadedAlpha: highlight?.fadedAlpha,
     laneOnly,

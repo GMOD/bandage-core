@@ -1,5 +1,6 @@
 import { walksAgainstReference } from './againstReference'
 import { isBackbone, isWindowExit } from './anchoredNodes'
+import { departureOwnText } from './gfa/departures'
 import { formatShare, groupDigits } from './graphLabels'
 import { nodeLengthText, readEdgeSides, replacedStretchText } from './hoverText'
 import { linkPasses } from './nodeWidths'
@@ -335,8 +336,10 @@ export const linkEventLines = (
 ): readonly string[] =>
   (events && eventPlaces(graph, events).links.get(edgeIndex)) ?? []
 
-const pieceGapLine = (bp: number, walk: string) =>
-  `${groupDigits(bp)} bp of ${haplotypeName(walk)}'s contig is not in the graph here`
+const pieceGapLine = (bp: number, walk: string, nBp?: number) =>
+  nBp
+    ? `${haplotypeName(walk)}: ${departureOwnText({ ownBp: bp, missingBp: bp, nBp }, undefined, 0)}`
+    : `${groupDigits(bp)} bp of ${haplotypeName(walk)}'s contig is not in the graph here`
 
 // Where a piece of a walk lifted alone (walkPieces.ts) ends at `nodeId` and its
 // contig goes on past bp the graph lacks, or starts at it after such bp: a
@@ -364,10 +367,10 @@ export function pieceGapLines(
         const ids = path.readsFromEnd ? path.nodeIds.toReversed() : path.nodeIds
         return [
           ...(missing.before && ids[0] === nodeId
-            ? [pieceGapLine(missing.before, walk)]
+            ? [pieceGapLine(missing.before, walk, missing.nBefore)]
             : []),
           ...(missing.after && ids.at(-1) === nodeId
-            ? [pieceGapLine(missing.after, walk)]
+            ? [pieceGapLine(missing.after, walk, missing.nAfter)]
             : []),
         ]
       })

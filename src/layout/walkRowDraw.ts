@@ -83,6 +83,11 @@ const MIN_TILED_BAR_PX = 6
 // a unit separator is dropped when a unit is under this many px
 const MIN_TILE_PX = 3
 
+// Whether a row crosses a gap in its assembly, past which its length against the
+// reference is not known
+const crossesAssemblyGap = (runs: readonly WalkRun[] | undefined) =>
+  runs?.some(run => run.assemblyGap) === true
+
 function signedLength(delta: number) {
   return `${delta > 0 ? '+' : '−'}${bpText(Math.abs(delta))}`
 }
@@ -150,6 +155,7 @@ export function walkRowLine(
     row.complete &&
     !row.endsShort &&
     hidden === 0 &&
+    !crossesAssemblyGap(row.runs) &&
     row.replacedBp === undefined
       ? shown - of
       : 0
@@ -188,22 +194,32 @@ function partsText(
   return stated.length > 0 ? `, of which ${stated.join(', ')}` : ''
 }
 
+// The bp the graph lacks of gaps: all of a `missing` or `assembly` one, and the
+// part of a `mixed` or `away` one its run states
+const lackedOf = (gaps: WalkRun[]) =>
+  gaps.reduce(
+    (sum, g) =>
+      sum +
+      (g.cause === 'missing' || g.cause === 'assembly'
+        ? heldBp(g)
+        : (g.missingBp ?? 0)),
+    0,
+  )
+
 function causesParts(gaps: WalkRun[], ownGap: string, region: string) {
   const bpOf = (cause: GapCause | undefined) =>
     gaps.filter(g => g.cause === cause).reduce((sum, g) => sum + heldBp(g), 0)
-  const missingOf = (cause: GapCause) =>
-    gaps
-      .filter(g => g.cause === cause)
-      .reduce((sum, g) => sum + (g.missingBp ?? 0), 0)
-  const mixedMissing = missingOf('mixed')
-  const awayMissing = missingOf('away')
-  const missing = bpOf('missing') + mixedMissing + awayMissing
+  const mixedMissing = lackedOf(gaps.filter(g => g.cause === 'mixed'))
+  const awayMissing = lackedOf(gaps.filter(g => g.cause === 'away'))
+  const atGap = lackedOf(gaps.filter(g => g.assemblyGap))
+  const missing = lackedOf(gaps) - atGap
   const lowerBound = gaps.some(g => g.atLeast)
   const unsure = gaps
     .filter(g => g.cause === 'away' && g.atLeast)
     .reduce((sum, g) => sum + heldBp(g) - (g.missingBp ?? 0), 0)
   const parts: [number, string, string?][] = [
     [missing, GAP_CAUSE_TEXT.missing, lowerBound ? 'at least ' : ''],
+    [atGap, GAP_CAUSE_TEXT.assembly],
     [bpOf('away') - awayMissing - unsure, awayText(region)],
     [unsure, GAP_CAUSE_TEXT.mixed],
     [bpOf('own') + bpOf('mixed') - mixedMissing, ownGap],
@@ -364,7 +380,7 @@ export function walkRowReadout(
     pass: Crossing & Pick<WalkPass, 'replacedBp'>,
     length: number,
   ) => {
-    const delta = length - of
+    const delta = crossesAssemblyGap(row.runs) ? 0 : length - of
     return pass.replacedBp !== undefined
       ? replacing(pass, pass.replacedBp)
       : `${bpText(length)}${units(length, unit)}${delta === 0 ? '' : ` (${signedLength(delta)})`}`
@@ -630,8 +646,8 @@ export function gapStyle(
         px: MISSING_PX,
         label: GAP_CAUSE_TEXT.missing,
       }
-    : cause === 'departure'
-      ? { fill: MISSING_INK, px: MISSING_PX, label: GAP_CAUSE_TEXT.departure }
+    : cause === 'departure' || cause === 'assembly'
+      ? { fill: MISSING_INK, px: MISSING_PX, label: GAP_CAUSE_TEXT[cause] }
       : cause === 'own'
         ? {
             fill: OWN_GAP,
@@ -1105,6 +1121,7 @@ export function walkRowsKey(
   for (const cause of [
     undefined,
     'missing',
+    'assembly',
     'away',
     'departure',
     'own',

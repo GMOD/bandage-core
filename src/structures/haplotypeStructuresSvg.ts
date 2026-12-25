@@ -642,6 +642,7 @@ function figureOf(
       'an inversion ends inside it (a wider region may count them)',
     ],
     ['unaligned', 'the graph lacks what they have in place of the region'],
+    ['assemblyGap', 'their assemblies have a gap here'],
   ].flatMap(([because, words]) => {
     const n = s.notCounted.filter(other => other.because === because).length
     return n > 0 ? [`${n === left ? '' : `${n} `}as ${words}`] : []

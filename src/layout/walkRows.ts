@@ -41,6 +41,8 @@ export interface WalkRun {
   cause?: GapCause
   // for a `mixed` gap, its bp left out of graph
   missingBp?: number
+  // set where the bp the graph lacks are at a gap in the assembly
+  assemblyGap?: true
   // set where the bp left out of graph are a lower bound: the cut did not
   // read every departure across the gap
   atLeast?: true

@@ -3279,3 +3279,47 @@ test('the key counts the haplotypes that break off inside the drawing once each,
     '3 haplotypes break off between 2.65 and 2.67 Mb: the graph lacks 10.1–320 kb of each',
   )
 })
+
+test('the key counts the haplotypes with a gap in their assembly in view, once each, and says nothing where the view holds none', () => {
+  const { refName } = SMALL.nodes[0]!.stable!
+  const gap = (haplotype: string, at: number) => ({
+    haplotype,
+    refName,
+    start: at,
+    end: at,
+  })
+  const stopped: Graph = {
+    ...SMALL,
+    threadFold: {
+      belowBp: 8,
+      haplotypes: 3,
+      walks: 3,
+      stepless: 0,
+      departing: [],
+      gaps: [
+        gap('A#1', 100),
+        gap('A#1', 300),
+        gap('B#1', 200),
+        gap('C#1', 1700),
+      ],
+    },
+  }
+  const { layout, batch } = drawn(stopped, smallSites())
+  const line = (view?: Bounds) =>
+    graphKey(stopped, layout, {
+      spec: sceneSpec(stopped),
+      marks: drawnMarks([batch], view),
+    })
+      .flatMap(s => s.entries.map(e => e.text))
+      .filter(text => text.includes('assembly'))
+  const from = (minX: number, maxX: number) =>
+    line({ minX, maxX, minY: -1000, maxY: 1000 })
+  expect(line()).toEqual(['3 haplotypes have a gap in their assembly here'])
+  expect(from(50, 350)).toEqual([
+    '2 haplotypes have a gap in their assembly here',
+  ])
+  expect(from(1650, 1750)).toEqual([
+    '1 haplotype has a gap in its assembly here',
+  ])
+  expect(from(900, 1600)).toEqual([])
+})

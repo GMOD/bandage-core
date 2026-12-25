@@ -8,7 +8,7 @@ import {
 
 import { footBp, isLoadedBackbone } from './anchoredNodes'
 import { foldedSitesOf } from './foldedSites'
-import { departureTable } from './gfa/departures'
+import { countedN, departureTable } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
 import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
@@ -34,6 +34,7 @@ import type {
   GraphEdge,
   GraphPath,
   HiddenSite,
+  MemberMissing,
   SiteLength,
 } from './types'
 import type { WalkLayer } from './walkEncoding'
@@ -74,6 +75,9 @@ export interface ThreadWalk {
   // departures there state them (missingPast)
   missingBefore?: number
   missingAfter?: number
+  // and how many of those are N, a gap in its assembly
+  nBefore?: number
+  nAfter?: number
   // where it breaks off inside the window with nothing drawn past it
   // (breaksInside)
   breaks?: WalkBreak[]
@@ -84,7 +88,14 @@ export interface ThreadWalk {
 export interface WalkBreak {
   at: number
   missingBp: number
+  // set where the haplotype's assembly has a gap there
+  nBp?: number
 }
+
+// Whether the contig past an end runs into a gap in the haplotype's assembly, a
+// run of N. Its assembler knew the two sides were neighbours and not what lies
+// between them, so no fold reads the contig on through one, however few its bp
+export const isAssemblyGap = ({ nBp = 0 }: Pick<PathEnd, 'nBp'>) => nBp > 0
 
 // What a walk record's end says the graph lacks of its contig past it: a
 // departure's missing bp, which the contig runs on through to its next
@@ -94,8 +105,8 @@ const missingPast = (end: Pick<PathEnd, 'missingBp'> | undefined) =>
 
 // A track's missingBefore and missingAfter where its ends state any
 export const missingAround = (
-  before: Pick<PathEnd, 'missingBp'> | undefined,
-  after: Pick<PathEnd, 'missingBp'> | undefined,
+  before: Pick<PathEnd, 'missingBp' | 'nBp'> | undefined,
+  after: Pick<PathEnd, 'missingBp' | 'nBp'> | undefined,
 ) => {
   const [missingBefore, missingAfter] = [
     missingPast(before),
@@ -104,6 +115,8 @@ export const missingAround = (
   return {
     ...(missingBefore > 0 ? { missingBefore } : {}),
     ...(missingAfter > 0 ? { missingAfter } : {}),
+    ...(before?.nBp ? { nBefore: before.nBp } : {}),
+    ...(after?.nBp ? { nAfter: after.nBp } : {}),
   }
 }
 
@@ -200,29 +213,30 @@ function referenceRevisits(graph: Graph, reference: string | undefined) {
 }
 
 // The kind of a walk's end a fold under `belowBp` takes: its own, but for a
-// departure past the window of which the graph lacks `belowBp` or more, one
-// that nothing is drawn of. The graph holds no node for that sequence and does
-// not say what it is, as between two records of a contig (recordJoin): at
-// chr10:46.80 Mb the 0.5 to 1.1 Mb it lacks past the window are, in 28 of 29
-// haplotypes' own assemblies, GRCh38 46.84-47.50 Mb inverted, which a node off
-// the reference would deny
+// departure past the window across a gap in the assembly (isAssemblyGap), or of
+// which the graph lacks `belowBp` or more, one that nothing is drawn of. The
+// graph holds no node for that sequence and does not say what it is, as between
+// two records of a contig (recordJoin): at chr10:46.80 Mb the 0.5 to 1.1 Mb it
+// lacks past the window are, in 28 of 29 haplotypes' own assemblies, GRCh38
+// 46.84-47.50 Mb inverted, which a node off the reference would deny
 export const foldedEndKind = (
-  kind: EndKind,
-  missingBp: number,
+  end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp'>,
   belowBp: number,
 ): EndKind =>
-  kind === 'beyond' && missingBp > 0 && missingBp >= belowBp
+  end.kind === 'beyond' &&
+  end.missingBp > 0 &&
+  (end.missingBp >= belowBp || isAssemblyGap(end))
     ? 'elsewhere'
-    : kind
+    : end.kind
 
 // Where a walk breaks off inside the reference `drawn`, as `breaks`: each end
-// foldedEndKind leaves undrawn, from the base it leaves the reference at,
-// `at`. One within `belowBp` of the end of the reference drawn differs there by
-// less than the fold draws: at chr10:46.80 Mb 29 haplotypes break off 247 bp
-// short of it, past the region asked for
+// foldedEndKind leaves undrawn, and each at a gap in the assembly, from the base
+// it leaves the reference at, `at`. One within `belowBp` of the end of the
+// reference drawn differs there by less than the fold draws: at chr10:46.80 Mb
+// 29 haplotypes break off 247 bp short of it, past the region asked for
 export function breaksInside(
   ends: readonly {
-    end: Pick<PathEnd, 'kind' | 'missingBp'> | undefined
+    end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp'> | undefined
     at: number | undefined
   }[],
   drawn: { start: number; end: number },
@@ -233,9 +247,10 @@ export function breaksInside(
     at !== undefined &&
     at >= drawn.start + belowBp &&
     at <= drawn.end - belowBp &&
-    end.kind === 'beyond' &&
-    foldedEndKind(end.kind, end.missingBp, belowBp) !== 'beyond'
-      ? [{ at, missingBp: end.missingBp }]
+    (end.kind === 'beyond'
+      ? foldedEndKind(end, belowBp) !== 'beyond'
+      : isAssemblyGap(end))
+      ? [{ at, missingBp: end.missingBp, ...countedN(end.nBp) }]
       : [],
   )
   return breaks.length > 0 ? { breaks } : {}
@@ -245,9 +260,7 @@ export function breaksInside(
 function foldEnds(rows: readonly PathEnds[], belowBp: number) {
   const table = (side: 'before' | 'after') => ({
     kinds: Uint8Array.from(rows, row =>
-      END_KINDS.indexOf(
-        foldedEndKind(row[side].kind, row[side].missingBp, belowBp),
-      ),
+      END_KINDS.indexOf(foldedEndKind(row[side], belowBp)),
     ),
     pos: Float64Array.from(rows, row => row[side].pos),
     reversed: Uint8Array.from(rows, row => (row[side].reversed ? 1 : 0)),
@@ -300,9 +313,9 @@ interface FoldRecord {
 // nothing but its own `betweenBp` of sequence, which a fold under `belowBp`
 // leaves out: no departure is stated there, or the one stated crosses a break
 // between the contig's walk records (`missingBp`, bp the file holds no step
-// of)
+// of) that is no gap in the assembly
 export const hopsTo = (
-  end: Pick<PathEnd, 'kind' | 'missingBp'> | undefined,
+  end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp'> | undefined,
   betweenBp: number,
   belowBp: number,
 ) =>
@@ -310,7 +323,7 @@ export const hopsTo = (
   betweenBp < belowBp &&
   (end === undefined ||
     end.kind === 'nowhere' ||
-    (end.kind === 'elsewhere' && end.missingBp > 0))
+    (end.kind === 'elsewhere' && end.missingBp > 0 && !isAssemblyGap(end)))
 
 // How a fold joins a record of a contig to the next one, where `betweenBp` is
 // the contig between them and what the two hold off the reference at their
@@ -697,21 +710,24 @@ function memberMissingOf(records: readonly ThreadWalk[]) {
     pushTo(byOrigin, pathOrigin(record.name).name, record)
   }
   return Object.fromEntries(
-    [...byOrigin].flatMap(
-      ([origin, held]): [string, { before?: number; after?: number }][] => {
-        const inOrder = held.toSorted((a, b) => a.start - b.start)
-        const before = inOrder[0]?.missingBefore
-        const after = inOrder.at(-1)?.missingAfter
-        return before || after
-          ? [
-              [
-                origin,
-                { ...(before ? { before } : {}), ...(after ? { after } : {}) },
-              ],
-            ]
-          : []
-      },
-    ),
+    [...byOrigin].flatMap(([origin, held]): [string, MemberMissing][] => {
+      const inOrder = held.toSorted((a, b) => a.start - b.start)
+      const { missingBefore: before, nBefore } = inOrder[0] ?? {}
+      const { missingAfter: after, nAfter } = inOrder.at(-1) ?? {}
+      return before || after
+        ? [
+            [
+              origin,
+              {
+                ...(before ? { before } : {}),
+                ...(after ? { after } : {}),
+                ...(nBefore ? { nBefore } : {}),
+                ...(nAfter ? { nAfter } : {}),
+              },
+            ],
+          ]
+        : []
+    }),
   )
 }
 
@@ -927,9 +943,13 @@ export function foldedGraph(
     walk === 0 || !zeroLength(node)
   const linkCounts = (walk: number, node: number) =>
     stepCounts(walk, node) || listsZero[walk]!.has(fold.nodes[node]!.name)
-  const breaks = tracks.flatMap(({ haplotype, breaks: held = [] }) =>
-    held.map(at => ({ haplotype, ...at })),
+  const ended = tracks.flatMap(({ haplotype, breaks: held = [] }) =>
+    held.map(end => ({ haplotype, ...end })),
   )
+  const breaks = ended.filter(end => !isAssemblyGap(end))
+  const gaps = ended
+    .filter(isAssemblyGap)
+    .map(({ haplotype, at }) => ({ haplotype, refName, start: at, end: at }))
   const threads = threadsOfFold(fold, tracks)
   const lanes = laneOrder(fold).map(t => ({
     at: t,
@@ -1397,6 +1417,7 @@ export function foldedGraph(
       stepless,
       departing: [...new Set(departing)],
       ...(breaks.length > 0 ? { breaks } : {}),
+      ...(gaps.length > 0 ? { gaps } : {}),
       sites,
       encoding: siteEncoding,
     },

@@ -1,4 +1,5 @@
 import { isBackbone } from '../anchoredNodes'
+import { groupDigits } from '../graphLabels'
 import { pathOrigin } from '../pathAnchoring'
 import { pushTo } from '../util/groups'
 
@@ -12,12 +13,14 @@ import type { DepartureTable, GapTable, GraphTables } from './graphTables'
 // against the reference there, each `Passes` how many times the reference
 // passes the end's node; `hapStart` is where the haplotype's own sequence
 // between the ends starts on its contig and `ownBp` how far it runs, of which
-// `missingBp` lies between the contig's W lines, which the graph lacks
+// `missingBp` lies between the contig's W lines, which the graph lacks, and
+// `nBp` of those are N: a gap in the haplotype's assembly
 export interface Departure {
   name: string
   hapStart: number
   ownBp: number
   missingBp: number
+  nBp?: number
   leavePos: number
   leaveReversed: boolean
   leavePasses: number
@@ -30,6 +33,8 @@ export interface Departure {
   breakAt?: number
 }
 
+export const countedN = (nBp = 0) => (nBp > 0 ? { nBp } : {})
+
 const brokenAt = (breakAt = -1) => (breakAt < 0 ? {} : { breakAt })
 
 export function departureAt(t: DepartureTable, k: number): Departure {
@@ -38,6 +43,7 @@ export function departureAt(t: DepartureTable, k: number): Departure {
     hapStart: t.hapStarts[k]!,
     ownBp: t.ownBp[k]!,
     missingBp: t.missingBp[k]!,
+    ...countedN(t.nBp?.[k]),
     leavePos: t.leavePos[k]!,
     leaveReversed: t.leaveReversed[k] === 1,
     leavePasses: t.leavePasses[k]!,
@@ -64,6 +70,7 @@ export function departureTable(departures: Departure[] = []): DepartureTable {
     hapStarts: Float64Array.from(departures, d => d.hapStart),
     ownBp: Float64Array.from(departures, d => d.ownBp),
     missingBp: Float64Array.from(departures, d => d.missingBp),
+    nBp: Float64Array.from(departures, d => d.nBp ?? 0),
     leavePos: Float64Array.from(departures, d => d.leavePos),
     leaveReversed: Uint8Array.from(departures, d => (d.leaveReversed ? 1 : 0)),
     leavePasses: Int32Array.from(departures, d => d.leavePasses),
@@ -180,6 +187,10 @@ export type GapCause =
   | 'mixed'
   | 'unread'
   | 'departure'
+  | 'assembly'
+
+// what a walk stops at where its contig holds a run of N
+export const ASSEMBLY_GAP_TEXT = 'gap in the assembly'
 
 // What a gap's cause says of its bp, and the key's words for it
 export const GAP_CAUSE_TEXT: Record<GapCause, string> = {
@@ -191,6 +202,7 @@ export const GAP_CAUSE_TEXT: Record<GapCause, string> = {
   // a row of departures alone: the haplotype has no step on the reference
   // across the window, which says nothing of what it carries instead
   departure: 'no step on the reference',
+  assembly: `at a ${ASSEMBLY_GAP_TEXT}`,
 }
 
 // Where a walk file's header counts no node the reference passes more than
@@ -215,17 +227,32 @@ export const ownAmount = (
 
 // A departure's own bp and the part of them the graph lacks: `5632 kb left out
 // of graph`, `350 kb of its own, 180 kb of it left out of graph`; nothing for
-// a jump with no bp of its own
-export const departureOwnText = (
-  d: Pick<Departure, 'ownBp' | 'missingBp'>,
+// a jump with no bp of its own. At a gap in the assembly, how many N it holds and
+// what else is stated there: `gap in the assembly (100 N), 12 kb left out of
+// graph, 64 kb of its own`
+export function departureOwnText(
+  d: Pick<Departure, 'ownBp' | 'missingBp' | 'nBp'>,
   reference: string | undefined,
   revisited: number | undefined,
-) =>
-  d.ownBp === 0
+) {
+  const own = (bp: number) => ownAmount(bpText(bp), reference, revisited)
+  const knownBp = d.ownBp - d.missingBp
+  if (d.nBp) {
+    const leftOutBp = d.missingBp - d.nBp
+    return [
+      `${ASSEMBLY_GAP_TEXT} (${groupDigits(d.nBp)} N)`,
+      ...(leftOutBp > 0
+        ? [`${bpText(leftOutBp)} ${GAP_CAUSE_TEXT.missing}`]
+        : []),
+      ...(knownBp > 0 ? [own(knownBp)] : []),
+    ].join(', ')
+  }
+  return d.ownBp === 0
     ? ''
-    : d.missingBp > 0 && d.missingBp >= d.ownBp
+    : d.missingBp > 0 && knownBp <= 0
       ? `${bpText(d.ownBp)} ${GAP_CAUSE_TEXT.missing}`
-      : `${ownAmount(bpText(d.ownBp), reference, revisited)}${d.missingBp > 0 ? `, ${bpText(d.missingBp)} of it ${GAP_CAUSE_TEXT.missing}` : ''}`
+      : `${own(d.ownBp)}${d.missingBp > 0 ? `, ${bpText(d.missingBp)} of it ${GAP_CAUSE_TEXT.missing}` : ''}`
+}
 
 // the words for an `own` gap
 export const ownGapText = (
@@ -247,6 +274,7 @@ export interface GapPart {
   bp: number
   cause?: GapCause
   missingBp?: number
+  nBp?: number
   atLeast?: true
 }
 
@@ -258,6 +286,7 @@ export interface GapSegment {
   kind: GapKind
   bp: number
   missingBp: number
+  nBp?: number
   before: number
   after: number
   nodes: number[]
@@ -277,17 +306,17 @@ export interface GraphGap {
 /**
  * The gap part a segment the cut did not keep steps of draws as: what it
  * read and kept out, with no cause; a record's own sequence it did not read,
- * left out of graph where all of it lies between W lines,
- * else one part stating both amounts in no order; and pieces it did not
+ * left out of graph, or at a gap in the assembly, where all of it lies between
+ * W lines, else one part stating both amounts in no order; and pieces it did not
  * read, not drawn
  */
 export function segmentPart(segment: GapSegment): GapPart {
-  const { kind, bp, missingBp } = segment
+  const { kind, bp, missingBp, nBp = 0 } = segment
   return kind === 'own'
     ? missingBp >= bp
-      ? { bp, cause: 'missing' }
+      ? { bp, cause: nBp > 0 ? 'assembly' : 'missing' }
       : missingBp > 0
-        ? { bp, cause: 'mixed', missingBp }
+        ? { bp, cause: 'mixed', missingBp, ...countedN(nBp) }
         : { bp, cause: 'own' }
     : kind === 'unread'
       ? { bp, cause: 'unread' }
@@ -313,6 +342,7 @@ export function stretchSegments<T>(
       kind: GAP_KINDS[s.kinds[k]!]!,
       bp: s.bp[k]!,
       missingBp: s.missingBp[k]!,
+      ...countedN(s.nBp?.[k]),
       before: s.before[k]!,
       after: s.after[k]!,
       nodes,
@@ -378,7 +408,11 @@ function splitGap(
   }
   const parts: GapPart[] = [
     { bp: left },
-    { bp: missing, cause: 'missing', ...(read ? {} : { atLeast: true }) },
+    {
+      bp: missing,
+      cause: inside.some(d => d.nBp) ? 'assembly' : 'missing',
+      ...(read ? {} : { atLeast: true }),
+    },
     rest,
     { bp: right },
   ]

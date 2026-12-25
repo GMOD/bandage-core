@@ -189,6 +189,8 @@ export interface RenderBatch {
   // the sites a fold hid before the drawing, placed on the reference it draws
   // (placedHiddenSites), whether or not small sites fold at this scale
   hiddenSites?: readonly PlacedSite[]
+  // the ends of walks at a gap in an assembly, placed as those are
+  gaps?: readonly PlacedSite[]
   // the reference nodes and links inside a folded site that, with walks
   // lifted, are drawn only by the lanes crossing it
   laneOnly?: { nodes: ReadonlySet<string>; edges: ReadonlySet<number> }

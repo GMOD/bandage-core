@@ -92,6 +92,8 @@ export interface WalkHighlight {
   // (gfa/departures.ts gapParts)
   missingBp: number
   ownBp: number
+  // and those at a gap in the haplotype's assembly
+  assemblyGapBp?: number
   // what ownBp is measured off, and Graph.revisited, which says whether it is
   // the walk's own sequence or only off that path (gfa/departures.ts ownIsExact)
   referencePath: string | undefined
@@ -482,6 +484,7 @@ function highlightOf(
   }
   const departures = departuresOf(graph, origin)
   let missingBp = 0
+  let assemblyGapBp = 0
   let ownBp = 0
   let readBp = 0
   const countOwn = (gap: GraphGap) => {
@@ -490,7 +493,8 @@ function highlightOf(
       const inRange = !extent || (at >= extent.start && at + x.bp <= extent.end)
       const keptBp = inRange ? x.bp : 0
       const missing = x.kind === 'own' ? Math.min(x.missingBp, keptBp) : 0
-      missingBp += missing
+      missingBp += x.nBp ? 0 : missing
+      assemblyGapBp += x.nBp ? missing : 0
       ownBp += x.kind === 'own' ? keptBp - missing : 0
       readBp += x.kind === 'read' ? keptBp : 0
       at += x.bp
@@ -513,6 +517,7 @@ function highlightOf(
         departures,
       )) {
         missingBp += part.cause === 'missing' ? part.bp : 0
+        assemblyGapBp += part.cause === 'assembly' ? part.bp : 0
         ownBp += part.cause === 'own' ? part.bp : 0
         readBp += part.cause === undefined ? part.bp : 0
       }
@@ -555,6 +560,7 @@ function highlightOf(
     ),
     missingBp,
     ownBp,
+    ...(assemblyGapBp > 0 ? { assemblyGapBp } : {}),
     referencePath: graph.referencePath,
     revisited: graph.revisited,
     ...(stated.length > 0 ? { readBp } : {}),
