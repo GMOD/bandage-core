@@ -1,3 +1,9 @@
+## [40.1.3](https://github.com/GMOD/bandage-core/compare/v40.1.2...v40.1.3) (2026-12-25)
+
+### Bug Fixes
+
+- No deletion is drawn or named where a contig's alignment breaks off and another picks up further along the reference: neither steps over what is skipped, and the second can lie on a copy the aligner took for it. Mouse chr6:20.15 Mb said it skips 59.6 Mb. A break of 10 kb or more, as Minigraph-Cactus clips out of one alignment, is read as before ([9cc50ff](https://github.com/GMOD/bandage-core/commit/9cc50ff89bf4723962dd7ddb684485341670cbe5))
+
 ## [40.1.2](https://github.com/GMOD/bandage-core/compare/v40.1.1...v40.1.2) (2026-12-25)
 
 ### Bug Fixes
