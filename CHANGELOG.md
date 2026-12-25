@@ -1,3 +1,13 @@
+## [40.1.4](https://github.com/GMOD/bandage-core/compare/v40.1.3...v40.1.4) (2026-12-25)
+
+### Bug Fixes
+
+- A gene's name over a tube map stays whole at the edge of the pane, where in a crowded row it slid past the edge and was cut off, as ATP6V1G2-DDX39B's was in the HLA region ([5d5b881](https://github.com/GMOD/bandage-core/commit/5d5b881e875ecdeac48b6e6a17ee97e2b74b42b9))
+
+### Other Changes
+
+- Tubemap-core 10.0.0, which refuses two nodes of one name and two tracks or reads of one id. It draws every tube map here as 9.1.1 does: its new count of haplotypes is for bands, which are not drawn here ([4f4c378](https://github.com/GMOD/bandage-core/commit/4f4c378b120196450ff3575f20c93339f849e981))
+
 ## [40.1.3](https://github.com/GMOD/bandage-core/compare/v40.1.2...v40.1.3) (2026-12-25)
 
 ### Bug Fixes
