@@ -1,3 +1,13 @@
+## [40.1.5](https://github.com/GMOD/bandage-core/compare/v40.1.4...v40.1.5) (2026-12-25)
+
+### Bug Fixes
+
+- A bubble's label says when an allele's length is not known, for a gap in its assembly, as gfa-to-tabix 6.8.2 counts them. With every other allele so, it stated the reference's length as every allele's ([717d5e9](https://github.com/GMOD/bandage-core/commit/717d5e91064ee0ea7530f06f87e60e675cc984e9))
+
+### Performance Improvements
+
+- A tube map's box outlines take less time to draw on each frame of a pan or zoom. The boxes' y values are sorted once per picture, where every frame sorted them twice. The outlines are drawn as before ([94e2dec](https://github.com/GMOD/bandage-core/commit/94e2dece7f9c790fa631033f5d8713d5b6adf7a9))
+
 ## [40.1.4](https://github.com/GMOD/bandage-core/compare/v40.1.3...v40.1.4) (2026-12-25)
 
 ### Bug Fixes
