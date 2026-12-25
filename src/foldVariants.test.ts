@@ -591,6 +591,33 @@ test("a pick keeps each column's largest site under the fold's size, a skip amon
   expect(joined(plain, 'r3', 'r5')).toBe(false)
 })
 
+// r2 to r8 of COLUMNS read backwards, 7 kb, by a link in and a link out
+const TURNED = [
+  ...COLUMNS,
+  link('r1', 'r8', '+', '-'),
+  link('r2', 'r9', '-', '+'),
+]
+
+test("an inversion the fold keeps by its size takes no small site's column, and a smaller one is picked like any other", () => {
+  const pick = { columnBp: 2500, rereadSpanBp: 0 }
+  const fold = (belowBp: number) =>
+    foldedVariants(rgfa(TURNED), belowBp, { cut: true, pick }).graph
+  const turns = (graph: Graph) =>
+    graph.edges.filter(e => (e.fromStrand ?? '+') !== (e.toStrand ?? '+'))
+      .length
+  const inserts = (graph: Graph) =>
+    names(graph).filter(name => name.startsWith('ins'))
+  // ins800 starts in the inversion's column, [0, 2500), and is kept as it is
+  // with no inversion there
+  const kept = fold(5000)
+  expect(turns(kept)).toBe(2)
+  expect(inserts(kept)).toEqual(['ins100', 'ins800'])
+  // under the size, its column is all that keeps a link of it
+  const small = fold(50_000)
+  expect(turns(small)).toBeGreaterThan(0)
+  expect(inserts(small)).toEqual(['ins100'])
+})
+
 test("a pick's columns count from coordinate 0, not from where the cut starts", () => {
   // a cut from 1000 to 6000: insA at 2000 lies in [0, 2500), insB at 3000 in
   // [2500, 5000), where columns from the cut's start would hold both in

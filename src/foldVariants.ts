@@ -79,6 +79,11 @@ interface FoldOptions {
  * places what the pick keeps. By its middle, a 2 Mb site at tomato
  * chr1:71.2-73.3 Mb took a column that its drawing, at its ends, left empty
  *
+ * An inversion's link at or over the fold's size takes no column. It is kept
+ * without one, and its arrow lies over the reference, clear of a small site
+ * where it starts: at chr15:30.6 Mb over 20 Mb, a 1.5 Mb inversion's took the
+ * column of a 52 kb deletion, which folded
+ *
  * A site is a set of off-reference segments links join among themselves,
  * landing on one sequence, sized by the larger of the reference between its
  * outermost landings and its longest allele, or a link between reference
@@ -140,7 +145,7 @@ export function foldedVariants(
       : own
   const ends = edges.map(edge => [index.get(edge.from), index.get(edge.to)])
   const picked = pick
-    ? pickedSites(nodes, sides, ends, links, allele, members, pick)
+    ? pickedSites(nodes, sides, ends, links, allele, members, belowBp, pick)
     : undefined
 
   // the alleles of `belowBp` or more, and those the fold of a cut keeps besides
@@ -277,6 +282,7 @@ function pickedSites(
   links: Link[][],
   allele: number[],
   members: Map<number, number[]>,
+  belowBp: number,
   { columnBp, rereadSpanBp }: FoldPick,
 ) {
   const off = (i: number) => !isBackbone(nodes[i]!)
@@ -324,7 +330,8 @@ function pickedSites(
       sets.set(set, site)
     } else if (!off(a)) {
       const bp = skipped(nodes[a]!, from, nodes[b]!, to)
-      if (bp > 0) {
+      const keptTurn = from === to && bp >= belowBp
+      if (bp > 0 && !keptTurn) {
         const x = position(nodes[a]!.stable!, nodes[a]!, from)
         const y = position(nodes[b]!.stable!, nodes[b]!, to)
         sites.push({
