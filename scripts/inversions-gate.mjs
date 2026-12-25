@@ -1,18 +1,23 @@
-// Before a release: every long inversion in the hosted coarse tiers, drawn as the JBrowse graph track draws it, at
-// each of its ends, in its middle and whole. 39.0.0 to 40.1.0 drew none that had an end past the window, 68 of 70
-// ends on the human tier, and no test failed: a missing arrow looks like a plain line.
+// Before a release: long inversions in the hosted coarse tiers, drawn as the JBrowse graph track draws them, at each
+// end, in the middle and whole, and again on the anchored layout, where x is bp. 39.0.0 to 40.1.0 drew no arrow for one
+// with an end past the window, 68 of 70 ends on the human tier, and no test failed: it looks like a plain line.
 //
 // Which reference is inverted is read off the file's rows by the code here, not by the package: two links, one that
-// joins the ends of two reference segments and one that joins two starts, at the same two places to within 1 kb.
-// Each view must have an arrow from the place the file gives to the place it gives, or to the end of the drawing where
-// that is past the window, and say its length where part of it is not in view. A view of reference no link turns must
-// have none.
+// joins the ends of two reference segments and one that joins two starts, over the same reference. An inversion whose
+// two links are at the same places to within 1 kb must have an arrow, with a name, and its length where part of it is
+// not in view. And every arrow in a view, whichever inversion it is of, must run between two places the file gives,
+// point against the reference and stand under no length but its own. A view of reference no link turns has none.
+//
+// Under stress, where the file's place is on screen comes from where the package laid the segment that ends there, and
+// one past the window is the end of the drawing. On the anchored layout it is the file's bp.
+//
+// Not covered: FMMM's loops, and graphs with walks.
 //
 // Usage: node scripts/inversions-gate.mjs [--dist <a built dist>] [--only <part of a tier's name>] [--list]
 //          [--draw <folder>], which writes each view with a fault there as SVG
 import { spawn } from 'node:child_process'
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -29,59 +34,98 @@ const TIERS = [
   'bovine_pangenome/bovine-arsucd12-minigraph',
   'tomato_pangenome/tomato-microtom-minigraph',
 ]
-const LEAST_BP = 100_000
+// every inversion of LONG_BP or more is drawn, and of those of LEAST_BP or more SOME_SHORT spread over the tier
+const LONG_BP = 100_000
+const LEAST_BP = 20_000
+const SOME_SHORT = 16
+const PLAIN_WINDOWS = 20
 const SAME_PLACE_BP = 1000
+const MOST_PIECES = 3
 const WINDOW_BP = 60_000
 const PANE = { width: 1400, height: 300 }
 const OFF_PX = 3
+// how far a run-out arrow goes on past the drawing, the room a fit leaves there
 const PAST_PX = 40
-// of a tier, the most inversions and the most plain windows drawn, spread evenly
-const MOST_INVERSIONS = 40
-const PLAIN_WINDOWS = 20
-
-// Faults planted in what each passing view was seen to draw, which must turn it red: a gate no fault fails says nothing
-const sayingLength = ({ arrows, labels }) =>
-  arrows.length === 1 && labels.some(label => /\d/.test(label))
-const PLANTS = {
-  'its arrow gone': () => ({ arrows: [] }),
-  'its start 10 px off': ({ arrows }) => ({
-    arrows: arrows.map(a => ({ ...a, lo: a.lo + 10 })),
-  }),
-  'its end 10 px off': ({ arrows }) => ({
-    arrows: arrows.map(a => ({ ...a, hi: a.hi - 10 })),
-  }),
-  'its name gone': () => ({ labels: [] }),
-  'its length gone': seen =>
-    sayingLength(seen) ? { labels: ['inversion'] } : undefined,
-  'another length': seen =>
-    sayingLength(seen) ? { labels: ['inversion, 30 kb'] } : undefined,
-}
-const PLAIN_PLANT = 'an arrow where the file turns nothing'
+// a shorter arrow is drawn this long about its middle
+const SHORTEST_PX = 18
+// how far over its arrow a name stands, and past an end of it
+const NAME_RISE_PX = 18
+const NAME_BESIDE_PX = 70
+const PARTS = 3
 
 const { values } = parseArgs({
   options: {
     dist: { type: 'string', default: 'dist' },
     only: { type: 'string', default: '' },
     tier: { type: 'string' },
+    part: { type: 'string', default: '0' },
     list: { type: 'boolean', default: false },
     draw: { type: 'string', default: '' },
   },
 })
 
+// Faults planted in what each passing view was seen to draw, which must turn it red: a gate no fault fails says
+// nothing. One that does not apply to a view gives none
+const PLANTS = {
+  'its arrow gone': () => ({ arrows: [] }),
+  // a twentieth of the pane, past the px two links of one inversion can lie apart
+  'its start 70 px off': ({ arrows }) => ({
+    arrows: arrows.map(a => ({ ...a, lo: a.lo + 70 })),
+  }),
+  'its end 70 px off': ({ arrows }) => ({
+    arrows: arrows.map(a => ({ ...a, hi: a.hi - 70 })),
+  }),
+  'an arrow pointing the other way': ({ arrows }) => ({
+    arrows: arrows.map((a, i) => (i === 0 ? { ...a, against: false } : a)),
+  }),
+  'a false arrow beside it': ({ arrows }) => ({
+    arrows: [
+      ...arrows,
+      { ...arrows[0], lo: arrows[0].lo + 37, hi: arrows[0].hi + 53, y: -50 },
+    ],
+  }),
+  'its name gone': ({ onBp }) => (onBp ? undefined : { labels: [] }),
+  'its name far from it': ({ labels }) =>
+    labels.length > 0
+      ? { labels: labels.map(l => ({ ...l, y: l.y - 60 })) }
+      : undefined,
+  'its length gone': ({ arrows, labels, onBp }) =>
+    !onBp && arrows.length === 1 && labels.some(l => /\d/.test(l.text))
+      ? { labels: labels.map(l => ({ ...l, text: 'inversion' })) }
+      : undefined,
+  'another length': ({ labels }) =>
+    labels.length > 0
+      ? { labels: labels.map(l => ({ ...l, text: 'inversion, 13 kb' })) }
+      : undefined,
+}
+const PLAIN_PLANT = 'an arrow where the file turns nothing'
+
 if (values.tier) {
-  console.log(JSON.stringify(await checkTier(values.tier)))
+  console.log(JSON.stringify(await checkTier(values.tier, +values.part)))
 } else {
+  process.exitCode = (await runAll()) ? 0 : 1
+}
+
+async function runAll() {
   const tiers = TIERS.filter(tier => tier.includes(values.only))
-  const results = await inTurn(tiers, 4, tier => childFor(tier))
-  let failed = tiers.length === 0
-  for (const [i, result] of results.entries()) {
-    const { views, plain, inversions, leftOut, faults } = result
+  const jobs = tiers.flatMap(tier =>
+    Array.from({ length: PARTS }, (_, part) => ({ tier, part })),
+  )
+  const atOnce = Math.min(
+    6,
+    Math.max(2, Math.floor(availableParallelism() / 2)),
+  )
+  const results = await inTurn(jobs, atOnce, childFor)
+  let ok = tiers.length > 0
+  for (const tier of tiers) {
+    const parts = results.filter((_, i) => jobs[i].tier === tier)
+    const sum = key => parts.reduce((n, r) => n + r[key], 0)
+    const faults = parts.flatMap(r => r.faults)
     // a tier with nothing to look at has checked nothing
-    const bad = faults.length > 0 || views + plain === 0
-    failed ||= bad
-    const more = leftOut > 0 ? ` (${leftOut} more not drawn)` : ''
+    const good = faults.length === 0 && sum('views') + sum('plain') > 0
+    ok &&= good
     console.log(
-      `${bad ? 'FAIL' : 'ok'} ${path.basename(tiers[i])}: ${inversions} inversions of 100 kb or more${more}, ${views} views, ${plain} views with none, ${faults.length} faults`,
+      `${good ? 'ok' : 'FAIL'} ${path.basename(tier)}: ${sum('long')} inversions of 100 kb or more and ${sum('short')} of 20 kb or more, ${sum('views')} views, ${sum('plain')} with none, ${faults.length} faults`,
     )
     for (const fault of values.list ? faults : faults.slice(0, 5)) {
       console.log(`  ${fault}`)
@@ -90,27 +134,24 @@ if (values.tier) {
   for (const name of [...Object.keys(PLANTS), PLAIN_PLANT]) {
     const sum = key => results.reduce((n, r) => n + r.plants[name][key], 0)
     const [tried, missed] = [sum('tried'), sum('missed')]
-    const caught = tried > 0 && missed === 0
-    failed ||= !caught
+    // an end moved can land on another inversion's
+    const caught = tried > 0 && missed <= tried / 100
+    ok &&= caught
     console.log(
       `${caught ? 'ok' : 'FAIL'} planted, ${name}: caught in ${tried - missed} of ${tried} views`,
     )
   }
-  process.exitCode = failed ? 1 : 0
+  return ok
 }
 
-function childFor(tier) {
+function childFor({ tier, part }) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
       [
         fileURLToPath(import.meta.url),
-        '--tier',
-        tier,
-        '--dist',
-        values.dist,
-        '--draw',
-        values.draw,
+        ...['--tier', tier, '--part', `${part}`],
+        ...['--dist', values.dist, '--draw', values.draw],
       ],
       { stdio: ['ignore', 'pipe', 'inherit'] },
     )
@@ -162,27 +203,64 @@ async function rowsOf(tier) {
   return gunzipSync(readFileSync(file)).toString('utf8').trimEnd().split('\n')
 }
 
-// The reference each link of the file turns over, and by sequence the pairs that are one inversion
+// The reference each join of the file turns over, every two of them that could be one inversion, and those that are. A
+// join is a link between two reference segments, or goes through up to MOST_PIECES segments off the reference, as at fly
+// chr2L:9.85-17.61 Mb, where a small piece lies at each breakpoint
 function invertedIn(rows) {
-  const links = new Map()
+  const onReference = new Map()
+  const next = new Map()
+  const step = (from, to) => next.set(from, [...(next.get(from) ?? []), to])
+  const flipped = at => `${at.slice(0, -1)}${at.endsWith('+') ? '-' : '+'}`
   for (const row of rows) {
     const c = row.split('\t')
-    if (c[3] !== 'L' || c[9] !== '0' || c[13] !== '0' || c[6] !== c[10]) {
-      continue
+    if (c[3] === 'L') {
+      const ends = [
+        [c[4], c[6], c[7], c[8], c[9]],
+        [c[5], c[10], c[11], c[12], c[13]],
+      ]
+      for (const [at, ref, start, end, rank] of ends) {
+        if (rank === '0') {
+          onReference.set(at.slice(0, -1), { ref, start: +start, end: +end })
+        }
+      }
+      // read from either end it is the same link
+      step(c[4], c[5])
+      step(flipped(c[5]), flipped(c[4]))
     }
-    const [a, b] = [c[4].at(-1), c[5].at(-1)]
-    if (a === b) {
-      continue
+  }
+  const links = new Map()
+  const direct = new Set()
+  for (const from of next.keys()) {
+    const a = onReference.get(from.slice(0, -1))
+    let frontier = a ? [from] : []
+    const seen = new Set()
+    for (let pieces = 0; pieces <= MOST_PIECES; pieces++) {
+      const reached = frontier.flatMap(at => next.get(at) ?? [])
+      frontier = []
+      for (const to of reached) {
+        const b = onReference.get(to.slice(0, -1))
+        if (!b && !seen.has(to)) {
+          seen.add(to)
+          frontier.push(to)
+        }
+        if (b?.ref === a.ref && to.at(-1) !== from.at(-1)) {
+          // a+ b- joins the two ends, a- b+ the two starts
+          const joinsEnds = from.endsWith('+')
+          const [x, y] = joinsEnds ? [a.end, b.end] : [a.start, b.start]
+          const link = {
+            ref: a.ref,
+            joinsEnds,
+            lo: Math.min(x, y),
+            hi: Math.max(x, y),
+          }
+          const key = Object.values(link).join(' ')
+          links.set(key, link)
+          if (pieces === 0) {
+            direct.add(key)
+          }
+        }
+      }
     }
-    // a+ b- joins the two ends, a- b+ the two starts
-    const joinsEnds = a === '+'
-    const [x, y] = joinsEnds ? [+c[8], +c[12]] : [+c[7], +c[11]]
-    links.set(`${c[4]} ${c[5]}`, {
-      ref: c[6],
-      joinsEnds,
-      lo: Math.min(x, y),
-      hi: Math.max(x, y),
-    })
   }
   const all = [...links.values()]
   const pairs = all
@@ -193,24 +271,31 @@ function invertedIn(rows) {
           starts =>
             !starts.joinsEnds &&
             starts.ref === ends.ref &&
-            Math.abs(starts.lo - ends.lo) <= SAME_PLACE_BP &&
-            Math.abs(starts.hi - ends.hi) <= SAME_PLACE_BP &&
-            Math.min(starts.hi, ends.hi) - Math.max(starts.lo, ends.lo) >=
-              LEAST_BP,
+            starts.lo < ends.hi &&
+            ends.lo < starts.hi,
         )
-        .map(starts => ({
-          ref: ends.ref,
-          lo: [Math.min(ends.lo, starts.lo), Math.max(ends.lo, starts.lo)],
-          hi: [Math.min(ends.hi, starts.hi), Math.max(ends.hi, starts.hi)],
-        })),
+        .map(starts => ({ ref: ends.ref, ends, starts })),
     )
   const byPlace = new Map(
-    pairs.map(p => [
-      `${p.ref} ${Math.round(p.lo[0] / 2000)} ${Math.round(p.hi[0] / 2000)}`,
-      p,
-    ]),
+    pairs
+      .filter(
+        ({ ends, starts }) =>
+          [ends, starts].every(l => direct.has(Object.values(l).join(' '))) &&
+          Math.abs(starts.lo - ends.lo) <= SAME_PLACE_BP &&
+          Math.abs(starts.hi - ends.hi) <= SAME_PLACE_BP &&
+          Math.min(starts.hi, ends.hi) - Math.max(starts.lo, ends.lo) >=
+            LEAST_BP,
+      )
+      .map(({ ref, ends, starts }) => {
+        const lo = [ends.lo, starts.lo].toSorted((a, b) => a - b)
+        const hi = [ends.hi, starts.hi].toSorted((a, b) => a - b)
+        return [
+          `${ref} ${Math.round(lo[0] / 2000)} ${Math.round(hi[0] / 2000)}`,
+          { ref, lo, hi, length: hi[0] - lo[1] },
+        ]
+      }),
   )
-  return { links: all, inversions: [...byPlace.values()] }
+  return { links: all, pairs, inversions: [...byPlace.values()] }
 }
 
 function spread(items, most) {
@@ -222,20 +307,22 @@ function spread(items, most) {
       )
 }
 
-async function checkTier(tier) {
+async function drawerOf(rows) {
   const load = name =>
     import(pathToFileURL(path.resolve(values.dist, `${name}.js`)).href)
   const { GfaTabixFile } = await import('@gmod/gfa-tabix')
   const { FOLD_PX, columnPick, foldedCut } = await load('foldedCut')
   const pipeline = await load('pipeline')
   const { layoutEngine } = await load('layoutEngines')
+  const { layoutModeByValue } = await load('layoutModes')
   const { figureScene } = await load('figureScene')
   const { figureSvg } = await load('figure')
+  const { axisScaleOf } = await load('viewport')
   const trackFit = await load('trackFit')
   const { FIT_PADDING } = await load('layout/fitAssumptions')
   const { REFERENCE_STRIP_ZONE_PX } = await load('referenceStrip')
+  const { width, height } = PANE
 
-  const rows = await rowsOf(tier)
   const header = rows.filter(row => row.startsWith('#'))
   const body = rows
     .filter(row => !row.startsWith('#'))
@@ -256,34 +343,8 @@ async function checkTier(tier) {
     },
   })
 
-  // A window as the graph track draws it (jbrowse-plugin-graphgenomeviewer's LinearGraphDisplay): a cut half as wide
-  // again at each side, folded under FOLD_PX px of the view
-  const snapped = bp => 2 ** (Math.ceil(Math.log2(bp) * 2 - 1e-9) / 2)
-  const draw = async (ref, at, span) => {
-    const start = Math.max(0, Math.round(at - span / 2))
-    const end = start + span
-    const level = snapped(span) * 2
-    const centre = Math.round((start + end) / level) * (level / 2)
-    const region = {
-      start: Math.max(0, Math.round(centre - 0.75 * level)),
-      end: Math.round(centre + 0.75 * level),
-    }
-    const fold = Math.round((FOLD_PX * snapped(span)) / PANE.width)
-    const text = await file.getGraphForRange(ref, region.start, region.end, {
-      hops: 1,
-    })
-    const { graph } = foldedCut(pipeline.loadGraph(text, 'cut', {}), fold, {
-      region,
-      threads: true,
-      pick: columnPick(fold),
-      drawn: { ...region, viewBp: span },
-    })
-    const spec = {
-      layout: { mode: 'force', engine: 'stress' },
-      transform: [{ type: 'fold', threshold: 'auto' }],
-      frame: 'view',
-      ...PANE,
-    }
+  // The stress layout as the track places it, which holds the window's reference in view
+  const followed = async (graph, spec, region, shown) => {
     const { result } = await pipeline.forceLayout(
       graph,
       spec,
@@ -295,78 +356,172 @@ async function checkTier(tier) {
       pipeline.shownBounds(graph, result, region) ??
       pipeline.drawingBounds(result)
     const pad = { padLeft: 0, padRight: 0 }
-    const { width, height } = PANE
-    const scale = pipeline.referenceScale(
+    const span = shown.end - shown.start
+    const { scale, translateX } = pipeline.followTransform(
       profile,
-      region,
-      span,
-      width,
-      height,
-      pad,
-    )
-    const v = pipeline.followTransform(
-      profile,
-      { start, end },
-      scale,
+      shown,
+      pipeline.referenceScale(profile, region, span, width, height, pad),
       bounds,
       width,
       height,
       pad,
     )
-    const view = {
-      scaleX: v.scale,
-      scaleY: v.scale,
-      translateX: v.translateX,
-      // the track's own place for it, which holds the window's reference in view
-      translateY: trackFit.windowTranslateY({
-        segments: trackFit.drawnSegments(graph, result),
-        reference: trackFit.referenceSegments(profile),
-        held: pipeline.referenceReach(profile, { start, end }),
-        scale: v.scale,
-        translateX: v.translateX,
-        bounds,
-        paneWidth: width,
-        paneHeight: height,
-        pads: { padTop: FIT_PADDING + REFERENCE_STRIP_ZONE_PX },
-      }),
+    const translateY = trackFit.windowTranslateY({
+      segments: trackFit.drawnSegments(graph, result),
+      reference: trackFit.referenceSegments(profile),
+      held: pipeline.referenceReach(profile, shown),
+      scale,
+      translateX,
+      bounds,
+      paneWidth: width,
+      paneHeight: height,
+      pads: { padTop: FIT_PADDING + REFERENCE_STRIP_ZONE_PX },
+    })
+    return {
+      result,
+      view: { scaleX: scale, scaleY: scale, translateX, translateY },
     }
-    const onScreen = x => x * v.scale + v.translateX
+  }
+  // and the anchored one as a figure fits it
+  const fitted = (graph, region) => {
+    const result = layoutModeByValue('anchored').run(graph, region)
+    const fit = pipeline.fitTransform(
+      pipeline.drawingBounds(result, {}),
+      width,
+      height,
+      true,
+    )
+    const { translateX, translateY } = fit
+    return {
+      result,
+      view: { ...axisScaleOf(fit.scale, true), translateX, translateY },
+    }
+  }
+
+  // A window's cut as the graph track takes it (jbrowse-plugin-graphgenomeviewer's LinearGraphDisplay): half as wide
+  // again at each side, folded under FOLD_PX px of the view
+  const snapped = bp => 2 ** (Math.ceil(Math.log2(bp) * 2 - 1e-9) / 2)
+  return async (ref, at, span, onBp) => {
+    const start = Math.max(0, Math.round(at - span / 2))
+    const end = start + span
+    const level = snapped(span) * 2
+    const centre = Math.round((start + end) / level) * (level / 2)
+    const region = {
+      start: Math.max(0, Math.round(centre - 0.75 * level)),
+      end: Math.round(centre + 0.75 * level),
+    }
+    const fold = Math.round((FOLD_PX * snapped(span)) / width)
+    const text = await file.getGraphForRange(ref, region.start, region.end, {
+      hops: 1,
+    })
+    const { graph } = foldedCut(pipeline.loadGraph(text, 'cut', {}), fold, {
+      region,
+      threads: true,
+      pick: columnPick(fold),
+      drawn: { ...region, viewBp: span },
+    })
+    const spec = {
+      layout: onBp ? { mode: 'anchored' } : { mode: 'force', engine: 'stress' },
+      transform: [{ type: 'fold', threshold: 'auto' }],
+      ...(onBp ? {} : { frame: 'view' }),
+      ...PANE,
+    }
+    const { result, view } = onBp
+      ? fitted(graph, region)
+      : await followed(graph, spec, region, { start, end })
+    const onX = x => x * view.scaleX + view.translateX
+    const onY = y => y * view.scaleY + view.translateY
     const geometry = figureScene(graph, result, { spec, view }).geometry(
       undefined,
-      { scaleX: v.scale, scaleY: v.scale },
+      { scaleX: view.scaleX, scaleY: view.scaleY },
     )
-    // each arrow's ends and height, the links of one inversion drawing it alike
-    const arrows = [
-      ...new Map(
-        geometry.edgeCurves
-          .filter(stroke => stroke.turnArc)
-          .map(({ curves }) => {
-            const [lo, hi] = [curves[0].x0, curves.at(-1).x1]
-              .map(onScreen)
-              .sort((a, b) => a - b)
-            const arrow = { lo, hi, y: curves[0].y0 * v.scale }
-            return [[lo, hi, arrow.y].map(Math.round).join(' '), arrow]
-          }),
-      ).values(),
-    ]
+    // each arrow's ends, height and heads, the links of one inversion drawing one between them
+    const arrows = new Map()
+    for (const [edge, run] of geometry.edgeCurveRuns) {
+      const rail = geometry.edgeCurves
+        .slice(run.start, run.start + run.count)
+        .find(stroke => stroke.turnArc)
+      if (rail) {
+        const { curves } = rail
+        const [lo, hi] = [onX(curves[0].x0), onX(curves.at(-1).x1)].toSorted(
+          (a, b) => a - b,
+        )
+        const y = onY(curves[0].y0)
+        const key = [lo, hi, y].map(Math.round).join(' ')
+        const heads = geometry.arrowRuns.get(edge)
+        const angles = heads
+          ? geometry.arrows
+              .slice(heads.start, heads.start + heads.count)
+              .map(({ angle }) => angle)
+          : []
+        const arrow = arrows.get(key) ?? { lo, hi, y, angles: [] }
+        arrow.angles.push(...angles)
+        arrows.set(key, arrow)
+      }
+    }
+    const svg = figureSvg(graph, result, {
+      spec: { ...spec, legend: { show: false } },
+      view,
+    })
     const reference = graph.nodes
       .filter(n => n.stable?.rank === 0 && n.stable.refName === ref)
       .map(n => ({
         start: n.stable.start,
         end: n.stable.start + n.length,
-        x: result.nodePositions[n.id].map(p => onScreen(p.x)),
+        x: result.nodePositions[n.id].map(p => onX(p.x)),
       }))
-      .sort((a, b) => a.start - b.start)
-    const svg = figureSvg(graph, result, {
-      spec: { ...spec, legend: { show: false } },
-      view,
-    })
-    const labels = [...svg.matchAll(/>(inversion[^<]*)</g)].map(m => m[1])
-    return { region, arrows, reference, labels, svg }
+    const xs = reference.flatMap(r => r.x)
+    const [first, last] = [Math.min(...xs), Math.max(...xs)]
+    return {
+      ref,
+      region,
+      onBp,
+      svg,
+      // where the reference that starts, or ends, at a place of the file is drawn
+      placed: (bp, side) =>
+        onBp
+          ? [onX(bp)]
+          : bp < region.start
+            ? [first - PAST_PX]
+            : bp > region.end
+              ? [last + PAST_PX]
+              : reference.flatMap(r =>
+                  side === 'start'
+                    ? Math.abs(r.start - bp) <= 1
+                      ? [r.x[0]]
+                      : []
+                    : Math.abs(r.end - bp) <= 1
+                      ? [r.x.at(-1)]
+                      : [],
+                ),
+      arrows: [...arrows.values()].map(({ angles, ...arrow }) => ({
+        ...arrow,
+        // the reference runs to the right
+        against: angles.length > 0 && angles.every(a => Math.cos(a) < 0),
+      })),
+      labels: [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)]
+        .map(([, at, words]) => ({
+          text: words,
+          x: +/\bx="([^"]*)"/.exec(at)?.[1],
+          y: +/\by="([^"]*)"/.exec(at)?.[1],
+        }))
+        .filter(({ text: words }) => words.startsWith('inversion')),
+    }
   }
+}
 
-  const { links, inversions } = invertedIn(rows)
-  const drawn = spread(inversions, MOST_INVERSIONS)
+async function checkTier(tier, part) {
+  const rows = await rowsOf(tier)
+  const draw = await drawerOf(rows)
+  const { links, pairs, inversions } = invertedIn(rows)
+  const mine = items => items.filter((_, i) => i % PARTS === part)
+  const long = mine(inversions.filter(n => n.length >= LONG_BP))
+  const short = mine(
+    spread(
+      inversions.filter(n => n.length < LONG_BP),
+      SOME_SHORT,
+    ),
+  )
   const faults = []
   // by planted fault, the views it was planted in and those that passed all the same
   const plants = Object.fromEntries(
@@ -380,18 +535,21 @@ async function checkTier(tier) {
     plants[name].missed += caught ? 0 : 1
   }
   let views = 0
-  for (const n of drawn) {
-    const length = n.hi[0] - n.lo[1]
+  for (const n of [...long, ...short]) {
     const middle = (n.lo[0] + n.hi[0]) / 2
-    for (const [where, at, span] of [
-      ['at its start', n.lo[0], WINDOW_BP],
-      ['at its end', n.hi[0], WINDOW_BP],
-      ['in its middle', middle, WINDOW_BP],
-      ['whole', middle, Math.round(length * 1.3)],
+    const whole = Math.round(n.length * 1.3)
+    for (const [where, at, span, onBp] of [
+      ['at its start', n.lo[0], WINDOW_BP, false],
+      ['at its end', n.hi[0], WINDOW_BP, false],
+      ['in its middle', middle, WINDOW_BP, false],
+      ['whole', middle, whole, false],
+      ['at its start, anchored', n.lo[0], WINDOW_BP, true],
+      ['at its end, anchored', n.hi[0], WINDOW_BP, true],
+      ['whole, anchored', middle, whole, true],
     ]) {
       views++
-      const seen = await draw(n.ref, at, span)
-      const fault = faultIn(n, seen)
+      const seen = await draw(n.ref, at, span, onBp)
+      const fault = faultIn(n, pairs, seen)
       if (fault) {
         const name = `${n.ref}:${n.lo[0]}-${n.hi[1]} ${where}`
         faults.push(`${name}: ${fault}`)
@@ -406,7 +564,10 @@ async function checkTier(tier) {
         for (const [name, change] of Object.entries(PLANTS)) {
           const changed = change(seen)
           if (changed) {
-            plant(name, faultIn(n, { ...seen, ...changed }) !== undefined)
+            plant(
+              name,
+              faultIn(n, pairs, { ...seen, ...changed }) !== undefined,
+            )
           }
         }
       }
@@ -416,8 +577,11 @@ async function checkTier(tier) {
   // reference that no link of the file turns
   let plain = 0
   const refs = new Map()
-  for (const { ref, end } of body) {
-    refs.set(ref, Math.max(refs.get(ref) ?? 0, end))
+  for (const row of rows) {
+    const [ref, , end] = row.split('\t', 3)
+    if (!row.startsWith('#')) {
+      refs.set(ref, Math.max(refs.get(ref) ?? 0, +end))
+    }
   }
   const windows = [...refs]
     .filter(([, end]) => end > 40 * WINDOW_BP)
@@ -435,9 +599,9 @@ async function checkTier(tier) {
           l.lo > at + 5 * WINDOW_BP,
       ),
     )
-  for (const { ref, at } of spread(windows, PLAIN_WINDOWS)) {
+  for (const { ref, at } of mine(spread(windows, PLAIN_WINDOWS))) {
     plain++
-    const seen = await draw(ref, at, WINDOW_BP)
+    const seen = await draw(ref, at, WINDOW_BP, false)
     const fault = plainFaultIn(seen)
     if (fault) {
       faults.push(`${ref}:${at}: ${fault}`)
@@ -449,8 +613,8 @@ async function checkTier(tier) {
     )
   }
   return {
-    inversions: inversions.length,
-    leftOut: inversions.length - drawn.length,
+    long: long.length,
+    short: short.length,
     views,
     plain,
     faults,
@@ -459,70 +623,134 @@ async function checkTier(tier) {
 }
 
 // What is wrong with a view of an inversion, or undefined
-function faultIn(n, { region, arrows, reference, labels }) {
-  const length = n.hi[0] - n.lo[1]
-  const inWindow = bp => bp >= region.start && bp <= region.end
-  // where the file's place is drawn: at the end of the segment that starts, or ends, there
-  const drawnAt = ([first, last], side) =>
-    reference
-      .map(r =>
-        side === 'start'
-          ? { bp: r.start, x: r.x[0] }
-          : { bp: r.end, x: r.x.at(-1) },
-      )
-      .filter(({ bp }) => bp >= first - 1 && bp <= last + 1)
-      .map(({ x }) => x)
-  // and for one past the window as far past the end of the drawing as a fit leaves room there, so that it runs on to
-  // the pane's edge: one that stopped with the drawing was read as an inversion that ends there
-  const xs = reference.flatMap(r => r.x)
-  const los = inWindow(n.lo[0])
-    ? drawnAt(n.lo, 'start')
-    : [Math.min(...xs) - PAST_PX]
-  const his = inWindow(n.hi[1])
-    ? drawnAt(n.hi, 'end')
-    : [Math.max(...xs) + PAST_PX]
-  const reaches = (x, places) => places.some(p => Math.abs(x - p) <= OFF_PX)
-  const arrow = arrows.find(a => reaches(a.lo, los) && reaches(a.hi, his))
+function faultIn(n, pairs, seen) {
+  const { arrows, labels, placed, region, onBp } = seen
+  // at one of some places of the file within SAME_PLACE_BP of each other, or between them
+  const reaches = (x, places, side) => {
+    const px = places.flatMap(bp => placed(bp, side))
+    return (
+      px.length > 0 &&
+      x >= Math.min(...px) - OFF_PX &&
+      x <= Math.max(...px) + OFF_PX
+    )
+  }
+  const px = a => `${Math.round(a.lo)}-${Math.round(a.hi)} px`
   if (arrows.length === 0) {
     return 'no arrow'
   }
-  if (!arrow) {
-    const px = arrows.map(a => `${Math.round(a.lo)}-${Math.round(a.hi)}`)
-    return `no arrow from ${los.map(Math.round)} to ${his.map(Math.round)} px, only ${px.join(', ')}`
+  const own = arrows.find(
+    a => reaches(a.lo, n.lo, 'start') && reaches(a.hi, n.hi, 'end'),
+  )
+  if (!own) {
+    const at = [n.lo, n.hi].map((places, i) =>
+      places
+        .flatMap(bp => placed(bp, i === 0 ? 'start' : 'end'))
+        .map(Math.round),
+    )
+    return `no arrow from ${at[0]} to ${at[1]} px, only ${arrows.map(px).join(', ')}`
   }
-  if (labels.length === 0) {
+  const lengthsOf = new Map()
+  for (const arrow of arrows) {
+    const lengths = lengthsUnder(arrow, pairs, seen, reaches)
+    if (lengths.length === 0) {
+      return `an arrow at ${px(arrow)} over no inversion of the file`
+    }
+    if (!arrow.against) {
+      return `an arrow at ${px(arrow)} that does not point against the reference`
+    }
+    lengthsOf.set(arrow, lengths)
+  }
+  let named = false
+  let sized = false
+  for (const { text, x, y } of labels) {
+    const under = arrows
+      .filter(
+        a =>
+          a.y > y - 2 &&
+          a.y - y <= NAME_RISE_PX &&
+          x >= a.lo - NAME_BESIDE_PX &&
+          x <= a.hi + NAME_BESIDE_PX,
+      )
+      .toSorted((a, b) => a.y - b.y)[0]
+    if (!under) {
+      return `"${text}" with no arrow under it`
+    }
+    const said = lengthIn(text)
+    if (said && !lengthsOf.get(under).some(bp => isLength(said, bp))) {
+      return `"${text}" over an arrow of ${lengthsOf.get(under).join(' or ')} bp`
+    }
+    named = true
+    sized ||= under === own && said !== undefined
+  }
+  // a figure's top row may leave a name no room, which the track keeps room for
+  if (onBp) {
+    return undefined
+  }
+  if (!named) {
     return 'an arrow with no name'
   }
   // of two that overlap each is named by the word alone, as either's length could be read of the other
+  const overlapped = arrows.some(
+    a => a !== own && a.lo < own.hi && a.hi > own.lo,
+  )
   const allInView =
-    arrow.lo >= 0 &&
-    arrow.hi <= PANE.width &&
-    inWindow(n.lo[0]) &&
-    inWindow(n.hi[1])
-  return overlapped(arrow, arrows) ||
-    allInView ||
-    labels.some(label => saysLength(label, length))
+    own.lo >= 0 &&
+    own.hi <= PANE.width &&
+    n.lo[0] >= region.start &&
+    n.hi[1] <= region.end
+  return overlapped || allInView || sized
     ? undefined
-    : `an arrow that does not say ${length} bp: ${labels.join('; ')}`
+    : `an arrow that does not say ${n.length} bp: ${labels.map(l => l.text).join('; ')}`
 }
 
-function overlapped(arrow, arrows) {
-  return arrows.some(a => a !== arrow && a.lo < arrow.hi && a.hi > arrow.lo)
+// The lengths of the inversions of the file an arrow can be of: those that start where it starts and end where it ends.
+// Two links of one inversion can lie apart, where its haplotypes also lack reference beside it, and which of their
+// places it starts and ends at is then the package's to say
+function lengthsUnder({ lo, hi }, pairs, { ref, placed }, reaches) {
+  const least = SHORTEST_PX + OFF_PX
+  return pairs
+    .filter(p => p.ref === ref)
+    .flatMap(({ ends, starts }) =>
+      [starts.lo, ends.lo, starts.hi].flatMap(start =>
+        [ends.hi, starts.hi, ends.lo]
+          .filter(end => end > start)
+          .flatMap(end => {
+            const at =
+              reaches(lo, samePlace(start, [starts.lo, ends.lo]), 'start') &&
+              reaches(hi, samePlace(end, [starts.hi, ends.hi]), 'end')
+            const about =
+              hi - lo <= least &&
+              placed(start, 'start').some(a =>
+                placed(end, 'end').some(
+                  b => b - a <= least && Math.abs(a + b - lo - hi) / 2 <= least,
+                ),
+              )
+            return at || about ? [end - start] : []
+          }),
+      ),
+    )
+}
+
+// a place, and those of the others that are the same but for a few bases
+function samePlace(bp, others) {
+  return [bp, ...others.filter(o => Math.abs(o - bp) <= SAME_PLACE_BP)]
 }
 
 function plainFaultIn({ arrows, labels }) {
   return arrows.length > 0 || labels.length > 0
-    ? `${arrows.length} arrows where the file turns nothing (${labels.join('; ')})`
+    ? `${arrows.length} arrows where the file turns nothing (${labels.map(l => l.text).join('; ')})`
     : undefined
 }
 
-function saysLength(label, bp) {
-  const [, value, unit] = /, ([\d.]+) (bp|kb|Mb)/.exec(label) ?? []
+// The length a name gives, and by how much it was rounded
+function lengthIn(text) {
+  const [, value, unit] = /, ([\d.]+) (bp|kb|Mb)/.exec(text) ?? []
   const per = { bp: 1, kb: 1e3, Mb: 1e6 }[unit]
-  const step = value?.includes('.') ? 0.1 : 1
-  // to the last figure written, and the kb by which the two links may differ
-  return (
-    per !== undefined &&
-    Math.abs(value * per - bp) <= step * per + SAME_PLACE_BP
-  )
+  return per === undefined
+    ? undefined
+    : { bp: value * per, step: (value.includes('.') ? 0.1 : 1) * per }
+}
+
+function isLength({ bp, step }, length) {
+  return Math.abs(bp - length) <= step
 }

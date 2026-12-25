@@ -111,7 +111,9 @@ test('clipping cuts the backbone back to the window, and what lies outside to a 
     ['a', 0, 9000],
   ])
   expect(clipped.edges).toBe(graph.edges)
-  expect(clipToWindow(graph, { start: 0, end: 250_000 }, 1000)).toBe(graph)
+  expect(clipped.clippedTo).toEqual({ start: 104_000, end: 106_000 })
+  const whole = clipToWindow(graph, { start: 0, end: 250_000 }, 1000)
+  expect(whole.nodes).toEqual(graph.nodes)
 })
 
 test('a segment cut back to the window does not turn its links into deletions', () => {

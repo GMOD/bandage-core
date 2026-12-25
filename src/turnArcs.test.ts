@@ -10,6 +10,7 @@ import { inversionLabelCandidates } from './graphLabels'
 import { FIT_PADDING } from './layout/fitAssumptions'
 import { keptArches } from './layout/keptArches'
 import { layoutEngine } from './layoutEngines'
+import { layoutModeByValue } from './layoutModes'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { EDGE_DELETION_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
@@ -704,6 +705,170 @@ test.each([
     expect(Math.abs(pastPx.end - (endIn ? 0 : FIT_PADDING))).toBeLessThan(2)
   },
 )
+
+// Reference segments and links between them, folded as a coarse tier's cut of
+// `region` is, and the ends of its arrows in the units it is laid out in
+async function railsOf(
+  segments: readonly (readonly [string, number, number])[],
+  links: readonly string[],
+  region: { start: number; end: number },
+  foldBelowBp: number,
+  mode: 'stress' | 'anchored' = 'stress',
+) {
+  const gfa = [
+    'H\tVN:Z:1.0\twb:i:1',
+    ...segments.map(
+      ([id, from, to]) =>
+        `S\t${id}\t*\tLN:i:${to - from}\tSN:Z:chr1\tSO:i:${from}\tSR:i:0`,
+    ),
+    ...links.map(turn),
+  ].join('\n')
+  const { graph } = foldedCut(loadGraph(gfa, 'cut'), foldBelowBp, {
+    region,
+    pick: columnPick(foldBelowBp),
+  })
+  const layout =
+    mode === 'anchored'
+      ? ({ mode } as const)
+      : ({ mode: 'force', engine: 'stress' } as const)
+  const result =
+    mode === 'anchored'
+      ? layoutModeByValue('anchored').run(graph, region)!
+      : (
+          await forceLayout(graph, { layout }, layoutEngine, {
+            width: 1000,
+            height: 300,
+          })
+        ).result
+  const onBp = result.referenceAxis !== undefined
+  const fit = fitTransform(drawingBounds(result, {}), 1000, 300, onBp)!
+  const batch = buildGeometry({
+    ...layoutGeometryInputs(
+      result,
+      deletionDrawing(graph, deletionEdges(graph), true),
+    ),
+    graph,
+    nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+    spec: drawnSpec(graph, { layout, walks: [] }),
+    axis: axisScaleOf(fit.scale, onBp),
+  })
+  const strokes = batch.edgeCurves.filter(e => e.turnArc)
+  return {
+    rails: strokes.map(({ curves }) => {
+      const xs = curves.flatMap(c => [c.x0, c.x1])
+      return { from: minOf(xs), to: maxOf(xs) }
+    }),
+    arches: batch.edgeCurves.filter(e => e.turnSkip).length,
+    // where the segment that starts, or ends, at a bp is drawn
+    startOf: (bp: number) =>
+      result.nodePositions[
+        graph.nodes.find(n => n.stable!.start === bp)!.id
+      ]![0]!.x,
+    endOf: (bp: number) =>
+      result.nodePositions[
+        graph.nodes.find(n => n.stable!.start + n.length === bp)!.id
+      ]!.at(-1)!.x,
+    scale: fit.scale,
+  }
+}
+
+const IN2LT = [
+  ['a', 1_795_878, 2_230_297],
+  ['b', 2_230_297, 2_304_415],
+  ['c', 2_304_415, 12_992_372],
+  ['d', 12_992_372, 13_156_571],
+  ['e', 13_156_571, 13_346_854],
+] as const
+const IN2LT_LINKS = [
+  'a + b +',
+  'b + c +',
+  'c + d +',
+  'd + e +',
+  'a + d -',
+  'b - e +',
+]
+
+test('on a layout whose x is bp, an arrow past the window runs to the bp the inversion ends at, not to the end of the drawing', async () => {
+  for (const [start, end] of [
+    [2_130_000, 2_330_000],
+    [13_060_000, 13_260_000],
+    [7_000_000, 7_200_000],
+  ] as const) {
+    const { rails } = await railsOf(
+      IN2LT,
+      IN2LT_LINKS,
+      { start, end },
+      500,
+      'anchored',
+    )
+    expect(rails).toHaveLength(2)
+    for (const { from, to } of rails) {
+      expect(from).toBeCloseTo(2_230_297, 0)
+      expect(to).toBeCloseTo(13_156_571, 0)
+    }
+  }
+})
+
+test('an inversion that starts in a window shorter than the stubs past it has its arrow from there', async () => {
+  // a 6 kb cut folded under 10 kb, as a stated threshold is at any zoom
+  const { rails, startOf, scale } = await railsOf(
+    IN2LT,
+    IN2LT_LINKS,
+    { start: 2_227_297, end: 2_233_297 },
+    10_000,
+  )
+  expect(rails).toHaveLength(2)
+  for (const { from } of rails) {
+    expect(Math.abs(from - startOf(2_230_297)) * scale).toBeLessThan(2)
+  }
+})
+
+test('an inversion wholly in a window has its arrow over it alone, on the shorter side of a gap in the reference too', async () => {
+  const { rails, startOf, endOf, scale } = await railsOf(
+    [
+      ['a', 100_000, 110_000],
+      ['b', 110_000, 120_000],
+      ['c', 120_000, 130_000],
+      // no reference from 130 to 140 kb
+      ['d', 140_000, 200_000],
+      ['e', 200_000, 900_000],
+    ],
+    ['a + b +', 'b + c +', 'c + d +', 'd + e +', 'a + b -', 'b - c +'],
+    { start: 100_000, end: 200_000 },
+    500,
+  )
+  expect(rails).toHaveLength(2)
+  for (const { from, to } of rails) {
+    expect(Math.abs(from - startOf(110_000)) * scale).toBeLessThan(2)
+    expect(Math.abs(to - endOf(120_000)) * scale).toBeLessThan(2)
+  }
+})
+
+test('what an inversion skips beside an end past the window draws no arch in it', async () => {
+  // b to d turned, with e skipped past its end, which is out of the window
+  const segments = [
+    ['a', 1_000_000, 2_000_000],
+    ['b', 2_000_000, 2_100_000],
+    ['c', 2_100_000, 9_000_000],
+    ['d', 9_000_000, 9_100_000],
+    ['e', 9_100_000, 9_400_000],
+    ['f', 9_400_000, 9_900_000],
+  ] as const
+  const links = [
+    'a + b +',
+    'b + c +',
+    'c + d +',
+    'd + e +',
+    'e + f +',
+    'a + d -',
+    'b - f +',
+  ]
+  const at = (start: number, end: number) =>
+    // stubs long enough on screen for an arch
+    railsOf(segments, links, { start, end }, 10_000)
+  expect((await at(1_900_000, 2_200_000)).arches).toBe(0)
+  expect((await at(1_000_000, 9_900_000)).arches).toBe(1)
+})
 
 test('of two inversions a window lies inside, the outer is named, over the inner', async () => {
   // as human chr3:195.786-195.846 Mb, inside two of 342 kb and 2 Mb, where the

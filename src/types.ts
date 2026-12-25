@@ -331,6 +331,9 @@ export interface Graph {
   // the graph, not one running out of the cut (foldVariants' `wholeBubbles`),
   // save on a segment of a moved component (`GraphNode.moved`)
   wholeBubbles?: boolean
+  // set by clipToWindow, the window it cut the reference back to: what is drawn
+  // outside it is a stub of each segment a link from the window reaches
+  clippedTo?: { start: number; end: number }
   // set where walks cross links whose segments share sequence, an L line's
   // overlap: how many walks do, and the most bp two segments share. Walks are
   // placed by their segments' whole lengths, so each such walk's length and

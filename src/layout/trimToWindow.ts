@@ -175,10 +175,11 @@ export function clipToWindow(
           },
         ]
   })
-  return nodes.length !== graph.nodes.length ||
-    nodes.some((node, i) => node !== graph.nodes[i])
-    ? { ...graph, nodes }
-    : graph
+  return {
+    ...graph,
+    nodes,
+    clippedTo: { start: window.start, end: window.end },
+  }
 }
 
 // The graph with every clipped segment back at its full extent, which is what

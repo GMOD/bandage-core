@@ -655,24 +655,18 @@ function pointAtBp(
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }
 }
 
-// The reference a cut's window draws, of one sequence's nodes in order: the most
-// that lies end to end. A cut clipped to its window (clipToWindow) also draws a
-// stub of each node a link from the window reaches, past reference it leaves out
-function windowSpan(nodes: readonly AnchoredNode[]) {
-  if (!nodes.some(n => n.unclipped)) {
-    return undefined
-  }
-  const runs: { start: number; end: number }[] = []
-  for (const { stable, length } of nodes) {
-    const last = runs.at(-1)
-    if (last && stable.start <= last.end) {
-      last.end = Math.max(last.end, stable.start + length)
-    } else {
-      runs.push({ start: stable.start, end: stable.start + length })
-    }
-  }
-  return runs.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a))
-}
+// Whether a layout puts reference bp on x, each node from its first bp to its
+// last, as the anchored ones do
+const laidOnBp = (
+  nodes: readonly AnchoredNode[],
+  nodePositions: Record<string, NodeSegment[]>,
+) =>
+  nodes.every(({ id, stable, length }) => {
+    const line = nodePositions[id]
+    return (
+      line?.[0]?.x === stable.start && line.at(-1)!.x === stable.start + length
+    )
+  })
 
 function liftTurns(
   curves: EdgeCurves,
@@ -697,10 +691,7 @@ function liftTurns(
     n => n.stable.refName,
   )
   const backboneOf = (refName: string) => byRef.get(refName) ?? []
-  const windows = new Map(
-    [...byRef].map(([refName, nodes]) => [refName, windowSpan(nodes)]),
-  )
-  const windowOf = (refName: string) => windows.get(refName)
+  const window = graph.clippedTo
   // a reference sequence's nodes lie end to end, so those over a span are a run
   const nodesBetween = (refName: string, start: number, end: number) => {
     const nodes = backboneOf(refName)
@@ -741,22 +732,30 @@ function liftTurns(
         ? kept || stranded
         : liesAlong(link, nodesBetween(refName, minOf(feet), maxOf(feet)))
     })
+    const outAtStart = window !== undefined && start < window.start
+    const outAtEnd = window !== undefined && end > window.end
+    const all = backboneOf(refName)
+    const onBp = (outAtStart || outAtEnd) && laidOnBp(all, nodePositions)
     // An inversion with an end past the window has its rail to the end of the
     // drawing on that side. Stopping at the stub its link reaches, as one drawn
     // whole stops at its end, it read as an inversion of what lies between: 30
     // of 916 kb at human chr17:45.54-45.60 Mb, zoomed out to fit a tall loop.
     // The drawing stops short of the pane there, so the rail runs on past it to
-    // the pane's edge: ending with the band, it still read as ending there
-    const all = backboneOf(refName)
-    const window = windowOf(refName)
-    const outAtStart = window !== undefined && start < window.start
-    const outAtEnd = window !== undefined && end > window.end
-    const from = outAtStart ? all[0]!.stable.start : start
+    // the pane's edge: ending with the band, it still read as ending there.
+    // Where x is bp the rail's end has a place, drawn or not, and it runs there
+    const from = outAtStart && !onBp ? all[0]!.stable.start : start
     const last = all.at(-1)
-    const to = outAtEnd && last ? last.stable.start + last.length : end
+    const to = outAtEnd && !onBp && last ? last.stable.start + last.length : end
     const nodes = nodesBetween(refName, from, to)
-    const loAt = pointAtBp(from, nodes, nodePositions, stranded)
-    const hiAt = pointAtBp(to, nodes, nodePositions, stranded)
+    const row = nodes[0] && nodePositions[nodes[0].id]?.[0]?.y
+    const loAt =
+      onBp && row !== undefined
+        ? { x: start, y: row }
+        : pointAtBp(from, nodes, nodePositions, stranded)
+    const hiAt =
+      onBp && row !== undefined
+        ? { x: end, y: row }
+        : pointAtBp(to, nodes, nodePositions, stranded)
     if (drawn.length === 0 || !loAt || !hiAt) {
       return []
     }
@@ -777,8 +776,8 @@ function liftTurns(
             hi: end,
             loAt,
             hiAt,
-            onBefore: outAtStart ? FIT_PADDING : 0,
-            onAfter: outAtEnd ? FIT_PADDING : 0,
+            onBefore: outAtStart && !onBp ? FIT_PADDING : 0,
+            onAfter: outAtEnd && !onBp ? FIT_PADDING : 0,
             links: drawn,
             // what it skips beside an end past the window is past it too
             skips: skips.filter(skip =>
