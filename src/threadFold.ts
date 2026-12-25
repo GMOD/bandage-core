@@ -97,6 +97,52 @@ export interface WalkBreak {
 // between them, so no fold reads the contig on through one, however few its bp
 export const isAssemblyGap = ({ nBp = 0 }: Pick<PathEnd, 'nBp'>) => nBp > 0
 
+// The least contig a Minigraph-Cactus graph leaves out of a walk where it could
+// not align it, parting one alignment in two records: 2 of 236,409 breaks in
+// HPRC v2.1 are shorter, and 13,460 of 19,168 in a graph whose records each hold
+// one alignment, as gfa-to-tabix from-gaf writes them
+const CLIPPED_BP = 10_000
+
+// `end`, marked `overBreak` where the walk rejoins the reference `belowBp` or
+// more further on across a break of under CLIPPED_BP between two of its contig's
+// walk records. Those are two alignments, and neither crosses that reference, so
+// nothing says it is deleted: the second can lie on a copy the aligner took for
+// the sequence there. In 189 of 447 such skips in 18 mouse assemblies the
+// assembly has as many copies of what is skipped as the reference (gfa-to-tabix
+// docs/walks-container/checks/copy-count). `from` is the base of the reference
+// the walk leaves it at, or before its first step comes on to it at, and
+// whether it reads it reversed there. A skip with `belowBp` or more of the
+// contig's own sequence in its place is left as it is, since that sequence is
+// drawn on it. So is a jump to the other strand, though reference beside the
+// inversion it opens or closes can still be named as deleted
+export function withBrokenSkip(
+  end: PathEnd,
+  {
+    side,
+    from,
+    belowBp,
+  }: {
+    side: 'before' | 'after'
+    from: { at: number; against: boolean } | undefined
+    belowBp: number
+  },
+): PathEnd {
+  if (
+    belowBp <= 0 ||
+    !(end.missingBp > 0) ||
+    end.missingBp >= CLIPPED_BP ||
+    end.ownBp >= belowBp ||
+    from === undefined ||
+    end.reversed !== from.against
+  ) {
+    return end
+  }
+  const upward = from.against !== (side === 'after')
+  return (upward ? end.pos - from.at : from.at - end.pos) >= belowBp
+    ? { ...end, overBreak: true }
+    : end
+}
+
 // What a walk record's end says the graph lacks of its contig past it: a
 // departure's missing bp, which the contig runs on through to its next
 // record, and none past an end that states no departure
@@ -213,19 +259,20 @@ function referenceRevisits(graph: Graph, reference: string | undefined) {
 }
 
 // The kind of a walk's end a fold under `belowBp` takes: its own, but for a
-// departure past the window across a gap in the assembly (isAssemblyGap), or of
-// which the graph lacks `belowBp` or more, one that nothing is drawn of. The
+// departure past the window across a gap in the assembly (isAssemblyGap), one
+// that skips reference across a break in the alignment (withBrokenSkip) or one
+// of which the graph lacks `belowBp` or more, which nothing is drawn of. The
 // graph holds no node for that sequence and does not say what it is, as between
 // two records of a contig (recordJoin): at chr10:46.80 Mb the 0.5 to 1.1 Mb it
 // lacks past the window are, in 28 of 29 haplotypes' own assemblies, GRCh38
 // 46.84-47.50 Mb inverted, which a node off the reference would deny
 export const foldedEndKind = (
-  end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp'>,
+  end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp' | 'overBreak'>,
   belowBp: number,
 ): EndKind =>
   end.kind === 'beyond' &&
   end.missingBp > 0 &&
-  (end.missingBp >= belowBp || isAssemblyGap(end))
+  (end.missingBp >= belowBp || isAssemblyGap(end) || end.overBreak)
     ? 'elsewhere'
     : end.kind
 
@@ -233,10 +280,12 @@ export const foldedEndKind = (
 // foldedEndKind leaves undrawn, and each at a gap in the assembly, from the base
 // it leaves the reference at, `at`. One within `belowBp` of the end of the
 // reference drawn differs there by less than the fold draws: at chr10:46.80 Mb
-// 29 haplotypes break off 247 bp short of it, past the region asked for
+// 29 haplotypes break off 247 bp short of it, past the region asked for. One
+// that stops for a skip across a break alone is not listed, as the few bp the
+// graph lacks there are not why
 export function breaksInside(
   ends: readonly {
-    end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp'> | undefined
+    end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp' | 'overBreak'> | undefined
     at: number | undefined
   }[],
   drawn: { start: number; end: number },
@@ -245,6 +294,7 @@ export function breaksInside(
   const breaks = ends.flatMap(({ end, at }) =>
     end &&
     at !== undefined &&
+    !(end.overBreak && !isAssemblyGap(end)) &&
     at >= drawn.start + belowBp &&
     at <= drawn.end - belowBp &&
     (end.kind === 'beyond'
@@ -313,9 +363,10 @@ interface FoldRecord {
 // nothing but its own `betweenBp` of sequence, which a fold under `belowBp`
 // leaves out: no departure is stated there, or the one stated crosses a break
 // between the contig's walk records (`missingBp`, bp the file holds no step
-// of) that is no gap in the assembly
+// of) that is no gap in the assembly and skips no more of the reference than
+// the fold leaves out (withBrokenSkip)
 export const hopsTo = (
-  end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp'> | undefined,
+  end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp' | 'overBreak'> | undefined,
   betweenBp: number,
   belowBp: number,
 ) =>
@@ -323,7 +374,10 @@ export const hopsTo = (
   betweenBp < belowBp &&
   (end === undefined ||
     end.kind === 'nowhere' ||
-    (end.kind === 'elsewhere' && end.missingBp > 0 && !isAssemblyGap(end)))
+    (end.kind === 'elsewhere' &&
+      end.missingBp > 0 &&
+      !isAssemblyGap(end) &&
+      !end.overBreak))
 
 // How a fold joins a record of a contig to the next one, where `betweenBp` is
 // the contig between them and what the two hold off the reference at their
@@ -581,9 +635,6 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
     }
     return -1
   }
-  const records = joinRecords(pieced.flat(), belowBp, offReference)
-  // the base of the reference a record leaves it at past its last step on it,
-  // or comes on to it at before its first
   const drawnReference = (first?.nodeIds ?? []).flatMap(id => {
     const node = byId.get(id)
     return node?.stable
@@ -594,7 +645,14 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
     start: minOf(drawnReference.map(({ start }) => start)),
     end: maxOf(drawnReference.map(({ end }) => end)),
   }
-  const leavesAt = (
+  // the nodes the reference's own record steps reversed, which a record that
+  // steps them reversed too reads the way the reference does
+  const reversedOnReference = new Set(
+    first?.nodeIds.filter((_, k) => steps?.[referenceAt]?.[k]?.startsWith('-')),
+  )
+  // the base of the reference a record leaves it at past its last step on it,
+  // or comes on to it at before its first, and whether it reads it reversed
+  const leavesFrom = (
     { path, steps: sequence }: FoldRecord,
     side: 'before' | 'after',
   ) => {
@@ -602,12 +660,47 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
       side === 'before'
         ? path.nodeIds.findIndex(id => stepsReference.has(id))
         : path.nodeIds.findLastIndex(id => stepsReference.has(id))
-    const node = byId.get(path.nodeIds[k] ?? '')
-    const against = sequence[k]?.startsWith('-')
+    const id = path.nodeIds[k] ?? ''
+    const node = byId.get(id)
+    const against =
+      (sequence[k]?.startsWith('-') ?? false) !== reversedOnReference.has(id)
     return node?.stable
-      ? node.stable.start + ((side === 'after') === !against ? node.length : 0)
+      ? {
+          at:
+            node.stable.start +
+            ((side === 'after') === !against ? node.length : 0),
+          against,
+        }
       : undefined
   }
+  const withBrokenSkips = (record: FoldRecord): FoldRecord => {
+    const { path } = record
+    const { ends } = path
+    const read = (side: 'before' | 'after', end: PathEnd) =>
+      withBrokenSkip(end, {
+        side,
+        from: leavesFrom(record, side),
+        belowBp,
+      })
+    return ends && ends.refName === reference
+      ? {
+          ...record,
+          path: {
+            ...path,
+            ends: {
+              ...ends,
+              before: read('before', ends.before),
+              after: read('after', ends.after),
+            },
+          },
+        }
+      : record
+  }
+  const records = joinRecords(
+    pieced.flat().map(withBrokenSkips),
+    belowBp,
+    offReference,
+  )
   return !first || !firstNode
     ? { reason: 'the graph has no reference walk' }
     : !steps
@@ -630,8 +723,8 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
               ...missingAround(path.ends?.before, path.ends?.after),
               ...breaksInside(
                 [
-                  { end: ends?.before, at: leavesAt(record, 'before') },
-                  { end: ends?.after, at: leavesAt(record, 'after') },
+                  { end: ends?.before, at: leavesFrom(record, 'before')?.at },
+                  { end: ends?.after, at: leavesFrom(record, 'after')?.at },
                 ],
                 drawn,
                 belowBp,

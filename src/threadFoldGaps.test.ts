@@ -810,10 +810,10 @@ describe.each([
       }
     }
 
-    test('is drawn as a deletion where the graph left the bases out', () => {
+    test('is two pieces with no deletion, as no one alignment steps over it', () => {
       expect(drawn()).toEqual({
-        events: ['deletion 1000-3000'],
-        pieces: 1,
+        events: [],
+        pieces: 2,
         breaks: undefined,
         gaps: undefined,
       })
@@ -832,7 +832,7 @@ describe.each([
   },
 )
 
-test('a window whose haplotypes are in more pieces only by short gaps in their assemblies is still folded from its runs', () => {
+test('a window whose haplotypes are in more pieces only by short breaks, or gaps in their assemblies, is still folded from its runs', () => {
   const stop = (hapStart: number, leavePos: number, nBp?: number) =>
     departure({
       hapStart,
@@ -857,7 +857,7 @@ test('a window whose haplotypes are in more pieces only by short gaps in their a
     foldThreadRuns(fragmentRuns(tables(nBp), 'ref#0#chr', []), 500)
   const deletions = (nBp?: number) =>
     foldedEvents(fold(nBp)).filter(e => e.startsWith('deletion'))
-  expect(deletions()).toEqual(['deletion 1000-2000', 'deletion 3000-4000'])
+  expect(deletions()).toEqual([])
   expect(deletions(100)).toEqual([])
 })
 

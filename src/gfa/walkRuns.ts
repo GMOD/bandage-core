@@ -92,6 +92,9 @@ export interface PathEnd {
   // how many of missingBp are N: past them the contig is not known to go on
   // from where it stopped, so nothing joins the two sides
   nBp?: number
+  // set by a fold where the reference between the end and `pos` is skipped over
+  // a break in the contig's alignment (threadFold.ts withBrokenSkip)
+  overBreak?: boolean
 }
 
 /** What lies past a cut walk's two ends, against the reference `refName` */

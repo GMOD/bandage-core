@@ -15,6 +15,7 @@ import {
   missingAround,
   recordJoin,
   threadEvents,
+  withBrokenSkip,
 } from './threadFold'
 import { pushTo } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
@@ -57,9 +58,11 @@ const endOf = (table: WalkEndTable, p: number): PathEnd => ({
 // them and what each holds off the reference past its last stretch and before
 // its first, all of which the joined track holds as its own bp before the
 // next fragment's first stretch. A gap of `belowBp` or more leaves them apart,
-// and so does one in the assembly, as `end` states it.
+// and so does one in the assembly or one that skips reference (withBrokenSkip),
+// as `ends` states them, neither of which makes for more pieces.
 function joinedFragments(
   { walks }: WalkRunsTables,
+  ends: Record<'before' | 'after', readonly PathEnd[]>,
   order: readonly number[],
   origins: readonly string[],
   belowBp: number,
@@ -79,22 +82,22 @@ function joinedFragments(
       const p = group.at(-1)!
       const gap = walks.starts[q]! - walks.ends[p]!
       const betweenBp = walks.tailBp[p]! + gap + walks.leadBp[q]!
-      const after = endOf(walks.after, p)
-      const before = endOf(walks.before, q)
-      const hops = (ends: Parameters<typeof recordJoin>[0]) =>
+      const after = ends.after[p]!
+      const before = ends.before[q]!
+      const hops = (facing: Parameters<typeof recordJoin>[0]) =>
         belowBp > 0 &&
         gap >= 0 &&
         stretched(p) &&
         stretched(q) &&
-        recordJoin(ends, betweenBp, belowBp) === 'hop'
+        recordJoin(facing, betweenBp, belowBp) === 'hop'
       if (hops({ after, before })) {
         group.push(q)
       } else {
         group = [q]
         groupOf.set(q, group)
         pieces += hops({
-          after: { ...after, nBp: 0 },
-          before: { ...before, nBp: 0 },
+          after: { ...after, nBp: 0, overBreak: false },
+          before: { ...before, nBp: 0, overBreak: false },
         })
           ? 0
           : 1
@@ -127,35 +130,60 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
   const referencePath = referenceOf(origins, undefined, new Set([runs.refName]))
   const backbone =
     referencePath === undefined ? -1 : origins.indexOf(referencePath)
+  const stretchesOf = (p: number) => {
+    const held: { start: number; end: number }[] = []
+    for (let k = walks.offsets[p] ?? 0; k < (walks.offsets[p + 1] ?? 0); k++) {
+      held.push({
+        start: stretches.starts[k]!,
+        end: stretches.starts[k]! + stretches.bp[k]!,
+      })
+    }
+    return held
+  }
+  const spans = stretchesOf(backbone)
+  const drawn = {
+    start: minOf(spans.map(({ start }) => start)),
+    end: maxOf(spans.map(({ end }) => end)),
+  }
+  // the base of the reference a fragment leaves it at past its last stretch,
+  // or comes on to it at before its first, and whether it reads it reversed
+  const leavesFrom = (p: number, side: 'before' | 'after') => {
+    const k = side === 'before' ? walks.offsets[p]! : walks.offsets[p + 1]! - 1
+    const against = stretches.against[k] === 1
+    return walks.offsets[p + 1]! > walks.offsets[p]!
+      ? {
+          at:
+            stretches.starts[k]! +
+            ((side === 'after') === !against ? stretches.bp[k]! : 0),
+          against,
+        }
+      : undefined
+  }
+  const endsOn = (side: 'before' | 'after') =>
+    origins.map((_, p) =>
+      withBrokenSkip(endOf(walks[side], p), {
+        side,
+        from: leavesFrom(p, side),
+        belowBp,
+      }),
+    )
+  const ends = { before: endsOn('before'), after: endsOn('after') }
   const { groups: order, pieces } = joinedFragments(
     runs,
+    ends,
     walks.names.flatMap((_, p) => (p === backbone ? [] : [p])),
     origins,
     belowBp,
   )
-  // the base of the reference a fragment leaves it at past its last stretch,
-  // or comes on to it at before its first
-  const leavesAt = (p: number, side: 'before' | 'after') => {
-    const k = side === 'before' ? walks.offsets[p]! : walks.offsets[p + 1]! - 1
-    return walks.offsets[p + 1]! > walks.offsets[p]!
-      ? stretches.starts[k]! +
-          ((side === 'after') === (stretches.against[k] === 0)
-            ? stretches.bp[k]!
-            : 0)
-      : undefined
-  }
   const joinedWalk = (group: readonly number[]): ThreadWalk => {
     const [first, last] = [group[0]!, group.at(-1)!]
-    const [before, after] = [
-      endOf(walks.before, first),
-      endOf(walks.after, last),
-    ]
+    const [before, after] = [ends.before[first]!, ends.after[last]!]
     const missing = {
       ...missingAround(before, after),
       ...breaksInside(
         [
-          { end: before, at: leavesAt(first, 'before') },
-          { end: after, at: leavesAt(last, 'after') },
+          { end: before, at: leavesFrom(first, 'before')?.at },
+          { end: after, at: leavesFrom(last, 'after')?.at },
         ],
         drawn,
         belowBp,
@@ -187,7 +215,7 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
       side === 'before' ? group[0]! : group.at(-1)!
     return {
       kinds: Uint8Array.from(order, g =>
-        END_KINDS.indexOf(foldedEndKind(endOf(table, of(g)), belowBp)),
+        END_KINDS.indexOf(foldedEndKind(ends[side][of(g)]!, belowBp)),
       ),
       pos: Float64Array.from(order, g => table.pos[of(g)]!),
       reversed: Uint8Array.from(order, g => table.reversed[of(g)]!),
@@ -217,21 +245,6 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
       }
     })
     offsets.push(at.length)
-  }
-  const spans: { start: number; end: number }[] = []
-  for (
-    let k = walks.offsets[backbone] ?? 0;
-    k < (walks.offsets[backbone + 1] ?? 0);
-    k++
-  ) {
-    spans.push({
-      start: stretches.starts[k]!,
-      end: stretches.starts[k]! + stretches.bp[k]!,
-    })
-  }
-  const drawn = {
-    start: minOf(spans.map(({ start }) => start)),
-    end: maxOf(spans.map(({ end }) => end)),
   }
   const nodes = runs.reference.names.flatMap((name, i) => {
     const start = runs.reference.starts[i]!
