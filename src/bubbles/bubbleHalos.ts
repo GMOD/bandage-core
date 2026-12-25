@@ -96,11 +96,12 @@ export function bubbleHalos(
       nodeIds,
       whole,
       // The drawing's own bubble keeps its name however small. A partial
-      // bubble's lengths are a floor, so it may be no small variant.
+      // bubble's lengths are a floor, so it may be no small variant, nor need
+      // one of no known length.
       tick:
         !whole &&
         !bubble.partial &&
-        bubble.longestAlleleLength < SMALL_VARIANT_BP,
+        (bubble.longestAlleleLength ?? Infinity) < SMALL_VARIANT_BP,
     })
   }
   return halos

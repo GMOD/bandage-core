@@ -23,7 +23,7 @@ const REPEAT_GROWTH = 10
 // microsatellite at an insertion point does not make the insertion a repeat.
 function coveringRepeat(b: MinigraphBubble, repeats: readonly RepeatSpan[]) {
   const span = b.end - b.start
-  const growth = b.longestAlleleLength - b.shortestAlleleLength
+  const growth = (b.longestAlleleLength ?? 0) - (b.shortestAlleleLength ?? 0)
   return repeats.find(
     r =>
       growth <= REPEAT_GROWTH * (r.end - r.start) &&
@@ -45,6 +45,15 @@ function routes(count: number) {
         : `${count} routes`
 }
 
+function lengths({
+  shortestAlleleLength,
+  longestAlleleLength,
+}: MinigraphBubble) {
+  return shortestAlleleLength === undefined || longestAlleleLength === undefined
+    ? 'unknown length'
+    : formatBpSpan(shortestAlleleLength, longestAlleleLength)
+}
+
 // A bubble in words, read off the numbers `gfatools bubble` states: its
 // shortest and longest route and how many routes there are. It names no event
 // against the reference: an inversion, an insertion and a deletion all read as
@@ -58,7 +67,7 @@ export function bubbleLabel(
   repeats: readonly RepeatSpan[] = [],
 ) {
   const label = b.unloaded
-    ? `${formatBpSpan(b.shortestAlleleLength, b.longestAlleleLength)}, ${routes(b.pathCount)}, some ${LENGTH_ONLY_TEXT}`
+    ? `${lengths(b)}, ${routes(b.pathCount)}, some ${LENGTH_ONLY_TEXT}`
     : shapeLabel(b, repeats)
   return b.partial ? `${label}, partial` : label
 }
@@ -70,7 +79,7 @@ function shapeLabel(b: MinigraphBubble, repeats: readonly RepeatSpan[]) {
     pathCount,
     segmentCount,
   } = b
-  const range = formatBpSpan(shortest, longest)
+  const range = lengths(b)
   // routes of one length are substitutions inside an array, not copies
   const repeat =
     segmentCount < SUPERBUBBLE_SEGMENTS &&
@@ -85,6 +94,7 @@ function shapeLabel(b: MinigraphBubble, repeats: readonly RepeatSpan[]) {
       ? `${range} repeat array${repeat.name ? ` (${repeat.name})` : ''}, ${routes(pathCount)}`
       : !b.inversion &&
           shortest === longest &&
+          longest !== undefined &&
           longest <= 1 &&
           (b.offReference || longest === b.end - b.start)
         ? 'SNP'
