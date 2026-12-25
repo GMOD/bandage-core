@@ -16,7 +16,13 @@
 // Usage: node scripts/inversions-gate.mjs [--dist <a built dist>] [--only <part of a tier's name>] [--list]
 //          [--draw <folder>], which writes each view with a fault there as SVG
 import { spawn } from 'node:child_process'
-import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -198,7 +204,10 @@ async function rowsOf(tier) {
   )
   if (!existsSync(file)) {
     mkdirSync(folder, { recursive: true })
-    writeFileSync(file, Buffer.from(await (await fetch(url)).arrayBuffer()))
+    // a tier's parts start together, so none may read what another is still writing
+    const partial = `${file}.${process.pid}`
+    writeFileSync(partial, Buffer.from(await (await fetch(url)).arrayBuffer()))
+    renameSync(partial, file)
   }
   return gunzipSync(readFileSync(file)).toString('utf8').trimEnd().split('\n')
 }

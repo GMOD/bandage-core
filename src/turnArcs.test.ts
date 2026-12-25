@@ -709,7 +709,7 @@ test.each([
 // Reference segments and links between them, folded as a coarse tier's cut of
 // `region` is, and the ends of its arrows in the units it is laid out in
 async function railsOf(
-  segments: readonly (readonly [string, number, number])[],
+  segments: readonly (readonly [string, number, number, string?])[],
   links: readonly string[],
   region: { start: number; end: number },
   foldBelowBp: number,
@@ -718,8 +718,8 @@ async function railsOf(
   const gfa = [
     'H\tVN:Z:1.0\twb:i:1',
     ...segments.map(
-      ([id, from, to]) =>
-        `S\t${id}\t*\tLN:i:${to - from}\tSN:Z:chr1\tSO:i:${from}\tSR:i:0`,
+      ([id, from, to, refName = 'chr1']) =>
+        `S\t${id}\t*\tLN:i:${to - from}\tSN:Z:${refName}\tSO:i:${from}\tSR:i:0`,
     ),
     ...links.map(turn),
   ].join('\n')
@@ -841,6 +841,25 @@ test('an inversion wholly in a window has its arrow over it alone, on the shorte
   for (const { from, to } of rails) {
     expect(Math.abs(from - startOf(110_000)) * scale).toBeLessThan(2)
     expect(Math.abs(to - endOf(120_000)) * scale).toBeLessThan(2)
+  }
+})
+
+test('an inversion on another sequence, wholly outside the window, has its arrow over it alone', async () => {
+  const { rails, startOf, endOf, scale } = await railsOf(
+    [
+      ['a', 100_000, 200_000],
+      ['b', 150_000, 210_000, 'chr2'],
+      ['c', 210_000, 220_000, 'chr2'],
+      ['d', 220_000, 300_000, 'chr2'],
+    ],
+    ['b + c +', 'c + d +', 'b + c -', 'c - d +'],
+    { start: 100_000, end: 200_000 },
+    10_000,
+  )
+  expect(rails).toHaveLength(2)
+  for (const { from, to } of rails) {
+    expect(Math.abs(from - startOf(210_000)) * scale).toBeLessThan(2)
+    expect(Math.abs(to - endOf(220_000)) * scale).toBeLessThan(2)
   }
 })
 

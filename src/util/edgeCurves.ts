@@ -732,8 +732,11 @@ function liftTurns(
         ? kept || stranded
         : liesAlong(link, nodesBetween(refName, minOf(feet), maxOf(feet)))
     })
-    const outAtStart = window !== undefined && start < window.start
-    const outAtEnd = window !== undefined && end > window.end
+    // one on another sequence, or wholly outside, leaves the window nowhere
+    const inWindow =
+      window !== undefined && start < window.end && end > window.start
+    const outAtStart = inWindow && start < window.start
+    const outAtEnd = inWindow && end > window.end
     const all = backboneOf(refName)
     const onBp = (outAtStart || outAtEnd) && laidOnBp(all, nodePositions)
     // An inversion with an end past the window has its rail to the end of the
