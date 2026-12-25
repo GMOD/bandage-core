@@ -398,13 +398,13 @@ function leavingWith(p: number, missingBp: number) {
   })
 }
 
-test("a departure past the window is a node of its own bp where the graph lacks less than the fold's threshold of them, and nothing where it lacks more, from a cut and from runs", () => {
+test('a departure past the window is a node of its own bp where the graph lacks none of them, and nothing where it lacks any, from a cut and from runs', () => {
   const p = Array.from({ length: 8 }, (_, q) => q).find(
     q => leavingWith(q, 0)[1]!.length > 0,
   )!
   const whole = [[5000, 1]]
   expect(leavingWith(p, 0)).toEqual([whole, whole])
-  expect(leavingWith(p, 235)).toEqual([whole, whole])
+  expect(leavingWith(p, 1)).toEqual([[], []])
   expect(leavingWith(p, 236)).toEqual([[], []])
   expect(leavingWith(p, 5000)).toEqual([[], []])
 })

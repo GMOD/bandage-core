@@ -511,13 +511,13 @@ A fold to threads joins two walk records of a haplotype's contig only where the
 contig between them, with what each holds off the reference at the facing ends,
 is less than the fold's threshold: the fold leaves that out as it does any
 difference that small. Two records that are two alignments are not joined over
-reference of the threshold or more either (`withBrokenSkip`, below). A gap of
-the threshold or more always leaves the records apart, drawn as pieces,
-whichever way the haplotype turns across it. The graph holds no node for that
-sequence, so one link across it would read as the two ends touching in the
-haplotype. At GSTT1 (chr22:23.97 Mb) HG02583#1 holds 15,804 bp of its own
-between a record read forward and one read reversed, and at chr7:13,506,579
-HG03017#2 holds 62.8 kb between two forward records: each is drawn as 2 pieces
+any reference either (`withBrokenSkip`, below). A gap of the threshold or more
+always leaves the records apart, drawn as pieces, whichever way the haplotype
+turns across it. The graph holds no node for that sequence, so one link across
+it would read as the two ends touching in the haplotype. At GSTT1 (chr22:23.97
+Mb) HG02583#1 holds 15,804 bp of its own between a record read forward and one
+read reversed, and at chr7:13,506,579 HG03017#2 holds 62.8 kb between two
+forward records: each is drawn as 2 pieces
 
 Where a haplotype leaves the window for reference past its edge, the fold draws
 a node of its own sequence there with the tip that says it goes on. A deletion
@@ -539,7 +539,8 @@ own assemblies, not sequence off GRCh38. Where such walks break off inside the
 drawing, further than the fold's threshold from the end of the reference drawn,
 the key counts them (`breaksText`):
 `347 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each` at
-chr1:2.60-2.68 Mb. It does not say they leave the reference, which the graph
+chr1:2.60-2.68 Mb. It counts those that stop at a break too, however little the
+graph lacks there. It does not say they leave the reference, which the graph
 does not say. In a force layout such a node is drawn no longer than an eighth of
 the window's reference (`drawnBpOf`), so that a megabase of it does not squeeze
 the window into a corner; its label and hover give its own bp
@@ -626,14 +627,14 @@ At overview, the drawing shows structure, not every SNP.
   (`graph.threadFold.gaps`, `batch.gaps`):
   `3 haplotypes have a gap in their assembly here`
 - Reference a contig skips across a break between two alignments is not drawn or
-  named as deleted. Neither alignment steps over it, and the second can lie on a
-  copy the aligner took for the sequence there. A break is taken for one where
-  the graph lacks under 10 kb of the contig there: Minigraph-Cactus clips 10 kb
-  or more out of one alignment, and a skip across that is drawn. The thread ends
-  on either side, and the key does not say so. A skip under the fold's threshold
-  is joined, as the fold draws no difference that small, and one with the
-  threshold or more of the contig's own sequence in its place is drawn. Not
-  covered:
+  named as deleted, nor is the contig's own sequence there said to be in its
+  place. Neither alignment steps over it, and the second can lie on a copy the
+  aligner took for the sequence there. That holds however little is skipped and
+  however much the contig has there. The thread ends on either side, what the
+  contig has between is not drawn, and the key says where and how much of it the
+  graph lacks (`breaksText`). Minigraph-Cactus clips 10 kb or more out of one
+  alignment, and a skip across that is no deletion either: nothing tells one
+  from a break where the second side lies on another copy. Not covered:
   - a contig that changes strand at the break: reference beside the inversion
     can still be named as deleted
   - a break the source states no missing bp at, as a plain GFA doesn't, or where

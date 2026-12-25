@@ -84,7 +84,7 @@ export interface ThreadWalk {
 }
 
 // A base of the reference, short of the window's edge, that a walk leaves for
-// `missingBp` or more that the graph lacks, rejoining past the edge if at all
+// `missingBp` that the graph lacks, and breaks off at
 export interface WalkBreak {
   at: number
   missingBp: number
@@ -97,48 +97,33 @@ export interface WalkBreak {
 // between them, so no fold reads the contig on through one, however few its bp
 export const isAssemblyGap = ({ nBp = 0 }: Pick<PathEnd, 'nBp'>) => nBp > 0
 
-// The least contig a Minigraph-Cactus graph leaves out of a walk where it could
-// not align it, parting one alignment in two records: 2 of 236,409 breaks in
-// HPRC v2.1 are shorter, and 13,460 of 19,168 in a graph whose records each hold
-// one alignment, as gfa-to-tabix from-gaf writes them
-const CLIPPED_BP = 10_000
-
-// `end`, marked `overBreak` where the walk rejoins the reference `belowBp` or
-// more further on across a break of under CLIPPED_BP between two of its contig's
-// walk records. Those are two alignments, and neither crosses that reference, so
-// nothing says it is deleted: the second can lie on a copy the aligner took for
-// the sequence there. In 189 of 447 such skips in 18 mouse assemblies the
-// assembly has as many copies of what is skipped as the reference (gfa-to-tabix
-// docs/walks-container/checks/copy-count). `from` is the base of the reference
-// the walk leaves it at, or before its first step comes on to it at, and
-// whether it reads it reversed there. A skip with `belowBp` or more of the
-// contig's own sequence in its place is left as it is, since that sequence is
-// drawn on it. So is a jump to the other strand, though reference beside the
-// inversion it opens or closes can still be named as deleted
+// `end`, marked `overBreak` where the walk rejoins the reference further on, across bp
+// of its contig that the graph lacks. Those bp part two alignments, or one that
+// Minigraph-Cactus clipped, and neither side has the other next to it, so nothing says
+// that the reference between them is deleted, or that what the contig has there is in
+// its place: the second side can lie on a copy the aligner took for the sequence there.
+// In 189 of 447 such skips in 18 mouse assemblies the assembly has as many copies of
+// what is skipped as the reference (gfa-to-tabix docs/walks-container/checks/copy-count).
+// `from` is the base of the reference the walk leaves it at, or before its first step
+// comes on to it at, and whether it reads it reversed there. A jump to the other strand
+// is left as it is, though reference beside the inversion it opens or closes can still
+// be named as deleted
 export function withBrokenSkip(
   end: PathEnd,
   {
     side,
     from,
-    belowBp,
   }: {
     side: 'before' | 'after'
     from: { at: number; against: boolean } | undefined
-    belowBp: number
   },
 ): PathEnd {
-  if (
-    belowBp <= 0 ||
-    !(end.missingBp > 0) ||
-    end.missingBp >= CLIPPED_BP ||
-    end.ownBp >= belowBp ||
-    from === undefined ||
-    end.reversed !== from.against
-  ) {
+  if (!(end.missingBp > 0) || from === undefined) {
     return end
   }
   const upward = from.against !== (side === 'after')
-  return (upward ? end.pos - from.at : from.at - end.pos) >= belowBp
+  const skipped = upward ? end.pos - from.at : from.at - end.pos
+  return end.reversed === from.against && skipped > 0
     ? { ...end, overBreak: true }
     : end
 }
@@ -276,13 +261,12 @@ export const foldedEndKind = (
     ? 'elsewhere'
     : end.kind
 
-// Where a walk breaks off inside the reference `drawn`, as `breaks`: each end
-// foldedEndKind leaves undrawn, and each at a gap in the assembly, from the base
-// it leaves the reference at, `at`. One within `belowBp` of the end of the
-// reference drawn differs there by less than the fold draws: at chr10:46.80 Mb
-// 29 haplotypes break off 247 bp short of it, past the region asked for. One
-// that stops for a skip across a break alone is not listed, as the few bp the
-// graph lacks there are not why
+// Where a walk breaks off inside the reference `drawn`, as `breaks`: each end at a
+// gap in the assembly, each at a break that skips reference (withBrokenSkip), and each
+// that departs past the window for `belowBp` or more that the graph lacks, from the
+// base it leaves the reference at, `at`. One within `belowBp` of the end of the
+// reference drawn differs there by less than the fold draws: at chr10:46.80 Mb 29
+// haplotypes break off 247 bp short of it, past the region asked for
 export function breaksInside(
   ends: readonly {
     end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp' | 'overBreak'> | undefined
@@ -294,12 +278,11 @@ export function breaksInside(
   const breaks = ends.flatMap(({ end, at }) =>
     end &&
     at !== undefined &&
-    !(end.overBreak && !isAssemblyGap(end)) &&
     at >= drawn.start + belowBp &&
     at <= drawn.end - belowBp &&
-    (end.kind === 'beyond'
-      ? foldedEndKind(end, belowBp) !== 'beyond'
-      : isAssemblyGap(end))
+    (isAssemblyGap(end) ||
+      end.overBreak ||
+      (end.kind === 'beyond' && end.missingBp >= belowBp))
       ? [{ at, missingBp: end.missingBp, ...countedN(end.nBp) }]
       : [],
   )
@@ -363,8 +346,7 @@ interface FoldRecord {
 // nothing but its own `betweenBp` of sequence, which a fold under `belowBp`
 // leaves out: no departure is stated there, or the one stated crosses a break
 // between the contig's walk records (`missingBp`, bp the file holds no step
-// of) that is no gap in the assembly and skips no more of the reference than
-// the fold leaves out (withBrokenSkip)
+// of) that is no gap in the assembly and skips no reference (withBrokenSkip)
 export const hopsTo = (
   end: Pick<PathEnd, 'kind' | 'missingBp' | 'nBp' | 'overBreak'> | undefined,
   betweenBp: number,
@@ -677,11 +659,7 @@ export function threadFoldInput(graph: Graph, belowBp = 0) {
     const { path } = record
     const { ends } = path
     const read = (side: 'before' | 'after', end: PathEnd) =>
-      withBrokenSkip(end, {
-        side,
-        from: leavesFrom(record, side),
-        belowBp,
-      })
+      withBrokenSkip(end, { side, from: leavesFrom(record, side) })
     return ends && ends.refName === reference
       ? {
           ...record,

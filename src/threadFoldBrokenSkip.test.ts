@@ -1,5 +1,7 @@
 import { fragmentRuns } from '@gmod/gfa-tabix'
 
+import { figureSvg } from './figure'
+import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { foldThreads } from './threadFold'
 import { departure, toyTables } from './threadFoldGaps.fixture'
@@ -60,9 +62,14 @@ function drawn(tables: ReturnType<typeof skip>) {
 
 const NONE = { cut: [], runs: [], breaks: [[], []], gaps: [0, 0] }
 const SKIPPED = { ...NONE, cut: ['1000-3000'], runs: ['1000-3000'] }
+// no deletion, and h1 breaks off at each base for the 300 bp the graph lacks
+const stopsAt = (...bases: number[]) => {
+  const breaks = bases.map(at => ({ haplotype: 'h1#1', at, missingBp: 300 }))
+  return { ...NONE, breaks: [breaks, breaks] }
+}
 
 test('reference skipped across a break between two alignments is no deletion', () => {
-  expect(drawn(skip())).toEqual(NONE)
+  expect(drawn(skip())).toEqual(stopsAt(1000, 3000))
 })
 
 test('one that a single alignment steps over is', () => {
@@ -98,28 +105,30 @@ const across = (bp: number, against: boolean) =>
     { b: bp },
   )
 
+const threadsOf = (tables: ReturnType<typeof toyTables>) =>
+  [
+    foldThreads(loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' }), 600),
+    foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 600),
+  ].map(fold =>
+    fold.folded
+      ? (fold.graph.paths ?? []).filter(p => p.name.startsWith('h1#1')).length
+      : 0,
+  )
+
 test.each([false, true])(
-  'a skip under the threshold across a break leaves the contig one thread, read reversed: %s',
+  'a break that skips any reference leaves the contig in two threads, read reversed: %s',
   against => {
-    const threads = (bp: number) =>
-      [
-        foldThreads(
-          loadGraph(across(bp, against), 'cut', { referencePath: 'ref#0#chr' }),
-          600,
-        ),
-        foldThreadRuns(fragmentRuns(across(bp, against), 'ref#0#chr', []), 600),
-      ].map(fold =>
-        fold.folded
-          ? (fold.graph.paths ?? []).filter(p => p.name.startsWith('h1#1'))
-              .length
-          : 0,
-      )
-    expect(threads(599)).toEqual([1, 1])
-    expect(threads(600)).toEqual([2, 2])
+    for (const bp of [1, 599, 600]) {
+      expect(threadsOf(across(bp, against))).toEqual([2, 2])
+    }
   },
 )
 
-test('a skip over 10 kb or more clipped out of one alignment is a deletion, and over less is none', () => {
+test('one that skips none leaves it one thread', () => {
+  expect(threadsOf(skip({ rejoinPos: 1000 }, ['a', 'd', 'e']))).toEqual([1, 1])
+})
+
+test('a skip over what a graph clipped out of the contig is none, however long that is', () => {
   // the contig's records, `bp` apart, under a fold of 20 kb
   const clipped = (bp: number) => {
     const tables = toyTables(
@@ -148,10 +157,15 @@ test('a skip over 10 kb or more clipped out of one alignment is a deletion, and 
     if (!cut.folded || !runs.folded) {
       throw new Error('not folded')
     }
-    return [deletions(cut.events), deletions(runs.events)]
+    return [cut, runs].map(fold => ({
+      deletions: deletions(fold.events),
+      missing: fold.graph.threadFold?.breaks?.map(b => b.missingBp),
+    }))
   }
-  expect(clipped(9999)).toEqual([[], []])
-  expect(clipped(10_000)).toEqual([['40000-90000'], ['40000-90000']])
+  for (const bp of [1, 9999, 10_000, 19_999]) {
+    const stopped = { deletions: [], missing: [bp, bp] }
+    expect(clipped(bp)).toEqual([stopped, stopped])
+  }
 })
 
 test('ends stated against another sequence than the one drawn are not read', () => {
@@ -166,7 +180,7 @@ test('ends stated against another sequence than the one drawn are not read', () 
 })
 
 test('it is judged whole, so one that runs past the window is none at either end', () => {
-  expect(drawn(skip({ rejoinPos: 900_000 }, PAST))).toEqual(NONE)
+  expect(drawn(skip({ rejoinPos: 900_000 }, PAST))).toEqual(stopsAt(1000))
   expect(
     drawn(
       toyTables(
@@ -178,7 +192,7 @@ test('it is judged whole, so one that runs past the window is none at either end
         [departure({ hapStart: 51_000, leavePos: -900_000, rejoinPos: 2000 })],
       ),
     ),
-  ).toEqual(NONE)
+  ).toEqual(stopsAt(2000))
 })
 
 test('one that a single alignment steps over is still drawn where it runs past the window', () => {
@@ -234,7 +248,7 @@ function stored(tables: ReturnType<typeof skip>, names: readonly string[]) {
 
 test('nodes the reference reads reversed change nothing', () => {
   for (const names of [['a'], ['d'], ['a', 'd'], ['a', 'b', 'c', 'd', 'e']]) {
-    expect(drawn(stored(skip(), names))).toEqual(NONE)
+    expect(drawn(stored(skip(), names))).toEqual(stopsAt(1000, 3000))
   }
 })
 
@@ -258,7 +272,7 @@ const reversedSkip = toyTables(
 )
 
 test('it holds for a contig that reads the reference reversed', () => {
-  expect(drawn(reversedSkip)).toEqual(NONE)
+  expect(drawn(reversedSkip)).toEqual(stopsAt(3000, 1000))
 })
 
 test('where the graph lacks the threshold or more past the skip, or the assembly has a gap there, that is still said', () => {
@@ -301,22 +315,51 @@ test('an inversion beside a break is not taken for a skip where the reference re
   ).toHaveLength(1)
 })
 
-test("a contig's own sequence in place of what it skips is drawn", () => {
-  const own = (ownBp: number) => {
-    const fold = foldThreads(
-      loadGraph(skip({ rejoinPos: 900_000, ownBp }, PAST), 'cut', {
-        referencePath: 'ref#0#chr',
-      }),
-      600,
+test("across a break a contig's own sequence is not said to be in place of the reference, however long either is", () => {
+  const stated = (over: Partial<Departure>) => {
+    const tables = skip({ rejoinPos: 900_000, ...over }, PAST)
+    return [
+      foldThreads(
+        loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' }),
+        600,
+      ),
+      foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 600),
+    ].map(fold =>
+      fold.folded
+        ? fold.events
+            .filter(e => e.paths.some(p => p.startsWith('h1#1')))
+            .map(e => e.label)
+        : undefined,
     )
-    return fold.folded
-      ? fold.events.flatMap(e =>
-          e.label.includes('in place of') ? [e.label] : [],
-        )
-      : undefined
   }
-  expect(own(19_000)).toEqual([
-    expect.stringMatching(/^19 kb in place of 899 kb/),
-  ])
-  expect(own(500)).toEqual([])
+  for (const over of [
+    { ownBp: 19_000 },
+    { ownBp: 700 },
+    { ownBp: 19_000, rejoinPos: 3001 },
+    { ownBp: 57_908, missingBp: 7, rejoinPos: 90_000_000 },
+  ]) {
+    expect(stated(over)).toEqual([[], []])
+  }
+  // the same sequence on one alignment is in its place
+  const whole = stated({ ownBp: 19_000, missingBp: 0 })
+  for (const labels of whole) {
+    expect(labels).toEqual([expect.stringMatching(/^19 kb in place of 899 kb/)])
+  }
+})
+
+test("a figure's key says where a thread breaks off beside its scale, where that takes no room from the drawing", () => {
+  const { graph } = foldThreads(
+    loadGraph(skip(), 'cut', { referencePath: 'ref#0#chr' }),
+    600,
+  )
+  const layout = layoutModeByValue('ordered').run(graph, undefined)!
+  const spec = { width: 900, height: 300 }
+  const told = figureSvg(graph, layout, { spec })
+  const { breaks, ...threadFold } = graph.threadFold!
+  expect(breaks).toHaveLength(2)
+  const untold = figureSvg({ ...graph, threadFold }, layout, { spec })
+  const line =
+    /<g transform="translate\([\d.]+ [\d.]+\)"[^>]*><text[^>]*>1 haplotype breaks off [^<]*: the graph lacks 300 bp of it<\/text><\/g>/
+  expect(told).toMatch(line)
+  expect(told.replace(line, '')).toBe(untold)
 })

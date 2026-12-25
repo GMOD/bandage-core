@@ -810,11 +810,15 @@ describe.each([
       }
     }
 
-    test('is two pieces with no deletion, as no one alignment steps over it', () => {
+    test('is two pieces with no deletion, as no one alignment steps over it, and the fold says where', () => {
       expect(drawn()).toEqual({
         events: [],
         pieces: 2,
-        breaks: undefined,
+        breaks: [1000, 3000].map(at => ({
+          haplotype: 'h1#1',
+          at,
+          missingBp: 122,
+        })),
         gaps: undefined,
       })
     })

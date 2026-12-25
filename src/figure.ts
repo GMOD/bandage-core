@@ -161,6 +161,7 @@ const SWATCH_LANE_PX = 8
 const KEY_GAP_PX = 16
 const KEY_LINE_PX = 16
 const KEY_TALL_PX = 32
+const KEY_UNDER_PX = 15
 const STRIP_KEY_PX = 22
 const ROW_NAME_X = 6
 const GENE_INK = '#1c1c22'
@@ -297,6 +298,8 @@ function entrySvg(entry: GraphKeyEntry, id: string): KeyAt {
   return (x, y) => ({
     width,
     height: entry.under ? KEY_TALL_PX : KEY_LINE_PX,
+    ...(entry.under ? { under: entry.under.length * LABEL_CHAR_PX } : {}),
+    ...(entry.key === 'breaks' ? { fills: true } : {}),
     markup: `<g transform="translate(${x} ${y})" ${FONT}>${entry.swatch ? swatchSvg(entry.swatch, id) : ''}<text${at > 0 ? ` x="${at}"` : ''} y="13">${strong ? `<tspan font-weight="bold">${escapeAttr(strong)}</tspan>` : ''}${escapeAttr(entry.text)}</text>${
       entry.under ? `<text y="28">${escapeAttr(entry.under)}</text>` : ''
     }</g>`,
@@ -381,22 +384,50 @@ function cornered(
 type KeyAt = (
   x: number,
   y: number,
-) => { width: number; height: number; markup: string; newLine?: boolean }
+) => {
+  width: number
+  height: number
+  markup: string
+  newLine?: boolean
+  // how wide the line under it is, which leaves the rest of that line blank
+  under?: number
+  // whether it goes in such a blank where one has room
+  fills?: boolean
+}
 
 // Keys one after another along a line, a new line where the next would run
-// past the figure's right edge
+// past the figure's right edge. What says why haplotypes break off goes beside
+// the stretch a scale runs over, on a line above, where it takes no room from the
+// drawing: at rice chr6:15.39-15.43 Mb a line more of key left the drawing 20 px
+// less, and the inversion there lost its name
 function keyLines(keys: readonly KeyAt[], width: number) {
   const markup: string[] = []
+  const blanks: { x: number; y: number }[] = []
+  let under: number | undefined
   let x = 6
   let y = 2
   let line = 0
   let widest = 0
   for (const key of keys) {
     const size = key(0, 0)
+    const blank = size.fills && blanks.find(b => b.x + size.width <= width - 6)
+    if (blank) {
+      markup.push(key(blank.x, blank.y).markup)
+      widest = Math.max(widest, blank.x + size.width)
+      blank.x += size.width + KEY_GAP_PX
+      continue
+    }
     if (x > 6 && (size.newLine || x + size.width > width - 6)) {
+      if (under !== undefined) {
+        blanks.push({ x: under + KEY_GAP_PX, y: y + KEY_UNDER_PX })
+      }
+      under = undefined
       x = 6
       y += line + 4
       line = 0
+    }
+    if (size.under !== undefined) {
+      under = x + size.under
     }
     markup.push(key(x, y).markup)
     widest = Math.max(widest, x + size.width)

@@ -164,7 +164,6 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
       withBrokenSkip(endOf(walks[side], p), {
         side,
         from: leavesFrom(p, side),
-        belowBp,
       }),
     )
   const ends = { before: endsOn('before'), after: endsOn('after') }

@@ -1990,7 +1990,7 @@ test('an event counts its carriers among the haplotypes with a walk across its s
   expect(folded().events.filter(event => 'crossing' in event)).toEqual([])
 })
 
-test('each end of a walk that departs past the window for more than the fold takes that the graph lacks is a break where it leaves the reference, whichever way it reads it, and none at the edge of the reference or for less', () => {
+test('each end of a walk that departs past the window for bp that the graph lacks, however few, is a break where it leaves the reference, whichever way it reads it, and none at the edge of the reference', () => {
   const read = loadGraph(
     `S\ta\t*\tLN:i:1000
 S\tb\t*\tLN:i:2000
@@ -2041,6 +2041,7 @@ W\th4\t1\tchr\t0\t3000\t>a>b`,
   expect(fold.graph.threadFold?.breaks).toEqual([
     { haplotype: 'h1#1', at: 1000, missingBp: 700 },
     { haplotype: 'h2#1', at: 3000, missingBp: 800 },
+    { haplotype: 'h4#1', at: 3000, missingBp: 99 },
   ])
 })
 
