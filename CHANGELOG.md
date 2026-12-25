@@ -1,3 +1,30 @@
+## [40.1.6](https://github.com/GMOD/bandage-core/compare/v40.1.5...v40.1.6) (2026-12-25)
+
+### Bug Fixes
+
+- Nothing is said of the reference between two alignments of a contig: not that it is deleted, nor that what the contig has there is in its place, at any zoom. Mouse chrX:31.4 Mb said 57.9 kb was in place of 90.7 Mb, across a break of 7 bp, and human chr22:25.3 Mb said an 82.9 kb deletion that the assembly doesn't have ([3dcbf75](https://github.com/GMOD/bandage-core/commit/3dcbf753196e1ec53e1438a135f3b0dbe25f66bb))
+
+  40.1.3 stopped at such a break unless the skip was under the fold's threshold, the contig had that much
+  sequence of its own there, or the graph lacks 10 kb or more of the contig, as where Minigraph-Cactus
+  clipped it. All three are gone: a thread stops wherever the graph lacks bp of the contig and the
+  reference goes on further along. Nothing in the file tells a true deletion from a false one there.
+
+  The key says where such threads stop and how much of the contig the graph lacks, however little that is.
+  Before it said so only from the fold's threshold up. In a figure the line goes beside the scale's, where it
+  takes no room from the drawing.
+
+  Real deletions that only such a break shows lose their label. In human that takes a fold of over 10 kb:
+  at 14.1 kb, the widest a track draws, 27 real ones at 15 places go with 25 false ones.
+- A small change that starts where a long inversion does is drawn on a wide view of a coarse tier. The inversion took the one place its column of the reference has for a small change, though its size alone gets it drawn ([08245e5](https://github.com/GMOD/bandage-core/commit/08245e5468ffac8262852799024afd050b53fcb2))
+
+  A cut's fold keeps every site at or over its size and, in each 24 px column, the largest that starts
+  there. An inversion's link at or over the size is now left out of that contest. One under it is picked
+  as before.
+
+  At chr15:30.6 Mb over 20 Mb a 52 kb deletion had folded for a 1.5 Mb inversion. Over every 2, 5 and
+  20 Mb tile of the human, dog and rice tiers, 4,265 cuts, this draws 257 more pieces and skips and
+  leaves none out.
+
 ## [40.1.5](https://github.com/GMOD/bandage-core/compare/v40.1.4...v40.1.5) (2026-12-25)
 
 ### Bug Fixes
