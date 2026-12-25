@@ -3,9 +3,11 @@ import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 import { isBackbone, readsAsReference } from './anchoredNodes'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { turnMidpoints } from './drawnInk'
+import { columnPick, foldedCut } from './foldedCut'
 import { drawnMarks, graphKey } from './graphKey'
 import { inversionLabelCandidates } from './graphLabels'
 import { keptArches } from './layout/keptArches'
+import { layoutEngine } from './layoutEngines'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { EDGE_DELETION_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
@@ -553,6 +555,127 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
   // where the host writes no number on the drawing, the word alone
   expect(named(false, 9, false)).toEqual(['inversion'])
 })
+
+test('a rail that runs off the pane is named over the part in view, with the length of its whole stretch, and one in view by the word alone', () => {
+  const placed = (
+    from: number,
+    to: number,
+    given: { shared?: boolean; counts?: boolean; haplotypes?: number } = {},
+  ) => {
+    const { shared = false, counts, haplotypes } = given
+    const at = {
+      x: (from + to) / 2,
+      y: 100,
+      shared,
+      ends: [
+        { x: from, y: 100 },
+        { x: to, y: 100 },
+      ] as const,
+    }
+    const [label] = inversionLabelCandidates({
+      counts,
+      turns: new Map([
+        [0, at],
+        [1, at],
+      ]),
+      edges: [{ from: 'a' }, { from: 'b' }],
+      stretchBp: new Map([
+        [0, 10_926_274],
+        [1, 10_926_274],
+      ]),
+      carried: haplotypes
+        ? edge => ({ into: edge === 0, haplotypes })
+        : undefined,
+      axis: axisScaleOf(1, false),
+      translateX: 0,
+      translateY: 0,
+      width: 400,
+      height: 400,
+    }).flatMap(c => c.along.slice(0, 1).map(spot => spot.label))
+    return label && [label.text, label.x]
+  }
+  expect(placed(100, 300)).toEqual(['inversion', 200])
+  expect(placed(200, 9000)).toEqual(['inversion, 10.9 Mb', 300])
+  expect(placed(-9000, 200)).toEqual(['inversion, 10.9 Mb', 100])
+  expect(placed(-9000, 9000)).toEqual(['inversion, 10.9 Mb', 200])
+  expect(placed(200, 9000, { haplotypes: 3 })).toEqual([
+    'inversion, 10.9 Mb, 3 hap.',
+    300,
+  ])
+  // a length over one of two that overlap could be read of either, and a
+  // drawing may write no number
+  expect(placed(200, 9000, { shared: true })).toEqual(['inversion', 300])
+  expect(placed(200, 9000, { counts: false })).toEqual(['inversion', 300])
+  // wholly past the pane
+  expect(placed(500, 9000)).toBeUndefined()
+  expect(placed(-9000, -100)).toBeUndefined()
+})
+
+test.each([
+  ['its start', 2_130_000, 2_330_000],
+  ['its end', 13_060_000, 13_260_000],
+  ['neither end', 7_000_000, 7_200_000],
+])(
+  'without walks, an inversion with %s in the window has its rail out to where the drawn reference stops',
+  async (_, start, end) => {
+    // In(2L)t on the hosted fly tier: b to d, 11 Mb, read backwards by one link
+    // into it and one out of it. A cut clips the reference past its window to
+    // stubs, and a far end of the inversion lay on the part clipped away
+    const spans = [
+      ['a', 1_795_878, 2_230_297],
+      ['b', 2_230_297, 2_304_415],
+      ['c', 2_304_415, 12_992_372],
+      ['d', 12_992_372, 13_156_571],
+      ['e', 13_156_571, 13_346_854],
+    ] as const
+    const gfa = [
+      'H\tVN:Z:1.0\twb:i:1',
+      ...spans.map(
+        ([id, from, to]) =>
+          `S\t${id}\t*\tLN:i:${to - from}\tSN:Z:chr2L\tSO:i:${from}\tSR:i:0`,
+      ),
+      ...['a + b +', 'b + c +', 'c + d +', 'd + e +', 'a + d -', 'b - e +'].map(
+        ends => `L\t${ends.split(' ').join('\t')}\t0M`,
+      ),
+    ].join('\n')
+    const spec = { layout: { mode: 'force', engine: 'stress' } } as const
+    const { graph } = foldedCut(loadGraph(gfa, 'fly'), 500, {
+      region: { start, end },
+      pick: columnPick(500),
+    })
+    const { result } = await forceLayout(graph, spec, layoutEngine, {
+      width: 1000,
+      height: 300,
+    })
+    const fit = fitTransform(drawingBounds(result, {}), 1000, 300, false)!
+    const batch = buildGeometry({
+      ...layoutGeometryInputs(
+        result,
+        deletionDrawing(graph, deletionEdges(graph), true),
+      ),
+      graph,
+      nodeById: new Map(graph.nodes.map(n => [n.id, n])),
+      spec: drawnSpec(graph, { ...spec, walks: [] }),
+      axis: axisScaleOf(fit.scale, false),
+    })
+    const rails = batch.edgeCurves.filter(e => e.turnArc)
+    expect(rails).toHaveLength(2)
+    // the nodes the inversion starts and ends on, one of them or both clipped
+    const whole = graph.nodes.map(({ id, stable, length, unclipped }) => ({
+      id,
+      clipped: unclipped !== undefined,
+      ...(unclipped ?? { start: stable!.start, length }),
+    }))
+    const first = whole.find(n => n.start === 2_230_297)!
+    const last = whole.find(n => n.start + n.length === 13_156_571)!
+    expect(first.clipped || last.clipped).toBe(true)
+    const xs = rails[0]!.curves.flatMap(c => [c.x0, c.x1])
+    const offPx = (x: number, node: { id: string }, at: 0 | -1) =>
+      Math.abs(x - result.nodePositions[node.id]!.at(at)!.x) * fit.scale
+    expect(offPx(minOf(xs), first, 0)).toBeLessThan(2)
+    expect(offPx(maxOf(xs), last, -1)).toBeLessThan(2)
+  },
+)
 
 test("a rail with one link of its event drawn counts that link's haplotypes and not of the event's crossing, and one whose links name two events of none", () => {
   const at = {

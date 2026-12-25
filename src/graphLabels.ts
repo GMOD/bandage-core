@@ -1603,7 +1603,10 @@ const ARCH_NAMED_PX = 20
 // where a fold reports one inversion over the stretch with both its links
 // drawn and the rail shares reference with no other; else the word alone,
 // since a count beside one of two rails that overlap could be read of either.
-// Ranked by the stretch's bp as a skip's length is, where known
+// A rail that runs off the pane is named over the part in view, with the length
+// of its whole stretch, `inversion, 10.9 Mb`: the ruler gives that of one in
+// view, and at one end of a long inversion the rail alone reads as ending at the
+// pane's edge. Ranked by the stretch's bp as a skip's length is, where known
 export function inversionLabelCandidates({
   turns,
   edges,
@@ -1614,6 +1617,7 @@ export function inversionLabelCandidates({
   height,
   carried,
   readers,
+  stretchBp,
   of: shown,
   counts = true,
   arches,
@@ -1638,6 +1642,8 @@ export function inversionLabelCandidates({
   // by turning link, how many haplotypes read the stretch it turns backwards
   // (`backwardsReaders`), which a count is held to
   readers?: ReadonlyMap<number, number>
+  // by turning link, the bp of the whole stretch it turns, past the pane too
+  stretchBp?: ReadonlyMap<number, number>
   // how many haplotypes, the reference's aside, have a walk across the
   // stretch, where the host knows and the rail draws no event's two links
   of?: number
@@ -1670,11 +1676,26 @@ export function inversionLabelCandidates({
   for (const links of rails.values()) {
     const first = links[0]!
     const at = turns.get(first)!
-    const rail = {
-      x: at.x * axis.scaleX + translateX,
-      y: at.y * axis.scaleY + translateY,
-    }
-    if (!onPane(rail, pane)) {
+    const [a, b] = (at.ends ?? [at, at]).map(p => ({
+      x: p.x * axis.scaleX + translateX,
+      y: p.y * axis.scaleY + translateY,
+    }))
+    const [from, to] = a!.x <= b!.x ? [a!, b!] : [b!, a!]
+    const offPane = !at.loop && (from.x < 0 || to.x > width)
+    const alongRail = (x: number) => ({
+      x,
+      y: from.y + ((to.y - from.y) * (x - from.x)) / (to.x - from.x || 1),
+    })
+    // the rail's ends, or where it leaves the pane
+    const lo = offPane && from.x < 0 ? alongRail(0) : from
+    const hi = offPane && to.x > width ? alongRail(width) : to
+    const rail = offPane
+      ? { x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2 }
+      : {
+          x: at.x * axis.scaleX + translateX,
+          y: at.y * axis.scaleY + translateY,
+        }
+    if (lo.x > hi.x || !onPane(rail, pane)) {
       continue
     }
     const events = new Set(
@@ -1716,22 +1737,27 @@ export function inversionLabelCandidates({
     // that event's crossing, which at chr17:19.1 Mb read "22 of 336" by a link
     // taken by 22 where the event counts 1 of 336
     const across = named ? named.of : shown
-    const text =
+    const counted =
       carrying === 0
         ? INVERSION_LABEL
         : across !== undefined && across >= carrying
           ? inversionLabelText(carrying, across)
           : inversionCarriedText(carrying)
+    const bp =
+      offPane && counts && !at.shared
+        ? links.flatMap(edge => stretchBp?.get(edge) ?? [])[0]
+        : undefined
+    const text =
+      bp === undefined
+        ? counted
+        : counted.replace(
+            INVERSION_LABEL,
+            `${INVERSION_LABEL}, ${formatBp(bp)}`,
+          )
     const halfW = labelHalfWidth(text)
     const middle = { x: rail.x, y: rail.y - RAIL_LABEL_RISE_PX }
     // over the rail's middle, else over a quarter of it, else past an end of
     // it, where a short rail leaves no room over it
-    const [a, b] = (at.ends ?? [at, at]).map(p => ({
-      x: p.x * axis.scaleX + translateX,
-      y: p.y * axis.scaleY + translateY,
-    }))
-    const lo = a!.x <= b!.x ? a! : b!
-    const hi = a!.x <= b!.x ? b! : a!
     const over = (t: number) => ({
       x: lo.x + (hi.x - lo.x) * t,
       y: lo.y + (hi.y - lo.y) * t - RAIL_LABEL_RISE_PX,

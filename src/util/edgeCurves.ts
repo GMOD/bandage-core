@@ -631,7 +631,10 @@ function archUnderRail(
   return highest
 }
 
-// Where a bp of the reference lies as laid, along the node that holds it
+// Where a bp of the reference lies as laid, along the node that holds it. A node
+// clipToWindow cut short holds what it did before, and a bp it no longer draws
+// lies at the end nearest it: an inversion that runs past the window has its far
+// end on such a node, and its rail runs to where the drawn reference stops
 function pointAtBp(
   bp: number,
   stretch: readonly AnchoredNode[],
@@ -640,14 +643,19 @@ function pointAtBp(
   // the reference does
   stranded: boolean,
 ): At | undefined {
-  const node = stretch.find(
-    n => n.stable.start <= bp && bp <= n.stable.start + n.length,
-  )
+  const holds = ({ start, length }: { start: number; length: number }) =>
+    start <= bp && bp <= start + length
+  const node =
+    stretch.find(n => holds({ start: n.stable.start, length: n.length })) ??
+    stretch.find(n => n.unclipped && holds(n.unclipped))
   const points = node && nodePositions[node.id]
   if (!node || !points?.length) {
     return undefined
   }
-  const along = (bp - node.stable.start) / Math.max(node.length, 1)
+  const along = Math.min(
+    1,
+    Math.max(0, (bp - node.stable.start) / Math.max(node.length, 1)),
+  )
   const t = !stranded || drawnAlongStable(node) ? along : 1 - along
   const from = points[0]!
   const to = points.at(-1)!
