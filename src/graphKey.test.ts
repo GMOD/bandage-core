@@ -301,7 +301,7 @@ test("a ramp stating its range keys that range, the stated reference's label nam
   expect(plain!.swatch).toEqual({ kind: 'scale', stops: RAMP_KEY_STOPS })
 })
 
-test("under threads.mark 'line' the grey left to other haplotypes is keyed as their insertions and a skip as a deletion, as each is drawn apart", () => {
+test("under threads.mark 'line' the grey left to other haplotypes is keyed as their insertions, and a skip as in every other drawing", () => {
   const spec: GraphSpec = { ...BY_POSITION, threads: { mark: 'line' } }
   const lift = walkLift(
     SKIPPED,
@@ -310,7 +310,7 @@ test("under threads.mark 'line' the grey left to other haplotypes is keyed as th
   const key = entries(SKIPPED, { spec, lift })
   expect(key.find(e => e.key === 'faded')?.text).toBe(OTHER_INSERTIONS_KEY)
   expect(key.find(e => e.key === 'deletion')?.text).toBe(
-    'deletion from GRCh38 chr6',
+    'skips part of GRCh38 chr6',
   )
   const laned = entries(SKIPPED, {
     spec: BY_POSITION,
@@ -3270,13 +3270,13 @@ test('the key counts the haplotypes that break off inside the drawing once each,
     off('C#1', 2_655_368, 20_000),
   ]
   expect(breaksText(near, 82_731)).toBe(
-    '3 haplotypes break off near 2.65 Mb: the graph lacks 10.1–320 kb of each',
+    '3 haplotypes break off near 2.65 Mb: 10.1–320 kb of each is left out',
   )
   expect(breaksText(near.slice(1, 2), 82_731)).toBe(
-    '1 haplotype breaks off near 2.65 Mb: the graph lacks 320 kb of it',
+    '1 haplotype breaks off near 2.65 Mb: 320 kb of it is left out',
   )
   expect(breaksText([...near, off('A#1', 2_671_000, 12_000)], 82_731)).toBe(
-    '3 haplotypes break off between 2.65 and 2.67 Mb: the graph lacks 10.1–320 kb of each',
+    '3 haplotypes break off between 2.65 and 2.67 Mb: 10.1–320 kb of each is left out',
   )
 })
 

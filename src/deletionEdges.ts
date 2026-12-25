@@ -55,12 +55,6 @@ export const deletionKey = (reference?: string) =>
 export const openSkipKey = (reference?: string) =>
   `skips ${reference ?? 'the reference'} past the region's edge`
 
-// What a key calls a skip under threads.mark 'line', where the sequence a
-// haplotype taking it carries is drawn apart, as a stub off the reference the
-// key names as an insertion, so the skip itself is the deletion
-export const lineDeletionKey = (reference?: string) =>
-  `deletion from ${reference ?? 'the reference'}`
-
 // What a key calls the lane a straight layout lifts over a stretch some
 // haplotypes read backwards (util/edgeCurves.ts liftTurns)
 export const TURN_KEY = 'inversion'

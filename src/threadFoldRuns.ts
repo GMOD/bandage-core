@@ -24,6 +24,7 @@ import type { PathEnd, WalkEndTable, WalkRunsTables } from './gfa/walkRuns'
 import type { FoldStep } from './grammar/spec'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
+import type { Stretch } from './skippedReference'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
 import type { Graph } from './types'
 import type { Folded, RunsInput } from '@jbrowse/graph-fold'
@@ -131,11 +132,12 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
   const backbone =
     referencePath === undefined ? -1 : origins.indexOf(referencePath)
   const stretchesOf = (p: number) => {
-    const held: { start: number; end: number }[] = []
+    const held: Stretch[] = []
     for (let k = walks.offsets[p] ?? 0; k < (walks.offsets[p + 1] ?? 0); k++) {
       held.push({
         start: stretches.starts[k]!,
         end: stretches.starts[k]! + stretches.bp[k]!,
+        against: stretches.against[k] === 1,
       })
     }
     return held
@@ -252,6 +254,10 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
       : []
   })
   const reference = backbone < 0 ? undefined : threadWalk(backbone)
+  const walked = new Map<string, Stretch[][]>()
+  names.forEach((name, p) => {
+    pushTo(walked, haplotypeOf(name), stretchesOf(p))
+  })
   // the fold's walks are its reference's track and then these, so the walks
   // a fold hands threadEvents are these same records
   const joined = order.map(joinedWalk)
@@ -293,6 +299,7 @@ export function threadRunsInput(runs: WalkRunsTables, belowBp = 0) {
         : {
             input: input(reference),
             walks: [reference, ...joined],
+            walked,
             refName: runs.refName,
             referencePath,
             departing: runs.departing.names,
@@ -341,6 +348,7 @@ export function foldThreadRunsInput(
       referencePath,
       departing,
       referenceGoesOn,
+      walked,
     }: NonNullable<typeof ready>,
   ): ThreadRunsFoldResult => {
     const graph = foldedGraph(kept, {
@@ -356,7 +364,10 @@ export function foldThreadRunsInput(
       referenceGoesOn,
     })
     const drawn = withWalkedSwaps(graph)
-    const events = withSwapsWorded(threadEvents(kept, walks, drawn), drawn)
+    const events = withSwapsWorded(
+      threadEvents(kept, walks, drawn, walked),
+      drawn,
+    )
     return {
       folded: true,
       graph: { ...drawn, threadEvents: events },

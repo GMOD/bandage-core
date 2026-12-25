@@ -102,12 +102,15 @@ const referenceOf = (refName: string) =>
 // no length, and only where it runs to on the side the read did not stop at;
 // a node off the reference states the reference it stands in place of where
 // every haplotype that walks it leaves and rejoins the reference at the same
-// bases
+// bases, or lies between where one of them does not lack it
 export function foldedNodeTitle(
-  graph: Pick<Graph, 'threadFold' | 'nodes'>,
+  graph: Pick<Graph, 'threadFold' | 'nodes' | 'threadEvents'>,
   node: GraphNode,
 ) {
   const length = nodeLengthText(node)
+  const replaces = eventsAtNode(graph.threadEvents ?? [], node.id).every(
+    event => event.lacking === undefined || event.lacking === event.haplotypes,
+  )
   const open = readEdgeSides(graph, node)
   const onReference = graph.nodes.find(isBackbone)
   return isBackbone(node) && !node.stable.startUnstated
@@ -121,7 +124,7 @@ export function foldedNodeTitle(
     : node.replaces && onReference && !onReference.stable.startUnstated
       ? isWindowExit(node)
         ? `${length} of ${referenceOf(onReference.stable.refName)}:${groupDigits(node.replaces.start + 1)}-${groupDigits(node.replaces.end)}, past the region's edge`
-        : `${length}, ${replacedStretchText(referenceOf(onReference.stable.refName), node.replaces)}`
+        : `${length}, ${replacedStretchText(referenceOf(onReference.stable.refName), node.replaces, replaces)}`
       : length
 }
 
@@ -264,7 +267,8 @@ const eventPlaces = (
       } else {
         for (const end of new Set([event.from, event.to])) {
           if (end !== undefined) {
-            added(breakpoints, end, `breakpoint of ${event.label}`)
+            const of = event.lacking === 0 ? ':' : ' of'
+            added(breakpoints, end, `breakpoint${of} ${event.label}`)
           }
         }
       }
@@ -294,8 +298,7 @@ function namedOpposite(graph: Graph, nodeId: string, event: ThreadEvent) {
  * The fold events a node is drawn for, in the words the tube maps print
  * beside them: `deletion 45.5 kb, 306 haplotypes`, or `263 of 406
  * haplotypes` where fewer haplotypes than the fold took have a walk across
- * its site; then, as `breakpoint of deletion 86 kb, continues past the
- * window, 2 haplotypes`, those the graph draws no node or link for whose
+ * its site; then, as `breakpoint: skips 86 kb, 2 haplotypes`, those the graph draws no node or link for whose
  * breakpoint it is, as a branch that continues past the window. `events` are
  * the fold's of `graph`. A label carried by more than one is given once. An
  * inversion whose every carrier the node's hover names as running through it

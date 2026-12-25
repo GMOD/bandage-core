@@ -340,10 +340,10 @@ test("across a break a contig's own sequence is not said to be in place of the r
   ]) {
     expect(stated(over)).toEqual([[], []])
   }
-  // the same sequence on one alignment is in its place
+  // the same sequence on one alignment is said to be there
   const whole = stated({ ownBp: 19_000, missingBp: 0 })
   for (const labels of whole) {
-    expect(labels).toEqual([expect.stringMatching(/^19 kb in place of 899 kb/)])
+    expect(labels).toEqual([expect.stringMatching(/^skips 899 kb, adds 19 kb/)])
   }
 })
 
@@ -359,7 +359,7 @@ test("a figure's key says where a thread breaks off beside its scale, where that
   expect(breaks).toHaveLength(2)
   const untold = figureSvg({ ...graph, threadFold }, layout, { spec })
   const line =
-    /<g transform="translate\([\d.]+ [\d.]+\)"[^>]*><text[^>]*>1 haplotype breaks off [^<]*: the graph lacks 300 bp of it<\/text><\/g>/
+    /<g transform="translate\([\d.]+ [\d.]+\)"[^>]*><text[^>]*>1 haplotype breaks off [^<]*: 300 bp of it is left out<\/text><\/g>/
   expect(told).toMatch(line)
   expect(told.replace(line, '')).toBe(untold)
 })

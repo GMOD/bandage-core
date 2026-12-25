@@ -533,6 +533,7 @@ test('what the fold kept is data, with the words every host of the fold prints f
       refEnd: 3001,
       haplotypes: 2,
       label: 'deletion 2 kb, 2 haplotypes',
+      lacking: 2,
       paths: ['h2#1#chr'],
       nodeIds: [],
       from: 'a+',
