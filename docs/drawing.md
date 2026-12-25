@@ -146,16 +146,17 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   one of two rails that overlap could be read of either, or where neither the
   links into the stretch nor those out of it are taken by as many haplotypes as
   read it backwards (`backwardsReaders`). An inversion with an end past the
-  window has its rail on to the end of the drawing on that side. A rail that
-  shows less than its whole stretch is named over the part in view, with the
-  length of all of it, `inversion, 10.9 Mb`, unless it shares reference with
-  another. The names of rails take their places before any length does, the
-  longest rail's first (`layoutLabels`), so a whole chromosome's rails are named
-  wherever there is room. Where `labels.lengths.show` is false, which writes no
-  number on the drawing, a rail is named by the word alone. The key's row,
-  `inversion`, its swatch the band with the rail and its head, shows wherever a
-  rail or a step is drawn. FMMM bends the stretch away from the links, which
-  keep their course there at any zoom, with no key row (`liftTurns`)
+  window has its rail on past the end of the drawing on that side, by the room a
+  fit leaves there. A rail that shows less than its whole stretch is named over
+  the part in view, with the length of all of it, `inversion, 10.9 Mb`, unless
+  it shares reference with another. The names of rails take their places before
+  any length does, the longest rail's first (`layoutLabels`), so a whole
+  chromosome's rails are named wherever there is room. Where
+  `labels.lengths.show` is false, which writes no number on the drawing, a rail
+  is named by the word alone. The key's row, `inversion`, its swatch the band
+  with the rail and its head, shows wherever a rail or a step is drawn. FMMM
+  bends the stretch away from the links, which keep their course there at any
+  zoom, with no key row (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

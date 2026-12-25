@@ -1,5 +1,6 @@
 import { drawnAlongStable, footBp, isBackbone } from '../anchoredNodes'
 import { deletionEdges, edgeCurvesOf } from '../deletionEdges'
+import { FIT_PADDING } from '../layout/fitAssumptions'
 import {
   SMALL_SITE_PX,
   deepestReferencePxPerBpAt,
@@ -743,7 +744,9 @@ function liftTurns(
     // An inversion with an end past the window has its rail to the end of the
     // drawing on that side. Stopping at the stub its link reaches, as one drawn
     // whole stops at its end, it read as an inversion of what lies between: 30
-    // of 916 kb at human chr17:45.54-45.60 Mb, zoomed out to fit a tall loop
+    // of 916 kb at human chr17:45.54-45.60 Mb, zoomed out to fit a tall loop.
+    // The drawing stops short of the pane there, so the rail runs on past it to
+    // the pane's edge: ending with the band, it still read as ending there
     const all = backboneOf(refName)
     const window = windowOf(refName)
     const outAtStart = window !== undefined && start < window.start
@@ -774,6 +777,8 @@ function liftTurns(
             hi: end,
             loAt,
             hiAt,
+            onBefore: outAtStart ? FIT_PADDING : 0,
+            onAfter: outAtEnd ? FIT_PADDING : 0,
             links: drawn,
             // what it skips beside an end past the window is past it too
             skips: skips.filter(skip =>
@@ -810,6 +815,8 @@ function liftTurns(
     hi,
     loAt,
     hiAt,
+    onBefore,
+    onAfter,
     links,
     skips,
     bandHalf,
@@ -840,10 +847,10 @@ function liftTurns(
     // for a head on any
     const least = kept ? KEPT_TURN_PX : TURN_MIN_PX
     const pad = Math.max(0, least - chord.length) / 2
-    const length = chord.length + 2 * pad
+    const length = onBefore + chord.length + 2 * pad + onAfter
     const origin = {
-      x: loAt.x - (ux * pad) / axis.scaleX,
-      y: loAt.y - (uy * pad) / axis.scaleY,
+      x: loAt.x - (ux * (pad + onBefore)) / axis.scaleX,
+      y: loAt.y - (uy * (pad + onBefore)) / axis.scaleY,
     }
     const up = -(Math.sign(ux) || 1)
     // The rail lies along the band, TURN_RAIL_GAP_PX clear of it, from the

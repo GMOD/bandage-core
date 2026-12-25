@@ -34,6 +34,7 @@ const SAME_PLACE_BP = 1000
 const WINDOW_BP = 60_000
 const PANE = { width: 1400, height: 300 }
 const OFF_PX = 3
+const PAST_PX = 40
 // of a tier, the most inversions and the most plain windows drawn, spread evenly
 const MOST_INVERSIONS = 40
 const PLAIN_WINDOWS = 20
@@ -471,10 +472,15 @@ function faultIn(n, { region, arrows, reference, labels }) {
       )
       .filter(({ bp }) => bp >= first - 1 && bp <= last + 1)
       .map(({ x }) => x)
-  // and the end of the drawing for one past the window
+  // and for one past the window as far past the end of the drawing as a fit leaves room there, so that it runs on to
+  // the pane's edge: one that stopped with the drawing was read as an inversion that ends there
   const xs = reference.flatMap(r => r.x)
-  const los = inWindow(n.lo[0]) ? drawnAt(n.lo, 'start') : [Math.min(...xs)]
-  const his = inWindow(n.hi[1]) ? drawnAt(n.hi, 'end') : [Math.max(...xs)]
+  const los = inWindow(n.lo[0])
+    ? drawnAt(n.lo, 'start')
+    : [Math.min(...xs) - PAST_PX]
+  const his = inWindow(n.hi[1])
+    ? drawnAt(n.hi, 'end')
+    : [Math.max(...xs) + PAST_PX]
   const reaches = (x, places) => places.some(p => Math.abs(x - p) <= OFF_PX)
   const arrow = arrows.find(a => reaches(a.lo, los) && reaches(a.hi, his))
   if (arrows.length === 0) {

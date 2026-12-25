@@ -7,6 +7,7 @@ import { figureSvg } from './figure'
 import { columnPick, foldedCut } from './foldedCut'
 import { drawnMarks, graphKey } from './graphKey'
 import { inversionLabelCandidates } from './graphLabels'
+import { FIT_PADDING } from './layout/fitAssumptions'
 import { keptArches } from './layout/keptArches'
 import { layoutEngine } from './layoutEngines'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
@@ -629,7 +630,7 @@ test.each([
   ['its end', 13_060_000, 13_260_000, false, true],
   ['neither end', 7_000_000, 7_200_000, false, false],
 ])(
-  'without walks, an inversion with %s in the window has its rail on from there to the end of the drawing',
+  'without walks, an inversion with %s in the window has its rail on from there past the end of the drawing',
   async (_, start, end, startIn, endIn) => {
     // In(2L)t on the hosted fly tier: b to d, 11 Mb, read backwards by one link
     // into it and one out of it. A cut clips the reference past its window to
@@ -694,9 +695,13 @@ test.each([
     const highest = endIn
       ? reference.find(n => n.end === 13_156_571)!
       : reference.at(-1)!
-    const offPx = (x: number, at: number) => Math.abs(x - at) * fit.scale
-    expect(offPx(minOf(xs), lowest.line[0]!.x)).toBeLessThan(2)
-    expect(offPx(maxOf(xs), highest.line.at(-1)!.x)).toBeLessThan(2)
+    const pastPx = {
+      start: (lowest.line[0]!.x - minOf(xs)) * fit.scale,
+      end: (maxOf(xs) - highest.line.at(-1)!.x) * fit.scale,
+    }
+    // by the room a fit leaves there, so that it runs off the pane
+    expect(Math.abs(pastPx.start - (startIn ? 0 : FIT_PADDING))).toBeLessThan(2)
+    expect(Math.abs(pastPx.end - (endIn ? 0 : FIT_PADDING))).toBeLessThan(2)
   },
 )
 
