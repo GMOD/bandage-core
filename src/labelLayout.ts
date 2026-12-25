@@ -1229,7 +1229,11 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const lengthsShown = [
     ...withRoom(
       inversionCandidates.toSorted(
-        (a, b) => (b.spanPx ?? 0) - (a.spanPx ?? 0) || compareIds(a.id, b.id),
+        (a, b) =>
+          // two that both run off a drawing at each side are as long on it
+          Math.round(b.spanPx ?? 0) - Math.round(a.spanPx ?? 0) ||
+          b.bp - a.bp ||
+          compareIds(a.id, b.id),
       ),
     ),
     ...withRoom(ranked),

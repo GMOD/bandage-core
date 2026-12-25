@@ -3,6 +3,7 @@ import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 import { isBackbone, readsAsReference } from './anchoredNodes'
 import { deletionDrawing, deletionEdges } from './deletionEdges'
 import { turnMidpoints } from './drawnInk'
+import { figureSvg } from './figure'
 import { columnPick, foldedCut } from './foldedCut'
 import { drawnMarks, graphKey } from './graphKey'
 import { inversionLabelCandidates } from './graphLabels'
@@ -698,6 +699,43 @@ test.each([
     expect(offPx(maxOf(xs), highest.line.at(-1)!.x)).toBeLessThan(2)
   },
 )
+
+test('of two inversions a window lies inside, the outer is named, over the inner', async () => {
+  // as human chr3:195.786-195.846 Mb, inside two of 342 kb and 2 Mb, where the
+  // inner took the names' first place and had no room for one under the outer
+  const spans = [1, 2, 12, 20, 30].map((mb, i, all) => ({
+    id: 'abcde'[i]!,
+    start: mb * 1e6,
+    end: (all[i + 1] ?? 40) * 1e6,
+  }))
+  const gfa = [
+    'H\tVN:Z:1.0\twb:i:1',
+    ...['z', ...spans.map(s => s.id)].map((id, i) => {
+      const { start, end } = spans[i - 1] ?? { start: 0, end: 1e6 }
+      return `S\t${id}\t*\tLN:i:${end - start}\tSN:Z:chr3\tSO:i:${start}\tSR:i:0`
+    }),
+    // b read backwards, then a to c
+    ...['a + b -', 'b - c +', 'z + c -', 'a - d +'].map(turn),
+    ...['z + a +', 'a + b +', 'b + c +', 'c + d +', 'd + e +'].map(turn),
+  ].join('\n')
+  const spec = { layout: { mode: 'force', engine: 'stress' } } as const
+  const { graph } = foldedCut(loadGraph(gfa, 'nested'), 500, {
+    region: { start: 7_000_000, end: 7_200_000 },
+    pick: columnPick(500),
+  })
+  const { result } = await forceLayout(graph, spec, layoutEngine, {
+    width: 1000,
+    height: 300,
+  })
+  const svg = figureSvg(graph, result, {
+    spec: { ...spec, width: 1000, height: 300, legend: { show: false } },
+  })
+  expect(svg.match(/>inversion[^<]*</g)).toEqual(['>inversion<'])
+})
+
+function turn(ends: string) {
+  return `L\t${ends.split(' ').join('\t')}\t0M`
+}
 
 test("a rail with one link of its event drawn counts that link's haplotypes and not of the event's crossing, and one whose links name two events of none", () => {
   const at = {

@@ -1805,8 +1805,10 @@ export function inversionLabelCandidates({
     candidates.push({
       id: label.key,
       kept: false,
-      bp: named?.bp ?? 0,
-      spanPx: Math.hypot(hi.x - lo.x, hi.y - lo.y),
+      bp: named?.bp ?? stretch?.whole ?? 0,
+      // of the whole rail, past the pane too: the longer of two that both cross it
+      // lies over the other, and only its name has room
+      spanPx: Math.hypot(to.x - from.x, to.y - from.y),
       room: halfW,
       middle,
       // the count where it has room, else the word alone, as between the arches
