@@ -1,0 +1,171 @@
+import { bpLabel, branchLabel } from '@jbrowse/graph-fold'
+
+import { groupDigits } from './graphLabels'
+import { maxOf, minOf } from './util/minMax'
+
+import type { Branch } from '@jbrowse/graph-fold'
+
+// A deletion is reference a haplotype lacks at a place. A walk that skips a stretch
+// is one unless the haplotype has another walk on the stretch, as dog Sonar#1 has
+// on 388 of the 413 kb one pass of its contig skips at chr26:25,858,085, or the
+// walk's two sides of it run opposite ways, as beside an inversion. Of those, and
+// of a skip that the read holds one side of, a label says only that it is skipped
+
+export interface Stretch {
+  start: number
+  end: number
+  // read reversed
+  against: boolean
+  // bp off the reference that the walk has since its stretch before this one
+  own: number
+}
+
+// The reference each walk record of a haplotype steps in a read, in its order
+export type WalkedReference = ReadonlyMap<
+  string,
+  readonly (readonly Stretch[])[]
+>
+
+function heldBp(records: readonly (readonly Stretch[])[], span: Span) {
+  const held = records
+    .flatMap(record =>
+      record.filter(({ start, end }) => start < span.end && end > span.start),
+    )
+    .sort((a, b) => a.start - b.start)
+  let at = span.start
+  let bp = 0
+  for (const { start, end } of held) {
+    const from = Math.max(at, start)
+    at = Math.max(at, Math.min(end, span.end))
+    bp += Math.max(0, at - from)
+  }
+  return bp
+}
+
+type Span = Pick<Stretch, 'start' | 'end'>
+
+// Whether a record leaves the reference at one side of `span` and comes back on at
+// the other the same way round. A thread can go from side to side over two breaks,
+// with a turn between them too short to draw, which no one record does
+function crosses(record: readonly Stretch[], span: Span) {
+  let forward = false
+  let reversed = false
+  return record.some(({ start, end, against }) => {
+    const back = against
+      ? reversed && end === span.start
+      : forward && start === span.end
+    forward ||= !against && end === span.start
+    reversed ||= against && start === span.end
+    return back
+  })
+}
+
+// How near in size a piece of a haplotype's own is to what it skips, for the two to
+// be said together
+const LIKE_SIZE = 0.02
+
+// Whether a haplotype has one piece of its own of the size of `span`, within its
+// length on either side. The graph does not say what sequence that is. At C4 and
+// GSTM1 it is the copy the haplotype is drawn without, in 191 of HPRC's haplotypes,
+// set down beside the place it is skipped. Elsewhere it can be an insertion of like
+// size, so a label says only that it is there. Its own sequence there taken together
+// has the size of the skip by chance, beside 26% of the deletions in rice
+function hasLikeBeside(
+  records: readonly (readonly Stretch[])[],
+  { start, end }: Span,
+) {
+  const size = end - start
+  const near = (base: number) => base >= start - size && base <= end + size
+  return records.some(record =>
+    record.some((stretch, k) => {
+      const last = record[k - 1]
+      const left = last?.against ? last.start : last?.end
+      const back = stretch.against ? stretch.end : stretch.start
+      return (
+        left !== undefined &&
+        Math.abs(stretch.own - size) < LIKE_SIZE * size &&
+        (near(left) || near(back)) &&
+        // and not in place of it
+        !(Math.min(left, back) === start && Math.max(left, back) === end)
+      )
+    }),
+  )
+}
+
+// graph-fold's label of a branch, `deletion 413 kb, 1 haplotype` or `3.8 kb in place
+// of 707 kb, 1 haplotype`, saying only that the reference is skipped
+const skipLabel = (label: string, elsewhere: string) =>
+  label
+    .replace(/^deletion (\S+ \w+)/, `skips $1${elsewhere}`)
+    .replace(/^(.+?) in place of (\S+ \w+)/, `skips $2${elsewhere}, adds $1`)
+
+/**
+ * How many of `haplotypes` lack what `branch` skips, and its label: what lacks it,
+ * then one count of the others and what is true of each, `deletion 32.7 kb, 46
+ * haplotypes; 109 more skip it and have as much of their own beside it`. Where none
+ * lacks it, that they skip it, `skips 413 kb, has 388 kb of it elsewhere, 1
+ * haplotype`. Nothing more is said where the read does not show both sides of the
+ * skip on one walk of each. Of the bp a haplotype has elsewhere and the bp it does
+ * not, the lesser is left out where it is under `belowBp`, as a fold under it draws
+ * no difference that small
+ */
+export function skippedReference(
+  branch: Branch,
+  haplotypes: readonly string[],
+  walked: WalkedReference,
+  belowBp: number,
+  crossing: number | undefined,
+) {
+  const span = { start: branch.refStart, end: branch.refEnd }
+  const size = span.end - span.start
+  const had: number[] = []
+  let [lacking, beside, untold] = [0, 0, 0]
+  for (const haplotype of haplotypes) {
+    const records = walked.get(haplotype) ?? []
+    const told = records.some(record => crosses(record, span))
+    const bp = told ? heldBp(records, span) : 0
+    if (!told) {
+      untold += 1
+    } else if (bp >= belowBp || bp >= size - bp) {
+      had.push(size - bp < belowBp ? size : bp)
+    } else if (hasLikeBeside(records, span)) {
+      beside += 1
+    } else {
+      lacking += 1
+    }
+  }
+  const others = had.length + beside + untold
+  const [least, most] = [bpLabel(minOf(had)), bpLabel(maxOf(had))]
+  // what the others have, `amount` said only where it is of all of them
+  const have = (verb: string, their: string, amount?: string) =>
+    [
+      ...(had.length > 0
+        ? [
+            minOf(had) === size
+              ? 'it elsewhere'
+              : `${amount && beside === 0 ? amount : 'some'} of it elsewhere`,
+          ]
+        : []),
+      ...(beside > 0 ? [`as much of ${their} own beside it`] : []),
+    ]
+      .map((words, i) => (i === 0 ? `${verb} ${words}` : words))
+      .join(' or ')
+  const label = (n: number) =>
+    branchLabel({ ...branch, haplotypes: n, open: false }, crossing)
+  const one = others === 1
+  const more = `${groupDigits(others)} more ${one ? 'skips' : 'skip'} it${untold > 0 ? '' : ` and ${one ? have('has', 'its') : have('have', 'their')}`}`
+  return {
+    lacking,
+    label:
+      lacking === 0
+        ? skipLabel(
+            label(others),
+            untold > 0
+              ? ''
+              : `, ${have('has', 'its', least === most ? most : `${least} to ${most}`)}`,
+          )
+        : others === 0
+          ? label(lacking)
+          : `${label(lacking)}; ${more}`,
+  }
+}

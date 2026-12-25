@@ -683,13 +683,13 @@ export function withSwapsWorded(
         const own = bpLabel(event.refEnd - event.refStart)
         const other = bpLabel(first ? end - middle : middle - start)
         const place = `swapped with the ${other} ${first ? 'after' : 'before'} it`
-        const lacking = event.haplotypes - haplotypes
+        const lacking = event.lacking ?? event.haplotypes - haplotypes
         return {
           ...event,
           label:
             lacking > 0
               ? `deletion ${own}, ${haplotypesText(lacking, event.crossing)}; ${place}, ${haplotypesText(haplotypes, undefined)}`
-              : `${own} ${place}, ${haplotypesText(event.haplotypes, event.crossing)}`,
+              : `${own} ${place}, ${haplotypesText(haplotypes, event.crossing)}`,
         }
       })
 }

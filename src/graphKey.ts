@@ -7,7 +7,6 @@ import {
   TURN_KEY,
   deletionEdges,
   deletionKey,
-  lineDeletionKey,
   openSkipKey,
 } from './deletionEdges'
 import { EXON_INK, geneRim } from './genes/exonOutline'
@@ -1663,7 +1662,7 @@ export function breaksText(
       ? `between ${place(least)} and ${place(most)} ${name}`
       : `near ${place(middle)} ${name}`
   const haplotypes = new Set(breaks.map(b => b.haplotype)).size
-  return `${counted(haplotypes, 'haplotype breaks', 'haplotypes break')} off ${where}: the graph lacks ${formatBpSpan(minOf(missing), maxOf(missing))} of ${haplotypes === 1 ? 'it' : 'each'}`
+  return `${counted(haplotypes, 'haplotype breaks', 'haplotypes break')} off ${where}: ${formatBpSpan(minOf(missing), maxOf(missing))} of ${haplotypes === 1 ? 'it' : 'each'} is left out`
 }
 
 // The haplotypes whose walks stop at a gap in their assembly in view, which
@@ -2281,9 +2280,7 @@ export function graphKey(
           }),
         ]
       : []
-  const skipText = offReferenceGrey
-    ? lineDeletionKey(reference)
-    : deletionKey(reference)
+  const skipText = deletionKey(reference)
   const skipEntries: GraphKeyEntry[] =
     o.marks.litSkip ||
     o.marks.archSkip ||
