@@ -31,6 +31,7 @@ jobs:
       - uses: ./.github/actions/gfa-to-tabix
       - run: pnpm build
       - run: pnpm smoke
+      - run: pnpm gate:inversions
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
