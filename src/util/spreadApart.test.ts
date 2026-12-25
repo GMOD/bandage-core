@@ -17,3 +17,8 @@ test('a run pushed into its neighbour takes it along', () => {
 test('nothing to place', () => {
   expect(spreadApart([], [])).toEqual([])
 })
+
+test('bounds hold the ends, and what they push goes along', () => {
+  expect(spreadApart([0, 2, 50], [0, 10, 10], 5, 100)).toEqual([5, 15, 50])
+  expect(spreadApart([50, 98, 99], [0, 10, 10], 0, 95)).toEqual([50, 85, 95])
+})

@@ -278,3 +278,17 @@ test('a pan changes no name in a crowded row of genes of one length', () => {
     expect(namesAt(pan)).toEqual(still)
   }
 })
+
+test('the names of genes at the edge of the pane are whole', () => {
+  const { names } = drawnNames({
+    'ATP6V1G2-DDX39B': [-900, 12],
+    LTA: [14, 20],
+    TNF: [22, 30],
+    NOTCH4: [1195, 2000],
+  })
+  expect(names.map(({ text }) => text)).toEqual(['ATP6V1G2-DDX39B', 'NOTCH4'])
+  for (const { x0, x1 } of names) {
+    expect(x0).toBeGreaterThanOrEqual(0)
+    expect(x1).toBeLessThanOrEqual(1200)
+  }
+})
