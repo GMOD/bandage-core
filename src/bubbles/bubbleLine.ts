@@ -9,6 +9,9 @@
 //   5  paths through it           12  comma-separated segment ids
 //   6  1 if it involves an inversion  13  shortest allele sequence, or *
 //   7  shortest allele length     14  longest allele sequence, or *
+//
+// `gfa-to-tabix bubbles` writes these too, and in column 9 how many alleles hold
+// a gap in an assembly, which columns 7 and 8 leave out: their length is not known.
 export interface MinigraphBubble {
   refName: string
   start: number
@@ -21,6 +24,8 @@ export interface MinigraphBubble {
   segments: string
   shortestAllele: string | undefined
   longestAllele: string | undefined
+  // how many alleles the two lengths leave out, for a gap in their assembly
+  unknownAlleles?: number
   // Set on a bubble derived from the graph itself (bubblesFromGraph.ts) whose
   // reference route leaves the cut, so its lengths are a floor, not a fact.
   partial?: boolean
@@ -57,6 +62,7 @@ function sequence(field: string | undefined) {
 
 export function parseBubbleLine(line: string): MinigraphBubble {
   const cols = line.split('\t')
+  const unknown = +cols[8]!
   return {
     refName: cols[0]!,
     start: +cols[1]!,
@@ -69,6 +75,7 @@ export function parseBubbleLine(line: string): MinigraphBubble {
     segments: cols[11]!,
     shortestAllele: sequence(cols[12]),
     longestAllele: sequence(cols[13]),
+    ...(unknown > 0 ? { unknownAlleles: unknown } : {}),
   }
 }
 
@@ -88,10 +95,16 @@ export function bubbleKey(b: MinigraphBubble) {
 // bubble says: this stretch is between min and max bases long depending on the
 // haplotype.
 export function bubbleLabel(bubble: MinigraphBubble) {
-  const { shortestAlleleLength: min, longestAlleleLength: max } = bubble
-  return min === max
-    ? `${max.toLocaleString()} bp`
-    : `${min.toLocaleString()}-${max.toLocaleString()} bp`
+  const {
+    shortestAlleleLength: min,
+    longestAlleleLength: max,
+    unknownAlleles,
+  } = bubble
+  const known =
+    min === max
+      ? `${max.toLocaleString()} bp`
+      : `${min.toLocaleString()}-${max.toLocaleString()} bp`
+  return unknownAlleles ? `${known} or unknown length` : known
 }
 
 // gfatools counts paths into an int32 and clamps at its maximum rather than
@@ -105,12 +118,15 @@ export const SATURATED_PATH_COUNT = 2147483647
 // its 91 segments. Hence "up to", and hence the label above leading with
 // lengths.
 export function bubbleDescription(bubble: MinigraphBubble) {
-  const { pathCount, segmentCount, inversion } = bubble
+  const { pathCount, segmentCount, inversion, unknownAlleles } = bubble
   return [
     `${segmentCount} segments`,
     pathCount === SATURATED_PATH_COUNT
       ? 'more paths than gfatools counts'
       : `up to ${pathCount.toLocaleString()} paths`,
+    ...(unknownAlleles
+      ? [`${unknownAlleles.toLocaleString()} with a gap in the assembly`]
+      : []),
     ...(inversion ? ['inversion'] : []),
   ].join(', ')
 }
