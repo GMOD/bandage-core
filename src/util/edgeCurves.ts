@@ -631,10 +631,7 @@ function archUnderRail(
   return highest
 }
 
-// Where a bp of the reference lies as laid, along the node that holds it. A node
-// clipToWindow cut short holds what it did before, and a bp it no longer draws
-// lies at the end nearest it: an inversion that runs past the window has its far
-// end on such a node, and its rail runs to where the drawn reference stops
+// Where a bp of the reference lies as laid, along the node that holds it
 function pointAtBp(
   bp: number,
   stretch: readonly AnchoredNode[],
@@ -643,23 +640,37 @@ function pointAtBp(
   // the reference does
   stranded: boolean,
 ): At | undefined {
-  const holds = ({ start, length }: { start: number; length: number }) =>
-    start <= bp && bp <= start + length
-  const node =
-    stretch.find(n => holds({ start: n.stable.start, length: n.length })) ??
-    stretch.find(n => n.unclipped && holds(n.unclipped))
+  const node = stretch.find(
+    n => n.stable.start <= bp && bp <= n.stable.start + n.length,
+  )
   const points = node && nodePositions[node.id]
   if (!node || !points?.length) {
     return undefined
   }
-  const along = Math.min(
-    1,
-    Math.max(0, (bp - node.stable.start) / Math.max(node.length, 1)),
-  )
+  const along = (bp - node.stable.start) / Math.max(node.length, 1)
   const t = !stranded || drawnAlongStable(node) ? along : 1 - along
   const from = points[0]!
   const to = points.at(-1)!
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }
+}
+
+// The reference a cut's window draws, of one sequence's nodes in order: the most
+// that lies end to end. A cut clipped to its window (clipToWindow) also draws a
+// stub of each node a link from the window reaches, past reference it leaves out
+function windowSpan(nodes: readonly AnchoredNode[]) {
+  if (!nodes.some(n => n.unclipped)) {
+    return undefined
+  }
+  const runs: { start: number; end: number }[] = []
+  for (const { stable, length } of nodes) {
+    const last = runs.at(-1)
+    if (last && stable.start <= last.end) {
+      last.end = Math.max(last.end, stable.start + length)
+    } else {
+      runs.push({ start: stable.start, end: stable.start + length })
+    }
+  }
+  return runs.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a))
 }
 
 function liftTurns(
@@ -685,6 +696,10 @@ function liftTurns(
     n => n.stable.refName,
   )
   const backboneOf = (refName: string) => byRef.get(refName) ?? []
+  const windows = new Map(
+    [...byRef].map(([refName, nodes]) => [refName, windowSpan(nodes)]),
+  )
+  const windowOf = (refName: string) => windows.get(refName)
   // a reference sequence's nodes lie end to end, so those over a span are a run
   const nodesBetween = (refName: string, start: number, end: number) => {
     const nodes = backboneOf(refName)
@@ -725,9 +740,20 @@ function liftTurns(
         ? kept || stranded
         : liesAlong(link, nodesBetween(refName, minOf(feet), maxOf(feet)))
     })
-    const nodes = nodesBetween(refName, start, end)
-    const loAt = pointAtBp(start, nodes, nodePositions, stranded)
-    const hiAt = pointAtBp(end, nodes, nodePositions, stranded)
+    // An inversion with an end past the window has its rail to the end of the
+    // drawing on that side. Stopping at the stub its link reaches, as one drawn
+    // whole stops at its end, it read as an inversion of what lies between: 30
+    // of 916 kb at human chr17:45.54-45.60 Mb, zoomed out to fit a tall loop
+    const all = backboneOf(refName)
+    const window = windowOf(refName)
+    const outAtStart = window !== undefined && start < window.start
+    const outAtEnd = window !== undefined && end > window.end
+    const from = outAtStart ? all[0]!.stable.start : start
+    const last = all.at(-1)
+    const to = outAtEnd && last ? last.stable.start + last.length : end
+    const nodes = nodesBetween(refName, from, to)
+    const loAt = pointAtBp(from, nodes, nodePositions, stranded)
+    const hiAt = pointAtBp(to, nodes, nodePositions, stranded)
     if (drawn.length === 0 || !loAt || !hiAt) {
       return []
     }
@@ -749,7 +775,10 @@ function liftTurns(
             loAt,
             hiAt,
             links: drawn,
-            skips,
+            // what it skips beside an end past the window is past it too
+            skips: skips.filter(skip =>
+              skip.end <= start ? !outAtStart : !outAtEnd,
+            ),
             // half the band under the stretch: its widest node, or the lit
             // walks' lanes where they are wider
             bandHalf:

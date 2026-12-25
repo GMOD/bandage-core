@@ -624,12 +624,12 @@ test('a rail that shows less than its whole stretch is named over the part in vi
 })
 
 test.each([
-  ['its start', 2_130_000, 2_330_000],
-  ['its end', 13_060_000, 13_260_000],
-  ['neither end', 7_000_000, 7_200_000],
+  ['its start', 2_130_000, 2_330_000, true, false],
+  ['its end', 13_060_000, 13_260_000, false, true],
+  ['neither end', 7_000_000, 7_200_000, false, false],
 ])(
-  'without walks, an inversion with %s in the window has its rail out to where the drawn reference stops',
-  async (_, start, end) => {
+  'without walks, an inversion with %s in the window has its rail on from there to the end of the drawing',
+  async (_, start, end, startIn, endIn) => {
     // In(2L)t on the hosted fly tier: b to d, 11 Mb, read backwards by one link
     // into it and one out of it. A cut clips the reference past its window to
     // stubs, and a far end of the inversion lay on the part clipped away
@@ -677,20 +677,25 @@ test.each([
       expect(whole).toBe(10_926_274)
       expect(drawn).toBeLessThan(201_000)
     }
-    // the nodes the inversion starts and ends on, one of them or both clipped
-    const whole = graph.nodes.map(({ id, stable, length, unclipped }) => ({
-      id,
-      clipped: unclipped !== undefined,
-      ...(unclipped ?? { start: stable!.start, length }),
-    }))
-    const first = whole.find(n => n.start === 2_230_297)!
-    const last = whole.find(n => n.start + n.length === 13_156_571)!
-    expect(first.clipped || last.clipped).toBe(true)
+    // an end in the window is where the reference has it, and one past it is the
+    // end of the drawing, past the stub its link reaches
     const xs = rails[0]!.curves.flatMap(c => [c.x0, c.x1])
-    const offPx = (x: number, node: { id: string }, at: 0 | -1) =>
-      Math.abs(x - result.nodePositions[node.id]!.at(at)!.x) * fit.scale
-    expect(offPx(minOf(xs), first, 0)).toBeLessThan(2)
-    expect(offPx(maxOf(xs), last, -1)).toBeLessThan(2)
+    const reference = graph.nodes
+      .map(({ id, stable, length }) => ({
+        start: stable!.start,
+        end: stable!.start + length,
+        line: result.nodePositions[id]!,
+      }))
+      .toSorted((a, b) => a.start - b.start)
+    const lowest = startIn
+      ? reference.find(n => n.start === 2_230_297)!
+      : reference[0]!
+    const highest = endIn
+      ? reference.find(n => n.end === 13_156_571)!
+      : reference.at(-1)!
+    const offPx = (x: number, at: number) => Math.abs(x - at) * fit.scale
+    expect(offPx(minOf(xs), lowest.line[0]!.x)).toBeLessThan(2)
+    expect(offPx(maxOf(xs), highest.line.at(-1)!.x)).toBeLessThan(2)
   },
 )
 
