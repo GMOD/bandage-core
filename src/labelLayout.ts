@@ -142,6 +142,9 @@ const INK_COST: Record<InkCover, number> = {
   skip: UNFIT,
 }
 const LENGTH_DISPLACED_COST = 200
+// what the name of a gene on a loop pays to lie across the loop's own line,
+// which runs through its words
+const ON_LOOP_COST = 400
 const LEADER_GRAZE_PX = 2
 // how far inside the end of a gene's box its name's leader stops
 const LEADER_INSET_PX = 4
@@ -426,10 +429,11 @@ export function exonOutlinePieces(
   )
 }
 
-// A gene's label is its name alone: how much of it the drawing holds is a fact
-// of the cut, not of the gene, and goes in the hover (geneCoverageNote)
-export function geneLabelText({ name }: NamedGenePin) {
-  return name
+// A gene's label is its name, and on a site how many haplotypes have it there:
+// how much of it the drawing holds is a fact of the cut, not of the gene, and
+// goes in the hover (geneCoverageNote)
+export function geneLabelText({ name, note = '' }: NamedGenePin) {
+  return `${name}${note}`
 }
 
 // The name of each gene namedGenePins names, worded by geneLabelText, under its
@@ -439,7 +443,7 @@ export function geneLabelText({ name }: NamedGenePin) {
 // sideways, never further than its stack reaches, and is not drawn where it
 // finds no spot there or labelsWithRoom leaves it no room. It may cover the
 // gene's own stretch of reference only where no exon is outlined. It pays
-// INK_COST to cover links and threads, and its leader passes under no other
+// INK_COST to cover links and threads, or ON_LOOP_COST the loop it is on, and its leader passes under no other
 // name and crosses as few leaders as it can. A gene whose pin the pane does not
 // show is pinned where shownPin finds it, not `pinned` at its own, and one the
 // pane shows nothing of is not named.
@@ -493,7 +497,10 @@ export function geneLabelCandidates(
           otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
           exonUnder(box, () => false)
             ? UNFIT
-            : INK_COST[inkUnder(box, pin.gene.refName)],
+            : INK_COST[inkUnder(box, pin.gene.refName)] +
+              (pin.onSite && otherNodeUnder(box, () => false)
+                ? ON_LOOP_COST
+                : 0),
       }
     })
 }

@@ -3,6 +3,7 @@ import { pathOrigin } from '../pathAnchoring'
 import { compareIds } from '../util/canonicalOrder'
 import { liftedLabelOf } from '../walkLabels'
 import { heldOnOwnNodes } from './genePins'
+import { siteGeneNote } from './siteGenes'
 
 import type { GenePin } from './genePins'
 
@@ -33,8 +34,10 @@ export function nameable<T>(items: readonly T[], nameOf: (item: T) => string) {
 
 export interface NamedGenePin {
   pin: GenePin
-  // the chip's words before any note of how much of the gene is drawn
+  // the chip's words before any note
   name: string
+  // on a site's gene, how many haplotypes have it (siteGeneNote)
+  note?: string
 }
 
 const haplotypeOf = (refName: string) =>
@@ -164,8 +167,9 @@ export function copyNames(names: readonly string[]) {
  * it is held on its own nodes: the reference's name and the walk's own label on
  * the reference strip say what it is, and its hover names it. A gene only shown
  * haplotypes carry is named once, on the copy chosen by carriedBefore, with its
- * haplotype while any walk is lifted. Every other copy keeps its exons and its
- * hover, and no name.
+ * haplotype while any walk is lifted. A gene on a site's node (`onSite`) is
+ * named there, whatever else is named so, with how many haplotypes have it. Every other copy keeps its exons and
+ * its hover, and no name.
  *
  * @category Genes and variants
  */
@@ -173,7 +177,7 @@ export function namedGenePins(
   pins: readonly GenePin[],
   liftedWalks: readonly string[] = [],
   labels?: ReadonlyMap<string, string>,
-) {
+): NamedGenePin[] {
   const lifted = new Set(liftedWalks.map(name => pathOrigin(name).name))
   const onReference = new Set(
     pins.flatMap(pin =>
@@ -218,6 +222,7 @@ export function namedGenePins(
     const best = offReference.get(name)
     if (
       !pin.onReference &&
+      !pin.onSite &&
       !namedElsewhere.has(name) &&
       (!best || carriedBefore(pin, best))
     ) {
@@ -225,19 +230,26 @@ export function namedGenePins(
     }
   }
   return named.flatMap(pin =>
-    pin.onReference
-      ? [{ pin, name: copyNames([pin.gene.name, ...(copies.get(pin) ?? [])]) }]
-      : unnamed(pin)
-        ? []
-        : onLift(pin)
-          ? [{ pin, name: whose(pin, labels) }]
-          : offReference.get(pin.gene.name) === pin
-            ? [
-                {
-                  pin,
-                  name: lifted.size > 0 ? whose(pin, labels) : pin.gene.name,
-                },
-              ]
-            : [],
+    pin.onSite
+      ? [{ pin, name: pin.gene.name, note: siteGeneNote(pin.onSite) }]
+      : pin.onReference
+        ? [
+            {
+              pin,
+              name: copyNames([pin.gene.name, ...(copies.get(pin) ?? [])]),
+            },
+          ]
+        : unnamed(pin)
+          ? []
+          : onLift(pin)
+            ? [{ pin, name: whose(pin, labels) }]
+            : offReference.get(pin.gene.name) === pin
+              ? [
+                  {
+                    pin,
+                    name: lifted.size > 0 ? whose(pin, labels) : pin.gene.name,
+                  },
+                ]
+              : [],
   )
 }

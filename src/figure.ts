@@ -17,6 +17,7 @@ import {
 } from './genes/exonOutline'
 import { geneColors } from './genes/geneColor'
 import { genePins } from './genes/genePins'
+import { siteGenePins } from './genes/siteGenes'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { graphSpecOf } from './grammar/read'
 import { drawnMarks, graphKey, walkKeyEntry } from './graphKey'
@@ -82,6 +83,7 @@ import { liftedLabelsOf } from './walkLabels'
 
 import type { KeyedAbridged } from './abridgedKey'
 import type { GeneModel, GenePin } from './genes/genePins'
+import type { SiteGene } from './genes/siteGenes'
 import type { GraphSpec } from './grammar/spec'
 import type { GraphKeyEntry, GraphKeySection, GraphKeySwatch } from './graphKey'
 import type { LabelLayout } from './labelLayout'
@@ -125,6 +127,10 @@ export interface FigureOptions {
   // nodes that carry their exons and named under them, as the host read
   // them from the spec's genes.data
   genes?: GeneModel[]
+  // the genes some haplotypes have on their own sequence off the reference, by
+  // the node of its site (siteGenes), already cut to genes.data.names: a site
+  // may name C4 what the names list as C4A
+  siteGenes?: ReadonlyMap<string, readonly SiteGene[]>
   // the walk rows a host draws, after its repeat pick and sample filter, for a
   // walk-rows layout; the figure draws their bars, readouts and key in place
   // of nodes
@@ -555,10 +561,21 @@ export function figureSvg(
       ? specWalkStrip(o.whole ?? graph, spec, region, genes)
       : undefined)
   const stripGenes = genesShown ? strip?.rowGenes : undefined
+  const sites = genesShown ? o.siteGenes : undefined
   const pins: GenePin[] =
-    genes.length && !layout.tubeMap && !rows
+    (genes.length || sites?.size) && !layout.tubeMap && !rows
       ? outlinedCopies(
-          genePins(graph, genes, layout.nodePositions, layout.stranded),
+          [
+            ...genePins(graph, genes, layout.nodePositions, layout.stranded),
+            ...(sites
+              ? siteGenePins(
+                  graph.nodes,
+                  sites,
+                  layout.nodePositions,
+                  spec.genes?.data?.names ? undefined : o.genes,
+                )
+              : []),
+          ],
           spec.genes?.copies,
         )
       : []

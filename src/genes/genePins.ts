@@ -64,6 +64,17 @@ export interface GenePin {
   walkedOver?: ReadonlyMap<string, number>
   // whether the gene lies on the reference's own sequence
   onReference: boolean
+  // set on a gene its carriers' annotation puts on a site's node (siteGenes.ts),
+  // which is named there whatever the reference carries: how many haplotypes
+  // the site has, and where the drawing tells, how many of them have more
+  // copies of the gene than the reference, or that the reference lacks it.
+  // `unsure` where half of the annotations read or fewer have it
+  onSite?: {
+    haplotypes: number
+    extra?: number
+    lacks?: true
+    unsure?: true
+  }
   // how many of the graph's walks step any node the gene lies over
   walks: number
 }

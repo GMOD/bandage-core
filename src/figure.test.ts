@@ -6,6 +6,7 @@ import { figureSvg } from './figure'
 import { figureData } from './figureData'
 import { figureScene } from './figureScene'
 import { EXON_COLOR } from './genes/exonOutline'
+import { siteGenes as genesOnSites } from './genes/siteGenes'
 import { gfaGraph } from './gfa/gfaTables'
 import { tubeMapLayout } from './layout/tubeMapLayout'
 import { walkRows } from './layout/walkRows'
@@ -306,6 +307,53 @@ test('genes outline their exons, are named under their pins and keyed', () => {
   expect(figureSvg(graph, layout, { spec: { width: 600 } })).not.toContain(
     '>exon<',
   )
+})
+
+test("a site's genes are drawn on its node, named and keyed with no gene on the reference read", () => {
+  const exons = [
+    { start: 1, end: 2 },
+    { start: 4, end: 5 },
+  ]
+  const siteGenes = genesOnSites(
+    new Map([
+      [
+        'a1+',
+        [
+          {
+            carrier: { path: 'alt#1#chr', start: 0, bp: 6 },
+            genes: [
+              {
+                name: 'GSTT1',
+                refName: 'chr',
+                start: 1,
+                end: 5,
+                strand: 1,
+                exons,
+              },
+            ],
+          },
+        ],
+      ],
+    ]),
+  )
+  const spec: GraphSpec = { width: 600 }
+  const svg = figureSvg(graph, layout, { spec, siteGenes })
+  expect(svg).toContain('mask="url(#exons0)"')
+  expect(svg).toMatch(
+    /<tspan font-style="italic" font-weight="600">GSTT1<\/tspan>, \d+ hap\./,
+  )
+  expect(svg).toContain('>exon</text>')
+  expect(svg).toContain('loops: genes, may miss some')
+  expect(figureData(graph, layout, { spec, siteGenes }).pins.gene).toEqual([
+    'GSTT1',
+  ])
+  const hidden = { ...spec, genes: { show: false } }
+  expect(figureSvg(graph, layout, { spec: hidden, siteGenes })).toBe(
+    figureSvg(graph, layout, { spec: hidden }),
+  )
+  expect(
+    figureData(graph, layout, { spec: hidden, siteGenes }).pins.gene,
+  ).toEqual([])
 })
 
 test('a walk-rows key too wide for the figure wraps entry by entry', () => {

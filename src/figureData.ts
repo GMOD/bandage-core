@@ -17,6 +17,7 @@ import {
 import { geneColors } from './genes/geneColor'
 import { namedGenePins } from './genes/geneNames'
 import { genePins } from './genes/genePins'
+import { siteGenePins } from './genes/siteGenes'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import {
   LINK_ACCESSORS,
@@ -104,7 +105,7 @@ import type { LiftedWalk, WalkLift } from './walkHighlight'
 
 export type FigureDataOptions = Pick<
   FigureOptions,
-  'spec' | 'genes' | 'abridged'
+  'spec' | 'genes' | 'siteGenes' | 'abridged'
 >
 
 type Columns<T> = { [K in keyof T]: T[K][] }
@@ -777,12 +778,24 @@ export function figureData(
   const exonRows: Omit<ExonRow, 'panel' | 'inner'>[] = []
   const genes = shownGenes(o.genes, spec)
   const colors = geneColors(spec, !!lift || !!facets)
-  const pinned = genes.length
-    ? outlinedCopies(
-        genePins(graph, genes, layout.nodePositions, layout.stranded),
-        spec.genes?.copies,
-      )
-    : []
+  const sites = spec.genes?.show === false ? undefined : o.siteGenes
+  const pinned =
+    genes.length || sites?.size
+      ? outlinedCopies(
+          [
+            ...genePins(graph, genes, layout.nodePositions, layout.stranded),
+            ...(sites
+              ? siteGenePins(
+                  graph.nodes,
+                  sites,
+                  layout.nodePositions,
+                  spec.genes?.data?.names ? undefined : o.genes,
+                )
+              : []),
+          ],
+          spec.genes?.copies,
+        )
+      : []
   const names = new Map(
     namedGenePins(
       pinned,

@@ -15,7 +15,8 @@ import type { SiteCarrier } from './types'
 export type OwnRows = Pick<
   DepartureTable,
   'names' | 'hapStarts' | 'ownBp' | 'missingBp' | 'leavePos' | 'rejoinPos'
->
+> &
+  Partial<Pick<DepartureTable, 'leaveReversed' | 'rejoinReversed'>>
 
 const siteKey = (a: number, b: number) => `${Math.min(a, b)}:${Math.max(a, b)}`
 
@@ -28,7 +29,14 @@ export function carriersBySite(rows: OwnRows) {
     if (rows.missingBp[k] === 0 && bp > 0) {
       const key = siteKey(rows.leavePos[k]!, rows.rejoinPos[k]!)
       const held = bySite.get(key) ?? []
-      held.push({ path, start: rows.hapStarts[k]!, bp })
+      held.push({
+        path,
+        start: rows.hapStarts[k]!,
+        bp,
+        ...(rows.leaveReversed?.[k] && rows.rejoinReversed?.[k]
+          ? { reversed: true as const }
+          : {}),
+      })
       bySite.set(key, held)
     }
   })

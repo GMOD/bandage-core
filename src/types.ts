@@ -134,6 +134,9 @@ export interface SiteCarrier {
   path: string
   start: number
   bp: number
+  // set where the walk runs against the reference there, so its contig reads
+  // the site from its far end
+  reversed?: true
 }
 
 export interface SiteLength {

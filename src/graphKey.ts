@@ -593,6 +593,9 @@ export interface GraphKeyOptions {
     ExonStretch,
     'gene' | 'onReference' | 'nodeId' | 'stretches'
   >[]
+  // set where a host reads the genes on sites off the reference (siteGenes), so
+  // the key has their line before they are read
+  siteGenes?: boolean
   // the genes' colours, geneColors' of the spec; gold outlines where absent
   geneColors?: GeneColors
   // where the genes came from, named after their outline's entry
@@ -802,6 +805,20 @@ function genesNamedUnder(
     : under === ''
       ? {}
       : { under }
+}
+
+// What a still picture needs said of the genes on sites off the reference: which
+// are drawn, and that a site without one is not thereby shown to have none
+function siteGeneEntry(pins: readonly GenePin[]): GraphKeyEntry {
+  const onSites = pins.filter(pin => pin.onSite)
+  const genes =
+    onSites.length === 0 || onSites.some(pin => pin.gene.coding?.length)
+      ? 'coding genes'
+      : 'genes'
+  return {
+    key: 'site-genes',
+    text: `loops: ${genes}, may miss some`,
+  }
 }
 
 // The gene marks' rows, `onReference` whether each gene drawn lies on the
@@ -2456,12 +2473,18 @@ export function graphKey(
       group: 'Marks',
       entries:
         marked.size > 0
-          ? geneEntries(
-              marked,
-              o.genesFrom ? `${outlined}, from ${o.genesFrom}` : outlined,
-              o.geneColors,
-              genesNamedUnder(o.genesNamed, o.medium),
-            )
+          ? [
+              ...geneEntries(
+                marked,
+                o.genesFrom ? `${outlined}, from ${o.genesFrom}` : outlined,
+                o.geneColors,
+                genesNamedUnder(o.genesNamed, o.medium),
+              ),
+              ...(!compact &&
+              (o.siteGenes || o.genePins?.some(pin => pin.onSite))
+                ? [siteGeneEntry(o.genePins ?? [])]
+                : []),
+            ]
           : [],
     },
     {

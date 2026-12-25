@@ -578,6 +578,8 @@ export { geneColors } from './genes/geneColor'
 export type { GeneColors } from './genes/geneColor'
 export { genePins } from './genes/genePins'
 export { genesOverNode, hasGeneSymbol, namedGenePins } from './genes/geneNames'
+export { siteGenePins, siteGenes } from './genes/siteGenes'
+export type { SiteGene, SiteGeneRead } from './genes/siteGenes'
 export type { NamedGenePin } from './genes/geneNames'
 export type { GeneModel, GenePin } from './genes/genePins'
 export {
