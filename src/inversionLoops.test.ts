@@ -243,6 +243,56 @@ test.each([
   },
 )
 
+test.each([
+  [
+    'anchored',
+    { mode: 'anchored' },
+    { a: 50, b: 31, c: 17, d: 86 },
+    '>a>b>c>d',
+    { H1: '>a>c>b>d', H2: '>a>d', H3: '>a>b>d' },
+    48,
+  ],
+  [
+    'fmmm',
+    { mode: 'force', engine: 'fmmm' },
+    { a: 38, b: 12, c: 35, d: 43, e: 27, f: 57 },
+    '>a>b>c>d>e>f',
+    { H1: '>a>e>b>c>d>f', H2: '>a>b>e>f', H3: '>a>e>b>f', H4: '>a>e>b>c>f' },
+    70,
+  ],
+] as const)(
+  'a swap’s name leaves the length of a deletion beside it under %s',
+  async (_, layout, kb, reference, walks, deleted) => {
+    const lengths: Record<string, number> = kb
+    const walked = { REF: reference, ...walks }
+    const steps = (walk: string) => walk.slice(1).split('>')
+    const links = new Set(
+      Object.values(walked).flatMap(walk =>
+        steps(walk).flatMap((to, i, all) => (i ? [`${all[i - 1]} ${to}`] : [])),
+      ),
+    )
+    const lines = [
+      ...Object.entries(lengths).map(
+        ([n, l]) => `S\t${n}\t*\tLN:i:${l * 1000}`,
+      ),
+      ...[...links].map(l => `L\t${l.replace(' ', '\t+\t')}\t+\t0M`),
+      ...Object.entries(walked).map(([name, walk]) => {
+        const bp = steps(walk).reduce((sum, n) => sum + lengths[n]! * 1000, 0)
+        return `W\t${name}\t${name === 'REF' ? 0 : 1}\tchr1\t0\t${bp}\t${walk}`
+      }),
+    ]
+    const spec = { ...pane, layout }
+    const { graph, layout: laid } = await laidOutGraph(
+      lines.join('\n'),
+      'g',
+      spec,
+    )
+    const svg = figureSvg(graph, laid, { spec })
+    expect(svg).toContain(`>${deleted} kb<`)
+    expect(svg).toContain('two blocks in swapped order')
+  },
+)
+
 test('two swapped blocks laid straight are no loop, though they meet each other', async () => {
   for (const [mode, loops] of [
     ['anchored', 0],

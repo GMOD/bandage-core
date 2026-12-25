@@ -4,13 +4,12 @@ import { foldedSitesOf } from './foldedSites'
 import { referenceOf, walkPathName } from './gfa/graphTables'
 import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
-import { pathOrigin } from './pathAnchoring'
+import { haplotypeOf, pathOrigin } from './pathAnchoring'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import {
   breaksInside,
   foldedEndKind,
   foldedGraph,
-  haplotypeOf,
   JOINS,
   missingAround,
   recordJoin,

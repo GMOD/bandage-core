@@ -1,5 +1,10 @@
 import { REFERENCE_RANK, isAnchored, isBackbone } from './anchoredNodes'
-import { panSNMatchesPrefix, panSNSample } from './pansn'
+import {
+  panSNFields,
+  panSNHaplotype,
+  panSNMatchesPrefix,
+  panSNSample,
+} from './pansn'
 import { PathVisitsBuilder } from './pathVisits'
 import { wellKnownSample } from './reference.ts'
 import { groupBy } from './util/groups'
@@ -642,4 +647,15 @@ export function placeOnReference(
     outward(origin, 1)
     outward(origin, -1)
   }
+}
+
+// The haplotype a walk record is of: `sample#hap` of a PanSN name, its
+// haplotype a number or a word, as in `HG002#mat#chr1`, else the name less any
+// range, so the pieces of one haplotype count once
+export const haplotypeOf = (name: string) => {
+  const origin = pathOrigin(name).name
+  const fields = panSNFields(origin)
+  return fields
+    ? `${fields.sample}#${fields.haplotype}`
+    : (panSNHaplotype(origin) ?? origin)
 }

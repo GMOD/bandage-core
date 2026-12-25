@@ -13,8 +13,8 @@ import { linkKey } from './gfa/linkKey'
 import { END_KINDS } from './gfa/walkRuns'
 import { groupDigits } from './graphLabels'
 import { referenceWalkName } from './layout/walkRowRuns'
-import { panSNContig, panSNFields, panSNHaplotype } from './pansn'
-import { pathOrigin, walkOriginName } from './pathAnchoring'
+import { panSNContig, panSNFields } from './pansn'
+import { haplotypeOf, pathOrigin, walkOriginName } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import { carriersBySite, siteCarriers } from './siteCarriers'
@@ -146,17 +146,6 @@ export function recordSteps(graph: Graph, walked: readonly GraphPath[]) {
       }),
     )
   return steps?.every(stepped) ? steps : undefined
-}
-
-// The haplotype a walk record is of: `sample#hap` of a PanSN name, its
-// haplotype a number or a word, as in `HG002#mat#chr1`, else the name less any
-// range, so the pieces of one haplotype count once
-export const haplotypeOf = (name: string) => {
-  const origin = pathOrigin(name).name
-  const fields = panSNFields(origin)
-  return fields
-    ? `${fields.sample}#${fields.haplotype}`
-    : (panSNHaplotype(origin) ?? origin)
 }
 
 // A haplotype as a hover or key names it: `sample#hap`, and the sample alone

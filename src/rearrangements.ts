@@ -2,6 +2,7 @@ import { bpLabel } from '@jbrowse/graph-fold'
 
 import { footBp, isBackbone, readsAsReference } from './anchoredNodes'
 import { haplotypesNamed, linkHaplotypes } from './nodeWidths'
+import { haplotypeOf } from './pathAnchoring'
 import { rereadSites } from './rereadSites'
 import { breakpointBp, turnedBetween } from './turnedStretches'
 import { groupBy, pushTo } from './util/groups'
@@ -616,7 +617,12 @@ export function withWalkedSwaps(graph: Graph): Graph {
   }
   const haplotypesOf = (walks: ReadonlySet<GraphPath>) =>
     graph.threadFold
-      ? [...walks].reduce((sum, path) => sum + (path.count ?? 1), 0)
+      ? // each once, where threads of two of its walks both read them so
+        new Set(
+          [...walks].flatMap(({ name, members }) =>
+            (members ?? [name]).map(haplotypeOf),
+          ),
+        ).size
       : haplotypesNamed(
           [...walks].map(path => path.name),
           graph,

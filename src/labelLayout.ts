@@ -1235,15 +1235,10 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   ]
   // a swap's name has few places, so it is placed before any other: a gene's
   // name then sees which places are left for a rail's beside it, as at
-  // arabidopsis Chr1:19.6 Mb, where TOR took the only one. It leaves the length
-  // of an arch others take, which lack its block, the place that is written at
-  const deletionsToo = swappedSkips.filter(
-    edge => m.graph?.edges[edge]?.swapped?.shared,
-  )
+  // arabidopsis Chr1:19.6 Mb, where TOR took the only one. It leaves a deletion
+  // the place its length is written at, on the swap's own arches or beside them
   const hidesDeletion = displacedLengths(
-    lengthsShown.filter(
-      c => skips.has(c) && deletionsToo.some(edge => c.own({ edge })),
-    ),
+    lengthsShown.filter(c => skips.has(c)),
     take,
     lengths.under,
   )

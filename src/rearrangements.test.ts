@@ -412,6 +412,29 @@ describe('with walks', () => {
     ])
   })
 
+  test('two contigs of one haplotype that both read them so count once in a fold too', () => {
+    const graph = loadGraph(
+      [
+        ref('a', 0, 20_000),
+        ref('A', 20_000, 30_000),
+        ref('B', 50_000, 50_000),
+        ref('z', 100_000, 20_000),
+        ...['a B', 'B A', 'A z', 'a A', 'A B', 'B z'].map(
+          l => `L\t${l.replace(' ', '\t+\t')}\t+\t0M`,
+        ),
+        'W\tGRCh38\t0\tchr1\t0\t120000\t>a>A>B>z',
+        'W\tHG1\t1\tc1\t0\t*\t>a>B>A>z',
+        'W\tHG1\t1\tc2\t0\t*\t<z<A<B<a',
+        'W\tHG2\t1\tc1\t0\t*\t>a>B>z',
+      ].join('\n'),
+      'toy',
+      { referencePath: 'GRCh38#0#chr1' },
+    )
+    const both = ['a+ B+ 1 shared', 'A+ z+ 1']
+    expect(links(withWalkedSwaps(graph))).toEqual(both)
+    expect(links(foldedCut(graph, 1000).graph)).toEqual(both)
+  })
+
   test('at two breakpoints a few bases apart, each link counts the walks on it', () => {
     // p is the last 50 bp before A: five leave after it, one before it, where
     // three more leave and lack A
