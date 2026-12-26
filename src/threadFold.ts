@@ -721,7 +721,7 @@ export function threadFoldInput(
     reference,
     belowBp,
   )
-  const stepped = stepReferenceGaps(
+  const overGaps = stepReferenceGaps(
     records.map(record => record.steps),
     ends ??
       foldEnds(
@@ -776,7 +776,7 @@ export function threadFoldInput(
                 drawn,
                 belowBp,
               ),
-              sequence: stepped[at]!,
+              sequence: overGaps[at]!,
               ...(at === 0
                 ? {
                     indexOfFirstBase:
