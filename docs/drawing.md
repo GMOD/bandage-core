@@ -716,9 +716,11 @@ the graph does not say. Where none lacks it, the label says how much they have:
 their own there, `skips 707 kb, has it elsewhere, adds 3.8 kb, 1 haplotype`. Of
 what a haplotype has and what it lacks, the lesser is left unsaid where it is
 under the fold's threshold. It reads `skips 413 kb, 1 haplotype` where the read
-holds one side of the skip, or the contig runs opposite ways at its two sides,
-as beside an inversion. A haplotype that has another copy of the stretch, which
-no walk places there, still lacks it at the place.
+holds one side of the skip, or ends within the skip's length of it with more of
+the reference to come, as a copy set down there would not be seen, or where the
+contig runs opposite ways at its two sides, as beside an inversion. A haplotype
+that has another copy of the stretch, which no walk places there, still lacks it
+at the place.
 
 A hover finds the events with `nodeEventLines`, the labels of the events a node
 is drawn for, and `linkEventLines`, those of a link, the skip a deletion's
