@@ -363,15 +363,16 @@ test('the links into and out of the inversion share one rail over the stretch re
   expect(keyRows).toContain('skips')
 })
 
-test('the inversion is named over its rail with how many of the haplotypes shown carry it, and by the word alone where the fold reports no inversion for it', async () => {
+test('the inversion is named over its rail with its length and how many of the haplotypes shown carry it, and by the word alone where the fold reports no inversion for it', async () => {
   const { graph, labels, bandY, batch } = await drawnFold(
     hostedTables(NAME).tables,
     'GRCh38#0#chr17',
     200_000,
   )
   const named = labels.sizes.filter(l => l.text.startsWith('inversion'))
-  // the fixture shows HG01123#1 alone beside GRCh38
-  expect(named.map(l => l.text)).toEqual(['inversion, 1 of 1 hap.'])
+  // the fixture shows HG01123#1 alone beside GRCh38, and it reads
+  // 45,578,419-46,444,470 reversed
+  expect(named.map(l => l.text)).toEqual(['inversion, 866 kb, 1 of 1 hap.'])
   expect(named[0]!.y).toBeLessThan(bandY)
   expect(
     graph.edges
@@ -712,7 +713,7 @@ describe.each([
         ]),
         folds,
       ),
-    ).toEqual(['inversion'])
+    ).toEqual(['inversion, 8 kb'])
   })
 })
 
@@ -724,7 +725,7 @@ test.each(['a b -d | -c e', 'a b | -d -c e'])(
         contigsOver(REFERENCE, ['a b -d -c e', 'a b -d -c e', broken]),
         true,
       ),
-    ).toEqual([expect.stringMatching(/^inversion, 3 /)])
+    ).toEqual([expect.stringMatching(/^inversion, 12 kb, 3 /)])
   },
 )
 
