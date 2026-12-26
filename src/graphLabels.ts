@@ -1696,8 +1696,8 @@ export function inversionLabelCandidates({
         line.y > y1 - 2 &&
         line.y < y1 + ARCH_NAMED_PX,
     )
-    const nearest = Math.min(...under.map(line => line.y))
-    return under.every(line => line.links === links || line.y > nearest + 1)
+    const own = under.find(line => line.links === links)
+    return under.every(line => line === own || (own && line.y > own.y + 1))
   }
   const candidates: SizeLabelCandidate[] = []
   for (const links of rails.values()) {
@@ -1770,8 +1770,11 @@ export function inversionLabelCandidates({
         : across !== undefined && across >= carrying
           ? inversionLabelText(carrying, across)
           : inversionCarriedText(carrying)
-    const stretch = links.flatMap(edge => stretchBp?.get(edge) ?? [])[0]
-    const bp = counts ? stretch : undefined
+    const stretches = new Set(links.flatMap(edge => stretchBp?.get(edge) ?? []))
+    const [stretch] = stretches
+    // two short inversions drawn on one spot, as two of 57 and 74 kb over 9.5 Mb
+    // of chr7, have no one length
+    const bp = counts && stretches.size === 1 ? stretch : undefined
     const sized =
       bp === undefined ? INVERSION_LABEL : `${INVERSION_LABEL}, ${formatBp(bp)}`
     const text = counted.replace(INVERSION_LABEL, sized)
