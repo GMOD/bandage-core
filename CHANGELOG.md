@@ -1,3 +1,45 @@
+## [40.3.0](https://github.com/GMOD/bandage-core/compare/v40.2.0...v40.3.0) (2026-12-26)
+
+### Bug Fixes
+
+- Reference is said to be deleted only for the haplotypes that lack it at the place. One with another walk on the stretch, on its contig or another, skips it and has it elsewhere, one with a piece of its own of the same size beside it has as much there, and one whose contig runs opposite ways at the two sides, or of which the read holds one side, skips it. Dog Sonar#1 was said to have a 413 kb deletion at chr26:25,858,085 with 388 kb of it on its contig's other pass, and 109 human haplotypes with two C4 genes one of 32.7 kb, their second copy set down 12 kb before it ([41526c2](https://github.com/GMOD/bandage-core/commit/41526c26a22f0fbcd4ea487082d8474dbfcf698f))
+
+  The key says of haplotypes that break off that some of each is left out, in place of what the graph lacks.
+- A bubble where no allele's length is known, the reference's having a gap too, is labelled `unknown length`, as the next gfa-to-tabix writes them. It would have read `NaN bp`. The gap is said to be in an assembly, not the assembly, since it can be the reference's ([da3273d](https://github.com/GMOD/bandage-core/commit/da3273d4fe6b85a8172d33865f3e7c06719ebdf6))
+- A haplotype is no longer said to lack a gap in the reference, or to have something in place of one. Human chr10:47.78 Mb said 47.4 kb in place of 90 kb for 459 haplotypes, where GRCh38 has 90 kb of N ([ae39b30](https://github.com/GMOD/bandage-core/commit/ae39b30d2f21f03c0febfa8c85610dcb667f4489))
+
+  foldThreadRuns takes the reference's runs of N, `referenceGaps`, as @gmod/gfa-tabix does. A walk that skips reference at
+  least half N, with less sequence of its own there, is drawn on the reference and nothing is said of it, and so is one
+  whose known bases come to less than the fold draws. It is the rule of gfa-to-tabix fold --drop-n-skips.
+
+  Beside an inversion the stretch outside it grows over the gap, where the window holds both sides of the inversion.
+  Mouse chrX:168.86 Mb said "skips 50 kb" beside one.
+
+  foldThreads and foldedCut take the same list, so a window folds alike from its runs and from its cut. With `unread` a skip is
+  said to be one and not a deletion, since nobody knows whether the reference is N there.
+- Reference is said to be deleted only where the read reaches the skip's own length to each side of it, or the reference ends there. A copy set down beside a skip was missed where the read stopped before it: at C4 a read of chr6:31,990,000-32,035,000 said 155 haplotypes lack 32.7 kb that 46 lack, and says now that 155 skip it ([541e370](https://github.com/GMOD/bandage-core/commit/541e3700d96789e0643f38e0c370529d738107ef))
+
+### Chores
+
+- The known variants are read from gfa-to-tabix's core-next branch where it has one, as the plugin and panbandage are ([53edf30](https://github.com/GMOD/bandage-core/commit/53edf300192a3e9b7810178c3f6b5a820aa83eaf))
+
+### Features
+
+- An arrowhead is drawn only on a link that goes back along the reference or turns strand, straight or through an unbranched chain off it. A head was drawn wherever one fit, so of two insertions a small one had a head and a 48 kb one none. The links the reference's own walk takes back through a repeat are not marked: 0 of LPA's 5,195 and 32 of C4's 4,501 are. A head is drawn at any zoom, shrunk on a short link, one for all that end within 24 px, and keyed "link goes back or turns strand". `links.arrows.show: false` draws none, and `links.arrows.every` one on every link with room, as a graph with no reference has. `links` is named as a fallback under a tube map and walk rows, which draw none ([5ee23c3](https://github.com/GMOD/bandage-core/commit/5ee23c34f8afdd7766265285a31acf83eafabbbf))
+
+### Other Changes
+
+- Steps are pushed one at a time, as a window of a base-level graph has more than a call takes arguments ([f2a668d](https://github.com/GMOD/bandage-core/commit/f2a668d40904f8ba58d503d71075e0e7de2b6d00))
+- An inversion says how long it is, as a deletion does: "inversion, 3.7 Mb". It said so only where part of it was out of view, and chrY's, 8p23.1's and 17q21.31's said "inversion" and no more ([803ddf7](https://github.com/GMOD/bandage-core/commit/803ddf7da4b8064adda57159ce63e7caf60a2c81))
+- The length of an inversion stands only where its own arrow is the nearest under it, and the inversions gate asks for it wherever no other overlaps ([d872c99](https://github.com/GMOD/bandage-core/commit/d872c9999c65077780df9b9a1ed072e64d4e6e49))
+
+  At human chr16:70-74 Mb "inversion, 16.6 kb" stood past the end of an arrow of 4.3 Mb.
+- Two inversions drawn on one spot give no length, and no spread over a rail's lines ([8c7a1d0](https://github.com/GMOD/bandage-core/commit/8c7a1d08dd57c3e2ad8d7ce78c23964c65d762b0))
+- An inversion gives its length where both its links are drawn: a turn with no link back, as one of 57 kb in human chr7:69 Mb, says where one end is and no more ([8c339fe](https://github.com/GMOD/bandage-core/commit/8c339feca41fc3de697efa2f5cbe4083664cd040))
+- The fold's tests hold the length an inversion states: 866 kb at 17q21.31, where HG01123#1 reads GRCh38 45,578,419-46,444,470 reversed, and 8 and 12 kb on the graphs made by hand ([6b94cbb](https://github.com/GMOD/bandage-core/commit/6b94cbb4a491eb53921757131a8734866861067b))
+- The hosted HLA class II cut starts 6.6 kb before a deletion of 24 kb, so its label says skips ([cad49fd](https://github.com/GMOD/bandage-core/commit/cad49fd3d780fb32e95a6bc04af5bc0a0fede0dc))
+- An inversion gives its length only where a haplotype reads the whole stretch backwards. At dog chr15:17.12 Mb the label said 25.5 kb, where 22 dogs read 15.8 kb of it so and have a piece of their own in place of the rest ([9fbf2a7](https://github.com/GMOD/bandage-core/commit/9fbf2a79f012629b28431b18cc154f02e36e74a4))
+
 ## [40.2.0](https://github.com/GMOD/bandage-core/compare/v40.1.6...v40.2.0) (2026-12-26)
 
 ### Bug Fixes
