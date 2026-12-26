@@ -1,3 +1,19 @@
+## [40.2.0](https://github.com/GMOD/bandage-core/compare/v40.1.6...v40.2.0) (2026-12-26)
+
+### Bug Fixes
+
+- A gene on a site named AMY1 is a copy of the reference's AMY1A, AMY1B and AMY1C, as in a file that names copies by their bases and gives the name they share to one it cannot tell. Its label had read as of a gene the reference lacks ([5b48878](https://github.com/GMOD/bandage-core/commit/5b48878fa53456c180ee6232f5b521f767e4e18e))
+
+### Chores
+
+- Each push draws the variants we know on the live files, the true ones and the false ones we once drew. 40.1.5 drew a 90.7 Mb deletion in mouse and nothing here saw it ([744e2b3](https://github.com/GMOD/bandage-core/commit/744e2b3e34a57308befe21114b1e37a2fdb4986a))
+
+  The table and the check are gfa-to-tabix's, scripts/check-deletions/known-variants.tsv. It takes a minute.
+
+### Features
+
+- SiteGenes names the genes some haplotypes carry on their own sequence off the reference, from the annotation of a few of a site's carriers, and figureSvg and figureData draw them on its node with how many haplotypes it has: GSTT1, 215 hap. on the 54 kb insertion GRCh38 lacks. Where the reference has the gene too, the label says in how many of them it is an extra copy: 2 of 86 at GSTM1, where the other 84 skip the reference's, and 10 of 106 at C4. A gene is given where more than half of the carriers read have three quarters of it there, with a question mark where fewer do, and not where their annotations put different genes in one place ([915e78e](https://github.com/GMOD/bandage-core/commit/915e78e3a821687547fb4fb350109aa66e799d39))
+
 ## [40.1.6](https://github.com/GMOD/bandage-core/compare/v40.1.5...v40.1.6) (2026-12-25)
 
 ### Bug Fixes
