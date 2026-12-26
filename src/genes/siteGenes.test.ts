@@ -249,6 +249,43 @@ test("a site's gene is named on its node though the reference carries it", () =>
   ])
 })
 
+test('several copies of a gene on one site are named once, and with no count where none is asked', () => {
+  const nodes = [
+    {
+      id: 'ins:1+',
+      name: 'ins:1',
+      length: 10_000,
+      depth: 1,
+      walkedBy: ['A#1'],
+    },
+  ]
+  const line = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+  ]
+  const bySite = at([
+    read('A#1', [gene('HPR', 1000, 2000), gene('HPR', 5000, 6000)]),
+  ])
+  const labelled = (sites: typeof bySite, counted?: boolean) =>
+    namedGenePins(
+      siteGenePins(
+        nodes,
+        new Map([['ins:1+', sites]]),
+        { 'ins:1+': line },
+        undefined,
+        counted,
+      ),
+    ).map(({ name, note, pin }) => [name, note, pin.at.x])
+  expect(labelled(bySite)).toEqual([['HPR', ', 1 hap., may not be extra', 5]])
+  expect(labelled(bySite, false)).toEqual([['HPR', '', 5]])
+  expect(
+    labelled(
+      bySite.map(held => ({ ...held, unsure: true as const })),
+      false,
+    ),
+  ).toEqual([['HPR', '?', 5]])
+})
+
 // The reference 0-60 kb in three nodes, whose middle one holds a gene over
 // 22-28 kb, and a 10 kb insertion at 50 kb. `skip` walk the insertion and not the
 // middle node, `keep` walk both

@@ -17,6 +17,7 @@ import { resolvedSpecOf } from './resolve'
 import { NODE_FIELDS } from './spec'
 
 import type { GeneModel } from '../genes/genePins'
+import type { SiteGene } from '../genes/siteGenes'
 import type { GraphTables } from '../gfa/graphTables'
 import type { SpecPath } from './read'
 import type { GraphSpec } from './spec'
@@ -110,6 +111,8 @@ export interface Source {
   name: string
   graph: () => Promise<string | GraphTables>
   base: GraphSpec
+  // the genes a host read on loops, by node, which no spec names
+  siteGenes?: ReadonlyMap<string, readonly SiteGene[]>
 }
 
 export const sourceOf = (
@@ -156,6 +159,24 @@ export const sites = sourceOf('sites', () => Promise.resolve(SITES), {
   reference: 'ref#0#chr',
   region: 'chr:0-10000',
 })
+
+export const loopGenes: Source = {
+  ...sites,
+  name: 'loopGenes',
+  siteGenes: new Map([
+    [
+      'z+',
+      [
+        {
+          gene: { ...GENES[0]!, name: 'TOY2', refName: 'h8#1#chr' },
+          exons: [[0.2, 0.4]],
+          span: [0.2, 0.8],
+          held: 1,
+        },
+      ],
+    ],
+  ]),
+}
 
 export const revisit = sourceOf(
   'revisit',
@@ -268,6 +289,7 @@ export const SCENES = {
     sites,
     { ...sites.base, labels: { loops: { field: 'haplotype' } } },
   ],
+  loopGenes: [loopGenes, loopGenes.base],
   loopsBy_walk: [sites, loopsColouredBy('walk', 'haplotype')],
   loopsBy_sample: [sites, loopsColouredBy('sample', 'haplotype')],
   loopsBy_haplotype: [sites, loopsColouredBy('haplotype', 'walk')],
@@ -343,6 +365,7 @@ export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
   [/^facet\./, ['facets']],
   [/^layout\./, ['toy', 'stress', 'fmmm', 'hbb', 'tubes']],
   [/^labels\.loops\.max$/, ['loopNames']],
+  [/^labels\.carriers\./, ['loopGenes']],
   [
     /^labels\.loops\.encoding\./,
     ['loopNames', 'loopsBy_walk', 'loopsBy_sample', 'loopsBy_haplotype'],
@@ -643,6 +666,7 @@ export async function draw(source: Source, spec: GraphSpec) {
   const options = {
     ...inputs.options,
     ...(spec.frame === 'view' ? { view: VIEW } : {}),
+    siteGenes: source.siteGenes,
   }
   const svg = figureSvg(inputs.graph, inputs.layout, options).replace(
     /<metadata>.*?<\/metadata>/,

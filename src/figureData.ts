@@ -790,6 +790,7 @@ export function figureData(
                   sites,
                   layout.nodePositions,
                   spec.genes?.data?.names ? undefined : o.genes,
+                  spec.labels?.carriers?.show,
                 )
               : []),
           ],

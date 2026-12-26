@@ -547,6 +547,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
     lengths?: Shown
     repeats?: Shown
     shares?: Shown
+    carriers?: Shown
     loops?: Shown & {
       field?: RowField
       max?: number

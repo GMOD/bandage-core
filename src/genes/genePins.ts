@@ -68,9 +68,11 @@ export interface GenePin {
   // which is named there whatever the reference carries: how many haplotypes
   // the site has, and where the drawing tells, how many of them have more
   // copies of the gene than the reference, or that the reference lacks it.
-  // `unsure` where half of the annotations read or fewer have it
+  // `unsure` where half of the annotations read or fewer have it, and
+  // `uncounted` where its label is to state no number of haplotypes
   onSite?: {
     haplotypes: number
+    uncounted?: true
     extra?: number
     lacks?: true
     unsure?: true

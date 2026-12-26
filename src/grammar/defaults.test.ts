@@ -30,6 +30,7 @@ test('the defaults are what a figure drew when its spec said nothing', () => {
     lengths: { show: LABEL_DEFAULTS.nodeLengths },
     repeats: { show: false },
     shares: { show: false },
+    carriers: { show: true },
     loops: { show: true },
   })
   expect(GRAPH_DEFAULTS.legend.compact).toBe(false)
