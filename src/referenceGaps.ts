@@ -135,6 +135,8 @@ export function walkReferenceGaps(
   }
 }
 
+const nameOf = (step: string) => step.replace(/^-/, '')
+
 interface ReferenceStep {
   step: string
   start: number
@@ -165,7 +167,6 @@ export function stepReferenceGaps(
   if (gaps === 'unread' || gaps.length === 0) {
     return tracks
   }
-  const nameOf = (step: string) => step.replace(/^-/, '')
   const byName = new Map(reference.map(node => [nameOf(node.step), node]))
   const offsets = [0]
   const held: { start: number; end: number; against: number; off: string[] }[] =
@@ -244,12 +245,16 @@ export function stepReferenceGaps(
         k === offsets[p]
           ? lead[p]! > 0 && walked.leadBp[p] === 0
           : bpOf(off) > 0 && offBefore[k] === 0
-      out.push(
-        ...(skipsOff ? [] : off),
-        ...(against ? above : below),
-        ...stepsOf[k]!,
-        ...(against ? below : above),
-      )
+      for (const part of [
+        skipsOff ? [] : off,
+        against ? above : below,
+        stepsOf[k]!,
+        against ? below : above,
+      ]) {
+        for (const step of part) {
+          out.push(step)
+        }
+      }
     }
     return bpOf(tails[p]!) > 0 && walked.tailBp[p] === 0
       ? out

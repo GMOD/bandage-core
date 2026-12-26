@@ -53,15 +53,15 @@ function said(
     throw new Error(fold.reason)
   }
   const labels = fold.events.map(event => event.label)
-  if (ownBp === 0) {
-    // the cut of the same window says the same
-    const cut = foldThreads(
-      loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' }),
-      belowBp,
-      { referenceGaps },
-    )
-    expect(cut.folded && cut.events.map(event => event.label)).toEqual(labels)
-  }
+  // the cut of the same window says the same, where the tables hold all of it
+  const cut = foldThreads(
+    loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' }),
+    belowBp,
+    { referenceGaps },
+  )
+  expect(
+    ownBp > 0 || (cut.folded && cut.events.map(event => event.label)),
+  ).toEqual(ownBp > 0 || labels)
   return labels
 }
 
