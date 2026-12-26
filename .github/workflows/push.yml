@@ -39,15 +39,25 @@ jobs:
 
   # The true variants that jbrowse.org's graphs have to draw and the false ones
   # they once drew, with this core on the live files. The table is gfa-to-tabix's
-  # scripts/check-deletions/windows.tsv; a fault of the drawing gets a row there.
+  # scripts/check-deletions/known-variants.tsv; a fault of the drawing gets a row
+  # there. Where a release changes what a row says, its table is on a core-next
+  # branch until the plugin that jbrowse.org serves has the release.
   known-variants:
     name: Known variants on this core
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - id: ref
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/GMOD/gfa-to-tabix core-next > /dev/null; then
+            echo ref=core-next >> "$GITHUB_OUTPUT"
+          else
+            echo ref=main >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: GMOD/gfa-to-tabix
+          ref: ${{ steps.ref.outputs.ref }}
           path: gfa-to-tabix
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
         with:
