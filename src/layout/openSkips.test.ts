@@ -193,7 +193,9 @@ test('the drawing keys an open skip, writes all it skips on it, and puts a head 
     spec: { width: 900 },
   })
   expect(bare).not.toContain("past the region's edge")
-  const { arrows } = figureData(graph, layout, { spec: { width: 900 } })
+  const { arrows } = figureData(graph, layout, {
+    spec: { width: 900, links: { arrows: { every: true } } },
+  })
   const heads = new Set(arrows.edge)
   const linked = (id: string) =>
     graph.edges.findIndex(e => e.from === id || e.to === id)

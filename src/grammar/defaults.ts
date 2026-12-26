@@ -44,6 +44,7 @@ export const GRAPH_DEFAULTS = {
   },
   links: {
     show: true,
+    arrows: { show: true, every: false },
     encoding: {
       strokeWidth: {
         field: 'depth',

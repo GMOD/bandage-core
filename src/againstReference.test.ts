@@ -9,6 +9,7 @@ import { layoutModeByValue } from './layoutModes'
 import { forceLayout, loadGraph } from './pipeline'
 import { EDGE_DEFAULT_COLOR, buildGeometry } from './renderer/GeometryBuilder'
 import { layoutGeometryInputs } from './renderer/geometryInputs'
+import { LINK_HEADS_AGAINST_KEY } from './renderer/laneHeads'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads } from './threadFold'
 import { distanceToSegment } from './util/geometry'
@@ -208,7 +209,7 @@ test('a node read against the reference draws at its full depth, by walks and un
   }
 })
 
-test('the key keys no mark for walks read against the reference, since none is drawn', () => {
+test('the key keys the heads on the links that turn strand, and no mark for the walks that take them, since none is drawn', () => {
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const keys = graphKey(graph, layout, {
     spec: drawnSpec(graph),
@@ -217,7 +218,11 @@ test('the key keys no mark for walks read against the reference, since none is d
   })
     .flatMap(section => section.entries)
     .map(entry => entry.text)
-  expect(keys).not.toContainEqual(expect.stringMatching(/against/))
+  expect(
+    keys.filter(
+      text => text === LINK_HEADS_AGAINST_KEY || text.includes('against'),
+    ),
+  ).toEqual([LINK_HEADS_AGAINST_KEY])
 })
 
 test('under a lift the lanes carry their own heads, and no reference node takes one off them', () => {

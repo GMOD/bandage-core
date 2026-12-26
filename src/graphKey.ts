@@ -70,6 +70,7 @@ import { KEY_NODE_INK } from './renderer/keyMotifs'
 import {
   LANE_HEADS_AGAINST_KEY,
   LANE_HEADS_KEY,
+  LINK_HEADS_AGAINST_KEY,
   LINK_HEADS_KEY,
 } from './renderer/laneHeads'
 import { LANE_LINE_PX, passesKey } from './renderer/walkLanes'
@@ -311,6 +312,7 @@ export function drawnMarks(
     passes: new Map<number, Set<number>>(),
     laneInks: new Set<number>(),
     linkHeads: false,
+    linkHeadsAgainst: false,
     headsAgainst: false,
     headsAlong: false,
     headsHaloed: false,
@@ -500,9 +502,11 @@ export function drawnMarks(
         }
       }
     }
-    for (const { walk, against, halo, step } of arrows) {
+    for (const { walk, against, halo, step, chevronPx } of arrows) {
       if (walk === undefined) {
-        marks.linkHeads = true
+        // a rail's chevrons are keyed with the rail, as an inversion
+        marks.linkHeads ||= !against && chevronPx === undefined
+        marks.linkHeadsAgainst ||= !!against
       } else if (step) {
         marks.stepHeads = true
       } else {
@@ -2254,13 +2258,17 @@ export function graphKey(
       : []
   // under a lift every head is a walk's, keyed with the walks
   const linkHeadEntries: GraphKeyEntry[] =
-    drawsNodes && o.marks.linkHeads
+    drawsNodes && (o.marks.linkHeads || o.marks.linkHeadsAgainst)
       ? [
-          entry('link-heads', LINK_HEADS_KEY, {
-            kind: 'heads',
-            ink: EDGE_DEFAULT_COLOR,
-            haloed: true,
-          }),
+          entry(
+            'link-heads',
+            o.marks.linkHeads ? LINK_HEADS_KEY : LINK_HEADS_AGAINST_KEY,
+            {
+              kind: 'heads',
+              ink: EDGE_DEFAULT_COLOR,
+              haloed: true,
+            },
+          ),
         ]
       : []
   const lineEndEntries: GraphKeyEntry[] =

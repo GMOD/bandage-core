@@ -103,6 +103,9 @@ nodes:
     opacity: channel | null = {"field":"lifted","scale":{"range":[0.3,1]}}
 links:
   show: true or false = true
+  arrows:
+    show: true or false = true
+    every: true or false = false
   encoding:
     color: channel
     strokeWidth: channel = {"field":"depth","scale":{"type":"linear","range":[1,6]}}
@@ -307,6 +310,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `links.show` | true or false | `true` | draws the links |
+| `links.arrows.show` | true or false | `true` | draws an arrowhead on each link that goes back along the reference or turns strand, and in a graph with no reference on every link with room for one. `false` draws none on any link; the rail over an inversion keeps its own |
+| `links.arrows.every` | true or false | `false` | draws an arrowhead on every link with room for one, once zoomed in far enough for heads |
 | `links.encoding.color` | a channel; see [Channels](#channels) |  | the links' colour; grey unset |
 | `links.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a link's width, as wide as the walks that take it by default, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes' |
 | `links.encoding.opacity` | a channel; see [Channels](#channels) |  | fades links by a field, or all to a `value`; full ink unset |
@@ -708,6 +713,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `needs-walks` | `inapplicable` | a `facet.field` of `walk` or `sample` with fewer than two lifted walks, and `resolve.scale.color: "shared"` or `threads` with none |
 | `needs-pass-color` | `inapplicable` | `walks[].passes` on a walk not coloured by `pass` |
 | `needs-ordinal-scale` | `inapplicable` | `scale.unknown` on a scale that is not ordinal |
+| `needs-reference` | `inapplicable` | `links.arrows.every` on a graph with no reference, where every link has a head already |
 | `needs-reference-axis` | `inapplicable` | `axis.show` on a layout whose x is not reference bp |
 | `needs-view` | `inapplicable` | `frame: "view"` in a figure handed no view transform |
 | `needs-walk-rows` | `inapplicable` | a sample table column as `facet.field` in a figure that draws nodes |

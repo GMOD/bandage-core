@@ -347,6 +347,8 @@ export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
     /^labels\.loops\.encoding\./,
     ['loopNames', 'loopsBy_walk', 'loopsBy_sample', 'loopsBy_haplotype'],
   ],
+  // an anchored toy's px a bp leaves no link room for a head
+  [/^links\.arrows\./, ['stress', 'fmmm']],
   [/^(nodes|links|deletions|labels|legend|resolve)\./, DRAWN],
 ]
 

@@ -359,9 +359,9 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'fades what no lifted walk takes, and no walk is lifted',
   },
   {
-    keys: /^(ends|genes|labels\.(loops|lengths))\.show$/,
+    keys: /^(ends|genes|links\.arrows|labels\.(loops|lengths))\.show$/,
     when: stating(false),
-    why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, no loop or length is written',
+    why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, no loop or length is written, no link that goes back or turns strand has a head at this zoom or under this lift',
   },
   {
     keys: /^genes\.(copies|encoding\.(color\..*|(strokeWidth|opacity)\.value))$/,
@@ -384,6 +384,13 @@ const QUIET_ON_PURPOSE: readonly {
   {
     keys: /^layout\.linear$/,
     why: 'draws strand arrows only where a layout unit is over 1 px, which is every arrow of this drawing',
+  },
+  {
+    keys: /^links\.arrows\.every$/,
+    when: cell =>
+      without('walks')(cell) &&
+      ['anchored', 'samplerows'].includes(cell.scene.mode),
+    why: 'heads wait for a zoom where a link has room for one, and on these the px a bp takes is far under it',
   },
   {
     keys: /^links\.encoding\.(color|opacity)\./,

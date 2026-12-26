@@ -459,6 +459,9 @@ export interface GraphSpec<S extends string = WalkScheme> {
   nodes?: { encoding?: NodeEncoding }
   links?: {
     show?: boolean
+    // arrowheads on the links that go back along the reference or turn strand;
+    // every: on each link with room for one
+    arrows?: Shown & { every?: boolean }
     encoding?: LinkEncoding
   }
   deletions?: {

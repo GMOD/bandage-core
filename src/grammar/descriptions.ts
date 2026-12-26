@@ -107,6 +107,10 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'nodes.encoding.opacity':
     'fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included',
   'links.show': 'draws the links',
+  'links.arrows.show':
+    'draws an arrowhead on each link that goes back along the reference or turns strand, and in a graph with no reference on every link with room for one. `false` draws none on any link; the rail over an inversion keeps its own',
+  'links.arrows.every':
+    'draws an arrowhead on every link with room for one, once zoomed in far enough for heads',
   'links.encoding.color': "the links' colour; grey unset",
   'links.encoding.strokeWidth':
     "a link's width, as wide as the walks that take it by default, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes'",
@@ -377,6 +381,8 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     'a `facet.field` of `walk` or `sample` with fewer than two lifted walks, and `resolve.scale.color: "shared"` or `threads` with none',
   'needs-pass-color': '`walks[].passes` on a walk not coloured by `pass`',
   'needs-ordinal-scale': '`scale.unknown` on a scale that is not ordinal',
+  'needs-reference':
+    '`links.arrows.every` on a graph with no reference, where every link has a head already',
   'needs-reference-axis': '`axis.show` on a layout whose x is not reference bp',
   'needs-view': '`frame: "view"` in a figure handed no view transform',
   'needs-walk-rows':

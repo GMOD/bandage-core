@@ -45,6 +45,7 @@ import {
 import { pushAll, pushTo } from '../util/groups'
 import { maxOf, minOf } from '../util/minMax'
 import { weakMemo } from '../util/weakMemo'
+import { linksAgainstReference } from './againstLinks'
 import { linksAlongNodes, linksLeaving } from './alongNodes'
 import {
   FADED_ALPHA,
@@ -69,7 +70,7 @@ import {
 } from './inversionSteps'
 import { laneBandOf } from './laneBand'
 import { LANE_HEAD_LENGTH, laneHeadPlacer, laneHeadWidth } from './laneHeads'
-import { curvesPx, directedRuns, spreadHeads } from './linkRuns'
+import { clearPoints, curvesPx, directedRuns, spreadHeads } from './linkRuns'
 import {
   LOOSE_END_REACH_PX,
   continuingEnds,
@@ -231,7 +232,9 @@ const ARROW_HALF_WIDTH_PER_EDGE_PX = 1.5
 // A link shorter on screen than this many heads draws none until a zoom
 // lengthens it, so a head never stands in for the link it ends. An abutting
 // joint's head lies over the node the link leaves instead, shrinking to fit it
-// and dropped below this fraction of its size.
+// and dropped below this fraction of its size. A link that reads against the
+// reference draws its head however short it is, shrunk to that fraction at the
+// least, since the head is all that says so.
 const MIN_LINK_HEADS = 3
 const MIN_ARROW_FIT = 0.5
 const MIN_ARROW_SCALE = 0.45
@@ -239,6 +242,10 @@ const MIN_ARROW_SCALE = 0.45
 // regular beat that reads as a broken line, so the run keeps one head per this many
 // px of its length on screen, and at least one
 export const LINK_HEAD_SPACING_PX = 120
+
+// The least px between the ends of two links that go back or turn strand for
+// each to have its head: about two heads
+const AGAINST_HEAD_CLEAR_PX = 24
 
 // Steps per cubic when walking a curve back from its end, spaced by the square
 // of the step so they bunch where the head sits: the first is 1/144 of the
@@ -329,6 +336,7 @@ function arrowheadFor({
   color,
   fromSegments,
   toSegments,
+  shrinks = false,
 }: {
   curves: BezierCurve[]
   edgeHalfWidth: number
@@ -338,6 +346,7 @@ function arrowheadFor({
   color: number
   fromSegments: NodeSegment[]
   toSegments: NodeSegment[]
+  shrinks?: boolean
 }): Arrowhead | undefined {
   const length = ARROW_LENGTH_BASE_PX + ARROW_LENGTH_PER_EDGE_PX * edgeHalfWidth
   const n = backFromEnd(
@@ -349,12 +358,13 @@ function arrowheadFor({
   const lengthPx = walkPx[n - 1]!
   const abutting = lengthPx < ABUTTING_PX
   const inset = Math.min(nodeHalfWidth, lengthPx)
-  const fit = abutting
-    ? Math.min(1, polylinePx(fromSegments, scale, scale * yToX) / length)
-    : 1
-  if (abutting ? fit < MIN_ARROW_FIT : lengthPx < MIN_LINK_HEADS * length) {
+  const room = abutting
+    ? polylinePx(fromSegments, scale, scale * yToX) / length
+    : lengthPx / (MIN_LINK_HEADS * length)
+  if (!shrinks && room < (abutting ? MIN_ARROW_FIT : 1)) {
     return undefined
   }
+  const fit = Math.min(1, Math.max(MIN_ARROW_FIT, room))
   const tip = walkPointAt(n, inset)
   const base = walkPointAt(n, inset + length * fit)
   const dx = tip.x - base.x
@@ -2742,7 +2752,18 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   // than its head. Under a lift no link draws one: the lanes take the link's
   // stroke, and a head left on them points along a line that is not there.
   const lifting = !!highlight?.walks.length
-  const showArrows = !lifting && scale > (linearLayout ? 1 : MIN_ARROW_SCALE)
+  const zoomedForHeads = scale > (linearLayout ? 1 : MIN_ARROW_SCALE)
+  // Where the graph has a reference a link's way is its reference's, left to
+  // right, so a head is drawn only on a link that goes otherwise, and at any
+  // zoom, unless `links.arrows.every` asks for one on each link with room
+  const headsShown = !lifting && spec.links?.arrows?.show !== false
+  const againstLinks = headsShown
+    ? linksAgainstReference(graph, nodeById)
+    : undefined
+  const everyHead =
+    zoomedForHeads && (!againstLinks || spec.links?.arrows?.every === true)
+  const takesHead = (ei: number) =>
+    headsShown && (everyHead || againstLinks?.has(ei) === true)
 
   // a link between two reference nodes that reads one of them as the
   // reference does and the other against it: a strand turn, whose only mark
@@ -2785,7 +2806,66 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     number,
     { start: number; edgeHalfWidth: number; color: number; faded: boolean }
   >()
-  const headsDropped = showArrows
+  // the stretches whose rail is drawn: one of its links is laid, and drawn on
+  // the lane, not left out with a collapsed site, as an allele's skip or plain
+  const laidSet = new Set(laidLinks)
+  const railStretches = sharedCurves.turnStretches.filter(({ links }) =>
+    links.some(
+      ei =>
+        laidSet.has(ei) &&
+        !collapse.edges.has(ei) &&
+        !collapse.skipAlleles.has(ei) &&
+        !archlessLinks.has(ei),
+    ),
+  )
+  // a link between two nodes of a stretch a rail lies over, along the band:
+  // its head would point along the reference right under the rail's, which
+  // point against it
+  const underRail = (ei: number, { from, to }: GraphEdge) =>
+    !sharedCurves.arcs.has(ei) &&
+    !sharedCurves.turnArcs.has(ei) &&
+    railStretches.some(stretch =>
+      [from, to].every(id => {
+        const node = nodeById.get(id)
+        return (
+          node !== undefined &&
+          isBackbone(node) &&
+          node.stable.refName === stretch.refName &&
+          node.stable.start < stretch.hi &&
+          node.stable.start + node.length > stretch.lo
+        )
+      }),
+    )
+  // a turning link that names no stretch, and lies along the band all the same:
+  // under the nodes and with no head, where over them it drew a line the key
+  // names not, or read as a way forward through what it passes over
+  const flatTurn = (ei: number, edge: GraphEdge, curves: BezierCurve[]) =>
+    turnsAgainstReference(edge) &&
+    !collapse.skipAlleles.has(ei) &&
+    (archlessLinks.has(ei) ||
+      (!sharedCurves.turnArcs.has(ei) && !sharedCurves.arcs.has(ei))) &&
+    ((isPicked(graph) && !walked) ||
+      (straightReference && !!stranded && spanPx(curves, axis) >= TURN_MIN_PX))
+  const readBack = (ei: number, edge: GraphEdge) =>
+    againstLinks?.get(ei) ?? readsLinkBack(edge)
+  // whether a link drawn along `curves` off a turn's lane carries a head of its
+  // own where there is room for one
+  const carriesHead = (ei: number, edge: GraphEdge, curves: BezierCurve[]) =>
+    takesHead(ei) &&
+    !collapse.edges.has(ei) &&
+    !collapse.bridges.has(ei) &&
+    !collapse.skipAlleles.has(ei) &&
+    !archlessLinks.has(ei) &&
+    !sharedCurves.turnArcs.has(ei) &&
+    // a rail beside the link has heads of its own
+    (zoomedForHeads || !sharedCurves.turnBeside.has(ei)) &&
+    (!sharedCurves.arcs.has(ei) || longSkip(spanPx(curves, axis))) &&
+    !underRail(ei, edge) &&
+    !flatTurn(ei, edge, curves) &&
+    // a head where one rises off the reference would read as an arrival;
+    // one that comes back on it in view keeps its own there
+    !openSkipLinks.has(readBack(ei, edge) ? edge.from : edge.to)
+  const headsDropped = laidLinks.some(takesHead)
     ? droppedHeadsCache(
         sharedCurves,
         [
@@ -2808,6 +2888,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
             graph.edges,
             laidLinks.filter(ei => !collapse.edges.has(ei)),
             ei =>
+              takesHead(ei) &&
               !sharedCurves.arcs.has(ei) &&
               !deletions?.has(ei) &&
               !turnsAgainstReference(graph.edges[ei]!),
@@ -2842,6 +2923,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
                     color: EDGE_DEFAULT_COLOR,
                     fromSegments: nodePositions[edge.from]!,
                     toSegments: nodePositions[edge.to]!,
+                    shrinks: againstLinks?.has(ei),
                   }) !== undefined,
               )
               if (i < run.length - 1) {
@@ -2864,22 +2946,29 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
               }
             })
           }
+          if (againstLinks && !everyHead) {
+            // links of a tangle go back side by side: of heads that would
+            // cover one another at this zoom one is drawn
+            const clear = clearPoints(AGAINST_HEAD_CLEAR_PX)
+            for (const ei of laidLinks) {
+              const edge = graph.edges[ei]!
+              const curves = sharedCurves.get(ei)!
+              if (!dropped.has(ei) && carriesHead(ei, edge, curves)) {
+                const first = curves[0]!
+                const last = curves.at(-1)!
+                const back = readBack(ei, edge)
+                const x = back ? first.x0 : last.x1
+                const y = back ? first.y0 : last.y1
+                if (!clear(x * axis.scaleX, y * axis.scaleY)) {
+                  dropped.add(ei)
+                }
+              }
+            }
+          }
           return dropped
         },
       )
     : NO_HEADS_DROPPED
-  // the stretches whose rail is drawn: one of its links is laid, and drawn on
-  // the lane, not left out with a collapsed site, as an allele's skip or plain
-  const laidSet = new Set(laidLinks)
-  const railStretches = sharedCurves.turnStretches.filter(({ links }) =>
-    links.some(
-      ei =>
-        laidSet.has(ei) &&
-        !collapse.edges.has(ei) &&
-        !collapse.skipAlleles.has(ei) &&
-        !archlessLinks.has(ei),
-    ),
-  )
   const bridgeStrokes = new Set<number>()
   const shortSkipStrokes = new Set<number>()
   let pathRibbons = false
@@ -2898,24 +2987,6 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       continue
     }
     const plainLink = !alleleSkip && archlessLinks.has(ei)
-    // a link between two nodes of a stretch a rail lies over, along the band:
-    // its head would point along the reference right under the rail's, which
-    // point against it
-    const underRail =
-      !sharedCurves.arcs.has(ei) &&
-      !sharedCurves.turnArcs.has(ei) &&
-      railStretches.some(stretch =>
-        [edge.from, edge.to].every(id => {
-          const node = nodeById.get(id)
-          return (
-            node !== undefined &&
-            isBackbone(node) &&
-            node.stable.refName === stretch.refName &&
-            node.stable.start < stretch.hi &&
-            node.stable.start + node.length > stretch.lo
-          )
-        }),
-      )
     // drawn along the lane a straight layout lifts a turn into, which a link
     // drawn plain or as an allele's skip is not
     const onTurnLane =
@@ -3031,22 +3102,12 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
           ...(isPicked(graph) && !walked ? { under: true as const } : {}),
         }
       : {}
-    // a turning link that names no stretch, and lies along the band all the same:
-    // under the nodes and with no head, where over them it drew a line the key
-    // names not, or read as a way forward through what it passes over
-    const flatTurn =
-      turnsAgainstReference(edge) &&
-      !onTurnLane &&
-      !isDeletion &&
-      ((isPicked(graph) && !walked) ||
-        (straightReference &&
-          !!stranded &&
-          spanPx(baseCurves, axis) >= TURN_MIN_PX))
+    const flat = flatTurn(ei, edge, baseCurves)
     const turnMark = turnsAgainstReference(edge)
       ? {
           turn: true,
           ...(onTurnLane ? { turnArc: true as const } : {}),
-          ...(flatTurn ? { under: true as const } : {}),
+          ...(flat ? { under: true as const } : {}),
           ...(onTurnLane && sharedCurves.turnShared.has(ei)
             ? { turnShared: true as const }
             : {}),
@@ -3132,7 +3193,8 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
     // a link is spelled as its two nodes' ids read it, so a reference that
     // reads both the other way takes it from its other end
-    const taken = readsLinkBack(edge)
+    const back = readBack(ei, edge)
+    const taken = back
       ? {
           into: edge.from,
           node: nodeById.get(edge.from),
@@ -3178,18 +3240,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         return
       }
       const head =
-        showArrows &&
-        !alleleSkip &&
-        (headed || !isDeletion) &&
-        !plainLink &&
-        !underRail &&
-        !flatTurn &&
-        // a head where one rises off the reference would read as an arrival;
-        // one that comes back on it in view keeps its own there
-        !openSkipLinks.has(taken.into) &&
-        !headsDropped.has(ei)
+        carriesHead(ei, edge, baseCurves) && !headsDropped.has(ei)
           ? arrowheadFor({
-              curves: readsLinkBack(edge) ? reversedCurves(curves) : curves,
+              curves: back ? reversedCurves(curves) : curves,
               edgeHalfWidth:
                 isDeletion || ribbons ? connectorThickness / 2 : edgeThickness,
               nodeHalfWidth:
@@ -3199,10 +3252,15 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
               color: edgeColor,
               fromSegments: taken.from,
               toSegments: taken.to,
+              shrinks: againstLinks?.has(ei),
             })
           : undefined
       if (head) {
-        arrows.push({ ...head, ...fadedMark })
+        arrows.push({
+          ...head,
+          ...fadedMark,
+          ...(againstLinks?.has(ei) && { against: true }),
+        })
       }
     }
 

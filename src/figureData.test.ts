@@ -1627,6 +1627,7 @@ describe('heads and link arrows follow the reference named, whichever walk the f
     for (const first of Object.keys(INSERTED)) {
       const { arrows } = await gfaFigureData(lines(first, INSERTED), 'g', {
         layout: { engine: 'stress' },
+        links: { arrows: { every: true } },
         data: { reference: 'REF' },
       })
       const links = arrows.angle.filter((_, i) => arrows.mark[i] === 'link')
@@ -1664,6 +1665,7 @@ test("the arrows table gives an inversion's open chevrons their arms' px, and a 
   ].join('\n')
   const { arrows, edges } = await gfaFigureData(gfa, 'inversion', {
     layout: { mode: 'ordered' },
+    links: { arrows: { every: true } },
   })
   const turns = new Set(edges.edge.filter((_, i) => edges.turn[i]))
   const drawn = arrows.edge.map((edge, i) => ({

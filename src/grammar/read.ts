@@ -664,6 +664,7 @@ const nodes = shape({
 
 const links = shape({
   show: bool,
+  arrows: shape({ show: bool, every: bool }),
   encoding: shape({
     color: colorChannel(
       fieldOf(LINK_COLOR_FIELDS, ONLY_FADED),

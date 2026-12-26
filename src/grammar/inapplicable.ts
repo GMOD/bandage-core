@@ -62,7 +62,7 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
       ? []
       : [
           ...under(
-            ['paths.show', 'deletions'],
+            ['paths.show', 'links', 'deletions'],
             'mode-inapplicable',
             `is not drawn under layout.mode '${mode}', which draws ${picture} and no links`,
           ),
@@ -122,6 +122,11 @@ function unusedUnderALift(
           'needs-walks',
           'puts every lifted walk on one colour scale, and no walk is lifted',
         ),
+        ...under(
+          backboneContigCount(graph) === 0 ? ['links.arrows.every'] : [],
+          'needs-reference',
+          'adds heads to the links that run the way of the reference, and this graph has none: each link with room has a head without it',
+        ),
       ]
     : [
         ...under(
@@ -143,6 +148,13 @@ function unusedUnderALift(
                 drew: { value: 1 },
               },
             ]),
+        ...under(
+          spec.links?.show === false
+            ? []
+            : ['links.arrows.show', 'links.arrows.every'],
+          'lifted-over',
+          'is not drawn while a walk is lifted, where only the walks have heads',
+        ),
         ...under(
           graph.threadFold ? ['deletions.encoding'] : [],
           'lifted-over',
@@ -220,6 +232,19 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
           'not-shown',
           'is not drawn without rows.show',
         )),
+    ...(spec.links?.show === false
+      ? under(
+          ['links.arrows.show', 'links.arrows.every', 'links.encoding'],
+          'not-shown',
+          'is not drawn while links.show is false',
+        )
+      : spec.links?.arrows?.show === false
+        ? under(
+            ['links.arrows.every'],
+            'not-shown',
+            'is not drawn while links.arrows.show is false',
+          )
+        : []),
     ...(spec.deletions?.show === false
       ? under(
           ['deletions.encoding'],

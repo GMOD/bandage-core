@@ -229,7 +229,7 @@ test('links take no mark, since every link is drawn one way', () => {
   expect(problemsOf({ links: { mark: { interpolate: 'arc' } } })).toEqual([
     {
       path: 'links.mark',
-      message: 'is no key here: links takes show, encoding',
+      message: 'is no key here: links takes show, arrows, encoding',
     },
   ])
 })

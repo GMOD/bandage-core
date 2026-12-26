@@ -52,9 +52,21 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 
 ## Links, skips and region edges
 
-- Arrowheads show link direction. A simple one-way chain gets one head per
+- A link leaves the reference on one side and rejoins it further along, so an
+  arrowhead is drawn only on one that goes back or turns strand
+  (`linksAgainstReference`), straight or through an unbranched chain. Not marked
+  are the links the reference's own walk takes, one back to or from a node that
+  walk passes more than once, a turn onto one it reads both ways, and one
+  between two contigs. A head is drawn at any zoom, shrunk on a short link, and
+  one stands for all that would end within `AGAINST_HEAD_CLEAR_PX` of it. A
+  chain of such links gets one head per `LINK_HEAD_SPACING_PX`
+- `links.arrows.every`, and any graph with no reference, draws heads on every
+  link at least `MIN_LINK_HEADS` heads long on screen, from the zoom
+  `MIN_ARROW_SCALE` sets. A simple one-way chain then gets one head per
   `LINK_HEAD_SPACING_PX`, so a run of heads doesn't read as a broken line.
-  Branching links, skips and strand-flipping links always keep their heads
+  Branching links, skips and strand-flipping links always keep theirs
+- `links.arrows.show: false` draws no head on any link. An inversion's rail
+  keeps its chevrons
 - While a walk is lifted no link draws an arrowhead, since the lanes take the
   link's stroke. The walks' own heads stay
 - A skip whose route would lie over the nodes it skips (within
@@ -97,7 +109,9 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   nearby. Under `threads.mark: line` that sequence is drawn apart, as a pale
   stub off the reference keyed `other haplotypes' insertions`, so the row reads
   `deletion from GRCh38 chr6`
-- A plain link has no key line. Its arrowhead does, `link direction`
+- A plain link has no key line. Its arrowhead does,
+  `link runs against the reference`, or `link direction` where every link takes
+  one
 - A cut of an rGFA that follows links past its window takes in reference
   segments far along the reference without the reference between, joined only by
   the links that reached them. A force layout holds each such piece at its end

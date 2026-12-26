@@ -765,6 +765,22 @@
           "type": "boolean",
           "default": true
         },
+        "arrows": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "draws an arrowhead on each link that goes back along the reference or turns strand, and in a graph with no reference on every link with room for one. `false` draws none on any link; the rail over an inversion keeps its own",
+              "type": "boolean",
+              "default": true
+            },
+            "every": {
+              "description": "draws an arrowhead on every link with room for one, once zoomed in far enough for heads",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
         "encoding": {
           "type": "object",
           "properties": {

@@ -235,7 +235,9 @@ export function stepUndrawn(
   return spec.threads?.reversed === 'step' &&
     !fallbacks.some(({ path }) => path === 'threads.reversed') &&
     batches.some(batch =>
-      batch.arrows.some(head => head.against === true && !head.step),
+      batch.arrows.some(
+        head => head.walk !== undefined && head.against === true && !head.step,
+      ),
     )
     ? [
         fallbackOf(

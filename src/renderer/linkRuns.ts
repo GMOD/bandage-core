@@ -131,3 +131,24 @@ export function spreadHeads(
   }
   return kept
 }
+
+// Takes points in turn, and says of each whether it is at least `px` from
+// every one it said so of before
+export function clearPoints(px: number) {
+  const taken = new Map<string, { x: number; y: number }[]>()
+  return (x: number, y: number) => {
+    const col = Math.floor(x / px)
+    const row = Math.floor(y / px)
+    for (let c = col - 1; c <= col + 1; c++) {
+      for (let r = row - 1; r <= row + 1; r++) {
+        if (
+          taken.get(`${c}\t${r}`)?.some(p => Math.hypot(p.x - x, p.y - y) < px)
+        ) {
+          return false
+        }
+      }
+    }
+    pushTo(taken, `${col}\t${row}`, { x, y })
+    return true
+  }
+}
