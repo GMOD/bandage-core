@@ -1603,10 +1603,9 @@ const ARCH_NAMED_PX = 20
 // where a fold reports one inversion over the stretch with both its links
 // drawn and the rail shares reference with no other; else the word alone,
 // since a count beside one of two rails that overlap could be read of either.
-// A rail that runs off the pane is named over the part in view. One that shows
-// less than its whole stretch, there or where the reference drawn stops, says the
-// length of all of it, `inversion, 10.9 Mb`, since at one end of a long inversion
-// the rail alone reads as an inversion that ends where it does. Ranked by the stretch's bp as a skip's length is, where known
+// A rail that runs off the pane is named over the part in view. It says the length
+// of its whole stretch, `inversion, 10.9 Mb`, as a skip's label does, also where
+// only part of it is drawn. Ranked by that length, as a skip's is, where known
 export function inversionLabelCandidates({
   turns,
   edges,
@@ -1642,8 +1641,8 @@ export function inversionLabelCandidates({
   // by turning link, how many haplotypes read the stretch it turns backwards
   // (`backwardsReaders`), which a count is held to
   readers?: ReadonlyMap<number, number>
-  // by turning link, the bp of the stretch it turns, and of that what is drawn
-  stretchBp?: ReadonlyMap<number, { whole: number; drawn: number }>
+  // by turning link, the bp of the stretch it turns
+  stretchBp?: ReadonlyMap<number, number>
   // how many haplotypes, the reference's aside, have a walk across the
   // stretch, where the host knows and the rail draws no event's two links
   of?: number
@@ -1744,20 +1743,10 @@ export function inversionLabelCandidates({
           ? inversionLabelText(carrying, across)
           : inversionCarriedText(carrying)
     const stretch = links.flatMap(edge => stretchBp?.get(edge) ?? [])[0]
-    const bp =
-      stretch &&
-      counts &&
-      !at.shared &&
-      (offPane || stretch.drawn < stretch.whole)
-        ? stretch.whole
-        : undefined
-    const text =
-      bp === undefined
-        ? counted
-        : counted.replace(
-            INVERSION_LABEL,
-            `${INVERSION_LABEL}, ${formatBp(bp)}`,
-          )
+    const bp = counts ? stretch : undefined
+    const sized =
+      bp === undefined ? INVERSION_LABEL : `${INVERSION_LABEL}, ${formatBp(bp)}`
+    const text = counted.replace(INVERSION_LABEL, sized)
     const halfW = labelHalfWidth(text)
     const middle = { x: rail.x, y: rail.y - RAIL_LABEL_RISE_PX }
     // over the rail's middle, else over a quarter of it, else past an end of
@@ -1805,19 +1794,19 @@ export function inversionLabelCandidates({
     candidates.push({
       id: label.key,
       kept: false,
-      bp: named?.bp ?? stretch?.whole ?? 0,
+      bp: named?.bp ?? stretch ?? 0,
       // of the whole rail, past the pane too: the longer of two that both cross it
       // lies over the other, and only its name has room
       spanPx: Math.hypot(to.x - from.x, to.y - from.y),
       room: halfW,
       middle,
-      // the count where it has room, else the word alone, as between the arches
-      // at arabidopsis Chr1:19.4-19.8 Mb
-      along: (text === INVERSION_LABEL ? [text] : [text, INVERSION_LABEL])
+      // the length and the count where they have room, else the length, else the
+      // word alone, as between the arches at arabidopsis Chr1:19.4-19.8 Mb
+      along: [...new Set([text, sized, INVERSION_LABEL])]
         .flatMap(words => {
           const half = labelHalfWidth(words)
           const overIt =
-            bp !== undefined && words === text ? [...above, ...between] : above
+            words === INVERSION_LABEL ? above : [...above, ...between]
           return spotsFor(half, overIt).map((spot, k) => ({
             label: { ...label, text: words, ...spot },
             box: boxAt(half, spot.x, spot.y),

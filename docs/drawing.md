@@ -138,26 +138,26 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   the band, with its heads, or takes its step, and the rail is drawn behind it
   as every link it leaves is, unless a step stands for it. Each rail is named
   over its middle, or over a quarter of it or past an end where that is taken,
-  with who carries it: `inversion, 1 of 8 hap.`, the haplotypes that read at
-  least half of the stretch backwards, of those shown aside from the reference
-  with a walk across it, where a fold counts them; `inversion, 3 hap.` where the
-  walks give the first number alone; and the word `inversion` where they give
-  neither, where the rail shares reference with another, since a count beside
-  one of two rails that overlap could be read of either, or where neither the
-  links into the stretch nor those out of it are taken by as many haplotypes as
-  read it backwards (`backwardsReaders`). An inversion with an end past the
-  window has its rail on past the end of the drawing on that side, by the room a
-  fit leaves there, or to the bp it ends at where x is bp (the anchored modes).
-  A rail that shows less than its whole stretch is named over the part in view,
-  with the length of all of it, `inversion, 10.9 Mb`, unless it shares reference
-  with another, and so is a loop of FMMM's. The names of rails take their places
-  before any length does, the longest rail's first (`layoutLabels`), so a whole
-  chromosome's rails are named wherever there is room. Where
-  `labels.lengths.show` is false, which writes no number on the drawing, a rail
-  is named by the word alone. The key's row, `inversion`, its swatch the band
-  with the rail and its head, shows wherever a rail or a step is drawn. FMMM
-  bends the stretch away from the links, which keep their course there at any
-  zoom, with no key row (`liftTurns`)
+  with its length and who carries it: `inversion, 86 kb, 1 of 8 hap.`, the
+  haplotypes that read at least half of the stretch backwards, of those shown
+  aside from the reference with a walk across it, where a fold counts them;
+  `inversion, 3 hap.` where the walks give the first number alone; and the word
+  `inversion` where they give neither, where the rail shares reference with
+  another, since a count beside one of two rails that overlap could be read of
+  either, or where neither the links into the stretch nor those out of it are
+  taken by as many haplotypes as read it backwards (`backwardsReaders`). An
+  inversion with an end past the window has its rail on past the end of the
+  drawing on that side, by the room a fit leaves there, or to the bp it ends at
+  where x is bp (the anchored modes). Every rail gives the length of its whole
+  stretch, `inversion, 10.9 Mb, 3 hap.`, as a skip gives its own, and so does a
+  loop of FMMM's. One that shows less than its whole stretch is named over the
+  part in view. The names of rails take their places before any length does, the
+  longest rail's first (`layoutLabels`), so a whole chromosome's rails are named
+  wherever there is room. Where `labels.lengths.show` is false, which writes no
+  number on the drawing, a rail is named by the word alone. The key's row,
+  `inversion`, its swatch the band with the rail and its head, shows wherever a
+  rail or a step is drawn. FMMM bends the stretch away from the links, which
+  keep their course there at any zoom, with no key row (`liftTurns`)
 - With walks, a skip or padded arm short on screen is a low arch over its feet,
   no wider than its chord and no higher than it is long. Where its span is under
   `SKIP_LEVEL_PX` or three times its stroke, it draws as the plain link it is,

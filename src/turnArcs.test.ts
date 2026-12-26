@@ -559,7 +559,7 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
   expect(named(false, 9, false)).toEqual(['inversion'])
 })
 
-test('a rail that shows less than its whole stretch is named over the part in view with the length of all of it, and one drawn whole in view by the word alone', () => {
+test('a rail that shows less than its whole stretch is named over the part in view with the length of all of it, and so is one drawn whole', () => {
   const placed = (
     from: number,
     to: number,
@@ -567,12 +567,10 @@ test('a rail that shows less than its whole stretch is named over the part in vi
       shared?: boolean
       counts?: boolean
       haplotypes?: number
-      drawn?: number
     } = {},
   ) => {
     const { shared = false, counts, haplotypes } = given
     const whole = 10_926_274
-    const lengths = { whole, drawn: given.drawn ?? whole }
     const at = {
       x: (from + to) / 2,
       y: 100,
@@ -590,8 +588,8 @@ test('a rail that shows less than its whole stretch is named over the part in vi
       ]),
       edges: [{ from: 'a' }, { from: 'b' }],
       stretchBp: new Map([
-        [0, lengths],
-        [1, lengths],
+        [0, whole],
+        [1, whole],
       ]),
       carried: haplotypes
         ? edge => ({ into: edge === 0, haplotypes })
@@ -604,12 +602,7 @@ test('a rail that shows less than its whole stretch is named over the part in vi
     }).flatMap(c => c.along.slice(0, 1).map(spot => spot.label))
     return label && [label.text, label.x]
   }
-  expect(placed(100, 300)).toEqual(['inversion', 200])
-  // in view, but only to where the drawn reference stops
-  expect(placed(100, 300, { drawn: 70_000 })).toEqual([
-    'inversion, 10.9 Mb',
-    200,
-  ])
+  expect(placed(100, 300)).toEqual(['inversion, 10.9 Mb', 200])
   expect(placed(200, 9000)).toEqual(['inversion, 10.9 Mb', 300])
   expect(placed(-9000, 200)).toEqual(['inversion, 10.9 Mb', 100])
   expect(placed(-9000, 9000)).toEqual(['inversion, 10.9 Mb', 200])
@@ -617,9 +610,12 @@ test('a rail that shows less than its whole stretch is named over the part in vi
     'inversion, 10.9 Mb, 3 hap.',
     300,
   ])
-  // a length over one of two that overlap could be read of either, and a
+  // two that overlap lie at heights of their own, each with its length, and a
   // drawing may write no number
-  expect(placed(200, 9000, { shared: true })).toEqual(['inversion', 300])
+  expect(placed(200, 9000, { shared: true })).toEqual([
+    'inversion, 10.9 Mb',
+    300,
+  ])
   expect(placed(200, 9000, { counts: false })).toEqual(['inversion', 300])
   // wholly past the pane
   expect(placed(500, 9000)).toBeUndefined()
@@ -675,11 +671,10 @@ test.each([
     })
     const rails = batch.edgeCurves.filter(e => e.turnArc)
     expect(rails).toHaveLength(2)
-    // whose links say how much of it is drawn
-    for (const { whole, drawn } of stretchLengths(graph).values()) {
-      expect(whole).toBe(10_926_274)
-      expect(drawn).toBeLessThan(201_000)
-    }
+    // whose links say the length of all of it, though under 201 kb is drawn
+    expect([...stretchLengths(graph).values()]).toEqual([
+      10_926_274, 10_926_274,
+    ])
     // an end in the window is where the reference has it, and one past it is the
     // end of the drawing, past the stub its link reaches
     const xs = rails[0]!.curves.flatMap(c => [c.x0, c.x1])
@@ -919,7 +914,7 @@ test('of two inversions a window lies inside, the outer is named, over the inner
   const svg = figureSvg(graph, result, {
     spec: { ...spec, width: 1000, height: 300, legend: { show: false } },
   })
-  expect(svg.match(/>inversion[^<]*</g)).toEqual(['>inversion<'])
+  expect(svg.match(/>inversion[^<]*</g)).toEqual(['>inversion, 19 Mb<'])
 })
 
 function turn(ends: string) {
