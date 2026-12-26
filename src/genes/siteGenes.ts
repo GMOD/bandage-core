@@ -57,6 +57,14 @@ function joinedNames(names: readonly string[], stem: string) {
   ].join('/')
 }
 
+// Whether `name` is what copies of a gene share and no gene of the reference's
+// own, as C4 and AMY1 are beside C4A and AMY1B: a file that tells the copies apart
+// by their bases gives it to one it cannot tell. GSTT2 is a gene beside GSTT2B
+const sharedNames = (reference: readonly Pick<GeneModel, 'name'>[]) => {
+  const names = new Set(reference.map(({ name }) => name))
+  return new Set([...names].map(copyStem).filter(stem => !names.has(stem)))
+}
+
 const isCoding = (gene: GeneModel) => (gene.coding?.length ?? 0) > 0
 
 interface Copy<G extends GeneModel> extends SiteGene<G> {
@@ -92,12 +100,19 @@ function piecesOf<G extends GeneModel>(
     }))
 }
 
+// `names`, less one that is `shared` where another says which copy
+const telling = (names: string[], shared: ReadonlySet<string>) => {
+  const more = names.filter(name => !shared.has(name))
+  return more.length > 0 ? more : names
+}
+
 // The genes one carrier has on the site. A copy its two ends cut is one gene,
 // as a tandem copy's insertion breaks inside it: C4's holds 90% of C4A and then
 // 10% of C4B
 function copiesOf<G extends GeneModel>(
   read: SiteGeneRead<G>,
   codingOnly: boolean,
+  shared: ReadonlySet<string>,
 ) {
   const copies: Copy<G>[] = []
   const cut = new Map<string, Copy<G>[]>()
@@ -112,9 +127,11 @@ function copiesOf<G extends GeneModel>(
     const held = pieces.reduce((sum, p) => sum + p.held, 0)
     const [most] = pieces.toSorted((a, b) => b.held - a.held)
     if (pieces.length === 2 && most && held <= ONE_GENE) {
+      const names = telling([...new Set(pieces.flatMap(p => p.names))], shared)
       copies.push({
         ...most,
-        names: [...new Set(pieces.flatMap(p => p.names))],
+        gene: { ...most.gene, name: names[0]! },
+        names,
         exons: pieces.flatMap(p => p.exons),
         held: Math.min(1, held),
       })
@@ -219,18 +236,24 @@ function disputedStems<G extends GeneModel>(
  * coding genes alone: C4's insertion carries TNXA, CYP21A1P and STK19B beside
  * C4. A gene keeps the name it is annotated with, but where the annotations do
  * not agree which copy it is, it has each name they give: AMY1A/B/C, and AMY2A
- * beside it.
+ * beside it. `reference` is the genes annotated on the reference, by which AMY1
+ * is known for the name its copies share and not a gene of its own.
  *
  * @category Genes and variants
  */
 export function siteGenes<G extends GeneModel>(
   sites: ReadonlyMap<string, readonly SiteGeneRead<G>[]>,
+  reference: readonly Pick<GeneModel, 'name'>[] = [],
 ): Map<string, SiteGene<G>[]> {
+  const shared = sharedNames(reference)
   const read = [...sites.values()].flat().flatMap(({ genes }) => genes)
   const codingOnly = read.some(isCoding)
   const copies = [...sites].map(
     ([node, reads]) =>
-      [node, uncontested(reads.map(r => copiesOf(r, codingOnly)))] as const,
+      [
+        node,
+        uncontested(reads.map(r => copiesOf(r, codingOnly, shared))),
+      ] as const,
   )
   const disputed = disputedStems(copies.map(([, byRead]) => byRead))
   const namesOf = Map.groupBy(
@@ -243,7 +266,10 @@ export function siteGenes<G extends GeneModel>(
       agreedCopies(byRead).map(
         ({ gene, stem, exons, span, held, unsure }): SiteGene<G> => ({
           gene: disputed.has(stem)
-            ? { ...gene, name: joinedNames(namesOf.get(stem)!, stem) }
+            ? {
+                ...gene,
+                name: joinedNames(telling(namesOf.get(stem)!, shared), stem),
+              }
             : gene,
           exons,
           span,
@@ -326,16 +352,16 @@ function copiesIn(
     ) {
       return {}
     }
+    // a gene named AMY1 is a copy of the reference's AMY1A, and one named AMY2A
+    // is none of its AMY2B
+    const family = stem ?? gene.name
     const same = (g: GeneModel, other?: string) =>
-      stem === undefined
-        ? g.name === gene.name
-        : (other ?? copyStem(g.name)) === stem
+      g.name === gene.name || (other ?? copyStem(g.name)) === family
     const onReference = reference.filter(g => contigs.has(g.refName) && same(g))
     if (onReference.length === 0) {
       return { lacks: true }
     }
-    const key = stem ?? gene.name
-    if (!counted.has(key)) {
+    if (!counted.has(family)) {
       const copies = referenceCopies(backbone, onReference)
       if (copies) {
         for (const n of nodes) {
@@ -347,9 +373,9 @@ function copiesIn(
           }
         }
       }
-      counted.set(key, copies)
+      counted.set(family, copies)
     }
-    const copies = counted.get(key)
+    const copies = counted.get(family)
     return copies
       ? {
           extra: walkedBy.filter(h => (copies.get(h) ?? 0) > onReference.length)

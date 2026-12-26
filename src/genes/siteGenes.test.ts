@@ -39,11 +39,14 @@ const read = (
   o?: Partial<SiteCarrier>,
 ): SiteGeneRead => ({ carrier: carrier(haplotype, o), genes })
 
-const at = (reads: SiteGeneRead[]) =>
-  siteGenes(new Map([['ins:1+', reads]])).get('ins:1+')!
+const at = (reads: SiteGeneRead[], reference: string[] = []) =>
+  siteGenes(
+    new Map([['ins:1+', reads]]),
+    reference.map(name => ({ name })),
+  ).get('ins:1+')!
 
-const namesOf = (reads: SiteGeneRead[]) =>
-  at(reads).map(g => `${g.gene.name}${g.unsure ? '?' : ''}`)
+const namesOf = (reads: SiteGeneRead[], reference?: string[]) =>
+  at(reads, reference).map(g => `${g.gene.name}${g.unsure ? '?' : ''}`)
 
 test('a gene whole in the site is placed by its share of it', () => {
   const [gstt1, ...rest] = at([read('A#1', [gene('GSTT1', 6000, 8000)])])
@@ -135,6 +138,22 @@ test('no gene is named where the carriers have different ones in one place', () 
     ]),
   ).toEqual(['KIR2DL4'])
   expect(namesOf([read('A#1', [ds4]), read('B#1', [dl1])])).toEqual([])
+})
+
+test('the name copies share gives way to one that says which, unless the reference has a gene of that name', () => {
+  const has = (name: string) => [gene(name, 3000, 5000)]
+  const reads = (a: string, b: string) => [
+    read('A#1', has(a)),
+    read('B#1', has(b)),
+  ]
+  expect(namesOf(reads('C4', 'C4A'), ['C4A', 'C4B'])).toEqual(['C4A'])
+  expect(namesOf(reads('C4', 'C4'), ['C4A', 'C4B'])).toEqual(['C4'])
+  expect(namesOf(reads('GSTT2', 'GSTT2B'), ['GSTT2', 'GSTT2B'])).toEqual([
+    'GSTT2/GSTT2B',
+  ])
+  // the site's ends cut the copy, and the lesser piece holds the exon that names it
+  const cut = [gene('C4', 2000, 12_000), gene('C4B', 0, 1100)]
+  expect(namesOf([read('A#1', cut)], ['C4A', 'C4B'])).toEqual(['C4B'])
 })
 
 test('a gene whose letter the carriers agree on keeps it, beside one they do not', () => {
@@ -314,6 +333,17 @@ test('a label gives the haplotypes alone of a gene the drawn reference lacks, an
   ).toEqual(untold)
   // no gene of the reference's was read
   expect(labelsOf(nodes, ['GSTT1'])).toEqual(untold)
+})
+
+test("a gene with the name the reference's copies share is one of them, and AMY2A is not AMY2B", () => {
+  const nodes = drawing({ skip: ['A#1'], keep: ['B#1'] })
+  const amy = (name: string) => [
+    { ...gene(name, 22_000, 28_000), refName: 'chr1' },
+  ]
+  expect(labelsOf(nodes, ['AMY1'], amy('AMY1A'))).toEqual([
+    'AMY1, extra copy in 1 of 2 hap.',
+  ])
+  expect(labelsOf(nodes, ['AMY2A'], amy('AMY2B'))).toEqual(['AMY2A, 2 hap.'])
 })
 
 test('copies the annotations do not tell apart are counted together', () => {
