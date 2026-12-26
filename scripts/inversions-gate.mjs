@@ -4,8 +4,8 @@
 //
 // Which reference is inverted is read off the file's rows by the code here, not by the package: two links, one that
 // joins the ends of two reference segments and one that joins two starts, over the same reference. An inversion whose
-// two links are at the same places to within 1 kb must have an arrow, with a name, and its length where part of it is
-// not in view. And every arrow in a view, whichever inversion it is of, must run between two places the file gives,
+// two links are at the same places to within 1 kb must have an arrow, with a name, and its length unless it overlaps
+// another. And every arrow in a view, whichever inversion it is of, must run between two places the file gives,
 // point against the reference and stand under no length but its own. A view of reference no link turns has none.
 //
 // Under stress, where the file's place is on screen comes from where the package laid the segment that ends there, and
@@ -698,16 +698,11 @@ function faultIn(n, pairs, seen) {
   if (!named) {
     return 'an arrow with no name'
   }
-  // of two that overlap each is named by the word alone, as either's length could be read of the other
+  // of two that overlap one may have no place where its length can only be read of it
   const overlapped = arrows.some(
     a => a !== own && a.lo < own.hi && a.hi > own.lo,
   )
-  const allInView =
-    own.lo >= 0 &&
-    own.hi <= PANE.width &&
-    n.lo[0] >= region.start &&
-    n.hi[1] <= region.end
-  return overlapped || allInView || sized
+  return overlapped || sized
     ? undefined
     : `an arrow that does not say ${n.length} bp: ${labels.map(l => l.text).join('; ')}`
 }
