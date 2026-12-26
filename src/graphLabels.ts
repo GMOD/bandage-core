@@ -1595,8 +1595,10 @@ export const inversionCarriedText = (haplotypes: number) =>
 // end where that is free, since a box holds some 15 px more than its text at each
 // side and the name stood 21 px off its arrow at fly chr3L:19.47 Mb
 const RAIL_LABEL_BESIDE_PX = [-6, 6]
-// how far under a word an arch's top is read as what the word names
+// how far under a word an arch's top, or a rail, is read as what the word names,
+// and how far past a rail's end a word's middle is still read of it
 const ARCH_NAMED_PX = 20
+const RAIL_NAMED_PX = 70
 
 // A label over the middle of each turn's rail (`turnMidpoints`), which the
 // links over one stretch share. It gives the count, `inversion, 1 of 8 hap.`,
@@ -1670,6 +1672,32 @@ export function inversionLabelCandidates({
     } else {
       rails.set(key, [edge])
     }
+  }
+  const lines = [...rails.values()].flatMap(links => {
+    const { ends } = turns.get(links[0]!)!
+    return ends
+      ? [
+          {
+            links,
+            from: Math.min(ends[0].x, ends[1].x) * axis.scaleX + translateX,
+            to: Math.max(ends[0].x, ends[1].x) * axis.scaleX + translateX,
+            y: ends[0].y * axis.scaleY + translateY,
+          },
+        ]
+      : []
+  })
+  // whether the rail a label is read of, the nearest under it, is that of `links`:
+  // at chr16:70-74 Mb a length of 16.6 kb stood over an arrow of 4.3 Mb
+  const readOf = (links: readonly number[], { x0, x1, y1 }: Box) => {
+    const under = lines.filter(
+      line =>
+        line.from - RAIL_NAMED_PX < (x0 + x1) / 2 &&
+        line.to + RAIL_NAMED_PX > (x0 + x1) / 2 &&
+        line.y > y1 - 2 &&
+        line.y < y1 + ARCH_NAMED_PX,
+    )
+    const nearest = Math.min(...under.map(line => line.y))
+    return under.every(line => line.links === links || line.y > nearest + 1)
   }
   const candidates: SizeLabelCandidate[] = []
   for (const links of rails.values()) {
@@ -1814,8 +1842,10 @@ export function inversionLabelCandidates({
           }))
         })
         .filter(
-          ({ box, beside }) =>
-            insideFrame(box, pane) && !(beside && overArch(box)),
+          ({ label: { text: words }, box, beside }) =>
+            insideFrame(box, pane) &&
+            !(beside && overArch(box)) &&
+            (words === INVERSION_LABEL || readOf(links, box)),
         )
         .map(({ label: placed, box }) => ({ label: placed, box })),
       own: piece =>
