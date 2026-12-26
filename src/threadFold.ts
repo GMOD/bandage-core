@@ -20,7 +20,11 @@ import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import { stepReferenceGaps } from './referenceGaps'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
-import { skippedReference } from './skippedReference'
+import {
+  skippedReference,
+  WALKED_UNTOLD,
+  walkedReference,
+} from './skippedReference'
 import { stepVisits } from './stepVisits'
 import { threadCount, threadLabel } from './threadKey'
 import { addTo, pushTo } from './util/groups'
@@ -686,7 +690,7 @@ export function threadFoldInput(
         }
       : record
   }
-  const walkedReference = new Map<string, Stretch[][]>()
+  const stretchesBy = new Map<string, Stretch[][]>()
   for (const { path, steps: sequence } of pieced.flat()) {
     const stretches: Stretch[] = []
     let own = 0
@@ -709,7 +713,7 @@ export function threadFoldInput(
         own += node?.length ?? 0
       }
     })
-    pushTo(walkedReference, haplotypeOf(path.name), stretches)
+    pushTo(stretchesBy, haplotypeOf(path.name), stretches)
   }
   const records = joinRecords(
     pieced.flat().map(withBrokenSkips),
@@ -748,6 +752,10 @@ export function threadFoldInput(
     belowBp,
     referenceGaps,
   )
+  const referenceGoesOn = {
+    start: (first?.trimmedBefore ?? 0) > 0,
+    end: (first?.trimmedAfter ?? 0) > 0,
+  }
   return !first || !firstNode
     ? { reason: 'the graph has no reference walk' }
     : !steps
@@ -788,12 +796,13 @@ export function threadFoldInput(
           refName: firstNode.stable?.refName ?? pathOrigin(first.name).name,
           referencePath: reference,
           ends,
-          walked: walkedReference,
+          walked: walkedReference(
+            stretchesBy,
+            stretchesBy.get(haplotypeOf(first.name))?.flat() ?? [],
+            referenceGoesOn,
+          ),
           referenceRevisits: referenceRevisits(graph, origin),
-          referenceGoesOn: {
-            start: (first.trimmedBefore ?? 0) > 0,
-            end: (first.trimmedAfter ?? 0) > 0,
-          },
+          referenceGoesOn,
           stepless:
             paths.length -
             walked.length +
@@ -1742,7 +1751,7 @@ export function foldThreads(
         kept,
         tracks,
         drawn,
-        referenceGaps === 'unread' ? new Map() : walked,
+        referenceGaps === 'unread' ? WALKED_UNTOLD : walked,
       ),
       drawn,
     )

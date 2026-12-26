@@ -20,13 +20,38 @@ export interface Stretch {
   own: number
 }
 
-// The reference each walk record of a haplotype steps in a read, in its order
-export type WalkedReference = ReadonlyMap<
-  string,
-  readonly (readonly Stretch[])[]
->
+type Records = readonly (readonly Stretch[])[]
 
-function heldBp(records: readonly (readonly Stretch[])[], span: Span) {
+// What a read holds of the reference: the stretches each walk record of a haplotype
+// steps, in its order, and from where to where it was read, without an end on a side
+// where the reference has no more
+export interface WalkedReference {
+  records: ReadonlyMap<string, Records>
+  read: Span
+}
+
+// where a read cannot say what a haplotype has of the reference, so that no skip in
+// it is called a deletion
+export const WALKED_UNTOLD: WalkedReference = {
+  records: new Map(),
+  read: { start: -Infinity, end: Infinity },
+}
+
+// `reference` is the stretches of its own walk, which goes on past the read's sides
+// that `goesOn` names
+export const walkedReference = (
+  records: WalkedReference['records'],
+  reference: readonly Stretch[],
+  goesOn: { start: boolean; end: boolean },
+): WalkedReference => ({
+  records,
+  read: {
+    start: goesOn.start ? minOf(reference.map(s => s.start)) : -Infinity,
+    end: goesOn.end ? maxOf(reference.map(s => s.end)) : Infinity,
+  },
+})
+
+function heldBp(records: Records, span: Span) {
   const held = records
     .flatMap(record =>
       record.filter(({ start, end }) => start < span.end && end > span.start),
@@ -70,10 +95,7 @@ const LIKE_SIZE = 0.02
 // set down beside the place it is skipped. Elsewhere it can be an insertion of like
 // size, so a label says only that it is there. Its own sequence there taken together
 // has the size of the skip by chance, beside 26% of the deletions in rice
-function hasLikeBeside(
-  records: readonly (readonly Stretch[])[],
-  { start, end }: Span,
-) {
+function hasLikeBeside(records: Records, { start, end }: Span) {
   const size = end - start
   const near = (base: number) => base >= start - size && base <= end + size
   return records.some(record =>
@@ -105,19 +127,22 @@ const skipLabel = (label: string, elsewhere: string) =>
  * haplotypes; 109 more skip it and have as much of their own beside it`. Where none
  * lacks it, that they skip it, `skips 413 kb, has 388 kb of it elsewhere, 1
  * haplotype`. Nothing more is said where the read does not show both sides of the
- * skip on one walk of each. Of the bp a haplotype has elsewhere and the bp it does
+ * skip on one walk of each, or ends within the skip's length of it, where a copy set
+ * down beside it would not be seen. Of the bp a haplotype has elsewhere and the bp it does
  * not, the lesser is left out where it is under `belowBp`, as a fold under it draws
  * no difference that small
  */
 export function skippedReference(
   branch: Branch,
   haplotypes: readonly string[],
-  walked: WalkedReference,
+  { records: walked, read }: WalkedReference,
   belowBp: number,
   crossing: number | undefined,
 ) {
   const span = { start: branch.refStart, end: branch.refEnd }
   const size = span.end - span.start
+  const sawBeside =
+    span.start - size >= read.start && span.end + size <= read.end
   const had: number[] = []
   let [lacking, beside, untold] = [0, 0, 0]
   for (const haplotype of haplotypes) {
@@ -130,6 +155,8 @@ export function skippedReference(
       had.push(size - bp < belowBp ? size : bp)
     } else if (hasLikeBeside(records, span)) {
       beside += 1
+    } else if (!sawBeside) {
+      untold += 1
     } else {
       lacking += 1
     }

@@ -8,6 +8,7 @@ import { groupDigits } from './graphLabels'
 import { haplotypeOf, pathOrigin } from './pathAnchoring'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import { walkReferenceGaps } from './referenceGaps'
+import { WALKED_UNTOLD, walkedReference } from './skippedReference'
 import {
   breaksInside,
   foldedEndKind,
@@ -261,10 +262,14 @@ export function threadRunsInput(
       : []
   })
   const reference = backbone < 0 ? undefined : threadWalk(backbone)
-  const walked = new Map<string, Stretch[][]>()
+  const stretchesBy = new Map<string, Stretch[][]>()
   names.forEach((name, p) => {
-    pushTo(walked, haplotypeOf(name), stretchesOf(p))
+    pushTo(stretchesBy, haplotypeOf(name), stretchesOf(p))
   })
+  const referenceGoesOn = {
+    start: (walks.trimmedBefore[backbone] ?? 0) > 0,
+    end: (walks.trimmedAfter[backbone] ?? 0) > 0,
+  }
   // the fold's walks are its reference's track and then these, so the walks
   // a fold hands threadEvents are these same records
   const joined = order.map(joinedWalk)
@@ -310,14 +315,15 @@ export function threadRunsInput(
         : {
             input: input(reference),
             walks: [reference, ...joined],
-            walked,
+            walked: walkedReference(
+              stretchesBy,
+              stretchesOf(backbone),
+              referenceGoesOn,
+            ),
             refName: runs.refName,
             referencePath,
             departing: runs.departing.names,
-            referenceGoesOn: {
-              start: walks.trimmedBefore[backbone]! > 0,
-              end: walks.trimmedAfter[backbone]! > 0,
-            },
+            referenceGoesOn,
           }
 }
 
@@ -389,7 +395,7 @@ export function foldThreadRunsInput(
         kept,
         walks,
         drawn,
-        referenceGaps === 'unread' ? new Map() : walked,
+        referenceGaps === 'unread' ? WALKED_UNTOLD : walked,
       ),
       drawn,
     )

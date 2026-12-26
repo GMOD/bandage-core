@@ -27,11 +27,14 @@ function folded(
     belowBp = 1000,
     departures = [],
     lengths: other = {},
+    trimmed = {},
   }: {
     reference?: string
     belowBp?: number
     departures?: Partial<Departure>[]
     lengths?: Record<string, number>
+    // bp of ref past the read's sides
+    trimmed?: { before?: number; after?: number }
   } = {},
 ) {
   const nodes = [...NODES, 'x']
@@ -48,6 +51,11 @@ function folded(
     departures.map(over => departure({ name: 'h1#1#c1', ...over })),
     Object.fromEntries(nodes.map(node => [node, bpOf(node, lengths)])),
   )
+  const paths = walks.length + 1
+  tables.walks.trimmedBefore = new Float64Array(paths)
+  tables.walks.trimmedAfter = new Float64Array(paths)
+  tables.walks.trimmedBefore[0] = trimmed.before ?? 0
+  tables.walks.trimmedAfter[0] = trimmed.after ?? 0
   const x = NODES.length
   tables.nodes.refs[x] = -1
   tables.nodes.ranks[x] = 1
@@ -164,6 +172,24 @@ test('where the read holds one side, it is skipped', () => {
       ],
     }),
   ).toEqual(['skips 20 kb, 1 haplotype'])
+})
+
+// b and c are 20 kb, with 10 kb read before them and 20 kb after. At C4 a view of
+// chr6:31,990,000-32,035,000 holds the skip and not the copy 12 kb before it
+test("where the read ends within the skip's length of it and ref goes on, it is skipped", () => {
+  expect(said([SKIPS], { trimmed: { before: 1 } })).toEqual([
+    'skips 20 kb, 1 haplotype',
+  ])
+  expect(said([SKIPS], { trimmed: { after: 1 } })).toEqual([
+    'deletion 20 kb, 1 haplotype',
+  ])
+  expect(said([['h1#1#c1', 'a x d e']], { trimmed: { before: 1 } })).toEqual([
+    'skips 20 kb, adds 3 kb, 1 haplotype',
+  ])
+  // what the read does hold is said all the same
+  expect(
+    said([SKIPS, ['h1#1#c2', 'b c1 c2 c3']], { trimmed: { before: 1 } }),
+  ).toEqual(['skips 20 kb, has it elsewhere, 1 haplotype'])
 })
 
 test('where the contig changes strand at one side, it is skipped', () => {
