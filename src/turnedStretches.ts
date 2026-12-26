@@ -326,6 +326,12 @@ function turnsOf(graph: WalkedGraph) {
 // for walks to say the stretch is turned
 const READ_TURNED_SHARE = 0.8
 
+// and how much of it lies between the first and the last base one reads so, for the
+// stretch's length to be the inversion's. Two links can take in what their walks
+// lack beside it: 22 dogs read chr15:17,132,956-17,148,770 backwards after a piece
+// in place of the 9.7 kb before it, and the links turn over the 25.5 kb
+const WHOLE_SHARE = 0.9
+
 // How little of a span a haplotype reads to lack it. One whose contig stops there
 // reads part of it: Boxer Tasha's reads 42% of dog chr11:8.65-9.80 Mb, after
 // 9.80-10.86 backwards
@@ -451,6 +457,30 @@ function walkReader(graph: WalkedGraph, refName: string) {
         wide.find(s => turners(s, READ_TURNED_SHARE).backwards.length > 0) ??
         wide.find(s => turners(s, 1 / 2).backwards.length > 0) ??
         linked.find(s => turners(s, READ_TURNED_SHARE).forwards.length > 0)
+      )
+    },
+    // whether one that turns a span reads it so from one end of it to the other
+    whole(span: Span) {
+      const { backwards, forwards } = turners(span, 1 / 2)
+      const across = (haplotype: string, turned: boolean) => {
+        const read = nodes.filter(
+          ({ start, end, readers, back }) =>
+            end > span.lo &&
+            start < span.hi &&
+            back.has(haplotype) === turned &&
+            readers.includes(haplotype),
+        )
+        const [first, last] = [read[0], read.at(-1)]
+        return (
+          !!first &&
+          !!last &&
+          Math.min(last.end, span.hi) - Math.max(first.start, span.lo) >=
+            WHOLE_SHARE * (span.hi - span.lo)
+        )
+      }
+      return (
+        backwards.some(haplotype => across(haplotype, true)) ||
+        forwards.some(haplotype => across(haplotype, false))
       )
     },
     // whether one that turns a stretch lacks another span: one that reads it
@@ -657,18 +687,26 @@ export function turnedStretches(graph: WalkedGraph): readonly TurnedStretch[] {
 
 const lengthsCache = weakMemo<WalkedGraph, ReadonlyMap<number, number>>()
 
-/** By each link that turns a stretch of the reference, the bp of the stretch */
+/**
+ * By each link that turns a stretch of the reference, the bp of the stretch, but
+ * for one that no haplotype reads backwards from end to end where walks say so
+ */
 export function stretchLengths(graph: WalkedGraph) {
-  return lengthsCache(
-    graph,
-    [],
-    () =>
-      new Map(
-        turnedStretches(graph).flatMap(({ start, end, links }) =>
-          links.map(link => [link, end - start] as const),
-        ),
-      ),
-  )
+  return lengthsCache(graph, [], () => {
+    const byRef = groupBy(turnedStretches(graph), s => s.refName)
+    return new Map(
+      [...byRef].flatMap(([refName, stretches]) => {
+        const walks = walkReader(graph, refName)
+        return stretches
+          .filter(
+            ({ start, end }) => walks?.whole({ lo: start, hi: end }) ?? true,
+          )
+          .flatMap(({ start, end, links }) =>
+            links.map(link => [link, end - start] as const),
+          )
+      }),
+    )
+  })
 }
 
 const readersCache = weakMemo<WalkedGraph, ReadonlyMap<number, number>>()

@@ -729,6 +729,44 @@ test.each(['a b -d | -c e', 'a b | -d -c e'])(
   },
 )
 
+test('an inversion has no length where its links also turn over what its walks lack', async () => {
+  // as at dog chr15:17.12 Mb: walks leave a, or p 100 bp past it, read c backwards
+  // and stop there. Both links go in, over b and c, 16 kb, and b is lacking or not
+  const turned = async (...ends: string[]) => {
+    const bp: Record<string, number> = { ...BP, a: 8000, p: 100, b: 6000 }
+    bp.c = 10_000
+    const reference = 'a p b c d e'
+    const tables = toyTables(
+      reference.split(' '),
+      [reference, ...ends.flatMap(end => [`a ${end}`, `a p ${end}`])].map(
+        (steps, i) => [
+          i === 0 ? 'ref#0#chr' : `h${i}#1#ctg1`,
+          0,
+          steps
+            .split(' ')
+            .reduce((sum, step) => sum + bp[step.replace('-', '')]!, 0),
+          steps,
+        ],
+      ),
+      [],
+      bp,
+    )
+    return inversionNames(tables, true)
+  }
+  expect(await turned('-c')).toEqual([expect.not.stringMatching(/kb/)])
+  expect(await turned('-c -b')).toEqual([expect.stringMatching(/16 kb/)])
+  // c alone, and b and c
+  expect(
+    await inversionNames(walksOver(REFERENCE, ['a b -c d e', REFERENCE]), true),
+  ).toEqual(['inversion, 8 kb, 1 of 2 hap.'])
+  expect(
+    await inversionNames(
+      walksOver(REFERENCE, ['a -c -b d e', REFERENCE]),
+      true,
+    ),
+  ).toEqual(['inversion, 12 kb, 1 of 2 hap.'])
+})
+
 test('an inversion of a block moved as well counts those who carry it', async () => {
   expect(
     await inversionNames(
