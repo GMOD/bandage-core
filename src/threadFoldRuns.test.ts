@@ -156,7 +156,8 @@ describe.each(FIXTURES)('the hosted cut %s', fixture => {
     const crossed = events(foldThreadRuns(runs, 236, { name: fixture }))
     expect(
       crossed.some(
-        ({ label }) => label === 'deletion 24 kb, 2 of 6 spanning haplotypes',
+        // the read ends within 24 kb of it
+        ({ label }) => label === 'skips 24 kb, 2 of 6 spanning haplotypes',
       ),
     ).toBe(fixture !== 'sv-mul-1k-10k')
     expect(
