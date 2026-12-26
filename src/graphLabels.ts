@@ -1772,9 +1772,10 @@ export function inversionLabelCandidates({
           : inversionCarriedText(carrying)
     const stretches = new Set(links.flatMap(edge => stretchBp?.get(edge) ?? []))
     const [stretch] = stretches
-    // two short inversions drawn on one spot, as two of 57 and 74 kb over 9.5 Mb
-    // of chr7, have no one length
-    const bp = counts && stretches.size === 1 ? stretch : undefined
+    // two inversions drawn on one spot have no one length, and a turn with no link
+    // back, as one of 57 kb in human chr7:69 Mb, says only where one end of it is
+    const bp =
+      counts && links.length > 1 && stretches.size === 1 ? stretch : undefined
     const sized =
       bp === undefined ? INVERSION_LABEL : `${INVERSION_LABEL}, ${formatBp(bp)}`
     const text = counted.replace(INVERSION_LABEL, sized)
