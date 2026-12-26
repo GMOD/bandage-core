@@ -359,9 +359,9 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'fades what no lifted walk takes, and no walk is lifted',
   },
   {
-    keys: /^(ends|genes|links\.arrows|labels\.(loops|lengths))\.show$/,
+    keys: /^(ends|genes|links\.arrows|labels\.(loops|lengths|carriers))\.show$/,
     when: stating(false),
-    why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, no loop or length is written, no link that goes back or turns strand has a head at this zoom or under this lift',
+    why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, on the reference or a loop, no loop or length is written, no link that goes back or turns strand has a head at this zoom or under this lift',
   },
   {
     keys: /^genes\.(copies|encoding\.(color\..*|(strokeWidth|opacity)\.value))$/,

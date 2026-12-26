@@ -87,6 +87,7 @@ export const GRAPH_DEFAULTS = {
     lengths: { show: true },
     repeats: { show: false },
     shares: { show: false },
+    carriers: { show: true },
     loops: { show: true },
   },
   legend: { show: true, placement: 'column', compact: false, counts: true },

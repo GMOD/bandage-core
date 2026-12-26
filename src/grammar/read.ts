@@ -837,6 +837,7 @@ const labels = shape({
   lengths: shownPart,
   repeats: shownPart,
   shares: shownPart,
+  carriers: shownPart,
   loops: shape({
     show: bool,
     field: oneOf(ROW_FIELDS),

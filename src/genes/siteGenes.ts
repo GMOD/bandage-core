@@ -390,6 +390,8 @@ function copiesIn(
  * reference's. `reference` is every gene annotated on the drawn reference, by
  * which a gene is said to be an extra copy, or one the reference lacks. Neither
  * is said without it, as where a spec's genes.data.names leaves some out.
+ * `counted` false, as a spec's `labels.carriers.show` asks, leaves every number
+ * of haplotypes out of their labels.
  *
  * @category Genes and variants
  */
@@ -398,13 +400,20 @@ export function siteGenePins(
   bySite: ReadonlyMap<string, readonly SiteGene[]>,
   positions: Readonly<Record<string, NodeSegment[]>>,
   reference?: readonly GeneModel[],
+  counted = true,
 ): GenePin[] {
   const copiesOn = copiesIn(nodes, bySite, reference)
   return nodes.flatMap(node => {
     const line = positions[node.id]
     return line?.length
       ? (bySite.get(node.id) ?? []).map(held =>
-          pinOf(node, held, line, held.unsure ? {} : copiesOn(node, held)),
+          pinOf(
+            node,
+            held,
+            line,
+            held.unsure ? {} : copiesOn(node, held),
+            counted,
+          ),
         )
       : []
   })
@@ -416,6 +425,7 @@ function pinOf(
   { gene, exons, span: [from, to], held, unsure }: SiteGene,
   line: NodeSegment[],
   copies: Copies,
+  counted: boolean,
 ): GenePin {
   const stretches = exons.map(([a, b]) => {
     const stretch = polylineSlice(line, a, b)
@@ -438,6 +448,7 @@ function pinOf(
       haplotypes: walks,
       ...copies,
       ...(unsure ? { unsure } : {}),
+      ...(counted ? {} : { uncounted: true as const }),
     },
     walks,
   }
@@ -446,24 +457,28 @@ function pinOf(
 /**
  * What a site's gene is labelled with after its name: how many haplotypes the
  * site has, and unless the reference lacks the gene, in how many of them it is
- * an extra copy, or that it may be none where the drawing does not tell
+ * an extra copy, or that it may be none where the drawing does not tell.
+ * Nothing but the doubt where it is `uncounted`
  */
 export function siteGeneNote({
   haplotypes,
   extra,
   lacks,
   unsure,
+  uncounted,
 }: NonNullable<GenePin['onSite']>) {
   const of = `${groupDigits(haplotypes)} hap.`
   return unsure
     ? '?'
-    : lacks
-      ? `, ${of}`
-      : extra === undefined
-        ? `, ${of}, may not be extra`
-        : extra === 0
-          ? `, ${of}, no extra copy`
-          : extra === haplotypes
-            ? `, extra copy in ${of}`
-            : `, extra copy in ${groupDigits(extra)} of ${of}`
+    : uncounted
+      ? ''
+      : lacks
+        ? `, ${of}`
+        : extra === undefined
+          ? `, ${of}, may not be extra`
+          : extra === 0
+            ? `, ${of}, no extra copy`
+            : extra === haplotypes
+              ? `, extra copy in ${of}`
+              : `, extra copy in ${groupDigits(extra)} of ${of}`
 }

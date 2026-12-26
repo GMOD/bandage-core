@@ -168,8 +168,9 @@ export function copyNames(names: readonly string[]) {
  * the reference strip say what it is, and its hover names it. A gene only shown
  * haplotypes carry is named once, on the copy chosen by carriedBefore, with its
  * haplotype while any walk is lifted. A gene on a site's node (`onSite`) is
- * named there, whatever else is named so, with how many haplotypes have it. Every other copy keeps its exons and
- * its hover, and no name.
+ * named there, whatever else is named so, with how many haplotypes have it, and
+ * once where the node holds several copies of it: how many differs by haplotype.
+ * Every other copy keeps its exons and its hover, and no name.
  *
  * @category Genes and variants
  */
@@ -229,9 +230,19 @@ export function namedGenePins(
       offReference.set(name, pin)
     }
   }
+  // the first copy of each gene on each site's node
+  const onSites = new Map(
+    named
+      .filter(pin => pin.onSite)
+      .toReversed()
+      .map(pin => [`${[...pin.nodeIds].join()} ${pin.gene.name}`, pin]),
+  )
+  const namedOnSite = new Set(onSites.values())
   return named.flatMap(pin =>
     pin.onSite
-      ? [{ pin, name: pin.gene.name, note: siteGeneNote(pin.onSite) }]
+      ? namedOnSite.has(pin)
+        ? [{ pin, name: pin.gene.name, note: siteGeneNote(pin.onSite) }]
+        : []
       : pin.onReference
         ? [
             {

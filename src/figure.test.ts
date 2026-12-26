@@ -344,6 +344,14 @@ test("a site's genes are drawn on its node, named and keyed with no gene on the 
   )
   expect(svg).toContain('>exon</text>')
   expect(svg).toContain('loops: genes, may miss some')
+  const uncounted = figureSvg(graph, layout, {
+    spec: { ...spec, labels: { carriers: { show: false } } },
+    siteGenes,
+  })
+  expect(uncounted).toMatch(
+    /<tspan font-style="italic" font-weight="600">GSTT1<\/tspan></,
+  )
+  expect(uncounted).not.toContain('hap.')
   expect(figureData(graph, layout, { spec, siteGenes }).pins.gene).toEqual([
     'GSTT1',
   ])
