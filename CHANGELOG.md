@@ -1,3 +1,10 @@
+## [41.0.0](https://github.com/GMOD/bandage-core/compare/v40.4.0...v41.0.0) (2026-12-27)
+
+### Features
+
+- **BREAKING** A gene on a loop is labelled with how many haplotypes have it there. Where each one read has it that is all who take the loop, GSTM1, 86 hap.; where some lack it, how many of those read do, FCGR3B, 43 of 82 hap., and the genes most have together are drawn. In how many it is an extra copy is no longer said: 11 were given for FCGR3A at chr1:161.511 Mb, where 3 of them have FCGR3B in place of the reference's, and 82 for that FCGR3B, where 42 have one. No gene is named with a question mark. siteGenePins takes no reference genes ([7697248](https://github.com/GMOD/bandage-core/commit/7697248d595e2ee4c391e467d9f594b92a6b77f1))
+- A list of moved copies tells a deletion from a stretch that the haplotype has near by. The graph has 463 HPRC haplotypes skip 21.7 kb at chr11:1,894,044 that their own contigs have turned round, 24 kb further on, and the label said deletion 21.7 kb, 463 haplotypes. foldThreadRuns, foldThreads and foldedCut take the list's lines on the read's sequence as movedCopies, as @gmod/gfa-tabix's MovedCopiesFile gives them. A haplotype that is named for a stretch has as much of its own beside every skip inside it, however short, and one that skips 1 kb or more and is not named lacks it: no length is compared. What it adds inside the place of a copy is no insertion: skips 79 bp, adds 23.2 kb to 24.3 kb, where it said 23.2 kb to 24.3 kb in place of 79 bp. movedCopies: 'unread', for a list that can't be read, calls nothing a deletion or an insertion ([f91fa0d](https://github.com/GMOD/bandage-core/commit/f91fa0de654afbf5c7da30a8a3cd9c3557e28069))
+
 ## [40.4.0](https://github.com/GMOD/bandage-core/compare/v40.3.0...v40.4.0) (2026-12-27)
 
 ### Bug Fixes
