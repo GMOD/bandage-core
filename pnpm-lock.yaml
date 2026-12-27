@@ -12,14 +12,14 @@ importers:
         specifier: ^7.4.1
         version: 7.4.1
       '@gmod/gfa':
-        specifier: ^1.2.0
-        version: 1.2.0
+        specifier: ^1.2.1
+        version: 1.2.1
       '@gmod/gfa-tabix':
-        specifier: ^14.6.0
-        version: 14.6.0
+        specifier: ^14.7.0
+        version: 14.7.0
       '@gmod/tabix':
-        specifier: ^3.13.2
-        version: 3.13.2
+        specifier: ^3.13.3
+        version: 3.13.3
       '@jbrowse/graph-fmmm-layout':
         specifier: 1.3.0
         version: 1.3.0
@@ -34,8 +34,8 @@ importers:
         version: 10.0.0
     devDependencies:
       '@jbrowse/autogen':
-        specifier: ^2.0.1
-        version: 2.0.1
+        specifier: ^2.0.2
+        version: 2.0.2
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -241,21 +241,21 @@ packages:
     resolution: {integrity: sha512-Le+Rpj9Jp7GAOpo05XwYFhZbsakhC6TOfaslgW7F72xm2q6Z11dwDZwZFd0S93x2bgbasvO7S3Zr1oL+QBf2SA==}
     hasBin: true
 
-  '@gmod/gfa-tabix@14.6.0':
-    resolution: {integrity: sha512-3rQajlKyj3ydcQM4+K05jp9q7HSr7EZyXCst8a3V2Yp29NFmsPTf0RPGTUduHBu0hycNDewtOaK99fyUOZ5DUw==}
+  '@gmod/gfa-tabix@14.7.0':
+    resolution: {integrity: sha512-4apakDME/7q5SwKD8CHb7SFzzfqXuinCPOWBd4OKFHd6JZx4jWtbLK5X4xGu9+ecVy97SNSaXx8uQ7zVKsQ+zw==}
     engines: {node: '>=20'}
 
-  '@gmod/gfa@1.2.0':
-    resolution: {integrity: sha512-E68MnmRId2wj7ePBtWmQn0blj2T3gt3AtoSRe/W6LKEuONmDSHuUcafvGZpn7TWY/YF49iggQXcUByrj8SIEHg==}
+  '@gmod/gfa@1.2.1':
+    resolution: {integrity: sha512-vbQnhto4U47kslZIUON+x8YaDI6+BJ+nNG4ubfwE5q1SA1/8M7I0cmiB1eJjO0WoS6x1jIqKLTsyvPPNJtPvNw==}
 
   '@gmod/shared-read-cache@2.1.0':
     resolution: {integrity: sha512-AyiUt0hiEGl7lWc1fuigbXR/RToIw3h72dalaRoSNau9WL9ux9rEfkcsXDYTgSDudehfAEQac1jTvn2zrfnELQ==}
 
-  '@gmod/tabix@3.13.2':
-    resolution: {integrity: sha512-S/WIZb1fs5cqpKGFXrrBLdbzQA3PBh7YYz3so0HqnRup3iNf5oT8/tCXlkvVflpDkxIt2+knzLQ6k4+uwcARoA==}
+  '@gmod/tabix@3.13.3':
+    resolution: {integrity: sha512-2Ba2w5LCucp6T03MGg3Inx8cmlQAL33XFD4RCfD0DcPKe0vVO29haGVi/ZtaoKwzd8gFLNQ4kwNcvII5ApTe5g==}
 
-  '@jbrowse/autogen@2.0.1':
-    resolution: {integrity: sha512-4jGUWxOCBSg3i9qgrXTJK7ZONxFZwoHgujc4gYIB6L5ltGBexN98pz3rlAzrVWkZjDicc7W5XhlPK8sLBMYmFA==}
+  '@jbrowse/autogen@2.0.2':
+    resolution: {integrity: sha512-WV8ezwDJuoo4uGpCsw5NwljBfS6m5keOmAibxuPE54vwBvwq4zdqvPiO9lsxAURb4WsWAMDjCN7kHG5RPT22AQ==}
     engines: {node: '>=22.15.0'}
 
   '@jbrowse/graph-fmmm-layout@1.3.0':
@@ -1472,24 +1472,24 @@ snapshots:
     dependencies:
       generic-filehandle2: 2.7.3
 
-  '@gmod/gfa-tabix@14.6.0':
+  '@gmod/gfa-tabix@14.7.0':
     dependencies:
       '@gmod/bgzf-filehandle': 6.8.5
       '@gmod/shared-read-cache': 2.1.0
       generic-filehandle2: 2.7.3
 
-  '@gmod/gfa@1.2.0': {}
+  '@gmod/gfa@1.2.1': {}
 
   '@gmod/shared-read-cache@2.1.0': {}
 
-  '@gmod/tabix@3.13.2':
+  '@gmod/tabix@3.13.3':
     dependencies:
       '@gmod/bgzf-filehandle': 6.8.5
       '@gmod/shared-read-cache': 2.1.0
       '@jbrowse/quick-lru': 8.0.0
       generic-filehandle2: 2.7.3
 
-  '@jbrowse/autogen@2.0.1':
+  '@jbrowse/autogen@2.0.2':
     dependencies:
       typescript: 7.1.2
 
