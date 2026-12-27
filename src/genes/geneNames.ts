@@ -36,7 +36,7 @@ export interface NamedGenePin {
   pin: GenePin
   // the chip's words before any note
   name: string
-  // on a site's gene, how many haplotypes have it (siteGeneNote)
+  // on a site's gene, how many haplotypes take the site (siteGeneNote)
   note?: string
 }
 
@@ -168,7 +168,7 @@ export function copyNames(names: readonly string[]) {
  * the reference strip say what it is, and its hover names it. A gene only shown
  * haplotypes carry is named once, on the copy chosen by carriedBefore, with its
  * haplotype while any walk is lifted. A gene on a site's node (`onSite`) is
- * named there, whatever else is named so, with how many haplotypes have it, and
+ * named there, whatever else is named so, with how many haplotypes take it, and
  * once where the node holds several copies of it: how many differs by haplotype.
  * Every other copy keeps its exons and its hover, and no name.
  *

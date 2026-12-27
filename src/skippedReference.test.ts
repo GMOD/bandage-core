@@ -7,6 +7,7 @@ import { departure, toyTables } from './threadFoldGaps.fixture'
 import { foldThreadRuns } from './threadFoldRuns'
 
 import type { Departure } from './gfa/departures'
+import type { MovedCopies, MovedCopy } from './skippedReference'
 
 type Walk = readonly [name: string, steps: string]
 
@@ -28,6 +29,7 @@ function folded(
     departures = [],
     lengths: other = {},
     trimmed = {},
+    movedCopies,
   }: {
     reference?: string
     belowBp?: number
@@ -35,6 +37,7 @@ function folded(
     lengths?: Record<string, number>
     // bp of ref past the read's sides
     trimmed?: { before?: number; after?: number }
+    movedCopies?: MovedCopies
   } = {},
 ) {
   const nodes = [...NODES, 'x']
@@ -67,8 +70,11 @@ function folded(
     foldThreads(
       loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' }),
       belowBp,
+      { movedCopies },
     ),
-    foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), belowBp),
+    foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), belowBp, {
+      movedCopies,
+    }),
   ].map(fold => {
     if (!fold.folded) {
       throw new Error(fold.reason)
@@ -296,5 +302,135 @@ test('of two blocks read in swapped order, those that skip one and have it on an
   ).toEqual([
     'deletion 10 kb, 1 haplotype; swapped with the 10 kb after it, 1 haplotype',
     '10 kb swapped with the 10 kb before it, 1 haplotype',
+  ])
+})
+
+// What the folds say of every event
+function labels(walks: readonly Walk[], window?: Parameters<typeof folded>[1]) {
+  const [cut, runs] = folded(walks, window).map(({ events }) =>
+    events.map(({ label }) => label),
+  )
+  expect(cut).toEqual(runs)
+  return cut
+}
+
+const named = (
+  [start, end]: [number, number],
+  copies: [number, number][],
+): MovedCopy => ({
+  start,
+  end,
+  copies: copies.map(([from, to]) => ({ start: from, end: to })),
+  haplotypes: ['h1#1'],
+})
+
+// c1 and c2, 5,900 bp, are skipped, and x lies 4,100 bp on
+test('given a list, it says who has near by what they skip, and no length does', () => {
+  const walks: Walk[] = ['h1#1#c1', 'h2#1#c1'].map(name => [
+    name,
+    'a b c3 x d e',
+  ])
+  const list = [named([20_000, 25_900], [])]
+  const one =
+    'deletion 5.9 kb, 1 haplotype; 1 more skips it and has as much of its own beside it'
+  expect(said(walks)).toEqual(['deletion 5.9 kb, 2 haplotypes'])
+  expect(said(walks, { movedCopies: list })).toEqual([one])
+  const like = { lengths: { x: 5850 } }
+  expect(said(walks, like)).toEqual([
+    'skips 5.9 kb, has as much of its own beside it, 2 haplotypes',
+  ])
+  expect(said(walks, { ...like, movedCopies: list })).toEqual([one])
+  expect(said(walks, { ...like, movedCopies: [] })).toEqual([
+    'deletion 5.9 kb, 2 haplotypes',
+  ])
+  // it sees past the edges of the read
+  expect(said([SKIPS], { trimmed: { before: 1 }, movedCopies: [] })).toEqual([
+    'deletion 20 kb, 1 haplotype',
+  ])
+})
+
+test('one that it names lacks no part of the stretch, however short, and of another that skips under 1 kb the lengths tell', () => {
+  const walks: Walk[] = ['h1#1#c1', 'h2#1#c1'].map(name => [
+    name,
+    'a b c1 c3 x d e',
+  ])
+  const short = {
+    belowBp: 500,
+    lengths: { c3: 500 },
+    movedCopies: [named([20_000, 26_400], [])],
+  }
+  expect(said(walks, short)).toEqual([
+    'deletion 900 bp, 1 haplotype; 1 more skips it and has as much of its own beside it',
+  ])
+  expect(
+    said(walks, { ...short, lengths: { ...short.lengths, x: 890 } }),
+  ).toEqual(['skips 900 bp, has as much of its own beside it, 2 haplotypes'])
+})
+
+test('where it has a part of what is skipped, nothing is said of the rest', () => {
+  const has = (end: number) =>
+    said([SKIPS], { movedCopies: [named([10_000, end], [])] })
+  expect(has(20_000)).toEqual(['skips 20 kb, 1 haplotype'])
+  // but for less than the fold draws
+  expect(has(29_100)).toEqual([
+    'skips 20 kb, has as much of its own beside it, 1 haplotype',
+  ])
+  expect(has(10_900)).toEqual(['deletion 20 kb, 1 haplotype'])
+})
+
+test('a copy that the list places is added, and not gained, nor in place of what is skipped there', () => {
+  const added: Walk = ['h1#1#c1', REF.replace(' d', ' x d')]
+  const at = [named([1_000, 4_000], [[30_000, 30_000]])]
+  expect(labels([added])).toEqual(['insertion 3 kb, 1 haplotype'])
+  expect(labels([added], { movedCopies: at })).toEqual([
+    'adds 3 kb, 1 haplotype',
+  ])
+  // which is true of another that adds as much there
+  expect(labels([added, ['h2#1#c1', added[1]]], { movedCopies: at })).toEqual([
+    'adds 3 kb, 2 haplotypes',
+  ])
+  // elsewhere it is no copy
+  expect(
+    labels([added], {
+      movedCopies: [named([1_000, 4_000], [[31_000, 31_000]])],
+    }),
+  ).toEqual(['insertion 3 kb, 1 haplotype'])
+
+  const inPlace: Walk[] = [['h1#1#c1', 'a b c1 x c3 d e']]
+  const there = { movedCopies: [named([1_000, 4_000], [[25_000, 25_900]])] }
+  expect(labels(inPlace)).toEqual(['3 kb in place of 900 bp, 1 haplotype'])
+  expect(labels(inPlace, there)).toEqual([
+    'skips 900 bp, adds 3 kb, 1 haplotype',
+  ])
+  const { graph } = folded(inPlace, there)[0]!
+  expect(
+    foldedNodeTitle(
+      graph,
+      graph.nodes.find(n => n.length === 3000)!,
+    ),
+  ).toBe('3,000 bp, between ref chr:25,000 and 25,901')
+})
+
+test('nor is it in place of a skip that lies inside the place of the copy, but for less than the fold draws', () => {
+  const instead = (...copy: [number, number]) =>
+    labels([['h1#1#c1', 'a x d e']], {
+      movedCopies: [named([1_000, 4_000], [copy])],
+    })
+  const added = ['skips 20 kb, adds 3 kb, 1 haplotype']
+  const lost = ['3 kb in place of 20 kb, 1 haplotype']
+  expect(instead(10_000, 30_000)).toEqual(added)
+  expect(instead(10_999, 29_001)).toEqual(added)
+  expect(instead(11_000, 30_000)).toEqual(lost)
+  expect(instead(10_000, 29_000)).toEqual(lost)
+})
+
+test('where a list cannot be read, no haplotype is said to have lost or gained', () => {
+  const unread = { movedCopies: 'unread' } as const
+  expect(labels([SKIPS], unread)).toEqual(['skips 20 kb, 1 haplotype'])
+  expect(labels([['h1#1#c1', 'a x d e']], unread)).toEqual([
+    'skips 20 kb, adds 3 kb, 1 haplotype',
+  ])
+  expect(labels([['h1#1#c1', 'a b x c1 c2 c3 d e']], unread)).toEqual([
+    'adds 3 kb, 1 haplotype',
   ])
 })

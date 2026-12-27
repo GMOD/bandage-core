@@ -209,7 +209,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'labels.shares.show':
     'writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%`',
   'labels.carriers.show':
-    'writes after the name of a gene on a loop off the reference how many haplotypes take the loop, and in how many the gene is an extra copy, as `GSTT1, 215 hap.`; `false` writes the name alone, or with `?` where half of the haplotypes read or fewer have the gene',
+    'writes after the name of a gene on a loop off the reference how many haplotypes take the loop, as `GSTT1, 215 hap.`, or where not each of those read has the gene there, how many do, as `FCGR3B, 43 of 82 hap.`; `false` writes the name alone',
   'labels.loops.show':
     'writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop',
   'labels.loops.field':

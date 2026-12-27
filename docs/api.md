@@ -202,7 +202,7 @@ lists the strings.
 | `genesOverNode(pins, nodeId, labels)` | The names of the genes over a node, for its hover |
 | `hasGeneSymbol(name)` | Whether a gene name is a symbol, not an identifier such as `ENSG00000198670` |
 | `namedGenePins(pins, liftedWalks, labels)` | The pins a drawing labels, each with its label |
-| `siteGenePins(nodes, bySite, positions, reference, counted)` | The genes of `siteGenes` on their laid-out nodes, as genePins gives the reference's. `reference` is every gene annotated on the drawn reference, by which a gene is said to be an extra copy, or one the reference lacks. Neither is said without it, as where a spec's genes.data.names leaves some out. `counted` false, as a spec's `labels.carriers.show` asks, leaves every number of haplotypes out of their labels. |
+| `siteGenePins(nodes, bySite, positions, counted)` | The genes of `siteGenes` on their laid-out nodes, as genePins gives the reference's. `counted` false, as a spec's `labels.carriers.show` asks, leaves the number of haplotypes out of their labels. |
 | `siteGenes(sites, reference)` | The genes each site's node carries, from the annotation of some of its carriers, by node |
 | `featuresOnBackbone(features, backbone, aliases)` | Renames genes' contigs to the names the graph's reference uses, and drops genes on other contigs |
 | `graphBackbone(graph)` | The graph's reference, and the contigs it covers |

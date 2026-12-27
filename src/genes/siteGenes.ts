@@ -1,10 +1,8 @@
-import { isBackbone } from '../anchoredNodes'
 import { groupDigits } from '../graphLabels'
 import { polylineSlice } from '../layout/mergeRuns'
 import { compareIds } from '../util/canonicalOrder'
 import { svgPath } from '../util/geometry'
 import { pushTo } from '../util/groups'
-import { maxOf, minOf } from '../util/minMax'
 
 import type { GraphNode, NodeSegment, SiteCarrier } from '../types'
 import type { GeneModel, GenePin } from './genePins'
@@ -25,8 +23,8 @@ export interface SiteGene<G extends GeneModel = GeneModel> {
   // set where the annotations read do not agree which copy this is, and the
   // gene is named for each they give, as C4A/B: the name the copies share
   stem?: string
-  // set where half of the carriers read or fewer have it
-  unsure?: true
+  // set where not each of the carriers read has the gene there: how many do
+  partial?: { having: number; read: number }
 }
 
 // The least share of a gene a site names it for: CAT puts a 163 bp piece of
@@ -36,11 +34,6 @@ const MOST = 0.75
 const WHOLE = 0.98
 // Two ends of a gene the site's own ends cut come to about one gene
 const ONE_GENE = 1.25
-// The least share of a reference gene a haplotype that has it walks: a short C4
-// lacks the 6.4 kb of a long one's 20.6
-const WALKED = 0.5
-// Two genes over more of each other than this are in one place
-const SAME_PLACE = 0.5
 
 // The name copies of one gene share, where they differ in a letter after a
 // number, or in RefSeq's `_2`: AMY1A and AMY1B, C4A and C4B_2
@@ -146,56 +139,44 @@ function copiesOf<G extends GeneModel>(
     .sort((a, b) => a.span[0] - b.span[0])
 }
 
-// The share of the shorter of two genes that lies over the other
-const overlap = (a: readonly [number, number], b: readonly [number, number]) =>
-  (Math.min(a[1], b[1]) - Math.max(a[0], b[0])) /
-  Math.min(a[1] - a[0], b[1] - b[0])
-
-// The carriers' copies less those another carrier has a different gene in place
-// of: an annotation projected from a reference gives a gene the reference lacks
-// the name of one like it, and not the same one on each haplotype. KIR2DS3 on
-// the 28 kb insertion at chr19:54.755 Mb is KIR2DL1 on 51 of 98 and KIR2DS4 on 30
-const uncontested = <G extends GeneModel>(byRead: readonly Copy<G>[][]) =>
-  byRead.map(copies =>
-    copies.filter(copy =>
-      byRead.every(others =>
-        others.every(
-          other =>
-            other.stem === copy.stem ||
-            overlap(other.span, copy.span) <= SAME_PLACE,
-        ),
-      ),
+// The stems each of a site's carriers read has a copy of
+function agreedStems<G extends GeneModel>([
+  first = [],
+  ...others
+]: readonly Copy<G>[][]) {
+  return new Set(
+    first.flatMap(({ stem }) =>
+      others.every(copies => copies.some(copy => copy.stem === stem))
+        ? [stem]
+        : [],
     ),
   )
+}
 
-// A site's genes, where more than half of the carriers read have most of each,
-// at its place in the first of them that has all such genes. Where no gene is in
-// so many, those of the carrier with most, as unsure
-function agreedCopies<G extends GeneModel>(
+const namesIn = <G extends GeneModel>(copies: readonly Copy<G>[]) =>
+  new Set(copies.map(({ gene }) => gene.name))
+
+// The copies of the carrier a site is drawn as: the first of those with the genes
+// most have of what not each has, as FCGR3B and FCGR2C are together on 34 of the 82
+// on the insertion at chr1:161.613 Mb and none is on 38. Most genes where as many
+// have others
+function shownCopies<G extends GeneModel>(
   byRead: readonly Copy<G>[][],
-): Copy<G>[] {
-  const having = new Map<string, number>()
-  for (const copies of byRead) {
-    for (const stem of new Set(copies.map(c => c.stem))) {
-      having.set(stem, (having.get(stem) ?? 0) + 1)
-    }
-  }
-  const agreed = new Set(
-    [...having].flatMap(([stem, n]) => (n * 2 > byRead.length ? [stem] : [])),
+  agreed: ReadonlySet<string>,
+) {
+  const alike = Map.groupBy(byRead, copies =>
+    [...namesIn(copies.filter(copy => !agreed.has(copy.stem)))]
+      .sort()
+      .join(' '),
   )
-  const agreedIn = (copies: Copy<G>[]) =>
-    new Set(copies.flatMap(c => (agreed.has(c.stem) ? [c.stem] : []))).size
-  let shown: Copy<G>[] = []
-  for (const copies of byRead) {
-    if (agreedIn(copies) > agreedIn(shown)) {
-      shown = copies
-    }
-  }
-  return agreed.size > 0
-    ? shown.filter(copy => agreed.has(copy.stem))
-    : byRead
-        .reduce<Copy<G>[]>((a, b) => (b.length > a.length ? b : a), [])
-        .map(copy => ({ ...copy, unsure: true as const }))
+  const [most] = [...alike]
+    .filter(([names]) => names !== '')
+    .toSorted(
+      ([a, having], [b, others]) =>
+        others.length - having.length ||
+        b.split(' ').length - a.split(' ').length,
+    )
+  return most?.[1][0] ?? byRead[0] ?? []
 }
 
 // The stems whose copies the annotations do not tell apart: a copy whose two
@@ -229,13 +210,13 @@ function disputedStems<G extends GeneModel>(
  * The genes each site's node carries, from the annotation of some of its
  * carriers, by node
  *
- * A gene is given where more than half of the carriers read have most of it
- * there, and where none is in so many, as `unsure`, those of one of them: an
- * annotation misses copies. None is where the carriers' annotations put
- * different genes in one place. An annotation that states coding sequence gives its
+ * They are those of one carrier, at their places in it. A gene each of the
+ * carriers read has most of there is given as it is. Of the others, those the
+ * most carriers have together are, each with how many of the carriers read have
+ * it (`partial`). An annotation that states coding sequence gives its
  * coding genes alone: C4's insertion carries TNXA, CYP21A1P and STK19B beside
- * C4. A gene keeps the name it is annotated with, but where the annotations do
- * not agree which copy it is, it has each name they give: AMY1A/B/C, and AMY2A
+ * C4. A gene keeps the name it is annotated with, but where each carrier has it
+ * and their annotations do not agree which copy it is, it has each name they give: AMY1A/B/C, and AMY2A
  * beside it. `reference` is the genes annotated on the reference, by which AMY1
  * is known for the name its copies share and not a gene of its own.
  *
@@ -250,148 +231,59 @@ export function siteGenes<G extends GeneModel>(
   const codingOnly = read.some(isCoding)
   const copies = [...sites].map(
     ([node, reads]) =>
-      [
-        node,
-        uncontested(reads.map(r => copiesOf(r, codingOnly, shared))),
-      ] as const,
+      [node, reads.map(r => copiesOf(r, codingOnly, shared))] as const,
   )
-  const disputed = disputedStems(copies.map(([, byRead]) => byRead))
+  const sitesRead = copies.map(([node, byRead]) => {
+    const agreed = agreedStems(byRead)
+    return { node, byRead, agreed }
+  })
+  // what each carrier has: a gene some lack is not one they name differently
+  const agreedCopies = sitesRead.map(({ byRead, agreed }) =>
+    byRead.map(held => held.filter(copy => agreed.has(copy.stem))),
+  )
+  const disputed = disputedStems(agreedCopies)
   const namesOf = Map.groupBy(
-    copies.flatMap(([, byRead]) => byRead.flat().flatMap(copy => copy.names)),
+    agreedCopies.flat(2).flatMap(copy => copy.names),
     copyStem,
   )
   return new Map(
-    copies.map(([node, byRead]) => [
+    sitesRead.map(({ node, byRead, agreed }) => [
       node,
-      agreedCopies(byRead).map(
-        ({ gene, stem, exons, span, held, unsure }): SiteGene<G> => ({
-          gene: disputed.has(stem)
+      shownCopies(byRead, agreed).map(
+        ({ gene, stem, exons, span, held }): SiteGene<G> => {
+          const place = { exons, span, held }
+          return !agreed.has(stem)
             ? {
-                ...gene,
-                name: joinedNames(telling(namesOf.get(stem)!, shared), stem),
+                gene,
+                ...place,
+                partial: {
+                  having: byRead.filter(c => namesIn(c).has(gene.name)).length,
+                  read: byRead.length,
+                },
               }
-            : gene,
-          exons,
-          span,
-          held,
-          ...(disputed.has(stem) ? { stem } : {}),
-          ...(unsure ? { unsure } : {}),
-        }),
+            : disputed.has(stem)
+              ? {
+                  gene: {
+                    ...gene,
+                    name: joinedNames(
+                      telling(namesOf.get(stem)!, shared),
+                      stem,
+                    ),
+                  },
+                  ...place,
+                  stem,
+                }
+              : { gene, ...place }
+        },
       ),
     ]),
   )
 }
 
-// How many copies of a gene each haplotype walks on the drawn reference, of the
-// `genes` that are copies of it; none where one lies mostly out of the drawing,
-// or the nodes do not say which haplotypes walk them
-function referenceCopies(
-  nodes: readonly GraphNode[],
-  genes: readonly GeneModel[],
-) {
-  const copies = new Map<string, number>()
-  for (const gene of genes) {
-    const walked = new Map<string, number>()
-    let drawn = 0
-    for (const node of nodes) {
-      const from = node.stable!.start
-      const bp =
-        node.stable!.refName === gene.refName
-          ? Math.min(gene.end, from + node.length) - Math.max(gene.start, from)
-          : 0
-      if (bp > 0) {
-        drawn += bp
-        if (!node.walkedBy) {
-          return undefined
-        }
-        for (const haplotype of node.walkedBy) {
-          walked.set(haplotype, (walked.get(haplotype) ?? 0) + bp)
-        }
-      }
-    }
-    const least = WALKED * (gene.end - gene.start)
-    if (drawn < least) {
-      return undefined
-    }
-    for (const [haplotype, bp] of walked) {
-      if (bp >= least) {
-        copies.set(haplotype, (copies.get(haplotype) ?? 0) + 1)
-      }
-    }
-  }
-  return copies
-}
-
-type Copies = Pick<NonNullable<GenePin['onSite']>, 'extra' | 'lacks'>
-
-// Of the haplotypes on a site's node, how many have more copies of its gene than
-// the reference has, over the drawing, or that the reference lacks it. An
-// alignment may put a haplotype's one GSTM1 on an insertion beside the
-// reference's, which it then skips. Neither is said where the drawn reference
-// ends within the insertion's own length of it, past which such a copy may lie:
-// GRCh38's GTF2H2 is 240 kb from the insertion at chr5:70.79 Mb that carries one
-function copiesIn(
-  nodes: readonly GraphNode[],
-  bySite: ReadonlyMap<string, readonly SiteGene[]>,
-  reference: readonly GeneModel[] | undefined,
-) {
-  const backbone = nodes.filter(isBackbone)
-  const contigs = new Set(backbone.map(n => n.stable.refName))
-  const from = minOf(backbone.map(n => n.stable.start))
-  const to = maxOf(backbone.map(n => n.stable.start + n.length))
-  const counted = new Map<string, ReadonlyMap<string, number> | undefined>()
-  return (node: GraphNode, { gene, stem }: SiteGene): Copies => {
-    const { site, walkedBy } = node
-    if (
-      !reference ||
-      !site ||
-      !walkedBy ||
-      contigs.size !== 1 ||
-      from > site.leaves - node.length ||
-      to < site.rejoins + node.length
-    ) {
-      return {}
-    }
-    // a gene named AMY1 is a copy of the reference's AMY1A, and one named AMY2A
-    // is none of its AMY2B
-    const family = stem ?? gene.name
-    const same = (g: GeneModel, other?: string) =>
-      g.name === gene.name || (other ?? copyStem(g.name)) === family
-    const onReference = reference.filter(g => contigs.has(g.refName) && same(g))
-    if (onReference.length === 0) {
-      return { lacks: true }
-    }
-    if (!counted.has(family)) {
-      const copies = referenceCopies(backbone, onReference)
-      if (copies) {
-        for (const n of nodes) {
-          const here = (bySite.get(n.id) ?? []).filter(
-            held => !held.unsure && same(held.gene, held.stem),
-          ).length
-          for (const haplotype of here > 0 ? (n.walkedBy ?? []) : []) {
-            copies.set(haplotype, (copies.get(haplotype) ?? 0) + here)
-          }
-        }
-      }
-      counted.set(family, copies)
-    }
-    const copies = counted.get(family)
-    return copies
-      ? {
-          extra: walkedBy.filter(h => (copies.get(h) ?? 0) > onReference.length)
-            .length,
-        }
-      : {}
-  }
-}
-
 /**
  * The genes of `siteGenes` on their laid-out nodes, as genePins gives the
- * reference's. `reference` is every gene annotated on the drawn reference, by
- * which a gene is said to be an extra copy, or one the reference lacks. Neither
- * is said without it, as where a spec's genes.data.names leaves some out.
- * `counted` false, as a spec's `labels.carriers.show` asks, leaves every number
- * of haplotypes out of their labels.
+ * reference's. `counted` false, as a spec's `labels.carriers.show` asks, leaves
+ * the number of haplotypes out of their labels.
  *
  * @category Genes and variants
  */
@@ -399,21 +291,13 @@ export function siteGenePins(
   nodes: readonly GraphNode[],
   bySite: ReadonlyMap<string, readonly SiteGene[]>,
   positions: Readonly<Record<string, NodeSegment[]>>,
-  reference?: readonly GeneModel[],
   counted = true,
 ): GenePin[] {
-  const copiesOn = copiesIn(nodes, bySite, reference)
   return nodes.flatMap(node => {
     const line = positions[node.id]
     return line?.length
       ? (bySite.get(node.id) ?? []).map(held =>
-          pinOf(
-            node,
-            held,
-            line,
-            held.unsure ? {} : copiesOn(node, held),
-            counted,
-          ),
+          pinOf(node, held, line, counted),
         )
       : []
   })
@@ -422,9 +306,8 @@ export function siteGenePins(
 // `line` is the node's own, from the end the reference reaches first
 function pinOf(
   node: GraphNode,
-  { gene, exons, span: [from, to], held, unsure }: SiteGene,
+  { gene, exons, span: [from, to], held, partial }: SiteGene,
   line: NodeSegment[],
-  copies: Copies,
   counted: boolean,
 ): GenePin {
   const stretches = exons.map(([a, b]) => {
@@ -445,9 +328,8 @@ function pinOf(
     anchored: 1,
     onReference: false,
     onSite: {
-      haplotypes: walks,
-      ...copies,
-      ...(unsure ? { unsure } : {}),
+      haplotypes: partial?.having ?? walks,
+      ...(partial ? { of: partial.read } : {}),
       ...(counted ? {} : { uncounted: true as const }),
     },
     walks,
@@ -455,30 +337,21 @@ function pinOf(
 }
 
 /**
- * What a site's gene is labelled with after its name: how many haplotypes the
- * site has, and unless the reference lacks the gene, in how many of them it is
- * an extra copy, or that it may be none where the drawing does not tell.
- * Nothing but the doubt where it is `uncounted`
+ * What a site's gene is labelled with after its name: how many haplotypes take
+ * the site, which the walks state, or where not each of those read has the gene
+ * there, how many of them do. In how many it is an extra copy is not said: one that
+ * walks the reference's gene may have another in its place, as 3 of the 11 with
+ * FCGR3A on the insertion at chr1:161.511 Mb do, and an annotation may miss a copy
  */
 export function siteGeneNote({
   haplotypes,
-  extra,
-  lacks,
-  unsure,
+  of,
   uncounted,
 }: NonNullable<GenePin['onSite']>) {
-  const of = `${groupDigits(haplotypes)} hap.`
-  return unsure
-    ? '?'
-    : uncounted
-      ? ''
-      : lacks
-        ? `, ${of}`
-        : extra === undefined
-          ? `, ${of}, may not be extra`
-          : extra === 0
-            ? `, ${of}, no extra copy`
-            : extra === haplotypes
-              ? `, extra copy in ${of}`
-              : `, extra copy in ${groupDigits(extra)} of ${of}`
+  const count = groupDigits(haplotypes)
+  return uncounted
+    ? ''
+    : of === undefined
+      ? `, ${count} hap.`
+      : `, ${count} of ${groupDigits(of)} hap.`
 }

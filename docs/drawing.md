@@ -725,7 +725,8 @@ A haplotype with one piece of its own within 2% of the skip's size, within the
 skip's length on either side, is among them too, as
 `deletion 32.7 kb, 46 haplotypes; 109 more skip it and have as much of their own beside it`
 at C4. The piece can be the copy that is skipped, or an insertion of like size:
-the graph does not say. Where none lacks it, the label says how much they have:
+the graph does not say, and a list of moved copies does (below). Where none
+lacks it, the label says how much they have:
 `skips 413 kb, has 388 kb of it elsewhere, 1 haplotype` or, with sequence of
 their own there, `skips 707 kb, has it elsewhere, adds 3.8 kb, 1 haplotype`. Of
 what a haplotype has and what it lacks, the lesser is left unsaid where it is
@@ -735,6 +736,23 @@ the reference to come, as a copy set down there would not be seen, or where the
 contig runs opposite ways at its two sides, as beside an inversion. A haplotype
 that has another copy of the stretch, which no walk places there, still lacks it
 at the place.
+
+A graph can have a haplotype skip a stretch that its own contig has near by,
+turned round or a little further on. The
+[list of moved copies](https://github.com/GMOD/gfa-to-tabix/blob/main/docs/moved-copies.md)
+beside a walk file names these haplotypes. `foldThreadRuns` and `foldedCut` take
+its lines on the read's sequence as `movedCopies`:
+
+- A haplotype that is named for a stretch has as much of its own beside every
+  skip that lies inside it. One that skips 1 kb or more and is not named for it
+  lacks it, whatever the lengths say and wherever the read ends
+- What a named haplotype adds inside the place of its copy is no insertion. The
+  label says only what the route does, for all that take it:
+  `adds about 4.9 kb (cluster of 12 alleles), 222 haplotypes` or
+  `skips 79 bp, adds 23.2 kb, 1 haplotype`
+- A skip or a piece can stand out by less than the fold draws, which hides that
+- `'unread'`, for a host that cannot read the list, says that everywhere: no
+  skip is a deletion, and nothing that is added an insertion
 
 A hover finds the events with `nodeEventLines`, the labels of the events a node
 is drawn for, and `linkEventLines`, those of a link, the skip a deletion's
