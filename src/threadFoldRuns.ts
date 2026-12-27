@@ -8,7 +8,7 @@ import { groupDigits } from './graphLabels'
 import { haplotypeOf, pathOrigin } from './pathAnchoring'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import { walkReferenceGaps } from './referenceGaps'
-import { WALKED_UNTOLD, walkedReference } from './skippedReference'
+import { walkedBeside, walkedReference } from './skippedReference'
 import {
   breaksInside,
   foldedEndKind,
@@ -27,7 +27,7 @@ import type { FoldStep } from './grammar/spec'
 import type { ReferenceGaps } from './referenceGaps'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
-import type { Stretch } from './skippedReference'
+import type { MovedCopies, Stretch } from './skippedReference'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
 import type { Graph } from './types'
 import type { Folded, RunsInput } from '@jbrowse/graph-fold'
@@ -341,6 +341,8 @@ export interface ThreadRunsOptions {
   ownRuns?: OwnRows
   // where the reference is N, so that no walk that skips it is said to lack it
   referenceGaps?: ReferenceGaps
+  // who has near by what the graph has them skip, which they do not lack either
+  movedCopies?: MovedCopies
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
@@ -354,6 +356,7 @@ export function foldThreadRunsInput(
     encoding,
     ownRuns,
     referenceGaps,
+    movedCopies,
   }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
@@ -395,7 +398,7 @@ export function foldThreadRunsInput(
         kept,
         walks,
         drawn,
-        referenceGaps === 'unread' ? WALKED_UNTOLD : walked,
+        walkedBeside(walked, referenceGaps, movedCopies),
       ),
       drawn,
     )
@@ -425,7 +428,8 @@ export function foldThreadRunsInput(
  * tells a haplotype that departs across the whole window from one with no
  * walk there by the runs' `departing`. With `referenceGaps`, a walk that skips
  * no more than N of the reference is drawn on it, and with 'unread' a skip is
- * said to be one and not a deletion. With `ownRuns`, @gmod/gfa-tabix's
+ * said to be one and not a deletion. With `movedCopies`, a haplotype that skips
+ * what it has near by is not said to lack it, nor to have gained the copy. With `ownRuns`, @gmod/gfa-tabix's
  * `ownRuns` of the same runs, each site's node holds its `carriers`.
  */
 export function foldThreadRuns(
