@@ -1,9 +1,8 @@
 import { isBackbone } from './anchoredNodes'
 import { deletionEdges } from './deletionEdges'
 import { groupDigits } from './graphLabels'
-import { regionLabel } from './hoverText'
+import { replacedStretchText } from './hoverText'
 import { referenceChanges } from './levelOfDetail'
-import { panSNContig } from './pansn'
 import { partitionPoint } from './util/partitionPoint'
 
 import type { Graph, GraphEdge, GraphNode } from './types'
@@ -587,32 +586,21 @@ const bpRange = ({ least, most }: { least: number; most: number }) =>
 const SOURCE_LINE = 'from the walk files'
 
 /**
- * What a hover over a walk-event mark says: how many haplotypes take it, how
- * much sequence of their own they have there and what of `reference` it
- * stands in place of, where, as their breakpoints are, and that it is read
- * from the walk files
+ * What a hover over a walk-event mark says: `skips 3,000 bp, adds 2,500 bp, 1
+ * haplotype`, between which bases of `reference`, and that it is read from the
+ * walk files
  *
  * @category Figures
  */
 export function walkEventLines(mark: WalkEventMark, reference: string) {
-  const span = mark.rejoinPos - mark.leavePos
-  const where = regionLabel({
-    refName: panSNContig(mark.refName),
-    start: mark.leavePos,
-    end: mark.rejoinPos,
-  })
-  const own = mark.ownBp.most > 0 ? bpRange(mark.ownBp) : undefined
-  return span === 0
-    ? [
-        `${haplotypesText(mark.haplotypes)} with ${own} of their own`,
-        `between ${groupDigits(mark.leavePos)} and ${groupDigits(mark.leavePos + 1)} of ${reference}`,
-        SOURCE_LINE,
-      ]
-    : [
-        own
-          ? `${haplotypesText(mark.haplotypes)} with ${own} of their own`
-          : `${haplotypesText(mark.haplotypes)} skip it`,
-        `in place of ${groupDigits(span)} bp of ${reference}, ${where}`,
-        SOURCE_LINE,
-      ]
+  const { leavePos: start, rejoinPos: end, ownBp, haplotypes } = mark
+  return [
+    [
+      ...(end > start ? [`skips ${groupDigits(end - start)} bp`] : []),
+      ...(ownBp.most > 0 ? [`adds ${bpRange(ownBp)}`] : []),
+      haplotypesText(haplotypes),
+    ].join(', '),
+    replacedStretchText(reference, { start, end }),
+    SOURCE_LINE,
+  ]
 }

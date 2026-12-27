@@ -323,7 +323,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `deletions.show` | true or false | `true` | draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends |
-| `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | a deletion's width; unset, as wide as its link |
+| `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | a skip's width; unset, as wide as its link |
 
 ### `bubbles`, `paths`, `ends`
 
@@ -362,7 +362,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `genes.data.assembly` | a string |  | **Host:** the assembly a host reads genes for |
 | `genes.data.contigs` | an object whose values are each a string |  | **Host:** the gene source's name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }` |
 | `genes.data.track` | a string |  | **Host:** the track a host reads genes from |
-| `genes.copies` | `all`, `reference` | `all` | the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover |
+| `genes.copies` | `all`, `reference` | `all` | the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as on a loop off the reference; or `reference`, the reference's alone, so such a loop is not outlined. A copy left unoutlined keeps its hover |
 | `genes.encoding.color` | a channel; see [Channels](#channels) |  | each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset. Gold outlines with the channel unset, and for a gene whose value `scale.domain` leaves out where `scale.unknown` is unset. A `range`, or a `linear`, `log` or `sqrt` scale, with no domain stated colours no gene and is named as a fallback, as its colours would follow the genes loaded. A gene's stretch of node is filled with its colour inside a darker outline where that hides nothing: the nodes are one colour by `value`, or it lies on the reference under `field: 'rank'`, with no node opacity by a field, no `paths.show` and no walk lifted as a `lane`. Elsewhere the outline alone takes the colour. Where two genes overlap, the shorter exon lies over the longer |
 | `genes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"value":2}` | the px width of each exon outline's line; the box it draws round its stretch of node stays clear of the node's ink |
 | `genes.encoding.opacity` | a channel; see [Channels](#channels) | `{"value":1}` | the opacity of the exon outlines, from 0 to 1, so they recede behind the nodes and walks |
@@ -476,8 +476,8 @@ amount.
   draws nodes by `depth` on the default linear scale, 1 to 10 px wide
 - A channel with no field unset draws as unset, and a `scale` it states is named
   as a `needs-field` [fallback](#fallbacks): a link's colour and opacity, a
-  deletion's width, a tube's colour, and a node's colour on a graph with no
-  anchor, which is one colour
+  skip's width, a tube's colour, and a node's colour on a graph with no anchor,
+  which is one colour
 - A channel stating a `value` draws that value, and a `scale` beside it is named
   in the same way
 - `null` turns off a channel that can be off: `nodes.encoding.opacity` fades
@@ -572,7 +572,7 @@ above 1.
 | `frequency` | `nodes.encoding.color`, `nodes.encoding.strokeWidth`, `nodes.encoding.opacity`, `labels.nodes` | the share of the haplotypes that pass it, `haplotypes` over all the haplotypes of the graph, never above 1; its `AF` tag or its `data.frequencies` entry stands in its place, as stated |
 | `lifted` | `nodes.encoding.opacity` | 1 where a lifted walk takes it or no walk is lifted, else 0 |
 | `walk` | `nodes.encoding.color`, `labels.nodes` | the walk stepping on it where only one does; none where several walks or none do, or the cut did not load every step of every walk |
-| `sample` | `nodes.encoding.color`, `labels.nodes` | the sample of the walks stepping on it where they all have one, as on an insertion one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk |
+| `sample` | `nodes.encoding.color`, `labels.nodes` | the sample of the walks stepping on it where they all have one, as on a loop one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk |
 | `haplotype` | `nodes.encoding.color`, `labels.nodes` | the `sample#haplotype` of the walks stepping on it where they all have one, read as `sample` is; none where several haplotypes or none do, or a walk states none |
 | a column of `data.nodes` | `nodes.encoding.color`, `labels.nodes` | the node's value in that column of the node table: a number where every value in the column is one, as a score is, so its scale is `linear` unset, else text, `ordinal` unset |
 | `from` | `links.encoding.color` | the node it leaves |
@@ -648,8 +648,8 @@ is named by a fallback, or is one of the keys quiet on purpose:
   no walk has on a graph anchored by its tags, which may be a host's assembly
   name
 - **Nothing in the graph for it to act on**: `scale.invalid` where every mark
-  has a value; a `scale.domain` that holds none of the values drawn; a deletion
-  width's scale where every deletion is walked once; a link's colour or opacity
+  has a value; a `scale.domain` that holds none of the values drawn; the scale
+  of a skip's width where every skip is walked once; a link's colour or opacity
   under a lift, where links draw in the walks' inks or the one faded ink;
   `nodes.encoding.opacity` with no walk lifted; `ends.show`, `genes.show`,
   `labels.loops.show` and `labels.lengths.show` stated `false` where none shows;

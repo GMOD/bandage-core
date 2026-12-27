@@ -251,7 +251,7 @@ npx -p @jbrowse/bandage-core bandage-haplotypes $hprc \
   -o rhd.svg --table rhd.tsv
 ```
 
-![RHD in 463 haplotypes against GRCh38: 364 are as GRCh38, 86 have a 70.3 kb deletion that removes RHD, 9 have a 33.4 kb inversion of TMEM50A, and four have insertions. A line at the top says that of 231 samples 12 have no RHD, 62 have 1 and 156 have 2](../img/haplotypes_rhd.svg)
+![RHD in 463 haplotypes against GRCh38: 364 are as GRCh38, 86 skip 70.3 kb with RHD in it, 9 have a 33.4 kb inversion of TMEM50A, and four add sequence. A line at the top says that of 231 samples 12 have no RHD, 62 have 1 and 156 have 2](../img/haplotypes_rhd.svg)
 
 - **The graph** is a walk file or a gbz-base database, cut to `--region`, or a
   GFA file with walks, read whole. `--reference` names the reference's sample,
@@ -269,12 +269,12 @@ says how to read the figure and how genes are counted.
 
 `--table` writes a tab-separated line for each haplotype:
 
-| Column                             | What it is                                                                                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `haplotype`, `sample`              | `HG01106#1` and `HG01106`                                                                                                                                        |
-| `contig`, `start`, `end`, `strand` | its own stretch that is the region, from base 1                                                                                                                  |
-| `variants`                         | `none`, or each as `deletion:25265419-25335744:-70326`: its place on the reference, then the bp taken out and put in. An insertion has the base it goes in after |
-| a column for each gene             | how many it has in the region. Near copies whose names annotations mix up share one, `AMY1A/AMY1B/AMY1C`. A gene the region's edge cuts has none                 |
+| Column                             | What it is                                                                                                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `haplotype`, `sample`              | `HG01106#1` and `HG01106`                                                                                                                                         |
+| `contig`, `start`, `end`, `strand` | its own stretch that is the region, from base 1                                                                                                                   |
+| `variants`                         | `none`, or each as `skips:25265419-25335744:-70326`: its place on the reference, then the bp skipped and added. One that skips none has the base it goes in after |
+| a column for each gene             | how many it has in the region. Near copies whose names annotations mix up share one, `AMY1A/AMY1B/AMY1C`. A gene the region's edge cuts has none                  |
 
 `NA` is a number that sequence and annotation do not settle, a haplotype with no
 gene file, or one whose contig does not cross the region. In R:

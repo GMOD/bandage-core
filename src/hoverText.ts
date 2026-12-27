@@ -241,18 +241,12 @@ export function nodeEndLabel(
         : nodeLengthText(node)
 }
 
-// Where on the reference an allele lies, as a hover states it: the stretch
-// it stands in place of, or the two bases it lies between, as where it does not
-// `replace` what lies between them
-export function replacedStretchText(
+// Where on the reference an allele lies, as a hover states it: the two bases its
+// walks leave the reference at and come back on at
+export const replacedStretchText = (
   reference: string,
   { start, end }: { start: number; end: number },
-  replaces = true,
-) {
-  return end > start && replaces
-    ? `in place of ${reference}:${groupDigits(start + 1)}-${groupDigits(end)}`
-    : `between ${reference}:${groupDigits(start)} and ${groupDigits(end + 1)}`
-}
+) => `between ${reference}:${groupDigits(start)} and ${groupDigits(end + 1)}`
 
 export const placeholderWalk = (node: GraphNode) =>
   node.placeholder ? (node.stable?.refName ?? node.name) : undefined

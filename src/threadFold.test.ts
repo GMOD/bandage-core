@@ -523,7 +523,7 @@ test('a thread lifted takes the links of its route, the reversed ones too', () =
   expect(lift.walks[0]!.backwards.get('b+')).toEqual([true])
 })
 
-test('what the fold kept is data, with the words every host of the fold prints for it, and not on the graph', () => {
+test('what the fold kept is data, with words for it, and not on the graph', () => {
   const { events } = folded()
   expect(events).toEqual([
     {
@@ -532,8 +532,7 @@ test('what the fold kept is data, with the words every host of the fold prints f
       refStart: 1000,
       refEnd: 3001,
       haplotypes: 2,
-      label: 'deletion 2 kb, 2 haplotypes',
-      lacking: 2,
+      label: 'skips 2 kb, 2 haplotypes',
       paths: ['h2#1#chr'],
       nodeIds: [],
       from: 'a+',
@@ -1770,7 +1769,7 @@ W\th1\t1\tchr\t0\t5040\t>a>x>c>d
 W\th2\t1\tchr\t0\t5040\t>a>x>c>d
 W\th3\t1\tchr\t0\t2168\t>a>b>d`
 
-test('a node off the reference states the reference its carriers leave out, though it is under the threshold, and carriers that leave out different reference are two nodes', () => {
+test('a node off the reference states where its carriers leave the reference and come back, though what they skip is under the threshold, and carriers that skip different reference are two nodes', () => {
   const { graph } = folded(
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
@@ -1778,7 +1777,7 @@ test('a node off the reference states the reference its carriers leave out, thou
   const insertion = graph.nodes.find(n => n.length === 2040)!
   expect(insertion.replaces).toEqual({ start: 1000, end: 1168 })
   expect(foldedNodeTitle(graph, insertion)).toBe(
-    '2,040 bp, in place of ref chr:1,001-1,168',
+    '2,040 bp, between ref chr:1,000 and 1,169',
   )
   const mixed = folded(
     loadGraph(
@@ -1975,7 +1974,7 @@ test("the fold has a walk for each track foldThreads hands threadEvents, so a la
 })
 
 test('an event counts its carriers among the haplotypes with a walk across its site, where fewer than every haplotype do', () => {
-  // h5 reads a alone, so it has no walk across the deletion or the inversion
+  // h5 reads a alone, so it has no walk across the skip or the inversion
   const { graph, events } = folded(withWalks('W\th5\t1\tchr\t0\t1000\t>a'))
   expect(graph.threadFold?.haplotypes).toBe(6)
   expect(
@@ -1984,7 +1983,7 @@ test('an event counts its carriers among the haplotypes with a walk across its s
     ['walk-end', 'walk end at 1,001, 1 haplotype', undefined],
     // of the 5 haplotypes aside from the reference's, the 4 with a walk
     // across each site, as a VCF's AN counts them
-    ['detour', 'deletion 2 kb, 2 of 4 spanning haplotypes', 4],
+    ['detour', 'skips 2 kb, 2 of 4 spanning haplotypes', 4],
     ['inversion', 'inversion 2 kb, 1 of 4 spanning haplotypes', 4],
   ])
   expect(events.filter(event => 'crossing' in event)).toHaveLength(2)

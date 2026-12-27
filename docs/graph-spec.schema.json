@@ -1145,7 +1145,7 @@
           "type": "object",
           "properties": {
             "strokeWidth": {
-              "description": "a deletion's width; unset, as wide as its link",
+              "description": "a skip's width; unset, as wide as its link",
               "type": "object",
               "properties": {
                 "field": {
@@ -1391,7 +1391,7 @@
           "additionalProperties": false
         },
         "copies": {
-          "description": "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover",
+          "description": "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as on a loop off the reference; or `reference`, the reference's alone, so such a loop is not outlined. A copy left unoutlined keeps its hover",
           "enum": ["all", "reference"],
           "default": "all"
         },

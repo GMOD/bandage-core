@@ -650,7 +650,6 @@ export const LINE_END_KEY = 'continues outside the region'
 // neither a count nor a size of it holds. It promises nothing of another zoom,
 // since a track of a tier alone draws no more at any
 export const NOT_EVERY_CHANGE = 'Not every change is drawn'
-export const OTHER_INSERTIONS_KEY = "other haplotypes' insertions"
 // a site a cut's fold kept that the drawing draws larger than its scale, a
 // site with sequence of its own as a KEPT_CAPSULE, a skip as an arch; the rows
 // after it name each of the two drawn in view
@@ -1816,8 +1815,8 @@ export function graphKey(
           fadedTexts.size > 1
             ? "not on the panel's walk"
             : offReferenceGrey && [...fadedTexts][0] === 'other haplotypes'
-              ? // sequence other haplotypes insert, a pale stub off it
-                OTHER_INSERTIONS_KEY
+              ? // a pale stub off the reference
+                'added by other haplotypes'
               : [...fadedTexts][0]!,
           offReferenceGrey
             ? // off the reference, what no lifted walk takes is pale grey

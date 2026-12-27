@@ -220,15 +220,15 @@ case:
 ```
 
 The `nodes` part here draws the reference grey and every node off it charcoal,
-so the genes carry the colour and an insertion still stands out. The two
+so the genes carry the colour and what is off it still stands out. The two
 `invalid` keys are for a graph whose nodes off the reference have no rank.
 
 - **Fill or outline.** A gene's exons are filled with its colour inside a darker
   outline where that hides nothing: the nodes are one colour by
   `nodes.encoding.color.value`, or the gene lies on the reference under
-  `field: 'rank'`. By any other node field, on an insertion under `rank`, with a
-  `nodes.encoding.opacity` field, with `paths.show`, or with a walk lifted as a
-  `lane`, the outline alone takes the colour. Under `threads.mark: 'line'` the
+  `field: 'rank'`. By any other node field, off the reference under `rank`, with
+  a `nodes.encoding.opacity` field, with `paths.show`, or with a walk lifted as
+  a `lane`, the outline alone takes the colour. Under `threads.mark: 'line'` the
   walks' lines run on over the fill
 - **Node width still shows.** A fill is as wide as the node under it, so a
   thickness by depth or haplotypes reads through the genes

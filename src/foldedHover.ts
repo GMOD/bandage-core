@@ -100,17 +100,13 @@ const referenceOf = (refName: string) =>
 // The head of a folded node's hover: its length and where it lies on the
 // reference. A reference node at the first or last base the fold read states
 // no length, and only where it runs to on the side the read did not stop at;
-// a node off the reference states the reference it stands in place of where
-// every haplotype that walks it leaves and rejoins the reference at the same
-// bases, or lies between where one of them does not lack it
+// a node off the reference states the two bases of it that it lies between
+// where every haplotype that walks it leaves and rejoins the reference there
 export function foldedNodeTitle(
-  graph: Pick<Graph, 'threadFold' | 'nodes' | 'threadEvents'>,
+  graph: Pick<Graph, 'threadFold' | 'nodes'>,
   node: GraphNode,
 ) {
   const length = nodeLengthText(node)
-  const replaces = eventsAtNode(graph.threadEvents ?? [], node.id).every(
-    event => event.lacking === undefined || event.lacking === event.haplotypes,
-  )
   const open = readEdgeSides(graph, node)
   const onReference = graph.nodes.find(isBackbone)
   return isBackbone(node) && !node.stable.startUnstated
@@ -124,7 +120,7 @@ export function foldedNodeTitle(
     : node.replaces && onReference && !onReference.stable.startUnstated
       ? isWindowExit(node)
         ? `${length} of ${referenceOf(onReference.stable.refName)}:${groupDigits(node.replaces.start + 1)}-${groupDigits(node.replaces.end)}, past the region's edge`
-        : `${length}, ${replacedStretchText(referenceOf(onReference.stable.refName), node.replaces, replaces)}`
+        : `${length}, ${replacedStretchText(referenceOf(onReference.stable.refName), node.replaces)}`
       : length
 }
 
@@ -228,10 +224,10 @@ const added = <K>(map: Map<K, string[]>, key: K, line: string) => {
 }
 
 // Where a hover finds each of a fold's events: on the nodes it is drawn as;
-// else, as for a deletion, on each link its threads take straight from one of
+// else, as for a skip, on each link its threads take straight from one of
 // its breakpoints to the other, whichever way the link is written; else on
 // the nodes at its breakpoints, as for a branch that continues past the
-// window or a deletion beside an inversion, whose threads leave its first
+// window or a skip beside an inversion, whose threads leave its first
 // breakpoint for the far end of the stretch they turn. A branch with no
 // breakpoint in the graph, as a walk's end, is in no hover.
 const eventPlaces = (
@@ -267,8 +263,7 @@ const eventPlaces = (
       } else {
         for (const end of new Set([event.from, event.to])) {
           if (end !== undefined) {
-            const of = event.lacking === 0 ? ':' : ' of'
-            added(breakpoints, end, `breakpoint${of} ${event.label}`)
+            added(breakpoints, end, `breakpoint: ${event.label}`)
           }
         }
       }
@@ -295,16 +290,15 @@ function namedOpposite(graph: Graph, nodeId: string, event: ThreadEvent) {
 }
 
 /**
- * The fold events a node is drawn for, in the words the tube maps print
- * beside them: `deletion 45.5 kb, 306 haplotypes`, or `263 of 406
- * haplotypes` where fewer haplotypes than the fold took have a walk across
- * its site; then, as `breakpoint: skips 86 kb, 2 haplotypes`, those the graph draws no node or link for whose
- * breakpoint it is, as a branch that continues past the window. `events` are
- * the fold's of `graph`. A label carried by more than one is given once. An
- * inversion whose every carrier the node's hover names as running through it
- * opposite to the reference has no line: that one counts them, by name and
- * among the haplotypes that walk the node, where the inversion's own would
- * count them again among those whose walk crosses its site
+ * The labels of the fold events a node is drawn for, `adds 4.9 kb, 306
+ * haplotypes`; then, as `breakpoint: skips 86 kb, 2 haplotypes`, those of the
+ * events the graph draws no node or link for whose breakpoint it is, as a branch
+ * that continues past the window. `events` are the fold's of `graph`. A label
+ * carried by more than one is given once. An inversion whose every carrier the
+ * node's hover names as running through it opposite to the reference has no line:
+ * that one counts them, by name and among the haplotypes that walk the node, where
+ * the inversion's own would count them again among those whose walk crosses its
+ * site
  *
  * @category Haplotypes
  */
@@ -327,8 +321,8 @@ export const nodeEventLines = (
 
 /**
  * The fold events the link at `edgeIndex` is drawn for, as `nodeEventLines`
- * words a node's: a deletion's, on the link its threads take past the
- * sequence they leave out, or its swap's (rearrangements.ts withSwapsWorded)
+ * words a node's: a skip's, on the link its threads take past what they leave
+ * out, or its swap's (rearrangements.ts withSwapsWorded)
  *
  * @category Haplotypes
  */
