@@ -1,15 +1,18 @@
 import { bpLabel, branchLabel } from '@jbrowse/graph-fold'
 
 import { groupDigits } from './graphLabels'
+import { pushTo } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
 
+import type { ReferenceGaps } from './referenceGaps'
 import type { Branch } from '@jbrowse/graph-fold'
 
 // A deletion is reference a haplotype lacks at a place. A walk that skips a stretch
 // is one unless the haplotype has another walk on the stretch, as dog Sonar#1 has
-// on 388 of the 413 kb one pass of its contig skips at chr26:25,858,085, or the
-// walk's two sides of it run opposite ways, as beside an inversion. Of those, and
-// of a skip that the read holds one side of, a label says only that it is skipped
+// on 388 of the 413 kb one pass of its contig skips at chr26:25,858,085, or has it
+// near by as sequence of its own, or the walk's two sides of it run opposite ways, as
+// beside an inversion. Of those, and of a skip that the read holds one side of, a
+// label says only that it is skipped
 
 export interface Stretch {
   start: number
@@ -22,12 +25,35 @@ export interface Stretch {
 
 type Records = readonly (readonly Stretch[])[]
 
+type Span = Pick<Stretch, 'start' | 'end'>
+
+/**
+ * A stretch of the reference, `start` to `end`, that the graph has `haplotypes` skip
+ * although their own contigs have it near by, at `copies` on the reference. The list
+ * beside a walk file names them, which @gmod/gfa-tabix's MovedCopiesFile reads.
+ */
+export interface MovedCopy extends Span {
+  copies: readonly Span[]
+  haplotypes: readonly string[]
+}
+
+/**
+ * The listed stretches of a read's sequence, or `unread` where a host can't read the
+ * list.
+ */
+export type MovedCopies = readonly MovedCopy[] | 'unread'
+
+// Every skip this long that is no loss is on the list
+const LISTED_BP = 1000
+
 // What a read holds of the reference: the stretches each walk record of a haplotype
 // steps, in its order, and from where to where it was read, without an end on a side
-// where the reference has no more
+// where the reference has no more. `moved` is what the list says of each haplotype,
+// where there is one
 export interface WalkedReference {
   records: ReadonlyMap<string, Records>
   read: Span
+  moved?: ReadonlyMap<string, readonly MovedCopy[]> | 'unread'
 }
 
 // where a read cannot say what a haplotype has of the reference, so that no skip in
@@ -51,11 +77,34 @@ export const walkedReference = (
   },
 })
 
-function heldBp(records: Records, span: Span) {
-  const held = records
-    .flatMap(record =>
-      record.filter(({ start, end }) => start < span.end && end > span.start),
-    )
+/**
+ * `walked` with what a host knows beside the read. Where it can't read the
+ * reference's runs of N or the list of moved copies, no skip is called a deletion.
+ */
+export function walkedBeside(
+  walked: WalkedReference,
+  referenceGaps: ReferenceGaps | undefined,
+  movedCopies: MovedCopies | undefined,
+): WalkedReference {
+  const told =
+    referenceGaps === 'unread' || movedCopies === 'unread'
+      ? WALKED_UNTOLD
+      : walked
+  if (movedCopies === undefined || movedCopies === 'unread') {
+    return movedCopies ? { ...told, moved: movedCopies } : told
+  }
+  const moved = new Map<string, MovedCopy[]>()
+  for (const copy of movedCopies) {
+    for (const haplotype of copy.haplotypes) {
+      pushTo(moved, haplotype, copy)
+    }
+  }
+  return { ...told, moved }
+}
+
+function heldBp(stretches: readonly Span[], span: Span) {
+  const held = stretches
+    .filter(({ start, end }) => start < span.end && end > span.start)
     .sort((a, b) => a.start - b.start)
   let at = span.start
   let bp = 0
@@ -66,8 +115,6 @@ function heldBp(records: Records, span: Span) {
   }
   return bp
 }
-
-type Span = Pick<Stretch, 'start' | 'end'>
 
 // Whether a record leaves the reference at one side of `span` and comes back on at
 // the other the same way round. A thread can go from side to side over two breaks,
@@ -114,11 +161,36 @@ function hasLikeBeside(records: Records, { start, end }: Span) {
   )
 }
 
-// graph-fold's label of a branch, `deletion 413 kb, 1 haplotype` or `3.8 kb in place
-// of 707 kb, 1 haplotype`, saying only that the reference is skipped
-const skipLabel = (label: string, elsewhere: string) =>
+/**
+ * Whether what `branch` adds is a listed copy of any of `haplotypes`, which then gained
+ * nothing: it stands inside the place of the copy, but for less than the fold draws
+ */
+export function addsMovedCopy(
+  { insertedBp, refStart, refEnd }: Branch,
+  haplotypes: readonly string[],
+  { moved }: WalkedReference,
+  belowBp: number,
+) {
+  const isInside = ({ start, end }: Span) =>
+    refStart > start - belowBp && refEnd < end + belowBp
+  return (
+    insertedBp > 0 &&
+    (moved === 'unread' ||
+      haplotypes.some(haplotype =>
+        moved?.get(haplotype)?.some(({ copies }) => copies.some(isInside)),
+      ))
+  )
+}
+
+/**
+ * graph-fold's label of a branch, `deletion 413 kb, 1 haplotype`, `3.8 kb in place of
+ * 707 kb, 1 haplotype` or `insertion 4.9 kb, 1 haplotype`, saying only what the route
+ * does: `skips 413 kb`, `skips 707 kb, adds 3.8 kb` or `adds 4.9 kb`
+ */
+export const routeLabel = (label: string, elsewhere = '') =>
   label
     .replace(/^deletion (\S+ \w+)/, `skips $1${elsewhere}`)
+    .replace(/^insertion /, 'adds ')
     .replace(/^(.+?) in place of (\S+ \w+)/, `skips $2${elsewhere}, adds $1`)
 
 /**
@@ -127,35 +199,48 @@ const skipLabel = (label: string, elsewhere: string) =>
  * haplotypes; 109 more skip it and have as much of their own beside it`. Where none
  * lacks it, that they skip it, `skips 413 kb, has 388 kb of it elsewhere, 1
  * haplotype`. Nothing more is said where the read does not show both sides of the
- * skip on one walk of each, or ends within the skip's length of it, where a copy set
- * down beside it would not be seen. Of the bp a haplotype has elsewhere and the bp it does
- * not, the lesser is left out where it is under `belowBp`, as a fold under it draws
- * no difference that small
+ * skip on one walk of each, or what it adds there is a listed copy, or the read ends
+ * within the skip's length of it, where a copy set down beside it would not be seen. Of
+ * the bp a haplotype has and the bp it does not, the lesser is left out where it is
+ * under `belowBp`, as a fold under it draws no difference that small
  */
 export function skippedReference(
   branch: Branch,
   haplotypes: readonly string[],
-  { records: walked, read }: WalkedReference,
+  walked: WalkedReference,
   belowBp: number,
   crossing: number | undefined,
 ) {
+  const { records: recordsOf, read, moved } = walked
   const span = { start: branch.refStart, end: branch.refEnd }
   const size = span.end - span.start
+  const has = (bp: number) => bp >= belowBp || bp >= size - bp
+  const list = moved === 'unread' ? undefined : moved
+  // the list would name whoever has a stretch this long near by, in the read or past
+  // it, so no length tells
+  const listed = list !== undefined && size >= LISTED_BP
   const sawBeside =
-    span.start - size >= read.start && span.end + size <= read.end
+    listed || (span.start - size >= read.start && span.end + size <= read.end)
   const had: number[] = []
   let [lacking, beside, untold] = [0, 0, 0]
   for (const haplotype of haplotypes) {
-    const records = walked.get(haplotype) ?? []
-    const told = records.some(record => crosses(record, span))
-    const bp = told ? heldBp(records, span) : 0
+    const records = recordsOf.get(haplotype) ?? []
+    const told =
+      records.some(record => crosses(record, span)) &&
+      !addsMovedCopy(branch, [haplotype], walked, belowBp)
+    const bp = heldBp(records.flat(), span)
+    const nearBp = heldBp(list?.get(haplotype) ?? [], span)
     if (!told) {
       untold += 1
-    } else if (bp >= belowBp || bp >= size - bp) {
+    } else if (has(bp)) {
       had.push(size - bp < belowBp ? size : bp)
-    } else if (hasLikeBeside(records, span)) {
+    } else if (
+      has(nearBp)
+        ? size - nearBp < belowBp
+        : !listed && hasLikeBeside(records, span)
+    ) {
       beside += 1
-    } else if (!sawBeside) {
+    } else if (has(nearBp) || !sawBeside) {
       untold += 1
     } else {
       lacking += 1
@@ -185,7 +270,7 @@ export function skippedReference(
     lacking,
     label:
       lacking === 0
-        ? skipLabel(
+        ? routeLabel(
             label(others),
             untold > 0
               ? ''

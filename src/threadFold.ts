@@ -21,8 +21,10 @@ import { stepReferenceGaps } from './referenceGaps'
 import { carriersBySite, siteCarriers } from './siteCarriers'
 import { siteEncodingOf } from './siteEncoding'
 import {
+  addsMovedCopy,
+  routeLabel,
   skippedReference,
-  WALKED_UNTOLD,
+  walkedBeside,
   walkedReference,
 } from './skippedReference'
 import { stepVisits } from './stepVisits'
@@ -36,7 +38,7 @@ import type { FoldStep } from './grammar/spec'
 import type { ReferenceGaps } from './referenceGaps'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
-import type { Stretch, WalkedReference } from './skippedReference'
+import type { MovedCopies, Stretch, WalkedReference } from './skippedReference'
 import type {
   Graph,
   GraphEdge,
@@ -1586,7 +1588,7 @@ export interface ThreadEvent {
   // that a haplotype lacks it only where it does (skippedReference.ts)
   label: string
   // on an event that skips as much reference as the fold draws, how many of
-  // `haplotypes` lack it
+  // `haplotypes` lack it, and 0 on one that adds a listed copy (addsMovedCopy)
   lacking?: number
   // only where fewer haplotypes than the fold took aside from the
   // reference's have a walk across the event's site: those that do,
@@ -1648,20 +1650,15 @@ export function threadEvents(
     const counted = crossing[i]
     const across =
       counted !== undefined && counted < besideReference ? counted : undefined
-    const skipped =
+    const haplotypes = [
+      ...new Set(branch.tracks.flatMap(t => threads[t]?.haplotypes ?? [])),
+    ]
+    const told =
       branch.deletedBp >= fold.threshold
-        ? skippedReference(
-            branch,
-            [
-              ...new Set(
-                branch.tracks.flatMap(t => threads[t]?.haplotypes ?? []),
-              ),
-            ],
-            walked,
-            fold.threshold,
-            across,
-          )
-        : undefined
+        ? skippedReference(branch, haplotypes, walked, fold.threshold, across)
+        : addsMovedCopy(branch, haplotypes, walked, fold.threshold)
+          ? { lacking: 0, label: routeLabel(labels[i]!) }
+          : undefined
     return {
       kind: branch.kind,
       form: branch.form,
@@ -1669,7 +1666,7 @@ export function threadEvents(
       refEnd: branch.refEnd,
       haplotypes: branch.haplotypes,
       label: labels[i]!,
-      ...skipped,
+      ...told,
       ...(across === undefined ? {} : { crossing: across }),
       paths: branch.tracks.flatMap(t => threads[t]?.name ?? []),
       nodeIds: branch.nodes.flatMap(n => idOf.get(n) ?? []),
@@ -1695,12 +1692,15 @@ export function foldThreads(
     sites,
     encoding,
     referenceGaps,
+    movedCopies,
   }: {
     cluster?: boolean
     sites?: FoldStep['sites']
     encoding?: SiteEncoding
-    // where the reference is N, as foldThreadRuns takes it
+    // where the reference is N, and who has near by what the graph has them skip, as
+    // foldThreadRuns takes them
     referenceGaps?: ReferenceGaps
+    movedCopies?: MovedCopies
   } = {},
 ): ThreadFoldResult {
   const unfolded = (reason: string): ThreadFoldResult => ({
@@ -1751,7 +1751,7 @@ export function foldThreads(
         kept,
         tracks,
         drawn,
-        referenceGaps === 'unread' ? WALKED_UNTOLD : walked,
+        walkedBeside(walked, referenceGaps, movedCopies),
       ),
       drawn,
     )
