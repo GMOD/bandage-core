@@ -45,8 +45,11 @@ const at = (reads: SiteGeneRead[], reference: string[] = []) =>
     reference.map(name => ({ name })),
   ).get('ins:1+')!
 
+// a gene some of the carriers read lack is followed by how many have it
 const namesOf = (reads: SiteGeneRead[], reference?: string[]) =>
-  at(reads, reference).map(g => `${g.gene.name}${g.unsure ? '?' : ''}`)
+  at(reads, reference).map(({ gene: { name }, partial }) =>
+    partial ? `${name} ${partial.having}/${partial.read}` : name,
+  )
 
 test('a gene whole in the site is placed by its share of it', () => {
   const [gstt1, ...rest] = at([read('A#1', [gene('GSTT1', 6000, 8000)])])
@@ -91,25 +94,60 @@ test('two near-whole copies cut at each end stay two genes', () => {
   ).toEqual(['C4A', 'C4B'])
 })
 
-test('a gene is named where more than half of the carriers read have it, and as unsure where fewer do', () => {
-  const has = [gene('C4A', 3000, 5000)]
-  expect(
-    namesOf([read('A#1', has), read('B#1', []), read('C#1', has)]),
-  ).toEqual(['C4A'])
-  expect(namesOf([read('A#1', has), read('B#1', [])])).toEqual(['C4A?'])
-  expect(namesOf([read('A#1', []), read('B#1', []), read('C#1', has)])).toEqual(
-    ['C4A?'],
-  )
-  expect(namesOf([read('A#1', []), read('B#1', [])])).toEqual([])
-  expect(namesOf([])).toEqual([])
+test('a gene some of the carriers read lack is given with how many have it', () => {
+  const named = (having: number, of: number) =>
+    namesOf(
+      Array.from({ length: of }, (_, i) =>
+        read(`A${i}#1`, i < having ? [gene('C4A', 3000, 5000)] : []),
+      ),
+    )
+  expect(named(5, 5)).toEqual(['C4A'])
+  expect(named(1, 1)).toEqual(['C4A'])
+  expect(named(4, 5)).toEqual(['C4A 4/5'])
+  expect(named(1, 5)).toEqual(['C4A 1/5'])
+  expect(named(0, 2)).toEqual([])
+  expect(named(0, 0)).toEqual([])
 })
 
-test('beside a gene most of the carriers have, one that fewer have is left out', () => {
-  const amy1 = gene('AMY1C', 6000, 8000)
-  const both = [gene('AMY2A', 3000, 5000), amy1]
+test('of the genes that not each carrier has, those most have together are given', () => {
+  // the 82 kb insertion at chr1:161.613 Mb, which some take 1.6 kb of
+  const b = gene('FCGR3B', 1000, 2000)
+  const c = gene('FCGR2C', 5000, 7000)
+  const a = gene('FCGR3A', 1000, 2000)
   expect(
-    namesOf([read('A#1', both), read('B#1', [amy1]), read('C#1', [amy1])]),
-  ).toEqual(['AMY1C'])
+    namesOf([
+      read('A#1', []),
+      read('B#1', [b]),
+      read('C#1', [a, c]),
+      read('D#1', [b, c]),
+      read('E#1', [b, c]),
+      read('F#1', []),
+      read('G#1', []),
+    ]),
+  ).toEqual(['FCGR3B 3/7', 'FCGR2C 3/7'])
+  // beside a gene each has, at the places of one carrier that has both
+  const amy1 = gene('AMY1C', 6000, 8000)
+  const both = [gene('AMY2A', 3000, 5000), gene('AMY1C', 7000, 9000)]
+  const sites = [read('A#1', [amy1]), read('B#1', both), read('C#1', [amy1])]
+  expect(namesOf(sites)).toEqual(['AMY2A 1/3', 'AMY1C'])
+  expect(at(sites)[1]!.span).toEqual([0.6, 0.8])
+  // as many have each: the one with more genes
+  expect(namesOf([read('A#1', [b]), read('B#1', [b, c])])).toEqual([
+    'FCGR3B',
+    'FCGR2C 1/2',
+  ])
+})
+
+test("a gene some carriers lack does not join its name to another site's", () => {
+  const byNode = siteGenes(
+    new Map([
+      ['ins:1+', [read('A#1', [gene('FCGR3A', 1000, 2000)])]],
+      ['ins:2+', [read('A#1', [gene('FCGR3B', 1000, 2000)]), read('B#1', [])]],
+    ]),
+  )
+  expect(
+    [...byNode.values()].map(g => g.map(({ gene: { name } }) => name)),
+  ).toEqual([['FCGR3A'], ['FCGR3B']])
 })
 
 test('carriers that differ in the copy give each name they have for it', () => {
@@ -126,18 +164,17 @@ test('carriers that differ in the copy give each name they have for it', () => {
   ).toEqual(['GSTT2/GSTT2B'])
 })
 
-test('no gene is named where the carriers have different ones in one place', () => {
+test('where the carriers have different genes in one place, the one most have is given', () => {
   const ds4 = gene('KIR2DS4', 3000, 5000)
   const dl1 = gene('KIR2DL1', 3100, 5400)
   const dl4 = gene('KIR2DL4', 6000, 8000)
   expect(
     namesOf([
-      read('A#1', [ds4, dl4]),
+      read('A#1', [dl1, dl4]),
       read('B#1', [ds4, dl4]),
-      read('C#1', [dl1, dl4]),
+      read('C#1', [ds4, dl4]),
     ]),
-  ).toEqual(['KIR2DL4'])
-  expect(namesOf([read('A#1', [ds4]), read('B#1', [dl1])])).toEqual([])
+  ).toEqual(['KIR2DS4 2/3', 'KIR2DL4'])
 })
 
 test('the name copies share gives way to one that says which, unless the reference has a gene of that name', () => {
@@ -244,8 +281,8 @@ test("a site's gene is named on its node though the reference carries it", () =>
     ]),
   ).toEqual([
     ['GSTM1', undefined, ['1+']],
-    ['GSTM1', ', 2 hap., may not be extra', ['ins:1+']],
-    ['GSTM1', ', 2 hap., may not be extra', ['ins:2+']],
+    ['GSTM1', ', 2 hap.', ['ins:1+']],
+    ['GSTM1', ', 2 hap.', ['ins:2+']],
   ])
 })
 
@@ -272,124 +309,12 @@ test('several copies of a gene on one site are named once, and with no count whe
         nodes,
         new Map([['ins:1+', sites]]),
         { 'ins:1+': line },
-        undefined,
         counted,
       ),
     ).map(({ name, note, pin }) => [name, note, pin.at.x])
-  expect(labelled(bySite)).toEqual([['HPR', ', 1 hap., may not be extra', 5]])
+  expect(labelled(bySite)).toEqual([['HPR', ', 1 hap.', 5]])
   expect(labelled(bySite, false)).toEqual([['HPR', '', 5]])
-  expect(
-    labelled(
-      bySite.map(held => ({ ...held, unsure: true as const })),
-      false,
-    ),
-  ).toEqual([['HPR', '?', 5]])
-})
-
-// The reference 0-60 kb in three nodes, whose middle one holds a gene over
-// 22-28 kb, and a 10 kb insertion at 50 kb. `skip` walk the insertion and not the
-// middle node, `keep` walk both
-function drawing(o: { skip: string[]; keep: string[]; end?: number }) {
-  const all = [...o.skip, ...o.keep, 'R#0']
-  const stretch = (start: number, end: number, walkedBy: string[]) => ({
-    id: `${start}+`,
-    name: `${start}`,
-    length: end - start,
-    depth: walkedBy.length,
-    stable: { refName: 'chr1', start, rank: 0 },
-    walkedBy,
-  })
-  return [
-    stretch(0, 20_000, all),
-    stretch(20_000, 30_000, [...o.keep, 'R#0']),
-    stretch(30_000, 50_000, all),
-    stretch(50_000, o.end ?? 70_000, all),
-    {
-      id: 'ins:1+',
-      name: 'ins:1',
-      length: 10_000,
-      depth: all.length - 1,
-      site: { leaves: 50_000, rejoins: 50_000 },
-      walkedBy: [...o.skip, ...o.keep],
-    },
-  ]
-}
-
-const labelsOf = (
-  nodes: ReturnType<typeof drawing>,
-  onLoop: string[],
-  onReference?: GeneModel[],
-) =>
-  namedGenePins(
-    siteGenePins(
-      nodes,
-      siteGenes(
-        new Map([
-          ['ins:1+', onLoop.map(name => read('A#1', [gene(name, 3000, 5000)]))],
-        ]),
-      ),
-      {
-        'ins:1+': [
-          { x: 0, y: 0 },
-          { x: 100, y: 0 },
-        ],
-      },
-      onReference,
-    ),
-  ).map(({ name, note }) => `${name}${note}`)
-
-test('a label says in how many haplotypes the gene is an extra copy, those that skip the reference one having it only here', () => {
-  const gstm1 = [{ ...gene('GSTM1', 22_000, 28_000), refName: 'chr1' }]
-  const label = (skip: string[], keep: string[], end?: number) =>
-    labelsOf(drawing({ skip, keep, end }), ['GSTM1'], gstm1)
-  expect(label(['A#1', 'B#1'], ['C#1'])).toEqual([
-    'GSTM1, extra copy in 1 of 3 hap.',
-  ])
-  expect(label(['A#1', 'B#1'], [])).toEqual(['GSTM1, 2 hap., no extra copy'])
-  expect(label([], ['A#1', 'B#1'])).toEqual(['GSTM1, extra copy in 2 hap.'])
-  // the drawing ends 5 kb past a 10 kb insertion, beyond which a haplotype may
-  // skip a copy
-  expect(label(['A#1'], ['C#1'], 55_000)).toEqual([
-    'GSTM1, 2 hap., may not be extra',
-  ])
-})
-
-test('a label gives the haplotypes alone of a gene the drawn reference lacks, and says where the drawing does not tell', () => {
-  const nodes = drawing({ skip: ['A#1'], keep: ['B#1'] })
-  expect(labelsOf(nodes, ['GSTT1'], [])).toEqual(['GSTT1, 2 hap.'])
-  const past = { ...gene('GSTT1', 65_000, 90_000), refName: 'chr1' }
-  const untold = ['GSTT1, 2 hap., may not be extra']
-  // the reference's own runs past the drawing, or ends short of it
-  expect(labelsOf(nodes, ['GSTT1'], [past])).toEqual(untold)
-  expect(
-    labelsOf(
-      drawing({ skip: ['A#1'], keep: ['B#1'], end: 55_000 }),
-      ['GSTT1'],
-      [],
-    ),
-  ).toEqual(untold)
-  // no gene of the reference's was read
-  expect(labelsOf(nodes, ['GSTT1'])).toEqual(untold)
-})
-
-test("a gene with the name the reference's copies share is one of them, and AMY2A is not AMY2B", () => {
-  const nodes = drawing({ skip: ['A#1'], keep: ['B#1'] })
-  const amy = (name: string) => [
-    { ...gene(name, 22_000, 28_000), refName: 'chr1' },
-  ]
-  expect(labelsOf(nodes, ['AMY1'], amy('AMY1A'))).toEqual([
-    'AMY1, extra copy in 1 of 2 hap.',
-  ])
-  expect(labelsOf(nodes, ['AMY2A'], amy('AMY2B'))).toEqual(['AMY2A, 2 hap.'])
-})
-
-test('copies the annotations do not tell apart are counted together', () => {
-  // C4B is skipped by A, whose third C4 the insertion then is not
-  const copies = [
-    { ...gene('C4A', 2000, 8000), refName: 'chr1' },
-    { ...gene('C4B', 22_000, 28_000), refName: 'chr1' },
-  ]
-  expect(
-    labelsOf(drawing({ skip: ['A#1'], keep: ['B#1'] }), ['C4A', 'C4B'], copies),
-  ).toEqual(['C4A/B, extra copy in 1 of 2 hap.'])
+  const some = at([read('A#1', [gene('HPR', 1000, 2000)]), read('B#1', [])])
+  expect(labelled(some)).toEqual([['HPR', ', 1 of 2 hap.', 5]])
+  expect(labelled(some, false)).toEqual([['HPR', '', 5]])
 })

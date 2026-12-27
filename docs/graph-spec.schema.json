@@ -2266,7 +2266,7 @@
           "type": "object",
           "properties": {
             "show": {
-              "description": "writes after the name of a gene on a loop off the reference how many haplotypes take the loop, and in how many the gene is an extra copy, as `GSTT1, 215 hap.`; `false` writes the name alone, or with `?` where half of the haplotypes read or fewer have the gene",
+              "description": "writes after the name of a gene on a loop off the reference how many haplotypes take the loop, as `GSTT1, 215 hap.`, or where not each of those read has the gene there, how many do, as `FCGR3B, 43 of 82 hap.`; `false` writes the name alone",
               "type": "boolean",
               "default": true
             }
