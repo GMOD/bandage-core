@@ -1,3 +1,17 @@
+## [40.4.0](https://github.com/GMOD/bandage-core/compare/v40.3.0...v40.4.0) (2026-12-27)
+
+### Bug Fixes
+
+- A wide view with a gap in the reference is folded in seconds again. Each stretch of each walk searched all of the reference twice, so dog chr26:25.75-26.37 Mb took over 13 minutes and froze JBrowse, where 40.1.6 took 23 seconds ([e99113d](https://github.com/GMOD/bandage-core/commit/e99113d4df49178c9f9f338968d188b0adbb2da0))
+
+### Features
+
+- Labels.carriers.show: false names a gene on a loop with no count of haplotypes, for a page that states none: GSTT1 where it read GSTT1, 215 hap. A gene with several copies on one loop is named once, where HPR's four had a name each ([fced667](https://github.com/GMOD/bandage-core/commit/fced6672eaa794baa6a2802b5e0517f2d44dca83))
+
+### Other Changes
+
+- Gfa-tabix 14.6.0, tabix 3.13.2, generic-filehandle2 2.7.3, TypeScript 7.1.2 and tsrs 7.1.0, both out of prerelease, jsdom 31.3.0, oxlint 1.99.0 and oxfmt 0.84.0 ([c1b0486](https://github.com/GMOD/bandage-core/commit/c1b0486afd4b192f36bf3842732e0e165a51107c))
+
 ## [40.3.0](https://github.com/GMOD/bandage-core/compare/v40.2.0...v40.3.0) (2026-12-26)
 
 ### Bug Fixes
