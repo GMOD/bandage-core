@@ -27,9 +27,9 @@ export const routeLabel = (branch: Branch, crossing?: number) =>
     .replace(/^(.+?) in place of (\S+ \w+)/, 'skips $2, adds $1')
 
 /**
- * What the list says of the `haplotypes` of a skip: `; 316 of them have as much of
- * their own beside it`, or nothing where it names none, or where they add sequence in
- * place of what they skip, which can be the copy.
+ * What the list says of the `haplotypes` of a skip: `; 316 of them may have it near
+ * by`, or nothing where it names none, or where they add sequence in place of what they
+ * skip, which can be the copy. May, since it also names those that could not be checked.
  */
 export function movedText(
   { kind, refStart, refEnd, beyond = refStart }: Branch,
@@ -55,7 +55,5 @@ export function movedText(
       : n === 1
         ? 'it'
         : 'all of them'
-  return n === 0
-    ? ''
-    : `; ${who} ${n === 1 ? 'has as much of its' : 'have as much of their'} own beside it`
+  return n === 0 ? '' : `; ${who} may have it near by`
 }

@@ -717,10 +717,11 @@ stretch that its own contig has near by. The words are the same at every zoom.
   graph-fold's `crossingHaplotypes` finds across the site; elsewhere it is unset
 - The
   [list of moved copies](https://github.com/GMOD/gfa-to-tabix/blob/main/docs/moved-copies.md)
-  beside a walk file names the haplotypes that have near by what they skip.
-  `foldThreadRuns` and `foldedCut` take its lines on the read's sequence as
-  `movedCopies`, and the label of a skip then counts them:
-  `skips 94.2 kb, 373 of 452 spanning haplotypes; 316 of them have as much of their own beside it`
+  beside a walk file names the haplotypes that have near by what they skip, and
+  those that could not be checked. `foldThreadRuns` and `foldedCut` take its
+  lines on the read's sequence as `movedCopies`, and the label of a skip then
+  counts them:
+  `skips 94.2 kb, 373 of 452 spanning haplotypes; 316 of them may have it near by`
 - A host that writes an event in words prints `label` rather than its own
 
 A hover finds the events with `nodeEventLines`, the labels of the events a node

@@ -109,7 +109,7 @@ test('a skip has one label at every zoom, however little is read beside it, and 
   for (const [walk, read] of reads) {
     expect(said([walk], read)).toEqual([label])
     expect(said([walk], { ...read, ...listed(30_000) })).toEqual([
-      `${label}; it has as much of its own beside it`,
+      `${label}; it may have it near by`,
     ])
     // half of the skip, which is all of it that the last read shows
     expect(said([walk], { ...read, ...listed(20_000) })).toEqual([label])
@@ -127,14 +127,14 @@ test('given a list, a skip says how many of its haplotypes are on it', () => {
     belowBp = 1000,
   ) => said(walks, { movedCopies: [{ start, end, haplotypes }], belowBp })
   const label = 'skips 20 kb, 3 haplotypes'
-  const one = [`${label}; 1 of them has as much of its own beside it`]
+  const one = [`${label}; 1 of them may have it near by`]
   expect(listed(['h9#1'])).toEqual([label])
   expect(listed(['h2#1'])).toEqual(one)
   expect(listed(['h2#1', 'h3#1'])).toEqual([
-    `${label}; 2 of them have as much of their own beside it`,
+    `${label}; 2 of them may have it near by`,
   ])
   expect(listed(['h1#1', 'h2#1', 'h3#1'])).toEqual([
-    `${label}; all of them have as much of their own beside it`,
+    `${label}; all of them may have it near by`,
   ])
   // the stretch holds the skip but for less than the fold draws
   expect(listed(['h2#1'], [10_999, 40_000])).toEqual(one)
