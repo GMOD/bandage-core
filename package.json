@@ -71,7 +71,7 @@
     "@jbrowse/autogen": "^2.0.2",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "generic-filehandle2": "^2.7.3",
+    "generic-filehandle2": "^2.7.4",
     "git-cliff": "^2.14.2",
     "jsdom": "^31.3.0",
     "oxfmt": "^0.84.0",
