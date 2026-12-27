@@ -91,7 +91,11 @@ jobs:
               chromium && pnpm test
           - name: graphgenomeviewer
             repository: GMOD/jbrowse-plugin-graphgenomeviewer
-            tests: pnpm typecheck && pnpm test
+            # configDoc.test.ts holds the plugin's docs/config.md to the
+            # descriptions of the core it has installed. A core that rewords
+            # one leaves that doc behind until the plugin takes the release
+            # and runs its autogen, and nothing is broken meanwhile
+            tests: pnpm typecheck && pnpm test --exclude src/configDoc.test.ts
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - id: ref

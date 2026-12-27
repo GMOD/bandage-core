@@ -13,7 +13,9 @@ pnpm build         # dist/ with declarations
   [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer)
   against it. For an API change, push the consumer's matching change to a
   `core-next` branch in that consumer's repo, which CI tests in place of `main`
-  until the release
+  until the release. A change to a spec key's description needs none: the
+  plugin's test of its generated `docs/config.md` is left out here, and the
+  plugin runs `pnpm autogen` when it takes the release
 - [`src/foldParity.test.ts`](src/foldParity.test.ts) folds a few hundred random
   rGFA graphs with `foldVariants` and with the gfa-to-tabix release that
   `.github/actions/gfa-to-tabix` pins, and fails when they fold differently.
