@@ -245,25 +245,25 @@ test('a cut with no mark to draw is returned as it was, and a mark with an end o
   ).toBe(graph)
 })
 
-test("a hover over a mark says how many haplotypes take it, their own sequence's least and most, and the reference it stands in place of", () => {
+test('a hover over a mark says what its haplotypes skip and add, the least and the most, how many they are, and where', () => {
   const [node, link] = walkEventMarks(
     events([...ROWS, row(1000, 4000, 2500, [3])]),
     { boundBp: 2000 },
   )
   expect(walkEventLines(link!, 'GRCh38 chr1')).toEqual([
-    '2 haplotypes skip it',
-    'in place of 2,500 bp of GRCh38 chr1, chr1:1,251-3,750',
+    'skips 2,500 bp, 2 haplotypes',
+    'between GRCh38 chr1:1,250 and 3,751',
     'from the walk files',
   ])
   expect(walkEventLines(node!, 'GRCh38 chr1')).toEqual([
-    '1 haplotype with 2,500 bp of their own',
-    'in place of 3,000 bp of GRCh38 chr1, chr1:1,001-4,000',
+    'skips 3,000 bp, adds 2,500 bp, 1 haplotype',
+    'between GRCh38 chr1:1,000 and 4,001',
     'from the walk files',
   ])
   const inserted = walkEventMarks(events(ROWS), { boundBp: 2000 })[1]!
   expect(walkEventLines(inserted, 'GRCh38 chr1')).toEqual([
-    '2 haplotypes with 2,400 to 2,600 bp of their own',
-    'between 5,000 and 5,001 of GRCh38 chr1',
+    'adds 2,400 to 2,600 bp, 2 haplotypes',
+    'between GRCh38 chr1:5,000 and 5,001',
     'from the walk files',
   ])
 })

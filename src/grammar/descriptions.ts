@@ -119,7 +119,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'deletions.show':
     'draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends',
   'deletions.encoding.strokeWidth':
-    "a deletion's width; unset, as wide as its link",
+    "a skip's width; unset, as wide as its link",
   'bubbles.show': 'marks each bubble with a halo over its nodes and a name',
   'paths.show': 'draws each path in a colour of its own, for up to 16 paths',
   'ends.show':
@@ -137,7 +137,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     "the bp between ticks, which shows them unless `axis.ticks.show` is false; unset, a ruler's interval of 1, 2 or 5 times a power of ten that puts 3 to 8 ticks over the region",
   'genes.show': 'draws the genes `genes.data` names',
   'genes.copies':
-    "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as an insertion's loop; or `reference`, the reference's alone, so a loop off the reference is not outlined. A copy left unoutlined keeps its hover",
+    "the copies of a gene whose exons are outlined: `all`, every copy, the reference's and each haplotype's on its own nodes, as on a loop off the reference; or `reference`, the reference's alone, so such a loop is not outlined. A copy left unoutlined keeps its hover",
   'genes.encoding.color':
     "each gene's colour, by `gene`, its name, or an attribute of its row in a GFF3 or GTF file, on an `ordinal` scale unset. Gold outlines with the channel unset, and for a gene whose value `scale.domain` leaves out where `scale.unknown` is unset. A `range`, or a `linear`, `log` or `sqrt` scale, with no domain stated colours no gene and is named as a fallback, as its colours would follow the genes loaded. A gene's stretch of node is filled with its colour inside a darker outline where that hides nothing: the nodes are one colour by `value`, or it lies on the reference under `field: 'rank'`, with no node opacity by a field, no `paths.show` and no walk lifted as a `lane`. Elsewhere the outline alone takes the colour. Where two genes overlap, the shorter exon lies over the longer",
   'genes.encoding.strokeWidth':
@@ -295,7 +295,7 @@ export const FIELD_KINDS: Readonly<Record<string, string>> = {
   'Nodes: walk':
     'the walk stepping on it where only one does; none where several walks or none do, or the cut did not load every step of every walk',
   'Nodes: sample':
-    "the sample of the walks stepping on it where they all have one, as on an insertion one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk",
+    "the sample of the walks stepping on it where they all have one, as on a loop one sample's haplotypes alone take, a walk's sample being its W line's or its PanSN name's, never a generic one such as `_gbwt_ref`; none where walks of several samples or none do, a walk states no sample, a folded thread names fewer haplotypes than it holds, or the cut did not load every step of every walk",
   'Nodes: haplotype':
     'the `sample#haplotype` of the walks stepping on it where they all have one, read as `sample` is; none where several haplotypes or none do, or a walk states none',
   'Nodes: data.nodes':
@@ -415,10 +415,10 @@ export const MARK_KINDS: Readonly<
 > = {
   node: "a node, by the nodes' encoding",
   link: "a link, by the links' encoding",
-  deletion: "a deletion, by the deletions' encoding",
+  deletion: 'a link that skips reference sequence, by the `deletions` encoding',
   run: "a node or link in a run through folded sites, at the run's width",
   placeholder: 'a node standing for sequence not loaded',
-  skip: "a deletion that runs past the region's edge, raised where the drawing ends, at its link's width",
+  skip: "a skip that runs past the region's edge, raised where the drawing ends, at its link's width",
   lane: "a lifted walk's lane",
   site: "a folded site's band",
   tick: 'a tick across a band or lane',

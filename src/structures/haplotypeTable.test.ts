@@ -57,7 +57,7 @@ const rowsOf = (table: string) =>
 test('a line for each haplotype, in the order of their names, with its variants by place and size, and NA for one that breaks off', () => {
   expect(rowsOf(haplotypeTable(structures))).toEqual([
     ['haplotype', 'sample', 'contig', 'start', 'end', 'strand', 'variants'],
-    ['S2#1', 'S2', 'ctg', '1', '16000', '+', 'deletion:4001-8000:-4000'],
+    ['S2#1', 'S2', 'ctg', '1', '16000', '+', 'skips:4001-8000:-4000'],
     [
       'S2#2',
       'S2',
@@ -65,7 +65,7 @@ test('a line for each haplotype, in the order of their names, with its variants 
       '1',
       '23000',
       '+',
-      'inversion:8001-12000;insertion:16000:+3000',
+      'inversion:8001-12000;adds:16000:+3000',
     ],
     ['S3#1', 'S3', 'NA', 'NA', 'NA', 'NA', 'NA'],
     ['S10#1', 'S10', 'ctg', '1', '20000', '+', 'none'],

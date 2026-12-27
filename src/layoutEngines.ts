@@ -18,7 +18,7 @@ export const LAYOUT_ENGINES = [
     value: 'stress',
     label: 'Stress',
     description:
-      'Plain JS: the reference drawn straight and each variant placed against it, an allele as a lens, a repeat loop as a ring, a deletion as an arch; stress by stochastic gradient descent for components with no reference.',
+      'Plain JS: the reference drawn straight and each variant placed against it, an allele as a lens, a repeat loop as a ring, a skip as an arch; stress by stochastic gradient descent for components with no reference.',
   },
 ] as const
 

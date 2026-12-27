@@ -7,9 +7,9 @@ import type { HaplotypeStructures, StructureVariant } from './structures'
 
 const NOT_KNOWN = 'NA'
 
-// `deletion:25265419-25335744:-70326`, the reference's bases from 1 as a region
-// is written, or for a variant that takes none out the base it goes in after,
-// and then the bp taken out and put in
+// `skips:25265419-25335744:-70326`, the reference's bases from 1 as a region
+// is written, or for a variant that skips none the base it goes in after, and
+// then the bp skipped and added
 function variantId({
   kind,
   start,
@@ -17,12 +17,14 @@ function variantId({
   deletedBp,
   insertedBp,
 }: StructureVariant) {
+  const does =
+    kind === 'deletion' ? 'skips' : kind === 'insertion' ? 'adds' : kind
   const place = start === end ? `${start}` : `${start + 1}-${end}`
   const change =
     kind === 'inversion'
       ? ''
       : `:${deletedBp > 0 ? `-${deletedBp}` : ''}${insertedBp > 0 ? `+${insertedBp}` : ''}`
-  return `${kind}:${place}${change}`
+  return `${does}:${place}${change}`
 }
 
 /**

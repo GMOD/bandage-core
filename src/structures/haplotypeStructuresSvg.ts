@@ -139,7 +139,7 @@ function drawnBp(held: readonly StructureVariant[], belowBp: number) {
   return { missing, extra, net: extra - missing }
 }
 
-// `94.2 kb missing, 94.1 kb extra`, of variants that leave a haplotype about as
+// `skips 94.2 kb, adds 94.1 kb`, of variants that leave a haplotype about as
 // long as it was, which its length alone would have as nothing changed
 function balanceText(held: readonly StructureVariant[], belowBp: number) {
   const { missing, extra, net } = drawnBp(held, belowBp)
@@ -149,8 +149,8 @@ function balanceText(held: readonly StructureVariant[], belowBp: number) {
   )
   return 2 * Math.abs(net) < Math.max(missing, extra) || missing + extra === 0
     ? [
-        ...(missing > 0 ? [`${formatBp(missing)} missing`] : []),
-        ...(extra > 0 ? [`${formatBp(extra)} extra`] : []),
+        ...(missing > 0 ? [`skips ${formatBp(missing)}`] : []),
+        ...(extra > 0 ? [`adds ${formatBp(extra)}`] : []),
         ...(turned > 0 ? [`${formatBp(turned)} turned round`] : []),
       ].join(', ')
     : ''
@@ -325,7 +325,7 @@ const isAround = (
 ) => turns(v) && v.start <= start && v.end >= end
 
 /**
- * A variant in words: `deletion, 70.3 kb`, `4 kb replaced by 8 kb`
+ * A variant in words: `skips 70.3 kb`, `adds 21.8 kb`, `4 kb replaced by 8 kb`
  *
  * @category Figures
  */
@@ -338,7 +338,11 @@ export function structureVariantText(v: StructureVariant) {
         ? `${lost} replaced by as much new sequence`
         : `replaced by a different ${own}`
       : `${lost} replaced by ${own}`
-    : `${v.kind}, ${adds(v) ? own : cuts(v) ? lost : formatBp(v.end - v.start)}`
+    : cuts(v)
+      ? `skips ${lost}`
+      : v.kind === 'insertion'
+        ? `adds ${own}`
+        : `${v.kind}, ${adds(v) ? own : formatBp(v.end - v.start)}`
 }
 
 function variantLines(
@@ -914,7 +918,7 @@ function figureOf(
     ...(any(cuts)
       ? [
           {
-            name: 'missing',
+            name: 'skips',
             mark: (x: number) =>
               el('line', {
                 x1: x,
@@ -939,7 +943,7 @@ function figureOf(
     ...(any(isPoint)
       ? [
           {
-            name: 'extra sequence goes in here',
+            name: 'adds',
             mark: (x: number) => insertedAt(x + 16, y - 4),
           },
         ]
@@ -988,7 +992,7 @@ function figureOf(
       : []),
     ...(any(v => v.kind === 'duplication') && any(v => v.kind === 'insertion')
       ? [
-          `A duplication is ${reference}'s own sequence again. An insertion is mostly sequence the graph has nowhere on ${reference}, though it can be a near copy.`,
+          `A duplication is ${reference}'s own sequence again. What else is added is mostly sequence the graph has nowhere on ${reference}, though it can be a near copy.`,
         ]
       : []),
     ...(byHaplotype && allWords.some(line => line.endsWith(NOT_IN_GRAPH))
@@ -1011,12 +1015,12 @@ function figureOf(
                   ? ' A number is unclear where sequence, annotation and length do not agree on it.'
                   : ''
               }${unannotated > 0 ? ` ${counted(unannotated, 'haplotype has', 'haplotypes have')} no annotation, and ${unannotated === 1 ? 'is' : 'are'} in no count of genes.` : ''}`
-            : `Genes are drawn where ${reference} has them. One said to be gone is ${reference}'s copy, and a near copy elsewhere can go by the same name.`,
+            : `Genes are drawn where ${reference} has them. One said to be skipped is ${reference}'s copy, and a near copy elsewhere can go by the same name.`,
         ]
       : []),
     ...(genes.length > 0 && any(adds) && !byHaplotype
       ? [
-          'New sequence, replaced or extra, has not been checked for genes or copies of them.',
+          'New sequence, replaced or added, has not been checked for genes or copies of them.',
         ]
       : []),
   ]

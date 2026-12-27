@@ -389,7 +389,7 @@ describe('with walks', () => {
     ])
   })
 
-  test('one haplotype’s swap leaves the others’ deletions theirs', () => {
+  test('one haplotype’s swap leaves the others their skips', () => {
     const graph = load([
       '>a>B>A>z',
       ...Array.from({ length: 8 }, () => '>a>B>z'),
@@ -399,7 +399,7 @@ describe('with walks', () => {
     const { threadEvents, graph: folded } = foldedCut(graph, 1000)
     expect(links(folded)).toEqual(['a+ B+ 1 shared', 'A+ z+ 1'])
     expect(threadEvents!.map(e => e.label)).toEqual([
-      'deletion 30 kb, 8 haplotypes; swapped with the 50 kb after it, 1 haplotype',
+      'skips 30 kb, 8 haplotypes; swapped with the 50 kb after it, 1 haplotype',
       // the fold's own event for the link back
       'out-of-order 80 kb, 1 haplotype',
       '50 kb swapped with the 30 kb before it, 1 haplotype',

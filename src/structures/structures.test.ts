@@ -129,10 +129,10 @@ test('two variants that look the same are lettered, and said what tells them apa
   expect(two).toContain('+12 kb (A)')
   expect(two).toContain('+12 kb (B)')
   expect(two).toMatch(
-    /insertion, 12 kb \([AB]\) 4 kb of it aligned to REF in this graph (?!,)/,
+    /adds 12 kb \([AB]\) 4 kb of it aligned to REF in this graph (?!,)/,
   )
   expect(two).toMatch(
-    /insertion, 12 kb \([AB]\) none of it aligned to REF in this graph/,
+    /adds 12 kb \([AB]\) none of it aligned to REF in this graph/,
   )
   // or another stretch of it, as long
   const stretches = said(['>a>b>c>d>x>b>e>f', '>a>b>c>d>x>c>e>f'])
@@ -197,13 +197,13 @@ test('a repeat beside a deletion is not deleted with it', () => {
   expect(drawn).toContain('4 kb replaced by 8 kb')
   expect(drawn).toContain('holds G')
   expect(drawn).toContain('>extra G<')
-  expect(drawn).not.toContain('removes')
+  expect(drawn).not.toContain('skips')
 })
 
 test('two stretches changed over are not lost', () => {
   const s = structuresOf([REF, '>a>d>e>b>c>f'])
   const drawn = haplotypeStructuresSvg(s, [gene('G', 5000, 11_000)])
-  expect(drawn).toContain('removes G, which some have elsewhere')
+  expect(drawn).toContain('skips G, which some have elsewhere')
   expect(drawn).toContain('same length')
   expect(drawn).not.toContain('no G')
 })
@@ -355,8 +355,10 @@ const drawnText = (s: ReturnType<typeof structuresOf>) =>
 test('one table where no haplotype has two variants, and two where one has', () => {
   const one = drawnText(structuresOf([REF, REF, '>a>d>e>f', '>a>b>c>d>x>e>f']))
   expect(one).not.toContain('Variants')
-  expect(one).toContain('deletion, 8 kb')
+  expect(one).toContain('skips 8 kb')
   expect(one).toContain('as REF')
+  // the key's words for the two marks
+  expect(one).toMatch(/>skips<.*>adds</)
   const two = drawnText(structuresOf([REF, '>a>d>e>f', '>a>d>x>e>f']))
   expect(two).toContain('Variants')
   expect(two).toContain('8 kb shorter')
@@ -397,13 +399,13 @@ const variant = (
 const ALONE = { alone: true, elsewhere: [] }
 
 test.each([
-  ['deletion', 1000, 9000, 'removes A'],
-  ['deletion', 1000, 5000, 'removes part of A'],
+  ['deletion', 1000, 9000, 'skips A'],
+  ['deletion', 1000, 5000, 'skips part of A'],
   ['deletion', 2500, 4000, 'in an intron of A'],
-  ['deletion', 2500, 9000, 'removes part of A'],
+  ['deletion', 2500, 9000, 'skips part of A'],
   ['deletion', 5000, 15_000, 'one gene fewer: joins A to B'],
-  ['deletion', 1000, 13_000, 'removes A and part of B'],
-  ['deletion', 1000, 19_000, 'removes A and B'],
+  ['deletion', 1000, 13_000, 'skips A and part of B'],
+  ['deletion', 1000, 19_000, 'skips A and B'],
   ['inversion', 1000, 13_000, 'turns round A, ends inside B'],
   ['deletion', 9000, 11_000, undefined],
   // its last 150 bp are nearer the gene's end than breakpoints are told apart
@@ -426,15 +428,15 @@ test('says each gene a variant meets by what it does to that one', () => {
     ...genes: Parameters<typeof geneEffect>[1]
   ) => geneEffect(v, genes, ALONE)
   expect(effect(variant('deletion', 9000, 20_000), big, nested)).toBe(
-    'removes NESTED, in an intron of BIG',
+    'skips NESTED, in an intron of BIG',
   )
   expect(effect(variant('deletion', 40_200, 45_000), big)).toBe(
-    'removes part of 1 of the 2 exons of BIG',
+    'skips part of 1 of the 2 exons of BIG',
   )
   // a gene shorter than breakpoints of a long deletion are told apart by
   expect(
     effect(variant('deletion', 0, 100_000), gene('SMALL', 50_000, 50_900)),
-  ).toBe('removes SMALL')
+  ).toBe('skips SMALL')
   const put = { insertedBp: 5000, deletedBp: 0 }
   expect(
     effect(
@@ -446,7 +448,7 @@ test('says each gene a variant meets by what it does to that one', () => {
   // most of one is what it codes, as the rows count it
   const last = { ...big, coding: [{ start: 40_000, end: 40_500 }] }
   expect(effect(variant('deletion', 30_000, 130_000), last)).toBe(
-    'removes most of the coding sequence of BIG',
+    'skips most of the coding sequence of BIG',
   )
   // or past the end of what it codes, but not where it takes that out
   const coded = (start: number, end: number) => ({
@@ -740,12 +742,12 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       gene('G1', 9000, 11_500),
     ])
     // which of the two is left cannot be told by its name
-    expect(said).toContain('removes 1 of the 2 G1/G2 ')
+    expect(said).toContain('skips 1 of the 2 G1/G2 ')
     expect(said).toContain('one fewer G1/G2')
-    expect(said).not.toMatch(/removes G1|no G/)
+    expect(said).not.toMatch(/skips G1|no G/)
     // and where the deletion is its haplotypes' only row
     const one = drawn(['>a>c>d>e>f'], () => [gene('G1', 9000, 11_500)])
-    expect(one).toContain('removes 1 of the 2 G1/G2 ')
+    expect(one).toContain('skips 1 of the 2 G1/G2 ')
   })
 
   test('are not gone where their contigs have them past the region', () => {
@@ -762,13 +764,13 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     expect(said).not.toContain('no G1,')
   })
 
-  test('are still theirs, not removed, where most have them past the region', () => {
+  test('are still theirs, not skipped, where most have them past the region', () => {
     const said = drawn(['>a>c>d>e>f', '>a>c>d>e>f'], () => [
       gene('G2', 9000, 11_500),
       gene('G1', 90_000, 92_500),
     ])
     expect(said).toContain('2 of 2 still have G1, elsewhere')
-    expect(said).not.toMatch(/removes|no G1/)
+    expect(said).not.toMatch(/skips G1|no G1/)
     // and not where what is there is only a part of it
     const part = { ...gene('G1', 90_000, 92_500) }
     expect(
@@ -776,7 +778,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
         gene('G2', 9000, 11_500),
         { ...part, exons: part.exons.slice(1) },
       ]),
-    ).toContain('removes G1 ')
+    ).toContain('skips G1 ')
   })
 
   test('are cut short by a deletion that leaves a part annotated', () => {
@@ -784,14 +786,14 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     const cut = gene('G', 7000, 11_000)
     const said = (exons: GeneModel['exons']) =>
       drawn(['>a>c>d>e>f'], () => [{ ...gene('G', 4000, 7000), exons }], [cut])
-    expect(said([{ start: 6900, end: 7000 }])).toContain('removes part of G ')
+    expect(said([{ start: 6900, end: 7000 }])).toContain('skips part of G ')
     expect(
       said([
         { start: 4000, end: 4100 },
         { start: 6900, end: 7000 },
       ]),
     ).toContain(
-      'removes part of G, but 1 of 1 still has its whole coding sequence',
+      'skips part of G, but 1 of 1 still has its whole coding sequence',
     )
 
     // and is whole where what is gone of it does not code
@@ -809,7 +811,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
         [{ ...cut, coding }],
       ),
     ).toContain(
-      'removes part of G, but 1 of 1 still has its whole coding sequence',
+      'skips part of G, but 1 of 1 still has its whole coding sequence',
     )
   })
 
@@ -1292,7 +1294,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     expect(
       drawn(['>a>b>x>c>d>f'], () => [gene('G1', 6000, 10_000)], genes),
     ).toContain(
-      'same length overall 4 kb missing, 4 kb extra no H, number of G1 unclear',
+      'same length overall skips 4 kb, adds 4 kb no H, number of G1 unclear',
     )
     // and not where that is so of half of a row or fewer
     const said = (unsettled: number) => {
@@ -1416,7 +1418,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
       ],
       three,
     )
-    expect(said).toContain('removes 1 of the 3 G1/G2/G3 ')
+    expect(said).toContain('skips 1 of the 3 G1/G2/G3 ')
     expect(said).toContain('one fewer G1/G2/G3')
     expect(said).not.toContain('no G')
   })
@@ -1473,7 +1475,7 @@ describe('what a row says of genes, by the annotations of its haplotypes', () =>
     const said = haplotypeStructuresSvg({ ...s, end: 29_000 }, genes, {
       haplotypeGenes: annotated,
     })
-    expect(said).toContain('removes part of G, but')
+    expect(said).toContain('skips part of G, but')
   })
 
   test('leave out a gene that runs on past the region', () => {
@@ -2106,8 +2108,8 @@ describe('a haplotype with no step on the reference here', () => {
     const drawn = haplotypeStructuresSvg(s, [gene('G', 5000, 11_000)], {
       reference: 'REF',
     })
-    expect(drawn).toContain('deletion, 33 kb')
-    expect(drawn).toContain('removes G')
+    expect(drawn).toContain('skips 33 kb')
+    expect(drawn).toContain('skips G')
     expect(drawn).toContain('runs on past the region')
   })
 
@@ -2331,8 +2333,8 @@ test('names who has each variant', () => {
   expect(
     s.variants.map(v => [structureVariantText(v), v.haplotypeNames]),
   ).toEqual([
-    ['deletion, 8 kb', ['S2#0', 'S3#0']],
-    ['insertion, 4 kb', ['S3#0']],
+    ['skips 8 kb', ['S2#0', 'S3#0']],
+    ['adds 4 kb', ['S3#0']],
   ])
 })
 
@@ -2353,7 +2355,7 @@ test('has no rows where fewer haplotypes can be followed than cannot', () => {
   )
   expect(drawn).toContain('G →')
   expect(drawn).toContain('2 haplotypes cannot be followed: their contigs')
-  expect(drawn).not.toMatch(/deletion|Haplotypes|1 of 1|missing/)
+  expect(drawn).not.toMatch(/skips|Haplotypes|1 of 1/)
 })
 
 test('the haplotypes come before the variants they are made of', () => {
@@ -2387,7 +2389,7 @@ test('a gene kept between the halves of a deletion is not removed', () => {
   expect(geneEffect(s.variants[0]!, [small], ALONE)).toBeUndefined()
   expect(
     geneEffect(s.variants[0]!, [small, gene('G', 5000, 8000)], ALONE),
-  ).toBe('removes G')
+  ).toBe('skips G')
 })
 
 test('an insertion says which small gene it is in place of', () => {
@@ -2606,13 +2608,13 @@ test('a row is as much longer or shorter as what is drawn of it adds up to', () 
   expect(said).not.toContain('3.1 kb')
 })
 
-test('a row whose variants cancel out says what is missing and extra', () => {
-  // S2 has only the deletion, for the rows to be of combinations
+test('a row whose variants cancel out says what it skips and adds', () => {
+  // S2 has only the skip, for the rows to be of combinations
   const s = structuresOf([REF, '>a>c>d>e>x>f', '>a>c>d>e>f', '>a>b<d<c>e>f'])
   const drawn = drawnText(s).replaceAll(/<[^>]*>/g, '|')
-  expect(drawn).toMatch(/same length overall\|+4 kb missing, 4 kb extra/)
+  expect(drawn).toMatch(/same length overall\|+skips 4 kb, adds 4 kb/)
   expect(drawn).toMatch(/same length overall\|+8 kb turned round/)
-  expect(drawn).toMatch(/4 kb shorter\|+[^|]*(?<!missing)\|/)
+  expect(drawn).toMatch(/4 kb shorter\|+(?!\||skips)/)
 })
 
 test('several genes a deletion takes out that go on by name are said together', () => {
@@ -2630,13 +2632,13 @@ test('several genes a deletion takes out that go on by name are said together', 
       }),
     })
   expect(effect([9, 8])).toBe(
-    'removes G1 and G2, but 9 of 10 still have another G1, 8 have another G2',
+    'skips G1 and G2, but 9 of 10 still have another G1, 8 have another G2',
   )
   expect(effect([9, 9])).toBe(
-    'removes G1 and G2, but 9 of 10 still have another G1 and another G2',
+    'skips G1 and G2, but 9 of 10 still have another G1 and another G2',
   )
   expect(effect([9, 0])).toBe(
-    'removes G1 and G2, but 9 of 10 still have another G1',
+    'skips G1 and G2, but 9 of 10 still have another G1',
   )
 })
 
@@ -2666,7 +2668,7 @@ test('genes a replacement covers that all go on having are said together', () =>
   )
 })
 
-test('a gene known to be gone from a stretch replaced is removed, not replaced', () => {
+test('a gene known to be gone from a stretch replaced is skipped, not replaced', () => {
   const s = structuresOf([REF, '>a>x>y>e>f'])
   const genes = [
     gene('LOST', 4500, 5500),
@@ -2685,7 +2687,7 @@ test('a gene known to be gone from a stretch replaced is removed, not replaced',
       }),
     })
   expect(effect(0)).toBe(
-    'removes LOST, replaces KEPT, but all 10 still have it, removes AWAY, which 3 of 10 have elsewhere',
+    'skips LOST, replaces KEPT, but all 10 still have it, skips AWAY, which 3 of 10 have elsewhere',
   )
   // and not where that is not known of most
   expect(effect(20)).toContain('replaces LOST and KEPT')
@@ -2763,7 +2765,7 @@ describe('a gene is counted as one, once, or not at all', () => {
     )
     expect(copies).toEqual([1, 0, 0])
     expect(drawn).toContain('REF has 1. Of 3 haplotypes, 2 have none, 1 has 1')
-    expect(drawn).toContain('removes G')
+    expect(drawn).toContain('skips G')
     expect(drawn).not.toContain('G and G')
   })
 
@@ -2803,7 +2805,7 @@ describe('a gene is counted as one, once, or not at all', () => {
       () => [],
     )
     expect(copies).toEqual([0, 0])
-    expect(drawn).toContain('removes G')
+    expect(drawn).toContain('skips G')
     expect(drawn).not.toContain('still have')
   })
 })

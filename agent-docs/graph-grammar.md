@@ -286,10 +286,10 @@ Auto-generated from the marks in `renderer/types.ts` and `MARK_KINDS` in `descri
 | --- | --- | --- |
 | `node` | `nodes` | a node, by the nodes' encoding |
 | `link` | `edges`, `arrows` | a link, by the links' encoding |
-| `deletion` | `edges` | a deletion, by the deletions' encoding |
+| `deletion` | `edges` | a link that skips reference sequence, by the `deletions` encoding |
 | `run` | `nodes`, `edges` | a node or link in a run through folded sites, at the run's width |
 | `placeholder` | `nodes` | a node standing for sequence not loaded |
-| `skip` | `nodes` | a deletion that runs past the region's edge, raised where the drawing ends, at its link's width |
+| `skip` | `nodes` | a skip that runs past the region's edge, raised where the drawing ends, at its link's width |
 | `lane` | `nodes`, `edges`, `arrows` | a lifted walk's lane |
 | `site` | `nodes` | a folded site's band |
 | `tick` | `nodes` | a tick across a band or lane |
