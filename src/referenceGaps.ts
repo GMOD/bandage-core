@@ -223,9 +223,27 @@ export function stepReferenceGaps(
   const lead = walked.leadBp.slice()
   walkReferenceGaps(walked, drawn, belowBp, gaps)
   const { starts, bp, offBefore } = walked.stretches
+  // How many of the reference's steps start before `pos`. They are in its order, and
+  // each stretch asks twice, so reading them all takes minutes in a wide view
+  const startBefore = (pos: number) => {
+    let [low, high] = [0, reference.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (reference[middle]!.start < pos) {
+        low = middle + 1
+      } else {
+        high = middle
+      }
+    }
+    return low
+  }
   const between = (start: number, end: number, against: number) => {
+    if (start >= end) {
+      return []
+    }
     const steps = reference
-      .filter(node => node.start >= start && node.end <= end)
+      .slice(startBefore(start), startBefore(end))
+      .filter(node => node.end <= end)
       .map(({ step }) =>
         against ? (step.startsWith('-') ? nameOf(step) : `-${step}`) : step,
       )

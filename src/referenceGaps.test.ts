@@ -2,6 +2,7 @@ import { fragmentRuns } from '@gmod/gfa-tabix'
 import { expect, test } from 'vitest'
 
 import { loadGraph } from './pipeline'
+import { stepReferenceGaps } from './referenceGaps'
 import { foldThreads } from './threadFold'
 import { departure, toyTables } from './threadFoldGaps.fixture'
 import { foldThreadRuns } from './threadFoldRuns'
@@ -124,4 +125,36 @@ test('a walk that the window holds one side of the turn of is left as it is', ()
 
 test('where nobody can say if the reference is N, a skip is said to be one', () => {
   expect(said(whole, 'unread')).toEqual(['skips 2 kb, 2 haplotypes'])
+})
+
+test('a wide view with a gap does not read the whole reference for each stretch', () => {
+  let reads = 0
+  const reference = Array.from({ length: 2000 }, (_, i) => ({
+    step: `n${i}`,
+    get start() {
+      reads++
+      return i * 1000
+    },
+    end: (i + 1) * 1000,
+  }))
+  // 50 walks that skip every fifth node, one of which is N, so 400 stretches each
+  const steps = reference.flatMap(({ step }, i) => (i % 5 === 4 ? [] : [step]))
+  const tracks = Array.from({ length: 50 }, () => steps)
+  const none = () => new Float64Array(tracks.length)
+  const end = () => ({
+    kinds: new Uint8Array(tracks.length),
+    pos: none(),
+    ownBp: none(),
+    missingBp: none(),
+  })
+  const walked = stepReferenceGaps(
+    tracks,
+    { before: end(), after: end() },
+    { reference, lengths: new Map(), drawn: { start: 0, end: 2_000_000 } },
+    600,
+    [[4000, 5000]],
+  )
+  expect(walked[0]!.slice(0, 6)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5'])
+  expect(walked[0]).toHaveLength(steps.length + 1)
+  expect(reads).toBeLessThan(tracks.length * steps.length * 5)
 })
