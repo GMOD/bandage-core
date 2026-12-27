@@ -11,9 +11,13 @@ pnpm build         # dist/ with declarations
 - CI also packs the core and runs the typecheck and tests of
   [panbandage](https://github.com/GMOD/panbandage) and
   [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer)
-  against it. For an API change, push the consumer's matching change to a
-  `core-next` branch in that consumer's repo, which CI tests in place of `main`
-  until the release
+  against it. For an API change, push the consumer's matching change to a branch
+  in that consumer's repo and name it as that consumer's `branch` in
+  `.github/workflows/push.yml`, in the same core commit. CI tests `main` where
+  the named branch is gone, so delete it once it is on the consumer's `main`. A
+  change to a spec key's description needs no branch: the plugin's test of its
+  generated `docs/config.md` is left out here, and the plugin runs
+  `pnpm autogen` when it takes the release
 - [`src/foldParity.test.ts`](src/foldParity.test.ts) folds a few hundred random
   rGFA graphs with `foldVariants` and with the gfa-to-tabix release that
   `.github/actions/gfa-to-tabix` pins, and fails when they fold differently.
@@ -26,8 +30,8 @@ pnpm build         # dist/ with declarations
 - Release with `pnpm version patch`: it lints, tests, stamps `src/version.ts`,
   writes the changelog with git-cliff and pushes the `v*` tag. `publish.yml`
   then runs CI, consumers included, and publishes to npm with trusted publishing
-  only if it passes. When a consumer fails, push its side to `core-next` and
-  rerun the failed jobs
+  only if it passes. A consumer's branch has to be named before the tag, as the
+  tag's own workflow file is the one that runs
 - `pnpm autogen` rewrites the generated blocks of `docs/spec.md`, `docs/cli.md`,
   `docs/api.md` and `agent-docs/graph-grammar.md`, and the whole of
   `docs/graph-spec.schema.json`, the JSON Schema a spec's `$schema` names, and a
