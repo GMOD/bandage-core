@@ -355,7 +355,9 @@ export function labelledNodeShares(
   for (const [i, edge] of (stated ? (graph?.edges ?? []) : []).entries()) {
     const text = share(
       folded
-        ? (edge.passes ?? 0)
+        ? edge.countsDrawn
+          ? 0
+          : (edge.passes ?? 0)
         : new Set(edge.pathIds?.flatMap(name => byName.get(name) ?? [])).size,
     )
     if (text) {
@@ -1639,7 +1641,7 @@ export function inversionLabelCandidates({
   edges: readonly Pick<GraphEdge, 'from' | 'inversion'>[]
   // each turning link's haplotypes, and whether it is the link into its
   // stretch, where the graph's walks say
-  carried?: (edge: number) => { into: boolean; haplotypes: number } | undefined
+  carried?: (edge: number) => { into: boolean; haplotypes?: number } | undefined
   // by turning link, how many haplotypes read the stretch it turns backwards
   // (`backwardsReaders`), which a count is held to
   readers?: ReadonlyMap<number, number>
@@ -1746,7 +1748,9 @@ export function inversionLabelCandidates({
       edge => carried?.(edge) ?? edges[edge]?.inversion ?? [],
     )
     const sum = (side: boolean) =>
-      takes.filter(t => t.into === side).reduce((n, t) => n + t.haplotypes, 0)
+      takes
+        .filter(t => t.into === side)
+        .reduce((n, t) => n + (t.haplotypes ?? 0), 0)
     // a count only where as many read the stretch backwards as take the links
     // into it, or those out of it, since a contig may break inside. More read it
     // so where their inversion has other ends, 33 of rice's 47 at chr6:15.00 Mb

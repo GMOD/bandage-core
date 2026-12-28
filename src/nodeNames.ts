@@ -47,6 +47,7 @@ export function nodeNames(
           value === '' ||
           line.length === 0 ||
           node.placeholder ||
+          (field === 'depth' && node.countsDrawn) ||
           (field === 'length' && isWindowExit(node)) ||
           notDrawn.has(node.id)
           ? []

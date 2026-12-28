@@ -29,7 +29,11 @@ import type { SiteEncoding } from './siteEncoding'
 import type { MovedCopy } from './skippedReference'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
 import type { Graph } from './types'
-import type { Folded, FoldedChanges, RunsInput } from '@jbrowse/graph-fold'
+import type {
+  RunsFoldedAway,
+  RunsInput,
+  TotalsFolded,
+} from '@jbrowse/graph-fold'
 
 // A window's walks read as runs, @gmod/gfa-tabix's `getRunsForRange`, folded as
 // foldThreads folds the same window's cut: no step is made of a run, so a
@@ -116,12 +120,18 @@ function joinedFragments(
 
 // What a read left out of its stretches, of the stretches `at` alone
 function foldedAwayAt(
-  folded: FoldedChanges,
+  folded: RunsFoldedAway,
   at: readonly number[],
-): FoldedChanges {
+): RunsFoldedAway {
   const of = (column: ArrayLike<number>) =>
     Float64Array.from(at, k => column[k]!)
-  return { ...folded, from: of(folded.from), to: of(folded.to) }
+  return folded.kind === 'changes'
+    ? { ...folded, from: of(folded.from), to: of(folded.to) }
+    : {
+        ...folded,
+        addedBp: of(folded.addedBp),
+        skippedBp: of(folded.skippedBp),
+      }
 }
 
 // The runs as graph-fold's foldRuns reads them: the backbone foldThreads
@@ -189,10 +199,18 @@ export function threadRunsInput(
     origins,
     belowBp,
   )
+  // Runs of an events file's lines say how many bp were folded away in a stretch and
+  // not where, so where the read's edge cuts one its place on the contig is a guess
+  const cutAt = ({ kind }: PathEnd, trimmedBp: number) =>
+    runs.foldedAway?.kind === 'totals' && kind === 'edge' && trimmedBp > 0
   const joinedWalk = (group: readonly number[]): ThreadWalk => {
     const [first, last] = [group[0]!, group.at(-1)!]
     const [before, after] = [ends.before[first]!, ends.after[last]!]
     const missing = {
+      ...(cutAt(before, walks.trimmedBefore[first]!) ||
+      cutAt(after, walks.trimmedAfter[last]!)
+        ? { unplaced: true as const }
+        : {}),
       ...missingAround(before, after),
       ...breaksInside(
         [
@@ -288,7 +306,7 @@ export function threadRunsInput(
   walkReferenceGaps(tracks, drawn, belowBp, referenceGaps)
   const input = (
     track: ThreadWalk,
-  ): RunsInput<ThreadWalk & { indexOfFirstBase?: number }> => ({
+  ): RunsInput<ThreadWalk & { indexOfFirstBase?: number }, RunsFoldedAway> => ({
     reference: {
       track: { ...track, indexOfFirstBase: nodes[0]?.start ?? 0 },
       nodes: nodes.map(({ name, sequenceLength }) => ({
@@ -367,7 +385,7 @@ export function foldThreadRunsInput(
       referenceRevisits: 0,
     })
   const threads = (
-    kept: Folded<ThreadWalk>,
+    kept: TotalsFolded<ThreadWalk>,
     {
       walks,
       refName,
@@ -400,19 +418,19 @@ export function foldThreadRunsInput(
       walks,
     }
   }
-  return !ready || !fold
-    ? {
-        folded: false,
-        reason: read.reason ?? 'nothing to fold',
-      }
-    : fold.folded
-      ? threads(fold, ready)
-      : { folded: false, reason: fold.reason }
+  if (!ready || !fold) {
+    return { folded: false, reason: read.reason ?? 'nothing to fold' }
+  }
+  if (!fold.folded) {
+    return { folded: false, reason: fold.reason }
+  }
+  return threads(fold, ready)
 }
 
 /**
  * The graph foldThreads draws of a window's cut, from the same window's runs
- * instead, @gmod/gfa-tabix's `getRunsForRange`: every difference between its
+ * instead, @gmod/gfa-tabix's `getRunsForRange` or, for a window too wide for that,
+ * `getLineRunsForRange` from an events file's lines: every difference between its
  * walks under `belowBp` merged into the reference and its walks as threads,
  * an end that leaves the window drawn as far as the runs say it goes; or why
  * not. `name` names the graph, the reference sequence by default. The key
@@ -423,8 +441,12 @@ export function foldThreadRunsInput(
  * @gmod/gfa-tabix's `ownRuns` of the same runs, each site's node holds its
  * `carriers`.
  *
- * Runs read with a `threshold` fold at `belowBp` of that or more, to the graph whole
- * runs give.
+ * Runs read with a `threshold` fold at `belowBp` of that or more. From
+ * `getRunsForRange` the graph is the one whole runs give. The lines say how many bp of
+ * small changes a stretch has and not where, so what can't be known from them is
+ * absent: the graph has no `hiddenSites`, and its `threadFold` is `uncounted`; a node of
+ * the reference and its links have `countsDrawn`, and no `walkedBy`; and a thread has no
+ * `variation`, and no place on its contig where the read cuts it.
  */
 export function foldThreadRuns(
   runs: WalkRunsTables,

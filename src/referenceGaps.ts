@@ -1,6 +1,6 @@
 import { END_KINDS } from './gfa/walkRuns'
 
-import type { FoldedChanges } from '@jbrowse/graph-fold'
+import type { FoldedChanges, RunsFoldedAway } from '@jbrowse/graph-fold'
 
 /**
  * The runs of N in the reference, `[start, end)` in order, as @gmod/gfa-tabix
@@ -56,7 +56,7 @@ interface Tracks {
       missingBp: Float64Array
     }
   >
-  foldedAway?: FoldedChanges
+  foldedAway?: RunsFoldedAway
 }
 
 // The changes folded away that say something of a walk
@@ -114,7 +114,7 @@ export function walkReferenceGaps(
   const { offsets, stretches, leadBp, tailBp, ends, foldedAway } = tracks
   const { starts, bp, against, offBefore } = stretches
   const inside = gaps.filter(([a, b]) => a < drawn.end && b > drawn.start)
-  const changes = foldedAway
+  const changes = foldedAway?.kind === 'changes' ? foldedAway : undefined
   if (changes) {
     tracks.foldedAway = saidChanges(changes, inside, belowBp)
   }

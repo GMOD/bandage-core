@@ -113,12 +113,15 @@ export const notInGraphText = ({
 
 // The name a hover gives a node: none for sequence a fold made of the
 // haplotypes' own, whose name the fold wrote from where it lies and its size
-// and no file holds, so it goes by its length alone
+// and no file holds, so it goes by its length alone, and none for reference of
+// a read that names no node of the graph
 export function nodeHoverName(
   graph: Pick<Graph, 'threadFold'> | undefined,
   node: GraphNode,
 ) {
-  return graph?.threadFold && !isBackbone(node) ? undefined : node.name
+  return graph?.threadFold && (!isBackbone(node) || node.countsDrawn)
+    ? undefined
+    : node.name
 }
 
 /**

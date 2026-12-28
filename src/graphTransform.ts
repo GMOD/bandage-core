@@ -108,6 +108,7 @@ function joinedLinks(held: GraphEdge, edge: GraphEdge): GraphEdge {
     ...(held.passes !== undefined || edge.passes !== undefined
       ? { passes: (held.passes ?? 0) + (edge.passes ?? 0) }
       : {}),
+    ...(edge.countsDrawn ? { countsDrawn: true } : {}),
   }
 }
 

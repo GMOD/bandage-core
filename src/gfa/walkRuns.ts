@@ -1,7 +1,7 @@
 import { countedN } from './departures'
 
 import type { GraphTables } from './graphTables'
-import type { FoldedChanges } from '@jbrowse/graph-fold'
+import type { RunsFoldedAway } from '@jbrowse/graph-fold'
 
 /**
  * What a walk does past one end of its fragment of a window, as
@@ -40,8 +40,8 @@ export interface WalkEndTable {
  * up to `offsets[p + 1]`, the own bp before each stretch past the first,
  * the own bp before the first and after the last, what lies past each end,
  * and the departures of the walks the window holds no fragment of. A read with a
- * `threshold` has what it left out of the stretches in `foldedAway`, each change with
- * its place
+ * `threshold` has what it left out of the stretches in `foldedAway`: each change
+ * with its place, or, from an events file's lines, each stretch's bp in all
  */
 export interface WalkRunsTables {
   refName: string
@@ -84,7 +84,7 @@ export interface WalkRunsTables {
     rejoinPos: Float64Array
     rejoinReversed: Uint8Array
   }
-  foldedAway?: FoldedChanges
+  foldedAway?: RunsFoldedAway
 }
 
 export interface PathEnd {

@@ -554,7 +554,8 @@ function swappedOn(
   { shared: _, ...swapped }: SwappedBlocks,
   graph: Graph,
 ): SwappedBlocks {
-  return (linkHaplotypes(edge, graph) ?? 0) > (swapped.haplotypes ?? 0)
+  const taking = linkHaplotypes(edge, graph) ?? edge.passes ?? 0
+  return taking > (swapped.haplotypes ?? 0)
     ? { ...swapped, shared: true }
     : swapped
 }

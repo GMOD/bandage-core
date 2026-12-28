@@ -54,6 +54,11 @@ export interface GraphNode {
   // only through the links into it: graph-walks tags it `mv:i:1`
   moved?: true
   placeholder?: true
+  // set on a node foldThreads drew of the reference, and on an inverted copy of one,
+  // where the walks don't say which small changes they have: which haplotypes skip
+  // the whole of it can't be known, so it has no `walkedBy`, and its depth is how
+  // many haplotypes are drawn through it
+  countsDrawn?: true
   // the visits shown walks make to this segment through their departures'
   // own steps that no fragment of theirs holds there, which `depth` counts
   // beside the fragments' steps (gfa/departures.ts ownStepRuns)
@@ -179,6 +184,9 @@ export interface GraphEdge {
   pathIds?: string[]
   // the steps crossing the link, a walk crossing it twice counted twice
   passes?: number
+  // set on a link of a node with `countsDrawn`: `passes` is how many haplotypes are
+  // drawn along it, some of which may skip the node
+  countsDrawn?: true
   // a skip under the fold that foldVariants kept only because nothing else
   // joins its ends, so it is drawn as a link and not as a deletion
   foldBridge?: boolean
@@ -192,8 +200,8 @@ export interface GraphEdge {
   // reference it reports an inversion event over, straight from the reference
   // or through a piece off it at the breakpoint: which event, by its index
   // among the fold's events, whether the link leads into the stretch or out,
-  // where the stretch lies and its bp, how many haplotypes walk this link, and of how many,
-  // the reference's aside, with a walk across the stretch, as a VCF's AN
+  // where the stretch lies and its bp, how many haplotypes walk this link, unless
+  // it has `countsDrawn`, and of how many, the reference's aside, with a walk across the stretch, as a VCF's AN
   // counts them; none where the stretch goes on past the window
   inversion?: {
     event: number
@@ -201,7 +209,7 @@ export interface GraphEdge {
     start: number
     end: number
     bp: number
-    haplotypes: number
+    haplotypes?: number
     of?: number
   }
   // set on a link that turns a stretch of the reference, on a graph without
@@ -256,7 +264,7 @@ export interface GraphPath {
   // set on a thread of foldThreads: the haplotypes that take it, each once
   // however many of its records the thread holds, which its lane is as wide
   // as, and in words the least and most bp of differences under the fold's
-  // threshold each of them has along its route
+  // threshold each of them has along its route, where the walks say
   count?: number
   variation?: string
   // set on a thread of foldThreads: where each walk it holds lies on its
@@ -377,6 +385,9 @@ export interface Graph {
     walks: number
     stepless: number
     departing: string[]
+    // set where the fold hid small changes and the walks don't say how many, as
+    // those of an events file's lines don't: the graph has no `hiddenSites` then
+    uncounted?: true
     // each end of a haplotype's walk that breaks off inside the window and is
     // drawn no further (threadFold.ts breaksInside), which the key counts
     breaks?: { haplotype: string; at: number; missingBp: number }[]

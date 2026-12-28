@@ -89,13 +89,13 @@ const hasWalks = (graph: WalkedGraph) => !!graph.paths?.length
 
 /**
  * The haplotypes whose walks pass a node, each once however often it passes:
- * on a fold to threads the node's depth, which counts them so, and none in a
- * graph without walks
+ * on a fold to threads the node's depth, which counts them so. None in a graph
+ * without walks, or where a fold can't say (`GraphNode.countsDrawn`)
  *
  * @category Haplotypes
  */
 export function nodeHaplotypes(node: GraphNode, graph: Graph) {
-  return !hasWalks(graph)
+  return !hasWalks(graph) || node.countsDrawn
     ? undefined
     : graph.threadFold
       ? node.depth
@@ -103,12 +103,13 @@ export function nodeHaplotypes(node: GraphNode, graph: Graph) {
 }
 
 /**
- * The haplotypes whose walks take a link, each once however often it crosses
+ * The haplotypes whose walks take a link, each once however often it crosses. None
+ * in a graph without walks, or where a fold can't say (`GraphEdge.countsDrawn`)
  *
  * @category Haplotypes
  */
 export function linkHaplotypes(edge: GraphEdge, graph: WalkedGraph) {
-  return !hasWalks(graph)
+  return !hasWalks(graph) || edge.countsDrawn
     ? undefined
     : graph.threadFold
       ? linkPasses(edge)

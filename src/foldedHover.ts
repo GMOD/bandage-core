@@ -77,7 +77,8 @@ const linkWalkers = (graph: Graph, edge: GraphEdge) =>
 /**
  * A node's share of the haplotypes drawn, as its hover states it under how
  * many walk it: `20% of the 60 haplotypes drawn`, or `all of the haplotypes
- * drawn`; none where a walk has steps the cut did not load
+ * drawn`; none where a walk has steps the cut did not load, or where a fold can't
+ * say who walks it (`GraphNode.countsDrawn`)
  *
  * @category Haplotypes
  */
@@ -87,12 +88,13 @@ export const nodeShareText = (graph: Graph, node: GraphNode) =>
 /**
  * A link's share of the haplotypes drawn, as its hover states it under what
  * it joins or skips: `20% of the 60 haplotypes drawn`, or `all of the haplotypes
- * drawn`; none where a walk has steps the cut did not load
+ * drawn`; none where a walk has steps the cut did not load, or where a fold can't
+ * say who takes it (`GraphEdge.countsDrawn`)
  *
  * @category Haplotypes
  */
 export const linkShareText = (graph: Graph, edge: GraphEdge) =>
-  shareOfDrawn(graph, linkWalkers(graph, edge))
+  edge.countsDrawn ? undefined : shareOfDrawn(graph, linkWalkers(graph, edge))
 
 const referenceOf = (refName: string) =>
   `${panSNSample(refName)} ${panSNContig(refName)}`
@@ -146,10 +148,14 @@ function siteLengthLines(node: GraphNode) {
 
 // The haplotypes that walk a node: those a fold names on it, or on a graph
 // drawn unfolded every walk walksThrough finds there, its fragments' steps
-// and its departures' own, a bundled route counted as the walks it stands for
+// and its departures' own, a bundled route counted as the walks it stands for.
+// Empty where a fold can't say
 function walkersOf(graph: Graph, node: GraphNode): ReadonlySet<string> {
   if (node.walkedBy) {
     return new Set(node.walkedBy)
+  }
+  if (node.countsDrawn) {
+    return new Set()
   }
   return new Set(
     walksThrough(graph, node).flatMap(({ name }) =>
@@ -161,8 +167,12 @@ function walkersOf(graph: Graph, node: GraphNode): ReadonlySet<string> {
 // The lines under a folded node's head: how many haplotypes walk it and
 // their share of those drawn, each length a collapsed site's have, then
 // who: those of them that run through it opposite to the reference, by name
-// and how many, and the rest by name, and how many more
+// and how many, and the rest by name, and how many more. None where a fold can't
+// say who walks it
 export function foldedNodeLines(graph: Graph, node: GraphNode) {
+  if (node.countsDrawn) {
+    return []
+  }
   const walkers = walkersOf(graph, node)
   const reference = graph.referencePath
     ? haplotypeName(graph.referencePath)

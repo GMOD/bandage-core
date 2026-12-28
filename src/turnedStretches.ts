@@ -521,6 +521,10 @@ function skipsOver(graph: WalkedGraph, refName: string) {
 
 const cache = weakMemo<WalkedGraph, TurnedStretch[]>()
 
+// Whether a fold can't say which haplotypes walk the reference's nodes
+const walkersUnknown = ({ nodes }: WalkedGraph) =>
+  nodes.some(node => node.countsDrawn)
+
 const spanned = (span: Span | undefined) =>
   span && { start: span.lo, end: span.hi }
 
@@ -601,6 +605,7 @@ function statedStretches(graph: WalkedGraph, turns: readonly Turn[]) {
 export function turnedStretches(graph: WalkedGraph): readonly TurnedStretch[] {
   return cache(graph, [], () => {
     const all = turnsOf(graph)
+    const unread = walkersUnknown(graph)
     const byRef = groupBy(
       all.filter(t => !graph.edges[t.ei]!.turned),
       t => t.node.stable.refName,
@@ -624,8 +629,10 @@ export function turnedStretches(graph: WalkedGraph): readonly TurnedStretch[] {
           // a fold's inversion with haplotypes counted across it is the walks'
           // own word. One it can't count runs past a record's end, and is asked
           // of the walks as the links' are
+          // Where a fold can't say who walks the reference, no other turn has a
+          // stretch, as nothing says how much is read backwards, and none has skips
           const stretch =
-            event && (event.of !== undefined || !walks)
+            event && (event.of !== undefined || !(walks || unread))
               ? event
               : walks
                 ? spanned(
@@ -646,7 +653,9 @@ export function turnedStretches(graph: WalkedGraph): readonly TurnedStretch[] {
                       event && { lo: event.start, hi: event.end },
                     ),
                   )
-                : between
+                : unread
+                  ? undefined
+                  : between
           if (!stretch) {
             return []
           }
@@ -655,18 +664,21 @@ export function turnedStretches(graph: WalkedGraph): readonly TurnedStretch[] {
           // a haplotype that turns the stretch lacks it, or with no walks where
           // the link at the other end meets the stretch there: of a b c d, a walk
           // reading a c- b d has b past c
-          const skips = direct.flatMap(({ ei, lo, hi, into }) => {
-            const over = into ? { lo, hi: start } : { lo: end, hi }
-            return over.hi > over.lo &&
-              (walks
-                ? walks.lacks({ lo: start, hi: end }, over)
-                : direct.some(
-                    t =>
-                      t.into !== into && (into ? t.lo === start : t.hi === end),
-                  ))
-              ? [{ ei, start: over.lo, end: over.hi }]
-              : []
-          })
+          const skips = (unread ? [] : direct).flatMap(
+            ({ ei, lo, hi, into }) => {
+              const over = into ? { lo, hi: start } : { lo: end, hi }
+              return over.hi > over.lo &&
+                (walks
+                  ? walks.lacks({ lo: start, hi: end }, over)
+                  : direct.some(
+                      t =>
+                        t.into !== into &&
+                        (into ? t.lo === start : t.hi === end),
+                    ))
+                ? [{ ei, start: over.lo, end: over.hi }]
+                : []
+            },
+          )
           return [
             {
               refName,
@@ -689,11 +701,13 @@ const lengthsCache = weakMemo<WalkedGraph, ReadonlyMap<number, number>>()
 
 /**
  * By each link that turns a stretch of the reference, the bp of the stretch, but
- * for one that no haplotype reads backwards from end to end where walks say so
+ * for one that no haplotype reads backwards from end to end where walks say so. None
+ * where a fold can't say who walks the reference, and so can't tell which those are
  */
 export function stretchLengths(graph: WalkedGraph) {
   return lengthsCache(graph, [], () => {
-    const byRef = groupBy(turnedStretches(graph), s => s.refName)
+    const stretched = walkersUnknown(graph) ? [] : turnedStretches(graph)
+    const byRef = groupBy(stretched, s => s.refName)
     return new Map(
       [...byRef].flatMap(([refName, stretches]) => {
         const walks = walkReader(graph, refName)

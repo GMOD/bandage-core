@@ -698,6 +698,44 @@ fold of a graph with no walks writes,
 `661 variants under 6.4 kb hidden, 81 in most haplotypes`, counting those whose
 reference is drawn in view.
 
+### Wide windows
+
+`foldThreadRuns` takes a window's runs, and @gmod/gfa-tabix can fold the small
+changes away as it reads them. Give the read the fold's size as its `threshold`,
+pass the runs on as they are, and fold at that size or a larger one:
+
+```ts
+// megabases, from the walk file
+const runs = await walks.getRunsForRange(refName, start, end, {
+  contained: true,
+  threshold: belowBp,
+})
+// a whole chromosome, from the lines of its events file
+const lines = await walks.getLineRunsForRange(refName, start, end, {
+  contained: true,
+  threshold: belowBp,
+})
+const fold = foldThreadRuns(lines, belowBp, { movedCopies })
+if (!fold.folded) {
+  // say `fold.reason`: nothing was drawn, and that is not a window with no change
+}
+```
+
+- **Runs of the walk file** give the graph that whole runs give. Only a node's
+  `members` can be named otherwise, and next to N in the reference its name
+- **Runs of an events file's lines** give the same changes, threads and counts
+  of who carries a change. They say how many bp of small changes a stretch has
+  and not where, so a number that can't be known from them is absent, and absent
+  is not 0:
+
+  | Absent                                                                                               | In its place                                                                                                                        |
+  | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+  | `graph.hiddenSites`, how many variants the fold hides                                                | `graph.threadFold.uncounted`, for which the key says `Not every change is drawn`                                                    |
+  | A reference node's `walkedBy` and `walkedAgainstBy`, its haplotypes and share, its links' and turns' | `countsDrawn` on the node and the link: `depth` and `passes`, so the widths, count the haplotypes drawn through it, as the key says |
+  | A thread's `variation`, how much each of its haplotypes differs by                                   |                                                                                                                                     |
+  | A thread's `start`, `end` and `memberSpans`, where the read cuts the walk                            | In the fold's `walks`, `unplaced`, and a `start` and `end` that are near                                                            |
+  | The bp of an inversion on its rail, and the stretch turned by a link that no counted inversion is at | The inversion's `label`, with its bp and who carries it                                                                             |
+
 A band node carries `alleleLengths`, each length its haplotypes have with their
 count, which the hover lists, `siteGroups`, the nodes the site would draw open,
 and `threadLengths`, the lengths each thread's haplotypes have there. A lit

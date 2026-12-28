@@ -1000,7 +1000,7 @@ export function drawnReferenceSample(
 
 const walksUnit = (graph: Graph, n: number) =>
   graph.threadFold
-    ? counted(n, 'haplotype', 'haplotypes')
+    ? `${counted(n, 'haplotype', 'haplotypes')}${countsDrawn(graph) ? ' drawn through' : ''}`
     : walksRevisit(graph)
       ? counted(n, 'walk pass', 'walk passes')
       : counted(n, 'walk', 'walks')
@@ -1067,9 +1067,27 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   from: 'node left',
   to: 'node entered',
   skipped: 'bp skipped',
-} satisfies Record<LinkField | NodeField | GeneField, string>
+  drawnThrough: 'haplotypes drawn through',
+  haplotypeCount: 'haplotype count',
+} satisfies Record<
+  LinkField | NodeField | GeneField | 'drawnThrough' | 'haplotypeCount',
+  string
+>
 
 const fieldWords = (field: string) => FIELD_WORDS[field] ?? field
+
+const countsDrawn = ({ nodes }: Graph) => nodes.some(node => node.countsDrawn)
+
+// `field` as a key names it: where a fold can't say who walks the reference, a
+// depth counts what is drawn, and some marks have no count of haplotypes
+const keyedField = (graph: Graph, field: string) =>
+  !countsDrawn(graph)
+    ? field
+    : field === 'depth'
+      ? 'drawnThrough'
+      : field === 'haplotypes'
+        ? 'haplotypeCount'
+        : field
 
 const fieldValueText = (field: string, value: number) =>
   field === 'length' || field === 'skipped'
@@ -1553,6 +1571,9 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
               ),
             ]
           : []),
+        ...(keysCounts && graph.threadFold.uncounted
+          ? [entry('folded', NOT_EVERY_CHANGE)]
+          : []),
         ...(keysCounts && gaps.length > 0
           ? [entry('gaps', assemblyGapsText(gaps))]
           : []),
@@ -1781,8 +1802,8 @@ export function graphKey(
     (layout.tubeMap ? paint.tinted : drawsNodes && o.marks.plainNode)
       ? colorEntries(
           'node-color',
-          `nodes by ${fieldWords(nodeColorField)}`,
-          nodeColorField,
+          `nodes by ${fieldWords(keyedField(graph, nodeColorField))}`,
+          keyedField(graph, nodeColorField),
           nodeColor,
           drawnNodeValues(nodeColorField),
           paint.colorAt,
@@ -2016,7 +2037,7 @@ export function graphKey(
           deepest !== undefined &&
           shallowest !== undefined
         ? {
-            lead: 'depth ',
+            lead: `${fieldWords(keyedField(graph, 'depth'))} `,
             ends: [
               groupDigits(roundDepth(shallowest)),
               groupDigits(roundDepth(deepest)),
@@ -2046,7 +2067,7 @@ export function graphKey(
   const fieldWidths = keyedByField
     ? widthsByField(
         'width',
-        nodeField,
+        keyedField(graph, nodeField),
         nodeChannel,
         nodeRange ? nodeValues.filter(v => v === undefined) : nodeValues,
         keyInk(REFERENCE_RAMP_ALT_COLOR),
@@ -2090,7 +2111,7 @@ export function graphKey(
     o.marks.linkWidthsVary
       ? widthsByField(
           'link-width',
-          linkField,
+          keyedField(graph, linkField),
           linkChannel,
           graph.edges.map((edge, i) =>
             LINK_ACCESSORS[linkField](edge, i, paint.fields),
@@ -2110,11 +2131,18 @@ export function graphKey(
   const linksDrawn = drawsNodes && !recoloured && o.marks.plainLink
   const linkColorField = links?.color?.field
   const linkColorEntries: GraphKeyEntry[] =
-    linksDrawn && linkColorField && links.color
+    linksDrawn &&
+    linkColorField &&
+    links.color &&
+    // no count of haplotypes where a fold can't say who takes any of them
+    !(
+      countsDrawn(graph) &&
+      linkValues(linkColorField)().every(value => value === undefined)
+    )
       ? (classedEntries(
           'link-color',
-          `links by ${FIELD_WORDS[linkColorField]}`,
-          linkColorField,
+          `links by ${fieldWords(keyedField(graph, linkColorField))}`,
+          keyedField(graph, linkColorField),
           links.color,
           linkValues(linkColorField)(),
           value => paint.linkColorAt(value),
@@ -2123,8 +2151,8 @@ export function graphKey(
           [
             channelEntry(
               'link-color',
-              `links by ${FIELD_WORDS[linkColorField]}`,
-              linkColorField,
+              `links by ${fieldWords(keyedField(graph, linkColorField))}`,
+              keyedField(graph, linkColorField),
               links.color.scale,
               linkValues(linkColorField),
               value => paint.linkColorAt(value),
