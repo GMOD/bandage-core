@@ -61,7 +61,7 @@
     "@gmod/gbz-base": "^7.4.1",
     "@gmod/gfa": "^1.2.1",
     "@gmod/gfa-tabix": "^14.7.0",
-    "@gmod/tabix": "^3.13.3",
+    "@gmod/tabix": "^3.13.4",
     "@jbrowse/graph-fmmm-layout": "1.3.0",
     "@jbrowse/graph-fold": "^6.2.1",
     "@jbrowse/graph-stress-layout": "^1.1.0",
