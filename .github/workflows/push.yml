@@ -51,7 +51,7 @@ jobs:
       - id: ref
         env:
           REPOSITORY: GMOD/gfa-to-tabix
-          BRANCH: skips-only
+          BRANCH: main
         run: .github/scripts/consumer-ref.sh
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -86,13 +86,13 @@ jobs:
         include:
           - name: panbandage
             repository: GMOD/panbandage
-            branch: skips-only
+            branch: main
             tests:
               pnpm typecheck && pnpm exec playwright install --with-deps
               chromium && pnpm test
           - name: graphgenomeviewer
             repository: GMOD/jbrowse-plugin-graphgenomeviewer
-            branch: skips-only
+            branch: wide-windows
             # configDoc.test.ts holds the plugin's docs/config.md to the
             # descriptions of the core it has installed. A core that rewords
             # one leaves that doc behind until the plugin takes the release
