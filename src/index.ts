@@ -314,6 +314,7 @@ export {
   NOT_EVERY_CHANGE,
   genesNamedText,
   graphKey,
+  hiddenUnderText,
   tooSmallText,
   unlabelledText,
   walkKeyEntry,

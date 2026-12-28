@@ -738,7 +738,7 @@ if (!fold.folded) {
 
   | Absent                                                                                               | In its place                                                                                                                        |
   | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-  | `graph.hiddenSites`, how many variants the fold hides                                                | `graph.threadFold.uncounted`, for which the key says `Not every change is drawn`                                                    |
+  | `graph.hiddenSites`, how many variants the fold hides                                                | `graph.threadFold.uncounted`, for which the key says `Variants under 1.6 Mb hidden`, the fold's size                                |
   | A reference node's `walkedBy` and `walkedAgainstBy`, its haplotypes and share, its links' and turns' | `countsDrawn` on the node and the link: `depth` and `passes`, so the widths, count the haplotypes drawn through it, as the key says |
   | A thread's `variation`, how much each of its haplotypes differs by                                   |                                                                                                                                     |
   | A thread's `start`, `end` and `memberSpans`, where the read cuts the walk                            | In the fold's `walks`, `unplaced`, and a `start` and `end` that are near                                                            |

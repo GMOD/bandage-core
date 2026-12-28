@@ -1572,7 +1572,7 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
             ]
           : []),
         ...(keysCounts && graph.threadFold.uncounted
-          ? [entry('folded', NOT_EVERY_CHANGE)]
+          ? [entry('folded', hiddenUnderText(graph.threadFold.belowBp))]
           : []),
         ...(keysCounts && gaps.length > 0
           ? [entry('gaps', assemblyGapsText(gaps))]
@@ -1651,6 +1651,11 @@ export const foldedSitesText = (
   `${counted(sites, 'variant', 'variants')} under ${formatBp(roundedUp(underBp))} hidden${
     common > 0 ? `, ${groupDigits(common)} in most haplotypes` : ''
   }`
+
+// the same where how many a fold hid can't be known, as from an events file's
+// lines, but the size it hid them under is
+export const hiddenUnderText = (underBp: number) =>
+  `Variants under ${formatBp(roundedUp(underBp))} hidden`
 
 // the bp of the reference drawn
 const referenceBp = (graph: Graph) => {

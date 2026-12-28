@@ -9,7 +9,7 @@ import {
   nodeEventLines,
   nodeShareText,
 } from './foldedHover'
-import { NOT_EVERY_CHANGE } from './graphKey'
+import { hiddenUnderText } from './graphKey'
 import { labelledNodeShares } from './graphLabels'
 import { unstranded } from './graphTransform'
 import { nodeHoverName } from './hoverText'
@@ -111,7 +111,7 @@ describe.each([READ_AT, 10_000])('folded at %i bp', belowBp => {
     expect(b.events.length).toBeGreaterThan(5)
   })
 
-  test('they give no number of hidden variants, and none of the haplotypes on the reference', () => {
+  test('they say the size of the variants hidden and not how many, and no number of the haplotypes on the reference', () => {
     const [a, b] = [fold(whole, belowBp), fold(totals, belowBp)]
     const { graph, events } = b
     expect(graph.hiddenSites).toBeUndefined()
@@ -147,9 +147,10 @@ describe.each([READ_AT, 10_000])('folded at %i bp', belowBp => {
     )
     const written = textsOf(figure(graph))
     expect(written.filter(text => !known.has(text)).toSorted()).toEqual(
-      ['1 to 9 haplotypes drawn through', NOT_EVERY_CHANGE].toSorted(),
+      ['1 to 9 haplotypes drawn through', hiddenUnderText(belowBp)].toSorted(),
     )
-    expect(written.join('\n')).not.toContain('hidden')
+    expect(hiddenUnderText(1_600_000)).toBe('Variants under 1.6 Mb hidden')
+    expect(written.join('\n')).not.toMatch(/\d variants? under/)
   })
 })
 
