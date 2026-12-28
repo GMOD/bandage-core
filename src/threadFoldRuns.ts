@@ -45,8 +45,23 @@ import type {
  * pericentromeric stretch: 2.2 to 2.9 a haplotype on GRCh38 at
  * chr9:38.8-39.9 Mb and chr2:91.4 Mb, where HLA class II, KIR, LPA and CFH
  * hold 1.0. Such a window is cut instead, under the cut's own budgets.
+ *
+ * What it guards against is the work: 33 haplotypes over chr9:38.8-39.9 Mb have
+ * 390,000 stretches, 272,000 of them left with every small change listed, where
+ * 1.1 Mb of the MHC has 134,000, and a fold takes about as long for each stretch.
+ * An events file's lines have 1,255 there, and are the only way to fold a whole
+ * chromosome, on which a haplotype is in 5.8 to 7.8 pieces wherever it is whole.
+ * So they have LINES_FOLD_STEPS in its place.
  */
 export const RUNS_WALKS_PER_HAPLOTYPE = 1.5
+
+/**
+ * The most steps the threads of a fold of an events file's lines take between them.
+ * The 463 haplotypes of the HPRC graph take 250,000 over all of chr1 folded at 1.6 Mb,
+ * and 1.4 million over chr22 at 318 kb, which needs 2 GB. Over chr14 at 669 kb they take
+ * 12.6 million, by 15,000 changes, most of them of 1 bp in reference a walk reads twice.
+ */
+export const LINES_FOLD_STEPS = 3_000_000
 
 // fragment p's end on one side, as a cut's walk states it
 const endOf = (table: WalkEndTable, p: number): PathEnd => ({
@@ -324,7 +339,8 @@ export function threadRunsInput(
           ? 'the walk file does not say how many nodes its reference passes more than once, so a run off it may be a copy of reference sequence and not a variant'
           : `the reference passes ${runs.revisited} nodes of the graph more than once, so a run off it may be a copy of reference sequence and not a variant`,
       }
-    : pieces + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
+    : runs.foldedAway?.kind !== 'totals' &&
+        pieces + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
       ? {
           reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(pieces + 1)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
         }
@@ -359,6 +375,8 @@ export interface ThreadRunsOptions {
   referenceGaps?: ReferenceGaps
   // who has near by what the graph has them skip, for the labels to say so
   movedCopies?: readonly MovedCopy[]
+  // the most steps a fold of an events file's lines draws, LINES_FOLD_STEPS by default
+  maxLineSteps?: number
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
@@ -372,6 +390,7 @@ export function foldThreadRunsInput(
     encoding,
     ownRuns,
     movedCopies,
+    maxLineSteps = LINES_FOLD_STEPS,
   }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
   const ready = read.input === undefined ? undefined : read
@@ -424,7 +443,13 @@ export function foldThreadRunsInput(
   if (!fold.folded) {
     return { folded: false, reason: fold.reason }
   }
-  return threads(fold, ready)
+  const steps = fold.tracks.reduce((n, { sequence }) => n + sequence.length, 0)
+  return ready.input.foldedAway?.kind === 'totals' && steps > maxLineSteps
+    ? {
+        folded: false,
+        reason: `the ${groupDigits(fold.haplotypes)} haplotypes here differ in ${groupDigits(fold.branches.length)} places, and their ${groupDigits(fold.tracks.length)} threads take ${groupDigits(steps)} steps through them, more than ${groupDigits(maxLineSteps)}, which is too many to draw`,
+      }
+    : threads(fold, ready)
 }
 
 /**

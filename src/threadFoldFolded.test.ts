@@ -377,3 +377,39 @@ test('the list of moved copies reaches the labels from every read, and a skip it
     expect(labelOf({})).toMatch(/^skips 94\.\d kb, [^;]*$/)
   }
 })
+
+// every haplotype in `n` pieces
+const inPieces = (runs: WalkRunsTables, n: number): WalkRunsTables => ({
+  ...runs,
+  walks: {
+    ...runs.walks,
+    names: runs.walks.names.map((name, p) =>
+      p === 0 ? name : `HG${Math.ceil(p / n)}#1#piece${p}`,
+    ),
+  },
+})
+
+test('a fold of totals with more steps than can be drawn is refused with how many', () => {
+  const { graph, events } = fold(totals)
+  const steps = graph.paths!.reduce((n, path) => n + path.nodeIds.length, 0)
+  expect(foldThreadRuns(totals, READ_AT, { maxLineSteps: steps }).folded).toBe(
+    true,
+  )
+  const result = foldThreadRuns(totals, READ_AT, { maxLineSteps: steps - 1 })
+  expect(!result.folded && result.reason).toContain(
+    `differ in ${events.length} places, and their ${graph.paths!.length} threads take ${steps} steps`,
+  )
+  expect(foldThreadRuns(changes, READ_AT, { maxLineSteps: 1 }).folded).toBe(
+    true,
+  )
+})
+
+test('haplotypes in many pieces fold from totals, and are refused with every small change listed', () => {
+  expect(foldThreadRuns(inPieces(totals, 4), READ_AT).folded).toBe(true)
+  for (const runs of [whole, changes]) {
+    const result = foldThreadRuns(inPieces(runs, 4), READ_AT)
+    expect(!result.folded && result.reason).toContain(
+      'the 4 haplotypes here are in 10 pieces',
+    )
+  }
+})

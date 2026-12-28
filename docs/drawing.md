@@ -698,11 +698,17 @@ fold of a graph with no walks writes,
 `661 variants under 6.4 kb hidden, 81 in most haplotypes`, counting those whose
 reference is drawn in view.
 
+A band node carries `alleleLengths`, each length its haplotypes have with their
+count, which the hover lists, `siteGroups`, the nodes the site would draw open,
+and `threadLengths`, the lengths each thread's haplotypes have there. A lit
+haplotype crosses a band as a lane of one width.
+
 ### Wide windows
 
-`foldThreadRuns` takes a window's runs, and @gmod/gfa-tabix can fold the small
-changes away as it reads them. Give the read the fold's size as its `threshold`,
-pass the runs on as they are, and fold at that size or a larger one:
+`foldThreadRuns` takes a window's runs, and @gmod/gfa-tabix from 14.8.0 on can
+fold the small changes away as it reads them. Give the read the fold's size as
+its `threshold`, pass the runs on as they are, and fold at that size or a larger
+one:
 
 ```ts
 // megabases, from the walk file
@@ -736,10 +742,8 @@ if (!fold.folded) {
   | A thread's `start`, `end` and `memberSpans`, where the read cuts the walk                            | In the fold's `walks`, `unplaced`, and a `start` and `end` that are near                                                            |
   | The bp of an inversion on its rail, and the stretch turned by a link that no counted inversion is at | The inversion's `label`, with its bp and who carries it                                                                             |
 
-A band node carries `alleleLengths`, each length its haplotypes have with their
-count, which the hover lists, `siteGroups`, the nodes the site would draw open,
-and `threadLengths`, the lengths each thread's haplotypes have there. A lit
-haplotype crosses a band as a lane of one width.
+- A fold from lines isn't held to `RUNS_WALKS_PER_HAPLOTYPE`, since a contig
+  ends many times along a chromosome. It is refused past `LINES_FOLD_STEPS`
 
 ### Words
 
