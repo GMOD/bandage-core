@@ -9,7 +9,7 @@ import type { AnchoredNode } from '../anchoredNodes'
 import type { Graph, NodeSegment } from '../types'
 import type { FitSize } from './fitAssumptions'
 
-// A deletion that runs past the window has one end in view. The fold ends it
+// A skip that runs past the window has one end in view. The fold ends it
 // on a node of 0 bp (isWindowExit), and it draws as a skip that never comes
 // down: up from where its haplotypes leave the reference, along the stretch they
 // skip, and on to where the drawn reference ends, still raised. Coming down
@@ -38,7 +38,7 @@ const refEnd = (n: AnchoredNode) => n.stable.start + n.length
 const cache = weakMemo<SkippedGraph, OpenSkip[]>()
 
 /**
- * The deletions that run past the window, each with the reference it skips
+ * The skips that run past the window, each with the reference it skips
  *
  * @category Genes and variants
  */

@@ -462,7 +462,7 @@ function backboneLinks(cut: SkipGraph) {
 }
 
 /**
- * The links that skip reference sequence, which are deletions
+ * The links that skip reference sequence
  *
  * @category Genes and variants
  */

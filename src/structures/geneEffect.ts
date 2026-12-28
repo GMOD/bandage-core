@@ -66,8 +66,8 @@ const haveOf = ({ haplotypes, outOf }: GeneCount, still = '') =>
   `${haplotypes} of ${outOf} ${still}${haplotypes === 1 ? 'has' : 'have'}`
 
 const REACHES = {
-  deletion: ['removes', 'part of'],
-  // not `removes`: the new sequence may hold a copy of the gene, which
+  deletion: ['skips', 'part of'],
+  // not `skips`: the new sequence may hold a copy of the gene, which
   // coordinates do not say
   replacement: ['replaces', 'part of'],
   // not `breaks`: an end past a gene's stop codon leaves its protein whole
@@ -338,7 +338,7 @@ export function geneEffect(
     kind === 'replacement' &&
     !nearCopies?.(gene) &&
     (stillHave?.(gene).isGone ?? false)
-  const verbOf = (gene: GeneModel) => (isLost(gene) ? 'removes' : all)
+  const verbOf = (gene: GeneModel) => (isLost(gene) ? 'skips' : all)
   const lost = gone.filter(isLost)
   // the genes an inversion turns are those there, and none is fewer
   const taken = takenOf(
@@ -406,7 +406,7 @@ export function geneEffect(
   const but = [...(has ? [has] : []), ...unknown].join(', and ')
   return (
     [
-      lost.length > 0 && `removes ${listed(lost.map(g => g.name))}`,
+      lost.length > 0 && `skips ${listed(lost.map(g => g.name))}`,
       `${outright}${but ? `, but ${but}` : ''}`,
       back.length > 0 &&
         `${all} ${listed(back.map(g => g.name))}, which some have elsewhere`,
@@ -419,7 +419,7 @@ export function geneEffect(
       ].map(alike => {
         const { had, isPart, unclear } = alike[0]!
         const names = listed(alike.map(({ gene }) => gene.name))
-        // not `removes`: the copy beside the region is what most have
+        // not `skips`: the copy beside the region is what most have
         return `${
           isMost(had)
             ? `${haveOf(had, 'still ')} ${names}, elsewhere`

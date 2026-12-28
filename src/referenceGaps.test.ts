@@ -10,7 +10,7 @@ import { foldThreadRuns } from './threadFoldRuns'
 import type { ReferenceGaps } from './referenceGaps'
 
 // ref over a to e, 1 kb each, or over a to c alone. h1 goes from the end of a to
-// the start of d, h2 the same way read from its other end, and h3 lacks nothing
+// the start of d, h2 the same way read from its other end, and h3 skips nothing
 const whole = toyTables(
   ['a', 'b', 'c', 'd', 'e'],
   [
@@ -66,8 +66,8 @@ function said(
   return labels
 }
 
-test('a walk that skips a gap of the reference is said to lack nothing', () => {
-  expect(said(whole)).toEqual(['deletion 2 kb, 2 haplotypes'])
+test('nothing is said of a walk that skips a gap of the reference', () => {
+  expect(said(whole)).toEqual(['skips 2 kb, 2 haplotypes'])
   expect(said(whole, [[1000, 3000]])).toEqual([])
   expect(said(whole, [[2000, 3000]])).toEqual([])
   expect(said(whole, [[1000, 3000]], { ownBp: 1900 })).toEqual([])
@@ -75,15 +75,15 @@ test('a walk that skips a gap of the reference is said to lack nothing', () => {
 
 test('sequence as long as the gap it fills is still said', () => {
   expect(said(whole, [[1000, 3000]], { ownBp: 2000 })).toEqual([
-    '2 kb in place of 2 kb, 2 haplotypes',
+    'skips 2 kb, adds 2 kb, 2 haplotypes',
   ])
 })
 
-test('reference under half N is lacked, unless the fold hides its known bases', () => {
+test('a skip under half N is said, unless the fold hides its known bases', () => {
   const under = [[2010, 3000]] as const
-  expect(said(whole, under)).toEqual(['deletion 2 kb, 2 haplotypes'])
+  expect(said(whole, under)).toEqual(['skips 2 kb, 2 haplotypes'])
   expect(said(whole, under, { belowBp: 1011 })).toEqual([])
-  expect(said(whole, [[4000, 5000]])).toEqual(['deletion 2 kb, 2 haplotypes'])
+  expect(said(whole, [[4000, 5000]])).toEqual(['skips 2 kb, 2 haplotypes'])
 })
 
 test('a skip with one side in the window goes by the whole of it', () => {
@@ -103,7 +103,7 @@ const turned = toyTables(
   [],
 )
 
-test('a gap of the reference beside an inversion is not lacked, and the inversion stays', () => {
+test('nothing is said of a gap of the reference beside an inversion, and the inversion stays', () => {
   expect(said(turned)).toEqual([
     'inversion 1 kb, 2 haplotypes',
     'skips 1 kb, 2 haplotypes',
@@ -121,10 +121,6 @@ test('a walk that the window holds one side of the turn of is left as it is', ()
     [],
   )
   expect(said(half, [[2000, 3000]])).toEqual(said(half))
-})
-
-test('where nobody can say if the reference is N, a skip is said to be one', () => {
-  expect(said(whole, 'unread')).toEqual(['skips 2 kb, 2 haplotypes'])
 })
 
 test('a wide view with a gap does not read the whole reference for each stretch', () => {

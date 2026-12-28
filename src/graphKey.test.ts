@@ -15,7 +15,6 @@ import { gfaGraph } from './gfa/gfaTables'
 import { resolvedSpecOf } from './grammar/resolve'
 import { cssAbgr } from './grammar/scale'
 import {
-  OTHER_INSERTIONS_KEY,
   RAMP_KEY_STOPS,
   DRAWN_LARGER,
   absentHaplotypesText,
@@ -301,14 +300,16 @@ test("a ramp stating its range keys that range, the stated reference's label nam
   expect(plain!.swatch).toEqual({ kind: 'scale', stops: RAMP_KEY_STOPS })
 })
 
-test("under threads.mark 'line' the grey left to other haplotypes is keyed as their insertions, and a skip as in every other drawing", () => {
+test("under threads.mark 'line' the grey left to other haplotypes is keyed as what they add, and a skip as in every other drawing", () => {
   const spec: GraphSpec = { ...BY_POSITION, threads: { mark: 'line' } }
   const lift = walkLift(
     SKIPPED,
     drawnSpec(SKIPPED, { ...spec, walks: [{ name: REF }] }),
   )
   const key = entries(SKIPPED, { spec, lift })
-  expect(key.find(e => e.key === 'faded')?.text).toBe(OTHER_INSERTIONS_KEY)
+  expect(key.find(e => e.key === 'faded')?.text).toBe(
+    'added by other haplotypes',
+  )
   expect(key.find(e => e.key === 'deletion')?.text).toBe(
     'skips part of GRCh38 chr6',
   )

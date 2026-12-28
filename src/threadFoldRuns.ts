@@ -8,7 +8,6 @@ import { groupDigits } from './graphLabels'
 import { haplotypeOf, pathOrigin } from './pathAnchoring'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import { walkReferenceGaps } from './referenceGaps'
-import { walkedBeside, walkedReference } from './skippedReference'
 import {
   breaksInside,
   foldedEndKind,
@@ -27,7 +26,7 @@ import type { FoldStep } from './grammar/spec'
 import type { ReferenceGaps } from './referenceGaps'
 import type { OwnRows } from './siteCarriers'
 import type { SiteEncoding } from './siteEncoding'
-import type { MovedCopies, Stretch } from './skippedReference'
+import type { MovedCopy } from './skippedReference'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
 import type { Graph } from './types'
 import type { Folded, RunsInput } from '@jbrowse/graph-fold'
@@ -138,19 +137,15 @@ export function threadRunsInput(
   const referencePath = referenceOf(origins, undefined, new Set([runs.refName]))
   const backbone =
     referencePath === undefined ? -1 : origins.indexOf(referencePath)
-  const stretchesOf = (p: number) => {
-    const held: Stretch[] = []
-    for (let k = walks.offsets[p] ?? 0; k < (walks.offsets[p + 1] ?? 0); k++) {
-      held.push({
-        start: stretches.starts[k]!,
-        end: stretches.starts[k]! + stretches.bp[k]!,
-        against: stretches.against[k] === 1,
-        own: stretches.offBefore[k]!,
-      })
-    }
-    return held
+  const spans: { start: number; end: number }[] = []
+  for (
+    let k = walks.offsets[backbone] ?? 0;
+    k < (walks.offsets[backbone + 1] ?? 0);
+    k++
+  ) {
+    const start = stretches.starts[k]!
+    spans.push({ start, end: start + stretches.bp[k]! })
   }
-  const spans = stretchesOf(backbone)
   const drawn = {
     start: minOf(spans.map(({ start }) => start)),
     end: maxOf(spans.map(({ end }) => end)),
@@ -262,14 +257,6 @@ export function threadRunsInput(
       : []
   })
   const reference = backbone < 0 ? undefined : threadWalk(backbone)
-  const stretchesBy = new Map<string, Stretch[][]>()
-  names.forEach((name, p) => {
-    pushTo(stretchesBy, haplotypeOf(name), stretchesOf(p))
-  })
-  const referenceGoesOn = {
-    start: (walks.trimmedBefore[backbone] ?? 0) > 0,
-    end: (walks.trimmedAfter[backbone] ?? 0) > 0,
-  }
   // the fold's walks are its reference's track and then these, so the walks
   // a fold hands threadEvents are these same records
   const joined = order.map(joinedWalk)
@@ -315,15 +302,13 @@ export function threadRunsInput(
         : {
             input: input(reference),
             walks: [reference, ...joined],
-            walked: walkedReference(
-              stretchesBy,
-              stretchesOf(backbone),
-              referenceGoesOn,
-            ),
             refName: runs.refName,
             referencePath,
             departing: runs.departing.names,
-            referenceGoesOn,
+            referenceGoesOn: {
+              start: walks.trimmedBefore[backbone]! > 0,
+              end: walks.trimmedAfter[backbone]! > 0,
+            },
           }
 }
 
@@ -339,10 +324,10 @@ export interface ThreadRunsOptions {
   sites?: FoldStep['sites']
   encoding?: SiteEncoding
   ownRuns?: OwnRows
-  // where the reference is N, so that no walk that skips it is said to lack it
+  // where the reference is N, so that nothing is said of a walk that skips it
   referenceGaps?: ReferenceGaps
-  // who has near by what the graph has them skip, which they do not lack either
-  movedCopies?: MovedCopies
+  // who has near by what the graph has them skip, for the labels to say so
+  movedCopies?: readonly MovedCopy[]
 }
 
 /** foldThreadRuns of runs threadRunsInput has read */
@@ -355,7 +340,6 @@ export function foldThreadRunsInput(
     sites,
     encoding,
     ownRuns,
-    referenceGaps,
     movedCopies,
   }: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
@@ -377,7 +361,6 @@ export function foldThreadRunsInput(
       referencePath,
       departing,
       referenceGoesOn,
-      walked,
     }: NonNullable<typeof ready>,
   ): ThreadRunsFoldResult => {
     const graph = foldedGraph(kept, {
@@ -394,12 +377,7 @@ export function foldThreadRunsInput(
     })
     const drawn = withWalkedSwaps(graph)
     const events = withSwapsWorded(
-      threadEvents(
-        kept,
-        walks,
-        drawn,
-        walkedBeside(walked, referenceGaps, movedCopies),
-      ),
+      threadEvents(kept, walks, drawn, movedCopies),
       drawn,
     )
     return {
@@ -427,10 +405,10 @@ export function foldThreadRunsInput(
  * not. `name` names the graph, the reference sequence by default. The key
  * tells a haplotype that departs across the whole window from one with no
  * walk there by the runs' `departing`. With `referenceGaps`, a walk that skips
- * no more than N of the reference is drawn on it, and with 'unread' a skip is
- * said to be one and not a deletion. With `movedCopies`, a haplotype that skips
- * what it has near by is not said to lack it, nor to have gained the copy. With `ownRuns`, @gmod/gfa-tabix's
- * `ownRuns` of the same runs, each site's node holds its `carriers`.
+ * no more than N of the reference is drawn on it. With `movedCopies`, the label of
+ * a skip counts the haplotypes that have near by what they skip. With `ownRuns`,
+ * @gmod/gfa-tabix's `ownRuns` of the same runs, each site's node holds its
+ * `carriers`.
  */
 export function foldThreadRuns(
   runs: WalkRunsTables,

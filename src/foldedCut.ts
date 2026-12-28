@@ -8,7 +8,7 @@ import type { FoldPick } from './foldVariants'
 import type { FoldStep } from './grammar/spec'
 import type { ReferenceGaps } from './referenceGaps'
 import type { SiteEncoding } from './siteEncoding'
-import type { MovedCopies } from './skippedReference'
+import type { MovedCopy } from './skippedReference'
 import type { ThreadEvent } from './threadFold'
 import type { Graph, PathOrigin } from './types'
 
@@ -105,7 +105,7 @@ export function foldedCut(
     // where the reference is N, and who has near by what the graph has them skip, for a
     // fold to threads
     referenceGaps?: ReferenceGaps
-    movedCopies?: MovedCopies
+    movedCopies?: readonly MovedCopy[]
   } = {},
 ): FoldedCut {
   const walked = !!graph.paths?.length

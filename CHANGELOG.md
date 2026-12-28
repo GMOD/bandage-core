@@ -1,3 +1,33 @@
+## [42.0.0](https://github.com/GMOD/bandage-core/compare/v41.0.0...v42.0.0) (2026-12-27)
+
+### Chores
+
+- A core that rewords a spec key's description no longer fails on the plugin's generated doc ([e0635d6](https://github.com/GMOD/bandage-core/commit/e0635d682db295a3ecbea4ba61a73bc82c26b1f4))
+
+  The plugin's configDoc.test.ts holds its docs/config.md to the descriptions
+  of the core it has installed. Run here on the packed core, it failed the Push
+  of 40.4.0 on main, where labels.carriers.show was new, though nothing in the
+  plugin was broken: the doc is rewritten by the plugin's autogen when it takes
+  the release. The job leaves that one test out, so a change of words needs no
+  core-next branch in the plugin.
+- A core commit names the consumer branches it is tested with ([d75efcd](https://github.com/GMOD/bandage-core/commit/d75efcd4f2c5b40d0f967b22d6ed2c4a2e3e8fc2))
+
+  The consumer and known-variants jobs took a core-next branch wherever a
+  consumer had one, so while one session's core-next was up, every other core
+  branch was tested with a plugin made for a different core. push.yml now states
+  a branch for each consumer, main unless a commit says otherwise, and main is
+  tested where the named branch has been deleted. The lookup fails where GitHub
+  does not answer, where it had gone on with main.
+- This core is tested with the skips-only branches of the plugin, panbandage and gfa-to-tabix, whose tests expect its words ([ab9decd](https://github.com/GMOD/bandage-core/commit/ab9decda141f6ed0982db2fbb968eb1908df3822))
+
+### Features
+
+- **BREAKING** A label says what a haplotype's walk does, skips 45.5 kb or adds 4.9 kb, and never deletion or insertion, in every species. A graph can have a haplotype skip a stretch that its own contig has near by, and nothing in the walks tells that from a loss ([573e810](https://github.com/GMOD/bandage-core/commit/573e81089ec2b5973a2c3d482239ece827b3db41))
+
+  With a list of moved copies, a skip says how many of its haplotypes are on it: at AMY1, skips 94.2 kb, 373 of 452 spanning haplotypes; 316 of them may have it near by. It says may, since the list also names haplotypes that could not be checked. The label was a deletion of 57 haplotypes and 316 more, counted by what else each walked in the window, which another width of view could change. Its words are the same at every zoom now.
+
+  The hover over a node off the reference says which two bases it lies between, for one that replaces reference too. The marks of a coarse tier, the key and bandage-haplotypes' figure and table use the same words.
+
 ## [41.0.0](https://github.com/GMOD/bandage-core/compare/v40.4.0...v41.0.0) (2026-12-27)
 
 ### Features

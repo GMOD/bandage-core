@@ -99,14 +99,13 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   the drawing, as a fit does
 - With walks, every skip is one solid arch in link ink at its walks' width,
   painted over the nodes (`arch` on the stroke). Without walks, every skip is a
-  solid stroke in near-black deletion ink as wide as its link, and
+  solid stroke in near-black ink as wide as its link, and
   `deletions.encoding.strokeWidth` sets the width of one long on screen
   (`longSkip`). The ink sets it apart from the grey links, and its thinness from
   a chain of short nodes off the reference, thick blocks joined by thin links.
   No skip is dashed. The key's row is the skip's arch alone in the ink it is
-  drawn in, `skips part of GRCh38 chr6`. It says what the link does and calls
-  nothing a deletion, since a haplotype that takes it may carry new sequence
-  nearby, or have what it skips elsewhere
+  drawn in, `skips part of GRCh38 chr6`. It says what the link does, and no more
+  ([Words](#words))
 - A plain link has no key line. Its arrowhead does,
   `link runs against the reference`, or `link direction` where every link takes
   one
@@ -190,7 +189,7 @@ tips off.
 
 Every other drawing here shows a graph. This one shows what the haplotypes of a
 region carry, for a reader who wants the finding rather than the shape: at RHD,
-`86 of 463 · 19% · deletion, 70.3 kb · removes RHD`.
+`86 of 463 · 19% · skips 70.3 kb · skips RHD`.
 [`bandage-haplotypes`](cli.md#bandage-haplotypes) draws it from the command
 line.
 
@@ -216,12 +215,12 @@ const svg = haplotypeStructuresSvg(structures, genes, { title: 'RHD' })
   it has elsewhere
 
 `structures.variants` has each difference from the reference once, the most
-carried first, with its `haplotypeNames`. `structureVariantText(variant)` is its
-kind and size in words, such as `deletion, 70.3 kb`. In numbers, an insertion's
-size is its `insertedBp`, a deletion's its `deletedBp`, and an inversion's,
-which has neither, its `end - start`. `structures.combinations` has each set of
-variants found together, as `variantIndexes` into that list. Positions are
-0-based and half-open.
+carried first, with its `haplotypeNames`. `structureVariantText(variant)` is
+what it does and its size in words, such as `skips 70.3 kb`. In numbers, what it
+adds is its `insertedBp`, what it skips its `deletedBp`, and an inversion's
+size, which has neither, its `end - start`. `structures.combinations` has each
+set of variants found together, as `variantIndexes` into that list. Positions
+are 0-based and half-open.
 
 ### Reading the figure
 
@@ -244,26 +243,25 @@ variants found together, as `variantIndexes` into that list. Positions are
 - The names of a row's haplotypes are in the SVG `title` of their number, which
   a browser shows on hover, and under the number where they are one or two
 - `same length overall` is followed by what cancels out:
-  `94.2 kb missing, 94.1 kb extra`. `still has 3 AMY1A/AMY1B/AMY1C` is said
-  where a gene is taken out in one place and put in at another
-- A **deletion** is a dashed gap and an **inversion** a block of arrows against
-  the reference. An **insertion** is a triangle where it goes in, with its
-  length, since it lies nowhere on the reference. It is a **duplication** where
-  nearly all of it is reference the haplotype has besides
-- A **replacement** is a stretch deleted with other sequence in its place, as 84
-  haplotypes have at GSTM1. Counted as deletions, they would have lost a gene
-  they have another copy of
+  `skips 94.2 kb, adds 94.1 kb`. `still has 3 AMY1A/AMY1B/AMY1C` is said where a
+  gene is skipped in one place and added at another
+- What is **skipped** is a dashed gap and an **inversion** a block of arrows
+  against the reference. What is **added** is a triangle where it goes in, with
+  its length, since it lies nowhere on the reference. It is a **duplication**
+  where nearly all of it is reference the haplotype has besides
+- A stretch is **replaced** where other sequence is in its place, as in 84
+  haplotypes at GSTM1, which have another copy of the gene there
 - A variant may `run on past the region`, and what it leaves out may be put back
   beyond it. `all of the region turned round` is a haplotype that goes through
   it backwards, inside a longer inversion, as 42 of 463 do inside MAPT
-- `length cancelled out by other variants in 179 of 245` is said of a deletion
-  where those carriers have as much put in elsewhere, to within a tenth of it
-- `insertion, 94.1 kb (A)` and `insertion, 94.1 kb (B)` are two that look the
-  same, of one length at one place. A line under each says what tells them
-  apart: `19.1 kb of it aligned to GRCh38 in this graph` of A, and
+- `length cancelled out by other variants in 179 of 245` is said of a skip where
+  those carriers add as much elsewhere, to within a tenth of it
+- `adds 94.1 kb (A)` and `adds 94.1 kb (B)` are two that look the same, of one
+  length at one place. A line under each says what tells them apart:
+  `19.1 kb of it aligned to GRCh38 in this graph` of A, and
   `none of it aligned to GRCh38 in this graph` of B
 - A row is as much longer or shorter as what is drawn of it adds up to, which
-  leaves out a deletion's few hundred bases of other sequence
+  leaves out a few hundred bases of other sequence in place of what is skipped
 
 `widerRegion(structures)` is the region that holds every variant that runs on
 past this one and that 1 haplotype in 20 or more has, or undefined where there
@@ -362,22 +360,22 @@ The rows say what is not as in the reference:
 - `number of SULT1A1 unclear` is said where the number is not settled for most
   of a row. A row that has nothing else to say of genes has
   `new sequence holds part of C4B` first
-- `one gene fewer: C4A joined to C4B` is a deletion from inside one gene to
-  inside the next, with nothing put in
+- `one gene fewer: C4A joined to C4B` is a skip from inside one gene to inside
+  the next, with nothing added
 
 A variant's own line goes by where it lies, and near copies are counted there as
 in the rows:
 
-- `removes 1 of the 2 GSTT2B/GSTT2` does not say which one is left, since its
+- `skips 1 of the 2 GSTT2B/GSTT2` does not say which one is left, since its
   annotation can have either name. `new sequence holds 2 AMY1A/AMY1B/AMY1C` is
-  the same of what an insertion brings, and has a gene's own name where nine in
-  ten carriers agree on it
-- `removes 2 of the 3 AMY1A/AMY1B/AMY1C and part of AMY2A, but 240 of 244 still have the whole coding sequence of AMY2A`
+  the same of what is added, and has a gene's own name where nine in ten
+  carriers agree on it
+- `skips 2 of the 3 AMY1A/AMY1B/AMY1C and part of AMY2A, but 240 of 244 still have the whole coding sequence of AMY2A`
   is a gene cut where it lies, whose rest the sequence beside it makes up. Of a
   stretch with other sequence in its place it is `replaces`
-- `removes CCL3L3 and CCL4L2, but the number of CCL3L3 and CCL4L2 is unclear in 6 of 6`
+- `skips CCL3L3 and CCL4L2, but the number of CCL3L3 and CCL4L2 is unclear in 6 of 6`
   has the number open, as the rows do
-- `removes most of the coding sequence of DDTL` is a gene the rows count as gone
+- `skips most of the coding sequence of DDTL` is a gene the rows count as gone
 - `new sequence annotated with KIR3DL1 in 5 of 6` says nothing of the sixth,
   whose annotation can have missed it
 - `445 of 453 still have DHRS4L2, elsewhere` is a gene most have outside the
@@ -392,18 +390,18 @@ in the rows:
 A walk row is a bar for one haplotype, showing how much sequence it has across
 the region you are viewing. When bandage-core reads a region from a walk file,
 it also gets each haplotype's departures: the places where the haplotype stops
-following the reference, and where it starts following it again. Every deletion,
-insertion, inversion and duplication is a departure.
+following the reference, and where it starts following it again. Every skip,
+inversion and duplication is a departure, and so is what a haplotype adds.
 
 - When both ends of a departure are inside the region, the bar shows the variant
   directly
 - When one end is outside the region, the bar stops early, and the text beside
   it starts with `≥`: the haplotype runs on past the edge. Its hover says where
-  it goes next, so the short bar does not read as a deletion
+  it goes next, so the short bar does not read as all that it has
 - Each bar is the haplotype's own sequence at one scale for every row, not the
-  ruler's: a bar holding an insertion is longer than the region, and one with a
-  deletion shorter. Every bar starts at the left edge; its colors say where on
-  the reference each part of it lies
+  ruler's: the bar of one that adds sequence is longer than the region, and of
+  one that skips some shorter. Every bar starts at the left edge; its colors say
+  where on the reference each part of it lies
 - A haplotype that crosses the region more than once, as a contig with a
   duplication or an inversion can, is one bar from its first base in the region
   to its last. A trip it takes away from the region in between is a thin gap no
@@ -411,24 +409,23 @@ insertion, inversion and duplication is a departure.
   stretch it walks against the reference's direction runs its colors backwards
   under white chevrons
 
-### A deletion at GSTM1
+### A skip at GSTM1
 
-In the HPRC graph, HG002#2, HG00097#1, HG00097#2 and HG01960#2 lack 18 kb of
+In the HPRC graph, HG002#2, HG00097#1, HG00097#2 and HG01960#2 skip 18 kb of
 GRCh38 around GSTM1, from chr1:109,683,912 to 109,702,357.
 
-In the region chr1:109,680,000-109,700,000, the deletion starts inside the
-region and ends 2.4 kb past it. The four bars stop after 3.9 kb, and the text
-beside each reads `≥ 3.9 kb`: at least 3.9 kb of the haplotype is in view. The
-hover over each adds `goes on near chr1:109.7 Mb`: the haplotype follows the
-reference again near 109.7 Mb, and the hover names no sequence of its own in
-between, so this is a deletion.
+In the region chr1:109,680,000-109,700,000, the skip starts inside the region
+and ends 2.4 kb past it. The four bars stop after 3.9 kb, and the text beside
+each reads `≥ 3.9 kb`: at least 3.9 kb of the haplotype is in view. The hover
+over each adds `goes on near chr1:109.7 Mb`: the haplotype follows the reference
+again near 109.7 Mb, and the hover names no sequence of its own in between.
 
 ![Walk rows for chr1:109,680,000-109,700,000. GRCh38, HG01960#1 and HG002#1 run the full 20 kb. HG00097#1, HG00097#2, HG002#2 and HG01960#2 stop after 3.9 kb, each labelled "≥ 3.9 kb"](../img/departure_gstm1_cut.svg)
 
-In the wider region chr1:109,680,000-109,720,000, both ends of the deletion are
+In the wider region chr1:109,680,000-109,720,000, both ends of the skip are
 inside the region, and the four bars are drawn 18 kb shorter than GRCh38:
 
-![Walk rows for chr1:109,680,000-109,720,000. GRCh38, HG01960#1 and HG002#1 run 40 kb. The four other rows run 22 kb, labelled "22 kb (−18 kb)", their color jumping from orange to cyan where they skip the deleted sequence](../img/departure_gstm1_whole.svg)
+![Walk rows for chr1:109,680,000-109,720,000. GRCh38, HG01960#1 and HG002#1 run 40 kb. The four other rows run 22 kb, labelled "22 kb (−18 kb)", their color jumping from orange to cyan where they skip 18 kb](../img/departure_gstm1_whole.svg)
 
 ### The text beside a bar
 
@@ -532,10 +529,10 @@ read reversed, and at chr7:13,506,579 HG03017#2 holds 62.8 kb between two
 forward records: each is drawn as 2 pieces
 
 Where a haplotype leaves the window for reference past its edge, the fold draws
-a node of its own sequence there with the tip that says it goes on. A deletion
-that runs past the edge has none, and ends on a node of 0 bp. No layout places
-that node (`withoutOpenSkips`): it is drawn as a skip that never comes down, in
-a link's ink and width, up from where its haplotypes leave the reference, along
+a node of its own sequence there with the tip that says it goes on. A skip that
+runs past the edge has none, and ends on a node of 0 bp. No layout places that
+node (`withoutOpenSkips`): it is drawn as a skip that never comes down, in a
+link's ink and width, up from where its haplotypes leave the reference, along
 the stretch they skip, and level with the end of the drawn reference
 (`layout/openSkips.ts`). Coming down there would say they rejoin. Its label and
 hover give the whole of what it skips, `skips 11.8 kb`, the part past the window
@@ -639,14 +636,14 @@ At overview, the drawing shows structure, not every SNP.
   (`graph.threadFold.gaps`, `batch.gaps`):
   `3 haplotypes have a gap in their assembly here`
 - Reference a contig skips across a break between two alignments is not drawn or
-  named as deleted, nor is the contig's own sequence there said to be in its
-  place. Neither alignment steps over it, and the second can lie on a copy the
-  aligner took for the sequence there. That holds however little is skipped and
-  however much the contig has there. The thread ends on either side, what the
-  contig has between is not drawn, and the key says where and how much of it the
-  graph lacks (`breaksText`). Minigraph-Cactus clips 10 kb or more out of one
-  alignment, and a skip across that is no deletion either: nothing tells one
-  from a break where the second side lies on another copy. Not covered:
+  named as skipped, nor is the contig's own sequence there said to be added.
+  Neither alignment steps over it, and the second can lie on a copy the aligner
+  took for the sequence there. That holds however little is skipped and however
+  much the contig has there. The thread ends on either side, what the contig has
+  between is not drawn, and the key says where and how much of it the graph
+  lacks (`breaksText`). Minigraph-Cactus clips 10 kb or more out of one
+  alignment, and nothing tells a skip across that from a break where the second
+  side lies on another copy. Not covered:
   - a break the source states no missing bp at, as a plain GFA doesn't, or where
     two records touch
   - an inversion or a repeat with such a skip inside it: it is named by the part
@@ -706,64 +703,37 @@ count, which the hover lists, `siteGroups`, the nodes the site would draw open,
 and `threadLengths`, the lengths each thread's haplotypes have there. A lit
 haplotype crosses a band as a lane of one width.
 
-A fold's `events`, one `ThreadEvent` per branch it kept, give each its `label`
-in the words the tube map apps print for it, graph-fold's `branchLabels`:
-`deletion 45.5 kb, 306 haplotypes`, or
-`deletion 45.5 kb, 263 of 406 spanning haplotypes` where fewer haplotypes than
-the fold took have a walk across the site, as one whose contig ends inside the
-window has not. There `crossing` is that count, the haplotypes graph-fold's
-`crossingHaplotypes` finds across the site; elsewhere it is unset. A host that
-writes an event in words prints `label` rather than its own.
+### Words
 
-A deletion is reference that a haplotype lacks at a place. An event that skips
-as much reference as the fold draws is said to be one, or to have sequence in
-place of it, for the haplotypes with no other walk on that stretch
-(`skippedReference`), and `lacking` counts those. The others are one count after
-them, as
-`deletion 94.2 kb, 246 of 452 spanning haplotypes; 127 more skip it and have some of it elsewhere`.
-A haplotype with one piece of its own within 2% of the skip's size, within the
-skip's length on either side, is among them too, as
-`deletion 32.7 kb, 46 haplotypes; 109 more skip it and have as much of their own beside it`
-at C4. The piece can be the copy that is skipped, or an insertion of like size:
-the graph does not say, and a list of moved copies does (below). Where none
-lacks it, the label says how much they have:
-`skips 413 kb, has 388 kb of it elsewhere, 1 haplotype` or, with sequence of
-their own there, `skips 707 kb, has it elsewhere, adds 3.8 kb, 1 haplotype`. Of
-what a haplotype has and what it lacks, the lesser is left unsaid where it is
-under the fold's threshold. It reads `skips 413 kb, 1 haplotype` where the read
-holds one side of the skip, or ends within the skip's length of it with more of
-the reference to come, as a copy set down there would not be seen, or where the
-contig runs opposite ways at its two sides, as beside an inversion. A haplotype
-that has another copy of the stretch, which no walk places there, still lacks it
-at the place.
+A fold's `events`, one `ThreadEvent` per branch it kept, give each its `label`:
+`skips 45.5 kb, 306 haplotypes`, `adds 4.9 kb, 1 haplotype` or
+`skips 1.1 kb, adds 4.9 kb, 14 haplotypes`. It says what the walks do and calls
+nothing a deletion or an insertion, since a graph can have a haplotype skip a
+stretch that its own contig has near by. The words are the same at every zoom.
 
-A graph can have a haplotype skip a stretch that its own contig has near by,
-turned round or a little further on. The
-[list of moved copies](https://github.com/GMOD/gfa-to-tabix/blob/main/docs/moved-copies.md)
-beside a walk file names these haplotypes. `foldThreadRuns` and `foldedCut` take
-its lines on the read's sequence as `movedCopies`:
-
-- A haplotype that is named for a stretch has as much of its own beside every
-  skip that lies inside it. One that skips 1 kb or more and is not named for it
-  lacks it, whatever the lengths say and wherever the read ends
-- What a named haplotype adds inside the place of its copy is no insertion. The
-  label says only what the route does, for all that take it:
-  `adds about 4.9 kb (cluster of 12 alleles), 222 haplotypes` or
-  `skips 79 bp, adds 23.2 kb, 1 haplotype`
-- A skip or a piece can stand out by less than the fold draws, which hides that
-- `'unread'`, for a host that cannot read the list, says that everywhere: no
-  skip is a deletion, and nothing that is added an insertion
+- `skips 45.5 kb, 263 of 406 spanning haplotypes` is said where fewer haplotypes
+  than the fold took have a walk across the site, as one whose contig ends
+  inside the window has not. There `crossing` is that count, the haplotypes
+  graph-fold's `crossingHaplotypes` finds across the site; elsewhere it is unset
+- The
+  [list of moved copies](https://github.com/GMOD/gfa-to-tabix/blob/main/docs/moved-copies.md)
+  beside a walk file names the haplotypes that have near by what they skip, and
+  those that could not be checked. `foldThreadRuns` and `foldedCut` take its
+  lines on the read's sequence as `movedCopies`, and the label of a skip then
+  counts them:
+  `skips 94.2 kb, 373 of 452 spanning haplotypes; 316 of them may have it near by`
+- A host that writes an event in words prints `label` rather than its own
 
 A hover finds the events with `nodeEventLines`, the labels of the events a node
-is drawn for, and `linkEventLines`, those of a link, the skip a deletion's
-threads take from one breakpoint to the other. An event the graph draws no node
-or link for, as a branch that continues past the window, or a skip beside an
-inversion whose threads leave its first breakpoint for the far end of the
-stretch they turn, is on the nodes at its breakpoints instead, as
+is drawn for, and `linkEventLines`, those of a link, the one a skip's threads
+take from one breakpoint to the other. An event the graph draws no node or link
+for, as a branch that continues past the window, or a skip beside an inversion
+whose threads leave its first breakpoint for the far end of the stretch they
+turn, is on the nodes at its breakpoints instead, as
 `breakpoint: skips 86 kb, 2 haplotypes`. A walk's end has no breakpoint in the
 graph and is in no hover; the walk rows show where a walk stops. The plugin puts
-a node's under its length and a skip's above its deletion text. The graph a fold
-to threads draws carries its events as `threadEvents`, so a host that draws a
+a node's under its length and a skip's above where it lies. The graph a fold to
+threads draws carries its events as `threadEvents`, so a host that draws a
 spec's `transform` finds them there, and a merge of chains after the fold moves
 each to the node that holds its nodes.
 
@@ -884,8 +854,8 @@ figure's fallbacks name this as `step-undrawn` where the spec states `step`.
 
 An inversion is named `inversion` where it is drawn: over the thread that steps
 off the reference, over the rail of one no lit thread steps over, and beside the
-loop FMMM bends one into (`inversionLoops`), which alone reads as inserted
-sequence does.
+loop FMMM bends one into (`inversionLoops`), which alone reads as added sequence
+does.
 
 `threads.encoding.strokeWidth.scale.rangeMin` is the px of a thread's thin end,
 so a row of few haplotypes shows beside the reference's lane. It then looks

@@ -2,13 +2,11 @@ import { END_KINDS } from './gfa/walkRuns'
 
 /**
  * The runs of N in the reference, `[start, end)` in order, as @gmod/gfa-tabix
- * takes them, or `unread` where a host can't tell where it is N.
+ * takes them.
  */
-export type ReferenceGaps = readonly (readonly [number, number])[] | 'unread'
+export type ReferenceGaps = readonly (readonly [number, number])[]
 
-type Runs = Exclude<ReferenceGaps, 'unread'>
-
-function gapBp(gaps: Runs, start: number, end: number) {
+function gapBp(gaps: ReferenceGaps, start: number, end: number) {
   let bp = 0
   for (const [a, b] of gaps) {
     bp += Math.max(0, Math.min(b, end) - Math.max(a, start))
@@ -21,7 +19,7 @@ function gapBp(gaps: Runs, start: number, end: number) {
 // least half of it is N, so how long it is isn't known, or the bases that are known
 // come to less than the fold draws
 function saysNothing(
-  gaps: Runs,
+  gaps: ReferenceGaps,
   start: number,
   end: number,
   ownBp: number,
@@ -71,7 +69,7 @@ export function walkReferenceGaps(
   belowBp: number,
   gaps: ReferenceGaps,
 ) {
-  if (gaps === 'unread' || gaps.length === 0) {
+  if (gaps.length === 0) {
     return
   }
   const { starts, bp, against, offBefore } = stretches
@@ -164,7 +162,7 @@ export function stepReferenceGaps(
   belowBp: number,
   gaps: ReferenceGaps,
 ) {
-  if (gaps === 'unread' || gaps.length === 0) {
+  if (gaps.length === 0) {
     return tracks
   }
   const byName = new Map(reference.map(node => [nameOf(node.step), node]))

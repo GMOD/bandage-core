@@ -23,11 +23,11 @@ import type {
 // its own sequence at their breakpoints, and what each is read as.
 //
 // An inversion's walk leaves the reference, crosses a small piece, and comes
-// back on reading it backwards. Drawn as the piece, it is a small insertion.
+// back on reading it backwards. Drawn as the piece, it adds a few bases.
 //
 // Two neighbouring blocks in swapped order, A B read as B A, take three links:
 // one over A, one from B's end back to A's start, and one over B. Drawn as the
-// two that go forward, it is two deletions, of sequence the walk has.
+// two that go forward, it skips both, which the walk has.
 
 type Strand = '+' | '-'
 
@@ -652,11 +652,11 @@ const haplotypesText = (n: number, of: number | undefined) =>
     : `${n} of ${of} haplotypes`
 
 /**
- * A fold's events with each deletion that is one of two swapped blocks in the
+ * A fold's events with each skip that is one of two swapped blocks in the
  * drawing worded so: `278 kb swapped with the 486 kb after it, 10 of 26
- * haplotypes`. Where other haplotypes do lack the block, the deletion counts
- * those alone and the swap follows: `deletion 278 kb, 8 of 26 haplotypes;
- * swapped with the 486 kb after it, 1 haplotype`
+ * haplotypes`. Where other haplotypes skip the block and do not swap it, they are
+ * counted first: `skips 278 kb, 8 of 26 haplotypes; swapped with the 486 kb after
+ * it, 1 haplotype`
  */
 export function withSwapsWorded(
   events: ThreadEvent[],
@@ -683,12 +683,12 @@ export function withSwapsWorded(
         const own = bpLabel(event.refEnd - event.refStart)
         const other = bpLabel(first ? end - middle : middle - start)
         const place = `swapped with the ${other} ${first ? 'after' : 'before'} it`
-        const lacking = event.lacking ?? event.haplotypes - haplotypes
+        const others = event.haplotypes - haplotypes
         return {
           ...event,
           label:
-            lacking > 0
-              ? `deletion ${own}, ${haplotypesText(lacking, event.crossing)}; ${place}, ${haplotypesText(haplotypes, undefined)}`
+            others > 0
+              ? `skips ${own}, ${haplotypesText(others, event.crossing)}; ${place}, ${haplotypesText(haplotypes, undefined)}`
               : `${own} ${place}, ${haplotypesText(haplotypes, event.crossing)}`,
         }
       })
