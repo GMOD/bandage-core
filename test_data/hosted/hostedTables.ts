@@ -64,7 +64,10 @@ const isRuns = (value: unknown): value is WalkRunsTables =>
 
 /**
  * The runs the hosted HPRC walk file's `getRunsForRange` read of the same
- * window as `<name>.tables.json.gz`, saved here as `<name>.runs.json.gz`
+ * window as `<name>.tables.json.gz`, saved here as `<name>.runs.json.gz`.
+ * `amylase-whole` and `amylase-changes` are read of the walk file without a
+ * `threshold` and with one, and `amylase-totals` of its events file by
+ * `getLineRunsForRange`
  */
 export function hostedRuns(name: string) {
   const fixture: unknown = JSON.parse(

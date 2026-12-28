@@ -45,7 +45,10 @@ export type DeparturesMatch = Holds<
 export type KindsMatch = Holds<Identical<DepartureKind, WalksDepartureKind>>
 export type GapTablesMatch = Holds<Identical<GapTable, WalksGapTable>>
 export type GapKindsMatch = Holds<Identical<GapKind, WalksGapKind>>
-export type RunsMatch = Holds<Identical<WalkRunsTables, WalkRuns>>
+// `foldedAway` has two forms, and a read gives one of them or none
+type Whole<T> = Omit<T, 'foldedAway'>
+export type RunsMatch = Holds<Identical<Whole<WalkRunsTables>, Whole<WalkRuns>>>
+export type RunsFit = Holds<WalkRuns extends WalkRunsTables ? true : false>
 export type EndTablesMatch = Holds<Identical<WalkEndTable, WalksWalkEnds>>
 // an end's kind travels as its index, so the three lists agree in order
 export type EndKindsMatch = Holds<

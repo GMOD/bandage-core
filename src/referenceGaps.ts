@@ -1,5 +1,7 @@
 import { END_KINDS } from './gfa/walkRuns'
 
+import type { FoldedChanges } from '@jbrowse/graph-fold'
+
 /**
  * The runs of N in the reference, `[start, end)` in order, as @gmod/gfa-tabix
  * takes them.
@@ -54,6 +56,42 @@ interface Tracks {
       missingBp: Float64Array
     }
   >
+  foldedAway?: FoldedChanges
+}
+
+// The changes folded away that say something of a walk
+function saidChanges(
+  folded: FoldedChanges,
+  gaps: ReferenceGaps,
+  belowBp: number,
+): FoldedChanges {
+  const { from, to, starts, skippedBp, addedBp } = folded
+  const silent = Uint8Array.from(starts, (start, c) =>
+    skippedBp[c]! > 0 &&
+    saysNothing(gaps, start, start + skippedBp[c]!, addedBp[c]!, belowBp)
+      ? 1
+      : 0,
+  )
+  if (!silent.includes(1)) {
+    return folded
+  }
+  const order: number[] = []
+  const bounds = [0]
+  for (let k = 0; k < from.length; k++) {
+    for (let i = from[k]!; i < to[k]!; i++) {
+      const change = folded.order[i]!
+      if (!silent[change]) {
+        order.push(change)
+      }
+    }
+    bounds.push(order.length)
+  }
+  return {
+    ...folded,
+    from: bounds.slice(0, -1),
+    to: bounds.slice(1),
+    order,
+  }
 }
 
 /**
@@ -61,10 +99,11 @@ interface Tracks {
  * (saysNothing), as a fold draws a walk past a difference too small to draw. A
  * stretch grows to the next one, or to the edge of what is `drawn` where the walk
  * comes back past it. Beside an inversion the stretch outside it grows, where the
- * track holds both its sides.
+ * track holds both its sides. A change the read folded away of which nothing is said
+ * is no longer listed.
  */
 export function walkReferenceGaps(
-  { offsets, stretches, leadBp, tailBp, ends }: Tracks,
+  tracks: Tracks,
   drawn: { start: number; end: number },
   belowBp: number,
   gaps: ReferenceGaps,
@@ -72,9 +111,28 @@ export function walkReferenceGaps(
   if (gaps.length === 0) {
     return
   }
+  const { offsets, stretches, leadBp, tailBp, ends, foldedAway } = tracks
   const { starts, bp, against, offBefore } = stretches
   const inside = gaps.filter(([a, b]) => a < drawn.end && b > drawn.start)
+  const changes = foldedAway
+  if (changes) {
+    tracks.foldedAway = saidChanges(changes, inside, belowBp)
+  }
   const endOf = (k: number) => starts[k]! + bp[k]!
+  // where the reference read on the near side of the gap before stretch `next`, its
+  // own or the last one's, starts and ends: a change folded away in a stretch parts it
+  const facing = (k: number, next: number) => {
+    const { from, to, order } = changes ?? {}
+    const [first, past] = [from?.[k] ?? 0, to?.[k] ?? 0]
+    const whole = { start: starts[k]!, end: endOf(k) }
+    if (!changes || !order || first === past) {
+      return whole
+    }
+    const c = order[k === next ? first : past - 1]!
+    return (k === next) === (against[k] === 0)
+      ? { ...whole, end: changes.starts[c]! }
+      : { ...whole, start: changes.starts[c]! + changes.skippedBp[c]! }
+  }
   const grow = (k: number, start: number, end: number) => {
     starts[k] = start
     bp[k] = end - start
@@ -90,9 +148,10 @@ export function walkReferenceGaps(
       return i >= first && i <= last
     }
     for (let k = first + 1; k <= last; k++) {
-      const up = starts[k]! >= endOf(k - 1)
+      const [from, onto] = [facing(k - 1, k), facing(k, k)]
+      const up = onto.start >= from.end
       const [low, high] = up ? [k - 1, k] : [k, k - 1]
-      const [start, end] = [endOf(low), starts[high]!]
+      const [start, end] = up ? [from.end, onto.start] : [onto.end, from.start]
       const strand = up ? 0 : 1
       const outside = [k - 1, k].find(i => against[i] === strand)
       if (

@@ -29,7 +29,7 @@ import type { SiteEncoding } from './siteEncoding'
 import type { MovedCopy } from './skippedReference'
 import type { ThreadEvent, ThreadWalk } from './threadFold'
 import type { Graph } from './types'
-import type { Folded, RunsInput } from '@jbrowse/graph-fold'
+import type { Folded, FoldedChanges, RunsInput } from '@jbrowse/graph-fold'
 
 // A window's walks read as runs, @gmod/gfa-tabix's `getRunsForRange`, folded as
 // foldThreads folds the same window's cut: no step is made of a run, so a
@@ -112,6 +112,16 @@ function joinedFragments(
     return group ? [group] : []
   })
   return { groups, pieces }
+}
+
+// What a read left out of its stretches, of the stretches `at` alone
+function foldedAwayAt(
+  folded: FoldedChanges,
+  at: readonly number[],
+): FoldedChanges {
+  const of = (column: ArrayLike<number>) =>
+    Float64Array.from(at, k => column[k]!)
+  return { ...folded, from: of(folded.from), to: of(folded.to) }
 }
 
 // The runs as graph-fold's foldRuns reads them: the backbone foldThreads
@@ -271,6 +281,9 @@ export function threadRunsInput(
     leadBp: Float64Array.from(order, g => walks.leadBp[g[0]!]!),
     tailBp: Float64Array.from(order, g => walks.tailBp[g.at(-1)!]!),
     ends: { before: held('before'), after: held('after') },
+    ...(runs.foldedAway
+      ? { foldedAway: foldedAwayAt(runs.foldedAway, at) }
+      : {}),
   }
   walkReferenceGaps(tracks, drawn, belowBp, referenceGaps)
   const input = (
@@ -409,6 +422,9 @@ export function foldThreadRunsInput(
  * a skip counts the haplotypes that have near by what they skip. With `ownRuns`,
  * @gmod/gfa-tabix's `ownRuns` of the same runs, each site's node holds its
  * `carriers`.
+ *
+ * Runs read with a `threshold` fold at `belowBp` of that or more, to the graph whole
+ * runs give.
  */
 export function foldThreadRuns(
   runs: WalkRunsTables,
