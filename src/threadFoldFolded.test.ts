@@ -389,6 +389,88 @@ const inPieces = (runs: WalkRunsTables, n: number): WalkRunsTables => ({
   },
 })
 
+describe('two pieces of a contig with 5,000 bp between them', () => {
+  // the reference over 0 to 100,000, and a haplotype that reads to 60,000 and,
+  // turned round, from 90,000 back to 30,000
+  const end = (kinds: number[], pos: number[]) => ({
+    kinds: Uint8Array.from(kinds),
+    pos: Float64Array.from(pos),
+    reversed: Uint8Array.of(0, 1, 0),
+    ownBp: Float64Array.of(0, 5000, 5000),
+    missingBp: Float64Array.of(0, 5000, 5000),
+    nBp: Float64Array.of(0, 0, 0),
+  })
+  const read = (kind: 'totals' | 'changes', threshold: number) =>
+    ({
+      refName: 'GRCh38#0#chr1',
+      revisited: 0,
+      reference: {
+        names: ['a', 'b', 'c', 'd'],
+        starts: Float64Array.of(0, 30_000, 60_000, 90_000),
+        lengths: Int32Array.of(30_000, 30_000, 30_000, 10_000),
+      },
+      walks: {
+        names: ['GRCh38#0#chr1', 'H#1#c', 'H#1#c'],
+        starts: Float64Array.of(0, 0, 65_000),
+        ends: Float64Array.of(100_000, 60_000, 125_000),
+        trimmedBefore: new Float64Array(3),
+        trimmedAfter: new Float64Array(3),
+        offsets: Int32Array.of(0, 1, 2, 3),
+        leadBp: new Float64Array(3),
+        leadLoaded: new Uint8Array(3).fill(1),
+        tailBp: new Float64Array(3),
+        tailLoaded: new Uint8Array(3).fill(1),
+        before: end([2, 2, 1], [Number.NaN, Number.NaN, 60_000]),
+        after: end([2, 1, 2], [Number.NaN, 90_000, Number.NaN]),
+      },
+      stretches: {
+        starts: Float64Array.of(0, 0, 30_000),
+        bp: Float64Array.of(100_000, 60_000, 60_000),
+        against: Uint8Array.of(0, 0, 1),
+        offBefore: new Float64Array(3),
+        loaded: new Uint8Array(3).fill(1),
+      },
+      departing: { names: [] },
+      foldedAway:
+        kind === 'totals'
+          ? {
+              kind,
+              threshold,
+              apart: 50,
+              addedBp: new Float64Array(3),
+              skippedBp: new Float64Array(3),
+            }
+          : {
+              kind,
+              threshold,
+              apart: 50,
+              from: new Uint32Array(3),
+              to: new Uint32Array(3),
+              order: new Uint32Array(0),
+              starts: new Float64Array(0),
+              skippedBp: new Float64Array(0),
+              addedBp: new Float64Array(0),
+            },
+    }) as unknown as WalkRunsTables
+
+  test('are joined by a fold at more, from lines read for that fold', () => {
+    expect(threadRunsInput(read('totals', 6000), 6000).input).toBeDefined()
+    expect(threadRunsInput(read('totals', 6000), 6000).walks).toHaveLength(2)
+    expect(threadRunsInput(read('totals', 1000), 4000).walks).toHaveLength(3)
+    expect(threadRunsInput(read('changes', 1000), 6000).input).toBeDefined()
+  })
+
+  test('are refused where the lines were read for a fold at less', () => {
+    expect(foldThreadRuns(read('totals', 1000), 6000)).toEqual({
+      folded: false,
+      reason:
+        'the lines were read for a fold at 1,000 bp, and one at 6,000 bp joins pieces of a contig that lie further apart than that, so they have to be read again for it',
+    })
+    expect(threadRunsInput(read('totals', 5001), 6000).input).toBeDefined()
+    expect(threadRunsInput(read('totals', 5000), 6000).input).toBeUndefined()
+  })
+})
+
 test('a fold of totals with more steps than can be drawn is refused with how many', () => {
   const { graph, events } = fold(totals)
   const steps = graph.paths!.reduce((n, path) => n + path.nodeIds.length, 0)

@@ -81,9 +81,11 @@ const endOf = (table: WalkEndTable, p: number): PathEnd => ({
 // its first, all of which the joined track holds as its own bp before the
 // next fragment's first stretch. A gap of `belowBp` or more leaves them apart,
 // and so does one in the assembly or one that skips reference (withBrokenSkip),
-// as `ends` states them, neither of which makes for more pieces.
+// as `ends` states them, neither of which makes for more pieces. The lines of an
+// events file leave out what a fold of two fragments joined needs where the read's
+// `threshold` or more of the contig lies between them: `unread` says that two such are.
 function joinedFragments(
-  { walks }: WalkRunsTables,
+  { walks, foldedAway }: WalkRunsTables,
   ends: Record<'before' | 'after', readonly PathEnd[]>,
   order: readonly number[],
   origins: readonly string[],
@@ -96,6 +98,8 @@ function joinedFragments(
   }
   const groupOf = new Map<number, number[]>()
   let pieces = byOrigin.size
+  let unread = false
+  const readAt = foldedAway?.kind === 'totals' ? foldedAway.threshold : Infinity
   for (const held of byOrigin.values()) {
     held.sort((a, b) => walks.starts[a]! - walks.starts[b]!)
     let group = [held[0]!]
@@ -114,6 +118,7 @@ function joinedFragments(
         recordJoin(facing, betweenBp, belowBp) === 'hop'
       if (hops({ after, before })) {
         group.push(q)
+        unread ||= betweenBp >= readAt
       } else {
         group = [q]
         groupOf.set(q, group)
@@ -130,7 +135,7 @@ function joinedFragments(
     const group = groupOf.get(p)
     return group ? [group] : []
   })
-  return { groups, pieces }
+  return { groups, pieces, unread }
 }
 
 // What a read left out of its stretches, of the stretches `at` alone
@@ -207,7 +212,11 @@ export function threadRunsInput(
       }),
     )
   const ends = { before: endsOn('before'), after: endsOn('after') }
-  const { groups: order, pieces } = joinedFragments(
+  const {
+    groups: order,
+    pieces,
+    unread,
+  } = joinedFragments(
     runs,
     ends,
     walks.names.flatMap((_, p) => (p === backbone ? [] : [p])),
@@ -339,24 +348,28 @@ export function threadRunsInput(
           ? 'the walk file does not say how many nodes its reference passes more than once, so a run off it may be a copy of reference sequence and not a variant'
           : `the reference passes ${runs.revisited} nodes of the graph more than once, so a run off it may be a copy of reference sequence and not a variant`,
       }
-    : runs.foldedAway?.kind !== 'totals' &&
-        pieces + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
+    : unread
       ? {
-          reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(pieces + 1)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
+          reason: `the lines were read for a fold at ${groupDigits(runs.foldedAway?.threshold ?? 0)} bp, and one at ${groupDigits(belowBp)} bp joins pieces of a contig that lie further apart than that, so they have to be read again for it`,
         }
-      : !reference
-        ? { reason: 'the graph has no reference walk' }
-        : {
-            input: input(reference),
-            walks: [reference, ...joined],
-            refName: runs.refName,
-            referencePath,
-            departing: runs.departing.names,
-            referenceGoesOn: {
-              start: walks.trimmedBefore[backbone]! > 0,
-              end: walks.trimmedAfter[backbone]! > 0,
-            },
+      : runs.foldedAway?.kind !== 'totals' &&
+          pieces + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
+        ? {
+            reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(pieces + 1)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
           }
+        : !reference
+          ? { reason: 'the graph has no reference walk' }
+          : {
+              input: input(reference),
+              walks: [reference, ...joined],
+              refName: runs.refName,
+              referencePath,
+              departing: runs.departing.names,
+              referenceGoesOn: {
+                start: walks.trimmedBefore[backbone]! > 0,
+                end: walks.trimmedAfter[backbone]! > 0,
+              },
+            }
 }
 
 export type ThreadRunsFoldResult =

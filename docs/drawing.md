@@ -707,8 +707,10 @@ haplotype crosses a band as a lane of one width.
 
 `foldThreadRuns` takes a window's runs, and @gmod/gfa-tabix from 14.8.0 on can
 fold the small changes away as it reads them. Give the read the fold's size as
-its `threshold`, pass the runs on as they are, and fold at that size or a larger
-one:
+its `threshold`, pass the runs on as they are, and fold at that size. Runs of
+the walk file fold at a larger one too. Read an events file's lines again for
+it, which takes no request once the sequence is read: a fold that needs more
+than they hold is refused, with a `reason`:
 
 ```ts
 // megabases, from the walk file

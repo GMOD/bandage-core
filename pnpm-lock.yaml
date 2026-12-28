@@ -15,8 +15,8 @@ importers:
         specifier: ^1.2.1
         version: 1.2.1
       '@gmod/gfa-tabix':
-        specifier: ^14.7.0
-        version: 14.7.0
+        specifier: ^14.8.0
+        version: 14.8.0
       '@gmod/tabix':
         specifier: ^3.13.4
         version: 3.13.4
@@ -234,9 +234,6 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@gmod/bgzf-filehandle@6.8.5':
-    resolution: {integrity: sha512-kVM/7/OSMkUba9PEokm7kZ3jZqXxZdtYNFjZe6S2a48Xpci7SL74dTBwyFAYCoLm5/ynd8Pr9S2Ycy7Fbvjs2A==}
-
   '@gmod/bgzf-filehandle@6.8.7':
     resolution: {integrity: sha512-qcBRHr/YYBD/5YTIef80dxI98e8S9V7OrnRHcLxUrB0owPoL7nUakNmUsOhMXm+TmPg3WcTmjP1+D2qTCM9kbQ==}
 
@@ -244,8 +241,8 @@ packages:
     resolution: {integrity: sha512-Le+Rpj9Jp7GAOpo05XwYFhZbsakhC6TOfaslgW7F72xm2q6Z11dwDZwZFd0S93x2bgbasvO7S3Zr1oL+QBf2SA==}
     hasBin: true
 
-  '@gmod/gfa-tabix@14.7.0':
-    resolution: {integrity: sha512-4apakDME/7q5SwKD8CHb7SFzzfqXuinCPOWBd4OKFHd6JZx4jWtbLK5X4xGu9+ecVy97SNSaXx8uQ7zVKsQ+zw==}
+  '@gmod/gfa-tabix@14.8.0':
+    resolution: {integrity: sha512-21BkYGAItA8oKsNKzbJoYq9w68p8BVMM8BOhPxzgeye/n0YzruD4hMNNBNJzKQ4rpWGBp9B/4qQ6D5QDizlstQ==}
     engines: {node: '>=20'}
 
   '@gmod/gfa@1.2.1':
@@ -253,6 +250,9 @@ packages:
 
   '@gmod/shared-read-cache@2.1.0':
     resolution: {integrity: sha512-AyiUt0hiEGl7lWc1fuigbXR/RToIw3h72dalaRoSNau9WL9ux9rEfkcsXDYTgSDudehfAEQac1jTvn2zrfnELQ==}
+
+  '@gmod/shared-read-cache@2.1.1':
+    resolution: {integrity: sha512-NYsSzTzbMCYTviY1NymzwkZFWxGojqwXTNOcPiiUuOLEJ0lojupRGpiaAsFelbZYhs7Ir/Afs6kgbw9nG32njg==}
 
   '@gmod/tabix@3.13.4':
     resolution: {integrity: sha512-obo5XW8EAn09WGM2RVZphF1D1lI5ao5Sd35sfrCjsfQccQt5+SUtz0R3LzJfVXW/nMrF6ARrYADLtFOn/1CgXA==}
@@ -1466,11 +1466,6 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@gmod/bgzf-filehandle@6.8.5':
-    dependencies:
-      generic-filehandle2: 2.7.4
-      pako-esm2: 2.0.2
-
   '@gmod/bgzf-filehandle@6.8.7':
     dependencies:
       generic-filehandle2: 2.7.4
@@ -1480,15 +1475,17 @@ snapshots:
     dependencies:
       generic-filehandle2: 2.7.4
 
-  '@gmod/gfa-tabix@14.7.0':
+  '@gmod/gfa-tabix@14.8.0':
     dependencies:
-      '@gmod/bgzf-filehandle': 6.8.5
-      '@gmod/shared-read-cache': 2.1.0
+      '@gmod/bgzf-filehandle': 6.8.7
+      '@gmod/shared-read-cache': 2.1.1
       generic-filehandle2: 2.7.4
 
   '@gmod/gfa@1.2.1': {}
 
   '@gmod/shared-read-cache@2.1.0': {}
+
+  '@gmod/shared-read-cache@2.1.1': {}
 
   '@gmod/tabix@3.13.4':
     dependencies:
