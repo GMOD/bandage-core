@@ -1,3 +1,51 @@
+## [42.1.0](https://github.com/GMOD/bandage-core/compare/v42.0.0...v42.1.0) (2026-12-28)
+
+### Chores
+
+- Take @gmod/tabix 3.13.4 ([43be377](https://github.com/GMOD/bandage-core/commit/43be3770b6d176ccd27df17ba12947d3a7e43a4f))
+- Take @jbrowse/graph-fold 6.3.1 ([3eb1be8](https://github.com/GMOD/bandage-core/commit/3eb1be8d351533eba18e9c876fb1f3f75247770e))
+
+  Two passes of the same reference that differ at many small places are a
+  repeat, so whole chr14, chr16 and chr22 no longer fill with 1 bp events.
+- This core is tested with the plugin's wide-windows branch, which draws from an events file's lines ([882f44c](https://github.com/GMOD/bandage-core/commit/882f44c8a6256dc24c2b69835f7e66d13787b757))
+
+  The skips-only branches of panbandage and gfa-to-tabix are on their mains.
+
+### Other Changes
+
+- Preversion starts with own-deps, and our packages move to latest ([352fa53](https://github.com/GMOD/bandage-core/commit/352fa53261cc679dba3be8f39e1b21be4616261b))
+
+  @gmod/gfa 1.2.0 to 1.2.1, @gmod/gfa-tabix 14.6.0 to 14.7.0, @gmod/tabix 3.13.2 to 3.13.3, @jbrowse/autogen 2.0.1 to 2.0.2. '@gmod/*' and '@jbrowse/*' are exempt from the release-age quarantine.
+- Generic-filehandle2 moves from 2.7.3 to 2.7.4 ([6dbadb7](https://github.com/GMOD/bandage-core/commit/6dbadb7bf562acb54f4245cd83fefbdaa95f67bb))
+- Runs that a reader has folded at a threshold fold to the graph that whole runs give, with graph-fold 6.3.0 ([e78f2eb](https://github.com/GMOD/bandage-core/commit/e78f2eb13787e242912adf7a2d22f1a4d277b61e))
+
+  @gmod/gfa-tabix 14.8.0 leaves the small changes of a window out of its stretches and lists them in
+  `foldedAway`. The fold passes the list on. A listed change over reference that is N is no change,
+  as before.
+- Wide windows and whole chromosomes fold from the lines of an events file, and a number they can't give is left out ([d399903](https://github.com/GMOD/bandage-core/commit/d399903c19edf4f2e97475027ec158954464f3ec))
+
+  `getLineRunsForRange` says how many bp of small changes a stretch has, and not where. The same
+  changes, threads and counts of who carries a change are drawn. There is no count of hidden variants:
+  the key says `Not every change is drawn`. A reference node and its links have no count, share or
+  names of haplotypes, in the hover, the labels or the key. Their width is by the haplotypes drawn
+  through them, and the key says so. A thread has no amount of smaller differences, and no place on
+  its contig where the read cuts it. An inversion's rail has no bp.
+- A fold of an events file's lines is limited by the steps it draws, not by how many pieces a haplotype is in ([cbc97fa](https://github.com/GMOD/bandage-core/commit/cbc97fa66cb2795aa54cdc74ae74cbf965201587))
+
+  A haplotype is in 5.8 to 7.8 pieces over chr1, so the limit of 1.5 refused every whole chromosome.
+  It guards against the work of a window with every small change in it, and stays for those. Lines
+  have few stretches there. What makes a fold of them too large is its steps: 12.6 million over chr14
+  with 463 haplotypes, where chr1 has 250,000. Past 3 million the fold is refused with the count.
+- Takes @gmod/gfa-tabix 14.8.0, and refuses a fold of lines read for a smaller one where it joins pieces the lines can't answer for ([d13345c](https://github.com/GMOD/bandage-core/commit/d13345cc263881496a950d816a1b27896e7410ff))
+
+  - `getLineRunsForRange` keeps what a fold at its `threshold` needs of a contig's pieces with less than that between them. A fold at more joins pieces further apart, and could draw small events that no walk has. Such a fold is refused with a `reason`, and the host reads the lines again at the new size
+- Where how many variants a fold hides can't be known, the key says the size they are under ([e255b56](https://github.com/GMOD/bandage-core/commit/e255b56363dbaa2eac413c13b91d14ab943b723a))
+
+  A fold of an events file's lines hides variants whose number the lines
+  don't hold, and the key said "Not every change is drawn". It now says
+  "Variants under 1.6 Mb hidden", as a counted fold's line does without its
+  number. A coarse tier's cut keeps the old words, since no size holds there.
+
 ## [42.0.0](https://github.com/GMOD/bandage-core/compare/v41.0.0...v42.0.0) (2026-12-27)
 
 ### Chores
