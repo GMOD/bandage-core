@@ -84,7 +84,7 @@ transform[]:
     rejoins: a number (required)
 layout:
   mode: "anchored" | "samplerows" | "walkrows" | "ordered" | "tubemap" | "tubemapref" | "force" = "force"
-  engine: "fmmm" | "stress" = "fmmm"
+  engine: "fmmm" | "stress"
   quality: 0 | 1 | 2 | 3 | 4 = 2
   spread: "auto" | "open" | "wide" | "compress" = "auto"
   spacing: a number above 0 = 1
@@ -283,7 +283,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `layout.mode` | `anchored`, `samplerows`, `walkrows`, `ordered`, `tubemap`, `tubemapref`, `force` | `force` | the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp |
-| `layout.engine` | `fmmm`, `stress` | `fmmm` | the force engine: Bandage's FMMM, or stress, which holds the reference straight |
+| `layout.engine` | `fmmm`, `stress` |  | the force engine: `stress`, which holds the reference straight, or `fmmm`, Bandage's, which bends it. Unset, `stress` where the graph has a reference that passes no segment twice, else `fmmm` |
 | `layout.quality` | `0`, `1`, `2`, `3`, `4` | `2` | FMMM's iteration budget, fastest to best |
 | `layout.spread` | `auto`, `open`, `wide`, `compress` | `auto` | how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` gives every allele a drawn length and `wide` a longer one, `compress` pulls node lengths toward the mean |
 | `layout.spacing` | a number above 0 | `1` | the length of links, as a multiple of the default |

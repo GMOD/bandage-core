@@ -97,6 +97,7 @@ function contextsOf(p: SpecPath) {
 // Keys whose default the code states and GRAPH_DEFAULTS does not, which
 // would echo it into every resolved spec: each value here draws as unset
 const CODE_DEFAULTS: Record<string, readonly unknown[]> = {
+  'layout.engine': ['stress'],
   'threads.reversed': ['heads'],
   'threads.mark': ['lane'],
 }

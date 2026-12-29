@@ -421,6 +421,11 @@ const QUIET_ON_PURPOSE: readonly {
   },
   {
     keys: /^threads\.reversed$/,
+    when: cell => stating('step')(cell) && cell.scene.mode === 'force',
+    why: 'the default under stress, the engine a graph with a reference takes: a lane read backwards steps off the band',
+  },
+  {
+    keys: /^threads\.reversed$/,
     when: litReadsNoneBackwards,
     why: 'marks a run a lit walk reads the other way from the reference, and no lit walk of this drawing reads one',
   },

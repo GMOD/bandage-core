@@ -12,7 +12,8 @@ import type { GraphSpec } from './spec'
 export const GROW_MAX_HEIGHT = 800
 
 /**
- * The value every unset key of a spec takes
+ * The value every unset key of a spec takes, but for one the graph decides, as
+ * `layoutEngineOf` does `layout.engine`
  *
  * @category The graph spec
  */
@@ -24,7 +25,6 @@ export const GRAPH_DEFAULTS = {
   transform: [],
   layout: {
     mode: 'force',
-    engine: ENGINE_DEFAULTS.engine,
     quality: ENGINE_DEFAULTS.quality,
     spread: ENGINE_DEFAULTS.spread,
     spacing: ENGINE_DEFAULTS.spacing,

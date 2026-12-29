@@ -16,7 +16,6 @@ test('the defaults are what a figure drew when its spec said nothing', () => {
   expect(GRAPH_DEFAULTS.height).toBe(800)
   expect(GRAPH_DEFAULTS.layout).toEqual({
     mode: 'force',
-    engine: ENGINE_DEFAULTS.engine,
     quality: ENGINE_DEFAULTS.quality,
     spread: ENGINE_DEFAULTS.spread,
     spacing: ENGINE_DEFAULTS.spacing,

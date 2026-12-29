@@ -2,6 +2,8 @@ import { backboneContigCount } from '../anchoredNodes.ts'
 import { followsGenes } from '../genes/geneColor'
 import { ROWS_MODE } from '../layoutModeValues.ts'
 import { layoutModeByValue, modeUsesLayoutEngine } from '../layoutModes.ts'
+import { layoutEngineOf } from '../pipeline.ts'
+import { buildNeighbors } from '../referenceSpan.ts'
 import { fallbackOf, statedAt } from './fallbacks.ts'
 import { scaledChannels } from './scaledChannels.ts'
 import { BOX_MODES } from './spec.ts'
@@ -26,6 +28,19 @@ const ENGINE_KEYS = [
   'layout.spacing',
   'layout.separation',
 ]
+
+function isOnePiece(graph: Graph) {
+  const neighbors = buildNeighbors(graph)
+  const first = graph.nodes[0]
+  const seen = new Set(first ? [first.id] : [])
+  // a set's iteration takes in what is added while it runs
+  for (const id of seen) {
+    for (const next of neighbors.get(id) ?? []) {
+      seen.add(next)
+    }
+  }
+  return seen.size === graph.nodes.length
+}
 
 const under = (
   paths: readonly string[],
@@ -73,11 +88,22 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
           ),
         ]),
     ...(modeUsesLayoutEngine(mode, graph)
-      ? under(
-          spec.layout?.engine === 'stress' ? ['layout.quality'] : [],
-          'engine-inapplicable',
-          "is FMMM's iteration budget, and layout.engine is 'stress'",
-        )
+      ? layoutEngineOf(spec.layout, graph) === 'stress'
+        ? [
+            ...under(
+              ['layout.quality'],
+              'engine-inapplicable',
+              "is FMMM's iteration budget, and the 'stress' engine lays this graph out",
+            ),
+            ...under(
+              spec.layout?.separation !== undefined && isOnePiece(graph)
+                ? ['layout.separation']
+                : [],
+              'engine-inapplicable',
+              'is the gap between disconnected parts, and this graph is one part',
+            ),
+          ]
+        : []
       : under(
           ENGINE_KEYS,
           'engine-inapplicable',

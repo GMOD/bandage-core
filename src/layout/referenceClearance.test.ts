@@ -254,9 +254,9 @@ async function laidAt(
   }
 }
 
-test('a host that names no engine gets FMMM, and every node left where it was laid', async () => {
+test('FMMM leaves every node where it was laid', async () => {
   const { laid, out } = await laidAt({
-    layout: { quality: 2, linear: false, spread: 'auto' },
+    layout: { engine: 'fmmm', quality: 2, linear: false, spread: 'auto' },
   })
   expect(out).toEqual(laid)
 })

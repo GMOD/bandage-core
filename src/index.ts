@@ -32,7 +32,7 @@ export type {
   ReferencePiece,
   ReferenceProfile,
 } from './pipeline'
-export { ENGINE_DEFAULTS, engineSettingsOf } from './pipeline'
+export { ENGINE_DEFAULTS, engineSettingsOf, layoutEngineOf } from './pipeline'
 export {
   DEFAULT_TRACK_FIT,
   TRACK_FITS,

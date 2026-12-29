@@ -34,8 +34,9 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 <!-- prettier-ignore-start -->
 | Export | What it does |
 | --- | --- |
-| `forceLayout(given, settings, engine, fit)` | Bandage's force-directed layout as the spec's `layout` and `deletions` ask, or with `layout: { engine: 'stress' }` a stress layout that keeps the reference in a straight line. `fit` is the pane size the drawing will be fitted to |
+| `forceLayout(given, asked, engine, fit)` | A force-directed layout as the spec's `layout` and `deletions` ask, by the engine `layoutEngineOf` names: stress, which keeps the reference in a straight line, or Bandage's FMMM. `fit` is the pane size the drawing will be fitted to |
 | `ENGINE_DEFAULTS` | What the engine reads where the spec leaves it out: engine, quality, linear, spread, spacing, separation and deletions |
+| `layoutEngineOf(layout, graph)` | The force engine a graph is laid out by: the one stated, or where none is, stress, which holds the reference level, on a graph with a reference. Bandage's FMMM keeps a graph with none, and one whose reference passes a segment twice, as a syng graph's does: its loops are rings, which a level reference would press into one band (ADR-013) |
 | `LAYOUT_MODES` | Every layout, with its label: `anchored`, `ordered`, `samplerows`, `walkrows`, `tubemap`, `tubemapref` and `force` |
 | `layoutModeByValue(value)` | The layout along the reference a mode names. Its `run(graph, region)` gives the layout, or `undefined` when that layout cannot draw the graph |
 | `loadBandage` | Loads the WebAssembly module of Bandage's layout ahead of time; otherwise the first force layout loads it |
@@ -82,7 +83,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `graphSpecOf(value)` | Reads a spec as `readGraphSpec` does, and throws with every problem listed |
 | `readGraphSpec(value)` | Reads a spec, refusing a key the grammar does not have, and returns the spec or its problems, those between the keys that did read among them |
 | `specJsonSchema()` | The keys, types and enumerated values the spec reader accepts, as a JSON Schema read off its own guards |
-| `GRAPH_DEFAULTS` | The value every unset key of a spec takes |
+| `GRAPH_DEFAULTS` | The value every unset key of a spec takes, but for one the graph decides, as `layoutEngineOf` does `layout.engine` |
 | `statedSpec(spec)` | The spec as written down: only what differs from `GRAPH_DEFAULTS` |
 | `nodeThickness(channel)` | The thickness read back off a width channel |
 | `widthAt(channel, px)` | A width channel stated `px` thick, its field over the range the resolver gives it there |

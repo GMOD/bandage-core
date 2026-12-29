@@ -83,7 +83,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'layout.mode':
     "the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
   'layout.engine':
-    "the force engine: Bandage's FMMM, or stress, which holds the reference straight",
+    "the force engine: `stress`, which holds the reference straight, or `fmmm`, Bandage's, which bends it. Unset, `stress` where the graph has a reference that passes no segment twice, else `fmmm`",
   'layout.quality': "FMMM's iteration budget, fastest to best",
   'layout.spread':
     'how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` gives every allele a drawn length and `wide` a longer one, `compress` pulls node lengths toward the mean',

@@ -237,7 +237,7 @@ export const SCENES = {
   ],
   encoded: [toy, { ...toy.base, ...ENCODED }],
   stress: [toy, { ...toy.base, layout: { mode: 'force', engine: 'stress' } }],
-  fmmm: [toy, { ...toy.base, layout: { mode: 'force' } }],
+  fmmm: [toy, { ...toy.base, layout: { mode: 'force', engine: 'fmmm' } }],
   tubes: [toy, { ...toy.base, layout: { mode: 'tubemap' } }],
   routes: [
     toy,

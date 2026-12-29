@@ -246,9 +246,8 @@
           "default": "force"
         },
         "engine": {
-          "description": "the force engine: Bandage's FMMM, or stress, which holds the reference straight",
-          "enum": ["fmmm", "stress"],
-          "default": "fmmm"
+          "description": "the force engine: `stress`, which holds the reference straight, or `fmmm`, Bandage's, which bends it. Unset, `stress` where the graph has a reference that passes no segment twice, else `fmmm`",
+          "enum": ["fmmm", "stress"]
         },
         "quality": {
           "description": "FMMM's iteration budget, fastest to best",

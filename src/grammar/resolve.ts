@@ -17,12 +17,14 @@ import {
   passesUncounted,
 } from '../nodeWidths'
 import {
+  anchorGraph,
   anchoredAlong,
   isReferenceWalk,
   pathOrigin,
   walkNamed,
 } from '../pathAnchoring'
 import { MAX_PATH_COLORS, pathColorsLegible } from '../pathColors'
+import { layoutEngineOf } from '../pipeline'
 import {
   FADED_ALPHA,
   REFERENCE_RAMP_ALT_CSS,
@@ -1097,8 +1099,19 @@ function siteWidth(
  * @category The graph spec
  */
 export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
-  const full = withDefaults(spec)
-  const mode = full.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
+  const filled = withDefaults(spec)
+  const along = spec.layout?.along
+  const full = {
+    ...filled,
+    layout: {
+      ...filled.layout,
+      engine: layoutEngineOf(
+        spec.layout,
+        along === undefined ? graph : anchorGraph(graph, along),
+      ),
+    },
+  }
+  const mode = full.layout.mode ?? GRAPH_DEFAULTS.layout.mode
   const boxes = BOX_MODES.some(m => m === mode)
   const region = full.data?.region ? parseRegion(full.data.region) : undefined
   const context: Context = {

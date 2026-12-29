@@ -50,7 +50,7 @@ const engine: LayoutEngine = async request => {
 }
 
 const settings: EngineSettings = {
-  layout: { quality: 1, linear: false, spread: 'auto' },
+  layout: { engine: 'fmmm', quality: 1, linear: false, spread: 'auto' },
 }
 
 const length = (points: NodeSegment[]) =>

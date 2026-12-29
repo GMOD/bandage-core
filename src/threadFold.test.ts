@@ -828,6 +828,7 @@ test('legend.compact is off by default, and on lays the figure key in two lines'
   const svg = (compact?: boolean) =>
     figureSvg(graph, layout, {
       spec: {
+        layout: { engine: 'fmmm' },
         walks,
         labels: { shares: { show: true }, reference: { value: 'chr' } },
         width: 2000,

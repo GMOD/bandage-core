@@ -19,11 +19,14 @@ export const PLAIN_SPEC: GraphSpec = {
 }
 
 // A spec resolved on the graph a test draws, PLAIN_SPEC's parts where it
-// states none of its own, with the walks a host picked on a folded graph
+// states none of its own, with the walks a host picked on a folded graph. The
+// engine is FMMM where a test states none, so a lane read backwards carries
+// heads and takes no step
 export const drawnSpec = (graph: Graph, spec: GraphSpec = {}, picks?: Picks) =>
   resolvedSpecOf(
     {
       ...spec,
+      layout: { engine: 'fmmm', ...spec.layout },
       nodes: {
         encoding: { ...PLAIN_SPEC.nodes?.encoding, ...spec.nodes?.encoding },
       },

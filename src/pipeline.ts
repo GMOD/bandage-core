@@ -150,7 +150,6 @@ export type EngineSettings = Pick<GraphSpec, 'layout' | 'deletions'>
  * @category Layouts
  */
 export const ENGINE_DEFAULTS = {
-  engine: 'fmmm',
   quality: 2,
   linear: false,
   spread: 'auto',
@@ -158,7 +157,6 @@ export const ENGINE_DEFAULTS = {
   separation: 1,
   deletions: true,
 } as const satisfies {
-  engine: LayoutEngineKind
   quality: LayoutQuality
   linear: boolean
   spread: BubbleSpread
@@ -167,14 +165,33 @@ export const ENGINE_DEFAULTS = {
   deletions: boolean
 }
 
+/**
+ * The force engine a graph is laid out by: the one stated, or where none is,
+ * stress, which holds the reference level, on a graph with a reference.
+ * Bandage's FMMM keeps a graph with none, and one whose reference passes a
+ * segment twice, as a syng graph's does: its loops are rings, which a level
+ * reference would press into one band (ADR-013)
+ *
+ * @category Layouts
+ */
+export const layoutEngineOf = (
+  layout: { engine?: LayoutEngineKind } | undefined,
+  graph: Graph,
+): LayoutEngineKind =>
+  layout?.engine === 'stress' || layout?.engine === 'fmmm'
+    ? layout.engine
+    : graph.nodes.some(isBackbone) && !rereadsReference(graph)
+      ? 'stress'
+      : 'fmmm'
+
 // Settings from a partial set, which is what a figure spec and a host's own
 // settings both are. An explicit `undefined` reads as absent, so spreading a
-// spec in cannot turn a default off, and an engine no build has reads as the
-// default, so the seeds, the cache key and the run agree on which engine.
-export function engineSettingsOf(s: EngineSettings = {}) {
+// spec in cannot turn a default off, and an engine left out, or one no build
+// has, is the graph's, so the seeds, the cache key and the run agree on which.
+export function engineSettingsOf(s: EngineSettings, graph: Graph) {
   const layout = s.layout ?? {}
   return {
-    engine: layout.engine === 'stress' ? layout.engine : ENGINE_DEFAULTS.engine,
+    engine: layoutEngineOf(layout, graph),
     quality: layout.quality ?? ENGINE_DEFAULTS.quality,
     linear: layout.linear ?? ENGINE_DEFAULTS.linear,
     spread: layout.spread ?? ENGINE_DEFAULTS.spread,
@@ -201,7 +218,7 @@ export function engineRequest(
   fit?: FitSize,
 ): EngineRequest {
   const anchored = graph.nodes.some(isBackbone)
-  const s = engineSettingsOf(settings)
+  const s = engineSettingsOf(settings, graph)
   const canonical = {
     ...graph,
     nodes: canonicalNodeOrder(graph.nodes),
@@ -260,7 +277,7 @@ export function engineKey(
   settings: EngineSettings,
   fit?: FitSize,
 ) {
-  const s = engineSettingsOf(settings)
+  const s = engineSettingsOf(settings, graph)
   const anchored = graph.nodes.some(isBackbone)
   const { width, height } = fitOrAssumed(fit)
   return [
@@ -315,9 +332,9 @@ function layoutRuns(graph: Graph, drawDeletions: boolean) {
 }
 
 /**
- * Bandage's force-directed layout as the spec's `layout` and `deletions` ask,
- * or with `layout: { engine: 'stress' }` a stress layout that keeps the
- * reference in a straight line. `fit` is the pane size the drawing will be
+ * A force-directed layout as the spec's `layout` and `deletions` ask, by the
+ * engine `layoutEngineOf` names: stress, which keeps the reference in a straight
+ * line, or Bandage's FMMM. `fit` is the pane size the drawing will be
  * fitted to
  *
  * The engine lays out the runs, not the nodes: a base-level cut is thousands of
@@ -338,10 +355,15 @@ function layoutRuns(graph: Graph, drawDeletions: boolean) {
  */
 export async function forceLayout(
   given: Graph,
-  settings: EngineSettings,
+  asked: EngineSettings,
   engine: LayoutEngine,
   fit?: FitSize,
 ) {
+  // decided on the graph given, before its runs are merged and routed
+  const settings = {
+    ...asked,
+    layout: { ...asked.layout, engine: layoutEngineOf(asked.layout, given) },
+  }
   const { graph, edgeAt } = withoutOpenSkips(given)
   if (graph === given) {
     return placedByForce(given, settings, engine, fit)
@@ -388,7 +410,7 @@ async function placedByForce(
   fit?: FitSize,
 ): Promise<{ result: LayoutResult; duration: number }> {
   const sized = fitOrAssumed(fit)
-  const s = engineSettingsOf(settings)
+  const s = engineSettingsOf(settings, given)
   const spread = spreadFor(s.spread)
   // A cut with walk-event marks draws its reference as the cut they were
   // drawn on draws it, so the marks move no stretch of the reference they

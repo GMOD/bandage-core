@@ -196,19 +196,19 @@ test('only a graph with no reference asks FMMM for iterations scaled to it', () 
   expect(iterations(anchored)).toBeUndefined()
 })
 
-test('an engine no build has is the default engine to the seeds, the request and the cache key alike', () => {
+test("an engine no build has is the graph's own to the seeds, the request and the cache key alike", () => {
   const written = JSON.parse(
     '{ "layout": { "engine": "Stress" } }',
   ) as EngineSettings
-  expect(engineSettingsOf(written).engine).toBe('fmmm')
+  expect(engineSettingsOf(written, anchored).engine).toBe('stress')
   const request = (settings: EngineSettings) =>
     engineRequest(anchored, layoutScaling(anchored), settings)
-  const fmmm: EngineSettings = { layout: { ...engine.layout, engine: 'fmmm' } }
+  const own: EngineSettings = { layout: { ...engine.layout, engine: 'stress' } }
   const unknown: EngineSettings = {
     layout: { ...engine.layout, ...written.layout },
   }
-  expect(request(unknown)).toEqual(request(fmmm))
-  expect(engineKey(anchored, unknown)).toBe(engineKey(anchored, fmmm))
+  expect(request(unknown)).toEqual(request(own))
+  expect(engineKey(anchored, unknown)).toBe(engineKey(anchored, own))
 })
 
 // Seeded at drawn length, FMMM bent the 571 bp gap's reference into waves
@@ -778,7 +778,7 @@ test("under compress a 1 bp node in a run of a loop takes its drawn length's sha
   const g = ledByOneBp()
   const { result } = await forceLayout(
     g,
-    { layout: { spread: 'compress' } },
+    { layout: { engine: 'fmmm', spread: 'compress' } },
     layoutEngine,
   )
   const drawn = (id: string) => arcLength(result.nodePositions[id])
