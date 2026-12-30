@@ -15,6 +15,19 @@ export const TRACK_FLOOR_PX = 280
 export interface FitSize {
   width: number
   height: number
+  ruler?: Ruler
+  // the px a unit of the layout is drawn at, once a ruler has set it
+  pxPerUnit?: number
+}
+
+// The scale a host draws the reference on, each base at its bp: the px a bp, the
+// stretch of the reference the drawing is for, and how many px of height it has
+// for it
+export interface Ruler {
+  start: number
+  end: number
+  pxPerBp: number
+  heightPx: number
 }
 
 export const ASSUMED_FIT: FitSize = {

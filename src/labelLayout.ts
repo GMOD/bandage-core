@@ -150,6 +150,9 @@ const LEADER_GRAZE_PX = 2
 const LEADER_INSET_PX = 4
 // a gene's name drops a row or two rather than vanish under a bubble's
 const GENE_STACK = 2
+// how many rows off a name on a loop, which has other loops about it, may stand
+// where it finds no place nearer
+const LOOP_GENE_REACH = 7
 // structural variants inside one array sit side by side at a zoom that shows
 // the array, and each name is worth a row of its own
 const BUBBLE_STACK = 3
@@ -487,6 +490,7 @@ export function geneLabelCandidates(
         flipY: y - contigThickness - GENE_PIN_DROP_PX + LABEL_PX,
         text,
         stack: GENE_STACK,
+        ...(pin.onSite ? { reach: LOOP_GENE_REACH } : {}),
         slide: labelWidth(text) / 2,
         gap: NAME_GAP_PX,
         nearest: { x, y },
@@ -1216,13 +1220,16 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
         .sort(lengthRank)
         .map(({ c }) => c)
     : []
+  const loopLengths = new Set(loopCandidates)
   const withRoom = (candidates: SizeLabelCandidate[]) =>
     labelsWithRoom(
       candidates,
       {
         at: c => c.middle,
         room: c => c.room,
-        kept: () => false,
+        // two loops, one round the other, have their middles together and room
+        // for their lengths apart
+        kept: c => loopLengths.has(c),
         lanes: LENGTH_LANES,
         parted: lengthsParted(m.axisScale),
       },

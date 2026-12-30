@@ -48,6 +48,8 @@ export interface LabelCandidate<T> {
   leader?: (x: number, y: number) => Leader
   // true: the label stands within its stack's reach of `nearest` or nowhere
   near?: boolean
+  // how many rows that reach is, where not as many as its stack's
+  reach?: number
   // the label's width for a text, labelWidth's unless its chip is drawn
   // otherwise
   width?: (text: string) => number
@@ -423,9 +425,13 @@ export function placeLabels<T>(
 // How far from `nearest` the label's own stack reaches, within which a spot
 // is beside the label's pin rather than apart from it
 const stackReach = (
-  c: Pick<LabelCandidate<unknown>, 'y' | 'stack' | 'slide'>,
+  c: Pick<LabelCandidate<unknown>, 'y' | 'stack' | 'reach' | 'slide'>,
   from: { y: number },
-) => Math.hypot(c.slide ?? 0, Math.abs(c.y - from.y) + (c.stack ?? 0) * ROW_PX)
+) =>
+  Math.hypot(
+    c.slide ?? 0,
+    Math.abs(c.y - from.y) + (c.reach ?? c.stack ?? 0) * ROW_PX,
+  )
 
 interface Spot {
   x: number

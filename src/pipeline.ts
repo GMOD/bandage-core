@@ -32,13 +32,10 @@ import {
 } from './layout/keptCapsules'
 import { loopSeeds } from './layout/loopSeeds'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
+import { atTheirBases, onRuler } from './layout/onRuler'
 import { archedOpenSkips, withoutOpenSkips } from './layout/openSkips'
 import { orientToReference } from './layout/orientToReference'
-import {
-  clearOfReference,
-  clearancePx,
-  fitScale,
-} from './layout/referenceClearance'
+import { clearOfReference, clearancePx } from './layout/referenceClearance'
 import {
   FMMM_SEED_STRETCH,
   rereadsReference,
@@ -63,7 +60,7 @@ import type { BubbleSpread } from './bubbleSpreads'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { BandageScaleOpts, LayoutScaling } from './layout/drawnScale'
-import type { FitSize } from './layout/fitAssumptions'
+import type { FitSize, Ruler } from './layout/fitAssumptions'
 import type { KeptAllele } from './layout/keptArches'
 import type { LayoutNode } from './layout/referenceSeeds'
 import type { PaddedFoot } from './layout/replacementFeet'
@@ -72,6 +69,7 @@ import type { LayoutEngineKind } from './layoutEngines'
 import type { LayoutQuality } from './layoutQualities'
 import type { ReferenceSpan } from './referenceSpan'
 import type { Graph, GraphNode, LayoutResult, NodeSegment } from './types'
+import type { StressPane } from '@jbrowse/graph-stress-layout'
 
 // The graph a view draws, from GFA text to layouts, with no host in it: the
 // GraphGenomeView model and a standalone page both drive this.
@@ -133,7 +131,13 @@ export function loadGraph(
 // the engine reads as where its chain starts (referenceSeeds.ts).
 export interface EngineRequest {
   graph: { nodes: LayoutNode[]; edges: Graph['edges'] }
-  options: BandageScaleOpts & { fitWidth?: number } & Record<string, unknown>
+  options: BandageScaleOpts & {
+    fitWidth?: number
+    // what the stress engine lays an anchored graph out for
+    pane?: StressPane
+    loopsToScale?: boolean
+    unitsPerBase?: number
+  } & Record<string, unknown>
 }
 
 export type LayoutEngine = (
@@ -208,10 +212,8 @@ export function engineSettingsOf(s: EngineSettings, graph: Graph) {
 // The stress engine keeps a line clear of the reference by 0.8 of a lane gap and
 // of another line by 0.7
 const LANES_PER_CLEARANCE = 1.5
-
-// how much smaller than the reference alone a drawing is fitted before its lines
-// are spaced again for it
-const REFITTED_FROM = 1.2
+// room between two loops for the exons outlined on them
+const LEAST_LANE_PX = 14
 
 // the engine's own gap between components, which `componentSeparation` scales
 const COMPONENT_SEPARATION = 15
@@ -228,8 +230,6 @@ export function engineRequest(
   scaling: LayoutScaling,
   settings: EngineSettings,
   fit?: FitSize,
-  // how far apart the stress engine keeps two lines
-  laneGap?: number,
 ): EngineRequest {
   const anchored = graph.nodes.some(isBackbone)
   const s = engineSettingsOf(settings, graph)
@@ -271,7 +271,6 @@ export function engineRequest(
       componentSeparation: COMPONENT_SEPARATION * s.separation,
       ...(anchored ? { rotateComponents: false } : { iterations: 'scaled' }),
       engine: s.engine,
-      ...(laneGap === undefined ? {} : { laneGap }),
       // what twoScaleLayout reads a piece's px against. A reference that reads
       // a segment twice is a ring, which FMMM draws alike at every seed whole
       // and not without its small pieces: C4's tail fell inside its ring
@@ -294,18 +293,21 @@ export function engineKey(
 ) {
   const s = engineSettingsOf(settings, graph)
   const anchored = graph.nodes.some(isBackbone)
-  const { width, height } = fitOrAssumed(fit)
+  const { width, height, ruler } = fitOrAssumed(fit)
   return [
     ...Object.values(s),
     anchored,
     graph.referencePath ?? '',
     ...(s.engine === 'stress' || anchored
-      ? [width, height]
+      ? [width, height, ...(s.engine === 'stress' ? rulerKey(ruler) : [])]
       : isProportional(spreadFor(s.spread).law)
         ? []
         : [width]),
   ].join('|')
 }
+
+const rulerKey = (ruler: Ruler | undefined) =>
+  ruler ? [ruler.start, ruler.end, ruler.pxPerBp, ruler.heightPx] : []
 
 // A graph as forceLayout lays it out: its nodes in one order whatever the
 // file's, each of the bp it draws at (drawnBpOf). Labels and hovers read the
@@ -405,12 +407,13 @@ export async function forceLayout(
       ...result,
       nodePositions: {
         ...result.nodePositions,
-        ...archedOpenSkips(
-          given,
-          result.nodePositions,
-          routes,
-          fitOrAssumed(fit),
-        ),
+        ...archedOpenSkips(given, result.nodePositions, routes, {
+          ...fitOrAssumed(fit),
+          pxPerUnit:
+            result.ruled && fit?.ruler
+              ? fit.ruler.pxPerBp / result.ruled.unit
+              : undefined,
+        }),
       },
       ...(result.deletionRoutes ? { deletionRoutes: routes } : {}),
     },
@@ -418,22 +421,14 @@ export async function forceLayout(
   }
 }
 
-// A drawing laid out for the scale it is fitted at: once at `perPx`, which the
-// reference alone would be fitted at, and again where its loops reach so deep
-// that the pane's height sets a smaller one, at which its lines lay on each other
-async function runToFit(
-  runAt: (perPx: number) => ReturnType<LayoutEngine>,
-  perPx: number,
-  fit: FitSize,
-) {
-  const first = await runAt(perPx)
-  const drawn = 1 / fitScale(layoutExtent(first.result.nodePositions), fit)
-  if (drawn < REFITTED_FROM * perPx) {
-    return first
-  }
-  const again = await runAt(drawn)
-  return { ...again, duration: first.duration + again.duration }
-}
+// How near its points the engine lays a line on a ruler, and how far one node
+// ends from the next
+const pxOf = (pxPerUnit: number) => ({
+  nodeSegmentLength: RULED_STEP_PX / pxPerUnit,
+  edgeLength: RULED_LINK_PX / pxPerUnit,
+})
+const RULED_STEP_PX = 6
+const RULED_LINK_PX = 2
 
 async function placedByForce(
   given: Graph,
@@ -441,7 +436,7 @@ async function placedByForce(
   engine: LayoutEngine,
   fit?: FitSize,
 ): Promise<{ result: LayoutResult; duration: number }> {
-  const sized = fitOrAssumed(fit)
+  const fitted = fitOrAssumed(fit)
   const s = engineSettingsOf(settings, given)
   const spread = spreadFor(s.spread)
   // A cut with walk-event marks draws its reference as the cut they were
@@ -459,7 +454,7 @@ async function placedByForce(
   const graph = asLaidOut(given)
   const { shown, apart, deletions, routedWith } = layoutRuns(graph, s.deletions)
   const unpadded = routedWith([])
-  const kept = isPicked(given) ? keptLoopFloor(sized) : 0
+  const kept = isPicked(given) ? keptLoopFloor(fitted) : 0
   // what each kept site is drawn as, decided once at the scale the host will
   // draw the cut (keptPlan)
   // each node drawn along at least the engine's floor, as the layout will draw
@@ -474,7 +469,7 @@ async function placedByForce(
       ? (drawnNodeLength(base, node.length) * pxPerBp * 1_000_000) /
         base.nodeLengthPerMegabase
       : node.length * pxPerBp
-  const plan = kept > 0 ? keptPlan(graph, sized, nodePx) : undefined
+  const plan = kept > 0 ? keptPlan(graph, fitted, nodePx) : undefined
   const runOf = new Map(
     [...unpadded.merged.runs].flatMap(([run, members]) =>
       members.map((member): [string, string] => [member, run]),
@@ -484,12 +479,12 @@ async function placedByForce(
     [...(plan?.capsules ?? [])].map(([id, px]) => [runOf.get(id) ?? id, px]),
   )
   const plainFloor = plan
-    ? keptPlainFloor(graph, unpadded.runs.nodes.length, base, runOf, sized)
+    ? keptPlainFloor(graph, unpadded.runs.nodes.length, base, runOf, fitted)
     : undefined
   const scaledAs = layoutScaling(
     unpadded.runs,
     spread,
-    loopFloor(sized),
+    loopFloor(fitted),
     perMegabase,
     kept,
     capsuleRuns,
@@ -535,7 +530,7 @@ async function placedByForce(
       : layoutScaling(
           runs,
           spread,
-          loopFloor(sized),
+          loopFloor(fitted),
           perMegabase,
           kept,
           capsuleRuns,
@@ -548,45 +543,66 @@ async function placedByForce(
       0,
     )
   const backbone = engineScaling.nodes.filter(isBackbone)
-  const scaledRuns = {
-    ...engineScaling,
-    nodes: [
-      ...engineScaling.nodes,
-      ...routeNodes(
-        graph,
-        deletions,
-        routed.routes,
-        drawnOf,
-        engineScaling.opts,
-        drawnTotal(engineScaling.nodes),
-        drawnTotal(backbone),
-        feet,
-        kept * KEPT_SKIP_PX * drawnTotal(backbone),
-      ),
-    ],
-  }
-  // `perPx` is the drawn units a px at the fit is, by which the stress engine
-  // keeps its lines apart
-  const runAt = (perPx?: number) =>
-    engine(
-      engineRequest(
-        merged.graph,
-        scaledRuns,
-        settings,
-        sized,
-        perPx && clearancePx(graph) * LANES_PER_CLEARANCE * perPx,
-      ),
-    )
-  const { result, duration } =
+  const request = engineRequest(
+    merged.graph,
+    {
+      ...engineScaling,
+      nodes: [
+        ...engineScaling.nodes,
+        ...routeNodes(
+          graph,
+          deletions,
+          routed.routes,
+          drawnOf,
+          engineScaling.opts,
+          drawnTotal(engineScaling.nodes),
+          drawnTotal(backbone),
+          feet,
+          kept * KEPT_SKIP_PX * drawnTotal(backbone),
+        ),
+      ],
+    },
+    settings,
+    fitted,
+  )
+  const ruled =
+    s.engine === 'stress' && fitted.ruler
+      ? onRuler(graph, runs.nodes, fitted.ruler)
+      : undefined
+  const sized: FitSize = ruled
+    ? { ...fitted, pxPerUnit: fitted.ruler!.pxPerBp / ruled.unit }
+    : fitted
+  const { result, duration } = await engine(
     s.engine === 'stress' && backbone.length > 0
-      ? await runToFit(
-          runAt,
-          (drawnTotal(backbone) +
-            engineScaling.opts.edgeLength * backbone.length) /
-            fitRoom(sized).width,
-          sized,
-        )
-      : await runAt()
+      ? {
+          graph: {
+            ...request.graph,
+            nodes: atTheirBases(request.graph.nodes, runs.nodes, ruled),
+          },
+          options: {
+            ...request.options,
+            pane: {
+              ...fitRoom(sized),
+              ...(ruled
+                ? {
+                    height: fitted.ruler!.heightPx,
+                    unitsPerPx: 1 / sized.pxPerUnit!,
+                  }
+                : {}),
+              lanePx: Math.max(
+                LEAST_LANE_PX,
+                clearancePx(graph) * LANES_PER_CLEARANCE,
+              ),
+            },
+            loopsToScale:
+              isProportional(spread.law) && spread.minNodeLength === 0,
+            ...(ruled
+              ? { unitsPerBase: ruled.unit, ...pxOf(sized.pxPerUnit!) }
+              : {}),
+          },
+        }
+      : request,
+  )
   const scaling = layoutScaling(graph, spread, 0, perMegabase)
   const drawn = new Map(
     scaling.nodes.map(n => [n.id, drawnNodeLength(scaling.opts, n.length)]),
@@ -597,7 +613,11 @@ async function placedByForce(
       smoothChain(line),
     ]),
   )
-  const positions = splitRuns(smoothed, merged.runs, id => drawn.get(id) ?? 0)
+  const positions = splitRuns(
+    smoothed,
+    merged.runs,
+    id => ruled?.lengths.get(id) ?? drawn.get(id) ?? 0,
+  )
   const referenceStraight = s.engine === 'stress'
   const routedPositions = takeRoutes(
     graph.nodes.some(isBackbone)
@@ -646,7 +666,11 @@ async function placedByForce(
   // allele under half what it bypasses, draw as open arches (keptArches)
   const alleles = keptAlleles(graph, feet)
   const perPx =
-    referenceStraight && kept > 0 ? keptPerPx(graph, cleared, sized) : undefined
+    referenceStraight && kept > 0
+      ? sized.pxPerUnit === undefined
+        ? keptPerPx(graph, cleared, sized)
+        : 1 / sized.pxPerUnit
+      : undefined
   // what the render-time collapse folds is read at the reference's px a bp
   // as drawn, which the layout knows only now: a site it would hide at that
   // scale, which the plan left as laid out at the view's, is a capsule or
@@ -698,6 +722,7 @@ async function placedByForce(
       ...result,
       nodePositions,
       stranded: true,
+      ...(ruled ? { ruled: { origin: ruled.origin, unit: ruled.unit } } : {}),
       ...(isProportional(spread.law) ? {} : { compressed: true }),
       ...(tails.size > 0
         ? {

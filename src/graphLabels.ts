@@ -453,9 +453,13 @@ function lengthsWithShares(
 
 // Where along its node or loop a length may stand, each sixteenth, nearest
 // the middle first
-const LENGTH_SPOTS = Array.from({ length: 15 }, (_, k) => (k + 1) / 16).sort(
-  (a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5) || a - b,
-)
+const spotsAlong = (n: number) =>
+  Array.from({ length: n - 1 }, (_, k) => (k + 1) / n).sort(
+    (a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5) || a - b,
+  )
+const LENGTH_SPOTS = spotsAlong(16)
+// closer along a loop, which has the exons on it and the loops about it to miss
+const LOOP_SPOTS = spotsAlong(48)
 
 export type NodeKinds = ReadonlyMap<
   string,
@@ -1178,7 +1182,7 @@ export function loopLabelCandidates({
             ? [text]
             : [`${text} · ${named}`, text]
     const halfW = minOf(written.map(labelHalfWidth))
-    const spots = LENGTH_SPOTS.map(fraction =>
+    const spots = LOOP_SPOTS.map(fraction =>
       screen(polylinePointAt(line, fraction)),
     ).filter(p => onPane(p, pane))
     const [middle] = spots

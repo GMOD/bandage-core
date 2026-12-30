@@ -68,6 +68,9 @@ export function clearancePx(graph: Graph) {
 }
 
 export function fitScale(extent: Extent, fit: FitSize) {
+  if (fit.pxPerUnit !== undefined) {
+    return fit.pxPerUnit
+  }
   const room = fitRoom(fit)
   const w = extent.maxX - extent.minX
   const h = extent.maxY - extent.minY

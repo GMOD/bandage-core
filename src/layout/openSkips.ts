@@ -2,7 +2,7 @@ import { isBackbone, isWindowExit } from '../anchoredNodes'
 import { compareIds } from '../util/canonicalOrder'
 import { strandSides } from '../util/geometry'
 import { weakMemo } from '../util/weakMemo'
-import { fitRoom } from './fitAssumptions'
+import { fitScale } from './referenceClearance'
 import { ROW_HEIGHT_PX } from './rowSpacing'
 
 import type { AnchoredNode } from '../anchoredNodes'
@@ -298,10 +298,7 @@ export function archedOpenSkips(
     maxX = Math.max(maxX, x)
     maxY = Math.max(maxY, y)
   }
-  const room = fitRoom(fit)
-  const px =
-    1 /
-    Math.min(room.width / (maxX - minX || 1), room.height / (maxY - minY || 1))
+  const px = 1 / fitScale({ minX, minY, maxX, maxY }, fit)
   for (const towards of ['start', 'end'] as const) {
     const side = shortestFirst(skips.filter(s => s.towards === towards))
     const step = stepPx(side.length) * px

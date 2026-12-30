@@ -497,6 +497,9 @@ export interface LayoutResult {
   // The tube map's shapes, which TubeMapOverlay draws in place of the canvas's
   // nodes and edges.
   tubeMap?: TubeMapDrawing
+  // How a level layout asked for on a host's ruler reads x: `unit` layout units a
+  // bp, from bp `origin` at 0
+  ruled?: { origin: number; unit: number }
   // Where a force layout ran each deletion edge, by edge index
   deletionRoutes?: Record<number, NodeSegment[]>
   // On a cut whose fold kept sites (Graph.variantFold), what the layout drew
