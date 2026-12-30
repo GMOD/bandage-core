@@ -287,7 +287,7 @@ interface Piece {
   end: number
 }
 
-// Where a piece of a backbone node clipToWindow cut back lies in full: the
+// Where a piece of a backbone node cutAtRegion cut back lies in full: the
 // piece at a clipped end reaches as far as the node does, and a piece the
 // clip left whole has none
 function piecesClipped(
@@ -394,7 +394,7 @@ function snappedEnds(
  * or a node of its own sequence between them. An end within `snapBp` of a
  * node's end, or of another end, is drawn there, the mark keeping its own
  * breakpoints. A mark whose end lies on no backbone node of `events.refName`
- * is not drawn; a node clipToWindow cut back keeps where it lies in full on
+ * is not drawn; a node cutAtRegion cut back keeps where it lies in full on
  * the pieces at its clipped ends. Its nodes and links carry `walkEvent`.
  * Where no mark is drawn the graph is returned as it was
  *

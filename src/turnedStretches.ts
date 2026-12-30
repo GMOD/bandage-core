@@ -266,6 +266,9 @@ export interface TurnedStretch {
   // of those, the ones that also skip reference beside the stretch, and what,
   // up to the stretch's start or on from its end
   skips: { ei: number; start: number; end: number }[]
+  // what a link the drawing's edge cut states of it (GraphEdge.turned)
+  haplotypes?: number
+  unmeasured?: true
 }
 
 // A link that turns strand on the reference, or that joins a stretch a fold
@@ -587,6 +590,10 @@ function statedStretches(graph: WalkedGraph, turns: readonly Turn[]) {
       skips: links.flatMap(({ ei, turned: { skips } }) =>
         skips ? [{ ei, ...skips }] : [],
       ),
+      ...(turned.haplotypes === undefined
+        ? {}
+        : { haplotypes: turned.haplotypes }),
+      ...(turned.unmeasured ? { unmeasured: true as const } : {}),
     }
   })
 }
@@ -712,8 +719,10 @@ export function stretchLengths(graph: WalkedGraph) {
       [...byRef].flatMap(([refName, stretches]) => {
         const walks = walkReader(graph, refName)
         return stretches
-          .filter(
-            ({ start, end }) => walks?.whole({ lo: start, hi: end }) ?? true,
+          .filter(({ start, end, haplotypes, unmeasured }) =>
+            haplotypes === undefined
+              ? (walks?.whole({ lo: start, hi: end }) ?? true)
+              : !unmeasured,
           )
           .flatMap(({ start, end, links }) =>
             links.map(link => [link, end - start] as const),
@@ -734,7 +743,11 @@ export function backwardsReaders(graph: WalkedGraph) {
     const against = walksAgainstReference(graph)
     const nodes = graph.nodes.filter(isLoadedBackbone)
     return new Map(
-      turnedStretches(graph).flatMap(({ refName, start, end, links }) => {
+      turnedStretches(graph).flatMap(({ haplotypes, ...stretch }) => {
+        const { refName, start, end, links } = stretch
+        if (haplotypes !== undefined) {
+          return links.map(link => [link, haplotypes] as const)
+        }
         const backwards = new Map<string, number>()
         for (const { id, stable, length } of nodes) {
           const bp =

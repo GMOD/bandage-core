@@ -185,6 +185,27 @@ reference outside the region, or the reference itself where the file holds more
 of it. Other line ends just stop. `ends: { show: false }` in the spec turns the
 tips off.
 
+## The edge of the region
+
+A drawing ends where its haplotypes were all read. A walk file is read for the
+region with 1 kb past each end, and a haplotype that turns out of it is followed
+further: at RHD nine of 464 are read 16 kb past the rest. None of that is drawn,
+since the reference there would look as if nearly everyone lacked it. A graph
+without walks ends at `data.region` itself. `data.context` states the bp to keep
+past each end.
+
+What goes on past the edge says so:
+
+- A skip with one end outside rises from the end inside and never comes down.
+  Its label gives all it skips, `skips 86 kb`
+- An allele with one end outside ends in the open tip. One too small to draw is
+  the skip it leaves
+- An inversion's arrow runs on past the end of the reference
+
+Inside the edge every node keeps its length, its place and its counts
+(`cutAtRegion`,
+[ADR-014](../agent-docs/architecture-decision-records/adr-014-a-drawing-ends-where-its-haplotypes-were-read.md)).
+
 ## What the haplotypes have (`haplotypeStructures`)
 
 Every other drawing here shows a graph. This one shows what the haplotypes of a

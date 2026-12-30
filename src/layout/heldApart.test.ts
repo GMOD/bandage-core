@@ -2,8 +2,8 @@ import { loadFmmm } from '@jbrowse/graph-fmmm-layout'
 
 import { gfaGraph } from '../gfa/gfaTables'
 import { forceLayout } from '../pipeline'
+import { cutAtRegion } from '../regionEdge'
 import { heldApart, heldArches } from './heldApart'
-import { clipToWindow } from './trimToWindow'
 
 import type { EngineSettings, LayoutEngine } from '../pipeline'
 
@@ -128,7 +128,7 @@ test("a clipped cut is measured at its segments' full extent, so reference clipp
       'L\tC\t+\tD\t+\t0M',
     ].join('\n'),
   )
-  const clipped = clipToWindow(contiguous, { start: 6000, end: 14000 }, 50)
+  const clipped = cutAtRegion(contiguous, { start: 6000, end: 14000 })
   expect(heldApart(clipped).pieces.size).toBe(0)
 })
 

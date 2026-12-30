@@ -2,12 +2,15 @@ import { backboneSpan, isBackbone } from './anchoredNodes'
 import { FOLD_PX, THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 import { parseRegion } from './gbzCut'
 import { linkKey } from './gfa/linkKey'
+import { NODE_PX } from './grammar/channels'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
 import { BOX_MODES } from './grammar/spec'
 import { mergeRuns } from './layout/mergeRuns'
+import { smallSitePx } from './levelOfDetail'
 import { pathOrigin } from './pathAnchoring'
 import { PathVisits, PathVisitsBuilder } from './pathVisits'
 import { withSwapsShared, withWalkedSwaps } from './rearrangements'
+import { cutAtRegion } from './regionEdge'
 import { siteEncodingOf } from './siteEncoding'
 import { stepVisits } from './stepVisits'
 import { specTubeMapFold } from './tubeMap/fold'
@@ -36,11 +39,20 @@ function unregionedSpan(graph: Graph) {
     : graph.nodes.reduce((bp, n) => bp + n.length, 0)
 }
 
-export function autoFoldBp(graph: Graph, spec: GraphSpec) {
+function spanBp(graph: Graph, spec: GraphSpec) {
   const region = spec.data?.region ? parseRegion(spec.data.region) : undefined
-  const span = region ? region.end - region.start : unregionedSpan(graph)
-  return Math.round((FOLD_PX * span) / (spec.width ?? GRAPH_DEFAULTS.width))
+  return region ? region.end - region.start : unregionedSpan(graph)
 }
+
+export const autoFoldBp = (graph: Graph, spec: GraphSpec) =>
+  Math.round(
+    (FOLD_PX * spanBp(graph, spec)) / (spec.width ?? GRAPH_DEFAULTS.width),
+  )
+
+// The size of a site drawn too small to show at the spec's width
+const smallSiteBp = (graph: Graph, spec: GraphSpec) =>
+  (smallSitePx(NODE_PX) * spanBp(graph, spec)) /
+  (spec.width ?? GRAPH_DEFAULTS.width)
 
 const walksStayUnfolded = (graph: Graph, threshold: number) =>
   threshold < THREAD_FOLD_MIN_BP &&
@@ -58,7 +70,7 @@ function folded(graph: Graph, spec: GraphSpec, step: FoldStep) {
   const cut = drawsBoxes(spec)
     ? undefined
     : foldedCut(graph, graph.reads ? 0 : threshold, {
-        region: spec.data?.region ? parseRegion(spec.data.region) : undefined,
+        region: drawnRegion(spec),
         sites: step.sites,
         encoding: siteEncodingOf(spec.sites?.encoding),
       })
@@ -584,6 +596,19 @@ function turnedVisitStarts(
   return start
 }
 
+// The region a spec asks for, with the bp it states to keep past each end
+function drawnRegion({ data }: GraphSpec) {
+  const region = data?.region ? parseRegion(data.region) : undefined
+  const context = data?.context ?? 0
+  return (
+    region && {
+      ...region,
+      start: region.start - context,
+      end: region.end + context,
+    }
+  )
+}
+
 const drawsBoxes = (spec: GraphSpec) =>
   BOX_MODES.some(mode => mode === spec.layout?.mode)
 
@@ -618,9 +643,16 @@ const stepOf = (graph: Graph, spec: GraphSpec, step: TransformStep) =>
  */
 export function transformedGraph(graph: Graph, spec: GraphSpec) {
   const steps = spec.transform ?? []
+  // a fold reads the cut whole and ends its own drawing at the edge
+  const read =
+    drawsBoxes(spec) || steps.some(step => step.type === 'fold')
+      ? graph
+      : cutAtRegion(graph, drawnRegion(spec), {
+          smallBp: smallSiteBp(graph, spec),
+        })
   const drawn = steps.reduce<Graph>(
     (before, step) => stepOf(before, spec, step),
-    graph,
+    read,
   )
   // a drop of strand has marked them already: after it, an inversion of two
   // blocks is read as their swap

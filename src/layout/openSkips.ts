@@ -118,9 +118,10 @@ interface Point {
   y: number
 }
 
-// Two on one side stand this far apart, and all of them within MOST_RISE_PX of
-// the lowest however many there are
-const APART_PX = 14
+// Two on one side stand this far apart, a label's height and room about it, so
+// the name over one is not level with the next, and all of them within
+// MOST_RISE_PX of the lowest however many there are
+const APART_PX = 26
 const MOST_RISE_PX = 56
 
 const stepPx = (count: number) =>
@@ -332,19 +333,32 @@ export function archedOpenSkips(
           u: (p.x - foot.x) * along.x + (p.y - foot.y) * along.y,
           v: (p.x - foot.x) * off.x + (p.y - foot.y) * off.y,
         })
+        // one that starts just past this one's tip would read as more of it
+        const beside = placed.flat().flatMap(p => {
+          const { u, v } = local(p)
+          return u > 0 && u < length + RISE_PX * px && v > 0
+            ? [{ u: Math.min(u, length * 0.999), v: v + step }]
+            : []
+        })
         const clearOf = [
-          ...over.map(local).map(p => ({ ...p, v: p.v + CLEAR_PX * px })),
-          ...placed
-            .flat()
+          ...over
             .map(local)
-            .map(p => ({ ...p, v: p.v + step })),
-        ].filter(p => p.u > 0 && p.u < length && p.v > 0)
-        const top = clearOf.reduce((most, p) => Math.max(most, p.v), 0)
-        const least = CLEAR_PX * px
+            .map(p => ({ ...p, v: p.v + CLEAR_PX * px }))
+            .filter(p => p.u > 0 && p.u < length && p.v > 0),
+          ...beside,
+        ]
+        const end = (points: readonly { v: number }[]) =>
+          Math.max(
+            CLEAR_PX * px,
+            Math.min(
+              points.reduce((most, p) => Math.max(most, p.v), 0),
+              END_PX * px,
+            ),
+          )
         const hull = hullOver([
-          { u: 0, v: least },
+          { u: 0, v: end(beside) },
           ...clearOf,
-          { u: length, v: Math.max(least, Math.min(top, END_PX * px)) },
+          { u: length, v: end(clearOf) },
         ])
         const rise = Math.min(RISE_PX * px, length / 3)
         const at = Array.from(
