@@ -195,6 +195,24 @@ test('nothing past the region, and the graph is handed back as it was', () => {
   expect(cutAtRegion(once, { start: 1500, end: 3500 })).toBe(once)
 })
 
+test('the edge is where the reference is stepped, wherever its walk says it starts', () => {
+  // the segments are tagged from 0, and the walk line counts from 700,000
+  const walked = (reference: string) =>
+    loadGraph(
+      [
+        ...row,
+        `W\tR\t0\tchr\t700000\t703000\t${reference}`,
+        'W\tA\t1\tchr\t0\t5000\t>a>b>c>d>e',
+      ]
+        .join('\n')
+        .replaceAll('SN:Z:chr\t', 'SN:Z:R#0#chr\t'),
+      't',
+    )
+  const whole = walked('>a>b>c>d>e')
+  expect(cutAtRegion(whole)).toBe(whole)
+  expect(names(cutAtRegion(walked('>a>b>c')))).toEqual(['a', 'b', 'c'])
+})
+
 test('an allele with an end past the edge has the tip there, and one all past it is left out', () => {
   const graph = cutAtRegion(
     toy(

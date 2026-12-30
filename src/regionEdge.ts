@@ -36,19 +36,20 @@ type Region = Span & { refName?: string }
 function drawnSpans(graph: Graph, region: Region | undefined) {
   const spans = new Map<string, Span>()
   if (graph.paths?.length) {
-    const lengthOf = new Map(graph.nodes.map(n => [n.id, n.length]))
-    for (const path of graph.paths) {
-      const walk = pathWalk(graph.pathVisits, path)
-      if (isReferenceWalk(graph, walk) && path.nodeIds.length > 0) {
-        const start = path.start ?? pathOrigin(path.name).start
-        const bp = path.nodeIds.reduce(
-          (sum, id) => sum + (lengthOf.get(id) ?? 0),
-          0,
+    const stepped = new Set(
+      graph.paths
+        .filter(path =>
+          isReferenceWalk(graph, pathWalk(graph.pathVisits, path)),
         )
-        const held = spans.get(walk)
-        spans.set(walk, {
+        .flatMap(path => path.nodeIds),
+    )
+    for (const node of graph.nodes) {
+      if (isBackbone(node) && stepped.has(node.id)) {
+        const { refName, start } = node.stable
+        const held = spans.get(refName)
+        spans.set(refName, {
           start: Math.min(held?.start ?? Infinity, start),
-          end: Math.max(held?.end ?? -Infinity, start + bp),
+          end: Math.max(held?.end ?? -Infinity, start + node.length),
         })
       }
     }
