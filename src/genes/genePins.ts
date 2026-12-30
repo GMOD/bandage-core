@@ -2,7 +2,7 @@ import { REFERENCE_RANK, isAnchored } from '../anchoredNodes'
 import { polylineSlice } from '../layout/mergeRuns'
 import { pathOrigin, pathWalk, stepsAlongContig } from '../pathAnchoring'
 import { ownStrand, svgPath } from '../util/geometry'
-import { pushAll, pushTo } from '../util/groups'
+import { groupBy, pushAll, pushTo } from '../util/groups'
 import { partitionPoint } from '../util/partitionPoint'
 
 import type { AnchoredNode } from '../anchoredNodes'
@@ -42,10 +42,9 @@ export interface GenePin {
   // the node's line, where a name whose pin the pane does not show finds the
   // nearest point of the gene it does
   body: { nodeId: string; from: number; to: number }[]
-  // where the name goes: the point at the gene's midpoint, or the nearest
-  // point inside the gene where the midpoint is not in the cut; on a gene the
-  // drawing holds only part of, the middle of its drawn exon nearest its
-  // midpoint; on a reference copy with no drawn node of its own, the middle of
+  // where the name goes: the middle of its drawn exon nearest its midpoint, of
+  // those no other gene has an exon over where it has one; with no exon drawn,
+  // the point of it nearest its midpoint; on a reference copy with no drawn node of its own, the middle of
   // the drawn node the reference walks most of it over
   at: NodeSegment
   // how much of the gene's span the drawing holds, so a label can say when a
@@ -144,7 +143,7 @@ function passesOf(graph: Graph, node: AnchoredNode) {
 function anchoredByRefName(graph: Graph) {
   const byRefName = new Map<string, RefNameNodes>()
   for (const node of graph.nodes) {
-    if (isAnchored(node) && !node.stable.startUnstated) {
+    if (isAnchored(node) && !node.stable.startUnstated && !node.pastEdge) {
       const { refName } = node.stable
       const entry =
         byRefName.get(refName) ??
@@ -262,15 +261,69 @@ export const GENE_WHOLE = 0.98
 export const partlyHeld = (pin: { covered: number }) =>
   pin.covered > 0 && pin.covered < GENE_WHOLE
 
+type Exon = GeneModel['exons'][number]
+
+const sharedCache = new WeakMap<readonly GeneModel[], ReadonlySet<Exon>>()
+
+// The exons some other of the genes has an exon over
+function sharedExons(genes: readonly GeneModel[]) {
+  const known = sharedCache.get(genes)
+  if (known) {
+    return known
+  }
+  const shared = new Set<Exon>()
+  const byRefName = groupBy(
+    genes.flatMap(gene => gene.exons.map(exon => ({ gene, exon }))),
+    ({ gene }) => gene.refName,
+  )
+  for (const placed of byRefName.values()) {
+    placed.sort((a, b) => a.exon.start - b.exon.start)
+    // the furthest end so far, and the furthest of any gene but that one's
+    let far: (typeof placed)[number] | undefined
+    let next: (typeof placed)[number] | undefined
+    for (const at of placed) {
+      const other = far?.gene === at.gene ? next : far
+      if (other && other.exon.end > at.exon.start) {
+        shared.add(at.exon)
+      }
+      if (!far || at.exon.end > far.exon.end) {
+        next = far?.gene === at.gene ? next : far
+        far = at
+      } else if (
+        at.gene !== far.gene &&
+        (!next || at.exon.end > next.exon.end)
+      ) {
+        next = at
+      }
+    }
+    // and the same from the other side, for the exons each of those is over
+    let near: (typeof placed)[number] | undefined
+    let after: (typeof placed)[number] | undefined
+    for (const at of placed.toReversed()) {
+      const other = near?.gene === at.gene ? after : near
+      if (other && other.exon.start < at.exon.end) {
+        shared.add(at.exon)
+      }
+      after = near?.gene === at.gene ? after : near
+      near = at
+    }
+  }
+  sharedCache.set(genes, shared)
+  return shared
+}
+
 function drawnExonMiddleNearest(
-  drawnExons: Iterable<
+  drawnExons: ReadonlyMap<
+    Exon,
     { a: number; b: number; pass: AnchoredPass; line: NodeSegment[] }[]
   >,
+  shared: ReadonlySet<Exon>,
   mid: number,
   stranded: boolean,
 ) {
   let best: { distance: number; at: NodeSegment | undefined } | undefined
-  for (const pieces of drawnExons) {
+  const own = [...drawnExons].filter(([exon]) => !shared.has(exon))
+  for (const [, pieces] of own.length > 0 ? own : drawnExons) {
     const middle =
       (pieces.reduce((least, p) => Math.min(least, p.a), Infinity) +
         pieces.reduce((most, p) => Math.max(most, p.b), -Infinity)) /
@@ -346,10 +399,9 @@ export function genePins(
 ): GenePin[] {
   // A node drag recomputes the pins each frame and reads no walk's steps
   const known = graphGenesOf(graph)
+  const shared = sharedExons(genes)
   const uncounted = new Map<string, Set<string>>()
-  const pins: (Omit<GenePin, 'walks' | 'anchored'> & {
-    exonAt?: NodeSegment
-  })[] = []
+  const pins: Omit<GenePin, 'walks' | 'anchored'>[] = []
   for (const gene of genes) {
     const onRefName = known.byRefName.get(gene.refName)
     if (!onRefName) {
@@ -362,7 +414,7 @@ export function genePins(
     let at: NodeSegment | undefined
     let atDistance = Infinity
     const drawnExons = new Map<
-      number,
+      Exon,
       { a: number; b: number; pass: AnchoredPass; line: NodeSegment[] }[]
     >()
     let covered = 0
@@ -401,7 +453,7 @@ export function genePins(
       covered += Math.min(nodeEnd, gene.end) - Math.max(nodeStart, gene.start)
       const nodeParts: string[] = []
       const stretches: NodeSegment[][] = []
-      for (const [k, exon] of gene.exons.entries()) {
+      for (const exon of gene.exons) {
         const a = Math.max(exon.start, nodeStart)
         const b = Math.min(exon.end, nodeEnd)
         if (b <= a) {
@@ -413,7 +465,7 @@ export function genePins(
           b - nodeStart,
           stranded,
         )
-        pushTo(drawnExons, k, { a, b, pass, line })
+        pushTo(drawnExons, exon, { a, b, pass, line })
         const stretch = polylineSlice(line, from, to)
         if (stretch.length === 1) {
           stretch.push({ ...stretch[0]! })
@@ -450,7 +502,8 @@ export function genePins(
         at = polylineSlice(line, along, along)[0]
       }
     }
-    const exonAt = drawnExonMiddleNearest(drawnExons.values(), mid, stranded)
+    const exonAt = drawnExonMiddleNearest(drawnExons, shared, mid, stranded)
+    at = exonAt ?? at
     at ??= reference
       ? mostWalkedPoint(walkedOverOf(known, graph, gene), positions)
       : undefined
@@ -467,7 +520,6 @@ export function genePins(
         at,
         covered: covered / (gene.end - gene.start),
         onReference: reference,
-        ...(exonAt ? { exonAt } : {}),
       })
     }
   }
@@ -477,7 +529,7 @@ export function genePins(
       known.walks.set(key, counted.get(ids) ?? 0)
     }
   }
-  return pins.map(({ exonAt, ...pin }) => {
+  return pins.map(pin => {
     const stretch = known.stretches.get(pin.gene.refName)
     const walked = stretch ? overlap(stretch, pin.gene) : 0
     const length = pin.gene.end - pin.gene.start
@@ -486,7 +538,6 @@ export function genePins(
     const covered = stretch && !pin.onReference ? walked / length : pin.covered
     return {
       ...pin,
-      at: exonAt && partlyHeld({ covered }) ? exonAt : pin.at,
       covered,
       anchored,
       ...(pin.onReference && !heldOnOwnNodes({ anchored })

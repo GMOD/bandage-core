@@ -189,7 +189,7 @@ test('an exon over two nodes pins a gene held in part at the middle of its whole
   expect(pin!.at).toEqual({ x: 80, y: 0 })
 })
 
-test('a gene the drawing holds part of is pinned on its drawn exon nearest its midpoint, and a whole gene at its midpoint', () => {
+test('a gene is pinned on its drawn exon nearest its midpoint, whether the drawing holds part of it or all', () => {
   const graph: Graph = {
     name: 'g',
     nodes: [
@@ -228,7 +228,82 @@ test('a gene the drawing holds part of is pinned on its drawn exon nearest its m
     positions,
   )
   expect(partly!.at).toEqual({ x: 255, y: 0 })
-  expect(whole!.at).toEqual({ x: 150, y: 0 })
+  expect(whole!.at).toEqual({ x: 255, y: 0 })
+})
+
+// NCBI RefSeq on GRCh38 chr1:25.24-25.36 Mb. RSRP1's midpoint, 25,290,251, is
+// 389 bp from an exon of RHD's and 11.8 kb from any of its own
+test("a gene is named on its own exon, by choice one no other gene's exon is over", () => {
+  const model = (name: string, exons: [number, number][]) => ({
+    name,
+    refName: 'chr1',
+    start: exons[0]![0],
+    end: exons.at(-1)![1],
+    strand: 1,
+    exons: exons.map(([start, end]) => ({ start, end })),
+  })
+  const rsrp1 = model('RSRP1', [
+    [25_242_248, 25_242_705],
+    [25_243_549, 25_245_301],
+    [25_246_443, 25_247_029],
+    [25_247_308, 25_247_454],
+    [25_267_739, 25_267_925],
+    [25_302_734, 25_304_821],
+    [25_306_561, 25_306_949],
+    [25_318_062, 25_318_271],
+    [25_337_039, 25_338_254],
+  ])
+  const rhd = model('RHD', [
+    [25_272_485, 25_272_695],
+    [25_284_572, 25_284_759],
+    [25_290_640, 25_290_791],
+    [25_300_945, 25_301_093],
+    [25_301_519, 25_301_686],
+    [25_303_321, 25_303_459],
+    [25_306_595, 25_306_729],
+    [25_307_646, 25_308_555],
+    [25_316_999, 25_317_079],
+    [25_321_888, 25_321_962],
+    [25_328_897, 25_330_445],
+  ])
+  const start = 25_240_000
+  const graph: Graph = {
+    name: 'rhd',
+    nodes: [anchored('r', start, 120_000)],
+    edges: [],
+  }
+  const at = (genes: (typeof rhd)[]) =>
+    genePins(graph, genes, {
+      r: [
+        { x: start, y: 0 },
+        { x: start + 120_000, y: 0 },
+      ],
+    }).map(pin => pin.at.x)
+  // the nearest to its midpoint, 25,302,734-25,304,821, holds an exon of RHD's
+  expect(at([rsrp1])).toEqual([25_303_777.5])
+  expect(at([rsrp1, rhd])).toEqual([25_267_832, 25_301_602.5])
+  // whichever is read first
+  expect(at([rhd, rsrp1])).toEqual([25_301_602.5, 25_267_832])
+})
+
+test('no exon is pinned on the stub of a node past the edge of the drawing', () => {
+  const graph: Graph = {
+    name: 'g',
+    nodes: [
+      anchored('r1', 0, 1000),
+      { ...anchored('r2', 5000, 1), pastEdge: true },
+    ],
+    edges: [],
+  }
+  const past = {
+    name: 'PAST',
+    refName: 'chr1',
+    start: 4900,
+    end: 5500,
+    strand: 1,
+    exons: [{ start: 4900, end: 5500 }],
+  }
+  expect(genePins(graph, [past], along(['r1', 'r2'], 0))).toEqual([])
 })
 
 // HG00097#1 at chr1:103,540,000-103,780,000: two records of one contig with
