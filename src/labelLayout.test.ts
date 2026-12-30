@@ -2968,17 +2968,22 @@ test('a gene with no exon of its own in view is not named beside the exon of ano
   }
   const rsrp1 = {
     ...pin({ x: -900, y: 200 }),
-    exonsAt: [{ x: -900, y: 200 }],
-    exonsByNode: [exonOn('bb', -920, -880, 200)],
+    exonsAt: undefined,
+    // the cut holds none of its exons either
+    exonsByNode: [],
     body: [{ nodeId: 'bb', from: 0, to: 1 }],
     nodeIds: new Set(['bb']),
   }
-  const names = (...genePins: (typeof rhd)[]) =>
+  const names = (...genePins: GenePin[]) =>
     layoutLabels(
       source({
         genePins: genePins.map((p, i) => ({
           ...p,
-          gene: { ...p.gene, name: ['RSRP1', 'RHD'][i]! },
+          gene: {
+            ...p.gene,
+            name: ['RSRP1', 'RHD'][i]!,
+            exons: [{ start: 0, end: 10 }],
+          },
         })),
         nodePositions: {
           bb: [

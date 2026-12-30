@@ -412,7 +412,7 @@ function shownPin(
     ? pin.at
     : (pin.exonsAt?.find(shows) ?? shownExonPart(pin, screen, shown, at))
   const point = exon ?? nearestShownPoint(pin, positions, screen, shown, at)
-  return point && { at: point, onExon: !!exon && !!pin.exonsAt }
+  return point && { at: point, onExon: !!exon && pin.exonsByNode.length > 0 }
 }
 
 // how far in from the pane's side a gene's name stands at the least
@@ -513,7 +513,10 @@ export function geneLabelCandidates(
   // named: its name on the plain reference reads as that of the exons near by
   const exonShown = placed.some(({ onExon }) => onExon)
   return placed
-    .filter(({ gene, onExon }) => onExon || !exonShown || !gene.pin.exonsAt)
+    .filter(
+      ({ gene: { pin }, onExon }) =>
+        onExon || !exonShown || !!pin.onSite || pin.gene.exons.length === 0,
+    )
     .map(({ gene, at }) =>
       at === gene.pin.at
         ? { named: gene, pinned: true }
