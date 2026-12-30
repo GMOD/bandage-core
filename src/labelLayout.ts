@@ -27,6 +27,7 @@ import {
   skipLabelCandidates,
   swapLabelCandidates,
   unlabelledPlaceholders,
+  loopsApart,
   walkLoops,
   openSkipLabelCandidates,
   placeOpenSkipLabels,
@@ -1014,6 +1015,8 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     m.nodePositions && m.graph && loops.length > 0 && batch()
       ? loopLabelCandidates({
           loops,
+          // one that names its walks says what they take in all
+          apart: loopField ? undefined : loopsApart(loops, m.graph),
           edges: m.graph.edges,
           nodePositions: m.nodePositions,
           nodeShares: m.nodeShares,

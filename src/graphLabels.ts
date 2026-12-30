@@ -9,7 +9,7 @@ import { compareIds } from './util/canonicalOrder'
 import { polylinePx } from './util/geometry'
 import { pushTo } from './util/groups'
 import { segmentInBox } from './util/hitDetection'
-import { minOf } from './util/minMax'
+import { maxOf, minOf } from './util/minMax'
 import { weakMemo } from './util/weakMemo'
 import { liftedLabelOf } from './walkLabels'
 
@@ -772,6 +772,8 @@ export interface WalkLoop {
   // draws over, each once
   walks: GraphPath[]
   similar: GraphPath[]
+  // the shorter runs it draws over
+  under: { nodes: readonly string[]; bp: number }[]
 }
 
 const loopsCache = weakMemo<GraphNode[], WalkLoop[]>()
@@ -853,6 +855,7 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
       if (loop) {
         loop.least = Math.min(loop.least, run.least)
         loop.most = Math.max(loop.most, run.most)
+        loop.under.push(run)
         for (const id of run.nodes) {
           loop.drawn.add(id)
         }
@@ -871,10 +874,107 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
           drawn: new Set(run.nodes),
           walks: [...walks],
           similar: [],
+          under: [],
         })
       }
     }
     return loops
+  })
+}
+
+const apartCache = weakMemo<readonly WalkLoop[], Map<WalkLoop, WalkLoop[]>>()
+
+// Each loop a shorter run goes only part of the way round, as the longest
+// stretch that run leaves out and, unless it is a loop of its own, the rest.
+// Where the stretch is drawn as a loop by itself each is as long as its own
+// bases: at CYP2D6 some walks take a second 13.7 kb and then the loop others
+// take alone, and the two, drawn alike, were written 27.3-27.4 and 13.7 kb
+export function loopsApart(
+  loops: readonly WalkLoop[],
+  graph: Pick<Graph, 'nodes'>,
+) {
+  return apartCache(loops, [graph.nodes], () => {
+    const byId = new Map(graph.nodes.map(node => [node.id, node]))
+    const bpOf = (id: string) => byId.get(id)?.length ?? 0
+    const total = (nodes: Iterable<string>, bound: 'least' | 'most') => {
+      let sum = 0
+      for (const id of nodes) {
+        sum += byId.get(id)?.lengthSpan?.[bound] ?? bpOf(id)
+      }
+      return sum
+    }
+    // the longest stretch of a loop's nodes that `run` does not step on
+    const stretchOff = (nodes: readonly string[], run: readonly string[]) => {
+      const taken = new Set(run)
+      let best = { from: 0, to: 0, bp: 0 }
+      let off = { from: 0, bp: 0 }
+      nodes.forEach((id, i) => {
+        off = taken.has(id)
+          ? { from: i + 1, bp: 0 }
+          : { from: off.from, bp: off.bp + bpOf(id) }
+        if (off.bp > best.bp) {
+          best = { ...off, to: i + 1 }
+        }
+      })
+      return best
+    }
+    const holding = new Map<string, WalkLoop[]>()
+    const apart = new Map<WalkLoop, WalkLoop[]>()
+    // the shorter come last, so are known by the time a longer one asks
+    for (const loop of loops.toReversed()) {
+      const shared = new Map<WalkLoop, number>()
+      for (const id of new Set(loop.nodes)) {
+        for (const other of holding.get(id) ?? []) {
+          shared.set(other, (shared.get(other) ?? 0) + bpOf(id))
+        }
+        pushTo(holding, id, loop)
+      }
+      const shortest = loop.under.at(-1)
+      const [longest] = [
+        ...[...shared.keys()]
+          .filter(other => 2 * shared.get(other)! >= other.bp)
+          .map(({ nodes }) => ({ nodes, own: true })),
+        ...(shortest ? [{ nodes: shortest.nodes, own: false }] : []),
+      ]
+        .map(({ nodes, own }) => ({ own, ...stretchOff(loop.nodes, nodes) }))
+        .sort((p, q) => q.bp - p.bp)
+      if (longest && longest.bp > 0) {
+        const { from, to, own } = longest
+        const nodes = loop.nodes.slice(from, to)
+        const within = new Set(nodes)
+        const rest = loop.nodes.filter(id => !within.has(id))
+        const lengths = [loop, ...loop.under].map(run => {
+          const others = run.nodes.filter(id => !within.has(id))
+          return {
+            least: total(others, 'least'),
+            most: total(others, 'most'),
+          }
+        })
+        apart.set(loop, [
+          {
+            ...loop,
+            nodes,
+            bp: longest.bp,
+            least: total(nodes, 'least'),
+            most: total(nodes, 'most'),
+            drawn: within,
+          },
+          ...(own || rest.length === 0
+            ? []
+            : [
+                {
+                  ...loop,
+                  nodes: rest,
+                  bp: loop.bp - longest.bp,
+                  least: minOf(lengths.map(l => l.least)),
+                  most: maxOf(lengths.map(l => l.most)),
+                  drawn: new Set([...loop.drawn].filter(id => !within.has(id))),
+                },
+              ]),
+        ])
+      }
+    }
+    return apart
   })
 }
 
@@ -1057,9 +1157,15 @@ function loopLine(
   return lines.every(own => own.length > 0) ? { line, ends } : undefined
 }
 
+interface LoopLine {
+  loop: WalkLoop
+  line: NodeSegment[]
+  ends: number[]
+}
+
 const loopLinesCache = weakMemo<
   Record<string, NodeSegment[]>,
-  { loop: WalkLoop; line: NodeSegment[]; ends: number[] }[]
+  { whole: LoopLine; parts: LoopLine[] }[]
 >()
 
 // What a length must know of the drawing: whether a box covers ink other
@@ -1103,6 +1209,7 @@ function runsUnderOnce(line: readonly Point[], box: Box) {
 // of their links
 export function loopLabelCandidates({
   loops,
+  apart,
   edges,
   nodePositions,
   nodeShares,
@@ -1130,6 +1237,8 @@ export function loopLabelCandidates({
   | 'height'
 > & {
   loops: readonly WalkLoop[]
+  // what loopsApart cuts some of them down to
+  apart?: ReadonlyMap<WalkLoop, readonly WalkLoop[]>
   edges: readonly Pick<GraphEdge, 'from' | 'to'>[]
   folded: ReadonlySet<string> | undefined
   pxPerBp: number
@@ -1142,10 +1251,17 @@ export function loopLabelCandidates({
   colorOf?: (loop: WalkLoop) => number | undefined
 }) {
   const { scaleX, scaleY } = axis
-  const drawnLines = loopLinesCache(nodePositions, [loops], () =>
+  const lineOf = (loop: WalkLoop) => {
+    const drawn = loopLine(loop.nodes, nodePositions)
+    return drawn ? { loop, ...drawn } : undefined
+  }
+  const drawnLines = loopLinesCache(nodePositions, [loops, apart], () =>
     loops.flatMap(loop => {
-      const drawn = loopLine(loop.nodes, nodePositions)
-      return drawn ? [{ loop, ...drawn }] : []
+      const whole = lineOf(loop)
+      const parts = (apart?.get(loop) ?? []).map(lineOf)
+      return whole
+        ? [{ whole, parts: parts.flatMap(part => (part ? [part] : [])) }]
+        : []
     }),
   )
   const screen = ({ x, y }: Point) => ({
@@ -1155,7 +1271,15 @@ export function loopLabelCandidates({
   const pane = { width, height }
   const seen = new Map<string, number>()
   const candidates: SizeLabelCandidate[] = []
-  for (const { loop, line, ends } of drawnLines) {
+  const asDrawn = drawnLines.flatMap(({ whole, parts }) => {
+    const [stretch] = parts
+    return stretch &&
+      stretch.loop.bp * pxPerBp >= SMALL_SITE_PX &&
+      oneSpot(screen(stretch.line[0]!), screen(stretch.line.at(-1)!))
+      ? parts
+      : [whole]
+  })
+  for (const { loop, line, ends } of asDrawn) {
     // a loop's share is its nodes' where they all have one share, as the
     // nodes of one insertion do; a loop through nodes of several has none
     const shares = new Set(loop.nodes.map(id => nodeShares?.get(id)))
