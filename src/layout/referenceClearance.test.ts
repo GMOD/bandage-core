@@ -125,28 +125,36 @@ test('thousands of alleles denser than the pixels along the reference all clear 
   expect(depths[1]!).toBeLessThan(depths[2]!)
 })
 
-test('what lies further out keeps its order and, far enough out, its place', () => {
+test('a loop that stands out of the ink runs down to the reference, and a piece that lies in it is laid beside it', () => {
   const { nodes, positions } = backbone(30)
-  const ladder = Array.from({ length: 60 }, (_, i) => allele(i, 1000))
-  const far = allele(60, 1000)
+  const loop = [allele(0, 1000), allele(1, 1050), allele(2, 1100)]
+  const inInk = allele(3, 2000)
   const graph: Graph = {
     name: 'g',
-    nodes: [...nodes, ...ladder, far],
-    edges: [],
+    nodes: [...nodes, ...loop, inInk],
+    edges: [
+      { from: loop[0]!.id, to: loop[1]!.id },
+      { from: loop[1]!.id, to: loop[2]!.id },
+    ],
   }
   const laid = {
     ...positions,
-    ...Object.fromEntries(
-      ladder.map((a, i) => [a.id, flat(1000, 1001, i * 5)]),
-    ),
-    [far.id]: flat(1000, 1001, 2000),
+    [loop[0]!.id]: [
+      { x: 1000, y: 1 },
+      { x: 1000, y: 150 },
+    ],
+    [loop[1]!.id]: flat(1000, 1100, 200),
+    [loop[2]!.id]: [
+      { x: 1100, y: 150 },
+      { x: 1100, y: 1 },
+    ],
+    [inInk.id]: flat(2000, 2001, 1),
   }
   const out = clearOfReference(graph, laid, extentOf(laid))
-  const depths = ladder.map(a => out[a.id]![0]!.y)
-  for (let i = 1; i < depths.length; i++) {
-    expect(depths[i]!).toBeGreaterThan(depths[i - 1]!)
+  for (const { id } of loop) {
+    expect(out[id]).toEqual(laid[id])
   }
-  expect(out[far.id]).toEqual(laid[far.id])
+  expect(out[inInk.id]![0]!.y).toBeGreaterThan(inkReach(graph, inInk, 3000))
 })
 
 test('a node lying across the line goes to the side most of it is on', () => {

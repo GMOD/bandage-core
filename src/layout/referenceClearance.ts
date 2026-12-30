@@ -2,7 +2,8 @@ import { isBackbone } from '../anchoredNodes'
 import { NODE_PX, depthSqrtScale } from '../grammar/channels'
 import { compileWidthScale } from '../grammar/scale'
 import { meanDepth } from '../nodeWidths'
-import { pushTo } from '../util/groups'
+import { disjointSets } from '../util/disjointSets'
+import { groupBy, pushTo } from '../util/groups'
 import { ASSUMED_FIT, fitRoom } from './fitAssumptions'
 
 import type { Graph, GraphNode, NodeSegment } from '../types'
@@ -29,9 +30,6 @@ interface Segment {
 
 const GAP_PX = 2
 
-// in clearances; above 1, so the push keeps what lies further out in order
-const FADE = 3
-
 const EPSILON = 1e-9
 
 function isReference(node: GraphNode) {
@@ -53,6 +51,20 @@ function widest(nodes: GraphNode[], px: (node: GraphNode) => number) {
     most = Math.max(most, px(node) / 2)
   }
   return most
+}
+
+// The px the middle of a line stands from the middle of the reference where
+// their ink is GAP_PX apart, each at its widest
+export function clearancePx(graph: Graph) {
+  const px = depthWidthPx(graph)
+  return (
+    widest(graph.nodes.filter(isReference), px) +
+    widest(
+      graph.nodes.filter(n => !isReference(n)),
+      px,
+    ) +
+    GAP_PX
+  )
 }
 
 export function fitScale(extent: Extent, fit: FitSize) {
@@ -101,7 +113,7 @@ function cellKey(gx: number, gy: number) {
   return `${gx},${gy}`
 }
 
-function referenceIndex(segments: Segment[], cell: number, reach: number) {
+function referenceIndex(segments: Segment[], cell: number) {
   const grid = new Map<string, Segment[]>()
   for (const s of segments) {
     const x0 = Math.floor(Math.min(s.a.x, s.b.x) / cell)
@@ -114,14 +126,14 @@ function referenceIndex(segments: Segment[], cell: number, reach: number) {
       }
     }
   }
-  const cells = Math.ceil(reach / cell)
-  return (p: Point) => {
+  // the cells around a point hold every segment within a cell of it
+  return (p: Point, reach = cell) => {
     let nearest: Segment | undefined
     let least = reach
     const gx0 = Math.floor(p.x / cell)
     const gy0 = Math.floor(p.y / cell)
-    for (let gx = gx0 - cells; gx <= gx0 + cells; gx++) {
-      for (let gy = gy0 - cells; gy <= gy0 + cells; gy++) {
+    for (let gx = gx0 - 1; gx <= gx0 + 1; gx++) {
+      for (let gy = gy0 - 1; gy <= gy0 + 1; gy++) {
         for (const s of grid.get(cellKey(gx, gy)) ?? []) {
           const d = distanceTo(s, p)
           if (d < least) {
@@ -140,7 +152,6 @@ function movedOut(
   hit: ReturnType<typeof nearestOn>,
   side: number,
   d: number,
-  clearance: number,
 ) {
   const { q, normal } = hit
   const along =
@@ -149,7 +160,7 @@ function movedOut(
       : { x: normal.x * side, y: normal.y * side }
   const across = (along.x * normal.x + along.y * normal.y) * side
   const out =
-    across < 0 && hit.d <= clearance
+    across < 0
       ? {
           x: along.x - 2 * across * normal.x * side,
           y: along.y - 2 * across * normal.y * side,
@@ -158,11 +169,30 @@ function movedOut(
   return { ...p, x: q.x + out.x * d, y: q.y + out.y * d }
 }
 
-// Every node off the reference laid clear of the reference's ink at the fit
-// to `fit`: widths are screen px and positions layout units, so the gap is
+// The nodes off the reference in the pieces links join them into, a piece that
+// stands out of the reference's ink left out: it runs down to the reference at
+// its feet, and moved off it there it hung on the bare links
+function piecesInInk(
+  graph: Graph,
+  off: GraphNode[],
+  standsOut: (node: GraphNode) => boolean,
+) {
+  const { find, join } = disjointSets<string>()
+  const ids = new Set(off.map(n => n.id))
+  for (const { from, to } of graph.edges) {
+    if (ids.has(from) && ids.has(to)) {
+      join(from, to)
+    }
+  }
+  return [...groupBy(off, n => find(n.id)).values()]
+    .filter(piece => !piece.some(standsOut))
+    .flat()
+}
+
+// Every piece off the reference that would lie in the reference's ink laid
+// clear of it, at the fit to `fit`: widths are screen px and positions layout units, so the gap is
 // sized for the pane the host fits the drawing into, and a larger pane or a
-// closer zoom only widens it. A point within the clearance moves out by it, and the push fades to nothing
-// over the next FADE clearances. A node lying across the line goes to the side
+// closer zoom only widens it. A point within the clearance moves out by it. A node lying across the line goes to the side
 // most of it is on. A node the push would carry into another stretch of the
 // reference's ink, where the drawing folds back on itself, stays put.
 export function clearOfReference(
@@ -174,10 +204,7 @@ export function clearOfReference(
   const drawn = graph.nodes.filter(n => (positions[n.id]?.length ?? 0) > 0)
   const reference = drawn.filter(isReference)
   const off = drawn.filter(n => !isReference(n))
-  const px = depthWidthPx(graph)
-  const scale = fitScale(extent, fit)
-  const clearance = (widest(reference, px) + widest(off, px) + GAP_PX) / scale
-  const reach = clearance * (1 + FADE)
+  const clearance = clearancePx(graph) / fitScale(extent, fit)
   const landing = clearance * (1 - 1e-6)
   const pushed: Positions = { ...positions }
   if (reference.length > 0 && off.length > 0 && clearance > 0) {
@@ -187,14 +214,12 @@ export function clearOfReference(
         ? [{ a: line[0]!, b: line[0]! }]
         : line.slice(1).map((b, i) => ({ a: line[i]!, b }))
     })
-    const nearest = referenceIndex(segments, clearance, reach)
-    const push = (d: number) =>
-      d <= clearance
-        ? clearance
-        : clearance * Math.max(0, 1 - (d - clearance) / (FADE * clearance))
-    for (const node of off) {
+    const nearest = referenceIndex(segments, clearance)
+    const standsOut = (node: GraphNode) =>
+      positions[node.id]!.some(p => !nearest(p, landing))
+    for (const node of piecesInInk(graph, off, standsOut)) {
       const line = positions[node.id]!
-      const hits = line.map(nearest)
+      const hits = line.map(p => nearest(p))
       let lean = 0
       hits.forEach((hit, i) => {
         lean += hit
@@ -205,9 +230,9 @@ export function clearOfReference(
       const side = lean < 0 ? -1 : 1
       const moved = line.map((p, i) => {
         const hit = hits[i]
-        return hit ? movedOut(p, hit, side, hit.d + push(hit.d), clearance) : p
+        return hit ? movedOut(p, hit, side, hit.d + clearance) : p
       })
-      const clear = (p: Point) => (nearest(p)?.d ?? reach) >= landing
+      const clear = (p: Point) => !nearest(p, landing)
       pushed[node.id] = moved.every(
         (p, i) =>
           clear(p) &&

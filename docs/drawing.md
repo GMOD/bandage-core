@@ -10,13 +10,17 @@ shows, and for reading walk rows. [API](api.md) lists the main exports.
 - Pass `forceLayout` the pane size you will give `fitTransform`. Some spacing is
   set in px at that size, so the same size always gives the same layout. With no
   size, it uses the default figure width and a JBrowse track's default height
-- The stress engine lays the reference straight and moves off-reference nodes
-  clear of it (`clearOfReference`). FMMM bends the reference. It lays out only
-  variants that reach 80 px or more along the reference at that size; smaller
-  ones are hung on the curve it drew (`twoScaleLayout`), and what is small
-  beside a big loop is hung on that loop. Of up to eight drawings it keeps the
-  one with the fewest crossings. A reference that passes a segment twice is laid
-  out whole, once
+- The stress engine lays the reference straight, arches skips over it and hangs
+  everything else below it, each loop as long as the same bases of the
+  reference. `forceLayout` tells it how far apart two lines read as two at that
+  size (`laneGap`), and lays the graph out again where deep loops shrink the
+  drawing by a fifth or more. A piece that would lie in the reference's ink is
+  moved clear of it (`clearOfReference`). FMMM bends the reference. It lays out
+  only variants that reach 80 px or more along the reference at that size;
+  smaller ones are hung on the curve it drew (`twoScaleLayout`), and what is
+  small beside a big loop is hung on that loop. Of up to eight drawings it keeps
+  the one with the fewest crossings. A reference that passes a segment twice is
+  laid out whole, once
 - If your key runs down the pane's right edge, take the size from `fitBesideKey`
   (the pane minus the key's column) and pass it to both `fitTransform` and
   `forceLayout`. Nothing is then drawn or labelled under the key
@@ -76,17 +80,17 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   reference, which draws as a ring on the skip. From 18% it is as long, so the
   two draw as a lens and the reference stays level (`routeShareOfSkip`)
 - Under stress the reference stays straight, so a route as long as what it skips
-  has no room to bow, and the engine caps its rise in layout units, about a px
-  on an unfolded cut. A skip's route, or a padded allele with its feet, that
-  lies flat on the chord between the facing ends of the reference nodes it
-  leaves and rejoins is bent into an arch over the reference, a quarter of that
-  chord high and at most 150 px at the fit. Flat is off the chord by no more
-  than a tenth of that arch and 8 px at the fit; a route the engine bows, as it
-  bows a short skip, keeps its course, as does one whose arch would rise under 4
-  px. An allele arches only where it draws as a dot between its feet, its nodes
-  over no more than a tenth of the chord, and no link joins it to a node neither
-  its own nor the reference either side; one drawn as a bar keeps the lane
-  `clearOfReference` sets it in (`archFlatRoutes`)
+  has no room to bow, and the engine arches it. Where a drawing still has one
+  flat, a skip's route, or a padded allele with its feet, that lies flat on the
+  chord between the facing ends of the reference nodes it leaves and rejoins is
+  bent into an arch over the reference, a quarter of that chord high and at most
+  150 px at the fit. Flat is off the chord by no more than a tenth of that arch
+  and 8 px at the fit; a route the engine bows, as it bows a short skip, keeps
+  its course, as does one whose arch would rise under 4 px. An allele arches
+  only where it draws as a dot between its feet, its nodes over no more than a
+  tenth of the chord, and no link joins it to a node neither its own nor the
+  reference either side; one drawn as a bar keeps the lane `clearOfReference`
+  sets it in (`archFlatRoutes`)
 - An allele shorter than the reference it replaces is laid out as long as that
   reference, the difference drawn as a skip at each end (`paddedFeet`). Without
   walks, an allele is a group of nodes off the reference that two links join to
@@ -94,7 +98,9 @@ and what hangs off it there, less departure tails and nodes that hang by one end
 - A skip a lifted walk takes arches clear of the lanes side by side there
   (`clearancePx`), less what the stretch it skips bows off it already, and is
   painted under the nodes (`under` on the stroke), so the lanes of the walks
-  that have the stretch stay whole where the skip's cross them. Give
+  that have the stretch stay whole where the skip's cross them. Where the
+  reference is level it is painted over them, to its own walk's lane: its arch
+  rises steeply there, and under them it seemed to land on another walk's. Give
   `baseEdgeCurves` the same `laneBandOf` where a curve is worked out apart from
   the drawing, as a fit does
 - With walks, every skip is one solid arch in link ink at its walks' width,

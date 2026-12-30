@@ -34,7 +34,11 @@ import { loopSeeds } from './layout/loopSeeds'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
 import { archedOpenSkips, withoutOpenSkips } from './layout/openSkips'
 import { orientToReference } from './layout/orientToReference'
-import { clearOfReference } from './layout/referenceClearance'
+import {
+  clearOfReference,
+  clearancePx,
+  fitScale,
+} from './layout/referenceClearance'
 import {
   FMMM_SEED_STRETCH,
   rereadsReference,
@@ -201,6 +205,14 @@ export function engineSettingsOf(s: EngineSettings, graph: Graph) {
   }
 }
 
+// The stress engine keeps a line clear of the reference by 0.8 of a lane gap and
+// of another line by 0.7
+const LANES_PER_CLEARANCE = 1.5
+
+// how much smaller than the reference alone a drawing is fitted before its lines
+// are spaced again for it
+const REFITTED_FROM = 1.2
+
 // the engine's own gap between components, which `componentSeparation` scales
 const COMPONENT_SEPARATION = 15
 
@@ -216,6 +228,8 @@ export function engineRequest(
   scaling: LayoutScaling,
   settings: EngineSettings,
   fit?: FitSize,
+  // how far apart the stress engine keeps two lines
+  laneGap?: number,
 ): EngineRequest {
   const anchored = graph.nodes.some(isBackbone)
   const s = engineSettingsOf(settings, graph)
@@ -257,6 +271,7 @@ export function engineRequest(
       componentSeparation: COMPONENT_SEPARATION * s.separation,
       ...(anchored ? { rotateComponents: false } : { iterations: 'scaled' }),
       engine: s.engine,
+      ...(laneGap === undefined ? {} : { laneGap }),
       // what twoScaleLayout reads a piece's px against. A reference that reads
       // a segment twice is a ring, which FMMM draws alike at every seed whole
       // and not without its small pieces: C4's tail fell inside its ring
@@ -403,6 +418,23 @@ export async function forceLayout(
   }
 }
 
+// A drawing laid out for the scale it is fitted at: once at `perPx`, which the
+// reference alone would be fitted at, and again where its loops reach so deep
+// that the pane's height sets a smaller one, at which its lines lay on each other
+async function runToFit(
+  runAt: (perPx: number) => ReturnType<LayoutEngine>,
+  perPx: number,
+  fit: FitSize,
+) {
+  const first = await runAt(perPx)
+  const drawn = 1 / fitScale(layoutExtent(first.result.nodePositions), fit)
+  if (drawn < REFITTED_FROM * perPx) {
+    return first
+  }
+  const again = await runAt(drawn)
+  return { ...again, duration: first.duration + again.duration }
+}
+
 async function placedByForce(
   given: Graph,
   settings: EngineSettings,
@@ -515,32 +547,46 @@ async function placedByForce(
       (sum, n) => sum + drawnNodeLength(engineScaling.opts, n.length),
       0,
     )
-  const { result, duration } = await engine(
-    engineRequest(
-      merged.graph,
-      {
-        ...engineScaling,
-        nodes: [
-          ...engineScaling.nodes,
-          ...routeNodes(
-            graph,
-            deletions,
-            routed.routes,
-            drawnOf,
-            engineScaling.opts,
-            drawnTotal(engineScaling.nodes),
-            drawnTotal(engineScaling.nodes.filter(isBackbone)),
-            feet,
-            kept *
-              KEPT_SKIP_PX *
-              drawnTotal(engineScaling.nodes.filter(isBackbone)),
-          ),
-        ],
-      },
-      settings,
-      sized,
-    ),
-  )
+  const backbone = engineScaling.nodes.filter(isBackbone)
+  const scaledRuns = {
+    ...engineScaling,
+    nodes: [
+      ...engineScaling.nodes,
+      ...routeNodes(
+        graph,
+        deletions,
+        routed.routes,
+        drawnOf,
+        engineScaling.opts,
+        drawnTotal(engineScaling.nodes),
+        drawnTotal(backbone),
+        feet,
+        kept * KEPT_SKIP_PX * drawnTotal(backbone),
+      ),
+    ],
+  }
+  // `perPx` is the drawn units a px at the fit is, by which the stress engine
+  // keeps its lines apart
+  const runAt = (perPx?: number) =>
+    engine(
+      engineRequest(
+        merged.graph,
+        scaledRuns,
+        settings,
+        sized,
+        perPx && clearancePx(graph) * LANES_PER_CLEARANCE * perPx,
+      ),
+    )
+  const { result, duration } =
+    s.engine === 'stress' && backbone.length > 0
+      ? await runToFit(
+          runAt,
+          (drawnTotal(backbone) +
+            engineScaling.opts.edgeLength * backbone.length) /
+            fitRoom(sized).width,
+          sized,
+        )
+      : await runAt()
   const scaling = layoutScaling(graph, spread, 0, perMegabase)
   const drawn = new Map(
     scaling.nodes.map(n => [n.id, drawnNodeLength(scaling.opts, n.length)]),
@@ -552,14 +598,18 @@ async function placedByForce(
     ]),
   )
   const positions = splitRuns(smoothed, merged.runs, id => drawn.get(id) ?? 0)
+  const referenceStraight = s.engine === 'stress'
   const routedPositions = takeRoutes(
     graph.nodes.some(isBackbone)
-      ? orientToReference(graph, positions)
+      ? orientToReference(
+          graph,
+          positions,
+          referenceStraight ? 'kept' : 'weighed',
+        )
       : positions,
     routed.routes,
   )
   const tails = departureTails(given)
-  const referenceStraight = s.engine === 'stress'
   const laid = referenceStraight
     ? archFlatRoutes(
         routedPositions.nodePositions,

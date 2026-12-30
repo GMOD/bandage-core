@@ -1354,6 +1354,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     version = 0,
   } = options
   const raised = raisedUnder(given)?.raised
+  const level = spec.layout?.mode === 'force' && straightLayout(spec, graph)
   const paint = graphPaint(spec, graph)
   const drawPaths = spec.paths?.show === true
   const contigThickness = paint.thickness
@@ -3188,7 +3189,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         endOffsetX,
         ...skipMark,
         ...(turnsAgainstReference(edge) ? { turn: true as const } : {}),
-        ...(arched ? { under: true as const } : {}),
+        // where the reference is level the arch rises steeply from its foot, so
+        // over the other lanes it covers little of them, and under them it
+        // seemed to land on the outermost, which is another walk's
+        ...(arched && !level ? { under: true as const } : {}),
       })
     }
     // a link is spelled as its two nodes' ids read it, so a reference that

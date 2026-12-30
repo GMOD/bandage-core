@@ -19,7 +19,15 @@ type Positions = Record<string, NodeSegment[]>
 //
 // About the length-weighted centroid, and translated back, so a drawing that is
 // already oriented comes back where it was rather than recentred on the origin.
-export function orientToReference(graph: Graph, positions: Positions) {
+//
+// The stress engine stands every skip over the reference and hangs the rest
+// below it, so its drawing keeps its `sides`: a loop it had no clear place for
+// but above outweighed those below, and turned the arches under the reference.
+export function orientToReference(
+  graph: Graph,
+  positions: Positions,
+  sides: 'kept' | 'weighed' = 'weighed',
+) {
   const backbone = graph.nodes
     .filter(isBackbone)
     .filter(node => (positions[node.id]?.length ?? 0) > 0)
@@ -83,6 +91,10 @@ export function orientToReference(graph: Graph, positions: Positions) {
       const y = p.y - cy
       return { x: cx + c * x - s * y, y: cy + s * x + c * y }
     })
+  }
+
+  if (sides === 'kept') {
+    return out
   }
 
   // each sequence's level once turned, which an allele is above or below: the
