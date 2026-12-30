@@ -295,6 +295,18 @@ function linksAtEdge(
     const span = spans.get(refName)
     const whole = !!span && start < span.start && end > span.end
     const inner = leaves[0] ? other : one
+    // where the reference runs on from one node into the next, past the edge. It
+    // goes with the nodes it joins, and where a turn's stub is kept it holds the
+    // stub to the drawing: laid out as a piece of its own, that lay below it, and
+    // a view inside an inversion had no arrow
+    if (
+      start === end &&
+      refName === other.node.stable.refName &&
+      readsAsReference(one.node, edge.fromStrand) ===
+        readsAsReference(other.node, edge.toStrand)
+    ) {
+      return
+    }
     if (
       refName !== other.node.stable.refName ||
       !(whole || (leaves[0] !== leaves[1] && inside(refName, inner.bp)))

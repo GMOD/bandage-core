@@ -2005,7 +2005,30 @@ export function inversionLabelCandidates({
     // the count on a line of its own, over the arrow, where the two lines fit
     // and the one does not
     const count = text.slice(sized.length + 2)
-    const halfLine = Math.max(labelHalfWidth(sized), labelHalfWidth(count))
+    const inTwo = (name: string, rest: string) => {
+      const half = Math.max(labelHalfWidth(name), labelHalfWidth(rest))
+      return rest === ''
+        ? []
+        : inGap(half, 2).map(spot => ({
+            label: {
+              ...label,
+              text: name,
+              x: spot.x,
+              y: spot.y - LABEL_HEIGHT_PX,
+            },
+            second: {
+              ...label,
+              key: `${label.key} second`,
+              text: rest,
+              ...spot,
+            },
+            box: {
+              ...labelBox(half, spot.x, spot.y),
+              y0: labelBox(0, 0, spot.y - LABEL_HEIGHT_PX).y0,
+            },
+            beside: false,
+          }))
+    }
     // a length has more places to stand before the word goes without it
     const between = [3, 5, 1, 7].map(eighth => over(eighth / 8))
     // past an end of it: at the height the others stand, clear of the band, or
@@ -2050,34 +2073,20 @@ export function inversionLabelCandidates({
       spanPx: Math.hypot(to.x - from.x, to.y - from.y),
       room: halfW,
       middle,
-      // the length and the count where they have room, else the length, else the
-      // word alone, as between the arches at arabidopsis Chr1:19.4-19.8 Mb. One
-      // that runs off the pane is named over the part in view or nowhere: beside
+      // the length and the count where they have room, on one line or two, else
+      // the length, so too, else the word alone, as between the arches at
+      // arabidopsis Chr1:19.4-19.8 Mb. One that runs off the pane is named over the part in view or nowhere: beside
       // it, at RHD, the name stood over sequence that is not turned
       along: [...new Set([text, sized, INVERSION_LABEL])]
         .flatMap((words, i) => {
+          // the count on a line of its own before the name goes without it, and
+          // so the length: at chr16:32.29 Mb one of 609 kb was named with none
           const twoLines =
-            i === 1 && count !== ''
-              ? inGap(halfLine, 2).map(spot => ({
-                  label: {
-                    ...label,
-                    text: sized,
-                    x: spot.x,
-                    y: spot.y - LABEL_HEIGHT_PX,
-                  },
-                  second: {
-                    ...label,
-                    key: `${label.key} count`,
-                    text: count,
-                    ...spot,
-                  },
-                  box: {
-                    ...labelBox(halfLine, spot.x, spot.y),
-                    y0: labelBox(0, 0, spot.y - LABEL_HEIGHT_PX).y0,
-                  },
-                  beside: false,
-                }))
-              : []
+            words === INVERSION_LABEL && bp !== undefined
+              ? inTwo(INVERSION_LABEL, formatBp(bp))
+              : i === 1
+                ? inTwo(sized, count)
+                : []
           const half = labelHalfWidth(words)
           const overIt = offPane
             ? inGap(half)

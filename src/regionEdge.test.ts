@@ -308,6 +308,15 @@ test('a turn, or a jump back, that leads past the edge keeps the end it leads to
     stable: { start: 4000 },
     unclipped: { start: 4000, length: 1000 },
   })
+  // joined to the drawing as the reference runs on into it: apart, it is laid
+  // out below, and a view inside a long inversion has no arrow
+  expect(
+    turned.edges.map(e =>
+      [e.from, e.to]
+        .map(id => turned.nodes.find(n => n.id === id)!.name)
+        .join('>'),
+    ),
+  ).toContain('d>e')
   const back = cutAtRegion(toy(l('e', 'c')), { start: 0, end: 3500 })
   expect(names(back)).toContain('e')
 })

@@ -57,6 +57,7 @@ const SHORTEST_PX = 18
 // how far over its arrow a name stands, and past an end of it
 const NAME_RISE_PX = 18
 const NAME_BESIDE_PX = 70
+const LINE_PX = 14
 const PARTS = 3
 
 const { values } = parseArgs({
@@ -514,6 +515,18 @@ async function drawerOf(rows) {
           x: +/\bx="([^"]*)"/.exec(at)?.[1],
           y: +/\by="([^"]*)"/.exec(at)?.[1],
         }))
+        .map((label, i, all) => {
+          // a name set on two lines is read as one, standing where its lower
+          // line does: the same x, and the line under
+          const under = all[i + 1]
+          return label.text.startsWith('inversion') &&
+            under &&
+            Math.abs(under.x - label.x) < 0.1 &&
+            under.y > label.y &&
+            under.y - label.y <= LINE_PX
+            ? { ...label, text: `${label.text}, ${under.text}`, y: under.y }
+            : label
+        })
         .filter(({ text: words }) => words.startsWith('inversion')),
     }
   }
