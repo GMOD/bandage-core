@@ -254,7 +254,7 @@ export function skipsPastPane(
       const inward = run.find(p => Math.hypot(p.x - apex.x, p.y - apex.y) > 1)
       const arms =
         out && inward ? tipArms(inward, apex, line.halfWidth, 1) : undefined
-      if (arms) {
+      if (arms && apex.y >= 0 && apex.y <= pane.height) {
         tips.push({
           key: `${line.key} ${side === 0 ? 'left' : 'right'}`,
           node: line.node,
@@ -288,10 +288,14 @@ export function skipsPastPane(
         ),
         y: y + away * (OFF_PX + line.halfWidth) * short,
       }
+      const box = labelBox(halfW, at.x, at.y)
+      if (box.y0 < 0 || box.y1 > pane.height) {
+        continue
+      }
       labels.push({
         label: { key: line.key, node: line.node, text, ...at },
         bp: line.bp,
-        box: labelBox(halfW, at.x, at.y),
+        box,
       })
     }
   }
