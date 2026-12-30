@@ -7,7 +7,8 @@ import { deletionEdges } from './deletionEdges'
 import { figureData, laidOutGraph } from './figureData'
 import { nodeHaplotypes } from './nodeWidths'
 import { loadGraph } from './pipeline'
-import { cutAtRegion } from './regionEdge'
+import { cutAtRegion, withSkipsOver } from './regionEdge'
+import { departure, toyTables } from './threadFoldGaps.fixture'
 import { maxOf, minOf } from './util/minMax'
 import { walkHighlight } from './walkHighlight'
 
@@ -351,6 +352,38 @@ test.each([
   },
 )
 
+// At rice chr11:28,982,169 a way with 103 kb of its own stood over "skips
+// 99.9 kb": sequence as long as what it stands over replaces that stretch
+// rather than skipping it, and is drawn as the allele it is
+test.each([
+  ['half of it', 1500],
+  ['all of it', 3000],
+  ['more than it', 4000],
+])(
+  'a way carrying %s over all of the region is no skip, and is kept',
+  (_, own) => {
+    const graph = loadGraph(
+      [row, [s('x', 0, own, 1), l('a', 'x'), l('x', 'e')]].flat().join('\n'),
+      't',
+    )
+    const cut = cutAtRegion(graph, { start: 1000, end: 4000 })
+    expect(cut.nodes.filter(n => n.length === 0 && n.replaces)).toEqual([])
+    expect(names(cut)).toContain('x')
+  },
+)
+
+// a way under half of it is the skip it is, whichever way round it is read
+test('a way carrying less than half of the region is the skip it leaves', () => {
+  const graph = loadGraph(
+    [row, [s('x', 0, 1499, 1), l('a', 'x'), l('x', 'e')]].flat().join('\n'),
+    't',
+  )
+  const over = cutAtRegion(graph, { start: 1000, end: 4000 }).nodes.filter(
+    n => n.length === 0 && n.replaces,
+  )
+  expect(over.map(n => n.replaces)).toEqual([{ start: 1000, end: 4000 }])
+})
+
 test('an allele that meets the reference inside the region, or past one edge of it alone, is no skip over it', () => {
   for (const [from, to] of [
     ['a', 'd'],
@@ -364,3 +397,40 @@ test('an allele that meets the reference inside the region, or past one edge of 
     expect(cut.nodes.some(n => n.continuesPastRead === 'both')).toBe(false)
   }
 })
+
+// A haplotype the cut holds no step of between two places on the reference is
+// drawn as skipping all of it, which at human chr21:15,360,271 stood over
+// "skips 1.27 Mb" where HG00253#2's own sequence there is all missing from the
+// graph: what the graph lacks is not known to be skipped
+test.each([
+  ['carries under half of it, the graph holding that', 2000, 0, 1],
+  ['carries half of it', 3000, 0, 0],
+  ['carries all of it', 6000, 0, 0],
+  ['carries sequence the graph lacks', 6000, 6000, 0],
+])(
+  'a haplotype that %s is drawn as skipping all of the region, or not',
+  (_, ownBp, missingBp, skips) => {
+    const tables = toyTables(
+      ['a', 'b', 'c', 'd', 'e', 'f'],
+      [
+        ['ref#0#chr', 0, 6000, 'a b c d e f'],
+        ['h2#1#ctg1', 0, 6000, 'a b c d e f'],
+      ],
+      [
+        departure({
+          name: 'h1#1#ctg1',
+          hapStart: 1000,
+          ownBp,
+          missingBp,
+          leavePos: 0,
+          rejoinPos: 6000,
+        }),
+      ],
+    )
+    const graph = loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' })
+    const over = withSkipsOver(graph, graph, 100).nodes.filter(
+      n => n.length === 0 && n.replaces,
+    )
+    expect(over.length).toBe(skips)
+  },
+)

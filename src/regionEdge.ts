@@ -130,6 +130,12 @@ const skipOver = ({ start, end, passes, haplotypes }: SkipOver): GraphNode => ({
 // the span, reading as it does, and comes back to it after. No one link of it
 // passes over the span, and with both its feet undrawn it was left out whole, as
 // 324 bp in place of 559 kb at human chr14:105.86 Mb
+//
+// Only a way that carries less than half of what it stands over is a skip, the
+// rule gfa-to-tabix's own skips hold: a way with as much sequence of its own as
+// the reference it leaves out replaces that stretch rather than skipping it, and
+// is drawn as the allele it is. At rice chr11:28.98 Mb a way with 103 kb of its
+// own stood over "skips 99.9 kb"
 function allelesOver(graph: Graph, refName: string, span: Span) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const step = (id: string, strand: Strand) => `${id} ${strand}`
@@ -155,28 +161,42 @@ function allelesOver(graph: Graph, refName: string, span: Span) {
     if (start > span.start) {
       continue
     }
+    // the least own sequence any way here carries to each step it reaches, and
+    // so to each place it comes back to the reference
     const queue = nextOf(left.id, along).filter(n => !isBackbone(n.node))
-    const alleles = new Set(queue.map(n => n.id))
-    const seen = new Set(queue.map(n => step(n.id, n.strand)))
-    const ends = new Set<number>()
+    const ownTo = new Map<string, number>()
+    for (const n of queue) {
+      const key = step(n.id, n.strand)
+      ownTo.set(key, Math.min(ownTo.get(key) ?? Infinity, n.node.length))
+    }
+    const ends = new Map<number, number>()
     for (let at = queue.pop(); at; at = queue.pop()) {
+      const own = ownTo.get(step(at.id, at.strand))!
       for (const next of nextOf(at.id, at.strand)) {
         const key = step(next.id, next.strand)
-        if (!isBackbone(next.node) && !seen.has(key)) {
-          seen.add(key)
-          alleles.add(next.id)
-          queue.push(next)
+        if (!isBackbone(next.node)) {
+          const through = own + next.node.length
+          if (through < (ownTo.get(key) ?? Infinity)) {
+            ownTo.set(key, through)
+            queue.push(next)
+          }
         } else if (
-          isBackbone(next.node) &&
           next.node.stable.refName === refName &&
           readsAsReference(next.node, next.strand)
         ) {
-          ends.add(footBp(next.node, next.strand, false))
+          const end = footBp(next.node, next.strand, false)
+          ends.set(end, Math.min(ends.get(end) ?? Infinity, own))
         }
       }
     }
-    for (const end of ends) {
-      if (end >= span.end) {
+    for (const [end, own] of ends) {
+      if (end >= span.end && 2 * own < end - start) {
+        // the nodes a way under half the stretch can run through
+        const alleles = new Set(
+          [...ownTo]
+            .filter(([, through]) => 2 * through < end - start)
+            .map(([key]) => key.split(' ')[0]!),
+        )
         skips.push({ start, end, alleles })
       }
     }
@@ -189,7 +209,10 @@ type Strand = (typeof STRANDS)[number]
 const flip = (strand: Strand): Strand => (strand === '+' ? '-' : '+')
 
 // The skips over all of `span` a walk-file cut states, by their feet: of
-// haplotypes the cut holds no step of, as one that reads any of it lacks less
+// haplotypes the cut holds no step of, as one that reads any of it lacks less,
+// whose own sequence between its ends the graph holds, a gap in the assembly
+// standing for what is not known rather than for what is skipped, and which
+// carries less than half of what it stands over
 function statedOver(graph: Graph, refName: string, span: Span) {
   const table = graph.departures
   const skips = new Map<string, SkipOver>()
@@ -208,7 +231,15 @@ function statedOver(graph: Graph, refName: string, span: Span) {
         departureKind(d) === 'forward' &&
         start <= span.start &&
         end >= span.end &&
-        !read.has(haplotype)
+        !read.has(haplotype) &&
+        // what the graph lacks of its own sequence is not known to be skipped,
+        // by the rule statedSkips holds a skip past the edge to: at human
+        // chr21:15.36 Mb HG00253#2 stood over "skips 1.27 Mb", all of it
+        // sequence the graph does not hold
+        !d.missingBp &&
+        // and one that carries half of what it stands over replaces the
+        // stretch rather than skipping it, as allelesOver holds a way to
+        2 * d.ownBp < end - start
       ) {
         const key = exitId({ start, end })
         const held = skips.get(key) ?? { start, end, passes: 0, haplotypes: [] }
