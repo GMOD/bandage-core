@@ -436,7 +436,7 @@
                       }
                     },
                     "period": {
-                      "description": "how much of the field a linear `rainbow` goes once round the hue circle in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
+                      "description": "how much of the field a linear `rainbow` goes from green to violet and back in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
                       "type": "number",
                       "exclusiveMinimum": 0
                     },
@@ -911,7 +911,7 @@
                       }
                     },
                     "period": {
-                      "description": "how much of the field a linear `rainbow` goes once round the hue circle in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
+                      "description": "how much of the field a linear `rainbow` goes from green to violet and back in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
                       "type": "number",
                       "exclusiveMinimum": 0
                     },
@@ -1531,7 +1531,7 @@
                       }
                     },
                     "period": {
-                      "description": "how much of the field a linear `rainbow` goes once round the hue circle in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
+                      "description": "how much of the field a linear `rainbow` goes from green to violet and back in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
                       "type": "number",
                       "exclusiveMinimum": 0
                     },
@@ -1904,7 +1904,7 @@
                       }
                     },
                     "period": {
-                      "description": "how much of the field a linear `rainbow` goes once round the hue circle in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
+                      "description": "how much of the field a linear `rainbow` goes from green to violet and back in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
                       "type": "number",
                       "exclusiveMinimum": 0
                     },
@@ -2115,7 +2115,7 @@
                         }
                       },
                       "period": {
-                        "description": "how much of the field a linear `rainbow` goes once round the hue circle in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
+                        "description": "how much of the field a linear `rainbow` goes from green to violet and back in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
                         "type": "number",
                         "exclusiveMinimum": 0
                       },

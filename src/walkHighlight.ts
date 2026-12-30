@@ -159,7 +159,7 @@ function barValues({ field, scale }: ColorChannel<WalkColorField>) {
     scale?.domainMax ?? listed.at(-1),
   ]
   const [from = 0, to = 1] = field === 'progress' ? [] : ends
-  // a step of at most 60 degrees of hue, over a ramp that goes once round too
+  // a step of at most 60 degrees of hue, over a ramp with a period too
   return Array.from({ length: 7 }, (_, i) => from + ((to - from) * i) / 6)
 }
 

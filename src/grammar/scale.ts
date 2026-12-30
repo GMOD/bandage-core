@@ -106,7 +106,7 @@ export const hashesValues = (scale: ColorScale = {}) =>
 const extentOf = (scheme: ColorScale['scheme']) =>
   typeof scheme === 'object' ? scheme.extent : undefined
 
-// What a scale's hues go once round in, where it is one that turns: linear,
+// What a scale's hues run there and back in, where it is one that turns: linear,
 // and the whole of the `rainbow` scheme
 export function periodOf(scale: ColorScale<string> | NumberScale = {}) {
   const { scheme, period } =

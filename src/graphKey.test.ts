@@ -315,7 +315,7 @@ test('the swatch of a ramp with a period holds the hues of the range it states',
   const [ramp] = entries(graph, { spec })
   const stops = ramp!.swatch?.kind === 'scale' ? ramp!.swatch.stops : []
   expect([stops[0]!.ink, stops.at(-1)!.ink]).toEqual(
-    ['hsl(60, 70%, 50%)', 'hsl(120, 70%, 50%)'].map(css => cssAbgr(css)),
+    ['hsl(160, 70%, 50%)', 'hsl(220, 70%, 50%)'].map(css => cssAbgr(css)),
   )
 })
 

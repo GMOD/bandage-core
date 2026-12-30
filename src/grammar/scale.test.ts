@@ -412,8 +412,8 @@ describe('compiled scales', () => {
     const values = [700, 899, 900, 1000]
     expect(values.map(here)).toEqual(values.map(over))
     expect(here(950)).toBe(here(50))
-    expect(here(900)).toBe(cssAbgr('hsl(0, 70%, 50%)'))
-    expect(here(750)).toBe(cssAbgr('hsl(180, 70%, 50%)'))
+    expect(here(900)).toBe(cssAbgr('hsl(100, 70%, 50%)'))
+    expect(here(750)).toBe(cssAbgr('hsl(280, 70%, 50%)'))
   })
 
   const ramps: readonly ColorScale[] = [

@@ -21,7 +21,7 @@ export function rampHueAt(frac: number) {
 }
 
 // What a position ramp runs over: the hues once along the domain, or, where it
-// states a period, once round the hue circle in each `period` bp counted from
+// states a period, from green to violet and back in each `period` bp counted from
 // 0, so a base's hue depends on its coordinate alone and the domain says only
 // which stretch a key shows
 export interface RampDomain {
@@ -30,9 +30,17 @@ export interface RampDomain {
   period?: number
 }
 
-// the hue of the base at `bp` of a ramp that goes round once in `period`
-export const periodHue = (bp: number, period: number) =>
-  (((bp % period) + period) % period) * (360 / period)
+// The hues a ramp with a period runs between. They keep clear of the gold exons
+// are outlined in, which is lost on orange and yellow, and turning back at each
+// end leaves no edge where a run starts again, which would read as a mark
+const PERIOD_HUES = { from: 100, to: 280 }
+
+// the hue of the base at `bp` of a ramp that runs there and back in `period`
+export function periodHue(bp: number, period: number) {
+  const along = (((bp % period) + period) % period) / period
+  const { from, to } = PERIOD_HUES
+  return from + (to - from) * (1 - Math.abs(2 * along - 1))
+}
 
 export function rampHue(bp: number, { start, end, period }: RampDomain) {
   return period === undefined
@@ -40,11 +48,12 @@ export function rampHue(bp: number, { start, end, period }: RampDomain) {
     : periodHue(bp, period)
 }
 
-// how many degrees of hue the ramp runs through from `start` on over `bp`
+// how many degrees of hue the ramp runs through from `start` on over `bp`,
+// there and back counted alike
 const hueRun = (start: number, bp: number, domain: RampDomain) =>
   domain.period === undefined
     ? rampHue(start + bp, domain) - rampHue(start, domain)
-    : (bp / domain.period) * 360
+    : (bp / domain.period) * 2 * (PERIOD_HUES.to - PERIOD_HUES.from)
 
 // hue degrees one gradient stop spans, since SVG interpolates stops in RGB
 const HUE_STOP_DEG = 30
@@ -66,7 +75,9 @@ export function rampPieces(
     1,
     Math.ceil(hueRun(start, bp, domain) / RAMP_PIECE_DEG - 1e-9),
   )
-  const step = ((domain.period ?? 0) * RAMP_PIECE_DEG) / 360
+  const step =
+    ((domain.period ?? 0) * RAMP_PIECE_DEG) /
+    (2 * (PERIOD_HUES.to - PERIOD_HUES.from))
   const first = Math.floor(start / step + 1e-9)
   return step > 0 && count > 1
     ? Array.from(
@@ -92,7 +103,7 @@ export function rampStops(
 ) {
   const hues = hueRun(start, bp, domain)
   if (hues < 1) {
-    return [rampHue(start, domain) + hues / 2]
+    return [rampHue(start + bp / 2, domain)]
   }
   const n = Math.ceil(hues / HUE_STOP_DEG)
   return Array.from({ length: n + 1 }, (_, i) =>
