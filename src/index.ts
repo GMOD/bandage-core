@@ -516,15 +516,13 @@ export type { StripFrame, StripMark } from './layout/walkStrip'
 export { el, serializeEl } from './el'
 export type { El, ElAttrs } from './el'
 export {
+  RAMP_GRADIENT_CSS,
   RAMP_PIECE_DEG,
-  rampGradientCss,
-  rampGradientStops,
   rampHue,
   rampHueCss,
   rampPieces,
   rampStops,
 } from './referenceRampCss'
-export type { RampDomain, RampStop } from './referenceRampCss'
 export {
   walkRowLabels,
   walkRowLayoutOf,
@@ -869,7 +867,6 @@ export {
   compileWidthScale,
   cssAbgr,
   isCssColor,
-  positionDomainOf,
 } from './grammar/scale'
 export type { ColorOf, FieldValue, NumberOf } from './grammar/scale'
 export {

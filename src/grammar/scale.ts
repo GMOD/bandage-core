@@ -3,21 +3,13 @@ import { PATH_LIGHTNESS, PATH_SATURATION, nameHue } from '../pathColors'
 import {
   REFERENCE_RAMP_LIGHTNESS,
   REFERENCE_RAMP_SATURATION,
-  periodHue,
   rampHueAt,
 } from '../referenceRampCss'
 import { packAbgr, packHsl } from '../renderer/colorBits'
 import { schemeColor } from '../walkEncoding'
 import { WALK_FAMILIES } from './spec'
 
-import type { RampDomain } from '../referenceRampCss'
-import type {
-  ColorChannel,
-  ColorScale,
-  NumberScale,
-  Scheme,
-  WalkFamily,
-} from './spec'
+import type { ColorScale, NumberScale, Scheme, WalkFamily } from './spec'
 
 export { cssAbgr, isCssColor } from '../cssColor'
 
@@ -64,9 +56,6 @@ function sampleGradient(stops: readonly Rgb[], t: number) {
 const isFamily = (scheme: Scheme): scheme is WalkFamily =>
   WALK_FAMILIES.some(family => family === scheme)
 
-const rainbowInk = (hue: number) =>
-  packHsl(hue, REFERENCE_RAMP_SATURATION, REFERENCE_RAMP_LIGHTNESS)
-
 interface Ramp {
   at: (t: number) => number
   flat: number
@@ -75,7 +64,12 @@ interface Ramp {
 function rampOf(scheme: Scheme): Ramp {
   return scheme === 'rainbow'
     ? {
-        at: t => rainbowInk(rampHueAt(t)),
+        at: t =>
+          packHsl(
+            rampHueAt(t),
+            REFERENCE_RAMP_SATURATION,
+            REFERENCE_RAMP_LIGHTNESS,
+          ),
         flat: 0.5,
       }
     : scheme === 'wheel'
@@ -105,35 +99,6 @@ export const hashesValues = (scale: ColorScale = {}) =>
 
 const extentOf = (scheme: ColorScale['scheme']) =>
   typeof scheme === 'object' ? scheme.extent : undefined
-
-// What a scale's hues run there and back in, where it is one that turns: linear,
-// and the whole of the `rainbow` scheme
-export function periodOf(scale: ColorScale<string> | NumberScale = {}) {
-  const { scheme, period } =
-    'period' in scale ? scale : { scheme: undefined, period: undefined }
-  const whole =
-    typeof scheme === 'object'
-      ? scheme.name === 'rainbow' && scheme.extent === undefined
-      : scheme === 'rainbow'
-  return whole && !scale.range?.length && (scale.type ?? 'linear') === 'linear'
-    ? period
-    : undefined
-}
-
-// What a channel by position ramps over, where its scale states both ends
-export function positionDomainOf(
-  channel: ColorChannel<string, string> | undefined,
-): RampDomain | undefined {
-  const scale = channel?.field === 'position' ? channel.scale : undefined
-  const period = periodOf(scale)
-  return scale?.domainMin !== undefined && scale.domainMax !== undefined
-    ? {
-        start: scale.domainMin,
-        end: scale.domainMax,
-        ...(period === undefined ? {} : { period }),
-      }
-    : undefined
-}
 
 export const hasDomain = (scale: ColorScale | NumberScale) =>
   scale.domain !== undefined ||
@@ -288,10 +253,6 @@ function thresholdColor(scale: ColorScale) {
 }
 
 function continuousColor(scale: ColorScale) {
-  const period = periodOf(scale)
-  if (period !== undefined) {
-    return (value: FieldValue) => rainbowInk(periodHue(toNumber(value), period))
-  }
   const ramp = rampColors(scale)
   const t = fraction(scale, ramp.flat)
   const memo = new Map<number, number>()

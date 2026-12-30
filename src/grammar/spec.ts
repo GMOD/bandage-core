@@ -239,9 +239,6 @@ interface ScaleCommon {
 export interface ColorScale<S extends string = Scheme> extends ScaleCommon {
   scheme?: S | SchemeExtent<S>
   range?: readonly string[]
-  // how much of the field a linear `rainbow` runs from green to
-  // violet and back in
-  period?: number
   unknown?: string
   invalid?: string
 }

@@ -493,23 +493,23 @@ lists them.
 <!-- prettier-ignore-start -->
 | Channel | `field` | `value` | `scale` | `legend` |
 | --- | --- | --- | --- | --- |
-| `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `period`, `unknown`, `invalid` | `title`, `descending`, `invalid` |
+| `nodes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending`, `invalid` |
 | `nodes.encoding.strokeWidth` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
 | `nodes.encoding.width` | `length` | a number of 0 or more | `type` (`log`, `linear`, `identity`), `domain`, `range` |  |
 | `nodes.encoding.opacity` | `order`, `depth`, `haplotypes`, `length`, `rank`, `frequency`, `lifted` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `invalid`, `clamp` | `title`, `descending` |
-| `links.encoding.color` | `from`, `to`, `depth`, `haplotypes`, `skipped` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `period`, `unknown` | `title`, `descending` |
+| `links.encoding.color` | `from`, `to`, `depth`, `haplotypes`, `skipped` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown` | `title`, `descending` |
 | `links.encoding.strokeWidth` | `depth`, `haplotypes`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `links.encoding.opacity` | `depth`, `haplotypes`, `skipped` | a number from 0 to 1 | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
 | `deletions.encoding.strokeWidth` | `depth`, `skipped` | a number of 0 or more | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `range`, `unknown`, `clamp` | `title`, `descending` |
-| `genes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `period`, `unknown`, `invalid` | `title`, `descending`, `invalid` |
+| `genes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme`, `range`, `unknown`, `invalid` | `title`, `descending`, `invalid` |
 | `genes.encoding.strokeWidth` |  | a number of 0 or more |  |  |
 | `genes.encoding.opacity` |  | a number from 0 to 1 |  |  |
 | `sites.encoding.strokeWidth` | `reaching`, `haplotypes` |  |  |  |
 | `sites.encoding.lightness` | `reaching` |  |  | `title` |
 | `threads.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`log`, `linear`), `range`, `rangeMin` |  |
-| `tubes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `scheme`, `range`, `period`, `unknown`, `invalid` |  |
+| `tubes.encoding.color` | a string | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `scheme`, `range`, `unknown`, `invalid` |  |
 | `tubes.encoding.strokeWidth` | `count` | a number of 0 or more | `type` (`linear`, `log`), `domain`, `range`, `invalid` |  |
-| `walks[].encoding.color` | `walk`, `pass`, `progress`, `position` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme` (`grey`, `blue`, `red`, `purple`, `green`, `orange`, `rainbow`), `range`, `period`, `unknown`, `invalid` | `title`, `descending` |
+| `walks[].encoding.color` | `walk`, `pass`, `progress`, `position` | a colour as #rrggbb, rgb() or hsl() | `type`, `domain`, `domainMin`, `domainMax`, `domainMid`, `reverse`, `names`, `scheme` (`grey`, `blue`, `red`, `purple`, `green`, `orange`, `rainbow`), `range`, `unknown`, `invalid` | `title`, `descending` |
 | `labels.loops.encoding.color` | `walk`, `sample`, `haplotype` | a colour as #rrggbb, rgb() or hsl() |  |  |
 <!-- prettier-ignore-end -->
 <!-- end generated: channels -->
@@ -537,7 +537,6 @@ nothing, and is refused.
 | `scale.scheme.name` | `rainbow`, `wheel`, `random`, `rank`, `depth`, `length`, `grey`, `blue`, `red`, `purple`, `green`, `orange`; required | the scheme, where it is stated as an object |
 | `scale.scheme.extent` | two values, each a number from 0 to 1 | the part of the scheme taken, from 0 to 1 |
 | `scale.range` | a list, each a colour as #rrggbb, rgb() or hsl(), or a list, each a number of 0 or more, or 0 then a number of 0 or more, or a list, each a number from 0 to 1 | what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them |
-| `scale.period` | a number above 0 | how much of the field a linear `rainbow` goes from green to violet and back in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta |
 | `scale.rangeMin` | a number of 0 or more | a thread width's thin end alone, in px, under the wide end the graph's haplotypes set, so a row of few haplotypes shows beside the reference's lane, wider than its share |
 | `scale.unknown` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a value outside the domain |
 | `scale.invalid` | a colour as #rrggbb, rgb() or hsl(), or a number of 0 or more, or a number from 0 to 1 | a mark the field has no value for: unset, charcoal off the reference under `position`, grey unranked under `rank`, full width without a frequency |

@@ -513,7 +513,6 @@ export const SCALES: readonly Plain[] = [
   { type: 'ordinal', domain: ['h1#1#chr', 'ref#0#chr', 1, 2] },
   { type: 'threshold', domain: [2, 1000] },
   { type: 'log' },
-  { type: 'linear', scheme: 'rainbow', domainMin: 1, domainMax: 4 },
   { domainMin: 0, domainMax: 1 },
   { domainMin: 1, domainMax: 4 },
   { type: 'linear', domainMin: 1, domainMax: 4 },

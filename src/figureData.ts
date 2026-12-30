@@ -31,7 +31,6 @@ import { laneFieldOf } from './grammar/resolve'
 import {
   FADED_KEY_INK,
   RAMP_KEY_STOPS,
-  rampKeyStops,
   drawnMarks,
   graphKey,
   tooSmallText,
@@ -1486,21 +1485,13 @@ export function figureData(
       // domain measured, which the tables' columns are mapped through
       spec,
       referenceName: referenceName ?? null,
-      // the reference bp the position hues run between, hue 0 to 300, or from
-      // green to violet and back in each `period` bp
+      // the reference bp the position hues run between, hue 0 to 300
       referenceRamp: paint.positionDomain ?? null,
       deletions: drawnDeletions.shown.length,
       // the inks the drawing paints what the key names with
       inks: {
         exon: EXON_COLOR,
-        ramp: (paint.ramp
-          ? rampKeyStops(
-              paint.ramp,
-              paint.colorAt,
-              spec.nodes?.encoding?.color?.scale,
-            )
-          : RAMP_KEY_STOPS
-        ).map(s => abgrHex(s.ink)),
+        ramp: RAMP_KEY_STOPS.map(s => abgrHex(s.ink)),
         offReference: abgrHex(REFERENCE_RAMP_ALT_COLOR),
         placeholderFill: abgrHex(NOT_LOADED_FILL_COLOR),
         placeholderRim: abgrHex(NOT_LOADED_COLOR),

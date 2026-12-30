@@ -421,7 +421,6 @@ const colorScaleFields = <const S extends string>(schemes: readonly S[]) => ({
   ...scaleCommon,
   scheme: colorSchemeOf(schemes),
   range: list(color),
-  period: positive,
   unknown: color,
 })
 

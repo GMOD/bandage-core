@@ -14,7 +14,6 @@ import {
   compileUnitScale,
   compileWidthScale,
   cssAbgr,
-  positionDomainOf,
 } from '../grammar/scale'
 import {
   countLaneWidthPx,
@@ -156,7 +155,13 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
   )
   const threadChannel = spec.threads?.encoding?.strokeWidth
   const threadPx = numberPainter(threadChannel, countLaneWidthPx(1))
-  const positionDomain = positionDomainOf(color)
+  const scale = color?.scale
+  const positionDomain =
+    colorField === 'position' &&
+    scale?.domainMin !== undefined &&
+    scale.domainMax !== undefined
+      ? { start: scale.domainMin, end: scale.domainMax }
+      : undefined
   const faded = (node: GraphNode, ink: number) =>
     opacityField === undefined
       ? opacity?.value === undefined
@@ -203,10 +208,13 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
         ? rampPieces(
             { start: node.stable.start, bp: node.length },
             positionDomain,
-          ).map(({ from, to, at }) => ({
+          ).map(({ from, to }) => ({
             from,
             to,
-            color: faded(node, colorScale(at)),
+            color: faded(
+              node,
+              colorScale(node.stable.start + (node.length * (from + to)) / 2),
+            ),
           }))
         : [],
     width: widthOf,

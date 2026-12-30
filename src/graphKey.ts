@@ -688,7 +688,7 @@ export const RAMP_KEY_STOPS: KeyStop[] = Array.from(
 // The ramp's stops as the nodes are painted: a scale stating its range or
 // scheme sampled at RAMP_KEY_STOPS' offsets over the ramp's span, else the
 // hue ramp
-export function rampKeyStops(
+function rampKeyStops(
   ramp: ReferenceRamp,
   colorAt: (bp: number) => number,
   scale: { range?: readonly string[]; scheme?: unknown } | undefined,
@@ -703,19 +703,19 @@ export function rampKeyStops(
 
 const KEY_NODE_RAMP_AT = 0.8
 
-// The colour a place on the position ramp takes, for a swatch of a reference
-// node
-const rampNodeInk = (ramp: ReferenceRamp, colorAt: (bp: number) => number) =>
-  colorAt(ramp.start + KEY_NODE_RAMP_AT * ramp.span)
-
-// The reference node a line end's swatch draws: rampNodeInk's where the key
-// has a ramp, faded with the strokes over it under a lift, else a
+// The reference node a line end's swatch draws: a place on the position ramp
+// where the key has one, faded with the strokes over it under a lift, else a
 // grey no other entry uses
-const keyNodeInk = (
-  onRamp: number | undefined,
-  lifted: boolean,
-  fadedAlpha: number,
-) => onRamp ?? (lifted ? fadeAbgr(KEY_NODE_INK, fadedAlpha) : KEY_NODE_INK)
+const keyNodeInk = (ramped: boolean, lifted: boolean, fadedAlpha: number) =>
+  ramped
+    ? packHsl(
+        rampHueAt(KEY_NODE_RAMP_AT),
+        REFERENCE_RAMP_SATURATION,
+        REFERENCE_RAMP_LIGHTNESS,
+      )
+    : lifted
+      ? fadeAbgr(KEY_NODE_INK, fadedAlpha)
+      : KEY_NODE_INK
 
 const entry = (
   key: string,
@@ -1784,11 +1784,6 @@ export function graphKey(
         ]
       : []
 
-  const onRamp =
-    ramp && rampEntries.length > 0
-      ? rampNodeInk(ramp, paint.colorAt)
-      : undefined
-
   const nodeColor = o.spec.nodes?.encoding?.color
   const nodeColorField = nodeColor?.field
   const drawnNodeValues = (field: string) => () =>
@@ -1857,7 +1852,10 @@ export function graphKey(
             : lined
               ? {
                   kind: 'chip',
-                  ink: fadeAbgr(keyNodeInk(onRamp, false, 1), fadedAlpha),
+                  ink: fadeAbgr(
+                    keyNodeInk(rampEntries.length > 0, false, 1),
+                    fadedAlpha,
+                  ),
                 }
               : {
                   kind: 'chip',
@@ -2312,7 +2310,7 @@ export function graphKey(
           entry('line-end', LINE_END_KEY, {
             kind: 'lineEnd',
             ink: THREAD_INK,
-            node: keyNodeInk(onRamp, recoloured, fadedAlpha),
+            node: keyNodeInk(rampEntries.length > 0, recoloured, fadedAlpha),
           }),
         ]
       : []

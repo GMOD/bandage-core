@@ -300,25 +300,6 @@ test("a ramp stating its range keys that range, the stated reference's label nam
   expect(plain!.swatch).toEqual({ kind: 'scale', stops: RAMP_KEY_STOPS })
 })
 
-test('the swatch of a ramp with a period holds the hues of the range it states', () => {
-  const spec: GraphSpec = {
-    ...BY_POSITION,
-    nodes: {
-      encoding: {
-        color: {
-          field: 'position',
-          scale: { domainMin: 60, domainMax: 120, period: 360 },
-        },
-      },
-    },
-  }
-  const [ramp] = entries(graph, { spec })
-  const stops = ramp!.swatch?.kind === 'scale' ? ramp!.swatch.stops : []
-  expect([stops[0]!.ink, stops.at(-1)!.ink]).toEqual(
-    ['hsl(160, 70%, 50%)', 'hsl(220, 70%, 50%)'].map(css => cssAbgr(css)),
-  )
-})
-
 test("under threads.mark 'line' the grey left to other haplotypes is keyed as what they add, and a skip as in every other drawing", () => {
   const spec: GraphSpec = { ...BY_POSITION, threads: { mark: 'line' } }
   const lift = walkLift(

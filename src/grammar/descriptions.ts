@@ -263,8 +263,6 @@ export const CHANNEL_KEYS: Readonly<Record<string, string>> = {
   'scale.scheme.extent': 'the part of the scheme taken, from 0 to 1',
   'scale.range':
     'what the domain maps to: colours, px or shares of full ink; a stated colour range wins over `scheme`, and a width range stated wide to thin draws the least value widest. Amounts under a `linear`, `log` or `sqrt` scale are its two ends. A `domain` and `range` of `tubes.encoding.strokeWidth` and `nodes.encoding.width` each start at 0, and only a `linear` scale reads them',
-  'scale.period':
-    "how much of the field a linear `rainbow` goes from green to violet and back in, counted from 0: bp under `position`. A value's colour then depends on the value alone, so two drawings of overlapping regions paint a base alike, and the domain says only which stretch the key shows. Unset, the rainbow runs once along the domain, red to magenta",
   'scale.rangeMin':
     "a thread width's thin end alone, in px, under the wide end the graph's haplotypes set, so a row of few haplotypes shows beside the reference's lane, wider than its share",
 

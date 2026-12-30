@@ -339,38 +339,6 @@ const MORE_CASES: readonly Case[] = [
   [
     {
       ...ORDERED,
-      nodes: { encoding: { color: { ...byDepth, scale: { period: 3 } } } },
-    },
-    { ...ORDERED, nodes: { encoding: { color: byDepth } } },
-    'nodes.encoding.color.scale.period',
-    'scale-unread',
-  ],
-  [
-    {
-      ...ORDERED,
-      nodes: {
-        encoding: {
-          color: {
-            ...byDepth,
-            scale: { scheme: 'rainbow', period: 3, reverse: true },
-          },
-        },
-      },
-    },
-    {
-      ...ORDERED,
-      nodes: {
-        encoding: {
-          color: { ...byDepth, scale: { scheme: 'rainbow', period: 3 } },
-        },
-      },
-    },
-    'nodes.encoding.color.scale.reverse',
-    'scale-unread',
-  ],
-  [
-    {
-      ...ORDERED,
       nodes: {
         encoding: {
           color: { ...byDepth, scale: { type: 'ordinal', unknown: '#000000' } },
