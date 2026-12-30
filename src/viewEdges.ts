@@ -1,7 +1,9 @@
 import { labelBox, labelHalfWidth, openSkipText } from './graphLabels'
 import { openSkips } from './layout/openSkips'
+import { FADED_ALPHA, fadeAbgr } from './renderer/colorBits'
 import { tipArms, tipSize, tipStroke } from './renderer/looseEnds'
 import { curvePointAt } from './util/geometry'
+import { groupBy } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
 
 import type { GraphLabel } from './graphLabels'
@@ -14,15 +16,20 @@ interface Point {
   y: number
 }
 
-// A skip's line on the pane, left to right, in px, and the heights of its two
-// feet where it has them
-interface SkipLine {
-  key: string
-  node: string
+// One stroke of a skip on the pane, left to right, in px
+interface SkipLane {
   points: Point[]
-  feet: readonly [number | undefined, number | undefined]
   halfWidth: number
   color: number
+}
+
+// A skip on the pane: its lanes, the line down the middle of them and half their
+// width together, and the heights of its two feet where it has them
+interface SkipLine extends Omit<SkipLane, 'color'> {
+  key: string
+  node: string
+  lanes: readonly SkipLane[]
+  feet: readonly [number | undefined, number | undefined]
   bp: number | undefined
 }
 
@@ -42,7 +49,8 @@ export interface EdgeTip {
 type DrawnLines = Pick<
   RenderBatch,
   'edgeCurves' | 'edgeCurveRuns' | 'nodeStrokes' | 'nodeStrokeRuns' | 'raised'
->
+> &
+  Partial<Pick<RenderBatch, 'fadedAlpha'>>
 
 interface Pane {
   width: number
@@ -66,8 +74,9 @@ const OFF_PX = 11
 const EDGE_PX = 4
 
 /**
- * Each skip drawn as a line of its own and no walk's lane, by its link: the
- * points it runs through in layout units, and its stroke
+ * Each line a skip is drawn as, by its link: the points it runs through in
+ * layout units, and its stroke. A skip lifted walks take is a line for each of
+ * their lanes, in the order they lie, and one that none takes a line of its own
  */
 export function skipCourses(
   batch: Pick<RenderBatch, 'edgeCurves' | 'edgeCurveRuns'>,
@@ -75,31 +84,57 @@ export function skipCourses(
   return [...batch.edgeCurveRuns].flatMap(([edge, run]) => {
     const strokes = batch.edgeCurves
       .slice(run.start, run.start + run.count)
-      .filter(s => s.skip && s.walk === undefined && s.faded !== true)
-    const curves = strokes.flatMap(s => s.curves)
-    const [stroke, first] = [strokes[0], curves[0]]
-    const steps = Math.ceil(LEAST_POINTS / curves.length)
-    return stroke && first
-      ? [
-          {
-            edge,
-            stroke,
-            points: [
-              { x: first.x0, y: first.y0 },
-              ...curves.flatMap(c =>
-                Array.from({ length: steps }, (_, k) =>
-                  curvePointAt(c, (k + 1) / steps),
+      .filter(s => s.skip)
+    const lanes = groupBy(
+      strokes.filter(s => s.walk !== undefined),
+      s => `${s.walk} ${s.pass}`,
+    )
+    return (lanes.size > 0 ? [...lanes.values()] : [strokes]).flatMap(lane => {
+      const curves = lane.flatMap(s => s.curves)
+      const [stroke, first] = [lane[0], curves[0]]
+      const steps = Math.ceil(LEAST_POINTS / curves.length)
+      return stroke && first
+        ? [
+            {
+              edge,
+              stroke,
+              points: [
+                { x: first.x0, y: first.y0 },
+                ...curves.flatMap(c =>
+                  Array.from({ length: steps }, (_, k) =>
+                    curvePointAt(c, (k + 1) / steps),
+                  ),
                 ),
-              ),
-            ],
-          },
-        ]
-      : []
+              ],
+            },
+          ]
+        : []
+    })
   })
 }
 
 const ordered = (line: Point[]) =>
   line[0]!.x <= line.at(-1)!.x ? line : line.toReversed()
+
+// The line midway between the outer two lanes of a skip, which run side by side
+function middleOf(lanes: readonly SkipLane[]) {
+  const [first, last] = [lanes[0]!, lanes.at(-1)!]
+  const points =
+    first.points.length === last.points.length
+      ? first.points.map((p, i) => ({
+          x: (p.x + last.points[i]!.x) / 2,
+          y: (p.y + last.points[i]!.y) / 2,
+        }))
+      : first.points
+  const at = points.length >> 1
+  const [a, b] = [first.points[at]!, points[at]!]
+  return {
+    points,
+    halfWidth:
+      Math.hypot(a.x - b.x, a.y - b.y) +
+      Math.max(first.halfWidth, last.halfWidth),
+  }
+}
 
 // The lines of the skips drawn, those that pass a side of the pane
 function skipLines(
@@ -118,36 +153,64 @@ function skipLines(
     const [from, to] = [minOf(xs), maxOf(xs)]
     return (from < 0 && to > 0) || (from < pane.width && to > pane.width)
   }
+  const inkOf = ({ color, faded }: { color: number; faded?: true }) =>
+    faded ? fadeAbgr(color, batch.fadedAlpha ?? FADED_ALPHA) : color
   const lines: SkipLine[] = []
-  for (const { edge, stroke, points: course } of skipCourses(batch)) {
-    const points = ordered(course.map(screen))
-    if (passes(points)) {
-      lines.push({
-        key: `skip:${edge}`,
-        node: graph.edges[edge]?.from ?? '',
-        points,
-        feet: [points[0]!.y, points.at(-1)!.y],
-        halfWidth: stroke.thickness,
-        color: stroke.color,
-        bp: skippedBp.get(edge),
-      })
+  const add = (
+    skip: Pick<SkipLine, 'key' | 'node' | 'bp'>,
+    lanes: readonly SkipLane[],
+    footed: boolean,
+  ) => {
+    if (lanes.length > 0) {
+      const middle = middleOf(lanes)
+      if (passes(middle.points)) {
+        lines.push({
+          ...skip,
+          ...middle,
+          lanes,
+          feet: footed
+            ? [middle.points[0]!.y, middle.points.at(-1)!.y]
+            : [undefined, undefined],
+        })
+      }
     }
   }
-  for (const { node, bp } of openSkips(graph)) {
-    const run = batch.nodeStrokeRuns.get(node)
-    const stroke = run && batch.nodeStrokes[run.start]
-    const line = (batch.raised?.[node] ?? nodePositions[node] ?? []).map(screen)
-    if (stroke && line.length > 1 && passes(line)) {
-      lines.push({
-        key: `open-skip:${node}`,
-        node,
-        points: ordered(line),
-        feet: [undefined, undefined],
+  for (const [edge, courses] of groupBy(skipCourses(batch), c => c.edge)) {
+    add(
+      {
+        key: `skip:${edge}`,
+        node: graph.edges[edge]?.from ?? '',
+        bp: skippedBp.get(edge),
+      },
+      courses.map(({ stroke, points }) => ({
+        points: ordered(points.map(screen)),
         halfWidth: stroke.thickness,
-        color: stroke.color,
-        bp,
-      })
-    }
+        color: inkOf(stroke),
+      })),
+      true,
+    )
+  }
+  for (const { node, bp } of openSkips(graph)) {
+    const run = batch.nodeStrokeRuns.get(node) ?? { start: 0, count: 0 }
+    const strokes = batch.nodeStrokes.slice(run.start, run.start + run.count)
+    const lanes = strokes.filter(s => s.walk !== undefined)
+    const own = batch.raised?.[node] ?? nodePositions[node] ?? []
+    add(
+      { key: `open-skip:${node}`, node, bp },
+      (lanes.length > 0 ? lanes : strokes.slice(0, 1)).flatMap(stroke => {
+        const line = lanes.length > 0 ? stroke.points : own
+        return line.length > 1
+          ? [
+              {
+                points: ordered(line.map(screen)),
+                halfWidth: stroke.thickness,
+                color: inkOf(stroke),
+              },
+            ]
+          : []
+      }),
+      false,
+    )
   }
   return lines
 }
@@ -226,7 +289,7 @@ export function skipsPastPane(
       continue
     }
     const { points, cut } = seen
-    const size = tipSize(line.halfWidth)
+    const size = tipSize(maxOf(line.lanes.map(lane => lane.halfWidth)))
     const clear = bandPx / 2 + size.side
     // less of a line than its tip and the reference take is no arrow
     const long = points.reduce(
@@ -248,22 +311,30 @@ export function skipsPastPane(
       continue
     }
     leaving.add(line.key)
-    leaves.forEach((out, side) => {
-      const run = side === 0 ? points : points.toReversed()
-      const apex = run[0]!
-      const inward = run.find(p => Math.hypot(p.x - apex.x, p.y - apex.y) > 1)
-      const arms =
-        out && inward ? tipArms(inward, apex, line.halfWidth, 1) : undefined
-      if (arms && apex.y >= 0 && apex.y <= pane.height) {
-        tips.push({
-          key: `${line.key} ${side === 0 ? 'left' : 'right'}`,
-          node: line.node,
-          halfWidth: line.halfWidth,
-          points: arms,
-          width: tipStroke(line.halfWidth),
-          color: line.color,
-        })
-      }
+    line.lanes.forEach((lane, k) => {
+      const inView = stretchBetween(
+        lane.points,
+        TIP_INSET_PX,
+        pane.width - TIP_INSET_PX,
+      )
+      leaves.forEach((out, side) => {
+        const run = side === 0 ? inView?.points : inView?.points.toReversed()
+        const apex = run?.[0]
+        const inward =
+          apex && run.find(p => Math.hypot(p.x - apex.x, p.y - apex.y) > 1)
+        const arms =
+          out && inward ? tipArms(inward, apex, lane.halfWidth, 1) : undefined
+        if (arms && apex && apex.y >= 0 && apex.y <= pane.height) {
+          tips.push({
+            key: `${line.key} ${side === 0 ? 'left' : 'right'}${k > 0 ? ` ${k}` : ''}`,
+            node: line.node,
+            halfWidth: lane.halfWidth,
+            points: arms,
+            width: tipStroke(lane.halfWidth),
+            color: lane.color,
+          })
+        }
+      })
     })
     if (lengths && line.bp !== undefined && line.bp > 0) {
       const text = openSkipText(line.bp)

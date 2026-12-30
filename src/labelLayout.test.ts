@@ -3412,13 +3412,13 @@ test('a deletion that runs past the window writes what it skips where the host a
     ).sizes.map(label => label.text)
   expect(written({}).toSorted()).toEqual(['10 kb', 'skips 47 kb'])
   expect(written({ labelsNodeSizes: false })).toEqual([])
-  expect(written({ labelsNodeSizes: false, labelsOpenSkips: true })).toEqual([
+  expect(written({ labelsNodeSizes: false, labelsSkips: true })).toEqual([
     'skips 47 kb',
   ])
   expect(
     written({
       labelsNodeSizes: false,
-      labelsOpenSkips: true,
+      labelsSkips: true,
       labels: { lengths: { show: false } },
     }),
   ).toEqual([])

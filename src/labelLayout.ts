@@ -196,11 +196,11 @@ export interface LabelLayoutSource {
   // false where the drawing is not the canvas's nodes (the tube map), so a
   // length label would sit on a box's tubes rather than beside a node
   labelsNodeSizes: boolean
-  // whether a deletion that runs past the window writes how much it skips, for
-  // a host that writes no other length while walks are lifted: the lifted
-  // strands run along it as wide as sequence, and the label says it is none.
-  // Unset is labelsNodeSizes
-  labelsOpenSkips?: boolean
+  // whether each skip writes how much it skips, and has a tip where it runs out
+  // of the pane, for a host that writes no other length while walks are lifted:
+  // the lifted strands run along it as wide as sequence, and the label says it
+  // is none. Unset is labelsNodeSizes
+  labelsSkips?: boolean
   // the lengths written on the drawing: labelledNodeLengths
   nodeLengths: Map<string, number>
   // the shares written after them: labelledNodeShares' texts
@@ -1171,8 +1171,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   }
   // a skip that runs out of the pane says so there, and its length stands over
   // the part in view before any other label, so none moves it as the view pans
+  const labelsSkips = m.labelsSkips ?? m.labelsNodeSizes
   const pastInk =
-    m.labelsNodeSizes &&
+    labelsSkips &&
     m.graph &&
     (skipped.size > 0 || openSkips(m.graph).length > 0)
       ? batch()
@@ -1219,7 +1220,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           height,
         })
       : []
-  const skipInk = m.labelsNodeSizes && skipped.size > 0 ? batch() : undefined
+  const skipInk = labelsSkips && skipped.size > 0 ? batch() : undefined
   const skipCandidates =
     skipInk && m.graph
       ? skipLabelCandidates({
@@ -1271,7 +1272,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const openSkipCandidates =
     deletedPast.length > 0 &&
     m.nodePositions &&
-    (m.labelsOpenSkips ?? m.labelsNodeSizes) &&
+    labelsSkips &&
     (m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths)
       ? openSkipLabelCandidates({
           skips: deletedPast.filter(

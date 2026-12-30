@@ -16,17 +16,18 @@ const spec = {
 }
 const PANE = { paneWidth: 1440, canvasHeight: 1200 }
 
-async function rhd(pxPerBp: number) {
+async function rhd(pxPerBp: number, lifted: readonly string[] = []) {
+  const drawn = { ...spec, walks: lifted.map(name => ({ name })) }
   const { graph, layout } = await laidOutGraph(
     hostedTables('rhd-edge').tables,
     'rhd',
-    spec,
+    drawn,
   )
   const xs = Object.values(layout.nodePositions).flatMap(l => l.map(p => p.x))
   const scale = (pxPerBp * 92_164) / (maxOf(xs) - minOf(xs))
   const axisScale = { scaleX: scale, scaleY: scale }
-  const scene = figureScene(graph, layout, { spec })
-  const batch = scene.geometry(undefined, axisScale)
+  const scene = figureScene(graph, layout, { spec: drawn })
+  const batch = scene.geometry(scene.lift, axisScale)
   const xAt = (id: string, end: boolean) =>
     layout.nodePositions[id]!.at(end ? -1 : 0)!.x
   const foot = (bp: number) =>
@@ -46,7 +47,8 @@ async function rhd(pxPerBp: number) {
       bubbleHalos: [],
       genePins: [],
       nodePositions: layout.nodePositions,
-      labelsNodeSizes: true,
+      labelsNodeSizes: lifted.length === 0,
+      labelsSkips: true,
       nodeLengths: new Map(),
       nodeById: scene.nodeById,
       graph,
@@ -60,6 +62,7 @@ async function rhd(pxPerBp: number) {
       skip: sizes.find(l => l.text.endsWith('70.3 kb')),
       turn: sizes.find(l => l.text.startsWith('inversion')),
       tips: edgeTips.map(tip => tip.points[1]),
+      tipColors: edgeTips.map(tip => tip.color),
       feet: [25_265_418, 25_335_744].map(bp => foot(bp) * scale + translateX),
       turned: foot(25_329_028) * scale + translateX,
     }
@@ -80,6 +83,26 @@ test('a skip whose foot is out of the pane has a tip at the edge and says all it
   expect(cut.skip!.x).toBeCloseTo(cut.feet[1]! / 2, -1)
   expect(cut.tips).toHaveLength(1)
   expect(cut.tips[0]!.x).toBeLessThan(5)
+})
+
+test('with haplotypes lifted a skip says as much, its tip in the ink of the lane that takes it, or faded where none does', async () => {
+  const [plain, taken, faded] = await Promise.all(
+    [[], ['HG00099#1#JBHDWO010000005.1'], ['HG01884#1#CM086402.1']].map(
+      async lifted => {
+        const { at, skipAt } = await rhd(1440 / 92_164, lifted)
+        expect(at(0).skip?.text).toBe('70.3 kb')
+        const cut = at(-skipAt - 300)
+        expect(cut.skip?.text).toBe('skips 70.3 kb')
+        expect(cut.skip!.x).toBeCloseTo(cut.feet[1]! / 2, -1)
+        expect(cut.tipColors).toHaveLength(1)
+        return cut.tipColors[0]!
+      },
+    ),
+  )
+  const opacity = (color: number) => color >>> 24
+  expect(taken).not.toBe(plain)
+  expect(opacity(taken!)).toBe(255)
+  expect(opacity(faded!)).toBeLessThan(opacity(plain!))
 })
 
 test('one that passes both sides of the pane has a tip at each, and its length between', async () => {
