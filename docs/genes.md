@@ -189,9 +189,10 @@ the walk rows:
   its midpoint. Where a pane shows part of a gene, the name moves to the next of
   its exons in view, and stands clear of the pane's edge
 - **Packed genes are not outlined.** Where most of the genes have no end of a
-  box to themselves, the boxes would run into one gold line that marks none of
-  them, as 341 genes do over 323 kb of _E. coli_. The names stay, and the key
-  says how many are named
+  box to themselves, the boxes of those that touch would run into one gold line
+  that marks none of them, as 341 genes do over 323 kb of _E. coli_. A gene
+  standing clear of them keeps its boxes. The names stay, and the key says how
+  many are named
 
 ## Gene colours
 

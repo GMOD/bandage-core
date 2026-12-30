@@ -313,9 +313,12 @@ export const stretchesAtScale = (
     scale,
   ).map(({ line }) => line)
 
-// Whether most of the genes outlined have an end of an outline to themselves:
-// one no other outline runs on from. Genes packed closer than their outlines are
-// wide join into one, which marks none of them
+// The stretches of the genes whose outlines can be told apart: all, where most
+// genes have an end of an outline to themselves, one no other outline runs on
+// from. Genes packed closer than their outlines are wide join into one gold
+// line, which marks none of them, so elsewhere each such run of genes goes where
+// most of its own have none. The T-cell receptor genes beside PRSS1, packed and
+// out of view, took the boxes of PRSS1 with them where all went at once
 function toldApart(
   stretches: readonly ExonStretch[],
   { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
@@ -328,23 +331,20 @@ function toldApart(
       return { gene, points, from: minOf(xs), to: maxOf(xs) }
     }),
   )
-  const genes = new Set(runs.map(run => run.gene))
-  if (genes.size < 2) {
-    return true
-  }
   runs.sort((a, b) => a.from - b.from)
   const furthest: number[] = []
   for (const { to } of runs) {
     furthest.push(Math.max(furthest.at(-1) ?? -Infinity, to))
   }
   const near = linePx / 2
+  // the outline a point lies in, if any
   const outlinedAt = (p: NodeSegment) => {
     for (
       let i = partitionPoint(runs.length, k => runs[k]!.from <= p.x + near) - 1;
       i >= 0 && furthest[i]! >= p.x - near;
       i--
     ) {
-      const { points, to } = runs[i]!
+      const { gene, points, to } = runs[i]!
       if (
         to >= p.x - near &&
         points.some(
@@ -360,26 +360,62 @@ function toldApart(
             ) < near,
         )
       ) {
-        return true
+        return gene
       }
     }
-    return false
+    return undefined
   }
   // the two outlines' lines touch under two lines' width past the end
   const runsOn = (line: readonly NodeSegment[]) => {
     const end = line.at(-1)!
     const from = line.findLast(p => p.x !== end.x || p.y !== end.y) ?? end
     const { x, y } = heading(from, end)
-    return [1, 2, 3, 4].some(k =>
-      outlinedAt({ x: end.x + x * k * near, y: end.y + y * k * near }),
-    )
+    for (const k of [1, 2, 3, 4]) {
+      const gene = outlinedAt({
+        x: end.x + x * k * near,
+        y: end.y + y * k * near,
+      })
+      if (gene) {
+        return gene
+      }
+    }
+    return undefined
   }
-  const apart = new Set(
-    runs
-      .filter(({ points }) => !runsOn(points) || !runsOn(points.toReversed()))
-      .map(({ gene }) => gene),
-  )
-  return apart.size * 2 >= genes.size
+  // each gene's run of genes, by any one of them
+  const runOf = new Map<GeneModel, GeneModel>()
+  const rootOf = (gene: GeneModel) => {
+    let root = gene
+    for (let up = runOf.get(root); up; up = runOf.get(root)) {
+      root = up
+    }
+    return root
+  }
+  const apart = new Set<GeneModel>()
+  for (const { gene, points } of runs) {
+    for (const next of [runsOn(points), runsOn(points.toReversed())]) {
+      if (next === undefined) {
+        apart.add(gene)
+      } else if (rootOf(next) !== rootOf(gene)) {
+        runOf.set(rootOf(next), rootOf(gene))
+      }
+    }
+  }
+  const genes = new Set(runs.map(run => run.gene))
+  if (apart.size * 2 >= genes.size) {
+    return stretches
+  }
+  const counts = new Map<GeneModel, { genes: number; apart: number }>()
+  for (const gene of genes) {
+    const root = rootOf(gene)
+    const count = counts.get(root) ?? { genes: 0, apart: 0 }
+    count.genes += 1
+    count.apart += apart.has(gene) ? 1 : 0
+    counts.set(root, count)
+  }
+  return stretches.filter(({ gene }) => {
+    const count = counts.get(rootOf(gene))
+    return !count || count.apart * 2 >= count.genes
+  })
 }
 
 /**
@@ -392,10 +428,10 @@ function toldApart(
  * nodes, under the first of them and as wide as the widest needs. With no scale each exon is outlined on
  * its own with round ends, which reach past it by half the outline's width.
  *
- * At a scale none is outlined where most of the genes have no end of an outline
- * to themselves (toldApart), as on a bacterial genome zoomed out: outlined, 351
- * genes of E. coli ran into one gold line along the whole of it. The key then
- * names no exon.
+ * At a scale where most of the genes have no end of an outline to themselves,
+ * the runs of them packed that close are not outlined (toldApart), as on a
+ * bacterial genome zoomed out: outlined, 351 genes of E. coli ran into one gold
+ * line along the whole of it. Where none is outlined the key names no exon.
  *
  * @category Genes and variants
  */
@@ -470,7 +506,7 @@ export function exonStretches(
       },
     )
   })
-  return scale && !toldApart(outlined, scale, linePx) ? [] : outlined
+  return scale ? [...toldApart(outlined, scale, linePx)] : outlined
 }
 
 /**

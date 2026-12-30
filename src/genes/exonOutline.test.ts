@@ -385,6 +385,56 @@ describe('exonStretches', () => {
       expect(outlinedAt((end - start) / 24_000)).toBe(341)
     })
 
+    // as PRSS1 beside the T-cell receptor's joining segments
+    it('a gene clear of a packed run of genes keeps its outline', () => {
+      const geneAt = (name: string, start: number) => ({
+        name,
+        refName: 'chr1',
+        start,
+        end: start + 40,
+        strand: 1,
+        exons: [{ start, end: start + 40 }],
+      })
+      const pins = genePins(
+        {
+          name: 'g',
+          nodes: [
+            {
+              id: 'k+',
+              name: 'k',
+              length: 10_000,
+              depth: 1,
+              stable: { refName: 'chr1', start: 0, rank: 0 },
+            },
+          ],
+          edges: [],
+        },
+        [
+          geneAt('alone', 1000),
+          ...Array.from({ length: 12 }, (_, i) =>
+            geneAt(`packed${i}`, 8000 + i * 45),
+          ),
+        ],
+        {
+          'k+': [
+            { x: 0, y: 0 },
+            { x: 10_000, y: 0 },
+          ],
+        },
+      )
+      const scale = { scaleX: 0.1, scaleY: 0.1 }
+      expect(
+        exonStretches(
+          pins,
+          () => 3,
+          undefined,
+          undefined,
+          undefined,
+          scale,
+        ).map(s => s.gene.name),
+      ).toEqual(['alone'])
+    })
+
     it('outlines two genes with one exon between them, each of which it ends', () => {
       expect(
         exonStretches(
