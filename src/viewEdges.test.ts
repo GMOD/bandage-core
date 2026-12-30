@@ -8,12 +8,13 @@ import type { LabelLayoutSource } from './labelLayout'
 
 // HPRC release 2 at RHD, chr1:25,255,001-25,345,000, laid out level for a pane
 // 1,440 px wide: HG00099#1 skips 25,265,418-25,335,744, and HG01884#1 reads from
-// 25,329,028 on past the read backwards
+// 25,329,028 on past the read backwards. The pane is tall enough to hold the top
+// of the 70.3 kb arch drawn at three times the width
 const spec = {
   data: { region: 'GRCh38#0#chr1:25255000-25345000' },
   width: 1440,
 }
-const PANE = { paneWidth: 1440, canvasHeight: 600 }
+const PANE = { paneWidth: 1440, canvasHeight: 1200 }
 
 async function rhd(pxPerBp: number) {
   const { graph, layout } = await laidOutGraph(
@@ -38,7 +39,7 @@ async function rhd(pxPerBp: number) {
       ...PANE,
       axisScale,
       translateX,
-      translateY: 300,
+      translateY: 900,
       contigThickness: scene.paint.thickness,
       legendSize: { width: 0, height: 0 },
       drawnRowLabels: [],
