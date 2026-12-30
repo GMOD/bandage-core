@@ -125,6 +125,69 @@ const skipOver = ({ start, end, passes, haplotypes }: SkipOver): GraphNode => ({
   ...(haplotypes.length > 0 ? { walkedBy: haplotypes } : {}),
 })
 
+// With no walks to state them, the skips over all of `span` that carry sequence
+// of their own: each way through what is off the reference that leaves it before
+// the span, reading as it does, and comes back to it after. No one link of it
+// passes over the span, and with both its feet undrawn it was left out whole, as
+// 324 bp in place of 559 kb at human chr14:105.86 Mb
+function allelesOver(graph: Graph, refName: string, span: Span) {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const step = (id: string, strand: Strand) => `${id} ${strand}`
+  const onward = new Map<string, { id: string; strand: Strand }[]>()
+  for (const { from, to, ...edge } of graph.edges) {
+    const a = edge.fromStrand ?? ownStrand(from)
+    const b = edge.toStrand ?? ownStrand(to)
+    pushTo(onward, step(from, a), { id: to, strand: b })
+    pushTo(onward, step(to, flip(b)), { id: from, strand: flip(a) })
+  }
+  const nextOf = (id: string, strand: Strand) =>
+    (onward.get(step(id, strand)) ?? []).flatMap(next => {
+      const node = byId.get(next.id)
+      return node ? [{ ...next, node }] : []
+    })
+  const skips: { start: number; end: number; alleles: Set<string> }[] = []
+  for (const left of graph.nodes) {
+    if (!isBackbone(left) || left.stable.refName !== refName) {
+      continue
+    }
+    const along = STRANDS.find(strand => readsAsReference(left, strand))!
+    const start = footBp(left, along, true)
+    if (start > span.start) {
+      continue
+    }
+    const queue = nextOf(left.id, along).filter(n => !isBackbone(n.node))
+    const alleles = new Set(queue.map(n => n.id))
+    const seen = new Set(queue.map(n => step(n.id, n.strand)))
+    const ends = new Set<number>()
+    for (let at = queue.pop(); at; at = queue.pop()) {
+      for (const next of nextOf(at.id, at.strand)) {
+        const key = step(next.id, next.strand)
+        if (!isBackbone(next.node) && !seen.has(key)) {
+          seen.add(key)
+          alleles.add(next.id)
+          queue.push(next)
+        } else if (
+          isBackbone(next.node) &&
+          next.node.stable.refName === refName &&
+          readsAsReference(next.node, next.strand)
+        ) {
+          ends.add(footBp(next.node, next.strand, false))
+        }
+      }
+    }
+    for (const end of ends) {
+      if (end >= span.end) {
+        skips.push({ start, end, alleles })
+      }
+    }
+  }
+  return skips
+}
+
+const STRANDS = ['+', '-'] as const
+type Strand = (typeof STRANDS)[number]
+const flip = (strand: Strand): Strand => (strand === '+' ? '-' : '+')
+
 // The skips over all of `span` a walk-file cut states, by their feet: of
 // haplotypes the cut holds no step of, as one that reads any of it lacks less
 function statedOver(graph: Graph, refName: string, span: Span) {
@@ -143,8 +206,8 @@ function statedOver(graph: Graph, refName: string, span: Span) {
       const end = Math.max(d.leavePos, d.rejoinPos)
       if (
         departureKind(d) === 'forward' &&
-        start < span.start &&
-        end > span.end &&
+        start <= span.start &&
+        end >= span.end &&
         !read.has(haplotype)
       ) {
         const key = exitId({ start, end })
@@ -293,7 +356,7 @@ function linksAtEdge(
     const start = Math.min(one.bp, other.bp)
     const end = Math.max(one.bp, other.bp)
     const span = spans.get(refName)
-    const whole = !!span && start < span.start && end > span.end
+    const whole = !!span && start <= span.start && end >= span.end
     const inner = leaves[0] ? other : one
     // where the reference runs on from one node into the next, past the edge. It
     // goes with the nodes it joins, and where a turn's stub is kept it holds the
@@ -426,6 +489,10 @@ export function cutAtRegion(
   statedSkips(graph, inside, out, (refName, span, inner, walk) => {
     addSkip(refName, span, inner, [walk], 1)
   })
+  // the alleles drawn as the skips they are, and those of a skip over it all,
+  // which may also meet the reference inside
+  const left = new Set<string>()
+  const overs = new Set<string>()
   const over = new Map<string, SkipOver>()
   const addOver: AddOver = (span, passes, haplotypes) => {
     const key = exitId(span)
@@ -437,6 +504,14 @@ export function cutAtRegion(
   for (const [refName, span] of spans) {
     for (const skip of statedOver(graph, refName, span)) {
       addOver(skip, skip.passes, skip.haplotypes)
+    }
+    if (!graph.paths?.length) {
+      for (const { start, end, alleles } of allelesOver(graph, refName, span)) {
+        addOver({ start, end }, 1, [])
+        for (const allele of alleles) {
+          overs.add(allele)
+        }
+      }
     }
   }
   if (!across && skips.size === 0 && over.size === 0) {
@@ -453,7 +528,6 @@ export function cutAtRegion(
 
   // with no walks to follow through it, an allele under `smallBp` in place of
   // more of the reference, up to past the edge, is drawn as the skip it is
-  const left = new Set<string>()
   if (!graph.paths?.length) {
     for (const { allele, refName, inner, far, towards } of smallPastEdge(
       graph,
@@ -470,6 +544,13 @@ export function cutAtRegion(
   const kept = keptNodes(graph, past, stubs, inside, out)
   for (const allele of left) {
     kept.delete(allele)
+  }
+  // with a foot on the very edge it is neither past it nor clear of it inside
+  const metInside = keptInside(graph, overs, inside)
+  for (const allele of overs) {
+    if (!metInside.has(allele)) {
+      kept.delete(allele)
+    }
   }
   const turned = turnsStated(graph, turnedOut)
   const opened = [...skips.values()].map(skip =>
@@ -562,6 +643,43 @@ export function cutAtRegion(
         }
       : {}),
   }
+}
+
+// Those of some alleles that meet the reference clear of the edge inside, and
+// those joined to them
+function keptInside(graph: Graph, alleles: ReadonlySet<string>, inside: Where) {
+  const byId = new Map(graph.nodes.map(node => [node.id, node]))
+  const near = new Map<string, string[]>()
+  const met = new Set<string>()
+  if (alleles.size > 0) {
+    for (const { from: a, to: b, fromStrand, toStrand } of graph.edges) {
+      for (const [allele, other, strand, leaving] of [
+        [a, b, toStrand, false],
+        [b, a, fromStrand, true],
+      ] as const) {
+        const node = byId.get(other)
+        if (alleles.has(allele) && node) {
+          if (!isBackbone(node)) {
+            pushTo(near, allele, other)
+          } else if (
+            inside(node.stable.refName, footBp(node, strand, leaving))
+          ) {
+            met.add(allele)
+          }
+        }
+      }
+    }
+  }
+  const queue = [...met]
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    for (const next of near.get(id) ?? []) {
+      if (alleles.has(next) && !met.has(next)) {
+        met.add(next)
+        queue.push(next)
+      }
+    }
+  }
+  return met
 }
 
 // Each allele of one node under a size, with one link to the reference inside

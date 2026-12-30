@@ -320,3 +320,47 @@ test('a turn, or a jump back, that leads past the edge keeps the end it leads to
   const back = cutAtRegion(toy(l('e', 'c')), { start: 0, end: 3500 })
   expect(names(back)).toContain('e')
 })
+
+// chr14:105,862,994-106,421,710 of the human graph is so, with 324 bp of its own
+test.each([
+  ['a link', [l('a', 'e')]],
+  ['one piece', [s('x', 0, 300, 1), l('a', 'x'), l('x', 'e')]],
+  [
+    'two pieces, one read backwards',
+    [
+      s('x', 0, 300, 1),
+      s('y', 0, 200, 2),
+      l('a', 'x'),
+      l('x', 'y', '+-'),
+      l('y', 'e', '-+'),
+    ],
+  ],
+])(
+  'a skip over all of the region, by %s, runs over all of the drawing',
+  (_, lines) => {
+    const graph = loadGraph([row, lines].flat().join('\n'), 't')
+    for (const region of [
+      { start: 1500, end: 3500 },
+      { start: 1000, end: 4000 },
+    ]) {
+      const over = cutAtRegion(graph, region).nodes.filter(
+        n => n.continuesPastRead === 'both',
+      )
+      expect(over.map(n => n.replaces)).toEqual([{ start: 1000, end: 4000 }])
+    }
+  },
+)
+
+test('an allele that meets the reference inside the region, or past one edge of it alone, is no skip over it', () => {
+  for (const [from, to] of [
+    ['a', 'd'],
+    ['b', 'e'],
+    ['d', 'e'],
+  ] as const) {
+    const cut = cutAtRegion(toy(s('x', 0, 300, 1), l(from, 'x'), l('x', to)), {
+      start: 1500,
+      end: 3500,
+    })
+    expect(cut.nodes.some(n => n.continuesPastRead === 'both')).toBe(false)
+  }
+})

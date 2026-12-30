@@ -2104,10 +2104,13 @@ export function inversionLabelCandidates({
           ]
         })
         .filter(
-          ({ label: { text: words }, box, beside }) =>
+          ({ label: { text: words }, box, beside, ...spot }) =>
             insideFrame(box, pane) &&
             !(beside && overArch(box)) &&
-            (words === INVERSION_LABEL || readOf(links, box)),
+            // the word alone is true of any arrow it could be read of, and its
+            // length, on the line under it too, of its own
+            ((words === INVERSION_LABEL && !('second' in spot)) ||
+              readOf(links, box)),
         )
         .map(({ beside: _, ...spot }) => spot),
       own: piece =>

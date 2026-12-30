@@ -51,9 +51,10 @@
     "autogen": "node scripts/autogen.ts",
     "smoke": "node scripts/smoke-cli.mjs",
     "gate:inversions": "node scripts/inversions-gate.mjs",
+    "gate:skips": "node scripts/skips-gate.mjs",
     "prepack": "pnpm build",
     "own-deps": "pnpm outdated -r '@gmod/*' '@jbrowse/*'",
-    "preversion": "pnpm own-deps && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm smoke && pnpm gate:inversions && scripts/claims-gate.sh",
+    "preversion": "pnpm own-deps && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm smoke && pnpm gate:inversions && pnpm gate:skips && scripts/claims-gate.sh",
     "version": "node scripts/version.mjs",
     "postversion": "git push --follow-tags"
   },
