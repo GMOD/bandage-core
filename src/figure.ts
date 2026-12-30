@@ -76,6 +76,7 @@ import { svgCanvas } from './renderer/svgCanvas'
 import { THREAD_PX } from './renderer/walkLanes'
 import { drawTubeMap, tubeMapPicture } from './tubeMap/draw'
 import { tubeMapFrame } from './tubeMap/frame'
+import { svgPath } from './util/geometry'
 import { pushAll } from './util/groups'
 import { version } from './version'
 import { axisScaleOf, padded, viewportOf } from './viewport'
@@ -711,6 +712,11 @@ export function figureSvg(
     for (const { x, y } of labels.ticks) {
       out.push(
         `<rect x="${x - TICK_WIDTH / 2}" y="${y - TICK_PX}" width="${TICK_WIDTH}" height="${TICK_PX}" rx="${TICK_WIDTH / 2}" fill="${BUBBLE_HALO_COLOR}"/>`,
+      )
+    }
+    for (const { points, width: px, color } of labels.edgeTips ?? []) {
+      out.push(
+        `<path d="${svgPath([...points])}" fill="none" stroke="${abgrHex(color)}" stroke-width="${px}" stroke-linecap="round" stroke-linejoin="round"/>`,
       )
     }
     for (const label of labels.sizes) {

@@ -2659,9 +2659,10 @@ test('a gene track zoomed in keeps every name it drew, and only adds names', () 
     )
   const onPane = (scale: number) => (name: string) => {
     const x = pins.find(p => p.gene.name === name)!.at.x
-    return (
-      x * scale + 400 - 400 * scale > 40 && x * scale + 400 - 400 * scale < 760
-    )
+    const at = x * scale + 400 - 400 * scale
+    // a name at the pane's edge moves in, and may take the place of one a
+    // name's width from it
+    return at > 80 && at < 720
   }
   const [near, nearer, nearest] = [named(1), named(2), named(4)]
   expect(near.size).toBeGreaterThan(0)
@@ -2921,7 +2922,44 @@ test('a gene whose pin is off the pane is named at the nearest point of it the p
 // Pinned at the pane's left edge, rand-chr18-1's CELF4 read "CELF4 …", as
 // did every gene pinned at an edge: a chip slid only whole steps of 8 px,
 // short of the half of its width that brings it inside the pane
-test('a name pinned at the edge of the pane slides by half its width, so its note stays', () => {
+// chr22:42,115,000-42,140,000 at 17.5 bp a px: NDUFA6-DT, 42,089,000-42,125,460,
+// has its middle left of the pane and two exons in it
+test("a gene whose pin the pane does not show is named on an exon of its own it does show, not at the pane's edge", () => {
+  const x = (bp: number) => (bp - 42_115_000) / 31.25
+  const gene = {
+    ...pin({ x: x(42_107_230), y: 200 }),
+    exonsByNode: [
+      exonOn('bb', x(42_124_030), x(42_124_570), 200),
+      exonOn('bb', x(42_124_850), x(42_125_460), 200),
+    ],
+    exonsAt: [42_107_230, 42_124_300, 42_125_155].map(bp => ({
+      x: x(bp),
+      y: 200,
+    })),
+  }
+  const named = (
+    exonsAt: typeof gene.exonsAt,
+    exonsByNode = gene.exonsByNode,
+  ) =>
+    layoutLabels(
+      source({
+        genePins: [{ ...gene, exonsAt, exonsByNode }],
+        nodePositions: {
+          bb: [
+            { x: x(42_089_000), y: 200 },
+            { x: 800, y: 200 },
+          ],
+        },
+      }),
+    ).genes[0]!.nearest!.x
+  expect(named(gene.exonsAt)).toBeCloseTo(x(42_124_300))
+  // an exon the pane's edge runs through is named over the part in view
+  expect(
+    named([{ x: -40, y: 200 }], [exonOn('bb', -100, 20, 200)]),
+  ).toBeCloseTo(10)
+})
+
+test('a name pinned at the edge of the pane slides in clear of it, so it does not read as cut off', () => {
   const at = { x: 0, y: 200 }
   const celf4 = {
     ...pin(at),
@@ -2941,7 +2979,7 @@ test('a name pinned at the edge of the pane slides by half its width, so its not
     }),
   ).genes
   expect(label?.text).toBe('CELF4')
-  expect(label!.x - label!.w / 2).toBe(0)
+  expect(label!.x - label!.w / 2).toBe(6)
 })
 
 test('a small variant stands as a tick above its nodes, with no chip', () => {

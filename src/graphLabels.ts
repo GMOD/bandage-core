@@ -114,7 +114,7 @@ const MAX_LOOP_OVERHANG = 2
 
 // Half the box a piece of label text occupies, wanted before there is anywhere
 // to put the box: the node pass rejects on size before it has a position.
-function labelHalfWidth(text: string) {
+export function labelHalfWidth(text: string) {
   return (text.length * LABEL_CHAR_PX + LABEL_PAD_PX + LABEL_GAP_PX) / 2
 }
 
@@ -139,7 +139,7 @@ const onPane = (
   y - LABEL_HALF_HEIGHT < height
 
 // translate(-50%, -50%) in the style, so the anchor is the box's centre.
-function boxAt(halfW: number, x: number, y: number): Box {
+export function labelBox(halfW: number, x: number, y: number): Box {
   return {
     x0: x - halfW,
     x1: x + halfW,
@@ -700,7 +700,7 @@ export function sizeLabelCandidates({
             return spots
               .map(({ x, y }) => ({
                 label: { ...label, x, y },
-                box: boxAt(halfW, x, y),
+                box: labelBox(halfW, x, y),
               }))
               .filter(
                 ({ box }) => insideFrame(box, pane) && runsOnPast(line, box),
@@ -748,7 +748,7 @@ function pastTip(
           const x = tip.x + (tip.x < start.x ? -halfW : halfW)
           return {
             label: { ...label, x, y: tip.y },
-            box: boxAt(halfW, x, tip.y),
+            box: labelBox(halfW, x, tip.y),
           }
         })
         .filter(({ box }) => insideFrame(box, pane))
@@ -1217,7 +1217,7 @@ export function loopLabelCandidates({
               spots
                 .map(({ x, y }) => ({
                   label: { ...label, x, y },
-                  box: boxAt(labelHalfWidth(label.text), x, y),
+                  box: labelBox(labelHalfWidth(label.text), x, y),
                 }))
                 .filter(
                   ({ box }) =>
@@ -1319,7 +1319,7 @@ export function skipLabelCandidates({
         along: [
           {
             label: { ...label, ...middle },
-            box: boxAt(halfW, middle.x, middle.y),
+            box: labelBox(halfW, middle.x, middle.y),
           },
         ].filter(({ box }) => insideFrame(box, pane)),
         own: piece => piece.edge === edge,
@@ -1454,7 +1454,7 @@ export function swapLabelCandidates({
             const half = labelHalfWidth(words)
             return spotsFor(half).map(at => ({
               label: { ...label, text: words, ...at },
-              box: boxAt(half, at.x, at.y),
+              box: labelBox(half, at.x, at.y),
             }))
           })
           .filter(({ box }) => insideFrame(box, pane)),
@@ -1512,7 +1512,7 @@ function openSkipSpots(line: Point[], foot: Point, long: number, text: string) {
     text,
     x: at.x,
     y: at.y,
-    box: boxAt(halfW, at.x, at.y),
+    box: labelBox(halfW, at.x, at.y),
   }))
 }
 
@@ -1600,7 +1600,55 @@ const RAIL_LABEL_BESIDE_PX = [-6, 6]
 // how far under a word an arch's top, or a rail, is read as what the word names,
 // and how far past a rail's end a word's middle is still read of it
 const ARCH_NAMED_PX = 20
+// how far a rail's name stands from a line that comes down over it
+const RAIL_LINE_CLEAR_PX = 4
 const RAIL_NAMED_PX = 70
+
+// The longest stretch of a rail from `lo` to `hi` over which none of the lines
+// stands where its name would, in px across
+function clearestGap(
+  lo: Point,
+  hi: Point,
+  lines: readonly (readonly Point[])[],
+) {
+  const top = Math.min(lo.y, hi.y) - 2 * RAIL_LABEL_RISE_PX
+  const foot = Math.max(lo.y, hi.y)
+  const taken: { from: number; to: number }[] = []
+  for (const line of lines) {
+    line.forEach((b, i) => {
+      const a = line[i - 1]
+      if (a && Math.max(a.y, b.y) > top && Math.min(a.y, b.y) < foot) {
+        // the part of the segment between the two heights
+        const at = (y: number) =>
+          a.y === b.y
+            ? undefined
+            : a.x +
+              ((b.x - a.x) *
+                (Math.min(Math.max(y, Math.min(a.y, b.y)), Math.max(a.y, b.y)) -
+                  a.y)) /
+                (b.y - a.y)
+        const xs = [at(top) ?? a.x, at(foot) ?? b.x]
+        taken.push({
+          from: Math.min(xs[0]!, xs[1]!) - RAIL_LINE_CLEAR_PX,
+          to: Math.max(xs[0]!, xs[1]!) + RAIL_LINE_CLEAR_PX,
+        })
+      }
+    })
+  }
+  let best: { from: number; to: number } | undefined
+  let from = lo.x
+  for (const { from: start, to } of [
+    ...taken.toSorted((a, b) => a.from - b.from),
+    { from: hi.x, to: hi.x },
+  ]) {
+    const end = Math.min(start, hi.x)
+    if (end > from && (!best || end - from > best.to - best.from)) {
+      best = { from, to: end }
+    }
+    from = Math.max(from, to)
+  }
+  return best
+}
 
 // A label over the middle of each turn's rail (`turnMidpoints`), which the
 // links over one stretch share. It gives the count, `inversion, 1 of 8 hap.`,
@@ -1624,6 +1672,7 @@ export function inversionLabelCandidates({
   of: shown,
   counts = true,
   arches,
+  lines: overRails = [],
 }: Pick<
   SizeLabelArgs,
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
@@ -1656,6 +1705,9 @@ export function inversionLabelCandidates({
   // the tops of the skips' arches, which a label beside its rail stands over
   // none of: over one, as at dog chrX:42 Mb, it named the arch an inversion
   arches?: Iterable<Point>
+  // the lines that come down over a rail, in px, which a name over it stands
+  // clear of
+  lines?: readonly (readonly Point[])[]
 }) {
   const pane = { width, height }
   const tops = [...(arches ?? [])].map(p => ({
@@ -1785,6 +1837,10 @@ export function inversionLabelCandidates({
     const text = counted.replace(INVERSION_LABEL, sized)
     const halfW = labelHalfWidth(text)
     const middle = { x: rail.x, y: rail.y - RAIL_LABEL_RISE_PX }
+    const alongRailAbove = (x: number) => ({
+      x,
+      y: alongRail(x).y - RAIL_LABEL_RISE_PX,
+    })
     // over the rail's middle, else over a quarter of it, else past an end of
     // it, where a short rail leaves no room over it
     const over = (t: number) => ({
@@ -1792,6 +1848,13 @@ export function inversionLabelCandidates({
       y: lo.y + (hi.y - lo.y) * t - RAIL_LABEL_RISE_PX,
     })
     const above = [middle, over(1 / 4), over(3 / 4)]
+    // the middle of the longest of it that no other line comes down over: the
+    // place of a name wide as `half` on each side, where it has room for one
+    const clearest = clearestGap(lo, hi, overRails)
+    const inGap = (half: number) =>
+      clearest && clearest.to - clearest.from >= 2 * half
+        ? [alongRailAbove((clearest.from + clearest.to) / 2)]
+        : []
     // a length has more places to stand before the word goes without it
     const between = [3, 5, 1, 7].map(eighth => over(eighth / 8))
     // past an end of it: at the height the others stand, clear of the band, or
@@ -1837,15 +1900,21 @@ export function inversionLabelCandidates({
       room: halfW,
       middle,
       // the length and the count where they have room, else the length, else the
-      // word alone, as between the arches at arabidopsis Chr1:19.4-19.8 Mb
+      // word alone, as between the arches at arabidopsis Chr1:19.4-19.8 Mb. One
+      // that runs off the pane is named over the part in view or nowhere: beside
+      // it, at RHD, the name stood over sequence that is not turned
       along: [...new Set([text, sized, INVERSION_LABEL])]
         .flatMap(words => {
           const half = labelHalfWidth(words)
-          const overIt =
-            words === INVERSION_LABEL ? above : [...above, ...between]
-          return spotsFor(half, overIt).map((spot, k) => ({
+          const overIt = offPane
+            ? inGap(half)
+            : words === INVERSION_LABEL
+              ? above
+              : [...inGap(half), ...above, ...between]
+          const spots = offPane ? overIt : spotsFor(half, overIt)
+          return spots.map((spot, k) => ({
             label: { ...label, text: words, ...spot },
-            box: boxAt(half, spot.x, spot.y),
+            box: labelBox(half, spot.x, spot.y),
             beside: k >= overIt.length,
           }))
         })
@@ -1908,7 +1977,7 @@ export function placeSizeLabels(
         other.label.text !== label.text ||
         gapBetween(
           box,
-          boxAt(labelHalfWidth(label.text), other.label.x, other.label.y),
+          labelBox(labelHalfWidth(label.text), other.label.x, other.label.y),
         ) >= LABEL_HEIGHT_PX,
     )
   for (const candidate of candidates) {

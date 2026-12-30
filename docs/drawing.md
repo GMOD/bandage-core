@@ -202,6 +202,13 @@ What goes on past the edge says so:
   the skip it leaves
 - An inversion's arrow runs on past the end of the reference
 
+A pane that shows part of a drawing, as a genome browser's track does, says the
+same of a skip whose line runs out of it (`skipsPastPane`, `viewEdges.ts`): an
+open tip where it leaves, and `skips 13.6 kb`, all of it, over the part in view.
+Both places are continuous in the pan, so neither jumps from one frame to the
+next. An inversion's name stands over the part of its arrow in view, in fewer
+words where an arch comes down over it, and never beside it.
+
 Inside the edge every node keeps its length, its place and its counts
 (`cutAtRegion`,
 [ADR-014](../agent-docs/architecture-decision-records/adr-014-a-drawing-ends-where-its-haplotypes-were-read.md)).

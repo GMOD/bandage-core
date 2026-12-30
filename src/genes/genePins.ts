@@ -47,6 +47,9 @@ export interface GenePin {
   // the point of it nearest its midpoint; on a reference copy with no drawn node of its own, the middle of
   // the drawn node the reference walks most of it over
   at: NodeSegment
+  // the middle of each of its drawn exons in the order a name takes them, `at`
+  // first, for a pane that does not show that one
+  exonsAt?: readonly NodeSegment[]
   // how much of the gene's span the drawing holds, so a label can say when a
   // gene runs off it: on the reference, the drawn backbone's share; on a
   // haplotype's own contig, the share inside its walk's records of that contig
@@ -312,7 +315,9 @@ function sharedExons(genes: readonly GeneModel[]) {
   return shared
 }
 
-function drawnExonMiddleNearest(
+// The middle of each drawn exon, the nearest to `mid` first, and those another
+// gene has an exon over after the rest
+function drawnExonMiddles(
   drawnExons: ReadonlyMap<
     Exon,
     { a: number; b: number; pass: AnchoredPass; line: NodeSegment[] }[]
@@ -321,28 +326,31 @@ function drawnExonMiddleNearest(
   mid: number,
   stranded: boolean,
 ) {
-  let best: { distance: number; at: NodeSegment | undefined } | undefined
-  const own = [...drawnExons].filter(([exon]) => !shared.has(exon))
-  for (const [, pieces] of own.length > 0 ? own : drawnExons) {
-    const middle =
-      (pieces.reduce((least, p) => Math.min(least, p.a), Infinity) +
-        pieces.reduce((most, p) => Math.max(most, p.b), -Infinity)) /
-      2
-    const onPiece = (p: (typeof pieces)[number]) =>
-      Math.min(Math.max(middle, p.a), p.b)
-    const piece = pieces.reduce((nearest, p) =>
-      Math.abs(onPiece(p) - middle) < Math.abs(onPiece(nearest) - middle)
-        ? p
-        : nearest,
-    )
-    const distance = Math.abs(middle - mid)
-    if (!best || distance < best.distance) {
+  return [...drawnExons]
+    .map(([exon, pieces]) => {
+      const middle =
+        (pieces.reduce((least, p) => Math.min(least, p.a), Infinity) +
+          pieces.reduce((most, p) => Math.max(most, p.b), -Infinity)) /
+        2
+      const onPiece = (p: (typeof pieces)[number]) =>
+        Math.min(Math.max(middle, p.a), p.b)
+      const piece = pieces.reduce((nearest, p) =>
+        Math.abs(onPiece(p) - middle) < Math.abs(onPiece(nearest) - middle)
+          ? p
+          : nearest,
+      )
       const offset = onPiece(piece) - piece.pass.start
       const [along] = alongLine(piece.pass, offset, offset, stranded)
-      best = { distance, at: polylineSlice(piece.line, along, along)[0] }
-    }
-  }
-  return best?.at
+      return {
+        shared: shared.has(exon),
+        distance: Math.abs(middle - mid),
+        at: polylineSlice(piece.line, along, along)[0],
+      }
+    })
+    .sort(
+      (a, b) => Number(a.shared) - Number(b.shared) || a.distance - b.distance,
+    )
+    .flatMap(({ at }) => at ?? [])
 }
 
 // Whether the drawn nodes anchored on a gene hold at least half its stretch
@@ -502,8 +510,8 @@ export function genePins(
         at = polylineSlice(line, along, along)[0]
       }
     }
-    const exonAt = drawnExonMiddleNearest(drawnExons, shared, mid, stranded)
-    at = exonAt ?? at
+    const exonsAt = drawnExonMiddles(drawnExons, shared, mid, stranded)
+    at = exonsAt[0] ?? at
     at ??= reference
       ? mostWalkedPoint(walkedOverOf(known, graph, gene), positions)
       : undefined
@@ -518,6 +526,7 @@ export function genePins(
         nodeIds,
         body,
         at,
+        ...(exonsAt.length > 0 ? { exonsAt } : {}),
         covered: covered / (gene.end - gene.start),
         onReference: reference,
       })

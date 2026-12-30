@@ -63,6 +63,7 @@ import { distanceToSegment } from './util/geometry'
 import { pushTo } from './util/groups'
 import { otherNodeUnderBox, segmentInBox } from './util/hitDetection'
 import { weakMemo } from './util/weakMemo'
+import { skipCourses, skipsPastPane } from './viewEdges'
 import { MAX_ZOOM } from './zoomLimits'
 
 import type { BubbleHalo } from './bubbles/bubbleHalos'
@@ -99,6 +100,7 @@ import type {
   NodeSegment,
 } from './types'
 import type { AxisScale } from './util/geometry'
+import type { EdgeTip } from './viewEdges'
 
 export { HALO_FACTOR } from './halo'
 export { LEGEND_INSET_PX } from './keyColumn'
@@ -262,6 +264,8 @@ export interface LabelLayout {
   passes: PlacedLabel<PassLabelItem>[]
   names: PlacedNodeName[]
   sizes: GraphLabel[]
+  // the tips of the skips whose lines run out of the pane
+  edgeTips?: EdgeTip[]
   // loops naming their walks beside them, where nothing along them was free
   loopNames: PlacedLabel<LoopBeside>[]
   // axis.ticks: coordinates along the reference, none unless it shows them
@@ -361,24 +365,58 @@ function nearestShownPoint(
   return best?.point
 }
 
+// The middle of what `shown` holds of the gene's exon nearest `at`, where it
+// holds part of one
+function shownExonPart(
+  pin: GenePin,
+  screen: Screen,
+  shown: Box,
+  at: { x: number; y: number },
+) {
+  let best: { point: NodeSegment; distance: number } | undefined
+  for (const line of pin.exonsByNode.flatMap(e => e.stretches)) {
+    line.forEach((b, i) => {
+      const a = line[i - 1]
+      const inside = a && segmentInBox(screen(a), screen(b), shown)
+      if (inside) {
+        const t = (inside[0] + inside[1]) / 2
+        const point = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }
+        const { x, y } = screen(point)
+        const distance = Math.hypot(x - at.x, y - at.y)
+        if (!best || distance < best.distance) {
+          best = { point, distance }
+        }
+      }
+    })
+  }
+  return best?.point
+}
+
 // Where a gene's name is pinned on a pane that shows `shown`, a box in pane
-// px: at its pin where the pane shows that, else at the point of the gene's
-// drawn stretch the pane shows nearest it; nowhere where the pane shows none
-// of the gene, as where the cut runs past the view or under the key
+// px: at its pin where the pane shows that, else at the first of its own exons
+// the pane shows, or the part of one it does. Where it shows none, at the point
+// of the gene's drawn stretch nearest its pin; nowhere where the pane shows
+// nothing of the gene, as where the cut runs past the view or under the key
 function shownPin(
   pin: GenePin,
   positions: Record<string, NodeSegment[]>,
   screen: Screen,
   shown: Box,
 ) {
+  const shows = (p: NodeSegment) => {
+    const { x, y } = screen(p)
+    return x >= shown.x0 && x <= shown.x1 && y >= shown.y0 && y <= shown.y1
+  }
   const at = screen(pin.at)
-  return at.x >= shown.x0 &&
-    at.x <= shown.x1 &&
-    at.y >= shown.y0 &&
-    at.y <= shown.y1
+  return shows(pin.at)
     ? pin.at
-    : nearestShownPoint(pin, positions, screen, shown, at)
+    : (pin.exonsAt?.find(shows) ??
+        shownExonPart(pin, screen, shown, at) ??
+        nearestShownPoint(pin, positions, screen, shown, at))
 }
+
+// how far in from the pane's side a gene's name stands at the least
+const NAME_INSET_PX = 6
 
 // Exon outlines crowd a zoomed-out reference line, so they are held in cells
 // fine enough that a name a row off the line meets none of them
@@ -479,6 +517,10 @@ export function geneLabelCandidates(
       const { x, y } = screen(pin.at)
       const outline = exonPieces([pin], screen, () => rim)
       const text = geneLabelText(named)
+      const half = labelWidth(text) / 2
+      const byEdge =
+        x - half < shown.box.x0 + NAME_INSET_PX ||
+        x + half > shown.box.x1 - NAME_INSET_PX
       return {
         item: named,
         pinned,
@@ -487,20 +529,24 @@ export function geneLabelCandidates(
         flipY: y - contigThickness - GENE_PIN_DROP_PX + LABEL_PX,
         text,
         stack: GENE_STACK,
-        slide: labelWidth(text) / 2,
+        slide: half + (byEdge ? NAME_INSET_PX : 0),
         gap: NAME_GAP_PX,
         nearest: { x, y },
         near: true,
         leader: (lx: number, ly: number) =>
           geneLeader({ x: lx, y: ly }, { x, y }, contigThickness, outline),
+        // flush with the pane's edge a name reads as cut off there
         cost: (box: Box) =>
-          otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
-          exonUnder(box, () => false)
-            ? UNFIT
-            : INK_COST[inkUnder(box, pin.gene.refName)] +
-              (pin.onSite && otherNodeUnder(box, () => false)
-                ? ON_LOOP_COST
-                : 0),
+          box.x0 < shown.box.x0 + NAME_INSET_PX ||
+          box.x1 > shown.box.x1 - NAME_INSET_PX
+            ? Infinity
+            : otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
+                exonUnder(box, () => false)
+              ? UNFIT
+              : INK_COST[inkUnder(box, pin.gene.refName)] +
+                (pin.onSite && otherNodeUnder(box, () => false)
+                  ? ON_LOOP_COST
+                  : 0),
       }
     })
 }
@@ -1106,6 +1152,36 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
       skipped.delete(edge)
     }
   }
+  // a skip that runs out of the pane says so there, and its length stands over
+  // the part in view before any other label, so none moves it as the view pans
+  const pastInk =
+    m.labelsNodeSizes &&
+    m.graph &&
+    (skipped.size > 0 || openSkips(m.graph).length > 0)
+      ? batch()
+      : undefined
+  const past =
+    pastInk && m.graph
+      ? skipsPastPane(
+          m.graph,
+          pastInk,
+          m.nodePositions ?? {},
+          skipped,
+          { width, height, scaleX, scaleY, translateX, translateY },
+          {
+            bandPx: m.contigThickness,
+            lengths: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
+          },
+        )
+      : undefined
+  for (const edge of skipped.keys()) {
+    if (past?.leaving.has(`skip:${edge}`)) {
+      skipped.delete(edge)
+    }
+  }
+  const pastLabels = (past?.labels ?? [])
+    .filter(({ box }) => take(box))
+    .map(({ label }) => label)
   const swapInk =
     m.labelsNodeSizes && swappedSkips.length > 0 ? batch() : undefined
   const swapCandidates =
@@ -1163,6 +1239,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           readers: backwardsReaders(m.graph),
           stretchBp: stretchLengths(m.graph),
           arches: skipMidpoints(inversionInk, m.axisScale).values(),
+          lines: skipCourses(inversionInk).map(({ points }) =>
+            points.map(screen),
+          ),
           counts: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           axis: m.axisScale,
           translateX,
@@ -1178,7 +1257,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     (m.labelsOpenSkips ?? m.labelsNodeSizes) &&
     (m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths)
       ? openSkipLabelCandidates({
-          skips: deletedPast,
+          skips: deletedPast.filter(
+            ({ node }) => !past?.leaving.has(`open-skip:${node}`),
+          ),
           nodePositions: { ...m.nodePositions, ...batch()?.raised },
           axis: m.axisScale,
           translateX,
@@ -1306,6 +1387,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     lengths.under,
   )
   const sizes = [
+    ...pastLabels,
     ...swapLabels,
     ...openSkipLabels,
     ...placeSizeLabels(lengthsShown, take, lengths.under).map(
@@ -1330,6 +1412,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     passes,
     names,
     sizes,
+    edgeTips: past?.tips ?? [],
     loopNames,
     referenceTicks,
     unlabelled: unlabelledPlaceholders(sizeCandidates, sizes, m.nodeLengths),
