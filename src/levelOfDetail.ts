@@ -2,6 +2,7 @@ import {
   drawnAlongStable,
   isBackbone,
   isLoadedBackbone,
+  isWindowExit,
   readsAsReference,
 } from './anchoredNodes'
 import { landingPlaces, revisitedSkips } from './deletionEdges'
@@ -13,7 +14,7 @@ import { haplotypesByNode } from './nodeWidths'
 import { isPicked } from './pickedFold'
 import { rereadSites } from './rereadSites'
 import { polylinePx } from './util/geometry'
-import { pushTo } from './util/groups'
+import { pushAll, pushTo } from './util/groups'
 import { partitionPoint } from './util/partitionPoint'
 import { weakMemo } from './util/weakMemo'
 import { MAX_ZOOM } from './zoomLimits'
@@ -274,6 +275,11 @@ function unitsOf(
       const component = componentOf(node.id)
       component.nodes.push(node.id)
       component.bp += node.length
+      // a site with a foot past the drawing's edge is as large as it is whole
+      if (isWindowExit(node) && node.replaces) {
+        component.attachments.push(node.replaces.start, node.replaces.end)
+      }
+      pushAll(component.attachments, node.landsPast ?? [])
     }
   }
   // where the reference walks a node more than once, a skip or a site lies at

@@ -171,7 +171,7 @@ test('a heading of the key stands on the line of its first entry, however wide t
 })
 
 // eight threads through a repeat, whose band is several nodes wide
-test('exon outlines on a band of threads end where their exons do, and round where they are a node wide', async () => {
+test('exon outlines end flat where their exons do, on a band of threads and where they are a node wide', async () => {
   const unit = ['u', 'v']
   const walk = (passes: number) =>
     ['a', ...Array.from({ length: passes }, () => unit).flat(), 'b']
@@ -204,6 +204,6 @@ test('exon outlines on a band of threads end where their exons do, and round whe
         ],
       }),
     )?.[1]
-  expect(caps([{ name: 'ref#0#chr1' }])).toBe('round')
+  expect(caps([{ name: 'ref#0#chr1' }])).toBe('butt')
   expect(caps([{ name: 'ref#0#chr1' }, { name: 'alt#1#c' }])).toBe('butt')
 })

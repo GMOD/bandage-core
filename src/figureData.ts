@@ -10,7 +10,8 @@ import {
 import {
   EXON_COLOR,
   EXON_INK,
-  exonInnerPx,
+  exonOutlineStyle,
+  exonStretches,
   geneRim,
   outlinedCopies,
 } from './genes/exonOutline'
@@ -80,6 +81,7 @@ import { referencePlaces } from './walkHighlight'
 import { liftedLabelsOf } from './walkLabels'
 
 import type { FigureOptions } from './figure'
+import type { ExonStretch } from './genes/exonOutline'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphKeySection } from './graphKey'
 import type { RowInk } from './layout/rowInks'
@@ -248,8 +250,9 @@ interface PinRow {
   bp: number
 }
 
-// a point of an exon's stretch of node, one `stretch` per polyline, in each
-// panel that draws the node; `inner` is the px its outline clears, `color` its
+// a point of the line an exon's outline is drawn along, flat at its ends, one
+// `stretch` per outline in each panel, `node` the first it is on; `inner` is the
+// px it clears either side together, its line outside that and past each end, `color` its
 // outline's and `fill` its node's under it, null where the node shows
 interface ExonRow {
   panel: string
@@ -775,7 +778,6 @@ export function figureData(
     fill: [],
   })
   let stretch = 0
-  const exonRows: Omit<ExonRow, 'panel' | 'inner'>[] = []
   const genes = shownGenes(o.genes, spec)
   const colors = geneColors(spec, !!lift || !!facets)
   const sites = spec.genes?.show === false ? undefined : o.siteGenes
@@ -812,20 +814,6 @@ export function figureData(
       covered: pin.covered,
       bp: pin.gene.end - pin.gene.start,
     })
-    const ink = colors?.inkOf(pin.gene) ?? EXON_INK
-    const filled = !!colors?.fills(pin.gene, pin.onReference)
-    const inks = {
-      color: abgrHex(filled ? geneRim(ink) : ink),
-      fill: filled ? abgrHex(ink) : null,
-    }
-    for (const { nodeId, stretches } of pin.exonsByNode) {
-      for (const points of stretches) {
-        stretch++
-        for (const { x, y } of points) {
-          exonRows.push({ gene, node: nodeId, stretch, x, y, ...inks })
-        }
-      }
-    }
   }
 
   const nodes = columns<NodeRow>({
@@ -953,6 +941,7 @@ export function figureData(
 
   const batches: RenderBatch[] = []
   const inks: NodeInk[] = []
+  const outlined: ExonStretch[][] = []
   for (const { highlight, name: panel, firstKeyRow } of panels) {
     const batch = geometry(highlight, axis)
     batches.push(batch)
@@ -966,11 +955,36 @@ export function figureData(
       axis,
     )
     inks.push(ink)
-    const innerPx = exonInnerPx(ink.halfWidthPx, highlight)
-    const hidden = nodesNotDrawn(batch)
-    for (const row of exonRows) {
-      if (!hidden.has(row.node)) {
-        exons.push({ ...row, panel, inner: innerPx(row.node) })
+    const stretches = exonStretches(
+      pinned,
+      ink.halfWidthPx,
+      highlight,
+      undefined,
+      nodesNotDrawn(batch),
+      axis,
+      exonOutlineStyle(spec.genes).linePx,
+    )
+    outlined.push(stretches)
+    for (const { gene, onReference, nodeId, runs = [] } of stretches) {
+      const own = colors?.inkOf(gene) ?? EXON_INK
+      const filled = !!colors?.fills(gene, onReference)
+      for (const { inner, line } of runs.flatMap(run =>
+        filled ? run.fills : [run],
+      )) {
+        stretch++
+        for (const { x, y } of line) {
+          exons.push({
+            panel,
+            gene: gene.name,
+            node: nodeId,
+            stretch,
+            x,
+            y,
+            inner,
+            color: abgrHex(filled ? geneRim(own) : own),
+            fill: filled ? abgrHex(own) : null,
+          })
+        }
       }
     }
     const keyRowOf = (walk?: number) =>
@@ -1275,13 +1289,15 @@ export function figureData(
         { x, y },
         screen(pin.at),
         contigThickness,
-        exonOutlinePieces(
-          pin,
-          screen,
-          inks[0]?.halfWidthPx ?? (() => contigThickness / 2),
-          lift,
-          notDrawn,
-        ),
+        outlined[0]?.length
+          ? exonOutlinePieces(
+              pin,
+              screen,
+              inks[0]?.halfWidthPx ?? (() => contigThickness / 2),
+              lift,
+              notDrawn,
+            )
+          : undefined,
       ),
     )
   }
@@ -1366,6 +1382,7 @@ export function figureData(
     counts: spec.legend?.counts !== false,
     marks,
     genePins: pinned,
+    exons: outlined.flat(),
     geneColors: colors,
     halos,
     unlabelled: placed.unlabelled,

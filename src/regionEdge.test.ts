@@ -1,0 +1,260 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { hostedTables } from '../test_data/hosted/hostedTables'
+import { isBackbone } from './anchoredNodes'
+import { deletionEdges } from './deletionEdges'
+import { figureData, laidOutGraph } from './figureData'
+import { nodeHaplotypes } from './nodeWidths'
+import { loadGraph } from './pipeline'
+import { cutAtRegion } from './regionEdge'
+import { maxOf, minOf } from './util/minMax'
+import { walkHighlight } from './walkHighlight'
+
+import type { GfaTables } from './gfa/graphTables'
+import type { GraphSpec } from './grammar/spec'
+import type { Graph } from './types'
+
+const MHC = readFileSync(
+  join(__dirname, '../test_data/hosted/mhc-class2.gfa'),
+  'utf8',
+)
+
+const drawn = async (source: string | GfaTables, spec: GraphSpec) => {
+  const { graph, whole, layout } = await laidOutGraph(source, 'cut', spec)
+  return { graph, whole, data: figureData(graph, layout, { spec }) }
+}
+
+const ends = (graph: Graph) => {
+  const reference = graph.nodes.filter(isBackbone).filter(n => !n.pastEdge)
+  return [
+    minOf(reference.map(n => n.stable.start)),
+    maxOf(reference.map(n => n.stable.start + n.length)),
+  ]
+}
+
+const texts = (data: Awaited<ReturnType<typeof drawn>>['data']) =>
+  data.labels.text
+const keyed = (data: Awaited<ReturnType<typeof drawn>>['data']) =>
+  data.meta.graphKey.key
+
+// HPRC release 2 at RHD, read for chr1:25,255,001-25,345,000 with 1 kb past
+// each end. HG01884#1 reads 25,329,028-25,362,422 backwards, so the read follows
+// it 16.4 kb past where the reference, HG00097#1 and HG00099#1 stop
+const RHD: GraphSpec = {
+  data: { region: 'GRCh38#0#chr1:25255000-25345000' },
+  width: 1440,
+}
+
+test('the reference is drawn as far as every haplotype was read, and not on along the one that turns past it', async () => {
+  const { graph, whole, data } = await drawn(
+    hostedTables('rhd-edge').tables,
+    RHD,
+  )
+  expect(ends(whole)).toEqual([25_253_874, 25_362_422])
+  expect(ends(graph)).toEqual([25_253_874, 25_346_038])
+  // of what lies past, 1 bp for the inversion's link to lead to
+  const stubs = graph.nodes.filter(n => n.pastEdge)
+  expect(stubs.map(n => [n.stable!.start, n.length])).toEqual([[25_362_392, 1]])
+  // and the inversion's rail runs on past the end of the reference drawn
+  const lastX = data.nodes.x.reduce((a, b) => Math.max(a, b))
+  const rail = data.edges.x0
+    .concat(data.edges.x1)
+    .reduce((a, b) => Math.max(a, b))
+  expect((rail - lastX) * data.meta.scaleX).toBeGreaterThan(20)
+  expect(texts(data)).toContainEqual(expect.stringMatching(/^inversion/))
+  expect(keyed(data)).toContain('turn')
+})
+
+test('no count, length or place changes inside the region', async () => {
+  const { graph, whole } = await drawn(hostedTables('rhd-edge').tables, RHD)
+  const inside = whole.nodes.filter(
+    n => isBackbone(n) && n.stable.start < 25_346_038,
+  )
+  const byId = new Map(graph.nodes.map(n => [n.id, n]))
+  expect(inside).toHaveLength(4048)
+  for (const node of inside) {
+    expect(byId.get(node.id)).toEqual(node)
+    expect(nodeHaplotypes(byId.get(node.id)!, graph)).toBe(
+      nodeHaplotypes(node, whole),
+    )
+  }
+})
+
+test('a walk that goes past the edge and comes back is a record each side of it, each where it lies on its contig', () => {
+  const whole = loadGraph(hostedTables('rhd-edge').tables, 'rhd')
+  const graph = cutAtRegion(whole)
+  const name = 'HG01884#1#CM086402.1'
+  const lengthOf = new Map(whole.nodes.map(n => [n.id, n.length]))
+  const before = whole.paths!.find(p => p.name === name)!
+  const records = graph.paths!.filter(p => p.name === name)
+  expect(records).toHaveLength(2)
+  const at = (step: number) =>
+    before.start! +
+    before.nodeIds.slice(0, step).reduce((bp, id) => bp + lengthOf.get(id)!, 0)
+  for (const { start, nodeIds } of records) {
+    const first = before.nodeIds.indexOf(nodeIds[0]!)
+    expect(start).toBe(at(first))
+    expect(before.nodeIds.slice(first, first + nodeIds.length)).toEqual(nodeIds)
+  }
+  // the others' walks are as read
+  expect(graph.paths!.filter(p => p.name !== name)).toEqual(
+    whole.paths!.filter(p => p.name !== name),
+  )
+  // lit, it is one walk with what was left out between
+  const lit = walkHighlight(graph, name)!
+  expect(lit.route).toHaveLength(2)
+  expect(lit.extent!.start).toBe(before.start)
+})
+
+// chr1:109,680,001-109,700,000, 2.4 kb short of where the three haplotypes
+// that skip GSTM1 from 109,683,912 rejoin the reference, at 109,702,357
+test('a skip that ends past the region is drawn as one that never comes down, with how much it skips and who by', async () => {
+  const { graph, data } = await drawn(hostedTables('gstm1-edge').tables, {
+    data: { region: 'GRCh38#0#chr1:109680000-109700000' },
+    width: 1440,
+  })
+  const skip = graph.nodes.find(n => n.replaces)!
+  expect(skip).toMatchObject({
+    length: 0,
+    depth: 3,
+    replaces: { start: 109_683_912, end: 109_702_357 },
+    continuesPastRead: 'end',
+  })
+  expect(nodeHaplotypes(skip, graph)).toBe(3)
+  expect(data.nodes.mark).toContain('skip')
+  expect(data.tips.node).toEqual([skip.id])
+  expect(texts(data)).toContain('skips 18.4 kb')
+  expect(keyed(data)).toEqual(expect.arrayContaining(['open-skip', 'line-end']))
+})
+
+// chr6:32,510,001-32,600,000 of the release 2 rGFA, where a skip of 86,041 bp
+// starts at 32,486,343, 24 kb left of the region, and the last segments run on
+// to 32,617,326
+const AT_MHC = 'GRCh38#0#chr6:32510000-32600000'
+
+test('a skip that starts left of the region does not start in it, and end nodes are cut at the edge', async () => {
+  const { graph, data } = await drawn(MHC, {
+    data: { region: AT_MHC },
+    width: 1440,
+  })
+  expect(ends(graph)).toEqual([32_510_000, 32_600_000])
+  expect(
+    deletionEdges(graph).filter(
+      ({ start, end }) => start < 32_510_000 || end > 32_600_000,
+    ),
+  ).toEqual([])
+  expect(
+    graph.nodes.flatMap(n => (n.replaces ? [n.replaces] : [])),
+  ).toContainEqual({ start: 32_486_343, end: 32_572_384 })
+  expect(texts(data)).toContain('skips 86 kb')
+  expect(texts(data)).not.toContain('86 kb')
+  // the widths of the nodes are all one, which the key does not list
+  expect(keyed(data)).not.toContain('width')
+})
+
+test('the bp a spec states to keep past the region are drawn', async () => {
+  const { graph } = await drawn(MHC, {
+    data: { region: AT_MHC, context: 2000 },
+  })
+  expect(ends(graph)).toEqual([32_508_000, 32_602_000])
+})
+
+test('a folded graph ends the same way', async () => {
+  const { graph, data } = await drawn(MHC, {
+    data: { region: AT_MHC },
+    transform: [{ type: 'fold', threshold: 1000 }],
+    width: 1440,
+  })
+  expect(ends(graph)).toEqual([32_510_000, 32_600_000])
+  expect(texts(data)).toContain('skips 86 kb')
+})
+
+const s = (name: string, start: number, length: number, rank = 0) =>
+  `S\t${name}\t*\tLN:i:${length}\tSN:Z:${rank ? name : 'chr'}\tSO:i:${start}\tSR:i:${rank}`
+const l = (from: string, to: string, strands = '++') =>
+  `L\t${from}\t${strands[0]}\t${to}\t${strands[1]}\t0M`
+const ROW = ['a', 'b', 'c', 'd', 'e']
+const row = [
+  ...ROW.map((name, i) => s(name, i * 1000, 1000)),
+  ...ROW.slice(1).map((name, i) => l(ROW[i]!, name)),
+]
+const toy = (...lines: string[]) =>
+  loadGraph([...row, ...lines].join('\n'), 't')
+const names = (graph: Graph) => graph.nodes.map(n => n.name)
+
+test('nothing past the region, and the graph is handed back as it was', () => {
+  const graph = toy()
+  expect(cutAtRegion(graph)).toBe(graph)
+  expect(cutAtRegion(graph, { start: 0, end: 5000 })).toBe(graph)
+  expect(cutAtRegion(graph, { start: 9000, end: 9500 })).toBe(graph)
+  const once = cutAtRegion(graph, { start: 1500, end: 3500 })
+  expect(names(once)).toEqual(['b', 'c', 'd'])
+  // a segment cut back turns no link of its own into a skip
+  expect(deletionEdges(once)).toEqual([])
+  expect(cutAtRegion(once, { start: 1500, end: 3500 })).toBe(once)
+})
+
+test('the edge is where the reference is stepped, wherever its walk says it starts', () => {
+  // the segments are tagged from 0, and the walk line counts from 700,000
+  const walked = (reference: string) =>
+    loadGraph(
+      [
+        ...row,
+        `W\tR\t0\tchr\t700000\t703000\t${reference}`,
+        'W\tA\t1\tchr\t0\t5000\t>a>b>c>d>e',
+      ]
+        .join('\n')
+        .replaceAll('SN:Z:chr\t', 'SN:Z:R#0#chr\t'),
+      't',
+    )
+  const whole = walked('>a>b>c>d>e')
+  expect(cutAtRegion(whole)).toBe(whole)
+  expect(names(cutAtRegion(walked('>a>b>c')))).toEqual(['a', 'b', 'c'])
+})
+
+test('an allele with an end past the edge has the tip there, and one all past it is left out', () => {
+  const graph = cutAtRegion(
+    toy(
+      s('in', 0, 700, 1),
+      l('b', 'in'),
+      l('in', 'e'),
+      s('gone', 0, 700, 1),
+      l('d', 'gone'),
+      l('gone', 'e'),
+      s('at', 0, 700, 1),
+      l('c', 'at'),
+      l('at', 'd'),
+    ),
+    { start: 0, end: 3500 },
+  )
+  expect(names(graph)).toEqual(['a', 'b', 'c', 'd', 'in', 'at'])
+  expect(graph.nodes.find(n => n.name === 'in')).toMatchObject({
+    continuesPastRead: 'end',
+    landsPast: [4000],
+  })
+})
+
+test('an allele too small to draw, in place of reference past the edge, is the skip it leaves', () => {
+  const graph = cutAtRegion(
+    toy(s('x', 0, 5, 1), l('b', 'x'), l('x', 'e')),
+    { start: 0, end: 3500 },
+    { smallBp: 100 },
+  )
+  expect(names(graph)).not.toContain('x')
+  expect(graph.nodes.at(-1)!.replaces).toEqual({ start: 2000, end: 4000 })
+})
+
+test('a turn, or a jump back, that leads past the edge keeps the end it leads to as a stub, and what passes over the whole region both', () => {
+  const turned = cutAtRegion(toy(l('b', 'e', '+-')), { start: 0, end: 3500 })
+  expect(turned.nodes.find(n => n.name === 'e')).toMatchObject({
+    length: 1,
+    pastEdge: true,
+    stable: { start: 4000 },
+    unclipped: { start: 4000, length: 1000 },
+  })
+  const back = cutAtRegion(toy(l('e', 'c')), { start: 0, end: 3500 })
+  expect(names(back)).toContain('e')
+  const over = cutAtRegion(toy(l('a', 'e')), { start: 1500, end: 3500 })
+  expect(names(over)).toEqual(ROW)
+})

@@ -1,7 +1,6 @@
 import { foldVariants } from './foldVariants'
 import { THREAD_FOLD_MIN_BP, foldedCut } from './foldedCut'
 import { resolveGraphSpec, walkSpecOf } from './grammar/resolve'
-import { clipToWindow } from './layout/trimToWindow'
 import { layoutModeByValue } from './layoutModes'
 import { placedHiddenSites } from './levelOfDetail'
 import { loadGraph } from './pipeline'
@@ -337,19 +336,20 @@ test('a reference segment outside the window that only a folded allele reached i
   const cut = foldedCut(graph, 2000, { region })
   expect(cut.graph.nodes.map(n => n.name)).toEqual(['a'])
   expect(pieces(cut.graph)).toBe(1)
-  // kept, the allele's link still reaches f, which is drawn
-  expect(
-    foldedCut(graph, 1000, { region }).graph.nodes.map(n => n.name),
-  ).toEqual(['a', 'c', 'f', 'x'])
+  // kept, x is too small to draw in place of the 1.5 kb it leaves out: the skip
+  // it stands for, which runs past the window
+  const kept = foldedCut(graph, 1000, { region }).graph
+  expect(kept.nodes.map(n => n.name)).toEqual(['a', 'c', 'skip:2000-3500'])
+  expect(kept.nodes[2]!.replaces).toEqual({ start: 2000, end: 3500 })
 })
 
-test('a graph without walks folds its small alleles and is clipped, as before', () => {
+test('a graph without walks folds its small alleles, and is as it was where nothing lies past its region', () => {
   const plain = loadGraph(SEGMENTS, 'toy')
   const region = { start: 0, end: 4001 }
   const cut = foldedCut(plain, 500, { region })
   expect(cut).toEqual({
     graph: {
-      ...clipToWindow(foldVariants(plain, 500, { cut: true }), region, 500),
+      ...foldVariants(plain, 500, { cut: true }),
       variantFold: { belowBp: 500 },
       hiddenSites: [],
     },

@@ -46,9 +46,12 @@ export interface GraphNode {
   // carriage, and only a path GFA can state it: rGFA's SR is build order, so
   // there the most a segment says is which assembly first contributed it.
   samples?: string[]
-  // where a backbone segment clipToWindow cut back lies in full, so a link
+  // where a backbone segment cutAtRegion cut back lies in full, so a link
   // from its cut end is measured from where the segment really ends
   unclipped?: { start: number; length: number }
+  // set on one it kept only as the stub a link past the drawing's edge leads
+  // to, which says nothing of what lies there
+  pastEdge?: true
   // a segment of a component too large for the index to file under the
   // reference (gfa-to-tabix --max-component), which an indexed cut reaches
   // only through the links into it: graph-walks tags it `mv:i:1`
@@ -106,6 +109,9 @@ export interface GraphNode {
   // is
   carriers?: readonly SiteCarrier[]
   continuesPastRead?: 'start' | 'end' | 'both'
+  // set on an allele cutAtRegion cut from the reference past the drawing's
+  // edge: where on it those links land
+  landsPast?: readonly number[]
   // the node table's row for the node, by its segment name: each column's
   // value, read as a node field (nodeTable.ts)
   fields?: Readonly<Record<string, string>>
@@ -220,6 +226,10 @@ export interface GraphEdge {
     start: number
     end: number
     skips?: { start: number; end: number }
+    // where the drawing ends inside the stretch (regionEdge.ts): how many
+    // haplotypes read it backwards, and whether none does from end to end
+    haplotypes?: number
+    unmeasured?: true
   }
   // set on a link over one of two neighbouring blocks of the reference that
   // some walk taking it reads in swapped order, the second before the first
@@ -342,8 +352,8 @@ export interface Graph {
   // the graph, not one running out of the cut (foldVariants' `wholeBubbles`),
   // save on a segment of a moved component (`GraphNode.moved`)
   wholeBubbles?: boolean
-  // set by clipToWindow, the window it cut the reference back to: what is drawn
-  // outside it is a stub of each segment a link from the window reaches
+  // set by cutAtRegion, the span it cut the reference back to: what is drawn
+  // outside it is a stub of each segment a turn or a jump back reaches
   clippedTo?: { start: number; end: number }
   // set where walks cross links whose segments share sequence, an L line's
   // overlap: how many walks do, and the most bp two segments share. Walks are

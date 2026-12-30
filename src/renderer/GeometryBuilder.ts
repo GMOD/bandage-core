@@ -152,10 +152,10 @@ const EDGE_PATH_FALLBACK_COLOR = packAbgr(136, 136, 136, 217) // ~0.533, alpha 0
 // darkness carry it instead of a hue, which is what keeps hue meaning reference
 // position and only that.
 export const EDGE_DELETION_COLOR = packAbgr(24, 24, 28, 240)
-// The ink of an inversion's rail: a skip's in the same drawing, since both are
-// changes of the reference. With walks both take a link's, whose width counts
-// its walks
-export const turnRailInk = (walked: boolean) =>
+// The ink of an inversion's rail and of a skip that runs past the edge: a
+// skip's in the same drawing, since all are changes of the reference. With
+// walks they take a link's, whose width counts its walks
+export const changeInk = (walked: boolean) =>
   walked ? EDGE_DEFAULT_COLOR : EDGE_DELETION_COLOR
 // The builder draws a lifted walk's links in its lanes' colours and fades the
 // rest, to an alpha that keeps every colour scheme's hues, only dimmer, on any
@@ -1021,7 +1021,7 @@ const nodeWidthIn = (graph: Graph, paint: ReturnType<typeof graphPaint>) => {
     const link = links.get(node.id)
     return link === undefined
       ? paint.width(node)
-      : paint.linkWidth(graph.edges[link]!, link)
+      : paint.deletionWidth(graph.edges[link]!, link)
   }
 }
 
@@ -1448,7 +1448,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     offLine(node)?.ink ??
     movedInk(
       node,
-      openSkipLinks.has(node.id) ? EDGE_DEFAULT_COLOR : paint.color(node),
+      openSkipLinks.has(node.id)
+        ? changeInk(!!graph.paths?.length)
+        : paint.color(node),
     )
   const nodeWidth = nodeWidthIn(graph, paint)
   const widthOf = (node: GraphNode) => {
@@ -3083,7 +3085,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       : paint.linkInk(
           edge,
           ei,
-          onTurnLane ? turnRailInk(walked) : EDGE_DEFAULT_COLOR,
+          onTurnLane || openSkipFeet.has(edge.from) || openSkipFeet.has(edge.to)
+            ? changeInk(walked)
+            : EDGE_DEFAULT_COLOR,
         )
     const edgeColor =
       edgeFaded && !deletionInk && !lined ? LIFT_BACKDROP_COLOR : plainEdgeColor
@@ -3299,7 +3303,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         stroke(drawn, skips ? 'deletion' : 'link', edgeThickness, edgeColor)
         arrowOn(drawn)
         railBeside(
-          edgeFaded && !lined ? LIFT_BACKDROP_COLOR : turnRailInk(walked),
+          edgeFaded && !lined ? LIFT_BACKDROP_COLOR : changeInk(walked),
           edgeFaded,
         )
       }

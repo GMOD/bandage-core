@@ -39,9 +39,9 @@ without `genes`, it has:
 - **Gold outlines** where an LPA exon lies on a reference node. The loops that
   leave the reference have none, because the file annotates GRCh38 and those
   nodes are not on it
-- **A pin named `LPA`**. The graph holds 35 kb of the gene's 132.8 kb, so the
-  pin sits on its outlined exon nearest its middle, and its hover says
-  `35 of 132.8 kb`. A gene the graph holds none of is pinned where its walks run
+- **A pin named `LPA`** on its outlined exon nearest its middle. The graph holds
+  35 kb of the gene's 132.8 kb, and the pin's hover says `35 of 132.8 kb`. A
+  gene the graph holds none of is pinned where its walks run
 - **A key entry**, `exon`, beside the gold outline
 - **A box named LPA on the GRCh38 row** of the walk rows, open at both ends
   since the gene runs on past the bar. A box is open wherever its gene goes past
@@ -177,6 +177,21 @@ the walk rows:
 
 `genes.show: false` draws no genes and keeps `genes.data` in the spec.
 
+## Outlines and names
+
+- **An outline is a box, flat at its ends**, where its exon starts and ends. One
+  too short to show the node inside is opened to 3 px, and exons whose boxes
+  would touch share one box
+- **A name points at one of its gene's own exons**: the nearest to the gene's
+  midpoint of those no other gene has an exon over, or of all of them where each
+  is shared. RSRP1's midpoint on GRCh38 lies beside an exon of RHD, and its name
+  points at 25,267,739, its own. A gene with no exon in the drawing is named at
+  its midpoint
+- **Packed genes are not outlined.** Where most of the genes have no end of a
+  box to themselves, the boxes would run into one gold line that marks none of
+  them, as 341 genes do over 323 kb of _E. coli_. The names stay, and the key
+  says how many are named
+
 ## Gene colours
 
 Exons are outlined in gold unless `genes.encoding.color` gives the genes colours
@@ -248,7 +263,7 @@ so the genes carry the colour and what is off it still stands out. The two
 
 | Layout                                                                   | What the genes add                                                                                                                                                                                               | Drawn by                                                      |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Graph layouts: `force`, `anchored`, `ordered`, `samplerows`              | a gold outline round each stretch of reference node under an exon, a label at each gene's midpoint or the nearest point of it in the graph, and `exon` in the key                                                | `bandage-figure`, `figureSvg`, `figureData` and the host apps |
+| Graph layouts: `force`, `anchored`, `ordered`, `samplerows`              | a gold outline round each stretch of reference node under an exon, a label on each gene's own exon nearest its midpoint, and `exon` in the key                                                                   | `bandage-figure`, `figureSvg`, `figureData` and the host apps |
 | Walk rows: `rows.show` under a graph layout, or `walkrows` in a host app | a box round each gene on the reference row, with its name, and `gene` in the rows' key with a count of the rows that have no gene annotation                                                                     | `bandage-figure`, `figureSvg` and the host apps               |
 | Tube maps: `tubemap`, `tubemapref`                                       | up to four rows of genes above the tubes, each gene a line with a block per exon and its name, with an arrow for its strand. A name slides off another's, and is left out where that would take it from its gene | host apps, with `tubeMapGenes` and `drawTubeMapGenes`         |
 

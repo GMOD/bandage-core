@@ -2,9 +2,10 @@ import { el, elOf } from '../el'
 import { walkLaneWidthPx } from '../nodeWidths'
 import { abgrHex, hexAbgr, mixAbgr, packAbgr } from '../renderer/colorBits'
 import { LINE_CASING_PX } from '../renderer/walkLanes'
-import { polylinePx, svgPath } from '../util/geometry'
+import { distanceToSegment, polylinePx, svgPath } from '../util/geometry'
 import { groupBy, pushAll } from '../util/groups'
 import { maxOf, minOf } from '../util/minMax'
+import { partitionPoint } from '../util/partitionPoint'
 
 import type { El } from '../el'
 import type { RenderBatch } from '../renderer/types'
@@ -40,6 +41,8 @@ interface ExonBox {
   d: string
   hole: string
   inner: number
+  // the line `hole` is the path of, in layout units
+  line: NodeSegment[]
 }
 
 // One run of exon as it is coloured: outlined as one box, or filled node by
@@ -310,6 +313,75 @@ export const stretchesAtScale = (
     scale,
   ).map(({ line }) => line)
 
+// Whether most of the genes outlined have an end of an outline to themselves:
+// one no other outline runs on from. Genes packed closer than their outlines are
+// wide join into one, which marks none of them
+function toldApart(
+  stretches: readonly ExonStretch[],
+  { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
+  linePx: number,
+) {
+  const runs = stretches.flatMap(({ gene, runs: own }) =>
+    (own ?? []).map(({ line }) => {
+      const points = line.map(p => ({ x: p.x * scaleX, y: p.y * scaleY }))
+      const xs = points.map(p => p.x)
+      return { gene, points, from: minOf(xs), to: maxOf(xs) }
+    }),
+  )
+  const genes = new Set(runs.map(run => run.gene))
+  if (genes.size < 2) {
+    return true
+  }
+  runs.sort((a, b) => a.from - b.from)
+  const furthest: number[] = []
+  for (const { to } of runs) {
+    furthest.push(Math.max(furthest.at(-1) ?? -Infinity, to))
+  }
+  const near = linePx / 2
+  const outlinedAt = (p: NodeSegment) => {
+    for (
+      let i = partitionPoint(runs.length, k => runs[k]!.from <= p.x + near) - 1;
+      i >= 0 && furthest[i]! >= p.x - near;
+      i--
+    ) {
+      const { points, to } = runs[i]!
+      if (
+        to >= p.x - near &&
+        points.some(
+          (q, k) =>
+            k > 0 &&
+            distanceToSegment(
+              p.x,
+              p.y,
+              points[k - 1]!.x,
+              points[k - 1]!.y,
+              q.x,
+              q.y,
+            ) < near,
+        )
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+  // the two outlines' lines touch under two lines' width past the end
+  const runsOn = (line: readonly NodeSegment[]) => {
+    const end = line.at(-1)!
+    const from = line.findLast(p => p.x !== end.x || p.y !== end.y) ?? end
+    const { x, y } = heading(from, end)
+    return [1, 2, 3, 4].some(k =>
+      outlinedAt({ x: end.x + x * k * near, y: end.y + y * k * near }),
+    )
+  }
+  const apart = new Set(
+    runs
+      .filter(({ points }) => !runsOn(points) || !runsOn(points.toReversed()))
+      .map(({ gene }) => gene),
+  )
+  return apart.size * 2 >= genes.size
+}
+
 /**
  * The stretches of node under exons
  *
@@ -320,15 +392,10 @@ export const stretchesAtScale = (
  * nodes, under the first of them and as wide as the widest needs. With no scale each exon is outlined on
  * its own with round ends, which reach past it by half the outline's width.
  *
- * Given `spanPx`, the px the drawing spans along its reference at `scale`,
- * no exon is outlined where the genes outlined lie closer on average than
- * half the smallest box (MIN_HOLE_PX and a gap and a line each side, 9 px):
- * each box would lie more than half over its neighbours' and they would run
- * into one gold outline along the line, read as one exon, as on 33.3.0 along
- * 74 to 93% of whole HPRC chr1, chr7, chr8 and chr15. Whole chromosomes of
- * genomes with genes lie 0.4 to 3 genes a px; HPRC at 2 to 10 Mb and whole
- * fly chr4 0.08 to 0.15, where the boxes stand apart. The key then names no
- * exon.
+ * At a scale none is outlined where most of the genes have no end of an outline
+ * to themselves (toldApart), as on a bacterial genome zoomed out: outlined, 351
+ * genes of E. coli ran into one gold line along the whole of it. The key then
+ * names no exon.
  *
  * @category Genes and variants
  */
@@ -340,21 +407,9 @@ export function exonStretches(
   folded?: ReadonlySet<string>,
   scale?: Pick<AxisScale, 'scaleX' | 'scaleY'>,
   linePx = EXON_LINE_PX,
-  spanPx?: number,
 ): ExonStretch[] {
   const innerPx = exonInnerPx(halfWidthPx, lift)
-  const outlined = pins.filter(({ exonsByNode }) =>
-    exonsByNode.some(({ nodeId }) => !folded?.has(nodeId)),
-  ).length
-  if (
-    scale &&
-    spanPx !== undefined &&
-    outlined > 1 &&
-    spanPx / outlined < (MIN_HOLE_PX + 2 * (EXON_GAP_PX + linePx)) / 2
-  ) {
-    return []
-  }
-  return pins.flatMap(({ gene, onReference, exonsByNode }) => {
+  const outlined = pins.flatMap(({ gene, onReference, exonsByNode }) => {
     const shown = exonsByNode.filter(({ nodeId }) => !folded?.has(nodeId))
     if (!scale) {
       return shown.map(({ nodeId, d, stretches }) => ({
@@ -385,6 +440,7 @@ export function exonStretches(
           d: pathOf(svgPath(runOn(line, linePx, scale))),
           hole: pathOf(svgPath(line)),
           inner: width,
+          line,
         })
         return {
           key: stretchKey(gene, nodeId),
@@ -414,6 +470,7 @@ export function exonStretches(
       },
     )
   })
+  return scale && !toldApart(outlined, scale, linePx) ? [] : outlined
 }
 
 /**

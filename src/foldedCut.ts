@@ -1,6 +1,6 @@
 import { foldedVariants } from './foldVariants'
-import { clipToWindow } from './layout/trimToWindow'
 import { statedByLinks, withWalkedSwaps } from './rearrangements'
+import { cutAtRegion } from './regionEdge'
 import { foldThreads } from './threadFold'
 import { withTurns } from './turnedStretches'
 
@@ -146,7 +146,12 @@ export function foldedCut(
     graph:
       variants && folded !== graph
         ? {
-            ...(region ? clipToWindow(folded, region, foldBelowBp) : folded),
+            ...(region
+              ? cutAtRegion(folded, region, {
+                  stubBp: foldBelowBp,
+                  smallBp: foldBelowBp,
+                })
+              : folded),
             variantFold: {
               belowBp: foldBelowBp,
               ...(pick && graph.wholeBubbles
@@ -157,8 +162,10 @@ export function foldedCut(
           }
         : // a fold to threads marks its own
           walked && !threaded?.folded
-          ? withWalkedSwaps(folded)
-          : folded,
+          ? withWalkedSwaps(cutAtRegion(folded))
+          : region && !walked
+            ? cutAtRegion(folded, region)
+            : folded,
     foldedBelowBp: folded === graph ? undefined : foldBelowBp,
     foldRefusal: threaded?.folded === false ? threaded.reason : undefined,
     threadEvents: threaded?.folded ? threaded.events : undefined,
