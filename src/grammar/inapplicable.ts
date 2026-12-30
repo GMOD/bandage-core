@@ -5,6 +5,7 @@ import { layoutModeByValue, modeUsesLayoutEngine } from '../layoutModes.ts'
 import { layoutEngineOf } from '../pipeline.ts'
 import { buildNeighbors } from '../referenceSpan.ts'
 import { fallbackOf, statedAt } from './fallbacks.ts'
+import { periodOf } from './scale.ts'
 import { scaledChannels } from './scaledChannels.ts'
 import { BOX_MODES } from './spec.ts'
 
@@ -417,6 +418,19 @@ function unreadByScaleType(
         'scale-unread',
         `is not read by ${article(type)} ${type} scale`,
       ),
+      ...(!channel.endsWith('.color')
+        ? []
+        : periodOf(scale) === undefined
+          ? under(
+              [`${channel}.scale.period`],
+              'scale-unread',
+              'is read by a linear scale of scheme rainbow alone, with no range or extent',
+            )
+          : under(
+              ['domainMid', 'reverse'].map(key => `${channel}.scale.${key}`),
+              'scale-unread',
+              'is not read beside scale.period, which gives each value its own hue',
+            )),
       ...(type === 'threshold' && domainless
         ? [
             {

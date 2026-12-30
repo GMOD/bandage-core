@@ -1,4 +1,11 @@
-import { rampHue, rampStops } from './referenceRampCss'
+import {
+  RAMP_PIECE_DEG,
+  rampGradientStops,
+  rampHue,
+  rampHueCss,
+  rampPieces,
+  rampStops,
+} from './referenceRampCss'
 
 const domain = { start: 1000, end: 2000 }
 
@@ -24,4 +31,51 @@ test('stops step at most 30 degrees, from the far end when reversed', () => {
 
 test('a span reaching past the domain holds its last hue there', () => {
   expect(rampStops({ start: 1800, bp: 400 }, domain)).toEqual([240, 300, 300])
+})
+
+describe('a ramp that goes round once in a period', () => {
+  const period = 360
+
+  test("a base's hue is its own, whichever stretch is drawn", () => {
+    const here = { start: 1000, end: 2000, period }
+    const over = { start: 1300, end: 2300, period }
+    for (const bp of [1300, 1439, 1440, 1999]) {
+      expect(rampHue(bp, here)).toBe(rampHue(bp, over))
+    }
+    expect(rampHue(1440, here)).toBe(0)
+    expect(rampHue(1439, here)).toBe(359)
+  })
+
+  test('its flat pieces are cut at the same bp from any span', () => {
+    const inked = (start: number, bp: number) => {
+      const pieces = rampPieces({ start, bp }, { start: 0, end: 1, period })
+      return (at: number) =>
+        pieces.find(p => at >= start + p.from * bp && at < start + p.to * bp)
+          ?.at
+    }
+    const here = inked(1003, 400)
+    const over = inked(1100, 777)
+    for (let bp = 1100; bp < 1403; bp++) {
+      expect(here(bp + 0.5)).toBe(over(bp + 0.5))
+      expect(Math.abs(here(bp + 0.5)! - bp - 0.5)).toBeLessThanOrEqual(
+        RAMP_PIECE_DEG / 2,
+      )
+    }
+  })
+
+  test('its stops run on past the end of a turn', () => {
+    const at = { start: 1410, bp: 60 }
+    const ramp = { start: 0, end: 10, period }
+    expect(rampStops(at, ramp)).toEqual([330, 0, 30])
+    expect(rampStops({ ...at, reversed: true }, ramp)).toEqual([30, 0, 330])
+  })
+
+  test("a key's swatch shows the hues of the range it states", () => {
+    expect(
+      rampGradientStops({ start: 60, end: 120, period }).map(s => s.color),
+    ).toEqual([60, 90, 120].map(rampHueCss))
+    expect(
+      rampGradientStops({ start: 60, end: 120 }).map(s => s.color),
+    ).toEqual(Array.from({ length: 11 }, (_, i) => rampHueCss(i * 30)))
+  })
 })

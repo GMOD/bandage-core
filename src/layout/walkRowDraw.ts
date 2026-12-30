@@ -18,8 +18,8 @@ import {
 import { LABEL_CHAR_PX } from '../overlayLabels'
 import { panSNContig } from '../pansn'
 import {
-  RAMP_GRADIENT_CSS,
-  RAMP_GRADIENT_STOPS,
+  rampGradientCss,
+  rampGradientStops,
   rampHueCss,
   rampStops,
 } from '../referenceRampCss'
@@ -38,6 +38,7 @@ import type { KeyMedium, KeyedAbridged } from '../abridgedKey'
 import type { El, ElAttrs } from '../el'
 import type { GeneModel } from '../genes/genePins'
 import type { Departure, GapCause } from '../gfa/departures'
+import type { RampDomain, RampStop } from '../referenceRampCss'
 import type { RowInk } from './rowInks'
 import type {
   WalkAlong,
@@ -685,7 +686,7 @@ export function gapStyle(
 // placeholder hollow, a run not loaded is hollow too: a fill with a rim.
 export function runPaint(
   run: WalkRun,
-  ramp: { start: number; end: number } | undefined,
+  ramp: RampDomain | undefined,
   marked = false,
 ): { fill: string; rim?: string } | { stops: string[] } {
   const hollow = marked && run.unloaded === true
@@ -999,7 +1000,13 @@ export function rowGeneBoxes(
 export type KeySwatch =
   // `ramp` bars paint the reference-position ramp, which `fill` holds as CSS;
   // a hollow bar has a `rim`, and one walked against the reference chevrons
-  | { kind: 'bar'; fill: string; ramp?: true; rim?: string; chevrons?: true }
+  | {
+      kind: 'bar'
+      fill: string
+      ramp?: RampStop[]
+      rim?: string
+      chevrons?: true
+    }
   | { kind: 'gap'; fill: string; px: number }
   | { kind: 'gene' }
 
@@ -1029,8 +1036,7 @@ const rowsText = (n: number) => `${n} row${n === 1 ? '' : 's'}`
 export function walkRowsKey(
   bars: WalkRows,
   o: {
-    ramp?: { start: number; end: number }
-    rampCss?: string
+    ramp?: RampDomain
     genes?: GeneGaps
     // what a row's boxes are, singular: 'gene' unless the host names another
     annotation?: string
@@ -1066,8 +1072,8 @@ export function walkRowsKey(
             swatch: o.ramp
               ? {
                   kind: 'bar',
-                  fill: o.rampCss ?? RAMP_GRADIENT_CSS,
-                  ramp: true,
+                  fill: rampGradientCss(o.ramp),
+                  ramp: rampGradientStops(o.ramp),
                 }
               : { kind: 'bar', fill: ON_REFERENCE },
             label: `on ${reference}'s path`,
@@ -1353,7 +1359,7 @@ export function walkRowsKeyTree(
         ? elOf(
             'linearGradient',
             { id: rampId },
-            RAMP_GRADIENT_STOPS.map(s =>
+            e.swatch.ramp.map(s =>
               el('stop', { offset: s.offset, 'stop-color': s.color }),
             ),
           )
@@ -1610,7 +1616,7 @@ export function walkRowsTree(
   bars: WalkRowsWithCalls,
   frame: WalkRowsFrame,
   o: {
-    ramp?: { start: number; end: number }
+    ramp?: RampDomain
     rowGenes?: Map<string, RowGene[]>
     idPrefix?: string
     // draw runs not loaded hollow, as a node layout above draws placeholders

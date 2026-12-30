@@ -4,7 +4,7 @@ import { departureAt, gapParts } from './gfa/departures'
 import { linkKey } from './gfa/linkKey'
 import { onPositionContig } from './grammar/fields'
 import { resolveGraphSpec, walkLayerOf, walkSpecOf } from './grammar/resolve'
-import { compileColorScale, cssAbgr } from './grammar/scale'
+import { compileColorScale, cssAbgr, positionDomainOf } from './grammar/scale'
 import { lanePlan } from './lanePlan'
 import { referenceWalkName } from './layout/walkRowRuns'
 import { countLaneWidthPx, countLanes } from './nodeWidths'
@@ -159,6 +159,7 @@ function barValues({ field, scale }: ColorChannel<WalkColorField>) {
     scale?.domainMax ?? listed.at(-1),
   ]
   const [from = 0, to = 1] = field === 'progress' ? [] : ends
+  // a step of at most 60 degrees of hue, over a ramp that goes once round too
   return Array.from({ length: 7 }, (_, i) => from + ((to - from) * i) / 6)
 }
 
@@ -599,16 +600,6 @@ function laneColorOf(channel: ColorChannel<WalkColorField>) {
   return (value: number | string | undefined) => flat ?? colorOf(value)
 }
 
-// The position domain a lane channel spans, where it colours by position
-const positionDomainOf = (
-  channel: ColorChannel<WalkColorField> | undefined,
-) => {
-  const scale = channel?.field === 'position' ? channel.scale : undefined
-  return scale?.domainMin !== undefined && scale.domainMax !== undefined
-    ? { start: scale.domainMin, end: scale.domainMax }
-    : undefined
-}
-
 // How many contigs the graph's reference nodes lie on
 const contigCounts = new WeakMap<Graph, number>()
 function backboneContigs(graph: Graph) {
@@ -759,11 +750,7 @@ function laneColors(
     if (node && pieces.length > 1) {
       rampColors.set(
         id,
-        pieces.map(({ from, to }) => ({
-          from,
-          to,
-          color: colorAt(node.stable!.start + (node.length * (from + to)) / 2),
-        })),
+        pieces.map(({ from, to, at }) => ({ from, to, color: colorAt(at) })),
       )
     }
     const at = offRamp(node) ? undefined : places?.get(id)

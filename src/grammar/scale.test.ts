@@ -399,6 +399,23 @@ describe('compiled scales', () => {
     expect(mid(2)).toBe(plain(5))
   })
 
+  test('a rainbow with a period paints a value alike over any domain', () => {
+    const turning = (domainMin: number, domainMax: number) =>
+      compileColorScale({
+        scheme: 'rainbow',
+        period: 300,
+        domainMin,
+        domainMax,
+      })
+    const here = turning(0, 1000)
+    const over = turning(700, 1700)
+    const values = [700, 899, 900, 1000]
+    expect(values.map(here)).toEqual(values.map(over))
+    expect(here(950)).toBe(here(50))
+    expect(here(900)).toBe(cssAbgr('hsl(0, 70%, 50%)'))
+    expect(here(750)).toBe(cssAbgr('hsl(180, 70%, 50%)'))
+  })
+
   const ramps: readonly ColorScale[] = [
     { type: 'linear', domainMin: 0, domainMax: 10 },
     { type: 'log', domainMin: 1, domainMax: 10 },
