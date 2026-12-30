@@ -118,6 +118,13 @@ export function labelHalfWidth(text: string) {
   return (text.length * LABEL_CHAR_PX + LABEL_PAD_PX + LABEL_GAP_PX) / 2
 }
 
+export const PAST_PANE_LABEL_PX = 12
+// how much wider a letter is at that size and weight than in a length
+const PAST_PANE_WIDER = 1.3
+
+export const pastPaneHalfWidth = (text: string) =>
+  labelHalfWidth(text) * PAST_PANE_WIDER
+
 // Constant whatever the label says, so a candidate's vertical cull costs
 // nothing and can be taken before its text exists.
 const LABEL_HALF_HEIGHT = (LABEL_HEIGHT_PX + LABEL_GAP_PX) / 2
@@ -168,6 +175,10 @@ export interface GraphLabel {
   share?: string
   // the one colour its loop is drawn in, where it names the loop's walks
   color?: number
+  // whether it names a skip whose line runs out of the pane, written
+  // PAST_PANE_LABEL_PX tall in bold: where the line crosses the whole pane, its
+  // words are all that says what the view misses
+  pastPane?: true
   // screen pixels, already through the transform the canvas draws with: the
   // collision test needs them anyway, and returning layout units would have the
   // caller redo the arithmetic that decided which labels there are

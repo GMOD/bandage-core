@@ -1,4 +1,4 @@
-import { labelBox, labelHalfWidth, openSkipText } from './graphLabels'
+import { labelBox, openSkipText, pastPaneHalfWidth } from './graphLabels'
 import { openSkips } from './layout/openSkips'
 import { FADED_ALPHA, fadeAbgr } from './renderer/colorBits'
 import { tipArms, tipSize, tipStroke } from './renderer/looseEnds'
@@ -338,7 +338,7 @@ export function skipsPastPane(
     })
     if (lengths && line.bp !== undefined && line.bp > 0) {
       const text = openSkipText(line.bp)
-      const halfW = labelHalfWidth(text)
+      const halfW = pastPaneHalfWidth(text)
       const [from, to] = [points[0]!.x, points.at(-1)!.x]
       const middle = (from + to) / 2
       const i = Math.max(
@@ -364,7 +364,7 @@ export function skipsPastPane(
         continue
       }
       labels.push({
-        label: { key: line.key, node: line.node, text, ...at },
+        label: { key: line.key, node: line.node, text, pastPane: true, ...at },
         bp: line.bp,
         box,
       })
