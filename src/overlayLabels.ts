@@ -27,6 +27,9 @@ export interface LabelCandidate<T> {
   // a shorter text to try where `text` does not fit, such as against the
   // pane's edge
   fallback?: string
+  // where the label stands if it can, first to last: the first of these that is
+  // free and costs nothing is taken, whatever else is nearer
+  first?: (w: number) => readonly { x: number; y: number }[]
   // where to try when no row from `y` is inside the pane and costs nothing,
   // such as above a pin whose node runs on under it; its rows stack away from
   // `y`
@@ -223,7 +226,7 @@ function slides(slide: number) {
   return out
 }
 
-const ROW_PX = LABEL_PX + LABEL_PAD * 2
+export const ROW_PX = LABEL_PX + LABEL_PAD * 2
 
 // A label w wide centred on x, its text's baseline at y
 export const boxAt = (x: number, y: number, w: number) => ({
@@ -371,7 +374,23 @@ export function placeLabels<T>(
       : offsetsWithin(rows, c.slide ?? 0)
     return cheapest(c, w, from, offsets, under).best
   }
-  for (const c of candidates) {
+  const firstOf = (c: LabelCandidate<T>, w: number) =>
+    c.first?.(w).find(({ x, y }) => {
+      const box = boxAt(x, y, w)
+      const leader = c.leader?.(x, y)
+      return (
+        insideFrame(box, frame) &&
+        (c.cost?.(box, leader) ?? 0) === 0 &&
+        !(leader && take.crossings(leader) > 0) &&
+        take.free(box, leader, c.gap)
+      )
+    })
+  const spotOf = (c: LabelCandidate<T>) => {
+    const width = (c.width ?? labelWidth)(c.text)
+    const first = firstOf(c, width)
+    if (first) {
+      return { spot: { ...first, cost: 0 }, text: c.text, w: width }
+    }
     const full = place(c, c.text)
     const short =
       full.best?.cost === 0 || c.fallback === undefined
@@ -404,9 +423,15 @@ export function placeLabels<T>(
     ) {
       apart++
     }
-    const spot = led ?? stacked.best
     const text = led ? c.text : stacked.text
-    const w = (c.width ?? labelWidth)(text)
+    return {
+      spot: led ?? stacked.best,
+      text,
+      w: (c.width ?? labelWidth)(text),
+    }
+  }
+  for (const c of candidates) {
+    const { spot, text, w } = spotOf(c)
     if (
       spot &&
       take(

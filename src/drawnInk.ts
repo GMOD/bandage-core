@@ -386,10 +386,10 @@ export function skipMidpoints(batch: InkBatch, axis: AxisScale) {
 
 // What a box covers of the links and lifted walks' threads, the worst of
 // them: none, a plain link, threads running along a refName, a thread parting
-// from it, or a skip's arch. A thread runs along a refName on a reference
+// from it, the arrow of an inversion, or a skip's arch. A thread runs along a refName on a reference
 // node of it, and on a link between two of them that neither skips reference
 // sequence nor turns against it
-export type InkCover = 'none' | 'link' | 'along' | 'parting' | 'skip'
+export type InkCover = 'none' | 'link' | 'along' | 'parting' | 'rail' | 'skip'
 
 interface InkPiece {
   // a stroke's segment, or a link's curve, flattened the first time a box
@@ -397,7 +397,7 @@ interface InkPiece {
   shape: { a: Point; b: Point } | { curve: BezierCurve }
   bounds: { minX: number; minY: number; maxX: number; maxY: number }
   halfWidth: number
-  kind: 'thread' | 'link' | 'skip'
+  kind: 'thread' | 'link' | 'rail' | 'skip'
   // the refName a thread's piece runs along
   along?: string
 }
@@ -429,7 +429,9 @@ const linkKind = (stroke: EdgeCurveBatch) =>
     ? 'thread'
     : stroke.skip && longSkip(stroke.span ?? 0)
       ? 'skip'
-      : 'link'
+      : stroke.turnArc
+        ? 'rail'
+        : 'link'
 
 function coverPieces(
   batch: InkBatch,
@@ -526,6 +528,7 @@ function coverGrids(pieces: InkPiece[], smallest: CellSize) {
     return some.length > 0 ? [{ cover, ...coverGrid(some, smallest) }] : []
   }
   const skips = of('skip', p => p.kind === 'skip')
+  const rails = of('rail', p => p.kind === 'rail')
   const links = of('link', p => p.kind === 'link')
   const byRefName = new Map<string, ReturnType<typeof of>>()
   return (refName: string) => {
@@ -533,6 +536,7 @@ function coverGrids(pieces: InkPiece[], smallest: CellSize) {
     if (!grids) {
       grids = [
         ...skips,
+        ...rails,
         ...of('parting', p => p.kind === 'thread' && p.along !== refName),
         ...of('along', p => p.kind === 'thread' && p.along === refName),
         ...links,

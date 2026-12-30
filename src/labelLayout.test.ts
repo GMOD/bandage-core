@@ -254,14 +254,14 @@ function lpaBesideLoop(
   )
 }
 
-test("a gene's name pinned on an exon takes another spot of its stack where it would leave a placeholder loop beside it no length, so both are written", () => {
+test("a gene's name pinned on an exon goes over it where under it it would leave a placeholder loop beside it no length, so both are written", () => {
   expect(
     new Set(lpaBesideLoop(100, 400, false).sizes.map(l => l.text)),
   ).toEqual(new Set(['30 kb', '11.1 kb']))
   const named = lpaBesideLoop(100, 400, true)
   const [label] = named.genes
   expect(label?.text).toBe('ENSG00000198670.13')
-  expect(label!.y).toBeGreaterThan(100)
+  expect(label!.y).toBeLessThan(100)
   expect(new Set(named.sizes.map(l => l.text))).toEqual(
     new Set(['30 kb', '11.1 kb']),
   )
@@ -2189,7 +2189,7 @@ test("a gene's name on a pane with no spot clear of threads covers those running
 
 // pggb's insH21 sat on the arch that skips it, which hid all of the
 // arch but its ends; nothing was lifted, and only nodes and exons counted
-test("a gene's name keeps off a skip's arch as off a node, and off a plain link where a spot clear of it is as near", () => {
+test("a gene's name keeps off a skip's arch as off a node, and stands under its exon over a plain link", () => {
   const arch = {
     x0: 250,
     y0: 100,
@@ -2238,7 +2238,10 @@ test("a gene's name keeps off a skip's arch as off a node, and off a plain link 
       }),
     ).genes
     expect(label!.text).toBe('hemA')
-    expect(lineMeets(archLine, geneChip(label!), 1.5)).toBe(false)
+    expect(lineMeets(archLine, geneChip(label!), 1.5)).toBe(!skip)
+    // over the reference where the arch is in the way, and straight either way
+    expect(label!.y > 100).toBe(!skip)
+    expect(label!.x).toBe(partingAt.x)
   }
 })
 
@@ -2987,24 +2990,32 @@ test('a gene whose pin is off the pane is named at the nearest point of it the p
 // has its middle left of the pane and two exons in it
 test("a gene whose pin the pane does not show is named on an exon of its own it does show, not at the pane's edge", () => {
   const x = (bp: number) => (bp - 42_115_000) / 31.25
-  const gene = {
-    ...pin({ x: x(42_107_230), y: 200 }),
-    exonsByNode: [
-      exonOn('bb', x(42_124_030), x(42_124_570), 200),
-      exonOn('bb', x(42_124_850), x(42_125_460), 200),
+  const exon = (start: number, end: number, shared = false) => ({
+    start,
+    end,
+    shared,
+    at: { x: x((start + end) / 2), y: 200 },
+    stretches: [
+      [
+        { x: x(start), y: 200 },
+        { x: x(end), y: 200 },
+      ],
     ],
-    exonsAt: [42_107_230, 42_124_300, 42_125_155].map(bp => ({
-      x: x(bp),
-      y: 200,
-    })),
-  }
-  const named = (
-    exonsAt: typeof gene.exonsAt,
-    exonsByNode = gene.exonsByNode,
-  ) =>
+  })
+  const named = (drawnExons: NonNullable<GenePin['drawnExons']>) =>
     layoutLabels(
       source({
-        genePins: [{ ...gene, exonsAt, exonsByNode }],
+        genePins: [
+          {
+            ...pin({ x: x(42_107_230), y: 200 }),
+            exonsByNode: drawnExons.map(e => ({
+              nodeId: 'bb',
+              d: '',
+              stretches: e.stretches,
+            })),
+            drawnExons,
+          },
+        ],
         nodePositions: {
           bb: [
             { x: x(42_089_000), y: 200 },
@@ -3013,23 +3024,28 @@ test("a gene whose pin the pane does not show is named on an exon of its own it 
         },
       }),
     ).genes[0]!.nearest!.x
-  expect(named(gene.exonsAt)).toBeCloseTo(x(42_124_300))
+  const out = exon(42_107_130, 42_107_330)
+  const first = exon(42_124_030, 42_124_570)
+  const last = exon(42_124_850, 42_125_460)
+  expect(named([out, last, first])).toBeCloseTo(x(42_125_155))
+  // the middle one of those in view, but by choice none another gene's is over
+  const middle = exon(42_124_600, 42_124_700)
+  expect(named([out, first, middle, last])).toBeCloseTo(x(42_124_650))
+  expect(named([out, first, { ...middle, shared: true }, last])).toBeCloseTo(
+    x(42_125_155),
+  )
   // an exon the pane's edge runs through is named over the part in view
-  expect(
-    named([{ x: -40, y: 200 }], [exonOn('bb', -100, 20, 200)]),
-  ).toBeCloseTo(10)
+  expect(named([exon(42_111_875, 42_115_625)])).toBeCloseTo(10)
 })
 
 // chr1:25,290,000-25,294,000 lies in introns of RSRP1 and holds an exon of RHD
 test('a gene with no exon of its own in view is not named beside the exon of another', () => {
   const rhd = {
     ...pin({ x: 300, y: 200 }),
-    exonsAt: [{ x: 300, y: 200 }],
     exonsByNode: [exonOn('bb', 280, 320, 200)],
   }
   const rsrp1 = {
     ...pin({ x: -900, y: 200 }),
-    exonsAt: undefined,
     // the cut holds none of its exons either
     exonsByNode: [],
     body: [{ nodeId: 'bb', from: 0, to: 1 }],

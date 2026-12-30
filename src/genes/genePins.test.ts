@@ -189,7 +189,7 @@ test('an exon over two nodes pins a gene held in part at the middle of its whole
   expect(pin!.at).toEqual({ x: 80, y: 0 })
 })
 
-test('a gene is pinned on its drawn exon nearest its midpoint, whether the drawing holds part of it or all', () => {
+test('a gene is pinned on the drawn exon nearest the middle of those drawn, whether the drawing holds part of it or all', () => {
   const graph: Graph = {
     name: 'g',
     nodes: [
@@ -201,6 +201,7 @@ test('a gene is pinned on its drawn exon nearest its midpoint, whether the drawi
   }
   const exons = [
     { start: 100, end: 200 },
+    { start: 1500, end: 1600 },
     { start: 2500, end: 2600 },
     { start: 9000, end: 9500 },
   ]
@@ -222,13 +223,13 @@ test('a gene is pinned on its drawn exon nearest its midpoint, whether the drawi
         start: 0,
         end: 3000,
         strand: 1,
-        exons: exons.slice(0, 2),
+        exons: exons.slice(0, 3),
       },
     ],
     positions,
   )
-  expect(partly!.at).toEqual({ x: 255, y: 0 })
-  expect(whole!.at).toEqual({ x: 255, y: 0 })
+  expect(partly!.at).toEqual({ x: 155, y: 0 })
+  expect(whole!.at).toEqual({ x: 155, y: 0 })
 })
 
 // NCBI RefSeq on GRCh38 chr1:25.24-25.36 Mb. RSRP1's midpoint, 25,290,251, is

@@ -10,7 +10,7 @@ import {
 } from './drawnInk'
 import { EXON_RIM_PX, exonInkPx } from './genes/exonOutline'
 import { namedGenePins } from './genes/geneNames'
-import { GENE_WHOLE } from './genes/genePins'
+import { GENE_WHOLE, namedExon } from './genes/genePins'
 import { soleRowValues } from './grammar/fields'
 import { cssAbgr } from './grammar/scale'
 import {
@@ -44,6 +44,7 @@ import {
   LABEL_CHAR_PX,
   LABEL_PAD,
   LABEL_PX,
+  ROW_PX,
   UNFIT,
   crosses,
   grown,
@@ -135,20 +136,26 @@ const NAME_GAP_PX = 2 * LABEL_CHAR_PX
 const ROOM_CELL_PX = 64
 const cellOf = (v: number) => Math.floor(v / ROOM_CELL_PX)
 // what a gene's name pays, in px of leader, to keep off the ink it would
-// cover: a skip's arch as a node, a thread parting from its reference any
+// cover: a skip's arch as a node, an inversion's arrow as far as it can, a thread parting from its reference any
 // way, threads along it and a plain link a short way
 const INK_COST: Record<InkCover, number> = {
   none: 0,
   link: 20,
   along: 40,
   parting: 1e6,
+  rail: 1e6,
   skip: UNFIT,
 }
 const LENGTH_DISPLACED_COST = 200
+// what the name of a gene on a loop pays for a leader over the reference, past
+// which it would stand among the reference's own names: any move it may make
+const OVER_REFERENCE_COST = 1e6
 // what the name of a gene on a loop pays to lie across the loop's own line,
 // which runs through its words
 const ON_LOOP_COST = 400
 const LEADER_GRAZE_PX = 2
+// how far apart the places are at which a leader is looked under
+const LEADER_STEP_PX = 6
 // how far inside the end of a gene's box its name's leader stops
 const LEADER_INSET_PX = 4
 // a gene's name drops a row or two rather than vanish under a bubble's
@@ -369,54 +376,108 @@ function nearestShownPoint(
   return best?.point
 }
 
-// The middle of what `shown` holds of the gene's exon nearest `at`, where it
-// holds part of one
-function shownExonPart(
-  pin: GenePin,
+// The middle of what `shown`, a box in pane px, holds of an exon, where it holds
+// any: `whole`, the exon's own, where it holds all of it
+function middleInView(
+  stretches: readonly (readonly NodeSegment[])[],
   screen: Screen,
   shown: Box,
-  at: { x: number; y: number },
+  whole?: NodeSegment,
 ) {
-  let best: { point: NodeSegment; distance: number } | undefined
-  for (const line of pin.exonsByNode.flatMap(e => e.stretches)) {
-    line.forEach((b, i) => {
-      const a = line[i - 1]
-      const inside = a && segmentInBox(screen(a), screen(b), shown)
-      if (inside) {
-        const t = (inside[0] + inside[1]) / 2
-        const point = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }
-        const { x, y } = screen(point)
-        const distance = Math.hypot(x - at.x, y - at.y)
-        if (!best || distance < best.distance) {
-          best = { point, distance }
-        }
-      }
-    })
+  const parts = stretches.flatMap(line =>
+    line.slice(1).flatMap((b, i) => {
+      const a = line[i]!
+      const [sa, sb] = [screen(a), screen(b)]
+      const inside = segmentInBox(sa, sb, shown)
+      return inside
+        ? [
+            {
+              a,
+              b,
+              inside,
+              px:
+                (inside[1] - inside[0]) * Math.hypot(sb.x - sa.x, sb.y - sa.y),
+            },
+          ]
+        : []
+    }),
+  )
+  const segments = stretches.reduce((sum, line) => sum + line.length - 1, 0)
+  if (
+    whole &&
+    parts.length === segments &&
+    parts.every(({ inside: [from, to] }) => from === 0 && to === 1)
+  ) {
+    return whole
   }
-  return best?.point
+  let left = parts.reduce((sum, { px }) => sum + px, 0) / 2
+  const part = parts.find(({ px }, i) => {
+    const here = left <= px || i === parts.length - 1
+    left -= here ? 0 : px
+    return here
+  })
+  if (!part) {
+    return undefined
+  }
+  const { a, b, inside, px } = part
+  const t = inside[0] + (px > 0 ? left / px : 0) * (inside[1] - inside[0])
+  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }
 }
 
-// Where a gene's name is pinned on a pane that shows `shown`, a box in pane
-// px: at its pin where the pane shows that, else at the first of its own exons
-// the pane shows, or the part of one it does. Where it shows none, at the point
-// of the gene's drawn stretch nearest its pin; nowhere where the pane shows
-// nothing of the gene, as where the cut runs past the view or under the key
+// Where a gene's name is pinned on a pane that shows `shown`, a box in pane px:
+// on the exon namedExon picks of those the pane shows any of, at the middle of
+// what it shows, so a gene running off the pane is named amid what is in view and
+// not at the edge. Where the pane shows no exon, at the pin, or the point of the
+// gene's drawn stretch nearest it; nowhere where the pane shows nothing of the
+// gene, as where the cut runs past the view or under the key
 function shownPin(
   pin: GenePin,
   positions: Record<string, NodeSegment[]>,
   screen: Screen,
   shown: Box,
 ) {
-  const shows = (p: NodeSegment) => {
-    const { x, y } = screen(p)
-    return x >= shown.x0 && x <= shown.x1 && y >= shown.y0 && y <= shown.y1
-  }
   const at = screen(pin.at)
-  const exon = shows(pin.at)
-    ? pin.at
-    : (pin.exonsAt?.find(shows) ?? shownExonPart(pin, screen, shown, at))
-  const point = exon ?? nearestShownPoint(pin, positions, screen, shown, at)
-  return point && { at: point, onExon: !!exon && pin.exonsByNode.length > 0 }
+  const pinned =
+    at.x >= shown.x0 && at.x <= shown.x1 && at.y >= shown.y0 && at.y <= shown.y1
+  const exon = pin.drawnExons
+    ? namedExon(
+        pin.drawnExons.flatMap(e => {
+          const point = middleInView(e.stretches, screen, shown, e.at)
+          return point ? [{ ...e, point }] : []
+        }),
+      )?.point
+    : pinned
+      ? undefined
+      : nearestTo(
+          at,
+          pin.exonsByNode.flatMap(e =>
+            e.stretches.flatMap(
+              stretch => middleInView([stretch], screen, shown) ?? [],
+            ),
+          ),
+          screen,
+        )
+  const point =
+    exon ??
+    (pinned ? pin.at : nearestShownPoint(pin, positions, screen, shown, at))
+  return (
+    point && {
+      at: point,
+      pinned,
+      onExon: !!exon || (pinned && pin.exonsByNode.length > 0),
+    }
+  )
+}
+
+function nearestTo(at: Point, points: readonly NodeSegment[], screen: Screen) {
+  const off = (p: NodeSegment) => {
+    const { x, y } = screen(p)
+    return Math.hypot(x - at.x, y - at.y)
+  }
+  return points.reduce<NodeSegment | undefined>(
+    (best, p) => (best && off(best) <= off(p) ? best : p),
+    undefined,
+  )
 }
 
 // how far in from the pane's side a gene's name stands at the least
@@ -480,7 +541,7 @@ export function geneLabelText({ name, note = '' }: NamedGenePin) {
 
 // The name of each gene namedGenePins names, worded by geneLabelText, under its
 // pin, or above it where the gene's node runs on under the pin or the spots
-// under it are taken, in byRank's order. A name over another node reads as that
+// under it are taken, in byRank's order; on the reference, where besideExon says. A name over another node reads as that
 // node's, and over an exon outline hides it, so it moves: down or up a row, or
 // sideways, never further than its stack reaches, and is not drawn where it
 // finds no spot there or labelsWithRoom leaves it no room. It may cover the
@@ -499,6 +560,7 @@ export function geneLabelCandidates(
   liftedWalks: readonly string[] = [],
   rank: GeneRank = {},
   labels?: ReadonlyMap<string, string>,
+  referenceUnder: (box: Box) => boolean = () => false,
 ) {
   const ink = contigThickness / 2
   const rim = ink + EXON_RIM_PX
@@ -521,11 +583,10 @@ export function geneLabelCandidates(
       ({ gene: { pin }, onExon }) =>
         onExon || !exonShown || !!pin.onSite || pin.gene.exons.length === 0,
     )
-    .map(({ gene, at }) =>
-      at === gene.pin.at
-        ? { named: gene, pinned: true }
-        : { named: { ...gene, pin: { ...gene.pin, at } }, pinned: false },
-    )
+    .map(({ gene, at, pinned }) => ({
+      named: { ...gene, pin: { ...gene.pin, at } },
+      pinned,
+    }))
     .map(({ named, pinned }) => {
       const { pin } = named
       const { x, y } = screen(pin.at)
@@ -535,13 +596,21 @@ export function geneLabelCandidates(
       const byEdge =
         x - half < shown.box.x0 + NAME_INSET_PX ||
         x + half > shown.box.x1 - NAME_INSET_PX
+      const below = y + contigThickness + GENE_PIN_DROP_PX
+      const above = y - contigThickness - GENE_PIN_DROP_PX + LABEL_PX
       return {
         item: named,
         pinned,
         x,
-        y: y + contigThickness + GENE_PIN_DROP_PX,
-        flipY: y - contigThickness - GENE_PIN_DROP_PX + LABEL_PX,
+        y: below,
+        flipY: above,
         text,
+        ...(pin.onReference
+          ? {
+              first: (w: number) =>
+                besideExon(x, { below, above }, w, shown.box),
+            }
+          : {}),
         stack: GENE_STACK,
         ...(pin.onSite ? { reach: LOOP_GENE_REACH } : {}),
         slide: half + (byEdge ? NAME_INSET_PX : 0),
@@ -550,21 +619,66 @@ export function geneLabelCandidates(
         near: true,
         leader: (lx: number, ly: number) =>
           geneLeader({ x: lx, y: ly }, { x, y }, contigThickness, outline),
-        // flush with the pane's edge a name reads as cut off there
-        cost: (box: Box) =>
+        // flush with the pane's edge a name reads as cut off there, and a loop's
+        // name across the reference from it as one on the reference
+        cost: (box: Box, leader?: Leader) =>
           box.x0 < shown.box.x0 + NAME_INSET_PX ||
           box.x1 > shown.box.x1 - NAME_INSET_PX
             ? Infinity
             : otherNodeUnder(grown(box, ink), id => pin.nodeIds.has(id)) ||
                 exonUnder(box, () => false)
               ? UNFIT
-              : INK_COST[inkUnder(box, pin.gene.refName)] +
+              : inkCost(inkUnder(box, pin.gene.refName), pin.onReference) +
                 (pin.onSite && otherNodeUnder(box, () => false)
                   ? ON_LOOP_COST
+                  : 0) +
+                (pin.onSite &&
+                leader &&
+                crossesLine(leader, contigThickness, referenceUnder)
+                  ? OVER_REFERENCE_COST
                   : 0),
       }
     })
 }
+
+// Where the name of a gene on the reference stands, first to last: straight under
+// its exon, straight over it, then the same a row further out. Near the pane's
+// side it stands in by as much as holds it whole, so for an edge it moves with
+// the pan and not to another row
+function besideExon(
+  x: number,
+  { below, above }: { below: number; above: number },
+  w: number,
+  shown: Box,
+) {
+  const inset = NAME_INSET_PX + w / 2
+  const at = Math.max(shown.x0 + inset, Math.min(shown.x1 - inset, x))
+  return Array.from({ length: GENE_STACK + 1 }, (_, row) => [
+    { x: at, y: below + row * ROW_PX },
+    { x: at, y: above - row * ROW_PX },
+  ]).flat()
+}
+
+// Whether a leader runs over what `under` finds, short of `clear` px from where
+// it ends
+function crossesLine(
+  { x1, y1, x2, y2 }: Leader,
+  clear: number,
+  under: (box: Box) => boolean,
+) {
+  const long = Math.hypot(x2 - x1, y2 - y1)
+  const steps = Math.floor(Math.max(0, long - clear) / LEADER_STEP_PX)
+  return Array.from({ length: steps }, (_, k) => k).some(k => {
+    const t = (k * LEADER_STEP_PX) / long
+    const [x, y] = [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]
+    return under({ x0: x, x1: x, y0: y, y1: y + LEADER_STEP_PX })
+  })
+}
+
+// A plain link under it is not in the way of a name on the reference: loops hang
+// from it all along, and the name went from one side to the other as they moved
+const inkCost = (cover: InkCover, onReference: boolean) =>
+  onReference && cover === 'link' ? 0 : INK_COST[cover]
 
 // A gene whose one exon is its whole span, as one annotated with no exons,
 // outlines no exon structure and counts none
@@ -741,6 +855,14 @@ function layoutCentre(
       : { x: 0, y: 0 }
   })
 }
+
+const backbones = weakMemo<readonly GraphNode[], ReadonlySet<string>>()
+const backboneIds = (nodes: readonly GraphNode[]) =>
+  backbones(
+    nodes,
+    [],
+    () => new Set(nodes.filter(isBackbone).map(({ id }) => id)),
+  )
 
 const cutCentres = weakMemo<readonly GraphNode[], Map<string, number>>()
 
@@ -1369,30 +1491,32 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     otherNodeUnder,
     inkUnder,
   )
-  const shown = roomed.filter(roomNow)
+  // the reference's own names first, so none is put off its exon by a loop's,
+  // which has more places to stand
+  const [onLoops, onReference] = [true, false].map(site =>
+    roomed.filter(l => roomNow(l) && !!l.c.item.pin.onSite === site),
+  )
+  const shown = [...onReference!, ...onLoops!]
   const piles = new Map(shown.map(({ c, pile }) => [c.item, pile]))
   const displaces = once(() =>
     displacedLengths(lengthsShown, take, lengths.under),
   )
   const genes = placeLabels(
-    shown.map(({ c, pile }) => {
-      const sparing = {
-        ...c,
-        cost: (box: Box, leader?: Leader) => {
-          const cost = c.cost(box)
-          return cost < UNFIT && displaces()(box, leader)
-            ? cost + LENGTH_DISPLACED_COST
-            : cost
-        },
-      }
-      return pile.length > 0
+    shown.map(({ c, pile }) => ({
+      ...c,
+      ...(pile.length > 0
         ? {
-            ...sparing,
             text: `${c.text} +${pile.length}`,
             fallback: `${c.item.name} +${pile.length}`,
           }
-        : sparing
-    }),
+        : {}),
+      cost: (box: Box, leader?: Leader) => {
+        const cost = c.cost(box, leader)
+        return cost < UNFIT && displaces()(box, leader)
+          ? cost + LENGTH_DISPLACED_COST
+          : cost
+      },
+    })),
     frame,
     take,
     reserved,
@@ -1696,6 +1820,7 @@ function genesWithRoom(
   inkUnder: (box: Box, refName: string) => InkCover,
 ) {
   const highlighted = highlightedBy(m.highlighted)
+  const backbone = backboneIds(m.graph?.nodes ?? [])
   const candidates = geneLabelCandidates(
     m.genePins,
     screenOf(m),
@@ -1718,6 +1843,7 @@ function genesWithRoom(
         m.graph ? cutCentresOf(m.graph.nodes).get(refName) : undefined,
     },
     m.liftedLabels,
+    box => otherNodeUnder(box, id => !backbone.has(id)),
   )
   const roomed = labelsWithRoom(
     candidates,
