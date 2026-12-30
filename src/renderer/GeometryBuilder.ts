@@ -3187,7 +3187,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         offsetX,
         endNormal,
         endOffsetX,
-        ...skipMark,
+        // one too short to arch is drawn as any link of the lane: over the
+        // nodes, it cut through the foot of another walk's arch
+        ...(skips && arcPx === 0 ? {} : skipMark),
         ...(turnsAgainstReference(edge) ? { turn: true as const } : {}),
         // where the reference is level the arch rises steeply from its foot, so
         // over the other lanes it covers little of them, and under them it

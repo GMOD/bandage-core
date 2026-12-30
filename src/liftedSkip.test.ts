@@ -21,7 +21,7 @@ import type { BezierCurve } from './util/geometry'
 function lifted(
   keeping: number,
   skipping: number,
-  { unlifted = 0, bow = 0 } = {},
+  { unlifted = 0, bow = 0, level = false } = {},
 ) {
   const names = [
     ...Array.from({ length: keeping }, (_, i) => ['k', i, '>r1>r2>r3']),
@@ -45,6 +45,7 @@ function lifted(
     'ref',
   )
   const spec = drawnSpec(graph, {
+    ...(level ? { layout: { mode: 'force', engine: 'stress' } } : {}),
     walks: graph
       .paths!.slice(0, graph.paths!.length - unlifted)
       .map(({ name }) => ({ name })),
@@ -158,6 +159,12 @@ test("a lifted skip's lanes are painted under the nodes, so where they cross the
   const stretch = points.findLastIndex(p => p.x === 110)
   expect(top).toBeLessThan(-15)
   expect(stretch).toBeGreaterThan(arch)
+})
+
+test("over a level reference a lifted skip's lanes are painted over the nodes, so each is seen to land on its own walk's lane", () => {
+  const { skips } = lifted(1, 2, { level: true })
+  expect(skips).toHaveLength(2)
+  expect(skips.every(s => s.skip && !s.under)).toBe(true)
 })
 
 test('the pointer finds a link lifted walks take on each lane it is drawn as, and not past the outermost', () => {
