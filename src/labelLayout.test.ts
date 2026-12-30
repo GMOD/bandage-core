@@ -2654,7 +2654,8 @@ test("names are ranked highlighted first, then by the exon bp the drawing holds,
 
 // A linear view's highlight over HLA-DRB5 names it however crowded its pin
 test("a gene half or more under a host's highlighted region, or highlighted by name, is named first and whatever the crowd", () => {
-  const at = { x: 300, y: 100 }
+  // a pane too narrow for the three names in full
+  const at = { x: 60, y: 100 }
   const names = ['CFH', 'CFHR1', 'CFHR2']
   const pins = names.map((name, k) => ({
     ...pin(at),
@@ -2664,6 +2665,7 @@ test("a gene half or more under a host's highlighted region, or highlighted by n
     layoutLabels(
       source({
         genePins: pins,
+        paneWidth: 120,
         nodePositions: {
           bb: [
             { x: 0, y: 100 },
@@ -2678,7 +2680,7 @@ test("a gene half or more under a host's highlighted region, or highlighted by n
     named({ regions: [{ refName: 'chr1', start: 200, end: 230 }] }),
   ).toEqual(['CFHR2 +2'])
   expect(named({ genes: ['CFHR1', 'CFHR2'] }).sort()).toEqual([
-    'CFHR1 +1',
+    'CFH, CFHR1',
     'CFHR2',
   ])
   expect(
@@ -2737,9 +2739,9 @@ test('a gene track zoomed in keeps every name it drew, and only adds names', () 
 
 // The plugin's CFH cut, 30 bp across a 1600 by 160 pane, pins CFH and CFHR1-4
 // on one point at the pane's top. Five names on one point read as a pile, so
-// the first ranked is named with a count of the rest, which no zoom would
-// part, and a highlighted one ranks first
-test('genes pinned on one point are one pile, named for the first ranked with a count of the rest, a highlighted one first', () => {
+// they are one name, which no zoom would part, and a pane too narrow for it
+// names the first ranked with a count of the rest, a highlighted one first
+test('genes pinned on one point are one pile, each named in full, or the first ranked with a count of the rest where that fits nowhere', () => {
   const at = { x: 800, y: 10 }
   const nodePositions = {
     bb: [
@@ -2752,23 +2754,31 @@ test('genes pinned on one point are one pile, named for the first ranked with a 
     ...pin(at),
     gene: { ...pin(at).gene, name },
   }))
-  const onePoint = (pinnedGenes?: string[]) =>
+  const onePoint = (pinnedGenes?: string[], paneWidth = 1600) =>
     layoutLabels(
       source({
         genePins: pins,
         nodePositions,
-        paneWidth: 1600,
+        paneWidth,
+        translateX: paneWidth / 2 - at.x,
         canvasHeight: 160,
         highlighted: { genes: pinnedGenes },
       }),
     )
   const { genes, genesNamed } = onePoint()
-  expect(genes.map(l => l.text)).toEqual(['CFH +4'])
+  const whole = 'CFH, CFHR1, CFHR2, CFHR3, CFHR4'
+  // the name a renderer sets in bold is the whole of it
+  expect(genes.map(l => [l.text, l.item.name])).toEqual([[whole, whole]])
   expect(genesNamed).toEqual({ named: 5, of: 5, deeper: 0 })
-  const searched = onePoint(['CFHR3'])
+  const narrow = onePoint(undefined, 180)
+  expect(narrow.genes.map(l => [l.text, l.item.name])).toEqual([
+    ['CFH +4', 'CFH'],
+  ])
+  expect(narrow.genesNamed).toEqual({ named: 5, of: 5, deeper: 0 })
+  const searched = onePoint(['CFHR3'], 180)
   expect(searched.genes.map(l => l.text)).toEqual(['CFHR3 +4'])
   for (const label of searched.genes) {
-    expect(geneLeader(label, at, 6)).toMatchObject({ x2: at.x })
+    expect(geneLeader(label, { x: 90, y: 10 }, 6)).toMatchObject({ x2: 90 })
   }
 })
 

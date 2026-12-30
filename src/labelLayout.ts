@@ -743,6 +743,21 @@ function labelsWithRoom<C>(
   return leaders
 }
 
+// The genes on one point as one name, each in full: `C4A, C4B`, with the note
+// they share after it
+function pileOf(members: readonly NamedGenePin[]): NamedGenePin {
+  const [first] = members
+  const shared = members.every(({ note }) => note === first!.note)
+  return {
+    pin: first!.pin,
+    name: members
+      .map(m => (shared ? m.name : geneLabelText(m)))
+      .toSorted(compareIds)
+      .join(', '),
+    ...(shared && first!.note !== undefined ? { note: first!.note } : {}),
+  }
+}
+
 const roomNow = <C>(l: Shown<C>) => l.from <= 1
 
 function crowdedUpTo(
@@ -1498,6 +1513,14 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   )
   const shown = [...onReference!, ...onLoops!]
   const piles = new Map(shown.map(({ c, pile }) => [c.item, pile]))
+  const named = new Map(
+    shown
+      .filter(({ pile }) => pile.length > 0)
+      .map(({ c, pile }) => [
+        c.item,
+        pileOf([c.item, ...pile.map(({ item }) => item)]),
+      ]),
+  )
   const displaces = once(() =>
     displacedLengths(lengthsShown, take, lengths.under),
   )
@@ -1506,8 +1529,9 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
       ...c,
       ...(pile.length > 0
         ? {
-            text: `${c.text} +${pile.length}`,
+            text: geneLabelText(named.get(c.item)!),
             fallback: `${c.item.name} +${pile.length}`,
+            fallbackLast: true,
           }
         : {}),
       cost: (box: Box, leader?: Leader) => {
@@ -1553,7 +1577,11 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   return {
     bubbles,
     ticks,
-    genes,
+    genes: genes.map(g =>
+      g.fallbackLast && g.text !== g.fallback
+        ? { ...g, item: named.get(g.item)! }
+        : g,
+    ),
     passes,
     names,
     sizes,

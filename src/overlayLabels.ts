@@ -27,6 +27,8 @@ export interface LabelCandidate<T> {
   // a shorter text to try where `text` does not fit, such as against the
   // pane's edge
   fallback?: string
+  // that text only where `text` fits nowhere the label may stand
+  fallbackLast?: boolean
   // where the label stands if it can, first to last: the first of these that is
   // free and costs nothing is taken, whatever else is nearer
   first?: (w: number) => readonly { x: number; y: number }[]
@@ -393,7 +395,7 @@ export function placeLabels<T>(
     }
     const full = place(c, c.text)
     const short =
-      full.best?.cost === 0 || c.fallback === undefined
+      full.best?.cost === 0 || c.fallback === undefined || c.fallbackLast
         ? undefined
         : place(c, c.fallback)
     const stacked =
@@ -431,7 +433,13 @@ export function placeLabels<T>(
     }
   }
   for (const c of candidates) {
-    const { spot, text, w } = spotOf(c)
+    const whole = spotOf(c)
+    const { spot, text, w } =
+      c.fallbackLast &&
+      c.fallback !== undefined &&
+      !(whole.spot && whole.spot.cost < UNFIT)
+        ? spotOf({ ...c, text: c.fallback, fallback: undefined })
+        : whole
     if (
       spot &&
       take(
