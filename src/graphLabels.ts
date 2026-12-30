@@ -451,12 +451,12 @@ function lengthsWithShares(
   return { lengths, shareOnly }
 }
 
-// Where along its node or loop a length may stand, each sixteenth, nearest
-// the middle first
+// Where along its line a length may stand, each `n`th of it, nearest the middle
+// first
 const spotsAlong = (n: number) =>
-  Array.from({ length: n - 1 }, (_, k) => (k + 1) / n).sort(
-    (a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5) || a - b,
-  )
+  Array.from({ length: n - 1 }, (_, k) => k + 1)
+    .sort((a, b) => Math.abs(2 * a - n) - Math.abs(2 * b - n) || a - b)
+    .map(k => k / n)
 const LENGTH_SPOTS = spotsAlong(16)
 // closer along a loop, which has the exons on it and the loops about it to miss
 const LOOP_SPOTS = spotsAlong(48)

@@ -1,4 +1,4 @@
-import { stressLayout } from '@jbrowse/graph-stress-layout'
+import { ROUTE_ID, stressLayout } from '@jbrowse/graph-stress-layout'
 
 import { forceLayout, loadGraph } from '../pipeline'
 import { maxOf, minOf } from '../util/minMax'
@@ -98,8 +98,8 @@ test('under stress a skip of 40% of an unfolded cut arches over the band, a quar
 })
 
 // A deletion of `skipped` bp between two reference nodes of `flank` bp, the
-// stress engine's route for it, and how far that route strays off the chord
-// between the ends of the two nodes, as a share of the chord
+// route it is drawn along and the one the stress engine laid, and how far each
+// strays off the chord between the ends of the two nodes, as a share of the chord
 async function shortSkip(flank: number, skipped: number) {
   const graph = loadGraph(
     [
@@ -114,7 +114,14 @@ async function shortSkip(flank: number, skipped: number) {
     ].join('\n'),
     'short',
   )
-  const { result } = await forceLayout(graph, settings, engine)
+  let laid: NodeSegment[] = []
+  const { result } = await forceLayout(graph, settings, async req => {
+    const run = await engine(req)
+    laid = Object.entries(run.result.nodePositions)
+      .filter(([node]) => node.startsWith(ROUTE_ID))
+      .flatMap(([, line]) => line)
+    return run
+  })
   const id = (name: string) => graph.nodes.find(n => n.name === name)!.id
   const skip = graph.edges.findIndex(
     e => e.from === id('l') && e.to === id('r'),
@@ -125,21 +132,21 @@ async function shortSkip(flank: number, skipped: number) {
   const b = right.reduce((m, p) => (p.x < m.x ? p : m))
   const route = result.deletionRoutes![skip]!
   const slope = (b.y - a.y) / (b.x - a.x)
-  const stray = maxOf(
-    route.map(p => Math.abs(p.y - (a.y + slope * (p.x - a.x)))),
-  )
-  return stray / (b.x - a.x)
+  const stray = (line: NodeSegment[]) =>
+    maxOf(line.map(p => Math.abs(p.y - (a.y + slope * (p.x - a.x))))) /
+    (b.x - a.x)
+  return { drawn: stray(route), laid: stray(laid) }
 }
 
-// The share each route strays off its chord as the engine lays it, read off
-// 31.10.0, which arches no route
 test.each([
-  [1000, 1, 0.3246],
-  [9850, 300, 0.2819],
+  [1000, 1],
+  [9850, 300],
 ])(
-  'under stress a %d bp flank either side of a %d bp deletion keeps the route the engine bows, as 31.10.0 drew it',
-  async (flank, skipped, laid) => {
-    expect(await shortSkip(flank, skipped)).toBeCloseTo(laid, 3)
+  'under stress a %d bp flank either side of a %d bp deletion keeps the route the engine bows',
+  async (flank, skipped) => {
+    const { drawn, laid } = await shortSkip(flank, skipped)
+    expect(laid).toBeGreaterThan(0.15)
+    expect(drawn).toBeCloseTo(laid, 3)
   },
 )
 

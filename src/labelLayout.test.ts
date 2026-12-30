@@ -996,7 +996,10 @@ test("a loop's length over another node's ink moves along its loop to a spot cle
       drawnInk: inkOf(positions),
     }),
   )
-  expect(sizes.map(l => [l.text, l.x, l.y])).toEqual([['148 kb', 350, 100]])
+  // two 48ths of the loop's 800 px from its middle, the nearest clear of x
+  expect(sizes.map(l => [l.text, l.y])).toEqual([['148 kb', 100]])
+  expect(sizes[0]!.x).toBeCloseTo(400 - (2 / 48) * 800)
+  expect(400 - sizes[0]!.x).toBeGreaterThan(labelWidth('148 kb') / 2)
 })
 
 test("labels.lengths.show false writes no loop's length, as it writes no node's", () => {
@@ -1032,9 +1035,13 @@ test("a loop's length keeps off a node's name, which is placed first", () => {
   const { sizes, names } = named(true)
   expect(names).toEqual([{ node: 'b', text: 'I', x: 400, y: 100 }])
   expect(sizes).toHaveLength(1)
+  const [{ x, y, text }] = sizes as [(typeof sizes)[0]]
   expect(
-    Math.hypot(sizes[0]!.x - 400, sizes[0]!.y - 100),
-  ).toBeGreaterThanOrEqual(50)
+    overlaps(
+      boxAt(x, y, labelWidth(text)),
+      nameChipBox('I', { x: 400, y: 100 }),
+    ),
+  ).toBe(false)
 })
 
 const crossings = (spots: NodeSegment[]) =>
