@@ -559,6 +559,57 @@ test('a rail is named with the haplotypes that take a link into its stretch, of 
   expect(named(false, 9, false)).toEqual(['inversion'])
 })
 
+// RHD in JBrowse, chr1:25,255,001-25,345,000 over 1,427 px: the arrow of a
+// 33.4 kb inversion runs from 1,180 px off the pane, and the arch of a 70.3 kb
+// skip comes down over it at 1,285
+test('a rail that runs off the pane is named over the longest of it that no arch comes down over, in fewer words where the rest have no room, and never beside it', () => {
+  const at = {
+    x: 1450,
+    y: 345,
+    ends: [
+      { x: 1180, y: 345 },
+      { x: 1712, y: 345 },
+    ] as const,
+  }
+  const placed = (lines: { x: number; y: number }[][]) => {
+    const [label] = inversionLabelCandidates({
+      turns: new Map([
+        [0, at],
+        [1, at],
+      ]),
+      edges: [{ from: 'a' }, { from: 'b' }],
+      stretchBp: new Map([
+        [0, 33_394],
+        [1, 33_394],
+      ]),
+      carried: edge => ({ into: edge === 0, haplotypes: 9 }),
+      of: 463,
+      lines,
+      axis: axisScaleOf(1, false),
+      translateX: 0,
+      translateY: 0,
+      width: 1427,
+      height: 560,
+    })
+    return label!.along.map(({ label: { text, x } }) => [text, x] as const)
+  }
+  const arch = [
+    { x: 1200, y: 280 },
+    { x: 1255, y: 325 },
+    { x: 1285, y: 355 },
+  ]
+  const [[text, x] = []] = placed([arch])
+  expect(text).toBe('inversion, 33.4 kb')
+  expect(x).toBeGreaterThan(1285)
+  for (const [, middle] of placed([arch])) {
+    expect(middle).toBeGreaterThan(1180)
+  }
+  expect(placed([])[0]).toEqual([
+    'inversion, 33.4 kb, 9 of 463 hap.',
+    (1180 + 1427) / 2,
+  ])
+})
+
 test('a rail that shows less than its whole stretch is named over the part in view with the length of all of it, and so is one drawn whole', () => {
   const placed = (
     from: number,

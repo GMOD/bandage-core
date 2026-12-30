@@ -189,7 +189,11 @@ export function foldedNodeLines(graph: Graph, node: GraphNode) {
       ? `${names.slice(0, HOVER_NAMES).join(', ')} and ${groupDigits(names.length - HOVER_NAMES)} more`
       : names.join(', ')
   const more = rest.length - HOVER_NAMES
-  const share = shareOfDrawn(graph, walkers.size)
+  // those that skip all that is drawn are none of the haplotypes drawn
+  const share =
+    isWindowExit(node) && node.continuesPastRead === 'both'
+      ? undefined
+      : shareOfDrawn(graph, walkers.size)
   return [
     haplotypes(walkers.size),
     ...(share ? [share] : []),

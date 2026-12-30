@@ -1257,6 +1257,26 @@ export function figureData(
       label.color === undefined ? '' : abgrHex(label.color),
     )
   }
+  // where a skip's line runs out of the pane, as a line's open end is tipped
+  for (const { node, points, halfWidth, width: px, color } of placed.edgeTips ??
+    []) {
+    const [arm, apex, other] = points
+    const back = { x: (arm.x + other.x) / 2, y: (arm.y + other.y) / 2 }
+    const size = tipSize(halfWidth)
+    tips.push({
+      panel: panels[0]!.name,
+      node,
+      mark: 'tip',
+      x: toX(apex.x),
+      y: toY(apex.y),
+      angle: Math.atan2(apex.y - back.y, apex.x - back.x),
+      ...size,
+      width: px,
+      color: abgrHex(color),
+      alpha: alphaOf(color),
+      lifted: true,
+    })
+  }
   for (const { item, x, y, text, leader } of placed.loopNames) {
     pushLabel(
       'loop',

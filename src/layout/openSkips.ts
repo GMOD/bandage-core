@@ -13,18 +13,19 @@ import type { FitSize } from './fitAssumptions'
 // on a node of 0 bp (isWindowExit), and it draws as a skip that never comes
 // down: up from where its haplotypes leave the reference, along the stretch they
 // skip, and on to where the drawn reference ends, still raised. Coming down
-// would say they rejoin there. The node is that raised line, so its hover, its
+// would say they rejoin there. One that runs past both ends has no foot, and is
+// raised from one end of the drawn reference to the other. The node is that raised line, so its hover, its
 // lanes and its open tip are any node's; no layout is asked to place it, and it
 // pulls on nothing.
 
 export interface OpenSkip {
   // the node of 0 bp, and its link to the reference
   node: string
-  edgeIndex: number
+  edgeIndex?: number
   // the reference node the link meets, and which of its sides
-  foot: { node: string; side: 'start' | 'end' }
+  foot?: { node: string; side: 'start' | 'end' }
   // which way along the reference it runs out of the window
-  towards: 'start' | 'end'
+  towards: 'start' | 'end' | 'both'
   // the reference it skips, its far breakpoint past the window, and that of
   // it the graph holds, from the foot outwards
   bp: number
@@ -56,7 +57,19 @@ export function openSkips(graph: SkippedGraph) {
     const inOrder = [...backbone.values()].sort(
       (a, b) => a.stable.start - b.stable.start,
     )
-    return graph.edges.flatMap((edge, edgeIndex): OpenSkip[] => {
+    const over = [...exits.values()].flatMap((exit): OpenSkip[] =>
+      exit.replaces && exit.continuesPastRead === 'both'
+        ? [
+            {
+              node: exit.id,
+              towards: 'both',
+              bp: exit.replaces.end - exit.replaces.start,
+              skipped: inOrder.map(n => n.id),
+            },
+          ]
+        : [],
+    )
+    const footed = graph.edges.flatMap((edge, edgeIndex): OpenSkip[] => {
       const into = exits.has(edge.to)
       const exit = exits.get(into ? edge.to : edge.from)
       const ref = backbone.get(into ? edge.from : edge.to)
@@ -86,6 +99,7 @@ export function openSkips(graph: SkippedGraph) {
         },
       ]
     })
+    return [...footed, ...over]
   })
 }
 
@@ -139,7 +153,20 @@ const shortestFirst = (skips: readonly OpenSkip[]) =>
 
 // Ordered as every node's line is, start to end, by which end is open
 const asDrawn = (skip: OpenSkip, outwards: NodeSegment[]) =>
-  skip.towards === 'end' ? outwards : outwards.toReversed()
+  skip.towards === 'start' ? outwards.toReversed() : outwards
+
+// The skips each side of the drawing has, those over all of it with the right's
+const onSide = (skips: readonly OpenSkip[], towards: 'start' | 'end') =>
+  shortestFirst(
+    skips.filter(s => (s.towards === 'start') === (towards === 'start')),
+  )
+
+// Where a skip's line is measured from: its foot, or with none the start of the
+// first reference drawn
+const originOf = (positions: Positions, skip: OpenSkip) =>
+  skip.foot
+    ? endOf(positions, skip.foot)
+    : skip.skipped.flatMap(id => positions[id] ?? [])[0]
 
 // how far along the drawing the line rises, and the least it runs level, as
 // shares of the drawing's width. One that comes back on the reference in view
@@ -169,9 +196,9 @@ export function levelOpenSkips(graph: Graph, positions: Positions) {
     spans.reduce((most, s) => Math.max(most, s.to), -Infinity) -
     spans.reduce((least, s) => Math.min(least, s.from), Infinity)
   for (const towards of ['start', 'end'] as const) {
-    const side = shortestFirst(skips.filter(s => s.towards === towards))
+    const side = onSide(skips, towards)
     side.forEach((skip, level) => {
-      const foot = endOf(positions, skip.foot)
+      const foot = originOf(positions, skip)
       if (foot) {
         const out = towards === 'end' ? 1 : -1
         const far = skip.skipped.reduce(
@@ -182,7 +209,8 @@ export function levelOpenSkips(graph: Graph, positions: Positions) {
             ),
           foot.x,
         )
-        const from = foot.x + (out > 0 ? RISE_SHARE : -RETURN_SHARE) * width
+        const rise = skip.foot ? (out > 0 ? RISE_SHARE : -RETURN_SHARE) : 0
+        const from = foot.x + rise * width
         const to =
           out > 0
             ? Math.max(far, from + LEAST_RUN_SHARE * width)
@@ -300,11 +328,11 @@ export function archedOpenSkips(
   }
   const px = 1 / fitScale({ minX, minY, maxX, maxY }, fit)
   for (const towards of ['start', 'end'] as const) {
-    const side = shortestFirst(skips.filter(s => s.towards === towards))
+    const side = onSide(skips, towards)
     const step = stepPx(side.length) * px
     const placed: NodeSegment[][] = []
     for (const skip of side) {
-      const foot = endOf(positions, skip.foot)
+      const foot = originOf(positions, skip)
       if (!foot) {
         continue
       }
@@ -313,8 +341,8 @@ export function archedOpenSkips(
         return towards === 'end' ? line : line.toReversed()
       })
       const tip = under.at(-1) ?? foot
-      const own = positions[skip.foot.node]!
-      const inward = skip.foot.side === 'end' ? own[0]! : own.at(-1)!
+      const own = (skip.foot && positions[skip.foot.node]) ?? under
+      const inward = skip.foot?.side === 'start' ? own.at(-1)! : own[0]!
       const reach = Math.hypot(tip.x - foot.x, tip.y - foot.y)
       // along the reference where it goes nowhere in view
       const aim =
@@ -357,7 +385,7 @@ export function archedOpenSkips(
           ...clearOf,
           { u: length, v: end(clearOf) },
         ])
-        const rise = Math.min(RISE_PX * px, length / 3)
+        const rise = skip.foot ? Math.min(RISE_PX * px, length / 3) : 0
         const at = Array.from(
           { length: SAMPLES + 1 },
           (_, i) => rise + ((length - rise) * i) / SAMPLES,
@@ -366,7 +394,7 @@ export function archedOpenSkips(
           x: foot.x + along.x * at[i]! + off.x * v,
           y: foot.y + along.y * at[i]! + off.y * v,
         }))
-        const whole = [foot, ...line]
+        const whole = skip.foot ? [foot, ...line] : line
         let cost = 0
         for (let i = 1; i < whole.length; i++) {
           const a = whole[i - 1]!

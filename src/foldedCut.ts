@@ -1,6 +1,6 @@
 import { foldedVariants } from './foldVariants'
 import { statedByLinks, withWalkedSwaps } from './rearrangements'
-import { cutAtRegion } from './regionEdge'
+import { cutAtRegion, withSkipsOver } from './regionEdge'
 import { foldThreads } from './threadFold'
 import { withTurns } from './turnedStretches'
 
@@ -140,7 +140,9 @@ export function foldedCut(
         })
       : undefined
   const folded = walked
-    ? (threaded?.graph ?? graph)
+    ? threaded?.folded
+      ? withSkipsOver(threaded.graph, graph, foldBelowBp)
+      : graph
     : (variants?.graph ?? graph)
   return {
     graph:

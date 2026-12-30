@@ -1,3 +1,4 @@
+import { isWindowExit } from './anchoredNodes'
 import { drawnBpOf } from './layout/drawnScale'
 import { panSNHaplotype } from './pansn'
 import { pathOrigin } from './pathAnchoring'
@@ -99,7 +100,9 @@ export function nodeHaplotypes(node: GraphNode, graph: Graph) {
     ? undefined
     : graph.threadFold
       ? node.depth
-      : (haplotypesThrough(graph).byNode.get(node.id)?.size ?? 0)
+      : (haplotypesThrough(graph).byNode.get(node.id)?.size ??
+        node.walkedBy?.length ??
+        0)
 }
 
 /**
@@ -132,7 +135,12 @@ export const haplotypesNamed = (names: readonly string[], graph: WalkedGraph) =>
  * @category Haplotypes
  */
 export function nodeFrequency(node: GraphNode, graph: Graph) {
-  const through = nodeHaplotypes(node, graph)
+  // a skip over all that is drawn is of haplotypes with no walk in the graph,
+  // which are none of those the shares are of
+  const through =
+    isWindowExit(node) && node.continuesPastRead === 'both'
+      ? undefined
+      : nodeHaplotypes(node, graph)
   const all = haplotypeCount(graph)
   return (
     node.frequency ??

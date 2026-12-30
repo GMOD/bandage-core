@@ -186,7 +186,8 @@ the walk rows:
   midpoint of those no other gene has an exon over, or of all of them where each
   is shared. RSRP1's midpoint on GRCh38 lies beside an exon of RHD, and its name
   points at 25,267,739, its own. A gene with no exon in the drawing is named at
-  its midpoint
+  its midpoint. Where a pane shows part of a gene, the name moves to the next of
+  its exons in view, and stands clear of the pane's edge
 - **Packed genes are not outlined.** Where most of the genes have no end of a
   box to themselves, the boxes would run into one gold line that marks none of
   them, as 341 genes do over 323 kb of _E. coli_. The names stay, and the key

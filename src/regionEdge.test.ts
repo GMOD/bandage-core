@@ -128,6 +128,44 @@ test('a skip that ends past the region is drawn as one that never comes down, wi
   expect(keyed(data)).toEqual(expect.arrayContaining(['open-skip', 'line-end']))
 })
 
+const lineOf = ({ nodes }: Awaited<ReturnType<typeof drawn>>['data']) => {
+  const at = (mark: (m: string) => boolean) =>
+    nodes.x.filter((_, i) => mark(nodes.mark[i]!))
+  return { skip: at(m => m === 'skip'), all: at(m => m !== 'skip') }
+}
+
+// chr1:25,290,001-25,300,000, inside the 70.3 kb that HG00099#1 and HG00126#1
+// skip from 25,265,418 to 25,335,744: the cut holds no step of theirs
+test.each([[undefined], [1000]])(
+  'a skip that starts and ends past the region runs over all of it, down at neither end (folded under %s)',
+  async threshold => {
+    const { graph, data } = await drawn(hostedTables('rhd-inside').tables, {
+      data: { region: 'GRCh38#0#chr1:25290000-25300000' },
+      width: 1440,
+      ...(threshold ? { transform: [{ type: 'fold', threshold }] } : {}),
+    })
+    const skip = graph.nodes.find(n => n.replaces)!
+    expect(skip).toMatchObject({
+      length: 0,
+      depth: 2,
+      replaces: { start: 25_265_418, end: 25_335_744 },
+      continuesPastRead: 'both',
+      walkedBy: ['HG00099#1', 'HG00126#1'],
+    })
+    expect(nodeHaplotypes(skip, graph)).toBe(2)
+    expect(
+      graph.edges.filter(e => e.from === skip.id || e.to === skip.id),
+    ).toEqual([])
+    const { skip: line, all } = lineOf(data)
+    expect(minOf(line)).toBeCloseTo(minOf(all))
+    expect(maxOf(line)).toBeCloseTo(maxOf(all))
+    // a tip at each end
+    expect(data.tips.node.filter(id => id === skip.id)).toHaveLength(2)
+    expect(texts(data)).toContain('skips 70.3 kb')
+    expect(keyed(data)).toContain('open-skip')
+  },
+)
+
 // chr6:32,510,001-32,600,000 of the release 2 rGFA, where a skip of 86,041 bp
 // starts at 32,486,343, 24 kb left of the region, and the last segments run on
 // to 32,617,326
@@ -152,6 +190,23 @@ test('a skip that starts left of the region does not start in it, and end nodes 
   // the widths of the nodes are all one, which the key does not list
   expect(keyed(data)).not.toContain('width')
 })
+
+test.each([[undefined], [1000]])(
+  'with no walks too, a skip past both ends of the region lands on neither (folded under %s)',
+  async threshold => {
+    const { graph, data } = await drawn(MHC, {
+      data: { region: 'GRCh38#0#chr6:32520000-32560000' },
+      width: 1440,
+      ...(threshold ? { transform: [{ type: 'fold', threshold }] } : {}),
+    })
+    expect(ends(graph)).toEqual([32_520_000, 32_560_000])
+    expect(graph.nodes.filter(n => n.pastEdge)).toEqual([])
+    expect(
+      graph.nodes.filter(n => n.continuesPastRead === 'both'),
+    ).toMatchObject([{ replaces: { start: 32_486_343, end: 32_572_384 } }])
+    expect(texts(data)).toContain('skips 86 kb')
+  },
+)
 
 test('the bp a spec states to keep past the region are drawn', async () => {
   const { graph } = await drawn(MHC, {
@@ -245,7 +300,7 @@ test('an allele too small to draw, in place of reference past the edge, is the s
   expect(graph.nodes.at(-1)!.replaces).toEqual({ start: 2000, end: 4000 })
 })
 
-test('a turn, or a jump back, that leads past the edge keeps the end it leads to as a stub, and what passes over the whole region both', () => {
+test('a turn, or a jump back, that leads past the edge keeps the end it leads to as a stub', () => {
   const turned = cutAtRegion(toy(l('b', 'e', '+-')), { start: 0, end: 3500 })
   expect(turned.nodes.find(n => n.name === 'e')).toMatchObject({
     length: 1,
@@ -255,6 +310,4 @@ test('a turn, or a jump back, that leads past the edge keeps the end it leads to
   })
   const back = cutAtRegion(toy(l('e', 'c')), { start: 0, end: 3500 })
   expect(names(back)).toContain('e')
-  const over = cutAtRegion(toy(l('a', 'e')), { start: 1500, end: 3500 })
-  expect(names(over)).toEqual(ROW)
 })
