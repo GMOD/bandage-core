@@ -1411,8 +1411,8 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
     ...pastLabels,
     ...swapLabels,
     ...openSkipLabels,
-    ...placeSizeLabels(lengthsShown, take, lengths.under).map(
-      ({ label }) => label,
+    ...placeSizeLabels(lengthsShown, take, lengths.under).flatMap(
+      ({ label, second }) => (second ? [label, second] : [label]),
     ),
   ]
   const written = new Set(sizes.map(label => label.key))

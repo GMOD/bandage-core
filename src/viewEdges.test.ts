@@ -61,6 +61,9 @@ async function rhd(pxPerBp: number, lifted: readonly string[] = []) {
     return {
       skip: sizes.find(l => l.text.endsWith('70.3 kb')),
       turn: sizes.find(l => l.text.startsWith('inversion')),
+      turnLines: sizes
+        .filter(l => l.key.startsWith('inversion'))
+        .map(({ text, x, y }) => ({ text, x, y })),
       tips: edgeTips.map(tip => tip.points[1]),
       tipColors: edgeTips.map(tip => tip.color),
       feet: [25_265_418, 25_335_744].map(bp => foot(bp) * scale + translateX),
@@ -155,4 +158,15 @@ test("an inversion's name stands over the part of its arrow in view", async () =
     expect(turn!.x - half).toBeGreaterThanOrEqual(turned + shift)
     expect(turn!.x + half).toBeLessThanOrEqual(1440)
   }
+})
+
+test("an inversion's count goes on a second line where the arrow in view has no room for it on the first", async () => {
+  const { at } = await rhd(1440 / 92_164)
+  const { turned } = at(0)
+  const shown = (px: number) => at(1440 - px - turned).turnLines
+  expect(shown(220).map(l => l.text)).toEqual(['inversion, 1 hap.'])
+  const lines = shown(180)
+  expect(lines.map(l => l.text)).toEqual(['inversion', '1 hap.'])
+  expect(lines[0]!.x).toBe(lines[1]!.x)
+  expect(lines[0]!.y).toBeLessThan(lines[1]!.y)
 })

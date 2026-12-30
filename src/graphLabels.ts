@@ -496,6 +496,8 @@ interface SizeLabelArgs {
 
 interface LengthSpot {
   label: GraphLabel
+  // the second line, inside `box` with the first
+  second?: GraphLabel
   box: Box
 }
 
@@ -1732,14 +1734,16 @@ const ARCH_NAMED_PX = 20
 const RAIL_LINE_CLEAR_PX = 4
 const RAIL_NAMED_PX = 70
 
-// The longest stretch of a rail from `lo` to `hi` over which none of the lines
-// stands where its name would, in px across
-function clearestGap(
+// The stretches of a rail from `lo` to `hi` over which none of the lines stands
+// where a name of so many `rows` would, in px across, the longest first
+function clearGaps(
   lo: Point,
   hi: Point,
   lines: readonly (readonly Point[])[],
+  rows: number,
 ) {
-  const top = Math.min(lo.y, hi.y) - 2 * RAIL_LABEL_RISE_PX
+  const top =
+    Math.min(lo.y, hi.y) - 2 * RAIL_LABEL_RISE_PX - (rows - 1) * LABEL_HEIGHT_PX
   const foot = Math.max(lo.y, hi.y)
   const taken: { from: number; to: number }[] = []
   for (const line of lines) {
@@ -1763,19 +1767,19 @@ function clearestGap(
       }
     })
   }
-  let best: { from: number; to: number } | undefined
+  const gaps: { from: number; to: number }[] = []
   let from = lo.x
   for (const { from: start, to } of [
     ...taken.toSorted((a, b) => a.from - b.from),
     { from: hi.x, to: hi.x },
   ]) {
     const end = Math.min(start, hi.x)
-    if (end > from && (!best || end - from > best.to - best.from)) {
-      best = { from, to: end }
+    if (end > from) {
+      gaps.push({ from, to: end })
     }
     from = Math.max(from, to)
   }
-  return best
+  return gaps.toSorted((a, b) => b.to - b.from - (a.to - a.from))
 }
 
 // A label over the middle of each turn's rail (`turnMidpoints`), which the
@@ -1976,13 +1980,21 @@ export function inversionLabelCandidates({
       y: lo.y + (hi.y - lo.y) * t - RAIL_LABEL_RISE_PX,
     })
     const above = [middle, over(1 / 4), over(3 / 4)]
-    // the middle of the longest of it that no other line comes down over: the
-    // place of a name wide as `half` on each side, where it has room for one
-    const clearest = clearestGap(lo, hi, overRails)
-    const inGap = (half: number) =>
-      clearest && clearest.to - clearest.from >= 2 * half
-        ? [alongRailAbove((clearest.from + clearest.to) / 2)]
-        : []
+    // where a name wide as `half` on each side, of so many rows, stands over a
+    // stretch of it that no other line comes down over: the middle of each with
+    // room for one, the longest first, then either end of each
+    const gaps = [1, 2].map(rows => clearGaps(lo, hi, overRails, rows))
+    const inGap = (half: number, rows = 1) => {
+      const wide = gaps[rows - 1]!.filter(gap => gap.to - gap.from >= 2 * half)
+      return [
+        ...wide.map(gap => (gap.from + gap.to) / 2),
+        ...wide.flatMap(gap => [gap.from + half, gap.to - half]),
+      ].map(alongRailAbove)
+    }
+    // the count on a line of its own, over the arrow, where the two lines fit
+    // and the one does not
+    const count = text.slice(sized.length + 2)
+    const halfLine = Math.max(labelHalfWidth(sized), labelHalfWidth(count))
     // a length has more places to stand before the word goes without it
     const between = [3, 5, 1, 7].map(eighth => over(eighth / 8))
     // past an end of it: at the height the others stand, clear of the band, or
@@ -2032,7 +2044,29 @@ export function inversionLabelCandidates({
       // that runs off the pane is named over the part in view or nowhere: beside
       // it, at RHD, the name stood over sequence that is not turned
       along: [...new Set([text, sized, INVERSION_LABEL])]
-        .flatMap(words => {
+        .flatMap((words, i) => {
+          const twoLines =
+            i === 1 && count !== ''
+              ? inGap(halfLine, 2).map(spot => ({
+                  label: {
+                    ...label,
+                    text: sized,
+                    x: spot.x,
+                    y: spot.y - LABEL_HEIGHT_PX,
+                  },
+                  second: {
+                    ...label,
+                    key: `${label.key} count`,
+                    text: count,
+                    ...spot,
+                  },
+                  box: {
+                    ...labelBox(halfLine, spot.x, spot.y),
+                    y0: labelBox(0, 0, spot.y - LABEL_HEIGHT_PX).y0,
+                  },
+                  beside: false,
+                }))
+              : []
           const half = labelHalfWidth(words)
           const overIt = offPane
             ? inGap(half)
@@ -2040,11 +2074,14 @@ export function inversionLabelCandidates({
               ? above
               : [...inGap(half), ...above, ...between]
           const spots = offPane ? overIt : spotsFor(half, overIt)
-          return spots.map((spot, k) => ({
-            label: { ...label, text: words, ...spot },
-            box: labelBox(half, spot.x, spot.y),
-            beside: k >= overIt.length,
-          }))
+          return [
+            ...twoLines,
+            ...spots.map((spot, k) => ({
+              label: { ...label, text: words, ...spot },
+              box: labelBox(half, spot.x, spot.y),
+              beside: k >= overIt.length,
+            })),
+          ]
         })
         .filter(
           ({ label: { text: words }, box, beside }) =>
@@ -2052,7 +2089,7 @@ export function inversionLabelCandidates({
             !(beside && overArch(box)) &&
             (words === INVERSION_LABEL || readOf(links, box)),
         )
-        .map(({ label: placed, box }) => ({ label: placed, box })),
+        .map(({ beside: _, ...spot }) => spot),
       own: piece =>
         piece.edge !== undefined &&
         (links.includes(piece.edge) ||
@@ -2074,6 +2111,7 @@ export function geneLeaderBudget(width: number, height: number) {
 // A length placed, and the point it names, its node's middle
 export interface PlacedLength {
   label: GraphLabel
+  second?: GraphLabel
   middle: Point
 }
 
@@ -2116,7 +2154,11 @@ export function placeSizeLabels(
             s => apart(s) && !under(s.box, candidate.own) && take(s.box),
           )
     if (spot) {
-      lengths.push({ label: spot.label, middle: candidate.middle })
+      lengths.push({
+        label: spot.label,
+        ...(spot.second ? { second: spot.second } : {}),
+        middle: candidate.middle,
+      })
       for (const node of candidate.covers ?? []) {
         covered.add(node)
       }
