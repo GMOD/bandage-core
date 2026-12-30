@@ -188,29 +188,31 @@ export function splitRuns(
   return out
 }
 
+// A polyline measured once, for a caller that cuts it many times over: a node of
+// the reference on a ruler has hundreds of points and thousands of sites on it
+export function measuredLine(line: NodeSegment[]) {
+  const arc = arcPrefix(line)
+  const total = arc.at(-1)!
+  return {
+    pointAt: (fraction: number): NodeSegment =>
+      line.length === 0
+        ? { x: Number.NaN, y: Number.NaN }
+        : pointAt(line, arc, total * fraction),
+    slice: (from: number, to: number) =>
+      line.length === 0 ? [] : slice(line, arc, from * total, to * total),
+  }
+}
+
 // The stretch of a polyline between two fractions of its arc length, with the
 // ends interpolated. What splitRuns cuts a run with, and what the gene pins cut
 // a backbone node with to place an exon.
-export function polylineSlice(line: NodeSegment[], from: number, to: number) {
-  if (line.length === 0) {
-    return []
-  }
-  const arc = arcPrefix(line)
-  const total = arc.at(-1)!
-  return slice(line, arc, from * total, to * total)
-}
+export const polylineSlice = (line: NodeSegment[], from: number, to: number) =>
+  measuredLine(line).slice(from, to)
 
 // The point a fraction of the way along a polyline by arc length, nowhere on
 // a polyline with no points
-export function polylinePointAt(
-  line: NodeSegment[],
-  fraction: number,
-): NodeSegment {
-  const arc = arcPrefix(line)
-  return line.length === 0
-    ? { x: Number.NaN, y: Number.NaN }
-    : pointAt(line, arc, arc.at(-1)! * fraction)
-}
+export const polylinePointAt = (line: NodeSegment[], fraction: number) =>
+  measuredLine(line).pointAt(fraction)
 
 // Cumulative distance to each point of a polyline, starting at 0.
 function arcPrefix(line: NodeSegment[]) {

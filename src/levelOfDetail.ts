@@ -9,7 +9,7 @@ import { landingPlaces, revisitedSkips } from './deletionEdges'
 import { departureTails } from './gfa/departures'
 import { NODE_PX } from './grammar/channels'
 import { KEPT_ARCH, isLeastCapsule } from './layout/keptArches'
-import { polylinePointAt, polylineSlice } from './layout/mergeRuns'
+import { measuredLine } from './layout/mergeRuns'
 import { haplotypesByNode } from './nodeWidths'
 import { isPicked } from './pickedFold'
 import { rereadSites } from './rereadSites'
@@ -1052,6 +1052,12 @@ function placeSites(
   stranded: boolean,
 ) {
   const references = drawnReferences(graph, positions)
+  const measured = new Map<string, ReturnType<typeof measuredLine>>()
+  const lineOf = (id: string) => {
+    const line = measured.get(id) ?? measuredLine(positions[id]!)
+    measured.set(id, line)
+    return line
+  }
   const placed: PlacedSite[] = []
   for (const [index, site] of sites.entries()) {
     const { start, end } = site
@@ -1078,13 +1084,13 @@ function placeSites(
           const f = node.length > 0 ? (bp - from) / node.length : 0
           return along ? f : 1 - f
         }
-        const line = positions[node.id]!
+        const line = lineOf(node.id)
         lines.push(
           point
-            ? [polylinePointAt(line, fraction(start))]
+            ? [line.pointAt(fraction(start))]
             : along
-              ? polylineSlice(line, fraction(a), fraction(b))
-              : polylineSlice(line, fraction(b), fraction(a)),
+              ? line.slice(fraction(a), fraction(b))
+              : line.slice(fraction(b), fraction(a)),
         )
         if (point) {
           break

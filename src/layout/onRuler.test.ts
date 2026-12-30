@@ -236,3 +236,17 @@ test('zoomed in beside an insertion of 1 Mb, the insertion takes a few hundred p
   )
   expect(result.nodePositions['huge+']!.length).toBeLessThan(500)
 })
+
+// each step of a pan weighs every label against every piece of every line: at
+// AMY1, 6 px a piece, one took 1.5 s
+test('a straight reference is a few points on a ruler, and a loop no more than its bends need', async () => {
+  const graph = threeNodes([
+    { id: 'loop+', length: 40_000, from: 'r2+', to: 'r3+' },
+  ])
+  const { nodePositions } = await onRuler(graph)
+  for (const id of ['r1+', 'r2+', 'r3+']) {
+    expect(nodePositions[id]!.length).toBeLessThanOrEqual(4)
+  }
+  // 440 px of it at 6 px a piece would be 74
+  expect(nodePositions['loop+']!.length).toBeLessThan(60)
+})

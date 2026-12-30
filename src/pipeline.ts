@@ -54,6 +54,7 @@ import { MAX_BAND_PX } from './renderer/walkLanes'
 import { rereadSites } from './rereadSites'
 import { canonicalEdgeOrder, canonicalNodeOrder } from './util/canonicalOrder'
 import { ownStrand, polylinePx, strandSides } from './util/geometry'
+import { thinLine } from './util/thinLine'
 import { clampZoom } from './zoomLimits'
 
 import type { BubbleSpread } from './bubbleSpreads'
@@ -432,6 +433,8 @@ const pxOf = (pxPerUnit: number, { width, height }: FitSize) => ({
 })
 const RULED_STEP_PX = 6
 const RULED_LINK_PX = 2
+// how far a line drawn may pass from where it was laid
+const THINNED_PX = 0.25
 
 async function placedByForce(
   given: Graph,
@@ -717,9 +720,17 @@ async function placedByForce(
         )
       : arched.deletionRoutes
   // haplotype threads are drawn as curves through the points placed
-  const nodePositions = graph.threadFold
-    ? smoothPositions(graph, placed)
-    : placed
+  const curved = graph.threadFold ? smoothPositions(graph, placed) : placed
+  // a label is weighed against every piece of every line at each step of a pan,
+  // and laid at RULED_STEP_PX a straight reference alone has hundreds
+  const nodePositions = ruled
+    ? Object.fromEntries(
+        Object.entries(curved).map(([id, line]) => [
+          id,
+          thinLine(line, THINNED_PX / sized.pxPerUnit!),
+        ]),
+      )
+    : curved
   return {
     result: {
       ...result,
