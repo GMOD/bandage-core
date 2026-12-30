@@ -99,6 +99,7 @@ import type { Bounds } from './pipeline'
 import type { ReferenceTick } from './referenceTicks'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
+import type { AxisScale } from './util/geometry'
 import type { WalkLift } from './walkHighlight'
 
 // A graph drawn to a standalone SVG, the way the plugin and panbandage draw it
@@ -275,7 +276,7 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
     case 'tube':
       return `<g transform="translate(0 9)">${motifSvg(keyMotif(swatch))}</g>`
     case 'outline':
-      return `<rect x="1" y="4" width="${SWATCH_PX - 2}" height="10" rx="${swatch.fill === undefined ? 4 : 0}" ${swatch.fill === undefined ? 'fill="none"' : inkAttrs('fill', swatch.fill)} ${inkAttrs('stroke', swatch.ink)} stroke-width="2"/>`
+      return `<rect x="1" y="4" width="${SWATCH_PX - 2}" height="10" ${swatch.fill === undefined ? 'fill="none"' : inkAttrs('fill', swatch.fill)} ${inkAttrs('stroke', swatch.ink)} stroke-width="2"/>`
     case 'halo':
       return `<line y1="9" y2="9" x1="5" x2="13" ${inkAttrs('stroke', swatch.ink)} stroke-opacity="0.35" stroke-width="8" stroke-linecap="round"/>`
     case 'threads':
@@ -589,6 +590,34 @@ export function figureSvg(
   const nodeShares = labelledNodeShares(graph, spec.labels)
   let masks = 0
 
+  // What of each exon is outlined over a view, and the ink it clears
+  function exonsOf(
+    highlight: WalkLift | undefined,
+    t: AxisScale & { translateX: number; translateY: number },
+    batch: RenderBatch,
+  ) {
+    const drawnInk = batchInk(
+      graph,
+      nodeById,
+      spec,
+      highlight,
+      batch,
+      layout.nodePositions,
+      t,
+    )
+    const notDrawn = nodesNotDrawn(batch)
+    const stretches = exonStretches(
+      pins,
+      drawnInk.halfWidthPx,
+      highlight,
+      d => screenPath(d, t),
+      notDrawn,
+      t,
+      outlineStyle.linePx,
+    )
+    return { drawnInk, notDrawn, stretches }
+  }
+
   // Exons outlined round their stretch of each node, clear of its ink, the
   // genes named under their pins and the nodes' lengths, placed as the canvas
   // hosts place them; a row layout names its rows
@@ -613,6 +642,7 @@ export function figureSvg(
       | 'edgeCurves'
       | 'raised'
     >,
+    exonsDrawn: ReturnType<typeof exonsOf>,
   ) {
     const out: string[] = halos
       .filter(halo => !halo.whole && !halo.tick)
@@ -620,27 +650,7 @@ export function figureSvg(
         halo =>
           `<path d="${screenPath(halo.path, t)}" fill="none" stroke="${BUBBLE_HALO_COLOR}" stroke-opacity="${HALO_OPACITY}" stroke-width="${contigThickness * HALO_FACTOR}" stroke-linecap="round" stroke-linejoin="round"/>`,
       )
-    const drawnInk = batchInk(
-      graph,
-      nodeById,
-      spec,
-      highlight,
-      batch,
-      layout.nodePositions,
-      t,
-    )
-    const notDrawn = nodesNotDrawn(batch)
-    const stretches = exonStretches(
-      pins,
-      drawnInk.halfWidthPx,
-      highlight,
-      d => screenPath(d, t),
-      notDrawn,
-      // round ends as wide as a band of lanes would run an outline over the
-      // exons either side, so there it ends flat, as a colour does at its gene's
-      colors || drawnInk.maxHalfWidthPx > contigThickness ? t : undefined,
-      outlineStyle.linePx,
-    )
+    const { drawnInk, notDrawn, stretches } = exonsDrawn
     const outlines = exonOutlineTree(stretches, {
       id: `exons${masks++}`,
       width: w,
@@ -668,13 +678,14 @@ export function figureSvg(
         { x, y },
         screen(pin.at),
         contigThickness,
-        exonOutlinePieces(
-          pin,
-          screen,
-          drawnInk.halfWidthPx,
-          highlight,
-          notDrawn,
-        ),
+        outlines &&
+          exonOutlinePieces(
+            pin,
+            screen,
+            drawnInk.halfWidthPx,
+            highlight,
+            notDrawn,
+          ),
       )
       out.push(
         `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${GENE_INK}" stroke-width="0.8" stroke-opacity="0.6"/>`,
@@ -855,6 +866,7 @@ export function figureSvg(
       highlight,
       batch,
       t,
+      exonsDrawn: exonsOf(highlight, t, batch),
       labels: layoutLabels({
         paneWidth: w,
         canvasHeight: h,
@@ -926,7 +938,10 @@ export function figureSvg(
       renderer.updateTransform({ ...v.t, dpr: 1 })
       renderer.render([1, 1, 1, 1])
     }
-    return markup() + overlays(v.highlight, v.t, v.labels, w, h, v.batch)
+    return (
+      markup() +
+      overlays(v.highlight, v.t, v.labels, w, h, v.batch, v.exonsDrawn)
+    )
   }
 
   // The graph's key and the walk rows' entries for the drawing `views` hold,
@@ -961,6 +976,7 @@ export function figureSvg(
           shown,
         ),
         genePins: pins,
+        exons: views.flatMap(v => v.exonsDrawn.stretches),
         geneColors: colors,
         halos,
         unlabelled: labels?.unlabelled,

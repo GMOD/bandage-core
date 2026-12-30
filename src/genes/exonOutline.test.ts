@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { serializeEl } from '../el'
@@ -331,9 +334,59 @@ describe('exonStretches', () => {
       ])
     })
 
-    // half the smallest box: 3 px open, a 1 px gap and a 2 px line each side
-    it('outlines no exon where the genes lie closer on average than half the smallest box', () => {
-      const spaced = (spanPx: number) =>
+    // K-12's genes over 0.99-1.32 Mb, from NCBI RefSeq, on one straight line
+    it('outlines no gene where most have no end of an outline to themselves', () => {
+      const [start, end] = [993_236, 1_315_741]
+      const genes = readFileSync(
+        join(__dirname, '../../test_data/ecoli_k12_genes.bed'),
+        'utf8',
+      )
+        .trim()
+        .split('\n')
+        .map(row => row.split('\t'))
+        .map(([refName, from, to, name]) => ({
+          name: name!,
+          refName: refName!,
+          start: Number(from),
+          end: Number(to),
+          strand: 1,
+          exons: [{ start: Number(from), end: Number(to) }],
+        }))
+      const pins = genePins(
+        {
+          name: 'k12',
+          nodes: [
+            {
+              id: 'k+',
+              name: 'k',
+              length: end - start,
+              depth: 1,
+              stable: { refName: 'K12#1#chr', start, rank: 0 },
+            },
+          ],
+          edges: [],
+        },
+        genes,
+        {
+          'k+': [
+            { x: start, y: 0 },
+            { x: end, y: 0 },
+          ],
+        },
+      )
+      const outlinedAt = (bpPerPx: number) =>
+        exonStretches(pins, () => 3, undefined, undefined, undefined, {
+          scaleX: 1 / bpPerPx,
+          scaleY: 1 / bpPerPx,
+        }).length
+      expect(pins).toHaveLength(341)
+      // over 1,200 px, and 20 times nearer
+      expect(outlinedAt((end - start) / 1200)).toBe(0)
+      expect(outlinedAt((end - start) / 24_000)).toBe(341)
+    })
+
+    it('outlines two genes with one exon between them, each of which it ends', () => {
+      expect(
         exonStretches(
           [twoExons!, twoExons!],
           () => 0,
@@ -341,24 +394,8 @@ describe('exonStretches', () => {
           undefined,
           undefined,
           scaleAt(10),
-          undefined,
-          spanPx,
-        )
-      expect(spaced(9)).toHaveLength(2)
-      expect(spaced(8)).toEqual([])
-      // one gene is outlined however short the span
-      expect(
-        exonStretches(
-          [twoExons!],
-          () => 0,
-          undefined,
-          undefined,
-          undefined,
-          scaleAt(10),
-          undefined,
-          1,
         ),
-      ).toHaveLength(1)
+      ).toHaveLength(2)
     })
 
     it('outlines every exon as the pins lay it out with no scale', () => {

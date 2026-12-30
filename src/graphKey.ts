@@ -50,7 +50,7 @@ import {
   LIFT_BACKDROP_COLOR,
   LINE_TAKEN_COLOR,
   LINE_UNTAKEN_COLOR,
-  turnRailInk,
+  changeInk,
 } from './renderer/GeometryBuilder'
 import {
   NOT_LOADED_COLOR,
@@ -186,6 +186,7 @@ export type GraphKeySectionId =
   | 'not-shown'
   | 'line-ends'
   | 'exon'
+  | 'genes-named'
   | 'shares'
   | 'compressed'
   | 'too-small'
@@ -363,9 +364,10 @@ export function drawnMarks(
     const arrows = (batch.arrows ?? []).filter(a => inView([a]))
     const edgeCurves = batch.edgeCurves.filter(curveInView)
     const underLanes = lanesOverUnderlays(batch)
-    for (const [i, { placeholder, thickness, walk }] of nodeStrokes.entries()) {
+    for (const [i, stroke] of nodeStrokes.entries()) {
+      const { placeholder, openSkip, thickness, walk } = stroke
       const counted = batch.countedLanes && walk !== undefined
-      if (!placeholder && !underLanes.has(i) && !counted) {
+      if (!placeholder && !openSkip && !underLanes.has(i) && !counted) {
         marks.widthsVary ||= width !== undefined && width !== thickness
         width = thickness
       }
@@ -2362,7 +2364,7 @@ export function graphKey(
             ? THREAD_INK
             : recoloured
               ? fadedInk
-              : EDGE_DEFAULT_COLOR,
+              : changeInk(!!graph.paths?.length),
         }),
       ]
     : []
@@ -2380,7 +2382,7 @@ export function graphKey(
               ? THREAD_INK
               : recoloured
                 ? fadedInk
-                : turnRailInk(!!graph.paths?.length),
+                : changeInk(!!graph.paths?.length),
           }),
         ]
       : []
@@ -2400,6 +2402,11 @@ export function graphKey(
       )
       .map(({ gene, onReference }) => [gene, onReference] as const),
   )
+  // how many genes are named stands on its own where none is outlined
+  const namedOf =
+    o.exons?.length === 0 && o.genesNamed !== 'reserved'
+      ? genesNamedText(o.genesNamed, o.medium)
+      : ''
   const wholeGenes = [...marked.keys()].every(g =>
     g.exons.every(e => e.start <= g.start && e.end >= g.end),
   )
@@ -2525,6 +2532,11 @@ export function graphKey(
           : [],
     },
     {
+      id: 'genes-named',
+      group: 'Marks',
+      entries: namedOf === '' ? [] : [entry('genes-named', namedOf)],
+    },
+    {
       id: 'shares',
       entries: o.nodeSharesOf
         ? [
@@ -2569,6 +2581,7 @@ const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'not-shown',
   'line-ends',
   'exon',
+  'genes-named',
   'compressed',
 ]
 

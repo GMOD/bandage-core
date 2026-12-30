@@ -1035,7 +1035,7 @@ test('a plain link whose ends lie apart along a node is marked along on its rows
   }
 })
 
-test('with walks lifted across a folded site, a gene over a reference node the lanes alone draw there is outlined nowhere, in the exons table or the figure', () => {
+test('with walks lifted across a folded site, a gene on a reference node the lanes alone draw there is outlined nowhere, in the exons table or the figure', () => {
   const graph = loadGraph(
     [
       `S\tr1\t${'A'.repeat(10_000)}`,
@@ -1065,10 +1065,10 @@ test('with walks lifted across a folded site, a gene over a reference node the l
     {
       name: 'ONR2',
       refName: 'R#0#chr',
-      start: 9_990,
-      end: 10_011,
+      start: 10_000,
+      end: 10_001,
       strand: 1,
-      exons: [{ start: 9_990, end: 10_011 }],
+      exons: [{ start: 10_000, end: 10_001 }],
     },
   ]
   const walks = [{ name: 'R#0#chr' }, { name: 'A#1#chr' }]
@@ -1076,12 +1076,12 @@ test('with walks lifted across a folded site, a gene over a reference node the l
   expect(listed(d.sites?.laneNodes)).toEqual(['r2+'])
   expect(d.nodes.node).not.toContain('r2+')
   expect(d.pins.gene).toEqual(['ONR2'])
-  expect(new Set(d.exons.node)).toEqual(new Set(['r1+', 'r3+']))
+  expect(d.exons.node).toEqual([])
   const drawn = figureData(graph, layout, {
     genes,
     spec: { walks, sites: { small: { show: true } } },
   })
-  expect(new Set(drawn.exons.node)).toEqual(new Set(['r1+', 'r2+', 'r3+']))
+  expect(new Set(drawn.exons.node)).toEqual(new Set(['r2+']))
   const outlined = (smallSites: 'hidden' | 'nodes') =>
     (
       /<mask[\s\S]*?<\/mask>/.exec(
@@ -1091,8 +1091,9 @@ test('with walks lifted across a folded site, a gene over a reference node the l
         }),
       )?.[0] ?? ''
     ).match(/<path /g)?.length
-  expect(outlined('nodes')).toBe(2 * 3)
-  expect(outlined('hidden')).toBe(2 * 2)
+  // the outline and what it leaves open
+  expect(outlined('nodes')).toBe(2)
+  expect(outlined('hidden')).toBeUndefined()
 })
 
 test("each exon row gives its panel and the px its outline clears, the width of the SVG figure's inner strokes, past the lifted lanes on the node", () => {
