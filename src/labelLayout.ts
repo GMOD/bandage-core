@@ -408,11 +408,11 @@ function shownPin(
     return x >= shown.x0 && x <= shown.x1 && y >= shown.y0 && y <= shown.y1
   }
   const at = screen(pin.at)
-  return shows(pin.at)
+  const exon = shows(pin.at)
     ? pin.at
-    : (pin.exonsAt?.find(shows) ??
-        shownExonPart(pin, screen, shown, at) ??
-        nearestShownPoint(pin, positions, screen, shown, at))
+    : (pin.exonsAt?.find(shows) ?? shownExonPart(pin, screen, shown, at))
+  const point = exon ?? nearestShownPoint(pin, positions, screen, shown, at)
+  return point && { at: point, onExon: !!exon && !!pin.exonsAt }
 }
 
 // how far in from the pane's side a gene's name stands at the least
@@ -503,15 +503,22 @@ export function geneLabelCandidates(
     shown.box,
     EXON_CELL_PX,
   )
-  return byRank(namedGenePins(pins, liftedWalks, labels), rank)
-    .flatMap(named => {
-      const at = shownPin(named.pin, shown.positions, screen, shown.box)
-      return !at
-        ? []
-        : at === named.pin.at
-          ? [{ named, pinned: true }]
-          : [{ named: { ...named, pin: { ...named.pin, at } }, pinned: false }]
-    })
+  const placed = byRank(namedGenePins(pins, liftedWalks, labels), rank).flatMap(
+    gene => {
+      const at = shownPin(gene.pin, shown.positions, screen, shown.box)
+      return at ? [{ gene, ...at }] : []
+    },
+  )
+  // where the pane shows some gene's exon, one with exons and none in view is not
+  // named: its name on the plain reference reads as that of the exons near by
+  const exonShown = placed.some(({ onExon }) => onExon)
+  return placed
+    .filter(({ gene, onExon }) => onExon || !exonShown || !gene.pin.exonsAt)
+    .map(({ gene, at }) =>
+      at === gene.pin.at
+        ? { named: gene, pinned: true }
+        : { named: { ...gene, pin: { ...gene.pin, at } }, pinned: false },
+    )
     .map(({ named, pinned }) => {
       const { pin } = named
       const { x, y } = screen(pin.at)

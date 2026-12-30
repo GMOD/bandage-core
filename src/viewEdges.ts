@@ -226,7 +226,19 @@ export function skipsPastPane(
       continue
     }
     const { points, cut } = seen
-    const clear = bandPx / 2 + tipSize(line.halfWidth).side
+    const size = tipSize(line.halfWidth)
+    const clear = bandPx / 2 + size.side
+    // less of a line than its tip and the reference take is no arrow
+    const long = points.reduce(
+      (sum, p, i) =>
+        i > 0
+          ? sum + Math.hypot(p.x - points[i - 1]!.x, p.y - points[i - 1]!.y)
+          : 0,
+      0,
+    )
+    if (long < 2 * (clear + size.back)) {
+      continue
+    }
     const leaves = cut.map((at, side) => {
       const foot = line.feet[side]
       const { y } = points.at(side === 0 ? 0 : -1)!

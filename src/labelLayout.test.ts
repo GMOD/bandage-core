@@ -2959,6 +2959,40 @@ test("a gene whose pin the pane does not show is named on an exon of its own it 
   ).toBeCloseTo(10)
 })
 
+// chr1:25,290,000-25,294,000 lies in introns of RSRP1 and holds an exon of RHD
+test('a gene with no exon of its own in view is not named beside the exon of another', () => {
+  const rhd = {
+    ...pin({ x: 300, y: 200 }),
+    exonsAt: [{ x: 300, y: 200 }],
+    exonsByNode: [exonOn('bb', 280, 320, 200)],
+  }
+  const rsrp1 = {
+    ...pin({ x: -900, y: 200 }),
+    exonsAt: [{ x: -900, y: 200 }],
+    exonsByNode: [exonOn('bb', -920, -880, 200)],
+    body: [{ nodeId: 'bb', from: 0, to: 1 }],
+    nodeIds: new Set(['bb']),
+  }
+  const names = (...genePins: (typeof rhd)[]) =>
+    layoutLabels(
+      source({
+        genePins: genePins.map((p, i) => ({
+          ...p,
+          gene: { ...p.gene, name: ['RSRP1', 'RHD'][i]! },
+        })),
+        nodePositions: {
+          bb: [
+            { x: -1000, y: 200 },
+            { x: 800, y: 200 },
+          ],
+        },
+      }),
+    ).genes.map(g => g.text)
+  expect(names(rsrp1, rhd)).toEqual(['RHD'])
+  // alone in its intron it is named, as it says where the reader is
+  expect(names(rsrp1)).toEqual(['RSRP1'])
+})
+
 test('a name pinned at the edge of the pane slides in clear of it, so it does not read as cut off', () => {
   const at = { x: 0, y: 200 }
   const celf4 = {
