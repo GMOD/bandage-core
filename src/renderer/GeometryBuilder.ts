@@ -1019,9 +1019,16 @@ const nodeWidthIn = (graph: Graph, paint: ReturnType<typeof graphPaint>) => {
   const links = openSkipLinksOf(graph)
   return (node: GraphNode) => {
     const link = links.get(node.id)
-    return link === undefined
+    // one past both ends of the drawing has no link, and is as wide as one of
+    // as many haplotypes
+    return !links.has(node.id)
       ? paint.width(node)
-      : paint.deletionWidth(graph.edges[link]!, link)
+      : link === undefined
+        ? paint.deletionWidth(
+            { from: node.id, to: node.id, passes: node.depth },
+            -1,
+          )
+        : paint.deletionWidth(graph.edges[link]!, link)
   }
 }
 
@@ -1441,7 +1448,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
   // a deletion that runs past the window is a skip, in a link's ink and width
   const openSkipLinks = openSkipLinksOf(graph)
   const openSkipFeet = new Map(
-    openSkips(graph).map(skip => [skip.node, skip.foot.node]),
+    openSkips(graph).map(skip => [skip.node, skip.foot?.node ?? skip.node]),
   )
   const nodeInk = (node: GraphNode) =>
     offLine(node)?.ink ??

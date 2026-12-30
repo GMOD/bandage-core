@@ -6,7 +6,8 @@ import {
   readsAsReference,
 } from './anchoredNodes'
 import { departureAt, departureKind } from './gfa/departures'
-import { panSNContig } from './pansn'
+import { haplotypeOf } from './nodeWidths'
+import { panSNContig, panSNHaplotype } from './pansn'
 import { isReferenceWalk, pathOrigin, pathWalk } from './pathAnchoring'
 import { stepVisits } from './stepVisits'
 import {
@@ -15,7 +16,7 @@ import {
   turnedStretches,
 } from './turnedStretches'
 import { ownStrand, strandSides } from './util/geometry'
-import { addTo, pushTo } from './util/groups'
+import { addTo, pushAll, pushTo } from './util/groups'
 
 import type { AnchoredNode } from './anchoredNodes'
 import type { DepartureTable } from './gfa/graphTables'
@@ -106,6 +107,87 @@ function openSkip(skip: PastEdge, walked: boolean) {
   return { node, edge }
 }
 
+// A skip with both feet past the edge, over all that is drawn
+interface SkipOver extends Span {
+  passes: number
+  haplotypes: string[]
+}
+
+// The skip as a node of 0 bp no link meets, open at both ends
+const skipOver = ({ start, end, passes, haplotypes }: SkipOver): GraphNode => ({
+  id: exitId({ start, end }),
+  name: exitId({ start, end }).slice(0, -1),
+  length: 0,
+  depth: passes,
+  stable: undefined,
+  replaces: { start, end },
+  continuesPastRead: 'both',
+  ...(haplotypes.length > 0 ? { walkedBy: haplotypes } : {}),
+})
+
+// The skips over all of `span` a walk-file cut states, by their feet: of
+// haplotypes the cut holds no step of, as one that reads any of it lacks less
+function statedOver(graph: Graph, refName: string, span: Span) {
+  const table = graph.departures
+  const skips = new Map<string, SkipOver>()
+  if (table && graph.nodes.find(isBackbone)?.stable.refName === refName) {
+    const read = new Set(
+      (graph.paths ?? [])
+        .filter(path => path.nodeIds.length > 0)
+        .map(haplotypeOf),
+    )
+    table.names.forEach((name, k) => {
+      const d = departureAt(table, k)
+      const haplotype = panSNHaplotype(name) ?? pathOrigin(name).name
+      const start = Math.min(d.leavePos, d.rejoinPos)
+      const end = Math.max(d.leavePos, d.rejoinPos)
+      if (
+        departureKind(d) === 'forward' &&
+        start < span.start &&
+        end > span.end &&
+        !read.has(haplotype)
+      ) {
+        const key = exitId({ start, end })
+        const held = skips.get(key) ?? { start, end, passes: 0, haplotypes: [] }
+        held.passes++
+        held.haplotypes.push(haplotype)
+        skips.set(key, held)
+      }
+    })
+  }
+  return [...skips.values()]
+}
+
+/**
+ * `drawn`, a fold to threads of `read`, with the skips over all of it, which no
+ * thread takes: a haplotype that has none of the cut has no walk in it. Those
+ * whose ends lie within `belowBp`, the fold's threshold, are one, as they are
+ * wherever a fold draws them, with the ends most haplotypes have
+ */
+export function withSkipsOver(drawn: Graph, read: Graph, belowBp: number) {
+  const merged: SkipOver[] = []
+  for (const [refName, span] of drawnSpans(read, undefined)) {
+    for (const skip of statedOver(read, refName, span).toSorted(
+      (a, b) => b.passes - a.passes || a.start - b.start || a.end - b.end,
+    )) {
+      const same = merged.find(
+        m =>
+          Math.abs(m.start - skip.start) < belowBp &&
+          Math.abs(m.end - skip.end) < belowBp,
+      )
+      if (same) {
+        same.passes += skip.passes
+        pushAll(same.haplotypes, skip.haplotypes)
+      } else {
+        merged.push(skip)
+      }
+    }
+  }
+  return merged.length > 0
+    ? { ...drawn, nodes: [...drawn.nodes, ...merged.map(skipOver)] }
+    : drawn
+}
+
 // whether a place on the reference is past the edge, or clear of it inside
 type Where = (refName: string, bp: number) => boolean
 
@@ -154,6 +236,8 @@ type AddSkip = (
   passes: number,
 ) => void
 
+type AddOver = (span: Span, passes: number, haplotypes: string[]) => void
+
 // What becomes of each link with an end past the edge: `dropped`, with the skip
 // it is added or the end of its allele left open, or kept to the stubs it leads
 // to
@@ -162,6 +246,7 @@ function linksAtEdge(
   { spans, past, inside, out }: Edge,
   skips: ReadonlyMap<string, PastEdge>,
   addSkip: AddSkip,
+  addOver: AddOver,
 ) {
   const byId = new Map(graph.nodes.map(node => [node.id, node]))
   const dropped = new Set<number>()
@@ -220,7 +305,12 @@ function linksAtEdge(
     const along = readsAsReference(one.node, edge.fromStrand)
     const turns = along !== readsAsReference(other.node, edge.toStrand)
     const forward = along ? other.bp > one.bp : other.bp < one.bp
-    if (!whole && !turns && forward) {
+    if (whole && !turns && forward) {
+      dropped.add(ei)
+      addOver({ start, end }, edge.passes ?? edge.pathIds?.length ?? 1, [])
+      return
+    }
+    if (!turns && forward) {
       dropped.add(ei)
       // a skip the cut also states is one skip, with the walks it states
       if (!skips.has(exitId({ start, end }))) {
@@ -234,8 +324,8 @@ function linksAtEdge(
       }
       return
     }
-    // past both edges, or a turn or a jump back past one: its far nodes stay as
-    // stubs, which is where its link leads
+    // a turn or a jump back: its nodes past the edge stay as stubs, which is
+    // where its link leads
     for (const { node } of [one, other]) {
       if (past.has(node.id)) {
         stubs.add(node.id)
@@ -254,7 +344,8 @@ function linksAtEdge(
  *
  * A reference node past the edge is left out, and one across it is cut back
  * to it (`unclipped` says where it lies in full). What leaves by the edge
- * ends open there: a skip as a line that never comes down (openSkips), an
+ * ends open there: a skip as a line that never comes down (openSkips), and one
+ * over the whole of it as a line from end to end, an
  * allele with the tip that says its sequence goes on, and an inversion with a
  * rail that runs on past the drawing, over a stub `stubBp` long of the node its
  * link meets. An allele under `smallBp`, too small to draw, that stands in for
@@ -323,7 +414,20 @@ export function cutAtRegion(
   statedSkips(graph, inside, out, (refName, span, inner, walk) => {
     addSkip(refName, span, inner, [walk], 1)
   })
-  if (!across && skips.size === 0) {
+  const over = new Map<string, SkipOver>()
+  const addOver: AddOver = (span, passes, haplotypes) => {
+    const key = exitId(span)
+    const held = over.get(key) ?? { ...span, passes: 0, haplotypes: [] }
+    held.passes += passes
+    pushAll(held.haplotypes, haplotypes)
+    over.set(key, held)
+  }
+  for (const [refName, span] of spans) {
+    for (const skip of statedOver(graph, refName, span)) {
+      addOver(skip, skip.passes, skip.haplotypes)
+    }
+  }
+  if (!across && skips.size === 0 && over.size === 0) {
     return graph
   }
 
@@ -332,6 +436,7 @@ export function cutAtRegion(
     { spans, past, inside, out },
     skips,
     addSkip,
+    addOver,
   )
 
   // with no walks to follow through it, an allele under `smallBp` in place of
@@ -358,6 +463,7 @@ export function cutAtRegion(
   const opened = [...skips.values()].map(skip =>
     openSkip(skip, !!graph.paths?.length),
   )
+  const overAll = [...over.values()].map(skipOver)
   const cutBack = (node: GraphNode): GraphNode => {
     if (!isBackbone(node)) {
       return node
@@ -398,6 +504,7 @@ export function cutAtRegion(
             ]
     }),
     ...opened.map(({ node }) => node),
+    ...overAll,
   ]
   const edges = [
     ...graph.edges.flatMap((edge, ei) => {

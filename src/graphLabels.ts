@@ -1541,9 +1541,9 @@ export function openSkipLabelCandidates({
     .toSorted((a, b) => b.bp - a.bp || compareIds(a.node, b.node))
     .flatMap(({ node, foot, towards, bp }) => {
       const onScreen = (nodePositions[node] ?? []).map(screen)
-      const met = nodePositions[foot.node]
-      const leaves = foot.side === 'end' ? met?.at(-1) : met?.[0]
-      const line = towards === 'end' ? onScreen : onScreen.toReversed()
+      const met = foot && nodePositions[foot.node]
+      const leaves = foot?.side === 'end' ? met?.at(-1) : met?.[0]
+      const line = towards === 'start' ? onScreen.toReversed() : onScreen
       const long = polylinePx(line, 1, 1)
       return line.length < 2 || long < OPEN_SKIP_MIN_PX
         ? []

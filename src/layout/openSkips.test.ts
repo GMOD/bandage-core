@@ -73,7 +73,7 @@ test('an open skip runs from the side of the reference its link meets, over the 
   expect(
     openSkips(graph).map(({ node, foot, towards, bp, skipped }) => [
       node,
-      `${foot.node} ${foot.side}`,
+      `${foot?.node} ${foot?.side}`,
       towards,
       bp,
       skipped.join(' '),

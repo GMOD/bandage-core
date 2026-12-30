@@ -32,8 +32,10 @@
 
 ## Consequences
 
-- A skip over the whole region, with both ends outside it, still draws between
-  two stubs at the ends of the drawing. It has no foot to rise from.
+- A skip with both ends past the edge is a line from one end of the drawing to
+  the other, open at both. With walks, the haplotypes that take it have no walk
+  in the cut and are read off its departures, on a fold to threads too
+  (`withSkipsOver`). They are counted on the line and in no other node's share.
 - A walk that goes out and comes back is two records in the drawn graph. Walk
   rows are read off the graph before its `transform`, which is whole.
 - The key gains up to two rows where a skip runs past the edge.
