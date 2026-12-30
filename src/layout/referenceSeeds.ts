@@ -8,7 +8,14 @@ import type { LayoutScaling } from './drawnScale'
 
 // A node as the engine takes it: an optional `x`/`y` is where FMMM starts the
 // node's chain (`addToOgdfGraph`, graphlayout.cpp).
-export type LayoutNode = GraphNode & { x?: number; y?: number }
+// `bp` is what a stress layout sizes a loop by, `drawn` how long it is asked for
+// on a ruler
+export type LayoutNode = GraphNode & {
+  x?: number
+  y?: number
+  bp?: number
+  drawn?: number
+}
 
 interface Seed {
   x: number

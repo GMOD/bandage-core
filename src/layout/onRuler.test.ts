@@ -1,0 +1,183 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+
+import { isBackbone } from '../anchoredNodes'
+import { layoutEngine } from '../layoutEngines'
+import { forceLayout, layoutExtent } from '../pipeline'
+
+import type { Graph } from '../types'
+
+// three reference nodes of 40, 1 and 59 kb and what hangs off them
+function threeNodes(
+  off: { id: string; length: number; from: string; to: string }[],
+): Graph {
+  return {
+    name: 'g',
+    nodes: [
+      ...[
+        { id: 'r1+', start: 0, length: 40_000 },
+        { id: 'r2+', start: 40_000, length: 1000 },
+        { id: 'r3+', start: 41_000, length: 59_000 },
+      ].map(({ start, ...node }) => ({
+        ...node,
+        name: node.id,
+        depth: 1,
+        stable: { refName: 'chr1', start, rank: 0 },
+      })),
+      ...off.map(({ id, length }) => ({ id, name: id, length, depth: 1 })),
+    ],
+    edges: [
+      { from: 'r1+', to: 'r2+' },
+      { from: 'r2+', to: 'r3+' },
+      ...off.flatMap(({ id, from, to }) => [
+        { from, to: id },
+        { from: id, to },
+      ]),
+    ],
+  }
+}
+
+const PX_PER_BP = 0.01
+const HEIGHT_PX = 300
+
+async function onRuler(graph: Graph, start = 0, end = 100_000) {
+  const { result } = await forceLayout(
+    graph,
+    { layout: { mode: 'force', engine: 'stress' } },
+    layoutEngine,
+    {
+      width: 1000,
+      height: 380,
+      ruler: { start, end, pxPerBp: PX_PER_BP, heightPx: HEIGHT_PX },
+    },
+  )
+  return result
+}
+
+const lengthOf = (line: { x: number; y: number }[]) =>
+  line
+    .slice(1)
+    .reduce(
+      (sum, p, i) => sum + Math.hypot(p.x - line[i]!.x, p.y - line[i]!.y),
+      0,
+    )
+
+test('each reference node goes from its first bp to its last, level, however few its bases', async () => {
+  const graph = threeNodes([])
+  const { nodePositions, ruled } = await onRuler(graph)
+  for (const node of graph.nodes.filter(isBackbone)) {
+    const line = nodePositions[node.id]!
+    const bp = (x: number) => ruled!.origin + x / ruled!.unit
+    expect(bp(line[0]!.x)).toBeCloseTo(node.stable.start, 3)
+    expect(bp(line.at(-1)!.x)).toBeCloseTo(node.stable.start + node.length, 3)
+    expect(line.every(p => Math.abs(p.y - line[0]!.y) < 1e-9)).toBe(true)
+  }
+})
+
+test('a loop is as long as its bases of the reference, and one too long for the height comes in to it with the rest', async () => {
+  const loops = (long: number) =>
+    threeNodes([
+      { id: 'short+', length: 5_000, from: 'r1+', to: 'r2+' },
+      { id: 'long+', length: long, from: 'r2+', to: 'r3+' },
+    ])
+  const px = async (long: number) => {
+    const { nodePositions, ruled } = await onRuler(loops(long))
+    const perUnit = PX_PER_BP / ruled!.unit
+    const { minY, maxY } = layoutExtent(nodePositions)
+    return {
+      short: perUnit * lengthOf(nodePositions['short+']!),
+      long: perUnit * lengthOf(nodePositions['long+']!),
+      deep: perUnit * (maxY - minY),
+    }
+  }
+  const low = await px(20_000)
+  // 50 and 200 px of bases, and 40 to each so that one of a few bp shows, less
+  // the links at its feet
+  expect(low.short).toBeGreaterThan(75)
+  expect(low.short).toBeLessThanOrEqual(90)
+  expect(low.long - low.short).toBeGreaterThan(140)
+  expect(low.long - low.short).toBeLessThan(160)
+  const tall = await px(200_000)
+  expect(tall.deep).toBeLessThanOrEqual(HEIGHT_PX)
+  expect(tall.deep).toBeGreaterThan(HEIGHT_PX / 2)
+  expect(tall.long).toBeGreaterThan(tall.short)
+  expect(tall.short).toBeLessThan(low.short)
+})
+
+test('a cut with none of the reference is laid out off the ruler', async () => {
+  const graph: Graph = {
+    name: 'g',
+    nodes: ['a+', 'b+'].map(id => ({ id, name: id, length: 100, depth: 1 })),
+    edges: [{ from: 'a+', to: 'b+' }],
+  }
+  expect((await onRuler(graph)).ruled).toBeUndefined()
+})
+
+test("a ruler over another stretch than the graph's reference is not used", async () => {
+  expect(
+    (await onRuler(threeNodes([]), 500_000, 600_000)).ruled,
+  ).toBeUndefined()
+})
+
+test.each(['c4', 'rhd'])(
+  '%s: laid out once, at any px a bp, and the reference at its bases',
+  async name => {
+    const { nodes, edges } = JSON.parse(
+      gunzipSync(
+        readFileSync(
+          new URL(`../../test_data/loops/${name}.json.gz`, import.meta.url),
+        ),
+      ).toString(),
+    ) as { nodes: [number, number?][]; edges: [number, number, string?][] }
+    const graph: Graph = {
+      name,
+      nodes: nodes.map(([length, start], i) => ({
+        id: `${i}+`,
+        name: `${i}`,
+        length,
+        depth: 1,
+        ...(start === undefined
+          ? {}
+          : { stable: { refName: 'chr', start, rank: 0 } }),
+      })),
+      edges: edges.map(([from, to, strands = '++']) => ({
+        from: `${from}+`,
+        to: `${to}+`,
+        fromStrand: strands[0] as '+' | '-',
+        toStrand: strands[1] as '+' | '-',
+      })),
+    }
+    const reference = graph.nodes.filter(isBackbone)
+    const { start } = reference[0]!.stable
+    for (const pxPerBp of [0.004, 0.016]) {
+      let runs = 0
+      const { result } = await forceLayout(
+        graph,
+        { layout: { mode: 'force', engine: 'stress' } },
+        request => {
+          runs++
+          return layoutEngine(request)
+        },
+        {
+          width: 1440,
+          height: 600,
+          ruler: { start, end: start + 90_000, pxPerBp, heightPx: 460 },
+        },
+      )
+      expect(runs).toBe(1)
+      const { origin, unit } = result.ruled!
+      let worst = 0
+      for (const { id, stable, length } of reference) {
+        const line = result.nodePositions[id]!
+        for (const [p, bp] of [
+          [line[0]!, stable.start],
+          [line.at(-1)!, stable.start + length],
+        ] as const) {
+          worst = Math.max(worst, Math.abs((bp - origin) * unit - p.x))
+        }
+      }
+      // under a tenth of a px
+      expect((worst / unit) * pxPerBp).toBeLessThan(0.1)
+    }
+  },
+)
