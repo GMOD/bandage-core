@@ -423,8 +423,11 @@ export async function forceLayout(
 
 // How near its points the engine lays a line on a ruler, and how far one node
 // ends from the next
-const pxOf = (pxPerUnit: number) => ({
+const pxOf = (pxPerUnit: number, { width, height }: FitSize) => ({
   nodeSegmentLength: RULED_STEP_PX / pxPerUnit,
+  // no more than a line round the pane takes: zoomed in on, an insertion of 1 Mb
+  // is a million px long before it is drawn in to the height
+  maximumNodeSegments: Math.ceil((2 * (width + height)) / RULED_STEP_PX),
   edgeLength: RULED_LINK_PX / pxPerUnit,
 })
 const RULED_STEP_PX = 6
@@ -597,7 +600,7 @@ async function placedByForce(
             loopsToScale:
               isProportional(spread.law) && spread.minNodeLength === 0,
             ...(ruled
-              ? { unitsPerBase: ruled.unit, ...pxOf(sized.pxPerUnit!) }
+              ? { unitsPerBase: ruled.unit, ...pxOf(sized.pxPerUnit!, fitted) }
               : {}),
           },
         }

@@ -40,6 +40,24 @@ function threeNodes(
 const PX_PER_BP = 0.01
 const HEIGHT_PX = 300
 
+const laidOn = (graph: Graph, refName: string | undefined) =>
+  forceLayout(
+    graph,
+    { layout: { mode: 'force', engine: 'stress' } },
+    layoutEngine,
+    {
+      width: 1000,
+      height: 380,
+      ruler: {
+        refName,
+        start: 0,
+        end: 100_000,
+        pxPerBp: PX_PER_BP,
+        heightPx: HEIGHT_PX,
+      },
+    },
+  )
+
 async function onRuler(graph: Graph, start = 0, end = 100_000) {
   const { result } = await forceLayout(
     graph,
@@ -181,3 +199,40 @@ test.each(['c4', 'rhd'])(
     }
   },
 )
+
+test('the ruler counts the contig the host names, by an alias too, though another of the reference is linked to it and longer', async () => {
+  const graph = threeNodes([])
+  graph.nodes.unshift({
+    id: 'o+',
+    name: 'o',
+    length: 900_000,
+    depth: 1,
+    stable: { refName: 'chr9', start: 0, rank: 0 },
+  })
+  graph.edges.push({ from: 'r1+', to: 'o+' })
+  const endOf = async (id: string, refName: string | undefined) => {
+    const { nodePositions, ruled } = (await laidOn(graph, refName)).result
+    return Math.round(nodePositions[id]!.at(-1)!.x / ruled!.unit)
+  }
+  expect(await endOf('o+', undefined)).toBe(900_000)
+  for (const refName of ['chr1', '1', 'GRCh38#0#chr1']) {
+    expect(await endOf('r1+', refName)).toBe(40_000)
+  }
+})
+
+test('zoomed in beside an insertion of 1 Mb, the insertion takes a few hundred points and draws', async () => {
+  const graph = threeNodes([
+    { id: 'huge+', length: 1_000_000, from: 'r2+', to: 'r3+' },
+  ])
+  const { result } = await forceLayout(
+    graph,
+    { layout: { mode: 'force', engine: 'stress' } },
+    layoutEngine,
+    {
+      width: 1000,
+      height: 380,
+      ruler: { start: 0, end: 100_000, pxPerBp: 1, heightPx: HEIGHT_PX },
+    },
+  )
+  expect(result.nodePositions['huge+']!.length).toBeLessThan(500)
+})

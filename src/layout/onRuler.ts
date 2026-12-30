@@ -1,5 +1,5 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
-import { groupBy } from '../util/groups'
+import { rampContigOf } from '../reference'
 
 import type { Graph, GraphNode } from '../types'
 import type { Ruler } from './fitAssumptions'
@@ -14,40 +14,27 @@ export interface Ruled {
   lengths: ReadonlyMap<string, number>
 }
 
-// The contig a ruler counts, the one that covers most of its stretch, at one unit
-// a bp of the mean node laid out, so that what the engine sizes in units is about
-// as it is off a ruler. Undefined where none of the reference is on it
+// The contig a ruler counts, the one the host names and else the one that covers
+// most of its stretch (rampContigOf), at one unit a bp of the mean node laid out,
+// so that what the engine sizes in units is about as it is off a ruler. Undefined
+// where that contig has nothing on the stretch
 export function onRuler(
   graph: Graph,
   runs: readonly GraphNode[],
   ruler: Ruler,
 ): Ruled | undefined {
-  const covers = ({
-    length,
-    stable,
-  }: {
-    length: number
-    stable: { start: number }
-  }) =>
-    Math.max(
-      0,
-      Math.min(ruler.end, stable.start + length) -
-        Math.max(ruler.start, stable.start),
-    )
-  const byContig = groupBy(
-    graph.nodes.filter(isLoadedBackbone),
-    n => n.stable.refName,
+  const { refName: named = '', start, end } = ruler
+  const refName =
+    rampContigOf(graph, { refName: named, start, end }) ??
+    graph.nodes.find(isLoadedBackbone)?.stable.refName
+  const covered = graph.nodes.some(
+    n =>
+      isLoadedBackbone(n) &&
+      n.stable.refName === refName &&
+      n.stable.start < end &&
+      n.stable.start + n.length > start,
   )
-  let refName: string | undefined
-  let most = 0
-  for (const [name, nodes] of byContig) {
-    const covered = nodes.reduce((sum, n) => sum + covers(n), 0)
-    if (covered > most) {
-      most = covered
-      refName = name
-    }
-  }
-  if (refName === undefined || !(ruler.pxPerBp > 0)) {
+  if (refName === undefined || !covered || !(ruler.pxPerBp > 0)) {
     return undefined
   }
   const nodes = graph.nodes.filter(

@@ -21,9 +21,10 @@ export interface FitSize {
 }
 
 // The scale a host draws the reference on, each base at its bp: the px a bp, the
-// stretch of the reference the drawing is for, and how many px of height it has
-// for it
+// stretch of the reference the drawing is for, on the contig the host names, and
+// how many px of height it has for it
 export interface Ruler {
+  refName?: string
   start: number
   end: number
   pxPerBp: number
