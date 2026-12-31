@@ -67,7 +67,8 @@ const isRuns = (value: unknown): value is WalkRunsTables =>
  * window as `<name>.tables.json.gz`, saved here as `<name>.runs.json.gz`.
  * `amylase-whole` and `amylase-changes` are read of the walk file without a
  * `threshold` and with one, and `amylase-totals` of its events file by
- * `getLineRunsForRange`
+ * `getLineRunsForRange`. `myo5a` is of the hosted mouse walk file, at
+ * chr9:75,005,952-75,202,560
  */
 export function hostedRuns(name: string) {
   const fixture: unknown = JSON.parse(

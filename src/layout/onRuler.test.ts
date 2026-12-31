@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 
+import { hostedRuns } from '../../test_data/hosted/hostedTables'
 import { isBackbone } from '../anchoredNodes'
 import { layoutEngine } from '../layoutEngines'
 import { forceLayout, layoutExtent } from '../pipeline'
+import { foldThreadRuns } from '../threadFoldRuns'
 
-import type { Graph } from '../types'
+import type { Graph, LayoutResult } from '../types'
 
 // three reference nodes of 40, 1 and 59 kb and what hangs off them
 function threeNodes(
@@ -80,16 +82,69 @@ const lengthOf = (line: { x: number; y: number }[]) =>
       0,
     )
 
+// the bp the drawing puts each reference node's two ends at, and their own
+const endsOf = (graph: Graph, { nodePositions, ruled }: LayoutResult) =>
+  graph.nodes.filter(isBackbone).map(({ id, stable, length }) => {
+    const line = nodePositions[id]!
+    const bp = (x: number) => Math.round(ruled!.origin + x / ruled!.unit)
+    return {
+      drawn: [bp(line[0]!.x), bp(line.at(-1)!.x)],
+      own: [stable.start, stable.start + length],
+    }
+  })
+
+async function expectAtItsBases(graph: Graph, start?: number, end?: number) {
+  const ends = endsOf(graph, await onRuler(graph, start, end))
+  expect(ends.map(e => e.drawn)).toEqual(ends.map(e => e.own))
+}
+
 test('each reference node goes from its first bp to its last, level, however few its bases', async () => {
   const graph = threeNodes([])
-  const { nodePositions, ruled } = await onRuler(graph)
-  for (const node of graph.nodes.filter(isBackbone)) {
-    const line = nodePositions[node.id]!
-    const bp = (x: number) => ruled!.origin + x / ruled!.unit
-    expect(bp(line[0]!.x)).toBeCloseTo(node.stable.start, 3)
-    expect(bp(line.at(-1)!.x)).toBeCloseTo(node.stable.start + node.length, 3)
+  await expectAtItsBases(graph)
+  const { nodePositions } = await onRuler(graph)
+  for (const { id } of graph.nodes) {
+    const line = nodePositions[id]!
     expect(line.every(p => Math.abs(p.y - line[0]!.y) < 1e-9)).toBe(true)
   }
+})
+
+// Mouse chr9:75,005,952-75,202,560, Myo5a's dilute, as the track cuts it for a
+// view of 60 kb. PWK/PhJ alone leaves the reference at the cut's last bp of it,
+// with 492 bp of its own
+test('mouse Myo5a: a haplotype that leaves at the last base of the reference moves none of it', async () => {
+  const fold = foldThreadRuns(hostedRuns('myo5a'), 468)
+  if (!fold.folded) {
+    throw new Error(fold.reason)
+  }
+  await expectAtItsBases(fold.graph, 75_005_952, 75_202_560)
+})
+
+const away = (id: string) => ({ id, name: id, length: 3000, depth: 1 })
+
+test('sequence that alone runs on from either end of the reference moves none of it', async () => {
+  const graph = threeNodes([])
+  await expectAtItsBases({
+    ...graph,
+    nodes: [away('before+'), ...graph.nodes, away('after+')],
+    edges: [
+      { from: 'before+', to: 'r1+' },
+      ...graph.edges,
+      { from: 'r3+', to: 'after+' },
+    ],
+  })
+})
+
+test('sequence that takes the place of a stretch of the reference leaves the rest at its bp', async () => {
+  const graph = threeNodes([])
+  const [r1, , r3] = graph.nodes
+  await expectAtItsBases({
+    ...graph,
+    nodes: [r1!, away('instead+'), r3!],
+    edges: [
+      { from: 'r1+', to: 'instead+' },
+      { from: 'instead+', to: 'r3+' },
+    ],
+  })
 })
 
 test('a loop is as long as its bases of the reference, and one too long for the height comes in to it with the rest', async () => {
@@ -235,6 +290,18 @@ test('zoomed in beside an insertion of 1 Mb, the insertion takes a few hundred p
     },
   )
   expect(result.nodePositions['huge+']!.length).toBeLessThan(500)
+})
+
+test('another contig linked to the end of the one the ruler counts moves none of it', async () => {
+  const graph = threeNodes([])
+  graph.nodes.push({
+    ...away('o+'),
+    stable: { refName: 'chr9', start: 0, rank: 0 },
+  })
+  graph.edges.push({ from: 'r3+', to: 'o+' })
+  const { result } = await laidOn(graph, 'chr1')
+  const ends = endsOf(graph, result).slice(0, 3)
+  expect(ends.map(e => e.drawn)).toEqual(ends.map(e => e.own))
 })
 
 // each step of a pan weighs every label against every piece of every line: at

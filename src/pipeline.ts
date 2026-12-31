@@ -32,7 +32,7 @@ import {
 } from './layout/keptCapsules'
 import { loopSeeds } from './layout/loopSeeds'
 import { mergeRuns, splitRuns } from './layout/mergeRuns'
-import { atTheirBases, onRuler } from './layout/onRuler'
+import { atTheirBases, offRuler, onRuler } from './layout/onRuler'
 import { archedOpenSkips, withoutOpenSkips } from './layout/openSkips'
 import { orientToReference } from './layout/orientToReference'
 import { clearOfReference, clearancePx } from './layout/referenceClearance'
@@ -326,8 +326,9 @@ function asLaidOut(graph: Graph): Graph {
 
 // The runs forceLayout hands the engine for a graph: its skips as the spec's
 // `deletions` draw them, routed, and its unbranching chains merged, with feet
-// padded in where a layout asks for them
-function layoutRuns(graph: Graph, drawDeletions: boolean) {
+// padded in where a layout asks for them. `ruled` holds the reference to runs of
+// its own (offRuler)
+function layoutRuns(graph: Graph, drawDeletions: boolean, ruled = false) {
   const { shown, hidden } = deletionDrawing(
     graph,
     deletionEdges(graph),
@@ -339,7 +340,11 @@ function layoutRuns(graph: Graph, drawDeletions: boolean) {
   const tied = { ...graph, edges: [...graph.edges, ...apart.ties] }
   const routedWith = (feet: readonly PaddedFoot[]) => {
     const routed = withDeletionRoutes(tied, [...deletions, ...feet], dropped)
-    const merged = mergeRuns(routed.graph, routed.ids)
+    const merged = mergeRuns(
+      routed.graph,
+      routed.ids,
+      ruled ? offRuler(routed.graph) : undefined,
+    )
     const runs = {
       ...merged.graph,
       nodes: merged.graph.nodes.filter(n => !routed.ids.has(n.id)),
@@ -458,7 +463,12 @@ async function placedByForce(
       spread.minNodeLength,
     ).nodeLengthPerMegabase
   const graph = asLaidOut(given)
-  const { shown, apart, deletions, routedWith } = layoutRuns(graph, s.deletions)
+  const ruler = s.engine === 'stress' ? fitted.ruler : undefined
+  const { shown, apart, deletions, routedWith } = layoutRuns(
+    graph,
+    s.deletions,
+    ruler !== undefined,
+  )
   const unpadded = routedWith([])
   const kept = isPicked(given) ? keptLoopFloor(fitted) : 0
   // what each kept site is drawn as, decided once at the scale the host will
@@ -571,10 +581,7 @@ async function placedByForce(
     settings,
     fitted,
   )
-  const ruled =
-    s.engine === 'stress' && fitted.ruler
-      ? onRuler(graph, runs.nodes, fitted.ruler)
-      : undefined
+  const ruled = ruler && onRuler(graph, runs.nodes, ruler)
   const sized: FitSize = ruled
     ? { ...fitted, pxPerUnit: fitted.ruler!.pxPerBp / ruled.unit }
     : fitted

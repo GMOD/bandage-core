@@ -53,6 +53,21 @@ export function onRuler(
 // Bandage's mean drawn length of a node
 const UNITS_PER_RUN = 40
 
+// The links a ruler keeps out of a run (mergeRuns): those between the reference
+// and what is off it, or another contig. A run lies at its first bp of the
+// reference and is shared out by its nodes' lengths, so one that holds anything
+// else moves the reference off its bp
+export function offRuler({ nodes, edges }: Pick<Graph, 'nodes' | 'edges'>) {
+  const contigOf = new Map(
+    nodes.map(n => [n.id, isBackbone(n) ? n.stable.refName : undefined]),
+  )
+  return new Set(
+    edges.flatMap(({ from, to }, i) =>
+      contigOf.get(from) === contigOf.get(to) ? [] : [i],
+    ),
+  )
+}
+
 // The request's nodes with the bases each stands for, whatever length it is given
 // to be drawn at, and on a ruler each run of the reference at its bp
 export function atTheirBases(
