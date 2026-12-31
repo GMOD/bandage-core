@@ -67,7 +67,7 @@ describe('walkRowShapes', () => {
     const { ribbons } = walkRowShapes({ links }, place, both)
     expect(ribbons).toEqual([
       {
-        rgb: '160, 196, 232',
+        rgb: '255, 208, 200',
         points: [
           { x: 10, y: 26 },
           { x: 60, y: 26 },
@@ -76,7 +76,7 @@ describe('walkRowShapes', () => {
         ],
       },
       {
-        rgb: '160, 140, 220',
+        rgb: '208, 223, 250',
         points: [
           { x: 110, y: 56 },
           { x: 160, y: 56 },
@@ -147,11 +147,11 @@ describe('the canvas and the El tree', () => {
           .join(' '),
       }))
     const drawn = children(walkRowRibbonsTree(ribbons)).map(p => ({
-      fill: `${String(p.attrs.fill).replace('rgb(', 'rgba(').replace(')', '')}, ${p.attrs['fill-opacity']})`,
+      fill: p.attrs.fill,
       points: p.attrs.points,
     }))
     expect(drawn).toEqual(painted)
-    expect(painted[1]!.fill).toBe('rgba(160, 140, 220, 0.55)')
+    expect(painted[1]!.fill).toBe('rgb(208, 223, 250)')
   })
 
   it('draw the same boxes, edges and letters', () => {

@@ -1,6 +1,6 @@
 import { el, elOf } from '../el'
 import { ROW_HEIGHT_PX } from './rowSpacing'
-import { BAR_PX } from './walkRowDraw'
+import { BAR_PX, RIBBON_FORWARD, RIBBON_REVERSED } from './walkRowDraw'
 import { walkRowBlocks, walkRowLinks } from './walkRowLinks'
 
 import type { GraphSpec } from '../grammar/spec'
@@ -10,10 +10,6 @@ import type { WalkRow } from './walkRows'
 
 // Ribbons between walk rows and lettered blocks over their bars, as shapes
 // drawn on a canvas or as an element tree for SVG
-
-const RIBBON_FORWARD = '160, 196, 232'
-const RIBBON_REVERSED = '160, 140, 220'
-const RIBBON_OPACITY = 0.55
 
 const BLOCK_COLORS = ['#d4735e', '#d8a94a', '#c98aa4']
 const OTHER_BLOCK = '#e6e6e6'
@@ -122,7 +118,7 @@ export function walkRowShapes(
   }
 }
 
-const ribbonCss = (rgb: string) => `rgba(${rgb}, ${RIBBON_OPACITY})`
+const ribbonCss = (rgb: string) => `rgb(${rgb})`
 
 const edgeOf = ({ x, y, width, height }: WalkRowBlockShape) => ({
   x: x + BLOCK_EDGE_PX / 2,
@@ -199,8 +195,7 @@ export function walkRowRibbonsTree(ribbons: readonly WalkRowRibbonShape[]) {
     ribbons.map(({ rgb, points }) =>
       el('polygon', {
         points: pointsAttr(points),
-        fill: `rgb(${rgb})`,
-        'fill-opacity': RIBBON_OPACITY,
+        fill: ribbonCss(rgb),
       }),
     ),
   )
@@ -237,19 +232,34 @@ export function walkRowBlocksTree(blocks: readonly WalkRowBlockShape[]) {
   )
 }
 
+// The links the spec's rows part draws ribbons of, where it asks for any
+export const partLinks = (
+  bars: { reference: WalkRow; rows: readonly WalkRow[] },
+  parts: WalkRowParts = {},
+) =>
+  parts.ribbons?.show ? walkRowLinks([bars.reference, ...bars.rows]) : undefined
+
+// What walkRowsKey keys of the ribbons drawn
+export const ribbonsKeyed = (links: readonly WalkRowLink[] | undefined) =>
+  links && links.length > 0
+    ? { turned: links.some(({ b0, b1 }) => b0 > b1) }
+    : undefined
+
 // The ribbons and blocks the spec's rows part asks of walk rows drawn at
 // `frame`, as walkRowsTree places them: the reference row first, each row's
-// bar centred on its pitch
+// bar centred on its pitch. A host that draws the same rows at many transforms
+// passes the `links` it has.
 export function walkRowPartTrees(
   bars: { origin: number; reference: WalkRow; rows: readonly WalkRow[] },
   frame: Omit<WalkRowsFrame, 'width' | 'height'>,
   parts: WalkRowParts = {},
+  links: readonly WalkRowLink[] | undefined = partLinks(bars, parts),
 ) {
   const rows = [bars.reference, ...bars.rows]
   const rowPx = frame.rowPx ?? ROW_HEIGHT_PX
   const shapes = walkRowShapes(
     {
-      links: parts.ribbons?.show ? walkRowLinks(rows) : undefined,
+      links,
       blocks: parts.blocks?.show ? walkRowBlocks(rows) : undefined,
     },
     {

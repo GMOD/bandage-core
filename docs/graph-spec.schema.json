@@ -2201,7 +2201,7 @@
           "type": "object",
           "properties": {
             "show": {
-              "description": "joins each row to the next where they walk the same nodes, lavender where backwards",
+              "description": "joins each row to the next where they walk the same nodes, blue where one walks them backwards and salmon elsewhere",
               "type": "boolean",
               "default": false
             }

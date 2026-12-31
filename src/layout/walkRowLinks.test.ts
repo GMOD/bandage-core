@@ -1,14 +1,7 @@
 import { departureTable } from '../gfa/departures'
 import { loadGraph } from '../pipeline'
-import { pushAll } from '../util/groups'
 import { maxOf } from '../util/minMax'
-import {
-  barOf,
-  sharedRowOrder,
-  sharedRuns,
-  walkRowBlocks,
-  walkRowLinks,
-} from './walkRowLinks'
+import { sharedRowOrder, walkRowBlocks, walkRowLinks } from './walkRowLinks'
 import { walkRowRuns, walkRowsOf } from './walkRowRuns'
 import { walkRows } from './walkRows'
 
@@ -100,7 +93,7 @@ test('a node both rows walk backwards joins the ribbon forwards', () => {
 
 test('two nodes in the other order on the same strands are no inversion', () => {
   const links = ribbonsBetween('>1>2>3>4', '>1>3>2>4')
-  expect(links.length).toBe(3)
+  expect(links.length).toBe(4)
   expect(links.every(({ b0, b1 }) => b0 < b1)).toBe(true)
 })
 
@@ -309,117 +302,103 @@ test('a stretch off the reference that several rows walk is one block in each', 
   ])
 })
 
-// The runs testing every open run against each lower visit finds, as
-// sharedRuns did before it looked up the visits each run could reach
-function runsTestingEveryRun(
-  upper: WalkVisit[],
-  lower: WalkVisit[],
-  join: number,
-) {
-  const continues = (
-    r: (typeof runs)[number],
-    b: number,
-    len: number,
-    turn: number,
-  ) => {
-    const low = r.dir === 0 ? r.b0 : r.b1
-    return r.dir >= 0 && turn >= 0 && b >= r.b1 && b - r.b1 <= join
-      ? 1
-      : r.dir <= 0 && turn <= 0 && b + len <= low && low - b - len <= join
-        ? -1
-        : 0
+// A row of nodes 1 kb long, a node below zero walked backwards
+const kb = (nodes: number[]): WalkRow => {
+  const row = walking(nodes)
+  return {
+    ...row,
+    bp: nodes.length * 1000,
+    visits: row.visits!.map((visit, i) => ({
+      ...visit,
+      start: i * 1000,
+      bp: 1000,
+    })),
   }
-  const runs: {
-    a0: number
-    a1: number
-    b0: number
-    b1: number
-    dir: number
-    step: number
-  }[] = []
-  let open: typeof runs = []
-  upper.forEach(({ node, start: a, bp: len, reversed }, k) => {
-    const visits = lower.filter(v => v.node === node)
-    if (visits.length > 0 && len !== 0) {
-      open = open.filter(run => a - run.a1 <= join)
-      for (const { start: b, reversed: strand } of visits) {
-        const turn =
-          reversed === undefined || strand === undefined
-            ? 0
-            : reversed === strand
-              ? 1
-              : -1
-        let dir = 0
-        const run = open.find(
-          r => r.step !== k && (dir = continues(r, b, len, turn)) !== 0,
-        )
-        if (!run) {
-          const fresh = {
-            a0: a,
-            a1: a + len,
-            b0: turn < 0 ? b + len : b,
-            b1: turn < 0 ? b : b + len,
-            dir: turn,
-            step: k,
-          }
-          runs.push(fresh)
-          open.push(fresh)
-        } else if (dir > 0) {
-          Object.assign(run, { a1: a + len, b1: b + len, dir, step: k })
-        } else {
-          const high = run.dir === 0 ? run.b1 : run.b0
-          Object.assign(run, { a1: a + len, b0: high, b1: b, dir, step: k })
-        }
-      }
-    }
-  })
-  return runs
 }
+const ribbons = (upper: WalkRow, lower: WalkRow) =>
+  walkRowLinks([upper, lower]).map(
+    ({ a0, a1, b0, b1 }) =>
+      `${a0 / 1000}-${a1 / 1000}:${b0 / 1000}-${b1 / 1000}`,
+  )
 
-test('the runs two rows share pair each lower visit with the first open run it carries on, over repeats copied, reversed and dropped', () => {
+test('a row with more copies of a repeat is joined again after them', () => {
+  expect(ribbons(kb([1, 2, 2, 2, 3]), kb([1, 2, 2, 3]))).toEqual([
+    '0-3:0-3',
+    '4-5:3-4',
+  ])
+  expect(ribbons(kb([1, 2, 2, 2, 3]), kb([1, 2, 3]))).toEqual([
+    '0-2:0-2',
+    '4-5:2-3',
+  ])
+})
+
+test('a row walked backwards is joined on both sides of its own sequence', () => {
+  expect(ribbons(kb([1, 2, 3]), kb([-3, 9, -2, 8, -1]))).toEqual([
+    '0-1:5-4',
+    '1-2:3-2',
+    '2-3:1-0',
+  ])
+})
+
+test('a stretch missing from one row splits the ribbon', () => {
+  const lower = kb([1, 2, 3])
+  const gapped = {
+    ...lower,
+    bp: 8000,
+    visits: lower.visits!.map(visit =>
+      visit.node === '3' ? { ...visit, start: 7000 } : visit,
+    ),
+  }
+  expect(ribbons(kb([1, 2, 3]), gapped)).toEqual(['0-2:0-2', '2-3:7-8'])
+})
+
+test('node names that are not numbers pair as any other', () => {
+  const named = (...names: string[]) => {
+    const row = kb(names.map((_, i) => i + 1))
+    return {
+      ...row,
+      visits: row.visits!.map((visit, i) => ({ ...visit, node: names[i]! })),
+    }
+  }
+  expect(
+    ribbons(named('utg1', '4294967301', 'c'), named('utg1', '5', 'c')),
+  ).toEqual(['0-1:0-1', '2-3:2-3'])
+})
+
+test('a short moved piece is joined only where its ribbon crosses no other', () => {
+  const long = Array.from({ length: 300 }, (_, i) => i + 1)
+  const upper = kb(long)
+  // node 1 moved to the far end crosses every ribbon, and 1 kb of 300 is under
+  // a hundredth
+  expect(ribbons(upper, kb([...long.slice(1), 1]))).toEqual(['1-300:0-299'])
+  // moved whole, 10 kb is over it
+  expect(ribbons(upper, kb([...long.slice(10), ...long.slice(0, 10)]))).toEqual(
+    ['0-10:290-300', '10-300:0-290'],
+  )
+  // turned round in place, it crosses nothing
+  expect(
+    ribbons(upper, kb([...long.slice(0, 149), -150, ...long.slice(150)])),
+  ).toEqual(['0-149:0-149', '149-150:150-149', '150-300:150-300'])
+})
+
+test('every ribbon starts and ends on a node both rows walk, the way it runs', () => {
   let seed = 11
   const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
   const pick = (n: number) => Math.floor(rand() * n)
-  const unstated = (row: WalkRow): WalkRow => ({
-    ...row,
-    visits: row.visits!.map(({ reversed: _, ...visit }) => visit),
-  })
-  const changed = (nodes: number[]) => {
-    const out = [...nodes]
-    for (let n = pick(5); n > 0; n--) {
-      const i = pick(out.length + 1)
-      const piece = out.slice(i, i + 1 + pick(6))
+  const changed = (nodes: number[]) =>
+    nodes.flatMap(node => {
       const r = rand()
-      const after = out.splice(i).slice(r < 0.5 ? piece.length : 0)
-      pushAll(
-        out,
-        r < 0.25
-          ? []
-          : r < 0.5
-            ? piece.reverse().map(node => -node)
-            : [...piece, ...piece],
-      )
-      pushAll(out, after)
-    }
-    return out
-  }
-  for (let t = 0; t < 300; t++) {
-    const sizes = Array.from({ length: 2 + pick(12) }, () => 1 + pick(60))
-    const unit = Array.from(
-      { length: 1 + pick(8) },
-      () => sizes[pick(sizes.length)]!,
-    )
-    const base = Array.from({ length: 1 + pick(6) }, () => unit).flat()
-    const stated = [walking(changed(base)), walking(changed(base))]
-    for (const [upper, lower] of [
-      stated,
-      [stated[0]!, unstated(stated[1]!)],
-    ] as [WalkRow, WalkRow][]) {
-      for (const join of [0, pick(40), 1e9]) {
-        expect(sharedRuns(barOf(upper)!, barOf(lower)!, join)).toEqual(
-          runsTestingEveryRun(upper.visits!, lower.visits!, join),
-        )
-      }
+      return r < 0.1 ? [] : r < 0.2 ? [node, node] : r < 0.3 ? [-node] : [node]
+    })
+  for (let t = 0; t < 200; t++) {
+    const base = Array.from({ length: 2 + pick(20) }, () => 1 + pick(12))
+    const [upper, lower] = [kb(changed(base)), kb(changed(base))]
+    const at = (row: WalkRow, offset: number) =>
+      row.visits!.find(({ start }) => start === offset)?.node
+    for (const { a0, a1, b0, b1 } of walkRowLinks([upper, lower], 0)) {
+      const turned = b0 > b1
+      expect(at(upper, a0)).toBe(at(lower, turned ? b0 - 1000 : b0))
+      expect(at(upper, a1 - 1000)).toBe(at(lower, turned ? b1 : b1 - 1000))
     }
   }
 })

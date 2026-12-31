@@ -1037,7 +1037,10 @@ export function walkRowsKey(
     // set while ribbons, shared blocks or the shared order are on: the most
     // walks a host fetches node-level detail for at a time, which it is
     // fetching for left-out rows up to that many
-    comparing?: { fetchLimit: number }
+    comparing?: { fetchLimit?: number }
+    // set where ribbons join the rows, `turned` where one joins a stretch
+    // walked the other way
+    ribbons?: { turned: boolean }
     // runs not loaded are drawn hollow, as under a node layout
     markUnloaded?: boolean
     abridged?: Pick<KeyedAbridged, 'walks'>
@@ -1134,14 +1137,33 @@ export function walkRowsKey(
       keyed.add(label)
     }
   }
+  if (o.ribbons) {
+    entries.push({
+      swatch: { kind: 'bar', fill: `rgb(${RIBBON_FORWARD})` },
+      label: 'same stretch as the row above',
+    })
+    if (o.ribbons.turned) {
+      entries.push({
+        swatch: { kind: 'bar', fill: `rgb(${RIBBON_REVERSED})` },
+        label: 'same stretch, turned round',
+      })
+    }
+    entries.push({
+      swatch: { kind: 'bar', fill: 'none' },
+      label: 'no ribbon: not matched, but can be similar',
+      note: true,
+    })
+  }
   const leftOut = o.comparing ? rowsNeedingRoutes(bars.rows) : 0
   if (o.comparing && leftOut > 0) {
     entries.push({
       swatch: { kind: 'gene' },
       label:
-        leftOut <= o.comparing.fetchLimit
-          ? `Fetching node-level detail for ${rowsText(leftOut)}`
-          : `Leaves out ${rowsText(leftOut)}: node-level detail is fetched for at most ${o.comparing.fetchLimit} at a time`,
+        o.comparing.fetchLimit === undefined
+          ? `${rowsText(leftOut)} not compared, part read as length only`
+          : leftOut <= o.comparing.fetchLimit
+            ? `Fetching node-level detail for ${rowsText(leftOut)}`
+            : `Leaves out ${rowsText(leftOut)}: node-level detail is fetched for at most ${o.comparing.fetchLimit} at a time`,
       note: true,
     })
   }
@@ -1433,6 +1455,30 @@ export function rowPitch(count: number, room: number, minRowPx = 0): RowPitch {
     barPx: rowPx <= 3 ? rowPx : Math.max(3, Math.round(rowPx * 0.6)),
     labelled: rowPx >= LABELLED_ROW_PX,
     readouts: rowPx >= LABELLED_ROW_PX,
+  }
+}
+
+// JBrowse's synteny colours, tomato and cornflower blue at 0.3 on white
+export const RIBBON_FORWARD = '255, 208, 200'
+export const RIBBON_REVERSED = '208, 223, 250'
+
+const RIBBON_ROW_PX = { least: 36, most: 72 }
+
+/** The most rows ribbons are drawn between, more being too close to read */
+export const MAX_RIBBON_ROWS = 24
+
+/**
+ * The pitch of `count` rows with room for ribbons between them, filling `room`
+ * px as far as ribbons stay readable
+ */
+export function ribbonPitch(count: number, room: number): RowPitch {
+  const { least, most } = RIBBON_ROW_PX
+  const fit = Math.floor(room / Math.max(1, count))
+  return {
+    rowPx: Math.max(least, Math.min(most, fit)),
+    barPx: BAR_PX,
+    labelled: true,
+    readouts: true,
   }
 }
 
