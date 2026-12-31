@@ -41,20 +41,16 @@ import type {
 // window too large to cut folds from the rows that state it.
 
 /**
- * The most walks a window's runs fold from for each haplotype they hold. Past
- * it the haplotypes are in pieces here, as their assemblies are across a
- * pericentromeric stretch: 2.2 to 2.9 a haplotype on GRCh38 at
- * chr9:38.8-39.9 Mb and chr2:91.4 Mb, where HLA class II, KIR, LPA and CFH
- * hold 1.0. Such a window is cut instead, under the cut's own budgets.
+ * The most stretches of the reference a window's runs fold from. Past it a host
+ * cuts the window instead, under the cut's own budgets.
  *
- * What it guards against is the work: 33 haplotypes over chr9:38.8-39.9 Mb have
- * 390,000 stretches, 272,000 of them left with every small change listed, where
- * 1.1 Mb of the MHC has 134,000, and a fold takes about as long for each stretch.
- * An events file's lines have 1,255 there, and are the only way to fold a whole
- * chromosome, on which a haplotype is in 5.8 to 7.8 pieces wherever it is whole.
- * So they have LINES_FOLD_STEPS in its place.
+ * What it guards against is the work, which goes by the stretches: of all HPRC
+ * haplotypes, chr2:91.3-91.5 Mb has 2.8 million and folds in 7 s and 1.7 GB, and
+ * chr9:38.8-39.9 Mb, between two centromeric repeats, 4.3 million in 11 s and 2.7
+ * GB. How many pieces the haplotypes are in says little of it: they are in 1.9
+ * each over MAPT's inversion, whose 5,774 stretches fold in half a second.
  */
-export const RUNS_WALKS_PER_HAPLOTYPE = 1.5
+export const RUNS_FOLD_STRETCHES = 3_000_000
 
 /**
  * The most steps the threads of a fold of an events file's lines take between them.
@@ -82,7 +78,7 @@ const endOf = (table: WalkEndTable, p: number): PathEnd => ({
 // its first, all of which the joined track holds as its own bp before the
 // next fragment's first stretch. A gap of `belowBp` or more leaves them apart,
 // and so does one in the assembly or one that skips reference (withBrokenSkip),
-// as `ends` states them, neither of which makes for more pieces. The lines of an
+// as `ends` states them. The lines of an
 // events file leave out what a fold of two fragments joined needs where the read's
 // `threshold` or more of the contig lies between them: `unread` says that two such are.
 function joinedFragments(
@@ -98,7 +94,6 @@ function joinedFragments(
     pushTo(byOrigin, origins[p]!, p)
   }
   const groupOf = new Map<number, number[]>()
-  let pieces = byOrigin.size
   let unread = false
   const readAt = foldedAway?.kind === 'totals' ? foldedAway.threshold : Infinity
   for (const held of byOrigin.values()) {
@@ -123,12 +118,6 @@ function joinedFragments(
       } else {
         group = [q]
         groupOf.set(q, group)
-        pieces += hops({
-          after: { ...after, nBp: 0, overBreak: false },
-          before: { ...before, nBp: 0, overBreak: false },
-        })
-          ? 0
-          : 1
       }
     }
   }
@@ -136,7 +125,7 @@ function joinedFragments(
     const group = groupOf.get(p)
     return group ? [group] : []
   })
-  return { groups, pieces, unread }
+  return { groups, unread }
 }
 
 // What a read left out of its stretches, of the stretches `at` alone
@@ -162,8 +151,12 @@ export function threadRunsInput(
   runs: WalkRunsTables,
   belowBp = 0,
   referenceGaps: ReferenceGaps = [],
+  maxStretches = RUNS_FOLD_STRETCHES,
 ) {
   const { walks, stretches } = runs
+  // an events file's lines are held to LINES_FOLD_STEPS instead
+  const stretchCount =
+    runs.foldedAway?.kind === 'totals' ? 0 : stretches.starts.length
   const names = walks.names.map((name, p) =>
     walkPathName(name, walks.starts[p]!, walks.ends[p]!),
   )
@@ -213,11 +206,7 @@ export function threadRunsInput(
       }),
     )
   const ends = { before: endsOn('before'), after: endsOn('after') }
-  const {
-    groups: order,
-    pieces,
-    unread,
-  } = joinedFragments(
+  const { groups: order, unread } = joinedFragments(
     runs,
     ends,
     walks.names.flatMap((_, p) => (p === backbone ? [] : [p])),
@@ -353,10 +342,9 @@ export function threadRunsInput(
       ? {
           reason: `the lines were read for a fold at ${groupDigits(runs.foldedAway?.threshold ?? 0)} bp, and one at ${groupDigits(belowBp)} bp joins pieces of a contig that lie further apart than that, so they have to be read again for it`,
         }
-      : runs.foldedAway?.kind !== 'totals' &&
-          pieces + 1 > RUNS_WALKS_PER_HAPLOTYPE * haplotypes
+      : stretchCount > maxStretches
         ? {
-            reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(pieces + 1)} pieces, more than ${RUNS_WALKS_PER_HAPLOTYPE} a haplotype, so the window is cut rather than folded from runs`,
+            reason: `the ${groupDigits(haplotypes)} haplotypes here are in ${groupDigits(stretchCount)} stretches along the reference, more than ${groupDigits(maxStretches)}, so the window is cut rather than folded from runs`,
           }
         : !reference
           ? { reason: 'the graph has no reference walk' }
@@ -391,6 +379,8 @@ export interface ThreadRunsOptions {
   movedCopies?: readonly MovedCopy[]
   // the most steps a fold of an events file's lines draws, LINES_FOLD_STEPS by default
   maxLineSteps?: number
+  // the most stretches runs of a walk file fold from, RUNS_FOLD_STRETCHES by default
+  maxStretches?: number
 }
 
 /**
@@ -501,7 +491,7 @@ export function foldThreadRuns(
   const fold: ThreadRunsFoldResult =
     belowBp > 0
       ? foldThreadRunsInput(
-          threadRunsInput(runs, belowBp, opts.referenceGaps),
+          threadRunsInput(runs, belowBp, opts.referenceGaps, opts.maxStretches),
           belowBp,
           opts,
         )

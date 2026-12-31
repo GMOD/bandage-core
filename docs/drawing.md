@@ -795,8 +795,9 @@ if (!fold.folded) {
   | A thread's `start`, `end` and `memberSpans`, where the read cuts the walk                            | In the fold's `walks`, `unplaced`, and a `start` and `end` that are near                                                            |
   | The bp of an inversion on its rail, and the stretch turned by a link that no counted inversion is at | The inversion's `label`, with its bp and who carries it                                                                             |
 
-- A fold from lines isn't held to `RUNS_WALKS_PER_HAPLOTYPE`, since a contig
-  ends many times along a chromosome. It is refused past `LINES_FOLD_STEPS`
+- A fold from runs is refused past `RUNS_FOLD_STRETCHES`, or the `maxStretches`
+  a host with more memory gives. A fold from lines isn't held to it, and is
+  refused past `LINES_FOLD_STEPS`
 
 ### Words
 

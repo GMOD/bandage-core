@@ -487,13 +487,9 @@ test('a fold of totals with more steps than can be drawn is refused with how man
   )
 })
 
-test('haplotypes in many pieces fold from totals, and are refused with every small change listed', () => {
-  expect(foldThreadRuns(inPieces(totals, 4), READ_AT).folded).toBe(true)
-  for (const runs of [whole, changes]) {
-    const result = foldThreadRuns(inPieces(runs, 4), READ_AT)
-    expect(!result.folded && result.reason).toContain(
-      'the 4 haplotypes here are in 10 pieces',
-    )
+test('haplotypes in many pieces fold from totals and from runs with every small change listed', () => {
+  for (const runs of [totals, whole, changes]) {
+    expect(foldThreadRuns(inPieces(runs, 4), READ_AT).folded).toBe(true)
   }
 })
 

@@ -543,7 +543,7 @@ test("an open branch's node spans the reference out to its far breakpoint, and a
   expect(openBranchSpan(events, 'none')).toBeUndefined()
 })
 
-test('runs whose haplotypes are in more pieces than 1.5 a haplotype are refused, so a host cuts the window', () => {
+test('runs in more stretches than a host has the memory to fold are refused, so it cuts the window, however few pieces the haplotypes are in', () => {
   const { refName, tables } = hostedTables('sv-mul-1k-10k')
   const runs = fragmentRuns(tables, refName, [])
   const pieces = (perHaplotype: number) => ({
@@ -556,12 +556,22 @@ test('runs whose haplotypes are in more pieces than 1.5 a haplotype are refused,
     },
   })
   expect(runs.walks.names).toHaveLength(9)
-  expect(foldThreadRuns(pieces(4), 236)).toEqual({
-    folded: false,
-    reason:
-      'the 3 haplotypes here are in 9 pieces, more than 1.5 a haplotype, so the window is cut rather than folded from runs',
-  })
-  expect(foldThreadRuns(pieces(1), 236).folded).toBe(true)
+  const stretches = runs.stretches.starts.length
+  for (const perHaplotype of [1, 4]) {
+    const held = pieces(perHaplotype)
+    expect(foldThreadRuns(held, 236).folded).toBe(true)
+    expect(foldThreadRuns(held, 236, { maxStretches: stretches }).folded).toBe(
+      true,
+    )
+    expect(
+      foldThreadRuns(held, 236, { maxStretches: stretches - 1 }),
+    ).toMatchObject({
+      folded: false,
+      reason: expect.stringContaining(
+        `stretches along the reference, more than ${(stretches - 1).toLocaleString('en-US')}, so the window is cut`,
+      ) as string,
+    })
+  }
 })
 
 test('a graph read from GFA text states no ends, so its fold is as before', () => {

@@ -139,16 +139,13 @@ test('the records are three tracks with no length-only node at 21.5 kb, and one 
   expect(tracks(200_000)).toEqual([[1_189_904, 4_449_382, 167_005 + 176_036]])
 })
 
-test('the fold of the same window read as runs draws the same thread and events at 200 kb, and at 21.5 kb, where the one haplotype is three pieces, leaves the window to the cut', () => {
-  const cut = folded(cutOf(), 200_000)
-  const runs = foldedRuns(hostedRuns(NAME), 200_000)
-  expect(threadsOf(runs)).toEqual(threadsOf(cut))
-  expect(eventsOf(runs)).toEqual(eventsOf(cut))
-  expect(foldThreadRuns(hostedRuns(NAME), BELOW)).toEqual({
-    folded: false,
-    reason:
-      'the 2 haplotypes here are in 4 pieces, more than 1.5 a haplotype, so the window is cut rather than folded from runs',
-  })
+test('the fold of the same window read as runs draws the same threads and events at 200 kb, and at 21.5 kb, where the one haplotype is three pieces', () => {
+  for (const belowBp of [200_000, BELOW]) {
+    const cut = folded(cutOf(), belowBp)
+    const runs = foldedRuns(hostedRuns(NAME), belowBp)
+    expect(threadsOf(runs)).toEqual(threadsOf(cut))
+    expect(eventsOf(runs)).toEqual(eventsOf(cut))
+  }
 })
 
 const departing = (o: Partial<PathEnd> = {}): PathEnd => ({
