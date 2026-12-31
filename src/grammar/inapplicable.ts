@@ -258,6 +258,13 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
           'not-shown',
           'is not drawn without rows.show',
         )),
+    ...(mode === ROWS_MODE
+      ? []
+      : under(
+          ['rows.align'],
+          'not-shown',
+          'places the bars of the walk rows layout alone',
+        )),
     ...(spec.links?.show === false
       ? under(
           ['links.arrows.show', 'links.arrows.every', 'links.encoding'],

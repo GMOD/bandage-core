@@ -536,6 +536,8 @@ export function figureSvg(
     region,
     paint,
     bounds,
+    rowLinks,
+    rowShifts,
     nodeById,
     walkNames,
     lift,
@@ -552,7 +554,6 @@ export function figureSvg(
   } = figureScene(graph, layout, o, {
     widthPx: width - nameGutter - FIT_PADDING,
   })
-  const rowLinks = rows && partLinks(rows, spec.rows)
   const rowsReference = keyReferenceName(graph, region, referenceName)
   const contigThickness = paint.thickness
   const pixelRows = layout.pixelRows ?? false
@@ -754,7 +755,13 @@ export function figureSvg(
       )
     }
     if (rows) {
-      const frame = { ...t, width: w, height: h, ...o.walkRowPitch }
+      const frame = {
+        ...t,
+        width: w,
+        height: h,
+        ...o.walkRowPitch,
+        shifts: rowShifts,
+      }
       const parts = walkRowPartTrees(rows, frame, spec.rows, rowLinks)
       out.push(
         parts.ribbons ? serializeEl(parts.ribbons) : '',
@@ -1016,7 +1023,8 @@ export function figureSvg(
         genes: rowGenes?.size ? o.rowGeneGaps : undefined,
         annotation: o.rowAnnotation,
         comparing: rowLinks && {},
-        ribbons: ribbonsKeyed(rowLinks),
+        ribbons: ribbonsKeyed(rowLinks, spec.rows),
+        aligned: rowShifts?.some(shift => shift !== 0),
         abridged: o.abridged,
         medium: 'print',
       }).forEach((entry, i) => {
@@ -1161,7 +1169,8 @@ export function figureSvg(
         ? facets.panels.map(panel => panel.walks[0]!)
         : (lift?.walks ?? []),
     )
-    const stripLinks = partLinks(strip.rows, spec.rows)
+    const stripRows = { ...spec.rows, align: undefined }
+    const stripLinks = partLinks(strip.rows, stripRows)
     const key = walkRowsKeyTree(
       walkRowsKey(strip.rows, {
         referenceName: rowsReference,
@@ -1172,7 +1181,7 @@ export function figureSvg(
         markUnloaded: true,
         pitch: frame,
         comparing: stripLinks && {},
-        ribbons: ribbonsKeyed(stripLinks),
+        ribbons: ribbonsKeyed(stripLinks, stripRows),
         abridged: o.abridged,
         medium: 'print',
       }),
@@ -1183,7 +1192,7 @@ export function figureSvg(
     const stripParts = walkRowPartTrees(
       strip.rows,
       frame,
-      spec.rows,
+      stripRows,
       stripLinks,
     )
     parts.push(

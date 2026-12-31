@@ -104,6 +104,42 @@ test('a row cut from one flank has no ribbons and joins no block', () => {
   expect(walkRowBlocks(cut).map(b => b.row)).toEqual([0, 2])
 })
 
+test('a short stretch in its own place inside an inversion keeps its ribbon', () => {
+  const step = (node: string, start: number, bp: number, reversed = false) => ({
+    node,
+    start,
+    bp,
+    onReference: true,
+    reversed,
+  })
+  const row = (visits: WalkVisit[]): WalkRow => ({
+    ...rows(['R#0'])[0]!,
+    bp: 100_500,
+    visits,
+  })
+  const upper = row([
+    step('1', 0, 10_000),
+    step('2', 10_000, 40_000),
+    step('3', 50_000, 500),
+    step('4', 50_500, 40_000),
+    step('5', 90_500, 10_000),
+  ])
+  const lower = row([
+    step('1', 0, 10_000),
+    step('4', 10_000, 40_000, true),
+    step('3', 50_000, 500),
+    step('2', 50_500, 40_000, true),
+    step('5', 90_500, 10_000),
+  ])
+  expect(walkRowLinks([upper, lower])).toContainEqual({
+    row: 0,
+    a0: 50_000,
+    a1: 50_500,
+    b0: 50_000,
+    b1: 50_500,
+  })
+})
+
 test('the shared order puts each row after the one it shares the most with', () => {
   expect(sharedRowOrder(rows(['R#0', 'A#1', 'B#1', 'C#1']))).toEqual([
     0, 3, 1, 2,

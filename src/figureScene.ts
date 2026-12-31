@@ -13,7 +13,10 @@ import {
 } from './grammar/resolve'
 import { FACET_BY } from './grammar/spec'
 import { FIT_PADDING } from './layout/fitAssumptions'
+import { walkRowGuides, wholeRowShifts } from './layout/walkRowAlign'
 import { walkRowsExtent } from './layout/walkRowLayout'
+import { firstRowLinks } from './layout/walkRowLinks'
+import { partLinks } from './layout/walkRowPaint'
 import { countLanes } from './nodeWidths'
 import { walkNamed } from './pathAnchoring.ts'
 import { pathLegend, walkLabelsOf } from './pathColors'
@@ -296,11 +299,20 @@ export function figureScene(
   const { spec } = resolved
   const region = figureRegion(spec)
   const rows = o.walkRows
+  const rowLinks = rows && partLinks(rows, spec.rows)
+  const allRows = rows && [rows.reference, ...rows.rows]
+  const rowShifts =
+    allRows && rowLinks && spec.rows?.align === 'shared'
+      ? wholeRowShifts(
+          walkRowGuides(allRows, rowLinks, firstRowLinks(allRows)),
+          allRows,
+        )
+      : undefined
   const bounds = drawingBounds(layout, {
     region: spec.frame === 'drawing' ? undefined : region,
     extent:
       rows && layout.extent
-        ? walkRowsExtent(rows, o.walkRowPitch, rowsFit)
+        ? walkRowsExtent(rows, o.walkRowPitch, rowsFit, rowShifts)
         : undefined,
   })
   const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
@@ -374,6 +386,8 @@ export function figureScene(
     region,
     paint,
     bounds,
+    rowLinks,
+    rowShifts,
     nodeById,
     drawnDeletions,
     walkNames,

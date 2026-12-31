@@ -147,7 +147,7 @@ export const LAYOUT_MODES = [
   },
   {
     value: 'walkrows',
-    label: 'Synteny rows',
+    label: 'Haplotype rows',
     description:
       "One bar per haplotype along its own bp, so a repeat expansion reads as a longer bar, with that haplotype's own genes boxed where they are known. Ribbons can join each bar to the next where the two haplotypes share a path. Needs a reference on one contig and two or more walks.",
     run: (graph, region) =>

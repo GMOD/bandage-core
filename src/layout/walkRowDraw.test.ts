@@ -1394,6 +1394,28 @@ test('a readout is one line of the bp the bar shows, the rest on hover, and cut 
   ).toBe('… · not compared')
 })
 
+test('a row that does not cross the window is said not to be compared, in its readout and the key', () => {
+  const bars = longRow()
+  bars.rows[0] = { ...bars.rows[0]!, complete: false }
+  const frame = { scaleX: 1e-4, translateX: 0, width: 3000, measure: byChar }
+  expect(walkRowReadoutAt(bars, 1, frame, { comparing: true }).text).toContain(
+    'not compared',
+  )
+  const labels = walkRowsKey(bars, {
+    referenceName: 'GRCh38',
+    comparing: {},
+  }).map(entry => entry.label)
+  expect(labels).toContain('1 row not compared, not crossing the whole window')
+})
+
+test('a slid row draws its bar and readout as far right as it is slid', () => {
+  const bars = longRow()
+  const frame = { scaleX: 1e-4, translateX: 0, width: 3000, measure: byChar }
+  const still = walkRowReadoutAt(bars, 1, frame)
+  const slid = walkRowReadoutAt(bars, 1, { ...frame, shifts: [0, 500_000] })
+  expect(slid.x - still.x).toBeCloseTo(50, 5)
+})
+
 // pggb chrY (chrY:14,018,230-14,024,498 and chrY:16,160,000-16,163,000):
 // rows whose readouts outran the room left of the key, one cut at the key's
 // edge mid-word, one drawn over its own bar

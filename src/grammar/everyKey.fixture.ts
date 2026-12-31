@@ -8,6 +8,7 @@ import { figureData } from '../figureData'
 import { figureRegion } from '../figureScene'
 import { transformedGraph } from '../graphTransform'
 import { tubeMapLayout, tubeMapReferenceLayout } from '../layout/tubeMapLayout'
+import { walkRows } from '../layout/walkRows'
 import { layoutModeByValue } from '../layoutModes'
 import { loadGraph } from '../pipeline'
 import { specFigureInputs } from '../specFigure'
@@ -160,6 +161,22 @@ export const sites = sourceOf('sites', () => Promise.resolve(SITES), {
   region: 'chr:0-10000',
 })
 
+// h1 has 3 kb more than the reference before most of what they share
+export const extra = sourceOf(
+  'extra',
+  () =>
+    Promise.resolve(
+      [
+        'S\ta\t*\tLN:i:1000',
+        'S\tb\t*\tLN:i:3000',
+        'S\tc\t*\tLN:i:5000',
+        'W\tref\t0\tchr\t0\t6000\t>a>c',
+        'W\th1\t1\tchr\t0\t9000\t>a>b>c',
+      ].join('\n'),
+    ),
+  { reference: 'ref#0#chr', region: 'chr:0-6000' },
+)
+
 export const loopGenes: Source = {
   ...sites,
   name: 'loopGenes',
@@ -248,6 +265,7 @@ export const SCENES = {
   hbbLifted: [hbb, { ...hbb.base, walks: lift(HBB_WALKS.slice(0, 2)) }],
   hbbEncoded: [hbb, { ...hbb.base, ...ENCODED }],
   hbbRows: [hbb, { ...hbb.base, rows: { show: true } }],
+  rowsLayout: [extra, { ...extra.base, layout: { mode: 'walkrows' } }],
   hbbTubes: [hbb, { ...hbb.base, layout: { mode: 'tubemap' } }],
   follow: [follow, follow.base],
   unloaded: [unloaded, unloaded.base],
@@ -361,6 +379,7 @@ export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
       'passSpans',
     ],
   ],
+  [/^rows\.align$/, ['rowsLayout']],
   [/^rows\./, ['rows', 'hbbRows']],
   [/^facet\./, ['facets']],
   [/^layout\./, ['toy', 'stress', 'fmmm', 'hbb', 'tubes']],
@@ -661,13 +680,15 @@ export async function draw(source: Source, spec: GraphSpec) {
     )
   }
   if (mode === 'walkrows') {
-    const rows = loaded()
+    const walked = loaded()
+    const region = figureRegion(spec)
+    const laid = layoutModeByValue(mode).run(walked, region, {
+      spec: resolvedSpecOf(spec, walked),
+    })
+    const rows = walkRows(walked, region, undefined, { visits: true })
     return digest(
-      JSON.stringify(
-        layoutModeByValue(mode).run(rows, figureRegion(spec), {
-          spec: resolvedSpecOf(spec, rows),
-        }),
-      ),
+      JSON.stringify(laid) +
+        (laid && rows ? figureSvg(walked, laid, { spec, walkRows: rows }) : ''),
     )
   }
   const inputs = await specFigureInputs(graph, source.name, spec, () =>

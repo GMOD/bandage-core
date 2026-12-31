@@ -25,6 +25,7 @@ import {
   ROW_FIELDS,
   RESOLUTIONS,
   FACET_BY,
+  ROW_ALIGNS,
   ROW_SORTS,
   SCALE_TYPES,
   SCHEMES,
@@ -829,6 +830,7 @@ const rows = shape({
   show: bool,
   kept: list(text),
   sort: oneOf(ROW_SORTS),
+  align: oneOf(ROW_ALIGNS),
   ribbons: shownPart,
   blocks: shownPart,
 })

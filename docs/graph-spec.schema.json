@@ -2197,6 +2197,10 @@
           "description": "stacks each row under the one it shares the most sequence with",
           "enum": ["shared"]
         },
+        "align": {
+          "description": "slides each row to line up what it shares with the row above, in the walk rows layout, where every bar starts at one x",
+          "enum": ["shared"]
+        },
         "ribbons": {
           "type": "object",
           "properties": {

@@ -415,9 +415,20 @@ export {
   rowsNeedingRoutes,
   sharedRowOrder,
   walkRowBlocks,
+  firstRowLinks,
   walkRowLinks,
 } from './layout/walkRowLinks'
 export type { WalkRowBlock, WalkRowLink } from './layout/walkRowLinks'
+export {
+  walkRowGuides,
+  walkRowShifts,
+  wholeRowShifts,
+} from './layout/walkRowAlign'
+export type {
+  RowsWindow,
+  WalkRowGuides,
+  WalkRowShifts,
+} from './layout/walkRowAlign'
 export {
   COLORED_BLOCKS,
   blockFill,
@@ -453,6 +464,8 @@ export {
   BAR_PX as WALK_BAR_PX,
   MAX_RIBBON_ROWS,
   ribbonPitch,
+  RIBBON_FORWARD as WALK_RIBBON_FORWARD,
+  STRIPE_PX as WALK_STRIPE_PX,
   CALL_TICK as WALK_CALL_TICK,
   DISAGREES as WALK_DISAGREES,
   GAP_PX as WALK_GAP_PX,
@@ -783,6 +796,7 @@ export {
   REFERENCE_LABEL_FIELDS,
   RESOLUTIONS,
   ROW_FIELDS,
+  ROW_ALIGNS,
   ROW_SORTS,
   SCALE_TYPES,
   SCHEMES,
