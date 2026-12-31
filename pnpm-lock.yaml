@@ -15,8 +15,8 @@ importers:
         specifier: ^1.2.1
         version: 1.2.1
       '@gmod/gfa-tabix':
-        specifier: ^14.8.0
-        version: 14.8.0
+        specifier: ^14.9.0
+        version: 14.9.0
       '@gmod/tabix':
         specifier: ^3.13.4
         version: 3.13.4
@@ -237,12 +237,15 @@ packages:
   '@gmod/bgzf-filehandle@6.8.7':
     resolution: {integrity: sha512-qcBRHr/YYBD/5YTIef80dxI98e8S9V7OrnRHcLxUrB0owPoL7nUakNmUsOhMXm+TmPg3WcTmjP1+D2qTCM9kbQ==}
 
+  '@gmod/bgzf-filehandle@6.8.8':
+    resolution: {integrity: sha512-hAoM5i0awi970D6SzyCbFdB3K29AsFHqhDNyz1N5t/Mu5FfHMhS1PXzZb2PXFyx5y7gI2q34ydpp8MDoMP70Yg==}
+
   '@gmod/gbz-base@7.4.1':
     resolution: {integrity: sha512-Le+Rpj9Jp7GAOpo05XwYFhZbsakhC6TOfaslgW7F72xm2q6Z11dwDZwZFd0S93x2bgbasvO7S3Zr1oL+QBf2SA==}
     hasBin: true
 
-  '@gmod/gfa-tabix@14.8.0':
-    resolution: {integrity: sha512-21BkYGAItA8oKsNKzbJoYq9w68p8BVMM8BOhPxzgeye/n0YzruD4hMNNBNJzKQ4rpWGBp9B/4qQ6D5QDizlstQ==}
+  '@gmod/gfa-tabix@14.9.0':
+    resolution: {integrity: sha512-0l34d2cB9c0AqSgljz/ZHSUn0d77DSTWz93hDk9PPVPIBQH4oXSExOwVhRlI7mB4Cumnl5EOxYaKyOAwq56OMQ==}
     engines: {node: '>=20'}
 
   '@gmod/gfa@1.2.1':
@@ -1471,13 +1474,18 @@ snapshots:
       generic-filehandle2: 2.7.4
       pako-esm2: 2.0.2
 
+  '@gmod/bgzf-filehandle@6.8.8':
+    dependencies:
+      generic-filehandle2: 2.7.4
+      pako-esm2: 2.0.2
+
   '@gmod/gbz-base@7.4.1':
     dependencies:
       generic-filehandle2: 2.7.4
 
-  '@gmod/gfa-tabix@14.8.0':
+  '@gmod/gfa-tabix@14.9.0':
     dependencies:
-      '@gmod/bgzf-filehandle': 6.8.7
+      '@gmod/bgzf-filehandle': 6.8.8
       '@gmod/shared-read-cache': 2.1.1
       generic-filehandle2: 2.7.4
 
