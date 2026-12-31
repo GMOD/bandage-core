@@ -85,7 +85,12 @@ import {
 } from './looseEnds'
 import { nodeJoints } from './nodeJoints'
 import { raisedSkips } from './raisedSkips'
-import { crossTicks, plainSiteStrokes, siteStrokes } from './siteMarks'
+import {
+  crossTicks,
+  plainSiteStrokes,
+  sharedLength,
+  siteStrokes,
+} from './siteMarks'
 import {
   MIN_LANE_STROKE_PX,
   SKIP_LANE_SHARE,
@@ -3635,6 +3640,7 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         })
       : plainSiteStrokes({
           groups: node.siteGroups ?? [],
+          shared: sharedLength(node),
           longest: node.length,
           segments,
           yToX,

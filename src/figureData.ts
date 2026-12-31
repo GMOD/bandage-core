@@ -1465,6 +1465,9 @@ export function figureData(
     name: graph.nodes.map(n => n.name),
     order: column('order'),
     length: column('length'),
+    // the least and the most a node a fold joined of several lengths stands for
+    leastLength: graph.nodes.map(n => n.lengthSpan?.least ?? n.length),
+    mostLength: graph.nodes.map(n => n.lengthSpan?.most ?? n.length),
     depth: column('depth'),
     haplotypes: column('haplotypes'),
     rank: column('rank'),

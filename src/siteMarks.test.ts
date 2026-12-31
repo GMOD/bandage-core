@@ -11,7 +11,12 @@ import { sizeLabelCandidates } from './graphLabels'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
-import { paleInk, plainSiteStrokes, siteStrokes } from './renderer/siteMarks'
+import {
+  paleInk,
+  plainSiteStrokes,
+  sharedLength,
+  siteStrokes,
+} from './renderer/siteMarks'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import {
   PLAIN_SITE,
@@ -223,6 +228,7 @@ test("the plain band is laid at its longest group's length, its whole width, sol
   expect(site.length).toBe(4000)
   const body = plainSiteStrokes({
     groups: site.siteGroups!,
+    shared: sharedLength(site),
     longest: site.length,
     segments: straight(site),
     yToX: 1,
@@ -245,6 +251,7 @@ test("the plain band is laid at its longest group's length, its whole width, sol
   expect(paleInk(1)).not.toBe(1)
   const one = plainSiteStrokes({
     groups: [{ length: 1000, minLength: 990, maxLength: 1010 }],
+    shared: 990,
     longest: 1000,
     segments: [
       { x: 0, y: 0 },

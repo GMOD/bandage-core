@@ -1,7 +1,8 @@
 import { polylinePointAt, polylineSlice } from '../layout/mergeRuns'
+import { minOf } from '../util/minMax'
 import { PAPER, mixAbgr, packAbgr } from './colorBits'
 
-import type { NodeSegment, SiteGroup, SiteLength } from '../types'
+import type { GraphNode, NodeSegment, SiteGroup, SiteLength } from '../types'
 import type { NodeStroke } from './types'
 
 interface Point {
@@ -55,6 +56,8 @@ export interface SiteInk extends BandLine {
 
 export interface PlainSiteInk extends BandLine {
   groups: readonly SiteGroup[]
+  // the bp of own sequence the haplotype with the least has where it has most
+  shared: number
   // full width in css px of the band
   width: number
   // pale past the shortest group where the band has several
@@ -165,15 +168,23 @@ export function siteStrokes({
       ]
 }
 
+// the least of the most own bp each haplotype through a band has there
+export const sharedLength = ({
+  alleleLengths = [],
+}: Pick<GraphNode, 'alleleLengths'>) =>
+  minOf(alleleLengths.flatMap(l => (l.longest > 0 ? [l.length] : [])))
+
 /**
  * A collapsed site as one band of its whole width along its node's polyline,
- * laid at its longest group's length: solid to its shortest group's length,
- * which every haplotype has to within the threshold, and with `lightness`
- * paler past it where it has several groups; with `ticks`, a tick at each
- * group short of its end
+ * laid at its longest group's length: solid to the length of the group
+ * `shared` falls in, which every haplotype has to within the threshold, and
+ * with `lightness` paler past it where a longer group follows; with `ticks`, a
+ * tick at each group short of its end. A haplotype that passes the site twice
+ * can have a short length and a long one, and has all of the band
  */
 export function plainSiteStrokes({
   groups,
+  shared,
   longest,
   segments,
   yToX,
@@ -183,9 +194,10 @@ export function plainSiteStrokes({
   ticks,
 }: PlainSiteInk): NodeStroke[] {
   const line = drawn(segments, yToX)
+  const common = groups.findIndex(group => group.maxLength >= shared)
   const solid =
-    lightness && groups.length > 1
-      ? Math.min(1, Math.max(0, groups[0]!.length / longest))
+    lightness && common >= 0 && common < groups.length - 1
+      ? Math.min(1, Math.max(0, groups[common]!.length / longest))
       : 1
   const stretch = (from: number, to: number, pale: boolean): NodeStroke => ({
     points: undrawn(polylineSlice(line, from, to), yToX),

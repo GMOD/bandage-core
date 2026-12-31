@@ -105,8 +105,14 @@ function assemble(
   }
 }
 
-export function passesOf(walk: Stepped, lengthOf: (id: string) => number) {
-  const again = (id: string) => (walk.passes.get(id) ?? 0) > 1
+// `joined` says that a node stands for sequences of several lengths, which a fold
+// drew as one: a walk on it twice need not have read one sequence again
+export function passesOf(
+  walk: Stepped,
+  lengthOf: (id: string) => number,
+  joined: (id: string) => boolean = () => false,
+) {
+  const again = (id: string) => (walk.passes.get(id) ?? 0) > 1 && !joined(id)
   const placed = walk.routeSteps.map(piece =>
     piece.map(step => ({ ...step, within: -1 })),
   )
@@ -155,8 +161,9 @@ export function walkPassesOf(
   walk: Stepped,
   lengthOf: (id: string) => number,
   spans: readonly PassSpan[] | undefined,
+  joined?: (id: string) => boolean,
 ) {
-  const found = passesOf(walk, lengthOf)
+  const found = passesOf(walk, lengthOf, joined)
   return found.passes.length === 0 && spans?.length
     ? statedPasses(walk, lengthOf, spans)
     : found

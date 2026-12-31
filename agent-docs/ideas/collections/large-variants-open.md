@@ -8,8 +8,9 @@ description:
 # Large structural variants: what is open
 
 27 loci of the HPRC 2.1 walk file were drawn with `bandage-figure`, folded at
-`auto`, 1,400 px wide. Two faults were fixed then: lengths of one junction were
-a loop each, and the reference dipped toward a common insertion.
+`auto`, 1,400 px wide. Fixed then: lengths of one junction were a loop each, the
+reference dipped toward a common insertion, and `bandage-figure` ran out of
+memory on the largest.
 
 ## Variants whose breakpoints differ by a few kb are drawn one by one
 
@@ -26,16 +27,25 @@ a loop each, and the reference dipped toward a common insertion.
 - LPA's KIV-2 is another matter: its loops start a 5.5 kb repeat unit apart,
   over the threshold
 
-## bandage-figure runs out of memory on large windows
+## A change in pieces is one change in graph-fold and none in jb2hubs' rows
 
-- chr6:32.4-32.8 Mb and chr8:6.9-12.7 Mb end in "JavaScript heap out of memory".
-  With a 24 GB heap the first draws in 89 s, and the second had not finished in
-  280 s
-- It reads every step of every walk, then folds most of them away. Reading and
-  folding were most of the time in the three windows profiled, not layout
-- A figure folded to threads could read runs (`getRunsForRange`,
-  `foldThreadRuns`), as jb2hubs does where a cut is refused. What the key says
-  of hidden variants, and `sites`, have to be checked against a cut's first
+- graph-fold's `joinPieces` draws an insertion or a deletion that the graph
+  splits into pieces, each under the fold's threshold, as one change. It is off
+  (`JOINS`), since jb2hubs' rows and its check go by gfa-tabix's
+  `joinDepartures`, which jb2hubs holds a copy of
+- With it on, 10 of 339 HPRC windows of that check fail beside AMY1: the graph
+  draws a change of 1 to 1.9 kb where a row says "No change of 1 kb or more", as
+  for 111 haplotypes at chr6:32,667,886 and 127 at chr22:17,876,721. The others
+  are in chr2:240.6, chr8:38.5, chr10:133.4, chr12:130.0 and 133.0, chr19:2.7,
+  chr22:45.1 and chrX:149.9 Mb
+- One rule should serve both, in a package both take. Which of the two is right
+  at those windows was not looked into
+
+## A loop does not say how many haplotypes have it
+
+A reader who had not seen the drawings took this for the worst obstacle at AMY1,
+SMN and 17q12: width says it, and nearly every loop looks as thin as the next.
+`labels.shares.show` writes a share, and is off by default.
 
 ## A long junction that turns strand hangs far below the drawing
 

@@ -216,7 +216,7 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 | `arrows` | `panel`, `mark`, `edge`, `walk`, `lane`, `node`, `against`, `x`, `y`, `angle`, `length`, `halfWidth`, `chevronPx`, `color`, `alpha`, `lifted`, `halo` |
 | `tips` | `panel`, `node`, `mark`, `x`, `y`, `angle`, `back`, `side`, `width`, `color`, `alpha`, `lifted` |
 | `sites` | `site`, `refName`, `start`, `end`, `bp`, `x`, `y`, `count`, `total`, `nodes`, `links`, `laneNodes`, `laneLinks` |
-| `nodeInfo` | `node`, `name`, `order`, `length`, `depth`, `haplotypes`, `rank`, `position`, `frequency`, `walk`, `sample`, `haplotype`, `lifted`, `backbone`, `referenceVisits` |
+| `nodeInfo` | `node`, `name`, `order`, `length`, `leastLength`, `mostLength`, `depth`, `haplotypes`, `rank`, `position`, `frequency`, `walk`, `sample`, `haplotype`, `lifted`, `backbone`, `referenceVisits` |
 | `rowLabels` | `label`, `y` |
 <!-- prettier-ignore-end -->
 <!-- end generated: tables -->

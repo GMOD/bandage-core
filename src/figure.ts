@@ -74,6 +74,7 @@ import {
 } from './renderer/laneHeads'
 import { svgCanvas } from './renderer/svgCanvas'
 import { THREAD_PX } from './renderer/walkLanes'
+import { shownWalkLabels } from './shownWalk'
 import { drawTubeMap, tubeMapPicture } from './tubeMap/draw'
 import { tubeMapFrame } from './tubeMap/frame'
 import { svgPath } from './util/geometry'
@@ -1138,10 +1139,11 @@ export function figureSvg(
   const bars = facets
     ? []
     : passBars(lift, strip && drawsNodes ? strip.rows : undefined)
+  const shown = shownWalkLabels(lift?.walks ?? [], labelOf)
   for (const bar of bars) {
     parts.push(
       `<svg y="${height}" width="${width}" height="${PASS_BAR_HEIGHT}">${serializeEl(
-        passBarTree(bar, labelOf(bar.walk), width),
+        passBarTree(bar, shown.get(bar.walk) ?? labelOf(bar.walk), width),
       )}</svg>`,
     )
     height += PASS_BAR_HEIGHT
