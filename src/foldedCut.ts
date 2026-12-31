@@ -141,7 +141,7 @@ export function foldedCut(
       : undefined
   const folded = walked
     ? threaded?.folded
-      ? withSkipsOver(threaded.graph, graph, foldBelowBp)
+      ? withSkipsOver(threaded.graph, graph, foldBelowBp, referenceGaps)
       : graph
     : (variants?.graph ?? graph)
   return {

@@ -20,7 +20,7 @@ function gapBp(gaps: ReferenceGaps, start: number, end: number) {
 // nothing of what it lacks, by the rule of `gfa-to-tabix fold --drop-n-skips`: at
 // least half of it is N, so how long it is isn't known, or the bases that are known
 // come to less than the fold draws
-function saysNothing(
+export function saysNothing(
   gaps: ReferenceGaps,
   start: number,
   end: number,

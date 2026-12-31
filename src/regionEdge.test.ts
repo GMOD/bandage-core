@@ -5,6 +5,7 @@ import { hostedTables } from '../test_data/hosted/hostedTables'
 import { isBackbone } from './anchoredNodes'
 import { deletionEdges } from './deletionEdges'
 import { figureData, laidOutGraph } from './figureData'
+import { foldedCut } from './foldedCut'
 import { nodeHaplotypes } from './nodeWidths'
 import { loadGraph } from './pipeline'
 import { cutAtRegion, withSkipsOver } from './regionEdge'
@@ -12,6 +13,7 @@ import { departure, toyTables } from './threadFoldGaps.fixture'
 import { maxOf, minOf } from './util/minMax'
 import { walkHighlight } from './walkHighlight'
 
+import type { Departure } from './gfa/departures'
 import type { GfaTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { Graph } from './types'
@@ -238,6 +240,7 @@ const row = [
 const toy = (...lines: string[]) =>
   loadGraph([...row, ...lines].join('\n'), 't')
 const names = (graph: Graph) => graph.nodes.map(n => n.name)
+type Region = Parameters<typeof cutAtRegion>[1] & {}
 
 test('nothing past the region, and the graph is handed back as it was', () => {
   const graph = toy()
@@ -322,12 +325,19 @@ test('a turn, or a jump back, that leads past the edge keeps the end it leads to
   expect(names(back)).toContain('e')
 })
 
-// chr14:105,862,994-106,421,710 of the human graph is so, with 324 bp of its own
-test.each([
-  ['a link', [l('a', 'e')]],
-  ['one piece', [s('x', 0, 300, 1), l('a', 'x'), l('x', 'e')]],
+// A way from a place on the reference before the region to one after it, in a
+// graph with no walks. Only a link is a skip over all of the region: nothing
+// says of a piece off the reference whether it is sequence or a gap in an
+// assembly, nor that any haplotype takes two pieces one after the other. At
+// dog chr14:2,047,732 a piece of 119 bp, 100 of them N and none of them in the
+// graph, stood over "skips 592 kb", and at rice chr11:28,982,169 one of 103 kb
+// over "skips 99.9 kb"
+const WAYS: [string, number, string[]][] = [
+  ['a link', 0, [l('a', 'e')]],
+  ['one piece', 300, [s('x', 0, 300, 1), l('a', 'x'), l('x', 'e')]],
   [
     'two pieces, one read backwards',
+    500,
     [
       s('x', 0, 300, 1),
       s('y', 0, 200, 2),
@@ -336,53 +346,37 @@ test.each([
       l('y', 'e', '-+'),
     ],
   ],
-])(
-  'a skip over all of the region, by %s, runs over all of the drawing',
-  (_, lines) => {
-    const graph = loadGraph([row, lines].flat().join('\n'), 't')
-    for (const region of [
-      { start: 1500, end: 3500 },
-      { start: 1000, end: 4000 },
-    ]) {
-      const over = cutAtRegion(graph, region).nodes.filter(
-        n => n.continuesPastRead === 'both',
-      )
-      expect(over.map(n => n.replaces)).toEqual([{ start: 1000, end: 4000 }])
-    }
-  },
-)
+]
+const oversOf = (graph: Graph, region: Region, smallBp?: number) =>
+  cutAtRegion(graph, region, smallBp === undefined ? {} : { smallBp })
+    .nodes.filter(n => n.continuesPastRead === 'both' && n.replaces)
+    .map(n => n.replaces)
+const REGIONS = [
+  { start: 1500, end: 3500 },
+  { start: 1000, end: 4000 },
+]
 
-// At rice chr11:28,982,169 a way with 103 kb of its own stood over "skips
-// 99.9 kb": sequence as long as what it stands over replaces that stretch
-// rather than skipping it, and is drawn as the allele it is
-test.each([
-  ['half of it', 1500],
-  ['all of it', 3000],
-  ['more than it', 4000],
-])(
-  'a way carrying %s over all of the region is no skip, and is kept',
-  (_, own) => {
-    const graph = loadGraph(
-      [row, [s('x', 0, own, 1), l('a', 'x'), l('x', 'e')]].flat().join('\n'),
-      't',
-    )
-    const cut = cutAtRegion(graph, { start: 1000, end: 4000 })
-    expect(cut.nodes.filter(n => n.length === 0 && n.replaces)).toEqual([])
-    expect(names(cut)).toContain('x')
-  },
-)
-
-// a way under half of it is the skip it is, whichever way round it is read
-test('a way carrying less than half of the region is the skip it leaves', () => {
-  const graph = loadGraph(
-    [row, [s('x', 0, 1499, 1), l('a', 'x'), l('x', 'e')]].flat().join('\n'),
-    't',
-  )
-  const over = cutAtRegion(graph, { start: 1000, end: 4000 }).nodes.filter(
-    n => n.length === 0 && n.replaces,
-  )
-  expect(over.map(n => n.replaces)).toEqual([{ start: 1000, end: 4000 }])
+test('a link over all of the region is a skip that runs over all of the drawing, folded or not', () => {
+  const graph = loadGraph([row, WAYS[0]![2]].flat().join('\n'), 't')
+  for (const region of REGIONS) {
+    expect(oversOf(graph, region)).toEqual([{ start: 1000, end: 4000 }])
+    expect(oversOf(graph, region, 1000)).toEqual([{ start: 1000, end: 4000 }])
+  }
 })
+
+test.each(WAYS.slice(1))(
+  'a way over all of the region by %s with %s bp of its own is no skip, whatever is folded',
+  (_, own, lines) => {
+    const graph = loadGraph([row, lines].flat().join('\n'), 't')
+    for (const region of REGIONS) {
+      for (const smallBp of [undefined, 1, own, own + 1, 10_000]) {
+        expect(oversOf(graph, region, smallBp)).toEqual([])
+      }
+    }
+    // with its feet on the very edge it is kept, as the allele it is
+    expect(names(cutAtRegion(graph, REGIONS[1]))).toContain('x')
+  },
+)
 
 test('an allele that meets the reference inside the region, or past one edge of it alone, is no skip over it', () => {
   for (const [from, to] of [
@@ -399,38 +393,211 @@ test('an allele that meets the reference inside the region, or past one edge of 
 })
 
 // A haplotype the cut holds no step of between two places on the reference is
-// drawn as skipping all of it, which at human chr21:15,360,271 stood over
-// "skips 1.27 Mb" where HG00253#2's own sequence there is all missing from the
-// graph: what the graph lacks is not known to be skipped
-test.each([
-  ['carries under half of it, the graph holding that', 2000, 0, 1],
-  ['carries half of it', 3000, 0, 0],
-  ['carries all of it', 6000, 0, 0],
-  ['carries sequence the graph lacks', 6000, 6000, 0],
+// drawn as skipping all of it where the walk file states a skip and nothing
+// more: a jump forward, all of its own sequence in the graph, and that sequence
+// what the fold leaves out. At human chr21:15,360,271 HG00253#2 stood over
+// "skips 1.27 Mb", all of it sequence the graph lacks, which is not known to be
+// skipped
+const RECORDS: Parameters<typeof toyTables>[1] = [
+  ['ref#0#chr', 0, 6000, 'a b c d e f'],
+  ['h2#1#ctg1', 0, 6000, 'a b c d e f'],
+]
+const over = (
+  stated: Partial<Departure>[],
+  belowBp: number,
+  gaps: [number, number][] = [],
+) => {
+  const tables = toyTables(
+    ['a', 'b', 'c', 'd', 'e', 'f'],
+    RECORDS,
+    stated.map(o =>
+      departure({
+        name: 'h1#1#ctg1',
+        hapStart: 1000,
+        ownBp: 0,
+        missingBp: 0,
+        leavePos: 0,
+        rejoinPos: 6000,
+        ...o,
+      }),
+    ),
+  )
+  const graph = loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' })
+  return withSkipsOver(graph, graph, belowBp, gaps)
+    .nodes.filter(n => n.length === 0 && n.replaces)
+    .map(n => [n.replaces, n.depth, n.walkedBy])
+}
+const SKIPPED = [[{ start: 0, end: 6000 }, 1, ['h1#1']]]
+
+test.each<[string, Partial<Departure>, number, boolean]>([
+  ['carries nothing of its own, nothing folded', {}, 0, true],
+  ['carries a base of its own, nothing folded', { ownBp: 1 }, 0, false],
+  ['carries less than the fold draws', { ownBp: 99 }, 100, true],
+  ['carries as much as the fold draws', { ownBp: 100 }, 100, false],
+  ['carries as much as it stands over', { ownBp: 6000 }, 100, false],
+  [
+    'carries little, some of it sequence the graph lacks',
+    { ownBp: 50, missingBp: 20 },
+    100,
+    false,
+  ],
+  [
+    'carries only sequence the graph lacks',
+    { ownBp: 6000, missingBp: 6000 },
+    100,
+    false,
+  ],
+  ['comes back turned round', { rejoinReversed: true }, 100, false],
+  ['jumps back', { leavePos: 6000, rejoinPos: 0 }, 100, false],
+  ['leaves inside the region', { leavePos: 1000 }, 100, false],
+  ['comes back inside the region', { rejoinPos: 5000 }, 100, false],
+  ['has steps in the cut', { name: 'h2#1#ctg1' }, 100, false],
+  ['skips as much as the fold draws', {}, 6000, true],
+  ['skips less than the fold draws', {}, 6001, false],
 ])(
   'a haplotype that %s is drawn as skipping all of the region, or not',
-  (_, ownBp, missingBp, skips) => {
-    const tables = toyTables(
-      ['a', 'b', 'c', 'd', 'e', 'f'],
-      [
-        ['ref#0#chr', 0, 6000, 'a b c d e f'],
-        ['h2#1#ctg1', 0, 6000, 'a b c d e f'],
-      ],
-      [
-        departure({
-          name: 'h1#1#ctg1',
-          hapStart: 1000,
-          ownBp,
-          missingBp,
-          leavePos: 0,
-          rejoinPos: 6000,
-        }),
-      ],
-    )
+  (_, stated, belowBp, skips) => {
+    expect(over([stated], belowBp)).toEqual(skips ? SKIPPED : [])
+  },
+)
+
+// AMY1's line said 382 haplotypes, which were 247 of them counted once for
+// each contig that takes the skip
+test('a haplotype that skips all of the region by two of its contigs is counted once', () => {
+  expect(over([{}, { name: 'h1#1#ctg2' }, { name: 'h3#2#ctg1' }], 100)).toEqual(
+    [[{ start: 0, end: 6000 }, 2, ['h1#1', 'h3#2']]],
+  )
+  // and once where two skips a fold draws as one are merged
+  expect(
+    over(
+      [{}, { name: 'h1#1#ctg2', leavePos: -50 }, { name: 'h3#2#ctg1' }],
+      100,
+    ),
+  ).toEqual([[{ start: 0, end: 6000 }, 2, ['h1#1', 'h3#2']]])
+})
+
+// Where the reference is N nothing is said of who lacks it, as a fold draws a
+// walk over a gap in the reference on it: at human chr1:223,558,935 463
+// haplotypes stood over "skips 50 kb", all of it N in GRCh38
+test.each<[string, [number, number][], boolean]>([
+  ['no N', [], true],
+  ['N for under half of it', [[1000, 3999]], true],
+  ['N for half of it', [[1000, 4000]], false],
+  ['N for all of it', [[0, 6000]], false],
+])(
+  'a skip over all of the region, of reference with %s, is drawn or not',
+  (_, gaps, skips) => {
+    expect(over([{}], 100, gaps)).toEqual(skips ? SKIPPED : [])
+  },
+)
+
+test('a fold of a cut is given the runs of N its skips over all of the region are held to', () => {
+  const tables = toyTables(['a', 'b', 'c', 'd', 'e', 'f'], RECORDS, [
+    departure({
+      name: 'h1#1#ctg1',
+      hapStart: 1000,
+      ownBp: 0,
+      missingBp: 0,
+      leavePos: 0,
+      rejoinPos: 6000,
+    }),
+  ])
+  const graph = loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' })
+  const overs = (referenceGaps: [number, number][]) => {
+    const cut = foldedCut(graph, 100, { referenceGaps })
+    expect(cut.foldedBelowBp).toBe(100)
+    return cut.graph.nodes.filter(n => n.replaces).map(n => n.replaces)
+  }
+  expect(overs([])).toEqual([{ start: 0, end: 6000 }])
+  expect(overs([[0, 6000]])).toEqual([])
+})
+
+// The same rule for a skip with one foot in the region, where nothing is
+// folded: h1 steps a and b and leaves at 2,000 for a place past all that was
+// read. A drawing that leaves out what is too small to show (smallBp) is no
+// fold, and shows each step the cut holds
+const pastEnd = (o: Partial<Departure>, ownSteps = 0) => {
+  const tables = toyTables(
+    ['a', 'b', 'c', 'd', 'e', 'f', 'x'],
+    [...RECORDS, ['h1#1#ctg1', 0, 2000, 'a b']],
+    [
+      departure({
+        name: 'h1#1#ctg1',
+        hapStart: 2000,
+        ownBp: 0,
+        missingBp: 0,
+        leavePos: 2000,
+        rejoinPos: 9000,
+        ...o,
+      }),
+    ],
+    { x: 0 },
+  )
+  tables.nodes.ranks[6] = 1
+  const graph = loadGraph(
+    {
+      ...tables,
+      departures: {
+        ...tables.departures,
+        offsets: Int32Array.from([0, ownSteps]),
+        steps: Int32Array.from({ length: ownSteps }, () => 6),
+        reversed: new Uint8Array(ownSteps),
+      },
+    },
+    'cut',
+    { referencePath: 'ref#0#chr' },
+  )
+  return [undefined, 500].map(smallBp =>
+    cutAtRegion(graph, undefined, { smallBp })
+      .nodes.filter(n => n.length === 0 && n.replaces)
+      .map(n => [n.replaces, n.continuesPastRead]),
+  )
+}
+const PAST = [[{ start: 2000, end: 9000 }, 'end']]
+
+test.each<[string, Partial<Departure>, number, boolean]>([
+  ['carries nothing of its own', {}, 0, true],
+  ['carries sequence of its own too small to show', { ownBp: 300 }, 0, false],
+  [
+    'carries sequence the graph lacks',
+    { ownBp: 300, missingBp: 300 },
+    0,
+    false,
+  ],
+  ['comes back turned round', { rejoinReversed: true }, 0, false],
+  ['has a step of its own in the cut, of no bp', {}, 1, false],
+])(
+  'a haplotype that leaves the region by its end and %s is drawn as skipping past it, or not',
+  (_, stated, ownSteps, skips) => {
+    expect(pastEnd(stated, ownSteps)).toEqual(skips ? [PAST, PAST] : [[], []])
+  },
+)
+
+// and for a skip over all of it: h1 has no step in the cut
+test.each<[string, Partial<Departure>, boolean]>([
+  ['carries nothing of its own', {}, true],
+  ['carries sequence of its own too small to show', { ownBp: 300 }, false],
+])(
+  'with nothing folded, a haplotype that %s is drawn as skipping all of the region, or not',
+  (_, stated, skips) => {
+    const tables = toyTables(['a', 'b', 'c', 'd', 'e', 'f'], RECORDS, [
+      departure({
+        name: 'h1#1#ctg1',
+        hapStart: 1000,
+        ownBp: 0,
+        missingBp: 0,
+        leavePos: -1000,
+        rejoinPos: 7000,
+        ...stated,
+      }),
+    ])
     const graph = loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' })
-    const over = withSkipsOver(graph, graph, 100).nodes.filter(
-      n => n.length === 0 && n.replaces,
-    )
-    expect(over.length).toBe(skips)
+    for (const smallBp of [undefined, 500]) {
+      expect(
+        cutAtRegion(graph, undefined, { smallBp })
+          .nodes.filter(n => n.length === 0 && n.replaces)
+          .map(n => [n.replaces, n.depth, n.walkedBy]),
+      ).toEqual(skips ? [[{ start: -1000, end: 7000 }, 1, ['h1#1']]] : [])
+    }
   },
 )

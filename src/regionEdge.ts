@@ -9,6 +9,7 @@ import { departureAt, departureKind } from './gfa/departures'
 import { haplotypeOf } from './nodeWidths'
 import { panSNContig, panSNHaplotype } from './pansn'
 import { isReferenceWalk, pathOrigin, pathWalk } from './pathAnchoring'
+import { saysNothing } from './referenceGaps'
 import { stepVisits } from './stepVisits'
 import {
   backwardsReaders,
@@ -19,7 +20,9 @@ import { ownStrand, strandSides } from './util/geometry'
 import { addTo, pushAll, pushTo } from './util/groups'
 
 import type { AnchoredNode } from './anchoredNodes'
+import type { Departure } from './gfa/departures'
 import type { DepartureTable } from './gfa/graphTables'
+import type { ReferenceGaps } from './referenceGaps'
 import type { Graph, GraphEdge, GraphNode, GraphPath } from './types'
 
 interface Span {
@@ -125,97 +128,43 @@ const skipOver = ({ start, end, passes, haplotypes }: SkipOver): GraphNode => ({
   ...(haplotypes.length > 0 ? { walkedBy: haplotypes } : {}),
 })
 
-// With no walks to state them, the skips over all of `span` that carry sequence
-// of their own: each way through what is off the reference that leaves it before
-// the span, reading as it does, and comes back to it after. No one link of it
-// passes over the span, and with both its feet undrawn it was left out whole, as
-// 324 bp in place of 559 kb at human chr14:105.86 Mb
-//
-// Only a way that carries less than half of what it stands over is a skip, the
-// rule gfa-to-tabix's own skips hold: a way with as much sequence of its own as
-// the reference it leaves out replaces that stretch rather than skipping it, and
-// is drawn as the allele it is. At rice chr11:28.98 Mb a way with 103 kb of its
-// own stood over "skips 99.9 kb"
-function allelesOver(graph: Graph, refName: string, span: Span) {
-  const byId = new Map(graph.nodes.map(node => [node.id, node]))
-  const step = (id: string, strand: Strand) => `${id} ${strand}`
-  const onward = new Map<string, { id: string; strand: Strand }[]>()
-  for (const { from, to, ...edge } of graph.edges) {
-    const a = edge.fromStrand ?? ownStrand(from)
-    const b = edge.toStrand ?? ownStrand(to)
-    pushTo(onward, step(from, a), { id: to, strand: b })
-    pushTo(onward, step(to, flip(b)), { id: from, strand: flip(a) })
-  }
-  const nextOf = (id: string, strand: Strand) =>
-    (onward.get(step(id, strand)) ?? []).flatMap(next => {
-      const node = byId.get(next.id)
-      return node ? [{ ...next, node }] : []
-    })
-  const skips: { start: number; end: number; alleles: Set<string> }[] = []
-  for (const left of graph.nodes) {
-    if (!isBackbone(left) || left.stable.refName !== refName) {
-      continue
-    }
-    const along = STRANDS.find(strand => readsAsReference(left, strand))!
-    const start = footBp(left, along, true)
-    if (start > span.start) {
-      continue
-    }
-    // the least own sequence any way here carries to each step it reaches, and
-    // so to each place it comes back to the reference
-    const queue = nextOf(left.id, along).filter(n => !isBackbone(n.node))
-    const ownTo = new Map<string, number>()
-    for (const n of queue) {
-      const key = step(n.id, n.strand)
-      ownTo.set(key, Math.min(ownTo.get(key) ?? Infinity, n.node.length))
-    }
-    const ends = new Map<number, number>()
-    for (let at = queue.pop(); at; at = queue.pop()) {
-      const own = ownTo.get(step(at.id, at.strand))!
-      for (const next of nextOf(at.id, at.strand)) {
-        const key = step(next.id, next.strand)
-        if (!isBackbone(next.node)) {
-          const through = own + next.node.length
-          if (through < (ownTo.get(key) ?? Infinity)) {
-            ownTo.set(key, through)
-            queue.push(next)
-          }
-        } else if (
-          next.node.stable.refName === refName &&
-          readsAsReference(next.node, next.strand)
-        ) {
-          const end = footBp(next.node, next.strand, false)
-          ends.set(end, Math.min(ends.get(end) ?? Infinity, own))
-        }
-      }
-    }
-    for (const [end, own] of ends) {
-      if (end >= span.end && 2 * own < end - start) {
-        // the nodes a way under half the stretch can run through
-        const alleles = new Set(
-          [...ownTo]
-            .filter(([, through]) => 2 * through < end - start)
-            .map(([key]) => key.split(' ')[0]!),
-        )
-        skips.push({ start, end, alleles })
-      }
-    }
-  }
-  return skips
+// Whether a haplotype's own sequence between two places on the reference is
+// what a fold under `belowBp` leaves out: none, or less than it draws. With both
+// places in view, a fold to threads draws such a walk as the skip from one to
+// the other, and one carrying `belowBp` or more as the allele it is. With
+// nothing folded, only a walk with no sequence of its own between them skips
+const leftOut = (ownBp: number, belowBp: number) =>
+  ownBp === 0 || ownBp < belowBp
+
+// A departure that is a skip and nothing more, as a walk file states it: a jump
+// forward over reference, by a haplotype whose own sequence between its ends
+// is what a fold under `belowBp` leaves out (leftOut), all of it sequence the
+// graph holds. What the graph lacks is not known to be skipped, a gap in the
+// assembly standing for what is not known: at human chr21:15.36 Mb HG00253#2
+// stood over "skips 1.27 Mb", all of it sequence the graph does not hold
+const skipsOnly = (d: Departure, belowBp: number) =>
+  departureKind(d) === 'forward' && !d.missingBp && leftOut(d.ownBp, belowBp)
+
+// A skip over all that is drawn, by the haplotypes a walk file says take it
+interface StatedOver extends Span {
+  haplotypes: Set<string>
 }
 
-const STRANDS = ['+', '-'] as const
-type Strand = (typeof STRANDS)[number]
-const flip = (strand: Strand): Strand => (strand === '+' ? '-' : '+')
-
-// The skips over all of `span` a walk-file cut states, by their feet: of
-// haplotypes the cut holds no step of, as one that reads any of it lacks less,
-// whose own sequence between its ends the graph holds, a gap in the assembly
-// standing for what is not known rather than for what is skipped, and which
-// carries less than half of what it stands over
-function statedOver(graph: Graph, refName: string, span: Span) {
+// The skips over all of `span` a walk-file cut states (skipsOnly), by their
+// feet, each with the haplotypes that take it: those the cut holds no step of,
+// as one that reads any of it lacks less. A fold under `belowBp` draws no skip
+// shorter than that, and none of reference that is N for half of it or more,
+// `gaps`, of which nothing is said (saysNothing): at human chr1:223.56 Mb 463
+// haplotypes stood over "skips 50 kb", all of it N in GRCh38
+function statedOver(
+  graph: Graph,
+  refName: string,
+  span: Span,
+  belowBp = 0,
+  gaps: ReferenceGaps = [],
+) {
   const table = graph.departures
-  const skips = new Map<string, SkipOver>()
+  const skips = new Map<string, StatedOver>()
   if (table && graph.nodes.find(isBackbone)?.stable.refName === refName) {
     const read = new Set(
       (graph.paths ?? [])
@@ -228,23 +177,17 @@ function statedOver(graph: Graph, refName: string, span: Span) {
       const start = Math.min(d.leavePos, d.rejoinPos)
       const end = Math.max(d.leavePos, d.rejoinPos)
       if (
-        departureKind(d) === 'forward' &&
+        skipsOnly(d, belowBp) &&
         start <= span.start &&
         end >= span.end &&
+        end - start >= belowBp &&
         !read.has(haplotype) &&
-        // what the graph lacks of its own sequence is not known to be skipped,
-        // by the rule statedSkips holds a skip past the edge to: at human
-        // chr21:15.36 Mb HG00253#2 stood over "skips 1.27 Mb", all of it
-        // sequence the graph does not hold
-        !d.missingBp &&
-        // and one that carries half of what it stands over replaces the
-        // stretch rather than skipping it, as allelesOver holds a way to
-        2 * d.ownBp < end - start
+        !saysNothing(gaps, start, end, d.ownBp, belowBp)
       ) {
         const key = exitId({ start, end })
-        const held = skips.get(key) ?? { start, end, passes: 0, haplotypes: [] }
-        held.passes++
-        held.haplotypes.push(haplotype)
+        const held = skips.get(key) ?? { start, end, haplotypes: new Set() }
+        // a haplotype that takes it by two of its contigs is one haplotype
+        held.haplotypes.add(haplotype)
         skips.set(key, held)
       }
     })
@@ -256,13 +199,22 @@ function statedOver(graph: Graph, refName: string, span: Span) {
  * `drawn`, a fold to threads of `read`, with the skips over all of it, which no
  * thread takes: a haplotype that has none of the cut has no walk in it. Those
  * whose ends lie within `belowBp`, the fold's threshold, are one, as they are
- * wherever a fold draws them, with the ends most haplotypes have
+ * wherever a fold draws them, with the ends most haplotypes have. `gaps` are
+ * the runs of N in the reference, which the fold was given
  */
-export function withSkipsOver(drawn: Graph, read: Graph, belowBp: number) {
-  const merged: SkipOver[] = []
+export function withSkipsOver(
+  drawn: Graph,
+  read: Graph,
+  belowBp: number,
+  gaps: ReferenceGaps = [],
+) {
+  const merged: StatedOver[] = []
   for (const [refName, span] of drawnSpans(read, undefined)) {
-    for (const skip of statedOver(read, refName, span).toSorted(
-      (a, b) => b.passes - a.passes || a.start - b.start || a.end - b.end,
+    for (const skip of statedOver(read, refName, span, belowBp, gaps).toSorted(
+      (a, b) =>
+        b.haplotypes.size - a.haplotypes.size ||
+        a.start - b.start ||
+        a.end - b.end,
     )) {
       const same = merged.find(
         m =>
@@ -270,23 +222,37 @@ export function withSkipsOver(drawn: Graph, read: Graph, belowBp: number) {
           Math.abs(m.end - skip.end) < belowBp,
       )
       if (same) {
-        same.passes += skip.passes
-        pushAll(same.haplotypes, skip.haplotypes)
+        for (const haplotype of skip.haplotypes) {
+          same.haplotypes.add(haplotype)
+        }
       } else {
         merged.push(skip)
       }
     }
   }
   return merged.length > 0
-    ? { ...drawn, nodes: [...drawn.nodes, ...merged.map(skipOver)] }
+    ? {
+        ...drawn,
+        nodes: [
+          ...drawn.nodes,
+          ...merged.map(({ haplotypes, ...ends }) =>
+            skipOver({
+              ...ends,
+              passes: haplotypes.size,
+              haplotypes: [...haplotypes],
+            }),
+          ),
+        ],
+      }
     : drawn
 }
 
 // whether a place on the reference is past the edge, or clear of it inside
 type Where = (refName: string, bp: number) => boolean
 
-// The skips a walk-file cut states whose other foot was not read, by their
-// feet: no link of the graph is one
+// The skips a walk-file cut states (skipsOnly) whose other foot was not read,
+// by their feet, the cut holding no step of their own: no link of the graph is
+// one. The cut is drawn with nothing folded
 function statedSkips(
   graph: Graph,
   inside: Where,
@@ -301,7 +267,7 @@ function statedSkips(
   table.names.forEach((name, k) => {
     const d = departureAt(table, k)
     const ownSteps = table.offsets[k + 1]! - table.offsets[k]!
-    if (departureKind(d) === 'forward' && ownSteps === 0 && !d.missingBp) {
+    if (skipsOnly(d, 0) && ownSteps === 0) {
       const span = {
         start: Math.min(d.leavePos, d.rejoinPos),
         end: Math.max(d.leavePos, d.rejoinPos),
@@ -520,10 +486,8 @@ export function cutAtRegion(
   statedSkips(graph, inside, out, (refName, span, inner, walk) => {
     addSkip(refName, span, inner, [walk], 1)
   })
-  // the alleles drawn as the skips they are, and those of a skip over it all,
-  // which may also meet the reference inside
+  // the alleles drawn as the skips they are
   const left = new Set<string>()
-  const overs = new Set<string>()
   const over = new Map<string, SkipOver>()
   const addOver: AddOver = (span, passes, haplotypes) => {
     const key = exitId(span)
@@ -532,17 +496,10 @@ export function cutAtRegion(
     pushAll(held.haplotypes, haplotypes)
     over.set(key, held)
   }
+  // with nothing folded, as a cut with walks is drawn here
   for (const [refName, span] of spans) {
-    for (const skip of statedOver(graph, refName, span)) {
-      addOver(skip, skip.passes, skip.haplotypes)
-    }
-    if (!graph.paths?.length) {
-      for (const { start, end, alleles } of allelesOver(graph, refName, span)) {
-        addOver({ start, end }, 1, [])
-        for (const allele of alleles) {
-          overs.add(allele)
-        }
-      }
+    for (const { haplotypes, ...ends } of statedOver(graph, refName, span)) {
+      addOver(ends, haplotypes.size, [...haplotypes])
     }
   }
   if (!across && skips.size === 0 && over.size === 0) {
@@ -575,13 +532,6 @@ export function cutAtRegion(
   const kept = keptNodes(graph, past, stubs, inside, out)
   for (const allele of left) {
     kept.delete(allele)
-  }
-  // with a foot on the very edge it is neither past it nor clear of it inside
-  const metInside = keptInside(graph, overs, inside)
-  for (const allele of overs) {
-    if (!metInside.has(allele)) {
-      kept.delete(allele)
-    }
   }
   const turned = turnsStated(graph, turnedOut)
   const opened = [...skips.values()].map(skip =>
@@ -674,43 +624,6 @@ export function cutAtRegion(
         }
       : {}),
   }
-}
-
-// Those of some alleles that meet the reference clear of the edge inside, and
-// those joined to them
-function keptInside(graph: Graph, alleles: ReadonlySet<string>, inside: Where) {
-  const byId = new Map(graph.nodes.map(node => [node.id, node]))
-  const near = new Map<string, string[]>()
-  const met = new Set<string>()
-  if (alleles.size > 0) {
-    for (const { from: a, to: b, fromStrand, toStrand } of graph.edges) {
-      for (const [allele, other, strand, leaving] of [
-        [a, b, toStrand, false],
-        [b, a, fromStrand, true],
-      ] as const) {
-        const node = byId.get(other)
-        if (alleles.has(allele) && node) {
-          if (!isBackbone(node)) {
-            pushTo(near, allele, other)
-          } else if (
-            inside(node.stable.refName, footBp(node, strand, leaving))
-          ) {
-            met.add(allele)
-          }
-        }
-      }
-    }
-  }
-  const queue = [...met]
-  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
-    for (const next of near.get(id) ?? []) {
-      if (alleles.has(next) && !met.has(next)) {
-        met.add(next)
-        queue.push(next)
-      }
-    }
-  }
-  return met
 }
 
 // Each allele of one node under a size, with one link to the reference inside
