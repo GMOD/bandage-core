@@ -57,12 +57,13 @@ import type {
 // (graphLabels.ts), and `threadEvents` hands a host what the fold kept there,
 // as data and in words.
 
-// What graph-fold joins by default that this package does not yet: a change the
-// graph breaks into pieces, each under the threshold, and the lengths of a
-// junction. jb2hubs' rows beside the graph join departures by another rule, so
-// a thread lit for "No change of 1 kb or more" would draw one, and AMY1 would
-// be drawn there with changes its check cannot place
-export const JOINS = { joinPieces: false, clusterJunctions: false } as const
+// What graph-fold joins. Sequence that walks have between the same two places on
+// the reference, at lengths near each other, is one node: at AMY1 55 lengths from
+// 75 to 77.9 kb, none on more than 13 haplotypes, were a loop each. A change the
+// graph breaks into pieces, each under the threshold, stays apart: jb2hubs' rows
+// beside the graph join departures by another rule, so a thread lit for "No
+// change of 1 kb or more" would draw one
+export const JOINS = { joinPieces: false, clusterJunctions: true } as const
 
 // A walk record a fold takes: its name as a path, its haplotype, where it
 // starts on its contig, where it ends there if the record states it, and the

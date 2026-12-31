@@ -496,3 +496,23 @@ test('haplotypes in many pieces fold from totals, and are refused with every sma
     )
   }
 })
+
+test('sequence walks have between the same two places, at lengths near each other, is one loop with its range, and a length far from them stays apart', () => {
+  const spans = fold(totals).graph.nodes.flatMap(node =>
+    node.stable
+      ? []
+      : [
+          [
+            node.lengthSpan?.least ?? node.length,
+            node.lengthSpan?.most ?? node.length,
+          ],
+        ],
+  )
+  expect(spans.toSorted(([a = 0], [b = 0]) => a - b)).toEqual([
+    [7707, 7707],
+    [9069, 9072],
+    [72426, 72426],
+    [75004, 77916],
+    [91552, 91583],
+  ])
+})
