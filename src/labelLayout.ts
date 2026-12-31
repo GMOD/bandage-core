@@ -239,6 +239,10 @@ export interface LabelLayoutSource {
   passLabels?: LabelCandidate<PassLabelItem>[]
   // RenderBatch.collapsed's nodes, which carry no label
   folded: ReadonlySet<string> | undefined
+  // the bp RenderBatch.collapsed's sites are under (levelOfDetail's
+  // foldedUnderBp), as the key says: a length off the reference counts less
+  // reference than that in its place as none
+  foldedUnderBp?: number
   // RenderBatch.collapsed's skipAlleles, each labelled as a skip is
   skipAlleles?: Fold['skipAlleles']
   // the spec's node colour, as resolved, whose field a loop naming its walks
@@ -1155,6 +1159,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
         )
       : 0
   const shared = sharedNodeLengths(m.nodeLengths, m.nodeShares, m.graph?.nodes)
+  const hiddenBelowBp = m.graph?.threadFold?.belowBp ?? m.foldedUnderBp
   const sizeCandidates =
     m.nodePositions && m.labelsNodeSizes
       ? sizeLabelCandidates({
@@ -1165,6 +1170,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           nodeNames: m.nodeNames,
           nodeById: m.nodeById,
           replaced: m.graph && replacedReference(m.graph).nodes,
+          hiddenBelowBp,
           alleleDeletions: m.alleleDeletions,
           axis: m.axisScale,
           translateX,
@@ -1226,6 +1232,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
             ...(m.liftedLabels ? { labels: m.liftedLabels } : {}),
           },
           colorOf: loopColorOf(m),
+          hiddenBelowBp,
           axis: m.axisScale,
           translateX,
           translateY,

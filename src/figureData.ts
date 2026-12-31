@@ -1197,6 +1197,7 @@ export function figureData(
     alleleDeletions: layout.alleleDeletions ?? [],
     positionsVersion: 0,
     folded: fold?.nodes,
+    ...(fold ? { foldedUnderBp: foldedUnderBp(fold) } : {}),
     nodeColor: spec.nodes?.encoding?.color,
     axis: spec.axis,
     tickRegion: region,

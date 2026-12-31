@@ -50,7 +50,7 @@ import {
   walkStripFrame,
   walkStripLabelsTree,
 } from './layout/walkStrip'
-import { nodesNotDrawn } from './levelOfDetail'
+import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import {
   NODE_NAME_INK,
   NODE_NAME_PX,
@@ -907,6 +907,9 @@ export function figureSvg(
         alleleDeletions: layout.alleleDeletions ?? [],
         positionsVersion: 0,
         folded: batch.collapsed?.nodes,
+        ...(batch.collapsed
+          ? { foldedUnderBp: foldedUnderBp(batch.collapsed) }
+          : {}),
         skipAlleles: batch.collapsed?.skipAlleles,
         nodeColor: spec.nodes?.encoding?.color,
         axis: rows || layout.tubeMap ? undefined : spec.axis,

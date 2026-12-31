@@ -210,21 +210,28 @@ export const openSkipText = (bp: number) => `skips ${formatBp(bp)}`
 // skip is a row of dots, which nothing else is
 const skipTexts = (bp: number) => [openSkipText(bp), formatBp(bp)]
 
+// Whether all of some haplotypes' sequence off the reference stands in place of
+// reference of 1 bp or more, and of `belowBp`, the size the drawing hides
+// changes of the reference under, as its key says
+const standsInPlace = (replaced: ReplacedBp | undefined, belowBp: number) =>
+  !!replaced && !replaced.part && replaced.least >= Math.max(1, belowBp)
+
 // What sequence off the reference says of itself on the drawing: what it adds
-// where its haplotypes leave no reference out for it, else the reference it
-// stands in place of and then its own. The length alone where that is not
-// known, where some of them leave reference out and some leave none, and where
-// "adds" fits nowhere. One in place of reference has no shorter form: its own
-// length over the reference it spans reads as the length of that
+// where its haplotypes leave no reference out for it, or less than is drawn,
+// else the reference it stands in place of and then its own. The length alone
+// where that is not known, where some of them leave reference out and some leave
+// none, and where "adds" fits nowhere. One in place of reference has no shorter
+// form: its own length over the reference it spans reads as the length of that
 export const ownSequenceTexts = (
   length: string,
   replaced: ReplacedBp | undefined,
+  belowBp: number,
 ) =>
-  replaced === undefined || (replaced.least === 0 && replaced.most > 0)
-    ? [length]
-    : replaced.most === 0
+  replaced && standsInPlace(replaced, belowBp)
+    ? [`${formatBpSpan(replaced.least, replaced.most)} replaced by ${length}`]
+    : replaced && replaced.most < Math.max(1, belowBp)
       ? [`adds ${length}`, length]
-      : [`${formatBpSpan(replaced.least, replaced.most)} replaced by ${length}`]
+      : [length]
 
 // bp in the unit that reads. Deliberately coarse: a label is a glance, and
 // "12,345 bp" costs twice the width of "12 kb" to say the same thing at the
@@ -277,6 +284,7 @@ function nodeTexts({
   nodeNames,
   nodeById,
   replaced,
+  hiddenBelowBp = 0,
 }: Pick<
   SizeLabelArgs,
   | 'nodeLengths'
@@ -285,10 +293,11 @@ function nodeTexts({
   | 'nodeNames'
   | 'nodeById'
   | 'replaced'
+  | 'hiddenBelowBp'
 >) {
   return nodeTextCache(
     nodeLengths,
-    [nodeShares, shareOnly, nodeNames, nodeById, replaced],
+    [nodeShares, shareOnly, nodeNames, nodeById, replaced, hiddenBelowBp],
     () =>
       new Map(
         [...nodeLengths].map(([id, bp]) => {
@@ -296,6 +305,7 @@ function nodeTexts({
           const lengths = ownSequenceTexts(
             span ? formatBpSpan(span.least, span.most) : formatBp(bp),
             replaced?.get(id),
+            hiddenBelowBp,
           )
           const share = nodeShares?.get(id)
           const plain = share
@@ -524,6 +534,8 @@ interface SizeLabelArgs {
   nodeNames?: ReadonlyMap<string, string>
   // the reference each node off it stands in place of: replacedReference's
   replaced?: ReadonlyMap<string, ReplacedBp | undefined>
+  // the size the drawing hides changes of the reference under, none where unset
+  hiddenBelowBp?: number
   // Alleles the layout drew over the reference they replace: their nodes
   // keep their lengths off the drawing, since a length written across a bar
   // drawn wider than it reads as the bar's size. See AlleleDeletion.
@@ -651,9 +663,6 @@ function shownStretch(
 // how far off its line the middle of a label beside a bend stands
 const OFF_BEND_PX = LABEL_HALF_HEIGHT + 4
 
-const standsInPlace = (replaced: ReplacedBp | undefined) =>
-  !!replaced && replaced.least > 0
-
 // Where a label too long to stand on its line may stand off it: outside the
 // bend of it, over the top of what bends up from its ends and under the foot of
 // what hangs from them
@@ -719,6 +728,7 @@ export function sizeLabelCandidates({
   nodeNames,
   nodeById,
   replaced,
+  hiddenBelowBp = 0,
   alleleDeletions,
   axis,
   translateX,
@@ -735,6 +745,7 @@ export function sizeLabelCandidates({
     nodeNames,
     nodeById,
     replaced,
+    hiddenBelowBp,
   })
   const candidates: SizeLabelCandidate[] = []
   const screen = ({ x, y }: Point) => ({
@@ -791,7 +802,7 @@ export function sizeLabelCandidates({
       const along =
         onLine.length === 0 && axis.pixelRows
           ? pastTip(labels, segments.map(screen), pane)
-          : line && standsInPlace(replaced?.get(id))
+          : line && standsInPlace(replaced?.get(id), hiddenBelowBp)
             ? [...onLine, ...offBend(labels, line, pane)]
             : onLine
       candidates.push({
@@ -1029,8 +1040,10 @@ export function loopsApart(
         const { from, to, own } = longest
         const nodes = loop.nodes.slice(from, to)
         const within = new Set(nodes)
-        // a part of what stands in place of reference replaces none by itself
-        const replaced = loop.replaced?.most === 0 ? loop.replaced : undefined
+        const replaced = loop.replaced && {
+          ...loop.replaced,
+          part: true as const,
+        }
         const rest = loop.nodes.filter(id => !within.has(id))
         const lengths = [loop, ...loop.under].map(run => {
           const others = run.nodes.filter(id => !within.has(id))
@@ -1311,6 +1324,7 @@ export function loopLabelCandidates({
   lengths,
   names: walkNames,
   colorOf,
+  hiddenBelowBp = 0,
   axis,
   translateX,
   translateY,
@@ -1321,6 +1335,7 @@ export function loopLabelCandidates({
   | 'nodePositions'
   | 'nodeShares'
   | 'nodeNames'
+  | 'hiddenBelowBp'
   | 'axis'
   | 'translateX'
   | 'translateY'
@@ -1378,7 +1393,11 @@ export function loopLabelCandidates({
     const names = new Set(loop.nodes.map(id => nodeNames?.get(id)))
     const [named] = names.size === 1 ? names : []
     const says = lengths
-      ? ownSequenceTexts(formatBpSpan(loop.least, loop.most), loop.replaced)
+      ? ownSequenceTexts(
+          formatBpSpan(loop.least, loop.most),
+          loop.replaced,
+          hiddenBelowBp,
+        )
       : []
     const texts = share
       ? lengths
@@ -1457,7 +1476,7 @@ export function loopLabelCandidates({
         along:
           along.length === 0 && shows && axis.pixelRows
             ? pastTip(labels, onScreen, pane)
-            : shows && standsInPlace(loop.replaced)
+            : shows && standsInPlace(loop.replaced, hiddenBelowBp)
               ? [...along, ...offBend(labels, onScreen, pane)]
               : along,
         own,

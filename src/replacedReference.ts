@@ -8,10 +8,12 @@ import type { Graph } from './types'
 
 // The least and the most reference that the haplotypes with some sequence off
 // it leave out where they have it: 0 where they come back on at the base they
-// left at
+// left at. `part`: of one node of several, or one loop of a run of several, what
+// they all stand in place of together
 export interface ReplacedBp {
   least: number
   most: number
+  part?: true
 }
 
 // A run of nodes off the reference as one key, whichever way it is walked
@@ -31,6 +33,7 @@ export const joinReplaced = (
       b && {
         least: Math.min(a.least, b.least),
         most: Math.max(a.most, b.most),
+        ...(a.part || b.part ? { part: true as const } : {}),
       },
     all[0],
   )
@@ -46,11 +49,7 @@ const cache = weakMemo<Graph['nodes'], ReplacedReference>()
 // reference its walks leave out. A fold states it on the node
 // (GraphNode.replaces) where all its carriers leave and rejoin at one pair of
 // bases, and a fold's steps on the reference, moved to a site's own ends, are
-// not read for it. Reference under the fold's threshold counts as none, since
-// the fold draws no change that small and the key says so. Unfolded, it is the
-// bp between the two steps of each walk.
-// A node in a run of several has the run's only where that is none, since no
-// one node of it stands in place of the reference.
+// not read for it. Unfolded, it is the bp between the two steps of each walk.
 export const replacedReference = (
   graph: Pick<Graph, 'nodes' | 'paths' | 'pathVisits' | 'threadFold'>,
 ): ReplacedReference =>
@@ -70,15 +69,10 @@ export const replacedReference = (
     ) => {
       map.set(key, map.has(key) ? joinReplaced([map.get(key), bp]) : bp)
     }
-    const belowBp = graph.threadFold?.belowBp ?? 0
     const stated = (id: string) => {
       const replaces = byId.get(id)?.replaces
-      if (!replaces) {
-        return undefined
-      }
-      const span = replaces.end - replaces.start
-      const bp = span < belowBp ? 0 : span
-      return { least: bp, most: bp }
+      const bp = replaces && replaces.end - replaces.start
+      return bp === undefined ? undefined : { least: bp, most: bp }
     }
     paths.forEach(({ nodeIds }, p) => {
       const strandOf = (i: number) => {
@@ -127,9 +121,9 @@ export const replacedReference = (
               id,
               graph.threadFold
                 ? stated(id)
-                : own.length === 1 || bp?.most === 0
+                : own.length === 1
                   ? bp
-                  : undefined,
+                  : bp && { ...bp, part: true },
             )
           }
         }

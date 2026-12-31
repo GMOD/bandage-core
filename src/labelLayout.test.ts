@@ -951,57 +951,77 @@ test('loops leaving the reference at other nodes over mostly the same nodes writ
 
 // CYP2D6: some walks take a second 13.7 kb and then the loop others take alone,
 // and two loops drawn alike were written 27.4 and 13.7 kb
-test('a walk through two loops on one foot, one of them its own, writes on that one its own length', () => {
-  const both = {
-    nodes: [
-      onReference('r1', 0, 2000),
-      onReference('r2', 2000, 2000),
-      offReference('again', 13_600),
-      offReference('once', 13_700),
-    ],
-    edges: [],
-    paths: [
-      { name: 'GRCh38', nodeIds: ['r1', 'r2'] },
-      { name: 'HG00350#1', nodeIds: ['r1', 'once', 'r2'] },
-      { name: 'HG002#2', nodeIds: ['r1', 'again', 'once', 'r2'] },
-    ],
-  }
-  const loopAt = (x: number) => [
-    { x: 400, y: 100 },
-    { x, y: 200 },
-    { x, y: 350 },
-    { x: x < 400 ? 390 : 410, y: 350 },
-    { x: 400, y: 100 },
-  ]
-  const positions = {
-    r1: [
-      { x: 0, y: 100 },
+// Where the walks leave 1 kb of reference out, no one of the two loops stands in
+// place of it
+test.each([
+  [0, 'adds 13.6 kb', 'adds 13.7 kb'],
+  [1000, '13.6 kb', '13.7 kb'],
+])(
+  'a walk through two loops on one foot, one of them its own, writes on that one its own length, with %i bp of reference left out',
+  (left, again, once) => {
+    const both = {
+      nodes: [
+        onReference('r1', 0, 2000),
+        ...(left ? [onReference('out', 2000, left)] : []),
+        onReference('r2', 2000 + left, 2000),
+        offReference('again', 13_600),
+        offReference('once', 13_700),
+      ],
+      edges: [],
+      paths: [
+        {
+          name: 'GRCh38',
+          nodeIds: ['r1', ...(left ? ['out'] : []), 'r2'],
+        },
+        { name: 'HG00350#1', nodeIds: ['r1', 'once', 'r2'] },
+        { name: 'HG002#2', nodeIds: ['r1', 'again', 'once', 'r2'] },
+      ],
+    }
+    const loopAt = (x: number) => [
       { x: 400, y: 100 },
-    ],
-    r2: [
+      { x, y: 200 },
+      { x, y: 350 },
+      { x: x < 400 ? 390 : 410, y: 350 },
       { x: 400, y: 100 },
-      { x: 800, y: 100 },
-    ],
-    again: loopAt(150),
-    once: loopAt(650),
-  }
-  const { sizes } = layoutLabels(
-    source({
-      nodePositions: positions,
-      nodeById: nodesById(both.nodes),
-      graph: both,
-      drawnInk: inkOf(positions),
-    }),
-  )
-  expect(
-    sizes
-      .map(l => [l.text, l.x < 400])
-      .sort((a, b) => (a[0]! < b[0]! ? -1 : 1)),
-  ).toEqual([
-    ['adds 13.6 kb', true],
-    ['adds 13.7 kb', false],
-  ])
-})
+    ]
+    const positions = {
+      r1: [
+        { x: 0, y: 100 },
+        { x: 400, y: 100 },
+      ],
+      r2: [
+        { x: 400, y: 100 },
+        { x: 800, y: 100 },
+      ],
+      ...(left
+        ? {
+            out: [
+              { x: 400, y: 100 },
+              { x: 400, y: 100 },
+            ],
+          }
+        : {}),
+      again: loopAt(150),
+      once: loopAt(650),
+    }
+    const { sizes } = layoutLabels(
+      source({
+        nodePositions: positions,
+        nodeById: nodesById(both.nodes),
+        graph: both,
+        drawnInk: inkOf(positions),
+      }),
+    )
+    expect(
+      sizes
+        .map(l => [l.text, l.x < 400])
+        .sort((a, b) => (a[0]! < b[0]! ? -1 : 1)),
+    ).toEqual([
+      [again, true],
+      [once, false],
+    ])
+  },
+)
 
 test('loops between the same two reference nodes over other nodes each write their own length', () => {
   const graph = loopGraph([
