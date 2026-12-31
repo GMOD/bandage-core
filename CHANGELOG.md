@@ -1,3 +1,321 @@
+## [43.0.0](https://github.com/GMOD/bandage-core/compare/v42.1.0...v43.0.0) (2026-12-31)
+
+### Bug Fixes
+
+- A gene's name points at one of its own exons, by choice one no other gene's exon is over: at RHD, RSRP1 was named beside an exon of RHD ([cab4734](https://github.com/GMOD/bandage-core/commit/cab4734b617ac89c77b01b7f01abd57e3622e57d))
+- A drawing ends where its haplotypes were all read, and what leaves by its edge says so: RHD's reference went on 16.4 kb at the width of nine haplotypes, and an 86 kb skip that starts 24 kb left of the MHC window seemed to start in it. ADR-014 ([9ab5cbc](https://github.com/GMOD/bandage-core/commit/9ab5cbc8e4883bdc5575f93269e577d4b0f8a688))
+- The edge of a drawing with walks is read off the segments the reference steps, not off where its walk line says it starts, which a file's tags need not agree with ([af1415b](https://github.com/GMOD/bandage-core/commit/af1415b63b3d60f887f889d1362572cba2733e02))
+- A skip that starts and ends past the region runs over all of the drawing and lands at neither end of it, in every tool: inside RHD's 70.3 kb, 86 haplotypes that lack it were drawn nowhere, and with no walks such a skip came down at the drawing's two ends ([6c763e3](https://github.com/GMOD/bandage-core/commit/6c763e3c7d8c34cc3aa657d164e01ff267523e1a))
+- A gene with no exon in view is not named beside another's, and a skip with less of its line in view than an arrow takes has no tip ([a29ec51](https://github.com/GMOD/bandage-core/commit/a29ec516532e5ed61d518a367898196b8af30a21))
+- A gene whose exons all lie outside the read is not named beside another's either ([7758551](https://github.com/GMOD/bandage-core/commit/7758551e161fc06e9eab2ce705f1033add332f00))
+- A skip that leaves a zoomed pane by its top has no tip or length off the pane ([9523c53](https://github.com/GMOD/bandage-core/commit/9523c536b0747d9bc9d7407fe33bc530c09f87cb))
+- An inversion says how many haplotypes have it wherever that fits over its arrow, on a second line where one is too long ([b628280](https://github.com/GMOD/bandage-core/commit/b628280c1d4de280962575fc0acf348fdc103b80))
+
+  At RHD the arrow in view is cut by the skip coming down over it, and the
+  name fell back to its length alone.
+- Genes on one stretch are each named, C4A, C4B, and only counted, C4A +1, where the names fit nowhere ([4754281](https://github.com/GMOD/bandage-core/commit/475428127a0131b821f9ed5b9ef2e5de29fa9d73))
+- Genes standing clear of a packed run keep their exon boxes: the T-cell receptor's segments, out of view, took those of PRSS1 and PRSS2 ([43e9d94](https://github.com/GMOD/bandage-core/commit/43e9d94704f2ab223dab6f5f8cfab8c0bec433b2))
+- The ruler counts the contig the host names, and a node takes no more points than a line round the pane ([2b0a6fd](https://github.com/GMOD/bandage-core/commit/2b0a6fd460fb29716462a28636f72db3bb9200ec))
+
+  The one covering most of the stretch could be another contig of the reference
+  linked to it, drawn under a ruler that was not its own.
+- A view inside a long inversion has its arrow, and its length stands on a second line where one has no room ([cffd232](https://github.com/GMOD/bandage-core/commit/cffd232434dcca38c1142d99e02c566b6e3ac948))
+
+  The stub at the inversion's far end lost the link that joins it to the
+  reference, so it was laid out below the drawing and the arrow had nowhere to
+  run: 28 of 812 views in four of eight hosted graphs.
+- A skip over the whole view is drawn where it carries sequence of its own, and an inversion's length stands over no other's arrow ([b933019](https://github.com/GMOD/bandage-core/commit/b9330192be8eb893f8ae2734679a64489f034dc9))
+
+  Both its links had their feet past the edge and none passed over it, so 76 of
+  99 views inside a skip of 300 kb or more said nothing of it. A gate now holds
+  every such skip of the hosted graphs.
+- A skip over the whole view is one a haplotype's own sequence is under half of, and whose bases the graph holds ([3d2e13c](https://github.com/GMOD/bandage-core/commit/3d2e13c83fb574e01b4adbff51d35a6b503ecb0e))
+
+  A way through the graph that leaves the reference before the view and comes back
+  after it was drawn as skipping all of it however much sequence of its own it
+  carried: at rice chr11:28,982,169-29,002,169 a way with 103 kb of its own stood
+  under "skips 99.9 kb", and of 343 such labels over 35 of the hosted coarse tiers'
+  views, 33 stood over as much sequence as they left out. allelesOver now reads the
+  least own bases any way carries from foot to foot and draws a skip only where
+  that is under half of what it stands over, the rule gfa-to-tabix's own skips and
+  scripts/skips-gate.mjs already hold: a way carrying as much as it stands in for
+  replaces that stretch, and is kept and drawn as the allele it is. The 310 true
+  skips are all still drawn, and the gate's 99 views still say what they skip.
+
+  statedOver, which reads the same skips off a walk file's departures, left out
+  neither what the graph lacks nor how long the haplotype's own sequence is, where
+  statedSkips forty lines away holds a skip past one edge to both: at human
+  chr21:15,360,271 HG00253#2 stood under "skips 1.27 Mb", all of it sequence the
+  graph does not hold, which is not known to be skipped, and at chr7:61,400,000 of
+  412 haplotypes drawn as skipping 285 had such a gap. Both rules now hold there
+  too: 116 haplotypes are drawn as skipping that view, none over a gap, and of 41
+  walk views in human, arabidopsis and dog none loses a skip, an inversion, a length
+  or a haplotype count the released 42.1.0 states.
+- A skip over the whole view is one a fold would draw with its feet in view, by haplotypes counted once, and with no walks a link alone ([c4498bf](https://github.com/GMOD/bandage-core/commit/c4498bf6498e289b130e7c7a82fa79c4c7cce118))
+
+  3d2e13c8 drew a way over all of the view as "skips" where its own sequence
+  was under half of what it stood over, and called that the rule gfa-to-tabix's
+  own skips hold. It is not: over every forward event of 10 kb or more in the
+  hosted human walk file, 1,480 carry no sequence, 1,250 under 1 kb and 21,970
+  more, with no step at half. At chr14:105,950,000-105,970,000 it stood 92 lines
+  over one view, most over kilobases of a haplotype's own array.
+
+  With walks, the rule is the fold's own. Given both feet, a fold to threads
+  draws a walk carrying less than it folds under as the skip from one to the
+  other, and one carrying that much as the allele it is: so a walk file's skip
+  over all of the view is a jump forward whose own sequence is under the fold's
+  threshold (none, where nothing is folded), all of it sequence the graph holds,
+  and at least as long as the fold draws. One predicate, skipsOnly, holds a skip
+  past one edge and one over the whole view to it, where two rules disagreed.
+  Of 41 walk views in human, arabidopsis and dog, RHD's, UGT2B17's and the
+  MHC's lines are as they were (86, 229 and 26 haplotypes), and the 92 lines are
+  2.
+
+  Three more faults of that line, found by an independent review:
+
+  - A haplotype was counted once for each of its contigs that takes the skip.
+    Inside AMY1, chr1:103,620,893-103,715,097, the line said 382 haplotypes,
+    which are 247.
+  - The runs of N in the reference, which the fold is given, were not given to
+    it: a skip of reference that is N for half of it or more says nothing of
+    who lacks it (saysNothing, the rule a fold already draws by).
+  - A figure with nothing folded took the size of a site too small to show for
+    a fold's threshold, and drew a haplotype with 451 bp of its own as skipping
+    217 kb at rice chr1:21,933,147.
+
+  With no walks, only a link is a skip over all of the view, and allelesOver,
+  which searched for a way through segments off the reference, is gone. A tier
+  says of such a segment neither whether it is sequence or a gap in an
+  assembly, nor that any haplotype takes two of them one after the other. At
+  dog chr14:2,047,732-2,640,149 it drew "skips 592 kb" over a segment of 119 bp
+  that the walk file gives as all missing from the graph, 100 of it N.
+
+  Each clause of the rule, deleted by itself, fails a test: 18 of 18.
+- A view inside a skip says so however its walks were read: a fold of a window's runs draws the line a fold of its cut does ([b3cac67](https://github.com/GMOD/bandage-core/commit/b3cac6747b12f84a7f344946734cbff0c988ff9b))
+
+  A fold of runs, which JBrowse's track tries first on every graph with a walk
+  file, added no line over a view that lies wholly inside a skip: only
+  foldedCut did. At human chr1:25,290,001-25,300,000, inside the 70.3 kb that 86
+  haplotypes skip at RHD, the track drew the reference alone, and the line came
+  and went with the zoom, there once one foot of the skip was inside the cut.
+
+  The rule is held once. statedOver takes what was read over the span drawn,
+  by either route (ReadOver: the span, the haplotypes with a step there, the
+  departures over it), and withStatedSkips adds its lines to a fold. A cut's
+  tables give that as before, and foldThreadRuns gives it from the runs' own
+  `drawn`, walks and `departing`, with the fold's threshold and the runs of N it
+  was given.
+
+  On the hosted files the two routes state the same lines, the same feet and the
+  same haplotypes: at 42 of 43 views in human, arabidopsis and dog, the runs
+  refusing the other, and at 123 of 125 more inside a departure over five
+  species, the runs refusing two. Without the runs of N the runs route drew 463
+  haplotypes skipping 50 kb of N at chr1:223.58 Mb, as the cut route once did.
+
+  Each clause and each argument handed over, 31 in all, fails a test when
+  deleted or changed by itself. scripts/fold-runs/equality.entry.ts compares a
+  cut's foldThreads with the runs' fold less these lines, which foldThreads has
+  none of.
+- A gene standing alone keeps its exon boxes: PRSS2's went, each taken for its own neighbour by rounding ([f6d65bb](https://github.com/GMOD/bandage-core/commit/f6d65bb0d56b448479c81f3b1a4d426a87a45b90))
+
+  An outline's end is its own where no other outline lies up to two lines' width past it. The first point looked at is half a line past the end, just as far from the outline it was measured from, so on a node a fiftieth of a unit off level rounding put PRSS2's points 1e-13 px inside their own boxes, and all five exons at chr7:142,740,001-142,780,000 went. An outline no longer counts as its own neighbour.
+
+  The T-cell receptor's segments beside it failed the same way. By the ends they have, most genes there stand apart at every zoom tried.
+- Sequence that alone goes on from an end of the reference no longer takes the reference off the ruler ([1fc5169](https://github.com/GMOD/bandage-core/commit/1fc516931b86dcbdde5bc1ee47beb8217b7205a4))
+
+  At mouse Myo5a one strain leaves at the last base of the cut's reference, with
+  492 bp of its own. mergeRuns made one run of the two, and splitRuns shared it
+  out by the reference's length in the ruler's units and the strain's in
+  Bandage's, whose floor is 5: the last 108 kb of the reference were drawn 4,355 bp
+  short, 1 kb of it in view. At the reference's start it moved all that follows.
+
+  On a ruler a run is now the reference alone, of one contig, or none of it
+  (offRuler). Of 750 views of the cattle graph at 20, 60 and 200 kb, 103 were more
+  than 3 px off the ruler, and of 737 of the mouse graph 15; none is now.
+- The size a label counts replaced reference as none under is the one the key says is hidden, at any zoom ([30d54bc](https://github.com/GMOD/bandage-core/commit/30d54bc03d06e715d35c31f514ec3a6c3d786dba))
+
+  It was a fold's threshold alone. Unfolded, small variants are hidden by the zoom:
+  at dog ASIP the key says those under 89 bp are, and one walk of 24 leaves out 81
+  bp, so its loop was written "1.6 kb" and not "adds 1.6 kb".
+
+### Chores
+
+- This core is tested with panbandage's and the plugin's level-by-default branches ([5d85221](https://github.com/GMOD/bandage-core/commit/5d85221ff908ef53f9ee46fa83ff8e19f40438b6))
+- Graph-stress-layout ^2.0.0, and this core is tested with the plugin's open-items branch ([38e01c5](https://github.com/GMOD/bandage-core/commit/38e01c53f8c0f27d9086756d847b9b7a035e8313))
+- The spell check passes over a file of gene names ([220f6cb](https://github.com/GMOD/bandage-core/commit/220f6cba47a3543297d3f45cae7bef0d2900ffdb))
+- The claims gate runs where the release is made ([65cd49e](https://github.com/GMOD/bandage-core/commit/65cd49e7ef69c60ad55c506300f5bc010c756805))
+- The skips gate judges every tier in both directions, reads what it judges by itself, and fails where it looked at nothing ([d2cdecc](https://github.com/GMOD/bandage-core/commit/d2cdeccbc4ef9434e73755ba08f3b058507e3385))
+
+  It passed without looking: its only guard was that some tier file was there,
+  and a tier with no view to judge printed ok, as fly did. It also asked the
+  package's own loadGraph whether a cut states a skip before counting it, so a
+  change that stopped a skip being read took it out of the gate rather than
+  failing it: on a build whose loadGraph returns no links, 23 skips left the
+  gate unreported.
+
+  It now finds every way of 300 kb or more by its own search of a tier's rows,
+  through any number of segments, and reads whether a view's cut holds one off
+  the reader's text. A view inside a link must say "skips", and a view inside
+  ways that carry sequence must not: 305 views over the eight tiers, 23 and 282.
+  A missing tier, a tier with no view to judge, and a way the reader did not
+  return are each red, and so is a planted fault a passing view does not catch.
+
+  It is red on the build of 3d2e13c8, where 271 views say "skips" over an
+  allele, and on a build that draws no line at all.
+- Take @gmod/gfa-tabix 14.9.0 ([a31cf0d](https://github.com/GMOD/bandage-core/commit/a31cf0de650035dfb5dca6b6aa01219a6636761b))
+- Take @jbrowse/graph-stress-layout 2.0.1 ([8b78fd8](https://github.com/GMOD/bandage-core/commit/8b78fd8c03566651e1446dad3246c9302f75bd1f))
+
+  A loop stands on the feet of the way that carries the most bases, and skips are
+  drawn in only as far as the longest loop needs: at dog ASIP the 1.5 kb insertion
+  lay flat along the reference.
+- The claims gate lets the gate's own script lay out the website it reads ([74ecb7b](https://github.com/GMOD/bandage-core/commit/74ecb7b0aa3f266c545d461838bd0c46680aa5df))
+
+  It archived jb2hubs' sources itself, with the lockfile and hubtools one folder
+  above where hubs-stack.sh reads them, so the stage that reads the pages stopped
+  on a missing pnpm-lock.yaml. The stage had never run: an earlier stage was red
+  first.
+- Take @jbrowse/graph-stress-layout 2.0.2, whose search for clear places ends ([be0bfbc](https://github.com/GMOD/bandage-core/commit/be0bfbcaaa01f447e467a791e9ebff260949ae07))
+
+  Tomato chr5:38,432,301-38,432,658 and fly chr2L:5,210,646-5,213,646 had not
+  drawn after 85 s.
+
+### Features
+
+- **BREAKING** A graph with a reference is drawn level where no engine is stated; one whose reference passes a node twice keeps its rings ([c93c043](https://github.com/GMOD/bandage-core/commit/c93c043ef5639c8067167de9eb567c64b0427b5b))
+
+  engineSettingsOf takes the graph, and GRAPH_DEFAULTS no longer names an engine: layoutEngineOf does.
+- **BREAKING** Exon outlines are boxes, flat at their ends, in every drawing, and none is drawn where most genes' boxes run into one another, as over 323 kb of E. coli; exonStretches takes no spanPx ([c6fb1c2](https://github.com/GMOD/bandage-core/commit/c6fb1c2bbe0d15737e73d08d904efc8d3ab12370))
+- A skip that runs out of the pane has a tip at the edge and says all it skips over the part in view, at places continuous in the pan; an inversion is named over the part of its arrow in view and never beside it, and a gene on its own exons in view, clear of the pane's edge ([8c44376](https://github.com/GMOD/bandage-core/commit/8c443760a53a416b3a02c73e788e81623e2e60ab))
+- **BREAKING** A rainbow with a period gives each value its own hue, whatever the domain, and walkRowsKey's ramp swatch holds the stops of its range ([2e6b8f1](https://github.com/GMOD/bandage-core/commit/2e6b8f1d6775d5cfd75446c71b2ff0242e530a91))
+
+  scale.period is how much of the field the hues go once round the circle in,
+  counted from 0, so two cuts of overlapping regions paint a base alike.
+  rampGradientStops and rampGradientCss take the ramp's domain, in place of the
+  constants RAMP_GRADIENT_STOPS and RAMP_GRADIENT_CSS and walkRowsKey's rampCss.
+- **BREAKING** A skip a lifted walk takes, or that a lift fades, has its tip and its length where it leaves the pane ([f25e786](https://github.com/GMOD/bandage-core/commit/f25e786b4a3dbee25066830bcca74b306533020b))
+
+  labelsSkips, which was labelsOpenSkips, has every skip write how much it
+  skips for a host that writes no other length while walks are lifted. Each
+  lane of a skip has a tip of its own ink, and the skip one length.
+- **BREAKING** A gene on the reference is named under the middle one of its exons in view, else over it, else a row further out, and a loop's name keeps to its loop's side ([ccc6276](https://github.com/GMOD/bandage-core/commit/ccc6276776006112aed9f7a25cef89c4912d225c))
+
+  One rule for every pan: straight under or over the exon, in from the pane's
+  side by as much as holds the name whole. A plain link is not in its way, an
+  inversion's arrow is. TNXB, which runs off the view of C4, was named at its
+  edge. GenePin's exonsAt is now drawnExons.
+- **BREAKING** A rainbow with a period runs from green to violet and back, clear of the gold exons are outlined in ([4cfcf48](https://github.com/GMOD/bandage-core/commit/4cfcf48ed297a95627ddd0363eed4761d2ca28cc))
+
+  Round the whole hue circle, RHD's bar was red to orange and its exon boxes were lost on it.
+- What a skip that runs out of the pane skips is written larger, in bold ([854139f](https://github.com/GMOD/bandage-core/commit/854139fbc199ad00ace8dd2e9944aa8563201d1e))
+- **BREAKING** A size label says what its number is: skips, adds, or N replaced by M ([8029ba8](https://github.com/GMOD/bandage-core/commit/8029ba8f1c96458d0fe72ae5433460ead5073e15))
+
+  A bare number meant what is left out on an arch and what is carried on a loop.
+  At tomato CSR an arch over 872 bp of reference read "407 bp", its own sequence;
+  it now reads "872 bp replaced by 407 bp".
+
+  - `skips 5.9 kb` on every skip, as on those that run past the window
+  - `adds 200 bp` where the haplotypes leave no reference out for it, or less than
+    the size the key says is hidden
+  - the length alone where some leave reference out and some leave none, where it
+    can't be told, and where "skips" or "adds" does not fit
+  - `872 bp replaced by 407 bp` in full or not at all, outside the bend where it
+    does not fit on the line
+
+### Other Changes
+
+- A level drawing's loops run down to the reference, spaced for the size it is fitted at ([d9f3f81](https://github.com/GMOD/bandage-core/commit/d9f3f8107e4f5b4ffe75224edd83ae2614d81599))
+
+  - forceLayout tells the stress engine how far apart two lines read as two,
+    and lays the graph out again where deep loops shrink the drawing
+  - only a piece lying in the reference's ink is moved off it; moving each
+    node of a loop left it on square steps and bare stubs
+  - the engine's sides are kept, so an arch is never turned under
+  - a lifted walk's skip is painted over the other lanes to its own
+
+  Needs the graph-stress-layout after 1.1.0: src/layout/levelLoops.test.ts
+  fails on 1.1.0.
+- A lifted walk's short skips no longer cut through the foot of another walk's arch ([08aa9b0](https://github.com/GMOD/bandage-core/commit/08aa9b0241ba4ede5b9353d9d650c59575cd8aad))
+
+  CFH's HG02055 lane arched from its own lane and seemed to land on
+  HG00097's: a skip of that walk two px long was painted over the foot.
+- Loops are spaced on the ruler a host passes, unfinished when its builder stopped ([4985b51](https://github.com/GMOD/bandage-core/commit/4985b513c653e44d280f54c5ccf5ea293d1a12a9))
+- Tests of loop lengths and short skips say what they are for, not one grid's numbers ([510cf1a](https://github.com/GMOD/bandage-core/commit/510cf1a94930c4766bded71c4f06d9dfc49d1cf1))
+
+  A loop's length has 48 places along it, tried nearest its middle first
+  with no tie left to rounding.
+- Tests of a drawing laid out on a host's ruler ([7c3c246](https://github.com/GMOD/bandage-core/commit/7c3c2464f9d2f769bf6262be792114bd16892b6f))
+- Two loops a walk takes one after the other each write their own length ([7a7fb48](https://github.com/GMOD/bandage-core/commit/7a7fb48646feb2e6485c563b2d7d2edb4659e86a))
+
+  CYP2D6 unfolded wrote 27.3-27.4 kb on a loop of 13.7 kb, drawn no larger
+  than the 13.7 kb one beside it, and C4 26.4-32.8 kb on one of 26.4 kb.
+- Every link and skip is 1 px, and a node of one haplotype 2 px, so thickness counts haplotypes on nodes alone ([4540155](https://github.com/GMOD/bandage-core/commit/4540155d7dd875f68fa3e0064339a525fb07d142))
+
+  A skip as thick as its walks read as a thin insertion: both are lines of grey.
+  The key has one thickness row, and its skip and inversion rows are drawn at the
+  drawing's weight. LINK_PX is 1 and MIN_WALKS_PX 2; links.encoding.strokeWidth
+  defaults to that one value. A spec stating a field, or a scale alone, still
+  draws links by it, on the nodes' scale; resolve.scale.strokeWidth 'independent'
+  with links at one width is named as doing nothing. The layout's clearance
+  allows for the new least width.
+
+  A skip arches from three times its stroke, so thinner ones arch at shorter
+  spans, and an open skip's words fit where thicker lines left them no room.
+- Every skip is a row of round dots, so it reads apart from a link, an inversion's rail and a thin node ([dde518b](https://github.com/GMOD/bandage-core/commit/dde518bfecb15a687d0eabcaada6a3850b559bc2))
+
+  A skip and a plain link were one grey line with opposite meanings: a skip leaves
+  sequence out, a link joins it. The dots are 2 px wide and 3 px apart, drawn one by
+  one with one on each foot, the same on a canvas and in a figure's SVG, and still
+  dots in a figure at half its size. The key's skip rows are dotted too. A lifted
+  walk's lane stays solid along a skip, and the key's arch with it.
+
+  deletions.encoding.strokeWidth is the width of the dots. figureData's nodes and
+  edges gain a dotted column and graphKeyMarks a dash one, a KeyMotifStroke gains
+  dash, and a skip's KeyMotifSwatch gains lane.
+
+  An exception to jbrowse-components ADR-268, whose dashes broke up at a hairline
+  and in a downscaled figure.
+- Nodes of a fold to threads are drawn up to 7 px, where they were 14, and hide the same small sites ([50720c9](https://github.com/GMOD/bandage-core/commit/50720c959b309db4e40c715954a4e291e6cfb9f4))
+
+  At 14 px a loop every haplotype takes drew as a slab and a tangle on it as a
+  blot, as at dog ASIP. The limit a site is hidden under is 2π times the widest
+  node, so it would have halved too: it stays that of a 14 px node.
+- The key no longer says "loops: coding genes, may miss some" ([ce793c4](https://github.com/GMOD/bandage-core/commit/ce793c415b46477a31a837a0119420623c112c6c))
+
+  It said that of the genes on a loop only protein-coding ones are drawn, and that
+  a loop with no gene named may still carry one. Two readers new to the drawing
+  could not tell what it meant. The JBrowse plugin's docs/genes.md says both.
+  GraphKeyOptions loses siteGenes, which only held the line's place.
+- A highlighted haplotype's lane is half as wide, as the nodes under it are ([75b1d17](https://github.com/GMOD/bandage-core/commit/75b1d1789f925b08d20bac4bac80ab4d342dc4aa))
+
+  4.5 px plus 1 px per e-fold of haplotypes, where it was 9 and 2: over a band of
+  at most 7 px a lane of 9 to 21 px covered what it lit.
+
+### Performance Improvements
+
+- On a ruler a line is laid down with the points its bends need, and the sites on a node measure it once ([36cdf3f](https://github.com/GMOD/bandage-core/commit/36cdf3f34a46dd50979593523f8dd2a2ab9cb8c0))
+
+  At 6 px a piece a straight reference had hundreds of points. Each of thousands
+  of hidden sites measured it anew, which held the page 2.7 s over 800 kb of chr12,
+  and each step of a pan weighed every label against every piece, 1.5 s at AMY1.
+
+### Reverts
+
+- Position colours run over the stretch drawn again, a full rainbow, as released ([778dac3](https://github.com/GMOD/bandage-core/commit/778dac371f4df97167e6e16e10147afb8a18439a))
+
+  The owner's choice: hues by coordinate gave two places in a view one colour and
+  left a view nearly one hue. A pan that fetches a new stretch changes colours
+  again.
+
+### Tests
+
+- The view-edge tests' pane holds the top of the arch, which the loops' spacing draws taller ([e5f7f47](https://github.com/GMOD/bandage-core/commit/e5f7f47a03258c362e408e433299bf4b47164042))
+- C4's loops hang from one bare link, not four ([e692471](https://github.com/GMOD/bandage-core/commit/e69247199198d5016a3b26491ff131ed00d1fa94))
+
+  graph-stress-layout stands a loop on the feet of the way through it that carries
+  the most bases. Each 33 kb loop at C4 now starts and ends at one place, where it
+  stood across the 6.3 kb between the outermost links into it, and those links hung
+  bare. It needs the engine release that follows 2.0.0.
+
 ## [42.1.0](https://github.com/GMOD/bandage-core/compare/v42.0.0...v42.1.0) (2026-12-28)
 
 ### Chores
