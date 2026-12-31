@@ -28,16 +28,11 @@ git -C "$found" fetch -q origin
 mkdir -p "$work/gfa-to-tabix"
 git -C "$found" archive origin/main docs/walks-container | tar -x -C "$work/gfa-to-tabix"
 gates=$work/gfa-to-tabix/$sweep
-hubs_repo=${JB2HUBS_REPO:-$HOME/src/jb2hubs}
-git -C "$hubs_repo" fetch -q origin
-mkdir -p "$work/hubs"
-git -C "$hubs_repo" archive origin/main website/src website/pangenome-lanes/src | tar -x -C "$work/hubs"
-git -C "$hubs_repo" archive origin/main hubtools | tar -x -C "$work/hubs"
-git -C "$hubs_repo" show origin/main:pnpm-lock.yaml > "$work/hubs/pnpm-lock.yaml"
 pnpm pack --pack-destination "$work" > /dev/null
 tgz=$(ls "$work"/*.tgz)
 bash "$gates/gate.sh" --core "$tgz"
-CORE_TGZ=$tgz bash "$gates/hubs-stack.sh" "$work/hubs/website" -
+# the page's sources, lockfile and hubtools at jb2hubs' main, laid out as the gate reads them
+CORE_TGZ=$tgz bash "$gates/hubs-stack.sh" "$work/hubs/website" origin/main
 bash "$gates/gate.sh" --core "$tgz" --hubs "$work/hubs/website"
 # The sweep reads rows, counts, hovers and headlines but not what the drawing leaves out or invents; jb2hubs' change
 # check holds HPRC's windows drawn with this tarball to the walk file and its baseline
