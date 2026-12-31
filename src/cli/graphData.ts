@@ -57,7 +57,7 @@ export function dataFormat({ format, url = '' }: GraphData) {
   )
 }
 
-function walkFile(walks: string, index: string | undefined) {
+export function walkFile(walks: string, index: string | undefined) {
   return new WalkFile(
     isUrl(walks)
       ? index

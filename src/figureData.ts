@@ -7,6 +7,7 @@ import {
   shownGenes,
   stepUndrawn,
 } from './figureScene'
+import { isFoldedWalks } from './foldedWalks'
 import {
   EXON_COLOR,
   EXON_INK,
@@ -40,7 +41,7 @@ import {
   labelledNodeShares,
   writesShare,
 } from './graphLabels'
-import { transformedGraph } from './graphTransform'
+import { transformedGraph, withSwaps } from './graphTransform'
 import { HALO_FACTOR, HALO_OPACITY, TICK_PX, TICK_WIDTH } from './halo'
 import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
 import { rowInkAlong, rowInkOf } from './layout/rowInks'
@@ -81,6 +82,7 @@ import { referencePlaces } from './walkHighlight'
 import { liftedLabelsOf } from './walkLabels'
 
 import type { FigureOptions } from './figure'
+import type { FoldedWalks } from './foldedWalks'
 import type { ExonStretch } from './genes/exonOutline'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphKeySection } from './graphKey'
@@ -1697,12 +1699,13 @@ function checkLayout(mode: string) {
  * differ only in their reference or genes share one layout. `nodeTable` is
  * data.nodes read, whose columns join each node's fields. The graph is GFA
  * text, or a region read from a walk file as tables. The spec is read here, and
- * refused with every problem the reader finds.
+ * refused with every problem the reader finds. A region `foldedWalks` read is
+ * folded already, and is its own `whole`.
  *
  * @category Figures
  */
 export async function laidOutGraph(
-  source: string | GraphTables,
+  source: string | GraphTables | FoldedWalks,
   name: string,
   given: unknown,
   nodeTable?: NodeTable,
@@ -1710,11 +1713,18 @@ export async function laidOutGraph(
   const spec = graphSpecOf(given)
   const mode = spec.layout?.mode ?? GRAPH_DEFAULTS.layout.mode
   checkLayout(mode)
-  const whole = withFrequencies(
-    loadGraph(source, name, { referencePath: spec.data?.reference }),
-    spec.data?.frequencies,
+  // runs folded as they were read have no graph under the fold
+  const read = typeof source === 'object' && isFoldedWalks(source)
+  const whole = read
+    ? source.folded
+    : withFrequencies(
+        loadGraph(source, name, { referencePath: spec.data?.reference }),
+        spec.data?.frequencies,
+      )
+  const graph = withNodeTable(
+    read ? withSwaps(whole, spec) : transformedGraph(whole, spec),
+    nodeTable,
   )
-  const graph = withNodeTable(transformedGraph(whole, spec), nodeTable)
   const along = spec.layout?.along
   const laid = along === undefined ? graph : anchorGraph(graph, along)
   const layout =

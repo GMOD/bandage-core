@@ -3,6 +3,7 @@ import { figureRegion, shownGenes } from './figureScene'
 import { specWalkStrip } from './layout/walkStrip'
 
 import type { FigureOptions } from './figure'
+import type { FoldedWalks } from './foldedWalks'
 import type { GeneModel } from './genes/genePins'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
@@ -20,7 +21,7 @@ import type { Graph } from './types'
  * @category Figures
  */
 export async function specFigureInputs(
-  source: string | GraphTables,
+  source: string | GraphTables | FoldedWalks,
   name: string,
   spec: GraphSpec,
   genesOf: (graph: Graph) => Promise<GeneModel[] | undefined> = () =>

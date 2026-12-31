@@ -340,6 +340,8 @@ export {
   walkRowInks,
 } from './figureData'
 export type { FigureDataOptions } from './figureData'
+export { foldedWalks } from './foldedWalks'
+export type { FoldedWalks } from './foldedWalks'
 export {
   genesFromBed,
   genesFromGff3Lines,

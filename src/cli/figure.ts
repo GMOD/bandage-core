@@ -19,7 +19,7 @@ import {
   fallbackWarnings,
   isUrl,
 } from './graphData'
-import { readSource, tabixFile, text } from './readSource'
+import { readFigureSource, tabixFile, text } from './readSource'
 
 import type { GeneModel } from '../genes/genePins'
 import type { GeneData, GraphSpec } from '../grammar/spec'
@@ -70,7 +70,7 @@ async function readGenes(
 async function renderSpec(spec: GraphSpec, base: string) {
   const resolve = (location: string) =>
     isUrl(location) ? location : path.resolve(base, location)
-  const source = await readSource(spec, base)
+  const source = await readFigureSource(spec, base)
   const geneData = spec.genes?.data
   const nodeData = spec.data?.nodes
   const { graph, layout, options } = await specFigureInputs(

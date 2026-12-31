@@ -44,10 +44,12 @@ function spanBp(graph: Graph, spec: GraphSpec) {
   return region ? region.end - region.start : unregionedSpan(graph)
 }
 
+// what a fold to `auto` folds under in a figure of `bp`
+export const figureFoldBp = (bp: number, spec: GraphSpec) =>
+  Math.round((FOLD_PX * bp) / (spec.width ?? GRAPH_DEFAULTS.width))
+
 export const autoFoldBp = (graph: Graph, spec: GraphSpec) =>
-  Math.round(
-    (FOLD_PX * spanBp(graph, spec)) / (spec.width ?? GRAPH_DEFAULTS.width),
-  )
+  figureFoldBp(spanBp(graph, spec), spec)
 
 // The size of a site drawn too small to show at the spec's width
 const smallSiteBp = (graph: Graph, spec: GraphSpec) =>
@@ -615,7 +617,7 @@ const drawsBoxes = (spec: GraphSpec) =>
 const hasCopies = (graph: Graph) => graph.nodes.some(node => node.copyOf)
 
 // A tube map draws the order itself
-const withSwaps = (graph: Graph, spec: GraphSpec) =>
+export const withSwaps = (graph: Graph, spec: GraphSpec) =>
   drawsBoxes(spec) ? graph : withWalkedSwaps(graph)
 
 // A tube map merges at layout, in tubemap-core, which would join a copy to

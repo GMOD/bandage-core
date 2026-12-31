@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { TabixIndexedFile } from '@gmod/tabix'
 
+import { foldedWalks } from '../foldedWalks'
 import {
   cutGbzRegion,
   gbzLocations,
@@ -12,7 +13,13 @@ import {
   openGbz,
 } from '../gbzCut'
 import { decodeText } from './decodeText'
-import { dataFormat, isUrl, readWalkFile, unabridgedRefusal } from './graphData'
+import {
+  dataFormat,
+  isUrl,
+  readWalkFile,
+  unabridgedRefusal,
+  walkFile,
+} from './graphData'
 
 import type { GraphData, GraphSpec } from '../grammar/spec'
 import type { ByteSource } from '@gmod/gbz-base'
@@ -112,6 +119,31 @@ const refuse = (message: string): never => {
 function honoured(abridged: AbridgedCut, region: string) {
   const refusal = unabridgedRefusal(abridged, region)
   return refusal === undefined ? abridged : refuse(refusal)
+}
+
+// What bandage-figure draws. A spec that folds a walk file's walks to threads
+// reads them as runs, as the JBrowse graph plugin and jb2hubs do. One that draws
+// what runs lack, or a file that has none, reads the region's cut. A command has
+// memory that a page has not, so it folds however many stretches the region holds
+export async function readFigureSource(spec: GraphSpec, base: string) {
+  const { data = {} } = spec
+  const { url, region } = data
+  const resolve = (location: string) =>
+    isUrl(location) ? location : path.resolve(base, location)
+  const read =
+    url !== undefined && region !== undefined && dataFormat(data) === 'walks'
+      ? await foldedWalks(
+          walkFile(
+            resolve(url),
+            data.index === undefined ? undefined : resolve(data.index),
+          ),
+          { ...spec, data: { ...data, region } },
+          { maxStretches: Infinity },
+        )
+      : undefined
+  return read === undefined || region === undefined
+    ? readSource(spec, base)
+    : { ...read, abridged: honoured(read.abridged, region) }
 }
 
 export async function readSource(spec: GraphSpec, base: string) {
