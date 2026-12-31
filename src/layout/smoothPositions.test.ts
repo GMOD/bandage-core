@@ -117,3 +117,43 @@ test('a link into a node whose id reads it reversed joins the end the layout dre
   )
   expect(smooth['w+']!.every(p => Math.abs(p.y) < 1e-9)).toBe(true)
 })
+
+test('where the reference is held level its nodes stay straight beside an insertion most haplotypes have, whose own end still heads for them', () => {
+  const graph = graphOf(
+    ['ref', 'next', 'insertion'],
+    [
+      { from: 'ref', to: 'next', passes: 1 },
+      { from: 'ref', to: 'insertion', passes: 9 },
+    ],
+  )
+  const anchored = {
+    ...graph,
+    nodes: graph.nodes.map(node =>
+      node.id === 'insertion'
+        ? node
+        : { ...node, stable: { name: 'chr1', start: 0, rank: 0 } },
+    ),
+  } as Graph
+  const positions = {
+    ref: [
+      { x: 0, y: 0 },
+      { x: 50, y: 0 },
+      { x: 100, y: 0 },
+    ],
+    next: [
+      { x: 120, y: 0 },
+      { x: 200, y: 0 },
+    ],
+    insertion: [
+      { x: 110, y: 40 },
+      { x: 160, y: 60 },
+      { x: 210, y: 40 },
+    ],
+  }
+  const free = smoothPositions(anchored, positions)
+  const level = smoothPositions(anchored, positions, { level: true })
+  expect(free.ref!.some(p => Math.abs(p.y) > 0.5)).toBe(true)
+  expect(level.ref!.every(p => Math.abs(p.y) < 1e-9)).toBe(true)
+  expect(level.ref).toHaveLength(free.ref!.length)
+  expect(level.insertion).toEqual(free.insertion)
+})

@@ -1,3 +1,4 @@
+import { isBackbone } from '../anchoredNodes'
 import { strandSides } from '../util/geometry'
 
 import type { Graph, GraphEdge, NodeSegment } from '../types'
@@ -146,12 +147,21 @@ function curveThrough(
 // so links, marks and hit tests meet it where they met the layout, and at
 // each end it heads for the neighbour most haplotypes take, so a thread
 // bends through a join rather than turning a corner at it. The layout is
-// unchanged; every segment becomes CURVE_PIECES pieces.
+// unchanged; every segment becomes CURVE_PIECES pieces. Where the layout holds
+// the reference level, `level`, its nodes carry straight on at their ends: one
+// heading for an insertion most haplotypes have dipped toward it, and its exons
+// with it.
 export function smoothPositions(
   graph: Graph,
   positions: Record<string, NodeSegment[]>,
+  { level = false }: { level?: boolean } = {},
 ) {
-  const neighbours = neighboursOf(graph)
+  const byEnd = neighboursOf(graph)
+  const held = new Set(
+    level ? graph.nodes.filter(isBackbone).map(n => n.id) : [],
+  )
+  const neighboursAt = (id: string, side: Side) =>
+    held.has(id) ? undefined : byEnd.get(sideKey(id, side))
   return Object.fromEntries(
     Object.entries(positions).map(([id, line]) => [
       id,
@@ -159,13 +169,8 @@ export function smoothPositions(
         ? line.map(p => ({ ...p }))
         : curveThrough(
             line,
-            beyond(
-              line,
-              'start',
-              neighbours.get(sideKey(id, 'start')),
-              positions,
-            ),
-            beyond(line, 'end', neighbours.get(sideKey(id, 'end')), positions),
+            beyond(line, 'start', neighboursAt(id, 'start'), positions),
+            beyond(line, 'end', neighboursAt(id, 'end'), positions),
           ),
     ]),
   )

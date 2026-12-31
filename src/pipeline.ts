@@ -919,7 +919,9 @@ async function placedByForce(
         )
       : arched.deletionRoutes
   // haplotype threads are drawn as curves through the points placed
-  const curved = graph.threadFold ? smoothPositions(graph, placed) : placed
+  const curved = graph.threadFold
+    ? smoothPositions(graph, placed, { level: referenceStraight })
+    : placed
   // a label is weighed against every piece of every line at each step of a pan,
   // and laid at RULED_STEP_PX a straight reference alone has hundreds
   const nodePositions = ruled
