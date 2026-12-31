@@ -317,8 +317,7 @@ export const stretchesAtScale = (
 // genes have an end of an outline to themselves, one no other outline runs on
 // from. Genes packed closer than their outlines are wide join into one gold
 // line, which marks none of them, so elsewhere each such run of genes goes where
-// most of its own have none. The T-cell receptor genes beside PRSS1, packed and
-// out of view, took the boxes of PRSS1 with them where all went at once
+// most of its own have none
 function toldApart(
   stretches: readonly ExonStretch[],
   { scaleX, scaleY }: Pick<AxisScale, 'scaleX' | 'scaleY'>,
@@ -337,15 +336,18 @@ function toldApart(
     furthest.push(Math.max(furthest.at(-1) ?? -Infinity, to))
   }
   const near = linePx / 2
-  // the outline a point lies in, if any
-  const outlinedAt = (p: NodeSegment) => {
+  // the outline a point lies in, if any, but for `own`, the one it was measured
+  // from: `near` past its end, a point is in it or out by rounding alone
+  const outlinedAt = (p: NodeSegment, own: (typeof runs)[number]) => {
     for (
       let i = partitionPoint(runs.length, k => runs[k]!.from <= p.x + near) - 1;
       i >= 0 && furthest[i]! >= p.x - near;
       i--
     ) {
-      const { gene, points, to } = runs[i]!
+      const run = runs[i]!
+      const { gene, points, to } = run
       if (
+        run !== own &&
         to >= p.x - near &&
         points.some(
           (q, k) =>
@@ -366,15 +368,15 @@ function toldApart(
     return undefined
   }
   // the two outlines' lines touch under two lines' width past the end
-  const runsOn = (line: readonly NodeSegment[]) => {
+  const runsOn = (own: (typeof runs)[number], line = own.points) => {
     const end = line.at(-1)!
     const from = line.findLast(p => p.x !== end.x || p.y !== end.y) ?? end
     const { x, y } = heading(from, end)
     for (const k of [1, 2, 3, 4]) {
-      const gene = outlinedAt({
-        x: end.x + x * k * near,
-        y: end.y + y * k * near,
-      })
+      const gene = outlinedAt(
+        { x: end.x + x * k * near, y: end.y + y * k * near },
+        own,
+      )
       if (gene) {
         return gene
       }
@@ -391,8 +393,9 @@ function toldApart(
     return root
   }
   const apart = new Set<GeneModel>()
-  for (const { gene, points } of runs) {
-    for (const next of [runsOn(points), runsOn(points.toReversed())]) {
+  for (const run of runs) {
+    const { gene, points } = run
+    for (const next of [runsOn(run), runsOn(run, points.toReversed())]) {
       if (next === undefined) {
         apart.add(gene)
       } else if (rootOf(next) !== rootOf(gene)) {

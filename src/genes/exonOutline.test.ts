@@ -385,7 +385,6 @@ describe('exonStretches', () => {
       expect(outlinedAt((end - start) / 24_000)).toBe(341)
     })
 
-    // as PRSS1 beside the T-cell receptor's joining segments
     it('a gene clear of a packed run of genes keeps its outline', () => {
       const geneAt = (name: string, start: number) => ({
         name,
@@ -433,6 +432,64 @@ describe('exonStretches', () => {
           scale,
         ).map(s => s.gene.name),
       ).toEqual(['alone'])
+    })
+
+    // PRSS2 on its node of the HPRC graph as the track lays it at
+    // chr7:142,740,001-142,780,000, a fiftieth of a unit off level
+    it('outlines a gene with no other near it, whichever way its ends round', () => {
+      const name = '178500769~178501675'
+      const refName = 'GRCh38#0#chr7'
+      const pins = genePins(
+        {
+          name: 'g',
+          nodes: [
+            {
+              id: `${name}+`,
+              name,
+              length: 18_133,
+              depth: 1,
+              stable: { refName, start: 142_768_085, rank: 0, strand: '+' },
+            },
+          ],
+          edges: [],
+        },
+        [
+          {
+            name: 'PRSS2',
+            refName,
+            start: 142_770_969,
+            end: 142_774_560,
+            strand: 1,
+            exons: [
+              { start: 142_770_969, end: 142_771_022 },
+              { start: 142_772_048, end: 142_772_208 },
+              { start: 142_773_265, end: 142_773_519 },
+              { start: 142_773_918, end: 142_774_055 },
+              { start: 142_774_355, end: 142_774_560 },
+            ],
+          },
+        ],
+        {
+          [`${name}+`]: [
+            { x: 346.7107175520564, y: 0 },
+            { x: 346.77467998166827, y: -0.02131816954803938 },
+            { x: 449.5021137895813, y: 0 },
+            { x: 449.55724606342477, y: 0 },
+          ],
+        },
+        true,
+      )
+      const scale = { scaleX: 6.118000375, scaleY: 6.118000375 }
+      expect(
+        exonStretches(
+          pins,
+          () => 7,
+          undefined,
+          undefined,
+          undefined,
+          scale,
+        ).flatMap(s => s.runs ?? []),
+      ).toHaveLength(5)
     })
 
     it('outlines two genes with one exon between them, each of which it ends', () => {
