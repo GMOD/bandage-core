@@ -745,6 +745,8 @@ export interface BuildOptions {
   nodePositions: Record<string, NodeSegment[]>
   // what the layout drew each kept site as (LayoutResult.kept)
   kept?: LayoutResult['kept']
+  // the small variants of insertions the layout was made without
+  leftOut?: LayoutResult['leftOut']
   graph: Graph
   nodeById: Map<string, GraphNode>
   // the spec as resolveGraphSpec resolved it on this graph: node colour and
@@ -769,6 +771,8 @@ export interface BuildOptions {
   deletions?: Map<number, string[]>
   // LayoutResult.deletionRoutes
   deletionRoutes?: DeletionRoutes
+  // LayoutResult.courses
+  courses?: LayoutResult['courses']
   // LayoutResult.stranded
   stranded?: boolean
   hiddenEdges?: ReadonlySet<number>
@@ -990,9 +994,14 @@ const headInBounds = (
   )
 }
 
-// The offset-zero curve of every edge, from the one place that derives it —
-// shared with the hit index, which draws its boxes from the same objects.
-const smallPxOf = ({ graph, spec }: BuildOptions) =>
+/**
+ * The px a small site is hidden under in a drawing of a graph, which its key
+ * states in bp. A host that has a layout leave out the small variants of
+ * insertions (`Ruler.hides`) takes their size from here, so that the two agree
+ *
+ * @category Drawing to a canvas
+ */
+export const hiddenUnderPx = (spec: ResolvedGraphSpec, graph: Graph) =>
   spec.layout?.mode === 'force' && !graph.threadFold && !spec.sites?.small?.show
     ? smallSitePx(siteTubePx(graphPaint(spec, graph), spec))
     : SMALL_SITE_PX
@@ -1053,6 +1062,8 @@ const nodeWidthIn = (graph: Graph, paint: ReturnType<typeof graphPaint>) => {
   }
 }
 
+// The offset-zero curve of every edge, from the one place that derives it —
+// shared with the hit index, which draws its boxes from the same objects.
 const sharedCurvesOf = (options: BuildOptions) =>
   baseEdgeCurves(
     options.nodePositions,
@@ -1062,10 +1073,11 @@ const sharedCurvesOf = (options: BuildOptions) =>
     options.version ?? 0,
     options.deletionRoutes,
     options.stranded,
-    smallPxOf(options),
+    hiddenUnderPx(options.spec, options.graph),
     lanesOf(options),
     straightLayout(options.spec, options.graph),
     bandWidthsOf(options),
+    options.courses,
   )
 
 const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>
@@ -1077,13 +1089,14 @@ const sitesFold = (options: BuildOptions, curves: EdgeCurves) =>
         curves,
         options.deletions,
         options.hiddenEdges,
-        smallPxOf(options),
+        hiddenUnderPx(options.spec, options.graph),
         !options.highlight?.walks.length &&
           options.spec.paths?.show !== true &&
           options.spec.links?.show !== false
           ? options.deletionRoutes
           : undefined,
         options.kept,
+        options.leftOut,
       )
     : NO_FOLD
 
@@ -1168,7 +1181,9 @@ function archless(options: BuildOptions, curves: EdgeCurves, fold: Fold) {
       graph.edges.forEach((edge, ei) => {
         const arc = curves.get(ei)
         const skips =
-          curves.arcs.has(ei) || !!deletions?.has(ei) || !!deletionRoutes?.[ei]
+          curves.arcs.has(ei) ||
+          !!deletions?.has(ei) ||
+          (!!deletionRoutes?.[ei] && !curves.courses.has(ei))
         const lane =
           !!highlight?.walks.length &&
           highlight.edgeIndexes.has(ei) &&
@@ -1226,8 +1241,14 @@ function leftOut(options: BuildOptions, curves: EdgeCurves) {
       }
     }
     const lanes = lanesOf(options)
-    return shortSkips.size > 0 || lanes
-      ? { ...fold, shortSkips, ...(lanes ? { lanes } : {}) }
+    const { courses } = options
+    return shortSkips.size > 0 || lanes || courses
+      ? {
+          ...fold,
+          shortSkips,
+          ...(lanes ? { lanes } : {}),
+          ...(courses ? { courses } : {}),
+        }
       : fold
   })
 }

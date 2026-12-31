@@ -23,5 +23,7 @@ export function layoutGeometryInputs(
     stranded: layout.stranded,
     hiddenEdges: drawing.hidden,
     ...(layout.kept ? { kept: layout.kept } : {}),
+    ...(layout.courses ? { courses: layout.courses } : {}),
+    ...(layout.leftOut ? { leftOut: layout.leftOut } : {}),
   }
 }

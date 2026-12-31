@@ -48,6 +48,9 @@ export function nodeWidthsOf(
 
 export class EdgeCurves extends Map<number, BezierCurve[]> {
   readonly arcs = new Set<number>()
+  // LayoutResult.courses: links with a route that skip none of the reference,
+  // plain links drawn along it
+  readonly courses = new Set<number>()
   // links that turn strand, lifted off the reference they would lie along
   readonly turnArcs = new Set<number>()
   // each of those, by the lane it draws, which carries one set of heads
@@ -283,6 +286,8 @@ export function baseEdgeCurves(
   straight = false,
   // how wide each node is drawn, in px, which a turn's rail stands clear of
   widths?: NodeWidths,
+  // LayoutResult.courses
+  courses?: readonly number[],
 ): EdgeCurves {
   return cache(
     nodePositions,
@@ -301,15 +306,32 @@ export function baseEdgeCurves(
       lanes?.untakenSkipBp,
       straight,
       widths?.key,
+      courses,
     ],
     () => {
       const curves = new EdgeCurves()
       const walked = !!graph.paths?.length
       const arch = walked ? lowArchOf : archOf
+      const plain = new Set(courses)
       for (let ei = 0; ei < graph.edges.length; ei++) {
         const edge = graph.edges[ei]!
         const bypassed = deletions?.get(ei)
         const route = routes?.[ei]
+        if (route && plain.has(ei)) {
+          const course = edgeCurvesOf(
+            nodePositions,
+            edge,
+            axis,
+            undefined,
+            route,
+            stranded,
+          )
+          if (course) {
+            curves.set(ei, course)
+            curves.courses.add(ei)
+          }
+          continue
+        }
         const routed =
           bypassed || route
             ? edgeCurvesOf(nodePositions, edge, axis, bypassed, route, stranded)

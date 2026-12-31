@@ -279,6 +279,12 @@ function walkFeet(graph: Graph) {
   return [...feet.values()].sort((a, b) => a.edgeIndex - b.edgeIndex)
 }
 
+// A foot the layout gives a route, as long as `drawn` and never under `floor`
+export interface RoutedFoot extends PaddedFoot {
+  drawn: number
+  floor?: number
+}
+
 // The engine draws its shortest nodes longer than asked: an arm of three at
 // `least` came out 1.23 times the reference it was padded to
 const SHORTEST_ROUTE_IN_ENGINE_MINIMUMS = 2
@@ -290,7 +296,7 @@ export function footRoutes(
   drawnOf: (bp: number) => number,
   ownDrawn: (nodes: readonly string[]) => number,
   least: number,
-) {
+): RoutedFoot[] {
   return feet.flatMap(foot => {
     const drawn = (drawnOf(foot.replacedBp) - ownDrawn(foot.nodes)) / 2
     return drawn >= SHORTEST_ROUTE_IN_ENGINE_MINIMUMS * least

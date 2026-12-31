@@ -126,6 +126,8 @@ export interface Fold {
   smallPx: number
   // the lifted walks' lanes the links were curved clear of
   lanes?: LaneBand
+  // LayoutResult.courses, by which a hit test's links are curved too
+  courses?: LayoutResult['courses']
   // on a thread fold, the fold's threshold, which every folded site is under
   belowBp?: number
   // the reference nodes lying between a folded site's attachments
@@ -667,6 +669,20 @@ export const foldLinePx = (
   smallPx: number,
 ) => (bp * deepestPxPerBp >= smallPx ? smallPx : SMALL_SITE_PX)
 
+/**
+ * Whether a variant of `bp` bases is hidden at `pxPerBp` for being under the size
+ * the drawing hides under, which is the one the key states
+ */
+export const foldsUnder = (
+  bp: number,
+  pxPerBp: number,
+  deepestPxPerBp: number,
+  smallPx: number,
+) => {
+  const px = foldLinePx(bp, deepestPxPerBp, smallPx)
+  return bp * pxPerBp < px && bp * deepestPxPerBp >= px
+}
+
 const deepestPxPerBpCache = weakMemo<Record<string, NodeSegment[]>, number>()
 
 // The reference's px a bp at the deepest zoom of an axis, held apart from its
@@ -745,6 +761,7 @@ function foldOf(
   smallPx: number,
   routes: Readonly<Record<number, unknown>> | undefined,
   keptSites: LayoutResult['kept'],
+  leftOut: LayoutResult['leftOut'],
 ): Fold {
   const { units, total, backbone, backboneBp, references } = unitsFor(
     graph,
@@ -782,8 +799,7 @@ function foldOf(
     const under =
       !unit.rereads &&
       !unit.walkEvent &&
-      unit.bp * pxPerBp < px &&
-      unit.bp * deepestPxPerBp >= px
+      foldsUnder(unit.bp, pxPerBp, deepestPxPerBp, smallPx)
     const small = graph.threadFold
       ? unit.bp < graph.threadFold.belowBp
       : under && !isPicked(graph)
@@ -925,9 +941,36 @@ function foldOf(
       }
     }
   }
+  // counted with the rest, but not on the reference: a lifted walk's lane goes
+  // through one along the insertion, by its links as they are laid
+  const walked = leftOut?.length ? haplotypesByNode(graph) : undefined
+  const inside = (leftOut ?? []).map(({ stands, ...site }) => {
+    // a way with no node of its own is its link
+    const walks = new Set(
+      site.nodes.length > 0
+        ? site.nodes.flatMap(id => [...(walked?.byNode.get(id) ?? [])])
+        : site.edges.flatMap(ei =>
+            (graph.edges[ei]?.pathIds ?? []).map(walked!.walkNamed),
+          ),
+    )
+    const { x, y } = positions[stands.node]!.at(stands.side === 'end' ? -1 : 0)!
+    for (const id of site.nodes) {
+      nodes.add(id)
+    }
+    for (const edge of site.edges) {
+      edges.add(edge)
+    }
+    // the size it was left out under, or while a zoom waits for its own layout
+    // one that holds it, so what the key says is hidden is
+    const px = Math.max(
+      foldLinePx(site.bp, deepestPxPerBp, smallPx),
+      (site.bp + 1) * pxPerBp,
+    )
+    return { ...site, px, x, y, count: walks.size, total }
+  })
   const reference = through(sites, references)
   return {
-    sites,
+    sites: [...sites, ...inside],
     enlarged,
     skipAlleles: joined,
     shortSkips: NO_FOLD.shortSkips,
@@ -987,10 +1030,12 @@ export function foldedSites(
   routes?: Readonly<Record<number, unknown>>,
   // what the layout drew each kept site as (LayoutResult.kept)
   kept?: LayoutResult['kept'],
+  // the small variants of insertions the layout was made without
+  leftOut?: LayoutResult['leftOut'],
 ) {
   return foldCache(
     curves,
-    [graph, positions, deletions, hiddenEdges, smallPx, routes, kept],
+    [graph, positions, deletions, hiddenEdges, smallPx, routes, kept, leftOut],
     () =>
       foldOf(
         graph,
@@ -1002,6 +1047,7 @@ export function foldedSites(
         smallPx,
         routes,
         kept,
+        leftOut,
       ),
   )
 }

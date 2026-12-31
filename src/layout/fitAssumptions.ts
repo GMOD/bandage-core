@@ -29,6 +29,10 @@ export interface Ruler {
   end: number
   pxPerBp: number
   heightPx: number
+  // the size the host hides a small variant under (foldsUnder), where it hides
+  // any: the px of it (hiddenUnderPx), and the px a bp the host draws at now,
+  // which `pxPerBp` is within a step of
+  hides?: { px: number; pxPerBp: number }
 }
 
 export const ASSUMED_FIT: FitSize = {

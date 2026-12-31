@@ -38,7 +38,7 @@ const isHosted = (
   typeof value.tables === 'object'
 
 /**
- * A cut of the hosted HPRC walk file saved here as `<name>.tables.json.gz`,
+ * A cut of a hosted walk file saved here as `<name>.tables.json.gz`,
  * its typed arrays revived, and the reference sequence it was cut on
  */
 export function hostedTables(name: string) {

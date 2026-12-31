@@ -57,6 +57,7 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 | `layoutGeometryInputs(layout, drawing, o)` | The options to `buildGeometry` that come from the layout |
 | `buildGeometry(given)` | Turns a layout into the shapes to draw, as the resolved spec under `spec` says |
 | `drawnOf(options, batch)` | What a hit test reads of the drawing `buildGeometry` made of `options` as `batch`, for `findHoveredNode` and `findHoveredEdge`. A host that tests other positions than it drew, as one whose overlay draws some nodes itself, gives those as the options' `nodePositions` |
+| `hiddenUnderPx(spec, graph)` | The px a small site is hidden under in a drawing of a graph, which its key states in bp. A host that has a layout leave out the small variants of insertions (`Ruler.hides`) takes their size from here, so that the two agree |
 | `straightLayout(spec, graph)` | Whether the layout holds the reference straight, as the anchored and ordered modes and the stress engine do, and FMMM does not; a mode that cannot lay this graph out is laid out by the engine. A hit test is told it, as the drawing is (`Drawn.straight`) |
 | `Canvas2DRenderer` | Draws `buildGeometry`'s shapes to a canvas, with `uploadGeometry`, `updateTransform` and `render` |
 | `findHoveredEdge(drawn, graphX, graphY)` | The link under the mouse pointer, of a drawing `drawnOf` describes |

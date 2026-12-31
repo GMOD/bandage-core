@@ -336,6 +336,8 @@ export class EdgeSpatialIndex {
     straight = false,
     // how wide each node is drawn, as the drawing was given it
     widths?: NodeWidths,
+    // LayoutResult.courses
+    courses?: readonly number[],
   ) {
     this.edgeCurves = baseEdgeCurves(
       nodePositions,
@@ -349,6 +351,7 @@ export class EdgeSpatialIndex {
       lanes,
       straight,
       widths,
+      courses,
     )
     const boxes: {
       ei: number

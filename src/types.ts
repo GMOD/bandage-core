@@ -500,13 +500,30 @@ export interface LayoutResult {
   // How a level layout asked for on a host's ruler reads x: `unit` layout units a
   // bp, from bp `origin` at 0
   ruled?: { origin: number; unit: number }
-  // Where a force layout ran each deletion edge, by edge index
+  // Where a force layout ran each deletion edge, by edge index, and each of
+  // `courses`
   deletionRoutes?: Record<number, NodeSegment[]>
+  // The links of `deletionRoutes` that skip none of the reference: plain links,
+  // drawn along their route
+  courses?: number[]
   // On a cut whose fold kept sites (Graph.variantFold), what the layout drew
   // each kept site as where it drew it larger than its scale (keptPlan): the
   // nodes of each capsule by its px along, and the nodes of each deletion it
   // drew as an arch, which the drawing leaves out
   kept?: { capsules: Record<string, number>; arches: string[] }
+  // The small variants of insertions a layout on a host's ruler was made without
+  // (insertionSites), which the drawing leaves out: the nodes and links of each,
+  // the end of a drawn node it stands at, where on the reference it or its
+  // insertion is, and the bases it holds and passes over
+  leftOut?: {
+    nodes: string[]
+    edges: number[]
+    stands: { node: string; side: 'start' | 'end' }
+    refName: string
+    start: number
+    end: number
+    bp: number
+  }[]
   // Set by the layouts that draw every node from its start to its end (the
   // force layout), so a link joins the ends its strands name
   stranded?: boolean

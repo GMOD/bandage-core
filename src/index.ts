@@ -148,6 +148,7 @@ export {
   buildGeometry,
   drawnOf,
   geometryFold,
+  hiddenUnderPx,
   straightLayout,
 } from './renderer/GeometryBuilder'
 export {

@@ -118,6 +118,7 @@ function getEdgeSpatialIndex(
   lanes: LaneBand | undefined,
   straight: boolean,
   widths: NodeWidths | undefined,
+  courses: readonly number[] | undefined,
 ) {
   return edgeCache(
     nodePositions,
@@ -139,6 +140,7 @@ function getEdgeSpatialIndex(
       // its number, as the curves are cached by: the widths are made anew
       // with each spec that paints the same ones
       widths?.key,
+      courses,
     ],
     () =>
       new EdgeSpatialIndex(
@@ -154,6 +156,7 @@ function getEdgeSpatialIndex(
         lanes,
         straight,
         widths,
+        courses,
       ),
   )
 }
@@ -407,6 +410,7 @@ export function findHoveredEdge(drawn: Drawn, graphX: number, graphY: number) {
     collapsed?.lanes,
     straight,
     widths,
+    collapsed?.courses,
   )
   const candidates = edgeIndex.query(
     graphX,

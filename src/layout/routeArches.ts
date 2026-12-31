@@ -25,6 +25,8 @@ const FLAT_SHARE = 0.1
 const LOW_ARCH_PX = 4
 const ON_BAND_PX = 8
 const ALLELE_SHARE = 0.1
+// the pieces a line hung under the reference is drawn in
+const HUNG_POINTS = 16
 
 // What arches as one: a skip's route, or an allele padded to the reference it
 // replaces, its feet's routes and its own nodes, and the reference nodes it
@@ -33,6 +35,26 @@ export interface RouteArm {
   routes: readonly number[]
   nodes: readonly string[]
   anchors: readonly string[]
+}
+
+// A line from `a` to `b` that hangs under the straight one as deep as a skip as
+// wide arches over the reference, and never under `lowest`
+export function hungBetween(
+  a: NodeSegment,
+  b: NodeSegment,
+  lowest: number,
+): NodeSegment[] {
+  const drop = Math.min(
+    ARCH_SHARE * Math.abs(b.x - a.x),
+    lowest - Math.max(a.y, b.y),
+  )
+  return Array.from({ length: HUNG_POINTS + 1 }, (_, i) => {
+    const t = i / HUNG_POINTS
+    return {
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t + drop * 4 * t * (1 - t),
+    }
+  })
 }
 
 // The stress engine holds the reference straight, and lays a skip from 18% of

@@ -1,3 +1,4 @@
+import { NO_FOLD } from '../levelOfDetail'
 import { baseEdgeCurves } from './edgeCurves'
 import {
   distanceToCubicBezier,
@@ -217,6 +218,55 @@ describe('findHoveredNode', () => {
       ),
     ).toBe('A+')
   })
+})
+
+test('a plain link with a route is hit along it, not along the arch of a skip as wide', () => {
+  const nodePositions = {
+    'A+': [
+      { x: 0, y: 0 },
+      { x: 50, y: 0 },
+    ],
+    'B+': [
+      { x: 80, y: 0 },
+      { x: 130, y: 0 },
+    ],
+  }
+  const graph: Graph = {
+    name: 't',
+    nodes: [
+      { id: 'A+', name: 'A', length: 50, depth: 1 },
+      { id: 'B+', name: 'B', length: 50, depth: 1 },
+    ],
+    edges: [{ from: 'A+', to: 'B+', pathIds: ['p'] }],
+    paths: [{ name: 'p', nodeIds: ['A+', 'B+'] }],
+  }
+  // hung 7.5 px under the ends, where the arch hangs 10
+  const route = Array.from({ length: 17 }, (_, i) => ({
+    x: 50 + (30 * i) / 16,
+    y: 30 * (i / 16) * (1 - i / 16),
+  }))
+  const hit = (courses: number[] | undefined) =>
+    findHoveredEdge(
+      {
+        nodePositions,
+        graph,
+        axis: iso(),
+        drawPaths: false,
+        version: 0,
+        deletions: undefined,
+        hiddenEdges: undefined,
+        deletionRoutes: { 0: route },
+        stranded: true,
+        collapsed: { ...NO_FOLD, ...(courses ? { courses } : {}) },
+        strokes: undefined,
+        straight: true,
+        widths: undefined,
+      },
+      65,
+      -2,
+    )
+  expect(hit([0])).toBe(0)
+  expect(hit(undefined)).toBeNull()
 })
 
 describe('findHoveredEdge', () => {

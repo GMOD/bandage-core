@@ -17,11 +17,13 @@ export interface Ruled {
 // The contig a ruler counts, the one the host names and else the one that covers
 // most of its stretch (rampContigOf), at one unit a bp of the mean node laid out,
 // so that what the engine sizes in units is about as it is off a ruler. Undefined
-// where that contig has nothing on the stretch
+// where that contig has nothing on the stretch. `held` is the unit to lay it out at
+// in place of its own
 export function onRuler(
   graph: Graph,
   runs: readonly GraphNode[],
   ruler: Ruler,
+  held?: number,
 ): Ruled | undefined {
   const { refName: named = '', start, end } = ruler
   const refName =
@@ -41,7 +43,7 @@ export function onRuler(
     n => isBackbone(n) && n.stable.refName === refName,
   )
   const bp = nodes.reduce((sum, n) => sum + n.length, 0)
-  const unit = (UNITS_PER_RUN * runs.length) / bp
+  const unit = held ?? (UNITS_PER_RUN * runs.length) / bp
   return {
     origin: ruler.start,
     unit,

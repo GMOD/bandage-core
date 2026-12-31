@@ -20,6 +20,11 @@ import {
 } from './layout/drawnScale'
 import { FIT_PADDING, fitOrAssumed, fitRoom } from './layout/fitAssumptions'
 import { heldApart, heldArches } from './layout/heldApart'
+import {
+  insertionSites,
+  movedFeet,
+  withoutSites,
+} from './layout/insertionSites'
 import { keptArches, keptSiteArches } from './layout/keptArches'
 import {
   keptPlan,
@@ -46,7 +51,7 @@ import { archFlatRoutes } from './layout/routeArches'
 import { smoothChain } from './layout/smoothChains'
 import { smoothPositions } from './layout/smoothPositions'
 import { standClear } from './layout/standClear'
-import { collapsedNodesAt } from './levelOfDetail'
+import { collapsedNodesAt, foldsUnder } from './levelOfDetail'
 import { anchorGraph } from './pathAnchoring'
 import { isPicked } from './pickedFold'
 import { buildNeighbors, nodeReferenceSpan } from './referenceSpan'
@@ -55,16 +60,18 @@ import { rereadSites } from './rereadSites'
 import { canonicalEdgeOrder, canonicalNodeOrder } from './util/canonicalOrder'
 import { ownStrand, polylinePx, strandSides } from './util/geometry'
 import { thinLine } from './util/thinLine'
-import { clampZoom } from './zoomLimits'
+import { weakMemo } from './util/weakMemo'
+import { MAX_ZOOM, clampZoom } from './zoomLimits'
 
 import type { BubbleSpread } from './bubbleSpreads'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
 import type { BandageScaleOpts, LayoutScaling } from './layout/drawnScale'
 import type { FitSize, Ruler } from './layout/fitAssumptions'
+import type { InsertionSites } from './layout/insertionSites'
 import type { KeptAllele } from './layout/keptArches'
 import type { LayoutNode } from './layout/referenceSeeds'
-import type { PaddedFoot } from './layout/replacementFeet'
+import type { PaddedFoot, RoutedFoot } from './layout/replacementFeet'
 import type { RouteArm } from './layout/routeArches'
 import type { LayoutEngineKind } from './layoutEngines'
 import type { LayoutQuality } from './layoutQualities'
@@ -300,7 +307,12 @@ export function engineKey(
     anchored,
     graph.referencePath ?? '',
     ...(s.engine === 'stress' || anchored
-      ? [width, height, ...(s.engine === 'stress' ? rulerKey(ruler) : [])]
+      ? [
+          width,
+          height,
+          ...(s.engine === 'stress' ? rulerKey(ruler) : []),
+          leftOutKey(leftOutOf(graph, s, ruler).sites),
+        ]
       : isProportional(spreadFor(s.spread).law)
         ? []
         : [width]),
@@ -309,6 +321,102 @@ export function engineKey(
 
 const rulerKey = (ruler: Ruler | undefined) =>
   ruler ? [ruler.start, ruler.end, ruler.pxPerBp, ruler.heightPx] : []
+
+// What a graph is laid out at whole: layout units a bp (onRuler), and the length per
+// megabase its skips are sized by (bandageAutoScale)
+interface WholeScale {
+  unit: number
+  perMegabase: number
+}
+
+interface LeftOut {
+  sites: InsertionSites
+  scale?: WholeScale
+}
+const NONE_LEFT_OUT: LeftOut = { sites: [] }
+const leftOutCache = weakMemo<Graph, LeftOut>()
+
+// The small variants of insertions a layout on this ruler is made without: those
+// the drawing would hide of the reference, at the same size (foldsUnder). A fold
+// has left out its own, and one that picked its sites chose them to be drawn
+function leftOutOf(
+  graph: Graph,
+  { engine, deletions, spread }: ReturnType<typeof engineSettingsOf>,
+  ruler: Ruler | undefined,
+): LeftOut {
+  const { hides } = ruler ?? {}
+  if (
+    !ruler ||
+    !hides ||
+    engine !== 'stress' ||
+    graph.threadFold ||
+    isPicked(graph)
+  ) {
+    return NONE_LEFT_OUT
+  }
+  const { refName, start, end } = ruler
+  return leftOutCache(
+    graph,
+    [hides.px, hides.pxPerBp, refName, start, end, deletions, spread],
+    () => {
+      const placed = placedGraph(graph).graph
+      const { runs } = layoutRuns(
+        asLaidOut(placed),
+        deletions,
+        true,
+      ).routedWith([])
+      const unit = onRuler(placed, runs.nodes, ruler)?.unit
+      return unit === undefined
+        ? NONE_LEFT_OUT
+        : {
+            scale: {
+              unit,
+              perMegabase:
+                unmarkedScale(placed, deletions, spread) ??
+                bandageAutoScale(runs, spreadFor(spread).minNodeLength)
+                  .nodeLengthPerMegabase,
+            },
+            sites: insertionSites(graph, bp =>
+              foldsUnder(bp, hides.pxPerBp, unit * MAX_ZOOM, hides.px),
+            ),
+          }
+    },
+  )
+}
+
+// The graph the engine places of one, without the skips that run off the view,
+// which are drawn on what it placed (archedOpenSkips), and each link's index in it
+function placedGraph(given: Graph) {
+  const { graph, edgeAt } = withoutOpenSkips(given)
+  const { walkEventsOn } = given
+  return {
+    edgeAt,
+    graph:
+      graph !== given && walkEventsOn
+        ? { ...graph, walkEventsOn: withoutOpenSkips(walkEventsOn).graph }
+        : graph,
+  }
+}
+
+const leftOutKey = (sites: InsertionSites) =>
+  sites
+    .map(({ nodes, edges }) => `${nodes.join(',')}:${edges.join(',')}`)
+    .join()
+
+/**
+ * Whether a layout was made without the small variants its host hides now. A host
+ * that zooms within a step of its ruler lays a graph out again only where not
+ */
+export const leavesOutAsNow = (
+  graph: Graph,
+  settings: EngineSettings,
+  fit: FitSize,
+  { leftOut = [] }: Pick<LayoutResult, 'leftOut'>,
+) =>
+  leftOutKey(leftOut) ===
+  leftOutKey(
+    leftOutOf(graph, engineSettingsOf(settings, graph), fit.ruler).sites,
+  )
 
 // A graph as forceLayout lays it out: its nodes in one order whatever the
 // file's, each of the bp it draws at (drawnBpOf). Labels and hovers read the
@@ -382,25 +490,109 @@ export async function forceLayout(
   engine: LayoutEngine,
   fit?: FitSize,
 ) {
+  const { sites, scale } = leftOutOf(
+    given,
+    engineSettingsOf(asked, given),
+    fit?.ruler,
+  )
+  return scale && sites.length > 0
+    ? withoutSites(
+        given,
+        sites,
+        feetOf(given, engineSettingsOf(asked, given), fit, scale),
+        (graph, feet) =>
+          laidByForce(graph, asked, engine, fit, { ...scale, feet }),
+      )
+    : laidByForce(given, asked, engine, fit)
+}
+
+// What a layout of part of a graph takes from the whole of it, so that what is left
+// is drawn as it is there: its scale and the feet of its skips
+interface PartOf extends WholeScale {
+  feet: RoutedFoot[]
+}
+
+// The feet of a graph's skips that a layout of it whole gives a route, on its own
+// links
+function feetOf(
+  given: Graph,
+  settings: ReturnType<typeof engineSettingsOf>,
+  fit: FitSize | undefined,
+  { perMegabase }: WholeScale,
+) {
+  const { graph: placed, edgeAt } = placedGraph(given)
+  const graph = asLaidOut(placed)
+  const spread = spreadFor(settings.spread)
+  const { apart, routedWith } = layoutRuns(graph, settings.deletions, true)
+  const unpadded = routedWith([])
+  return routedFeet(
+    paddedFeet(graph).filter(foot => !apart.links.has(foot.edgeIndex)),
+    unpadded,
+    layoutScaling(
+      unpadded.runs,
+      spread,
+      loopFloor(fitOrAssumed(fit)),
+      perMegabase,
+    ),
+    spread,
+    perMegabase,
+  ).map(foot => ({ ...foot, edgeIndex: edgeAt(foot.edgeIndex) }))
+}
+
+type LaidRuns = ReturnType<ReturnType<typeof layoutRuns>['routedWith']>
+
+const runOfNode = ({ merged }: Pick<LaidRuns, 'merged'>) =>
+  new Map(
+    [...merged.runs].flatMap(([run, members]) =>
+      members.map((member): [string, string] => [member, run]),
+    ),
+  )
+
+// Those of `feet` long enough to be drawn as skips, with nothing routed yet
+function routedFeet(
+  feet: readonly PaddedFoot[],
+  unpadded: LaidRuns,
+  { nodes, opts }: LayoutScaling,
+  spread: ReturnType<typeof spreadFor>,
+  perMegabase: number | undefined,
+) {
+  const runOf = runOfNode(unpadded)
+  const drawn = new Map(nodes.map(n => [n.id, drawnNodeLength(opts, n.length)]))
+  return footRoutes(
+    feet,
+    drawnLengthOf(unpadded.runs, spread, perMegabase),
+    ids =>
+      [...new Set(ids.map(id => runOf.get(id) ?? id))].reduce(
+        (sum, id) => sum + (drawn.get(id) ?? 0),
+        0,
+      ),
+    opts.minimumNodeLength,
+  )
+}
+
+async function laidByForce(
+  given: Graph,
+  asked: EngineSettings,
+  engine: LayoutEngine,
+  fit?: FitSize,
+  partOf?: PartOf,
+): Promise<{ result: LayoutResult; duration: number }> {
   // decided on the graph given, before its runs are merged and routed
   const settings = {
     ...asked,
     layout: { ...asked.layout, engine: layoutEngineOf(asked.layout, given) },
   }
-  const { graph, edgeAt } = withoutOpenSkips(given)
+  const { graph, edgeAt } = placedGraph(given)
   if (graph === given) {
-    return placedByForce(given, settings, engine, fit)
+    return placedByForce(given, settings, engine, fit, partOf)
   }
+  const place = new Map(graph.edges.map((_, i) => [edgeAt(i), i]))
   const { result, duration } = await placedByForce(
-    {
-      ...graph,
-      ...(given.walkEventsOn
-        ? { walkEventsOn: withoutOpenSkips(given.walkEventsOn).graph }
-        : {}),
-    },
+    graph,
     settings,
     engine,
     fit,
+    partOf && { ...partOf, feet: movedFeet(partOf.feet, place) },
   )
   const routes = Object.fromEntries(
     Object.entries(result.deletionRoutes ?? {}).map(([i, line]) => [
@@ -441,27 +633,37 @@ const RULED_LINK_PX = 2
 // how far a line drawn may pass from where it was laid
 const THINNED_PX = 0.25
 
+// A cut with walk-event marks draws its reference as the cut they were drawn on
+// draws it, so the marks move no stretch of the reference they leave alone: at
+// that cut's scale, which is a mean over its runs, a node cut where a mark ends
+// being a run more (layoutScaling lays the pieces out as long in all as the node,
+// the links between them included). Undefined for any other cut
+function unmarkedScale(
+  { walkEventsOn }: Graph,
+  drawDeletions: boolean,
+  spread: BubbleSpread,
+) {
+  return (
+    walkEventsOn &&
+    bandageAutoScale(
+      layoutRuns(asLaidOut(walkEventsOn), drawDeletions).routedWith([]).runs,
+      spreadFor(spread).minNodeLength,
+    ).nodeLengthPerMegabase
+  )
+}
+
 async function placedByForce(
   given: Graph,
   settings: EngineSettings,
   engine: LayoutEngine,
   fit?: FitSize,
+  partOf?: PartOf,
 ): Promise<{ result: LayoutResult; duration: number }> {
   const fitted = fitOrAssumed(fit)
   const s = engineSettingsOf(settings, given)
   const spread = spreadFor(s.spread)
-  // A cut with walk-event marks draws its reference as the cut they were
-  // drawn on draws it, so the marks move no stretch of the reference they
-  // leave alone: at that cut's scale, which is a mean over its runs, a node
-  // cut where a mark ends being a run more (layoutScaling lays the pieces out
-  // as long in all as the node, the links between them included)
-  const unmarked = given.walkEventsOn && asLaidOut(given.walkEventsOn)
   const perMegabase =
-    unmarked &&
-    bandageAutoScale(
-      layoutRuns(unmarked, s.deletions).routedWith([]).runs,
-      spread.minNodeLength,
-    ).nodeLengthPerMegabase
+    partOf?.perMegabase ?? unmarkedScale(given, s.deletions, s.spread)
   const graph = asLaidOut(given)
   const ruler = s.engine === 'stress' ? fitted.ruler : undefined
   const { shown, apart, deletions, routedWith } = layoutRuns(
@@ -486,11 +688,7 @@ async function placedByForce(
         base.nodeLengthPerMegabase
       : node.length * pxPerBp
   const plan = kept > 0 ? keptPlan(graph, fitted, nodePx) : undefined
-  const runOf = new Map(
-    [...unpadded.merged.runs].flatMap(([run, members]) =>
-      members.map((member): [string, string] => [member, run]),
-    ),
-  )
+  const runOf = runOfNode(unpadded)
   const capsuleRuns = new Map(
     [...(plan?.capsules ?? [])].map(([id, px]) => [runOf.get(id) ?? id, px]),
   )
@@ -506,12 +704,9 @@ async function placedByForce(
     capsuleRuns,
     plainFloor,
   )
-  const runDrawn = new Map(
-    scaledAs.nodes.map(n => [n.id, drawnNodeLength(scaledAs.opts, n.length)]),
-  )
-  const padded = paddedFeet(graph).filter(
-    foot => !apart.links.has(foot.edgeIndex),
-  )
+  const padded = partOf
+    ? []
+    : paddedFeet(graph).filter(foot => !apart.links.has(foot.edgeIndex))
   // a kept deletion the plan arches is drawn as a skip of that reference
   // (levelOfDetail's skip alleles): its feet are routed however short they
   // would draw, at least a kept skip's arch, and its loop is not drawn as a
@@ -524,16 +719,13 @@ async function placedByForce(
     scaledAs.nodes
       .filter(isBackbone)
       .reduce((sum, n) => sum + drawnNodeLength(scaledAs.opts, n.length), 0)
-  const feet = [
-    ...footRoutes(
+  const feet: RoutedFoot[] = partOf?.feet ?? [
+    ...routedFeet(
       padded.filter(foot => !keptDeletion(foot)),
-      drawnLengthOf(unpadded.runs, spread, perMegabase),
-      nodes =>
-        [...new Set(nodes.map(id => runOf.get(id) ?? id))].reduce(
-          (sum, id) => sum + (runDrawn.get(id) ?? 0),
-          0,
-        ),
-      scaledAs.opts.minimumNodeLength,
+      unpadded,
+      scaledAs,
+      spread,
+      perMegabase,
     ),
     ...padded
       .filter(keptDeletion)
@@ -581,7 +773,7 @@ async function placedByForce(
     settings,
     fitted,
   )
-  const ruled = ruler && onRuler(graph, runs.nodes, ruler)
+  const ruled = ruler && onRuler(graph, runs.nodes, ruler, partOf?.unit)
   const sized: FitSize = ruled
     ? { ...fitted, pxPerUnit: fitted.ruler!.pxPerBp / ruled.unit }
     : fitted
