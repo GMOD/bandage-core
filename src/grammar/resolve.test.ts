@@ -188,10 +188,11 @@ test('a thread width stating a scale alone is by count, on that scale', () => {
   expect(threads({ value: 4 })).toEqual({ value: 4 })
 })
 
-test('a spec folding walks to threads draws its nodes up to 14 px where it states no width, folded or zoomed in past the fold, and a refused fold 6 px', () => {
+test('a spec folding walks to threads draws its nodes up to 7 px where it states no width, folded or zoomed in past the fold, and a refused fold 6 px', () => {
   const fold: GraphSpec = { transform: [{ type: 'fold', threshold: 1000 }] }
   const folded = transformedGraph(hbb, fold)
   expect(folded.threadFold).toBeDefined()
+  expect(THREAD_CONTIG_THICKNESS).toBe(7)
   const range = (spec: GraphSpec, graph: Graph) =>
     resolved(spec, graph).spec.nodes?.encoding?.strokeWidth?.scale?.range
   expect(range(fold, folded)).toEqual([MIN_WALKS_PX, THREAD_CONTIG_THICKNESS])

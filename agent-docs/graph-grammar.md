@@ -433,7 +433,7 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   names only tubemap-core's stat
 - **A spec folding walks to threads draws its nodes thick.** Where it states a
   fold step and no `nodes.encoding.strokeWidth`, and the graph has walks and no
-  depth tags, the resolver widens the default by-walks scale's range to 2 to 14
+  depth tags, the resolver widens the default by-walks scale's range to 2 to 7
   px, for every host alike
   - It does so whether or not this cut folds anything, so zooming in past the
     fold keeps the threads' thickness

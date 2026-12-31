@@ -174,6 +174,9 @@ function skip(bp: number, walks = ['W\tdel\t1\tchr\t0\t*\t>r1>r3']) {
   }
 }
 
+const widestNodePx = (batch: ReturnType<typeof build>) =>
+  2 * maxOf(batch.nodeStrokes.map(stroke => stroke.thickness))
+
 test('a site is small under SMALL_SITE_PX, which is 3 px', () => {
   expect(SMALL_SITE_PX).toBe(3)
 })
@@ -209,6 +212,28 @@ describe('in a force layout a site is small under SMALL_SITE_TUBES node thicknes
     expect(folded(at40)).toEqual(['a1+'])
     expect(folded(build(graph, positions, 20))).toEqual([])
     expect(folded(build(graph, positions, 40, { spec: wide }))).toEqual([])
+  })
+
+  test('a fold to threads draws its nodes up to 7 px and keeps the limit of 14 px ones, and a width it states sets its own', () => {
+    const { graph, positions } = snp(1, 1, undefined, 0)
+    const threads = (
+      strokeWidth?: NonNullable<
+        NonNullable<GraphSpec['nodes']>['encoding']
+      >['strokeWidth'],
+    ): GraphSpec => ({
+      transform: [{ type: 'fold', threshold: 1000 }],
+      nodes: { encoding: { strokeWidth } },
+    })
+    const unstated = build(graph, positions, 20, { spec: threads() })
+    expect(widestNodePx(unstated)).toBe(7)
+    expect(unstated.collapsed?.smallPx).toBeCloseTo(28 * Math.PI)
+    expect(folded(unstated)).toEqual(['a1+'])
+    // as does a host's one width for every node, at the thickness they had
+    const uniform = build(graph, positions, 20, { spec: threads({ value: 7 }) })
+    expect(uniform.collapsed?.smallPx).toBeCloseTo(28 * Math.PI)
+    const stated = build(graph, positions, 20, { spec: threads({ value: 6 }) })
+    expect(stated.collapsed?.smallPx).toBe(smallSitePx(NODE_PX))
+    expect(folded(stated)).toEqual([])
   })
 
   test("the fold states its limit, and the key's N is the bp that comes to it", () => {

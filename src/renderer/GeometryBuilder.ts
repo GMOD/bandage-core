@@ -5,6 +5,7 @@ import {
 } from '../anchoredNodes'
 import { edgeCurvesOf } from '../deletionEdges'
 import { linkKey } from '../gfa/linkKey'
+import { statesStep } from '../grammar/spec'
 import { polylineSlice } from '../layout/mergeRuns'
 import { openSkips } from '../layout/openSkips'
 import { modeUsesLayoutEngine } from '../layoutModes.ts'
@@ -17,7 +18,12 @@ import {
   skipBpOf,
   smallSitePx,
 } from '../levelOfDetail'
-import { runWidthPx, countLanes, walkLaneWidthPx } from '../nodeWidths'
+import {
+  THREAD_CONTIG_THICKNESS,
+  countLanes,
+  runWidthPx,
+  walkLaneWidthPx,
+} from '../nodeWidths'
 import { onOtherWalks } from '../otherWalks'
 import { PATH_LIGHTNESS, PATH_SATURATION, pathHueAt } from '../pathColors'
 import { isPicked } from '../pickedFold'
@@ -120,6 +126,7 @@ import type { EdgeCurves } from '../util/edgeCurves'
 import type { AxisScale, BezierCurve } from '../util/geometry'
 import type { Drawn } from '../util/hitDetection'
 import type { RouteStep, WalkLift } from '../walkHighlight'
+import type { GraphPaint } from './graphPaint'
 import type { LanePiece, Line, Step } from './inversionSteps'
 import type {
   Arrowhead,
@@ -987,8 +994,22 @@ const headInBounds = (
 // shared with the hit index, which draws its boxes from the same objects.
 const smallPxOf = ({ graph, spec }: BuildOptions) =>
   spec.layout?.mode === 'force' && !graph.threadFold && !spec.sites?.small?.show
-    ? smallSitePx(graphPaint(spec, graph).widest)
+    ? smallSitePx(siteTubePx(graphPaint(spec, graph), spec))
     : SMALL_SITE_PX
+
+// The node thickness the limit on small sites is reckoned from. A fold to
+// threads draws its nodes up to THREAD_CONTIG_THICKNESS, and its limit is that
+// of nodes twice as thick. A loop at 2π of the thinner ones would clear the
+// reference too, but that limit lets in sites half the size, and they fill a
+// drawing thinned to be calmer
+const SITE_THREAD_TUBE_PX = 14
+const siteTubePx = (
+  { widest, thickness }: Pick<GraphPaint, 'widest' | 'thickness'>,
+  spec: BuildOptions['spec'],
+) =>
+  statesStep(spec, 'fold') && thickness === THREAD_CONTIG_THICKNESS
+    ? (widest * SITE_THREAD_TUBE_PX) / THREAD_CONTIG_THICKNESS
+    : widest
 
 const lanesOf = ({ highlight, spec, graph }: BuildOptions) =>
   laneBandOf(highlight, graphPaint(spec, graph).thickness, spec)

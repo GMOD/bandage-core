@@ -440,6 +440,11 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'a thin end under the 1.5 px that one of eight haplotypes is a share of, the least a lit thread of this drawing holds, and the wide end the default',
   },
   {
+    keys: /^links\.encoding\.strokeWidth\.scale\.domainMin$/,
+    when: cell => having('fold')(cell) && having('walks')(cell),
+    why: 'the links no lifted walk takes here have one or two haplotypes of nine, at the thin end of the 2 to 7 px a fold to threads draws, wherever the scale starts',
+  },
+  {
     keys: /^resolve\.scale\.strokeWidth$/,
     why: 'links measured apart from nodes span the same passes on this graph',
   },

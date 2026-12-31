@@ -627,7 +627,9 @@ At overview, the drawing shows structure, not every SNP.
   whose bp comes to less than `collapsed.smallPx` at the reference's px per bp,
   however long the layout draws it: `SMALL_SITE_PX` in most layouts, and in a
   force layout 2π times the widest node drawn (`smallSitePx`), since a loop
-  shorter than that cannot clear the reference. A spec's
+  shorter than that cannot clear the reference. Where a spec folds walks to
+  threads and states no node width, it is 2π times twice that (`siteTubePx`), so
+  its thin nodes bring in no more sites. A spec's
   `sites: { small: { show: true } }` draws every node
 - A skip under the line the fold holds it to (`foldLinePx`) lifts no arch over
   it: `collapsed.smallPx`, or `SMALL_SITE_PX` where no zoom draws the skip that

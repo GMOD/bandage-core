@@ -227,8 +227,9 @@ export const COUNT_LANE_PX = 9
 export const COUNT_LANE_LOG_PX = 2
 
 // The node thickness a graph folded to threads is drawn at, for the most
-// walks in it, where a reader states none: as thick as a lone thread and more
-export const THREAD_CONTIG_THICKNESS = 14
+// walks in it, where a reader states none. At 14 px a loop every haplotype
+// takes drew as a slab, and a tangle on it as a blot
+export const THREAD_CONTIG_THICKNESS = 7
 
 export function countLaneWidthPx(count: number) {
   return COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(Math.max(count, 1))
