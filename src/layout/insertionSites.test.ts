@@ -680,9 +680,9 @@ test('a graph laid out without them is at the scale it has whole, or that of the
   // which counts no skip that runs off the view
   const large = twentySites()
   const past = { ...large, nodes: [...large.nodes, OFF_VIEW] }
-  const larges = await scaleOf(large, undefined)
+  const scaleOfLarge = await scaleOf(large, undefined)
   for (const hides of [undefined, RULER.hides]) {
-    expect(await scaleOf(past, hides)).toBe(larges)
+    expect(await scaleOf(past, hides)).toBe(scaleOfLarge)
   }
   const marked = { ...graph, walkEventsOn: other }
   const theirs = await scaleOf(marked, undefined)
