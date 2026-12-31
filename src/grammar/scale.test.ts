@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
 
-import { countLaneWidthPx, linkPasses, mostPasses } from '../nodeWidths'
+import {
+  MIN_WALKS_PX,
+  countLaneWidthPx,
+  linkPasses,
+  mostPasses,
+} from '../nodeWidths'
 import { loadGraph } from '../pipeline'
 import {
   NO_VALUE_COLOR,
@@ -8,6 +13,7 @@ import {
   resolveEncoding,
   splitFamilies,
 } from '../walkEncoding'
+import { LINK_PX } from './channels'
 import {
   LINK_ACCESSORS,
   NODE_ACCESSORS,
@@ -136,7 +142,17 @@ describe.each(loaded)('node and link widths on $file', ({ graph }) => {
     '- %s draws every node and link as nodeWidthPx and linkWidthPx do',
     (value, channel) => {
       const spec = resolved(
-        { nodes: { encoding: { strokeWidth: channel } } },
+        {
+          nodes: { encoding: { strokeWidth: channel } },
+          links: {
+            encoding: {
+              strokeWidth: {
+                field: 'depth',
+                scale: { type: 'linear', range: [MIN_WALKS_PX, 6] },
+              },
+            },
+          },
+        },
         graph,
       )
       const context = fieldContext(graph)
@@ -169,7 +185,10 @@ describe.each(loaded)('node and link widths on $file', ({ graph }) => {
               ? undefined
               : LINK_ACCESSORS[field](edge, i, context),
           ),
-        ).toBeCloseTo(linkWidthPx(linkPasses(edge), perPass, edgeWidth, 2), 9)
+        ).toBeCloseTo(
+          linkWidthPx(linkPasses(edge), perPass, edgeWidth, LINK_PX),
+          9,
+        )
       })
     },
   )
@@ -185,7 +204,7 @@ test('a uniform link width draws every link at its value', () => {
     },
     graph,
   )
-  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: 2 })
+  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: LINK_PX })
 })
 
 function foldedTo(haplotypes: number): Graph {

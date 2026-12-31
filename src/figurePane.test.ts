@@ -160,13 +160,13 @@ test('a heading of the key stands on the line of its first entry, however wide t
       walks: [{ name: 'h0#1#c' }],
     })
     const heading =
-      /<g transform="translate\(([\d.]+) ([\d.]+)\)"[^>]*><text y="13" font-weight="bold">Thickness<\/text><\/g><g transform="translate\(([\d.]+) ([\d.]+)\)"/.exec(
+      /<g transform="translate\(([\d.]+) ([\d.]+)\)"[^>]*><text y="13" font-weight="bold">Node thickness<\/text><\/g><g transform="translate\(([\d.]+) ([\d.]+)\)"/.exec(
         svg,
       )
     expect(heading).not.toBeNull()
     const [, x, y, nextX, nextY] = heading!.map(Number)
     expect(nextY).toBe(y)
-    expect(nextX).toBeGreaterThan(x! + 'Thickness'.length * LABEL_CHAR_PX)
+    expect(nextX).toBeGreaterThan(x! + 'Node thickness'.length * LABEL_CHAR_PX)
   }
 })
 

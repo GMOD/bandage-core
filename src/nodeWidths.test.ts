@@ -1,4 +1,5 @@
 import {
+  MIN_WALKS_PX,
   haplotypeCount,
   nodeFrequency,
   nodeHaplotypes,
@@ -173,8 +174,9 @@ test('a frequency table sets the segments it names', () => {
 })
 
 // The layout clears alleles off the reference by the widths depth draws it
-// at (layout/referenceClearance.ts), so walks must draw no node wider
-test('a node by walks is never wider than by depth, so the clearance the layout leaves holds', () => {
+// at, or the least a node by walks is where that is wider
+// (layout/referenceClearance.ts), so walks must draw no node wider
+test('a node by walks is never wider than by depth or its own floor, so the clearance the layout leaves holds', () => {
   for (const depths of [
     [9, 9, 1, 8],
     [72, 9, 1, 3],
@@ -195,7 +197,9 @@ test('a node by walks is never wider than by depth, so the clearance the layout 
     const walks = graphPaint(drawnSpec(graph, byWalks), graph).width
     const depth = graphPaint(drawnSpec(graph, byDepth), graph).width
     for (const each of graph.nodes) {
-      expect(walks(each)).toBeLessThanOrEqual(depth(each) + 1e-9)
+      expect(walks(each)).toBeLessThanOrEqual(
+        Math.max(depth(each), MIN_WALKS_PX) + 1e-9,
+      )
     }
   }
 })

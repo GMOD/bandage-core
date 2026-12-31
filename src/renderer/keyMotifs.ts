@@ -1,4 +1,4 @@
-import { NODE_PX as TUBE_PX } from '../grammar/channels'
+import { LINK_PX, NODE_PX as TUBE_PX } from '../grammar/channels'
 import { abgrAlpha, abgrHex, packAbgr } from './colorBits'
 import { tipArms, tipStroke } from './looseEnds'
 
@@ -32,7 +32,8 @@ const ARCH_SPAN_PX = 18
 const ARCH_SPREAD_PX = 4
 const LINE_END_STUB_PX = 17
 const LINE_END_HALF_WIDTH = 0.75
-const ARCH_STROKE_PX = 1.5
+// as the drawing draws a skip
+const ARCH_STROKE_PX = LINK_PX
 
 interface Point {
   x: number

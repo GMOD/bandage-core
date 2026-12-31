@@ -41,7 +41,7 @@ test("a motif's svg holds a rect a node and a path a stroke, in hex inks with th
   expect(svg).toContain('fill="#0000ff"')
   const skip = motifSvg(keyMotif({ kind: 'skip', ink: 0x80112233 }))
   expect(skip).toContain(
-    'stroke="#332211" stroke-opacity="0.502" stroke-width="1.5"',
+    'stroke="#332211" stroke-opacity="0.502" stroke-width="1"',
   )
   // no dashed lines (jbrowse-components ADR-268): the key's skip is solid
   expect(skip).not.toContain('dasharray')

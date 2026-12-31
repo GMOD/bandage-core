@@ -8,7 +8,8 @@ import { weakMemo } from './util/weakMemo'
 import type { Run } from './levelOfDetail'
 import type { Graph, GraphEdge, GraphNode, GraphPath } from './types'
 
-export const MIN_WALKS_PX = 1
+// A node of the fewest haplotypes, twice as wide as a link (LINK_PX)
+export const MIN_WALKS_PX = 2
 export const UNWALKED_PX = 0.5
 
 // Length-weighted, as Bandage's mean depth is, so a cut's long reference nodes

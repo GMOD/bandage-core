@@ -103,7 +103,7 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   rises steeply there, and under them it seemed to land on another walk's. Give
   `baseEdgeCurves` the same `laneBandOf` where a curve is worked out apart from
   the drawing, as a fit does
-- With walks, every skip is one solid arch in link ink at its walks' width,
+- With walks, every skip is one solid arch in link ink, as wide as any link,
   painted over the nodes (`arch` on the stroke). Without walks, every skip is a
   solid stroke in near-black ink as wide as its link, and
   `deletions.encoding.strokeWidth` sets the width of one long on screen

@@ -288,9 +288,19 @@ test('links have a thickness row of their own where one count draws another widt
       k === 'width' || k === 'link-width' ? [`${group[i]}: ${k}`] : [],
     )
   }
-  expect(await rows({})).toEqual(['Thickness: width'])
+  const byWalks = {
+    encoding: {
+      strokeWidth: { field: 'depth', scale: { type: 'linear', range: [1, 6] } },
+    },
+  } satisfies GraphSpec['links']
+  // links are one width by default, and only nodes have a row
+  expect(await rows({})).toEqual(['Node thickness: width'])
+  expect(
+    await rows({ links: { encoding: { strokeWidth: { scale: {} } } } }),
+  ).toEqual(['Thickness: width'])
   expect(
     await rows({
+      links: byWalks,
       nodes: { encoding: { strokeWidth: { scale: { range: [1, 12] } } } },
     }),
   ).toEqual(['Node thickness: width', 'Link thickness: link-width'])

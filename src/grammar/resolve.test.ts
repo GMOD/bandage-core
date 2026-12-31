@@ -4,7 +4,7 @@ import { transformedGraph } from '../graphTransform'
 import { MIN_WALKS_PX, THREAD_CONTIG_THICKNESS } from '../nodeWidths'
 import { loadGraph } from '../pipeline'
 import { maxOf } from '../util/minMax'
-import { NODE_PX, nodeThickness, widthAt } from './channels'
+import { LINK_PX, NODE_PX, nodeThickness, widthAt } from './channels'
 import { readGraphSpec } from './read'
 import {
   OFF_REFERENCE_COLOR,
@@ -98,6 +98,12 @@ const zeroDepth: Graph = {
   ],
 }
 
+const LINKS_BY_WALKS: GraphSpec = {
+  links: {
+    encoding: { strokeWidth: { field: 'depth', scale: { type: 'linear' } } },
+  },
+}
+
 test("a log scale's measured domain starts at the least value above zero, where it started at 0 and every width was NaN", () => {
   const byLog = { field: 'depth', scale: { type: 'log' } } as const
   const { spec } = resolved(
@@ -130,7 +136,7 @@ test("a log scale's measured domain starts at the least value above zero, where 
     expect(scale?.domainMin).toBeGreaterThan(0)
   }
   const px = compileWidthScale(nodes?.strokeWidth?.scale)
-  expect([0, 3, 12].map(depth => px(depth))).toEqual([0.5, 1, 6])
+  expect([0, 3, 12].map(depth => px(depth))).toEqual([0.5, MIN_WALKS_PX, 6])
   const linkColor = compileColorScale(links?.color?.scale)
   expect(Number.isFinite(linkColor(0))).toBe(true)
 })
@@ -156,9 +162,9 @@ test('a log scale keeps the domain it states', () => {
 })
 
 test('widths by walks in a graph without walks are by depth, named', () => {
-  const { spec, fallbacks } = resolved({}, unanchored)
+  const { spec, fallbacks } = resolved(LINKS_BY_WALKS, unanchored)
   expect(spec.nodes?.encoding?.strokeWidth?.scale?.type).toBe('sqrt')
-  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: 2 })
+  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: LINK_PX })
   expect(fallbacks.map(f => f.path)).toEqual([
     'nodes.encoding.color',
     'nodes.encoding.strokeWidth',
@@ -216,21 +222,38 @@ test('a spec folding walks to threads draws its nodes up to 14 px where it state
 })
 
 test('widths are one width where placeholders hide passes, named', () => {
-  const { spec, fallbacks } = resolved({}, withPlaceholder)
+  const { spec, fallbacks } = resolved(LINKS_BY_WALKS, withPlaceholder)
   expect(spec.nodes?.encoding?.strokeWidth).toEqual({ value: 6 })
-  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: 2 })
+  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: LINK_PX })
   expect(fallbacks.map(f => f.reason)).toContain(
     'one width: some haplotypes are length only here',
   )
 })
 
-test('links share the nodes’ width scale unless resolve keeps them apart', () => {
-  const shared = resolved({}, hbb).spec
+test('every link is one width by default, half a node of one haplotype, and a scale of its own for links is then named as doing nothing', () => {
+  const { spec, fallbacks } = resolved(
+    { resolve: { scale: { strokeWidth: 'independent' } } },
+    hbb,
+  )
+  expect(spec.links?.encoding?.strokeWidth).toEqual({ value: LINK_PX })
+  expect(LINK_PX).toBe(MIN_WALKS_PX / 2)
+  expect(
+    fallbacks
+      .filter(f => f.level === 'inapplicable')
+      .map(({ path, code }) => [path, code]),
+  ).toEqual([['resolve.scale.strokeWidth', 'needs-field']])
+})
+
+test('links by walks share the nodes’ width scale unless resolve keeps them apart', () => {
+  const shared = resolved(LINKS_BY_WALKS, hbb).spec
   expect(shared.links?.encoding?.strokeWidth?.scale).toEqual(
     shared.nodes?.encoding?.strokeWidth?.scale,
   )
   const apart = resolved(
-    { resolve: { scale: { strokeWidth: 'independent' } } },
+    {
+      ...LINKS_BY_WALKS,
+      resolve: { scale: { strokeWidth: 'independent' } },
+    },
     hbb,
   ).spec
   expect(apart.links?.encoding?.strokeWidth?.scale?.domainMax).toBe(
@@ -620,7 +643,7 @@ test("a node width stating only a scale keeps depth and widens: the walks' width
   expect(stated.fallbacks.filter(f => f.level !== 'default')).toEqual([])
 })
 
-test("a link width, a node opacity and a thread width stating only a scale each keep their default's field", () => {
+test("a node opacity and a thread width stating only a scale keep their default's field, and a link width stating one is by the walks that take it", () => {
   const { spec } = resolved(
     {
       links: { encoding: { strokeWidth: { scale: { range: [1, 3] } } } },

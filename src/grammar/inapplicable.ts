@@ -469,6 +469,16 @@ function linkKeySharedWithNodes(resolved: ResolvedGraphSpec): Unused[] {
     : []
 }
 
+const ownScaleWithOneWidth = (resolved: ResolvedGraphSpec) =>
+  under(
+    resolved.resolve?.scale?.strokeWidth === 'independent' &&
+      resolved.links?.encoding?.strokeWidth?.field === undefined
+      ? ['resolve.scale.strokeWidth']
+      : [],
+    'needs-field',
+    'keeps the widths of links on a scale of their own, and links.encoding.strokeWidth maps no field: every link is one width',
+  )
+
 export const asksForSomething = (stated: unknown) =>
   stated !== undefined && stated !== false && stated !== null
 
@@ -535,6 +545,7 @@ export function inapplicableFallbacks(
     ...unreadByScaleType(spec, resolved),
     ...genesWithoutADomain(resolved),
     ...linkKeySharedWithNodes(resolved),
+    ...ownScaleWithOneWidth(resolved),
     ...unusedLoopNames(spec, resolved, graph),
   ].filter(({ path }) => !underNamed(byMode, path))
   return [...unavailableMode(mode, graph), ...byMode, ...byKey]

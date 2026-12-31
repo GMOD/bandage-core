@@ -33,7 +33,7 @@ import { layoutLabels } from './labelLayout'
 import { KEPT_CAPSULE } from './layout/keptArches'
 import { polylinePointAt } from './layout/mergeRuns'
 import { layoutModeByValue } from './layoutModes'
-import { withFrequencies } from './nodeWidths'
+import { MIN_WALKS_PX, withFrequencies } from './nodeWidths'
 import { anchorGraph } from './pathAnchoring'
 import { drawingBounds, fitTransform, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
@@ -1472,7 +1472,7 @@ test('nodes and links by walks key one thickness wedge, from one walk to the mos
   const nine = load(NINE, 'GRCh38')
   const thick = thicknessKey(nine)
   expect(thick?.group).toBe('Thickness')
-  expect(scaleOf(thick)).toEqual([['1 to 9 walks', 1, 6]])
+  expect(scaleOf(thick)).toEqual([['1 to 9 walks', MIN_WALKS_PX, 6]])
   expect(keyOf(nine, { spec: BY_WALKS }).map(s => s.id)).not.toContain(
     'link-width',
   )
@@ -1544,7 +1544,9 @@ test('a walk stepping a node twice keys passes, not walks', () => {
     ].join('\n'),
     'twice',
   )
-  expect(scaleOf(thicknessKey(twice))).toEqual([['1 to 4 walk passes', 1.5, 6]])
+  expect(scaleOf(thicknessKey(twice))).toEqual([
+    ['1 to 4 walk passes', MIN_WALKS_PX, 6],
+  ])
 })
 
 test('walks with nodes not loaded draw no thickness, and the key keys none', () => {

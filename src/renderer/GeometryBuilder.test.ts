@@ -1,3 +1,4 @@
+import { LINK_PX } from '../grammar/channels'
 import { loadGraph } from '../pipeline'
 import { RAMP_PIECE_DEG } from '../referenceRampCss'
 import { findHoveredEdge } from '../util/hitDetection'
@@ -302,13 +303,13 @@ test('walks draw uniform while a walk holds nodes not loaded, and by depth in a 
   expect(nodeWidth(unloaded, 'A+')).toBe(9)
   expect(nodeWidth(unloaded, 'B+')).toBe(9)
   expect(nodeWidth(forkDrawing('depth', 'uniform', held), 'A+')).toBe(9)
-  expect(linkWidth(unloaded, 2)).toBe(2)
+  expect(linkWidth(unloaded, 2)).toBe(LINK_PX)
   const { paths: _, ...walkless } = fork
   const depth = forkDrawing('walks', 'walks', walkless)
   expect(nodeWidth(depth, 'A+')).toBe(
     nodeWidth(forkDrawing('depth', 'uniform', walkless), 'A+'),
   )
-  expect(linkWidth(depth, 2)).toBe(2)
+  expect(linkWidth(depth, 2)).toBe(LINK_PX)
 })
 
 test('handles empty node positions gracefully', () => {

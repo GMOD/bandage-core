@@ -4,7 +4,7 @@ import { MIN_WALKS_PX } from '../nodeWidths'
 import { ENGINE_DEFAULTS } from '../pipeline'
 import { FADED_ALPHA } from '../renderer/colorBits'
 import { DEFAULT_TRACK_FIT } from '../trackFit'
-import { NODE_PX } from './channels'
+import { LINK_PX, NODE_PX } from './channels'
 import { graphSpecOf } from './read'
 
 import type { GraphSpec } from './spec'
@@ -45,12 +45,7 @@ export const GRAPH_DEFAULTS = {
   links: {
     show: true,
     arrows: { show: true, every: false },
-    encoding: {
-      strokeWidth: {
-        field: 'depth',
-        scale: { type: 'linear', range: [MIN_WALKS_PX, NODE_PX] },
-      },
-    },
+    encoding: { strokeWidth: { value: LINK_PX } },
   },
   deletions: { show: ENGINE_DEFAULTS.deletions },
   bubbles: { show: false },
@@ -98,6 +93,15 @@ export const GRAPH_DEFAULTS = {
 
 type Plain = Readonly<Record<string, unknown>>
 
+// What a channel maps where a spec states a scale for it and no field, its own
+// default being one value, which a scale has nothing to do with
+const SCALED: Readonly<Record<string, Plain>> = {
+  'links.encoding.strokeWidth': {
+    field: 'depth',
+    scale: { type: 'linear', range: [MIN_WALKS_PX, NODE_PX] },
+  },
+}
+
 const isPlain = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -119,6 +123,12 @@ const scaleOver = (stated: Plain, defaults: Plain) =>
     ? {}
     : { scale: { ...membersOf(defaults.scale), ...membersOf(stated.scale) } }
 
+const overDefault = (stated: Plain, defaults: Plain) => ({
+  ...defaults,
+  ...stated,
+  ...scaleOver(stated, defaults),
+})
+
 function merged(stated: unknown, defaults: unknown, path: string[]): unknown {
   return stated === undefined
     ? defaults
@@ -133,7 +143,11 @@ function merged(stated: unknown, defaults: unknown, path: string[]): unknown {
           isChannel(path) &&
           !mapsAField(stated) &&
           mapsAField(defaults)
-        ? { ...defaults, ...stated, ...scaleOver(stated, defaults) }
+        ? overDefault(
+            stated,
+            (stated.scale === undefined ? undefined : SCALED[path.join('.')]) ??
+              defaults,
+          )
         : stated
 }
 
@@ -156,7 +170,7 @@ function differs(stated: unknown, defaults: unknown, path: string[]): unknown {
 
 // A part's `data`, a list and a channel stating a field or a value are stated
 // whole; a channel stating neither keeps its default's field, its scale keys
-// laid over the default's
+// laid over the default's, and one whose default is a value takes SCALED's
 export function withDefaults(spec: GraphSpec) {
   return graphSpecOf(merged(spec, GRAPH_DEFAULTS, []))
 }

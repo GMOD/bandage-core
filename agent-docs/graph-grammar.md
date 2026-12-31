@@ -433,14 +433,16 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   names only tubemap-core's stat
 - **A spec folding walks to threads draws its nodes thick.** Where it states a
   fold step and no `nodes.encoding.strokeWidth`, and the graph has walks and no
-  depth tags, the resolver widens the default by-walks scale's range to 1 to 14
+  depth tags, the resolver widens the default by-walks scale's range to 2 to 14
   px, for every host alike
   - It does so whether or not this cut folds anything, so zooming in past the
     fold keeps the threads' thickness
 - **A deletion's width is `deletions.encoding.strokeWidth`**, by `depth` or
-  `skipped`, or a value. Unset, a long deletion without walks is 2.2 times a
-  link's width, `LINK_PX` where links are by a field, and an arched one as wide
-  as a link of its walks
+  `skipped`, or a value. Unset, a deletion is as wide as its link
+- **Every link and skip is `LINK_PX` wide by default**, half a node of one
+  haplotype (`MIN_WALKS_PX`), so thickness is a node's alone: a skip as thick as
+  its walks read as thin sequence off the reference. A
+  `links.encoding.strokeWidth` stating a field, or a scale alone, is drawn by it
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
 - **`hover`** stays GGV's word: jbrowse has none, and ADR-238 refused

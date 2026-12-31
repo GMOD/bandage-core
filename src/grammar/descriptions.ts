@@ -101,7 +101,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'nodes.encoding.color':
     "the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes",
   'nodes.encoding.strokeWidth':
-    "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
+    "a node's width as a line, as wide as the walks through it by default; 2 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
   'nodes.encoding.width':
     "a tube map box's length along the map, by its node's `length` on a `log` scale, a `linear` one, whose `domain` of `[0, bp]` maps to its `range` of `[0, px]` and is 100 bp a character unset, or an `identity` one, a base a character; or a px `value` for every box. Not drawn under any other mode, and named as a fallback there",
   'nodes.encoding.opacity':
@@ -113,7 +113,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'draws an arrowhead on every link with room for one, once zoomed in far enough for heads',
   'links.encoding.color': "the links' colour; grey unset",
   'links.encoding.strokeWidth':
-    "a link's width, as wide as the walks that take it by default, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes'",
+    "a link's width, one width for every link and skip by default. By `depth`, or where only a `scale` is stated, it is as wide as the walks that take it, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes'",
   'links.encoding.opacity':
     'fades links by a field, or all to a `value`; full ink unset',
   'deletions.show':
@@ -376,7 +376,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'needs-fold':
     '`sites.encoding`, `sites.ticks`, or `threads.encoding` with a walk lifted, where `transform` has no fold step',
   'needs-field':
-    "`facet.columns` or `facet.sort` without `facet.field`, `facet.columns` by `sample`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset",
+    '`facet.columns` or `facet.sort` without `facet.field`, `facet.columns` by `sample`, or a channel\'s `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset; and `resolve.scale.strokeWidth: "independent"` where links are one width',
   'needs-plain-band':
     '`sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales',
   'needs-walks':

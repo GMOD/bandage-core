@@ -3,7 +3,9 @@ import { MIN_WALKS_PX } from '../nodeWidths'
 import type { NumberChannel, NumberScale } from './spec'
 
 export const NODE_PX = 6
-export const LINK_PX = 2
+// every link and skip, where a spec states no width: thinner than a node of one
+// haplotype (MIN_WALKS_PX), so a line of sequence never reads as a link
+export const LINK_PX = 1
 export const DEPTH_SPREAD = 3
 export const DELETION_SPREAD = 2.2
 const LEAST_DEPTH = 0.3

@@ -98,7 +98,7 @@ resolve:
 nodes:
   encoding:
     color: channel
-    strokeWidth: channel = {"field":"depth","scale":{"type":"linear","range":[1,6]}}
+    strokeWidth: channel = {"field":"depth","scale":{"type":"linear","range":[2,6]}}
     width: channel = {"field":"length","scale":{"type":"log"}}
     opacity: channel | null = {"field":"lifted","scale":{"range":[0.3,1]}}
 links:
@@ -108,7 +108,7 @@ links:
     every: true or false = false
   encoding:
     color: channel
-    strokeWidth: channel = {"field":"depth","scale":{"type":"linear","range":[1,6]}}
+    strokeWidth: channel = {"value":1}
     opacity: channel
 deletions:
   show: true or false = true
@@ -303,7 +303,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `nodes.encoding.color` | a channel; see [Channels](#channels) |  | the nodes' colour, by `node`, `order`, `depth`, `length`, `rank`, `position`, `frequency` or a `data.nodes` column; unset, by `position` on an anchored graph and `#3498db` on any other, and one colour for a tube map's boxes |
-| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
+| `nodes.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[2,6]}}` | a node's width as a line, as wide as the walks through it by default; 2 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there |
 | `nodes.encoding.width` | a channel; see [Channels](#channels) | `{"field":"length","scale":{"type":"log"}}` | a tube map box's length along the map, by its node's `length` on a `log` scale, a `linear` one, whose `domain` of `[0, bp]` maps to its `range` of `[0, px]` and is 100 bp a character unset, or an `identity` one, a base a character; or a px `value` for every box. Not drawn under any other mode, and named as a fallback there |
 | `nodes.encoding.opacity` | a channel, or `null` for none; see [Channels](#channels) | `{"field":"lifted","scale":{"range":[0.3,1]}}` | fades nodes: by `lifted`, what no lifted walk takes; by another field, from the bottom of the range at its least; `null` fades nothing, a lift included |
 
@@ -315,7 +315,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `links.arrows.show` | true or false | `true` | draws an arrowhead on each link that goes back along the reference or turns strand, and in a graph with no reference on every link with room for one. `false` draws none on any link; the rail over an inversion keeps its own |
 | `links.arrows.every` | true or false | `false` | draws an arrowhead on every link with room for one, once zoomed in far enough for heads |
 | `links.encoding.color` | a channel; see [Channels](#channels) |  | the links' colour; grey unset |
-| `links.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"field":"depth","scale":{"type":"linear","range":[1,6]}}` | a link's width, as wide as the walks that take it by default, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes' |
+| `links.encoding.strokeWidth` | a channel; see [Channels](#channels) | `{"value":1}` | a link's width, one width for every link and skip by default. By `depth`, or where only a `scale` is stated, it is as wide as the walks that take it, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes' |
 | `links.encoding.opacity` | a channel; see [Channels](#channels) |  | fades links by a field, or all to a `value`; full ink unset |
 
 ### `deletions`
@@ -459,8 +459,8 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 <!-- end generated: keys -->
 
 A spec with a fold step and no `nodes.encoding.strokeWidth`, on a graph with
-walks and no depth tags, draws its nodes 1 to 14 px wide where they are
-otherwise 1 to 6 px, as thick as a lone thread and more, whether or not this cut
+walks and no depth tags, draws its nodes 2 to 14 px wide where they are
+otherwise 2 to 6 px, as thick as a lone thread and more, whether or not this cut
 folds anything. A fold the graph refused, a graph without walks and one whose
 tags state its depth keep 6 px.
 
@@ -711,7 +711,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one or under walk rows |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
 | `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks`, or `threads.encoding` with a walk lifted, where `transform` has no fold step |
-| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, `facet.columns` by `sample`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset |
+| `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, `facet.columns` by `sample`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset; and `resolve.scale.strokeWidth: "independent"` where links are one width |
 | `needs-plain-band` | `inapplicable` | `sites.encoding.lightness` where `sites.encoding.strokeWidth` is by `reaching`, which steps a band down in width where a plain band pales |
 | `needs-walks` | `inapplicable` | a `facet.field` of `walk` or `sample` with fewer than two lifted walks, and `resolve.scale.color: "shared"` or `threads` with none |
 | `needs-pass-color` | `inapplicable` | `walks[].passes` on a walk not coloured by `pass` |

@@ -26,6 +26,12 @@ const byWalks: GraphSpec = {
   },
 }
 
+const BY_WALKS_TO_6_PX: GraphSpec['links'] = {
+  encoding: {
+    strokeWidth: { field: 'depth', scale: { type: 'linear', range: [1, 6] } },
+  },
+}
+
 const bases = (bp: number) => 'A'.repeat(bp)
 const FLANK = 40_000
 const MODES: SmallSites[] = ['hidden', 'nodes']
@@ -141,7 +147,7 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
     },
   )
 
-  test("on the hosted HPRC walks at chr2:90,391,794-90,397,920, laid by FMMM, its nodes thin enough that the fold's limit is SMALL_SITE_PX, fitted to 1090 x 329 px and zoomed in twice and four times, in either small-sites mode, where each counted short skip keeps its plain link under the nodes", async () => {
+  test("on the hosted HPRC walks at chr2:90,391,794-90,397,920, laid by FMMM, its nodes thin enough that the fold's limit is SMALL_SITE_PX, fitted to 1090 x 329 px and zoomed in twice and four times, in either small-sites mode, with links one width or by walks, where each counted short skip keeps its plain link under the nodes", async () => {
     const graph = hostedWindow()
     const pane = { width: 1090, height: 329 }
     const { result: layout } = await forceLayout(
@@ -150,9 +156,16 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
       layoutEngine,
       pane,
     )
-    for (const smallSites of MODES) {
+    // a skip reads as an arch from three times its stroke (archless), so as
+    // thick as its walks some draw as plain links at each zoom, and as thin as a
+    // link is by default fewer do, or none
+    const shortSkips = { oneWidth: 0, byWalks: 0 }
+    for (const [smallSites, drawnLinks] of MODES.flatMap(mode =>
+      [undefined, BY_WALKS_TO_6_PX].map(l => [mode, l] as const),
+    )) {
       const scene = figureScene(graph, layout, {
         spec: {
+          ...(drawnLinks && { links: drawnLinks }),
           nodes: {
             encoding: {
               strokeWidth: { value: SMALL_SITE_PX / SMALL_SITE_TUBES },
@@ -171,7 +184,9 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
         const skips = accountOf(batch, scene.drawnDeletions.shown)
         expect(skips.filter(s => s.arched === s.counted)).toEqual([])
         expect(skips.filter(s => s.counted && s.bp >= s.under)).toEqual([])
-        expect(batch.collapsed?.shortSkips.size).toBeGreaterThan(0)
+        const short = batch.collapsed?.shortSkips.size ?? 0
+        expect(short).toBeGreaterThan(drawnLinks ? 0 : -1)
+        shortSkips[drawnLinks ? 'byWalks' : 'oneWidth'] += short
         expect(
           Array.from(batch.collapsed?.shortSkips.keys() ?? []).filter(edge => {
             const run = batch.edgeCurveRuns.get(edge)
@@ -181,6 +196,7 @@ describe('every skip is drawn as its arch over the nodes or folded as too small,
         ).toEqual([])
       }
     }
+    expect(shortSkips.oneWidth).toBeLessThan(shortSkips.byWalks)
   }, 120_000)
 })
 

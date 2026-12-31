@@ -518,15 +518,25 @@ export const SCALES: readonly Plain[] = [
   { type: 'linear', domainMin: 1, domainMax: 4 },
 ]
 
+// A key that means something only beside another part of the spec, which no
+// shape of it requires
+const BESIDE: readonly (readonly [RegExp, Plain])[] = [
+  [
+    /^resolve\.scale\.strokeWidth$/,
+    { links: { encoding: { strokeWidth: { field: 'depth' } } } },
+  ],
+]
+
 // The keys that must stand beside a key, at their first values, one set for
 // each shape that takes it, which give way to a scene's own
 export function fillersOf(p: SpecPath) {
+  const beside = BESIDE.find(([pattern]) => pattern.test(p.path))?.[1] ?? {}
   return p.required.map(required =>
     required
       .filter(r => r !== p.path)
       .reduce<unknown>(
         (spec, r) => setAt(spec, stepsOf(r), candidates(byPath.get(r)!)[0]),
-        {},
+        beside,
       ),
   )
 }

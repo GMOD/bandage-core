@@ -1,7 +1,7 @@
 import { isBackbone } from '../anchoredNodes'
 import { NODE_PX, depthSqrtScale } from '../grammar/channels'
 import { compileWidthScale } from '../grammar/scale'
-import { meanDepth } from '../nodeWidths'
+import { MIN_WALKS_PX, meanDepth } from '../nodeWidths'
 import { disjointSets } from '../util/disjointSets'
 import { groupBy, pushTo } from '../util/groups'
 import { ASSUMED_FIT, fitRoom } from './fitAssumptions'
@@ -37,12 +37,13 @@ function isReference(node: GraphNode) {
 }
 
 // The width a node of each depth draws at by depth, the sqrt scale the
-// resolver gives a by-depth width at the node width core ships, or that
-// width where no node has a depth
+// resolver gives a by-depth width at the node width core ships, or by walks
+// where its floor there is wider, or that width where no node has a depth
 function depthWidthPx(graph: Graph) {
   const mean = meanDepth(graph)
   const px = compileWidthScale(depthSqrtScale(mean, NODE_PX))
-  return (node: GraphNode) => (mean > 0 ? px(node.depth) : NODE_PX)
+  return (node: GraphNode) =>
+    mean > 0 ? Math.max(px(node.depth), MIN_WALKS_PX) : NODE_PX
 }
 
 function widest(nodes: GraphNode[], px: (node: GraphNode) => number) {

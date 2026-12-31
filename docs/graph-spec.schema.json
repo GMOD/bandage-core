@@ -473,7 +473,7 @@
               "not": { "required": ["field", "value"] }
             },
             "strokeWidth": {
-              "description": "a node's width as a line, as wide as the walks through it by default; 1 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
+              "description": "a node's width as a line, as wide as the walks through it by default; 2 to 14 px where the spec folds walks to threads, states no node width, and the graph has walks and no depth tags. Not drawn under `tubemap` and `tubemapref`, and named as a fallback there",
               "type": "object",
               "properties": {
                 "field": {
@@ -579,7 +579,7 @@
               "not": { "required": ["field", "value"] },
               "default": {
                 "field": "depth",
-                "scale": { "type": "linear", "range": [1, 6] }
+                "scale": { "type": "linear", "range": [2, 6] }
               }
             },
             "width": {
@@ -933,7 +933,7 @@
               "not": { "required": ["field", "value"] }
             },
             "strokeWidth": {
-              "description": "a link's width, as wide as the walks that take it by default, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes'",
+              "description": "a link's width, one width for every link and skip by default. By `depth`, or where only a `scale` is stated, it is as wide as the walks that take it, over the nodes' domain under `resolve.scale.strokeWidth: shared`; its `range` is its own, and the key gives links a row of their own where it differs from the nodes'",
               "type": "object",
               "properties": {
                 "field": {
@@ -1025,10 +1025,7 @@
               },
               "additionalProperties": false,
               "not": { "required": ["field", "value"] },
-              "default": {
-                "field": "depth",
-                "scale": { "type": "linear", "range": [1, 6] }
-              }
+              "default": { "value": 1 }
             },
             "opacity": {
               "description": "fades links by a field, or all to a `value`; full ink unset",
