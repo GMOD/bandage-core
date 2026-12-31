@@ -87,13 +87,13 @@ jobs:
         include:
           - name: panbandage
             repository: GMOD/panbandage
-            branch: level-by-default
+            branch: main
             tests:
               pnpm typecheck && pnpm exec playwright install --with-deps
               chromium && pnpm test
           - name: graphgenomeviewer
             repository: GMOD/jbrowse-plugin-graphgenomeviewer
-            branch: open-items
+            branch: main
             # configDoc.test.ts holds the plugin's docs/config.md to the
             # descriptions of the core it has installed. A core that rewords
             # one leaves that doc behind until the plugin takes the release
