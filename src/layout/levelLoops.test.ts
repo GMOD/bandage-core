@@ -278,8 +278,8 @@ test.each(['cyp2d6', 'rhd', 'gstm1'])(
   },
 )
 
-test('c4: the same, but for the links that carry 67 bp across 6.4 kb twice over', async () => {
-  expect(await seen('c4')).toEqual({ ...CLEAR, stubs: 4 })
+test('c4: the same, but for the one link into a loop from elsewhere than its foot', async () => {
+  expect(await seen('c4')).toEqual({ ...CLEAR, stubs: 1 })
 })
 
 // 13,773 nodes of it are one piece that joins the reference at nine places
