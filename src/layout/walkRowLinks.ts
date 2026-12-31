@@ -1,6 +1,9 @@
-import { addTo, pushTo } from '../util/groups'
+import { pairWalks, stepGap } from '@gmod/gfa-tabix/pairs'
+
+import { addTo, pushAll, pushTo } from '../util/groups'
 
 import type { WalkRow, WalkVisit } from './walkRows'
+import type { PairedWalk, WalkChain } from '@gmod/gfa-tabix/pairs'
 
 // A ribbon between row `row` and the row below it: bar offsets a0..a1 on the
 // upper row walk the same nodes as b0..b1 on the lower, `b0 > b1` where the
@@ -27,8 +30,6 @@ interface Bar {
   // each node's offsets along the bar, one per visit, ascending as the bar's
   // visits are
   offsets: Map<string, number[]>
-  // the strand each of those visits reads the node on, WalkVisit's `reversed`
-  strands: Map<string, (boolean | undefined)[]>
   lengths: Map<string, number>
 }
 
@@ -50,16 +51,14 @@ export function barOf(row: WalkRow): Bar | undefined {
     return undefined
   }
   const offsets = new Map<string, number[]>()
-  const strands = new Map<string, (boolean | undefined)[]>()
   const lengths = new Map<string, number>()
-  for (const { node, start, bp, reversed } of row.visits) {
+  for (const { node, start, bp } of row.visits) {
     if (!lengths.has(node)) {
       lengths.set(node, bp)
     }
     pushTo(offsets, node, start)
-    pushTo(strands, node, reversed)
   }
-  return { visits: row.visits, offsets, strands, lengths }
+  return { visits: row.visits, offsets, lengths }
 }
 
 // How far apart two shared stretches may lie and still join, by default a
@@ -139,215 +138,112 @@ export function sharedRowOrder(rows: WalkRow[]) {
   return order
 }
 
-interface Run {
-  a0: number
-  a1: number
-  b0: number
-  b1: number
-  // 1 forward, -1 backward, 0 while it holds one node of unstated strand
-  dir: number
-  step: number
+// A ribbon of a later chain that crosses one already kept is drawn from this
+// many joins long, a hundredth of the longest bar: short crossings are noise
+const CROSSING_JOINS = 20
+
+// Rows of one graph pair in a few chains; walks sharing many nodes in no
+// common order would pair in thousands
+const MAX_CHAINS = 200
+
+type Stretch = Omit<WalkRowLink, 'row'>
+
+const pairedWalk = (
+  visits: readonly WalkVisit[],
+  idOf: (node: string) => number,
+): PairedWalk => ({
+  ids: Int32Array.from(visits, v => idOf(v.node)),
+  strands: Int8Array.from(visits, v =>
+    v.reversed === undefined ? 0 : v.reversed ? -1 : 1,
+  ),
+  starts: Float64Array.from(visits, v => v.start),
+  ends: Float64Array.from(visits, v => v.start + v.bp),
+})
+
+function numbered() {
+  const ids = new Map<string, number>()
+  return (node: string) => {
+    const id = ids.get(node) ?? ids.size
+    ids.set(node, id)
+    return id
+  }
 }
 
-// Where a run's lower end lies for a visit before it to carry it on
-const low = (run: Run) => (run.dir === 0 ? run.b0 : run.b1)
-
-// Whether two rows read a node the same way, 1, or opposite ways, -1; 0 where
-// either states no strand
-function turnOf(upper: boolean | undefined, lower: boolean | undefined) {
-  return upper === undefined || lower === undefined
-    ? 0
-    : upper === lower
-      ? 1
-      : -1
-}
-
-// Which way a lower-row visit at `b` that a run can reach carries it on, for
-// a visit of `turn` turnOf: forward before backward where neither says
-function direction(run: Run, b: number, turn: number, join: number) {
-  return run.dir >= 0 && turn >= 0 && b >= run.b1 && b - run.b1 <= join ? 1 : -1
-}
-
-// The first of a node's ascending offsets that a run ending at `end` reaches
-// back from, or with `end` undefined the first at or past `start`
-function firstReached(
-  offsets: number[],
-  start: number,
-  end: number | undefined,
-  len: number,
+// A chain as ribbons, cut wherever either row runs over `join` bp that the
+// chain does not pair
+function chainStretches(
+  upper: PairedWalk,
+  lower: PairedWalk,
+  { strand, first, second }: WalkChain,
   join: number,
 ) {
-  let lo = 0
-  let hi = offsets.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    const b = offsets[mid]!
-    if (end === undefined ? b >= start : end - b - len <= join) {
-      hi = mid
-    } else {
-      lo = mid + 1
-    }
-  }
-  return lo
-}
-
-// The open runs each lower visit could carry on, as lists in the runs' order:
-// `first[j]` is offset j's first entry, `next` each entry's successor and
-// `owner` its run's index in `open`, -1 ending a list. A run's visits lie in
-// one or two windows of the node's ascending offsets, those `turns` lets run
-// its way.
-function claimants(
-  open: Run[],
-  offsets: number[],
-  turns: number[],
-  len: number,
-  join: number,
-) {
-  const first = offsets.map(() => -1)
-  const next: number[] = []
-  const owner: number[] = []
-  const claim = (i: number, j: number) => {
-    next.push(first[j]!)
-    first[j] = owner.push(i) - 1
-  }
-  for (let i = open.length - 1; i >= 0; i--) {
-    const run = open[i]!
-    if (run.dir <= 0) {
-      const end = low(run)
-      for (
-        let j = firstReached(offsets, 0, end, len, join);
-        j < offsets.length && offsets[j]! + len <= end;
-        j++
-      ) {
-        if (turns[j]! <= 0) {
-          claim(i, j)
-        }
-      }
-    }
-    if (run.dir >= 0) {
-      for (
-        let j = firstReached(offsets, run.b1, undefined, len, join);
-        j < offsets.length && offsets[j]! - run.b1 <= join;
-        j++
-      ) {
-        if (turns[j]! >= 0) {
-          claim(i, j)
-        }
-      }
-    }
-  }
-  return { first, next, owner }
-}
-
-// Every stretch two rows share, each a run of nodes both walk in step, on the
-// same strands or all on opposite ones, joined across unshared stretches of
-// `join` bp or less in both. Each lower visit carries on the first open run it
-// can that no visit of this step has.
-export function sharedRuns(upper: Bar, lower: Bar, join: number) {
-  const runs: Run[] = []
-  let open: Run[] = []
-  upper.visits.forEach(({ node, start: a, bp: len, reversed }, k) => {
-    const offsets = lower.offsets.get(node)
-    if (offsets && len !== 0) {
-      open = open.filter(run => a - run.a1 <= join)
-      const turns = lower.strands
-        .get(node)!
-        .map(strand => turnOf(reversed, strand))
-      const { first, next, owner } = claimants(open, offsets, turns, len, join)
-      offsets.forEach((b, j) => {
-        const turn = turns[j]!
-        let e = first[j]!
-        while (e >= 0 && open[owner[e]!]!.step === k) {
-          e = next[e]!
-        }
-        const run = e >= 0 ? open[owner[e]!] : undefined
-        if (!run) {
-          const fresh = {
-            a0: a,
-            a1: a + len,
-            b0: turn < 0 ? b + len : b,
-            b1: turn < 0 ? b : b + len,
-            dir: turn,
-            step: k,
-          }
-          runs.push(fresh)
-          open.push(fresh)
-        } else if (direction(run, b, turn, join) > 0) {
-          run.a1 = a + len
-          run.b1 = b + len
-          run.dir = 1
-          run.step = k
-        } else {
-          run.b0 = run.dir === 0 ? run.b1 : run.b0
-          run.a1 = a + len
-          run.b1 = b
-          run.dir = -1
-          run.step = k
-        }
+  const out: Stretch[] = []
+  let from = 0
+  first.forEach((i, k) => {
+    const nextI = first[k + 1]
+    const nextJ = second[k + 1]
+    const j = second[k]!
+    if (
+      nextI === undefined ||
+      nextJ === undefined ||
+      stepGap(upper, i, nextI) > join ||
+      stepGap(lower, j, nextJ) > join
+    ) {
+      const startJ = second[from]!
+      out.push({
+        a0: upper.starts[first[from]!]!,
+        a1: upper.ends[i]!,
+        b0: strand === 1 ? lower.starts[startJ]! : lower.ends[startJ]!,
+        b1: strand === 1 ? lower.ends[j]! : lower.starts[j]!,
       })
+      from = k + 1
     }
   })
-  return runs
+  return out.filter(({ a0, a1 }) => a1 - a0 >= join)
 }
 
-// The heaviest set of runs in one order down both bars. Where a repeat's
-// copies pair several ways between two rows, this keeps the pairing that
-// holds the rows in step, and a copy one row has more of is left unjoined.
-function chained(runs: Run[], join: number) {
-  const sorted = runs
-    .filter(r => r.a1 - r.a0 >= join)
-    .sort((x, y) => x.a0 - y.a0)
-  const lo = (r: Run) => Math.min(r.b0, r.b1)
-  const hi = (r: Run) => Math.max(r.b0, r.b1)
-  const best: number[] = []
-  const prev: number[] = []
-  sorted.forEach((run, i) => {
-    best[i] = run.a1 - run.a0
-    prev[i] = -1
-    for (let j = 0; j < i; j++) {
-      const q = sorted[j]!
-      const weight = best[j]! + run.a1 - run.a0
-      if (
-        q.a1 <= run.a0 + join &&
-        hi(q) <= lo(run) + join &&
-        weight > best[i]
-      ) {
-        best[i] = weight
-        prev[i] = j
-      }
-    }
-  })
-  const out: Run[] = []
-  let i =
-    best.length === 0
-      ? -1
-      : best.reduce((top, weight, k) => (weight > best[top]! ? k : top), 0)
-  while (i >= 0) {
-    out.unshift(sorted[i]!)
-    i = prev[i]!
+const crosses = (x: Stretch, y: Stretch) =>
+  (x.a0 - y.a0) * (Math.min(x.b0, x.b1) - Math.min(y.b0, y.b1)) < 0
+
+function rowStretches(upper: PairedWalk, lower: PairedWalk, join: number) {
+  const kept: Stretch[] = []
+  for (const chain of pairWalks(upper, lower, {
+    minSharedBp: join,
+    cut: 'chains',
+    maxChains: MAX_CHAINS,
+  })) {
+    const earlier = [...kept]
+    pushAll(
+      kept,
+      chainStretches(upper, lower, chain, join).filter(
+        stretch =>
+          stretch.a1 - stretch.a0 >= CROSSING_JOINS * join ||
+          !earlier.some(other => crosses(stretch, other)),
+      ),
+    )
   }
-  return out
+  return kept.sort((x, y) => x.a0 - y.a0)
 }
 
-/** The ribbons between each two neighbouring rows that both have bars */
+/**
+ * The ribbons between each two neighbouring rows that both have bars. A repeat
+ * one row has more copies of leaves its extra copies unjoined.
+ */
 export function walkRowLinks(
   rows: WalkRow[],
   join = ribbonJoin(rows),
 ): WalkRowLink[] {
-  const bars = rows.map(barOf)
-  const links: WalkRowLink[] = []
-  for (let i = 0; i + 1 < bars.length; i++) {
-    const [upper, lower] = [bars[i], bars[i + 1]]
-    if (upper && lower) {
-      for (const { a0, a1, b0, b1 } of chained(
-        sharedRuns(upper, lower, join),
-        join,
-      )) {
-        links.push({ row: i, a0, a1, b0, b1 })
-      }
-    }
-  }
-  return links
+  const idOf = numbered()
+  const walks = rows.map(row => {
+    const bar = barOf(row)
+    return bar && pairedWalk(bar.visits, idOf)
+  })
+  return walks.flatMap((upper, row) => {
+    const lower = walks[row + 1]
+    return upper && lower
+      ? rowStretches(upper, lower, join).map(stretch => ({ row, ...stretch }))
+      : []
+  })
 }
 
 /**

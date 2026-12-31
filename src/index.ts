@@ -428,6 +428,8 @@ export {
   paintWalkRowRibbons,
   walkRowRibbonShapes,
   walkRowRibbonsTree,
+  partLinks,
+  ribbonsKeyed,
   walkRowPartTrees,
   walkRowShapes,
 } from './layout/walkRowPaint'
@@ -449,6 +451,8 @@ export type {
 } from './layout/walkRows'
 export {
   BAR_PX as WALK_BAR_PX,
+  MAX_RIBBON_ROWS,
+  ribbonPitch,
   CALL_TICK as WALK_CALL_TICK,
   DISAGREES as WALK_DISAGREES,
   GAP_PX as WALK_GAP_PX,

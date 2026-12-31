@@ -43,7 +43,11 @@ import {
   walkRowsTree,
 } from './layout/walkRowDraw'
 import { walkRowLabels } from './layout/walkRowLayout'
-import { walkRowPartTrees } from './layout/walkRowPaint'
+import {
+  partLinks,
+  ribbonsKeyed,
+  walkRowPartTrees,
+} from './layout/walkRowPaint'
 import {
   specWalkStrip,
   stripGeneGaps,
@@ -548,6 +552,7 @@ export function figureSvg(
   } = figureScene(graph, layout, o, {
     widthPx: width - nameGutter - FIT_PADDING,
   })
+  const rowLinks = rows && partLinks(rows, spec.rows)
   const rowsReference = keyReferenceName(graph, region, referenceName)
   const contigThickness = paint.thickness
   const pixelRows = layout.pixelRows ?? false
@@ -750,13 +755,14 @@ export function figureSvg(
     }
     if (rows) {
       const frame = { ...t, width: w, height: h, ...o.walkRowPitch }
-      const parts = walkRowPartTrees(rows, frame, spec.rows)
+      const parts = walkRowPartTrees(rows, frame, spec.rows, rowLinks)
       out.push(
         parts.ribbons ? serializeEl(parts.ribbons) : '',
         serializeEl(
           walkRowsTree(rows, frame, {
             ramp: rampInterval,
             rowGenes,
+            comparing: rowLinks !== undefined,
           }),
         ),
         parts.blocks ? serializeEl(parts.blocks) : '',
@@ -1009,6 +1015,8 @@ export function figureSvg(
         ramp: rampInterval,
         genes: rowGenes?.size ? o.rowGeneGaps : undefined,
         annotation: o.rowAnnotation,
+        comparing: rowLinks && {},
+        ribbons: ribbonsKeyed(rowLinks),
         abridged: o.abridged,
         medium: 'print',
       }).forEach((entry, i) => {
@@ -1153,6 +1161,7 @@ export function figureSvg(
         ? facets.panels.map(panel => panel.walks[0]!)
         : (lift?.walks ?? []),
     )
+    const stripLinks = partLinks(strip.rows, spec.rows)
     const key = walkRowsKeyTree(
       walkRowsKey(strip.rows, {
         referenceName: rowsReference,
@@ -1162,6 +1171,8 @@ export function figureSvg(
         annotation: o.rowAnnotation,
         markUnloaded: true,
         pitch: frame,
+        comparing: stripLinks && {},
+        ribbons: ribbonsKeyed(stripLinks),
         abridged: o.abridged,
         medium: 'print',
       }),
@@ -1169,7 +1180,12 @@ export function figureSvg(
       height + frame.height,
       'strip-key',
     )
-    const stripParts = walkRowPartTrees(strip.rows, frame, spec.rows)
+    const stripParts = walkRowPartTrees(
+      strip.rows,
+      frame,
+      spec.rows,
+      stripLinks,
+    )
     parts.push(
       `<line x1="0" x2="${width}" y1="${height + 0.5}" y2="${height + 0.5}" stroke="#ddd"/>`,
       `<svg y="${height}" width="${width}" height="${frame.height}">${
