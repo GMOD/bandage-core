@@ -1,6 +1,6 @@
 import { pairWalks, stepGap } from '@gmod/gfa-tabix/pairs'
 
-import { addTo, pushAll, pushTo } from '../util/groups'
+import { addTo, pushTo } from '../util/groups'
 
 import type { WalkRow, WalkVisit } from './walkRows'
 import type { PairedWalk, WalkChain } from '@gmod/gfa-tabix/pairs'
@@ -14,6 +14,8 @@ export interface WalkRowLink {
   a1: number
   b0: number
   b1: number
+  // the two stretches lie on separate paths, and no ribbon joins them
+  apart?: true
 }
 
 // A stretch of row `row`'s bar through block `block`, 0 for the block with
@@ -44,10 +46,24 @@ export function rowsNeedingRoutes(rows: WalkRow[]) {
   return rows.filter(needsRoutes).length
 }
 
+const cutShort = (row: WalkRow) => !row.complete && !needsRoutes(row)
+
+/**
+ * How many rows ribbons, shared blocks and the shared order leave out for
+ * holding a walk that does not cross the window from one side to the other
+ */
+export function rowsCutShort(rows: WalkRow[]) {
+  return rows.filter(cutShort).length
+}
+
+/** Whether ribbons, shared blocks and the shared order leave a row out */
+export const leftOutOfComparing = (row: WalkRow) =>
+  !row.complete || needsRoutes(row)
+
 // A row cut from one flank, without visits, or with steps not loaded has no
 // bar to compare
 export function barOf(row: WalkRow): Bar | undefined {
-  if (!row.complete || !row.visits || needsRoutes(row)) {
+  if (!row.visits || leftOutOfComparing(row)) {
     return undefined
   }
   const offsets = new Map<string, number[]>()
@@ -202,28 +218,71 @@ function chainStretches(
   return out.filter(({ a0, a1 }) => a1 - a0 >= join)
 }
 
+const lowerSpan = ({ b0, b1 }: Stretch) => ({
+  start: Math.min(b0, b1),
+  end: Math.max(b0, b1),
+})
+
+const within = (x: Stretch, y: Stretch) =>
+  x.a0 >= y.a0 &&
+  x.a1 <= y.a1 &&
+  lowerSpan(x).start >= lowerSpan(y).start &&
+  lowerSpan(x).end <= lowerSpan(y).end
+
 const crosses = (x: Stretch, y: Stretch) =>
-  (x.a0 - y.a0) * (Math.min(x.b0, x.b1) - Math.min(y.b0, y.b1)) < 0
+  (x.a0 - y.a0) * (lowerSpan(x).start - lowerSpan(y).start) < 0
+
+// What a chain's stretches span on both rows
+function spanOf(stretches: readonly Stretch[]): Stretch | undefined {
+  return stretches.length > 0
+    ? stretches.reduce((span, s) => ({
+        a0: Math.min(span.a0, s.a0),
+        a1: Math.max(span.a1, s.a1),
+        b0: Math.min(lowerSpan(span).start, lowerSpan(s).start),
+        b1: Math.max(lowerSpan(span).end, lowerSpan(s).end),
+      }))
+    : undefined
+}
 
 function rowStretches(upper: PairedWalk, lower: PairedWalk, join: number) {
-  const kept: Stretch[] = []
+  const chains: { stretches: Stretch[]; turned?: Stretch }[] = []
+  // a stretch in its own place inside an inversion crosses it by being there
+  const clearOf = (stretch: Stretch) =>
+    chains.every(
+      ({ stretches, turned }) =>
+        (turned !== undefined && within(stretch, turned)) ||
+        !stretches.some(other => crosses(stretch, other)),
+    )
   for (const chain of pairWalks(upper, lower, {
     minSharedBp: join,
     cut: 'chains',
     maxChains: MAX_CHAINS,
   })) {
-    const earlier = [...kept]
-    pushAll(
-      kept,
-      chainStretches(upper, lower, chain, join).filter(
-        stretch =>
-          stretch.a1 - stretch.a0 >= CROSSING_JOINS * join ||
-          !earlier.some(other => crosses(stretch, other)),
-      ),
+    const stretches = chainStretches(upper, lower, chain, join).filter(
+      stretch =>
+        stretch.a1 - stretch.a0 >= CROSSING_JOINS * join || clearOf(stretch),
     )
+    chains.push({
+      stretches,
+      turned: chain.strand === -1 ? spanOf(stretches) : undefined,
+    })
   }
-  return kept.sort((x, y) => x.a0 - y.a0)
+  return chains.flatMap(c => c.stretches).sort((x, y) => x.a0 - y.a0)
 }
+
+function pairedWalks(rows: WalkRow[]) {
+  const idOf = numbered()
+  return rows.map(row => {
+    const bar = barOf(row)
+    return bar && pairedWalk(bar.visits, idOf)
+  })
+}
+
+const stretchesBetween = (
+  upper: PairedWalk | undefined,
+  lower: PairedWalk | undefined,
+  join: number,
+) => (upper && lower ? rowStretches(upper, lower, join) : [])
 
 /**
  * The ribbons between each two neighbouring rows that both have bars. A repeat
@@ -233,17 +292,26 @@ export function walkRowLinks(
   rows: WalkRow[],
   join = ribbonJoin(rows),
 ): WalkRowLink[] {
-  const idOf = numbered()
-  const walks = rows.map(row => {
-    const bar = barOf(row)
-    return bar && pairedWalk(bar.visits, idOf)
-  })
-  return walks.flatMap((upper, row) => {
-    const lower = walks[row + 1]
-    return upper && lower
-      ? rowStretches(upper, lower, join).map(stretch => ({ row, ...stretch }))
-      : []
-  })
+  const walks = pairedWalks(rows)
+  return walks.flatMap((upper, row) =>
+    stretchesBetween(upper, walks[row + 1], join).map(s => ({ row, ...s })),
+  )
+}
+
+/**
+ * What the first row shares with each row below its neighbour, `row` being the
+ * lower row of each and `a` along the first
+ */
+export function firstRowLinks(
+  rows: WalkRow[],
+  join = ribbonJoin(rows),
+): WalkRowLink[] {
+  const walks = pairedWalks(rows)
+  return walks.flatMap((lower, row) =>
+    row > 1
+      ? stretchesBetween(walks[0], lower, join).map(s => ({ row, ...s }))
+      : [],
+  )
 }
 
 /**

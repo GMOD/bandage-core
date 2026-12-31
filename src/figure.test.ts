@@ -1101,3 +1101,40 @@ test('a figure of a tube map paints each tube in its stated colour', () => {
   expect(svg).toMatch(/#ff0000|rgba?\(255, ?0, ?0/)
   expect(svg).toMatch(/#00ff00|rgba?\(0, ?255, ?0/)
 })
+
+test('a figure of rows lined up slides them, says so, and holds the one slid left', () => {
+  const extra = anchorGraph(
+    gfaGraph(
+      [
+        'H\tVN:Z:1.1',
+        'S\t1\t*\tLN:i:20000',
+        'S\t2\t*\tLN:i:60000',
+        'S\t3\t*\tLN:i:30000',
+        'W\tR\t0\tchr\t0\t80000\t>1>2',
+        'W\tA\t1\ta\t0\t110000\t>1>3>2',
+      ].join('\n'),
+    ),
+    'R#0#chr',
+  )
+  const drawn = (align?: 'shared') => {
+    const svg = figureSvg(
+      extra,
+      layoutModeByValue('walkrows').run(extra, undefined)!,
+      {
+        spec: { width: 900, rows: { align, ribbons: { show: true } } },
+        walkRows: walkRows(extra, undefined, undefined, { visits: true }),
+      },
+    )
+    const ribbon = [...svg.matchAll(/<polygon points="([^"]+)"/g)]
+      .at(-1)![1]!
+      .split(' ')
+      .map(point => Number(point.split(',')[0]))
+    return { svg, ribbon }
+  }
+  const [a0, , , b0] = drawn('shared').ribbon
+  expect(b0).toBeCloseTo(a0!, 3)
+  expect(drawn('shared').svg).toContain('rows slide to line up')
+  expect(drawn().svg).not.toContain('rows slide to line up')
+  expect(drawn().ribbon[3]! - drawn().ribbon[0]!).toBeGreaterThan(100)
+  expect(minOf(drawn('shared').ribbon)).toBeGreaterThan(0)
+})

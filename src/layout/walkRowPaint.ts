@@ -1,6 +1,13 @@
 import { el, elOf } from '../el'
 import { ROW_HEIGHT_PX } from './rowSpacing'
-import { BAR_PX, RIBBON_FORWARD, RIBBON_REVERSED } from './walkRowDraw'
+import { rowsApart } from './walkRowApart'
+import {
+  BAR_PX,
+  RIBBON_FORWARD,
+  RIBBON_REVERSED,
+  shiftOf,
+  stripesTree,
+} from './walkRowDraw'
 import { walkRowBlocks, walkRowLinks } from './walkRowLinks'
 
 import type { GraphSpec } from '../grammar/spec'
@@ -32,13 +39,15 @@ export function blockLetter(block: number): string {
 export const COLORED_BLOCKS = BLOCK_COLORS.length
 
 export interface WalkRowPlace {
-  x: (offset: number) => number
+  x: (offset: number, row: number) => number
   rowCentre: (row: number) => number
   barPx: number
 }
 
 export interface WalkRowRibbonShape {
   rgb: string
+  // drawn striped, joining what lies on separate paths
+  apart?: true
   points: { x: number; y: number }[]
 }
 
@@ -53,7 +62,7 @@ export interface WalkRowBlockShape {
 
 export type WalkRowParts = Pick<
   NonNullable<GraphSpec['rows']>,
-  'ribbons' | 'blocks'
+  'ribbons' | 'blocks' | 'align'
 >
 
 export function walkRowRibbonShapes(
@@ -61,16 +70,17 @@ export function walkRowRibbonShapes(
   place: WalkRowPlace,
 ): WalkRowRibbonShape[] {
   const half = place.barPx / 2
-  return links.map(({ row, a0, a1, b0, b1 }) => {
+  return links.map(({ row, a0, a1, b0, b1, apart }) => {
     const top = place.rowCentre(row) + half
     const bottom = place.rowCentre(row + 1) - half
     return {
       rgb: b0 > b1 ? RIBBON_REVERSED : RIBBON_FORWARD,
+      ...(apart ? { apart } : {}),
       points: [
-        { x: place.x(a0), y: top },
-        { x: place.x(a1), y: top },
-        { x: place.x(b1), y: bottom },
-        { x: place.x(b0), y: bottom },
+        { x: place.x(a0, row), y: top },
+        { x: place.x(a1, row), y: top },
+        { x: place.x(b1, row + 1), y: bottom },
+        { x: place.x(b0, row + 1), y: bottom },
       ],
     }
   })
@@ -81,8 +91,8 @@ export function walkRowBlockShapes(
   place: WalkRowPlace,
 ): WalkRowBlockShape[] {
   return blocks.map(({ row, start, bp, block }) => {
-    const x = place.x(start)
-    const width = place.x(start + bp) - x
+    const x = place.x(start, row)
+    const width = place.x(start + bp, row) - x
     const centre = place.rowCentre(row)
     return {
       x,
@@ -149,7 +159,7 @@ export function paintWalkRowRibbons(
   ctx: WalkRowCanvas,
   ribbons: readonly WalkRowRibbonShape[],
 ) {
-  for (const { rgb, points } of ribbons) {
+  for (const { rgb, points } of ribbons.filter(({ apart }) => !apart)) {
     ctx.fillStyle = ribbonCss(rgb)
     ctx.beginPath()
     points.forEach(({ x, y }, i) => {
@@ -188,16 +198,21 @@ export function paintWalkRowBlocks(
 const pointsAttr = (points: readonly { x: number; y: number }[]) =>
   points.map(({ x, y }) => `${x},${y}`).join(' ')
 
+const APART_ID = 'walk-rows-apart'
+
 export function walkRowRibbonsTree(ribbons: readonly WalkRowRibbonShape[]) {
   return elOf(
     'g',
     { class: 'walk-row-ribbons' },
-    ribbons.map(({ rgb, points }) =>
-      el('polygon', {
-        points: pointsAttr(points),
-        fill: ribbonCss(rgb),
-      }),
-    ),
+    [
+      ribbons.some(({ apart }) => apart) && stripesTree(APART_ID),
+      ...ribbons.map(({ rgb, apart, points }) =>
+        el('polygon', {
+          points: pointsAttr(points),
+          fill: apart ? `url(#${APART_ID})` : ribbonCss(rgb),
+        }),
+      ),
+    ].filter(part => part !== false),
   )
 }
 
@@ -232,17 +247,32 @@ export function walkRowBlocksTree(blocks: readonly WalkRowBlockShape[]) {
   )
 }
 
-// The links the spec's rows part draws ribbons of, where it asks for any
+// The links the spec's rows part draws ribbons of or lines rows up by, where
+// it asks for either
 export const partLinks = (
   bars: { reference: WalkRow; rows: readonly WalkRow[] },
   parts: WalkRowParts = {},
 ) =>
-  parts.ribbons?.show ? walkRowLinks([bars.reference, ...bars.rows]) : undefined
+  parts.ribbons?.show || parts.align === 'shared'
+    ? withApart([bars.reference, ...bars.rows])
+    : undefined
+
+// The stretches on separate paths first, which ribbons draw over
+function withApart(rows: WalkRow[]) {
+  const links = walkRowLinks(rows)
+  return [...rowsApart(rows, links), ...links]
+}
 
 // What walkRowsKey keys of the ribbons drawn
-export const ribbonsKeyed = (links: readonly WalkRowLink[] | undefined) =>
-  links && links.length > 0
-    ? { turned: links.some(({ b0, b1 }) => b0 > b1) }
+export const ribbonsKeyed = (
+  links: readonly WalkRowLink[] | undefined,
+  parts: WalkRowParts = { ribbons: { show: true } },
+) =>
+  parts.ribbons?.show && links && links.length > 0
+    ? {
+        turned: links.some(({ b0, b1 }) => b0 > b1),
+        apart: links.some(({ apart }) => apart),
+      }
     : undefined
 
 // The ribbons and blocks the spec's rows part asks of walk rows drawn at
@@ -263,7 +293,9 @@ export function walkRowPartTrees(
       blocks: parts.blocks?.show ? walkRowBlocks(rows) : undefined,
     },
     {
-      x: offset => (bars.origin + offset) * frame.scaleX + frame.translateX,
+      x: (offset, row) =>
+        (bars.origin + shiftOf(frame, row) + offset) * frame.scaleX +
+        frame.translateX,
       rowCentre: row => row * rowPx * frame.scaleY + frame.translateY,
       barPx: frame.barPx ?? BAR_PX,
     },

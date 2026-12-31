@@ -31,7 +31,11 @@ import {
 } from '../renderer/colorBits'
 import { rowInkOf, rowInkStops } from './rowInks'
 import { ROW_HEIGHT_PX } from './rowSpacing'
-import { rowsNeedingRoutes } from './walkRowLinks'
+import {
+  leftOutOfComparing,
+  rowsCutShort,
+  rowsNeedingRoutes,
+} from './walkRowLinks'
 import { alongRow } from './walkRows'
 
 import type { KeyMedium, KeyedAbridged } from '../abridgedKey'
@@ -39,6 +43,7 @@ import type { El, ElAttrs } from '../el'
 import type { GeneModel } from '../genes/genePins'
 import type { Departure, GapCause } from '../gfa/departures'
 import type { RowInk } from './rowInks'
+import type { WalkRowShifts } from './walkRowAlign'
 import type {
   WalkAlong,
   WalkPass,
@@ -546,7 +551,7 @@ export function walkRowReadoutParts(
   const base = walkRowLine(row, reference, bars.unit, row.call)
   const full = walkRowReadout(row, reference, bars.unit, row.call)
   const suffix =
-    comparing && i > 0 && rowsNeedingRoutes([row]) > 0
+    comparing && i > 0 && leftOutOfComparing(row)
       ? ` · ${NOT_COMPARED_TEXT}`
       : ''
   return { row, base, full, suffix }
@@ -572,14 +577,16 @@ export function walkRowReadoutAt(
   i: number,
   frame: Pick<
     WalkRowsFrame,
-    'scaleX' | 'translateX' | 'width' | 'measure' | 'rowPx'
+    'scaleX' | 'translateX' | 'width' | 'measure' | 'rowPx' | 'shifts'
   >,
   o: { comparing?: boolean } = {},
 ) {
   const { row, base, full, suffix } = walkRowReadoutParts(bars, i, o.comparing)
   const text = `${base}${suffix}`
   const measure = frame.measure ?? readoutTextPx
-  const endX = (bars.origin + barEnd(row)) * frame.scaleX + frame.translateX
+  const endX =
+    (bars.origin + shiftOf(frame, i) + barEnd(row)) * frame.scaleX +
+    frame.translateX
   const x = Math.max(endX + READOUT_GAP_PX, rowNameEnd(row.label))
   const kept = fitReadout(base, frame.width - x - measure(suffix), measure)
   const shown = kept === '' ? '' : `${kept}${suffix}`
@@ -999,7 +1006,14 @@ export function rowGeneBoxes(
 export type KeySwatch =
   // `ramp` bars paint the reference-position ramp, which `fill` holds as CSS;
   // a hollow bar has a `rim`, and one walked against the reference chevrons
-  | { kind: 'bar'; fill: string; ramp?: true; rim?: string; chevrons?: true }
+  | {
+      kind: 'bar'
+      fill: string
+      ramp?: true
+      rim?: string
+      chevrons?: true
+      stripes?: true
+    }
   | { kind: 'gap'; fill: string; px: number }
   | { kind: 'gene' }
 
@@ -1039,8 +1053,11 @@ export function walkRowsKey(
     // fetching for left-out rows up to that many
     comparing?: { fetchLimit?: number }
     // set where ribbons join the rows, `turned` where one joins a stretch
-    // walked the other way
-    ribbons?: { turned: boolean }
+    // walked the other way and `apart` where both have sequence on separate
+    // paths
+    ribbons?: { turned: boolean; apart?: boolean }
+    // set where rows slide to line up with their neighbours
+    aligned?: boolean
     // runs not loaded are drawn hollow, as under a node layout
     markUnloaded?: boolean
     abridged?: Pick<KeyedAbridged, 'walks'>
@@ -1148,9 +1165,29 @@ export function walkRowsKey(
         label: 'same stretch, turned round',
       })
     }
+    if (o.ribbons.apart) {
+      entries.push({
+        swatch: {
+          kind: 'bar',
+          fill: `rgb(${RIBBON_FORWARD})`,
+          stripes: true,
+        },
+        label: 'both have sequence here, on separate paths',
+      })
+    }
+  }
+  if (o.aligned) {
     entries.push({
       swatch: { kind: 'bar', fill: 'none' },
-      label: 'no ribbon: not matched, but can be similar',
+      label: 'rows slide to line up what they share',
+      note: true,
+    })
+  }
+  const cutShort = o.comparing ? rowsCutShort(bars.rows) : 0
+  if (cutShort > 0) {
+    entries.push({
+      swatch: { kind: 'gene' },
+      label: `${rowsText(cutShort)} not compared, not crossing the whole ${region}`,
       note: true,
     })
   }
@@ -1380,6 +1417,11 @@ export function walkRowsKeyTree(
             ),
           )
         : undefined
+    const stripesId = `${idPrefix}-stripes-${i}`
+    const stripes =
+      !e.note && e.swatch.kind === 'bar' && e.swatch.stripes
+        ? stripesTree(stripesId)
+        : undefined
     const swatch = e.note
       ? undefined
       : e.swatch.kind === 'gene'
@@ -1398,7 +1440,11 @@ export function walkRowsKeyTree(
             width: 18,
             height: e.swatch.kind === 'gap' ? e.swatch.px : 8,
             rx: 2,
-            fill: ramp ? `url(#${rampId})` : e.swatch.fill,
+            fill: ramp
+              ? `url(#${rampId})`
+              : stripes
+                ? `url(#${stripesId})`
+                : e.swatch.fill,
             ...(e.swatch.kind === 'bar' && e.swatch.rim
               ? { stroke: e.swatch.rim, 'stroke-width': NOT_LOADED_RIM_PX }
               : {}),
@@ -1418,7 +1464,9 @@ export function walkRowsKeyTree(
       e.label,
     )
     at += (e.note ? 0 : 23) + e.label.length * LABEL_CHAR_PX + 16
-    return [ramp, swatch, ...chevrons, text].filter(p => p !== undefined)
+    return [ramp, stripes, swatch, ...chevrons, text].filter(
+      p => p !== undefined,
+    )
   })
   return {
     width: at,
@@ -1462,6 +1510,28 @@ export function rowPitch(count: number, room: number, minRowPx = 0): RowPitch {
 export const RIBBON_FORWARD = '255, 208, 200'
 export const RIBBON_REVERSED = '208, 223, 250'
 
+export const STRIPE_PX = 7
+
+// Salmon stripes, for what two rows have on separate paths
+export const stripesTree = (id: string) =>
+  elOf(
+    'pattern',
+    {
+      id,
+      width: STRIPE_PX,
+      height: STRIPE_PX,
+      patternUnits: 'userSpaceOnUse',
+      patternTransform: 'rotate(45)',
+    },
+    [
+      el('rect', {
+        width: STRIPE_PX * 0.4,
+        height: STRIPE_PX,
+        fill: `rgb(${RIBBON_FORWARD})`,
+      }),
+    ],
+  )
+
 const RIBBON_ROW_PX = { least: 36, most: 72 }
 
 /** The most rows ribbons are drawn between, more being too close to read */
@@ -1493,6 +1563,8 @@ export interface WalkRowsFrame {
   // dense strip shrinks them
   rowPx?: number
   barPx?: number
+  // how far each row's bar is slid right in bp, the reference's first
+  shifts?: WalkRowShifts
   // false where rows are too thin to letter, which leaves readouts to hover
   readouts?: boolean
   // false where a canvas paints the bars under the tree, which then draws the
@@ -1502,6 +1574,9 @@ export interface WalkRowsFrame {
   // measures it on its canvas
   measure?: (text: string) => number
 }
+
+export const shiftOf = (frame: Pick<WalkRowsFrame, 'shifts'>, row: number) =>
+  frame.shifts?.[row] ?? 0
 
 const offPath = (run: WalkRun) => !run.gap && !run.onReference
 
@@ -1676,7 +1751,6 @@ export function walkRowsTree(
   const overhang = Math.min(3, Math.max(0, (rowPx - barPx) / 2))
   const Y = (row: number) => row * rowPx * frame.scaleY + frame.translateY
   const { origin, unit, reference, rows } = bars
-  const along = (offset: number) => X(origin + offset)
   const prefix = o.idPrefix ?? 'walkrow'
   const rowTree = (
     row: WalkRow & { call?: ReadoutCall },
@@ -1686,6 +1760,8 @@ export function walkRowsTree(
     if (y < -barPx || y > frame.height + barPx) {
       return undefined
     }
+    const barX = origin + shiftOf(frame, i)
+    const along = (offset: number) => X(barX + offset)
     const asDrawn = coalesceRuns(row.runs, frame.scaleX, marked)
     const coalesced = frame.bars === false ? [] : asDrawn
     const ink = o.inks && rowInkOf(row, o.inks)
@@ -1799,6 +1875,7 @@ export function walkRowsTree(
     return group(
       {
         'data-testid': i === 0 ? 'graph-walk-reference' : 'graph-walk-row',
+        ...(frame.shifts ? { 'data-row': i } : {}),
       },
       [
         readout !== undefined &&

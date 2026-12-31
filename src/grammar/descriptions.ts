@@ -199,6 +199,8 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'rows.kept':
     "the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback",
   'rows.sort': 'stacks each row under the one it shares the most sequence with',
+  'rows.align':
+    'slides each row to line up what it shares with the row above, in the walk rows layout, where every bar starts at one x',
   'rows.ribbons.show':
     'joins each row to the next where they walk the same nodes, blue where one walks them backwards and salmon elsewhere',
   'rows.blocks.show':
