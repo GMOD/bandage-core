@@ -124,6 +124,8 @@ interface NodeRow {
   // on a lifted walk, or drawn where no walk is lifted; false where faded
   lifted: boolean
   width: number
+  // drawn as round dots SKIP_DOT_GAP_PX apart, as a skip is
+  dotted: boolean
   // the lifted walk the stroke is a lane of, by name and by its key row
   walk: string | null
   lane: number | null
@@ -162,11 +164,12 @@ interface EdgeRow {
   alpha: number
   lifted: boolean
   width: number
+  dotted: boolean
   depth: number
   haplotypes: number | null
   skipped: number
   deletion: boolean
-  // a skip drawn as one solid arch, as a graph with walks draws them
+  // a skip drawn as an arch, as a graph with walks draws them
   arch: boolean
   // a link reading one reference node as the reference does and the other
   // against it, which the canvas paints over the nodes, as a skip
@@ -355,6 +358,8 @@ interface GraphKeyMarkRow {
   y: number
   lineWidth: number | null
   round: boolean
+  // an SVG dash array, "" for an unbroken line
+  dash: string
   color: string
   alpha: number
 }
@@ -591,6 +596,7 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
     y: [],
     lineWidth: [],
     round: [],
+    dash: [],
     color: [],
     alpha: [],
   })
@@ -614,6 +620,7 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
             y,
             lineWidth: null,
             round: false,
+            dash: '',
             ...ink(b.ink),
           })
         }
@@ -628,6 +635,7 @@ function graphKeyMarksTable(sections: GraphKeySection[]) {
             y,
             lineWidth: s.width,
             round: s.round,
+            dash: s.dash ?? '',
             ...ink(s.ink),
           })
         }
@@ -827,6 +835,7 @@ export function figureData(
     alpha: [],
     lifted: [],
     width: [],
+    dotted: [],
     walk: [],
     lane: [],
     path: [],
@@ -860,6 +869,7 @@ export function figureData(
     alpha: [],
     lifted: [],
     width: [],
+    dotted: [],
     depth: [],
     haplotypes: [],
     skipped: [],
@@ -1027,6 +1037,7 @@ export function figureData(
             alpha: alphaOf(s.color, s.faded, lift?.fadedAlpha),
             lifted: s.faded !== true,
             width: s.thickness * 2,
+            dotted: s.dotted === true,
             walk: walkNameOf(s.walk),
             lane: keyRowOf(s.walk),
             path: pathOf(s.path),
@@ -1076,6 +1087,7 @@ export function figureData(
             alpha: alphaOf(b.color, b.faded, lift?.fadedAlpha),
             lifted: b.faded !== true,
             width: b.thickness * 2,
+            dotted: b.dotted === true,
             depth: linkNumber('depth', edge),
             haplotypes: linkValue('haplotypes', edge),
             skipped: joined?.bp ?? linkNumber('skipped', edge),

@@ -56,8 +56,11 @@ export interface EdgeCurveBatch {
   // a skip's span on screen as built, 0 where it falls back to a plain link;
   // skips paint longest first
   span?: number
-  // a skip drawn as one solid arch, as a graph with walks draws every one
+  // a skip drawn as an arch, as a graph with walks draws every one
   arch?: true
+  // drawn as round dots, as every skip is but a lifted walk's lane along one
+  // and one under a px across, which falls back to a plain link
+  dotted?: true
   // a skip over one of two blocks that walks on it read in swapped order
   // (GraphEdge.swapped): `all` of them, which makes it no deletion, or `some`
   swapped?: 'all' | 'some'
@@ -108,6 +111,8 @@ export interface NodeStroke {
   placeholder?: true
   // the raised line of a deletion that runs past the window (openSkips.ts)
   openSkip?: true
+  // drawn as round dots, as that line is but where a lifted walk's lane is on it
+  dotted?: true
   faded?: true
   // a stretch of a step (threads.reversed 'step'), lifted off the band: its
   // points run the way the walk reads them

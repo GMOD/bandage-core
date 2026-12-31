@@ -323,7 +323,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `deletions.show` | true or false | `true` | draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends |
-| `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | a skip's width; unset, as wide as its link |
+| `deletions.encoding.strokeWidth` | a channel; see [Channels](#channels) |  | the width of a skip's dots; unset, as wide as its link, and at least 2 px where every link is one width |
 
 ### `bubbles`, `paths`, `ends`
 

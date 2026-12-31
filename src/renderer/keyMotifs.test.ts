@@ -41,10 +41,32 @@ test("a motif's svg holds a rect a node and a path a stroke, in hex inks with th
   expect(svg).toContain('fill="#0000ff"')
   const skip = motifSvg(keyMotif({ kind: 'skip', ink: 0x80112233 }))
   expect(skip).toContain(
-    'stroke="#332211" stroke-opacity="0.502" stroke-width="1"',
+    'stroke="#332211" stroke-opacity="0.502" stroke-width="2"',
   )
-  // no dashed lines (jbrowse-components ADR-268): the key's skip is solid
-  expect(skip).not.toContain('dasharray')
+  expect(skip).toContain('stroke-linecap="round"')
+})
+
+test("a skip's row is dots, as the drawing's skips are, and a lifted walk's lane and an inversion's rail are lines", () => {
+  const dashes = (swatch: KeyMotifSwatch) =>
+    keyMotif(swatch).strokes.map(s => s.dash)
+  expect(dashes({ kind: 'skip', ink: INK })).toEqual(['0 5'])
+  expect(dashes({ kind: 'skip', ink: INK, swap: true })).toEqual(['0 5', '0 5'])
+  // the arms of its tip are drawn whole, as wide as the dots
+  expect(
+    keyMotif({ kind: 'skip', ink: INK, open: true }).strokes.map(s => s.width),
+  ).toEqual([2, 2, 2])
+  expect(dashes({ kind: 'skip', ink: INK, open: true })).toEqual([
+    '0 5',
+    '0 5',
+    undefined,
+  ])
+  for (const shape of [{}, { swap: true }, { open: true }] as const) {
+    const lane = dashes({ kind: 'skip', ink: INK, lane: true, ...shape })
+    expect(new Set(lane)).toEqual(new Set([undefined]))
+  }
+  expect(new Set(dashes({ kind: 'turn', ink: INK }))).toEqual(
+    new Set([undefined]),
+  )
 })
 
 test('only a skip or a line end is a motif swatch', () => {

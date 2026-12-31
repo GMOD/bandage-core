@@ -1221,3 +1221,102 @@ test('an ink of no opacity draws nothing, and hides nothing under it', () => {
   renderer.render([1, 1, 1, 1])
   expect(strokes).toEqual([])
 })
+
+describe('a skip', () => {
+  const ends = [0, 1000, 2000].map((x, i) => ({
+    id: `${'ABC'[i]}+`,
+    name: 'ABC'[i]!,
+    length: 100,
+    depth: 1,
+    line: [
+      { x, y: 100 },
+      { x: x + 100, y: 100 },
+    ],
+  }))
+  // A to C skips B, 1900 px across at a scale of 1, in links `linkPx` wide
+  function drawSkip(
+    canvas: HTMLCanvasElement,
+    linkPx: number,
+    transform: Partial<TransformUniform> = {},
+  ) {
+    const t = { ...TRANSFORM, scaleX: 0.1, scaleY: 0.1, ...transform }
+    const renderer = new Canvas2DRenderer(canvas)
+    renderer.uploadGeometry(
+      buildGeometry({
+        nodePositions: Object.fromEntries(ends.map(n => [n.id, n.line])),
+        nodeById: new Map(ends.map(n => [n.id, n])),
+        ...withSpec(
+          {
+            name: 'skip',
+            nodes: ends,
+            edges: [
+              { from: 'A+', to: 'B+' },
+              { from: 'B+', to: 'C+' },
+              { from: 'A+', to: 'C+' },
+            ],
+          },
+          10,
+          linkPx,
+        ),
+        axis: iso(t.scaleX / t.dpr),
+        deletions: new Map([[2, ['B+']]]),
+      }),
+    )
+    renderer.updateTransform(t)
+    renderer.render([1, 1, 1, 1])
+  }
+  // the dots an svg canvas writes, and how wide
+  function dotsOf(linkPx: number, transform?: Partial<TransformUniform>) {
+    const { canvas, markup } = svgCanvas(300, 100)
+    drawSkip(canvas, linkPx, transform)
+    const [, path, width] =
+      /d="((?:M\S+ \S+?h0)+)"[^>]*stroke-width="(\S+)"/.exec(markup())!
+    const dots = Array.from(path!.matchAll(/M(\S+) (\S+?)h0/g), m => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+    }))
+    return {
+      width: Number(width),
+      dots,
+      gaps: dots
+        .slice(1)
+        .map((b, i) => Math.hypot(b.x - dots[i]!.x, b.y - dots[i]!.y)),
+    }
+  }
+
+  test('is a row of round dots in a figure, one on each foot and the rest evenly 5 px apart, twice as wide as the links, which are lines', () => {
+    const { width, dots, gaps } = dotsOf(1)
+    expect(width).toBe(2)
+    expect(dots[0]).toEqual({ x: 10, y: 10 })
+    expect(dots.at(-1)).toEqual({ x: 200, y: 10 })
+    expect(minOf(gaps)).toBeGreaterThan(4.6)
+    expect(maxOf(gaps)).toBeLessThan(5.4)
+  })
+
+  test('has dots as wide as its link where that is more, as far apart from edge to edge', () => {
+    const { width, gaps } = dotsOf(4)
+    expect(width).toBe(4)
+    expect(minOf(gaps)).toBeGreaterThan(6.5)
+    expect(maxOf(gaps)).toBeLessThan(7.5)
+  })
+
+  test('is the same dots on a screen canvas, at its device ratio', () => {
+    const { canvas, points, lineWidths } = recordingCanvas()
+    drawSkip(canvas, 1, { scaleX: 0.2, scaleY: 0.2, dpr: 2 })
+    expect(lineWidths).toContain(4)
+    for (const { x, y } of dotsOf(1).dots) {
+      expect(points.some(p => Math.hypot(p.x - 2 * x, p.y - 2 * y) < 0.3)).toBe(
+        true,
+      )
+    }
+  })
+
+  test('lays no dots out of the pane, however far past it the skip runs', () => {
+    const { dots } = dotsOf(1, {
+      scaleX: 100,
+      scaleY: 0.1,
+      translateX: -50_000,
+    })
+    expect(dots.length).toBeLessThan(5000 / 5)
+  })
+})

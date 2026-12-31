@@ -490,8 +490,10 @@ test('a figure keys the arches it draws as skipping part of the reference, by th
     expect(svg).toMatch(
       /<g transform="translate\(0 9\)"><path d="M0,3C4,-6 14,-6 18,3" fill="none"[^>]*\/><\/g><text[^>]*>skips part of ref chr</,
     )
-    expect(svg).not.toContain('stroke-dasharray')
-    expect(svg).not.toContain('solid where too short')
+    // dots in the key as in the drawing, whose link beside it is a line
+    expect(svg).toContain('stroke-dasharray="0 5"')
+    expect(svg).toMatch(/d="(M[\d.]+ [\d.]+h0){3,}" [^>]*stroke-width="2"/)
+    expect(svg).toMatch(/d="M\S+ \S+C[^"h]*" [^>]*stroke-width="1"/)
   }
   const plain = figureSvg(graph, layout, { spec: { width: 600 } })
   expect(plain).not.toMatch(/skips part of [^<]+/)

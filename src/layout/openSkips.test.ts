@@ -433,23 +433,23 @@ test('an open skip too short to hold its label has it over the line, else before
 })
 
 test("no length takes an open skip's label from it", () => {
-  const texts = (linkPx?: number) =>
+  const texts = (skipPx?: number) =>
     [
       ...figureSvg(graph, ordered(graph), {
         spec: {
           width: 260,
-          ...(linkPx && {
-            links: { encoding: { strokeWidth: { value: linkPx } } },
+          ...(skipPx && {
+            deletions: { encoding: { strokeWidth: { value: skipPx } } },
           }),
         },
       }).matchAll(/middle">([^<]*)</g),
     ].map(([, text]) => text)
-  // one gives its length alone, as closed skips do, where the words do not fit
+  // two give their length alone, as closed skips do, where the words do not fit
   expect(texts()).toEqual(
-    expect.arrayContaining(['skips 80 kb', '34 kb', 'skips 27 kb']),
-  )
-  // and a second where thicker lines leave its words no room
-  expect(texts(2)).toEqual(
     expect.arrayContaining(['skips 80 kb', '34 kb', '27 kb']),
+  )
+  // and one of them has its words where a thinner line leaves them the room
+  expect(texts(1)).toEqual(
+    expect.arrayContaining(['skips 80 kb', '34 kb', 'skips 27 kb']),
   )
 })

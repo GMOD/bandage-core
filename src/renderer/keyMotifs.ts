@@ -1,4 +1,9 @@
-import { LINK_PX, NODE_PX as TUBE_PX } from '../grammar/channels'
+import {
+  LINK_PX,
+  NODE_PX as TUBE_PX,
+  SKIP_DOT_GAP_PX,
+  SKIP_DOT_PX,
+} from '../grammar/channels'
 import { abgrAlpha, abgrHex, packAbgr } from './colorBits'
 import { tipArms, tipStroke } from './looseEnds'
 
@@ -8,12 +13,15 @@ export type KeyMotifSwatch =
   // `open`: with one end in view, raised where the drawing ends. Not a kind of
   // its own, so a host that draws skips by keyMotif draws it
   // `swap`: two side by side, over two blocks read in swapped order
-  | { kind: 'skip'; ink: number; open?: true; swap?: true }
+  // `lane`: a lifted walk's, which is solid where any other skip is dots
+  | { kind: 'skip'; ink: number; open?: true; swap?: true; lane?: true }
   | { kind: 'turn'; ink: number }
   | { kind: 'lineEnd'; ink: number; node: number }
   // a node off the reference as the drawing draws one: a piece of tube, `px`
   // along between its round ends where its length says its size
   | { kind: 'tube'; ink: number; px?: number }
+
+type SkipSwatch = Extract<KeyMotifSwatch, { kind: 'skip' }>
 
 export const isMotifSwatch = (
   swatch: GraphKeySwatch | undefined,
@@ -32,7 +40,7 @@ const ARCH_SPAN_PX = 18
 const ARCH_SPREAD_PX = 4
 const LINE_END_STUB_PX = 17
 const LINE_END_HALF_WIDTH = 0.75
-// as the drawing draws a skip
+// as the drawing draws a link
 const ARCH_STROKE_PX = LINK_PX
 
 interface Point {
@@ -48,6 +56,12 @@ const block = (x: number, middle: number, ink: number) => ({
   ink,
 })
 
+const SKIP_DASH = `0 ${SKIP_DOT_PX + SKIP_DOT_GAP_PX}`
+const skipLine = (lane: boolean | undefined) =>
+  lane
+    ? { width: ARCH_STROKE_PX, round: true }
+    : { width: SKIP_DOT_PX, round: true, dotted: true }
+
 const stroke = (
   points: readonly Point[],
   o: {
@@ -55,16 +69,19 @@ const stroke = (
     width: number
     curve?: boolean
     round?: boolean
+    dotted?: boolean
   },
 ) => ({
   points,
   curve: o.curve ?? false,
   width: o.width,
   round: o.round ?? false,
+  // the dash array of a line of round dots
+  dash: o.dotted ? SKIP_DASH : undefined,
   ink: o.ink,
 })
 
-function skipMotif(ink: number) {
+function skipMotif({ ink, lane }: SkipSwatch) {
   const middle = ARCH_RISE_PX / 3
   const top = middle - ARCH_RISE_PX
   return {
@@ -81,7 +98,7 @@ function skipMotif(ink: number) {
         {
           ink,
           curve: true,
-          width: ARCH_STROKE_PX,
+          ...skipLine(lane),
         },
       ),
     ],
@@ -91,7 +108,7 @@ function skipMotif(ink: number) {
 // two arches that share a foot, each narrower than one alone
 const SWAP_ARCH_PX = 14
 
-function swapMotif(ink: number) {
+function swapMotif({ ink, lane }: SkipSwatch) {
   const middle = ARCH_RISE_PX / 3
   const top = middle - ARCH_RISE_PX
   const arch = (x: number) =>
@@ -102,7 +119,7 @@ function swapMotif(ink: number) {
         { x: x + SWAP_ARCH_PX - ARCH_SPREAD_PX, y: top },
         { x: x + SWAP_ARCH_PX, y: middle },
       ],
-      { ink, curve: true, width: ARCH_STROKE_PX },
+      { ink, curve: true, ...skipLine(lane) },
     )
   return {
     width: 2 * SWAP_ARCH_PX,
@@ -111,14 +128,16 @@ function swapMotif(ink: number) {
   }
 }
 
-function openSkipMotif(ink: number) {
+function openSkipMotif({ ink, lane }: SkipSwatch) {
   const middle = ARCH_RISE_PX / 3
   const top = middle - ARCH_RISE_PX * 0.75
   const width = ARCH_SPAN_PX + ARCH_SPREAD_PX
   const level = { x: 2 * ARCH_SPREAD_PX, y: top }
   const tip = { x: width, y: top }
-  const arms = tipArms(level, tip, ARCH_STROKE_PX / 2, 1)
-  const thin = { ink, width: ARCH_STROKE_PX, round: true }
+  const line = skipLine(lane)
+  // the tip as the drawing puts it on a line this wide
+  const halfWidth = line.width / 2
+  const arms = tipArms(level, tip, halfWidth, 1)
   return {
     width,
     blocks: [],
@@ -130,10 +149,12 @@ function openSkipMotif(ink: number) {
           { x: ARCH_SPREAD_PX, y: top },
           level,
         ],
-        { ...thin, curve: true },
+        { ink, curve: true, ...line },
       ),
-      stroke([level, tip], thin),
-      ...(arms ? [stroke(arms, thin)] : []),
+      stroke([level, tip], { ink, ...line }),
+      ...(arms
+        ? [stroke(arms, { ink, width: tipStroke(halfWidth), round: true })]
+        : []),
     ],
   }
 }
@@ -236,10 +257,10 @@ interface MotifShape {
 export const keyMotif = (swatch: KeyMotifSwatch): MotifShape =>
   swatch.kind === 'skip'
     ? swatch.open
-      ? openSkipMotif(swatch.ink)
+      ? openSkipMotif(swatch)
       : swatch.swap
-        ? swapMotif(swatch.ink)
-        : skipMotif(swatch.ink)
+        ? swapMotif(swatch)
+        : skipMotif(swatch)
     : swatch.kind === 'turn'
       ? turnMotif(swatch.ink)
       : swatch.kind === 'tube'
@@ -275,7 +296,7 @@ export function motifSvg(motif: KeyMotif) {
     .join('')}${motif.strokes
     .map(
       s =>
-        `<path d="${motifPath(s)}" fill="none" ${inkAttrs('stroke', s.ink)} stroke-width="${s.width}"${s.round ? ' stroke-linecap="round" stroke-linejoin="round"' : ''}/>`,
+        `<path d="${motifPath(s)}" fill="none" ${inkAttrs('stroke', s.ink)} stroke-width="${s.width}"${s.round ? ' stroke-linecap="round" stroke-linejoin="round"' : ''}${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`,
     )
     .join('')}`
 }

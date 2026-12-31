@@ -1,4 +1,4 @@
-import { LINK_PX } from '../grammar/channels'
+import { LINK_PX, SKIP_DOT_PX } from '../grammar/channels'
 import { loadGraph } from '../pipeline'
 import { RAMP_PIECE_DEG } from '../referenceRampCss'
 import { findHoveredEdge } from '../util/hitDetection'
@@ -291,7 +291,7 @@ test('a graph of one walk draws it contigThickness thick', () => {
   expect(linkWidth(batch, 0)).toBe(9)
 })
 
-test('walks draw uniform while a walk holds nodes not loaded, and by depth in a graph without walks, whose dashed skips draw a link wide', () => {
+test('walks draw uniform while a walk holds nodes not loaded, and by depth in a graph without walks, whose skips draw as dots a link wide or more', () => {
   const held = {
     ...fork,
     nodes: [
@@ -303,13 +303,15 @@ test('walks draw uniform while a walk holds nodes not loaded, and by depth in a 
   expect(nodeWidth(unloaded, 'A+')).toBe(9)
   expect(nodeWidth(unloaded, 'B+')).toBe(9)
   expect(nodeWidth(forkDrawing('depth', 'uniform', held), 'A+')).toBe(9)
-  expect(linkWidth(unloaded, 2)).toBe(LINK_PX)
+  expect(linkWidth(unloaded, 0)).toBe(LINK_PX)
+  expect(linkWidth(unloaded, 2)).toBe(SKIP_DOT_PX)
   const { paths: _, ...walkless } = fork
   const depth = forkDrawing('walks', 'walks', walkless)
   expect(nodeWidth(depth, 'A+')).toBe(
     nodeWidth(forkDrawing('depth', 'uniform', walkless), 'A+'),
   )
-  expect(linkWidth(depth, 2)).toBe(LINK_PX)
+  expect(linkWidth(depth, 0)).toBe(LINK_PX)
+  expect(linkWidth(depth, 2)).toBe(SKIP_DOT_PX)
 })
 
 test('handles empty node positions gracefully', () => {

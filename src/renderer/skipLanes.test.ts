@@ -77,7 +77,7 @@ function lanes(walks: GraphSpec['walks']) {
       .slice(start, start + count)
       .find(s => s.mark === 'lane' && s.walk === walk)!.thickness
   }
-  return { onNode, onLink, marks: drawnMarks([batch]) }
+  return { onNode, onLink, batch, marks: drawnMarks([batch]) }
 }
 
 const ALL = [{ name: 'REF#1' }, { name: 'SHORT#1' }, { name: 'OPEN#1' }]
@@ -103,4 +103,19 @@ test('the key is told a lifted walk skips where one does, and not where only oth
     litSkip: false,
     litOpenSkip: false,
   })
+})
+
+test("a skip is dots for the walks not lifted, and a lifted walk's own lane along it a line", () => {
+  const strokes = (walks: GraphSpec['walks']) => {
+    const { batch } = lanes(walks)
+    return [...batch.edgeCurves, ...batch.nodeStrokes].map(s => ({
+      lane: s.mark === 'lane',
+      dotted: s.dotted === true,
+    }))
+  }
+  // both skips, one with an end past the window: its line and its foot
+  const others = strokes([{ name: 'REF#1' }])
+  expect(others.filter(s => s.dotted)).toHaveLength(3)
+  expect(others.filter(s => s.dotted && s.lane)).toEqual([])
+  expect(strokes(ALL).filter(s => s.dotted)).toEqual([])
 })

@@ -2322,6 +2322,7 @@ export function graphKey(
       ? [
           entry('deletion', skipText, {
             kind: 'skip',
+            ...(o.marks.litSkip && { lane: true as const }),
             ink: o.marks.litSkip
               ? THREAD_INK
               : recoloured
@@ -2343,6 +2344,7 @@ export function graphKey(
         entry('swap', SWAP_KEY, {
           kind: 'skip',
           swap: true,
+          ...(o.marks.litSwappedSkip && { lane: true as const }),
           // as the skips' row takes it: link grey where every skip is an arch,
           // the deletion ink on a graph without walks
           ink: o.marks.litSwappedSkip
@@ -2360,6 +2362,7 @@ export function graphKey(
         entry('open-skip', openSkipKey(reference), {
           kind: 'skip',
           open: true,
+          ...(o.marks.litOpenSkip && { lane: true as const }),
           ink: o.marks.litOpenSkip
             ? THREAD_INK
             : recoloured

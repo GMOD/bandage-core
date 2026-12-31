@@ -119,7 +119,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'deletions.show':
     'draws the links that skip reference sequence; `false` leaves them out except where one is the only connection between its ends',
   'deletions.encoding.strokeWidth':
-    "a skip's width; unset, as wide as its link",
+    "the width of a skip's dots; unset, as wide as its link, and at least 2 px where every link is one width",
   'bubbles.show': 'marks each bubble with a halo over its nodes and a name',
   'paths.show': 'draws each path in a colour of its own, for up to 16 paths',
   'ends.show':

@@ -851,6 +851,7 @@ export {
 } from './grammar/defaults'
 export {
   LINK_PX,
+  SKIP_DOT_GAP_PX,
   NODE_PX,
   depthSqrtScale,
   isDepthLinear,

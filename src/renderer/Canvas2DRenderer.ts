@@ -1,3 +1,5 @@
+import { SKIP_DOT_GAP_PX } from '../grammar/channels'
+import { curvePointAt, polylinePx } from '../util/geometry'
 import { getDpr, syncCanvasSize } from './canvas'
 import {
   FADED_ALPHA,
@@ -485,14 +487,32 @@ export class Canvas2DRenderer implements Renderer {
   }
 
   private strokeCurves(
-    { items, color, weight }: Group<EdgeCurveBatch>,
+    { items: all, color, weight }: Group<EdgeCurveBatch>,
     t: TransformUniform,
   ) {
+    const items = all.filter(e => !e.dotted)
     if (abgrAlpha(color) === 0) {
       return
     }
     const ctx = this.ctx
     ctx.strokeStyle = this.inkCss(color)
+    const dotted = all.filter(e => e.dotted)
+    if (dotted.length > 0) {
+      this.strokeDots(
+        dotted.map(({ curves }) =>
+          curves.flatMap(c =>
+            Array.from({ length: DOT_CURVE_SAMPLES + 1 }, (_, i) =>
+              curvePointAt(c, i / DOT_CURVE_SAMPLES),
+            ),
+          ),
+        ),
+        weight,
+        t,
+      )
+    }
+    if (items.length === 0) {
+      return
+    }
     // weight is the half-width in css px, so the stroke is twice it at the
     // device ratio the transform already carries
     ctx.lineWidth = weight * 2 * t.dpr
@@ -526,6 +546,62 @@ export class Canvas2DRenderer implements Renderer {
     path.end()
   }
 
+  // Lines as round dots, one on each end of a line and the rest evenly
+  // between, in the group's ink. Each is a point with a round cap rather than a
+  // dash of the context's, which svgCanvas has none of and which ends a line
+  // part of the way to its foot
+  private strokeDots(
+    lines: readonly (readonly { x: number; y: number }[])[],
+    weight: number,
+    t: TransformUniform,
+  ) {
+    const ctx = this.ctx
+    const dotPx = 2 * weight
+    const reach = (dotPx / 2) * t.dpr
+    ctx.lineWidth = dotPx * t.dpr
+    let count = 0
+    ctx.beginPath()
+    for (const points of lines) {
+      const line = points.map(p => this.placed(p, t))
+      const long = polylinePx(line, 1, 1)
+      const gaps = Math.max(
+        1,
+        Math.round(long / ((dotPx + SKIP_DOT_GAP_PX) * t.dpr)),
+      )
+      const step = long / gaps
+      let dot = 0
+      let along = 0
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1]!
+        const b = line[i]!
+        const piece = Math.hypot(b.x - a.x, b.y - a.y)
+        const end = i === line.length - 1 ? long : along + piece
+        // a skip far longer than the pane lays no dots outside it
+        if (
+          Math.max(a.x, b.x) < -reach ||
+          Math.min(a.x, b.x) > ctx.canvas.width + reach
+        ) {
+          dot = Math.max(dot, Math.ceil(end / step))
+        }
+        for (; dot <= gaps && dot * step <= end; dot++) {
+          const share = piece > 0 ? (dot * step - along) / piece : 0
+          const x = a.x + (b.x - a.x) * share
+          const y = a.y + (b.y - a.y) * share
+          if (this.raster && count === SUBPATHS_PER_STROKE) {
+            ctx.stroke()
+            ctx.beginPath()
+            count = 0
+          }
+          count++
+          ctx.moveTo(x, y)
+          ctx.lineTo(x + POINT_PX, y)
+        }
+        along = end
+      }
+    }
+    ctx.stroke()
+  }
+
   // A cut in the paper's colour across the nodes' ink where one reference
   // node meets the next, butt-ended so it stops at the ink's edge
   private cutJoints(joints: readonly NodeJoint[], t: TransformUniform) {
@@ -552,6 +628,18 @@ export class Canvas2DRenderer implements Renderer {
     }
     const ctx = this.ctx
     ctx.strokeStyle = this.inkCss(color)
+    const dotted = items.filter(s => s.dotted)
+    if (dotted.length > 0) {
+      this.strokeDots(
+        dotted.map(s => s.points),
+        weight,
+        t,
+      )
+      if (dotted.length < items.length) {
+        this.strokeNodes({ ...group, items: items.filter(s => !s.dotted) }, t)
+      }
+      return
+    }
     ctx.lineWidth = weight * 2 * t.dpr
     // a ramp's flat pieces of a node square-ended, so each meets the next in a
     // straight edge: round, each piece's cap lay over its neighbour's end in
@@ -775,6 +863,9 @@ export const DOT_CELL_PX = 1 / 8
 // A canvas strokes nothing of a line whose points are all one, round caps or
 // not, where SVG draws its dot, so a node of no length is drawn this long
 const POINT_PX = 1 / 64
+
+// how many pieces a curve is measured in for its dots
+const DOT_CURVE_SAMPLES = 64
 
 class ScreenBox {
   minX = Infinity

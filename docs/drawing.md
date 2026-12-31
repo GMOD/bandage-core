@@ -103,14 +103,20 @@ and what hangs off it there, less departure tails and nodes that hang by one end
   rises steeply there, and under them it seemed to land on another walk's. Give
   `baseEdgeCurves` the same `laneBandOf` where a curve is worked out apart from
   the drawing, as a fit does
-- With walks, every skip is one solid arch in link ink, as wide as any link,
-  painted over the nodes (`arch` on the stroke). Without walks, every skip is a
-  solid stroke in near-black ink as wide as its link, and
+- Every skip is a row of round dots (`dotted` on the stroke), so it reads apart
+  from a link, an inversion's rail and a thin node, each a line. The dots are 2
+  px wide and 3 px apart (`SKIP_DOT_PX`, `SKIP_DOT_GAP_PX`), which still shows
+  as dots in a figure at half its size, or as wide as their link where that is
+  more or links are by a field. A stated `deletions.encoding.strokeWidth` is the
+  width of the dots. They are drawn one by one, with one on each foot, so a
+  canvas and a figure's SVG lay the same ones. A lifted walk's lane stays solid
+  along a skip: it is one haplotype's line from end to end, and the key's arch
+  is then solid too
+- With walks a skip is an arch in link ink, painted over the nodes (`arch` on
+  the stroke). Without walks it is in near-black ink, and
   `deletions.encoding.strokeWidth` sets the width of one long on screen
-  (`longSkip`). The ink sets it apart from the grey links, and its thinness from
-  a chain of short nodes off the reference, thick blocks joined by thin links.
-  No skip is dashed. The key's row is the skip's arch alone in the ink it is
-  drawn in, `skips part of GRCh38 chr6`. It says what the link does, and no more
+  (`longSkip`). The key's row is the skip's arch alone in the ink it is drawn
+  in, `skips part of GRCh38 chr6`. It says what the link does, and no more
   ([Words](#words))
 - A plain link has no key line. Its arrowhead does,
   `link runs against the reference`, or `link direction` where every link takes

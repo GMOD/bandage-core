@@ -50,17 +50,38 @@ const EACH_SITE: GraphSpec = {
   sites: { small: { show: true } },
 }
 
+// How high or low each arch of dots a pane draws reaches: a run of dots, each a
+// few px from the last, from the foot it leaves to the foot it comes back on. A
+// link too short to be more than a dot is a run of one
+function archApexes(inside: string) {
+  const dots = Array.from(
+    inside.matchAll(/M([-\d.]+) ([-\d.]+)h0/g),
+    ([, x, y]) => ({ x: Number(x), y: Number(y) }),
+  )
+  const starts = dots.flatMap(({ x, y }, i) => {
+    const last = dots[i - 1]
+    return last && Math.hypot(x - last.x, y - last.y) < 8 ? [] : [i]
+  })
+  return starts.flatMap((from, k) => {
+    const run = dots.slice(from, starts[k + 1]).map(dot => dot.y)
+    const foot = run[0]!
+    return run.length > 1
+      ? [
+          run.reduce((a, b) =>
+            Math.abs(b - foot) > Math.abs(a - foot) ? b : a,
+          ),
+        ]
+      : []
+  })
+}
+
 // each pane of the drawing, how tall it is and the lowest and highest its
-// curves' apexes reach in it
+// arches reach in it
 const panesOf = (svg: string) =>
   Array.from(
     svg.matchAll(/<svg [^>]*height="([\d.]+)">(.*?)<\/svg>/gs),
     ([, height, inside]) => {
-      const apexes = Array.from(
-        inside!.matchAll(/M\S+ (\S+?)C\S+ (\S+) \S+ (\S+) \S+ ([-\d.]+)/g),
-        ([, y0, a, b, y1]) =>
-          (Number(y0) + 3 * Number(a) + 3 * Number(b) + Number(y1)) / 8,
-      )
+      const apexes = archApexes(inside!)
       return {
         height: Number(height),
         top: minOf(apexes),

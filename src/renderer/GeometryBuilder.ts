@@ -3057,9 +3057,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     }
 
     const isDeletion = !!alleleSkip || (!plainLink && sharedCurves.arcs.has(ei))
-    // With walks every arced skip is one solid arch in link ink, as thick as
-    // a link of its walks; without, one long on screen is a solid stroke in
-    // the near-black deletion ink at the deletion width, never dashed
+    // Every skip is a row of dots, where a link is a line. With walks each
+    // arced one is an arch in link ink; without, one long on screen is in the
+    // near-black deletion ink at the deletion width
     const arcPx = isDeletion ? spanPx(baseCurves, axis) : 0
     const headed = longSkip(arcPx)
     const wide = !walked && headed
@@ -3134,13 +3134,18 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       path?: number,
     ) => {
       const marks = { ...skipMark, ...turnMark, ...(faded && { faded }) }
+      const dotted =
+        (mark === 'deletion' && isDeletion) ||
+        openSkipFeet.has(edge.from) ||
+        openSkipFeet.has(edge.to)
       edgeCurves.push({
         curves,
         mark,
-        thickness,
+        thickness: dotted ? paint.skipDotPx(2 * thickness) / 2 : thickness,
         color,
         ...(path !== undefined && { path }),
         ...marks,
+        ...(dotted && { dotted }),
       })
     }
     // the arch a turn's link goes on by where it also skips reference at its
@@ -3151,10 +3156,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         edgeCurves.push({
           curves,
           mark: 'link',
-          thickness: edgeThickness,
+          thickness: paint.skipDotPx(2 * edgeThickness) / 2,
           color,
           turn: true,
           turnSkip: true,
+          dotted: true,
           ...(faded && { faded }),
         })
       }
@@ -3174,6 +3180,10 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
         laneHeads(color)
       }
     }
+    // A lifted walk's lane stays solid along a skip. It is one haplotype's line
+    // from end to end, followed by its colour, and dotted over the skip it would
+    // look to stop at one foot and start anew at the other. The lane is what the
+    // key names there; the skip itself is still dotted for the walks not lifted
     const laneStroke = (
       curves: BezierCurve[],
       thickness: number,
@@ -3751,7 +3761,11 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
     const color = faded && !lined ? LIFT_BACKDROP_COLOR : nodeInk(node)
     const fadedMark = faded ? { faded } : {}
     const openSkipMark = openSkipLinks.has(nodeId)
-      ? { mark: 'skip' as const, openSkip: true as const }
+      ? {
+          mark: 'skip' as const,
+          openSkip: true as const,
+          dotted: true as const,
+        }
       : {}
     const segments = run ? pointsAlongRun(run, laidOut) : laidOut
     // the node as it is drawn without a lift
@@ -3772,7 +3786,9 @@ export function buildGeometry(given: BuildOptions): RenderBatch {
       } else {
         nodeStrokes.push({
           points: segments,
-          thickness,
+          thickness: openSkipLinks.has(nodeId)
+            ? paint.skipDotPx(2 * thickness) / 2
+            : thickness,
           color,
           mark,
           ...openSkipMark,

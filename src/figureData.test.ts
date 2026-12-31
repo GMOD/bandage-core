@@ -507,7 +507,7 @@ test("the figure data holds each motif swatch's blocks and strokes as keyMotif d
     graphKeyMarks.shape[i] === 'curve' ? [{ x, y: graphKeyMarks.y[i] }] : [],
   )
   expect(curve).toEqual(motif.strokes[0]!.points)
-  expect(graphKeyMarks).not.toHaveProperty('dash')
+  expect(new Set(graphKeyMarks.dash)).toEqual(new Set(['0 5']))
 })
 
 test('the key says what the shares count only where the labels write one', async () => {

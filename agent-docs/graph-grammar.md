@@ -211,8 +211,8 @@ Auto-generated from the tables `figureData` returns for a small graph with one w
 | `halos` | `bubble`, `stroke`, `x`, `y` |
 | `haloTicks` | `bubble`, `x`, `y` |
 | `pathKey` | `name`, `path`, `color` |
-| `nodes` | `panel`, `node`, `stroke`, `mark`, `x`, `y`, `color`, `alpha`, `lifted`, `width`, `walk`, `lane`, `path`, `pass`, `slot`, `visit`, `progress`, `position`, `start`, `end`, `nx`, `ny`, `offset` |
-| `edges` | `panel`, `edge`, `from`, `to`, `curve`, `mark`, `x0`, `y0`, `cx0`, `cy0`, `cx1`, `cy1`, `x1`, `y1`, `color`, `alpha`, `lifted`, `width`, `depth`, `haplotypes`, `skipped`, `deletion`, `arch`, `turn`, `along`, `walk`, `lane`, `path`, `pass`, `slot`, `visit`, `progress`, `position`, `nx`, `ny`, `offset`, `nx1`, `ny1`, `offset1` |
+| `nodes` | `panel`, `node`, `stroke`, `mark`, `x`, `y`, `color`, `alpha`, `lifted`, `width`, `dotted`, `walk`, `lane`, `path`, `pass`, `slot`, `visit`, `progress`, `position`, `start`, `end`, `nx`, `ny`, `offset` |
+| `edges` | `panel`, `edge`, `from`, `to`, `curve`, `mark`, `x0`, `y0`, `cx0`, `cy0`, `cx1`, `cy1`, `x1`, `y1`, `color`, `alpha`, `lifted`, `width`, `dotted`, `depth`, `haplotypes`, `skipped`, `deletion`, `arch`, `turn`, `along`, `walk`, `lane`, `path`, `pass`, `slot`, `visit`, `progress`, `position`, `nx`, `ny`, `offset`, `nx1`, `ny1`, `offset1` |
 | `arrows` | `panel`, `mark`, `edge`, `walk`, `lane`, `node`, `against`, `x`, `y`, `angle`, `length`, `halfWidth`, `chevronPx`, `color`, `alpha`, `lifted`, `halo` |
 | `tips` | `panel`, `node`, `mark`, `x`, `y`, `angle`, `back`, `side`, `width`, `color`, `alpha`, `lifted` |
 | `sites` | `site`, `refName`, `start`, `end`, `bp`, `x`, `y`, `count`, `total`, `nodes`, `links`, `laneNodes`, `laneLinks` |
@@ -438,11 +438,12 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - It does so whether or not this cut folds anything, so zooming in past the
     fold keeps the threads' thickness
 - **A deletion's width is `deletions.encoding.strokeWidth`**, by `depth` or
-  `skipped`, or a value. Unset, a deletion is as wide as its link
-- **Every link and skip is `LINK_PX` wide by default**, half a node of one
-  haplotype (`MIN_WALKS_PX`), so thickness is a node's alone: a skip as thick as
-  its walks read as thin sequence off the reference. A
-  `links.encoding.strokeWidth` stating a field, or a scale alone, is drawn by it
+  `skipped`, or a value. It is the width of the skip's dots. Unset, they are as
+  wide as the link, and at least `SKIP_DOT_PX` where every link is one width
+- **Every link is `LINK_PX` wide by default**, half a node of one haplotype
+  (`MIN_WALKS_PX`), so thickness is a node's alone: a skip as thick as its walks
+  read as thin sequence off the reference. A `links.encoding.strokeWidth`
+  stating a field, or a scale alone, is drawn by it
 - **`strip`** is the reference strip over a drawing in a linear view; `axis` is
   the scale bar
 - **`hover`** stays GGV's word: jbrowse has none, and ADR-238 refused
@@ -451,8 +452,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
 ### Scales and colour
 
 - **`resolve`** is Vega-Lite's
-  - `strokeWidth` is `shared` across nodes and links by default, as core draws
-    them on one scale
+  - `strokeWidth` is `shared` across nodes and links by default, so links by
+    walks are drawn on the nodes' scale
   - `color` is `independent` by default, so each lifted walk takes a family of
     its own
   - `color: 'shared'` puts every lifted lane on one scale, as ggplot2 takes one

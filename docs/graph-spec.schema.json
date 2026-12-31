@@ -1141,7 +1141,7 @@
           "type": "object",
           "properties": {
             "strokeWidth": {
-              "description": "a skip's width; unset, as wide as its link",
+              "description": "the width of a skip's dots; unset, as wide as its link, and at least 2 px where every link is one width",
               "type": "object",
               "properties": {
                 "field": {

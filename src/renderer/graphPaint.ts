@@ -1,6 +1,6 @@
 import { isBackbone, isLoadedBackbone } from '../anchoredNodes'
 import { parseRegion } from '../gbzCut'
-import { LINK_PX, nodeThickness } from '../grammar/channels'
+import { LINK_PX, SKIP_DOT_PX, nodeThickness } from '../grammar/channels'
 import {
   LINK_ACCESSORS,
   NODE_ACCESSORS,
@@ -242,6 +242,13 @@ function compilePaint(spec: ResolvedGraphSpec, graph: Graph) {
     },
     deletionWidth: (edge: GraphEdge, index: number) =>
       deletionWidth(edge, index) ?? linkWidthOf(edge, index),
+    // the dots a skip `width` px wide is drawn in: that wide where the spec
+    // maps it or its link, and where every link is one width, wide enough to be
+    // seen as dots
+    skipDotPx: (width: number) =>
+      deletionChannel || linkChannel?.field !== undefined
+        ? width
+        : Math.max(SKIP_DOT_PX, width),
     threadWidth: (count: number) =>
       threadPx(threadChannel?.field === undefined ? undefined : count),
     fadedAlpha:
