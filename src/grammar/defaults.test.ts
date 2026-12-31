@@ -36,7 +36,7 @@ test('the defaults are what a figure drew when its spec said nothing', () => {
   expect(GRAPH_DEFAULTS.legend.counts).toBe(true)
   expect(GRAPH_DEFAULTS.sites.small.show).toBe(false)
   expect(GRAPH_DEFAULTS.ends.show).toBe(true)
-  expect(COUNT_LANE_PX).toBe(9)
+  expect(COUNT_LANE_PX).toBe(4.5)
 })
 
 test('a stated part merges into the defaults key by key', () => {

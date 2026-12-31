@@ -222,9 +222,10 @@ export function walkLaneWidthPx(width: number, lanes: number) {
 // A lane that states how many haplotypes it stands for, as a thread of a
 // folded graph does (threadFold.ts), is as wide as that count says, on a log
 // scale as the tube map's tubes are, so a thread of one haplotype and a thread
-// of hundreds both show, a lone haplotype as thick as Bandage draws a node
-export const COUNT_LANE_PX = 9
-export const COUNT_LANE_LOG_PX = 2
+// of hundreds both show: 4.5 px for one and 10.6 px for 464, over nodes of up to
+// THREAD_CONTIG_THICKNESS
+export const COUNT_LANE_PX = 4.5
+export const COUNT_LANE_LOG_PX = 1
 
 // The node thickness a graph folded to threads is drawn at, for the most
 // walks in it, where a reader states none. At 14 px a loop every haplotype
@@ -235,8 +236,8 @@ export function countLaneWidthPx(count: number) {
   return COUNT_LANE_PX + COUNT_LANE_LOG_PX * Math.log(Math.max(count, 1))
 }
 
-// A lane as the figure's `countLaneScale` draws it: 0.4 draws a thread of 137
-// haplotypes 5.1 px wide where it was 12.8 and one of 464 6.1 px
+// A lane as the figure's `countLaneScale` draws it: 0.8 draws a thread of 137
+// haplotypes 7.5 px wide where it was 9.4
 export interface CountedLane {
   count?: number
   laneScale?: number
@@ -245,7 +246,7 @@ export interface CountedLane {
 // A lane as wide as its share of the haplotypes, where the thread width is
 // linear (`threads.encoding.strokeWidth.scale.type`): every haplotype
 // together is this wide, 137 of 464 are 3.5 px and 314 are 8.1 px, where the
-// log widths are 12.8 and 14.5, and a lane of one still draws
+// log widths are 9.4 and 10.2, and a lane of one still draws
 export const SHARE_LANE_PX = 12
 export const MIN_SHARE_LANE_PX = 1.5
 

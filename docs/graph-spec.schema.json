@@ -1698,7 +1698,7 @@
           "type": "object",
           "properties": {
             "strokeWidth": {
-              "description": "a lifted walk's thread's width: on a `log` scale 9 px plus 2 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`, on the default `log` scale unless it names a type. Lanes are laid side by side at these widths, so one never covers its neighbour; a thread of passes keeps its own",
+              "description": "a lifted walk's thread's width: on a `log` scale 4.5 px plus 1 px per e-fold of haplotypes; on a `linear` scale its share of the haplotypes, 12 px for all, on a folded graph. A channel stating a `scale` alone is by `count`, on the default `log` scale unless it names a type. Lanes are laid side by side at these widths, so one never covers its neighbour; a thread of passes keeps its own",
               "type": "object",
               "properties": {
                 "field": {
