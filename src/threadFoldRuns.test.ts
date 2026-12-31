@@ -4,6 +4,7 @@ import { foldRuns } from '@jbrowse/graph-fold'
 import { drawn, orderedFigure } from '../scripts/fold-runs/drawn'
 import { hostedRuns, hostedTables } from '../test_data/hosted/hostedTables'
 import { figureData } from './figureData'
+import { foldedCut } from './foldedCut'
 import { foldedNodeLines, foldedNodeTitle, nodeEventLines } from './foldedHover'
 import { departureTable } from './gfa/departures'
 import { END_KINDS, cutEnds } from './gfa/walkRuns'
@@ -17,10 +18,12 @@ import { haplotypeOf } from './pathAnchoring'
 import { loadGraph } from './pipeline'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { foldThreads, openBranchSpan } from './threadFold'
+import { departure, toyTables } from './threadFoldGaps.fixture'
 import { foldThreadRuns, threadRunsInput } from './threadFoldRuns'
 import { walkLift } from './walkHighlight'
 import { walkKey, walkPosition } from './walkKey'
 
+import type { Departure } from './gfa/departures'
 import type { GraphTables } from './gfa/graphTables'
 import type { WalkEndTable } from './gfa/walkRuns'
 import type { ThreadEvent } from './threadFold'
@@ -1177,3 +1180,104 @@ test('an inversion a record stops on at the edge of the window continues past it
     ]),
   )
 })
+
+// The skips over all that is drawn, by a fold of a window's cut and by one of its runs
+const skipsOver = (
+  tables: GraphTables,
+  refName: string,
+  belowBp: number,
+  referenceGaps: [number, number][] = [],
+) => {
+  const cut = foldedCut(
+    loadGraph(tables, 'cut', { referencePath: refName }),
+    belowBp,
+    { referenceGaps },
+  )
+  const runs = foldThreadRuns(fragmentRuns(tables, refName, []), belowBp, {
+    referenceGaps,
+  })
+  if (cut.foldedBelowBp === undefined || !runs.folded) {
+    throw new Error('not folded')
+  }
+  return [cut.graph, runs.graph].map(graph =>
+    graph.nodes.filter(
+      node => node.replaces && node.continuesPastRead === 'both',
+    ),
+  )
+}
+
+// chr1:25,290,001-25,300,000, inside the 70.3 kb that HG00099#1 and HG00126#1
+// skip from 25,265,418 to 25,335,744: from the runs, the reference stood alone
+test('a skip over all of the window is a line across it with the haplotypes that take it, cut or runs', () => {
+  const { refName, tables } = hostedTables('rhd-inside')
+  const [cut, runs] = skipsOver(tables, refName, 1000)
+  expect(runs).toHaveLength(1)
+  expect(runs![0]).toMatchObject({
+    length: 0,
+    depth: 2,
+    replaces: { start: 25_265_418, end: 25_335_744 },
+    walkedBy: ['HG00099#1', 'HG00126#1'],
+  })
+  expect(runs).toEqual(cut)
+})
+
+// What the runs hand the rule regionEdge.test.ts holds a cut to: the stretch
+// drawn, the haplotypes with a step there, the fold's threshold and the runs of N
+test.each<
+  [string, Partial<Departure>[], [number, number][], [number, number, number][]]
+>([
+  ['from edge to edge', [{}], [], [[0, 6000, 1]]],
+  ['from inside its start', [{ leavePos: 1000 }], [], []],
+  ['to inside its end', [{ rejoinPos: 5000 }], [], []],
+  ['with less of its own than is folded', [{ ownBp: 99 }], [], [[0, 6000, 1]]],
+  ['with as much of its own as is folded', [{ ownBp: 100 }], [], []],
+  ['by a haplotype with a step there', [{ name: 'h2#1#ctg2' }], [], []],
+  ['of reference that is N for half of it', [{}], [[1000, 4000]], []],
+  [
+    'by two haplotypes, their starts closer than is folded',
+    [{}, { name: 'h3#1#ctg1', leavePos: -99 }],
+    [],
+    [[-99, 6000, 2]],
+  ],
+  [
+    'by two haplotypes, their starts as far apart as is folded',
+    [{}, { name: 'h3#1#ctg1', leavePos: -100 }],
+    [],
+    [
+      [-100, 6000, 1],
+      [0, 6000, 1],
+    ],
+  ],
+  [
+    'by two haplotypes, their ends as far apart as is folded',
+    [{}, { name: 'h3#1#ctg1', rejoinPos: 6100 }],
+    [],
+    [
+      [0, 6000, 1],
+      [0, 6100, 1],
+    ],
+  ],
+])(
+  'a skip of the window %s is drawn over it or not, cut or runs',
+  (_, stated, gaps, drawnOver) => {
+    const tables = toyTables(
+      ['a', 'b', 'c', 'd', 'e', 'f'],
+      [
+        ['ref#0#chr', 0, 6000, 'a b c d e f'],
+        ['h2#1#ctg1', 0, 6000, 'a b c d e f'],
+      ],
+      stated.map(o =>
+        departure({ ownBp: 0, missingBp: 0, rejoinPos: 6000, ...o }),
+      ),
+    )
+    const [cut, runs] = skipsOver(tables, 'ref#0#chr', 100, gaps)
+    expect(
+      runs!.map(({ replaces, depth }) => [
+        replaces!.start,
+        replaces!.end,
+        depth,
+      ]),
+    ).toEqual(drawnOver)
+    expect(runs).toEqual(cut)
+  },
+)

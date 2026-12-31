@@ -214,7 +214,11 @@ async function both(
     const label = `${where} ${preset} ${bp}`
     const steps = foldThreads(graph, bp)
     const before = foldThreads(withoutEnds(graph), bp)
-    const fromRuns = foldThreadRuns(runs, bp, { name: graph.name })
+    // less the skips over all that is drawn, which foldThreads has none of:
+    // foldedCut adds those to a cut's fold, and foldThreadRuns to this one
+    const fromRuns = foldThreadRunsInput(threadRunsInput(runs, bp), bp, {
+      name: graph.name,
+    })
     const record: Record<string, unknown> = {
       where,
       preset,

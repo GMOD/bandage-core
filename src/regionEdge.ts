@@ -22,6 +22,7 @@ import { addTo, pushAll, pushTo } from './util/groups'
 import type { AnchoredNode } from './anchoredNodes'
 import type { Departure } from './gfa/departures'
 import type { DepartureTable } from './gfa/graphTables'
+import type { WalkRunsTables } from './gfa/walkRuns'
 import type { ReferenceGaps } from './referenceGaps'
 import type { Graph, GraphEdge, GraphNode, GraphPath } from './types'
 
@@ -142,92 +143,121 @@ const leftOut = (ownBp: number, belowBp: number) =>
 // graph holds. What the graph lacks is not known to be skipped, a gap in the
 // assembly standing for what is not known: at human chr21:15.36 Mb HG00253#2
 // stood over "skips 1.27 Mb", all of it sequence the graph does not hold
-const skipsOnly = (d: Departure, belowBp: number) =>
-  departureKind(d) === 'forward' && !d.missingBp && leftOut(d.ownBp, belowBp)
+const skipsOnly = (
+  d: Parameters<typeof departureKind>[0] & Pick<Departure, 'missingBp'>,
+  belowBp: number,
+) => departureKind(d) === 'forward' && !d.missingBp && leftOut(d.ownBp, belowBp)
 
 // A skip over all that is drawn, by the haplotypes a walk file says take it
 interface StatedOver extends Span {
   haplotypes: Set<string>
 }
 
-// The skips over all of `span` a walk-file cut states (skipsOnly), by their
-// feet, each with the haplotypes that take it: those the cut holds no step of,
-// as one that reads any of it lacks less. A fold under `belowBp` draws no skip
+/**
+ * What is read of a walk file over `span`, the reference drawn, by either route
+ * to a fold, a cut's tables or its runs: the haplotypes with a step there, and
+ * the departures over it
+ */
+export interface ReadOver {
+  span: Span
+  haplotypes: ReadonlySet<string>
+  departures: WalkRunsTables['departing']
+}
+
+// a cut's, of the sequence its departures are stated on
+function cutOver(
+  graph: Graph,
+  spans: ReadonlyMap<string, Span>,
+): ReadOver | undefined {
+  const { departures } = graph
+  const reference = graph.nodes.find(isBackbone)?.stable.refName
+  const span = reference === undefined ? undefined : spans.get(reference)
+  return departures && span
+    ? {
+        span,
+        departures,
+        haplotypes: new Set(
+          (graph.paths ?? [])
+            .filter(path => path.nodeIds.length > 0)
+            .map(haplotypeOf),
+        ),
+      }
+    : undefined
+}
+
+// The skips over all of `span` a walk file states (skipsOnly), by their feet,
+// each with the haplotypes that take it: those the read holds no step of, as
+// one that reads any of it lacks less. A fold under `belowBp` draws no skip
 // shorter than that, and none of reference that is N for half of it or more,
 // `gaps`, of which nothing is said (saysNothing): at human chr1:223.56 Mb 463
 // haplotypes stood over "skips 50 kb", all of it N in GRCh38
 function statedOver(
-  graph: Graph,
-  refName: string,
-  span: Span,
+  { span, haplotypes, departures: table }: ReadOver,
   belowBp = 0,
   gaps: ReferenceGaps = [],
 ) {
-  const table = graph.departures
   const skips = new Map<string, StatedOver>()
-  if (table && graph.nodes.find(isBackbone)?.stable.refName === refName) {
-    const read = new Set(
-      (graph.paths ?? [])
-        .filter(path => path.nodeIds.length > 0)
-        .map(haplotypeOf),
-    )
-    table.names.forEach((name, k) => {
-      const d = departureAt(table, k)
-      const haplotype = panSNHaplotype(name) ?? pathOrigin(name).name
-      const start = Math.min(d.leavePos, d.rejoinPos)
-      const end = Math.max(d.leavePos, d.rejoinPos)
-      if (
-        skipsOnly(d, belowBp) &&
-        start <= span.start &&
-        end >= span.end &&
-        end - start >= belowBp &&
-        !read.has(haplotype) &&
-        !saysNothing(gaps, start, end, d.ownBp, belowBp)
-      ) {
-        const key = exitId({ start, end })
-        const held = skips.get(key) ?? { start, end, haplotypes: new Set() }
-        // a haplotype that takes it by two of its contigs is one haplotype
-        held.haplotypes.add(haplotype)
-        skips.set(key, held)
-      }
-    })
-  }
+  table.names.forEach((name, k) => {
+    const d = {
+      ownBp: table.ownBp[k]!,
+      missingBp: table.missingBp[k]!,
+      leavePos: table.leavePos[k]!,
+      leaveReversed: table.leaveReversed[k] === 1,
+      rejoinPos: table.rejoinPos[k]!,
+      rejoinReversed: table.rejoinReversed[k] === 1,
+    }
+    const haplotype = panSNHaplotype(name) ?? pathOrigin(name).name
+    const start = Math.min(d.leavePos, d.rejoinPos)
+    const end = Math.max(d.leavePos, d.rejoinPos)
+    if (
+      skipsOnly(d, belowBp) &&
+      start <= span.start &&
+      end >= span.end &&
+      end - start >= belowBp &&
+      !haplotypes.has(haplotype) &&
+      !saysNothing(gaps, start, end, d.ownBp, belowBp)
+    ) {
+      const key = exitId({ start, end })
+      const held = skips.get(key) ?? { start, end, haplotypes: new Set() }
+      // a haplotype that takes it by two of its contigs is one haplotype
+      held.haplotypes.add(haplotype)
+      skips.set(key, held)
+    }
+  })
   return [...skips.values()]
 }
 
 /**
- * `drawn`, a fold to threads of `read`, with the skips over all of it, which no
- * thread takes: a haplotype that has none of the cut has no walk in it. Those
- * whose ends lie within `belowBp`, the fold's threshold, are one, as they are
- * wherever a fold draws them, with the ends most haplotypes have. `gaps` are
- * the runs of N in the reference, which the fold was given
+ * `drawn`, a fold to threads of what `read` was read with, with the skips over
+ * all of it, which no thread takes: a haplotype that has none of the read has no
+ * walk in it. Those whose ends lie within `belowBp`, the fold's threshold, are
+ * one, as they are wherever a fold draws them, with the ends most haplotypes
+ * have. `gaps` are the runs of N in the reference, which the fold was given
  */
-export function withSkipsOver(
+export function withStatedSkips(
   drawn: Graph,
-  read: Graph,
+  read: ReadOver,
   belowBp: number,
   gaps: ReferenceGaps = [],
 ) {
   const merged: StatedOver[] = []
-  for (const [refName, span] of drawnSpans(read, undefined)) {
-    for (const skip of statedOver(read, refName, span, belowBp, gaps).toSorted(
-      (a, b) =>
-        b.haplotypes.size - a.haplotypes.size ||
-        a.start - b.start ||
-        a.end - b.end,
-    )) {
-      const same = merged.find(
-        m =>
-          Math.abs(m.start - skip.start) < belowBp &&
-          Math.abs(m.end - skip.end) < belowBp,
-      )
-      if (same) {
-        for (const haplotype of skip.haplotypes) {
-          same.haplotypes.add(haplotype)
-        }
-      } else {
-        merged.push(skip)
+  for (const skip of statedOver(read, belowBp, gaps).toSorted(
+    (a, b) =>
+      b.haplotypes.size - a.haplotypes.size ||
+      a.start - b.start ||
+      a.end - b.end,
+  )) {
+    const same = merged.find(
+      m =>
+        Math.abs(m.start - skip.start) < belowBp &&
+        Math.abs(m.end - skip.end) < belowBp,
+    )
+    if (same) {
+      for (const haplotype of skip.haplotypes) {
+        same.haplotypes.add(haplotype)
       }
+    } else {
+      merged.push(skip)
     }
   }
   return merged.length > 0
@@ -245,6 +275,17 @@ export function withSkipsOver(
         ],
       }
     : drawn
+}
+
+/** withStatedSkips of a fold of the cut `read` */
+export function withSkipsOver(
+  drawn: Graph,
+  read: Graph,
+  belowBp: number,
+  gaps: ReferenceGaps = [],
+) {
+  const over = cutOver(read, drawnSpans(read, undefined))
+  return over ? withStatedSkips(drawn, over, belowBp, gaps) : drawn
 }
 
 // whether a place on the reference is past the edge, or clear of it inside
@@ -497,10 +538,9 @@ export function cutAtRegion(
     over.set(key, held)
   }
   // with nothing folded, as a cut with walks is drawn here
-  for (const [refName, span] of spans) {
-    for (const { haplotypes, ...ends } of statedOver(graph, refName, span)) {
-      addOver(ends, haplotypes.size, [...haplotypes])
-    }
+  const read = cutOver(graph, spans)
+  for (const { haplotypes, ...ends } of read ? statedOver(read) : []) {
+    addOver(ends, haplotypes.size, [...haplotypes])
   }
   if (!across && skips.size === 0 && over.size === 0) {
     return graph

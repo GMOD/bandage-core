@@ -8,6 +8,7 @@ import { groupDigits } from './graphLabels'
 import { haplotypeOf, pathOrigin } from './pathAnchoring'
 import { withSwapsWorded, withWalkedSwaps } from './rearrangements'
 import { walkReferenceGaps } from './referenceGaps'
+import { withStatedSkips } from './regionEdge'
 import {
   breaksInside,
   foldedEndKind,
@@ -392,7 +393,10 @@ export interface ThreadRunsOptions {
   maxLineSteps?: number
 }
 
-/** foldThreadRuns of runs threadRunsInput has read */
+/**
+ * foldThreadRuns of runs threadRunsInput has read, less the skips over all that
+ * is drawn, which no walk it read takes
+ */
 export function foldThreadRunsInput(
   read: ThreadRunsRead,
   belowBp: number,
@@ -473,9 +477,12 @@ export function foldThreadRunsInput(
  * an end that leaves the window drawn as far as the runs say it goes; or why
  * not. `name` names the graph, the reference sequence by default. The key
  * tells a haplotype that departs across the whole window from one with no
- * walk there by the runs' `departing`. With `referenceGaps`, a walk that skips
- * no more than N of the reference is drawn on it. With `movedCopies`, the label of
- * a skip counts the haplotypes that have near by what they skip. With `ownRuns`,
+ * walk there by the runs' `departing`. A skip those state over all that is
+ * drawn is a line across it, as in foldedCut of the cut: at human
+ * chr1:25,290,001-25,300,000, inside the 70.3 kb that 86 haplotypes skip at RHD,
+ * the reference stood alone. With `referenceGaps`, a walk that skips no more than
+ * N of the reference is drawn on it. With `movedCopies`, the label of a skip
+ * counts the haplotypes that have near by what they skip. With `ownRuns`,
  * @gmod/gfa-tabix's `ownRuns` of the same runs, each site's node holds its
  * `carriers`.
  *
@@ -491,11 +498,27 @@ export function foldThreadRuns(
   belowBp: number,
   opts: ThreadRunsOptions = {},
 ): ThreadRunsFoldResult {
-  return belowBp > 0
-    ? foldThreadRunsInput(
-        threadRunsInput(runs, belowBp, opts.referenceGaps),
-        belowBp,
-        opts,
-      )
-    : { folded: false, reason: 'nothing to fold' }
+  const fold: ThreadRunsFoldResult =
+    belowBp > 0
+      ? foldThreadRunsInput(
+          threadRunsInput(runs, belowBp, opts.referenceGaps),
+          belowBp,
+          opts,
+        )
+      : { folded: false, reason: 'nothing to fold' }
+  return fold.folded
+    ? {
+        ...fold,
+        graph: withStatedSkips(
+          fold.graph,
+          {
+            span: runs.drawn,
+            haplotypes: new Set(runs.walks.names.map(haplotypeOf)),
+            departures: runs.departing,
+          },
+          belowBp,
+          opts.referenceGaps,
+        ),
+      }
+    : fold
 }

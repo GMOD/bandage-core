@@ -476,6 +476,20 @@ test('a haplotype that skips all of the region by two of its contigs is counted 
   ).toEqual([[{ start: 0, end: 6000 }, 2, ['h1#1', 'h3#2']]])
 })
 
+test('a haplotype whose record holds no step of the cut is drawn as skipping all of the region', () => {
+  const tables = toyTables(['a', 'b', 'c', 'd', 'e', 'f'], RECORDS, [
+    departure({ ownBp: 0, missingBp: 0, rejoinPos: 6000 }),
+  ])
+  const graph = loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' })
+  const read = {
+    ...graph,
+    paths: [...graph.paths!, { name: 'h1#1#ctg1', nodeIds: [] }],
+  }
+  expect(
+    withSkipsOver(graph, read, 100).nodes.flatMap(n => n.replaces ?? []),
+  ).toEqual([{ start: 0, end: 6000 }])
+})
+
 // Where the reference is N nothing is said of who lacks it, as a fold draws a
 // walk over a gap in the reference on it: at human chr1:223,558,935 463
 // haplotypes stood over "skips 50 kb", all of it N in GRCh38
