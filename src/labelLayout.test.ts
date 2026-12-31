@@ -773,7 +773,7 @@ test("a loop of loaded nodes writes its length at the loop's middle, read along 
     }),
   )
   expect(sizes.map(l => [l.node, l.text, l.x, l.y])).toEqual([
-    ['b', '148 kb', 400, 100],
+    ['b', 'adds 148 kb', 400, 100],
   ])
 })
 
@@ -789,8 +789,12 @@ test("a named loop writes its chip at the loop's middle where it fits, and its l
         nodeNames: new Map(['a', 'b', 'c'].map(id => [id, chip])),
       }),
     ).sizes.map(l => [l.node, l.text])
-  expect(sizes('L1HS · HG002#1')).toEqual([['b', '148 kb · L1HS · HG002#1']])
-  expect(sizes(`${'L1HS'.repeat(60)} · HG002#1`)).toEqual([['b', '148 kb']])
+  expect(sizes('L1HS · HG002#1')).toEqual([
+    ['b', 'adds 148 kb · L1HS · HG002#1'],
+  ])
+  expect(sizes(`${'L1HS'.repeat(60)} · HG002#1`)).toEqual([
+    ['b', 'adds 148 kb'],
+  ])
   expect(
     layoutLabels(
       source({
@@ -801,7 +805,7 @@ test("a named loop writes its chip at the loop's middle where it fits, and its l
         nodeNames: new Map([['b', 'L1HS · HG002#1']]),
       }),
     ).sizes.map(l => l.text),
-  ).toEqual(['148 kb'])
+  ).toEqual(['adds 148 kb'])
 })
 
 test('loopLengths false writes no loop its length, and a placeholder still writes its own', () => {
@@ -824,7 +828,7 @@ test('loopLengths false writes no loop its length, and a placeholder still write
           : { labels: { loops: { show: loopLengths } } }),
       }),
     ).sizes.map(l => [l.node, l.text])
-  expect(sizes(loaded)).toEqual([['b', '148 kb']])
+  expect(sizes(loaded)).toEqual([['b', 'adds 148 kb']])
   expect(sizes(loaded, false)).toEqual([])
   expect(sizes(held, false)).toEqual([['a', '30 kb']])
 })
@@ -901,7 +905,9 @@ test('loops walks take between the same two reference nodes over mostly the same
       drawnInk: inkOf({ ...loopPositions, c2: loopPositions.c }),
     }),
   )
-  expect(sizes.map(l => [l.node, l.text])).toEqual([['b', '127\u2013148 kb']])
+  expect(sizes.map(l => [l.node, l.text])).toEqual([
+    ['b', 'adds 127\u2013148 kb'],
+  ])
 })
 
 test('loops leaving the reference at other nodes over mostly the same nodes write one span, and a loop sharing less than half a longer one writes its own', () => {
@@ -939,7 +945,7 @@ test('loops leaving the reference at other nodes over mostly the same nodes writ
   )
   expect(sizes.map(l => [l.node, l.text])).toEqual([
     ['b', '127\u2013148 kb'],
-    ['a', '30 kb'],
+    ['a', 'adds 30 kb'],
   ])
 })
 
@@ -992,8 +998,8 @@ test('a walk through two loops on one foot, one of them its own, writes on that 
       .map(l => [l.text, l.x < 400])
       .sort((a, b) => (a[0]! < b[0]! ? -1 : 1)),
   ).toEqual([
-    ['13.6 kb', true],
-    ['13.7 kb', false],
+    ['adds 13.6 kb', true],
+    ['adds 13.7 kb', false],
   ])
 })
 
@@ -1026,8 +1032,8 @@ test('loops between the same two reference nodes over other nodes each write the
     }),
   )
   expect(sizes.map(l => [l.node, l.text])).toEqual([
-    ['b', '148 kb'],
-    ['d', '6 kb'],
+    ['b', 'adds 148 kb'],
+    ['d', 'adds 6 kb'],
   ])
 })
 
@@ -1050,10 +1056,10 @@ test("a loop's length over another node's ink moves along its loop to a spot cle
       drawnInk: inkOf(positions),
     }),
   )
-  // two 48ths of the loop's 800 px from its middle, the nearest clear of x
-  expect(sizes.map(l => [l.text, l.y])).toEqual([['148 kb', 100]])
-  expect(sizes[0]!.x).toBeCloseTo(400 - (2 / 48) * 800)
-  expect(400 - sizes[0]!.x).toBeGreaterThan(labelWidth('148 kb') / 2)
+  // three 48ths of the loop's 800 px from its middle, the nearest clear of x
+  expect(sizes.map(l => [l.text, l.y])).toEqual([['adds 148 kb', 100]])
+  expect(sizes[0]!.x).toBeCloseTo(400 - (3 / 48) * 800)
+  expect(400 - sizes[0]!.x).toBeGreaterThan(labelWidth('adds 148 kb') / 2)
 })
 
 test("labels.lengths.show false writes no loop's length, as it writes no node's", () => {
@@ -1200,8 +1206,10 @@ test('a skip drawn as an arch writes the reference bp it leaves out at its middl
         ...(linkShares ? { linkShares } : {}),
       }),
     ).sizes.map(l => [l.text, Math.round(l.x), Math.round(l.y)])
-  expect(sizes()).toEqual([['18.1 kb', 400, 150]])
-  expect(sizes(new Map([[0, '30%']]))).toEqual([['18.1 kb · 30%', 400, 150]])
+  expect(sizes()).toEqual([['skips 18.1 kb', 400, 150]])
+  expect(sizes(new Map([[0, '30%']]))).toEqual([
+    ['skips 18.1 kb · 30%', 400, 150],
+  ])
 })
 
 // panbandage's KIV-2 kept a skip's "22.2 kb" with View → Node lengths off
@@ -1259,7 +1267,7 @@ test("a loop's length keeps off a link that is not its loop's", () => {
   const [alone] = at([])
   expect(meetsBox(from, to, chipBox(alone!), 1)).toBe(true)
   const [length] = at([straight(from, to)])
-  expect(length?.text).toBe('148 kb')
+  expect(length?.text).toBe('adds 148 kb')
   expect(meetsBox(from, to, chipBox(length!), 1)).toBe(false)
 })
 
@@ -1291,7 +1299,7 @@ test("a loop's length may cover the walks' loops drawn over it, whose lengths it
     }),
   )
   expect(sizes.map(l => [l.text, l.x, l.y])).toEqual([
-    ['127\u2013148 kb', 400, 100],
+    ['adds 127\u2013148 kb', 400, 100],
   ])
 })
 
@@ -1360,7 +1368,7 @@ test('a drawing with no length to place does not read the drawn ink', () => {
     })
   expect(layoutWith(graph).sizes).toEqual([])
   expect(reads).toBe(0)
-  expect(layoutWith(bigLoop()).sizes.map(l => l.text)).toEqual(['148 kb'])
+  expect(layoutWith(bigLoop()).sizes.map(l => l.text)).toEqual(['adds 148 kb'])
   expect(reads).toBe(1)
 })
 
@@ -1387,7 +1395,7 @@ test("a loop whose bp at the reference's px a bp comes to less than SMALL_SITE_P
   const comesTo = (SMALL_SITE_PX * 4000) / (3 * 400)
   expect(at(1)).toEqual([])
   expect(at(comesTo * 0.99)).toEqual([])
-  expect(at(comesTo)).toEqual(['3 bp'])
+  expect(at(comesTo)).toEqual(['adds 3 bp'])
 })
 
 test('a folded node under a label moves it no more than no node there would', () => {

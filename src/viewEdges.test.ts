@@ -75,9 +75,9 @@ async function rhd(pxPerBp: number, lifted: readonly string[] = []) {
 
 test('a skip whose foot is out of the pane has a tip at the edge and says all it skips, over the part in view', async () => {
   const { at, skipAt } = await rhd(1440 / 92_164)
-  // whole on the pane it is an arch with its length alone
+  // whole on the pane it is an arch
   const whole = at(0)
-  expect(whole.skip?.text).toBe('70.3 kb')
+  expect(whole.skip?.text).toBe('skips 70.3 kb')
   expect(whole.tips).toEqual([])
   // its left foot 300 px out of it
   const cut = at(-skipAt - 300)
@@ -93,7 +93,7 @@ test('with haplotypes lifted a skip says as much, its tip in the ink of the lane
     [[], ['HG00099#1#JBHDWO010000005.1'], ['HG01884#1#CM086402.1']].map(
       async lifted => {
         const { at, skipAt } = await rhd(1440 / 92_164, lifted)
-        expect(at(0).skip?.text).toBe('70.3 kb')
+        expect(at(0).skip?.text).toBe('skips 70.3 kb')
         const cut = at(-skipAt - 300)
         expect(cut.skip?.text).toBe('skips 70.3 kb')
         expect(cut.skip!.x).toBeCloseTo(cut.feet[1]! / 2, -1)

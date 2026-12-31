@@ -604,11 +604,20 @@ the window into a corner; its label and hover give its own bp
   its width (on a row layout, where their boxes overlap), so zooming in only
   adds lengths. Gene names take their room before any length, but move within
   their stack rather than leave a length no spot
-- A skip drawn as an arch writes the reference bp it leaves out, `18.1 kb`, with
-  its share where shares show, `18.1 kb · 30%`
+- A skip drawn as an arch writes the reference bp it leaves out,
+  `skips 18.1 kb`, with its share where shares show, `skips 18.1 kb · 30%`, and
+  `18.1 kb` alone where the words do not fit
 - A loop where a walk leaves the reference and returns (`walkLoops`) shows its
   length once it is drawn big enough (`SMALL_SITE_PX`), in place of its nodes'
   own. Nested loops show a range, `20.5–20.9 kb`
+- A length off the reference says what it stands in place of
+  (`replacedReference.ts`): `adds 200 bp` where its walks leave no reference out
+  for it, `872 bp replaced by 407 bp` where they do. On a fold, reference under
+  its threshold counts as none, as the key says changes that small are hidden.
+  The length stands alone where some of its walks leave reference out and some
+  leave none, where that can't be told, and where `adds` does not fit. One in
+  place of reference is written in full or not at all, outside its bend where it
+  does not fit on the line
 - `layoutLabels` needs walks from `graph` and the painted batch as `drawnInk`.
   Use `sameInkOnPane` to skip relayout when a rebuilt batch looks the same
 - Genes are named at their pin, or the nearest visible point. A gene partly in

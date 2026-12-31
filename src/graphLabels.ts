@@ -5,6 +5,7 @@ import { SMALL_SITE_PX } from './levelOfDetail'
 import { grown, insideFrame, labelWidth } from './overlayLabels'
 import { panSNHaplotype } from './pansn'
 import { pathOrigin } from './pathAnchoring'
+import { joinReplaced, replacedReference, runKey } from './replacedReference'
 import { compareIds } from './util/canonicalOrder'
 import { polylinePx } from './util/geometry'
 import { pushTo } from './util/groups'
@@ -17,6 +18,7 @@ import type { InkOwner } from './drawnInk'
 import type { GraphSpec, RowField } from './grammar/spec'
 import type { OpenSkip } from './layout/openSkips'
 import type { Box, TakeBox } from './overlayLabels'
+import type { ReplacedBp } from './replacedReference'
 import type {
   AlleleDeletion,
   Graph,
@@ -204,6 +206,26 @@ export const roundDepth = (depth: number) =>
 // in its hover
 export const openSkipText = (bp: number) => `skips ${formatBp(bp)}`
 
+// A skip's words, then its length alone for where the words fit nowhere: a
+// skip is a row of dots, which nothing else is
+const skipTexts = (bp: number) => [openSkipText(bp), formatBp(bp)]
+
+// What sequence off the reference says of itself on the drawing: what it adds
+// where its haplotypes leave no reference out for it, else the reference it
+// stands in place of and then its own. The length alone where that is not
+// known, where some of them leave reference out and some leave none, and where
+// "adds" fits nowhere. One in place of reference has no shorter form: its own
+// length over the reference it spans reads as the length of that
+export const ownSequenceTexts = (
+  length: string,
+  replaced: ReplacedBp | undefined,
+) =>
+  replaced === undefined || (replaced.least === 0 && replaced.most > 0)
+    ? [length]
+    : replaced.most === 0
+      ? [`adds ${length}`, length]
+      : [`${formatBpSpan(replaced.least, replaced.most)} replaced by ${length}`]
+
 // bp in the unit that reads. Deliberately coarse: a label is a glance, and
 // "12,345 bp" costs twice the width of "12 kb" to say the same thing at the
 // scale a pangenome allele lives at.
@@ -254,34 +276,43 @@ function nodeTexts({
   shareOnly,
   nodeNames,
   nodeById,
+  replaced,
 }: Pick<
   SizeLabelArgs,
-  'nodeLengths' | 'nodeShares' | 'shareOnly' | 'nodeNames' | 'nodeById'
+  | 'nodeLengths'
+  | 'nodeShares'
+  | 'shareOnly'
+  | 'nodeNames'
+  | 'nodeById'
+  | 'replaced'
 >) {
   return nodeTextCache(
     nodeLengths,
-    [nodeShares, shareOnly, nodeNames, nodeById],
+    [nodeShares, shareOnly, nodeNames, nodeById, replaced],
     () =>
       new Map(
         [...nodeLengths].map(([id, bp]) => {
           const span = nodeById?.get(id)?.lengthSpan
-          const length = span
-            ? formatBpSpan(span.least, span.most)
-            : formatBp(bp)
+          const lengths = ownSequenceTexts(
+            span ? formatBpSpan(span.least, span.most) : formatBp(bp),
+            replaced?.get(id),
+          )
           const share = nodeShares?.get(id)
           const plain = share
             ? shareOnly?.has(id)
-              ? share
-              : `${length} · ${share}`
-            : length
+              ? [share]
+              : lengths.map(length => `${length} · ${share}`)
+            : lengths
           const named = nodeNames?.get(id)
           return [
             id,
             {
               texts:
-                named === undefined ? [plain] : [`${plain} · ${named}`, plain],
+                named === undefined
+                  ? plain
+                  : [`${plain[0]} · ${named}`, ...plain],
               ...(share ? { share } : {}),
-              room: labelHalfWidth(plain),
+              room: minOf(plain.map(labelHalfWidth)),
             },
           ]
         }),
@@ -491,6 +522,8 @@ interface SizeLabelArgs {
   // a named site's chip by node id, tried after its length before the
   // length alone
   nodeNames?: ReadonlyMap<string, string>
+  // the reference each node off it stands in place of: replacedReference's
+  replaced?: ReadonlyMap<string, ReplacedBp | undefined>
   // Alleles the layout drew over the reference they replace: their nodes
   // keep their lengths off the drawing, since a length written across a bar
   // drawn wider than it reads as the bar's size. See AlleleDeletion.
@@ -615,6 +648,35 @@ function shownStretch(
   )
 }
 
+// how far off its line the middle of a label beside a bend stands
+const OFF_BEND_PX = LABEL_HALF_HEIGHT + 4
+
+const standsInPlace = (replaced: ReplacedBp | undefined) =>
+  !!replaced && replaced.least > 0
+
+// Where a label too long to stand on its line may stand off it: outside the
+// bend of it, over the top of what bends up from its ends and under the foot of
+// what hangs from them
+function offBend(
+  labels: Pick<GraphLabel, 'key' | 'node' | 'text' | 'share'>[],
+  line: readonly Point[],
+  pane: { width: number; height: number },
+) {
+  const first = line[0]!
+  const last = line.at(-1)!
+  const ends = (first.y + last.y) / 2
+  const far = line.reduce((a, b) =>
+    Math.abs(b.y - ends) > Math.abs(a.y - ends) ? b : a,
+  )
+  const at = { x: far.x, y: far.y + (far.y < ends ? -1 : 1) * OFF_BEND_PX }
+  return labels
+    .map(label => ({
+      label: { ...label, ...at },
+      box: labelBox(labelHalfWidth(label.text), at.x, at.y),
+    }))
+    .filter(({ box }) => insideFrame(box, pane))
+}
+
 // Where on the pane a node's length may stand: LENGTH_SPOTS along the whole
 // node, or where the pane shows none of those, as on a long node running off
 // it, LENGTH_SPOTS along the longest stretch of it the pane shows
@@ -656,6 +718,7 @@ export function sizeLabelCandidates({
   shareOnly,
   nodeNames,
   nodeById,
+  replaced,
   alleleDeletions,
   axis,
   translateX,
@@ -671,6 +734,7 @@ export function sizeLabelCandidates({
     shareOnly,
     nodeNames,
     nodeById,
+    replaced,
   })
   const candidates: SizeLabelCandidate[] = []
   const screen = ({ x, y }: Point) => ({
@@ -727,7 +791,9 @@ export function sizeLabelCandidates({
       const along =
         onLine.length === 0 && axis.pixelRows
           ? pastTip(labels, segments.map(screen), pane)
-          : onLine
+          : line && standsInPlace(replaced?.get(id))
+            ? [...onLine, ...offBend(labels, line, pane)]
+            : onLine
       candidates.push({
         id,
         kept,
@@ -787,6 +853,8 @@ export interface WalkLoop {
   similar: GraphPath[]
   // the shorter runs it draws over
   under: { nodes: readonly string[]; bp: number }[]
+  // the reference its walks leave out for it, where that is known
+  replaced?: ReplacedBp | undefined
 }
 
 const loopsCache = weakMemo<GraphNode[], WalkLoop[]>()
@@ -795,8 +863,11 @@ const loopsCache = weakMemo<GraphNode[], WalkLoop[]>()
 // where every one is loaded, each run of nodes once however many walks take
 // it. A run sharing half the bp of a longer one is that loop as drawn, which
 // writes the least of their lengths with its own. The longest first.
-export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
+export function walkLoops(
+  graph: Pick<Graph, 'nodes' | 'paths' | 'pathVisits' | 'threadFold'>,
+) {
   return loopsCache(graph.nodes, [graph.paths], () => {
+    const replaced = replacedReference(graph).runs
     const byId = new Map(graph.nodes.map(node => [node.id, node]))
     const runs = new Map<
       string,
@@ -818,9 +889,7 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
       for (const id of path.nodeIds) {
         const node = byId.get(id)
         if (node && isBackbone(node)) {
-          const forward = nodes.join(' ')
-          const backward = nodes.toReversed().join(' ')
-          const key = forward < backward ? forward : backward
+          const key = runKey(nodes)
           if (met && loaded && nodes.length > 0) {
             const run = runs.get(key)
             if (run) {
@@ -891,7 +960,12 @@ export function walkLoops(graph: Pick<Graph, 'nodes' | 'paths'>) {
         })
       }
     }
-    return loops
+    return loops.map(loop => {
+      const bp = joinReplaced(
+        [loop, ...loop.under].map(run => replaced.get(runKey(run.nodes))),
+      )
+      return bp ? { ...loop, replaced: bp } : loop
+    })
   })
 }
 
@@ -955,6 +1029,8 @@ export function loopsApart(
         const { from, to, own } = longest
         const nodes = loop.nodes.slice(from, to)
         const within = new Set(nodes)
+        // a part of what stands in place of reference replaces none by itself
+        const replaced = loop.replaced?.most === 0 ? loop.replaced : undefined
         const rest = loop.nodes.filter(id => !within.has(id))
         const lengths = [loop, ...loop.under].map(run => {
           const others = run.nodes.filter(id => !within.has(id))
@@ -971,6 +1047,7 @@ export function loopsApart(
             least: total(nodes, 'least'),
             most: total(nodes, 'most'),
             drawn: within,
+            replaced,
           },
           ...(own || rest.length === 0
             ? []
@@ -982,6 +1059,7 @@ export function loopsApart(
                   least: minOf(lengths.map(l => l.least)),
                   most: maxOf(lengths.map(l => l.most)),
                   drawn: new Set([...loop.drawn].filter(id => !within.has(id))),
+                  replaced,
                 },
               ]),
         ])
@@ -1299,25 +1377,26 @@ export function loopLabelCandidates({
     const [share] = shares.size === 1 ? shares : []
     const names = new Set(loop.nodes.map(id => nodeNames?.get(id)))
     const [named] = names.size === 1 ? names : []
-    const length = formatBpSpan(loop.least, loop.most)
-    const text = !lengths
-      ? (share ?? '')
-      : share
-        ? `${length} · ${share}`
-        : length
+    const says = lengths
+      ? ownSequenceTexts(formatBpSpan(loop.least, loop.most), loop.replaced)
+      : []
+    const texts = share
+      ? lengths
+        ? says.map(length => `${length} · ${share}`)
+        : [share]
+      : says
+    const [text] = texts
     const nameTexts = walkNames
       ? loopNameTexts(loop, walkNames).map(said =>
-          text === '' ? said : `${said} · ${text}`,
+          text === undefined ? said : `${said} · ${text}`,
         )
       : []
     const written =
       nameTexts.length > 0
         ? nameTexts
-        : text === ''
-          ? []
-          : named === undefined
-            ? [text]
-            : [`${text} · ${named}`, text]
+        : text === undefined || named === undefined
+          ? texts
+          : [`${text} · ${named}`, ...texts]
     const halfW = minOf(written.map(labelHalfWidth))
     const spots = LOOP_SPOTS.map(fraction =>
       screen(polylinePointAt(line, fraction)),
@@ -1378,7 +1457,9 @@ export function loopLabelCandidates({
         along:
           along.length === 0 && shows && axis.pixelRows
             ? pastTip(labels, onScreen, pane)
-            : along,
+            : shows && standsInPlace(loop.replaced)
+              ? [...along, ...offBend(labels, onScreen, pane)]
+              : along,
         own,
         ...(shows && nameTexts.length > 0
           ? {
@@ -1432,37 +1513,35 @@ export function skipLabelCandidates({
       y: at.y * axis.scaleY + translateY,
     }
     const share = linkShares?.get(edge)
-    const text = !lengths
-      ? (share ?? '')
+    const texts = lengths
+      ? skipTexts(bp).map(text => (share ? `${text} · ${share}` : text))
       : share
-        ? `${formatBp(bp)} · ${share}`
-        : formatBp(bp)
+        ? [share]
+        : []
     if (
       middle &&
       from !== undefined &&
       bp > 0 &&
-      text !== '' &&
+      texts.length > 0 &&
       onPane(middle, pane)
     ) {
-      const halfW = labelHalfWidth(text)
       const label = {
         key: `skip:${edge}`,
         node: from,
-        text,
         ...(share ? { share } : {}),
       }
       candidates.push({
         id: label.key,
         kept: false,
         bp,
-        room: halfW,
+        room: minOf(texts.map(labelHalfWidth)),
         middle,
-        along: [
-          {
-            label: { ...label, ...middle },
-            box: labelBox(halfW, middle.x, middle.y),
-          },
-        ].filter(({ box }) => insideFrame(box, pane)),
+        along: texts
+          .map(text => ({
+            label: { ...label, text, ...middle },
+            box: labelBox(labelHalfWidth(text), middle.x, middle.y),
+          }))
+          .filter(({ box }) => insideFrame(box, pane)),
         own: piece => piece.edge === edge,
       })
     }
@@ -1691,7 +1770,7 @@ export function openSkipLabelCandidates({
         : [
             {
               node,
-              along: [openSkipText(bp), formatBp(bp)]
+              along: skipTexts(bp)
                 .flatMap(text =>
                   openSkipSpots(
                     line,

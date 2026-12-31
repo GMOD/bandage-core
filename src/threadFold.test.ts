@@ -1332,9 +1332,9 @@ test("a skip's length and share are written on its arc, and no other link's shar
       spec: { width: 600, height: 300, labels: { shares: { show } } },
     }).labels.text
   const share = formatShare(deletion.haplotypes, 5)
-  expect(shown(true)).toContain(`2 kb · ${share}`)
+  expect(shown(true)).toContain(`skips 2 kb · ${share}`)
   expect(shown(true).filter(text => text.includes('20%'))).toEqual([])
-  expect(shown(false)).toContain('2 kb')
+  expect(shown(false)).toContain('skips 2 kb')
 })
 
 test('a node with a share and no length of its own is labelled by its share alone', () => {
@@ -1610,7 +1610,7 @@ W\th2\t1\tchr\t0\t5000\t>a>y>c`,
   expect(
     figureData(graph, layout, { spec: { width: 600, height: 300 } }).labels
       .text,
-  ).toContain('2.9\u20133 kb')
+  ).toContain('adds 2.9\u20133 kb')
 })
 
 // R100k-01's folded reference node of 198,671 bp was painted the one green of

@@ -58,7 +58,7 @@ const repeatGraph = (sampleSteps: string[]) => {
 test('a skip past a node the reference walks twice is labelled with the bp it skips from the visit it leaves', async () => {
   const { data } = await drawn(repeatGraph(['a', 'r', 'b', 'r', 'd']))
   const labels = data.labels.text.map(String)
-  expect(labels.filter(text => text !== '')).toEqual(['20 kb'])
+  expect(labels.filter(text => text !== '')).toEqual(['skips 20 kb'])
 })
 
 test('a deletion onto a node the reference walks twice is drawn at its own size, and not hidden as a small variant', async () => {

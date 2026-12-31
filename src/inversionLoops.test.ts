@@ -208,7 +208,7 @@ test('a swap is named beside its loop where some take an arch to lack its block,
   )
   const svg = figureSvg(graph, layout, { spec })
   expect(svg).toMatch(/>swapped, 1 hap\./)
-  expect(svg).toMatch(/>60 kb</)
+  expect(svg).toMatch(/>skips 60 kb</)
 })
 
 test.each([
@@ -237,7 +237,7 @@ test.each([
         spec,
       )
       const svg = figureSvg(graph, laid, { spec })
-      expect(svg).toContain(`>${lacked} kb<`)
+      expect(svg).toContain(`>skips ${lacked} kb<`)
       expect(svg).toContain('two blocks in swapped order')
     }
   },
@@ -250,7 +250,7 @@ test.each([
     { a: 50, b: 31, c: 17, d: 86 },
     '>a>b>c>d',
     { H1: '>a>c>b>d', H2: '>a>d', H3: '>a>b>d' },
-    48,
+    'skips 48 kb',
   ],
   [
     'fmmm',
@@ -258,7 +258,8 @@ test.each([
     { a: 38, b: 12, c: 35, d: 43, e: 27, f: 57 },
     '>a>b>c>d>e>f',
     { H1: '>a>e>b>c>d>f', H2: '>a>b>e>f', H3: '>a>e>b>f', H4: '>a>e>b>c>f' },
-    70,
+    // the swap's name leaves its arch room for the length alone
+    '70 kb',
   ],
 ] as const)(
   'a swap’s name leaves the length of a deletion beside it under %s',
@@ -288,7 +289,7 @@ test.each([
       spec,
     )
     const svg = figureSvg(graph, laid, { spec })
-    expect(svg).toContain(`>${deleted} kb<`)
+    expect(svg).toContain(`>${deleted}<`)
     expect(svg).toContain('two blocks in swapped order')
   },
 )

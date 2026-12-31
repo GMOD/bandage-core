@@ -59,6 +59,7 @@ import {
   referenceTickPoints,
   tickInterval,
 } from './referenceTicks'
+import { replacedReference } from './replacedReference'
 import { backwardsReaders, stretchLengths } from './turnedStretches'
 import { compareIds } from './util/canonicalOrder'
 import { distanceToSegment } from './util/geometry'
@@ -1163,6 +1164,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           shareOnly: shared.shareOnly,
           nodeNames: m.nodeNames,
           nodeById: m.nodeById,
+          replaced: m.graph && replacedReference(m.graph).nodes,
           alleleDeletions: m.alleleDeletions,
           axis: m.axisScale,
           translateX,
