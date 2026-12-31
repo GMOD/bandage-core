@@ -27,8 +27,8 @@ importers:
         specifier: ^6.3.1
         version: 6.3.1
       '@jbrowse/graph-stress-layout':
-        specifier: ^2.0.1
-        version: 2.0.1
+        specifier: ^2.0.2
+        version: 2.0.2
       '@jbrowse/tubemap-core':
         specifier: ^10.0.0
         version: 10.0.0
@@ -271,8 +271,8 @@ packages:
   '@jbrowse/graph-fold@6.3.1':
     resolution: {integrity: sha512-bjWECetJpb5fcqM1axDppBr735G8OCwYIxZ3zkDpaN76NvU3wp84P58N2/zUOX/FOlfDtCBbUucCEDirjYe7Zg==}
 
-  '@jbrowse/graph-stress-layout@2.0.1':
-    resolution: {integrity: sha512-ecPaQxYahDnyUOwtrCgL7QOXmj0EnrHSvINGWiHM/zmUD9gj1onhUvkF7cVgkVGp6O7jc4m8EM8dL9r1sKq/ww==}
+  '@jbrowse/graph-stress-layout@2.0.2':
+    resolution: {integrity: sha512-8KTO4Ufckkw5tEw6F8jW9U8sdsjnAeb6H5mR6w8ie3iTuv5gRdTh5NrhfEF4R7CWTqOqUbGIOzuaTlbAbtcxNg==}
     engines: {node: '>=20'}
 
   '@jbrowse/quick-lru@8.0.0':
@@ -1510,7 +1510,7 @@ snapshots:
 
   '@jbrowse/graph-fold@6.3.1': {}
 
-  '@jbrowse/graph-stress-layout@2.0.1': {}
+  '@jbrowse/graph-stress-layout@2.0.2': {}
 
   '@jbrowse/quick-lru@8.0.0': {}
 
