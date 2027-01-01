@@ -25,8 +25,6 @@ import {
   ROW_FIELDS,
   RESOLUTIONS,
   FACET_BY,
-  ROW_ALIGNS,
-  ROW_SORTS,
   SCALE_TYPES,
   SCHEMES,
   SITE_LIGHTNESS_FIELDS,
@@ -698,10 +696,7 @@ const genes = shape({
   }),
 })
 
-const repeats = shape({
-  data: shape({ track: text }),
-  key: text,
-})
+const repeats = shape({ data: shape({ track: text }) })
 
 const sites = shape({
   small: shownPart,
@@ -826,15 +821,6 @@ const walk = shape(
   { required: ['name'] },
 )
 
-const rows = shape({
-  show: bool,
-  kept: list(text),
-  sort: oneOf(ROW_SORTS),
-  align: oneOf(ROW_ALIGNS),
-  ribbons: shownPart,
-  blocks: shownPart,
-})
-
 const labels = shape({
   lengths: shownPart,
   repeats: shownPart,
@@ -904,7 +890,6 @@ const spec = shape({
   threads,
   tubes,
   walks: list(walk),
-  rows,
   labels,
   facet,
   legend: legendPart,

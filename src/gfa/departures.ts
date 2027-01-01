@@ -110,17 +110,6 @@ export function departureKind(d: Ends): DepartureKind {
         : 'forward'
 }
 
-/**
- * Whether a departure's place is the writer's choice, as graph-walks'
- * `placementChoice` says: an end lies on a node the reference passes more
- * than once, so another pass would put it elsewhere or make it none
- */
-export function placementChoice(
-  d: Pick<Departure, 'leavePasses' | 'rejoinPasses'>,
-) {
-  return d.leavePasses > 1 || d.rejoinPasses > 1
-}
-
 // The reference between a departure's breakpoints
 export function departureSpan(d: Pick<Departure, 'leavePos' | 'rejoinPos'>) {
   return {
@@ -133,7 +122,7 @@ export function departureSpan(d: Pick<Departure, 'leavePos' | 'rejoinPos'>) {
 // bp in words, rounded one way wherever a row states them: whole bp under a
 // kb, tenths of a kb under 10 kb, whole kb under 10 Mb, then tenths of a Mb,
 // the unit chosen from the rounded value so 9,999 bp reads 10 kb
-export function bpText(bp: number) {
+function bpText(bp: number) {
   const tenthsOfKb = Math.round(bp / 100)
   const kb = Math.round(bp / 1000)
   return bp < 1000
@@ -145,41 +134,7 @@ export function bpText(bp: number) {
         : `${(bp / 1_000_000).toFixed(1)} Mb`
 }
 
-/**
- * A departure's facts in words, making no call on what it is: the reference
- * stretch between its ends and how the ends lie, the haplotype's own bp
- * between them and the part the graph lacks, and whether the place is the
- * writer's choice. `no step on GRCh38 across 54 kb · 120 kb of its own, 3 kb
- * left out of graph`
- */
-export function departureText(
-  d: Departure,
-  reference = 'the reference',
-  revisited?: number,
-) {
-  const { start, end } = departureSpan(d)
-  const apart = bpText(end - start)
-  const kind = departureKind(d)
-  const ends =
-    kind === 'forward'
-      ? `no step on ${reference} across ${apart}`
-      : kind === 'back'
-        ? `rejoins ${reference} ${apart} back`
-        : kind === 'switch'
-          ? `rejoins ${reference} on the other strand, ${apart} away`
-          : `between adjacent steps on ${reference}`
-  return [
-    ends,
-    departureOwnText(d, reference, revisited),
-    ...(placementChoice(d) ? [PLACEMENT_CHOICE_TEXT] : []),
-  ]
-    .filter(text => text !== '')
-    .join(' · ')
-}
-
-export const PLACEMENT_CHOICE_TEXT = 'placement choice'
-
-// why a walk-row gap is empty (layout/walkRows.ts WalkRun)
+// why a gap between two pieces of a walk is empty
 export type GapCause =
   | 'missing'
   | 'away'
@@ -216,7 +171,7 @@ export const offPathText = (reference = 'the reference') =>
   `off ${reference}'s path`
 
 // `120 kb of its own`, or `120 kb off GRCh38's path`
-export const ownAmount = (
+const ownAmount = (
   amount: string,
   reference: string | undefined,
   revisited: number | undefined,
@@ -266,10 +221,6 @@ export const ownGapText = (
 // a lifted walk's graph sequence the cut did not keep
 export const OUTSIDE_TEXT = 'out of view'
 
-// steps the source states on the reference at passes the cut does not hold,
-// after an amount and the reference's name: `0.9 kb GRCh38 from elsewhere`
-export const FROM_ELSEWHERE_TEXT = 'from elsewhere'
-
 export interface GapPart {
   bp: number
   cause?: GapCause
@@ -282,7 +233,7 @@ export type GapKind = 'steps' | 'read' | 'own' | 'unread'
 
 export const GAP_KINDS: GapKind[] = ['steps', 'read', 'own', 'unread']
 
-export interface GapSegment {
+interface GapSegment {
   kind: GapKind
   bp: number
   missingBp: number
@@ -301,26 +252,6 @@ export interface GraphGap {
   end: number
   readsFromEnd?: true
   segments: (Omit<GapSegment, 'nodes'> & { nodes: string[] })[]
-}
-
-/**
- * The gap part a segment the cut did not keep steps of draws as: what it
- * read and kept out, with no cause; a record's own sequence it did not read,
- * left out of graph, or at a gap in the assembly, where all of it lies between
- * W lines, else one part stating both amounts in no order; and pieces it did not
- * read, not drawn
- */
-export function segmentPart(segment: GapSegment): GapPart {
-  const { kind, bp, missingBp, nBp = 0 } = segment
-  return kind === 'own'
-    ? missingBp >= bp
-      ? { bp, cause: nBp > 0 ? 'assembly' : 'missing' }
-      : missingBp > 0
-        ? { bp, cause: 'mixed', missingBp, ...countedN(nBp) }
-        : { bp, cause: 'own' }
-    : kind === 'unread'
-      ? { bp, cause: 'unread' }
-      : { bp }
 }
 
 /** Stretch `g` of a gap table's segments, each step through `node` */

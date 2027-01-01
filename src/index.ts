@@ -48,7 +48,7 @@ export {
 } from './trackFit'
 export type { TrackFit } from './trackFit'
 export { createForceLayoutCache } from './layout/forceCache'
-export { cutsWholeWalks, walkStripApplies } from './layout/walkStrip'
+
 export type { ForceLayoutCache } from './layout/forceCache'
 export {
   edgeHoverText,
@@ -151,11 +151,7 @@ export {
   hiddenUnderPx,
   straightLayout,
 } from './renderer/GeometryBuilder'
-export {
-  NOT_LOADED_CSS,
-  NOT_LOADED_FILL_CSS,
-  NOT_LOADED_RIM_PX,
-} from './renderer/colorBits'
+export { NOT_LOADED_CSS, NOT_LOADED_RIM_PX } from './renderer/colorBits'
 export { Canvas2DRenderer } from './renderer/Canvas2DRenderer'
 // the ratio the renderer sizes its backing store with, which the transform
 // handed to it has to be multiplied by
@@ -333,12 +329,7 @@ export type {
 export { rangeText, walkKey, walkPosition } from './walkKey'
 export { spanStated } from './pathAnchoring'
 export { figureSvg } from './figure'
-export {
-  figureData,
-  gfaFigureData,
-  laidOutGraph,
-  walkRowInks,
-} from './figureData'
+export { figureData, gfaFigureData, laidOutGraph } from './figureData'
 export type { FigureDataOptions } from './figureData'
 export { foldedWalks } from './foldedWalks'
 export type { FoldedWalks } from './foldedWalks'
@@ -400,155 +391,18 @@ export {
 } from './bubbles/bubbleLabel'
 export { bubbleSubgraph } from './bubbles/popBubble'
 export type { MinigraphBubble } from './bubbles/bubbleLine'
-export {
-  alongRow,
-  filterSamples,
-  rowHaplotype,
-  walkRows,
-} from './layout/walkRows'
-export { runAt, walkRowRuns, walkRowsOf } from './layout/walkRowRuns'
-export type {
-  WalkRowMeta,
-  WalkRowRuns,
-  WalkVisitColumns,
-} from './layout/walkRowRuns'
-export {
-  ribbonJoin,
-  rowsNeedingRoutes,
-  sharedRowOrder,
-  walkRowBlocks,
-  firstRowLinks,
-  walkRowLinks,
-} from './layout/walkRowLinks'
-export type { WalkRowBlock, WalkRowLink } from './layout/walkRowLinks'
-export {
-  walkRowGuides,
-  walkRowShifts,
-  wholeRowShifts,
-} from './layout/walkRowAlign'
-export type {
-  RowsWindow,
-  WalkRowGuides,
-  WalkRowShifts,
-} from './layout/walkRowAlign'
-export {
-  COLORED_BLOCKS,
-  blockFill,
-  blockLetter,
-  walkRowBlockShapes,
-  walkRowBlocksTree,
-  paintWalkRowBlocks,
-  paintWalkRowRibbons,
-  walkRowRibbonShapes,
-  walkRowRibbonsTree,
-  partLinks,
-  ribbonsKeyed,
-  walkRowPartTrees,
-  walkRowShapes,
-} from './layout/walkRowPaint'
-export type {
-  WalkRowBlockShape,
-  WalkRowRibbonShape,
-  WalkRowCanvas,
-  WalkRowParts,
-  WalkRowPlace,
-} from './layout/walkRowPaint'
-export type {
-  WalkAlong,
-  WalkAxis,
-  WalkRow,
-  WalkRows,
-  WalkRun,
-  WalkStop,
-  WalkVisit,
-} from './layout/walkRows'
-export {
-  BAR_PX as WALK_BAR_PX,
-  MAX_RIBBON_ROWS,
-  ribbonPitch,
-  RIBBON_FORWARD as WALK_RIBBON_FORWARD,
-  STRIPE_PX as WALK_STRIPE_PX,
-  CALL_TICK as WALK_CALL_TICK,
-  DISAGREES as WALK_DISAGREES,
-  GAP_PX as WALK_GAP_PX,
-  GENE_INK as WALK_GENE_INK,
-  OFF_REFERENCE as WALK_OFF_REFERENCE,
-  ON_REFERENCE as WALK_ON_REFERENCE,
-  OUTSIDE_CUT as WALK_OUTSIDE_CUT,
-  NOT_COMPARED_TEXT as WALK_NOT_COMPARED_TEXT,
-  UNBACKED_TICK as WALK_UNBACKED_TICK,
-  ON_PATH_STRIP_INK as WALK_ON_PATH_STRIP_INK,
-  barEnd,
-  callTickInk,
-  coalesceRuns,
-  gapStyle,
-  genesOnRow,
-  placeRowGenes,
-  readoutTextPx,
-  rowGeneBoxes,
-  rowPitch,
-  rowSpan,
-  runPaint,
-  unitTicks,
-  walkRowLine,
-  walkRowReadout,
-  walkRowReadoutAt,
-  walkedAlong,
-  walkedBp,
-  walkRowsKey,
-  walkRowsKeyTree,
-  walkRowsTree,
-} from './layout/walkRowDraw'
-export type {
-  GeneBox,
-  GeneGaps,
-  KeyEntry,
-  KeySwatch,
-  ReadoutCall,
-  RowGene,
-  RowPitch,
-  WalkRowsFrame,
-  WalkRowsWithCalls,
-} from './layout/walkRowDraw'
-export {
-  liftedRowInks,
-  rowInkAlong,
-  rowInkAt,
-  rowInkOf,
-  rowInkStops,
-  walkNamesRow,
-} from './layout/rowInks'
-export type { RowInk } from './layout/rowInks'
-export {
-  LABELLED_ROW_PX,
-  WALK_STRIP_CEILING_PX,
-  heldNodes,
-  nodeHolders,
-  segmentAt,
-  stripGeneGaps,
-  stripMarks,
-  stripRowAt,
-  walkMarksTree,
-  walkStripFrame,
-  walkStripLabelsTree,
-} from './layout/walkStrip'
-export type { StripFrame, StripMark } from './layout/walkStrip'
+
 export { el, serializeEl } from './el'
 export type { El, ElAttrs } from './el'
 export {
   RAMP_GRADIENT_CSS,
   RAMP_PIECE_DEG,
   rampHue,
-  rampHueCss,
   rampPieces,
-  rampStops,
 } from './referenceRampCss'
-export {
-  walkRowLabels,
-  walkRowLayoutOf,
-  walkRowsExtent,
-} from './layout/walkRowLayout'
+
 export { ROW_HEIGHT_PX } from './layout/rowSpacing'
+export { referenceWalkName } from './referenceWalk'
 
 export {
   GENE_LABEL_STYLE,
@@ -663,17 +517,13 @@ export {
 } from './gfa/graphTables'
 export type { DepartureTable, GfaTables, GraphTables } from './gfa/graphTables'
 export {
-  FROM_ELSEWHERE_TEXT,
   GAP_CAUSE_TEXT,
   OUTSIDE_TEXT,
-  PLACEMENT_CHOICE_TEXT,
   departureAt,
   departureKind,
   departureSpan,
   departureTable,
-  departureText,
   gapParts,
-  placementChoice,
 } from './gfa/departures'
 export type {
   Departure,
@@ -798,8 +648,6 @@ export {
   REFERENCE_LABEL_FIELDS,
   RESOLUTIONS,
   ROW_FIELDS,
-  ROW_ALIGNS,
-  ROW_SORTS,
   SCALE_TYPES,
   SCHEMES,
   SITE_FIELDS,

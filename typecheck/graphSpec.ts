@@ -49,7 +49,6 @@ export interface SameAtEachKey {
   threads: Holds<Identical<Typed<'threads'>, Read<'threads'>>>
   tubes: Holds<Identical<Typed<'tubes'>, Read<'tubes'>>>
   walks: Holds<Identical<Typed<'walks'>, Read<'walks'>>>
-  rows: Holds<Identical<Typed<'rows'>, Read<'rows'>>>
   labels: Holds<Identical<Typed<'labels'>, Read<'labels'>>>
   facet: Holds<Identical<Typed<'facet'>, Read<'facet'>>>
   legend: Holds<Identical<Typed<'legend'>, Read<'legend'>>>

@@ -118,7 +118,6 @@ test.each<[string, Omit<GraphSpec, 'data'>]>([
     'a transform after the fold',
     { transform: [{ type: 'fold', threshold: 100 }, { type: 'merge' }] },
   ],
-  ['the walk rows', { rows: { show: true } }],
   ["nodes' names", { labels: { nodes: { field: 'name' } } }],
 ])('%s needs the cut', async (_, keys) => {
   expect(

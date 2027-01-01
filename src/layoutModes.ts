@@ -9,7 +9,6 @@ import {
   tubeMapLayout,
   tubeMapReferenceLayout,
 } from './layout/tubeMapLayout'
-import { walkRowLayout } from './layout/walkRowLayout'
 
 import type { SampleTable } from './grammar/fields'
 import type { ResolvedGraphSpec } from './grammar/spec'
@@ -59,14 +58,8 @@ export interface LayoutMode {
   available: (graph: Graph) => boolean
   // whether a cut for this mode carries a window-width margin each side, to
   // pan over before the next cut. A mode that draws a picture of the window
-  // — force, ordered, and walk rows, whose bars are lengths through it — is
-  // cut to the window alone.
+  // — force and ordered — is cut to the window alone.
   cutMargins: boolean
-  // whether this mode measures each haplotype's walk whole, so a GBZ cut
-  // follows every snarl that leaves the window rather than breaking a walk
-  // where it leaves the window's snarls: at a duplication array the lighter
-  // cut hands one walk back in pieces
-  wholeWalks: boolean
   // whether `run` draws this graph itself, as opposed to handing off to the
   // engine. Not the same question as `available` and not derivable from it:
   // 'force' is available for every graph and draws none of them itself. The two
@@ -75,13 +68,11 @@ export interface LayoutMode {
   drawsLocally: (graph: Graph) => boolean
   // whether the canvas draws this mode's nodes, which genes, bubble halos,
   // deletion arcs, the reference strip, facet panels and an SVG figure sit
-  // on. A tube map and walk rows draw a picture of their own over it.
+  // on. A tube map draws a picture of its own over it.
   drawsNodes: boolean
 }
 
 const hasBackbone = hasOneContigBackbone
-const hasWalks = (graph: Graph) =>
-  hasBackbone(graph) && (graph.paths?.length ?? 0) > 1
 const hasAlleles = (graph: Graph) =>
   hasBackbone(graph) && graph.nodes.some(isOffReference)
 
@@ -106,7 +97,7 @@ function withOpenSkips(
 
 /**
  * Every layout, with its label: `anchored`, `ordered`, `samplerows`,
- * `walkrows`, `tubemap`, `tubemapref` and `force`
+ * `tubemap`, `tubemapref` and `force`
  *
  * `satisfies` rather than a `: LayoutMode[]` annotation: the annotation widened
  * every `value` to string, which collapsed LayoutModeValue to string and left
@@ -125,7 +116,6 @@ export const LAYOUT_MODES = [
         ? withOpenSkips(graph, placed => anchoredLayout(placed, region))
         : undefined,
     cutMargins: true,
-    wholeWalks: false,
     available: hasBackbone,
     drawsLocally: hasBackbone,
     drawsNodes: true,
@@ -140,23 +130,9 @@ export const LAYOUT_MODES = [
         ? sampleRowLayout(graph, region, inputs?.keepRows)
         : undefined,
     cutMargins: true,
-    wholeWalks: false,
     available: hasAlleles,
     drawsLocally: hasAlleles,
     drawsNodes: true,
-  },
-  {
-    value: 'walkrows',
-    label: 'Haplotype rows',
-    description:
-      "One bar per haplotype along its own bp, so a repeat expansion reads as a longer bar, with that haplotype's own genes boxed where they are known. Ribbons can join each bar to the next where the two haplotypes share a path. Needs a reference on one contig and two or more walks.",
-    run: (graph, region) =>
-      hasWalks(graph) ? walkRowLayout(graph, region) : undefined,
-    cutMargins: false,
-    wholeWalks: true,
-    available: hasWalks,
-    drawsLocally: hasWalks,
-    drawsNodes: false,
   },
   {
     value: 'ordered',
@@ -166,7 +142,6 @@ export const LAYOUT_MODES = [
     run: graph =>
       hasBackbone(graph) ? withOpenSkips(graph, orderedLayout) : undefined,
     cutMargins: false,
-    wholeWalks: false,
     available: hasBackbone,
     drawsLocally: hasBackbone,
     drawsNodes: true,
@@ -179,7 +154,6 @@ export const LAYOUT_MODES = [
     run: (graph, _region?, inputs?) =>
       tubeMapLayout(graph, inputs?.spec, inputs),
     cutMargins: false,
-    wholeWalks: false,
     available: hasTubeMapPaths,
     drawsLocally: hasTubeMapPaths,
     drawsNodes: false,
@@ -194,7 +168,6 @@ export const LAYOUT_MODES = [
         ? tubeMapReferenceLayout(graph, inputs?.spec, inputs)
         : undefined,
     cutMargins: true,
-    wholeWalks: false,
     available: hasTubeMapBackbone,
     drawsLocally: hasTubeMapBackbone,
     drawsNodes: false,
@@ -205,7 +178,6 @@ export const LAYOUT_MODES = [
     description: 'OGDF FMMM (wasm) or stress, whichever engine is chosen.',
     run: () => undefined,
     cutMargins: false,
-    wholeWalks: false,
     available: () => true,
     drawsLocally: () => false,
     drawsNodes: true,

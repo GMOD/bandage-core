@@ -83,7 +83,7 @@ const shape = {
     show: true,
     data: { url: 'genes.gff3.gz', index: 'genes.gff3.gz.tbi', names: ['LPA'] },
   },
-  repeats: { data: { track: 'rmsk' }, key: 'KIV-2' },
+  repeats: { data: { track: 'rmsk' } },
   sites: {
     small: { show: false },
     encoding: {
@@ -112,13 +112,6 @@ const shape = {
       },
     },
   ],
-  rows: {
-    show: true,
-    kept: ['HG00097'],
-    sort: 'shared',
-    ribbons: { show: false },
-    blocks: { show: false },
-  },
   labels: {
     lengths: { show: true },
     repeats: { show: true },
@@ -187,6 +180,7 @@ test.each([
   [{ nodes: { encoding: { size: {} } } }, 'nodes.encoding.size'],
   [{ repeats: { show: true } }, 'repeats.show'],
   [{ repeats: { names: ['L1'] } }, 'repeats.names'],
+  [{ rows: { show: true } }, 'rows'],
 ])('- an old spelling, %j, is an unknown key like any other', (spec, path) => {
   const [problem] = problemsOf(spec)
   expect(problem?.path).toBe(path)
@@ -607,7 +601,7 @@ test("specPaths lists every path the reader accepts, from the reader's own guard
     ['walks[].name', 'walks[].passes[].start', 'walks[].passes[].end'],
   ])
   expect(paths.get('nodes.encoding.opacity.value')?.leaf).toBe('number')
-  expect(paths.get('rows.kept')?.leaf).toBe('list')
+  expect(paths.get('facet.sort')?.leaf).toBe('list')
   expect(paths.has('transform[].sites[].leaves')).toBe(true)
   expect(paths.has('nodes')).toBe(false)
 })
@@ -923,14 +917,14 @@ test('the anchored layout is layout.mode anchored, and auto, which named it, is 
     {
       path: 'layout.mode',
       message:
-        'takes one of "anchored", "samplerows", "walkrows", "ordered", "tubemap", "tubemapref", "force", not "auto": the anchored layout, which "auto" named, is "anchored"',
+        'takes one of "anchored", "samplerows", "ordered", "tubemap", "tubemapref", "force", not "auto": the anchored layout, which "auto" named, is "anchored"',
     },
   ])
   expect(readGraphSpec({ layout: { mode: 'radial' } }).problems).toEqual([
     {
       path: 'layout.mode',
       message:
-        'takes one of "anchored", "samplerows", "walkrows", "ordered", "tubemap", "tubemapref", "force", not "radial"',
+        'takes one of "anchored", "samplerows", "ordered", "tubemap", "tubemapref", "force", not "radial"',
     },
   ])
 })

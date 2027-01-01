@@ -1,6 +1,5 @@
 import { backboneContigCount } from '../anchoredNodes.ts'
 import { followsGenes } from '../genes/geneColor'
-import { ROWS_MODE } from '../layoutModeValues.ts'
 import { layoutModeByValue, modeUsesLayoutEngine } from '../layoutModes.ts'
 import { layoutEngineOf } from '../pipeline.ts'
 import { buildNeighbors } from '../referenceSpan.ts'
@@ -50,8 +49,6 @@ const under = (
 
 function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
   const boxes = BOX_MODES.some(m => m === mode)
-  const drawsNodes = !boxes && mode !== ROWS_MODE
-  const picture = boxes ? 'tubes through boxes' : 'a bar for each walk'
   return [
     ...(boxes
       ? [
@@ -59,6 +56,16 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
             ['nodes.encoding.strokeWidth'],
             'mode-inapplicable',
             `is not drawn under layout.mode '${mode}': a tube map's node is a box, as long as nodes.encoding.width says`,
+          ),
+          ...under(
+            ['paths.show', 'links', 'deletions'],
+            'mode-inapplicable',
+            `is not drawn under layout.mode '${mode}', which draws tubes through boxes and no links`,
+          ),
+          ...under(
+            ['genes.encoding.color'],
+            'mode-inapplicable',
+            `is not drawn under layout.mode '${mode}', which draws tubes through boxes and its genes in one colour`,
           ),
         ]
       : [
@@ -71,20 +78,6 @@ function unusedByMode(spec: GraphSpec, mode: string, graph: Graph): Unused[] {
             ['tubes'],
             'mode-inapplicable',
             `is not drawn under layout.mode '${mode}': tubes are a tube map's`,
-          ),
-        ]),
-    ...(drawsNodes
-      ? []
-      : [
-          ...under(
-            ['paths.show', 'links', 'deletions'],
-            'mode-inapplicable',
-            `is not drawn under layout.mode '${mode}', which draws ${picture} and no links`,
-          ),
-          ...under(
-            ['genes.encoding.color'],
-            'mode-inapplicable',
-            `is not drawn under layout.mode '${mode}', which draws ${picture} and its genes in one colour`,
           ),
         ]),
     ...(modeUsesLayoutEngine(mode, graph)
@@ -218,7 +211,7 @@ const unusedUnroll = (spec: GraphSpec, mode: string, graph: Graph) =>
 const hasFold = (spec: GraphSpec) =>
   (spec.transform ?? []).some(step => step.type === 'fold')
 
-function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
+function unusedWithoutItsPart(spec: GraphSpec): Unused[] {
   return [
     ...(hasFold(spec)
       ? []
@@ -251,20 +244,6 @@ function unusedWithoutItsPart(spec: GraphSpec, mode: string): Unused[] {
             "wraps a facet by walk, and by 'sample' the panels are a row per sample and a column per haplotype",
           )
         : []),
-    ...(spec.rows?.show === true || mode === ROWS_MODE
-      ? []
-      : under(
-          ['rows.kept', 'rows.sort', 'rows.ribbons.show', 'rows.blocks.show'],
-          'not-shown',
-          'is not drawn without rows.show',
-        )),
-    ...(mode === ROWS_MODE
-      ? []
-      : under(
-          ['rows.align'],
-          'not-shown',
-          'places the bars of the walk rows layout alone',
-        )),
     ...(spec.links?.show === false
       ? under(
           ['links.arrows.show', 'links.arrows.every', 'links.encoding'],
@@ -545,7 +524,7 @@ export function inapplicableFallbacks(
   const byKey = [
     ...scaleBesideValue(spec),
     ...unusedUnroll(spec, mode, graph),
-    ...unusedWithoutItsPart(spec, mode),
+    ...unusedWithoutItsPart(spec),
     ...unusedUnderALift(spec, resolved, lifted, graph),
     ...scaleWithNothingToMap(spec, resolved),
     ...unknownOffOrdinal(resolved),

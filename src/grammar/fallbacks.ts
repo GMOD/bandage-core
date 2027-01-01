@@ -42,7 +42,7 @@ export const FALLBACK_CODES = {
   'needs-reference': 'inapplicable',
   'needs-reference-axis': 'inapplicable',
   'needs-view': 'inapplicable',
-  'needs-walk-rows': 'inapplicable',
+  'needs-tube-map': 'inapplicable',
   'needs-genes': 'inapplicable',
   'needs-domain': 'inapplicable',
   'scale-unread': 'inapplicable',

@@ -170,26 +170,6 @@ const CASES: readonly Case[] = [
     'facet.field',
     'needs-walks',
   ],
-  [{ ...ORDERED, rows: { kept: ['EUR1'] } }, ORDERED, 'rows.kept', 'not-shown'],
-  [{ ...ORDERED, rows: { sort: 'shared' } }, ORDERED, 'rows.sort', 'not-shown'],
-  [
-    { ...ORDERED, rows: { show: true, align: 'shared' } },
-    { ...ORDERED, rows: { show: true } },
-    'rows.align',
-    'not-shown',
-  ],
-  [
-    { ...ORDERED, rows: { ribbons: { show: true } } },
-    ORDERED,
-    'rows.ribbons.show',
-    'not-shown',
-  ],
-  [
-    { ...ORDERED, rows: { blocks: { show: true } } },
-    ORDERED,
-    'rows.blocks.show',
-    'not-shown',
-  ],
   [
     {
       ...ORDERED,
@@ -389,9 +369,7 @@ test.each([...CASES, ...HIDDEN_AND_UNLIFTED, ...MORE_CASES])(
 test.each([
   [{ ...ORDERED, tubes: { arrows: { show: false } } }],
   [{ layout: { mode: 'ordered', linear: false } }],
-  [{ ...ORDERED, rows: { ribbons: { show: false } } }],
   [{ ...LIFTED, facet: { field: 'walk', columns: 2 } }],
-  [{ ...ORDERED, rows: { show: true, kept: ['EUR1'], sort: 'shared' } }],
   [{ layout: { engine: 'stress', spread: 'wide' } }],
   [
     {
@@ -539,7 +517,7 @@ test('a gene colour with no domain to deal its range over is named once and draw
   expect(named()).toEqual([])
 })
 
-test.each(['walkrows', 'tubemap', 'tubemapref'] as const)(
+test.each(['tubemap', 'tubemapref'] as const)(
   'a gene colour is named under %s, which draws every gene in one, and not under a mode that draws it',
   mode => {
     const named = (spec: GraphSpec) =>
@@ -619,23 +597,6 @@ test('a lightness stated beside a band by reaching is named, since a stepped ban
       sites: { encoding: { lightness: { legend: { title: 'short' } } } },
     }),
   ).toEqual([])
-})
-
-test('under walkrows, where the rows are the drawing, no rows key is named for want of rows.show, and a row kept that no walk bears is', () => {
-  const spec: GraphSpec = {
-    layout: { mode: 'walkrows' },
-    rows: {
-      kept: ['EUR1', 'NOPE'],
-      sort: 'shared',
-      ribbons: { show: true },
-      blocks: { show: true },
-    },
-  }
-  const { fallbacks } = resolveGraphSpec(spec, loadGraph(GFA, 'toy'))
-  expect(fallbacks.map(f => f.code)).not.toContain('not-shown')
-  expect(
-    fallbacks.filter(f => f.path.startsWith('rows')).map(f => [f.path, f.code]),
-  ).toEqual([['rows.kept[1]', 'haplotype-unmatched']])
 })
 
 test('a scale over a channel that draws one value, stated or a default a host laid under it, says the channel has no field to map and names the value drawn', () => {

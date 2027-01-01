@@ -2,7 +2,6 @@ import { figureData, laidOutGraph } from './figureData'
 import { figureScene } from './figureScene'
 import { genePins } from './genes/genePins.ts'
 import { autoFoldBp, transformedGraph } from './graphTransform'
-import { walkRows } from './layout/walkRows.ts'
 import { passBars } from './passBar.ts'
 import { loadGraph } from './pipeline'
 import { drawnSpec } from './renderer/specFixtures.fixture'
@@ -454,10 +453,6 @@ describe('a walk unstrand turns round keeps its coordinates', () => {
     },
   )
 
-  test('every walk row lands where it does unturned', () => {
-    expect(walkRows(turned)).toEqual(walkRows(reverseStored))
-  })
-
   test('each step keeps the visit that lies where it does', () => {
     const t = turned.paths!.find(path => path.name === 't#1#rep')!
     const byId = new Map(turned.nodes.map(node => [node.id, node]))
@@ -564,7 +559,6 @@ describe('a walk unstrand turns round keeps its coordinates', () => {
     expect(lifted(unstranded, 'p#1#q')!.progress).toEqual(
       lifted(pieces, 'p#1#q')!.progress,
     )
-    expect(walkRows(unstranded)).toEqual(walkRows(pieces))
   })
 })
 

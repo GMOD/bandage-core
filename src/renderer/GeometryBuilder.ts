@@ -333,7 +333,7 @@ function walkPointAt(n: number, px: number) {
 // stops: on that node's outline, `nodeHalfWidth` from the endpoint, as far as
 // the link is long, so an abutting joint keeps its head on the joint. A joint's
 // head lies over the node the link leaves, whose drawn length is the room it
-// fits to; a run of 1 bp nodes on a walk row otherwise drew a head at every
+// fits to; a run of 1 bp nodes otherwise drew a head at every
 // joint.
 //
 // The head lies along the curve it ends, from the curve point a head-length

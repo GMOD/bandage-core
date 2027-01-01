@@ -143,9 +143,9 @@ silent).
   and the graph key's `compact` and `counts`
 - **`hover`** stays the plugin's word for what the pointer lights. There is no
   display word for it, and jbrowse ADR-238 refused `condition`
-- **`rows`** follows jbrowse ADR-257: `kept` takes `lifted` beside row names,
-  `sort` takes `shared`, and `show` draws walk rows as a panel under a node
-  layout. `ribbons` and `blocks` are the rows' own parts
+- **`rows`** (removed 2027-01-01, ADR-015) follows jbrowse ADR-257: `kept` takes
+  `lifted` beside row names, `sort` takes `shared`, and `show` draws walk rows
+  as a panel under a node layout. `ribbons` and `blocks` are the rows' own parts
 - **`facet`** splits a node layout by `walk` or `sample`, each panel laid out on
   its own, and sections walk rows by a sample table column. `columns` is the
   graph's, as `facet_wrap(ncol =)`

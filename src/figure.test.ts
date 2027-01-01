@@ -9,7 +9,6 @@ import { EXON_COLOR } from './genes/exonOutline'
 import { siteGenes as genesOnSites } from './genes/siteGenes'
 import { gfaGraph } from './gfa/gfaTables'
 import { tubeMapLayout } from './layout/tubeMapLayout'
-import { walkRows } from './layout/walkRows'
 import { layoutModeByValue } from './layoutModes'
 import { anchorGraph } from './pathAnchoring'
 import { graphBackbone } from './reference'
@@ -361,93 +360,6 @@ test("a site's genes are drawn on its node, named and keyed with no gene on the 
   expect(
     figureData(graph, layout, { spec: hidden, siteGenes }).pins.gene,
   ).toEqual([])
-})
-
-test('a walk-rows key too wide for the figure wraps entry by entry', () => {
-  const svg = figureSvg(graph, layout, {
-    spec: { width: 200 },
-    walkRows: walkRows(graph, undefined)!,
-  })
-  const header = svg.slice(0, svg.indexOf('<svg y="'))
-  const keys = [
-    ...header.matchAll(/<g transform="translate\(([\d.]+) ([\d.]+)\)"/g),
-  ].map(m => ({ x: Number(m[1]), y: Number(m[2]) }))
-  expect(keys.length).toBeGreaterThan(1)
-  expect(new Set(keys.map(k => k.y)).size).toBeGreaterThan(1)
-  expect(maxOf(keys.map(k => k.x))).toBeLessThan(200)
-})
-
-test('walk rows in a strip sit under the drawing, labelled and keyed', () => {
-  const plain = figureSvg(graph, layout, { spec: { width: 600 } })
-  const rows = walkRows(graph, undefined)!
-  const svg = figureSvg(graph, layout, {
-    spec: { width: 600, walks: [{ name: 'alt#1#chr' }] },
-    walkStrip: {
-      rows,
-      rowGenes: new Map([
-        [
-          rows.rows[0]!.name,
-          [{ name: 'ALTGENE', start: 0, end: 6, exons: [] }],
-        ],
-      ]),
-      rowGeneGaps: { untracked: 1, unread: 0 },
-    },
-  })
-  const height = (s: string) => Number(/height="(\d+)"/.exec(s)![1])
-  expect(height(svg)).toBeGreaterThan(height(plain))
-  expect(svg.match(/data-testid="graph-walk-row"/g)).toHaveLength(2)
-  expect(svg).toContain('<title>ALTGENE</title>')
-  expect(svg).toMatch(/font-weight="600">alt#1<\/text>/)
-  expect(svg).toMatch(/>gene<\/text>/)
-  expect(svg).toMatch(
-    /<linearGradient id="strip-\d+-ink" gradientUnits="userSpaceOnUse"/,
-  )
-})
-
-test("a figure handed a spec and no rows reads the strip rows.show asks for off the graph, kept and ordered as rows says, where it drew none and said nothing; a strip a host hands is drawn as handed, and a host's pane at its view draws only that", () => {
-  const rowCount = (svg: string) =>
-    svg.match(/data-testid="graph-walk-row"/g)?.length ?? 0
-  const shown = (rows: GraphSpec['rows']) =>
-    figureSvg(graph, layout, { spec: { width: 600, rows } })
-  expect(rowCount(shown(undefined))).toBe(0)
-  expect(rowCount(shown({ kept: ['alt#2'] }))).toBe(0)
-  expect(rowCount(shown({ show: true }))).toBe(2)
-  const kept = shown({ show: true, kept: ['alt#2'] })
-  expect(rowCount(kept)).toBe(1)
-  expect(kept).toMatch(/>alt#2<\/text>/)
-  expect(kept).not.toMatch(/>alt#1<\/text>/)
-  const handed = walkRows(graph, undefined)!
-  expect(
-    rowCount(
-      figureSvg(graph, layout, {
-        spec: { width: 600, rows: { show: true } },
-        walkStrip: { rows: { ...handed, rows: handed.rows.slice(0, 1) } },
-      }),
-    ),
-  ).toBe(1)
-  expect(
-    rowCount(
-      figureSvg(graph, layout, {
-        spec: { width: 600, height: 300, rows: { show: true } },
-        view: { scaleX: 3, scaleY: 3, translateX: 40, translateY: 120 },
-      }),
-    ),
-  ).toBe(0)
-})
-
-test('the walk-rows key names the boxes by the annotation given', () => {
-  const rows = walkRows(graph, undefined)!
-  const svg = figureSvg(graph, layout, {
-    spec: { width: 600 },
-    walkRows: rows,
-    rowGenes: new Map([
-      [rows.rows[0]!.name, [{ name: 'ALTTE', start: 0, end: 6, exons: [] }]],
-    ]),
-    rowGeneGaps: { untracked: 1, unread: 0 },
-    rowAnnotation: 'TE',
-  })
-  expect(svg).toMatch(/>TE<\/text>/)
-  expect(svg).toMatch(/>no TE track for 1 row<\/text>/)
 })
 
 test('the SVG names the version that drew it and the spec it drew', () => {
@@ -995,23 +907,6 @@ describe('a figure draws each part its spec shows, and leaves out each it hides'
     )
   })
 
-  test('rows.ribbons and rows.blocks draw between and over the walk rows of a strip', () => {
-    const rows = walkRows(twice, undefined, undefined, { visits: true })!
-    const strip = (spec: GraphSpec) =>
-      figureSvg(twice, twiceLayout, {
-        spec: { width: 600, ...spec },
-        walkStrip: { rows },
-      })
-    const both = strip({
-      rows: { ribbons: { show: true }, blocks: { show: true } },
-    })
-    expect(both).toContain('class="walk-row-ribbons"')
-    expect(both).toContain('class="walk-row-blocks"')
-    const plain = strip({})
-    expect(plain).not.toContain('walk-row-ribbons')
-    expect(plain).not.toContain('walk-row-blocks')
-  })
-
   test("frame: 'view' draws at the host's view transform, and without one draws fitted to the cut and is named", () => {
     const spec: GraphSpec = { width: 600, height: 300, frame: 'view' }
     expect(withoutSpec(figureSvg(graph, layout, { spec }))).toBe(
@@ -1040,7 +935,7 @@ describe('a figure draws each part its spec shows, and leaves out each it hides'
 const withoutSpec = (svg: string) =>
   svg.replace(/<metadata>.*?<\/metadata>/s, '')
 
-test('a figure that draws nodes facets by walk or sample: a sample table column, which sections a host’s walk rows, draws one drawing and is named, where it was refused', () => {
+test('a figure that draws nodes facets by walk or sample: a sample table column, which splits a host’s tube map, draws one drawing and is named, where it was refused', () => {
   const lifted: GraphSpec = {
     width: 600,
     walks,
@@ -1053,7 +948,7 @@ test('a figure that draws nodes facets by walk or sample: a sample table column,
   expect(figureScene(graph, layout, { spec }).fallbacks).toContainEqual(
     expect.objectContaining({
       path: 'facet.field',
-      code: 'needs-walk-rows',
+      code: 'needs-tube-map',
       level: 'inapplicable',
     }),
   )
@@ -1100,41 +995,4 @@ test('a figure of a tube map paints each tube in its stated colour', () => {
   const svg = figureSvg(forked, tubeMapLayout(forked, spec)!, { spec })
   expect(svg).toMatch(/#ff0000|rgba?\(255, ?0, ?0/)
   expect(svg).toMatch(/#00ff00|rgba?\(0, ?255, ?0/)
-})
-
-test('a figure of rows lined up slides them, says so, and holds the one slid left', () => {
-  const extra = anchorGraph(
-    gfaGraph(
-      [
-        'H\tVN:Z:1.1',
-        'S\t1\t*\tLN:i:20000',
-        'S\t2\t*\tLN:i:60000',
-        'S\t3\t*\tLN:i:30000',
-        'W\tR\t0\tchr\t0\t80000\t>1>2',
-        'W\tA\t1\ta\t0\t110000\t>1>3>2',
-      ].join('\n'),
-    ),
-    'R#0#chr',
-  )
-  const drawn = (align?: 'shared') => {
-    const svg = figureSvg(
-      extra,
-      layoutModeByValue('walkrows').run(extra, undefined)!,
-      {
-        spec: { width: 900, rows: { align, ribbons: { show: true } } },
-        walkRows: walkRows(extra, undefined, undefined, { visits: true }),
-      },
-    )
-    const ribbon = [...svg.matchAll(/<polygon points="([^"]+)"/g)]
-      .at(-1)![1]!
-      .split(' ')
-      .map(point => Number(point.split(',')[0]))
-    return { svg, ribbon }
-  }
-  const [a0, , , b0] = drawn('shared').ribbon
-  expect(b0).toBeCloseTo(a0!, 3)
-  expect(drawn('shared').svg).toContain('rows slide to line up')
-  expect(drawn().svg).not.toContain('rows slide to line up')
-  expect(drawn().ribbon[3]! - drawn().ribbon[0]!).toBeGreaterThan(100)
-  expect(minOf(drawn('shared').ribbon)).toBeGreaterThan(0)
 })

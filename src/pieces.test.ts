@@ -1,4 +1,3 @@
-import { walkRows } from './layout/walkRows'
 import { loadGraph } from './pipeline'
 import { drawnSpec } from './renderer/specFixtures.fixture'
 import { walkHighlight, walkLift } from './walkHighlight'
@@ -71,38 +70,6 @@ const twoFragments = gfa(
   W('HG004#1#chr1', 0, 2000, '>1>2'),
   W('HG004#1#chr1', 3000, 5000, '>4>5'),
 )
-
-test('walk rows over two reference fragments measure against both', () => {
-  const graph = loadGraph(twoFragments, 'cut', {
-    referencePath: 'GRCh38#0#chr1',
-  })
-  const rows = walkRows(graph, { start: 0, end: 5000 })!
-  // the two fragments and the kilobase between them
-  expect(rows.reference.bp).toBe(5000)
-  expect(rows.reference.gapBp).toBe(1000)
-  // the second reference fragment is the reference, not a haplotype row
-  expect(rows.rows.map(r => r.label)).not.toContain('GRCh38#0')
-  // only node 3 is off the reference
-  expect(rows.rows.find(r => r.label === 'HG003#1')!.offReferenceBp).toBe(1000)
-})
-
-test('walk rows draw a haplotype returned in two pieces as one row with the gap', () => {
-  const graph = loadGraph(twoFragments, 'cut', {
-    referencePath: 'GRCh38#0#chr1',
-  })
-  const rows = walkRows(graph, { start: 0, end: 5000 })!
-  const hg004 = rows.rows.filter(r => r.label === 'HG004#1')
-  expect(hg004).toHaveLength(1)
-  const row = hg004[0]!
-  expect(row.bp).toBe(5000)
-  expect(row.gapBp).toBe(1000)
-  expect(row.offReferenceBp).toBe(0)
-  expect(row.runs.map(r => [r.start, r.bp, r.gap ?? false])).toEqual([
-    [0, 2000, false],
-    [2000, 1000, true],
-    [3000, 2000, false],
-  ])
-})
 
 test('the reference lifted over two fragments holds both', () => {
   const graph = loadGraph(twoFragments, 'cut', {

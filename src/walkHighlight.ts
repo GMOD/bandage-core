@@ -6,7 +6,6 @@ import { onPositionContig } from './grammar/fields'
 import { resolveGraphSpec, walkLayerOf, walkSpecOf } from './grammar/resolve'
 import { compileColorScale, cssAbgr } from './grammar/scale'
 import { lanePlan } from './lanePlan'
-import { referenceWalkName } from './layout/walkRowRuns'
 import { countLaneWidthPx, countLanes } from './nodeWidths'
 import { onOtherWalks } from './otherWalks'
 import { panSNContig } from './pansn'
@@ -22,6 +21,7 @@ import {
 } from './pathAnchoring'
 import { rampContigOf } from './reference'
 import { rampPieces } from './referenceRampCss'
+import { referenceWalkName } from './referenceWalk'
 import { FADED_ALPHA, NOT_LOADED_COLOR, abgrHex } from './renderer/colorBits'
 import { graphFields, graphPaint } from './renderer/graphPaint'
 import { threadsPasses } from './renderer/walkLanes'
@@ -818,7 +818,7 @@ function rampRangeOf(
 
 const placements = new WeakMap<Graph, ReturnType<typeof graphPlacement>>()
 
-// What places a walk's steps on a graph's reference as its walk rows do
+// What places a walk's steps on a graph's reference
 // (pathAnchoring.ts placeOnReference): the reference's copies off its records
 // in contig order, its nodes each by an index and every node off it by one
 // more, a record by its steps, and whether the records state each step's pass.
@@ -877,11 +877,9 @@ function graphPlacement(graph: Graph, byId: Map<string, GraphNode>) {
 }
 
 // Each visit's position on the reference, in the order the walk makes them,
-// where its walk row places the step on the reference and undefined off it:
-// the node's midpoint where the row places it at the node's own start. A
-// node the reference walks more than once takes the copy the row gives the
-// step, so each pass through a collapsed repeat takes its own copy's hue, the
-// hue its row's bar has there.
+// and undefined off it: the midpoint of the node's copy the step is placed on.
+// A node the reference walks more than once takes the copy the placement gives
+// the step, so each pass through a collapsed repeat takes its own copy's hue.
 export function referencePlaces(
   graph: Graph,
   byId: Map<string, GraphNode>,

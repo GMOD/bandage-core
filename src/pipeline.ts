@@ -1764,8 +1764,7 @@ export function followTransform(
  * Extent of the drawing in layout units, which the fit and the pane height
  * read. On a reference-bp layout x is the cut window rather than how far the
  * drawing reaches: an allele anchored far outside it is a fact about the graph,
- * not a reason to draw the window at 6% of the frame. `extent` stands in for
- * the layout's own when an overlay's rows reach further (walk rows).
+ * not a reason to draw the window at 6% of the frame.
  *
  * @category Drawing to a canvas
  */
@@ -1773,7 +1772,6 @@ export function drawingBounds(
   layout: LayoutResult,
   opts: {
     region?: { start: number; end: number }
-    extent?: LayoutResult['extent']
   } = {},
 ) {
   let { minX, minY, maxX, maxY } =
@@ -1783,7 +1781,7 @@ export function drawingBounds(
     minX = region.start
     maxX = region.end
   }
-  const extent = opts.extent ?? layout.extent
+  const { extent } = layout
   if (extent) {
     minX = Math.min(minX, extent.minX ?? minX)
     minY = Math.min(minY, extent.minY ?? minY)

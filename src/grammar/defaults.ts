@@ -77,7 +77,6 @@ export const GRAPH_DEFAULTS = {
     arrows: { show: true },
     encoding: { strokeWidth: { field: 'count', scale: { type: 'linear' } } },
   },
-  rows: { show: false, ribbons: { show: false }, blocks: { show: false } },
   labels: {
     lengths: { show: true },
     repeats: { show: false },

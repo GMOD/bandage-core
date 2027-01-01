@@ -36,24 +36,6 @@ import {
   layoutLabels,
 } from './labelLayout'
 import { FIT_PADDING } from './layout/fitAssumptions'
-import { liftedRowInks } from './layout/rowInks'
-import {
-  walkRowsKey,
-  walkRowsKeyTree,
-  walkRowsTree,
-} from './layout/walkRowDraw'
-import { walkRowLabels } from './layout/walkRowLayout'
-import {
-  partLinks,
-  ribbonsKeyed,
-  walkRowPartTrees,
-} from './layout/walkRowPaint'
-import {
-  specWalkStrip,
-  stripGeneGaps,
-  walkStripFrame,
-  walkStripLabelsTree,
-} from './layout/walkStrip'
 import { foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
 import {
   NODE_NAME_INK,
@@ -64,7 +46,6 @@ import {
 import { LABEL_CHAR_PX, LABEL_PAD, LABEL_PX } from './overlayLabels'
 import { PASS_BAR_HEIGHT, passBarTree, passBars } from './passBar'
 import { passLabelCandidates, passLeader } from './passLabels'
-import { keyReferenceName } from './reference'
 import { TICK_FONT_PX, TICK_HALO_PX, TICK_INK } from './referenceTicks'
 import { Canvas2DRenderer, arrowheadOutline } from './renderer/Canvas2DRenderer'
 import { abgrAlpha, abgrHex } from './renderer/colorBits'
@@ -93,13 +74,6 @@ import type { SiteGene } from './genes/siteGenes'
 import type { GraphSpec } from './grammar/spec'
 import type { GraphKeyEntry, GraphKeySection, GraphKeySwatch } from './graphKey'
 import type { LabelLayout } from './labelLayout'
-import type {
-  GeneGaps,
-  RowGene,
-  RowPitch,
-  WalkRowsWithCalls,
-} from './layout/walkRowDraw'
-import type { WalkRows } from './layout/walkRows'
 import type { Box } from './overlayLabels'
 import type { Bounds } from './pipeline'
 import type { ReferenceTick } from './referenceTicks'
@@ -138,32 +112,6 @@ export interface FigureOptions {
   // the node of its site (siteGenes), already cut to genes.data.names: a site
   // may name C4 what the names list as C4A
   siteGenes?: ReadonlyMap<string, readonly SiteGene[]>
-  // the walk rows a host draws, after its repeat pick and sample filter, for a
-  // walk-rows layout; the figure draws their bars, readouts and key in place
-  // of nodes
-  walkRows?: WalkRowsWithCalls
-  // the pitch the walk rows draw at, the layout's own unless a view packed
-  // them denser to fit
-  walkRowPitch?: RowPitch
-  // each row's genes as offsets along its bar, and the rows read none
-  rowGenes?: Map<string, RowGene[]>
-  rowGeneGaps?: GeneGaps
-  // what the rows' boxes are, singular, for the key: 'gene' unless named
-  rowAnnotation?: string
-  // the walk rows a host read for the spec's rows.show, in a strip under a
-  // layout that draws nodes, with their genes. Unset, a figure that draws
-  // nodes reads the strip rows.show asks for off the graph itself, unless it
-  // draws a host's pane at its `view`, whose strip is the host's to hand
-  walkStrip?: {
-    rows: WalkRows
-    rowGenes?: Map<string, RowGene[]>
-    rowGeneGaps?: GeneGaps
-  }
-  // the graph before the spec's `transform`, as laidOutGraph returns it, which
-  // the strip is read off: a graph folded to threads holds a path per thread,
-  // each without the sites the fold hid. Unset, the strip is read off the
-  // graph drawn
-  whole?: Graph
   abridged?: KeyedAbridged
 }
 
@@ -175,7 +123,6 @@ const KEY_GAP_PX = 16
 const KEY_LINE_PX = 16
 const KEY_TALL_PX = 32
 const KEY_UNDER_PX = 15
-const STRIP_KEY_PX = 22
 const ROW_NAME_X = 6
 const GENE_INK = '#1c1c22'
 const SIZE_PX = 10
@@ -523,9 +470,7 @@ function settled<P, T>(
 
 /**
  * An SVG file of the drawing, with highlighted haplotypes, a panel per
- * haplotype, genes, a key and, under a layout that draws nodes, the walk rows
- * the spec's `rows.show` asks for, read off the graph, or off `whole` where the
- * graph is a `transform`'s, unless a host hands its own as `walkStrip`
+ * haplotype, genes and a key
  *
  * @category Figures
  */
@@ -537,8 +482,7 @@ export function figureSvg(
   const stated = graphSpecOf(o.spec ?? {})
   const width = stated.width ?? GRAPH_DEFAULTS.width
   const room = stated.height ?? GRAPH_DEFAULTS.height
-  const rows = o.walkRows
-  const rowLabels = walkRowLabels(rows, layout, o.walkRowPitch)
+  const rowLabels = layout.rowLabels ?? []
   const nameGutter = rowLabels.reduce(
     (most, { label }) =>
       Math.max(most, 2 * ROW_NAME_X + label.length * LABEL_CHAR_PX),
@@ -549,10 +493,7 @@ export function figureSvg(
     region,
     paint,
     bounds,
-    rowLinks,
-    rowShifts,
     nodeById,
-    walkNames,
     lift,
     stripedPaths,
     halos,
@@ -564,27 +505,15 @@ export function figureSvg(
     referenceName,
     walkReference,
     geometry,
-  } = figureScene(graph, layout, o, {
-    widthPx: width - nameGutter - FIT_PADDING,
-  })
-  const rowsReference = keyReferenceName(graph, region, referenceName)
+  } = figureScene(graph, layout, o)
   const contigThickness = paint.thickness
   const pixelRows = layout.pixelRows ?? false
-  const rampInterval = paint.positionDomain
   const genesShown = spec.genes?.show !== false
-  const rowGenes = genesShown ? o.rowGenes : undefined
   const genes = shownGenes(o.genes, spec)
-  const drawsNodes = !rows && !layout.tubeMap
   const tubePicture = layout.tubeMap && tubeMapPicture(layout.tubeMap)
-  const strip =
-    o.walkStrip ??
-    (drawsNodes && !o.view
-      ? specWalkStrip(o.whole ?? graph, spec, region, genes)
-      : undefined)
-  const stripGenes = genesShown ? strip?.rowGenes : undefined
   const sites = genesShown ? o.siteGenes : undefined
   const pins: GenePin[] =
-    (genes.length || sites?.size) && !layout.tubeMap && !rows
+    (genes.length || sites?.size) && !layout.tubeMap
       ? outlinedCopies(
           [
             ...genePins(graph, genes, layout.nodePositions, layout.stranded),
@@ -767,27 +696,6 @@ export function figureSvg(
         nameChip(x, y, text),
       )
     }
-    if (rows) {
-      const frame = {
-        ...t,
-        width: w,
-        height: h,
-        ...o.walkRowPitch,
-        shifts: rowShifts,
-      }
-      const parts = walkRowPartTrees(rows, frame, spec.rows, rowLinks)
-      out.push(
-        parts.ribbons ? serializeEl(parts.ribbons) : '',
-        serializeEl(
-          walkRowsTree(rows, frame, {
-            ramp: rampInterval,
-            rowGenes,
-            comparing: rowLinks !== undefined,
-          }),
-        ),
-        parts.blocks ? serializeEl(parts.blocks) : '',
-      )
-    }
     if (spec.axis?.show && layout.referenceAxis) {
       const bp = scaleBarBp(SCALE_BAR_PX / t.scaleX)
       const y = h - SCALE_BAR_INSET_PX
@@ -832,7 +740,7 @@ export function figureSvg(
   ) {
     let past = NO_PAST
     let pane = paneOf(past)
-    const tries = drawsNodes ? 3 : 0
+    const tries = layout.tubeMap ? 0 : 3
     for (let i = 0; i < tries; i++) {
       const { scale, translateY } = fitIn(pane.width, pane.height, past)
       const axis = axisScaleOf(scale, pixelRows)
@@ -918,15 +826,14 @@ export function figureSvg(
         labels: spec.labels,
         nodeHaplotypes: nodeHaplotypes.nodes,
         linkHaplotypes: nodeHaplotypes.links,
-        named:
-          rows || layout.tubeMap
-            ? []
-            : nodeNames(
-                graph,
-                layout.nodePositions,
-                spec.labels,
-                nodesNotDrawn(batch),
-              ),
+        named: layout.tubeMap
+          ? []
+          : nodeNames(
+              graph,
+              layout.nodePositions,
+              spec.labels,
+              nodesNotDrawn(batch),
+            ),
         nodeById,
         graph,
         drawnInk: batch,
@@ -938,7 +845,7 @@ export function figureSvg(
           : {}),
         skipAlleles: batch.collapsed?.skipAlleles,
         nodeColor: spec.nodes?.encoding?.color,
-        axis: rows || layout.tubeMap ? undefined : spec.axis,
+        axis: layout.tubeMap ? undefined : spec.axis,
         tickRegion: region,
         passLabels: facets
           ? []
@@ -979,8 +886,7 @@ export function figureSvg(
     )
   }
 
-  // The graph's key and the walk rows' entries for the drawing `views` hold,
-  // laid in lines
+  // The graph's key for the drawing `views` hold, laid in lines
   const keyed = (
     views: ReturnType<typeof view>[],
     labels?: Pick<LabelLayout, 'unlabelled' | 'genesNamed'>,
@@ -1005,7 +911,7 @@ export function figureSvg(
           : 0,
         compact: !!spec.legend?.compact,
         counts: spec.legend?.counts !== false,
-        drawsNodes: !rows && !layout.tubeMap,
+        drawsNodes: !layout.tubeMap,
         marks: drawnMarks(
           views.map(v => v.batch),
           shown,
@@ -1029,28 +935,6 @@ export function figureSvg(
         ),
       )
     })
-    if (rows) {
-      walkRowsKey(rows, {
-        referenceName: rowsReference,
-        ramp: rampInterval,
-        genes: rowGenes?.size ? o.rowGeneGaps : undefined,
-        annotation: o.rowAnnotation,
-        comparing: rowLinks && {},
-        ribbons: ribbonsKeyed(rowLinks, spec.rows),
-        aligned: rowShifts?.some(shift => shift !== 0),
-        abridged: o.abridged,
-        medium: 'print',
-      }).forEach((entry, i) => {
-        keys.push((x, y) => {
-          const key = walkRowsKeyTree([entry], x, y, `rows-key-${i}`)
-          return {
-            width: key.width - KEY_GAP_PX,
-            height: KEY_LINE_PX,
-            markup: serializeEl(key.tree),
-          }
-        })
-      })
-    }
     return keys
   }
 
@@ -1164,9 +1048,7 @@ export function figureSvg(
     }
     height = header + h
   }
-  const bars = facets
-    ? []
-    : passBars(lift, strip && drawsNodes ? strip.rows : undefined)
+  const bars = facets ? [] : passBars(lift)
   const shown = shownWalkLabels(lift?.walks ?? [], labelOf)
   for (const bar of bars) {
     parts.push(
@@ -1175,58 +1057,6 @@ export function figureSvg(
       )}</svg>`,
     )
     height += PASS_BAR_HEIGHT
-  }
-  if (strip && drawsNodes) {
-    const frame = walkStripFrame(strip.rows, { width })
-    const inks = liftedRowInks(
-      facets
-        ? facets.panels.map(panel => panel.walks[0]!)
-        : (lift?.walks ?? []),
-    )
-    const stripRows = { ...spec.rows, align: undefined }
-    const stripLinks = partLinks(strip.rows, stripRows)
-    const key = walkRowsKeyTree(
-      walkRowsKey(strip.rows, {
-        referenceName: rowsReference,
-        inks,
-        ramp: rampInterval,
-        genes: stripGeneGaps(frame, stripGenes, strip.rowGeneGaps),
-        annotation: o.rowAnnotation,
-        markUnloaded: true,
-        pitch: frame,
-        comparing: stripLinks && {},
-        ribbons: ribbonsKeyed(stripLinks, stripRows),
-        abridged: o.abridged,
-        medium: 'print',
-      }),
-      6,
-      height + frame.height,
-      'strip-key',
-    )
-    const stripParts = walkRowPartTrees(
-      strip.rows,
-      frame,
-      stripRows,
-      stripLinks,
-    )
-    parts.push(
-      `<line x1="0" x2="${width}" y1="${height + 0.5}" y2="${height + 0.5}" stroke="#ddd"/>`,
-      `<svg y="${height}" width="${width}" height="${frame.height}">${
-        stripParts.ribbons ? serializeEl(stripParts.ribbons) : ''
-      }${serializeEl(
-        walkRowsTree(strip.rows, frame, {
-          inks,
-          ramp: rampInterval,
-          rowGenes: stripGenes,
-          idPrefix: 'strip',
-          markUnloaded: true,
-        }),
-      )}${stripParts.blocks ? serializeEl(stripParts.blocks) : ''}${serializeEl(
-        walkStripLabelsTree(strip.rows, frame, new Set(walkNames)),
-      )}</svg>`,
-      keyShown ? serializeEl(key.tree) : '',
-    )
-    height += frame.height + (keyShown ? STRIP_KEY_PX : 0)
   }
   const metadata = JSON.stringify({
     generator: `@jbrowse/bandage-core@${version}`,

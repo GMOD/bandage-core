@@ -83,7 +83,7 @@ transform[]:
     leaves: a number (required)
     rejoins: a number (required)
 layout:
-  mode: "anchored" | "samplerows" | "walkrows" | "ordered" | "tubemap" | "tubemapref" | "force" = "force"
+  mode: "anchored" | "samplerows" | "ordered" | "tubemap" | "tubemapref" | "force" = "force"
   engine: "fmmm" | "stress"
   quality: 0 | 1 | 2 | 3 | 4 = 2
   spread: "auto" | "open" | "wide" | "compress" = "auto"
@@ -150,7 +150,6 @@ genes:
 repeats:
   data:
     track: a string
-  key: a string
 sites:
   small:
     show: true or false = false
@@ -182,15 +181,6 @@ walks[]:
     name: a string (required in a pass by number)
     start: a number of 0 or more (required in a pass by span)
     end: a number of 0 or more (required in a pass by span)
-rows:
-  show: true or false = false
-  kept: a list, each a string
-  sort: "shared"
-  align: "shared"
-  ribbons:
-    show: true or false = false
-  blocks:
-    show: true or false = false
 labels:
   lengths:
     show: true or false = true
@@ -255,12 +245,12 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `data.format.type` | `gfa`, `walks`, `gbz`, `tabix`; required |  | **Host:** the kind of graph, where `data.url` does not say; `tabix` is gfa-to-tabix's node and link index, which the JBrowse graph plugin reads and `bandage-figure` stops at |
 | `data.region` | a region like chr6:160,614,797-160,647,758, ending past its start |  | the reference region the graph covers, 0-based and half-open, as BED, so a browser's `chr6:160,614,798-160,647,758` is `chr6:160,614,797-160,647,758`: what a database or walk file is cut to, and the interval layouts along the reference and position colours run over |
 | `data.reference` | a string |  | the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback |
-| `data.haplotypes` | a list, each a string |  | the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default; and the samples walk rows show, in order. A name no walk of the graph bears is named as a fallback |
+| `data.haplotypes` | a list, each a string |  | **Host:** the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default. A name no walk of the graph bears is named as a fallback |
 | `data.unabridged` | `auto`, `all`, `none`, or a list, each a string, or an object of the keys below |  | **Host:** the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype |
 | `data.unabridged.only` | a list, each a string; required |  | **Host:** the walks read in full, with no others: names as a list under `data.unabridged` gives them; an empty list reads none |
 | `data.context` | a whole number of 0 or more |  | **Host:** the bp a cut keeps past the region's ends; 1000 in `bandage-figure` |
 | `data.hops` | a whole number of 0 or more |  | **Host:** the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` draws without it and names it as a fallback |
-| `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole: `none`; `contained`, those that start and end inside the cut; or `overlapping`, also those that start inside it and end outside, and the one the whole cut lies in. `contained` by default, and `overlapping` with `rows.show` in `bandage-figure` |
+| `data.snarls` | `none`, `contained`, `overlapping` |  | **Host:** which snarls a gbz-base cut keeps whole: `none`; `contained`, those that start and end inside the cut; or `overlapping`, also those that start inside it and end outside, and the one the whole cut lies in. `contained` by default |
 | `data.links` | `walked`, `between` |  | **Host:** the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept |
 | `data.resolution` | `coarse`, `fine` |  | **Host:** which tier of a walk file a host's adapter reads: `fine`, the graph itself, or `coarse`, the coarser one it keeps for a view zoomed out; by default the host picks by zoom |
 | `data.frequencies` | an object whose values are each a number of 0 or more |  | each segment's frequency, by segment name, such as `{ "146684935": 0.5 }`, which stands as stated in place of its `AF` tag and of the share its walks give: a share of the haplotypes, or passes per haplotype, above 1 where they walk it again; the segments the graph does not hold are named as a fallback |
@@ -283,7 +273,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `layout.mode` | `anchored`, `samplerows`, `walkrows`, `ordered`, `tubemap`, `tubemapref`, `force` | `force` | the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp |
+| `layout.mode` | `anchored`, `samplerows`, `ordered`, `tubemap`, `tubemapref`, `force` | `force` | the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp |
 | `layout.engine` | `fmmm`, `stress` |  | the force engine: `stress`, which holds the reference straight, or `fmmm`, Bandage's, which bends it. Unset, `stress` where the graph has a reference that passes no segment twice, else `fmmm` |
 | `layout.quality` | `0`, `1`, `2`, `3`, `4` | `2` | FMMM's iteration budget, fastest to best |
 | `layout.spread` | `auto`, `open`, `wide`, `compress` | `auto` | how far the force layout opens a bubble: `auto` draws nodes proportional to bp, `open` gives every allele a drawn length and `wide` a longer one, `compress` pulls node lengths toward the mean |
@@ -372,8 +362,7 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `repeats.data.track` | a string |  | **Host:** the tandem repeat track GGV's walk rows measure between |
-| `repeats.key` | a string |  | **Host:** the repeat array GGV's walk rows tile by |
+| `repeats.data.track` | a string |  | **Host:** the tandem repeat track GGV names bubbles by |
 
 ### `sites`
 
@@ -413,17 +402,6 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 | `walks[].passes[].name` | a string; required in a pass by number |  | the pass's name, which a pass by number must state |
 | `walks[].passes[].start` | a number of 0 or more; required in a pass by span |  | the start of a pass named by its span, for a graph whose repeat copies are nodes of their own |
 | `walks[].passes[].end` | a number of 0 or more; required in a pass by span |  | its end; a span that takes no step of the walk is named as a fallback, and draws nothing, takes no colour of the palette and no row of the pass table |
-
-### `rows`
-
-| Key | Takes | Default | What it does |
-| --- | --- | --- | --- |
-| `rows.show` | true or false | `false` | walk rows under a node layout, one bar per haplotype |
-| `rows.kept` | a list, each a string |  | the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback |
-| `rows.sort` | `shared` |  | stacks each row under the one it shares the most sequence with |
-| `rows.align` | `shared` |  | slides each row to line up what it shares with the row above, in the walk rows layout, where every bar starts at one x |
-| `rows.ribbons.show` | true or false | `false` | joins each row to the next where they walk the same nodes, blue where one walks them backwards and salmon elsewhere |
-| `rows.blocks.show` | true or false | `false` | letters the blocks of nodes off the reference that two or more rows walk |
 
 ### `labels`
 
@@ -626,18 +604,18 @@ The reader also refuses:
 The reader refuses what is malformed: a key the grammar does not have, a value
 outside its list, a wrong type, a combination no graph could draw. Past the
 reader a drawing is refused only where there is none to make: a figure draws no
-`tubemap`, `tubemapref` or `walkrows` layout, and `bandage-figure` stops with no
-`data.url`, no `data.region` for a cut, a region past `data.limits.bp` and a
-`tabix` index. Everything else the reader took is drawn, and a stated key the
-drawing was made without, or with another value than the spec gave, comes back
-as a fallback from `resolveGraphSpec` and `figureData`. `bandage-figure` prints
-every one but a `default` as a warning.
+`tubemap` or `tubemapref` layout, and `bandage-figure` stops with no `data.url`,
+no `data.region` for a cut, a region past `data.limits.bp` and a `tabix` index.
+Everything else the reader took is drawn, and a stated key the drawing was made
+without, or with another value than the spec gave, comes back as a fallback from
+`resolveGraphSpec` and `figureData`. `bandage-figure` prints every one but a
+`default` as a warning.
 
 A test holds this for every key in the tables above but the **Host** ones:
 stated off its default under each of `force`, `anchored`, `ordered` and
-`samplerows`, with and without a fold, lifted walks, the rows and genes, and
-each scale key beside each scale type, a key changes the figure or its tables,
-is named by a fallback, or is one of the keys quiet on purpose:
+`samplerows`, with and without a fold, lifted walks and genes, and each scale
+key beside each scale type, a key changes the figure or its tables, is named by
+a fallback, or is one of the keys quiet on purpose:
 
 - **Stated at its default**: the value in the tables above or the one the graph
   gives it unset, such as a scale's `type`, `scheme` or measured domain; a flag
@@ -645,9 +623,8 @@ is named by a fallback, or is one of the keys quiet on purpose:
   `scale.type: "linear"`; an opacity `value` of 1; a `domainMid` at the middle
   of its domain
 - **Read before the drawing, or by a host**: the **Host** keys and `$schema`;
-  `data.haplotypes` without `rows.show`, which a cut keeps; a `data.reference`
-  no walk has on a graph anchored by its tags, which may be a host's assembly
-  name
+  `data.haplotypes`, which a cut keeps; a `data.reference` no walk has on a
+  graph anchored by its tags, which may be a host's assembly name
 - **Nothing in the graph for it to act on**: `scale.invalid` where every mark
   has a value; a `scale.domain` that holds none of the values drawn; the scale
   of a skip's width where every skip is walked once; a link's colour or opacity
@@ -656,15 +633,14 @@ is named by a fallback, or is one of the keys quiet on purpose:
   `labels.loops.show` and `labels.lengths.show` stated `false` where none shows;
   a width's `scale.names` and `legend` where no thickness key is drawn; a walk
   by `progress` on an ordinal scale; `frame: "drawing"` where the region is the
-  whole drawing; a `height` the drawing does not reach; `rows.sort` where the
-  rows already stand so; `layout.linear` where every arrow is over a pixel;
-  `resolve.scale.strokeWidth: "independent"` where links and nodes span the same
-  passes
+  whole drawing; a `height` the drawing does not reach; `layout.linear` where
+  every arrow is over a pixel; `resolve.scale.strokeWidth: "independent"` where
+  links and nodes span the same passes
 
 The test draws one graph, so a key another graph leaves nothing to act on may be
-quiet there too. A tube map and walk rows, which a host draws over core's
-layout, are outside it: the resolver names what core's layout does not read
-there, and a host names the rest.
+quiet there too. A tube map, which a host draws over core's layout, is outside
+it: the resolver names what core's layout does not read there, and a host names
+the rest.
 
 A fallback is `{ path, code, level, stated, drew, reason }`:
 
@@ -690,7 +666,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `walk-unmatched` | `unhonoured` | a name no walk has, under `walks[].name`, `layout.along` or `data.reference` |
 | `walk-ambiguous` | `unhonoured` | a `walks[].name` that begins several walks |
 | `anchored-by-tags` | `unhonoured` | a `data.reference` or `layout.along` other than the walk a graph's `SN` tags place its segments on |
-| `haplotype-unmatched` | `unhonoured` | a `rows.kept` or `data.haplotypes` name no walk of the graph bears |
+| `haplotype-unmatched` | `unhonoured` | a `data.haplotypes` name no walk of the graph bears |
 | `panel-unmatched` | `unhonoured` | a `facet.sort` name no panel has |
 | `segment-unmatched` | `unhonoured` | `data.frequencies` for segments the graph does not hold |
 | `site-unmatched` | `unhonoured` | a fold step's `sites` span the fold made no site at, or its `sites` on a graph without walks |
@@ -709,7 +685,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `graph-unfolded` | `unhonoured` | thread widths as a share of the haplotypes on a graph not folded |
 | `mode-unavailable` | `unhonoured` | a `layout.mode` that cannot lay out this graph, as `anchored` one with no reference or one whose reference lies on more than one contig: laid out by force |
 | `step-undrawn` | `unhonoured` | `threads.reversed: "step"` where a run read backwards gets no step: under FMMM, over a run with no clear side or drawn too short, or on a contig lying the other way. Its lane keeps the heads `heads` draws |
-| `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one or under walk rows |
+| `mode-inapplicable` | `inapplicable` | another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one |
 | `engine-inapplicable` | `inapplicable` | a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress` |
 | `needs-fold` | `inapplicable` | `sites.encoding`, `sites.ticks`, or `threads.encoding` with a walk lifted, where `transform` has no fold step |
 | `needs-field` | `inapplicable` | `facet.columns` or `facet.sort` without `facet.field`, `facet.columns` by `sample`, or a channel's `scale` where the channel maps no field: beside its `value`, or where it states neither and has no field unset; and `resolve.scale.strokeWidth: "independent"` where links are one width |
@@ -720,14 +696,14 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `needs-reference` | `inapplicable` | `links.arrows.every` on a graph with no reference, where every link has a head already |
 | `needs-reference-axis` | `inapplicable` | `axis.show` on a layout whose x is not reference bp |
 | `needs-view` | `inapplicable` | `frame: "view"` in a figure handed no view transform |
-| `needs-walk-rows` | `inapplicable` | a sample table column as `facet.field` in a figure that draws nodes |
+| `needs-tube-map` | `inapplicable` | a sample table column as `facet.field` in a figure that draws nodes |
 | `log-from-zero` | `unhonoured` | a `log` scale on a walk coloured by `progress`, which runs from 0 where a log scale cannot start: one colour |
 | `needs-genes` | `inapplicable` | `genes.data.names` in a figure handed no genes |
 | `needs-domain` | `inapplicable` | a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none |
 | `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one; for the widths a tube map draws, `domain` or `range` off a linear scale and `invalid` on one |
 | `lifted-over` | `inapplicable` | what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.haplotypes.show` on a graph not folded and `deletions.encoding` on a folded one |
 | `key-shared` | `inapplicable` | a link width's `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"` |
-| `not-shown` | `inapplicable` | a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`; and where its part's `show` is false, `axis.ticks.interval`, `genes.copies`, `genes.encoding`, `genes.data.names`, `deletions.encoding` or a key of the legend's |
+| `not-shown` | `inapplicable` | a key of a part that is off: where its part's `show` is false, `axis.ticks.interval`, `genes.copies`, `genes.encoding`, `genes.data.names`, `deletions.encoding` or a key of the legend's |
 | `walk-repeated` | `inapplicable` | a walk `walks` names twice |
 | `color-shared` | `inapplicable` | a walk's own colour under `resolve.scale.color: "shared"` |
 | `host-drawn` | `inapplicable` | a key a host's pane draws or its adapter reads, stated to `bandage-figure`, which has neither: `hover`, `extent`, `heightMode`, `strip.show`, `data.hops`, `data.resolution`, `data.samples`, `genes.data.hubs` and the rest of [its list](cli.md) |

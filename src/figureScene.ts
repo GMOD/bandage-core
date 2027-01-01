@@ -13,10 +13,6 @@ import {
 } from './grammar/resolve'
 import { FACET_BY } from './grammar/spec'
 import { FIT_PADDING } from './layout/fitAssumptions'
-import { walkRowGuides, wholeRowShifts } from './layout/walkRowAlign'
-import { walkRowsExtent } from './layout/walkRowLayout'
-import { firstRowLinks } from './layout/walkRowLinks'
-import { partLinks } from './layout/walkRowPaint'
 import { countLanes } from './nodeWidths'
 import { walkNamed } from './pathAnchoring.ts'
 import { pathLegend, walkLabelsOf } from './pathColors'
@@ -37,7 +33,6 @@ import { walkKey } from './walkKey'
 
 import type { FigureOptions } from './figure'
 import type { GraphSpec, ResolvedGraphSpec } from './grammar/spec'
-import type { ReadoutFit } from './layout/walkRowLayout'
 import type { Bounds } from './pipeline'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, LayoutResult } from './types'
@@ -45,10 +40,7 @@ import type { AxisScale } from './util/geometry'
 import type { WalkLayer } from './walkEncoding.ts'
 import type { LiftedWalk, WalkLift } from './walkHighlight'
 
-export type FigureSceneOptions = Pick<
-  FigureOptions,
-  'spec' | 'walkRows' | 'walkRowPitch' | 'view' | 'genes'
->
+export type FigureSceneOptions = Pick<FigureOptions, 'spec' | 'view' | 'genes'>
 
 // The window a spec's data was cut for, which the anchored layouts and the
 // position ramp span
@@ -68,7 +60,7 @@ export function shownGenes<G extends { name: string }>(
 }
 
 // What only the figure can say a stated key went without: its layout's axis,
-// a host's view and walk rows, the passes a lifted walk makes and the genes
+// a host's view, the passes a lifted walk makes and the genes
 // it was handed
 function figureFallbacks(
   stated: GraphSpec,
@@ -129,14 +121,13 @@ function figureFallbacks(
         ]
       : []),
     ...(facetField !== undefined &&
-    !o.walkRows &&
     !FACET_BY.some(field => field === facetField)
       ? [
           fallbackOf(
             stated,
             'facet.field',
-            'needs-walk-rows',
-            "is a sample table column, which sections a host's walk rows: a figure that draws nodes splits by walk or sample, so one drawing",
+            'needs-tube-map',
+            "is a sample table column, which splits a host's tube map: a figure that draws nodes splits by walk or sample, so one drawing",
           ),
         ]
       : []),
@@ -264,7 +255,6 @@ export function figureScene(
   graph: Graph,
   layout: LayoutResult,
   o: FigureSceneOptions,
-  rowsFit?: ReadoutFit,
 ) {
   const given = graphSpecOf(o.spec ?? {})
   const heldNames = (graph.paths ?? []).flatMap(path => [
@@ -298,22 +288,8 @@ export function figureScene(
   const resolved = resolveGraphSpec(stated, graph)
   const { spec } = resolved
   const region = figureRegion(spec)
-  const rows = o.walkRows
-  const rowLinks = rows && partLinks(rows, spec.rows)
-  const allRows = rows && [rows.reference, ...rows.rows]
-  const rowShifts =
-    allRows && rowLinks && spec.rows?.align === 'shared'
-      ? wholeRowShifts(
-          walkRowGuides(allRows, rowLinks, firstRowLinks(allRows)),
-          allRows,
-        )
-      : undefined
   const bounds = drawingBounds(layout, {
     region: spec.frame === 'drawing' ? undefined : region,
-    extent:
-      rows && layout.extent
-        ? walkRowsExtent(rows, o.walkRowPitch, rowsFit, rowShifts)
-        : undefined,
   })
   const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
   const paint = graphPaint(spec, graph)
@@ -347,7 +323,7 @@ export function figureScene(
           ),
         }
       : undefined
-  const drawPaths = spec.paths?.show === true && !rows && !layout.tubeMap
+  const drawPaths = spec.paths?.show === true && !layout.tubeMap
   const geometrySpec =
     drawPaths === (spec.paths?.show === true)
       ? spec
@@ -365,7 +341,7 @@ export function figureScene(
       }))
     : []
   const halos =
-    spec.bubbles?.show && !layout.tubeMap && !rows
+    spec.bubbles?.show && !layout.tubeMap
       ? bubbleHalos(graph, bubblesFromGraph(graph), layout.nodePositions)
       : []
   // how far a band of lanes as wide as their counts reaches past the pads a
@@ -386,8 +362,6 @@ export function figureScene(
     region,
     paint,
     bounds,
-    rowLinks,
-    rowShifts,
     nodeById,
     drawnDeletions,
     walkNames,
@@ -430,9 +404,7 @@ export function figureScene(
         [axis.scaleX, axis.scaleY, viewportBounds],
         () =>
           buildGeometry({
-            ...layoutGeometryInputs(layout, drawnDeletions, {
-              drawsRows: !!rows,
-            }),
+            ...layoutGeometryInputs(layout, drawnDeletions),
             graph,
             nodeById,
             spec: geometrySpec,

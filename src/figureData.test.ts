@@ -3,38 +3,26 @@ import { join } from 'path'
 
 import { COMPRESSED_KEY } from './bubbleSpreads'
 import { figureSvg } from './figure'
-import {
-  figureData,
-  gfaFigureData,
-  laidOutGraph,
-  walkRowInks,
-} from './figureData'
+import { figureData, gfaFigureData, laidOutGraph } from './figureData'
 import { EXON_COLOR } from './genes/exonOutline'
 import { genesOverNode } from './genes/geneNames'
 import { genePins } from './genes/genePins'
 import { gfaTables } from './gfa/gfaTables'
 import { NODE_PX } from './grammar/channels'
 import { LINK_ACCESSORS } from './grammar/fields'
-import { laneFieldOf } from './grammar/resolve'
 import { RAMP_KEY_STOPS } from './graphKey'
 import { labelledNodeLengths } from './graphLabels'
 import { layoutLabels } from './labelLayout'
-import { liftedRowInks, rowInkAt } from './layout/rowInks'
-import { walkRows } from './layout/walkRows'
 import { layoutEngine } from './layoutEngines'
 import { layoutModeByValue } from './layoutModes'
 import { smallSitePx } from './levelOfDetail'
 import { LABEL_PX } from './overlayLabels'
 import { drawingBounds, fitTransform, forceLayout, loadGraph } from './pipeline'
 import { graphBackbone } from './reference'
-import { abgrHex } from './renderer/colorBits'
 import { graphFields } from './renderer/graphPaint'
 import { keyMotif } from './renderer/keyMotifs'
-import { drawnSpec } from './renderer/specFixtures.fixture'
 import { maxOf, minOf } from './util/minMax'
 import { axisScaleOf } from './viewport'
-import { encodingStops } from './walkEncoding'
-import { walkLift } from './walkHighlight'
 
 import type { BubbleSpread } from './bubbleSpreads'
 import type { GraphSpec, WalkSpec } from './grammar/spec'
@@ -314,9 +302,6 @@ test('a spec is refused its layout where no mode of that name draws nodes, and i
   await expect(laid('{ "layout": { "mode": "spiral" } }')).rejects.toThrow(
     'layout.mode takes one of',
   )
-  await expect(laid('{ "layout": { "mode": "walkrows" } }')).rejects.toThrow(
-    noLayout('walkrows'),
-  )
   await expect(laid('{ "layout": { "mode": "tubemap" } }')).rejects.toThrow(
     noLayout('tubemap'),
   )
@@ -561,74 +546,6 @@ test('the key says a layout under compress is not to scale', async () => {
     ).meta.graphKey.text
   expect(await keyOf('compress')).toContain(COMPRESSED_KEY)
   expect(await keyOf('auto')).not.toContain(COMPRESSED_KEY)
-})
-
-test("walk row tiles take their lifted walk's colours as walk rows draw them", () => {
-  const gfa = [
-    'S\ta\tAAAAAAAAAA',
-    'S\tb\tAAAAAAAAAA',
-    'S\tx\tCCCCC',
-    'S\tc\tAAAAAAAAAA',
-    'W\tGRCh38\t0\tchr1\t1000\t1030\t>a>b>c',
-    'W\tHG1\t1\tctg1\t500\t525\t>a>x>c',
-    'W\tHG2\t1\tctg2\t0\t25\t<c<x<a',
-  ].join('\n')
-  const graph = loadGraph(gfa, 'test')
-  const lift = walkLift(
-    graph,
-    drawnSpec(graph, {
-      walks: [
-        { name: 'HG1#1#ctg1', encoding: { color: { field: 'progress' } } },
-        { name: 'GRCh38#0#chr1', encoding: { color: { field: 'position' } } },
-      ],
-    }),
-  )!
-  const keys = {
-    name: lift.walks.map(w => w.name),
-    stops: lift.walks.map(w =>
-      encodingStops(w.encoding)
-        .map(s => abgrHex(s.abgr))
-        .join(','),
-    ),
-    field: lift.walks.map(w => laneFieldOf(w.encoding.field)),
-    contig: lift.walks.map(w => w.range?.contig ?? null),
-    start: lift.walks.map(w => w.range?.start ?? null),
-    end: lift.walks.map(w => w.range?.end ?? null),
-  }
-  const bars = walkRows(graph)!
-  const all = [bars.reference, ...bars.rows]
-  const rows = {
-    name: all.map(r => r.name),
-    bp: all.map(r => r.bp),
-    contig: all.map(r => r.axis?.contig ?? null),
-    contigStart: all.map(r => r.axis?.start ?? null),
-  }
-  const hg1 = all.findIndex(r => r.name === 'HG1#1#ctg1')
-  const hg2 = all.findIndex(r => r.name === 'HG2#1#ctg2')
-  const inks = walkRowInks(keys, rows, {
-    row: [hg1, hg1, hg2, 0],
-    offset: [0, 7, 3, 3],
-  })
-  const ink = liftedRowInks(lift.walks)[0]!
-  expect(inks.key[hg1]).toBe(keys.name.indexOf('HG1#1#ctg1'))
-  expect(inks.key[0]).toBe(keys.name.indexOf('GRCh38#0#chr1'))
-  expect(inks.key[hg2]).toBeNull()
-  expect(inks.color).toEqual([
-    rowInkAt(ink, all[hg1]!, 0),
-    rowInkAt(ink, all[hg1]!, 7),
-    null,
-    null,
-  ])
-  // and a bar with a stretch away from the window drawn 2 bp wide at 5 bp
-  // along it has a tile past the break at the contig's colour there
-  const broken = walkRowInks(
-    keys,
-    rows,
-    { row: [hg1], offset: [7] },
-    undefined,
-    { row: [hg1], at: [5], bp: [10], drawn: [2] },
-  )
-  expect(broken.color).toEqual([rowInkAt(ink, all[hg1]!, 15)])
 })
 
 // R walks three reference nodes; A leaves it for a 75 kb loop the cut did not

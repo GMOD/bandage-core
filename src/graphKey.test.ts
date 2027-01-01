@@ -229,7 +229,7 @@ test('a tube map keys the off-reference chip only where a box it draws is off th
   ).not.toContain('off')
 })
 
-test("a tube map's boxes take one colour unless the spec colours them, so an anchored graph keys no ramp under it, and walk rows keep theirs", () => {
+test("a tube map's boxes take one colour unless the spec colours them, so an anchored graph keys no ramp under it", () => {
   const ecoli = loadGraph(
     readFileSync(
       join(__dirname, '..', 'test_data', 'ecoli_pggb_subgraph.gfa'),
@@ -238,12 +238,12 @@ test("a tube map's boxes take one colour unless the spec colours them, so an anc
     'ecoli',
   )
   const walks = [{ name: ecoli.paths![0]!.name }]
-  const keyed = (mode: 'tubemap' | 'walkrows') => {
+  const keyed = (mode: 'tubemap' | 'ordered') => {
     const layout = layoutModeByValue(mode).run(ecoli, undefined)!
     const spec = resolvedSpecOf({ layout: { mode }, walks }, ecoli)
     return graphKey(ecoli, layout, {
       spec,
-      drawsNodes: false,
+      drawsNodes: mode !== 'tubemap',
       marks: drawnMarks([]),
     })
       .flatMap(section => section.entries)
@@ -251,7 +251,7 @@ test("a tube map's boxes take one colour unless the spec colours them, so an anc
   }
   expect(ecoli.anchoredBy).toBeDefined()
   expect(keyed('tubemap')).not.toContain('ramp')
-  expect(keyed('walkrows')).toContain('ramp')
+  expect(keyed('ordered')).toContain('ramp')
 })
 
 test('the off-reference chip is there only where a node is drawn in the charcoal', () => {
@@ -3253,7 +3253,7 @@ test('a lifted walk is keyed only where a stroke of its lane meets the view', ()
   const lift = lifting(graph, [REF, ALT])
   const { layout, batch } = drawn(graph, { lift })
   const a1 = graph.nodes.find(n => n.name === 'a1')!.id
-  const walkRows = (view?: Bounds) =>
+  const keyedWalks = (view?: Bounds) =>
     graphKey(graph, layout, {
       lift,
       spec: sceneSpec(graph, { lift }),
@@ -3261,8 +3261,8 @@ test('a lifted walk is keyed only where a stroke of its lane meets the view', ()
     })
       .find(section => section.id === 'walks')
       ?.entries.map(entry => entry.key)
-  expect(walkRows()).toEqual([`walk-${REF}`, `walk-${ALT}`])
-  expect(walkRows(middleOf(layout, a1))).toEqual([`walk-${ALT}`])
+  expect(keyedWalks()).toEqual([`walk-${REF}`, `walk-${ALT}`])
+  expect(keyedWalks(middleOf(layout, a1))).toEqual([`walk-${ALT}`])
 })
 
 test('the key counts the haplotypes that break off inside the drawing once each, places them, and gives what the graph lacks of them', () => {

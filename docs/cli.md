@@ -102,7 +102,7 @@ itself, `bandage-figure` adds:
 - `genes.data.url` names a GFF3, GTF or BED file, read from the spec's folder
   when relative. [Genes](genes.md) has a worked example
 - `layout.mode` is `force`, `anchored`, `ordered` or `samplerows`: a figure
-  draws no layout without nodes, such as walk rows alone or a tube map
+  draws no tube map
 
 A walk file stores the longest stretches of some haplotypes apart, and a cut
 draws a haplotype whose stretch it did not read as length only, hollow.
@@ -141,9 +141,8 @@ Auto-generated from bandage-figure's own checks in [`src/cli/graphData.ts`](http
 | Key | GFA file | gbz-base database | walk file |
 | --- | --- | --- | --- |
 | `data.reference`, `data.frequencies`, `data.nodes` | used | used | used |
-| `data.index`, `data.context`, `data.limits.nodes` | not used | used | used |
+| `data.index`, `data.context`, `data.haplotypes`, `data.limits.nodes` | not used | used | used |
 | `data.hops`, `data.resolution`, `data.samples` | not used | not used | not used |
-| `data.haplotypes` | used for the walk rows alone, so not used without `rows.show` | used | used |
 | `data.snarls` | not used | used | not used |
 | `data.links`, `data.unabridged` | not used | not used | used |
 | `data.limits.bp` | not used | a longer region refused | a longer region refused |
@@ -169,8 +168,7 @@ and `names` ([Genes](genes.md#bandage-figure-and-host-apps)).
 | `strip.collapsed` | the strip's blocks in one band, not two alternating tiers |
 | `strip.walks.show` | the strip's row or line per lifted walk |
 | `labels.repeats.show` | GGV's names over repeats |
-| `repeats.data.track` | the tandem repeat track GGV's walk rows measure between |
-| `repeats.key` | the repeat array GGV's walk rows tile by |
+| `repeats.data.track` | the tandem repeat track GGV names bubbles by |
 | `genes.data.hubs` | the track hubs a host reads genes from |
 | `genes.data.assembly` | the assembly a host reads genes for |
 | `genes.data.track` | the track a host reads genes from |
@@ -181,9 +179,9 @@ and `names` ([Genes](genes.md#bandage-figure-and-host-apps)).
   has, in one line that lists the graph's first walks, and draws the figure
   without it
 - It warns of each stated key the drawing was made without, such as a fold step
-  that folds nothing, `tubes` under a layout that is no tube map or `rows.kept`
-  without `rows.show`, naming the key and why. [Fallbacks](spec.md#fallbacks)
-  lists every kind. A default the graph took for a key left unset is no warning
+  that folds nothing, or `tubes` under a layout that is no tube map, naming the
+  key and why. [Fallbacks](spec.md#fallbacks) lists every kind. A default the
+  graph took for a key left unset is no warning
 - `bandage-figure` saves the spec and its own version, such as
   `@jbrowse/bandage-core@4.0.25`, in each SVG's `<metadata>`. To draw the figure
   again, run that version on the spec:

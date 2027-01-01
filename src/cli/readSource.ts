@@ -174,12 +174,11 @@ export async function readSource(spec: GraphSpec, base: string) {
           abridged: honoured(abridged, cut().region),
         }))
       : format === 'gbz'
-        ? readGbz(spec, cut(), resolve)
+        ? readGbz(cut(), resolve)
         : refuse(`no command here reads a ${format} graph`)
 }
 
 async function readGbz(
-  spec: GraphSpec,
   data: GraphData & { url: string; region: string },
   resolve: (location: string) => string,
 ) {
@@ -195,8 +194,7 @@ async function readGbz(
       referenceSample: data.reference,
       haplotypes: data.haplotypes ? [...data.haplotypes] : undefined,
       context: data.context,
-      // the strip measures whole walks, which a cut only follows when asked
-      snarls: data.snarls ?? (spec.rows?.show ? 'overlapping' : undefined),
+      snarls: data.snarls,
       nodeLimit: data.limits?.nodes,
     },
   )

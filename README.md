@@ -78,14 +78,13 @@ outlines the reference's exons in gold and names each gene.
 [Genes](docs/genes.md) works through this example, the file formats and contig
 names.
 
-![The KIV-2 graph with the reference coloured red to violet by position, gold outlines along it and a label LPA. Four walk rows below, where the GRCh38 row has a box labelled LPA, open at both ends](img/figure_kiv2_genes.svg)
+![The KIV-2 graph with the reference coloured red to violet by position, gold outlines along it and a label LPA](img/figure_kiv2_genes.svg)
 
 ## Docs
 
 - [API](docs/api.md): the main exports, by task
 - [Genes](docs/genes.md): a gene file's exons and names on a drawing
-- [Drawing reference](docs/drawing.md): for an app that draws with bandage-core,
-  and walk rows and departures
+- [Drawing reference](docs/drawing.md): for an app that draws with bandage-core
 - [Graph spec reference](docs/spec.md): every key a graph spec takes
 - [Command-line tools](docs/cli.md): `bandage-figure`, `bandage-fold` and
   `bandage-haplotypes`

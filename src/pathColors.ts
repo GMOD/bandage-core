@@ -154,8 +154,7 @@ export function pathLegend(
   }))
 }
 
-// A label per walk name, which is what a key, a bubble label and a walk row
-// all show. The legend's labels are the shortest distinct tier, but two walks
+// A label per walk name, which is what a key and a bubble label both show. The legend's labels are the shortest distinct tier, but two walks
 // can share a name outright (fragments of one contig), so a repeat takes its
 // ordinal.
 export function walkLabelsOf(entries: { name: string; label: string }[]) {

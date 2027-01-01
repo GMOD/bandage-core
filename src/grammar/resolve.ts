@@ -1243,9 +1243,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
   ]
   const facetField = spec.facet?.field
   const splitsByWalks =
-    !boxes &&
-    mode !== 'walkrows' &&
-    (facetField === 'walk' || facetField === 'sample')
+    !boxes && (facetField === 'walk' || facetField === 'sample')
   const panels =
     splitsByWalks && liftedWalks.length > 1
       ? panelsSorted(spec, liftedWalks, graph)

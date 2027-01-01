@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { hollowByHaplotype, hollowWalks } from '@gmod/gfa-tabix'
@@ -7,7 +6,6 @@ import { resolveGraphSpec } from '../grammar/resolve'
 import { walkOverlapsText } from '../graphLabels'
 import { transformedGraph } from '../graphTransform'
 import { loadGraph } from '../pipeline'
-import { specFigureInputs } from '../specFigure'
 import {
   checkHonoured,
   cliFallbacks,
@@ -231,27 +229,6 @@ test('data.index names the directory the walk file is read through', async () =>
   )
 })
 
-test('a walk file cut lays out and draws the walk rows its GFA does', async () => {
-  const spec = {
-    data: { url: 'follow.GRCh38.walks.gz', region: 'chr1:0-6000' },
-    rows: { show: true },
-  }
-  const { tables, name } = await read(spec.data)
-  const drawn = async (source: string | typeof tables) => {
-    const { graph, options } = await specFigureInputs(source, name, spec)
-    return {
-      nodes: new Set(graph.nodes.map(node => node.name)),
-      rows: options.walkStrip?.rows.rows.map(row => row.label),
-    }
-  }
-  const walks = await drawn(tables)
-  const gfa = await drawn(await readFile(resolve('follow.GRCh38.gfa'), 'utf8'))
-  expect(walks.rows).toEqual(['HG002#1', 'HG002#2', 'HG003#1'])
-  expect(walks.rows).toEqual(gfa.rows)
-  expect([...walks.nodes].every(node => gfa.nodes.has(node))).toBe(true)
-  expect(walks.nodes.has('20')).toBe(true)
-})
-
 const GFA = { url: 'a.gfa.gz' }
 const GBZ = { url: 'a.gbz.db', region: 'chr1:0-1000' }
 const WALKS = { url: 'a.GRCh38.walks.gz', region: 'chr1:0-1000' }
@@ -276,10 +253,8 @@ test('every data key each format reads is honoured', () => {
         format: { type: 'gfa' },
         region: 'chr1:0-1000',
         reference: 'GRCh38',
-        haplotypes: ['HG002'],
         frequencies: { s1: 0.5 },
       },
-      rows: { show: true },
     },
     {
       data: {
@@ -459,7 +434,7 @@ test("a spec a host's pane wrote is drawn by bandage-figure, each key only a hos
     growMaxHeight: 600,
     strip: { show: true },
     labels: { repeats: { show: false } },
-    repeats: { key: 'KIV-2' },
+    repeats: { data: { track: 'rmsk' } },
     genes: { data: { hubs: ['hub.txt'], contigs: { chr6: 'NC_000006.12' } } },
   }
   expect(() => {
@@ -489,8 +464,8 @@ test("a spec a host's pane wrote is drawn by bandage-figure, each key only a hos
       "is a host's to draw (the reference strip over a drawing in a linear view), and bandage-figure draws no pane",
     ],
     [
-      'repeats.key',
-      "is a host's to draw (the repeat array GGV's walk rows tile by), and bandage-figure draws no pane",
+      'repeats.data.track',
+      "is a host's to draw (the tandem repeat track GGV names bubbles by), and bandage-figure draws no pane",
     ],
     [
       'genes.data.hubs',

@@ -46,7 +46,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.reference':
     'the path the graph is drawn along: a walk as `walks[].name` names one, or wider, a bare sample for its first walk; for a cut, the sample `data.region` lies on, such as `GRCh38`, by default the first reference sample. A graph whose segments carry `SN`, `SO` and `SR` tags, as an rGFA and a walk-file cut do, is drawn along the reference they state, and a walk the graph is not drawn along is named as a fallback',
   'data.haplotypes':
-    "the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default; and the samples walk rows show, in order. A name no walk of the graph bears is named as a fallback",
+    "the haplotypes a cut keeps, by sample (`HG002`), wider than a walk's name, for every haplotype of it, by haplotype (`HG002#1`) or by a walk as `walks[].name` names one, every one by default. A name no walk of the graph bears is named as a fallback",
   'data.unabridged':
     'the haplotype walks a walk-file cut reads in full, where a region is too large to read whole and a cut draws the rest of the sequence a walk has off the reference as length only, hollow: `"auto"`, the default, as many walks as fit, the smallest first; a list by sample (`HG002`), haplotype (`HG002#1`) or full name (`HG002#1#chr6`) reads those first, in its order, then fills as `"auto"` does; `{ "only": ["HG002"] }` reads the walks its list names and no others; `"all"` every walk; `"none"` none. A walk named, or every walk under `"all"`, that does not fit fails a figure, as does a name that matches no haplotype',
   'data.unabridged.only':
@@ -56,7 +56,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'data.hops':
     "the link hops a cut of a `tabix` segment index follows past the region's ends; only a host with such a cut reads it, as the JBrowse graph plugin does, and `bandage-figure` draws without it and names it as a fallback",
   'data.snarls':
-    'which snarls a gbz-base cut keeps whole: `none`; `contained`, those that start and end inside the cut; or `overlapping`, also those that start inside it and end outside, and the one the whole cut lies in. `contained` by default, and `overlapping` with `rows.show` in `bandage-figure`',
+    'which snarls a gbz-base cut keeps whole: `none`; `contained`, those that start and end inside the cut; or `overlapping`, also those that start inside it and end outside, and the one the whole cut lies in. `contained` by default',
   'data.links':
     'the links a walk-file cut keeps: `walked` (the default), those the kept haplotypes walk, or `between`, also those any haplotype takes between the nodes kept',
   'data.resolution':
@@ -81,7 +81,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'transform[].sites[].rejoins':
     'the reference position where it rejoins the reference',
   'layout.mode':
-    "the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `walkrows`, a bar per haplotype; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
+    "the layout: `force`, force-directed; `anchored`, x reference bp, a row per stable rank; `ordered`, x reference order; `samplerows`, a row per assembly; `tubemap`, sequenceTubeMap's tubes through boxed nodes; `tubemapref`, the tube map at reference bp",
   'layout.engine':
     "the force engine: `stress`, which holds the reference straight, or `fmmm`, Bandage's, which bends it. Unset, `stress` where the graph has a reference that passes no segment twice, else `fmmm`",
   'layout.quality': "FMMM's iteration budget, fastest to best",
@@ -157,9 +157,7 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'genes.data.contigs':
     'the gene source\'s name for each graph contig it names differently, such as `{ "chr6": "NC_000006.12" }`',
   'genes.data.track': 'the track a host reads genes from',
-  'repeats.data.track':
-    "the tandem repeat track GGV's walk rows measure between",
-  'repeats.key': "the repeat array GGV's walk rows tile by",
+  'repeats.data.track': 'the tandem repeat track GGV names bubbles by',
   'sites.small.show':
     "draws every site however small; by default a site too small to see at the figure's scale is left out",
   'sites.encoding.strokeWidth':
@@ -195,16 +193,6 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
     'the start of a pass named by its span, for a graph whose repeat copies are nodes of their own',
   'walks[].passes[].end':
     'its end; a span that takes no step of the walk is named as a fallback, and draws nothing, takes no colour of the palette and no row of the pass table',
-  'rows.show': 'walk rows under a node layout, one bar per haplotype',
-  'rows.kept':
-    "the rows shown, in order: each a sample, wider than a walk's name, for every haplotype of it, a `sample#haplotype`, or a walk as `walks[].name` names one, for its haplotype's row; `lifted` stands for the lifted walks' haplotypes, and a name no walk bears is named as a fallback",
-  'rows.sort': 'stacks each row under the one it shares the most sequence with',
-  'rows.align':
-    'slides each row to line up what it shares with the row above, in the walk rows layout, where every bar starts at one x',
-  'rows.ribbons.show':
-    'joins each row to the next where they walk the same nodes, blue where one walks them backwards and salmon elsewhere',
-  'rows.blocks.show':
-    'letters the blocks of nodes off the reference that two or more rows walk',
   'labels.lengths.show':
     "writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only how many haplotypes have it",
   'labels.repeats.show': "GGV's names over collapsed sites, by repeat family",
@@ -337,8 +325,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'walk-ambiguous': 'a `walks[].name` that begins several walks',
   'anchored-by-tags':
     "a `data.reference` or `layout.along` other than the walk a graph's `SN` tags place its segments on",
-  'haplotype-unmatched':
-    'a `rows.kept` or `data.haplotypes` name no walk of the graph bears',
+  'haplotype-unmatched': 'a `data.haplotypes` name no walk of the graph bears',
   'panel-unmatched': 'a `facet.sort` name no panel has',
   'segment-unmatched':
     '`data.frequencies` for segments the graph does not hold',
@@ -372,7 +359,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'step-undrawn':
     '`threads.reversed: "step"` where a run read backwards gets no step: under FMMM, over a run with no clear side or drawn too short, or on a contig lying the other way. Its lane keeps the heads `heads` draws',
   'mode-inapplicable':
-    "another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one or under walk rows",
+    "another layout mode's key: `tubes` and `nodes.encoding.width` outside a tube map; `nodes.encoding.strokeWidth`, `paths.show` and `deletions` under one",
   'engine-inapplicable':
     "a force engine's key, `layout.engine`, `quality`, `spread`, `spacing` or `separation`, under a mode that lays the graph out itself, or `layout.quality` under `stress`",
   'needs-fold':
@@ -389,7 +376,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
     '`links.arrows.every` on a graph with no reference, where every link has a head already',
   'needs-reference-axis': '`axis.show` on a layout whose x is not reference bp',
   'needs-view': '`frame: "view"` in a figure handed no view transform',
-  'needs-walk-rows':
+  'needs-tube-map':
     'a sample table column as `facet.field` in a figure that draws nodes',
   'log-from-zero':
     'a `log` scale on a walk coloured by `progress`, which runs from 0 where a log scale cannot start: one colour',
@@ -403,7 +390,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'key-shared':
     'a link width\'s `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"`',
   'not-shown':
-    "a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`; and where its part's `show` is false, `axis.ticks.interval`, `genes.copies`, `genes.encoding`, `genes.data.names`, `deletions.encoding` or a key of the legend's",
+    "a key of a part that is off: where its part's `show` is false, `axis.ticks.interval`, `genes.copies`, `genes.encoding`, `genes.data.names`, `deletions.encoding` or a key of the legend's",
   'walk-repeated': 'a walk `walks` names twice',
   'color-shared': 'a walk\'s own colour under `resolve.scale.color: "shared"`',
   'host-drawn':

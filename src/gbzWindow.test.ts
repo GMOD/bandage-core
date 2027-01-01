@@ -5,8 +5,6 @@ import {
   nodeLimitError,
 } from './gbzWindow'
 import { gfaGraph, gfaTables } from './gfa/gfaTables'
-import { walkRowReadout } from './layout/walkRowDraw'
-import { walkRows } from './layout/walkRows'
 import { loadGraph } from './pipeline'
 
 import type { CompactSubgraph, GBZBase } from '@gmod/gbz-base'
@@ -134,34 +132,17 @@ const cutsOf = (...fragments: string[][]) =>
   }) as unknown as GBZBase
 const query = { sample: 'GRCh38', contig: 'chr6', haplotype: 0 }
 const opts = { context: 0, snarls: 'contained', limit: 100 } as const
-const window = { start: 105, end: 109 }
-
-const readouts = (source: Parameters<typeof loadGraph>[0]) => {
-  const graph = loadGraph(source, 'cut')
-  const bars = walkRows(graph, window)!
-  return {
-    revisited: graph.revisited,
-    rows: bars.rows.map(row => walkRowReadout(row, bars.reference)),
-  }
-}
-
-test("a window's GFA and its tables call no bp a walk's own, as the cut cannot count the reference's passes past it", async () => {
+test("a window's GFA and its tables state no count, as the cut cannot count the reference's passes past it", async () => {
   const db = cutsOf(replacedGFA)
   const text = await cutWindowGFA(db, query, 100, 112, opts)
   const tables = await cutWindowTables(db, query, 100, 112, opts)
   expect(text.split('\n')[0]).toBe('H\tVN:Z:1.1\tRS:Z:GRCh38\trv:Z:*')
   expect(typeof tables).toBe('object')
-  expect(readouts(text)).toEqual(readouts(tables))
-  expect(readouts(text)).toEqual({
-    revisited: Number.NaN,
-    rows: ["3 bp off GRCh38's path in place of GRCh38's 6 bp"],
-  })
+  expect(loadGraph(text, 'cut').revisited).toBeNaN()
+  expect(loadGraph(tables, 'cut').revisited).toBeNaN()
   expect(gfaGraph(text).revisited).toBeNaN()
   // the same lines from a file, which is a graph whole
-  expect(readouts(replacedGFA.join('\n'))).toEqual({
-    revisited: 0,
-    rows: ["its own 3 bp in place of GRCh38's 6 bp"],
-  })
+  expect(loadGraph(replacedGFA.join('\n'), 'cut').revisited).toBe(0)
 })
 
 test('a window over two reference fragments states no count either, as tables or as the text they cannot hold', async () => {

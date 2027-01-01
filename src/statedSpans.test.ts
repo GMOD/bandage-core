@@ -2,19 +2,13 @@ import { hostedTables } from '../test_data/hosted/hostedTables'
 import { isBackbone } from './anchoredNodes'
 import { bubbleSubgraph } from './bubbles/popBubble'
 import { deletionEdges } from './deletionEdges'
-import { figureData, walkRowInks } from './figureData'
+import { figureData } from './figureData'
 import { gfaGraph, gfaTables } from './gfa/gfaTables'
 import { graphFromTables } from './gfa/graphTables'
 import { formatBp, groupDigits } from './graphLabels'
 import { edgeHoverText, statedLocus } from './hoverText'
-import { liftedRowInks, rowInkAt } from './layout/rowInks'
 import { trimToWindow } from './layout/trimToWindow'
-import { placeRowGenes } from './layout/walkRowDraw'
-import { walkRowRuns, walkRowsOf } from './layout/walkRowRuns'
-import { walkRows } from './layout/walkRows'
-import { segmentAt, stripMarks } from './layout/walkStrip'
 import { layoutModeByValue } from './layoutModes'
-import { panSNContig } from './pansn'
 import { passBars } from './passBar'
 import { loadGraph } from './pipeline'
 import { featuresOnBackbone, graphBackbone } from './reference'
@@ -24,7 +18,6 @@ import { walkLift } from './walkHighlight'
 import { rangeText, walkKey, walkPosition } from './walkKey'
 
 import type { WalkSpec } from './grammar/spec'
-import type { WalkRows } from './layout/walkRows'
 import type { Graph } from './types'
 
 // ref walks a and c, 1 kb each, and each haplotype an insertion of its own
@@ -203,7 +196,7 @@ test.each([
   ['unfolded', true, 5010],
   ['folded', false, 5000],
 ])(
-  "%s, a walk's passes colour its row only where its nodes are drawn at its own lengths, in core and from the figure data alike, and its pass bar runs the bp drawn",
+  "%s, a walk's figure data says whether its nodes are drawn at its own lengths, and its pass bar runs the bp drawn",
   (_, own, drawnBp) => {
     const unfolded = loadGraph(REPEAT, 'repeat', {
       referencePath: 'ref#0#chr',
@@ -214,35 +207,18 @@ test.each([
     const walk = lift.walks.find(w => w.name === walks[0]!.name)!
     expect(walk.walkPasses?.passes.length).toBe(2)
     expect(walk.range).toEqual({ contig: 'ctg', start: 0, end: 5010 })
-    expect(liftedRowInks([walk])[0]?.passes !== undefined).toBe(own)
     expect(passBars(lift).map(bar => [bar.bp, bar.ownLengths])).toEqual([
       [drawnBp, own],
     ])
     const layout = layoutModeByValue('ordered').run(graph, undefined)!
     const tables = figureData(graph, layout, { spec: { walks } })
-    const { keys, passRuns } = tables
+    const { keys } = tables
     expect(keys.ownLengths).toEqual([own])
     expect(tables.passBars).toEqual({
       walk: [own ? 'hap' : 'hap#1'],
       bp: [drawnBp],
       ownLengths: [own],
     })
-    const inksOf = (columns: Parameters<typeof walkRowInks>[0]) =>
-      walkRowInks(
-        columns,
-        { name: [walk.name], bp: [5010], contig: ['ctg'], contigStart: [0] },
-        { row: [0, 0, 0], offset: [500, 2500, 4500] },
-        { ...passRuns, key: passRuns.walk.map(w => keys.walk.indexOf(w)) },
-      ).color
-    expect(
-      inksOf(keys).some(
-        color => color !== null && passRuns.color.includes(color),
-      ),
-    ).toBe(own)
-    const { name, stops, field, contig, start, end } = keys
-    expect(inksOf({ name, stops, field, contig, start, end })).toEqual(
-      own ? inksOf(keys) : inksOf({ ...keys, ownLengths: [true] }),
-    )
   },
 )
 
@@ -331,77 +307,8 @@ test('a folded thread of several P records with no one span is named without a r
   expect(rangeOf(graph, 's1#ctg:100-2100')).toBeUndefined()
 })
 
-const SHORT = [...STARRED.split('\n'), 'W\th5\t1\tctg5\t0\t500\t>a>i2>c'].join(
-  '\n',
-)
-
-const rowsOf = (bars: WalkRows | undefined) =>
-  bars ? [bars.reference, ...bars.rows] : []
-
-const shortRows = {
-  text: walkRows(loadGraph(SHORT, 'short', { referencePath: 'ref#0#chr' })),
-  converted: walkRows(gfaGraph(SHORT, 'short')),
-  tables: walkRowsOf(
-    walkRowRuns(gfaTables(SHORT), undefined, { referencePath: 'ref#0#chr' })!,
-  ),
-}
-
-test.each(Object.entries(shortRows))(
-  "read as %s, a walk row's bar has a contig axis only where its record states a span its own steps fill, and genes land only on such a row",
-  (_, bars) => {
-    const rows = rowsOf(bars)
-    expect(Object.fromEntries(rows.map(row => [row.name, row.axis]))).toEqual({
-      'ref#0#chr': { contig: 'chr', start: 0 },
-      'h2#1#ctg2': undefined,
-      'h3#1#ctg3': { contig: 'ctg3', start: 700 },
-      'h4#1#ctg4': undefined,
-      'h5#1#ctg5': undefined,
-    })
-    const gene = (refName: string) => ({
-      name: `on ${refName}`,
-      refName,
-      start: 0,
-      end: 20_000,
-      strand: 1,
-      exons: [],
-    })
-    const placed = placeRowGenes(
-      rows,
-      new Map(rows.map(row => [row.name, [gene(panSNContig(row.name))]])),
-    )
-    expect([...placed.keys()]).toEqual(['ref#0#chr', 'h3#1#ctg3'])
-  },
-)
-
-test("a row with no contig axis still marks where its walk passes a node, and finds the node under a point, along the walk's own steps", () => {
-  const graph = loadGraph(SHORT, 'short', { referencePath: 'ref#0#chr' })
-  const bars = walkRows(graph)!
-  const node = (name: string) => graph.nodes.find(n => n.name === name)!
-  const marks = stripMarks(graph, rowsOf(bars), [node('c')])
-  for (const name of ['h2#1#ctg2', 'h4#1#ctg4', 'h5#1#ctg5']) {
-    const row = bars.rows.find(r => r.name === name)!
-    expect(row.axis).toBeUndefined()
-    expect(row.along).toEqual({ start: 0 })
-    expect(marks.filter(m => m.row === name).map(m => m.start)).toEqual([
-      name === 'h4#1#ctg4' ? 11_000 : 1100,
-    ])
-    expect(segmentAt(graph, row, 600, 1)).toBe(node('a').id)
-  }
-})
-
-test('a row with no contig axis colours its bar past a break by the bp the break holds', () => {
-  const ink = { walk: 'w', stops: ['#000000', '#ffffff'] }
-  const along = { start: 0, breaks: [{ at: 5, bp: 10, drawn: 2 }] }
-  expect(rowInkAt(ink, { bp: 40, along }, 15)).toBe(
-    rowInkAt(ink, { bp: 40 }, 23),
-  )
-  expect(rowInkAt(ink, { bp: 40, along }, 15)).not.toBe(
-    rowInkAt(ink, { bp: 40 }, 15),
-  )
-})
-
 test.each(['hla-ii-default', 'hla-ii-expanded', 'sv-mul-1k-10k'])(
-  "every walk of the hosted walk file's %s cut states spans its own steps fill, so each walked row has a contig axis",
+  "every walk of the hosted walk file's %s cut states spans its own steps fill",
   name => {
     const { tables } = hostedTables(name)
     const graph = loadGraph(tables, name)
@@ -410,26 +317,8 @@ test.each(['hla-ii-default', 'hla-ii-expanded', 'sv-mul-1k-10k'])(
         path => !lifted(graph, path.name)?.spansStated,
       ),
     ).toEqual([])
-    const walked = (bars: WalkRows | undefined) =>
-      rowsOf(bars).filter(row => row.bp > 0)
-    for (const bars of [walkRowsOf(walkRowRuns(tables)!), walkRows(graph)]) {
-      expect(walked(bars).length).toBeGreaterThan(1)
-      expect(walked(bars).filter(row => !row.axis)).toEqual([])
-    }
   },
 )
-
-test('folded to threads, no row has a contig axis, since the fold draws its steps at lengths not its own, and every row keeps its place along its own steps', () => {
-  const bars = walkRows(folded(starred.text))!
-  expect(rowsOf(bars).filter(row => row.axis)).toEqual([])
-  expect(rowsOf(bars).filter(row => !row.along)).toEqual([])
-  const { tables } = hostedTables('hla-ii-default')
-  const fold = foldThreads(loadGraph(tables, 'hla'), 236)
-  const hosted = rowsOf(fold.folded ? walkRows(fold.graph) : undefined)
-  expect(hosted.length).toBeGreaterThan(0)
-  expect(hosted.filter(row => row.axis)).toEqual([])
-  expect(hosted.filter(row => row.bp > 0 && !row.along)).toEqual([])
-})
 
 // the reference's W line states no start, so its nodes lie along it and
 // nowhere on `chr`; `hg` skips b

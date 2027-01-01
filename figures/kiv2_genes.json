@@ -11,8 +11,5 @@
       "url": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz",
       "index": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz.csi"
     }
-  },
-  "rows": {
-    "show": true
   }
 }

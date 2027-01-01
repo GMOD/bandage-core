@@ -54,7 +54,7 @@ describe('bubbleSubgraph', () => {
     ])
   })
 
-  it('keeps the path origins and visits the walk rows measure from', () => {
+  it('keeps the path origins and visits a walk is measured from', () => {
     const anchorPaths = [
       { name: 'ref', sample: 'ref', start: 1000, length: 40 },
     ]

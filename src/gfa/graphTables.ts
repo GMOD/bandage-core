@@ -259,7 +259,7 @@ export function walkPathName(name: string, start: number, end: number) {
 }
 
 /** The GraphPath `graphFromTables` builds of walk `p`, less its steps */
-export function tablePath(
+function tablePath(
   w: GfaTables['walks'],
   p: number,
 ): Omit<GraphPath, 'nodeIds'> & { start: number } {
@@ -434,21 +434,6 @@ function distinctLinks({
 
 const nodeIdsOf = (names: string[], orient: Uint8Array) =>
   names.map((segment, i) => `${segment}${orient[i] === REVERSED ? '-' : '+'}`)
-
-/**
- * Each segment's Graph node id: its name and its one drawn orientation.
- */
-export function tableNodeIds(
-  tables: Omit<GraphTables, 'departures' | 'revisited'>,
-) {
-  return nodeIdsOf(
-    tables.nodes.names,
-    tableOrientation({
-      ...tables,
-      links: distinctLinks(tables),
-    }),
-  )
-}
 
 /**
  * The Graph the tables stand for, the same Graph whether they come from a cut

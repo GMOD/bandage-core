@@ -53,17 +53,7 @@ export const PROBES: readonly Probe[] = [
   { key: 'data.index', spec: stating({ index: 'graph.idx' }) },
   { key: 'data.context', spec: stating({ context: 0 }) },
   { key: 'data.hops', spec: stating({ hops: 1 }) },
-  {
-    key: 'data.haplotypes',
-    spec: stating({ haplotypes: ['HG002'] }),
-    relaxed: {
-      spec: data => ({
-        data: { ...data, haplotypes: ['HG002'] },
-        rows: { show: true },
-      }),
-      cell: 'used for the walk rows alone, so not used without `rows.show`',
-    },
-  },
+  { key: 'data.haplotypes', spec: stating({ haplotypes: ['HG002'] }) },
   { key: 'data.snarls', spec: stating({ snarls: 'contained' }) },
   { key: 'data.links', spec: stating({ links: 'walked' }) },
   { key: 'data.unabridged', spec: stating({ unabridged: ['HG002#1#chr1'] }) },

@@ -95,13 +95,12 @@ const FIGURE_MODES = ['force', 'anchored', 'ordered', 'samplerows'] as const
 const PREREQUISITES = {
   fold: { transform: FOLD_500 },
   walks: { walks: lift(['h1#1', 'h2#1']) },
-  rows: { rows: { show: true } },
   genes: {},
 } satisfies Record<string, GraphSpec>
 
 type Prerequisite = keyof typeof PREREQUISITES
 
-const ALL: readonly Prerequisite[] = ['fold', 'walks', 'rows', 'genes']
+const ALL: readonly Prerequisite[] = ['fold', 'walks', 'genes']
 
 interface Scene {
   name: string
@@ -315,11 +314,6 @@ const QUIET_ON_PURPOSE: readonly {
     why: "the default: a ramp's middle stop sits midway through its domain",
   },
   {
-    keys: /^data\.haplotypes$/,
-    when: without('rows'),
-    why: 'a cut keeps them before core is handed a graph, and core reads them for the walk rows alone',
-  },
-  {
     keys: /^data\.reference$/,
     when: having('fold'),
     why: "a reference no walk has, on a graph anchored by tags as a folded one is, may be a host's assembly name",
@@ -417,10 +411,6 @@ const QUIET_ON_PURPOSE: readonly {
   {
     keys: /^height$/,
     why: 'a maximum the drawing does not reach',
-  },
-  {
-    keys: /^rows\.sort$/,
-    why: 'the rows of this graph already stand in the order sharing gives them',
   },
   {
     keys: /^threads\.reversed$/,

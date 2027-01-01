@@ -199,8 +199,6 @@ export type ThreadReversed = (typeof THREAD_REVERSED)[number]
 // how a lifted walk is drawn along the nodes it visits
 export const THREAD_MARKS = ['lane', 'line'] as const
 export type ThreadMark = (typeof THREAD_MARKS)[number]
-export const ROW_SORTS = ['shared'] as const
-export const ROW_ALIGNS = ['shared'] as const
 export const LEGEND_PLACEMENTS = ['column', 'overlay', 'corner'] as const
 export const HOVERS = ['off', 'nodes', 'everything'] as const
 export const FRAMES = ['view', 'cut', 'drawing'] as const
@@ -496,10 +494,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
       opacity?: { value?: number }
     }
   }
-  repeats?: {
-    data?: { track?: string }
-    key?: string
-  }
+  repeats?: { data?: { track?: string } }
   sites?: {
     small?: Shown
     encoding?: {
@@ -537,14 +532,6 @@ export interface GraphSpec<S extends string = WalkScheme> {
     }
   }
   walks?: readonly WalkSpec<S>[]
-  rows?: {
-    show?: boolean
-    kept?: readonly string[]
-    sort?: (typeof ROW_SORTS)[number]
-    align?: (typeof ROW_ALIGNS)[number]
-    ribbons?: Shown
-    blocks?: Shown
-  }
   labels?: {
     lengths?: Shown
     repeats?: Shown
@@ -604,15 +591,14 @@ export const HOST_DRAWN: Readonly<Record<string, string>> = {
     "the strip's blocks in one band, not two alternating tiers",
   'strip.walks.show': "the strip's row or line per lifted walk",
   'labels.repeats.show': "GGV's names over repeats",
-  'repeats.data.track':
-    "the tandem repeat track GGV's walk rows measure between",
-  'repeats.key': "the repeat array GGV's walk rows tile by",
+  'repeats.data.track': 'the tandem repeat track GGV names bubbles by',
   'data.url': "the graph a host's adapter or the CLI reads",
   'data.index': "its index, which a host's adapter or the CLI reads",
   'data.format.type': "how a host's adapter or the CLI reads it",
   'data.unabridged': "the walks a host's adapter or the CLI reads in full",
   'data.unabridged.only':
     "the walks a host's adapter or the CLI reads in full, with no others",
+  'data.haplotypes': 'the haplotypes a cut keeps',
   'data.context': "the bp a host's adapter or the CLI reads past the region",
   'data.hops':
     "the link hops a host's segment-index cut follows past the region",

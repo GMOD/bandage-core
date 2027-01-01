@@ -591,7 +591,7 @@ export interface GraphKeyOptions {
   // a lift per facet panel, whose titles key their walks
   panels?: readonly WalkLift[]
   walkLabel?: (name: string) => string
-  // whether the layout draws nodes, as a tube map and walk rows' bars do not
+  // whether the layout draws nodes, as a tube map does not
   drawsNodes?: boolean
   // how many haplotypes there are, labelledHaplotypes' `of`, where a placed label
   // says how many have what it is on (writesHaplotypes), else 0 or absent

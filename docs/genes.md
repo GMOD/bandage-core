@@ -2,11 +2,10 @@
 
 Name a gene file in a graph spec and the drawing shows where the reference's
 genes lie on the graph. On a layout that draws nodes, each exon is outlined in
-gold on the nodes that hold it and each gene is named at a pin. In walk rows,
-the reference row has a box around each gene. Over a tube map, a host app draws
-the genes in rows above the tubes.
+gold on the nodes that hold it and each gene is named at a pin. Over a tube map,
+a host app draws the genes in rows above the tubes.
 
-![LPA's KIV-2 repeat as a force-directed graph over four walk rows. Gold outlines mark LPA's exons along the rainbow-coloured reference, a label reads LPA, and the GRCh38 row below has a box labelled LPA along its whole bar, open at both ends](../img/figure_kiv2_genes.svg)
+![LPA's KIV-2 repeat as a force-directed graph. Gold outlines mark LPA's exons along the rainbow-coloured reference, and a label reads LPA](../img/figure_kiv2_genes.svg)
 
 ## A worked example
 
@@ -24,8 +23,7 @@ jbrowse.org:
       "url": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz",
       "index": "https://jbrowse.org/ucsc/hg38/ncbiRefSeq.gff.gz.csi"
     }
-  },
-  "rows": { "show": true }
+  }
 }
 ```
 
@@ -42,16 +40,10 @@ without `genes`, it has:
 - **A pin named `LPA`** on its outlined exon nearest its middle. The graph holds
   35 kb of the gene's 132.8 kb, and the pin's hover says `35 of 132.8 kb`. A
   gene the graph holds none of is pinned where its walks run
-- **A key entry**, `exon`, beside the gold outline
-- **A box named LPA on the GRCh38 row** of the walk rows, open at both ends
-  since the gene runs on past the bar. A box is open wherever its gene goes past
-  the bar, even by 1 bp, so a row's box can be open where the graph's label is
-  the name alone. The rows' key adds `gene` and `no gene track for 3 rows`,
-  because the file has no genes for the other three haplotypes
-
-The graph's reference is `GRCh38#0#chr6` and the file writes `chr6`, so the spec
-needs no `genes.data.contigs`. With the index, `bandage-figure` reads the 35 kb
-of chr6 in the graph from the 40 MB file, and not the rest.
+- **A key entry**, `exon`, beside the gold outline The graph's reference is
+  `GRCh38#0#chr6` and the file writes `chr6`, so the spec needs no
+  `genes.data.contigs`. With the index, `bandage-figure` reads the 35 kb of chr6
+  in the graph from the 40 MB file, and not the rest.
 
 ## The gene file
 
@@ -164,8 +156,7 @@ covers half or more of. Panbandage highlights the gene the location box last
 framed, until another graph is opened.
 
 `genes.data.names` lists the genes to draw, by name as the file writes it, with
-the same capitals. Every other gene is left out of the outlines, the labels and
-the walk rows:
+the same capitals. Every other gene is left out of the outlines and the labels:
 
 ```json
 {
@@ -263,11 +254,10 @@ so the genes carry the colour and what is off it still stands out. The two
 
 ## What genes add to each layout
 
-| Layout                                                                   | What the genes add                                                                                                                                                                                               | Drawn by                                                      |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Graph layouts: `force`, `anchored`, `ordered`, `samplerows`              | a gold outline round each stretch of reference node under an exon, a label on each gene's own exon nearest its midpoint, and `exon` in the key                                                                   | `bandage-figure`, `figureSvg`, `figureData` and the host apps |
-| Walk rows: `rows.show` under a graph layout, or `walkrows` in a host app | a box round each gene on the reference row, with its name, and `gene` in the rows' key with a count of the rows that have no gene annotation                                                                     | `bandage-figure`, `figureSvg` and the host apps               |
-| Tube maps: `tubemap`, `tubemapref`                                       | up to four rows of genes above the tubes, each gene a line with a block per exon and its name, with an arrow for its strand. A name slides off another's, and is left out where that would take it from its gene | host apps, with `tubeMapGenes` and `drawTubeMapGenes`         |
+| Layout                                                      | What the genes add                                                                                                                                                                                               | Drawn by                                                      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Graph layouts: `force`, `anchored`, `ordered`, `samplerows` | a gold outline round each stretch of reference node under an exon, a label on each gene's own exon nearest its midpoint, and `exon` in the key                                                                   | `bandage-figure`, `figureSvg`, `figureData` and the host apps |
+| Tube maps: `tubemap`, `tubemapref`                          | up to four rows of genes above the tubes, each gene a line with a block per exon and its name, with an arrow for its strand. A name slides off another's, and is left out where that would take it from its gene | host apps, with `tubeMapGenes` and `drawTubeMapGenes`         |
 
 The JBrowse graph plugin also lists the genes over a node when the pointer is on
 it.
@@ -295,13 +285,12 @@ in a host app.
 - **A node has no gene field.** `nodes.encoding.color` takes none. A gene's
   colour is drawn over the stretch of node under its exons, as
   [Gene colours](#gene-colours) says, and a node between exons keeps its own
-- **Walk rows and tube maps draw genes in one colour.** `genes.encoding.color`
-  colours the exons on a graph layout's nodes alone
+- **Tube maps draw genes in one colour.** `genes.encoding.color` colours the
+  exons on a graph layout's nodes alone
 - **A gene file's genes stay on the reference.** A gene file annotates the
   reference, and exons are outlined on reference nodes. A node on an alternate
-  allele gets no outline, even where that haplotype has the same exon, and the
-  walk rows of the other haplotypes get no boxes. A host that draws each
-  haplotype's own gene track, as the JBrowse plugin does in its walk rows and
+  allele gets no outline, even where that haplotype has the same exon. A host
+  that draws each haplotype's own gene track, as the JBrowse plugin does in its
   lanes, can get such tracks by lifting the reference's genes onto each assembly
   with [Liftoff](https://github.com/agshumate/Liftoff). JBrowse's
   [C. elegans pangenome tutorial](https://jbrowse.org/jb2/docs/tutorials/pangenome_celegans/#lane-genes)

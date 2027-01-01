@@ -41,7 +41,6 @@ const drawing = async (spec: GraphSpec) => {
 }
 
 const ORDERED: GraphSpec = { layout: { mode: 'ordered' } }
-const ROWS: GraphSpec = { ...ORDERED, rows: { show: true } }
 const LIFTED: GraphSpec = {
   ...ORDERED,
   walks: [{ name: 'EUR1#1' }, { name: 'AFR1#1' }, { name: 'EUR1#2' }],
@@ -61,14 +60,8 @@ type Case = readonly [
 
 const CASES: readonly Case[] = [
   [
-    { ...ORDERED, rows: { show: true, kept: ['EUR1', 'NOPE'] } },
-    { ...ORDERED, rows: { show: true, kept: ['EUR1'] } },
-    'rows.kept[1]',
-    'haplotype-unmatched',
-  ],
-  [
-    { ...ROWS, data: { haplotypes: ['AFR1', 'EUR1#3'] } },
-    { ...ROWS, data: { haplotypes: ['AFR1'] } },
+    { ...ORDERED, data: { haplotypes: ['AFR1', 'EUR1#3'] } },
+    { ...ORDERED, data: { haplotypes: ['AFR1'] } },
     'data.haplotypes[1]',
     'haplotype-unmatched',
   ],
@@ -232,7 +225,7 @@ test('a fold to 0 under a tube map is the tube map unfolded, and named', () => {
 const sameDrawing = async (a: GraphSpec, b: GraphSpec) =>
   (await drawing(a)).svg === (await drawing(b)).svg
 
-test("one rule names a walk under every key that takes one: EUR1#1, the start of one walk's name, is EUR1#1#ctg1 as a lifted walk, the walk a layout runs along, the reference, a panel put first and a row kept", async () => {
+test("one rule names a walk under every key that takes one: EUR1#1, the start of one walk's name, is EUR1#1#ctg1 as a lifted walk, the walk a layout runs along, the reference and a panel put first", async () => {
   const along = (name: string): GraphSpec => ({
     layout: { mode: 'anchored', along: name },
   })
@@ -254,25 +247,14 @@ test("one rule names a walk under every key that takes one: EUR1#1, the start of
   })
   expect(await sameDrawing(first('AFR1#1'), first('AFR1#1#ctg3'))).toBe(true)
   expect(await sameDrawing(first('AFR1#1'), first('EUR1#1'))).toBe(false)
-  const kept = (name: string): GraphSpec => ({
-    ...ORDERED,
-    rows: { show: true, kept: [name] },
-  })
-  expect(await sameDrawing(kept('EUR1#2#ctg2'), kept('EUR1#2'))).toBe(true)
-  expect(await sameDrawing(kept('EUR1#2#ctg2'), kept('EUR1#1'))).toBe(false)
-  for (const spec of [
-    along('EUR1#1'),
-    reference('EUR1#1'),
-    first('AFR1#1'),
-    kept('EUR1#2#ctg2'),
-  ]) {
+  for (const spec of [along('EUR1#1'), reference('EUR1#1'), first('AFR1#1')]) {
     expect(
       (await drawing(spec)).fallbacks.filter(f => f.level === 'unhonoured'),
     ).toEqual([])
   }
 })
 
-test('a reference and a row take a bare sample too, the first walk of it and every haplotype of it', async () => {
+test('a reference takes a bare sample too, the first walk of it', async () => {
   const reference = (name: string): GraphSpec => ({
     layout: { mode: 'anchored' },
     data: { reference: name },
@@ -280,11 +262,6 @@ test('a reference and a row take a bare sample too, the first walk of it and eve
   expect(await sameDrawing(reference('EUR1'), reference('EUR1#1#ctg1'))).toBe(
     true,
   )
-  const rows = (
-    await drawing({ ...ORDERED, rows: { show: true, kept: ['EUR1'] } })
-  ).svg
-  expect(rows).toMatch(/>EUR1#1<\/text>/)
-  expect(rows).toMatch(/>EUR1#2<\/text>/)
 })
 
 test('a pass by span that covers no step of the walk is named, and starts and ends at 0', async () => {

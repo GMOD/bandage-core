@@ -1,4 +1,3 @@
-import { ROWS_MODE } from '../layoutModeValues.ts'
 import { panSNMatchesPrefix, panSNSample } from '../pansn.ts'
 import { pathOrigin, walkNamed } from '../pathAnchoring.ts'
 import { fallbackOf } from './fallbacks.ts'
@@ -7,36 +6,26 @@ import type { Graph } from '../types.ts'
 import type { Fallback } from './fallbacks.ts'
 import type { GraphSpec } from './spec.ts'
 
-export const haplotypeNamed = (name: string) =>
+const haplotypeNamed = (name: string) =>
   pathOrigin(name).name.split('#').slice(0, 2).join('#')
 
 // Every walk a graph's paths hold, a thread's or a route's members among them
 const pathNames = (graph: Graph) =>
   (graph.paths ?? []).flatMap(path => [path.name, ...(path.members ?? [])])
 
-const rowsDrawn = (spec: GraphSpec) =>
-  spec.rows?.show === true || spec.layout?.mode === ROWS_MODE
-
 function unmatchedHaplotypes(spec: GraphSpec, graph: Graph) {
   const origins = pathNames(graph).map(name => pathOrigin(name).name)
-  const lists = [
-    ['data.haplotypes', spec.data?.haplotypes ?? []],
-    ['rows.kept', rowsDrawn(spec) ? (spec.rows?.kept ?? []) : []],
-  ] as const
-  return lists.flatMap(([path, names]) =>
-    names.flatMap((name, i) =>
-      name === 'lifted' ||
-      origins.some(origin => panSNMatchesPrefix(origin, haplotypeNamed(name)))
-        ? []
-        : [
-            fallbackOf(
-              spec,
-              `${path}[${i}]`,
-              'haplotype-unmatched',
-              "names no sample or haplotype of the graph's walks: none drawn for it",
-            ),
-          ],
-    ),
+  return (spec.data?.haplotypes ?? []).flatMap((name, i) =>
+    origins.some(origin => panSNMatchesPrefix(origin, haplotypeNamed(name)))
+      ? []
+      : [
+          fallbackOf(
+            spec,
+            `data.haplotypes[${i}]`,
+            'haplotype-unmatched',
+            "names no sample or haplotype of the graph's walks: none drawn for it",
+          ),
+        ],
   )
 }
 

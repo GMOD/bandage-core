@@ -182,5 +182,4 @@ const NOT_LOADED_FILL_RGB = [244, 244, 244] as const
 export const NOT_LOADED_COLOR = opaqueAbgr(NOT_LOADED_RGB)
 export const NOT_LOADED_CSS = `rgb(${NOT_LOADED_RGB.join(', ')})`
 export const NOT_LOADED_FILL_COLOR = opaqueAbgr(NOT_LOADED_FILL_RGB)
-export const NOT_LOADED_FILL_CSS = `rgb(${NOT_LOADED_FILL_RGB.join(', ')})`
 export const NOT_LOADED_RIM_PX = 1.5

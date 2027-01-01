@@ -43,18 +43,16 @@ export function threadsFoldBp(spec: GraphSpec, bp: number) {
 
 // threadsFoldBp, where all the spec draws is read off the
 // folded graph. Undefined where something is read off the steps under it, which runs
-// do not have: another transform, the walk rows, a node's name or what a table or
+// do not have: another transform, a node's name or what a table or
 // data.frequencies says of one, or a cut's own choice of links, nodes or reference
 function runsFoldBp(spec: GraphSpec, bp: number) {
-  const { data = {}, transform = [], layout, rows, labels } = spec
+  const { data = {}, transform = [], layout, labels } = spec
   const [fold, ...others] = transform
   const mode = layout?.mode ?? GRAPH_DEFAULTS.layout.mode
   const readsSteps =
     mode === 'tubemap' ||
     mode === 'tubemapref' ||
-    mode === 'walkrows' ||
     layout?.along !== undefined ||
-    rows?.show === true ||
     labels?.nodes !== undefined ||
     data.nodes !== undefined ||
     data.frequencies !== undefined ||

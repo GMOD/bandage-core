@@ -32,7 +32,7 @@ dropped without a word ([A stated key is never silent](#fallbacks)).
   same drawing as an SVG (`figureSvg`) or as tables (`figureData`), with none of
   those
 - **Part**: a top-level key that draws one kind of thing, as `nodes`, `links`,
-  `deletions`, `sites`, `threads`, `tubes`, `walks`, `rows`, `genes`, `legend`
+  `deletions`, `sites`, `threads`, `tubes`, `walks`, `genes`, `legend`
 - **Channel**: a key under a part's `encoding`,
   `{ field, value, scale, legend }`. `field` maps a column through `scale`, and
   `value` gives every mark one colour or amount
@@ -251,7 +251,7 @@ measures. What it leaves out:
   - `pass`: the trip round repeated nodes, -1 for a visit on no pass
   - `slot`: its place across a band
   - `progress` and `position` at that visit, the values its colour scale reads.
-    A lane's `position` is where its walk row places the visit on the reference
+    A lane's `position` is where the visit lies on the reference
   - `start` and `end`: the node's length around `position`, or a ramp piece's
     own
 - **Stripes.** Under `paths.show` a `stripe` row's `path` is its path as the key
@@ -361,8 +361,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   by strand alone are one band
 - **A turned walk keeps its start and end** and is marked `readsFromEnd`: its
   first step lies at its contig's end, and every reader that places a walk's
-  steps on its contig counts them from there, so its progress, key, walk row,
-  pass bars and genes lie where they do unturned
+  steps on its contig counts them from there, so its progress, key, pass bars
+  and genes lie where they do unturned
 - **`layout` is an object.** ADR-238 refused a display's `layout` bag of
   settings; a graph's layout computes the positions every mark is drawn at, as
   ggraph's `layout =` and Vega's force transform do. A part's `show` feeds it:
@@ -551,13 +551,12 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   `walkNamed`): in full, by one of its pieces, or by a prefix of one walk's
   PanSN name at a `#`, as `HG00097#1` for `HG00097#1#CM094067.1`, which the
   resolver expands to that walk's name
-  - `walks[].name`, `layout.along`, `data.reference`, `facet.sort`, `rows.kept`
-    and `data.haplotypes` read one name alike
+  - `walks[].name`, `layout.along`, `data.reference`, `facet.sort` and
+    `data.haplotypes` read one name alike
 - **Some keys take a wider name too**, deliberately:
   - `data.reference` and `layout.along` a bare sample, for its first walk, as a
     host hands an assembly's name
-  - `rows.kept` and `data.haplotypes` a sample, for every haplotype of it, since
-    a row is a haplotype's
+  - `data.haplotypes` a sample, for every haplotype of it
   - `facet.sort` under `sample` a sample, since the panels are samples there
 - **`walks[].passes[]`** names passes by span, `{ start, end, name }`, the trips
   of a walk whose repeat copies are nodes of their own, or by number,
@@ -594,27 +593,25 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   - The converse holds too: a key a fallback calls `inapplicable`, with nothing
     drawn in its place, leaves the drawing as it was
   - It draws one graph, so the rule holds for what that graph has: a key another
-    graph leaves nothing to act on may be quiet there. A tube map and walk rows,
-    which a host draws, are held by the tests beside `inapplicable.ts`
+    graph leaves nothing to act on may be quiet there. A tube map, which a host
+    draws, is held by the tests beside `inapplicable.ts`
 - **Keys quiet on purpose** are the test's `QUIET_ON_PURPOSE`, which lists each
   with its reason. They are of three kinds:
   - Stated at its default, as `scale.clamp: true`, an opacity `value` of 1 or a
     flag stated `false` that is off unset
   - Read before core or by a host: the host-drawn keys, `$schema`,
-    `data.haplotypes` without `rows.show`, which a cut keeps, and a
-    `data.reference` no walk has on a graph its tags anchor, which may be a
-    host's assembly name
+    `data.haplotypes`, which a cut keeps, and a `data.reference` no walk has on
+    a graph its tags anchor, which may be a host's assembly name
   - Nothing in the graph drawn for it to act on, as `scale.invalid` where every
-    mark has a value, `nodes.encoding.opacity` with no walk lifted or
-    `rows.sort` where the rows stand so already
+    mark has a value or `nodes.encoding.opacity` with no walk lifted
 - **Past the reader a drawing is refused only where there is none to make**,
   since a host that switches layout mode or loads another graph must not have
   its stored spec turn into an error. `resolveGraphSpec` returns
   `{ spec, fallbacks }` and refuses nothing, and `figureScene` adds what only
   the figure knows. Two refusals remain, each kept because no other drawing
   would be the one asked for:
-  - `laidOutGraph` throws for `tubemap`, `tubemapref` and `walkrows`, which a
-    figure does not draw
+  - `laidOutGraph` throws for `tubemap` and `tubemapref`, which a figure does
+    not draw
   - `bandage-figure` stops with no `data.url`, no `data.region` for a cut, a
     region past `data.limits.bp` and a `tabix` index (`cliRefusals`)
 - **A fallback is one record on one channel**,
@@ -682,7 +679,7 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   runs right to left through a box, so an inversion does not read as a detour
 - **A tube map's boxes take one colour unless the spec colours them**: its tubes
   carry the walks' colours, so an anchored graph's position ramp is not the
-  unset colour there as it is for nodes and walk rows
+  unset colour there as it is for nodes
 - **A tube map's fold under `auto` folds by its width**, as it has no zoom to
   set one: none where the spec's `width` gives each node 16 px, else the
   smallest of 3, 10, 50 and 1000 bp that does (`autoTubeMapFold`)
@@ -693,34 +690,20 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   `tubeMapLayout`, so `walks` and `facet` under `tubemap` and `tubemapref` are
   the host's keys there, and the resolver names neither
 
-### Rows, facets and genes
+### Facets and genes
 
-- **`rows`** follows ADR-257
-  - `kept` lists samples or `sample#haplotype`s in the order the rows take, and
-    `lifted` among them stands in its place for the lifted walks' haplotypes
-  - `sort` takes `shared`
-  - `show` draws walk rows as a panel under a node layout. Under the `walkrows`
-    and `samplerows` modes the rows are the drawing
-  - `ribbons` and `blocks` are the rows' own parts
-- **A figure draws the strip `rows.show` asks for** under a layout that draws
-  nodes: `figureSvg` reads the rows off the graph, kept and ordered as
-  `rows.kept` and `rows.sort` say (walkStrip `specWalkStrip`)
-  - A host hands the rows its pane shows as `walkStrip`, and a figure drawn at a
-    host's `view` draws only the strip the host hands, since it draws that pane
 - **`facet`** splits by `walk` or `sample` under a node layout, once two or more
   walks are lifted: each panel is one walk lifted over the one layout
-  - Under a row layout it sections walk rows by a sample table column, which a
-    host draws
-  - Core's figure, where it draws nodes, draws one drawing for a column and
-    names it `needs-walk-rows`
+  - Under a tube map a host splits it by a sample table column. Core's figure,
+    where it draws nodes, draws one drawing for a column and names it
+    `needs-tube-map`
   - `haplotype` is no facet
 - **`facet.columns`** is the graph's, as `facet_wrap(ncol =)`. By `sample` the
   panels are a row per sample and a column per haplotype, whatever it states
 - **Genes a figure draws** are those `genes.data.names` lists, or all where the
   key is unset, and none under an empty list or `genes.show: false`, in
   figureSvg and figureData alike (figureScene's shownGenes)
-  - The list narrows the graph's pins and exon outlines and the gene boxes on
-    the reference walk row together
+  - The list narrows the graph's pins and exon outlines together
 - **`genes.encoding.color`** colours a gene's stretch of node, never the node: a
   node carries several genes and a gene several nodes, so no node field could
   say it
@@ -772,8 +755,8 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
   it draws without
 - **A host's pane draws** `hover`, `extent`, `heightMode`, `growMaxHeight`,
   `strip.show`, `labels.repeats.show` (GGV's names over repeats, off unless
-  stated as GGV's are), `repeats.data.track` and `repeats.key`: a figure has no
-  pointer, no scroll, no pane to fit and no linear view
+  stated as GGV's are), `repeats.data.track`: a figure has no pointer, no
+  scroll, no pane to fit and no linear view
 - **A host's adapter or the CLI reads** the keys of `data` and `genes.data` that
   say where a source is and how much of it to read, before core is handed a
   graph
@@ -795,7 +778,6 @@ values; a ruling here says why a key is spelled as it is, or what is drawn.
     (`GRAPH_DEFAULTS`)
   - A field the reader refuses with a reason, as `lifted` outside opacity, is in
     no channel's table
-  - `walkrows` is drawn as core's row layout
 - **`frame: 'view'`** is a value core draws, at the view transform a host passes
   beside the spec. Without one a figure fits the cut and names it `needs-view`
 

@@ -1,21 +1,5 @@
-import {
-  departureKind as walksDepartureKind,
-  placementChoice as walksPlacementChoice,
-} from '@gmod/gfa-tabix'
+import { departureKind as walksDepartureKind } from '@gmod/gfa-tabix'
 
-import { serializeEl } from '../el'
-import {
-  GAP_PX as WALK_GAP_PX,
-  MISSING_INK,
-  MISSING_PX,
-  OUTSIDE_CUT as WALK_OUTSIDE_CUT,
-  OWN_GAP,
-  walkRowReadout,
-  walkRowsKey,
-  walkRowsTree,
-} from '../layout/walkRowDraw'
-import { walkRowRuns, walkRowsOf } from '../layout/walkRowRuns'
-import { walkRows } from '../layout/walkRows'
 import { loadGraph } from '../pipeline'
 import { drawnSpec } from '../renderer/specFixtures.fixture'
 import { walkLift } from '../walkHighlight'
@@ -26,10 +10,7 @@ import {
   departureKind,
   departureTable,
   departureOwnText,
-  departureText,
   gapParts,
-  placementChoice,
-  bpText,
 } from './departures'
 import { gfaGraph, gfaTables } from './gfaTables'
 import { graphFromTables, graphTablesGFA } from './graphTables'
@@ -99,21 +80,6 @@ function twoFragments(
   }
 }
 
-// The rows of the Graph the tables load to, which the tables' own runs equal
-function gapOf(tables: GraphTables, region = { start: 0, end: 5000 }) {
-  const graph = loadGraph(tables, 'cut', { referencePath: REFERENCE })
-  const rows = walkRows(graph, region)!
-  expect(
-    walkRowsOf(walkRowRuns(tables, region, { referencePath: REFERENCE })!),
-  ).toEqual(rows)
-  const row = rows.rows[0]!
-  const gaps = row.runs.filter(r => r.gap)
-  return { rows, row, gaps, gap: gaps[0]! }
-}
-
-const parts = (tables: GraphTables) =>
-  gapOf(tables).gaps.map(({ bp, cause }) => [bp, cause])
-
 test('a departure table reads back the departures it was built of', () => {
   const list = [
     departure(),
@@ -139,7 +105,7 @@ test('a departure reads where its held steps break, and nothing where they run u
   expect(departureAt(table, 1).breakAt).toBe(2)
 })
 
-test("departureKind and placementChoice say what graph-walks' do", () => {
+test("departureKind says what graph-walks' does", () => {
   const ends = [
     { leavePos: 2000, rejoinPos: 3000 },
     { leavePos: 3000, rejoinPos: 2000 },
@@ -157,79 +123,6 @@ test("departureKind and placementChoice say what graph-walks' do", () => {
   for (const d of ends) {
     expect(departureKind(d)).toBe(walksDepartureKind(d))
   }
-  for (const [leavePasses, rejoinPasses] of [
-    [1, 1],
-    [2, 1],
-    [1, 4],
-  ] as const) {
-    const d = departure({ leavePasses, rejoinPasses })
-    expect(placementChoice(d)).toBe(walksPlacementChoice(d))
-  }
-  expect(placementChoice(departure({ rejoinPasses: 2 }))).toBe(true)
-})
-
-test('a departure in a walk file that counts nodes the reference passes twice states its bp off the reference path, not as its own', () => {
-  const d = departure({
-    leavePos: 160_620_000,
-    rejoinPos: 160_674_000,
-    ownBp: 120_000,
-  })
-  expect(departureText(d, 'GRCh38', 0)).toBe(
-    'no step on GRCh38 across 54 kb · 120 kb of its own',
-  )
-  expect(departureText(d, 'GRCh38', 2)).toBe(
-    "no step on GRCh38 across 54 kb · 120 kb off GRCh38's path",
-  )
-})
-
-test('a departure in words states its stretch, ends and own bp, and makes no call', () => {
-  const texts = [
-    departureText(
-      departure({
-        leavePos: 160_620_000,
-        rejoinPos: 160_674_000,
-        ownBp: 120_000,
-      }),
-      'GRCh38',
-      0,
-    ),
-    departureText(
-      departure({ leavePos: 3000, rejoinPos: 2000, ownBp: 0 }),
-      'GRCh38',
-      0,
-    ),
-    departureText(
-      departure({ rejoinReversed: true, missingBp: 400, rejoinPasses: 2 }),
-      undefined,
-      0,
-    ),
-    departureText(departure({ rejoinPos: 2000, ownBp: 300 }), 'GRCh38', 0),
-  ]
-  expect(texts).toEqual([
-    'no step on GRCh38 across 54 kb · 120 kb of its own',
-    'rejoins GRCh38 1.0 kb back',
-    'rejoins the reference on the other strand, 1.0 kb away · 1.0 kb of its own, 400 bp of it left out of graph · placement choice',
-    'between adjacent steps on GRCh38 · 300 bp of its own',
-  ])
-  for (const text of texts) {
-    expect(text).not.toMatch(/delet|insert/)
-  }
-})
-
-// The same 109,415 bp read "109 kb" at H-8p23 and "110 kb" at R1M-06 of the
-// HPRC v2.1 audit, rounded by two rules
-test('bp read the same wherever a row states them', () => {
-  expect(
-    [999, 1000, 9_940, 109_415, 994_999, 5_631_835, 17_232_000].map(bpText),
-  ).toEqual([
-    '999 bp',
-    '1.0 kb',
-    '9.9 kb',
-    '109 kb',
-    '995 kb',
-    '5632 kb',
-    '17.2 Mb',
-  ])
 })
 
 test("a walk-file cut's departures and trimmed bp stay off the GFA it writes", () => {
@@ -260,119 +153,7 @@ test('W-line tags are no reason to read a GFA as text', () => {
   expect(graphFromTables(tables, 'cut')).toStrictEqual(gfaGraph(text, 'cut'))
 })
 
-test('a gap across W lines is the bp the departure says the graph lacks', () => {
-  const { row, gap, rows } = gapOf(
-    twoFragments([departure({ missingBp: 1000 })]),
-  )
-  expect(gap).toMatchObject({ bp: 1000, cause: 'missing' })
-  expect(walkRowReadout(row, rows.reference)).toBe(
-    '5.0 kb, of which 1.0 kb left out of graph',
-  )
-  expect(
-    walkRowsKey(rows, { referenceName: 'GRCh38' }).map(e => e.label),
-  ).toContain('left out of graph')
-  expect(row.departures).toEqual([departure({ missingBp: 1000 })])
-})
-
-// HG002 leaves at 2000 for chr1:20.3 Mb and comes back from there at 3000,
-// where a record says it rejoins; the bp away draw at most one width, and no
-// place is named, since the rejoin is where the walk lands, not where it was
-test('a gap away from the window states its bp and no place', () => {
-  const away = (rejoinPos: number) => [
-    departure({ ownBp: 0, rejoinPos }),
-    departure({ hapStart: 2900, ownBp: 100, leavePos: rejoinPos + 900 }),
-  ]
-  const { row, gap, rows } = gapOf(twoFragments(away(20_316_160)))
-  expect(gap).toMatchObject({ bp: 75, heldBp: 1000, cause: 'away' })
-  expect(walkRowReadout(row, rows.reference)).toBe(
-    '5.0 kb of its contig, of which 1.0 kb away from the window',
-  )
-  const late = gapOf(
-    twoFragments([departure({ hapStart: 2600, ownBp: 400, leavePos: 9000 })]),
-  )
-  expect(walkRowReadout(late.row, late.rows.reference)).toBe(
-    '5.0 kb of its contig, of which 1.0 kb not drawn or left out of graph',
-  )
-})
-
-// The cut read one record across the gap and not the stretch beyond it, so
-// another W line could lie there
-test('bp left out of graph are a lower bound where the departures read do not run end to end across the gap', () => {
-  const { row, rows } = gapOf(
-    twoFragments([departure({ ownBp: 600, missingBp: 600, rejoinPos: 2600 })]),
-  )
-  expect(walkRowReadout(row, rows.reference)).toBe(
-    '5.0 kb of its contig, of which at least 600 bp left out of graph, 400 bp not drawn or left out of graph',
-  )
-})
-
-// On chr22 at 12 Mb, a haplotype runs on past what the cut keeps, then its
-// W line ends: the bp it ran on are away from the window, the rest the graph
-// lacks. The gap is one trip out of the window, one break, and the text says
-// what it holds
-test('a gap past a trimmed walk is one break, its text splitting what the graph lacks from what lies away from the window', () => {
-  const tables = twoFragments([departure({ missingBp: 600 })], { after: 400 })
-  expect(parts(tables)).toEqual([[75, 'away']])
-  const { row, rows } = gapOf(tables)
-  expect(walkRowReadout(row, rows.reference)).toBe(
-    '5.0 kb of its contig, of which 600 bp left out of graph, 400 bp away from the window',
-  )
-  const { gaps } = gapOf(
-    twoFragments([departure({ ownBp: 0, rejoinPos: 9000 })], { after: 300 }),
-  )
-  expect(gaps.map(({ bp, heldBp, cause }) => [bp, heldBp, cause])).toEqual([
-    [75, 1000, 'away'],
-  ])
-})
-
-test('the key gives one entry to each way a gap draws', () => {
-  const { rows } = gapOf(
-    twoFragments([departure({ missingBp: 600 })], { before: 200 }),
-  )
-  const gaps = walkRowsKey(rows, { referenceName: 'GRCh38' }).filter(
-    e => e.swatch.kind === 'gap',
-  )
-  expect(gaps.map(e => [e.label, e.swatch])).toEqual([
-    ['left out of graph', { kind: 'gap', fill: MISSING_INK, px: MISSING_PX }],
-    [
-      'away from the window',
-      { kind: 'gap', fill: WALK_OUTSIDE_CUT, px: WALK_GAP_PX },
-    ],
-    ['own sequence not drawn', { kind: 'gap', fill: OWN_GAP, px: WALK_GAP_PX }],
-  ])
-})
-
-test('a tree drawn over canvas bars still names what its gaps leave out', () => {
-  const { rows } = gapOf(twoFragments([departure({ missingBp: 1000 })]))
-  const frame = {
-    scaleX: 0.1,
-    scaleY: 1,
-    translateX: 0,
-    translateY: 20,
-    width: 800,
-    height: 400,
-  }
-  const svg = serializeEl(walkRowsTree(rows, { ...frame, bars: false }))
-  expect(svg).not.toContain('<rect')
-  expect(svg).toContain('5.0 kb, of which 1.0 kb left out of graph')
-  expect(serializeEl(walkRowsTree(rows, frame))).toContain('<rect')
-})
-
-// records.GRCh38.gfa in graph-walks' test data: between two W lines a third
-// holds 700 bp on a node with no step on the reference
-test("own sequence the cut did not read is the rest of the departure's own bp", () => {
-  const tables = twoFragments([departure({ missingBp: 400 })])
-  expect(parts(tables)).toEqual([
-    [400, 'missing'],
-    [600, 'own'],
-  ])
-  const { row, rows } = gapOf(tables)
-  expect(walkRowReadout(row, rows.reference)).toBe(
-    '5.0 kb, of which 400 bp left out of graph, 600 bp own sequence not drawn',
-  )
-})
-
-test('a departure inside a piece neither explains a gap nor lists beside the row', () => {
+test('a departure inside a piece explains no gap', () => {
   const inside = departure({
     hapStart: 1000,
     ownBp: 0,
@@ -380,70 +161,9 @@ test('a departure inside a piece neither explains a gap nor lists beside the row
     rejoinPos: 1000,
     rejoinReversed: true,
   })
-  const { row, gap } = gapOf(twoFragments([inside]))
-  expect(gap.cause).toBe('away')
-  expect(row.departures).toBeUndefined()
   expect(
     gapParts(2000, 3000, {}, [inside, departure({ missingBp: 1000 })]),
   ).toEqual([{ bp: 1000, cause: 'missing' }])
-})
-
-test('a row with a departure the writer placed says so in its hover, the key adding nothing', () => {
-  const placed = twoFragments([departure({ missingBp: 1000, leavePasses: 2 })])
-  const { row, rows } = gapOf(placed)
-  expect(row.placementChoice).toBe(true)
-  expect(walkRowReadout(row, rows.reference)).toBe(
-    '5.0 kb, of which 1.0 kb left out of graph · placement choice',
-  )
-  expect(
-    walkRowsKey(rows, { referenceName: 'GRCh38' }).find(e => e.note),
-  ).toBeUndefined()
-  expect(
-    gapOf(twoFragments([departure({ missingBp: 1000 })])).row.placementChoice,
-  ).toBeUndefined()
-})
-
-test('a contig stored back to front reads in stored order, meeting the parts of a gap as they lie on it', () => {
-  const tables = gfaTables(
-    gfa(
-      'H\tVN:Z:1.1',
-      S(1, 2, 3, 4, 5, 6, 7),
-      L([1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]),
-      W(REFERENCE, 0, 7000, '>1>2>3>4>5>6>7'),
-      W('HG002#1#chr1', 0, 3000, '<7<6<5'),
-      W('HG002#1#chr1', 4000, 7000, '<3<2<1'),
-    ),
-  )
-  const graph = loadGraph(
-    {
-      ...tables,
-      walks: {
-        ...tables.walks,
-        trimmedAfter: Float64Array.of(0, 400, 0),
-      },
-      departures: departureTable([
-        departure({
-          hapStart: 3000,
-          missingBp: 600,
-          leavePos: 4000,
-          leaveReversed: true,
-          rejoinPos: 3000,
-          rejoinReversed: true,
-        }),
-      ]),
-    },
-    'cut',
-    { referencePath: REFERENCE },
-  )
-  const row = walkRows(graph, { start: 1000, end: 6000 })!.rows[0]!
-  expect(row.axis).toMatchObject({ contig: 'chr1', start: 1000 })
-  expect(row.axis).not.toHaveProperty('reversed')
-  expect(row.runs.filter(r => !r.gap).every(r => r.reversed)).toBe(true)
-  expect(
-    row.runs
-      .filter(r => r.gap)
-      .map(r => [r.heldBp ?? r.bp, r.cause, r.missingBp]),
-  ).toEqual([[1000, 'away', 600]])
 })
 
 test('a lifted walk states the bp its departures say the graph lacks, and its bp off the reference as its own only where the walk file counts no node the reference passes twice', () => {
@@ -470,29 +190,6 @@ test('a lifted walk states the bp its departures say the graph lacks, and its bp
     ", 300 bp left out of graph, 300 bp off GRCh38#0's path and not drawn, 400 bp out of view",
   )
   expect(keyOf(Number.NaN)).toBe(keyOf(2))
-})
-
-// R1M-06 of the HPRC v2.1 audit: of HG01123#1's 716 kb between two pieces,
-// 537,765 bp lie on two W lines away from the window and 178,161 bp between W
-// lines, as its departures state; the cut reads no departure across the first,
-// so it cannot tell them from bp left out
-test('a gap no departure read across is drawn away from the window, its text saying its bp are not drawn or left out of graph', () => {
-  const { row, gap, rows } = gapOf(twoFragments([], { after: 400 }))
-  expect(gap).toEqual({
-    start: 2000,
-    bp: 75,
-    onReference: false,
-    gap: true,
-    cause: 'away',
-    atLeast: true,
-    heldBp: 1000,
-  })
-  expect(walkRowReadout(row, rows.reference)).toBe(
-    '5.0 kb of its contig, of which 1.0 kb not drawn or left out of graph',
-  )
-  expect(
-    walkRowsKey(rows, { referenceName: 'GRCh38' }).map(e => e.label),
-  ).toContain('away from the window')
 })
 
 // HG002 and HG003 leave the reference after node 2 for node 6 and rejoin at
@@ -658,24 +355,6 @@ test("a departure's broken own steps take the links either side of the break, no
   ])
 })
 
-test('a bp count takes its unit from its rounded value', () => {
-  expect([999, 1000, 1450, 9949, 9950, 9999, 10_000].map(bpText)).toEqual([
-    '999 bp',
-    '1.0 kb',
-    '1.5 kb',
-    '9.9 kb',
-    '10 kb',
-    '10 kb',
-    '10 kb',
-  ])
-  expect([5_632_000, 9_999_499, 9_999_500, 10_000_000].map(bpText)).toEqual([
-    '5632 kb',
-    '9999 kb',
-    '10.0 Mb',
-    '10.0 Mb',
-  ])
-})
-
 test('a departure at a gap in the assembly gives how many N it holds, then what else the graph lacks there and what is known', () => {
   const at = (ownBp: number, missingBp: number) =>
     departureOwnText({ ownBp, missingBp, nBp: 100 }, 'mm39', 0)
@@ -700,30 +379,4 @@ test('a stretch of a walk that holds N is a gap in the assembly and not sequence
     ])
   expect(at()).toEqual([{ bp: 122, cause: 'missing' }])
   expect(at(100)).toEqual([{ bp: 122, cause: 'assembly' }])
-})
-
-test('a row across a gap in the assembly says so in its readout and key, and gives no length against the reference', () => {
-  const { row, gap, rows } = gapOf(
-    twoFragments([departure({ missingBp: 1000, nBp: 100 })]),
-  )
-  expect(gap).toMatchObject({ bp: 1000, cause: 'assembly' })
-  const reference = { ...rows.reference, bp: 9000, windowBp: 9000 }
-  expect(walkRowReadout(row, reference)).toBe(
-    '5.0 kb, of which 1.0 kb at a gap in the assembly',
-  )
-  const labels = walkRowsKey(rows, { referenceName: 'GRCh38' }).map(
-    e => e.label,
-  )
-  expect(labels).toContain('at a gap in the assembly')
-  expect(labels).not.toContain('left out of graph')
-})
-
-test('a stretch that is part gap in the assembly and part known sequence gives each in the readout', () => {
-  const { row, rows } = gapOf(
-    twoFragments([departure({ missingBp: 400, nBp: 100 })]),
-  )
-  expect(walkRowReadout(row, rows.reference)).toMatch(
-    /400 bp at a gap in the assembly/,
-  )
-  expect(walkRowReadout(row, rows.reference)).not.toMatch(/left out of graph/)
 })

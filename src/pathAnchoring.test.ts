@@ -5,7 +5,6 @@ import { gfaGraph } from './gfa/gfaTables'
 import { resolveGraphSpec, resolvedSpecOf } from './grammar/resolve.ts'
 import { trimToWindow } from './layout/trimToWindow.ts'
 import { tubeMapTracks } from './layout/tubeMapLayout.ts'
-import { walkRows } from './layout/walkRows'
 import {
   anchorFromPaths,
   anchorGraph,
@@ -375,10 +374,6 @@ test("a graph anchored on a path other than its first counts that path's own nod
     loadGraph(gfa('H\tVN:Z:1.1\trv:Z:*'), 'g', { referencePath: 'B' })
       .revisited,
   ).toBeNaN()
-  expect(walkRows(onB)?.reference).toMatchObject({
-    name: 'B#0#chr1',
-    revisited: 1,
-  })
 })
 
 test("a graph anchored by tags on a walk that is not its first counts the first's own once anchored on it", () => {
@@ -433,10 +428,6 @@ describe.each([
       ['a+', 'b+', 'c+'],
       ['a+', '-b+', 'c+'],
     ])
-  })
-
-  test('a walk row counts the inverted bp', () => {
-    expect(walkRows(graph)?.rows.map(row => row.reversedBp)).toEqual([200])
   })
 
   test('a lift names the reference and takes the walk its own links', () => {
@@ -524,7 +515,7 @@ describe('a record that reads its contig from its end', () => {
 
 // Not yet so: every reader that groups records by pathOrigin(...).name files
 // both under hg#1#ctg, the name less any range
-test.fails('two P lines that differ only in a range their steps do not span are two walks, each with its row and its lift', () => {
+test.fails('two P lines that differ only in a range their steps do not span are two walks, each with its lift', () => {
   const twoRecords = loadGraph(
     [
       'S\ta\t*\tLN:i:100',
@@ -546,7 +537,6 @@ test.fails('two P lines that differ only in a range their steps do not span are 
   expect(names.map(name => twoRecords.pathVisits?.pathIndex(name))).toEqual([
     1, 2,
   ])
-  expect(walkRows(twoRecords)?.rows.map(row => row.name)).toEqual(names)
   expect(
     resolveGraphSpec(
       { walks: names.map(name => ({ name })) },

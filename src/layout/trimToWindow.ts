@@ -6,8 +6,7 @@ import { stepVisits } from '../stepVisits'
 import type { PathVisits } from '../pathVisits'
 import type { Graph, GraphPath } from '../types'
 
-// A cut reaches past its window by the track's context, which is what lets
-// walk rows see where a walk ends. A tube map is a picture of the window, so
+// A cut reaches past its window by the track's context. A tube map is a picture of the window, so
 // it draws each walk only from its first reference node overlapping the
 // window to its last, and the nodes and links those stretches use.
 //

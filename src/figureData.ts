@@ -44,7 +44,6 @@ import {
 import { transformedGraph, withSwaps } from './graphTransform'
 import { HALO_FACTOR, HALO_OPACITY, TICK_PX, TICK_WIDTH } from './halo'
 import { exonOutlinePieces, geneLeader, layoutLabels } from './labelLayout'
-import { rowInkAlong, rowInkOf } from './layout/rowInks'
 import { layoutEngine } from './layoutEngines'
 import { LAYOUT_MODES, layoutModeByValue } from './layoutModes'
 import { NO_FOLD, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
@@ -86,7 +85,6 @@ import type { FoldedWalks } from './foldedWalks'
 import type { ExonStretch } from './genes/exonOutline'
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphKeySection } from './graphKey'
-import type { RowInk } from './layout/rowInks'
 import type { Fold } from './levelOfDetail'
 import type { NodeTable } from './nodeTable'
 import type {
@@ -1593,89 +1591,6 @@ export function figureData(
   }
 }
 
-type KeyColumns = Pick<
-  Columns<KeyRow>,
-  'name' | 'stops' | 'field' | 'contig' | 'start' | 'end'
-> &
-  Partial<Pick<Columns<KeyRow>, 'ownLengths'>>
-
-interface WalkRowColumns {
-  name: string[]
-  bp: number[]
-  contig: (string | null)[]
-  contigStart: (number | null)[]
-}
-
-// For a host that tiles walk rows itself: the key row naming each walk row's
-// walk, or null, and each tile's colour `offset` bp along its row's bar, as
-// walk rows draw it (layout/rowInks.ts), null on a row no lifted walk inks.
-// `passRuns` are the figure's passRuns with `key` the key row of their walk
-export function walkRowInks(
-  keys: KeyColumns,
-  rows: WalkRowColumns,
-  tiles: { row: number[]; offset: number[] },
-  passRuns?: { key: number[]; start: number[]; end: number[]; color: string[] },
-  breaks?: { row: number[]; at: number[]; bp: number[]; drawn: number[] },
-) {
-  const inks = keys.name.map((walk, k): RowInk => {
-    const contig = keys.contig[k]
-    const start = keys.start[k]
-    const end = keys.end[k]
-    const passes = (passRuns?.key ?? []).flatMap((key, i) =>
-      key === k && keys.ownLengths?.[k] !== false
-        ? [
-            {
-              start: passRuns!.start[i]!,
-              end: passRuns!.end[i]!,
-              color: passRuns!.color[i]!,
-            },
-          ]
-        : [],
-    )
-    return {
-      walk,
-      stops: keys.stops[k]!.split(','),
-      range:
-        contig != null && start != null && end != null
-          ? { contig, start, end }
-          : undefined,
-      ...(passes.length ? { passes } : {}),
-    }
-  })
-  const named = rows.name.map(name => rowInkOf({ name }, inks))
-  const inkAt = named.map((ink, r) => {
-    const contig = rows.contig[r]
-    const start = rows.contigStart[r]
-    const along = {
-      breaks: (breaks?.row ?? []).flatMap((row, b) =>
-        row === r
-          ? [
-              {
-                at: breaks!.at[b]!,
-                bp: breaks!.bp[b]!,
-                drawn: breaks!.drawn[b]!,
-              },
-            ]
-          : [],
-      ),
-    }
-    return ink && keys.field[inks.indexOf(ink)] !== 'position'
-      ? rowInkAlong(ink, {
-          bp: rows.bp[r]!,
-          along,
-          axis:
-            contig != null && start != null
-              ? { contig, start, ...along }
-              : undefined,
-        })
-      : undefined
-  })
-  return {
-    key: named.map(ink => (ink ? inks.indexOf(ink) : null)),
-    color: tiles.row.map((r, t) => inkAt[r]?.(tiles.offset[t]!) ?? null),
-  }
-}
-
 const FIGURE_LAYOUTS: string[] = LAYOUT_MODES.filter(m => m.drawsNodes).map(
   m => m.value,
 )
@@ -1692,8 +1607,7 @@ function checkLayout(mode: string) {
  * The graph and the layout a graph spec asks for, from GFA text or a region
  * read from a walk file, its `transform` run before layout, to pass to
  * `figureSvg` or `figureData`, and as `whole` the graph before its
- * `transform`, whose walks `figureSvg` measures walk rows on. It throws an error
- * for a spec the grammar does not read and a `layout.mode` that draws no nodes
+ * `transform`. It throws an error for a spec the grammar does not read and a `layout.mode` that draws no nodes
  *
  * A graph laid out as a spec asks: anchored on data.reference's path, its
  * transform's steps run on it, then laid out by its layout mode, or by the

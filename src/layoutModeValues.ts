@@ -2,7 +2,6 @@
 export const LAYOUT_MODE_VALUES = [
   'anchored',
   'samplerows',
-  'walkrows',
   'ordered',
   'tubemap',
   'tubemapref',
@@ -10,5 +9,3 @@ export const LAYOUT_MODE_VALUES = [
 ] as const
 
 export type LayoutModeValue = (typeof LAYOUT_MODE_VALUES)[number]
-
-export const ROWS_MODE: LayoutModeValue = 'walkrows'

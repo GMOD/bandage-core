@@ -11,7 +11,7 @@ export const REFERENCE_RAMP_MAX_HUE = 300
 export const REFERENCE_RAMP_SATURATION = 0.7
 export const REFERENCE_RAMP_LIGHTNESS = 0.5
 
-export function rampHueCss(hue: number) {
+function rampHueCss(hue: number) {
   return `hsl(${hue}, ${REFERENCE_RAMP_SATURATION * 100}%, ${REFERENCE_RAMP_LIGHTNESS * 100}%)`
 }
 
@@ -23,9 +23,6 @@ export function rampHueAt(frac: number) {
 export function rampHue(bp: number, domain: { start: number; end: number }) {
   return rampHueAt((bp - domain.start) / (domain.end - domain.start))
 }
-
-// hue degrees one gradient stop spans, since SVG interpolates stops in RGB
-const HUE_STOP_DEG = 30
 
 // The most hue one flat piece of a drawn reference span covers, so every
 // point of it is within half this of its own position's hue
@@ -48,23 +45,6 @@ export function rampPieces(
       (start + (bp * (i + 0.5)) / count - domain.start) /
       (domain.end - domain.start),
   }))
-}
-
-// The hues a gradient across `bp` of reference paints, evenly spaced along it
-// and walked from `to`'s end when reversed. One hue means the span reads flat.
-export function rampStops(
-  { start, bp, reversed }: { start: number; bp: number; reversed?: boolean },
-  domain: { start: number; end: number },
-) {
-  const low = rampHue(start, domain)
-  const high = rampHue(start + bp, domain)
-  if (high - low < 1) {
-    return [(low + high) / 2]
-  }
-  const n = Math.ceil((high - low) / HUE_STOP_DEG)
-  return Array.from({ length: n + 1 }, (_, i) =>
-    rampHue(start + (bp * (reversed ? n - i : i)) / n, domain),
-  )
 }
 
 export const RAMP_GRADIENT_STOPS = Array.from({ length: 7 }, (_, i) => ({

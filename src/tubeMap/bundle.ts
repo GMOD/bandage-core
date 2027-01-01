@@ -1,6 +1,6 @@
 import { pathSteps } from '../layout/tubeMapLayout'
-import { referenceWalkName } from '../layout/walkRows'
 import { pathOrigin, pathWalk } from '../pathAnchoring'
+import { referenceWalkName } from '../referenceWalk'
 import { compareIds } from '../util/canonicalOrder'
 import { pushTo } from '../util/groups'
 

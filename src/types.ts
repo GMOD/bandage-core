@@ -488,7 +488,7 @@ export interface LayoutResult {
   // without the other.
   pixelRows?: boolean
   // How far a drawing reaches past its nodes, when an overlay draws ink the
-  // renderer has no node for (walk rows, the tube map). The fit and the pane
+  // renderer has no node for (the tube map). The fit and the pane
   // height take the wider of this and the nodes.
   extent?: { minX?: number; minY?: number; maxX?: number; maxY?: number }
   // What the fit frames in place of every node, where some reach off toward a

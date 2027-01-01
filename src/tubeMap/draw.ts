@@ -9,8 +9,8 @@ import {
 import { isOffReference } from '../anchoredNodes'
 import { cssAbgr } from '../grammar/scale'
 import { formatBpSpan } from '../graphLabels'
-import { referenceWalkName } from '../layout/walkRows'
 import { pathOrigin } from '../pathAnchoring'
+import { referenceWalkName } from '../referenceWalk'
 import {
   NOT_LOADED_CSS,
   abgrAlpha,

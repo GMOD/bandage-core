@@ -1363,7 +1363,7 @@ describe('arrowhead placement', () => {
     expect(head.angle).toBeCloseTo(Math.PI / 2, 6)
   })
 
-  // a run of 1 bp nodes on a walk row drew a head at every joint
+  // a run of 1 bp nodes drew a head at every joint
   test('a joint drops its head when the node it leaves cannot hold it', () => {
     const joint = (fromLength: number) =>
       headOf(

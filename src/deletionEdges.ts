@@ -409,8 +409,7 @@ function switchesCopy(
 // endpoint is upstream comes from the coordinates, since a file may state a
 // link from either strand; whether it skips what lies between comes from its
 // sides at those visits. Where the walks state each step's pass, a link a walk
-// crosses is measured between the passes its two steps take, as the walk rows
-// place them; one no walk crosses, and every link of a source that states no
+// crosses is measured between the passes its two steps take; one no walk crosses, and every link of a source that states no
 // pass, between any visits. A segment cut back to a window is measured in
 // full: its cut end is no gap.
 function backboneLinks(cut: SkipGraph) {

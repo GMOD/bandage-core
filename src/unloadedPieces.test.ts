@@ -1,10 +1,8 @@
 import { WalkFile } from '@gmod/gfa-tabix'
-import { hollowKeyText } from '@gmod/gfa-tabix/text'
 
 import { isOffReference } from './anchoredNodes'
 import { bubbleLabel } from './bubbles/bubbleLabel'
 import { graphBubbles } from './bubbles/superbubbles'
-import { serializeEl } from './el'
 import { figureSvg } from './figure'
 import { departureTable } from './gfa/departures'
 import { graphFromTables, graphTablesGFA } from './gfa/graphTables'
@@ -14,23 +12,6 @@ import { placeholderHoverText } from './hoverText'
 import { ROW_HEIGHT_PX } from './layout/rowSpacing'
 import { sampleRowLayout } from './layout/sampleRowLayout'
 import { tubeMapLayout } from './layout/tubeMapLayout'
-import {
-  OFF_REFERENCE,
-  coalesceRuns,
-  runPaint,
-  walkRowReadout,
-  walkRowsKey,
-  walkRowsTree,
-} from './layout/walkRowDraw'
-import { walkRowLayoutOf } from './layout/walkRowLayout'
-import {
-  rowsNeedingRoutes,
-  sharedRowOrder,
-  walkRowBlocks,
-  walkRowLinks,
-} from './layout/walkRowLinks'
-import { walkRowRuns, walkRowsOf } from './layout/walkRowRuns'
-import { walkRows } from './layout/walkRows'
 import { layoutModeByValue } from './layoutModes'
 import { LABEL_CHAR_PX } from './overlayLabels'
 import { loadGraph } from './pipeline'
@@ -39,7 +20,6 @@ import {
   NOT_LOADED_COLOR,
   NOT_LOADED_CSS,
   NOT_LOADED_FILL_COLOR,
-  NOT_LOADED_FILL_CSS,
   REFERENCE_RAMP_ALT_CSS,
   abgrHex,
 } from './renderer/colorBits'
@@ -54,13 +34,12 @@ import { walkKey } from './walkKey'
 
 import type { GraphTables } from './gfa/graphTables'
 import type { GraphSpec } from './grammar/spec'
-import type { WalkRow, WalkRows, WalkRun } from './layout/walkRows'
 import type { TubeMapContext } from './tubeMap/draw'
 import type { Graph } from './types'
 import type { HollowStatus } from '@gmod/gfa-tabix'
 
 // Walk format 8 files built by test_data/walks8/build.sh, every piece
-// abridged, cut by graph-walks 7 as the plugin cuts a walk-rows window: with
+// abridged, cut by graph-walks 7 as the plugin cuts a window: with
 // nothing loaded, or with `loaded` every piece read in full
 async function cut(
   name: string,
@@ -81,207 +60,12 @@ async function cut(
     ? graph.tables(kept, fragments, departures, gaps)
     : graph.tables(kept, fragments, departures)
   const region = { start, end }
-  const rows = walkRowsOf(walkRowRuns(tables, region)!)
   return {
     tables,
     region,
-    rows,
     placeholders,
-    row: (label: string) => rows.rows.find(r => r.label === label)!,
   }
 }
-
-const runText = (run: WalkRun) =>
-  run.gap
-    ? `gap${run.bp}`
-    : run.onReference
-      ? `R${run.reversed ? '<' : ''}${run.bp}@${run.referenceStart}`
-      : `${run.unloaded ? '?' : 'o'}${run.bp}`
-
-const runsText = (row: WalkRow) => row.runs.map(runText).join(' ')
-
-// A row as the loaded cut must give it too: its runs with those off the
-// reference as their bp alone, a run not loaded and the loaded steps beside
-// it as one, and everything else it states but what loading changes
-const loadedShape = (row: WalkRow) => ({
-  ...row,
-  offReferenceBp: row.offReferenceBp + (row.unloadedBp ?? 0),
-  unloadedBp: undefined,
-  abridgedSteps: undefined,
-  runs: runsText(row)
-    .replaceAll('?', 'o')
-    .replaceAll(
-      /o\d+(?: o\d+)+/g,
-      run =>
-        `o${run
-          .split(' ')
-          .reduce((sum, part) => sum + Number(part.slice(1)), 0)}`,
-    ),
-})
-
-// blocks.R.gfa: R walks twelve 10 bp nodes over c:0-120, in two tiles of 60.
-// PARTIAL walks c:60-90, 50 bp off the reference and c:90-120. HAIRPIN walks
-// c:60-100, 7 bp off it and back over c:100-60. MULTI's piece starts at c:60,
-// goes back to c:0-20, on over c:80-90, 3 bp off the reference, c:90-100, back
-// to c:20-30, and ends over c:100-120. JUMP walks c:60-80, 5 bp off the
-// reference and c:110-120.
-test("an unloaded piece's row is the loaded piece's row, its runs off the reference at their bp and not loaded", async () => {
-  for (const [name, contig, start, end] of [
-    ['blocks', 'c', 60, 120],
-    ['blocks', 'c', 80, 110],
-    ['blocks', 'c', 0, 60],
-    ['blocks', 'c', 70, 80],
-    ['interleaved', 'c', 0, 36],
-    ['interleaved', 'c', 6, 12],
-    ['drawnedge', 'chr', 6228, 6233],
-    ['drawnedge', 'chr', 10_500, 13_500],
-  ] as const) {
-    for (const gaps of [false, true]) {
-      const unloaded = await cut(name, contig, start, end, { gaps })
-      const loaded = await cut(name, contig, start, end, {
-        gaps,
-        loaded: true,
-      })
-      expect(unloaded.rows.rows.map(loadedShape)).toEqual(
-        loaded.rows.rows.map(loadedShape),
-      )
-      expect(
-        loaded.rows.rows.some(
-          row =>
-            row.unloadedBp !== undefined ||
-            row.abridgedSteps !== undefined ||
-            row.runs.some(run => run.unloaded),
-        ),
-      ).toBe(false)
-    }
-  }
-})
-
-test('an unloaded piece draws its stretches on the reference where they lie, in their direction, and each run off it at its bp', async () => {
-  const { row } = await cut('blocks', 'c', 60, 120)
-  expect(runsText(row('PARTIAL#1'))).toBe('R30@60 ?50 R30@90')
-  expect(runsText(row('HAIRPIN#1'))).toBe('R40@60 ?7 R<40@60')
-  expect(runsText(row('MULTI#1'))).toBe(
-    'R20@60 R20@0 R10@80 ?3 R10@90 R10@20 R20@100',
-  )
-  expect(row('PARTIAL#1')).toMatchObject({
-    bp: 110,
-    offReferenceBp: 0,
-    unloadedBp: 50,
-    gapBp: 0,
-  })
-  // the bar starts at the left, its first run 30 bp long
-  expect(row('PARTIAL#1').runs[1]).toEqual({
-    start: 30,
-    bp: 50,
-    onReference: false,
-    referenceStart: undefined,
-    unloaded: true,
-  })
-})
-
-test('a row with a run not loaded reads as the loaded row, saying nothing of loading', async () => {
-  const { row, rows } = await cut('blocks', 'c', 80, 110)
-  const loaded = await cut('blocks', 'c', 80, 110, { loaded: true })
-  expect(walkRowReadout(row('PARTIAL#1'), rows.reference)).toBe(
-    '80 bp (+50 bp)',
-  )
-  expect(walkRowReadout(loaded.row('PARTIAL#1'), loaded.rows.reference)).toBe(
-    '80 bp (+50 bp)',
-  )
-  // it jumps from right of the window back to its left, the stretch between
-  // away from the window
-  expect(walkRowReadout(row('LOWFIRST#1'), rows.reference)).toBe(
-    '60 bp of its contig, of which 30 bp away from the window · contig starts inside the window · no more of the contig on R c',
-  )
-  for (const each of rows.rows) {
-    expect(walkRowReadout(each, rows.reference)).not.toMatch(/≈|estimate/)
-    expect(each).not.toHaveProperty('estimated')
-  }
-})
-
-test("a row built from an unloaded piece states the piece's steps, whether or not the window holds one of its runs", async () => {
-  const { row } = await cut('blocks', 'c', 80, 110)
-  expect(row('PARTIAL#1')).toMatchObject({ abridgedSteps: 7, unloadedBp: 50 })
-  expect(row('LOWFIRST#1').abridgedSteps).toBe(6)
-  expect(row('LOWFIRST#1').unloadedBp).toBeUndefined()
-})
-
-// JUMP has no step on c:80-110. With no context the cut holds no step of it,
-// only its departure from 80 to 110; with the default context it holds its
-// steps either side and the 5 bp between
-test('a walk with no step in the window is a row of its departure, loaded or not, and never for being unloaded', async () => {
-  for (const loaded of [false, true]) {
-    const bare = await cut('blocks', 'c', 80, 110, { context: 0, loaded })
-    expect(bare.row('JUMP#1')).toMatchObject({
-      stepless: true,
-      bp: 0,
-      departures: [{ leavePos: 80, rejoinPos: 110, ownBp: 5 }],
-    })
-    expect(bare.row('PARTIAL#1').stepless).toBeUndefined()
-  }
-  const { rows } = await cut('blocks', 'c', 60, 120)
-  expect(rows.rows.some(row => row.stepless)).toBe(false)
-})
-
-test('a run not loaded draws as a loaded run off the path, flat or under the ramp, and the key has no entry for it', async () => {
-  const unloaded = await cut('blocks', 'c', 60, 120)
-  const loaded = await cut('blocks', 'c', 60, 120, { loaded: true })
-  const notLoaded = unloaded.row('PARTIAL#1').runs[1]!
-  const ramp = { start: 60, end: 120 }
-  expect(notLoaded.unloaded).toBe(true)
-  expect(runPaint(notLoaded, undefined)).toEqual({ fill: OFF_REFERENCE })
-  expect(runPaint(notLoaded, ramp)).toEqual({ fill: REFERENCE_RAMP_ALT_CSS })
-  expect(walkRowsKey(unloaded.rows, { referenceName: 'GRCh38' })).toEqual(
-    walkRowsKey(loaded.rows, { referenceName: 'GRCh38' }),
-  )
-  for (const scaleX of [5, 0.05]) {
-    for (const each of [undefined, ramp]) {
-      const drawn = ({ rows }: typeof unloaded) =>
-        serializeEl(
-          walkRowsTree(
-            rows,
-            {
-              scaleX,
-              scaleY: 1,
-              translateX: 0,
-              translateY: 20,
-              width: 800,
-              height: 400,
-            },
-            { ramp: each },
-          ),
-        )
-      expect(drawn(unloaded)).toBe(drawn(loaded))
-    }
-  }
-})
-
-test('under a node layout the walk strip draws a run not loaded hollow, as the graph draws its placeholder, and keys it', async () => {
-  const { rows, row } = await cut('blocks', 'c', 60, 120)
-  const notLoaded = row('PARTIAL#1').runs[1]!
-  expect(runPaint(notLoaded, undefined, true)).toEqual({
-    fill: NOT_LOADED_FILL_CSS,
-    rim: NOT_LOADED_CSS,
-  })
-  const frame = {
-    scaleX: 5,
-    scaleY: 1,
-    translateX: 0,
-    translateY: 20,
-    width: 800,
-    height: 400,
-  }
-  expect(
-    serializeEl(walkRowsTree(rows, frame, { markUnloaded: true })),
-  ).toContain(`fill="${NOT_LOADED_FILL_CSS}" stroke="${NOT_LOADED_CSS}"`)
-  expect(serializeEl(walkRowsTree(rows, frame))).not.toContain(NOT_LOADED_CSS)
-  expect(
-    walkRowsKey(rows, { referenceName: 'GRCh38', markUnloaded: true }).map(
-      entry => entry.label,
-    ),
-  ).toContain(hollowKeyText('app', 'loadable'))
-})
 
 test('a placeholder hovered says whose route it stands in for, and no depth', () => {
   const graph = loadGraph(twinTables(), 'cut')
@@ -310,28 +94,6 @@ test('a placeholder hovered says whose route it stands in for, and no depth', ()
   )
 })
 
-test('a walk-rows figure gives the row names a gutter of their own', async () => {
-  const { tables, region, rows } = await cut('blocks', 'c', 60, 120)
-  const graph = loadGraph(tables, 'cut')
-  const svg = figureSvg(graph, walkRowLayoutOf(graph, rows, region)!, {
-    spec: { width: 900, data: { region: `c:${region.start}-${region.end}` } },
-    walkRows: rows,
-  })
-  const longest = [rows.reference, ...rows.rows].reduce(
-    (most, each) => Math.max(most, each.label.length),
-    0,
-  )
-  const barStarts = [
-    ...svg.matchAll(
-      /data-testid="graph-walk-(?:row|reference)">(?:<title>[^<]*<\/title>)?<rect x="([\d.]+)"/g,
-    ),
-  ].map(match => Number(match[1]))
-  expect(barStarts.length).toBeGreaterThan(0)
-  for (const x of barStarts) {
-    expect(x).toBeGreaterThanOrEqual(12 + longest * LABEL_CHAR_PX)
-  }
-})
-
 test('a row name in a figure sits on a backing of its own, over whatever the drawing runs under it', async () => {
   const { tables, region } = await cut('blocks', 'c', 60, 120)
   const graph = loadGraph(tables, 'cut', { referencePath: 'R#0#c' })
@@ -346,101 +108,6 @@ test('a row name in a figure sits on a backing of its own, over whatever the dra
     ),
   )
   expect(svg).not.toContain('clipPath')
-})
-
-test('runs off the path draw as one, loaded or not, and runs under a pixel merge into the kind most of their bp is', () => {
-  const runs: WalkRun[] = [
-    { start: 0, bp: 2, onReference: true, referenceStart: 100 },
-    { start: 2, bp: 5, onReference: false, unloaded: true },
-    { start: 7, bp: 1, onReference: false },
-  ]
-  const off = { onReference: false, referenceStart: undefined }
-  expect(coalesceRuns(runs, 0.1)).toEqual([{ start: 0, bp: 8, ...off }])
-  expect(coalesceRuns(runs, 1)).toEqual([runs[0], { start: 2, bp: 6, ...off }])
-})
-
-// GRCh38 over three 1 kb nodes. E leaves it after the first for node 3, 500
-// bp of loaded steps off it, then two runs not loaded, of 300 and 200 bp,
-// and rejoins at the third
-test('a run not loaded stays apart from the loaded steps off the reference beside it, and two runs not loaded on end draw as one', () => {
-  const tables: GraphTables = {
-    nodes: {
-      names: ['0', '1', '2', '3', 'E#1#e:1500-1800', 'E#1#e:1800-2000'],
-      lengths: Int32Array.of(1000, 1000, 1000, 500, 300, 200),
-      refs: Int32Array.of(0, 0, 0, -1, 1, 1),
-      starts: Float64Array.of(0, 1000, 2000, 0, 1500, 1800),
-      ranks: Int32Array.of(0, 0, 0, 1, 1, 1),
-      refNames: ['chr1', 'E#1#e'],
-      placeholders: Uint8Array.of(0, 0, 0, 0, 1, 1),
-    },
-    links: {
-      from: new Int32Array(0),
-      to: new Int32Array(0),
-      strands: new Uint8Array(0),
-    },
-    walks: {
-      names: ['GRCh38#0#chr1', 'E#1#e'],
-      starts: new Float64Array(2),
-      ends: Float64Array.of(3000, 3000),
-      offsets: Int32Array.of(0, 3, 8),
-      steps: Int32Array.of(0, 1, 2, 0, 3, 4, 5, 2),
-      reversed: new Uint8Array(8),
-      abridgedSteps: Float64Array.of(NaN, 12),
-    },
-    departures: departureTable(),
-    revisited: 0,
-  }
-  for (const source of [tables, graphFromTables(tables)]) {
-    const e = walkRowsOf(walkRowRuns(source)!).rows[0]!
-    expect(runsText(e)).toBe('R1000@0 o500 ?500 R1000@2000')
-    expect(e).toMatchObject({
-      bp: 3000,
-      offReferenceBp: 500,
-      unloadedBp: 500,
-      abridgedSteps: 12,
-    })
-  }
-})
-
-// drawnedge.R.gfa at chr:4900-6233: H#1 walks the window twice, in two loaded
-// fragments, and the 600 bp of its own between them lie in an abridged piece.
-// It rejoins at 4000, within the window's 1000 bp of context, so the cut
-// attaches them to the gap as one placeholder. The 2 kb before them it spends
-// away from the window draw as a break 90 bp wide.
-test("a placeholder among a gap's attached steps draws as a run not loaded", async () => {
-  const { row } = await cut('drawnedge', 'chr', 4900, 6233, { gaps: true })
-  const h = row('H#1')
-  expect(h.runs.filter(run => run.unloaded)).toEqual([
-    {
-      start: 6090,
-      bp: 600,
-      onReference: false,
-      referenceStart: undefined,
-      unloaded: true,
-    },
-  ])
-  expect(h).toMatchObject({ unloadedBp: 600, abridgedSteps: 9 })
-  const loaded = await cut('drawnedge', 'chr', 4900, 6233, {
-    gaps: true,
-    loaded: true,
-  })
-  expect(loadedShape(h)).toEqual(loadedShape(loaded.row('H#1')))
-})
-
-// The same walk at chr:6228-6233, where H#1 neither leaves nor rejoins on the
-// window or its context: the cut attaches no step, and the 600 bp are a gap
-test('own steps a cut does not attach draw as a gap, loaded or not', async () => {
-  for (const loaded of [false, true]) {
-    const { row } = await cut('drawnedge', 'chr', 6228, 6233, {
-      gaps: true,
-      loaded,
-    })
-    const h = row('H#1')
-    expect(h.runs.some(run => run.unloaded)).toBe(false)
-    expect(h.runs.filter(run => run.cause === 'own')).toEqual([
-      { start: 7060, bp: 600, onReference: false, gap: true, cause: 'own' },
-    ])
-  }
 })
 
 // GRCh38 over three 1 kb nodes. A and B each leave it after the first for
@@ -489,111 +156,7 @@ function twinTables(): GraphTables {
   }
 }
 
-test('two runs not loaded are no node in common: no ribbon joins them, no block holds them and their visits name different things', () => {
-  const rows = walkRowsOf(
-    walkRowRuns(twinTables(), undefined, { visits: true })!,
-  )
-  const byLabel = Object.fromEntries(rows.rows.map(row => [row.label, row]))
-  const unloadedVisit = (label: string) =>
-    byLabel[label]!.visits!.find(visit => visit.unloaded)!
-  expect(unloadedVisit('A#1')).toMatchObject({ start: 1000, bp: 500 })
-  expect(unloadedVisit('A#1').node).not.toBe(unloadedVisit('B#1').node)
-  expect(byLabel['C#1']!.visits!.some(visit => visit.unloaded)).toBe(false)
-  const order = ['A#1', 'B#1', 'C#1', 'D#1'].map(label => byLabel[label]!)
-  const overRun = (pair: WalkRow[]) =>
-    walkRowLinks(pair, 0).filter(link => link.a0 < 1500 && link.a1 > 1000)
-  expect(overRun([order[0]!, order[1]!])).toEqual([])
-  expect(overRun([order[2]!, order[3]!])).toHaveLength(1)
-  const blockRows = new Set(walkRowBlocks(order).map(block => block.row))
-  expect(blockRows).toEqual(new Set([2, 3]))
-  expect(rowsNeedingRoutes(order)).toBe(2)
-  const long = twinTables()
-  long.nodes.lengths.set([400_000, 400_000], 4)
-  const longRows = walkRowsOf(walkRowRuns(long, undefined, { visits: true })!)
-  expect(walkRowBlocks(longRows.rows).map(block => block.bp)).toEqual([
-    500, 500,
-  ])
-})
-
-// E walks node 3 and then 300 bp not loaded, G walks node 3 alone
-test('ribbons, shared blocks and the shared order leave out a row with a run not loaded, and count it', () => {
-  const tables = besideTableData()
-  const both: GraphTables = {
-    ...tables,
-    walks: {
-      names: [...tables.walks.names, 'G#1#g'],
-      starts: new Float64Array(4),
-      ends: Float64Array.of(3000, 2800, 3000, 2500),
-      offsets: Int32Array.of(0, 3, 7, 10, 13),
-      steps: Int32Array.from([...tables.walks.steps, 0, 3, 2]),
-      reversed: new Uint8Array(13),
-      abridgedSteps: Float64Array.of(NaN, 12, NaN, NaN),
-    },
-  }
-  const rowsOf = (placeholders: Uint8Array) => {
-    const rows = walkRowsOf(
-      walkRowRuns(
-        { ...both, nodes: { ...both.nodes, placeholders } },
-        undefined,
-        { visits: true },
-      )!,
-    ).rows
-    return ['E#1', 'G#1'].map(label => rows.find(row => row.label === label)!)
-  }
-  const unloaded = rowsOf(Uint8Array.of(0, 0, 0, 0, 1))
-  const loaded = rowsOf(new Uint8Array(5))
-  expect(walkRowLinks(loaded, 0)).not.toEqual([])
-  expect(walkRowBlocks(loaded, 0)).not.toEqual([])
-  expect(rowsNeedingRoutes(loaded)).toBe(0)
-  expect(walkRowLinks(unloaded, 0)).toEqual([])
-  expect(walkRowBlocks(unloaded, 0)).toEqual([])
-  expect(rowsNeedingRoutes(unloaded)).toBe(1)
-})
-
-// G walks 0, 3, 2; F walks 0, 1, 2; E walks 0, 3, 300 bp not loaded, 2
-test('the shared row order compares no row with a run not loaded, and the key says it is fetching those rows or how many it left out', () => {
-  const tables = besideTableData()
-  const rowsOf = (placeholders: Uint8Array) => {
-    const all: GraphTables = {
-      ...tables,
-      nodes: { ...tables.nodes, placeholders },
-      walks: {
-        ...tables.walks,
-        names: [...tables.walks.names, 'G#1#g'],
-        starts: new Float64Array(4),
-        ends: Float64Array.of(3000, 2800, 3000, 2500),
-        offsets: Int32Array.of(0, 3, 7, 10, 13),
-        steps: Int32Array.from([...tables.walks.steps, 0, 3, 2]),
-        reversed: new Uint8Array(13),
-        abridgedSteps: Float64Array.of(NaN, 12, NaN, NaN),
-      },
-    }
-    const bars = walkRowsOf(walkRowRuns(all, undefined, { visits: true })!)
-    const byLabel = (label: string) =>
-      bars.rows.find(row => row.label === label)!
-    return { bars, ordered: ['G#1', 'F#1', 'E#1'].map(byLabel) }
-  }
-  const labels = (rows: WalkRow[]) =>
-    sharedRowOrder(rows).map(i => rows[i]!.label)
-  const unloaded = rowsOf(Uint8Array.of(0, 0, 0, 0, 1))
-  const loaded = rowsOf(new Uint8Array(5))
-  expect(labels(loaded.ordered)).toEqual(['G#1', 'E#1', 'F#1'])
-  expect(labels(unloaded.ordered)).toEqual(['G#1', 'F#1', 'E#1'])
-  const notes = (rows: WalkRows, comparing?: { fetchLimit: number }) =>
-    walkRowsKey(rows, { referenceName: 'GRCh38', comparing })
-      .filter(entry => entry.note)
-      .map(entry => entry.label)
-  expect(notes(unloaded.bars, { fetchLimit: 64 })).toEqual([
-    'Fetching node-level detail for 1 row',
-  ])
-  expect(notes(unloaded.bars, { fetchLimit: 0 })).toEqual([
-    'Leaves out 1 row: node-level detail is fetched for at most 0 at a time',
-  ])
-  expect(notes(unloaded.bars)).toEqual([])
-  expect(notes(loaded.bars, { fetchLimit: 64 })).toEqual([])
-})
-
-test("a Graph from the tables keeps its placeholders, and its walk rows are the tables' rows", () => {
+test('a Graph from the tables keeps its placeholders', () => {
   const tables = twinTables()
   const graph = graphFromTables(tables)
   expect(graph.nodes.filter(node => node.placeholder).map(n => n.name)).toEqual(
@@ -606,9 +169,6 @@ test("a Graph from the tables keeps its placeholders, and its walk rows are the 
     undefined,
     undefined,
   ])
-  expect(walkRows(graph, undefined, undefined, { visits: true })).toEqual(
-    walkRowsOf(walkRowRuns(tables, undefined, { visits: true })!),
-  )
 })
 
 test('GFA text of the tables tags a placeholder, and loading it keeps the flag', () => {
@@ -883,9 +443,7 @@ test('a tube map box of steps not loaded is pale grey with a solid grey rim, and
 
 test('a placeholder is untinted grey, apart from the exon outline and the off-reference charcoal', () => {
   const channels = (css: string) => css.match(/\d+/g)!.map(Number)
-  for (const css of [NOT_LOADED_CSS, NOT_LOADED_FILL_CSS]) {
-    expect(new Set(channels(css)).size).toBe(1)
-  }
+  expect(new Set(channels(NOT_LOADED_CSS)).size).toBe(1)
   const [rim = 0] = channels(NOT_LOADED_CSS)
   for (const charcoal of channels(REFERENCE_RAMP_ALT_CSS)) {
     expect(rim).toBeGreaterThan(charcoal * 1.5)
@@ -1048,20 +606,6 @@ test('a lifted walk keeps a run not loaded in its own colour, counts its bp apar
   expect(walkKey(a!).gaps).toBe(', 500 bp not read yet')
   expect(walkKey(a!, undefined, 'print').gaps).toBe(', 500 bp length only')
   expect(walkKey(c!).gaps).toBe('')
-})
-
-test('a walk-rows figure of an unloaded cut is the figure of the loaded cut', async () => {
-  const figure = async (loaded: boolean) => {
-    const { tables, region, rows } = await cut('blocks', 'c', 60, 120, {
-      loaded,
-    })
-    const graph = loadGraph(tables, 'cut')
-    return figureSvg(graph, walkRowLayoutOf(graph, rows, region)!, {
-      spec: { width: 900, data: { region: `c:${region.start}-${region.end}` } },
-      walkRows: rows,
-    })
-  }
-  expect(await figure(false)).toBe(await figure(true))
 })
 
 test('a cut says how many placeholders it returned, each a node of the tables', async () => {

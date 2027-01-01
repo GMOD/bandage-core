@@ -21,13 +21,7 @@ const rgfa = (second: string) =>
     second,
   )
 
-const ALONG_THE_REFERENCE = [
-  'anchored',
-  'samplerows',
-  'walkrows',
-  'ordered',
-  'tubemapref',
-]
+const ALONG_THE_REFERENCE = ['anchored', 'samplerows', 'ordered', 'tubemapref']
 
 // chr1 and chr2 each count their bp from 0, so a layout with x in reference
 // bp drew one contig over the other

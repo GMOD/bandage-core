@@ -1,6 +1,4 @@
 import { HPRC_GBZ, cutGbzRegion, gbzLocations, parseRegion } from './gbzCut'
-import { walkRowReadout } from './layout/walkRowDraw'
-import { walkRows } from './layout/walkRows'
 import { loadGraph } from './pipeline'
 
 test('`hprc` keeps an index the source names', () => {
@@ -91,16 +89,12 @@ test("a region's GFA states that it counts no node the reference passes more tha
     getSubgraphs: () =>
       Promise.resolve([{ toGFA: () => Promise.resolve(gfa) }]),
   } as never
-  const { text, region } = await cutGbzRegion(
+  const { text } = await cutGbzRegion(
     { base, referenceSamples: ['GRCh38'] },
     { region: 'chr6:105-109' },
   )
   const graph = loadGraph(text, 'cut')
-  const bars = walkRows(graph, region)!
   expect(graph.revisited).toBeNaN()
-  expect(bars.rows.map(row => walkRowReadout(row, bars.reference))).toEqual([
-    "3 bp off GRCh38's path in place of GRCh38's 6 bp",
-  ])
   expect(loadGraph(gfa, 'whole').revisited).toBe(0)
 })
 

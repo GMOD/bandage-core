@@ -5,11 +5,8 @@ import { WalkFile } from '@gmod/gfa-tabix'
 
 import { figureSvg } from '../figure'
 import { figureData } from '../figureData'
-import { figureRegion } from '../figureScene'
 import { transformedGraph } from '../graphTransform'
 import { tubeMapLayout, tubeMapReferenceLayout } from '../layout/tubeMapLayout'
-import { walkRows } from '../layout/walkRows'
-import { layoutModeByValue } from '../layoutModes'
 import { loadGraph } from '../pipeline'
 import { specFigureInputs } from '../specFigure'
 import { tubeMapPicture } from '../tubeMap/draw'
@@ -230,7 +227,7 @@ const loopsColouredBy = (
 })
 
 // The drawings a key is tried in, each a source and a spec that draws some
-// part: walks lifted, folded to threads, the strip of rows, panels, widths by
+// part: walks lifted, folded to threads, panels, widths by
 // fields, the force engines and the tube maps
 export const SCENES = {
   toy: [toy, toy.base],
@@ -243,7 +240,6 @@ export const SCENES = {
     { ...toy.base, transform: FOLD_500, walks: lift(TOY_WALKS.slice(0, 2)) },
   ],
   auto: [toy, { ...toy.base, transform: AUTO_FOLD }],
-  rows: [toy, { ...toy.base, rows: { show: true } }],
   facets: [
     toy,
     {
@@ -264,8 +260,6 @@ export const SCENES = {
   hbb: [hbb, hbb.base],
   hbbLifted: [hbb, { ...hbb.base, walks: lift(HBB_WALKS.slice(0, 2)) }],
   hbbEncoded: [hbb, { ...hbb.base, ...ENCODED }],
-  hbbRows: [hbb, { ...hbb.base, rows: { show: true } }],
-  rowsLayout: [extra, { ...extra.base, layout: { mode: 'walkrows' } }],
   hbbTubes: [hbb, { ...hbb.base, layout: { mode: 'tubemap' } }],
   follow: [follow, follow.base],
   unloaded: [unloaded, unloaded.base],
@@ -379,8 +373,6 @@ export const PART_SCENES: readonly (readonly [RegExp, readonly Scene[]])[] = [
       'passSpans',
     ],
   ],
-  [/^rows\.align$/, ['rowsLayout']],
-  [/^rows\./, ['rows', 'hbbRows']],
   [/^facet\./, ['facets']],
   [/^layout\./, ['toy', 'stress', 'fmmm', 'hbb', 'tubes']],
   [/^labels\.loops\.max$/, ['loopNames']],
@@ -452,7 +444,7 @@ export const LISTS: readonly (readonly [RegExp, readonly unknown[]])[] = [
   ],
   [/\.scale\.names$/, [['least', 'most']]],
   [
-    /^(rows\.kept|facet\.sort|data\.haplotypes|data\.unabridged(\.only)?)$/,
+    /^(facet\.sort|data\.haplotypes|data\.unabridged(\.only)?)$/,
     [['h4#1#chr', 'h1#1#chr'], ['h2#1#chr'], ['HG00128', 'HG00097']],
   ],
   [/^genes\.data\.names$/, [['TOY1'], ['other']]],
@@ -677,18 +669,6 @@ export async function draw(source: Source, spec: GraphSpec) {
           ),
         },
       ),
-    )
-  }
-  if (mode === 'walkrows') {
-    const walked = loaded()
-    const region = figureRegion(spec)
-    const laid = layoutModeByValue(mode).run(walked, region, {
-      spec: resolvedSpecOf(spec, walked),
-    })
-    const rows = walkRows(walked, region, undefined, { visits: true })
-    return digest(
-      JSON.stringify(laid) +
-        (laid && rows ? figureSvg(walked, laid, { spec, walkRows: rows }) : ''),
     )
   }
   const inputs = await specFigureInputs(graph, source.name, spec, () =>

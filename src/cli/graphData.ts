@@ -180,8 +180,8 @@ function unusedBySource(spec: GraphSpec): Unused[] {
     },
     {
       path: 'data.haplotypes',
-      unused: gfa && !spec.rows?.show,
-      reason: `picks the walks a cut keeps, and ${WHOLE}, with every walk; it picks the walk rows rows.show draws`,
+      unused: gfa,
+      reason: `picks the walks a cut keeps, and ${WHOLE}, with every walk`,
     },
     {
       path: 'data.limits.nodes',
@@ -226,6 +226,7 @@ const CLI_READS = new Set([
   'data.unabridged',
   'data.unabridged.only',
   'data.context',
+  'data.haplotypes',
   'data.hops',
   'data.snarls',
   'data.links',

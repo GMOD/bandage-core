@@ -32,7 +32,7 @@ export const hollowStatusOf = (abridged: AbridgedWalks | undefined) =>
  * room for the others` (crowded), `too large to read here` or `sequence could
  * not be read`. Where the walks differ it says `length only: sequence not
  * read`, which is true of every mark, as the print medium always does.
- * `graphKey`, `walkRowsKey` and a figure's options take `abridged` and write it
+ * `graphKey` and a figure's options take `abridged` and write it
  *
  * @category Haplotypes
  */

@@ -11,9 +11,9 @@ description:
 An rGFA can tag rank 0 segments on more than one contig (`SN`), each counting
 its offset (`SO`) from 0. Layouts with x in reference bp would draw chr1 over
 chr2, so they refuse such a graph: `hasOneContigBackbone`
-(`src/anchoredNodes.ts`) gates `anchored`, `samplerows`, `walkrows`, `ordered`
-and `tubemapref` in `src/layoutModes.ts`, and the graph falls through to the
-force layout, with a `mode-unavailable` fallback saying its reference lies on N
+(`src/anchoredNodes.ts`) gates `anchored`, `samplerows`, `ordered` and
+`tubemapref` in `src/layoutModes.ts`, and the graph falls through to the force
+layout, with a `mode-unavailable` fallback saying its reference lies on N
 contigs.
 
 ## What the unmerged branch built
@@ -27,9 +27,9 @@ it while the object lasts.
   `referenceContigs` on `LayoutResult` gave each contig's offset, `axisLocus`
   mapped an x back to a contig and bp, and a window's optional `refName` picked
   its contig
-- The anchored and sample-row layouts, walk rows, the tube map on reference, the
-  position ramp and its key, the reference strip, trim and clip, and the force
-  layout's turn to the reference all read the contigs apart
+- The anchored and sample-row layouts, the tube map on reference, the position
+  ramp and its key, the reference strip, trim and clip, and the force layout's
+  turn to the reference all read the contigs apart
 - Its ADR 4, "contigs lie end to end on the reference axis", was proposed and
   never accepted
 
@@ -49,5 +49,4 @@ it while the object lasts.
 - Add that file as a fixture first
 - Contig order should be natural (`chr2` before `chr10`), decided before hosts
   read `referenceContigs`
-- Nothing labels the contigs, and walk rows need a picker for which contig their
-  reference is
+- Nothing labels the contigs

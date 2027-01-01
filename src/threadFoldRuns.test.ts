@@ -11,7 +11,6 @@ import { END_KINDS, cutEnds } from './gfa/walkRuns'
 import { absentHaplotypesText } from './graphKey'
 import { groupDigits, labelledNodeLengths, openSkipText } from './graphLabels'
 import { nodeEndLabel } from './hoverText'
-import { liftedRowInks } from './layout/rowInks'
 import { layoutModeByValue } from './layoutModes'
 import { nodeNames } from './nodeNames'
 import { haplotypeOf } from './pathAnchoring'
@@ -868,7 +867,7 @@ test.each(indelFolds())(
 )
 
 test.each(indelFolds())(
-  "folded from %s, the figure data's key columns are the range the key writes, and its row inks read the same",
+  "folded from %s, the figure data's key columns are the range the key writes",
   (_, fold) => {
     const graph = fold.folded ? fold.graph : undefined
     const thread = graph?.paths?.find(p => p.members?.includes('h1#1#ctg1'))
@@ -892,12 +891,6 @@ test.each(indelFolds())(
       100,
       3305,
     ])
-    const walk = graph && liftedThread(graph, 'h1#1#ctg1')
-    expect(walk && liftedRowInks([walk])[0]?.range).toEqual({
-      contig: 'ctg1',
-      start: 100,
-      end: 3305,
-    })
   },
 )
 
