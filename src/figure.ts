@@ -82,7 +82,7 @@ import type { Graph, LayoutResult } from './types'
 import type { AxisScale } from './util/geometry'
 import type { WalkLift } from './walkHighlight'
 
-// A graph drawn to a standalone SVG, the way the plugin and panbandage draw it
+// A graph drawn to a standalone SVG, the way the plugin and BandageJS draw it
 // on screen: the same geometry through the same renderer, the genes on its
 // backbone, the lifted walks' keys and, faceted, a panel per walk or a row per
 // sample. It reads no DOM, so a script can make the figure from a spec and make

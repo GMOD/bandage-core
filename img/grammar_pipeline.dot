@@ -3,7 +3,7 @@ digraph grammar {
   node [shape=box, style=rounded, fontname="Helvetica", fontsize=11];
   edge [fontname="Helvetica", fontsize=10];
 
-  hosts [shape=plaintext, label="GraphGenomeViewer config · panbandage settings and links\nbandage-figure spec · ggbandage"];
+  hosts [shape=plaintext, label="GraphGenomeViewer config · BandageJS settings and links\nbandage-figure spec · ggbandage"];
   read [label="readGraphSpec\nrefuses a malformed spec"];
   source [label="host adapter or CLI\nreads data.url, format, region …", style="rounded,dashed"];
 

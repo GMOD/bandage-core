@@ -5,7 +5,7 @@
 
 ## Context
 
-- JBrowse's graph track states the `stress` engine, and panbandage and ggbandage
+- JBrowse's graph track states the `stress` engine, and BandageJS and ggbandage
   stated none and took `fmmm`, so one region had a level reference in one tool
   and a bent one in the others. A reader wonders which is right.
 

@@ -67,8 +67,8 @@ bytes, not the decoded text, for a GFA larger than a string can hold.
 <!-- prettier-ignore-end -->
 <!-- end generated: Drawing to a canvas -->
 
-panbandage's
-[`src/view.ts`](https://github.com/GMOD/panbandage/blob/main/src/view.ts)
+BandageJS's
+[`src/view.ts`](https://github.com/GMOD/BandageJS/blob/main/src/view.ts)
 connects these to panning, zooming and hover. [Drawing reference](drawing.md)
 covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 `graphKey`, and small sites.

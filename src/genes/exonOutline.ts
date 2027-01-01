@@ -17,7 +17,7 @@ import type { GeneModel, GenePin } from './genePins'
 // Each exon outlined in the gene track's CDS colour: a rounded box round the
 // stretch of node that carries it, clear of the node's ink, so the node keeps
 // its colour inside and an exon on a faded node reads as well as one on a
-// lane. One drawing for every host: the plugin renders it as React, panbandage
+// lane. One drawing for every host: the plugin renders it as React, BandageJS
 // as DOM, a figure as markup.
 
 /**

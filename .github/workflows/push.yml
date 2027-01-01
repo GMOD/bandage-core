@@ -87,7 +87,7 @@ jobs:
         include:
           - name: BandageJS
             repository: GMOD/BandageJS
-            branch: core-46
+            branch: main
             tests:
               pnpm typecheck && pnpm exec playwright install --with-deps
               chromium && pnpm test

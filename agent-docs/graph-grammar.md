@@ -6,7 +6,7 @@ that draw through core:
 
 - GraphGenomeViewer (GGV), the JBrowse graph plugin, in its track config and
   view
-- panbandage, in its settings, links and storage
+- BandageJS, in its settings, links and storage
 - `bandage-figure`, the CLI, in its spec files
 - ggbandage, in R
 - tubemap-core and ggtubemap, where they draw the same things
@@ -862,7 +862,7 @@ pantubemap's keys below are its own, and core's reader takes neither.
   core scheme, built from the bundle so R and JS agree. Where `resolve` keeps
   colours independent, the walk lanes' colours come through `I()`
 - The fade of unlifted ink is applied in the geom's `draw_panel`, after scales
-- `bandage_spec(p)` writes a plot back as a spec for panbandage and JBrowse,
+- `bandage_spec(p)` writes a plot back as a spec for BandageJS and JBrowse,
   refusing a mapping that is an expression rather than a field
 - R arguments stay R's (`layout =`, `facet =`, `ncol =`) and build the spec; a
   spec's lists are forced with `as.list()`

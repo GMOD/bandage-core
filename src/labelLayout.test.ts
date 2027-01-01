@@ -1232,7 +1232,7 @@ test('a skip drawn as an arch writes the reference bp it leaves out at its middl
   ])
 })
 
-// panbandage's KIV-2 kept a skip's "22.2 kb" with View → Node lengths off
+// BandageJS's KIV-2 kept a skip's "22.2 kb" with View → Node lengths off
 test('a skip writes no bp where lengths are off, and how many haplotypes take it alone where that shows', () => {
   const graph = skipGraph(18_100)
   const sizes = (linkHaplotypes?: ReadonlyMap<number, number>) =>
@@ -2372,7 +2372,7 @@ test('a dense gene track on a bare line keeps its leaders from crossing each oth
   expect(crossed.length).toBeLessThanOrEqual(genes.length / 6)
 })
 
-// panbandage's LPA lost its name once a length's chip stood over its pin:
+// BandageJS's LPA lost its name once a length's chip stood over its pin:
 // every leader to the pin ended under that chip, and none was allowed
 test("a gene's name stands where another name covers its pin, as any leader to the pin ends under it", () => {
   const at = { x: 300, y: 100 }
@@ -2579,7 +2579,7 @@ test("a gene's name keeps off lanes as the drawing builds them, the one parting 
   ).toBe(false)
 })
 
-// panbandage's E. coli example pinned some 350 names, each the others crowded
+// BandageJS's E. coli example pinned some 350 names, each the others crowded
 // out of its stack sent to the nearest free spot with a leader, and the graph
 // went under them
 test('a dense gene track names genes only beside their pins, as many as have room, and counts the rest', () => {
@@ -2955,7 +2955,7 @@ test('a gene name next to the key slides clear of it rather than vanish', () => 
   expect(geneLeader(label!, at, 6).x2).toBe(at.x)
 })
 
-// panbandage fits the drawing to the whole pane, so a pin can sit under the
+// BandageJS fits the drawing to the whole pane, so a pin can sit under the
 // key's column, where every spot by it is reserved; rand-chr10-3 in the
 // linear view pinned ANXA8 and FAM25G there, at the cut's end, and led both
 // names under the key, FAM25G's across ANXA8's chip

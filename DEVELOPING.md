@@ -9,7 +9,7 @@ pnpm build         # dist/ with declarations
 - The FMMM engine and its wasm build are in
   [graph-fmmm-layout](https://github.com/GMOD/graph-fmmm-layout)
 - CI also packs the core and runs the typecheck and tests of
-  [panbandage](https://github.com/GMOD/panbandage) and
+  [BandageJS](https://github.com/GMOD/BandageJS) and
   [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer)
   against it. For an API change, push the consumer's matching change to a branch
   in that consumer's repo and name it as that consumer's `branch` in

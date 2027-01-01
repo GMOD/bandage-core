@@ -17,7 +17,7 @@ deletion skips. `Graph.walkOverlaps` counts the walks this affects, and the
 A graph with overlaps and no walks, as most assembly graphs are, has correct
 numbers and gets no warning. Pangenome builders write `0M`, and gfa-to-tabix
 refuses any other overlap, so indexed graphs are unaffected. Of the 163 GFAs
-tracked in panbandage, ggbandage, ggbandagepaper, gfa-to-tabix and the JBrowse
+tracked in BandageJS, ggbandage, ggbandagepaper, gfa-to-tabix and the JBrowse
 plugin, one has overlaps, `assembly_graph.gfa`, and it has no walks.
 
 A W line's columns and a P line's name state the range the walk spans with each

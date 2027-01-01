@@ -1,5 +1,5 @@
 #!/bin/bash
-# Before a release, gfa-to-tabix's claims gate on this package packed: the plugin's, panbandage's and jb2hubs'
+# Before a release, gfa-to-tabix's claims gate on this package packed: the plugin's, BandageJS's and jb2hubs'
 # printed rows, counts, hovers and headlines over a few windows, read again zoomed out, in and shifted, held to the
 # walk file, with planted faults that must turn it red. jb2hubs' page is read at its main, with this tarball in
 # place of the published package. It runs here, on the hosted walk files, from gfa-to-tabix's main

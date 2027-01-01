@@ -950,7 +950,7 @@ export function absentHaplotypesText(
       : `${groupDigits(absent.length)} ${of} ${have(absent.length)} ${departing > 0 ? noStep : noWalk}`
 }
 
-// `GRCh38 and 8 chosen haplotypes of 463 in the file`: a cut asked for some
+// `GRCh38 + 8 chosen of 463 haplotypes`: a cut asked for some
 // of the file's haplotypes, so every count beside it is of those alone, and
 // of `reference`, named where its walk is drawn among them, as a count of
 // haplotypes beside it counts it too. The denominator is the file's own list,

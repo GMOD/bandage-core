@@ -152,7 +152,7 @@ finds every gene.
 A host app names the genes it highlights whatever the crowd, beside their pins
 where there is room. The JBrowse graph plugin highlights the feature selected in
 a linear view and every gene of the view's assembly that one of its highlights
-covers half or more of. Panbandage highlights the gene the location box last
+covers half or more of. BandageJS highlights the gene the location box last
 framed, until another graph is opened.
 
 `genes.data.names` lists the genes to draw, by name as the file writes it, with
