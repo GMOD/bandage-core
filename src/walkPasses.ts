@@ -48,6 +48,7 @@ function assemble(
   count: number,
   onPass: (id: string) => boolean,
   stated: boolean,
+  readBp = lengthOf,
 ): WalkPasses {
   const passes = Array.from({ length: count }, () => ({
     start: Infinity,
@@ -64,6 +65,7 @@ function assemble(
     const { id, strand, start, within } = step
     const at = passOf(step)
     const bp = lengthOf(id)
+    const read = readBp(id)
     const run = runs.at(-1)
     if (at >= 0 && run?.pass === at && run.end === start) {
       run.end = start + bp
@@ -79,10 +81,10 @@ function assemble(
       pass.start = Math.min(pass.start, start)
       pass.end = Math.max(pass.end, start + bp)
       pass.steps++
-      pass.repeatBp += at >= 0 ? bp : 0
-      pass.againBp += at >= 0 && first !== undefined ? bp : 0
+      pass.repeatBp += at >= 0 ? read : 0
+      pass.againBp += at >= 0 && first !== undefined ? read : 0
       pass.reversedBp +=
-        at >= 0 && first !== undefined && first !== strand ? bp : 0
+        at >= 0 && first !== undefined && first !== strand ? read : 0
     }
   }
   const visitPass = new Map<string, number[]>()
@@ -105,14 +107,18 @@ function assemble(
   }
 }
 
-// `joined` says that a node stands for sequences of several lengths, which a fold
-// drew as one: a walk on it twice need not have read one sequence again
+// The lengths a walk has at a node a fold drew for sequences of several lengths:
+// one twice at different lengths has not read one sequence again. Undefined at a
+// node of one length
+export type LengthsThere = (id: string) => readonly number[] | undefined
+
 export function passesOf(
   walk: Stepped,
   lengthOf: (id: string) => number,
-  joined: (id: string) => boolean = () => false,
+  lengthsThere: LengthsThere = () => undefined,
 ) {
-  const again = (id: string) => (walk.passes.get(id) ?? 0) > 1 && !joined(id)
+  const again = (id: string) =>
+    (walk.passes.get(id) ?? 0) > 1 && (lengthsThere(id)?.length ?? 1) === 1
   const placed = walk.routeSteps.map(piece =>
     piece.map(step => ({ ...step, within: -1 })),
   )
@@ -136,7 +142,15 @@ export function passesOf(
       pending.push(step)
     }
   }
-  return assemble(walk, placed, lengthOf, pass + 1, again, false)
+  return assemble(
+    walk,
+    placed,
+    lengthOf,
+    pass + 1,
+    again,
+    false,
+    id => lengthsThere(id)?.[0] ?? lengthOf(id),
+  )
 }
 
 // each step takes the stated span its middle falls in
@@ -161,9 +175,9 @@ export function walkPassesOf(
   walk: Stepped,
   lengthOf: (id: string) => number,
   spans: readonly PassSpan[] | undefined,
-  joined?: (id: string) => boolean,
+  lengthsThere?: LengthsThere,
 ) {
-  const found = passesOf(walk, lengthOf, joined)
+  const found = passesOf(walk, lengthOf, lengthsThere)
   return found.passes.length === 0 && spans?.length
     ? statedPasses(walk, lengthOf, spans)
     : found

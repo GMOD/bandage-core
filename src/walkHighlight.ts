@@ -42,9 +42,17 @@ import type { WalkEncoding, WalkLayer } from './walkEncoding'
 import type { LiftedPasses } from './walkPasses'
 import type { PiecesScale } from './walkPieces'
 
-// whether a fold drew sequences of several lengths as this node
-const isLengthRange = (node: Pick<GraphNode, 'lengthSpan'> | undefined) =>
-  !!node?.lengthSpan && node.lengthSpan.least < node.lengthSpan.most
+// The lengths a walk has at a node a fold drew for sequences of several: its
+// thread's, or where the node does not say them, any of the node's range
+const lengthsAt = (
+  node: Pick<GraphNode, 'lengthSpan' | 'threadLengths'> | undefined,
+  walk: string,
+) => {
+  const { least, most } = node?.lengthSpan ?? { least: 0, most: 0 }
+  return least < most
+    ? (node?.threadLengths?.[walk] ?? [least, most])
+    : undefined
+}
 
 export interface RouteStep {
   id: string
@@ -730,7 +738,7 @@ function laneColors(
             walk,
             id => byId.get(id)?.length ?? 0,
             walk.ownLengths ? layer?.passes : undefined,
-            id => isLengthRange(byId.get(id)),
+            id => lengthsAt(byId.get(id), walk.name),
           ),
           colorAt(walk.name),
           walk.ownLengths,

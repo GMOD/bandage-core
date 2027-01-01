@@ -5,12 +5,13 @@ import path from 'node:path'
 
 import { TabixIndexedFile } from '@gmod/tabix'
 
-import { foldedWalks } from '../foldedWalks'
+import { foldedWalks, threadsFoldBp } from '../foldedWalks'
 import {
   cutGbzRegion,
   gbzLocations,
   haplotypeIndexBeside,
   openGbz,
+  parseRegion,
 } from '../gbzCut'
 import { decodeText } from './decodeText'
 import {
@@ -146,6 +147,11 @@ export async function readFigureSource(spec: GraphSpec, base: string) {
     : { ...read, abridged: honoured(read.abridged, region) }
 }
 
+function foldsToThreads(spec: GraphSpec, region: string) {
+  const { start, end } = parseRegion(region)
+  return threadsFoldBp(spec, end - start) !== undefined
+}
+
 export async function readSource(spec: GraphSpec, base: string) {
   const resolve = (location: string) =>
     isUrl(location) ? location : path.resolve(base, location)
@@ -160,7 +166,9 @@ export async function readSource(spec: GraphSpec, base: string) {
   return format === 'gfa'
     ? { source: await text(resolve(url)), name: path.basename(url) }
     : format === 'walks'
-      ? readWalkFile(cut(), resolve).then(({ tables, name, abridged }) => ({
+      ? readWalkFile(cut(), resolve, {
+          contained: foldsToThreads(spec, cut().region),
+        }).then(({ tables, name, abridged }) => ({
           source: tables,
           name,
           abridged: honoured(abridged, cut().region),

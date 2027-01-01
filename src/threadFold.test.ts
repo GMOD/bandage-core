@@ -12,6 +12,7 @@ import {
   NO_HAPLOTYPES,
   formatShare,
   labelledHaplotypes,
+  HAPLOTYPES_KEY,
   haplotypesKey,
 } from './graphLabels'
 import { nodeEndLabel, nodeLengthText, readEdgeSides } from './hoverText'
@@ -885,6 +886,8 @@ test('legend.counts is on by default, and off keys no haplotype count, neither a
     expect(keyTexts({ compact }).filter(foldLine).length).toBe(1)
     expect(uncounted.filter(foldLine)).toEqual([])
     expect(uncounted).toContain('other haplotypes')
+    // the labels still count, so the key says what they count
+    expect(uncounted).toContain(HAPLOTYPES_KEY)
     expect(uncounted.some(text => text.includes('not drawn'))).toBe(false)
   }
 })
@@ -1280,7 +1283,9 @@ test("a node's label counts the haplotypes drawn that walk it, and a fold's coun
   expect(labelledHaplotypes(whole)).toBe(NO_HAPLOTYPES)
   const unfolded = labelledHaplotypes(whole, SHARES)
   expect(unfolded.of).toBe(5)
-  expect(Object.fromEntries(unfolded.nodes)).toEqual({
+  expect(
+    Object.fromEntries([...unfolded.nodes].map(([id, of]) => [id, of.size])),
+  ).toEqual({
     's+': 2,
     't+': 3,
     'b+': 3,
@@ -1289,7 +1294,7 @@ test("a node's label counts the haplotypes drawn that walk it, and a fold's coun
   const { nodes, links, of } = labelledHaplotypes(graph, SHARES)
   const deletion = events.find(event => event.kind === 'deletion')!
   expect(of).toBe(graph.threadFold!.haplotypes)
-  expect(nodes.get('b+')).toBe(of - deletion.haplotypes)
+  expect(nodes.get('b+')?.size).toBe(of - deletion.haplotypes)
   expect(nodes.has('a+')).toBe(false)
   expect(nodes.has('c+')).toBe(false)
   const skip = graph.edges.findIndex(
@@ -1339,6 +1344,75 @@ test("a skip's length and haplotypes are written on its arc, and no other link's
   expect(shown(true)).toContain(`skips 2 kb, ${deletion.haplotypes} hap.`)
   expect(shown(true).filter(text => text.includes(' 1 hap.'))).toEqual([])
   expect(shown(false)).toContain('skips 2 kb')
+})
+
+const walked = (lengths: Record<string, number>, walks: string[]) =>
+  [
+    ...Object.entries(lengths).map(([n, bp]) => `S\t${n}\t*\tLN:i:${bp}`),
+    ...new Set(
+      walks.flatMap(walk =>
+        walk.split(' ').flatMap((step, i, steps) => {
+          const before = steps[i - 1]
+          return before
+            ? [
+                `L\t${before.slice(1)}\t${before[0]}\t${step.slice(1)}\t${step[0]}\t0M`,
+              ]
+            : []
+        }),
+      ),
+    ),
+    ...walks.map((walk, i) => {
+      const steps = walk.split(' ')
+      const bp = steps.reduce((sum, step) => sum + lengths[step.slice(1)]!, 0)
+      const line = steps
+        .map(step => `${step.startsWith('+') ? '>' : '<'}${step.slice(1)}`)
+        .join('')
+      return `W\t${i ? `h${i}` : 'ref'}\t${i ? 1 : 0}\tc\t0\t${bp}\t${line}`
+    }),
+  ].join('\n')
+
+test('a skip counts the haplotypes that take it and then read on backwards, as its event does', () => {
+  const { graph, events } = folded(
+    loadGraph(
+      walked({ a: 30_000, b: 20_000, c: 20_000, d: 30_000 }, [
+        '+a +b +c +d',
+        '+a -c +d',
+        '+a -c +d',
+        '+a -c +d',
+        '+a +c +d',
+        '+a +b +c +d',
+      ]),
+      'inverted',
+      { referencePath: 'ref#0#c' },
+    ),
+    1000,
+  )
+  const skip = events.find(({ label }) => label.startsWith('skips 20 kb'))!
+  expect(skip.haplotypes).toBe(4)
+  const link = graph.edges.findIndex(
+    e =>
+      e.from === skip.from && e.to === skip.to && e.fromStrand === e.toStrand,
+  )
+  expect(labelledHaplotypes(graph).links.get(link)).toBe(4)
+})
+
+test('a loop over nodes as many haplotypes walk, but not the same ones, has no count', () => {
+  const graph = loadGraph(
+    walked({ a: 30_000, x: 30_000, z: 30_000, b: 30_000 }, [
+      '+a +b',
+      '+a +x +z +b',
+      '+a +x +b',
+      '+a +z +b',
+    ]),
+    'loop',
+    { referencePath: 'ref#0#c' },
+  )
+  const { text } = figureData(
+    graph,
+    layoutModeByValue('ordered').run(graph, undefined)!,
+    { spec: { width: 900, labels: { haplotypes: { show: true } } } },
+  ).labels
+  expect(text).toContain('adds 30–60 kb')
 })
 
 test('no count is given where a walk has steps not loaded or a node stands for others', () => {
@@ -1794,7 +1868,7 @@ test("a fold's shares count the haplotypes that walk a node, and those that walk
   const shares = labelledHaplotypes(graph, SHARES)
   const skipped = graph.nodes.find(n => n.length === 168)!
   expect(shares.of).toBe(4)
-  expect(shares.nodes.get(skipped.id)).toBe(2)
+  expect(shares.nodes.get(skipped.id)?.size).toBe(2)
 })
 
 // the owner keys no small site at overview, so a fold's key has no line for

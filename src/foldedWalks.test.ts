@@ -1,13 +1,15 @@
-import { WalkFile } from '@gmod/gfa-tabix'
+import { CUT_PRESETS, WalkFile } from '@gmod/gfa-tabix'
+import { vi } from 'vitest'
 
-import { readWalkFile } from './cli/graphData'
+import { readSource } from './cli/readSource'
 import { figureSvg } from './figure'
 import { foldedWalks } from './foldedWalks'
 import { specFigureInputs } from './specFigure'
 
 import type { GraphSpec } from './grammar/spec'
 
-const at = (file: string) => `test_data/walks8/${file}`
+const DIR = 'test_data/walks8'
+const at = (file: string) => `${DIR}/${file}`
 
 const reader = (file: string) =>
   new WalkFile({ walksPath: at(file), idxPath: at(`${file}.idx`) })
@@ -29,8 +31,8 @@ async function drawn(
 }
 
 const byCut = async (spec: Spec) => {
-  const { tables, name } = await readWalkFile(spec.data, at)
-  return drawn(tables, name, spec)
+  const { source, name } = await readSource(spec, DIR)
+  return drawn(source, name, spec)
 }
 
 const byRuns = async (spec: Spec) => {
@@ -79,6 +81,31 @@ test.each<[string, Omit<GraphSpec, 'data'>]>([
 ])('%s is drawn from runs as from the cut', async (_, keys) => {
   const spec = { ...ORIENT, ...keys }
   expect(await byRuns(spec)).toBe(await byCut(spec))
+})
+
+test('a skip that ends past the region is drawn from the cut as from the runs', async () => {
+  const spec: Spec = {
+    data: { url: 'blocks.R.walks.gz', region: 'c:36-98', context: 0 },
+    transform: [{ type: 'fold', threshold: 50 }],
+  }
+  const svg = await byRuns(spec)
+  expect(svg).toContain('skips 60 bp')
+  expect(await byCut(spec)).toBe(svg)
+})
+
+test('a walk asked for in full is read under no less of a budget than a cut reads it', async () => {
+  const file = reader(ORIENT.data.url)
+  const read = vi.spyOn(file, 'getRunsForRange')
+  await foldedWalks(file, {
+    ...ORIENT,
+    data: { ...ORIENT.data, unabridged: 'all' },
+  })
+  const { stepBudget, byteBudget, departureByteBudget } = CUT_PRESETS.figure
+  expect(read.mock.calls[0]?.[3]).toMatchObject({
+    stepBudget,
+    byteBudget,
+    departureByteBudget,
+  })
 })
 
 test.each<[string, Omit<GraphSpec, 'data'>]>([

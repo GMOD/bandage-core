@@ -6,6 +6,7 @@ import { isBackbone } from './anchoredNodes'
 import { deletionEdges } from './deletionEdges'
 import { figureData, laidOutGraph } from './figureData'
 import { foldedCut } from './foldedCut'
+import { labelledHaplotypes } from './graphLabels'
 import { nodeHaplotypes } from './nodeWidths'
 import { loadGraph } from './pipeline'
 import { cutAtRegion, withSkipsOver } from './regionEdge'
@@ -164,7 +165,13 @@ test.each([[undefined], [1000]])(
     expect(maxOf(line)).toBeCloseTo(maxOf(all))
     // a tip at each end
     expect(data.tips.node.filter(id => id === skip.id)).toHaveLength(2)
-    expect(texts(data)).toContain('skips 70.3 kb')
+    // of the haplotypes counted, those that take it among them
+    expect(texts(data)).toContain(
+      threshold ? 'skips 70.3 kb, 2 hap.' : 'skips 70.3 kb',
+    )
+    expect(labelledHaplotypes(graph).of).toBe(
+      graph.threadFold ? graph.threadFold.haplotypes + 2 : 0,
+    )
     expect(keyed(data)).toContain('open-skip')
   },
 )

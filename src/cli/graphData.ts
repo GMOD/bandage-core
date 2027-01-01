@@ -70,10 +70,12 @@ export function walkFile(walks: string, index: string | undefined) {
 }
 
 // A window of a gfa-to-tabix walk file, `<prefix>.walks.gz` with its `.idx`
-// beside it or under `index`, cut as the spec's data asks
+// beside it or under `index`, cut as the spec's data asks. `contained` keeps
+// each walk within the region, as the runs of a fold to threads are read
 export async function readWalkFile(
   data: GraphData & { url: string; region: string },
   resolve: (location: string) => string,
+  { contained = false }: { contained?: boolean } = {},
 ) {
   const { refName, start, end } = parseRegion(data.region)
   const { tables, sample, abridged } = await walkFile(
@@ -81,6 +83,7 @@ export async function readWalkFile(
     data.index === undefined ? undefined : resolve(data.index),
   ).getGraphForRange(refName, start, end, {
     ...CUT_PRESETS.figure,
+    contained,
     context: data.context ?? CUT_PRESETS.figure.context,
     referenceSample: data.reference && panSNSample(data.reference),
     haplotypes: data.haplotypes && [...data.haplotypes],

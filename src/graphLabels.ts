@@ -308,7 +308,7 @@ function nodeTexts({
             replaced?.get(id),
             hiddenBelowBp,
           )
-          const plain = wordings(lengths, nodeHaplotypes?.get(id))
+          const plain = wordings(lengths, nodeHaplotypes?.get(id)?.size)
           const named = nodeNames?.get(id)
           return [
             id,
@@ -412,7 +412,7 @@ const haplotypesOf = (path: GraphPath) =>
   )
 
 export interface LabelledHaplotypes {
-  nodes: ReadonlyMap<string, number>
+  nodes: ReadonlyMap<string, ReadonlySet<string>>
   links: ReadonlyMap<number, number>
   of: number
 }
@@ -434,15 +434,16 @@ export const haplotypesShown = (
 ) => labels?.haplotypes?.show ?? !!graph?.threadFold
 
 /**
- * How many of a graph's haplotypes walk each node that some of them leave out,
- * by node id, and take each such link, by its index, and how many there are, as
+ * The haplotypes that walk each node that some of a graph's leave out, by node id,
+ * how many take each such link, by its index, and how many there are, as
  * the size labels say where haplotypesShown
  *
  * `of` is those with a step in the graph, each once whatever its walks, its
- * passes or the thread a fold put it on. On a fold, a node's are the haplotypes
- * whose threads step it and that walk 1 bp of it or more, and a link's those that
- * walk both its ends the way it runs, or, where the fold's lines do not say who does,
- * those the event it is counts. None is given where a walk has steps the cut
+ * passes or the thread a fold put it on, and those a skip over all of it is
+ * drawn for. On a fold, a node's are the haplotypes
+ * whose threads step it and that walk 1 bp of it or more, and a link's those the
+ * skip it is counts, as its event does, or else those that walk both its ends
+ * the way it runs. None is given where a walk has steps the cut
  * did not load or a node stands for nodes not loaded, since a haplotype may then
  * walk a node or take a link no loaded step of its says it does.
  */
@@ -474,20 +475,32 @@ export function labelledHaplotypes(
       through.set(id, walkers)
     }
   }
+  // a skip over all that is drawn is on no walk, and its haplotypes have no other step
+  for (const { id, walkedBy, continuesPastRead } of stated
+    ? (graph?.nodes ?? [])
+    : []) {
+    if (continuesPastRead === 'both' && walkedBy && !through.has(id)) {
+      through.set(id, new Set(walkedBy))
+      for (const haplotype of walkedBy) {
+        all.add(haplotype)
+      }
+    }
+  }
   const folded = !!graph?.threadFold
   const some = (walkers: number) => walkers > 0 && walkers < all.size
   const walkedBy = new Map(
     (graph?.nodes ?? []).map(node => [node.id, node.walkedBy]),
   )
-  const nodes = new Map<string, number>()
+  const nodes = new Map<string, ReadonlySet<string>>()
   for (const [id, walkers] of through) {
-    const n = folded ? (walkedBy.get(id)?.length ?? 0) : walkers.size
-    if (some(n)) {
-      nodes.set(id, n)
+    const held = folded ? new Set(walkedBy.get(id)) : walkers
+    if (some(held.size)) {
+      nodes.set(id, held)
     }
   }
-  // a fold of an events file's lines counts on a link the haplotypes drawn through
-  // it, and knows who takes a skip by the event it is
+  // who takes a skip, by the event it is: a haplotype that inverts what follows
+  // leaves by a link of its own, and a fold of an events file's lines counts on a
+  // link the haplotypes drawn through it
   const skipped = new Map(
     (graph?.threadEvents ?? []).flatMap(event =>
       event.form === 'detour' && event.anchored && event.nodeIds.length === 0
@@ -498,9 +511,9 @@ export function labelledHaplotypes(
   const links = new Map<number, number>()
   for (const [i, edge] of (stated ? (graph?.edges ?? []) : []).entries()) {
     const n = folded
-      ? edge.countsDrawn
-        ? (skipped.get(`${edge.from}>${edge.to}`) ?? 0)
-        : (edge.passes ?? 0)
+      ? ((edge.fromStrand === edge.toStrand
+          ? skipped.get(`${edge.from}>${edge.to}`)
+          : undefined) ?? (edge.countsDrawn ? 0 : (edge.passes ?? 0)))
       : new Set(edge.pathIds?.flatMap(name => byName.get(name) ?? [])).size
     // a walk that swaps two blocks takes the arch over one and lacks neither
     if (some(n) && !edge.swapped) {
@@ -515,6 +528,9 @@ export function labelledHaplotypes(
 // What the key says of the count in a size label
 export const haplotypesKey = (of: number) =>
   `hap.: how many of the ${groupDigits(of)} haplotypes drawn have it`
+
+// where the key counts nothing
+export const HAPLOTYPES_KEY = 'hap.: haplotypes drawn that have it'
 
 export const haplotypesShortKey = (of: number) =>
   `hap.: of the ${groupDigits(of)} haplotypes drawn`
@@ -541,8 +557,8 @@ interface SizeLabelArgs {
   // which nodes are placeholders or bands of several groups, whose lengths
   // are kept
   nodeById?: NodeKinds
-  // how many haplotypes a node's label gives after its length: labelledHaplotypes'
-  nodeHaplotypes?: ReadonlyMap<string, number>
+  // the haplotypes a node's label counts after its length: labelledHaplotypes'
+  nodeHaplotypes?: LabelledHaplotypes['nodes']
   // a named site's chip by node id, tried after its length before the
   // length alone
   nodeNames?: ReadonlyMap<string, string>
@@ -1383,10 +1399,17 @@ export function loopLabelCandidates({
       : [whole]
   })
   for (const { loop, line, ends } of asDrawn) {
-    // a loop's haplotypes are its nodes' where they all have as many, as the
+    // a loop's haplotypes are its nodes' where they all have the same ones, as the
     // nodes of one insertion do; a loop through nodes of several has none
-    const held = new Set(loop.nodes.map(id => nodeHaplotypes?.get(id)))
-    const [haplotypes] = held.size === 1 ? held : []
+    const [held, ...others] = loop.nodes.map(id => nodeHaplotypes?.get(id))
+    const haplotypes =
+      held &&
+      others.every(
+        other =>
+          other?.size === held.size && [...other].every(name => held.has(name)),
+      )
+        ? held.size
+        : undefined
     const names = new Set(loop.nodes.map(id => nodeNames?.get(id)))
     const [named] = names.size === 1 ? names : []
     const says = lengths
@@ -1786,7 +1809,7 @@ export function openSkipLabelCandidates({
         : [
             {
               node,
-              along: wordings(skipTexts(bp), nodeHaplotypes?.get(node))
+              along: wordings(skipTexts(bp), nodeHaplotypes?.get(node)?.size)
                 .filter(({ second }) => second === undefined)
                 .flatMap(({ text, haplotypes }) =>
                   openSkipSpots(

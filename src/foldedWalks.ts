@@ -26,7 +26,22 @@ export interface FoldedWalks {
 export const isFoldedWalks = (source: object): source is FoldedWalks =>
   'folded' in source
 
-// The bp a spec's fold to threads folds under, where all it draws is read off the
+/**
+ * The bp a spec that folds first to threads folds under, over a region of `bp`,
+ * or undefined where it does not
+ */
+export function threadsFoldBp(spec: GraphSpec, bp: number) {
+  const [fold] = spec.transform ?? []
+  const belowBp =
+    fold?.type !== 'fold'
+      ? 0
+      : fold.threshold === 'auto'
+        ? figureFoldBp(bp, spec)
+        : fold.threshold
+  return belowBp >= THREAD_FOLD_MIN_BP ? belowBp : undefined
+}
+
+// threadsFoldBp, where all the spec draws is read off the
 // folded graph. Undefined where something is read off the steps under it, which runs
 // do not have: another transform, the walk rows, a node's name or what a table or
 // data.frequencies says of one, or a cut's own choice of links, nodes or reference
@@ -47,12 +62,8 @@ function runsFoldBp(spec: GraphSpec, bp: number) {
     data.links !== undefined ||
     data.limits?.nodes !== undefined
   const belowBp =
-    fold?.type !== 'fold' || others.length > 0 || readsSteps
-      ? 0
-      : fold.threshold === 'auto'
-        ? figureFoldBp(bp, spec)
-        : fold.threshold
-  return belowBp >= THREAD_FOLD_MIN_BP
+    others.length > 0 || readsSteps ? undefined : threadsFoldBp(spec, bp)
+  return belowBp !== undefined
     ? { belowBp, sites: fold?.type === 'fold' ? fold.sites : undefined }
     : undefined
 }
@@ -80,17 +91,16 @@ export async function foldedWalks(
     return undefined
   }
   const { belowBp, sites } = fold
-  const { context, byteBudget, departureByteBudget } = CUT_PRESETS.figure
+  const { context, ...budgets } = CUT_PRESETS.figure
   try {
     const { abridged, ...runs } = await walks.getRunsForRange(
       refName,
       start,
       end,
       {
+        ...budgets,
         context: data.context ?? context,
         contained: true,
-        byteBudget,
-        departureByteBudget,
         threshold: belowBp,
         haplotypes: data.haplotypes && [...data.haplotypes],
         unabridged: unabridgedOf(data),

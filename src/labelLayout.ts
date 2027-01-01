@@ -82,6 +82,7 @@ import type {
   WalkLoop,
   NodeKinds,
   UnlabelledPlaceholders,
+  LabelledHaplotypes,
 } from './graphLabels'
 import type { Fold } from './levelOfDetail'
 import type { NodeName } from './nodeNames'
@@ -210,8 +211,8 @@ export interface LabelLayoutSource {
   labelsSkips?: boolean
   // the lengths written on the drawing: labelledNodeLengths
   nodeLengths: Map<string, number>
-  // how many haplotypes each says walk it: labelledHaplotypes' nodes
-  nodeHaplotypes?: ReadonlyMap<string, number>
+  // the haplotypes each says walk it: labelledHaplotypes' nodes
+  nodeHaplotypes?: LabelledHaplotypes['nodes']
   // named sites' chips by node id, siteChip's, each tried after the length
   // before the length alone
   nodeNames?: ReadonlyMap<string, string>

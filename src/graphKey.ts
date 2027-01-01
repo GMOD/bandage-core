@@ -27,6 +27,7 @@ import {
   formatBpSpan,
   groupDigits,
   roundDepth,
+  HAPLOTYPES_KEY,
   haplotypesKey,
   haplotypesShortKey,
 } from './graphLabels'
@@ -2520,17 +2521,18 @@ export function graphKey(
     },
     {
       id: 'haplotypes',
-      entries:
-        counts && o.haplotypesDrawn
-          ? [
-              {
-                key: 'haplotypes',
-                text: (compact ? haplotypesShortKey : haplotypesKey)(
-                  o.haplotypesDrawn,
-                ),
-              },
-            ]
-          : [],
+      entries: o.haplotypesDrawn
+        ? [
+            {
+              key: 'haplotypes',
+              text: counts
+                ? (compact ? haplotypesShortKey : haplotypesKey)(
+                    o.haplotypesDrawn,
+                  )
+                : HAPLOTYPES_KEY,
+            },
+          ]
+        : [],
     },
     {
       id: 'compressed',

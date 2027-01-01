@@ -209,7 +209,7 @@ function skipLines(
         key: `open-skip:${node}`,
         node,
         bp,
-        haplotypes: taken.nodes?.get(node),
+        haplotypes: taken.nodes?.get(node)?.size,
       },
       (lanes.length > 0 ? lanes : strokes.slice(0, 1)).flatMap(stroke => {
         const line = lanes.length > 0 ? stroke.points : own

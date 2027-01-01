@@ -80,6 +80,17 @@ test('two sequences of one haplotype drawn as one loop are not counted as one re
   expect(data.passes.againBp).toEqual([0, 10_000, 10_000])
 })
 
+test('a sequence one haplotype reads twice is counted at its own length, whatever another haplotype has there', () => {
+  const repeatBp = (others: [string, string][]) =>
+    drawn(
+      { x: 80_000, y: 85_000 },
+      [['h1', 'a b x b x b c'], ...others],
+      byPass('h1#1#ctg'),
+    ).data.passes.repeatBp
+  expect(repeatBp([['h2', 'a b y b c']])).toEqual([90_000, 90_000, 10_000])
+  expect(repeatBp([])).toEqual([90_000, 90_000, 10_000])
+})
+
 test('the bar of a walk coloured by pass is titled with the walk asked for, on a thread it shares with another', () => {
   const { svg } = drawn(
     { x: 80_000, y: 80_500 },
