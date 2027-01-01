@@ -10,13 +10,13 @@ import type { EngineRequest, LayoutEngine } from './pipeline'
 export const LAYOUT_ENGINES = [
   {
     value: 'fmmm',
-    label: 'Bandage (FMMM)',
+    label: 'FMMM (Bandage-style)',
     description:
       "Bandage's force-directed layout: OGDF's fast multipole multilevel method, compiled to wasm.",
   },
   {
     value: 'stress',
-    label: 'Stress',
+    label: 'Stress layout',
     description:
       'Plain JS: the reference drawn straight and each variant placed against it, an allele as a lens, a repeat loop as a ring, a skip as an arch; stress by stochastic gradient descent for components with no reference.',
   },
