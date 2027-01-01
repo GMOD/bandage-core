@@ -1214,28 +1214,28 @@ const skipInk = (positions: Record<string, NodeSegment[]>): InkBatch => ({
   edgeCurveRuns: new Map([[0, { start: 0, count: 1 }]]),
 })
 
-test('a skip drawn as an arch writes the reference bp it leaves out at its middle, with its share where shares show', () => {
+test('a skip drawn as an arch writes the reference bp it leaves out at its middle, with how many haplotypes take it where that shows', () => {
   const graph = skipGraph(18_100)
-  const sizes = (linkShares?: ReadonlyMap<number, string>) =>
+  const sizes = (linkHaplotypes?: ReadonlyMap<number, number>) =>
     layoutLabels(
       source({
         nodePositions: skipPositions,
         nodeById: nodesById(graph.nodes),
         graph,
         drawnInk: skipInk(skipPositions),
-        ...(linkShares ? { linkShares } : {}),
+        ...(linkHaplotypes ? { linkHaplotypes } : {}),
       }),
     ).sizes.map(l => [l.text, Math.round(l.x), Math.round(l.y)])
   expect(sizes()).toEqual([['skips 18.1 kb', 400, 150]])
-  expect(sizes(new Map([[0, '30%']]))).toEqual([
-    ['skips 18.1 kb · 30%', 400, 150],
+  expect(sizes(new Map([[0, 137]]))).toEqual([
+    ['skips 18.1 kb, 137 hap.', 400, 150],
   ])
 })
 
 // panbandage's KIV-2 kept a skip's "22.2 kb" with View → Node lengths off
-test('a skip writes no bp where lengths are off, and its share alone where shares show', () => {
+test('a skip writes no bp where lengths are off, and how many haplotypes take it alone where that shows', () => {
   const graph = skipGraph(18_100)
-  const sizes = (linkShares?: ReadonlyMap<number, string>) =>
+  const sizes = (linkHaplotypes?: ReadonlyMap<number, number>) =>
     layoutLabels(
       source({
         nodePositions: skipPositions,
@@ -1243,11 +1243,11 @@ test('a skip writes no bp where lengths are off, and its share alone where share
         graph,
         drawnInk: skipInk(skipPositions),
         labels: { lengths: { show: false } },
-        ...(linkShares ? { linkShares } : {}),
+        ...(linkHaplotypes ? { linkHaplotypes } : {}),
       }),
     ).sizes.map(l => l.text)
   expect(sizes()).toEqual([])
-  expect(sizes(new Map([[0, '30%']]))).toEqual(['30%'])
+  expect(sizes(new Map([[0, 137]]))).toEqual(['137 hap.'])
 })
 
 test('of a skip and a node of the same bp crowding each other, the node keeps its length', () => {

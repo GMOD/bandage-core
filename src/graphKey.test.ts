@@ -1339,15 +1339,15 @@ test('a compact key keys the links in one thickness entry where the unlit links 
   ])
 })
 
-test('a compact key opens its second line on the shares, then the skips', () => {
+test('a compact key opens its second line on the haplotypes, then the skips', () => {
   const lines = keyOf(
     SKIPPED,
     { lift: lifting(SKIPPED, [REF]) },
-    { nodeSharesOf: 3, compact: true },
+    { haplotypesDrawn: 3, compact: true },
   ).map(section => [section.id, !!section.newLine])
   expect(lines.slice(0, 3)).toEqual([
     ['walks', false],
-    ['shares', true],
+    ['haplotypes', true],
     ['skips', false],
   ])
   expect(lines.filter(([, newLine]) => newLine)).toHaveLength(1)

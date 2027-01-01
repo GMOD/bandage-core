@@ -6,14 +6,13 @@ import { foldedNodeLines, foldedNodeTitle } from './foldedHover'
 import { gfaTables } from './gfa/gfaTables'
 import { isDepthLinear } from './grammar/channels'
 import { GRAPH_DEFAULTS } from './grammar/defaults'
-import { walkSpecOf } from './grammar/resolve'
+import { resolveGraphSpec, walkSpecOf } from './grammar/resolve'
 import { drawnMarks, graphKey, walkKeyEntry, walkScaleEnds } from './graphKey'
 import {
-  NO_SHARES,
+  NO_HAPLOTYPES,
   formatShare,
-  labelledNodeShares,
-  sharedNodeLengths,
-  sharesKey,
+  labelledHaplotypes,
+  haplotypesKey,
 } from './graphLabels'
 import { nodeEndLabel, nodeLengthText, readEdgeSides } from './hoverText'
 import { layoutModeByValue } from './layoutModes'
@@ -51,7 +50,7 @@ import { walkKey } from './walkKey'
 
 import type { PathEnd } from './gfa/walkRuns'
 import type { GraphSpec, WalkSpec } from './grammar/spec'
-import type { Graph, GraphNode, NodeSegment } from './types'
+import type { Graph, NodeSegment } from './types'
 import type { WalkLift } from './walkHighlight'
 
 // The reference walks a s b c. h1 takes t for s, a 1 bp difference; h2 and h3
@@ -94,7 +93,7 @@ function folded(graph = whole, belowBp = 500) {
   return result
 }
 
-const SHARES: GraphSpec['labels'] = { shares: { show: true } }
+const SHARES: GraphSpec['labels'] = { haplotypes: { show: true } }
 
 const BY_WALKS: GraphSpec = {
   nodes: {
@@ -751,7 +750,7 @@ test('under the reference ramp an off-reference tube names the reference its seq
   }
 })
 
-test('a compact key names the lit threads by their counts alone and opens a second line on the shares and what the fold does not draw', () => {
+test('a compact key names the lit threads by their counts alone and opens a second line on the haplotypes and what the fold does not draw', () => {
   const { graph } = folded()
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const lift = threadLift(graph, ['h3#1#chr', 'h4#1#chr'])!
@@ -770,7 +769,7 @@ test('a compact key names the lit threads by their counts alone and opens a seco
       spec,
       marks: drawnMarks([batch]),
       referenceName: 'chr',
-      nodeSharesOf: 5,
+      haplotypesDrawn: 5,
       walkLabel: name => name.split('#')[0]!,
       compact,
     })
@@ -781,7 +780,7 @@ test('a compact key names the lit threads by their counts alone and opens a seco
   ])
   expect(
     key(false).flatMap(s => s.entries.map(e => e.strong ?? e.text)),
-  ).toEqual(expect.arrayContaining(['h3#1', sharesKey(5)]))
+  ).toEqual(expect.arrayContaining(['h3#1', haplotypesKey(5)]))
   expect(lines.slice(0, 2)).toEqual([
     [
       'walks',
@@ -793,7 +792,7 @@ test('a compact key names the lit threads by their counts alone and opens a seco
         LANE_HEADS_AGAINST_KEY,
       ],
     ],
-    ['shares', true, ['%: of the 5 haplotypes drawn']],
+    ['haplotypes', true, ['hap.: of the 5 haplotypes drawn']],
   ])
   expect(
     key(true).flatMap(section => section.entries.map(e => e.text)),
@@ -830,7 +829,7 @@ test('legend.compact is off by default, and on lays the figure key in two lines'
       spec: {
         layout: { engine: 'fmmm' },
         walks,
-        labels: { shares: { show: true }, reference: { value: 'chr' } },
+        labels: { haplotypes: { show: true }, reference: { value: 'chr' } },
         width: 2000,
         ...(compact === undefined ? {} : { legend: { compact } }),
       },
@@ -851,7 +850,7 @@ test('legend.compact is off by default, and on lays the figure key in two lines'
   expect(keyLines(svg(true))).toEqual([
     ['2 haplotypes', '1 haplotype', 'other haplotypes', LANE_HEADS_AGAINST_KEY],
     [
-      '%: of the 5 haplotypes drawn',
+      'hap.: of the 5 haplotypes drawn',
       'skips part of chr',
       '1 variant under 500 bp hidden',
       '1 to 5 haplotypes',
@@ -1277,133 +1276,86 @@ test('countLaneScale thins every count lane, its key swatch and its reach alike'
   ).toBeCloseTo(countLanes(thin.walks)!.band / 2)
 })
 
-test("a node's share is of the haplotypes drawn, and a fold's shares are its events' counts", () => {
-  expect(labelledNodeShares(whole)).toBe(NO_SHARES)
-  const unfolded = labelledNodeShares(whole, SHARES)
+test("a node's label counts the haplotypes drawn that walk it, and a fold's counts are its events'", () => {
+  expect(labelledHaplotypes(whole)).toBe(NO_HAPLOTYPES)
+  const unfolded = labelledHaplotypes(whole, SHARES)
   expect(unfolded.of).toBe(5)
-  expect(Object.fromEntries(unfolded.texts)).toEqual({
-    's+': '40%',
-    't+': '60%',
-    'b+': '60%',
+  expect(Object.fromEntries(unfolded.nodes)).toEqual({
+    's+': 2,
+    't+': 3,
+    'b+': 3,
   })
   const { graph, events } = folded()
-  const shares = labelledNodeShares(graph, SHARES)
+  const { nodes, links, of } = labelledHaplotypes(graph, SHARES)
   const deletion = events.find(event => event.kind === 'deletion')!
-  expect(shares.of).toBe(graph.threadFold!.haplotypes)
-  expect(shares.texts.get('b+')).toBe(
-    formatShare(shares.of - deletion.haplotypes, shares.of),
-  )
-  expect(shares.texts.has('a+')).toBe(false)
-  expect(shares.texts.has('c+')).toBe(false)
+  expect(of).toBe(graph.threadFold!.haplotypes)
+  expect(nodes.get('b+')).toBe(of - deletion.haplotypes)
+  expect(nodes.has('a+')).toBe(false)
+  expect(nodes.has('c+')).toBe(false)
   const skip = graph.edges.findIndex(
     edge => edge.from === deletion.from && edge.to === deletion.to,
   )
-  expect(shares.links.get(skip)).toBe(
-    formatShare(deletion.haplotypes, shares.of),
-  )
-  expect(sharesKey(shares.of)).toBe(
-    '%: the share of the 5 haplotypes drawn that walk a node, loop or skip',
+  expect(links.get(skip)).toBe(deletion.haplotypes)
+  expect(haplotypesKey(of)).toBe(
+    'hap.: how many of the 5 haplotypes drawn have it',
   )
 })
 
-test("a link's share is of the haplotypes that take it, each once", () => {
-  const { links } = labelledNodeShares(whole, SHARES)
+test('a graph folded to threads counts them where the spec does not say, and one not folded does not', () => {
+  const { graph } = folded()
+  expect(labelledHaplotypes(graph)).toEqual(labelledHaplotypes(graph, SHARES))
+  expect(labelledHaplotypes(graph, { haplotypes: { show: false } })).toBe(
+    NO_HAPLOTYPES,
+  )
+  expect(resolveGraphSpec({}, graph).spec.labels?.haplotypes?.show).toBe(true)
+  expect(resolveGraphSpec({}, whole).spec.labels?.haplotypes?.show).toBe(false)
+})
+
+test('a link counts the haplotypes that take it, each once', () => {
+  const { links } = labelledHaplotypes(whole, SHARES)
   const named = Object.fromEntries(
-    [...links].map(([i, text]) => {
+    [...links].map(([i, haplotypes]) => {
       const { from, to } = whole.edges[i]!
-      return [`${from}>${to}`, text]
+      return [`${from}>${to}`, haplotypes]
     }),
   )
   expect(named).toMatchObject({
-    'a+>s+': '40%',
-    'a+>t+': '60%',
-    's+>b+': '20%',
-    't+>c+': '40%',
+    'a+>s+': 2,
+    'a+>t+': 3,
+    's+>b+': 1,
+    't+>c+': 2,
   })
-  expect(labelledNodeShares(whole).links.size).toBe(0)
+  expect(labelledHaplotypes(whole).links.size).toBe(0)
 })
 
-test("a skip's length and share are written on its arc, and no other link's share", () => {
+test("a skip's length and haplotypes are written on its arc, and no other link's", () => {
   const { graph, events } = folded()
   const deletion = events.find(event => event.kind === 'deletion')!
   const layout = layoutModeByValue('ordered').run(graph, undefined)!
   const shown = (show: boolean) =>
     figureData(graph, layout, {
-      spec: { width: 600, height: 300, labels: { shares: { show } } },
+      spec: { width: 600, height: 300, labels: { haplotypes: { show } } },
     }).labels.text
-  const share = formatShare(deletion.haplotypes, 5)
-  expect(shown(true)).toContain(`skips 2 kb · ${share}`)
-  expect(shown(true).filter(text => text.includes('20%'))).toEqual([])
+  expect(shown(true)).toContain(`skips 2 kb, ${deletion.haplotypes} hap.`)
+  expect(shown(true).filter(text => text.includes(' 1 hap.'))).toEqual([])
   expect(shown(false)).toContain('skips 2 kb')
 })
 
-test('a node with a share and no length of its own is labelled by its share alone', () => {
-  const { graph } = folded()
-  const shares = labelledNodeShares(graph, SHARES)
-  const { lengths, shareOnly } = sharedNodeLengths(
-    new Map(),
-    shares.texts,
-    graph.nodes,
-  )
-  expect([...shareOnly]).toEqual(['s+', 'b+'])
-  expect(lengths.get('b+')).toBe(2000)
-  const written = sharedNodeLengths(
-    new Map([['b+', 2000]]),
-    shares.texts,
-    graph.nodes,
-  )
-  expect(written.shareOnly.has('b+')).toBe(false)
-  expect(
-    sharedNodeLengths(new Map(), undefined, graph.nodes).lengths.size,
-  ).toBe(0)
-})
-
-test("a run of the reference's nodes with one share is labelled once, on its longest", () => {
-  const node = (id: string, offset: number, length: number): GraphNode => ({
-    ...whole.nodes[0]!,
-    id,
-    name: id,
-    length,
-    stable: { ...whole.nodes[0]!.stable!, start: offset },
-  })
-  const nodes = [
-    node('p+', 0, 100),
-    node('q+', 100, 900),
-    node('r+', 1000, 300),
-    node('s2+', 1300, 50),
-    node('u+', 1350, 400),
-  ]
-  const shares = new Map([
-    ['p+', '70%'],
-    ['q+', '70%'],
-    ['r+', '70%'],
-    ['u+', '70%'],
-  ])
-  expect([...sharedNodeLengths(new Map(), shares, nodes).shareOnly]).toEqual([
-    'q+',
-    'u+',
-  ])
-  expect([
-    ...sharedNodeLengths(new Map(), new Map([...shares, ['r+', '40%']]), nodes)
-      .shareOnly,
-  ]).toEqual(['q+', 'r+', 'u+'])
-})
-
-test('no share is stated where a walk has steps not loaded or a node stands for others', () => {
+test('no count is given where a walk has steps not loaded or a node stands for others', () => {
   const abridged = {
     ...whole,
     paths: whole.paths!.map((path, i) =>
       i === 1 ? { ...path, abridgedSteps: 3 } : path,
     ),
   }
-  expect(labelledNodeShares(abridged, SHARES)).toBe(NO_SHARES)
+  expect(labelledHaplotypes(abridged, SHARES)).toBe(NO_HAPLOTYPES)
   const held: Graph = {
     ...whole,
     nodes: whole.nodes.map(node =>
       node.id === 't+' ? { ...node, placeholder: true } : node,
     ),
   }
-  expect(labelledNodeShares(held, SHARES)).toBe(NO_SHARES)
+  expect(labelledHaplotypes(held, SHARES)).toBe(NO_HAPLOTYPES)
 })
 
 test('a share never reads 0% or 100%', () => {
@@ -1610,7 +1562,7 @@ W\th2\t1\tchr\t0\t5000\t>a>y>c`,
   expect(
     figureData(graph, layout, { spec: { width: 600, height: 300 } }).labels
       .text,
-  ).toContain('adds 2.9\u20133 kb')
+  ).toContain('adds 2.9\u20133 kb, 2 hap.')
 })
 
 // R100k-01's folded reference node of 198,671 bp was painted the one green of
@@ -1839,10 +1791,10 @@ test("a fold's shares count the haplotypes that walk a node, and those that walk
     loadGraph(SKIPPING, 'skipping', { referencePath: 'ref#0#chr' }),
     1000,
   )
-  const shares = labelledNodeShares(graph, SHARES)
+  const shares = labelledHaplotypes(graph, SHARES)
   const skipped = graph.nodes.find(n => n.length === 168)!
   expect(shares.of).toBe(4)
-  expect(shares.texts.get(skipped.id)).toBe(formatShare(2, 4))
+  expect(shares.nodes.get(skipped.id)).toBe(2)
 })
 
 // the owner keys no small site at overview, so a fold's key has no line for

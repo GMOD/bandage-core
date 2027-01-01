@@ -99,14 +99,14 @@ const insertion = (haplotypes: [string, string]) => {
 test('a fold counts a haplotype on two contigs once, whether PanSN names it by a number or a word', async () => {
   const spec: GraphSpec = {
     transform: [{ type: 'fold', threshold: 100 }],
-    labels: { shares: { show: true } },
+    labels: { haplotypes: { show: true } },
   }
   for (const names of [
     ['1', '2'],
     ['mat', 'pat'],
   ] as [string, string][]) {
     const { data } = await drawn(insertion(names), spec)
-    expect(data.labels.text.map(String).join(' ')).toContain('33%')
+    expect(data.labels.text.map(String).join(' ')).toContain(', 1 hap.')
     expect(keyText(data).join(' ')).not.toContain('4 haplotypes')
   }
 })

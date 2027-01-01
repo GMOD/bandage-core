@@ -582,7 +582,7 @@ export {
   formatBp,
   walkOverlapsText,
   labelledNodeLengths,
-  labelledNodeShares,
+  labelledHaplotypes,
 } from './graphLabels'
 export type { UnlabelledPlaceholders } from './graphLabels'
 export {

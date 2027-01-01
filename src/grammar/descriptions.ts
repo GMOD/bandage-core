@@ -206,14 +206,14 @@ export const SPEC_KEYS: Readonly<Record<string, string>> = {
   'rows.blocks.show':
     'letters the blocks of nodes off the reference that two or more rows walk',
   'labels.lengths.show':
-    "writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only its share",
+    "writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only how many haplotypes have it",
   'labels.repeats.show': "GGV's names over collapsed sites, by repeat family",
-  'labels.shares.show':
-    'writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%`',
+  'labels.haplotypes.show':
+    'writes after a size how many of the haplotypes drawn have it, where some lack it, as `skips 94.2 kb, 373 hap.`, and the count alone on a loop or a skip where `labels.lengths.show` is `false`. Unset, `true` on a graph folded to threads, whose loops and skips each stand for some of its haplotypes, else `false`',
   'labels.carriers.show':
     'writes after the name of a gene on a loop off the reference how many haplotypes take the loop, as `GSTT1, 215 hap.`, or where not each of those read has the gene there, how many do, as `FCGR3B, 43 of 82 hap.`; `false` writes the name alone',
   'labels.loops.show':
-    'writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop',
+    'writes each loop off the reference its length, or how many haplotypes have it alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop',
   'labels.loops.field':
     "writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named",
   'labels.loops.encoding.color':
@@ -399,7 +399,7 @@ export const FALLBACK_KINDS: Readonly<Record<FallbackCode, string>> = {
   'scale-unread':
     'a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one; for the widths a tube map draws, `domain` or `range` off a linear scale and `invalid` on one',
   'lifted-over':
-    'what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one',
+    'what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.haplotypes.show` on a graph not folded and `deletions.encoding` on a folded one',
   'key-shared':
     'a link width\'s `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"`',
   'not-shown':

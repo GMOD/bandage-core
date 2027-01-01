@@ -187,9 +187,9 @@ function unusedUnderALift(
           'is not drawn while a walk is lifted on a graph folded to threads, where a skip draws as the threads that take it',
         ),
         ...under(
-          graph.threadFold ? [] : ['labels.shares.show'],
+          graph.threadFold ? [] : ['labels.haplotypes.show'],
           'lifted-over',
-          'writes no share while a walk is lifted on a graph not folded, where no length is written',
+          'writes no count while a walk is lifted on a graph not folded, where no length is written',
         ),
       ]
 }

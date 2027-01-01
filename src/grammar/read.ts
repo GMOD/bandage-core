@@ -838,7 +838,7 @@ const rows = shape({
 const labels = shape({
   lengths: shownPart,
   repeats: shownPart,
-  shares: shownPart,
+  haplotypes: shownPart,
   carriers: shownPart,
   loops: shape({
     show: bool,

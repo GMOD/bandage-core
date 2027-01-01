@@ -1,4 +1,9 @@
-import { labelBox, openSkipText, pastPaneHalfWidth } from './graphLabels'
+import {
+  countedText,
+  labelBox,
+  openSkipText,
+  pastPaneHalfWidth,
+} from './graphLabels'
 import { openSkips } from './layout/openSkips'
 import { FADED_ALPHA, fadeAbgr } from './renderer/colorBits'
 import { tipArms, tipSize, tipStroke } from './renderer/looseEnds'
@@ -6,7 +11,7 @@ import { curvePointAt } from './util/geometry'
 import { groupBy } from './util/groups'
 import { maxOf, minOf } from './util/minMax'
 
-import type { GraphLabel } from './graphLabels'
+import type { GraphLabel, LabelledHaplotypes } from './graphLabels'
 import type { Box } from './overlayLabels'
 import type { RenderBatch } from './renderer/types'
 import type { Graph, NodeSegment } from './types'
@@ -31,6 +36,8 @@ interface SkipLine extends Omit<SkipLane, 'color'> {
   lanes: readonly SkipLane[]
   feet: readonly [number | undefined, number | undefined]
   bp: number | undefined
+  // how many haplotypes take it, where the labels say so
+  haplotypes: number | undefined
 }
 
 /**
@@ -143,6 +150,7 @@ function skipLines(
   nodePositions: Readonly<Record<string, NodeSegment[]>>,
   skippedBp: ReadonlyMap<number, number>,
   pane: Pane,
+  taken: Partial<Pick<LabelledHaplotypes, 'nodes' | 'links'>>,
 ) {
   const screen = (p: Point) => ({
     x: p.x * pane.scaleX + pane.translateX,
@@ -157,7 +165,7 @@ function skipLines(
     faded ? fadeAbgr(color, batch.fadedAlpha ?? FADED_ALPHA) : color
   const lines: SkipLine[] = []
   const add = (
-    skip: Pick<SkipLine, 'key' | 'node' | 'bp'>,
+    skip: Pick<SkipLine, 'key' | 'node' | 'bp' | 'haplotypes'>,
     lanes: readonly SkipLane[],
     footed: boolean,
   ) => {
@@ -181,6 +189,7 @@ function skipLines(
         key: `skip:${edge}`,
         node: graph.edges[edge]?.from ?? '',
         bp: skippedBp.get(edge),
+        haplotypes: taken.links?.get(edge),
       },
       courses.map(({ stroke, points }) => ({
         points: ordered(points.map(screen)),
@@ -196,7 +205,12 @@ function skipLines(
     const lanes = strokes.filter(s => s.walk !== undefined)
     const own = batch.raised?.[node] ?? nodePositions[node] ?? []
     add(
-      { key: `open-skip:${node}`, node, bp },
+      {
+        key: `open-skip:${node}`,
+        node,
+        bp,
+        haplotypes: taken.nodes?.get(node),
+      },
       (lanes.length > 0 ? lanes : strokes.slice(0, 1)).flatMap(stroke => {
         const line = lanes.length > 0 ? stroke.points : own
         return line.length > 1
@@ -274,12 +288,28 @@ export function skipsPastPane(
   nodePositions: Readonly<Record<string, NodeSegment[]>>,
   skippedBp: ReadonlyMap<number, number>,
   pane: Pane,
-  { bandPx, lengths }: { bandPx: number; lengths: boolean },
+  {
+    bandPx,
+    lengths,
+    taken = {},
+  }: {
+    bandPx: number
+    lengths: boolean
+    // how many haplotypes take each skip, by its link or its node
+    taken?: Partial<Pick<LabelledHaplotypes, 'nodes' | 'links'>>
+  },
 ) {
   const tips: EdgeTip[] = []
   const labels: { label: GraphLabel; bp: number; box: Box }[] = []
   const leaving = new Set<string>()
-  for (const line of skipLines(graph, batch, nodePositions, skippedBp, pane)) {
+  for (const line of skipLines(
+    graph,
+    batch,
+    nodePositions,
+    skippedBp,
+    pane,
+    taken,
+  )) {
     const seen = stretchBetween(
       line.points,
       TIP_INSET_PX,
@@ -337,7 +367,8 @@ export function skipsPastPane(
       })
     })
     if (lengths && line.bp !== undefined && line.bp > 0) {
-      const text = openSkipText(line.bp)
+      const { haplotypes } = line
+      const text = countedText(openSkipText(line.bp), haplotypes)
       const halfW = pastPaneHalfWidth(text)
       const [from, to] = [points[0]!.x, points.at(-1)!.x]
       const middle = (from + to) / 2
@@ -364,7 +395,14 @@ export function skipsPastPane(
         continue
       }
       labels.push({
-        label: { key: line.key, node: line.node, text, pastPane: true, ...at },
+        label: {
+          key: line.key,
+          node: line.node,
+          text,
+          ...(haplotypes === undefined ? {} : { haplotypes }),
+          pastPane: true,
+          ...at,
+        },
         bp: line.bp,
         box,
       })

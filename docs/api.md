@@ -84,7 +84,7 @@ covers fitting the drawing to a pane, labels with `layoutLabels`, the key with
 | `graphSpecOf(value)` | Reads a spec as `readGraphSpec` does, and throws with every problem listed |
 | `readGraphSpec(value)` | Reads a spec, refusing a key the grammar does not have, and returns the spec or its problems, those between the keys that did read among them |
 | `specJsonSchema()` | The keys, types and enumerated values the spec reader accepts, as a JSON Schema read off its own guards |
-| `GRAPH_DEFAULTS` | The value every unset key of a spec takes, but for one the graph decides, as `layoutEngineOf` does `layout.engine` |
+| `GRAPH_DEFAULTS` | The value every unset key of a spec takes, but for one the graph decides, as `layoutEngineOf` does `layout.engine` and `haplotypesShown` `labels.haplotypes.show` |
 | `statedSpec(spec)` | The spec as written down: only what differs from `GRAPH_DEFAULTS` |
 | `nodeThickness(channel)` | The thickness read back off a width channel |
 | `widthAt(channel, px)` | A width channel stated `px` thick, its field over the range the resolver gives it there |

@@ -173,8 +173,10 @@ export interface GraphLabel {
   // the node whose length it writes
   node: string
   text: string
-  // the share of haplotypes it writes, where it writes one
-  share?: string
+  // how many haplotypes have what it is on, where it or the line with it says so. The
+  // text is worded and measured here, and a host that words its own, or gives a
+  // share of labelledHaplotypes' `of`, reads the number
+  haplotypes?: number
   // the one colour its loop is drawn in, where it names the loop's walks
   color?: number
   // whether it names a skip whose line runs out of the pane, written
@@ -188,10 +190,11 @@ export interface GraphLabel {
   y: number
 }
 
-// whether a placed label writes a share, which the key's shares line says
+// whether a placed label says how many haplotypes, which the key's line explains
 // what it counts
-export const writesShare = (labels: readonly Pick<GraphLabel, 'share'>[]) =>
-  labels.some(label => label.share !== undefined)
+export const writesHaplotypes = (
+  labels: readonly Pick<GraphLabel, 'haplotypes'>[],
+) => labels.some(label => label.haplotypes !== undefined)
 
 // Locale-independent, unlike toLocaleString: a figure regenerated on a machine
 // with a different locale would otherwise differ from the committed one.
@@ -274,13 +277,12 @@ function labelledNodes(
 
 const nodeTextCache = weakMemo<
   Map<string, number>,
-  Map<string, { texts: string[]; share?: string; room: number }>
+  Map<string, { says: Wording[]; room: number }>
 >()
 
 function nodeTexts({
   nodeLengths,
-  nodeShares,
-  shareOnly,
+  nodeHaplotypes,
   nodeNames,
   nodeById,
   replaced,
@@ -288,8 +290,7 @@ function nodeTexts({
 }: Pick<
   SizeLabelArgs,
   | 'nodeLengths'
-  | 'nodeShares'
-  | 'shareOnly'
+  | 'nodeHaplotypes'
   | 'nodeNames'
   | 'nodeById'
   | 'replaced'
@@ -297,7 +298,7 @@ function nodeTexts({
 >) {
   return nodeTextCache(
     nodeLengths,
-    [nodeShares, shareOnly, nodeNames, nodeById, replaced, hiddenBelowBp],
+    [nodeHaplotypes, nodeNames, nodeById, replaced, hiddenBelowBp],
     () =>
       new Map(
         [...nodeLengths].map(([id, bp]) => {
@@ -307,22 +308,19 @@ function nodeTexts({
             replaced?.get(id),
             hiddenBelowBp,
           )
-          const share = nodeShares?.get(id)
-          const plain = share
-            ? shareOnly?.has(id)
-              ? [share]
-              : lengths.map(length => `${length} · ${share}`)
-            : lengths
+          const plain = wordings(lengths, nodeHaplotypes?.get(id))
           const named = nodeNames?.get(id)
           return [
             id,
             {
-              texts:
+              says:
                 named === undefined
                   ? plain
-                  : [`${plain[0]} · ${named}`, ...plain],
-              ...(share ? { share } : {}),
-              room: minOf(plain.map(labelHalfWidth)),
+                  : [
+                      { ...plain[0]!, text: `${plain[0]!.text} · ${named}` },
+                      ...plain,
+                    ],
+              room: minOf(plain.map(wordingHalfWidth)),
             },
           ]
         }),
@@ -330,11 +328,82 @@ function nodeTexts({
   )
 }
 
-// A share as its label gives it: a whole percent, and never the 0% or 100% a
-// node some haplotypes walk and some leave out is not at
+// A share as a hover gives it: a whole percent, and never the 0% or 100% a node
+// some haplotypes walk and some leave out is not at
 export function formatShare(haplotypes: number, of: number) {
   const percent = Math.round((100 * haplotypes) / of)
   return percent < 1 ? '<1%' : percent > 99 ? '>99%' : `${percent}%`
+}
+
+// How many haplotypes have what a label is on, as the label says it
+const carriedText = (haplotypes: number) => `${groupDigits(haplotypes)} hap.`
+
+// `text` and how many haplotypes have it, where that is known
+export const countedText = (text: string, haplotypes: number | undefined) =>
+  haplotypes === undefined ? text : `${text}, ${carriedText(haplotypes)}`
+
+// What a size label says: `second` on a line of its own, and `haplotypes` as the
+// number either line gives
+interface Wording {
+  text: string
+  second?: string
+  haplotypes?: number
+}
+
+// Each of `lengths` with how many haplotypes have it, on one line and then on two,
+// before any of them without: a label short of room wraps before it drops its verb,
+// and drops that before the count
+const wordings = (
+  lengths: readonly string[],
+  haplotypes: number | undefined,
+): Wording[] => [
+  ...(haplotypes === undefined
+    ? []
+    : lengths.flatMap(length => [
+        { text: countedText(length, haplotypes), haplotypes },
+        { text: length, second: carriedText(haplotypes), haplotypes },
+      ])),
+  ...lengths.map(text => ({ text })),
+]
+
+// what is written where labels.lengths.show writes no length
+const countAlone = (haplotypes: number | undefined): Wording[] =>
+  haplotypes === undefined
+    ? []
+    : [{ text: carriedText(haplotypes), haplotypes }]
+
+const wordingHalfWidth = ({ text, second = '' }: Wording) =>
+  Math.max(labelHalfWidth(text), labelHalfWidth(second))
+
+// A label of `wording` centred at a point, its second line under its first
+const saysHaplotypes = ({ label }: LengthSpot) => label.haplotypes !== undefined
+
+type LabelBase = Omit<GraphLabel, 'text' | 'x' | 'y'>
+
+function spotOf(
+  { text, haplotypes, second }: Wording,
+  label: LabelBase,
+  { x, y }: Point,
+): LengthSpot {
+  const half = wordingHalfWidth({ text, ...(second ? { second } : {}) })
+  const rise = second === undefined ? 0 : LABEL_HEIGHT_PX / 2
+  const base = { ...label, ...(haplotypes === undefined ? {} : { haplotypes }) }
+  const box = labelBox(half, x, y)
+  return {
+    label: { ...base, text, x, y: y - rise },
+    ...(second === undefined
+      ? {}
+      : {
+          second: {
+            ...base,
+            key: `${label.key} second`,
+            text: second,
+            x,
+            y: y + rise,
+          },
+        }),
+    box: { ...box, y0: box.y0 - rise, y1: box.y1 + rise },
+  }
 }
 
 const haplotypesOf = (path: GraphPath) =>
@@ -342,33 +411,50 @@ const haplotypesOf = (path: GraphPath) =>
     name => panSNHaplotype(pathOrigin(name).name) ?? name,
   )
 
-export const NO_SHARES: {
-  texts: ReadonlyMap<string, string>
-  links: ReadonlyMap<number, string>
+export interface LabelledHaplotypes {
+  nodes: ReadonlyMap<string, number>
+  links: ReadonlyMap<number, number>
   of: number
-} = {
-  texts: new Map(),
+}
+
+export const NO_HAPLOTYPES: LabelledHaplotypes = {
+  nodes: new Map(),
   links: new Map(),
   of: 0,
 }
 
-// The share of the graph's haplotypes that walk each node some of them leave
-// out, written beside its length where the spec's labels.shares.show asks,
-// the share that take each link some of them leave out, by link
-// index, written on a skip's arc, and how many haplotypes each is a share
-// `of`: those with a step in the graph, each once whatever its walks, its
-// passes or the thread a fold put it on. On a fold, a node's are the
-// haplotypes whose threads step it and that walk 1 bp of it or more, and a
-// link's those that walk both its ends the way it runs. None is stated where a walk has steps the cut did
-// not load or a node stands for nodes not loaded, since a haplotype may then
-// walk a node or take a link no loaded step of its says it does.
-export function labelledNodeShares(
-  graph: Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold'> | undefined,
+/**
+ * Whether size labels give how many haplotypes have what they are on: as the
+ * spec says, and where it does not, on a graph folded to threads, whose loops
+ * and skips each stand for some of many haplotypes
+ */
+export const haplotypesShown = (
+  labels: Labels | undefined,
+  graph: Pick<Graph, 'threadFold'> | undefined,
+) => labels?.haplotypes?.show ?? !!graph?.threadFold
+
+/**
+ * How many of a graph's haplotypes walk each node that some of them leave out,
+ * by node id, and take each such link, by its index, and how many there are, as
+ * the size labels say where haplotypesShown
+ *
+ * `of` is those with a step in the graph, each once whatever its walks, its
+ * passes or the thread a fold put it on. On a fold, a node's are the haplotypes
+ * whose threads step it and that walk 1 bp of it or more, and a link's those that
+ * walk both its ends the way it runs, or, where the fold's lines do not say who does,
+ * those the event it is counts. None is given where a walk has steps the cut
+ * did not load or a node stands for nodes not loaded, since a haplotype may then
+ * walk a node or take a link no loaded step of its says it does.
+ */
+export function labelledHaplotypes(
+  graph:
+    | Pick<Graph, 'nodes' | 'paths' | 'edges' | 'threadFold' | 'threadEvents'>
+    | undefined,
   labels?: Labels,
 ) {
   const paths = graph?.paths ?? []
   const stated =
-    !!labels?.shares?.show &&
+    haplotypesShown(labels, graph) &&
     !paths.some(path => path.abridgedSteps) &&
     !graph?.nodes.some(node => node.placeholder)
   const all = new Set<string>()
@@ -389,119 +475,49 @@ export function labelledNodeShares(
     }
   }
   const folded = !!graph?.threadFold
-  const share = (walkers: number) =>
-    walkers > 0 && walkers < all.size
-      ? formatShare(walkers, all.size)
-      : undefined
+  const some = (walkers: number) => walkers > 0 && walkers < all.size
   const walkedBy = new Map(
     (graph?.nodes ?? []).map(node => [node.id, node.walkedBy]),
   )
-  const texts = new Map<string, string>()
+  const nodes = new Map<string, number>()
   for (const [id, walkers] of through) {
-    const text = share(folded ? (walkedBy.get(id)?.length ?? 0) : walkers.size)
-    if (text) {
-      texts.set(id, text)
+    const n = folded ? (walkedBy.get(id)?.length ?? 0) : walkers.size
+    if (some(n)) {
+      nodes.set(id, n)
     }
   }
-  const links = new Map<number, string>()
-  for (const [i, edge] of (stated ? (graph?.edges ?? []) : []).entries()) {
-    const text = share(
-      folded
-        ? edge.countsDrawn
-          ? 0
-          : (edge.passes ?? 0)
-        : new Set(edge.pathIds?.flatMap(name => byName.get(name) ?? [])).size,
-    )
-    if (text) {
-      links.set(i, text)
-    }
-  }
-  return texts.size + links.size > 0
-    ? { texts, links, of: all.size }
-    : NO_SHARES
-}
-
-// What the key says a share is of
-export const sharesKey = (of: number) =>
-  `%: the share of the ${groupDigits(of)} haplotypes drawn that walk a node, loop or skip`
-
-export const sharesShortKey = (of: number) =>
-  `%: of the ${groupDigits(of)} haplotypes drawn`
-
-// The lengths the size labels are placed from where shares are written: a
-// node with a share and no length of its own, as the reference's are on a
-// graph with walks, joins them, and its label is its share alone. So the
-// stretch of the reference a deletion skips says how many still walk it. A
-// run of the reference's nodes with one share is labelled once, on its
-// longest: CFH's deletion skips six, and "70%" six times said no more. The
-// same lengths, shares and nodes give the same map back, which the label
-// order is cached on.
-export function sharedNodeLengths(
-  nodeLengths: Map<string, number>,
-  nodeShares: ReadonlyMap<string, string> | undefined,
-  nodes: readonly GraphNode[] | undefined,
-) {
-  return sharedLengthsCache(nodeLengths, [nodeShares, nodes], () =>
-    lengthsWithShares(nodeLengths, nodeShares, nodes),
+  // a fold of an events file's lines counts on a link the haplotypes drawn through
+  // it, and knows who takes a skip by the event it is
+  const skipped = new Map(
+    (graph?.threadEvents ?? []).flatMap(event =>
+      event.form === 'detour' && event.anchored && event.nodeIds.length === 0
+        ? [[`${event.from}>${event.to}`, event.haplotypes] as const]
+        : [],
+    ),
   )
+  const links = new Map<number, number>()
+  for (const [i, edge] of (stated ? (graph?.edges ?? []) : []).entries()) {
+    const n = folded
+      ? edge.countsDrawn
+        ? (skipped.get(`${edge.from}>${edge.to}`) ?? 0)
+        : (edge.passes ?? 0)
+      : new Set(edge.pathIds?.flatMap(name => byName.get(name) ?? [])).size
+    // a walk that swaps two blocks takes the arch over one and lacks neither
+    if (some(n) && !edge.swapped) {
+      links.set(i, n)
+    }
+  }
+  return nodes.size + links.size > 0
+    ? { nodes, links, of: all.size }
+    : NO_HAPLOTYPES
 }
 
-const sharedLengthsCache = weakMemo<
-  Map<string, number>,
-  ReturnType<typeof lengthsWithShares>
->()
+// What the key says of the count in a size label
+export const haplotypesKey = (of: number) =>
+  `hap.: how many of the ${groupDigits(of)} haplotypes drawn have it`
 
-function lengthsWithShares(
-  nodeLengths: Map<string, number>,
-  nodeShares: ReadonlyMap<string, string> | undefined,
-  nodes: readonly GraphNode[] | undefined,
-) {
-  const shareOnly = new Set<string>()
-  const lengths = new Map(nodeLengths)
-  const add = (node: GraphNode) => {
-    lengths.set(node.id, node.length)
-    shareOnly.add(node.id)
-  }
-  const lengthless = (node: GraphNode) =>
-    nodeShares?.has(node.id) && !lengths.has(node.id)
-  const along = nodeShares?.size
-    ? (nodes ?? [])
-        .filter(isBackbone)
-        .toSorted((a, b) => a.stable.start - b.stable.start)
-    : []
-  let run: GraphNode[] = []
-  const close = () => {
-    const longest = run.reduce<GraphNode | undefined>(
-      (best, node) => (best && best.length >= node.length ? best : node),
-      undefined,
-    )
-    if (longest) {
-      add(longest)
-    }
-    run = []
-  }
-  for (const node of along) {
-    if (
-      run.length > 0 &&
-      !(
-        lengthless(node) &&
-        nodeShares?.get(node.id) === nodeShares?.get(run[0]!.id)
-      )
-    ) {
-      close()
-    }
-    if (lengthless(node)) {
-      run.push(node)
-    }
-  }
-  close()
-  for (const node of nodeShares?.size ? (nodes ?? []) : []) {
-    if (!isBackbone(node) && lengthless(node)) {
-      add(node)
-    }
-  }
-  return { lengths, shareOnly }
-}
+export const haplotypesShortKey = (of: number) =>
+  `hap.: of the ${groupDigits(of)} haplotypes drawn`
 
 // Where along its line a length may stand, each `n`th of it, nearest the middle
 // first
@@ -525,10 +541,8 @@ interface SizeLabelArgs {
   // which nodes are placeholders or bands of several groups, whose lengths
   // are kept
   nodeById?: NodeKinds
-  // the share written after a node's length: labelledNodeShares' texts
-  nodeShares?: ReadonlyMap<string, string>
-  // nodes whose label is their share alone: sharedNodeLengths'
-  shareOnly?: ReadonlySet<string>
+  // how many haplotypes a node's label gives after its length: labelledHaplotypes'
+  nodeHaplotypes?: ReadonlyMap<string, number>
   // a named site's chip by node id, tried after its length before the
   // length alone
   nodeNames?: ReadonlyMap<string, string>
@@ -667,7 +681,8 @@ const OFF_BEND_PX = LABEL_HALF_HEIGHT + 4
 // bend of it, over the top of what bends up from its ends and under the foot of
 // what hangs from them
 function offBend(
-  labels: Pick<GraphLabel, 'key' | 'node' | 'text' | 'share'>[],
+  says: readonly Wording[],
+  label: LabelBase,
   line: readonly Point[],
   pane: { width: number; height: number },
 ) {
@@ -678,11 +693,8 @@ function offBend(
     Math.abs(b.y - ends) > Math.abs(a.y - ends) ? b : a,
   )
   const at = { x: far.x, y: far.y + (far.y < ends ? -1 : 1) * OFF_BEND_PX }
-  return labels
-    .map(label => ({
-      label: { ...label, ...at },
-      box: labelBox(labelHalfWidth(label.text), at.x, at.y),
-    }))
+  return says
+    .map(wording => spotOf(wording, label, at))
     .filter(({ box }) => insideFrame(box, pane))
 }
 
@@ -723,8 +735,7 @@ function wholeOffPane(
 export function sizeLabelCandidates({
   nodePositions,
   nodeLengths,
-  nodeShares,
-  shareOnly,
+  nodeHaplotypes,
   nodeNames,
   nodeById,
   replaced,
@@ -740,8 +751,7 @@ export function sizeLabelCandidates({
   const barred = new Set(alleleDeletions?.flatMap(run => run.nodeIds))
   const texts = nodeTexts({
     nodeLengths,
-    nodeShares,
-    shareOnly,
+    nodeHaplotypes,
     nodeNames,
     nodeById,
     replaced,
@@ -777,33 +787,22 @@ export function sizeLabelCandidates({
             ? [centre]
             : offCentre
       const middle = spots[0] ?? centre
-      const labels =
-        line || axis.pixelRows
-          ? text.texts.map(written => ({
-              key: `node:${id}`,
-              node: id,
-              text: written,
-              ...(text.share ? { share: text.share } : {}),
-            }))
-          : []
+      const label = { key: `node:${id}`, node: id }
+      const says = line || axis.pixelRows ? text.says : []
       const onLine = line
-        ? labels.flatMap(label => {
-            const halfW = labelHalfWidth(label.text)
-            return spots
-              .map(({ x, y }) => ({
-                label: { ...label, x, y },
-                box: labelBox(halfW, x, y),
-              }))
+        ? says.flatMap(wording =>
+            spots
+              .map(at => spotOf(wording, label, at))
               .filter(
                 ({ box }) => insideFrame(box, pane) && runsOnPast(line, box),
-              )
-          })
+              ),
+          )
         : []
       const along =
         onLine.length === 0 && axis.pixelRows
-          ? pastTip(labels, segments.map(screen), pane)
+          ? pastTip(says, label, segments.map(screen), pane)
           : line && standsInPlace(replaced?.get(id), hiddenBelowBp)
-            ? [...onLine, ...offBend(labels, line, pane)]
+            ? [...onLine, ...offBend(says, label, line, pane)]
             : onLine
       candidates.push({
         id,
@@ -829,21 +828,19 @@ export function sizeLabelCandidates({
 // The one spot a length of a node drawn too short to hold it takes on a row
 // layout: on its row, just past the end it runs to
 function pastTip(
-  labels: Pick<GraphLabel, 'key' | 'node' | 'text' | 'share'>[],
+  says: readonly Wording[],
+  label: LabelBase,
   line: readonly Point[],
   pane: { width: number; height: number },
 ) {
   const [start] = line
   const tip = line.at(-1)
   return start && tip
-    ? labels
-        .map(label => {
-          const halfW = labelHalfWidth(label.text)
+    ? says
+        .map(wording => {
+          const halfW = wordingHalfWidth(wording)
           const x = tip.x + (tip.x < start.x ? -halfW : halfW)
-          return {
-            label: { ...label, x, y: tip.y },
-            box: labelBox(halfW, x, tip.y),
-          }
+          return spotOf(wording, label, { x, y: tip.y })
         })
         .filter(({ box }) => insideFrame(box, pane))
     : []
@@ -1316,7 +1313,7 @@ export function loopLabelCandidates({
   apart,
   edges,
   nodePositions,
-  nodeShares,
+  nodeHaplotypes,
   nodeNames,
   folded,
   pxPerBp,
@@ -1333,7 +1330,7 @@ export function loopLabelCandidates({
 }: Pick<
   SizeLabelArgs,
   | 'nodePositions'
-  | 'nodeShares'
+  | 'nodeHaplotypes'
   | 'nodeNames'
   | 'hiddenBelowBp'
   | 'axis'
@@ -1349,7 +1346,7 @@ export function loopLabelCandidates({
   folded: ReadonlySet<string> | undefined
   pxPerBp: number
   ink: LengthInk
-  // whether lengths are written; where not, a loop writes its share alone
+  // whether lengths are written; where not, a loop writes its haplotypes alone
   lengths: boolean
   // where stated, a loop writes the names of its walks before its length
   names?: LoopNames
@@ -1386,10 +1383,10 @@ export function loopLabelCandidates({
       : [whole]
   })
   for (const { loop, line, ends } of asDrawn) {
-    // a loop's share is its nodes' where they all have one share, as the
+    // a loop's haplotypes are its nodes' where they all have as many, as the
     // nodes of one insertion do; a loop through nodes of several has none
-    const shares = new Set(loop.nodes.map(id => nodeShares?.get(id)))
-    const [share] = shares.size === 1 ? shares : []
+    const held = new Set(loop.nodes.map(id => nodeHaplotypes?.get(id)))
+    const [haplotypes] = held.size === 1 ? held : []
     const names = new Set(loop.nodes.map(id => nodeNames?.get(id)))
     const [named] = names.size === 1 ? names : []
     const says = lengths
@@ -1399,24 +1396,20 @@ export function loopLabelCandidates({
           hiddenBelowBp,
         )
       : []
-    const texts = share
-      ? lengths
-        ? says.map(length => `${length} · ${share}`)
-        : [share]
-      : says
-    const [text] = texts
-    const nameTexts = walkNames
-      ? loopNameTexts(loop, walkNames).map(said =>
-          text === undefined ? said : `${said} · ${text}`,
-        )
-      : []
-    const written =
+    const sized = lengths ? wordings(says, haplotypes) : countAlone(haplotypes)
+    const [fullest] = sized
+    const nameTexts = walkNames ? loopNameTexts(loop, walkNames) : []
+    const written: Wording[] =
       nameTexts.length > 0
-        ? nameTexts
-        : text === undefined || named === undefined
-          ? texts
-          : [`${text} · ${named}`, ...texts]
-    const halfW = minOf(written.map(labelHalfWidth))
+        ? nameTexts.map(said =>
+            fullest
+              ? { ...fullest, text: `${said} · ${fullest.text}` }
+              : { text: said },
+          )
+        : fullest === undefined || named === undefined
+          ? sized
+          : [{ ...fullest, text: `${fullest.text} · ${named}` }, ...sized]
+    const halfW = minOf(written.map(wordingHalfWidth))
     const spots = LOOP_SPOTS.map(fraction =>
       screen(polylinePointAt(line, fraction)),
     ).filter(p => onPane(p, pane))
@@ -1430,13 +1423,11 @@ export function loopLabelCandidates({
       const copy = seen.get(pair) ?? 0
       seen.set(pair, copy + 1)
       const key = `loop:${pair}${copy ? `#${copy}` : ''}`
-      const labels = written.map(said => ({
+      const label = {
         key,
         node: middleNode,
-        text: said,
-        ...(share ? { share } : {}),
         ...(color === undefined ? {} : { color }),
-      }))
+      }
       const { drawn } = loop
       const own = ({ node, edge }: InkOwner) =>
         node !== undefined
@@ -1452,12 +1443,9 @@ export function loopLabelCandidates({
       const along =
         shows &&
         polylinePx(line, scaleX, scaleY) >= (halfW * 2) / MAX_LOOP_OVERHANG
-          ? labels.flatMap(label =>
+          ? written.flatMap(wording =>
               spots
-                .map(({ x, y }) => ({
-                  label: { ...label, x, y },
-                  box: labelBox(labelHalfWidth(label.text), x, y),
-                }))
+                .map(at => spotOf(wording, label, at))
                 .filter(
                   ({ box }) =>
                     insideFrame(box, pane) &&
@@ -1475,16 +1463,24 @@ export function loopLabelCandidates({
         middle,
         along:
           along.length === 0 && shows && axis.pixelRows
-            ? pastTip(labels, onScreen, pane)
+            ? pastTip(written, label, onScreen, pane)
             : shows && standsInPlace(loop.replaced, hiddenBelowBp)
-              ? [...along, ...offBend(labels, onScreen, pane)]
-              : along,
+              ? [...along, ...offBend(written, label, onScreen, pane)]
+              : shows && haplotypes !== undefined
+                ? [
+                    ...along.filter(saysHaplotypes),
+                    ...offBend(written, label, onScreen, pane).filter(
+                      saysHaplotypes,
+                    ),
+                    ...along.filter(spot => !saysHaplotypes(spot)),
+                  ]
+                : along,
         own,
         ...(shows && nameTexts.length > 0
           ? {
               beside: {
                 node: middleNode,
-                texts: nameTexts,
+                texts: written.map(({ text }) => text),
                 ...(color === undefined ? {} : { color }),
                 drawn,
                 at: middle,
@@ -1497,11 +1493,11 @@ export function loopLabelCandidates({
   return candidates
 }
 
-// The reference bp each skip drawn as an arch leaves out, with its share
-// where shares show; a skip drawn as a plain link, too short to arch, has no
+// The reference bp each skip drawn as an arch leaves out, with how many haplotypes
+// take it where haplotypesShown; a skip drawn as a plain link, too short to arch, has no
 // midpoint and so no length
 export function skipLabelCandidates({
-  linkShares,
+  linkHaplotypes,
   lengths,
   skippedBp,
   midpoints,
@@ -1515,8 +1511,8 @@ export function skipLabelCandidates({
   SizeLabelArgs,
   'axis' | 'translateX' | 'translateY' | 'width' | 'height'
 > & {
-  linkShares: ReadonlyMap<number, string> | undefined
-  // whether lengths are written; where not, a skip writes its share alone
+  linkHaplotypes: ReadonlyMap<number, number> | undefined
+  // whether lengths are written; where not, a skip writes its haplotypes alone
   lengths: boolean
   skippedBp: ReadonlyMap<number, number>
   midpoints: ReadonlyMap<number, Point>
@@ -1531,35 +1527,29 @@ export function skipLabelCandidates({
       x: at.x * axis.scaleX + translateX,
       y: at.y * axis.scaleY + translateY,
     }
-    const share = linkShares?.get(edge)
-    const texts = lengths
-      ? skipTexts(bp).map(text => (share ? `${text} · ${share}` : text))
-      : share
-        ? [share]
-        : []
+    const haplotypes = linkHaplotypes?.get(edge)
+    const says: Wording[] = lengths
+      ? wordings(skipTexts(bp), haplotypes)
+      : countAlone(haplotypes)
     if (
       middle &&
       from !== undefined &&
       bp > 0 &&
-      texts.length > 0 &&
+      says.length > 0 &&
       onPane(middle, pane)
     ) {
       const label = {
         key: `skip:${edge}`,
         node: from,
-        ...(share ? { share } : {}),
       }
       candidates.push({
         id: label.key,
         kept: false,
         bp,
-        room: minOf(texts.map(labelHalfWidth)),
+        room: minOf(says.map(wordingHalfWidth)),
         middle,
-        along: texts
-          .map(text => ({
-            label: { ...label, text, ...middle },
-            box: labelBox(labelHalfWidth(text), middle.x, middle.y),
-          }))
+        along: says
+          .map(wording => spotOf(wording, label, middle))
           .filter(({ box }) => insideFrame(box, pane)),
         own: piece => piece.edge === edge,
       })
@@ -1572,7 +1562,7 @@ export function skipLabelCandidates({
 // them so where the graph's walks tell
 export const SWAP_LABEL = 'swapped'
 export const swapCarriedText = (haplotypes: number) =>
-  `${SWAP_LABEL}, ${groupDigits(haplotypes)} hap.`
+  `${SWAP_LABEL}, ${carriedText(haplotypes)}`
 // how far over the higher of the two arches the label's middle stands
 const SWAP_LABEL_RISE_PX = 9
 
@@ -1761,6 +1751,7 @@ function openSkipSpots(line: Point[], foot: Point, long: number, text: string) {
 // it. The longest first
 export function openSkipLabelCandidates({
   skips,
+  nodeHaplotypes,
   nodePositions,
   axis,
   translateX,
@@ -1769,7 +1760,13 @@ export function openSkipLabelCandidates({
   height,
 }: Pick<
   SizeLabelArgs,
-  'nodePositions' | 'axis' | 'translateX' | 'translateY' | 'width' | 'height'
+  | 'nodePositions'
+  | 'nodeHaplotypes'
+  | 'axis'
+  | 'translateX'
+  | 'translateY'
+  | 'width'
+  | 'height'
 > & { skips: readonly Pick<OpenSkip, 'node' | 'foot' | 'towards' | 'bp'>[] }) {
   const pane = { width, height }
   const screen = (p: Point) => ({
@@ -1789,14 +1786,18 @@ export function openSkipLabelCandidates({
         : [
             {
               node,
-              along: skipTexts(bp)
-                .flatMap(text =>
+              along: wordings(skipTexts(bp), nodeHaplotypes?.get(node))
+                .filter(({ second }) => second === undefined)
+                .flatMap(({ text, haplotypes }) =>
                   openSkipSpots(
                     line,
                     leaves ? screen(leaves) : line[0]!,
                     long,
                     text,
-                  ),
+                  ).map(spot => ({
+                    ...spot,
+                    ...(haplotypes === undefined ? {} : { haplotypes }),
+                  })),
                 )
                 .filter(({ box }) => insideFrame(box, pane))
                 .map(({ box, ...at }) => ({
@@ -1831,7 +1832,7 @@ export const inversionLabelText = (haplotypes: number, of: number) =>
 export const INVERSION_LABEL = 'inversion'
 // and one whose links' haplotypes are known but not how many are shown
 export const inversionCarriedText = (haplotypes: number) =>
-  `inversion, ${groupDigits(haplotypes)} hap.`
+  `inversion, ${carriedText(haplotypes)}`
 // and how far past the rail's end the box of one beside it starts: before the
 // end where that is free, since a box holds some 15 px more than its text at each
 // side and the name stood 21 px off its arrow at fly chr3L:19.47 Mb

@@ -24,8 +24,8 @@ import { drawnMarks, graphKey, walkKeyEntry } from './graphKey'
 import {
   formatBp,
   labelledNodeLengths,
-  labelledNodeShares,
-  writesShare,
+  labelledHaplotypes,
+  writesHaplotypes,
 } from './graphLabels'
 import { HALO_FACTOR, HALO_OPACITY, TICK_PX, TICK_WIDTH } from './halo'
 import { LEGEND_INSET_PX, keyCornerBox } from './keyColumn'
@@ -595,7 +595,7 @@ export function figureSvg(
   const keyCorner = legend?.placement === 'corner'
   const keyOver = legend?.placement === 'overlay' || keyCorner
   const nodeLengths = labelledNodeLengths(graph, spec.labels)
-  const nodeShares = labelledNodeShares(graph, spec.labels)
+  const nodeHaplotypes = labelledHaplotypes(graph, spec.labels)
   let masks = 0
 
   // What of each exon is outlined over a view, and the ink it clears
@@ -904,8 +904,8 @@ export function figureSvg(
         labelsNodeSizes: !layout.tubeMap && (!highlight || !!graph.threadFold),
         nodeLengths,
         labels: spec.labels,
-        nodeShares: nodeShares.texts,
-        linkShares: nodeShares.links,
+        nodeHaplotypes: nodeHaplotypes.nodes,
+        linkHaplotypes: nodeHaplotypes.links,
         named:
           rows || layout.tubeMap
             ? []
@@ -988,8 +988,8 @@ export function figureSvg(
         lift,
         panels: facets?.panels,
         walkLabel: labelOf,
-        nodeSharesOf: writesShare(views.flatMap(v => v.labels.sizes))
-          ? nodeShares.of
+        haplotypesDrawn: writesHaplotypes(views.flatMap(v => v.labels.sizes))
+          ? nodeHaplotypes.of
           : 0,
         compact: !!spec.legend?.compact,
         counts: spec.legend?.counts !== false,

@@ -38,8 +38,8 @@ import {
 } from './graphKey'
 import {
   labelledNodeLengths,
-  labelledNodeShares,
-  writesShare,
+  labelledHaplotypes,
+  writesHaplotypes,
 } from './graphLabels'
 import { transformedGraph, withSwaps } from './graphTransform'
 import { HALO_FACTOR, HALO_OPACITY, TICK_PX, TICK_WIDTH } from './halo'
@@ -1172,7 +1172,7 @@ export function figureData(
     }
   }
 
-  const nodeShares = labelledNodeShares(graph, spec.labels)
+  const nodeHaplotypes = labelledHaplotypes(graph, spec.labels)
   const placed = layoutLabels({
     paneWidth: width,
     canvasHeight: height,
@@ -1190,8 +1190,8 @@ export function figureData(
     labelsNodeSizes: !lift,
     nodeLengths: labelledNodeLengths(graph, spec.labels),
     labels: spec.labels,
-    nodeShares: nodeShares.texts,
-    linkShares: nodeShares.links,
+    nodeHaplotypes: nodeHaplotypes.nodes,
+    linkHaplotypes: nodeHaplotypes.links,
     named: nodeNames(graph, layout.nodePositions, spec.labels, notDrawn),
     nodeById,
     graph,
@@ -1412,7 +1412,7 @@ export function figureData(
     lift,
     panels: facets?.panels,
     walkLabel: labelOf,
-    nodeSharesOf: writesShare(placed.sizes) ? nodeShares.of : 0,
+    haplotypesDrawn: writesHaplotypes(placed.sizes) ? nodeHaplotypes.of : 0,
     compact: !!spec.legend?.compact,
     counts: spec.legend?.counts !== false,
     marks,

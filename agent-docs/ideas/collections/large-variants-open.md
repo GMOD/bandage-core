@@ -41,11 +41,13 @@ memory on the largest.
 - One rule should serve both, in a package both take. Which of the two is right
   at those windows was not looked into
 
-## A loop does not say how many haplotypes have it
+## Some loops still do not say how many haplotypes have them
 
-A reader who had not seen the drawings took this for the worst obstacle at AMY1,
-SMN and 17q12: width says it, and nearly every loop looks as thin as the next.
-`labels.shares.show` writes a share, and is off by default.
+- Size labels give the count since 2026-12-31, and 26 of 186 over these loci
+  have none. Of AMY1's loops the one most haplotypes have, 75-77.9 kb, is one:
+  no place beside it is clear for two lines
+- A tip that leaves the drawing, as `33.6 kb replaced by 41.3 kb`, is another,
+  and an inversion whose links and readers differ in number
 
 ## A long junction that turns strand hangs far below the drawing
 

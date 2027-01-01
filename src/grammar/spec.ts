@@ -548,7 +548,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
   labels?: {
     lengths?: Shown
     repeats?: Shown
-    shares?: Shown
+    haplotypes?: Shown
     carriers?: Shown
     loops?: Shown & {
       field?: RowField

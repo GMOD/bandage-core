@@ -27,8 +27,8 @@ import {
   formatBpSpan,
   groupDigits,
   roundDepth,
-  sharesKey,
-  sharesShortKey,
+  haplotypesKey,
+  haplotypesShortKey,
 } from './graphLabels'
 import { KEPT_CAPSULE } from './layout/keptArches'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
@@ -187,7 +187,7 @@ export type GraphKeySectionId =
   | 'line-ends'
   | 'exon'
   | 'genes-named'
-  | 'shares'
+  | 'haplotypes'
   | 'compressed'
   | 'too-small'
 
@@ -586,9 +586,9 @@ export interface GraphKeyOptions {
   walkLabel?: (name: string) => string
   // whether the layout draws nodes, as a tube map and walk rows' bars do not
   drawsNodes?: boolean
-  // how many haplotypes the shares the labels write are of: labelledNodeShares'
-  // `of` where a placed label writes one (writesShare), else 0 or absent
-  nodeSharesOf?: number
+  // how many haplotypes there are, labelledHaplotypes' `of`, where a placed label
+  // says how many have what it is on (writesHaplotypes), else 0 or absent
+  haplotypesDrawn?: number
   // the marks the drawing holds: drawnMarks of its batches
   marks: DrawnMarks
   genePins?: readonly GenePin[]
@@ -621,7 +621,7 @@ export interface GraphKeyOptions {
   // its pane by the key passes where genesForDeeperZoom finds genes
   genesNamed?: GenesNamed | 'reserved'
   // the key in two lines where it can be: the lifted walks by their counts,
-  // then the shares, the skips and what is not drawn, each entry short, and a
+  // then the haplotypes a label counts, the skips and what is not drawn, each entry short, and a
   // thickness only where the marks it keys vary in width
   compact?: boolean
   // set where the graph is a cut of a coarse tier, one gfa-to-tabix folded
@@ -2519,15 +2519,18 @@ export function graphKey(
       entries: namedOf === '' ? [] : [entry('genes-named', namedOf)],
     },
     {
-      id: 'shares',
-      entries: o.nodeSharesOf
-        ? [
-            {
-              key: 'shares',
-              text: (compact ? sharesShortKey : sharesKey)(o.nodeSharesOf),
-            },
-          ]
-        : [],
+      id: 'haplotypes',
+      entries:
+        counts && o.haplotypesDrawn
+          ? [
+              {
+                key: 'haplotypes',
+                text: (compact ? haplotypesShortKey : haplotypesKey)(
+                  o.haplotypesDrawn,
+                ),
+              },
+            ]
+          : [],
     },
     {
       id: 'compressed',
@@ -2552,7 +2555,7 @@ const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'node-color',
   'link-color',
   'walks',
-  'shares',
+  'haplotypes',
   'skips',
   'turns',
   'too-small',
@@ -2567,7 +2570,7 @@ const COMPACT_ORDER: readonly GraphKeySectionId[] = [
   'compressed',
 ]
 
-// The walks on one line, then the shares, the skips and what is not drawn
+// The walks on one line, then the haplotypes a label counts, the skips and what is not drawn
 // opening the next
 function compactLines(sections: GraphKeySection[]) {
   const ordered = sections.toSorted(

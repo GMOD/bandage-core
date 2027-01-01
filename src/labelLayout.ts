@@ -21,7 +21,6 @@ import {
   geneLeaderBudget,
   placeSizeLabels,
   rowLabelBox,
-  sharedNodeLengths,
   lengthsParted,
   sizeLabelCandidates,
   skipLabelCandidates,
@@ -211,13 +210,13 @@ export interface LabelLayoutSource {
   labelsSkips?: boolean
   // the lengths written on the drawing: labelledNodeLengths
   nodeLengths: Map<string, number>
-  // the shares written after them: labelledNodeShares' texts
-  nodeShares?: ReadonlyMap<string, string>
+  // how many haplotypes each says walk it: labelledHaplotypes' nodes
+  nodeHaplotypes?: ReadonlyMap<string, number>
   // named sites' chips by node id, siteChip's, each tried after the length
   // before the length alone
   nodeNames?: ReadonlyMap<string, string>
-  // labelledNodeShares' links
-  linkShares?: ReadonlyMap<number, string>
+  // labelledHaplotypes' links
+  linkHaplotypes?: ReadonlyMap<number, number>
   // labels.nodes.field's names, nodeNames', each on its node or not written
   named?: readonly NodeName[]
   // the drawn nodes by id, which says which are placeholders
@@ -1158,15 +1157,13 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           m.positionsVersion,
         )
       : 0
-  const shared = sharedNodeLengths(m.nodeLengths, m.nodeShares, m.graph?.nodes)
   const hiddenBelowBp = m.graph?.threadFold?.belowBp ?? m.foldedUnderBp
   const sizeCandidates =
     m.nodePositions && m.labelsNodeSizes
       ? sizeLabelCandidates({
           nodePositions: m.nodePositions,
-          nodeLengths: shared.lengths,
-          nodeShares: m.nodeShares,
-          shareOnly: shared.shareOnly,
+          nodeLengths: m.nodeLengths,
+          nodeHaplotypes: m.nodeHaplotypes,
           nodeNames: m.nodeNames,
           nodeById: m.nodeById,
           replaced: m.graph && replacedReference(m.graph).nodes,
@@ -1220,7 +1217,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           apart: loopField ? undefined : loopsApart(loops, m.graph),
           edges: m.graph.edges,
           nodePositions: m.nodePositions,
-          nodeShares: m.nodeShares,
+          nodeHaplotypes: m.nodeHaplotypes,
           nodeNames: m.nodeNames,
           folded: m.folded,
           pxPerBp,
@@ -1335,6 +1332,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
           {
             bandPx: m.contigThickness,
             lengths: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
+            taken: { nodes: m.nodeHaplotypes, links: m.linkHaplotypes },
           },
         )
       : undefined
@@ -1370,7 +1368,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
   const skipCandidates =
     skipInk && m.graph
       ? skipLabelCandidates({
-          linkShares: m.linkShares,
+          linkHaplotypes: m.linkHaplotypes,
           lengths: m.labels?.lengths?.show ?? LABEL_DEFAULTS.nodeLengths,
           skippedBp: skipped,
           midpoints: skipMidpoints(skipInk, m.axisScale),
@@ -1425,6 +1423,7 @@ export function layoutLabels(m: LabelLayoutSource): LabelLayout {
             ({ node }) => !past?.leaving.has(`open-skip:${node}`),
           ),
           nodePositions: { ...m.nodePositions, ...batch()?.raised },
+          nodeHaplotypes: m.nodeHaplotypes,
           axis: m.axisScale,
           translateX,
           translateY,

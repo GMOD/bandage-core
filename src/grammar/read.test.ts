@@ -122,7 +122,7 @@ const shape = {
   labels: {
     lengths: { show: true },
     repeats: { show: true },
-    shares: { show: false },
+    haplotypes: { show: false },
     loops: { show: true },
     reference: { field: 'assembly' },
   },

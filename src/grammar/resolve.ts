@@ -3,7 +3,7 @@ import { ONE_WIDTH_NOTE_TEXT } from '@gmod/gfa-tabix/text'
 import { isBackbone } from '../anchoredNodes'
 import { parseRegion } from '../gbzCut'
 import { geneChannel } from '../genes/geneColor'
-import { walkOverlapsText } from '../graphLabels'
+import { haplotypesShown, walkOverlapsText } from '../graphLabels'
 import {
   COUNT_LANE_LOG_PX,
   COUNT_LANE_PX,
@@ -1110,6 +1110,10 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
         along === undefined ? graph : anchorGraph(graph, along),
       ),
     },
+    labels: {
+      ...filled.labels,
+      haplotypes: { show: haplotypesShown(spec.labels, graph) },
+    },
   }
   const mode = full.layout.mode ?? GRAPH_DEFAULTS.layout.mode
   const boxes = BOX_MODES.some(m => m === mode)
@@ -1178,7 +1182,7 @@ export function resolveGraphSpec(spec: GraphSpec, graph: Graph, picks?: Picks) {
   }
   const linkChannel = full.links?.encoding?.strokeWidth
   const genesBy = full.genes?.encoding?.color
-  const loops = full.labels?.loops
+  const loops = full.labels.loops
   const loopsColored =
     loops?.field !== undefined &&
     loops.encoding?.color === undefined &&

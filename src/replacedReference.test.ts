@@ -219,6 +219,7 @@ test("a fold's own threshold is the size it counts as none", async () => {
   const drawn = (threshold: number) =>
     drawnSizes(gfaOf(600, { h1: '>a>x>c' }), {
       layout: { mode: 'anchored' },
+      labels: { haplotypes: { show: false } },
       transform: [{ type: 'fold', threshold }],
     })
   expect(await drawn(500)).toEqual(['600 bp replaced by 5 kb'])

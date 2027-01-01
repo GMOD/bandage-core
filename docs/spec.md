@@ -196,8 +196,8 @@ labels:
     show: true or false = true
   repeats:
     show: true or false = false
-  shares:
-    show: true or false = false
+  haplotypes:
+    show: true or false
   carriers:
     show: true or false = true
   loops:
@@ -429,11 +429,11 @@ Auto-generated from the spec reader's shapes, their descriptions and `GRAPH_DEFA
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `labels.lengths.show` | true or false | `true` | writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only its share |
+| `labels.lengths.show` | true or false | `true` | writes every node's length on it, every skip's, and every loop's that `labels.loops.show` writes; `false` writes only a placeholder's, and of a loop or a skip only how many haplotypes have it |
 | `labels.repeats.show` | true or false | `false` | **Host:** GGV's names over collapsed sites, by repeat family |
-| `labels.shares.show` | true or false | `false` | writes the share of the drawn haplotypes that walk a node or loop some of them leave out, after its length, as `81.8 kb · 8%` |
+| `labels.haplotypes.show` | true or false |  | writes after a size how many of the haplotypes drawn have it, where some lack it, as `skips 94.2 kb, 373 hap.`, and the count alone on a loop or a skip where `labels.lengths.show` is `false`. Unset, `true` on a graph folded to threads, whose loops and skips each stand for some of its haplotypes, else `false` |
 | `labels.carriers.show` | true or false | `true` | writes after the name of a gene on a loop off the reference how many haplotypes take the loop, as `GSTT1, 215 hap.`, or where not each of those read has the gene there, how many do, as `FCGR3B, 43 of 82 hap.`; `false` writes the name alone |
-| `labels.loops.show` | true or false | `true` | writes each loop off the reference its length, or its share alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop |
+| `labels.loops.show` | true or false | `true` | writes each loop off the reference its length, or how many haplotypes have it alone where `labels.lengths.show` is `false`; `false` writes nothing on a loop |
 | `labels.loops.field` | `walk`, `sample`, `haplotype` |  | writes before each loop's length the names of the walks stepping on exactly its nodes, by `walk`, `sample` or `haplotype`; a folded thread, or a walk whose run of nodes is drawn merged into the loop, is counted as similar, never named |
 | `labels.loops.max` | a whole number of 1 or more |  | the most names a loop writes before counting the rest as `+N`; 3 by default |
 | `labels.loops.encoding.color` | a channel; see [Channels](#channels) |  | the colour a loop's names are written in: a `value`, a colour as `#rrggbb`, `rgb()` or `hsl()`; or a `field`, `walk`, `sample` or `haplotype`, which writes them in the colour the nodes take that only walks of the loop's one value of it step on, where `nodes.encoding.color.field` is that field. By default `labels.loops.field` where the nodes are coloured by it. A loop whose walks have several values, or with no node so coloured, is named in the lengths' ink |
@@ -725,7 +725,7 @@ A key stated `false` asks for nothing, so it is never inapplicable.
 | `needs-genes` | `inapplicable` | `genes.data.names` in a figure handed no genes |
 | `needs-domain` | `inapplicable` | a `threshold` scale that states no `domain` to cut at, and `scale.unknown`, or `scale.names` of a node or link colour, on an ordinal colour scale that states none |
 | `scale-unread` | `inapplicable` | a scale key its scale type does not read: `domainMin`, `domainMax`, `domainMid`, `reverse` or `clamp` on an ordinal, threshold or identity scale, and `domain`, `range` and `scheme` on an identity one; for the widths a tube map draws, `domain` or `range` off a linear scale and `invalid` on one |
-| `lifted-over` | `inapplicable` | what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.shares.show` on a graph not folded and `deletions.encoding` on a folded one |
+| `lifted-over` | `inapplicable` | what a lift draws over: the `scale` and `legend` of a `nodes.encoding.color` not by `position`, `nodes.encoding.opacity` by a field other than `lifted`, `labels.haplotypes.show` on a graph not folded and `deletions.encoding` on a folded one |
 | `key-shared` | `inapplicable` | a link width's `legend` or `scale.names` where links are keyed with the nodes under `resolve.scale.strokeWidth: "shared"` |
 | `not-shown` | `inapplicable` | a key of a part that is off: `rows.kept`, `sort`, `ribbons` or `blocks` without `rows.show`; and where its part's `show` is false, `axis.ticks.interval`, `genes.copies`, `genes.encoding`, `genes.data.names`, `deletions.encoding` or a key of the legend's |
 | `walk-repeated` | `inapplicable` | a walk `walks` names twice |

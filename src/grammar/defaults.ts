@@ -13,7 +13,7 @@ export const GROW_MAX_HEIGHT = 800
 
 /**
  * The value every unset key of a spec takes, but for one the graph decides, as
- * `layoutEngineOf` does `layout.engine`
+ * `layoutEngineOf` does `layout.engine` and `haplotypesShown` `labels.haplotypes.show`
  *
  * @category The graph spec
  */
@@ -81,7 +81,6 @@ export const GRAPH_DEFAULTS = {
   labels: {
     lengths: { show: true },
     repeats: { show: false },
-    shares: { show: false },
     carriers: { show: true },
     loops: { show: true },
   },

@@ -237,6 +237,7 @@ test.each([
         spec,
       )
       const svg = figureSvg(graph, laid, { spec })
+      // with no count: the one that swaps the block takes the arch and does not lack it
       expect(svg).toContain(`>skips ${lacked} kb<`)
       expect(svg).toContain('two blocks in swapped order')
     }

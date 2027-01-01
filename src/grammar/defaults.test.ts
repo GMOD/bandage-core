@@ -28,7 +28,6 @@ test('the defaults are what a figure drew when its spec said nothing', () => {
   expect(GRAPH_DEFAULTS.labels).toEqual({
     lengths: { show: LABEL_DEFAULTS.nodeLengths },
     repeats: { show: false },
-    shares: { show: false },
     carriers: { show: true },
     loops: { show: true },
   })

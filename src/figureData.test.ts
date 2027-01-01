@@ -510,7 +510,7 @@ test("the figure data holds each motif swatch's blocks and strokes as keyMotif d
   expect(new Set(graphKeyMarks.dash)).toEqual(new Set(['0 5']))
 })
 
-test('the key says what the shares count only where the labels write one', async () => {
+test('the key says what a count of haplotypes is of only where the labels write one', async () => {
   const gfa = [
     'S\tr1\t*\tLN:i:50000',
     'S\tx\t*\tLN:i:20000',
@@ -527,13 +527,13 @@ test('the key says what the shares count only where the labels write one', async
     data: { reference: 'ref#0#chr' },
   })
   const figure = (walks?: WalkSpec[]) => {
-    const spec = { labels: { shares: { show: true } }, walks }
+    const spec = { labels: { haplotypes: { show: true } }, walks }
     const d = figureData(graph, layout, { spec })
     const svg = figureSvg(graph, layout, { spec: { ...spec, width: 600 } })
     return {
-      written: d.labels.text.some(text => text.includes('%')),
-      keyed: d.meta.graphKey.key.includes('shares'),
-      svg: svg.includes('%: '),
+      written: d.labels.text.some(text => text.includes(' hap.')),
+      keyed: d.meta.graphKey.key.includes('haplotypes'),
+      svg: svg.includes('hap.: '),
     }
   }
   expect(figure()).toEqual({ written: true, keyed: true, svg: true })

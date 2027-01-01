@@ -10,7 +10,7 @@ import {
   nodeShareText,
 } from './foldedHover'
 import { hiddenUnderText } from './graphKey'
-import { labelledNodeShares } from './graphLabels'
+import { labelledHaplotypes } from './graphLabels'
 import { unstranded } from './graphTransform'
 import { nodeHoverName } from './hoverText'
 import { layoutModeByValue } from './layoutModes'
@@ -48,7 +48,7 @@ function fold(
 
 const SPEC: GraphSpec = {
   width: 1600,
-  labels: { shares: { show: true } },
+  labels: { haplotypes: { show: true } },
 }
 
 function figure(graph: Graph, spec = SPEC) {
@@ -202,11 +202,9 @@ test('an inversion of totals is drawn over the stretch whole runs give it, with 
   expect(stretchLengths(fold(whole).graph).size).toBeGreaterThan(0)
 })
 
-test('no label or key of totals counts who takes a link', () => {
+test('no label or key of totals counts who takes a link, but for a skip, whose event does', () => {
   const { graph } = fold(totals)
-  expect(labelledNodeShares(graph, { shares: { show: true } }).links.size).toBe(
-    0,
-  )
+  expect(labelledHaplotypes(graph).links.size).toBe(1)
   const byHaplotypes = (shown: Graph) =>
     textsOf(
       figure(shown, {
@@ -511,4 +509,23 @@ test('sequence walks have between the same two places, at lengths near each othe
     [75004, 77916],
     [91552, 91583],
   ])
+})
+
+test('a skip says how many haplotypes take it whether its walks are read whole or as lines', () => {
+  const skips = (runs: WalkRunsTables) => {
+    const { graph, events } = fold(runs)
+    const { links } = labelledHaplotypes(graph)
+    return events
+      .filter(
+        ({ kind, nodeIds }) => kind === 'deletion' && nodeIds.length === 0,
+      )
+      .map(({ from, to, haplotypes }) => ({
+        haplotypes,
+        labelled: links.get(
+          graph.edges.findIndex(e => e.from === from && e.to === to),
+        ),
+      }))
+  }
+  expect(skips(whole)).toEqual([{ haplotypes: 6, labelled: 6 }])
+  expect(skips(totals)).toEqual(skips(whole))
 })

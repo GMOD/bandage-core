@@ -364,6 +364,14 @@ const QUIET_ON_PURPOSE: readonly {
     why: 'turned off where the drawing shows none: no line leaves a graph read whole, no genes were handed, on the reference or a loop, no loop or length is written, no link that goes back or turns strand has a head at this zoom or under this lift',
   },
   {
+    keys: /^labels\.haplotypes\.show$/,
+    when: cell =>
+      cell.scene.mode === 'anchored' &&
+      without('fold')(cell) &&
+      without('walks')(cell),
+    why: 'counts the haplotypes of each size written, and no loop of this drawing is long enough at its scale to write one',
+  },
+  {
     keys: /^genes\.(copies|encoding\.(color\..*|(strokeWidth|opacity)\.value))$/,
     when: without('genes'),
     why: 'styles the exon outlines, and no genes were handed',

@@ -75,7 +75,7 @@ test.each<[string, Omit<GraphSpec, 'data'>]>([
     },
   ],
   ['the anchored layout', { layout: { mode: 'anchored' } }],
-  ['shares written', { labels: { shares: { show: true } } }],
+  ['no haplotypes counted', { labels: { haplotypes: { show: false } } }],
 ])('%s is drawn from runs as from the cut', async (_, keys) => {
   const spec = { ...ORIENT, ...keys }
   expect(await byRuns(spec)).toBe(await byCut(spec))
