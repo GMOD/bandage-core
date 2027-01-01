@@ -337,6 +337,8 @@ interface GraphKeyRow {
   color: string
   alpha: number
   stops: string
+  // the ink of a width's first half, where it keys the pale stretch of a band
+  solid: string
   // a width's px, or a wedge's at its thick end, `fromPx` at its thin
   px: number | null
   fromPx: number | null
@@ -542,6 +544,7 @@ function graphKeyTable(sections: GraphKeySection[]) {
     color: [],
     alpha: [],
     stops: [],
+    solid: [],
     px: [],
     fromPx: [],
     motifWidth: [],
@@ -566,6 +569,10 @@ function graphKeyTable(sections: GraphKeySection[]) {
         stops:
           swatch?.kind === 'scale'
             ? swatch.stops.map(s => abgrHex(s.ink)).join(',')
+            : '',
+        solid:
+          swatch?.kind === 'width' && swatch.solid !== undefined
+            ? abgrHex(swatch.solid)
             : '',
         px:
           swatch?.kind === 'width'

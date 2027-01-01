@@ -1597,3 +1597,37 @@ test("the arrows table gives an inversion's open chevrons their arms' px, and a 
   expect(heads.length).toBeGreaterThan(0)
   expect(heads.every(a => a.chevronPx === null)).toBe(true)
 })
+
+test('the key keeps both inks of a bar that keys a band, its solid stretch then its pale one', async () => {
+  // one site, 1,000 bp in two haplotypes and 2,000 bp in a third
+  const site = [
+    'S\ta\t*\tLN:i:5000',
+    'S\tb\t*\tLN:i:5000',
+    'S\tx\t*\tLN:i:1000',
+    'S\ty\t*\tLN:i:2000',
+    'L\ta\t+\tb\t+\t0M',
+    'L\ta\t+\tx\t+\t0M',
+    'L\tx\t+\tb\t+\t0M',
+    'L\ta\t+\ty\t+\t0M',
+    'L\ty\t+\tb\t+\t0M',
+    'W\tref\t0\tchr\t0\t10000\t>a>b',
+    'W\th1\t1\tchr\t0\t11000\t>a>x>b',
+    'W\th2\t1\tchr\t0\t11000\t>a>x>b',
+    'W\th3\t1\tchr\t0\t12000\t>a>y>b',
+  ].join('\n')
+  const { graph, layout } = await laidOutGraph(site, 'site', {
+    data: { reference: 'ref#0#chr' },
+    transform: [{ type: 'fold', threshold: 500 }],
+  })
+  const { meta } = figureData(graph, layout)
+  const key = meta.graphKey
+  const row = key.key.indexOf('site-pale')
+  expect(key.swatch[row]).toBe('width')
+  const svg = figureSvg(graph, layout)
+  const [solid, pale] = [key.solid[row], key.color[row]]
+  expect(solid).not.toBe(pale)
+  expect(svg).toContain(`fill="${solid}"`)
+  expect(svg).toContain(`fill="${pale}"`)
+  // no other entry of this key has a second ink
+  expect(key.solid.filter(ink => ink !== '')).toEqual([solid])
+})
