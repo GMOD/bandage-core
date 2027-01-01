@@ -1,3 +1,46 @@
+## [43.1.1](https://github.com/GMOD/bandage-core/compare/v43.0.0...v43.1.1) (2027-01-01)
+
+### Chores
+
+- The main of the plugin and of panbandage are tested on this core again ([e0f14df](https://github.com/GMOD/bandage-core/commit/e0f14df6f60fa9cf7c0ea0b394a6f0439481666a))
+- Take @jbrowse/graph-fold 6.3.2 and @jbrowse/autogen 2.0.3 ([c8cf1cc](https://github.com/GMOD/bandage-core/commit/c8cf1cce4c223806391e1f117adda5f621dac982))
+
+  graph-fold folds a walk of thousands of runs in time that grows with them, not
+  with their square. 1,141 windows of eight species, 1 kb to 1 Mb, fold to the same
+  graphs as with 6.3.1.
+- Take @gmod/gfa-tabix 14.10.0 ([2756ff9](https://github.com/GMOD/bandage-core/commit/2756ff9eda49964a4c62767c5c19195156e43938))
+
+  It adds an entry nothing here loads, and reads with @gmod/bgzf-filehandle 6.9.0:
+  556 windows of eight species read as with 14.9.0.
+
+### Features
+
+- On a ruler a small variant of an insertion is left out as one of the reference is ([fd9a85f](https://github.com/GMOD/bandage-core/commit/fd9a85f7038ce22930b93ee2b462e4a85e647921))
+
+  At dog ASIP 23 haplotypes put in 1.5 kb, and the variants of it under 89 bp, the
+  size the key says are hidden, each had a loop of its own 35 px or more long: they
+  lay in a knot over its first leg and tilted it along the reference.
+
+  An insertion's line, the way through it most haplotypes take, is to its variants
+  what the reference is to its own: one whose bases and those of the line it passes
+  over come to less than the key's number is left out, and nothing of the line is.
+  So is a small variant of the reference that a haplotype goes on from into an
+  insertion, whose way in is then hung under the reference from there, a plain link
+  (LayoutResult.courses). An insertion some haplotype has in place of a longer
+  stretch of the reference is a skip of it, and is left whole. A skip smaller than
+  the key's number is hidden like any variant, and may lose one of its dotted links
+  or both.
+
+  The host says what it hides and at what zoom (Ruler.hides), and hiddenUnderPx says
+  the size, which is the one the key states. What is left is laid out at the scale of
+  the whole graph and with the feet of its skips. Loops still share one scale, which
+  the longest sets: where clearing an insertion makes its loop longer, the other
+  loops of the view are drawn smaller.
+
+### Tests
+
+- A name the spell check takes ([2df590a](https://github.com/GMOD/bandage-core/commit/2df590ac2ba5533fb0273a883b3ea775000e4d10))
+
 ## [43.0.0](https://github.com/GMOD/bandage-core/compare/v42.1.0...v43.0.0) (2026-12-31)
 
 ### Bug Fixes
