@@ -1,3 +1,40 @@
+## [44.0.0](https://github.com/GMOD/bandage-core/compare/v43.1.1...v44.0.0) (2027-01-01)
+
+### Chores
+
+- Test this core on BandageJS's synteny-rows branch ([5fdfd03](https://github.com/GMOD/bandage-core/commit/5fdfd03b68c4f1caeb178be6c566fc2a22546e6f))
+
+### Features
+
+- **BREAKING** Walk rows' ribbons join every stretch two rows share ([410cf9e](https://github.com/GMOD/bandage-core/commit/410cf9e61aad07305f14827fd4902f5e7a8a7019))
+
+  - `walkRowLinks` pairs rows with `pairWalks` of `@gmod/gfa-tabix/pairs`. It
+    joins what follows a copy-number change, a row walked backwards past its own
+    insertions, and moved or turned blocks, which it left blank
+  - Ribbons are salmon, and blue where one row walks the stretch backwards, as
+    JBrowse's synteny views draw them. They were pale blue and lavender
+  - The key names the ribbons: `walkRowsKey` takes `ribbons`, from `ribbonsKeyed`,
+    and `comparing.fetchLimit` is optional
+  - `ribbonPitch` gives a row pitch with room for ribbons, up to
+    `MAX_RIBBON_ROWS` rows. `walkRowPartTrees` takes links a host already has,
+    which `partLinks` finds
+  - A figure keys its ribbons, and says which rows were not compared
+  - The `walkrows` layout's label is "Synteny rows", where it was "Walk rows"
+- **BREAKING** Walk rows slide to line up what they share, and stripes mark separate paths ([4b4dff6](https://github.com/GMOD/bandage-core/commit/4b4dff65f8f2eb291835f3b2bf6c5ab4cfab5d85))
+
+  - `rows.align: 'shared'` slides each row of the walk rows layout, in a figure
+    as in a host. `walkRowGuides` finds what lines rows up and `walkRowShifts`
+    places them over a view, outward from a lead row; `WalkRowsFrame.shifts`
+    draws them there
+  - Matches at one offset on both sides of a stretch hold a row in place across
+    it, so a match to a copy elsewhere or an inversion does not move it. At the
+    amylase genes a row went 94 kb from sequence 99.9% alike
+  - Stripes join what two neighbours both have on separate paths, in place of a
+    key line that said a blank can be similar
+  - A row that does not cross the window is said not to be compared
+  - A short stretch in its own place inside an inversion keeps its ribbon
+  - The `walkrows` layout's label is "Haplotype rows"
+
 ## [43.1.1](https://github.com/GMOD/bandage-core/compare/v43.0.0...v43.1.1) (2027-01-01)
 
 ### Chores
