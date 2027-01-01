@@ -8,6 +8,7 @@ import { barEnd, readoutRoomPx, walkRowReadoutParts } from './walkRowDraw'
 import { walkRows } from './walkRows'
 
 import type { Graph, LayoutResult, RowLabel } from '../types'
+import type { WalkRowShifts } from './walkRowAlign'
 import type { RowPitch, WalkRowsWithCalls } from './walkRowDraw'
 import type { WalkRows } from './walkRows'
 
@@ -36,14 +37,19 @@ export interface ReadoutFit {
 // How far the bars must reach for every row's readout to be drawn whole
 // beside its bar in `fit.widthPx`, as walkRowReadoutAt draws it, the bars
 // keeping at least a quarter of the width
-function readableReach(walks: WalkRowsWithCalls, fit: ReadoutFit) {
+function readableReach(
+  walks: WalkRowsWithCalls,
+  fit: ReadoutFit,
+  startOf: (row: number) => number,
+) {
   const { widthPx } = fit
   return [walks.reference, ...walks.rows].reduce((most, _, i) => {
     const { row, base, suffix } = walkRowReadoutParts(walks, i, fit.comparing)
     const room = readoutRoomPx(`${base}${suffix}`, fit.measure)
     return Math.max(
       most,
-      (barEnd(row) * widthPx) / Math.max(widthPx - room, widthPx / 4),
+      ((startOf(i) + barEnd(row)) * widthPx) /
+        Math.max(widthPx - room, widthPx / 4),
     )
   }, 0)
 }
@@ -60,15 +66,21 @@ export function walkRowsExtent(
     readouts: true,
   },
   fit?: ReadoutFit,
+  shifts: WalkRowShifts = [],
 ) {
-  const readable = pitch.readouts && fit ? readableReach(walks, fit) : 0
+  const left = shifts.reduce((least, shift) => Math.min(least, shift), 0)
+  const startOf = (row: number) => (shifts[row] ?? 0) - left
+  const readable =
+    pitch.readouts && fit ? readableReach(walks, fit, startOf) : 0
+  const longest = [walks.reference, ...walks.rows].reduce(
+    (most, row, i) => Math.max(most, startOf(i) + barEnd(row)),
+    0,
+  )
+  const minX = walks.origin + left
   return {
+    minX,
     maxX:
-      walks.origin +
-      Math.max(
-        readable,
-        longestBar(walks) * (pitch.readouts ? READOUT_ROOM : 1),
-      ),
+      minX + Math.max(readable, longest * (pitch.readouts ? READOUT_ROOM : 1)),
     maxY: walks.rows.length * pitch.rowPx,
   }
 }

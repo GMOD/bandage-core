@@ -87,7 +87,7 @@ jobs:
         include:
           - name: panbandage
             repository: GMOD/panbandage
-            branch: main
+            branch: synteny-rows
             tests:
               pnpm typecheck && pnpm exec playwright install --with-deps
               chromium && pnpm test

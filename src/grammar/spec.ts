@@ -200,6 +200,7 @@ export type ThreadReversed = (typeof THREAD_REVERSED)[number]
 export const THREAD_MARKS = ['lane', 'line'] as const
 export type ThreadMark = (typeof THREAD_MARKS)[number]
 export const ROW_SORTS = ['shared'] as const
+export const ROW_ALIGNS = ['shared'] as const
 export const LEGEND_PLACEMENTS = ['column', 'overlay', 'corner'] as const
 export const HOVERS = ['off', 'nodes', 'everything'] as const
 export const FRAMES = ['view', 'cut', 'drawing'] as const
@@ -540,6 +541,7 @@ export interface GraphSpec<S extends string = WalkScheme> {
     show?: boolean
     kept?: readonly string[]
     sort?: (typeof ROW_SORTS)[number]
+    align?: (typeof ROW_ALIGNS)[number]
     ribbons?: Shown
     blocks?: Shown
   }

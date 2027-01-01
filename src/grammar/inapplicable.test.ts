@@ -173,6 +173,12 @@ const CASES: readonly Case[] = [
   [{ ...ORDERED, rows: { kept: ['EUR1'] } }, ORDERED, 'rows.kept', 'not-shown'],
   [{ ...ORDERED, rows: { sort: 'shared' } }, ORDERED, 'rows.sort', 'not-shown'],
   [
+    { ...ORDERED, rows: { show: true, align: 'shared' } },
+    { ...ORDERED, rows: { show: true } },
+    'rows.align',
+    'not-shown',
+  ],
+  [
     { ...ORDERED, rows: { ribbons: { show: true } } },
     ORDERED,
     'rows.ribbons.show',

@@ -2197,11 +2197,15 @@
           "description": "stacks each row under the one it shares the most sequence with",
           "enum": ["shared"]
         },
+        "align": {
+          "description": "slides each row to line up what it shares with the row above, in the walk rows layout, where every bar starts at one x",
+          "enum": ["shared"]
+        },
         "ribbons": {
           "type": "object",
           "properties": {
             "show": {
-              "description": "joins each row to the next where they walk the same nodes, lavender where backwards",
+              "description": "joins each row to the next where they walk the same nodes, blue where one walks them backwards and salmon elsewhere",
               "type": "boolean",
               "default": false
             }

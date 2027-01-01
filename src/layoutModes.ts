@@ -147,9 +147,9 @@ export const LAYOUT_MODES = [
   },
   {
     value: 'walkrows',
-    label: 'Walk rows',
+    label: 'Haplotype rows',
     description:
-      "x is each walk's own bp: one bar per haplotype, blue on the reference's path and purple off it, so a repeat expansion reads as bar length, and each bar boxes its haplotype's own genes where the session has them. Needs a reference on one contig and two or more walks.",
+      "One bar per haplotype along its own bp, so a repeat expansion reads as a longer bar, with that haplotype's own genes boxed where they are known. Ribbons can join each bar to the next where the two haplotypes share a path. Needs a reference on one contig and two or more walks.",
     run: (graph, region) =>
       hasWalks(graph) ? walkRowLayout(graph, region) : undefined,
     cutMargins: false,
