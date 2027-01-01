@@ -72,7 +72,7 @@ jobs:
           CORE=$(echo "$RUNNER_TEMP"/jbrowse-bandage-core-*.tgz)
           gfa-to-tabix/scripts/check-deletions.sh --known
 
-  # panbandage and the JBrowse plugin both consume the packed core, so a change
+  # BandageJS and the JBrowse plugin both consume the packed core, so a change
   # that breaks either shows only after a release unless this packs the core as
   # it would publish and runs their tests on it. For a core API change, push
   # the consumer's side to a branch there and name it as that consumer's branch
@@ -85,8 +85,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: panbandage
-            repository: GMOD/panbandage
+          - name: BandageJS
+            repository: GMOD/BandageJS
             branch: core-46
             tests:
               pnpm typecheck && pnpm exec playwright install --with-deps
