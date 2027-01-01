@@ -1,3 +1,78 @@
+## [45.0.0](https://github.com/GMOD/bandage-core/compare/v44.0.0...v45.0.0) (2027-01-01)
+
+### Features
+
+- **BREAKING** Runs are refused by how much work their fold is, not by how many pieces the haplotypes are in, so MAPT, NPHP1 and IGH fold from them ([c32e294](https://github.com/GMOD/bandage-core/commit/c32e294e1a26fb89c8664cc85a92a68c04a7dd99))
+
+  RUNS_FOLD_STRETCHES, 3 million stretches of the reference, takes the place of
+  RUNS_WALKS_PER_HAPLOTYPE, and maxStretches states another. MAPT's 5,774
+  stretches fold in half a second and were refused, where 2.3 million over the MHC
+  were not. chr9:38.8-39.9 Mb, 4.3 million and 2.7 GB, is refused as before. Six
+  loci refused before draw from runs as from their cut, to the byte.
+- **BREAKING** A size label says how many haplotypes have what it is on, as "skips 94.2 kb, 373 hap.", on every graph folded to threads ([de830f9](https://github.com/GMOD/bandage-core/commit/de830f90feef87fd17c4d02836518fe78c8c4e49))
+
+  A loop's width said it, and nearly all look alike: a reader shown AMY1, SMN and
+  17q12 took this for the worst obstacle. Over 25 HPRC loci 160 of 186 size labels
+  now have a count, and 35 more sizes are written. RHD's 86, GSTM1's 391 and
+  UGT2B17's 229 are as established before.
+
+  - labels.haplotypes takes the place of labels.shares, which wrote a percentage,
+    "1%" for three haplotypes and for six. Unset, it is on where the graph is
+    folded to threads, as layout.engine is the graph's to choose
+  - A label short of room puts the count on a second line, or stands off its loop's
+    bend, before it goes without, and then keeps its size, where it was left out
+  - labelledHaplotypes gives numbers, and a GraphLabel its `haplotypes`, for a host
+    to word as it likes, where both were strings
+  - A skip read from an events file's lines takes its count from its event. An arch
+    that a walk swapping two blocks also takes has none, as that walk lacks neither
+  - The reference's nodes no longer have a percentage alone
+- Sequence that haplotypes have between the same two places on the reference, at lengths near each other, is one loop with its range, where each length was a loop of its own ([f1ff1ae](https://github.com/GMOD/bandage-core/commit/f1ff1ae6845701b59fa2ecfa179e88ceaf61e635))
+
+  At AMY1 a fan of some 60 loops is a dozen that can be read, "75-77.9 kb" among
+  them, and SMN's ten routes side by side are one. Lengths join only where they
+  are less than the fold's threshold apart or within a tenth of the longer
+  (graph-fold's clusterJunctions).
+
+  jb2hubs' change check passes at 338 of its 339 HPRC windows. AMY1 fails: its
+  page refused that window as too tangled, and now draws it, so the check judges
+  it for the first time. With the refusal lifted it finds 391 problems in the
+  drawing before this change and 161 after, so its list in
+  scripts/pangenomeUndrawnChanges.json has to take AMY1's before a release.
+- Bandage-figure folds a walk file's walks from runs, as the JBrowse plugin and jb2hubs do, in seconds where a cut took minutes or ran out of memory ([39af3d0](https://github.com/GMOD/bandage-core/commit/39af3d027c093e41cf7d84e68ea405f045ac34fd))
+
+  22q11, 3.1 Mb of 463 haplotypes, took 132 s and takes 5, and 0.4 Mb of MHC class
+  II and 5.8 Mb of 8p23, which ended out of memory, take 10 and 14. 25 loci and 48
+  specs of six of them are drawn as before, to the byte. foldedWalks reads and
+  folds a region for any host that calls laidOutGraph. A spec that draws what runs
+  lack, as walk rows or nodes' names, is cut as before.
+
+### Bug Fixes
+
+- A level reference stays level beside an insertion most haplotypes have, where its end and the exons on it dipped toward the insertion ([b7065e8](https://github.com/GMOD/bandage-core/commit/b7065e8aee4f36c4a749912fbbc39d7352d5699b))
+- A loop joined of several lengths is not said to be short of a haplotype that has all of it, nor its sequences to be one read again, and a pass bar names the walk asked for ([9760a08](https://github.com/GMOD/bandage-core/commit/9760a082c8035042ed11d0b4376607fa6d12a55f))
+
+  Found by a review of f1ff1ae6, which joins more loops. Where one haplotype has
+  both a short and a long sequence there, the loop was pale past the short one, as
+  one not every haplotype has. Coloured by pass, the second was counted as the first
+  read again. The bar under a figure was titled with the first haplotype on the
+  thread. nodeInfo gains leastLength and mostLength.
+- A walk asked for in full is read however long its region, and a label counts who it is about: those that skip a block and invert the next, those a skip over all of the drawing is for, and a loop's own ([c1bafb1](https://github.com/GMOD/bandage-core/commit/c1bafb1484f370e173fb5304aaf11f35ecb881dc))
+
+  Runs were read for bandage-figure under a page's step budget, so
+  data.unabridged was refused where the cut drew it. The cut such a spec falls
+  back to keeps each walk within the region, as its runs are read and as jb2hubs
+  cuts. A walk coloured by pass counts a sequence it reads twice at the length it
+  has there, whatever length another haplotype has. The key says what "hap."
+  counts with legend.counts off too.
+
+  labelledHaplotypes' nodes are the haplotypes themselves, not how many.
+
+### Chores
+
+- BandageJS's main is tested on this core again ([9d6bd22](https://github.com/GMOD/bandage-core/commit/9d6bd2243e179171c22e43330e2bb4b6d23d3fc1))
+- Tubemap-core 10.1.0, whose tubes turn less, so C4's folded map has 8 turns before it is unrolled ([8d64c0b](https://github.com/GMOD/bandage-core/commit/8d64c0b5b7e413687181520fc1838b1c12a30bb8))
+- The plugin and BandageJS are tested on their core-45 branches, which take the counts on labels ([d7bc329](https://github.com/GMOD/bandage-core/commit/d7bc329e1d38d7c3d8759a21c6c58b4954c32015))
+
 ## [44.0.0](https://github.com/GMOD/bandage-core/compare/v43.1.1...v44.0.0) (2027-01-01)
 
 ### Chores
@@ -80,86 +155,7 @@
 
 ## [43.1.0](https://github.com/GMOD/bandage-core/compare/v43.0.0...v43.1.0) (2026-12-31)
 
-Not published to npm. Its commits that 43.1.1 lacks come out in the release after
-44.0.0.
-
-### Bug Fixes
-
-- A level reference stays level beside an insertion most haplotypes have, where its end and the exons on it dipped toward the insertion ([b7065e8](https://github.com/GMOD/bandage-core/commit/b7065e8aee4f36c4a749912fbbc39d7352d5699b))
-- A loop joined of several lengths is not said to be short of a haplotype that has all of it, nor its sequences to be one read again, and a pass bar names the walk asked for ([9760a08](https://github.com/GMOD/bandage-core/commit/9760a082c8035042ed11d0b4376607fa6d12a55f))
-
-  Found by a review of f1ff1ae6, which joins more loops. Where one haplotype has
-  both a short and a long sequence there, the loop was pale past the short one, as
-  one not every haplotype has. Coloured by pass, the second was counted as the first
-  read again. The bar under a figure was titled with the first haplotype on the
-  thread. nodeInfo gains leastLength and mostLength.
-
-### Chores
-
-- The main of the plugin and of panbandage are tested on this core again ([e0f14df](https://github.com/GMOD/bandage-core/commit/e0f14df6f60fa9cf7c0ea0b394a6f0439481666a))
-- Take @jbrowse/graph-fold 6.3.2 and @jbrowse/autogen 2.0.3 ([c8cf1cc](https://github.com/GMOD/bandage-core/commit/c8cf1cce4c223806391e1f117adda5f621dac982))
-
-  graph-fold folds a walk of thousands of runs in time that grows with them, not
-  with their square. 1,141 windows of eight species, 1 kb to 1 Mb, fold to the same
-  graphs as with 6.3.1.
-- Take @gmod/gfa-tabix 14.10.0 ([2756ff9](https://github.com/GMOD/bandage-core/commit/2756ff9eda49964a4c62767c5c19195156e43938))
-
-  It adds an entry nothing here loads, and reads with @gmod/bgzf-filehandle 6.9.0:
-  556 windows of eight species read as with 14.9.0.
-
-### Features
-
-- On a ruler a small variant of an insertion is left out as one of the reference is ([fd9a85f](https://github.com/GMOD/bandage-core/commit/fd9a85f7038ce22930b93ee2b462e4a85e647921))
-
-  At dog ASIP 23 haplotypes put in 1.5 kb, and the variants of it under 89 bp, the
-  size the key says are hidden, each had a loop of its own 35 px or more long: they
-  lay in a knot over its first leg and tilted it along the reference.
-
-  An insertion's line, the way through it most haplotypes take, is to its variants
-  what the reference is to its own: one whose bases and those of the line it passes
-  over come to less than the key's number is left out, and nothing of the line is.
-  So is a small variant of the reference that a haplotype goes on from into an
-  insertion, whose way in is then hung under the reference from there, a plain link
-  (LayoutResult.courses). An insertion some haplotype has in place of a longer
-  stretch of the reference is a skip of it, and is left whole. A skip smaller than
-  the key's number is hidden like any variant, and may lose one of its dotted links
-  or both.
-
-  The host says what it hides and at what zoom (Ruler.hides), and hiddenUnderPx says
-  the size, which is the one the key states. What is left is laid out at the scale of
-  the whole graph and with the feet of its skips. Loops still share one scale, which
-  the longest sets: where clearing an insertion makes its loop longer, the other
-  loops of the view are drawn smaller.
-- Sequence that haplotypes have between the same two places on the reference, at lengths near each other, is one loop with its range, where each length was a loop of its own ([f1ff1ae](https://github.com/GMOD/bandage-core/commit/f1ff1ae6845701b59fa2ecfa179e88ceaf61e635))
-
-  At AMY1 a fan of some 60 loops is a dozen that can be read, "75-77.9 kb" among
-  them, and SMN's ten routes side by side are one. Lengths join only where they
-  are less than the fold's threshold apart or within a tenth of the longer
-  (graph-fold's clusterJunctions).
-
-  jb2hubs' change check passes at 338 of its 339 HPRC windows. AMY1 fails: its
-  page refused that window as too tangled, and now draws it, so the check judges
-  it for the first time. With the refusal lifted it finds 391 problems in the
-  drawing before this change and 161 after, so its list in
-  scripts/pangenomeUndrawnChanges.json has to take AMY1's before a release.
-- **BREAKING** Runs are refused by how much work their fold is, not by how many pieces the haplotypes are in, so MAPT, NPHP1 and IGH fold from them ([c32e294](https://github.com/GMOD/bandage-core/commit/c32e294e1a26fb89c8664cc85a92a68c04a7dd99))
-
-  RUNS_FOLD_STRETCHES, 3 million stretches of the reference, takes the place of
-  RUNS_WALKS_PER_HAPLOTYPE, and maxStretches states another. MAPT's 5,774
-  stretches fold in half a second and were refused, where 2.3 million over the MHC
-  were not. chr9:38.8-39.9 Mb, 4.3 million and 2.7 GB, is refused as before. Six
-  loci refused before draw from runs as from their cut, to the byte.
-- Bandage-figure folds a walk file's walks from runs, as the JBrowse plugin and jb2hubs do, in seconds where a cut took minutes or ran out of memory ([39af3d0](https://github.com/GMOD/bandage-core/commit/39af3d027c093e41cf7d84e68ea405f045ac34fd))
-
-  22q11, 3.1 Mb of 463 haplotypes, took 132 s and takes 5, and 0.4 Mb of MHC class
-  II and 5.8 Mb of 8p23, which ended out of memory, take 10 and 14. 25 loci and 48
-  specs of six of them are drawn as before, to the byte. foldedWalks reads and
-  folds a region for any host that calls laidOutGraph. A spec that draws what runs
-  lack, as walk rows or nodes' names, is cut as before.
-
-### Tests
-
-- A name the spell check takes ([2df590a](https://github.com/GMOD/bandage-core/commit/2df590ac2ba5533fb0273a883b3ea775000e4d10))
+Not published to npm. Its commits that 43.1.1 lacks are in 45.0.0.
 
 ## [43.0.0](https://github.com/GMOD/bandage-core/compare/v42.1.0...v43.0.0) (2026-12-31)
 
