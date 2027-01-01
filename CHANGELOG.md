@@ -1,3 +1,54 @@
+## [46.0.0](https://github.com/GMOD/bandage-core/compare/v45.0.0...v46.0.0) (2027-01-01)
+
+### Chores
+
+- BandageJS's main is tested on this core again ([442fc3d](https://github.com/GMOD/bandage-core/commit/442fc3db2e8266f158764646b36091a9fa07710b))
+- The plugin's main is tested on this core again ([acea871](https://github.com/GMOD/bandage-core/commit/acea87101e64d90fd8a1eff307c5f597bf34f4cf))
+- The plugin and BandageJS are tested on their core-46 branches, which take the key's two-ink swatch and the layouts' names ([5f41113](https://github.com/GMOD/bandage-core/commit/5f41113baae50e3b0200ffe38370c2826cb7965a))
+- BandageJS is named by its own name ([b943065](https://github.com/GMOD/bandage-core/commit/b9430655e9799139ba12b3180d7e7eec0305be47))
+
+### Features
+
+- **BREAKING** The key draws a band's pale stretch dark to pale, "pale: fewer haplotypes this long", and says lengths are not to scale only where they aren't ([37ddaaf](https://github.com/GMOD/bandage-core/commit/37ddaaf80e3c3e2ccc8b4fa0ed5a45cd3703f4b6))
+
+  A grey bar alone, "not every haplotype this long", read as a thick link.
+  NodeStroke.pale is the ink of the band's solid stretch, and the width swatch has
+  it as solid. Both are as faint as the drawing where a lift fades the band.
+
+  On a ruler compress changes no length but another contig's, yet the key said
+  "lengths not to scale": at cattle HSPA1A the 11 kb loop is drawn 11 kb long.
+
+  The bands' rows come before the notes, so none heads a swatch, and the count in
+  a size label is keyed in one line. haplotypesShortKey is gone.
+- The two force layouts are named FMMM (Bandage-style) and Stress layout ([a3f605a](https://github.com/GMOD/bandage-core/commit/a3f605a6a8ce104d33a3c75b45a307972c96a1e3))
+- **BREAKING** No row per haplotype is drawn from the graph: the walkrows layout, the rows part of the spec and the strip under a figure are removed ([9864f68](https://github.com/GMOD/bandage-core/commit/9864f68f95fa37e9c753e9ecf0a500eadc231b22))
+
+  A row per haplotype should be multi-way synteny, with the haplotype's own genes
+  and ribbons from alignments, which JBrowse and ggjbrowse draw from minimap2
+  output. ADR-015 has the measurements: the ribbons were right in ordinary regions
+  and wrong or missing at copy-number loci.
+
+  - The `walkrows` layout mode, `rows.*` and `repeats.key` are unknown keys.
+    `repeats.data.track` stays, since GGV names bubbles by it
+  - `figureSvg` takes no `walkRows`, `walkRowPitch`, `rowGenes`, `rowGeneGaps`,
+    `rowAnnotation`, `walkStrip` or `whole`, and `passBars` one argument
+  - About 120 exports go: everything of layout/walkRow*, walkStrip and rowInks,
+    `walkRowInks`, `departureText`, `placementChoice`, `rampStops`, `rampHueCss`,
+    `wholeWalks` of a layout mode and the `extent` option of `drawingBounds`
+  - `referenceWalkName` is exported from `referenceWalk`
+  - `data.haplotypes` is read by a cut alone, and beside a GFA file it is named as
+    a fallback
+  - A sample table column as `facet.field` is named `needs-tube-map`, where it was
+    `needs-walk-rows`
+
+  Figures that had no rows are the same to the byte.
+- FigureData's graphKey table gives a width swatch's second ink, as `solid` ([47eec2c](https://github.com/GMOD/bandage-core/commit/47eec2c59f58ead229d6b9837c7fbc15976209d4))
+
+  The bar that keys a band's pale stretch is half the band's solid ink and half
+  its pale one. The table had the pale ink alone, so ggbandage, which draws the
+  key from it, would have drawn a grey bar beside "pale: fewer haplotypes this
+  long".
+
 ## [45.0.0](https://github.com/GMOD/bandage-core/compare/v44.0.0...v45.0.0) (2027-01-01)
 
 ### Features
