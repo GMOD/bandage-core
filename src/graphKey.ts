@@ -29,7 +29,6 @@ import {
   roundDepth,
   HAPLOTYPES_KEY,
   haplotypesKey,
-  haplotypesShortKey,
 } from './graphLabels'
 import { KEPT_CAPSULE } from './layout/keptArches'
 import { SMALL_SITE_PX, foldedUnderBp, nodesNotDrawn } from './levelOfDetail'
@@ -139,7 +138,9 @@ export type GraphKeySwatch =
   // is too pale to see
   | { kind: 'chip'; ink: number; rim?: number }
   // a node or link as thick as the drawing makes it, `px` across
-  | { kind: 'width'; ink: number; px: number }
+  // `solid`, the ink of the bar's first half, where it keys the pale stretch
+  // of a band
+  | { kind: 'width'; ink: number; px: number; solid?: number }
   // a scale of thicknesses, tapering from `fromPx` across to `toPx`
   | { kind: 'wedge'; ink: number; fromPx: number; toPx: number }
   // a node the cut did not load, hollow in its rim
@@ -277,6 +278,7 @@ export function drawnMarks(
         | 'gaps'
         | 'nodeStrokeRuns'
         | 'edgeCurveRuns'
+        | 'fadedAlpha'
         | 'laneOnly'
         | 'nodeThicknessesVary'
         | 'countedLanes'
@@ -319,7 +321,9 @@ export function drawnMarks(
     headsHaloed: false,
     stepHeads: false,
     ends: false,
-    paleBand: undefined as { ink: number; px: number } | undefined,
+    paleBand: undefined as
+      | { ink: number; px: number; solid: number }
+      | undefined,
     lengthTicks: false,
     groupTicks: false,
     foldedNodes: new Set<string>(),
@@ -466,10 +470,12 @@ export function drawnMarks(
       }
     }
     const shownStrokes = nodeStrokes.filter((_, i) => shown[i])
-    for (const { pale, tick, group, color, thickness } of shownStrokes) {
+    for (const { pale, tick, group, color, thickness, faded } of shownStrokes) {
       const px = 2 * thickness
-      if (pale && px > (marks.paleBand?.px ?? 0)) {
-        marks.paleBand = { ink: color, px }
+      if (pale !== undefined && px > (marks.paleBand?.px ?? 0)) {
+        const painted = (ink: number) =>
+          faded ? fadeAbgr(ink, batch.fadedAlpha ?? FADED_ALPHA) : ink
+        marks.paleBand = { ink: painted(color), px, solid: painted(pale) }
       }
       marks.lengthTicks ||= tick !== undefined && !group
       marks.groupTicks ||= tick !== undefined && !!group
@@ -1476,7 +1482,7 @@ export const SITE_CHANNEL_KEYS: readonly SiteChannelKey[] = [
     key: 'site-pale',
     varies: marks => marks.paleBand !== undefined,
     text: () => SITE_PALE_KEY,
-    // the thickest pale stretch in view, as it is drawn
+    // the thickest pale stretch in view, after the solid one before it
     swatch: ({ paleBand }) => paleBand && { kind: 'width', ...paleBand },
   },
   {
@@ -1545,6 +1551,17 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
     : []
   return graph.threadFold
     ? [
+        // the bands' rows, then the notes, so none stands over a swatch as its
+        // heading
+        ...channels.flatMap(row =>
+          legended(
+            [entry(row.key, row.text(graph, site), row.swatch?.(o.marks))],
+            row.channel === 'lightness'
+              ? o.spec.sites?.encoding?.lightness
+              : undefined,
+            row.key,
+          ),
+        ),
         ...(keysCounts && hidden.size > 0
           ? [
               entry(
@@ -1566,15 +1583,6 @@ function siteEntries(graph: Graph, o: GraphKeyOptions): GraphKeyEntry[] {
         ...(keysCounts && breaks.length > 0
           ? [entry('breaks', breaksText(breaks, referenceBp(graph)))]
           : []),
-        ...channels.flatMap(row =>
-          legended(
-            [entry(row.key, row.text(graph, site), row.swatch?.(o.marks))],
-            row.channel === 'lightness'
-              ? o.spec.sites?.encoding?.lightness
-              : undefined,
-            row.key,
-          ),
-        ),
       ]
     : keysCounts && o.coarseTier
       ? [...enlarged, entry('folded', NOT_EVERY_CHANGE)]
@@ -2520,16 +2528,19 @@ export function graphKey(
       entries: namedOf === '' ? [] : [entry('genes-named', namedOf)],
     },
     {
+      id: 'too-small',
+      group: 'Marks',
+      entries: siteRows.flatMap(e =>
+        e.key === 'enlarged' && archUnder ? [e, ...skipEntries] : [e],
+      ),
+    },
+    {
       id: 'haplotypes',
       entries: o.haplotypesDrawn
         ? [
             {
               key: 'haplotypes',
-              text: counts
-                ? (compact ? haplotypesShortKey : haplotypesKey)(
-                    o.haplotypesDrawn,
-                  )
-                : HAPLOTYPES_KEY,
+              text: counts ? haplotypesKey(o.haplotypesDrawn) : HAPLOTYPES_KEY,
             },
           ]
         : [],
@@ -2539,13 +2550,6 @@ export function graphKey(
       entries: layout.compressed
         ? [{ key: 'compressed', text: COMPRESSED_KEY }]
         : [],
-    },
-    {
-      id: 'too-small',
-      group: 'Marks',
-      entries: siteRows.flatMap(e =>
-        e.key === 'enlarged' && archUnder ? [e, ...skipEntries] : [e],
-      ),
     },
   ]
   const keyed = sections.filter(section => section.entries.length > 0)

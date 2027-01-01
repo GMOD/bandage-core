@@ -98,6 +98,50 @@ async function expectAtItsBases(graph: Graph, start?: number, end?: number) {
   expect(ends.map(e => e.drawn)).toEqual(ends.map(e => e.own))
 }
 
+const compressedOnRuler = async (graph: Graph) => {
+  const { result } = await forceLayout(
+    graph,
+    { layout: { mode: 'force', engine: 'stress', spread: 'compress' } },
+    layoutEngine,
+    {
+      width: 1000,
+      height: 380,
+      ruler: {
+        refName: 'chr1',
+        start: 0,
+        end: 100_000,
+        pxPerBp: PX_PER_BP,
+        heightPx: HEIGHT_PX,
+      },
+    },
+  )
+  return result
+}
+
+test('compress leaves lengths to the ruler and says nothing of them, unless another contig, which it still compresses, is drawn', async () => {
+  const graph = threeNodes([
+    { id: 'loop+', length: 30_000, from: 'r1+', to: 'r3+' },
+  ])
+  const result = await compressedOnRuler(graph)
+  const ends = endsOf(graph, result)
+  expect(ends.map(e => e.drawn)).toEqual(ends.map(e => e.own))
+  expect(result.compressed).toBeUndefined()
+
+  const other = {
+    id: 'c9+',
+    name: 'c9+',
+    length: 50_000,
+    depth: 1,
+    stable: { refName: 'chr9', start: 0, rank: 0 },
+  }
+  const both = {
+    ...graph,
+    nodes: [...graph.nodes, other],
+    edges: [...graph.edges, { from: 'r3+', to: 'c9+' }],
+  }
+  expect((await compressedOnRuler(both)).compressed).toBe(true)
+})
+
 test('each reference node goes from its first bp to its last, level, however few its bases', async () => {
   const graph = threeNodes([])
   await expectAtItsBases(graph)

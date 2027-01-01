@@ -205,7 +205,7 @@ export function plainSiteStrokes({
     thickness: width / 2,
     color: pale ? paleInk(color) : color,
     band: true,
-    ...(pale ? { pale } : {}),
+    ...(pale ? { pale: color } : {}),
   })
   return line.length < 2 || longest <= 0
     ? []

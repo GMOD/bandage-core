@@ -118,12 +118,12 @@ export interface NodeStroke {
   // points run the way the walk reads them
   stepped?: true
   // on a collapsed site's stroke: that it is the site's band, the haplotypes
-  // a step of it stands for, and that it is the band's pale stretch; or the
-  // length a tick across the band or a lane through it marks, and that it
-  // marks a group of lengths within the fold's threshold of it
+  // a step of it stands for, and on its pale stretch the ink of its solid one;
+  // or the length a tick across the band or a lane through it marks, and that
+  // it marks a group of lengths within the fold's threshold of it
   band?: true
   step?: number
-  pale?: true
+  pale?: number
   tick?: number
   group?: true
 }

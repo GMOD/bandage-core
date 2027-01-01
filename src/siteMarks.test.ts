@@ -11,6 +11,7 @@ import { sizeLabelCandidates } from './graphLabels'
 import { layoutModeByValue } from './layoutModes'
 import { loadGraph } from './pipeline'
 import { buildGeometry } from './renderer/GeometryBuilder'
+import { FADED_ALPHA, fadeAbgr } from './renderer/colorBits'
 import {
   paleInk,
   plainSiteStrokes,
@@ -309,16 +310,17 @@ test('where node width does not count haplotypes, a stepped band draws plain, an
   }
 })
 
-test('a plain band draws as two body strokes split at its shortest group, and its key keys the pale stretch by a pale swatch', () => {
+test('a plain band draws as two body strokes split at its shortest group, and its key keys the pale stretch by a bar of both inks', () => {
   const { strokes, line, key, entries } = drawSite(
     foldOf(undefined, 500, 'haplotypes'),
     {},
   )
   expect(entries.find(entry => entry.key === 'site-pale')).toEqual({
     key: 'site-pale',
-    text: 'not every haplotype this long',
+    text: 'pale: fewer haplotypes this long',
     swatch: {
       kind: 'width',
+      solid: strokes[0]!.color,
       ink: strokes[1]!.color,
       px: 2 * strokes[1]!.thickness,
     },
@@ -327,6 +329,18 @@ test('a plain band draws as two body strokes split at its shortest group, and it
   expect(alongShare(strokes[0]!, line)).toBeCloseTo(1000 / 4000, 6)
   expect(alongShare(strokes[1]!, line)).toBeCloseTo(3000 / 4000, 6)
   expect(key).toContain(SITE_PALE_KEY)
+})
+
+test('with a walk lifted, the key draws the pale stretch as faint as the band it fades', () => {
+  const graph = foldOf(undefined, 500, 'haplotypes')
+  const { strokes, marks } = drawSite(graph, { lit: ['ref#0#chr'] })
+  const pale = strokes.find(stroke => stroke.pale !== undefined)!
+  expect(pale.faded).toBe(true)
+  expect(marks.paleBand).toEqual({
+    ink: fadeAbgr(pale.color, FADED_ALPHA),
+    solid: fadeAbgr(pale.pale!, FADED_ALPHA),
+    px: 2 * pale.thickness,
+  })
 })
 
 // the site with d, 2,000 bp, after b on the reference, which the three

@@ -52,7 +52,7 @@ function drawn(
   }
 }
 
-const NOT_EVERY = 'not every haplotype this long'
+const NOT_EVERY = 'pale: fewer haplotypes this long'
 const byPass = (name: string): GraphSpec => ({
   width: 1200,
   walks: [{ name, encoding: { color: { field: 'pass' } } }],

@@ -267,7 +267,19 @@ function swatchSvg(swatch: GraphKeySwatch, id: string) {
     case 'chip':
       return `<rect x="4" y="4" width="10" height="10" rx="2" ${inkAttrs('fill', swatch.ink)}${swatch.rim === undefined ? '' : ` ${inkAttrs('stroke', swatch.rim)} stroke-width="1"`}/>`
     case 'width':
-      return `<rect y="${9 - swatch.px / 2}" width="${BAR_PX}" height="${swatch.px}" ${inkAttrs('fill', swatch.ink)}/>`
+      return (
+        swatch.solid === undefined
+          ? [{ x: 0, width: BAR_PX, ink: swatch.ink }]
+          : [
+              { x: 0, width: BAR_PX / 2, ink: swatch.solid },
+              { x: BAR_PX / 2, width: BAR_PX / 2, ink: swatch.ink },
+            ]
+      )
+        .map(
+          ({ x, width, ink }) =>
+            `<rect${x ? ` x="${x}"` : ''} y="${9 - swatch.px / 2}" width="${width}" height="${swatch.px}" ${inkAttrs('fill', ink)}/>`,
+        )
+        .join('')
     case 'wedge': {
       const base = 9 + swatch.toPx / 2
       return `<path d="M0,${base}H${BAR_PX}v${-swatch.toPx}L0,${base - swatch.fromPx}Z" ${inkAttrs('fill', swatch.ink)}/>`

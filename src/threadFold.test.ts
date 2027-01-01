@@ -1301,9 +1301,7 @@ test("a node's label counts the haplotypes drawn that walk it, and a fold's coun
     edge => edge.from === deletion.from && edge.to === deletion.to,
   )
   expect(links.get(skip)).toBe(deletion.haplotypes)
-  expect(haplotypesKey(of)).toBe(
-    'hap.: how many of the 5 haplotypes drawn have it',
-  )
+  expect(haplotypesKey(of)).toBe('hap.: of the 5 haplotypes drawn')
 })
 
 test('a graph folded to threads counts them where the spec does not say, and one not folded does not', () => {

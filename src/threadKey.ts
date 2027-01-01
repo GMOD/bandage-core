@@ -23,7 +23,7 @@ export const threadCount = ({ count = 1 }: Pick<GraphPath, 'count'>) =>
   `${groupDigits(count)} ${count === 1 ? 'haplotype' : 'haplotypes'}`
 
 // What a key says a fold's marks off the reference are, each where drawn
-export const SITE_PALE_KEY = 'not every haplotype this long'
+export const SITE_PALE_KEY = 'pale: fewer haplotypes this long'
 export const SITE_TICK_KEY = 'tick: a length'
 export const siteGroupTickKey = (belowBp: number) =>
   `tick: a length, within ${formatBp(belowBp)}`

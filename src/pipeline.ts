@@ -938,7 +938,13 @@ async function placedByForce(
       nodePositions,
       stranded: true,
       ...(ruled ? { ruled: { origin: ruled.origin, unit: ruled.unit } } : {}),
-      ...(isProportional(spread.law) ? {} : { compressed: true }),
+      // a ruler draws the nodes of its own contig and what hangs off them at
+      // their bp under any spread, and those of another as the spread has them
+      ...(isProportional(spread.law) ||
+      (ruled &&
+        graph.nodes.every(n => !isBackbone(n) || ruled.lengths.has(n.id)))
+        ? {}
+        : { compressed: true }),
       ...(tails.size > 0
         ? {
             frame: layoutExtent(

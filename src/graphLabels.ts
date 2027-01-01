@@ -527,13 +527,10 @@ export function labelledHaplotypes(
 
 // What the key says of the count in a size label
 export const haplotypesKey = (of: number) =>
-  `hap.: how many of the ${groupDigits(of)} haplotypes drawn have it`
+  `hap.: of the ${groupDigits(of)} haplotypes drawn`
 
 // where the key counts nothing
 export const HAPLOTYPES_KEY = 'hap.: haplotypes drawn that have it'
-
-export const haplotypesShortKey = (of: number) =>
-  `hap.: of the ${groupDigits(of)} haplotypes drawn`
 
 // Where along its line a length may stand, each `n`th of it, nearest the middle
 // first
