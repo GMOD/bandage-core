@@ -1802,11 +1802,11 @@ test('a cut of some haplotypes says how many were chosen, of the haplotypes the 
   expect(chosen({ haplotypes: [], fileHaplotypes: 463 })).toBeUndefined()
   for (const inFile of [462, 463]) {
     expect(chosen({ haplotypes: eight, fileHaplotypes: inFile })?.text).toBe(
-      `GRCh38 and 8 chosen haplotypes of ${inFile} in the file`,
+      `GRCh38 + 8 chosen of ${inFile} haplotypes`,
     )
   }
   expect(chosen({ haplotypes: eight })?.text).toBe(
-    'GRCh38 and 8 chosen haplotypes',
+    'GRCh38 + 8 chosen haplotypes',
   )
   // without the reference's walk, or with it among those asked for, the line
   // counts the chosen alone
@@ -1818,15 +1818,15 @@ test('a cut of some haplotypes says how many were chosen, of the haplotypes the 
     entries(unwalked, {}, { haplotypes: eight, fileHaplotypes: 463 }).find(
       e => e.key === 'chosen',
     )?.text,
-  ).toBe('8 chosen haplotypes of 463 in the file')
+  ).toBe('8 chosen of 463 haplotypes')
   expect(
     chosen({ haplotypes: ['GRCh38', ...eight], fileHaplotypes: 463 })?.text,
-  ).toBe('9 chosen haplotypes or samples of 463 haplotypes in the file')
+  ).toBe('9 chosen haplotypes or samples of 463 haplotypes')
   expect(chosenHaplotypesText(['HG00097#1'], 1234)).toBe(
-    '1 chosen haplotype of 1,234 in the file',
+    '1 chosen of 1,234 haplotypes',
   )
   expect(chosenHaplotypesText(['HG00097', 'HG00099'], 463)).toBe(
-    '2 chosen samples of 463 haplotypes in the file',
+    '2 chosen samples of 463 haplotypes',
   )
   expect(chosenHaplotypesText(['HG00097', 'HG00099#1'])).toBe(
     '2 chosen haplotypes or samples',

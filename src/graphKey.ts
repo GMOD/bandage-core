@@ -967,13 +967,15 @@ export function chosenHaplotypesText(
       : haplotypes === 0
         ? counted(asked.length, 'chosen sample', 'chosen samples')
         : `${groupDigits(asked.length)} chosen haplotypes or samples`
-  const unit = haplotypes === asked.length ? '' : ' haplotypes'
-  const named = reference === undefined ? chosen : `${reference} and ${chosen}`
+  const withReference = (words: string) =>
+    reference === undefined ? words : `${reference} + ${words}`
   return asked.length === 0
     ? undefined
     : inFile === undefined
-      ? named
-      : `${named} of ${groupDigits(inFile)}${unit} in the file`
+      ? withReference(chosen)
+      : withReference(
+          `${haplotypes === asked.length ? `${groupDigits(asked.length)} chosen` : chosen} of ${groupDigits(inFile)} haplotypes`,
+        )
 }
 
 // The sample of the graph's reference where its walk is among those drawn and
