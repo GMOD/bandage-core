@@ -1,3 +1,13 @@
+## [46.1.0](https://github.com/GMOD/bandage-core/compare/v46.0.0...v46.1.0) (2027-01-02)
+
+### Documentation
+
+- BandageJS is named by its own name throughout, and CI tests its main again ([85c6256](https://github.com/GMOD/bandage-core/commit/85c6256e66c0adde91909c6b9a878d8d84ce9991))
+
+### Features
+
+- The key's line on the haplotypes chosen is shorter, "GRCh38 + 8 chosen of 463 haplotypes" ([27aaca9](https://github.com/GMOD/bandage-core/commit/27aaca97364a42cb9d069c1d4e51df8f583f6fe8))
+
 ## [46.0.0](https://github.com/GMOD/bandage-core/compare/v45.0.0...v46.0.0) (2027-01-01)
 
 ### Chores
