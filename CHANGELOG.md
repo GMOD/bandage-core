@@ -1,3 +1,22 @@
+## [46.2.0](https://github.com/GMOD/bandage-core/compare/v46.1.0...v46.2.0) (2027-01-02)
+
+### Bug Fixes
+
+- A haplotype counts on no reference that it skips beside a run of N ([e348c1f](https://github.com/GMOD/bandage-core/commit/e348c1f6b9d3dd80568a57d275bcf1f81fec018b))
+
+  A haplotype whose skip runs into N in the reference is drawn along the reference up
+  to it, since nothing says how long the skip is. It counted as walking what it was
+  drawn along: at chr14:19.61 Mb a node said 463 haplotypes where 1 walks it, and a
+  count changed with the window. Nodes, links, widths and the haplotypes that span a
+  site now leave it out, and a node's hover says how many are drawn through it and
+  skip it (`drawnAcrossBy`).
+
+  It takes graph-fold 7.0.0, whose labels say skips and adds themselves.
+
+### Chores
+
+- The plugin's main is tested on this core again ([d9cf0fe](https://github.com/GMOD/bandage-core/commit/d9cf0fed461de0833ea117c7a30c8dbc5ad14699))
+
 ## [46.1.0](https://github.com/GMOD/bandage-core/compare/v46.0.0...v46.1.0) (2027-01-02)
 
 ### Documentation
