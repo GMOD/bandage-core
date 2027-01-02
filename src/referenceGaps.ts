@@ -59,40 +59,64 @@ interface Tracks {
   foldedAway?: RunsFoldedAway
 }
 
-// The changes folded away that say something of a walk
+// The changes folded away that say something of a walk, and by stretch the reference
+// that those which say nothing skip
 function saidChanges(
   folded: FoldedChanges,
   gaps: ReferenceGaps,
   belowBp: number,
-): FoldedChanges {
+): { said: FoldedChanges; silent: Map<number, Stretch[]> } {
   const { from, to, starts, skippedBp, addedBp } = folded
-  const silent = Uint8Array.from(starts, (start, c) =>
+  const isSilent = Uint8Array.from(starts, (start, c) =>
     skippedBp[c]! > 0 &&
     saysNothing(gaps, start, start + skippedBp[c]!, addedBp[c]!, belowBp)
       ? 1
       : 0,
   )
-  if (!silent.includes(1)) {
-    return folded
+  const silent = new Map<number, Stretch[]>()
+  if (!isSilent.includes(1)) {
+    return { said: folded, silent }
   }
   const order: number[] = []
   const bounds = [0]
   for (let k = 0; k < from.length; k++) {
     for (let i = from[k]!; i < to[k]!; i++) {
       const change = folded.order[i]!
-      if (!silent[change]) {
+      if (isSilent[change]) {
+        const start = starts[change]!
+        const skipped = { start, end: start + skippedBp[change]! }
+        silent.set(k, [...(silent.get(k) ?? []), skipped])
+      } else {
         order.push(change)
       }
     }
     bounds.push(order.length)
   }
   return {
-    ...folded,
-    from: bounds.slice(0, -1),
-    to: bounds.slice(1),
-    order,
+    said: { ...folded, from: bounds.slice(0, -1), to: bounds.slice(1), order },
+    silent,
   }
 }
+
+interface Stretch {
+  start: number
+  end: number
+}
+
+// The parts of `spans` that none of `walked` covers
+const without = (spans: readonly Stretch[], walked: readonly Stretch[]) =>
+  walked.reduce<Stretch[]>(
+    (left, { start, end }) =>
+      left.flatMap(span =>
+        end <= span.start || span.end <= start
+          ? [span]
+          : [
+              { start: span.start, end: start },
+              { start: end, end: span.end },
+            ].filter(part => part.start < part.end),
+      ),
+    [...spans],
+  )
 
 /**
  * Has each of `tracks` walk the reference it skips where nothing is said of that
@@ -100,7 +124,8 @@ function saidChanges(
  * stretch grows to the next one, or to the edge of what is `drawn` where the walk
  * comes back past it. Beside an inversion the stretch outside it grows, where the
  * track holds both its sides. A change the read folded away of which nothing is said
- * is no longer listed.
+ * is no longer listed. Returns, for each track, the reference it is drawn along and
+ * does not walk, so that what counts haplotypes leaves it out there.
  */
 export function walkReferenceGaps(
   tracks: Tracks,
@@ -108,15 +133,22 @@ export function walkReferenceGaps(
   belowBp: number,
   gaps: ReferenceGaps,
 ) {
+  const crossed: Stretch[][] = Array.from(
+    { length: tracks.offsets.length - 1 },
+    () => [],
+  )
   if (gaps.length === 0) {
-    return
+    return crossed
   }
   const { offsets, stretches, leadBp, tailBp, ends, foldedAway } = tracks
   const { starts, bp, against, offBefore } = stretches
   const inside = gaps.filter(([a, b]) => a < drawn.end && b > drawn.start)
   const changes = foldedAway?.kind === 'changes' ? foldedAway : undefined
-  if (changes) {
-    tracks.foldedAway = saidChanges(changes, inside, belowBp)
+  const { said, silent } = changes
+    ? saidChanges(changes, inside, belowBp)
+    : { said: undefined, silent: new Map<number, Stretch[]>() }
+  if (said) {
+    tracks.foldedAway = said
   }
   const endOf = (k: number) => starts[k]! + bp[k]!
   // where the reference read on the near side of the gap before stretch `next`, its
@@ -133,6 +165,10 @@ export function walkReferenceGaps(
       ? { ...whole, end: changes.starts[c]! }
       : { ...whole, start: changes.starts[c]! + changes.skippedBp[c]! }
   }
+  const walked = Array.from(starts, (start, k) => ({
+    start,
+    end: start + bp[k]!,
+  }))
   const grow = (k: number, start: number, end: number) => {
     starts[k] = start
     bp[k] = end - start
@@ -189,7 +225,22 @@ export function walkReferenceGaps(
         offBp[p] = 0
       }
     }
+    const held = walked.slice(first, last + 1)
+    const own = held.flatMap((stretch, i) =>
+      without([stretch], silent.get(first + i) ?? []),
+    )
+    crossed[p] = without(
+      held
+        .flatMap(({ start, end }, i) => [
+          { start: starts[first + i]!, end: start },
+          { start: end, end: endOf(first + i) },
+          ...(silent.get(first + i) ?? []),
+        ])
+        .filter(({ start, end }) => start < end),
+      own,
+    )
   }
+  return crossed
 }
 
 const nameOf = (step: string) => step.replace(/^-/, '')
@@ -203,8 +254,8 @@ interface ReferenceStep {
 /**
  * walkReferenceGaps of tracks that are steps, each a node's name after `-` where it
  * is read reversed. `reference` holds the steps of the reference that `drawn`
- * spans, in its order, and `lengths` the bp of the others. Returns the steps, and
- * marks in `ends` what no longer leaves the window.
+ * spans, in its order, and `lengths` the bp of the others. Returns the steps with what
+ * walkReferenceGaps returns, and marks in `ends` what no longer leaves the window.
  */
 export function stepReferenceGaps(
   tracks: readonly string[][],
@@ -222,7 +273,7 @@ export function stepReferenceGaps(
   gaps: ReferenceGaps,
 ) {
   if (gaps.length === 0) {
-    return tracks
+    return { steps: tracks, crossed: tracks.map((): Stretch[] => []) }
   }
   const byName = new Map(reference.map(node => [nameOf(node.step), node]))
   const offsets = [0]
@@ -278,7 +329,7 @@ export function stepReferenceGaps(
     ends,
   }
   const lead = walked.leadBp.slice()
-  walkReferenceGaps(walked, drawn, belowBp, gaps)
+  const crossed = walkReferenceGaps(walked, drawn, belowBp, gaps)
   const { starts, bp, offBefore } = walked.stretches
   // How many of the reference's steps start before `pos`. They are in its order, and
   // each stretch asks twice, so reading them all takes minutes in a wide view
@@ -306,7 +357,7 @@ export function stepReferenceGaps(
       )
     return against ? steps.reverse() : steps
   }
-  return tracks.map((steps, p) => {
+  const drawnSteps = tracks.map((steps, p) => {
     if (offsets[p] === offsets[p + 1]) {
       return steps
     }
@@ -335,4 +386,5 @@ export function stepReferenceGaps(
       ? out
       : [...out, ...tails[p]!]
   })
+  return { steps: drawnSteps, crossed }
 }

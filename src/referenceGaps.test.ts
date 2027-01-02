@@ -1,6 +1,8 @@
 import { fragmentRuns } from '@gmod/gfa-tabix'
+import { APART_BP } from '@jbrowse/graph-fold'
 import { expect, test } from 'vitest'
 
+import { foldedNodeLines } from './foldedHover'
 import { loadGraph } from './pipeline'
 import { stepReferenceGaps } from './referenceGaps'
 import { foldThreads } from './threadFold'
@@ -92,6 +94,136 @@ test('a skip with one side in the window goes by the whole of it', () => {
   expect(said(oneSide, [[3000, 4000]])).not.toEqual([])
 })
 
+// h1 leaves at the end of a for base 9000, past the window, and h4 skips b
+test('a walk drawn on to a gap counts on no reference that it skips, and is said to be drawn there', () => {
+  const tables = toyTables(
+    ['a', 'b', 'c', 'd'],
+    [
+      ['ref#0#chr', 0, 4000, 'a b c d'],
+      ['h1#1#ctg1', 0, 1000, 'a'],
+      ['h3#1#ctg1', 0, 4000, 'a b c d'],
+      ['h4#1#ctg1', 0, 3000, 'a c d'],
+    ],
+    [
+      departure({
+        hapStart: 1000,
+        leavePos: 1000,
+        rejoinPos: 9000,
+        ownBp: 0,
+        missingBp: 0,
+      }),
+    ],
+  )
+  const referenceGaps = [[4500, 9000]] as const
+  const runs = foldThreadRuns(fragmentRuns(tables, 'ref#0#chr', []), 600, {
+    referenceGaps,
+  })
+  const cut = foldThreads(
+    loadGraph(tables, 'cut', { referencePath: 'ref#0#chr' }),
+    600,
+    { referenceGaps },
+  )
+  for (const fold of [runs, cut]) {
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    const { nodes, edges } = fold.graph
+    expect(
+      nodes.map(({ walkedBy, drawnAcrossBy, depth }) => [
+        walkedBy,
+        drawnAcrossBy,
+        depth,
+      ]),
+    ).toEqual([
+      [['ref', 'h1#1', 'h3#1', 'h4#1'], undefined, 4],
+      [['ref', 'h3#1'], ['h1#1'], 2],
+      [['ref', 'h3#1', 'h4#1'], ['h1#1'], 3],
+    ])
+    const nameOf = new Map(nodes.map(({ id, name }) => [id, name]))
+    expect(
+      edges.map(edge => [
+        nameOf.get(edge.from),
+        nameOf.get(edge.to),
+        edge.passes,
+      ]),
+    ).toEqual([
+      ['a', 'b', 2],
+      ['b', 'c~d', 2],
+      ['a', 'c~d', 1],
+    ])
+    expect(fold.events.map(event => event.label)).toEqual([
+      'skips 1 kb, 1 of 2 spanning haplotypes',
+    ])
+    expect(foldedNodeLines(fold.graph, nodes[1]!)).toContain(
+      '1 more is drawn through this but skips it, up to a gap in ref',
+    )
+  }
+})
+
+// h1 skips b, most of it N, h4 skips c and d, and h5 skips b and c, which are under
+// half N
+test('a walk counts on no gap that the read folded away in one of its stretches', () => {
+  const tables = toyTables(
+    ['a', 'b', 'c', 'd', 'e'],
+    [
+      ['ref#0#chr', 0, 5000, 'a b c d e'],
+      ['h1#1#ctg1', 0, 4000, 'a c d e'],
+      ['h3#1#ctg1', 0, 5000, 'a b c d e'],
+      ['h4#1#ctg1', 0, 3000, 'a b e'],
+      ['h5#1#ctg1', 0, 3000, 'a d e'],
+    ],
+    [],
+  )
+  const unfolded = fragmentRuns(tables, 'ref#0#chr', [])
+  const { offsets } = unfolded.walks
+  const h1 = unfolded.walks.names.findIndex(name => name.startsWith('h1'))
+  const k = offsets[h1]!
+  // h1 in one stretch over a to e, its skip of b listed as folded away
+  const kept = (_: number, i: number) => i !== k + 1
+  const stretches = {
+    ...unfolded.stretches,
+    starts: unfolded.stretches.starts.filter(kept),
+    bp: unfolded.stretches.bp
+      .map((bp, i) => (i === k ? 5000 : bp))
+      .filter(kept),
+    against: unfolded.stretches.against.filter(kept),
+    offBefore: unfolded.stretches.offBefore.filter(kept),
+    loaded: unfolded.stretches.loaded.filter(kept),
+  }
+  const count = stretches.starts.length
+  const folded = {
+    ...unfolded,
+    walks: {
+      ...unfolded.walks,
+      offsets: offsets.map((o, p) => (p > h1 ? o - 1 : o)),
+    },
+    stretches,
+    foldedAway: {
+      kind: 'changes' as const,
+      threshold: 1100,
+      apart: APART_BP,
+      from: Array.from({ length: count }, (_, i) => (i > k ? 1 : 0)),
+      to: Array.from({ length: count }, (_, i) => (i >= k ? 1 : 0)),
+      order: [0],
+      starts: [1000],
+      skippedBp: [1000],
+      addedBp: [0],
+    },
+  }
+  const counts = (runs: Parameters<typeof foldThreadRuns>[0]) => {
+    const fold = foldThreadRuns(runs, 1100, { referenceGaps: [[1000, 1900]] })
+    if (!fold.folded) {
+      throw new Error(fold.reason)
+    }
+    return fold.graph.nodes.map(({ walkedBy, drawnAcrossBy }) => [
+      walkedBy,
+      drawnAcrossBy,
+    ])
+  }
+  expect(counts(folded)).toEqual(counts(unfolded))
+  expect(counts(unfolded)[1]).toEqual([['ref', 'h3#1', 'h4#1'], ['h1#1']])
+})
+
 // h1 reads b turned round between a and d, and h2 the same from its other end
 const turned = toyTables(
   ['a', 'b', 'c', 'd', 'e'],
@@ -150,7 +282,14 @@ test('a wide view with a gap does not read the whole reference for each stretch'
     600,
     [[4000, 5000]],
   )
-  expect(walked[0]!.slice(0, 6)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5'])
-  expect(walked[0]).toHaveLength(steps.length + 1)
+  expect(walked.steps[0]!.slice(0, 6)).toEqual([
+    'n0',
+    'n1',
+    'n2',
+    'n3',
+    'n4',
+    'n5',
+  ])
+  expect(walked.steps[0]).toHaveLength(steps.length + 1)
   expect(reads).toBeLessThan(tracks.length * steps.length * 5)
 })

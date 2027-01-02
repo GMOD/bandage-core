@@ -21,10 +21,10 @@ export interface MovedCopy {
  * have elsewhere what its walk skips, so none of it is called a deletion.
  */
 export const routeLabel = (branch: Branch, crossing?: number) =>
-  branchLabel(branch, crossing)
-    .replace(/^deletion /, 'skips ')
-    .replace(/^insertion /, 'adds ')
-    .replace(/^(.+?) in place of (\S+ \w+)/, 'skips $2, adds $1')
+  branchLabel(branch, crossing).replace(
+    /^(.+?) in place of (\S+ \w+)/,
+    'skips $2, adds $1',
+  )
 
 /**
  * What the list says of the `haplotypes` of a skip: `; 316 of them may have it near

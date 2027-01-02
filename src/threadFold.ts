@@ -1,6 +1,7 @@
 import {
   bpLabel,
   crossingHaplotypes,
+  crossingWalks,
   haplotypesBesideReference,
   foldGraph,
 } from '@jbrowse/graph-fold'
@@ -88,7 +89,15 @@ export interface ThreadWalk {
   // where it breaks off inside the window with nothing drawn past it
   // (breaksInside)
   breaks?: WalkBreak[]
+  // reference its thread is drawn along and it does not walk, beside a run of N that
+  // its skip runs into (walkReferenceGaps)
+  crossed?: { start: number; end: number }[]
 }
+
+// Whether a walk's thread is drawn over all of a stretch that the walk skips
+const crosses = ({ crossed }: ThreadWalk, start: number, end: number) =>
+  start < end &&
+  (crossed ?? []).some(span => span.start <= start && end <= span.end)
 
 // A base of the reference, short of the window's edge, that a walk leaves for
 // `missingBp` that the graph lacks, and breaks off at
@@ -753,7 +762,10 @@ export function threadFoldInput(
                 drawn,
                 belowBp,
               ),
-              sequence: overGaps[at]!,
+              sequence: overGaps.steps[at]!,
+              ...(overGaps.crossed[at]!.length > 0
+                ? { crossed: overGaps.crossed[at]! }
+                : {}),
               ...(at === 0
                 ? {
                     indexOfFirstBase:
@@ -947,6 +959,37 @@ function siteLengthsOf(held: readonly { haplotype: string; length: number }[]) {
 const sideOf = (sides: ReadonlySet<'start' | 'end'>) =>
   sides.size > 1 ? 'both' : sides.has('start') ? 'start' : 'end'
 
+// graph-fold's crossingHaplotypes, without the walks whose threads cross a branch's
+// site only where they are drawn along reference that they skip
+function spanningHaplotypes(
+  fold: FoldedThreads,
+  tracks: readonly ThreadWalk[],
+) {
+  const reference = tracks[0]?.haplotype
+  return tracks.some(({ crossed }) => crossed)
+    ? crossingWalks(fold, tracks).map((walks, i) => {
+        const branch = fold.branches[i]!
+        const carried = new Set(branch.tracks)
+        const spanning = walks?.filter(
+          w =>
+            carried.has(fold.walks[w]!.track) ||
+            !(tracks[w]!.crossed ?? []).some(
+              ({ start, end }) =>
+                start <= branch.refStart && branch.refEnd <= end,
+            ),
+        )
+        return (
+          spanning &&
+          new Set(
+            spanning
+              .map(w => tracks[w]!.haplotype)
+              .filter(haplotype => haplotype !== reference),
+          ).size
+        )
+      })
+    : crossingHaplotypes(fold, tracks)
+}
+
 // The Graph of a fold of `tracks`: a node per folded node, the reference's
 // placed on `refName` at their bp, a link per step two threads' consecutive
 // nodes make, and a path per thread that counts its haplotypes, each once
@@ -1103,6 +1146,17 @@ export function foldedGraph(
   // each with the threads that do, by index into the fold's tracks
   const turnsPastPiece = new Map<number, Set<number>>()
   const through = new Map<number, Set<string>>()
+  // those whose threads are drawn through a node that they skip
+  const across = new Map<number, Set<string>>()
+  const skipsNode = (walk: number, node: number) => {
+    const { refStart, refEnd } = fold.nodes[node]!
+    return (
+      onReference(fold.nodes[node]!.name) &&
+      refStart !== undefined &&
+      refEnd !== undefined &&
+      crosses(tracks[walk]!, refStart, refEnd)
+    )
+  }
   const against = new Map<number, Set<string>>()
   const from: number[] = []
   const to: number[] = []
@@ -1141,7 +1195,9 @@ export function foldedGraph(
             (!off.links[walk]?.has(before) &&
               !off.links[walk]?.has(i) &&
               linkCounts(walk, previous) &&
-              linkCounts(walk, node))
+              linkCounts(walk, node) &&
+              !skipsNode(walk, previous) &&
+              !skipsNode(walk, node))
           ) {
             linkHaplotypes[link]!.add(tracks[walk]!.haplotype)
           }
@@ -1160,6 +1216,8 @@ export function foldedGraph(
       for (const walk of thread.held) {
         if (drawnThrough.has(node)) {
           onNode.add(tracks[walk]!.haplotype)
+        } else if (skipsNode(walk, node)) {
+          addTo(across, node, tracks[walk]!.haplotype)
         } else if (!off.nodes[walk]?.has(i) && stepCounts(walk, node)) {
           onNode.add(tracks[walk]!.haplotype)
           if (back !== off.turned[walk]!.has(i)) {
@@ -1193,6 +1251,12 @@ export function foldedGraph(
       }
     }
   })
+  const acrossOnly = (node: number) => {
+    const names = [...(across.get(node) ?? [])].filter(
+      haplotype => !through.get(node)?.has(haplotype),
+    )
+    return names.length > 0 ? { drawnAcrossBy: names.map(haplotypeName) } : {}
+  }
   const tables: GraphTables = {
     nodes: {
       names: fold.nodes.map(node => node.name),
@@ -1394,7 +1458,7 @@ export function foldedGraph(
   // the reference's with a walk across it, which its count is of, as a VCF's
   // AN is: a haplotype whose records break on the stretch has no call there.
   // None where the inversion goes on past the window
-  const crossing = crossingHaplotypes(fold, tracks)
+  const crossing = spanningHaplotypes(fold, tracks)
   const inversions = fold.branches.flatMap((branch, event) =>
     branch.kind === 'inversion'
       ? [
@@ -1517,6 +1581,7 @@ export function foldedGraph(
                 ...(through.get(index.get(node.name) ?? -1) ?? []),
               ].map(haplotypeName),
             }),
+        ...acrossOnly(index.get(node.name) ?? -1),
         ...(opposite?.size && folded?.kind === 'reference'
           ? { walkedAgainstBy: [...opposite] }
           : {}),
@@ -1634,7 +1699,7 @@ export function threadEvents(
 ): ThreadEvent[] {
   const idOf = new Map(graph.nodes.map(node => [node.name, node.id]))
   const threads = threadsOfFold(fold, tracks)
-  const crossing = crossingHaplotypes(fold, tracks)
+  const crossing = spanningHaplotypes(fold, tracks)
   const besideReference = haplotypesBesideReference(fold, tracks) ?? 0
   const reference = fold.nodes.filter(node => node.kind === 'reference')
   const first = minOf(reference.map(node => node.refStart ?? Infinity))

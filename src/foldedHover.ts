@@ -194,9 +194,15 @@ export function foldedNodeLines(graph: Graph, node: GraphNode) {
     isWindowExit(node) && node.continuesPastRead === 'both'
       ? undefined
       : shareOfDrawn(graph, walkers.size)
+  const across = node.drawnAcrossBy?.length ?? 0
   return [
     haplotypes(walkers.size),
     ...(share ? [share] : []),
+    ...(across > 0
+      ? [
+          `${groupDigits(across)} more ${across === 1 ? 'is' : 'are'} drawn through this but ${across === 1 ? 'skips' : 'skip'} it, up to a gap in ${reference}`,
+        ]
+      : []),
     ...siteLengthLines(node),
     ...(against.length > 0
       ? [

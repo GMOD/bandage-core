@@ -317,7 +317,13 @@ export function threadRunsInput(
       ? { foldedAway: foldedAwayAt(runs.foldedAway, at) }
       : {}),
   }
-  walkReferenceGaps(tracks, drawn, belowBp, referenceGaps)
+  walkReferenceGaps(tracks, drawn, belowBp, referenceGaps).forEach(
+    (crossed, t) => {
+      if (crossed.length > 0) {
+        joined[t]!.crossed = crossed
+      }
+    },
+  )
   const input = (
     track: ThreadWalk,
   ): RunsInput<ThreadWalk & { indexOfFirstBase?: number }, RunsFoldedAway> => ({

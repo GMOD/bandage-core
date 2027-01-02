@@ -76,6 +76,10 @@ export interface GraphNode {
   // set on a node foldThreads drew: the haplotypes, as sample#haplotype, whose
   // threads step it and that walk 1 bp of it or more, which its depth counts
   walkedBy?: readonly string[]
+  // set on such a node of the reference: the haplotypes whose threads are drawn
+  // through it and that skip it, as the skip runs into a run of N in the reference and
+  // nothing says how long it is
+  drawnAcrossBy?: readonly string[]
   // set on such a node: those of them, as sample#hap, that read most of what
   // they read of it on the strand the reference does not, whichever way their
   // thread is drawn through it. An inversion too short for the fold to draw is
